@@ -1,100 +1,94 @@
-# Decomposition-узел конвейера — Implementation Plan
+# Decomposition Node of the Pipeline — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Пятый узел `decomposition` (owner tech-lead) в behaviour-конвейере:
-DT-грамматика задач с типами implement/verify и графом зависимостей, гейт
-инвариантов графа, task_bridge как транслятор решённой декомпозиции.
+**Goal:** Fifth node `decomposition` (owner tech-lead) in the behaviour pipeline:
+DT-grammar of tasks with implement/verify types and a dependency graph, graph
+invariant gate, task_bridge as a translator of the resolved decomposition.
 
-**Architecture:** Зеркало механики design-узла (спека 1, влита #142,
-реализация #145): шаг авторинга в `_AUTHOR_STEPS`, data-driven ребро в
-`_GATE_EDGES`, чистый модуль-гард `decomposition_guard.py` (парсер DT +
-инварианты графа, переиспользуется S4 и мостом), узел в `_BUNDLE_DAG`
-(якорь выводится из DAG автоматически). Генерация tasks-спеки переходит с
-BEH-группировки на «1 DT = 1 задача»; `--legacy-bundle` обобщается bool →
-`3|4` с проверкой ТОЧНОГО состава бандла.
+**Architecture:** Mirror of the design-node mechanics (spec 1, merged #142,
+implementation #145): authoring step in `_AUTHOR_STEPS`, data-driven edge in
+`_GATE_EDGES`, pure module guard `decomposition_guard.py` (DT parser +
+graph invariants, reused by S4 and the bridge), node in `_BUNDLE_DAG`
+(anchor derived from DAG automatically). tasks-spec generation transitions from
+BEH-grouping to "1 DT = 1 task"; `--legacy-bundle` generalized bool →
+`3|4` with an exact bundle composition check.
 
-**Tech Stack:** Python stdlib (по канону governance/ — без steward-импорта в
-runner, без pydantic), pytest, FakeOps-фикстуры.
+**Tech Stack:** Python stdlib (following governance/ canon — no steward import in
+runner, no pydantic), pytest, FakeOps fixtures.
 
 **Spec:** `docs/superpowers/specs/2026-09-05-decomposition-node-conveyor-design.md`
-(влита PR #144). План аргументирует от неё; конфликты решаются в пользу спеки.
+(merged PR #144). The plan argues from it; conflicts are resolved in favor of the spec.
 
 ## Global Constraints
 
-- Файл бандла — ровно `30-decomposition.md`; frontmatter:
+- Bundle file — exactly `30-decomposition.md`; frontmatter:
   `spec_stage: decomposition`, `status: draft`, `owner_role: tech-lead`,
   `traces_to: [design]`, `upstream_hashes: {design: "<blob 20-design.md>"}`.
-- Заголовок DT — ровно `#### DT-NN: <название> · type: implement|verify ·
-  owner: <роль>`; метаданные-строки `scenarios:`/`depends_on:`/
-  `delivered_by:`/`parallel_group:` (§3 спеки).
-- `runner.py` НЕ импортирует steward и НЕ импортирует task_bridge; гарды —
-  чистые функции над строками (канон design_guard).
-- verify-DT до доставки spec-runner#367 ⇒ fail-closed отказ моста с текстом
-  про блокер (issue OPEN на момент плана); implement-путь полноценен.
-- `--legacy-bundle` принимает ЗНАЧЕНИЕ 3|4; флаг без значения ⇒ отказ
-  парсера; проверка точного фактического состава бандла (заявили 3 — есть
-  ровно 00/10/15; заявили 4 — ровно +20; иное ⇒ отказ). «По самому длинному
-  существующему» запрещён.
-- `profiles/` — authority-root (ADR-ECO-004 I2): PR этого плана мержит
-  человек.
-- ruff — только по своим изменённым файлам (непинованный uvx-ruff портит
-  чужие; рулинг SDD-леджера спеки 1). Тесты:
-  `uv run --frozen --group governance python -m pytest tests/ -q` с явной
-  проверкой exit code (не через пайп).
-- Урок PR #145 (major): блок сущности в парсере ограничивается СЛЕДУЮЩЕЙ
-  секцией уровня 1–3, не только следующим заголовком той же сущности;
-  near-miss заголовки и дубли id — находки с первого дня, не молчание.
-- Line length 88; type hints; докстринги на публичном.
+- DT heading — exactly `#### DT-NN: <name> · type: implement|verify ·
+  owner: <role>`; metadata lines `scenarios:`/`depends_on:`/
+  `delivered_by:`/`parallel_group:` (spec §3).
+- `runner.py` does NOT import steward and does NOT import task_bridge; guards —
+  pure functions over strings (design_guard canon).
+- verify-DT before delivery of spec-runner#367 ⇒ fail-closed refusal from bridge with
+  text about the blocker (issue OPEN at plan time); implement path is fully functional.
+- `--legacy-bundle` accepts VALUE 3|4; flag without value ⇒ parser refusal;
+  check of exact actual bundle composition (declared 3 — exactly 00/10/15 present;
+  declared 4 — exactly +20; otherwise ⇒ refusal). "By longest existing" is prohibited.
+- `profiles/` — authority-root (ADR-ECO-004 I2): this plan's PR is merged by a human.
+- ruff — only on own modified files (unpinned uvx-ruff corrupts others;
+  spec 1 SDD-ledger ruling). Tests:
+  `uv run --frozen --group governance python -m pytest tests/ -q` with explicit
+  exit code check (not via pipe).
+- Lesson from PR #145 (major): entity block in the parser is bounded by the NEXT
+  section of level 1–3, not only the next heading of the same entity;
+  near-miss headings and duplicate ids — findings from day one, not silence.
+- Line length 88; type hints; docstrings on public.
 
-## Карта файлов
+## File map
 
-- Create: `governance/decomposition_guard.py` — парсер DT + инварианты графа
-  (чистые функции; ЕДИНСТВЕННАЯ новая единица).
-- Modify: `profiles/team-exp.yaml` (+узел), `governance/ops.py` (DSL),
-  `governance/runner.py` (шаг, preflight, S4), `governance/console_model.py`
-  (PIPELINE_KEYS), `governance/task_bridge.py` (DAG, legacy=3|4, DT-генерация),
-  `TODO.md` (чекбокс блокера), `README.md`/`Makefile` (доки).
+- Create: `governance/decomposition_guard.py` — DT parser + graph invariants
+  (pure functions; THE ONLY new unit).
+- Modify: `profiles/team-exp.yaml` (+node), `governance/ops.py` (DSL),
+  `governance/runner.py` (step, preflight, S4), `governance/console_model.py`
+  (PIPELINE_KEYS), `governance/task_bridge.py` (DAG, legacy=3|4, DT-generation),
+  `TODO.md` (blocker checkbox), `README.md`/`Makefile` (docs).
 - Tests: `tests/test_governance_decomposition_guard.py` (create),
   `tests/test_governance_profile.py`, `tests/test_governance_runner.py`,
   `tests/test_governance_console_model.py`, `tests/test_governance_task_bridge.py`.
 
-Машинная интерпретация инварианта «сводные за хвостами групп» (§3 спеки не
-даёт маркера «сводной» задачи — фиксируем ВЫВОДИМОЕ условие, проверяемое
-механически; major круга 4): «сводной» считается задача, зависящая от
-членов ДВУХ И БОЛЕЕ чужих групп — она их сводит. Только для такой задачи
-действует правило: для КАЖДОЙ сведённой группы G её `depends_on` обязан
-включать ВСЕ стоки G (DT группы G, от которых не зависит никто внутри G) —
-иначе свод стартует до хвоста G. Точечное ребро в ОДНУ чужую группу
-(implement→implement «мне нужен только парсер») — легитимно и никаких
-дополнительных рёбер не требует: §3 запрещает ровно искусственную
-сериализацию, и навязывать её гейтом значило бы машинно воспроизводить
-мотивирующий дефект §1 (линейный Depends on сквозь независимые половины,
-ревью spec-runner#343). ИЗВЕСТНАЯ ЦЕНА эвристики (minor круга 5,
-фиксируется намеренно): задача с двумя ТОЧЕЧНЫМИ рёбрами в две разные
-группы порогом «≥2 групп» читается как свод и получает требование всех
-стоков обеих групп — навязанное ребро в этом случае и есть цена
-отсутствия явного маркера сводной задачи в грамматике §3. Снятие цены —
-маркер в грамматике (например, `type: summary`) — расширение спеки,
-решение владельца; вопрос вынесен в описание PR плана. ВАЖНО (major
-терминального ревью плана): `solo` — НЕ имя общей группы, а признак
-«задача сама по себе»; каждая solo-задача образует СОБСТВЕННУЮ
-одиночную группу (ключ `solo:<dt_id>`), иначе две независимые solo-задачи
-читались бы одной ветвью и правило стоков давало бы невыполнимые находки
-(зависимость от чужого solo требовала бы зависимости от ВСЕХ solo — вплоть
-до цикла). Второе исключение (minor круга 2, §3 спеки называет verify→
-delivered_by самостоятельным легитимным видом межгруппового ребра): рёбра,
-покрытые `delivered_by` той же задачи, из проверки стоков ИСКЛЮЧАЮТСЯ —
-verify точечно следует за проверяемой задачей, требовать от него все стоки
-чужой группы значило бы навязывать искусственную сериализацию, которую §3
-прямо запрещает.
+Machine interpretation of the invariant "summary tasks behind group tails" (spec §3 gives
+no "summary task" marker — we lock in the DERIVABLE condition, verifiable mechanically;
+major of round 4): a task is considered a "summary" if it depends on members of TWO OR
+MORE foreign groups — it merges them. Only for such a task the rule applies: for EACH
+merged group G its `depends_on` must include ALL sinks of G (DT tasks of group G that
+nobody within G depends on) — otherwise the merge starts before G's tail. A point edge
+to ONE foreign group (implement→implement "I only need the parser") — is legitimate and
+requires no extra edges: §3 prohibits exactly artificial serialization, and enforcing it
+via gate would mean mechanically reproducing the motivating defect of §1 (linear Depends
+on through independent halves, spec-runner#343 review). KNOWN COST of the heuristic
+(minor of round 5, intentionally recorded): a task with two POINT edges into two different
+groups by the "≥2 groups" threshold reads as a summary and gets the requirement for all
+sinks of both groups — the imposed edge in that case is the cost of the absent explicit
+summary task marker in the §3 grammar. Removing the cost —
+a marker in the grammar (e.g., `type: summary`) — a spec extension,
+owner's decision; the question is noted in the PR description of the plan. IMPORTANT (major
+of terminal plan review): `solo` — is NOT a common group name, but a flag
+"task on its own"; each solo-task forms its OWN single group (key `solo:<dt_id>`),
+otherwise two independent solo-tasks would read as one branch and the sinks rule
+would give unsatisfiable findings (dependency on a foreign solo would require a
+dependency on ALL solos — up to a cycle). Second exception (minor of round 2, spec §3
+names verify→delivered_by as an independent legitimate kind of cross-group edge):
+edges covered by `delivered_by` of the same task are EXCLUDED from the sinks check —
+verify follows its verified task pointwise; requiring all sinks of a foreign group from
+it would impose artificial serialization that §3 explicitly prohibits.
 
 ---
 
-### Task 1: Профиль team-exp + чекбокс кросс-репного блокера
+### Task 1: team-exp profile + cross-repo blocker checkbox
 
 **Files:**
 - Modify: `profiles/team-exp.yaml`
@@ -102,18 +96,17 @@ verify точечно следует за проверяемой задачей,
 - Test: `tests/test_governance_profile.py`
 
 **Interfaces:**
-- Produces: узел `decomposition` в профиле (id, template, owner_role
+- Produces: node `decomposition` in the profile (id, template, owner_role
   tech-lead, upstream `[design]`), `tasks.upstream: [decomposition]` —
-  дальше их читают preflight (Task 5) и реальный steward-тест.
+  read later by preflight (Task 5) and the real steward test.
 
-- [ ] **Step 1: Красный тест — профиль несёт decomposition, tasks перехвачен**
+- [ ] **Step 1: Red test — profile carries decomposition, tasks intercepted**
 
-В `tests/test_governance_profile.py` в существующий real-steward тест
-(`load_profile(Path("profiles/team-exp.yaml"), …)`) добавить/заменить ассерты:
+In `tests/test_governance_profile.py` in the existing real-steward test
+(`load_profile(Path("profiles/team-exp.yaml"), …)`) add/replace asserts:
 
-Real-steward тест использует только `graph.topo_order()` (доступа к узлам
-у него нет — minor ревью плана: API узлов в тестах дерева НЕ используется,
-не выдумывать):
+Real-steward test uses only `graph.topo_order()` (no access to node attributes
+— minor plan review: node API in tree tests is NOT used, don't invent it):
 
 ```python
     assert graph.topo_order() == [
@@ -122,8 +115,8 @@ Real-steward тест использует только `graph.topo_order()` (д
     ]
 ```
 
-Атрибуты узла проверяются там же, где сейчас (`yaml.safe_load`-тест
-`test_team_exp_profile_has_design_node` в том же файле) — расширить его:
+Node attributes are verified where they are now (`yaml.safe_load` test
+`test_team_exp_profile_has_design_node` in the same file) — extend it:
 
 ```python
     assert nodes["decomposition"]["owner_role"] == "tech-lead"
@@ -131,70 +124,70 @@ Real-steward тест использует только `graph.topo_order()` (д
     assert nodes["tasks"]["upstream"] == ["decomposition"]
 ```
 
-Существующий ассерт `nodes["tasks"]["upstream"] == ["design"]` в этом
-тесте ЗАМЕНЯЕТСЯ на `["decomposition"]` (minor ревью плана — иначе
-незаявленный красный).
+The existing assert `nodes["tasks"]["upstream"] == ["design"]` in this
+test is REPLACED with `["decomposition"]` (minor plan review — otherwise
+undeclared red).
 
-- [ ] **Step 2: Прогнать — FAIL** (узла нет в YAML).
+- [ ] **Step 2: Run — FAIL** (node not in YAML).
 
 Run: `uv run --frozen --group governance python -m pytest tests/test_governance_profile.py -q; echo RC=$?`
 
-- [ ] **Step 3: Правка `profiles/team-exp.yaml`**
+- [ ] **Step 3: Edit `profiles/team-exp.yaml`**
 
-После узла design, до tasks:
+After the design node, before tasks:
 
 ```yaml
   - id: decomposition
     template: decomposition.md
     owner_role: tech-lead
-    # steward-форма: upstream: [design, acceptance]; acceptance срезан
-    # (придёт спекой 4). compile: decomposition→maestro/project.yaml НЕ
-    # реализуется (наш лейн Mode-2) — осознанное отступление, §2/§8 спеки.
+    # steward form: upstream: [design, acceptance]; acceptance trimmed
+    # (coming in spec 4). compile: decomposition→maestro/project.yaml NOT
+    # implemented (our Mode-2 lane) — deliberate deviation, spec §2/§8.
     upstream: [design]
 ```
 
-и в узле tasks: `upstream: [decomposition]` (перехват у design; строку-
-комментарий спеки 1 «временно design» убрать).
+and in the tasks node: `upstream: [decomposition]` (intercept from design;
+remove the spec 1 comment line "temporary design").
 
-- [ ] **Step 4: Прогнать — PASS.** Полный набор тоже
-  (`pytest tests/ -q; echo RC=$?`) — сверка PIPELINE_KEYS краснеть НЕ должна
-  (профиль конвейерными списками не читается).
+- [ ] **Step 4: Run — PASS.** Full set too
+  (`pytest tests/ -q; echo RC=$?`) — PIPELINE_KEYS check must NOT go red
+  (profile is not read by pipeline lists).
 
-- [ ] **Step 5: Чекбокс ожидания в TODO.md** (§7a спеки — заводится при
-  старте реализации):
+- [ ] **Step 5: Waiting checkbox in TODO.md** (spec §7a — created at
+  implementation start):
 
 ```markdown
-- [ ] verify-DT в decomposition-мосте включаются после доставки verify-first @id:decomposition-verify-first-unblock @owner:github:andrei-shtanakov @blocked_by:spec-runner#367
+- [ ] verify-DT in decomposition bridge enabled after delivery of verify-first @id:decomposition-verify-first-unblock @owner:github:andrei-shtanakov @blocked_by:spec-runner#367
 ```
 
-(Major круга 3: теги — ТОЛЬКО инлайн на строке `- [ ]` (правило TODO.md
-«парсер разбирает пункт строго построчно и продолжений не видит»);
-идентификатор — тег `@id:`, не строка `slug:`. Тег на продолжении дал бы
-DT-TAG-ON-CONTINUATION + PF-ID-MISSING, а ссылка на spec-runner#367 не
-попала бы в issue-граф — PF-BLOCKER-STALE никогда бы не сработал.)
+(Major of round 3: tags — ONLY inline on the `- [ ]` line (TODO.md rule
+"parser parses the item strictly line-by-line and does not see continuations");
+identifier — `@id:` tag, not a `slug:` string. Tag on a continuation would give
+DT-TAG-ON-CONTINUATION + PF-ID-MISSING, and the spec-runner#367 reference would
+not reach the issue-graph — PF-BLOCKER-STALE would never fire.)
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add profiles/team-exp.yaml TODO.md tests/test_governance_profile.py
-git commit -m "feat(profile): узел decomposition (tech-lead, upstream design), tasks перехвачен"
+git commit -m "feat(profile): decomposition node (tech-lead, upstream design), tasks intercepted"
 ```
 
 ---
 
-### Task 2: DSL авторинга decomposition (ops.py)
+### Task 2: Authoring DSL for decomposition (ops.py)
 
 **Files:**
-- Modify: `governance/ops.py` (словари `_AUTHOR_FILENAMES`, `_AUTHOR_DSL`)
+- Modify: `governance/ops.py` (dicts `_AUTHOR_FILENAMES`, `_AUTHOR_DSL`)
 - Test: `tests/test_governance_ops.py`
 
 **Interfaces:**
-- Consumes: словари `_AUTHOR_FILENAMES`/`_AUTHOR_DSL` (форма записей — как
-  `"design"` там же).
-- Produces: ключ `"decomposition"` в обоих; Task 5 ссылается на kind
-  `"decomposition"` в `_AUTHOR_STEPS`.
+- Consumes: dicts `_AUTHOR_FILENAMES`/`_AUTHOR_DSL` (entry format — same as
+  `"design"` there).
+- Produces: key `"decomposition"` in both; Task 5 references kind
+  `"decomposition"` in `_AUTHOR_STEPS`.
 
-- [ ] **Step 1: Красный тест**
+- [ ] **Step 1: Red test**
 
 ```python
 def test_author_dsl_covers_decomposition() -> None:
@@ -210,12 +203,12 @@ def test_author_dsl_covers_decomposition() -> None:
         assert token in dsl
 ```
 
-- [ ] **Step 2: Прогнать — FAIL** (KeyError).
+- [ ] **Step 2: Run — FAIL** (KeyError).
 
-- [ ] **Step 3: Записи в словари**
+- [ ] **Step 3: Entries in dicts**
 
 `_AUTHOR_FILENAMES`: `"decomposition": "30-decomposition.md",`.
-`_AUTHOR_DSL` (по образу записи design; текст промпта — дословно):
+`_AUTHOR_DSL` (following the design entry pattern; prompt text — verbatim):
 
 ```python
     "decomposition": (
@@ -223,8 +216,8 @@ def test_author_dsl_covers_decomposition() -> None:
         "status: draft, owner_role: tech-lead, traces_to: [design], "
         "upstream_hashes: {design: \"<hash20>\"} where <hash20> is the "
         "output of `git hash-object <bundle_dir>/20-design.md`. "
-        "The document MUST contain these sections: Задачи, Инварианты "
-        "графа, Порядок и параллельность, Вне объёма. Задачи: every task "
+        "The document MUST contain these sections: Tasks, Graph Invariants, "
+        "Order and Parallelism, Out of Scope. Tasks: every task "
         "is a heading exactly `#### DT-NN: <title> · type: "
         "implement|verify · owner: <role>` followed by metadata lines "
         "`scenarios: [BEH-…]` (>=1, BEH ids from 15-behaviour-spec.md), "
@@ -241,64 +234,64 @@ def test_author_dsl_covers_decomposition() -> None:
         "that depends on members of TWO OR MORE other parallel_groups "
         "(it merges them) MUST depend on ALL sink tasks of EACH such "
         "group; a point edge into a single foreign group is legitimate "
-        "and requires no extra edges. Порядок и параллельность: which groups may "
-        "run concurrently (operator documentation). Вне объёма: what is "
+        "and requires no extra edges. Order and Parallelism: which groups may "
+        "run concurrently (operator documentation). Out of Scope: what is "
         "deliberately not decomposed. Forbidden: do not invent BEH ids; "
         "do not reopen design decisions; do not write implementation "
         "code."
     ),
 ```
 
-- [ ] **Step 4: Прогнать — PASS.**
+- [ ] **Step 4: Run — PASS.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/ops.py tests/test_governance_ops.py
-git commit -m "feat(ops): DSL авторинга decomposition — грамматика DT"
+git commit -m "feat(ops): decomposition authoring DSL — DT grammar"
 ```
 
 ---
 
-### Task 3: decomposition_guard — парсер DT-грамматики
+### Task 3: decomposition_guard — DT grammar parser
 
 **Files:**
 - Create: `governance/decomposition_guard.py`
 - Test: `tests/test_governance_decomposition_guard.py` (create)
 
 **Interfaces:**
-- Produces (Task 4, 6, 8 потребляют):
+- Produces (Tasks 4, 6, 8 consume):
   - `@dataclass(frozen=True) DtTask: dt_id: str; title: str; type: str;
     owner: str; scenarios: tuple[str, ...]; depends_on: tuple[str, ...];
     delivered_by: tuple[str, ...]; parallel_group: str`
   - `parse_dt_tasks(text: str) -> tuple[list[DtTask], list[str]]` —
-    (задачи, findings формы: near-miss заголовок, дубль DT-id, отсутствие
-    обязательной строки метаданных, scenarios пуст, невалидный type).
+    (tasks, findings of the form: near-miss heading, duplicate DT-id, missing
+    required metadata line, scenarios empty, invalid type).
 
-- [ ] **Step 1: Красные тесты** (новый файл; канон —
-  `tests/test_governance_design_guard.py`: только строки):
+- [ ] **Step 1: Red tests** (new file; canon —
+  `tests/test_governance_design_guard.py`: strings only):
 
 ```python
-"""Unit-тесты governance.decomposition_guard: парсер DT и инварианты
-графа. Никакого git/ФС — только строки."""
+"""Unit tests for governance.decomposition_guard: DT parser and graph
+invariants. No git/FS — strings only."""
 
 from __future__ import annotations
 
 from governance.decomposition_guard import DtTask, parse_dt_tasks
 
 DT_OK = (
-    "#### DT-01: Парсер · type: implement · owner: dev\n"
+    "#### DT-01: Parser · type: implement · owner: dev\n"
     "scenarios: [BEH-01, BEH-02]\n"
     "depends_on: []\n"
     "parallel_group: core\n"
-    "Проза предмета.\n"
+    "Subject prose.\n"
     "\n"
-    "#### DT-02: Проверка парсера · type: verify · owner: qa\n"
+    "#### DT-02: Parser check · type: verify · owner: qa\n"
     "scenarios: [BEH-03]\n"
     "depends_on: [DT-01]\n"
     "delivered_by: [DT-01]\n"
     "parallel_group: core\n"
-    "Проза.\n"
+    "Prose.\n"
 )
 
 
@@ -307,7 +300,7 @@ def test_parse_two_tasks() -> None:
     assert findings == []
     assert [t.dt_id for t in tasks] == ["DT-01", "DT-02"]
     assert tasks[0] == DtTask(
-        dt_id="DT-01", title="Парсер", type="implement", owner="dev",
+        dt_id="DT-01", title="Parser", type="implement", owner="dev",
         scenarios=("BEH-01", "BEH-02"), depends_on=(),
         delivered_by=(), parallel_group="core",
     )
@@ -315,24 +308,24 @@ def test_parse_two_tasks() -> None:
 
 
 def test_near_miss_heading_is_a_finding() -> None:
-    """Урок minor'ов PR #145: похожий на DT заголовок мимо строгой
-    грамматики — находка, не молчаливое исключение."""
-    bad = "#### DT-03 Парсер · type: implement · owner: dev\n"  # нет «:»
+    """Lesson from PR #145 minors: a DT-like heading that misses the strict
+    grammar is a finding, not a silent exclusion."""
+    bad = "#### DT-03 Parser · type: implement · owner: dev\n"  # no colon
     tasks, findings = parse_dt_tasks(bad)
     assert tasks == []
-    assert any("DT-03" in f and "грамматик" in f for f in findings)
+    assert any("DT-03" in f and "grammar" in f for f in findings)
 
 
 def test_duplicate_dt_id_is_a_finding() -> None:
-    dup = DT_OK + "\n#### DT-01: Дубль · type: implement · owner: dev\n" \
+    dup = DT_OK + "\n#### DT-01: Duplicate · type: implement · owner: dev\n" \
         "scenarios: [BEH-04]\ndepends_on: []\nparallel_group: solo\n"
     _tasks, findings = parse_dt_tasks(dup)
-    assert any("DT-01" in f and "раза" in f for f in findings)
+    assert any("DT-01" in f and "times" in f for f in findings)
 
 
 def test_missing_scenarios_is_a_finding() -> None:
     bad = (
-        "#### DT-05: Пустой · type: implement · owner: dev\n"
+        "#### DT-05: Empty · type: implement · owner: dev\n"
         "depends_on: []\nparallel_group: solo\n"
     )
     _tasks, findings = parse_dt_tasks(bad)
@@ -340,27 +333,27 @@ def test_missing_scenarios_is_a_finding() -> None:
 
 
 def test_block_ends_at_next_section() -> None:
-    """Урок major'а PR #145: блок DT кончается на следующей секции уровня
-    1–3 — метаданные чужой секции не читаются как свои."""
+    """Lesson from PR #145 major: a DT block ends at the next level 1–3 section
+    — metadata of another section is not read as one's own."""
     text = (
-        "#### DT-01: Одинокий · type: implement · owner: dev\n"
+        "#### DT-01: Lone · type: implement · owner: dev\n"
         "scenarios: [BEH-01]\ndepends_on: []\nparallel_group: solo\n"
-        "\n## Инварианты графа\n\nparallel_group: мусор\n"
+        "\n## Graph Invariants\n\nparallel_group: garbage\n"
     )
     tasks, findings = parse_dt_tasks(text)
     assert findings == []
     assert tasks[0].parallel_group == "solo"
 ```
 
-- [ ] **Step 2: Прогнать — FAIL** (модуля нет).
+- [ ] **Step 2: Run — FAIL** (module missing).
 
-- [ ] **Step 3: Модуль**
+- [ ] **Step 3: Module**
 
 ```python
-"""Гард decomposition-узла: DT-грамматика и инварианты графа (спека
-2026-09-05-decomposition-node §3). Чистые функции над строками — без
-git/ФС/steward; переиспользуются S4-гейтом (runner) и мостом
-(task_bridge). Канон модуля — governance/design_guard.py."""
+"""Decomposition node guard: DT grammar and graph invariants (spec
+2026-09-05-decomposition-node §3). Pure functions over strings — no
+git/FS/steward; reused by S4 gate (runner) and bridge
+(task_bridge). Module canon — governance/design_guard.py."""
 
 from __future__ import annotations
 
@@ -372,7 +365,7 @@ _DT_HEAD_RE = re.compile(
     r"\s*·\s*owner:\s*(\S+)\s*$",
     re.M,
 )
-# near-miss: начинается как DT-заголовок, но строгую грамматику не прошёл
+# near-miss: starts like a DT heading but did not pass strict grammar
 _DT_NEAR_RE = re.compile(r"^####\s+(DT-\d+)\b.*$", re.M)
 _SECTION_RE = re.compile(r"^#{1,3}\s", re.M)
 
@@ -389,7 +382,7 @@ def _list_field(block: str, name: str) -> tuple[str, ...] | None:
 
 @dataclass(frozen=True)
 class DtTask:
-    """Одна задача decomposition-узла (заголовок #### DT-NN)."""
+    """One decomposition node task (heading #### DT-NN)."""
 
     dt_id: str
     title: str
@@ -402,23 +395,22 @@ class DtTask:
 
 
 def parse_dt_tasks(text: str) -> tuple[list[DtTask], list[str]]:
-    """DT-грамматика → (задачи, findings формы).
+    """DT grammar → (tasks, form findings).
 
-    Findings формы (не графа — граф в graph_findings): near-miss
-    заголовок, дубль DT-id, отсутствие scenarios/depends_on/
-    parallel_group, пустой scenarios. Блок задачи ограничен следующим
-    DT-заголовком ЛИБО следующей секцией уровня 1–3 (урок major'а
-    PR #145 — хвост документа не читается как метаданные последней
-    задачи).
+    Form findings (not graph — graph in graph_findings): near-miss
+    heading, duplicate DT-id, missing scenarios/depends_on/
+    parallel_group, empty scenarios. Task block is bounded by the next
+    DT-heading OR the next level 1–3 section (lesson from PR #145 major
+    — document tail is not read as metadata of the last task).
     """
     findings: list[str] = []
     strict = {m.start() for m in _DT_HEAD_RE.finditer(text)}
     for near in _DT_NEAR_RE.finditer(text):
         if near.start() not in strict:
             findings.append(
-                f"{near.group(1)}: заголовок не соответствует машинной "
-                "грамматике DT (`#### DT-NN: <название> · type: "
-                "implement|verify · owner: <роль>`)"
+                f"{near.group(1)}: heading does not conform to the DT machine "
+                "grammar (`#### DT-NN: <title> · type: "
+                "implement|verify · owner: <role>`)"
             )
     matches = list(_DT_HEAD_RE.finditer(text))
     seen: dict[str, int] = {}
@@ -436,11 +428,11 @@ def parse_dt_tasks(text: str) -> tuple[list[DtTask], list[str]]:
         delivered_by = _list_field(block, "delivered_by") or ()
         group_m = re.search(r"^parallel_group:\s*(\S+)\s*$", block, re.M)
         if scenarios is None or not scenarios:
-            findings.append(f"{dt_id}: строка scenarios отсутствует или пуста")
+            findings.append(f"{dt_id}: scenarios line is absent or empty")
         if depends_on is None:
-            findings.append(f"{dt_id}: строка depends_on отсутствует")
+            findings.append(f"{dt_id}: depends_on line is absent")
         if group_m is None:
-            findings.append(f"{dt_id}: строка parallel_group отсутствует")
+            findings.append(f"{dt_id}: parallel_group line is absent")
         tasks.append(DtTask(
             dt_id=dt_id, title=m.group(2), type=m.group(3),
             owner=m.group(4), scenarios=scenarios or (),
@@ -450,23 +442,23 @@ def parse_dt_tasks(text: str) -> tuple[list[DtTask], list[str]]:
     for dt_id, count in seen.items():
         if count > 1:
             findings.append(
-                f"{dt_id}: объявлен {count} раза (ожидается ровно один)"
+                f"{dt_id}: declared {count} times (expected exactly one)"
             )
     return tasks, findings
 ```
 
-- [ ] **Step 4: Прогнать — PASS.**
+- [ ] **Step 4: Run — PASS.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/decomposition_guard.py tests/test_governance_decomposition_guard.py
-git commit -m "feat(decomposition_guard): парсер DT-грамматики с findings формы"
+git commit -m "feat(decomposition_guard): DT grammar parser with form findings"
 ```
 
 ---
 
-### Task 4: decomposition_guard — инварианты графа
+### Task 4: decomposition_guard — graph invariants
 
 **Files:**
 - Modify: `governance/decomposition_guard.py`
@@ -475,22 +467,22 @@ git commit -m "feat(decomposition_guard): парсер DT-грамматики �
 **Interfaces:**
 - Consumes: `parse_dt_tasks` (Task 3).
 - Produces: `graph_findings(behaviour_text: str, decomposition_text: str)
-  -> list[str]` — ЕДИНАЯ точка для S4 (Task 6) и моста (Task 8); включает
-  findings формы parse_dt_tasks. Внутренний BEH-парсер
+  -> list[str]` — SINGLE entry point for S4 (Task 6) and bridge (Task 8);
+  includes form findings from parse_dt_tasks. Internal BEH parser
   `_parse_beh_bindings(text) -> dict[str, tuple[str | None, str | None]]`
-  (beh_id → (target_file, kind); target — файл, `::селектор` отброшен).
+  (beh_id → (target_file, kind); target — file, `::selector` dropped).
 
-- [ ] **Step 1: Красные тесты** (фикстура behaviour-текста — мини-DSL как в
-  `tests/test_governance_task_bridge.py`; связка ровно та же грамматика
+- [ ] **Step 1: Red tests** (behaviour-text fixture — mini-DSL as in
+  `tests/test_governance_task_bridge.py`; binding is exactly the same grammar
   `**checked_by** … kind: … target: …`):
 
 ```python
 BEH = (
-    "#### BEH-01: Один\n**checked_by** `kind: integration` "
+    "#### BEH-01: One\n**checked_by** `kind: integration` "
     "`target: tests/test_a.py::test_one`\n\n"
-    "#### BEH-02: Два\n**checked_by** `kind: integration` "
+    "#### BEH-02: Two\n**checked_by** `kind: integration` "
     "`target: tests/test_a.py::test_two`\n\n"
-    "#### BEH-03: Три\n**checked_by** `kind: e2e` "
+    "#### BEH-03: Three\n**checked_by** `kind: e2e` "
     "`target: tests/test_b.py::test_three`\n"
 )
 
@@ -517,8 +509,8 @@ def test_uncovered_and_double_covered_beh() -> None:
         "scenarios: [BEH-03]\ndepends_on: []\nparallel_group: side\n"
     )
     findings = graph_findings(BEH, dt)
-    assert any("BEH-02" in f and "не покрыт" in f for f in findings)
-    assert any("BEH-03" in f and "дважды" in f for f in findings)
+    assert any("BEH-02" in f and "not covered" in f for f in findings)
+    assert any("BEH-03" in f and "twice" in f for f in findings)
 
 
 def test_cycle_is_a_finding() -> None:
@@ -530,12 +522,12 @@ def test_cycle_is_a_finding() -> None:
         "#### DT-02: B · type: implement · owner: dev\n"
         "scenarios: [BEH-03]\ndepends_on: [DT-01]\nparallel_group: core\n"
     )
-    assert any("цикл" in f for f in graph_findings(BEH, dt))
+    assert any("cycle" in f for f in graph_findings(BEH, dt))
 
 
 def test_verify_requires_delivered_by_and_closure() -> None:
     from governance.decomposition_guard import graph_findings
-    # verify без delivered_by
+    # verify without delivered_by
     dt1 = (
         "#### DT-01: A · type: implement · owner: dev\n"
         "scenarios: [BEH-01, BEH-02]\ndepends_on: []\n"
@@ -546,13 +538,13 @@ def test_verify_requires_delivered_by_and_closure() -> None:
     assert any(
         "DT-02" in f and "delivered_by" in f for f in graph_findings(BEH, dt1)
     )
-    # delivered_by вне транзитивного замыкания depends_on
+    # delivered_by outside transitive closure of depends_on
     dt2 = dt1.replace(
         "depends_on: [DT-01]\nparallel_group: core\n",
         "depends_on: []\ndelivered_by: [DT-01]\nparallel_group: core\n",
     )
     assert any(
-        "DT-02" in f and "замыкан" in f for f in graph_findings(BEH, dt2)
+        "DT-02" in f and "closure" in f for f in graph_findings(BEH, dt2)
     )
 
 
@@ -564,13 +556,13 @@ def test_delivered_by_forbidden_for_implement() -> None:
         "delivered_by: [DT-01]\nparallel_group: core\n"
     )
     assert any(
-        "DT-01" in f and "запрещ" in f for f in graph_findings(BEH, dt)
+        "DT-01" in f and "forbidden" in f for f in graph_findings(BEH, dt)
     )
 
 
 def test_single_owner_of_test_file() -> None:
     from governance.decomposition_guard import graph_findings
-    # BEH-01 и BEH-02 живут в одном tests/test_a.py, но в разных DT
+    # BEH-01 and BEH-02 live in the same tests/test_a.py but in different DT
     dt = (
         "#### DT-01: A · type: implement · owner: dev\n"
         "scenarios: [BEH-01, BEH-03]\ndepends_on: []\n"
@@ -597,14 +589,14 @@ def test_unknown_references_are_findings() -> None:
 
 
 def test_solo_tasks_are_independent_singleton_groups() -> None:
-    """Major ревью плана (2 круга): два solo-DT — не одна общая группа;
-    ребро в один из них не требует зависимости от другого. Фикстура
-    разносит DT по РАЗНЫМ файлам checked_by (BEH-01+BEH-02 живут в одном
-    tests/test_a.py и потому обязаны быть в ОДНОЙ DT — иначе тест
-    закраснел бы на собственном single-owner-инварианте, круг 2)."""
+    """Major review finding (2 rounds): two solo-DT — not one shared group;
+    an edge into one of them does not require a dependency on the other. The fixture
+    distributes DT across DIFFERENT checked_by files (BEH-01+BEH-02 live in
+    tests/test_a.py and therefore must be in ONE DT — otherwise the test
+    would have gone red on its own single-owner invariant, round 2)."""
     from governance.decomposition_guard import graph_findings
     beh4 = BEH + (
-        "\n#### BEH-04: Четыре\n**checked_by** `kind: e2e` "
+        "\n#### BEH-04: Four\n**checked_by** `kind: e2e` "
         "`target: tests/test_c.py::test_four`\n"
     )
     dt = (
@@ -620,11 +612,11 @@ def test_solo_tasks_are_independent_singleton_groups() -> None:
 
 
 def test_delivered_by_edge_exempt_from_sinks_rule() -> None:
-    """Minor круга 2: verify c depends_on=[DT-01] и delivered_by=[DT-01]
-    в чужую группу с двумя стоками — НЕ находка про стоки."""
+    """Round 2 minor: verify with depends_on=[DT-01] and delivered_by=[DT-01]
+    into an external group with two sinks — NOT a sinks finding."""
     from governance.decomposition_guard import graph_findings
     beh4 = BEH + (
-        "\n#### BEH-04: Четыре\n**checked_by** `kind: e2e` "
+        "\n#### BEH-04: Four\n**checked_by** `kind: e2e` "
         "`target: tests/test_c.py::test_four`\n"
     )
     dt = (
@@ -637,20 +629,20 @@ def test_delivered_by_edge_exempt_from_sinks_rule() -> None:
         "scenarios: [BEH-04]\ndepends_on: [DT-01]\n"
         "delivered_by: [DT-01]\nparallel_group: qa\n"
     )
-    assert not any("стоков" in f for f in graph_findings(beh4, dt))
+    assert not any("sinks" in f for f in graph_findings(beh4, dt))
 
 
 def test_point_edge_into_single_foreign_group_is_legitimate() -> None:
-    """Major круга 4: ребро в ОДНУ чужую группу с двумя стоками — не
-    находка; требовать все стоки значило бы навязать искусственную
-    сериализацию (мотивирующий дефект §1)."""
+    """Round 4 major: edge into ONE foreign group with two sinks — not
+    a finding; requiring all sinks would impose artificial
+    serialization (motivating defect §1)."""
     from governance.decomposition_guard import graph_findings
     beh4 = BEH + (
-        "\n#### BEH-04: Четыре\n**checked_by** `kind: e2e` "
+        "\n#### BEH-04: Four\n**checked_by** `kind: e2e` "
         "`target: tests/test_c.py::test_four`\n"
     )
     dt = (
-        "#### DT-01: Парсер · type: implement · owner: dev\n"
+        "#### DT-01: Parser · type: implement · owner: dev\n"
         "scenarios: [BEH-01, BEH-02]\ndepends_on: []\n"
         "parallel_group: core\n\n"
         "#### DT-02: CLI · type: implement · owner: dev\n"
@@ -658,15 +650,15 @@ def test_point_edge_into_single_foreign_group_is_legitimate() -> None:
         "#### DT-03: API · type: implement · owner: dev\n"
         "scenarios: [BEH-04]\ndepends_on: [DT-01]\nparallel_group: api\n"
     )
-    assert not any("стоков" in f for f in graph_findings(beh4, dt))
+    assert not any("sinks" in f for f in graph_findings(beh4, dt))
 
 
 def test_cross_group_dependency_must_cover_all_sinks() -> None:
-    """Машинное правило «сводные за хвостами групп» (карта файлов плана):
-    ребро в чужую группу обязывает зависеть от ВСЕХ её стоков."""
+    """Machine rule "summaries behind group tails" (plan file map):
+    an edge into a foreign group requires depending on ALL its sinks."""
     from governance.decomposition_guard import graph_findings
     beh4 = BEH + (
-        "\n#### BEH-04: Четыре\n**checked_by** `kind: e2e` "
+        "\n#### BEH-04: Four\n**checked_by** `kind: e2e` "
         "`target: tests/test_c.py::test_four`\n"
     )
     dt = (
@@ -676,9 +668,9 @@ def test_cross_group_dependency_must_cover_all_sinks() -> None:
         "scenarios: [BEH-02]\ndepends_on: []\nparallel_group: core\n\n"
         "#### DT-03: B · type: implement · owner: dev\n"
         "scenarios: [BEH-03]\ndepends_on: []\nparallel_group: side\n\n"
-        # сводная: зависит от DT-01 (группа core), но не от DT-02 —
-        # второго стока core
-        "#### DT-04: Свод · type: implement · owner: dev\n"
+        # summary: depends on DT-01 (group core), but not on DT-02 —
+        # the second sink of core
+        "#### DT-04: Summary · type: implement · owner: dev\n"
         "scenarios: [BEH-04]\ndepends_on: [DT-01, DT-03]\n"
         "parallel_group: solo\n"
     )
@@ -687,15 +679,15 @@ def test_cross_group_dependency_must_cover_all_sinks() -> None:
     )
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация** (добавить в `decomposition_guard.py`):
+- [ ] **Step 3: Implementation** (add to `decomposition_guard.py`):
 
 ```python
-# Та же строгая грамматика, что _BEH_HEADER моста (`: <название>`
-# обязательны) — minor круга 4: расхождение (гард видит `#### BEH-02` без
-# двоеточия, мост — нет) давало бы зелёный гейт и пустую задачу в
-# tasks-спеке.
+# The same strict grammar as the bridge's _BEH_HEADER (`: <title>`
+# required) — round 4 minor: a discrepancy (guard sees `#### BEH-02` without
+# colon, bridge does not) would give a green gate and an empty task in
+# the tasks-spec.
 _BEH_HEAD_RE = re.compile(r"^####\s+(BEH-\d+):\s*\S", re.M)
 _BEH_NEAR_RE = re.compile(r"^####\s+(BEH-\d+)\b", re.M)
 _BEH_CHECKED_RE = re.compile(
@@ -704,17 +696,17 @@ _BEH_CHECKED_RE = re.compile(
 
 
 def _parse_beh_bindings(text: str) -> dict[str, tuple[str | None, str | None]]:
-    """beh_id → (файл checked_by-цели, kind); `::селектор` отброшен.
+    """beh_id → (checked_by target file, kind); `::selector` dropped.
 
-    Дубликат грамматики task_bridge._CHECKED (фактическое имя константы
-    моста) намеренный и запинован тестом согласованности
-    (test_beh_binding_grammar_matches_task_bridge): гард обязан остаться
-    чистым модулем без импорта task_bridge (канон design_guard), а
-    расхождение грамматик ловится тестом, не ревьюером. Берётся
-    ПОСЛЕДНЕЕ вхождение checked_by в блоке — как у построчного разбора
-    моста, где новая строка перетирает предыдущую (minor круга 2:
-    расхождение «первое против последнего» пропускало бы single-owner
-    по неактуальной цели).
+    A duplicate of task_bridge._CHECKED grammar (actual bridge constant name)
+    is intentional and pinned by a consistency test
+    (test_beh_binding_grammar_matches_task_bridge): the guard must remain
+    a clean module without importing task_bridge (design_guard canon), and
+    grammar discrepancies are caught by the test, not the reviewer. Takes
+    the LAST occurrence of checked_by in the block — same as the line-by-line
+    bridge parse, where a new line overwrites the previous one (round 2 minor:
+    "first vs last" discrepancy would skip single-owner
+    for a stale target).
     """
     heads = list(_BEH_HEAD_RE.finditer(text))
     result: dict[str, tuple[str | None, str | None]] = {}
@@ -723,7 +715,7 @@ def _parse_beh_bindings(text: str) -> dict[str, tuple[str | None, str | None]]:
         block = text[m.start() : end]
         checked = None
         for checked in _BEH_CHECKED_RE.finditer(block):
-            pass  # последнее вхождение — как у моста
+            pass  # last occurrence — same as bridge
         if checked is None:
             result[m.group(1)] = (None, None)
         else:
@@ -747,38 +739,38 @@ def _transitive_deps(
 
 
 def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
-    """Инварианты графа DT (§3 спеки) + findings формы парсера.
+    """DT graph invariants (spec §3) + parser form findings.
 
-    Порядок проверок фиксирован, findings накапливаются (гейт показывает
-    всё сразу, не по одной). Пустой список — граф валиден.
+    Check order is fixed, findings accumulate (gate shows all at once,
+    not one by one). Empty list — graph is valid.
     """
     tasks, findings = parse_dt_tasks(decomposition_text)
     bindings = _parse_beh_bindings(behaviour_text)
     ids = {t.dt_id for t in tasks}
     edges = {t.dt_id: t.depends_on for t in tasks}
 
-    # near-miss BEH-заголовки behaviour-spec — тот же стандарт, что для
-    # DT (Global Constraints): битый заголовок — находка, не молчание
+    # near-miss BEH headings in behaviour-spec — same standard as for
+    # DT (Global Constraints): broken heading is a finding, not silence
     strict_beh = {m.start() for m in _BEH_HEAD_RE.finditer(behaviour_text)}
     for near in _BEH_NEAR_RE.finditer(behaviour_text):
         if near.start() not in strict_beh:
             findings.append(
-                f"{near.group(1)}: заголовок behaviour-spec не соответствует "
-                "машинной грамматике BEH (`#### BEH-NN: <название>`)"
+                f"{near.group(1)}: behaviour-spec heading does not conform to "
+                "the BEH machine grammar (`#### BEH-NN: <title>`)"
             )
 
-    # ссылки на несуществующее
+    # references to non-existing
     for t in tasks:
         for ref in (*t.depends_on, *t.delivered_by):
             if ref not in ids:
-                findings.append(f"{t.dt_id}: ссылка на несуществующий {ref}")
+                findings.append(f"{t.dt_id}: reference to non-existing {ref}")
         for beh in t.scenarios:
             if beh not in bindings:
                 findings.append(
-                    f"{t.dt_id}: сценарий {beh} отсутствует в behaviour-spec"
+                    f"{t.dt_id}: scenario {beh} absent from behaviour-spec"
                 )
 
-    # сюръекция BEH без дублей
+    # BEH surjection without duplicates
     coverage: dict[str, list[str]] = {}
     for t in tasks:
         for beh in t.scenarios:
@@ -786,13 +778,13 @@ def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
     for beh in bindings:
         owners = coverage.get(beh, [])
         if not owners:
-            findings.append(f"{beh}: не покрыт ни одной DT-задачей")
+            findings.append(f"{beh}: not covered by any DT task")
         elif len(owners) > 1:
             findings.append(
-                f"{beh}: покрыт дважды и более ({', '.join(owners)})"
+                f"{beh}: covered twice or more ({', '.join(owners)})"
             )
 
-    # single-owner тест-файла
+    # single-owner test file
     file_owner: dict[str, str] = {}
     for t in tasks:
         for beh in t.scenarios:
@@ -802,17 +794,17 @@ def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
             prior = file_owner.get(target)
             if prior is not None and prior != t.dt_id:
                 findings.append(
-                    f"{target}: нарушен single-owner — checked_by-цель у "
-                    f"{prior} и {t.dt_id}"
+                    f"{target}: single-owner violated — checked_by target owned by "
+                    f"{prior} and {t.dt_id}"
                 )
             file_owner.setdefault(target, t.dt_id)
 
-    # verify/implement-контракт delivered_by + транзитивное замыкание
+    # verify/implement contract delivered_by + transitive closure
     for t in tasks:
         if t.type == "verify":
             if not t.delivered_by:
                 findings.append(
-                    f"{t.dt_id}: type: verify без delivered_by"
+                    f"{t.dt_id}: type: verify without delivered_by"
                 )
             else:
                 closure = _transitive_deps(t.dt_id, edges)
@@ -820,15 +812,15 @@ def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
                 if outside:
                     findings.append(
                         f"{t.dt_id}: delivered_by "
-                        f"({', '.join(outside)}) вне транзитивного "
-                        "замыкания depends_on"
+                        f"({', '.join(outside)}) outside transitive "
+                        "closure of depends_on"
                     )
         elif t.delivered_by:
             findings.append(
-                f"{t.dt_id}: delivered_by запрещён при type: implement"
+                f"{t.dt_id}: delivered_by forbidden for type: implement"
             )
 
-    # ацикличность (DFS с цветами)
+    # acyclicity (DFS with colors)
     WHITE, GRAY, BLACK = 0, 1, 2
     color = dict.fromkeys(ids, WHITE)
 
@@ -845,14 +837,14 @@ def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
         return False
 
     if any(color[n] == WHITE and _visit(n) for n in sorted(ids)):
-        findings.append("depends_on: в графе есть цикл")
+        findings.append("depends_on: graph has a cycle")
 
-    # рёбра в чужую группу — от ВСЕХ стоков этой группы
+    # edges into a foreign group — from ALL its sinks
     groups: dict[str, set[str]] = {}
 
     def _group_key(task: DtTask) -> str:
-        # solo — задача сама по себе: собственная одиночная группа,
-        # не общая ветвь всех solo (major ревью плана)
+        # solo — task on its own: its own lone group,
+        # not a shared branch of all solo tasks (major review finding)
         if task.parallel_group == "solo":
             return f"solo:{task.dt_id}"
         return task.parallel_group
@@ -871,8 +863,8 @@ def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
         }
         by_group: dict[str, set[str]] = {}
         own_key = _group_key(t)
-        # рёбра, обоснованные delivered_by, из правила стоков исключены
-        # (verify точечно за проверяемым — §3 спеки, minor круга 2)
+        # edges justified by delivered_by are excluded from the sinks rule
+        # (verify is targeted at what it checks — spec §3, round 2 minor)
         foreign -= set(t.delivered_by)
         for dep in foreign:
             dep_group = next(
@@ -881,9 +873,9 @@ def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
             if dep_group != own_key:
                 by_group.setdefault(dep_group, set()).add(dep)
         if len(by_group) < 2:
-            # точечное ребро в одну чужую группу — не «свод» (major
-            # круга 4): правило стоков действует только на задачу,
-            # сводящую две и более чужих группы
+            # point-edge into one foreign group — not a "summary" (round 4
+            # major): the sinks rule applies only to a task that
+            # summarizes two or more foreign groups
             continue
         for g, deps in by_group.items():
             sinks = {
@@ -893,32 +885,32 @@ def graph_findings(behaviour_text: str, decomposition_text: str) -> list[str]:
             missing = sinks - set(t.depends_on)
             if missing:
                 findings.append(
-                    f"{t.dt_id}: зависит от группы {g}, но не от всех её "
-                    f"стоков (нет: {', '.join(sorted(missing))})"
+                    f"{t.dt_id}: depends on group {g} but not all its "
+                    f"sinks (missing: {', '.join(sorted(missing))})"
                 )
     return findings
 ```
 
-- [ ] **Step 4: Тест согласованности BEH-грамматики с мостом**
+- [ ] **Step 4: BEH grammar consistency test with bridge**
 
 ```python
 def test_beh_binding_grammar_matches_task_bridge() -> None:
-    """Дубликат checked_by-регекса запинован: обе стороны читают одну
-    фикстуру одинаково — включая блок с ДВУМЯ строками checked_by
-    (правка поверх старой: обе стороны обязаны взять последнюю)."""
+    """The checked_by regex duplicate is pinned: both sides read one
+    fixture identically — including a block with TWO checked_by lines
+    (new line overwriting old: both sides must take the last one)."""
     from governance.decomposition_guard import _parse_beh_bindings
     from governance.task_bridge import parse_behaviour
 
     double = BEH + (
-        "\n#### BEH-05: Пять\n**checked_by** `kind: e2e` "
+        "\n#### BEH-05: Five\n**checked_by** `kind: e2e` "
         "`target: tests/test_old.py::test_five`\n"
         "**checked_by** `kind: integration` "
         "`target: tests/test_new.py::test_five`\n"
     )
     scenarios = parse_behaviour(double)
     bindings = _parse_beh_bindings(double)
-    # двусторонняя сверка множеств id (minor круга 4: гард не должен
-    # распознавать заголовки, которых не видит мост, и наоборот)
+    # two-way id-set check (round 4 minor: guard must not recognize
+    # headings that the bridge does not see, and vice versa)
     assert {sc.beh_id for sc in scenarios} == set(bindings)
     for sc in scenarios:
         target, kind = bindings[sc.beh_id]
@@ -930,37 +922,37 @@ def test_beh_binding_grammar_matches_task_bridge() -> None:
         assert kind == (sc.checked_kind if sc.checked_target else None)
 ```
 
-(Публичный парсер моста называется `parse_behaviour` —
-`governance/task_bridge.py:118`; атрибуты `checked_target`/`checked_kind`
-сверить с фактической формой `Scenario` перед написанием ассертов.)
+(The bridge's public parser is `parse_behaviour` —
+`governance/task_bridge.py:118`; verify attributes `checked_target`/`checked_kind`
+against the actual `Scenario` shape before writing asserts.)
 
-- [ ] **Step 5: Прогнать — PASS; полный набор; ruff по своим файлам.**
+- [ ] **Step 5: Run — PASS; full suite; ruff on own files.**
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add governance/decomposition_guard.py tests/test_governance_decomposition_guard.py
-git commit -m "feat(decomposition_guard): инварианты графа DT — сюръекция, single-owner, verify-контракт, ацикличность, стоки групп"
+git commit -m "feat(decomposition_guard): DT graph invariants — surjection, single-owner, verify-contract, acyclicity, group sinks"
 ```
 
 ---
 
-### Task 5: runner — шаг авторинга, консоль, preflight
+### Task 5: runner — authoring step, console, preflight
 
 **Files:**
-- Modify: `governance/runner.py` (`_AUTHOR_STEPS`, preflight в
+- Modify: `governance/runner.py` (`_AUTHOR_STEPS`, preflight in
   `_step_authoring`)
 - Modify: `governance/console_model.py` (`PIPELINE_KEYS`)
 - Test: `tests/test_governance_runner.py`,
   `tests/test_governance_console_model.py`
 
 **Interfaces:**
-- Consumes: kind `"decomposition"` в `ops._AUTHOR_DSL` (Task 2);
-  `target_profile_declares` (policy_sources, уже есть).
-- Produces: шаг `("author-decomposition", "decomposition",
-  "30-decomposition.md")` в `_AUTHOR_STEPS` — Task 6 гейтит его артефакт.
+- Consumes: kind `"decomposition"` in `ops._AUTHOR_DSL` (Task 2);
+  `target_profile_declares` (policy_sources, already exists).
+- Produces: step `("author-decomposition", "decomposition",
+  "30-decomposition.md")` in `_AUTHOR_STEPS` — Task 6 gates its artifact.
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_author_steps_include_decomposition_after_design() -> None:
@@ -971,24 +963,23 @@ def test_author_steps_include_decomposition_after_design() -> None:
     )
 ```
 
-В test_governance_console_model.py существующий двусторонний тест порядка
-(`test_pipeline_keys_cover_every_author_step_in_order`) закраснеет сам при
-правке `_AUTHOR_STEPS` без правки `PIPELINE_KEYS` — прогнать и увидеть FAIL
-обоих.
+In test_governance_console_model.py the existing bidirectional order test
+(`test_pipeline_keys_cover_every_author_step_in_order`) will go red on its own when
+`_AUTHOR_STEPS` is edited without editing `PIPELINE_KEYS` — run and see FAIL of both.
 
-Preflight (переиспользование механики Task 8 спеки 1): в существующем
-`test_start_stops_preflight_when_target_profile_lacks_design` рядом —
+Preflight (reusing the Task 8 spec 1 mechanics): next to the existing
+`test_start_stops_preflight_when_target_profile_lacks_design` —
 
 ```python
 def test_start_stops_preflight_when_target_profile_lacks_decomposition(
     tmp_path: Path, runs_root, monkeypatch,
 ) -> None:
-    """target с 4-узловым профилем (design есть, decomposition нет) ⇒
-    stopped_preflight ДО единого вызова авторинга."""
+    """target with 4-node profile (design present, decomposition absent) ⇒
+    stopped_preflight BEFORE any authoring call."""
     ops = FakeOps(facts=GREEN_PR_FACTS)
     kwargs = _start_kwargs(tmp_path, "r-preflight-no-decomp", ops)
-    _write_four_node_profile(Path(kwargs["target_dir"]))  # хелпер: профиль
-    # спеки 1 (charter..design) БЕЗ узла decomposition
+    _write_four_node_profile(Path(kwargs["target_dir"]))  # helper: spec 1 profile
+    # (charter..design) WITHOUT decomposition node
 
     state = runner.start(**kwargs)
 
@@ -996,19 +987,19 @@ def test_start_stops_preflight_when_target_profile_lacks_decomposition(
     assert ops.authored == []
 ```
 
-(Хелпер `_write_four_node_profile` — копия `_write_stale_profile` с design;
-`_start_kwargs` уже материализует актуальный 5-узловой профиль — после
-правки Task 1 регрессионный `test_start_preflight_silent_on_four_node_profile`
-переименовать/обновить на 5-узловой актуальный.)
+(Helper `_write_four_node_profile` — copy of `_write_stale_profile` with design;
+`_start_kwargs` already materializes the actual 5-node profile — after
+Task 1 edit rename/update the regression `test_start_preflight_silent_on_four_node_profile`
+to the current 5-node one.)
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Правки**
+- [ ] **Step 3: Edits**
 
-`runner.py`: `_AUTHOR_STEPS` += четвёртая строка
+`runner.py`: `_AUTHOR_STEPS` += fourth row
 `("author-decomposition", "decomposition", "30-decomposition.md")`.
-Preflight в `_step_authoring` — генерализация одной проверки на кортеж
-(design остаётся, урок «проверка охраняет предстоящий авторинг» сохраняется):
+Preflight in `_step_authoring` — generalization of a single check to a tuple
+(design stays, lesson "check guards upcoming authoring" preserved):
 
 ```python
     authoring_pending = any(
@@ -1021,7 +1012,7 @@ Preflight в `_step_authoring` — генерализация одной про�
             ):
                 print(
                     f"_step_authoring: {state.target_dir}/{state.profile} "
-                    f"не декларирует узел {node!r} — "
+                    f"does not declare node {node!r} — "
                     f"{PREFLIGHT_PROCEDURE_HINT}"
                 )
                 state.status = "stopped_preflight"
@@ -1029,81 +1020,81 @@ Preflight в `_step_authoring` — генерализация одной про�
                 return False
 ```
 
-`console_model.py`: в `PIPELINE_KEYS` вставить `"author-decomposition"`
-между `"author-design"` и `"commit"`.
+`console_model.py`: insert `"author-decomposition"` in `PIPELINE_KEYS`
+between `"author-design"` and `"commit"`.
 
-Тестовая инфраструктура runner-набора (minor ревью плана — иначе полный
-набор падает KeyError, а не ассертами): `FakeOps.author` в
-`tests/test_governance_runner.py` держит словарь-литерал kind → имя файла
-(четыре ключа) — добавить `"decomposition": "30-decomposition.md"` и
-генерацию файла с валидным frontmatter (пин design — blob-хеш
-`20-design.md` фикстуры, как соседние kind'ы делают со своими
-upstream'ами). Зелёные бандл-фикстуры start()-тестов дополнить валидным
-`30-decomposition.md` (DT, покрывающие BEH фикстуры) — ЗДЕСЬ, не в Task 6.
+Runner test infrastructure (minor plan review — otherwise the full suite
+falls with KeyError, not asserts): `FakeOps.author` in
+`tests/test_governance_runner.py` holds a dict literal kind → filename
+(four keys) — add `"decomposition": "30-decomposition.md"` and
+file generation with valid frontmatter (design pin — blob hash of
+`20-design.md` fixture, as neighboring kinds do with their own upstreams).
+Supplement the green bundle fixtures for start() tests with a valid
+`30-decomposition.md` (DT covering the BEH fixture) — HERE, not in Task 6.
 
-- [ ] **Step 4: Прогнать — PASS (оба файла тестов + полный набор).**
+- [ ] **Step 4: Run — PASS (both test files + full suite).**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/runner.py governance/console_model.py \
   tests/test_governance_runner.py tests/test_governance_console_model.py
-git commit -m "feat(runner): шаг author-decomposition + preflight обоих узлов + консоль"
+git commit -m "feat(runner): author-decomposition step + preflight for both nodes + console"
 ```
 
 ---
 
-### Task 6: runner — S4-гарды decomposition
+### Task 6: runner — S4 decomposition guards
 
 **Files:**
 - Modify: `governance/runner.py` (`_GATE_EDGES`, `_step_gate`)
 - Test: `tests/test_governance_runner.py`
 
 **Interfaces:**
-- Consumes: `decomposition_guard.graph_findings` (Task 4); существующие
-  механики `_GATE_EDGES`-цикла, DSL-EMPTY-кортежа, GC-COMPLETENESS.
-- Produces: находки `GC-COMPLETENESS(decomposition)`,
-  `GC-UNPINNED/GC-STALE(prospective)` для ребра decomposition→design,
-  `GC-DSL-EMPTY(prospective)` для 30-decomposition.md,
-  `GC-DT-GRAPH: <finding>` — все стопят S4 (`stopped_gate`).
+- Consumes: `decomposition_guard.graph_findings` (Task 4); existing
+  `_GATE_EDGES`-loop, DSL-EMPTY-tuple, GC-COMPLETENESS mechanics.
+- Produces: findings `GC-COMPLETENESS(decomposition)`,
+  `GC-UNPINNED/GC-STALE(prospective)` for decomposition→design edge,
+  `GC-DSL-EMPTY(prospective)` for 30-decomposition.md,
+  `GC-DT-GRAPH: <finding>` — all stop S4 (`stopped_gate`).
 
-- [ ] **Step 1: Красные тесты** (по канону тестов design-гардов рядом —
-  `_design_pin_ops`-хелперы; писать зеркальные `_decomposition_*`):
+- [ ] **Step 1: Red tests** (following the canon of design guard tests nearby —
+  `_design_pin_ops` helpers; write mirrored `_decomposition_*`):
 
 ```python
 def test_gate_stops_when_decomposition_missing_from_bundle(...):
-    # профиль 5-узловой, бандл без 30-decomposition.md ⇒ stopped_gate,
-    # findings содержит "GC-COMPLETENESS(decomposition)"
+    # 5-node profile, bundle without 30-decomposition.md ⇒ stopped_gate,
+    # findings contains "GC-COMPLETENESS(decomposition)"
 
 def test_gate_decomposition_unpinned_edge_stops(...):
-    # 30-decomposition.md с traces_to: [design], без пина ⇒ GC-UNPINNED
+    # 30-decomposition.md with traces_to: [design], without pin ⇒ GC-UNPINNED
 
 def test_gate_decomposition_stale_pin_stops(...):
-    # пин design протух ⇒ GC-STALE
+    # design pin is stale ⇒ GC-STALE
 
 def test_gate_decomposition_undeclared_design_edge_stops(...):
-    # traces_to без design ⇒ GC-UNPINNED «ребро design не объявлено»
+    # traces_to without design ⇒ GC-UNPINNED "design edge not declared"
 
 def test_gate_decomposition_dsl_empty_stops(...):
-    # файл без единого `#### DT-` ⇒ GC-DSL-EMPTY c формой `#### DT-NN: …`
+    # file without a single `#### DT-` ⇒ GC-DSL-EMPTY with form `#### DT-NN: …`
 
 def test_gate_dt_graph_finding_stops(...):
-    # валидный DSL, но BEH-02 не покрыт ⇒ stopped_gate,
-    # findings содержит "GC-DT-GRAPH" и "BEH-02"
+    # valid DSL, but BEH-02 not covered ⇒ stopped_gate,
+    # findings contains "GC-DT-GRAPH" and "BEH-02"
 ```
 
-(Полные тела — копия соседних design-тестов с заменой файла/узла; фикстуры
-бандла дополняются валидным 30-decomposition.md в зелёных путях СРАЗУ — все
-существующие 4-узловые green-path фикстуры runner-тестов дополнить файлом
-и пином, иначе они лягут на новых гардах: это ЧАСТЬ этого шага.)
+(Full bodies — copy of neighboring design tests with file/node substitution;
+bundle fixtures supplemented with valid 30-decomposition.md on green paths IMMEDIATELY —
+all existing 4-node green-path runner-test fixtures must be supplemented with the file
+and pin, otherwise they will fall on the new guards: this IS PART of this step.)
 
-- [ ] **Step 2: Прогнать — FAIL новых, зафиксировать падения старых
-  зелёных путей (ожидаемо до правки фикстур).**
+- [ ] **Step 2: Run — FAIL on new tests, record failures of old green paths
+  (expected until fixture edits).**
 
-- [ ] **Step 3: Правки**
+- [ ] **Step 3: Edits**
 
 `_GATE_EDGES` += `("30-decomposition.md", "design", "20-design.md", True)`.
-GC-COMPLETENESS — генерализовать блок design на цикл:
+GC-COMPLETENESS — generalize the design block to a loop:
 
 ```python
     node_paths: dict[str, Path] = {}
@@ -1116,27 +1107,27 @@ GC-COMPLETENESS — генерализовать блок design на цикл:
             state.target_dir, state.profile, node
         )
         if node_required and not node_paths[node].exists():
-            ...  # существующий текст находки с подстановкой node/node_file
+            ...  # existing finding text with node/node_file substitution
 ```
 
-Ниже по `_step_gate` гард GC-DESIGN-COVERAGE использует `design_path` —
-перевести его на `node_paths["design"]` (minor ревью плана: снос имени
-без перевода потребителя дал бы NameError на каждом прогоне); гард
-GC-DT-GRAPH (ниже) берёт `node_paths["decomposition"]` оттуда же.
+Further in `_step_gate` the GC-DESIGN-COVERAGE guard uses `design_path` —
+switch it to `node_paths["design"]` (minor plan review: removing the name
+without updating the consumer would give NameError on every run); the
+GC-DT-GRAPH guard (below) takes `node_paths["decomposition"]` from there too.
 
-DSL-EMPTY-кортеж += запись:
+DSL-EMPTY tuple += entry:
 
 ```python
         (
             "30-decomposition.md",
             r"^####\s+DT-\d+:",
-            "DT-задач",
-            "#### DT-NN: <название> · type: implement|verify · owner: <роль>",
+            "DT tasks",
+            "#### DT-NN: <name> · type: implement|verify · owner: <role>",
         ),
 ```
 
-Гард графа — после блока GC-DESIGN-COVERAGE, тем же паттерном
-(existence-гарды обоих файлов явные):
+Graph guard — after the GC-DESIGN-COVERAGE block, same pattern
+(existence guards for both files are explicit):
 
 ```python
     beh_path = Path(state.target_dir) / state.bundle_dir / "15-behaviour-spec.md"
@@ -1160,32 +1151,32 @@ DSL-EMPTY-кортеж += запись:
             return False
 ```
 
-Импорт: `from governance import decomposition_guard` рядом с design_guard.
+Import: `from governance import decomposition_guard` next to design_guard.
 
-- [ ] **Step 4: Обновить зелёные фикстуры** (валидный 30-decomposition.md с
-  верным пином design и DT, покрывающими BEH фикстуры). Отдельно (minor
-  круга 2): хелпер `tests/test_governance_runner.py::_repin_design`
-  переписывает 20-design.md по текущим requirements/behaviour — его blob
-  меняется, и пин design внутри 30-decomposition.md протухает (GC-STALE),
-  а DT старой фикстуры ссылаются на исчезнувшие BEH (GC-DT-GRAPH).
-  Расширить хелпер до перепиновки ВСЕЙ цепочки (переименовать в
-  `_repin_bundle`: перепиновать design И перегенерировать/перепиновать
-  30-decomposition.md с DT-покрытием ПОСТправочного behaviour-spec) и
-  перевести оба resume-теста, зовущих его после подмены behaviour-spec,
-  на новый хелпер. Существующий
-  тест согласованности `test_gate_edges_derived_from_bundle_dag` закраснеет
-  до Task 7 (ребро в `_GATE_EDGES` есть, в `_BUNDLE_DAG` ещё нет): пометить
-  xfail строкой `@pytest.mark.xfail(reason="ребро DAG приходит Task 7",
-  strict=True)` И СНЯТЬ её в Task 7 (strict=True сам напомнит — тест
-  упадёт как XPASS).
+- [ ] **Step 4: Update green fixtures** (valid 30-decomposition.md with
+  correct design pin and DT covering the BEH fixtures). Separately (minor
+  of round 2): helper `tests/test_governance_runner.py::_repin_design`
+  rewrites 20-design.md from current requirements/behaviour — its blob
+  changes, and the design pin inside 30-decomposition.md becomes stale (GC-STALE),
+  and the DT of the old fixture reference missing BEH (GC-DT-GRAPH).
+  Extend the helper to repin the ENTIRE chain (rename to
+  `_repin_bundle`: repin design AND regenerate/repin
+  30-decomposition.md with DT coverage of the POST-edit behaviour-spec) and
+  switch both resume tests that call it after behaviour-spec substitution
+  to the new helper. The existing consistency test
+  `test_gate_edges_derived_from_bundle_dag` will go red until Task 7
+  (edge in `_GATE_EDGES` exists, in `_BUNDLE_DAG` not yet): mark it
+  xfail with `@pytest.mark.xfail(reason="DAG edge comes in Task 7",
+  strict=True)` AND REMOVE it in Task 7 (strict=True will remind — test
+  will fail as XPASS).
 
-- [ ] **Step 5: Прогнать — PASS (кроме strict-xfail).**
+- [ ] **Step 5: Run — PASS (except strict-xfail).**
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add governance/runner.py tests/test_governance_runner.py
-git commit -m "feat(runner): S4-гарды decomposition — ребро, полнота, DSL, граф DT"
+git commit -m "feat(runner): S4 decomposition guards — edge, completeness, DSL, DT graph"
 ```
 
 ---
@@ -1195,21 +1186,21 @@ git commit -m "feat(runner): S4-гарды decomposition — ребро, пол�
 **Files:**
 - Modify: `governance/task_bridge.py`
 - Test: `tests/test_governance_task_bridge.py`,
-  `tests/test_governance_runner.py` (снятие xfail + производная required +
-  зеркальный deliver-preflight-тест живут ТАМ — minor круга 3)
+  `tests/test_governance_runner.py` (xfail removal + derived required +
+  mirror deliver-preflight-test live THERE — minor of round 3)
 
 **Interfaces:**
-- Consumes: `_BUNDLE_DAG`/`_ANCHOR_*` (выводятся, не хардкодятся);
-  сигнатуры `stamp_bundle_approved`/`conform_approved`/`deliver`/
-  `deliver_conform` с текущим `legacy_bundle: bool`.
-- Produces: `_BUNDLE_DAG` с пятым узлом (якорь автоматически —
-  decomposition); параметр `legacy_bundle: int | None = None` (None —
-  полный DAG; 3 — префикс charter..behaviour; 4 — префикс ..design) во ВСЕХ
-  четырёх функциях и CLI; `_check_bundle_composition(target_dir, bundle_dir,
-  dag) -> None` (RuntimeError при неточном составе). Task 8 потребляет
-  полный DAG.
+- Consumes: `_BUNDLE_DAG`/`_ANCHOR_*` (derived, not hardcoded);
+  signatures `stamp_bundle_approved`/`conform_approved`/`deliver`/
+  `deliver_conform` with current `legacy_bundle: bool`.
+- Produces: `_BUNDLE_DAG` with fifth node (anchor automatically —
+  decomposition); parameter `legacy_bundle: int | None = None` (None —
+  full DAG; 3 — prefix charter..behaviour; 4 — prefix ..design) in ALL
+  four functions and CLI; `_check_bundle_composition(target_dir, bundle_dir,
+  dag) -> None` (RuntimeError on inexact composition). Task 8 consumes
+  the full DAG.
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_bundle_dag_terminates_at_decomposition() -> None:
@@ -1219,57 +1210,57 @@ def test_bundle_dag_terminates_at_decomposition() -> None:
 
 
 def test_legacy_bundle_exact_composition() -> None:
-    # каталог с ровно 00/10/15/20 (4 узла):
-    #   legacy_bundle=4  ⇒ штамп проходит, якорь design
-    #   legacy_bundle=3  ⇒ RuntimeError (состав не совпал точно)
-    #   legacy_bundle=None ⇒ RuntimeError переходного режима с процедурой
-    #     (в тексте: доавторить 30-decomposition.md ЛИБО --legacy-bundle)
+    # directory with exactly 00/10/15/20 (4 nodes):
+    #   legacy_bundle=4  ⇒ stamp passes, anchor design
+    #   legacy_bundle=3  ⇒ RuntimeError (composition mismatch)
+    #   legacy_bundle=None ⇒ RuntimeError of transition mode with procedure
+    #     (text: finish authoring 30-decomposition.md OR --legacy-bundle)
     ...
 
 
 def test_legacy_flag_requires_value() -> None:
     from governance.task_bridge import main
     with pytest.raises(SystemExit):
-        main(["--run-id", "r-x", "--legacy-bundle"])  # без значения — отказ
+        main(["--run-id", "r-x", "--legacy-bundle"])  # without value — refusal
 ```
 
-(Полное тело composition-теста — по образцу существующих тестов
-`stamp_bundle_approved`/`conform_approved` legacy-путей: они уже
-материализуют бандлы во tmp_path; переписать их с bool на 3|4 — эти
-существующие тесты падут на смене сигнатуры, их обновление входит сюда.)
+(Full body of the composition test — following existing
+`stamp_bundle_approved`/`conform_approved` legacy-path tests: they already
+materialize bundles in tmp_path; rewrite them from bool to 3|4 — these
+existing tests will fall on the signature change, their update is included here.)
 
-- [ ] **Step 2: Прогнать — FAIL; снять strict-xfail Task 6 И обновить
-  производную `required` в `test_gate_edges_derived_from_bundle_dag`**
-  (major ревью плана: тест выводит 4-й элемент как
-  `task_bridge._node_id(fname) == "design"` — для 30-decomposition.md это
-  даст False против True в `_GATE_EDGES`; заменить вывод на
-  `task_bridge._node_id(fname) in {"design", "decomposition"}` — ребро
-  decomposition ОБЯЗАТЕЛЬНОЕ, понижать флаг нельзя: fail-open на
-  необъявленном ребре).
+- [ ] **Step 2: Run — FAIL; remove strict-xfail from Task 6 AND update
+  derived `required` in `test_gate_edges_derived_from_bundle_dag`**
+  (major plan review: the test derives the 4th element as
+  `task_bridge._node_id(fname) == "design"` — for 30-decomposition.md this
+  gives False against True in `_GATE_EDGES`; replace derivation with
+  `task_bridge._node_id(fname) in {"design", "decomposition"}` — the
+  decomposition edge is REQUIRED, the flag must not be lowered: fail-open on
+  an undeclared edge).
 
-- [ ] **Step 3: Правки**
+- [ ] **Step 3: Edits**
 
-`_BUNDLE_DAG` += `("30-decomposition.md", ("design",))` (якорные константы
-пересчитаются выводом). `_BUNDLE_DAG_LEGACY`/`_LEGACY_ANCHOR_*` заменить
-функцией:
+`_BUNDLE_DAG` += `("30-decomposition.md", ("design",))` (anchor constants
+will be recalculated by derivation). Replace `_BUNDLE_DAG_LEGACY`/`_LEGACY_ANCHOR_*`
+with a function:
 
 ```python
 def _dag_for(legacy_bundle: int | None) -> tuple[tuple[str, tuple[str, ...]], ...]:
-    """None — полный DAG; 3|4 — точный префикс. Иное значение — ValueError."""
+    """None — full DAG; 3|4 — exact prefix. Other value — ValueError."""
     if legacy_bundle is None:
         return _BUNDLE_DAG
     if legacy_bundle in (3, 4):
         return _BUNDLE_DAG[:legacy_bundle]
-    raise ValueError(f"legacy_bundle: ожидается 3 или 4, получено {legacy_bundle!r}")
+    raise ValueError(f"legacy_bundle: expected 3 or 4, got {legacy_bundle!r}")
 
 
 def _check_bundle_composition(
     target_dir: str, bundle_dir: str,
     dag: tuple[tuple[str, tuple[str, ...]], ...],
 ) -> None:
-    """Заявленный состав обязан совпасть с фактическим РОВНО (спека §4:
-    «по самому длинному существующему» запрещён — красил бы
-    недоавторенный бандл зелёным)."""
+    """Declared composition must match actual EXACTLY (spec §4:
+    'by longest existing' is prohibited — would paint an
+    unfinished bundle green)."""
     declared = {fname for fname, _ in dag}
     known = {fname for fname, _ in _BUNDLE_DAG}
     actual = {
@@ -1278,93 +1269,93 @@ def _check_bundle_composition(
     }
     if actual != declared:
         raise RuntimeError(
-            f"состав бандла {sorted(actual)} не совпадает с заявленным "
-            f"{sorted(declared)}: доавторьте недостающие узлы либо "
-            "передайте --legacy-bundle=3|4 с ТОЧНЫМ фактическим составом"
+            f"bundle composition {sorted(actual)} does not match declared "
+            f"{sorted(declared)}: finish authoring missing nodes or "
+            "pass --legacy-bundle=3|4 with the EXACT actual composition"
         )
 ```
 
-Во всех четырёх функциях: параметр `legacy_bundle: int | None = None`
-и `dag = _dag_for(legacy_bundle)`; якоря — `dag[-1][0]` /
-`_node_id(dag[-1][0])` вместо пары module-констант `_LEGACY_*`.
-МЕСТО вызова `_check_bundle_composition` (major ревью плана — инвариант
-приёмки PR #96 «чтение бандла строго ПОСЛЕ чекаута базы»):
+In all four functions: parameter `legacy_bundle: int | None = None`
+and `dag = _dag_for(legacy_bundle)`; anchors — `dag[-1][0]` /
+`_node_id(dag[-1][0])` instead of the pair of module constants `_LEGACY_*`.
+WHERE to call `_check_bundle_composition` (major plan review — PR #96 acceptance
+invariant "bundle read strictly AFTER base checkout"):
 
-- в `deliver` — ПОСЛЕ `ops.is_dirty` и `ops.checkout_and_pull`, ровно
-  там, где сейчас живут existence-гарды бандла (никакого «первым делом»:
-  до чекаута каталог бандла может не существовать, и состав судился бы по
-  произвольному состоянию чекаута);
-- в `deliver_conform` (minor круга 5: там НЕТ ни dirty-гарда — его
-  отсутствие намеренный инвариант докстринга, — ни checkout, ни
-  existence-гардов) — В НАЧАЛЕ функции, ДО `ops.ensure_branch`: отказ по
-  составу не должен оставлять в target созданную approve-ветку;
-- в `stamp_bundle_approved`/`conform_approved` — в начале функции (их
-  зовут уже ПОСЛЕ чекаута — из deliver-обёрток либо тестами по
-  материализованному каталогу).
+- in `deliver` — AFTER `ops.is_dirty` and `ops.checkout_and_pull`, exactly
+  where the bundle existence guards live now (no "first thing": before checkout
+  the bundle directory may not exist, and composition would be judged against
+  an arbitrary checkout state);
+- in `deliver_conform` (minor of round 5: there is NO dirty guard there — its
+  absence is an intentional docstring invariant — nor checkout, nor
+  existence guards) — AT THE START of the function, BEFORE `ops.ensure_branch`:
+  a composition refusal must not leave a created approve-branch in target;
+- in `stamp_bundle_approved`/`conform_approved` — at the start of the function
+  (they are called AFTER checkout — from deliver wrappers or by tests with
+  materialized directory).
 
-Preflight профиля в `deliver` (MAJOR круга 2 — §4 спеки требует
-fail-closed preflight decomposition в start/resume/DELIVER): существующая
-проверка захардкожена на узел `design` — расширить на НАБОР узлов
-активного DAG:
+Profile preflight in `deliver` (MAJOR of round 2 — spec §4 requires
+fail-closed decomposition preflight in start/resume/DELIVER): existing
+check is hardcoded to `design` node — extend to the SET of nodes in
+the active DAG:
 
 ```python
-    if profile is not None:  # None-гард существующего кода сохраняется:
-        # target_profile_declares(target_dir, None, …) — TypeError, не
-        # fail-closed False (minor круга 3)
+    if profile is not None:  # None-guard of existing code preserved:
+        # target_profile_declares(target_dir, None, …) — TypeError, not
+        # fail-closed False (minor of round 3)
         for node in ("design", "decomposition"):
             if any(
                 _node_id(fname) == node for fname, _ in dag
             ) and not target_profile_declares(target_dir, profile, node):
-                raise RuntimeError(...)  # существующий текст, подстановка node
+                raise RuntimeError(...)  # existing text, node substitution
 ```
 
-(сопоставление узел↔файл — существующий `_node_id`; суть —
-проверяются ровно узлы, входящие в выбранный `dag`, поэтому
-`--legacy-bundle=3` не требует design, `=4` требует design но не
-decomposition, полный DAG требует оба). Зеркальный тест
-`test_deliver_refuses_when_target_profile_lacks_decomposition` — рядом с
-существующим design-вариантом; фикстура существующего design-варианта
-(бандл только 15/20) дополняется до состава, проходящего
-`_check_bundle_composition`, В ЭТОМ ЖЕ шаге.
+(node↔file mapping — existing `_node_id`; the point is —
+exactly the nodes in the chosen `dag` are checked, so
+`--legacy-bundle=3` does not require design, `=4` requires design but not
+decomposition, full DAG requires both). Mirror test
+`test_deliver_refuses_when_target_profile_lacks_decomposition` — next to
+the existing design variant; the existing design-variant fixture
+(bundle with only 15/20) is extended to a composition passing
+`_check_bundle_composition`, IN THIS SAME step.
 
-Булевы ветки `deliver` (minor круга 2 — `if legacy_bundle:` истинно и для
-int 4, что уводило бы в behaviour-spec-ветку с ЛОЖНЫМ пином design =
-blob 15-behaviour-spec.md и пустым design_text): переписать ОБЕ ветки на
-данные DAG — `anchor_path = base / dag[-1][0]`; existence-гард и blob —
-от фактического якоря `dag[-1]`; специальные `if legacy_bundle:` /
-`if not legacy_bundle:` уходят целиком.
+Boolean branches in `deliver` (minor of round 2 — `if legacy_bundle:` is true
+also for int 4, which would go into the behaviour-spec-branch with a FALSE design pin =
+blob of 15-behaviour-spec.md and empty design_text): rewrite BOTH branches to
+DAG data — `anchor_path = base / dag[-1][0]`; existence guard and blob —
+from the actual anchor `dag[-1]`; the special `if legacy_bundle:` /
+`if not legacy_bundle:` branches are removed entirely.
 
-Существующие НЕ-легаси тесты доставки/конформа материализуют 4-узловые
-бандлы и лягут на проверке состава — их фикстуры дополняются валидным
-30-decomposition.md В ЭТОМ ЖЕ шаге (как минимум:
-`test_deliver_reads_bundle_only_after_base_checkout` — файл добавляется
-внутри его checkout_and_pull-хука, `test_deliver_dirty_target_refuses`,
-`test_conform_refuses_draft`; пройтись grep'ом по фикстурам bundle_dir).
+Existing NON-legacy delivery/conform tests materialize 4-node bundles and will
+fall on the composition check — their fixtures are supplemented with valid
+30-decomposition.md IN THIS SAME step (at minimum:
+`test_deliver_reads_bundle_only_after_base_checkout` — file added
+inside its checkout_and_pull hook, `test_deliver_dirty_target_refuses`,
+`test_conform_refuses_draft`; grep bundle_dir fixtures).
 CLI:
 
 ```python
     parser.add_argument(
         "--legacy-bundle", type=int, choices=(3, 4), default=None,
-        help="точный состав легаси-бандла: 3 (до design) или 4 (до "
-        "decomposition); без флага — полный DAG; значение обязательно",
+        help="exact legacy bundle composition: 3 (up to design) or 4 (up to "
+        "decomposition); no flag — full DAG; value is required",
     )
 ```
 
-(`action="store_true"` убрать; argparse сам откажет на флаге без значения.)
+(`action="store_true"` removed; argparse will refuse the flag without a value itself.)
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py \
   tests/test_governance_runner.py
-git commit -m "feat(task_bridge): узел decomposition в DAG; --legacy-bundle=3|4 с проверкой точного состава"
+git commit -m "feat(task_bridge): decomposition node in DAG; --legacy-bundle=3|4 with exact composition check"
 ```
 
 ---
 
-### Task 8: task_bridge — генерация задач из DT-грамматики
+### Task 8: task_bridge — task generation from DT grammar
 
 **Files:**
 - Modify: `governance/task_bridge.py` (`render_tasks`, `deliver`)
@@ -1372,53 +1363,53 @@ git commit -m "feat(task_bridge): узел decomposition в DAG; --legacy-bundle
 
 **Interfaces:**
 - Consumes: `decomposition_guard.parse_dt_tasks`/`graph_findings` (Task 3/4),
-  `Scenario` с `beh_id/title/checked_target/checked_kind`, полный DAG (Task 7).
+  `Scenario` with `beh_id/title/checked_target/checked_kind`, full DAG (Task 7).
 - Produces: `render_tasks_dt(ws_id, subject, bundle_path, scenarios,
-  dt_tasks, generated_at, anchor_blob, design_text) -> str`; `deliver` на
-  полном DAG читает 30-decomposition.md и идёт DT-путём; legacy-пути (3|4)
-  идут прежним `render_tasks` без изменений.
+  dt_tasks, generated_at, anchor_blob, design_text) -> str`; `deliver` on
+  full DAG reads 30-decomposition.md and follows DT path; legacy paths (3|4)
+  use existing `render_tasks` unchanged.
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_render_dt_one_task_per_dt_with_bindings_and_edges() -> None:
     # DT-01 (BEH-01+BEH-02, group core), DT-02 (BEH-03, depends_on [DT-01])
-    # ⇒ ровно TASK-001, TASK-002; чеклист TASK-001 несёт оба BEH и
-    # «проверка группы: tests/test_a.py (kind: integration) зелёные на
-    # BEH-01, BEH-02»; TASK-002 несёт «**Depends on:** [TASK-001]»;
-    # НИКАКОЙ искусственной цепочки: DT без depends_on не получает Depends on
+    # ⇒ exactly TASK-001, TASK-002; TASK-001 checklist carries both BEH and
+    # "group check: tests/test_a.py (kind: integration) green on
+    # BEH-01, BEH-02"; TASK-002 carries "**Depends on:** [TASK-001]";
+    # NO artificial chain: DT without depends_on gets no Depends on
     ...
 
 
 def test_render_dt_frontmatter_traces_decomposition_from_birth() -> None:
-    # рендер (не conform!) сразу пишет traces_to: [decomposition] и
+    # render (not conform!) immediately writes traces_to: [decomposition] and
     # upstream_hashes: {decomposition: "<blob 30-decomposition.md>"}
     ...
 
 
 def test_verify_dt_fails_closed_until_spec_runner_367() -> None:
-    # DT c type: verify ⇒ deliver/render_tasks_dt поднимает RuntimeError,
-    # в тексте: "verify-first", "spec-runner#367", "@blocked_by"
+    # DT with type: verify ⇒ deliver/render_tasks_dt raises RuntimeError,
+    # text contains: "verify-first", "spec-runner#367", "@blocked_by"
     ...
 
 
 def test_dt_path_skips_merge_featureless(...) -> None:
-    # два DT с checked_by-целями в одном файле НЕ сливаются мостом —
-    # такой вход обязан быть отвергнут graph_findings ДО рендера
-    # (deliver зовёт graph_findings и поднимает RuntimeError со списком)
+    # two DT with checked_by targets in the same file are NOT merged by bridge —
+    # such input must be rejected by graph_findings BEFORE render
+    # (deliver calls graph_findings and raises RuntimeError with the list)
     ...
 ```
 
-(Полные тела — по образцу соседних тестов render_tasks: собрать
-scenarios-фикстуру через существующий парсер behaviour-текста, DT-текст —
-литералом; ассерты — на подстроки результата.)
+(Full bodies — following neighboring render_tasks tests: build
+scenarios fixture via existing behaviour-text parser, DT-text —
+as a literal; asserts — on result substrings.)
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-`render_tasks_dt` — новая функция рядом с `render_tasks` (легаси-рендер НЕ
-трогается — им живут `--legacy-bundle`-пути):
+`render_tasks_dt` — new function next to `render_tasks` (legacy render is NOT
+touched — `--legacy-bundle` paths use it):
 
 ```python
 def render_tasks_dt(
@@ -1431,27 +1422,27 @@ def render_tasks_dt(
     anchor_blob: str,
     design_text: str = "",
 ) -> str:
-    """tasks.md из решённой декомпозиции: 1 DT = 1 задача.
+    """tasks.md from resolved decomposition: 1 DT = 1 task.
 
-    Мост — ТРАНСЛЯТОР (§1 спеки): состав задач, типы и рёбра решены
-    tech-lead-узлом и проверены гейтом; здесь только джойн BEH →
-    checked_by и перевод depends_on → Depends on. Эвристика
-    _merge_featureless_by_target_file на этом пути НЕ применяется — её
-    инвариант переехал в гейт (single-owner, GC-DT-GRAPH).
+    Bridge is a TRANSLATOR (spec §1): task composition, types and edges are resolved
+    by the tech-lead node and verified by the gate; here only BEH →
+    checked_by join and depends_on → Depends on translation.
+    _merge_featureless_by_target_file heuristic is NOT applied on this path —
+    its invariant moved to the gate (single-owner, GC-DT-GRAPH).
     """
     verify_dts = [t.dt_id for t in dt_tasks if t.type == "verify"]
     if verify_dts:
         raise RuntimeError(
-            f"verify-DT ({', '.join(verify_dts)}) требуют режим "
-            "verify-first spec-runner#367 — он ещё не доставлен "
-            "(@blocked_by:spec-runner#367, чекбокс в TODO.md devtools); "
-            "implement-DT работают полностью"
+            f"verify-DT ({', '.join(verify_dts)}) require verify-first mode "
+            "spec-runner#367 — not yet delivered "
+            "(@blocked_by:spec-runner#367, checkbox in TODO.md devtools); "
+            "implement-DT work fully"
         )
     by_beh = {sc.beh_id: sc for sc in scenarios}
     number = {t.dt_id: idx for idx, t in enumerate(dt_tasks, start=1)}
-    # заголовок файла — тот же, что в render_tasks (frontmatter с
-    # traces_to: [decomposition] и пином anchor_blob; вынести общий
-    # хедер-хелпер, чтобы не дублировать literal-строки)
+    # file header — same as in render_tasks (frontmatter with
+    # traces_to: [decomposition] and anchor_blob pin; extract shared
+    # header-helper to avoid duplicating literal strings)
     lines = _render_header(ws_id, subject, generated_at, anchor_blob,
                            anchor_node_id="decomposition")
     lines += _render_resolutions_section(design_text)
@@ -1465,18 +1456,18 @@ def render_tasks_dt(
                 if pair not in bindings:
                     bindings.append(pair)
         check = (
-            f"проверка группы: {', '.join(bindings)} зелёные на "
+            f"group check: {', '.join(bindings)} green on "
             f"{', '.join(beh_ids)}"
             if bindings
-            else f"проверка группы {', '.join(beh_ids)} определена и зелёная"
+            else f"group check {', '.join(beh_ids)} defined and green"
         )
         idx = number[t.dt_id]
         lines += [
             f"### TASK-{idx:03d}: {t.title}",
             "P2 | TODO   Est: 0.5d",
             "",
-            f"Реализовать сценарии {', '.join(beh_ids)} ({t.dt_id}, "
-            f"группа {t.parallel_group}).",
+            f"Implement scenarios {', '.join(beh_ids)} ({t.dt_id}, "
+            f"group {t.parallel_group}).",
             f"Source: {bundle_path}#{t.dt_id}",
         ]
         if t.depends_on:
@@ -1485,7 +1476,7 @@ def render_tasks_dt(
             )
             lines.append(f"**Depends on:** [{deps}]")
         lines += ["", "**Checklist:**"]
-        lines += [f"- [ ] реализовать {g.beh_id}: {g.title}" for g in group]
+        lines += [f"- [ ] implement {g.beh_id}: {g.title}" for g in group]
         traces = []
         for g in group:
             traces += [x for x in g.traces if x not in traces]
@@ -1498,97 +1489,97 @@ def render_tasks_dt(
     return "\n".join(line for line in lines if line is not None) + "\n"
 ```
 
-(`_render_header` — вынести из текущего `render_tasks` фактические строки
-хедера/frontmatter в общий хелпер; при выносе поведение `render_tasks`
-байт-в-байт сохраняется — регрессионные тесты рендера уже это держат.)
+(`_render_header` — extract from current `render_tasks` the actual header/frontmatter
+lines into a shared helper; on extraction `render_tasks` behavior is preserved
+byte-for-byte — render regression tests already guard this.)
 
-`deliver`: на полном DAG (`legacy_bundle is None`) читать
-`30-decomposition.md`, звать `graph_findings(behaviour_text,
-decomposition_text)` — непустой список ⇒ RuntimeError с его текстом (мост
-не рендерит невалидный граф даже в обход S4, deliver зовётся и напрямую).
-МЕСТО валидаций (minor круга 4): чтение обоих текстов, `graph_findings` И
-проверка «есть ли verify-DT» выполняются сразу ПОСЛЕ
-`checkout_and_pull`/existence-гардов и ДО `ensure_branch`/
-`stamp_bundle_approved` — отказ на штатном сегодня пути (verify-DT при
-OPEN spec-runner#367) не должен оставлять target на чужой ветке с
-незакоммиченным штампом, блокируя повторную доставку dirty-гардом.
-Отказ verify-DT из `render_tasks_dt` при этом остаётся (защита прямых
-вызовов рендера), но в `deliver` он продублирован ранней проверкой ДО
-мутаций; после штампа остаётся только взять пин якоря и отрендерить.
-Тест: verify-DT ⇒ RuntimeError И `ops.ensure_branch` не вызывался,
-файлы бандла не изменены. Затем `parse_dt_tasks` и `render_tasks_dt`. Пин якоря — blob
-30-decomposition.md (якорь — `dag[-1]`, Task 7). ИСТОЧНИК `design_text`
-(minor круга 2): секция «Решения открытых вопросов» рендерится из
-`20-design.md`, который читается ОТДЕЛЬНО от якоря (после смены якоря
-`design_path`-выражение через `_ANCHOR_FILENAME` кормило бы
-`parse_design_resolutions` текстом decomposition — секция молча исчезала
-бы) — но ТОЛЬКО когда `20-design.md` входит в активный `dag`; при
-`--legacy-bundle=3` файла нет по построению и `design_text = ""` (minor
-круга 3 — эту семантику держала снесённая булева ветка; регрессионный
-тест легаси-доставки требует отсутствия секции резолюций). Ожидания существующих deliver-тестов обновляются здесь же:
-`traces_to == ['decomposition']`, секция резолюций по-прежнему
-присутствует. Legacy-пути (3|4) — прежний `render_tasks`, якорь —
-терминал соответствующего префикса DAG.
+`deliver`: on full DAG (`legacy_bundle is None`) read
+`30-decomposition.md`, call `graph_findings(behaviour_text,
+decomposition_text)` — non-empty list ⇒ RuntimeError with its text (bridge
+does not render an invalid graph even bypassing S4, deliver is also called directly).
+WHERE to place validations (minor of round 4): reading both texts, `graph_findings` AND
+the "are there verify-DT" check are performed immediately AFTER
+`checkout_and_pull`/existence-guards and BEFORE `ensure_branch`/
+`stamp_bundle_approved` — refusal on the today's standard path (verify-DT with
+OPEN spec-runner#367) must not leave target on a foreign branch with
+uncommitted stamp, blocking repeat delivery by the dirty guard.
+verify-DT refusal from `render_tasks_dt` stays (guards direct render calls),
+but in `deliver` it is duplicated as an early check BEFORE mutations; after the
+stamp only the anchor pin remains to be taken and render called.
+Test: verify-DT ⇒ RuntimeError AND `ops.ensure_branch` was not called,
+bundle files unchanged. Then `parse_dt_tasks` and `render_tasks_dt`. Anchor pin — blob of
+30-decomposition.md (anchor — `dag[-1]`, Task 7). SOURCE of `design_text`
+(minor of round 2): "Open questions resolutions" section is rendered from
+`20-design.md`, which is read SEPARATELY from the anchor (after anchor change
+the `design_path` expression via `_ANCHOR_FILENAME` would feed
+`parse_design_resolutions` the decomposition text — the section would silently
+disappear) — but ONLY when `20-design.md` is in the active `dag`; with
+`--legacy-bundle=3` the file does not exist by construction and `design_text = ""` (minor
+of round 3 — this semantics was held by the removed boolean branch; legacy delivery
+regression test requires absence of the resolutions section). Expectations of existing
+deliver-tests are updated here: `traces_to == ['decomposition']`, resolutions section
+still present. Legacy paths (3|4) — existing `render_tasks`, anchor —
+terminal of the corresponding DAG prefix.
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(task_bridge): генерация tasks из DT-грамматики (1 DT = 1 задача), verify fail-closed"
+git commit -m "feat(task_bridge): task generation from DT grammar (1 DT = 1 task), verify fail-closed"
 ```
 
 ---
 
-### Task 9: Сквозной смоук + доки
+### Task 9: End-to-end smoke + docs
 
 **Files:**
-- Modify: `tests/test_governance_runner.py` (смоук)
+- Modify: `tests/test_governance_runner.py` (smoke)
 - Modify: `README.md`, `Makefile`
 
 **Interfaces:**
-- Consumes: всё выше; существующий сквозной смоук 4-узлового прогона (T9
-  плана спеки 1) — образец.
+- Consumes: everything above; existing end-to-end smoke of the 4-node run (T9
+  of spec 1 plan) — template.
 
-- [ ] **Step 1: Смоук-тест** (по образцу существующего сквозного T9):
-  FakeOps-прогон start→…→completed на 5-узловом профиле с валидным бандлом
-  (все пины, DT покрывают BEH), затем deliver → tasks-спека: ассерты на
-  `traces_to: [decomposition]`, задачи по DT, рёбра Depends on. Негативный
-  полукруг: тот же бандл с непокрытым BEH ⇒ stopped_gate c GC-DT-GRAPH.
+- [ ] **Step 1: Smoke test** (following existing end-to-end T9):
+  FakeOps run start→…→completed on 5-node profile with valid bundle
+  (all pins, DT covering BEH), then deliver → tasks-spec: asserts on
+  `traces_to: [decomposition]`, tasks by DT, Depends on edges. Negative
+  half-round: same bundle with uncovered BEH ⇒ stopped_gate with GC-DT-GRAPH.
 
-- [ ] **Step 2: Прогнать — PASS с первого раза** (всё уже реализовано;
-  падение = найден шов, чинить по существу).
+- [ ] **Step 2: Run — PASS on first try** (everything already implemented;
+  failure = found a seam, fix for real).
 
-- [ ] **Step 3: Доки**: README — строка про `governance/decomposition_guard.py`
-  в списке модулей; help/README `--legacy-bundle` — упомянуть значения 3|4 и
-  точный состав.
+- [ ] **Step 3: Docs**: README — line about `governance/decomposition_guard.py`
+  in module list; `--legacy-bundle` help/README — mention values 3|4 and
+  exact composition.
 
-- [ ] **Step 4: Полный набор + ruff по своим файлам; явный RC.**
+- [ ] **Step 4: Full suite + ruff on own files; explicit RC.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add tests/test_governance_runner.py README.md Makefile
-git commit -m "test: сквозной смоук 5-узлового конвейера; docs: decomposition_guard и legacy-bundle=3|4"
+git commit -m "test: end-to-end smoke of 5-node pipeline; docs: decomposition_guard and legacy-bundle=3|4"
 ```
 
 ---
 
-## Self-Review (выполнен при написании)
+## Self-Review (performed while writing)
 
-1. **Spec coverage:** §2 профиль — Task 1; §3 грамматика/инварианты — Task
-   3/4; §4 таблица: profiles — Task 1, runner — Task 5/6, ops — Task 2,
-   console — Task 5, guard — Task 3/4, task_bridge — Task 7/8, переходный
-   режим — Task 7; §5 тесты — распределены по задачам 1:1; §7a блокер —
-   Task 1 (чекбокс) + Task 8 (fail-closed). Якорь conform_approved уже
-   выводится из DAG (реализация #145) — Task 7 наследует, отдельной правки
-   не требуется (уточнение к §4: «обобщается этой спекой» уже случилось в
-   спеке 1 фактом реализации).
-2. **Placeholders:** «...» стоят ТОЛЬКО в местах, где план явно называет
-   образец-сосед и требует копию с заменой (полные тела в канонах рядом);
-   формулы, регексы, сигнатуры и тексты находок — дословно.
+1. **Spec coverage:** §2 profile — Task 1; §3 grammar/invariants — Task
+   3/4; §4 table: profiles — Task 1, runner — Task 5/6, ops — Task 2,
+   console — Task 5, guard — Task 3/4, task_bridge — Task 7/8, transition
+   mode — Task 7; §5 tests — distributed across tasks 1:1; §7a blocker —
+   Task 1 (checkbox) + Task 8 (fail-closed). `conform_approved` anchor already
+   derived from DAG (implementation #145) — Task 7 inherits, no separate edit
+   needed (clarification to §4: "generalized by this spec" already happened in
+   spec 1 by the implementation fact).
+2. **Placeholders:** "..." appear ONLY where the plan explicitly names
+   a neighboring template and requires a copy with substitution (full bodies in
+   the canons nearby); formulas, regexes, signatures and finding texts — verbatim.
 3. **Type consistency:** `parse_dt_tasks -> tuple[list[DtTask], list[str]]`
-   един в Task 3/4/8; `graph_findings(behaviour_text, decomposition_text)`
-   един в Task 4/6/8; `legacy_bundle: int | None` един в Task 7/8;
-   `render_tasks_dt` объявлен в Task 8 и потребляется только там и в смоуке.
+   is uniform in Task 3/4/8; `graph_findings(behaviour_text, decomposition_text)`
+   is uniform in Task 4/6/8; `legacy_bundle: int | None` is uniform in Task 7/8;
+   `render_tasks_dt` declared in Task 8 and consumed only there and in smoke.

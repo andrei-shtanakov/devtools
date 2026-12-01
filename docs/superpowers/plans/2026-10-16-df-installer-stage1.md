@@ -1175,14 +1175,14 @@ def test_create_resumes_own_partial_creation(monkeypatch, tmp_path, platform, st
                                    "reserved-name-before-intent", "reserved-name-not-empty"])
 def test_create_never_adopts_foreign_home(monkeypatch, tmp_path, where): ...  # → StepFailed, object not touched
 def test_rename_noreplace_refuses_existing_empty_dir(tmp_path): ...   # a plain rename would have replaced it
-def test_create_refuses_mismatch_with_intent(monkeypatch, tmp_path): ...   # user is/exists с other UID
+def test_create_refuses_mismatch_with_intent(monkeypatch, tmp_path): ...   # user is/exists with other UID
 @pytest.mark.parametrize("case", ["record-before-intent", "partial-with-conflicting-gid",
                                   "partial-with-login-shell", "other-name-same-uid"])
 def test_create_never_adopts_conflicting_record(monkeypatch, tmp_path, case): ...
     # → StepFailed with attribute name; not a single dscl/useradd command was run
 # test_home_found_by_retry_is_settled_before_ready — in Task 9 (needed fake_world; R21,
 # R33.F22)
-def test_account_attrs_match_spec_order(): ...   # ACCOUNT_ATTRS = order §3.3 и models
+def test_account_attrs_match_spec_order(): ...   # ACCOUNT_ATTRS = order §3.3 and models
 def test_tar_flags_exact_per_platform(): ...
 def test_cleaner_argv_exact(): ...
 ```
@@ -1283,7 +1283,7 @@ def test_sync_has_locked_no_editable_explicit_groups():
     assert sync[sync.index("--group") + 1] == "governance"
 def test_fetch_head_mismatch_fails(): ...         # runner stub returns different SHA
 def test_stale_lock_failure_names_repo(): ...     # Review Focus 3: code 2 for sync:steward → StepFailed("sync:steward", …stderr)
-def test_build_env_has_no_inherited_vars(monkeypatch): ...  # GH_TOKEN в os.environ does not fall into
+def test_build_env_has_no_inherited_vars(monkeypatch): ...  # GH_TOKEN in os.environ does not fall into
 def test_build_refused_before_any_command_if_user_unverified(): ...  # runner not called
 ```
 
@@ -1685,46 +1685,47 @@ def test_spec_route_table_is_rendering_of_data():
     assert block(spec, "install-routes") == render_routes()
 @pytest.mark.parametrize("name", list(ROUTES))
 def test_routes_match_table(monkeypatch, fake_layout, name): ...
-    # S1-R8-N1, S1-R9-N1: current implementation calls; are written events fsutil
-    # (fault_point, sync_dir, sync_tree) и launches run_as/spawn_as. For EACH combination
-    # values conditions route (prepared objects в fake_layout) events == expansion/unrolling
-    # ROUTES[name] до steps PROTOCOLS (WRAPS — how/as their protocol; for primitive с variants —
-    # leaf_variants of that variant, which sets preparation, S1-R11-N1); list kinds check — ни
-    # one events и launch; builder — only run_as("df-build", …). Comparison —
-    # sequences: order, multiplicity и objects (S1-R10-N1), without collapsings
-    # retries. Substitution function entirely not is allowed. Duplicates — failure: rollback в bypass
-    # cleanup_staging; extra sync_dir(releases) в accept_copy; cleanup without second
-    # remove_own_tree; remove_own_tree с incorrect goal; removed condition step.
-    # R33.F3: leafья LATER_LEAVES (7a/8/8a/9) — stubs from leaf_variants; duplicates
-    # «install_admin with hidden write_mark» и «transfer_check with hidden cleanup
-    # build_home» — in Tasks 8a и 8; Task 9 retries test with all current calls
+    # S1-R8-N1, S1-R9-N1: current implementation calls; fsutil events are recorded
+    # (fault_point, sync_dir, sync_tree) and run_as/spawn_as launches. For EACH combination
+    # of route condition values (objects prepared in fake_layout) events == expansion of
+    # ROUTES[name] down to PROTOCOLS steps (WRAPS — as their protocol; for a primitive with
+    # variants — leaf_variants of the variant that matches the preparation, S1-R11-N1);
+    # kind check list — no events and no launches; builder — only run_as("df-build", …).
+    # Comparison — sequences: order, multiplicity and objects (S1-R10-N1), without
+    # collapsing retries. Replacing a function entirely is not allowed. Duplicates — failure:
+    # rollback bypassing cleanup_staging; extra sync_dir(releases) in accept_copy;
+    # cleanup without second remove_own_tree; remove_own_tree with wrong target; removed
+    # condition step.
+    # R33.F3: LATER_LEAVES leaves (7a/8/8a/9) — stubs from leaf_variants; duplicates
+    # "install_admin with hidden write_mark" and "transfer_check with hidden cleanup
+    # build_home" — in Tasks 8a and 8; Task 9 retests with all current calls
 def test_accept_copy_events_exact(monkeypatch, fake_layout): ...
     # S1-R10-N1: current accept_copy → receive_tree → SpawnedProducer.end: events ==
     # leaf_effects("accept_copy") — created, process(df-build), created,
-    # sync_tree(releases/<id>), sync_dir(releases) exactly one time; when refusal stream —
-    # created, process(df-build), TreeError, partial copy in place
+    # sync_tree(releases/<id>), sync_dir(releases) exactly once; on stream failure —
+    # created, process(df-build), TreeError, partial copy left in place
 def test_cleanup_removes_both_trees_in_route_order(monkeypatch, fake_layout): ...
-    # S1-R10-N1: unregistered releases/<id> (root) и admin/<id> is/exists simultaneously →
-    # events == unfold_route("cleanup") for these conditions: remove_own_tree(releases/<id>),
-    # then remove_own_tree(admin/<id>); both tree deleted
+    # S1-R10-N1: unregistered releases/<id> (root) and admin/<id> both exist →
+    # events == unfold_route("cleanup") for those conditions: remove_own_tree(releases/<id>),
+    # then remove_own_tree(admin/<id>); both trees deleted
 def test_route_leaves_have_one_kind(): ...
-    # check_data(): each list — exactly protocol or kind CALLS; ABSENT_OK ⊆ PROTOCOLS;
-    # op each step ∈ OPS; for protocol с variants condition each variant —
-    # VARIANT_WHEN, keys NOT_MODELED — existing variants (S1-R11-N1, S1-R12-N1); у
-    # ABSENT_OK variant absent without changes и synchronizations root;
-    # GUARD_SOURCES each conditions ⊆ settle_dirs(); duplicate without admin_python в A — failure
+    # check_data(): each leaf list — exactly one protocol or one CALLS kind; ABSENT_OK ⊆ PROTOCOLS;
+    # op of each step ∈ OPS; for a protocol with variants the condition of each variant —
+    # VARIANT_WHEN, keys of NOT_MODELED — existing variants (S1-R11-N1, S1-R12-N1);
+    # ABSENT_OK variant absent without changes and root synchronizations;
+    # GUARD_SOURCES for each condition ⊆ settle_dirs(); duplicate without admin_python in A — failure
 def test_plan_route_calls_is_rendering_of_data(): ...
-    # R33.F4: block install-route-calls plan (Task 9) == render_route_calls();
+    # R33.F4: install-route-calls block of the plan (Task 9) == render_route_calls();
     # test_action_table_is_route_unfolding (install_calls, docstring) — in Task 9
 @pytest.mark.parametrize("guard", sorted(GUARD_NAMES - {"not reg", "local_bin=trusted"}))
 def test_route_guard_uses_lstat_via_parent_fd(monkeypatch, fake_layout, guard): ...
-    # substitution os: not a single open/opendir object, only fstatat via/through descriptor parent;
-    # R33.F15: not reg (only releases.toml) и local_bin=trusted (one call policies) —
+    # os substitution: not a single open/opendir call, only fstatat via parent descriptor;
+    # R33.F15: not reg (only releases.toml) and local_bin=trusted (one call to policies) —
     # separate tests
 @pytest.mark.parametrize("stop", ["created", "chown"])
 def test_prepare_dir_transfers_by_fd(monkeypatch, fake_layout, stop): ...
-    # S1-R8-N2: open до fchown, fchown/fsync/close по descriptorу; after fchown not a single
-    # open path releases/<id>; stop/halt в point stop → retry: root-empty directory —
+    # S1-R8-N2: open before fchown, fchown/fsync/close via descriptor; after fchown not a single
+    # open of path releases/<id>; halt at fault point stop → retry: root-empty directory —
     # unknown → remove_own_tree; passed — prepared
 def test_spec_protocol_table_is_rendering_of_data():
     spec = Path("docs/superpowers/specs/2026-10-13-df-installer-design.md").read_text()
@@ -1732,32 +1733,32 @@ def test_spec_protocol_table_is_rendering_of_data():
 @pytest.mark.parametrize("name,variant", [(n, v) for n in PROTOCOLS
                                           for v in leaf_variants(n)])
 def test_primitive_protocols_match_table(monkeypatch, fake_layout, name, variant): ...
-    # S1-R7-N1, S1-R11-N4: substitution fsutil и lower operations writes events current
-    # primitive в variant variant (preparation fake_layout sets outcome): fault_point →
-    # kind changes, sync_dir(path) → sync_dir(name DIRS | NON_FACT_DIRS | parent — those же
-    # rules, what/that settle_paths), sync_tree → sync_tree(object), completion processes
-    # df-build (SpawnedProducer.end) → process(df-build), launches run_as from df-build
-    # in a row → run_as(df-build)+ (S1-R12-N1). Sequence ==
-    # leaf_variants(name)[variant]; kinds events — exactly OPS; extra, skipped/missing or
-    # rearranged step — failure
+    # S1-R7-N1, S1-R11-N4: fsutil and lower operation substitution records events of the
+    # current primitive in the given variant (fake_layout preparation determines the outcome):
+    # fault_point → kind change, sync_dir(path) → sync_dir(name from DIRS | NON_FACT_DIRS |
+    # parent — same rules as settle_paths), sync_tree → sync_tree(object), df-build process
+    # completion (SpawnedProducer.end) → process(df-build), consecutive run_as from df-build
+    # → run_as(df-build)+ (S1-R12-N1). Sequence ==
+    # leaf_variants(name)[variant]; event kinds — exactly OPS; extra, missing or
+    # reordered step — failure
 def test_settle_on_acquire_syncs_acquire_paths(monkeypatch, fake_layout): ...
     # substitution sync_dir: install_dir first, then exactly acquire_paths(layout, pending id);
     # without pending.toml — without id-dependent paths; home_parent enters (S1-R6-N1)
 def test_acquire_dirs_cover_table_and_account(): ...
     # set(acquire_dirs()) == set(settle_dirs()) | {d for ds in ACCOUNT_SOURCES.values() for d in ds}
-def test_no_progress_bounded(fake_layout): ...                 # action nothing not changes → StepFailed("drive"…) за max_iter
+def test_no_progress_bounded(fake_layout): ...                 # action changes nothing → StepFailed("drive"…) after max_iter
 def test_mark_monotonic_and_drop(fake_layout): ...
 def test_mark_of_other_config_ignored(fake_layout): ...
 def test_built_mark_from_previous_boot_invalid(monkeypatch, fake_layout): ...  # → building
 def test_root_mode_regressed_reverifies(fake_layout): ...   # stage=verified, root 0700 → copied
 def test_reverify_keeps_admin_mark(fake_layout): ...
-    # stage=admin, digest и admin correct, root 0700 → copied → verify → mark remains
-    # admin с previous admin_digest → admin-ready (S1-R4-N2); write_mark not lowers
+    # stage=admin, digest and admin correct, root 0700 → copied → verify → mark remains
+    # admin with previous admin_digest → admin-ready (S1-R4-N2); write_mark not lowers
 def test_rollback_removes_unregistered_0755_tree(fake_layout): ...
-    # interruption after chmod 0755 в verify, then cleanup → remove_own_tree deletes tree
+    # interruption after chmod 0755 in verify, then cleanup → remove_own_tree deletes tree
 def test_registered_unhealthy_is_damaged(fake_layout): ...
-    # reg, cur, L, но digest tree ≠ record registry → damaged (not launched); that же when
-    # discrepancy marks с record: authoritative record
+    # reg, cur, L, but tree digest ≠ registry entry → damaged (not launched); same when
+    # marks disagree with entry: entry is authoritative
 def test_current_without_registration_is_damaged(fake_layout): ...
 def test_every_fact_has_durability_sources():
     assert set(FACT_SOURCES) == set(DOMAINS)
@@ -1765,47 +1766,47 @@ def test_every_fact_has_durability_sources():
 def test_spec_settle_table_is_rendering_of_data():
     assert block(spec, "install-settle") == render_settle()
 def test_settle_paths_keys_are_dirs(fake_layout): ...
-    # S1-R10-N2: set(SETTLE_PATHS) == set(DIRS); settle_paths и acquire_paths contain
+    # S1-R10-N2: set(SETTLE_PATHS) == set(DIRS); settle_paths and acquire_paths contain
     # layout.admin_python; duplicate without admin_python — failure
 @pytest.mark.parametrize("python", ["present", "absent", "policy-fail", "other-version"])
 @pytest.mark.parametrize("registered", [False, True])
 def test_read_facts_admin_python_matches_model(fake_layout, python, registered): ...
-    # S1-R11-N2: other-version — на disk two administrative Python (3.12.7 и 3.13.1),
-    # mark / record calls/names 3.13.1, а is/exists only 3.12.7 → A / intact false; is/exists
-    # both → true per version marks / record. R33.F8: activate и release.admin
-    # verify Tasks 9, 12; record without admin_python — ConfigError parsing (Task 1)
-    # S1-R10-N2: waiting — literal table в test (origin — facts models
-    # r18, test its not reads): Python is/exists → A (до registration) / intact (after)
-    # true; no or not passes trusted_path_problems → false (verified → admin;
+    # S1-R11-N2: other-version — two administrative Pythons on disk (3.12.7 and 3.13.1),
+    # mark / entry names 3.13.1, only 3.12.7 exists → A / intact false; both exist
+    # → true per the version in marks / entry. R33.F8: activate and release.admin
+    # verified in Tasks 9, 12; entry without admin_python — ConfigError on parse (Task 1)
+    # S1-R10-N2: expected values — literal table in test (source — fact models
+    # r18, test does not read it): Python exists → A (before registration) / intact (after)
+    # true; absent or fails trusted_path_problems → false (verified → admin;
     # registered → damaged)
 def test_settle_syncs_exactly_settle_paths(monkeypatch, fake_layout): ...
     # S1-R12: first — layout.quarantine (SETTLE_FIRST), then path facts
-    # set paths sync_dir == settle_paths(layout, id) for existing; в their number etc,
-    # bin_dir, admin, marks_dir (forms r4 и r5); absent staging_dir(id) skipped
+    # set paths sync_dir == settle_paths(layout, id) for existing; in their number etc,
+    # bin_dir, admin, marks_dir (forms r4 and r5); absent staging_dir(id) skipped
 def test_builder_emptiness_decided_by_build_user(monkeypatch, fake_layout): ...
     # run_as-stub: output "x" → b-full; "" → b-empty; code 1 / timeout → b-full;
     # root not calls os.listdir/scandir for releases/<id>
 def test_admin_tree_lost_falls_back_to_verified(fake_layout): ...
 def test_empty_prepared_dir_is_prepared_not_building(fake_layout): ...
 def test_tar_failure_refuses_and_keeps_partial_for_route(fake_layout): ...
-    # tar refuses (unreadable root-only file; bsdtar breaks stream, GNU tar по full
-    # path — non-zero code, 2) → StepFailed, tail stderr contains «tar»; partial copy root 0700 на
-    # place, vendor completed (S1-R10-N3); retry: partial-copy → route
-    # copy-partial deletes remainder и continues до copied; when euid 0 — skip
-    # (R33.F35, root-variant — Task 13); via/through drive — tests/df/test_scenarios.py
+    # tar fails (unreadable root-only file; bsdtar breaks the stream, GNU tar via full
+    # path — non-zero exit, 2) → StepFailed, tail of stderr contains "tar"; partial copy
+    # root 0700 in place, receive complete (S1-R10-N3); retry: partial-copy → route
+    # copy-partial deletes the remainder and continues to copied; when euid 0 — skip
+    # (R33.F35, root variant — Task 13); via drive — tests/df/test_scenarios.py
 def test_registered_release_never_removed(fake_layout): ...       # cleanup on writing → StepFailed
 def test_partial_tree_not_accepted_by_journal(fake_layout): ...   # journal «copy: done», marks no → not copied
 def test_stray_tmp_before_registration_rebuilds(fake_layout): ...
-    # R33.F24 (FM2): .release.json.*.tmp в releases/<id> до record registry → full=0 →
+    # R33.F24 (FM2): .release.json.*.tmp in releases/<id> before record registry → full=0 →
     # unknown → cleanup → build anew; neither registered, nor damaged
 def test_seal_syncs_three_dirs(monkeypatch, fake_layout): ...
 @pytest.mark.parametrize("variant", ["new", "reuse"])
 def test_seal_variant_events(monkeypatch, fake_layout, variant): ...
-    # S1-R12-N1: reuse — prepared empty staging/<id> (interruption immediately за mkdir):
-    # events == leaf_variants("seal")[variant], without fake/dummy created; new — с it/him
+    # S1-R12-N1: reuse — prepared empty staging/<id> (interruption just after mkdir):
+    # events == leaf_variants("seal")[variant], without the created event; new — with it
 def test_call_sites_match_signatures(fake_layout): ...
     # spawn_as, cleanup_tree, receive_tree substituted create_autospec(current function):
-    # incorrect call crashes; argv[0] = install.approved_cli["tar"], set env и cwd
+    # incorrect call crashes; argv[0] = install.approved_cli["tar"], set env and cwd
 def test_reference_fetch_checks_head_and_uses_data_filter(monkeypatch, tmp_path): ...
 def test_sources_mismatch_names_repo(tmp_path): ...
 def test_plan_fields_lock_and_direct_url_equal():
@@ -1818,7 +1819,7 @@ def test_plan_fields_lock_and_direct_url_equal():
     assert source_from_lock(lock, root_dir=R) == source_from_direct_url(du)
 def test_git_without_subdirectory_equal(): ...    # steward in devtools/uv.lock
 def test_root_directory_equal_with_editable_absent(): ...
-    # lock {"editable": "."} и {"url": "file:///…/src/devtools", "dir_info": {}}
+    # lock {"editable": "."} and {"url": "file:///…/src/devtools", "dir_info": {}}
 @pytest.mark.parametrize("change", ["url", "subdirectory", "commit", "path",
                                     "editable-true", "unknown-query-key", "short-commit",
                                     "file-url-with-host", "non-root-directory"])
@@ -1826,30 +1827,30 @@ def test_source_negative_twins(change): ...   # each change → inequality or re
 def test_foreign_pth_refused_virtualenv_pth_allowed(tmp_path): ...
 ```
 
-`fake_layout` (`tests/df/conftest.py`, created in Task 7, R33.F19) works from current
-user: `ROOT_UID` modules — current uid, and at `df-build` separate dummy
-`build_uid = os.getuid() + 100000` (R33.F1); owners its objects stores virtual
-map, which reads `fsutil.owner_uid` (without it/her `b-empty` and `root-700` indistinguishable).
-`pwd.getpwnam("df-build")` — current user (R33.F27); `sync_tree` — one event
-without `sync_dir` (R33.F16). Scenarios via/through `drive` — `tests/df/test_scenarios.py`:
-genuine `read_facts`, `route_action`, `run_route`, `acceptance_calls`; stubs —
-`LATER_LEAVES` and `admin_ready`; failure — exception in `fault_point`. Are replaced
-only lower operation (rev 8, r10, S1-R10-N1), composition leaves — current:
-`os.fchown`/`os.chown` (are written), mechanism launch `run_as`/`spawn_as` (`sudo`,
-`setpriv`, `sandbox-exec` not is called; command is executed from current user,
-`tar` — local), `pkill`/`ps` inside `reap_user_processes` (launch is written how/as
-`process(df-build)`). `cleanup_tree`, `cleanup_build_home`, `receive_tree`,
-`SpawnedProducer.end` — genuine. Substitution function entirely — only in
-`test_call_sites_match_signatures` (verification signatures, not events).
+`fake_layout` (`tests/df/conftest.py`, created in Task 7, R33.F19) runs as the current
+user: `ROOT_UID` modules — current uid, and for `df-build` a separate fake
+`build_uid = os.getuid() + 100000` (R33.F1); object ownership is stored in a virtual
+map read by `fsutil.owner_uid` (without it `b-empty` and `root-700` are indistinguishable).
+`pwd.getpwnam("df-build")` — returns the current user (R33.F27); `sync_tree` — one event
+without `sync_dir` (R33.F16). Scenarios through `drive` — `tests/df/test_scenarios.py`:
+real `read_facts`, `route_action`, `run_route`, `acceptance_calls`; stubs —
+`LATER_LEAVES` and `admin_ready`; failure — exception in `fault_point`. Only lower-level
+operations are replaced (rev 8, r10, S1-R10-N1), composed leaves run as-is:
+`os.fchown`/`os.chown` (recorded), `run_as`/`spawn_as` launch mechanism (`sudo`,
+`setpriv`, `sandbox-exec` not called; command runs as current user, `tar` — local),
+`pkill`/`ps` inside `reap_user_processes` (launch recorded as `process(df-build)`).
+`cleanup_tree`, `cleanup_build_home`, `receive_tree`, `SpawnedProducer.end` — real.
+Replacing a function entirely — only in `test_call_sites_match_signatures`
+(signature verification, not events).
 
 - [ ] **Step 2–4:** FAIL → implement → PASS
 - [ ] **Step 5: Commit** `feat(df): install automaton driver, streamed acceptance, canonical sources`
 
 ### Task 7a: Expected composition from lock
 
-How/as built (22.10): pre-flight verification `task-7a-preflight.md`, decision R36–R39
-(R36 — findings F1 in revisions complements A2/A4, F2–F8, F10, N1–N5, A, B; R37 — F9 to
-Task 14, closed owner decision 22.10 — see Task 14; R38 — three part 7a-golden / 7a-impl / 7a-paper; R39 — Linux reference in local
+As built (22.10): pre-flight verification `task-7a-preflight.md`, decision R36–R39
+(R36 — findings F1 in revision supplements A2/A4, F2–F8, F10, N1–N5, A, B; R37 — F9 moved to
+Task 14, closed owner decision 22.10 — see Task 14; R38 — three parts 7a-golden / 7a-impl / 7a-paper; R39 — Linux reference in local
 container podman), owner decision 22.10 about `UV_NO_CONFIG` and about layout environment
 (spec §3.2, §3.4, §3.5).
 
@@ -1873,25 +1874,25 @@ container podman), owner decision 22.10 about `UV_NO_CONFIG` and about layout en
     `platform_machine=arm64`. Linux: `linux`, `Linux`, `x86_64`. Common: `os_name=posix`,
     `implementation_name=cpython`, `platform_python_implementation=CPython`,
     `python_version=X.Y`, `python_full_version=X.Y.Z`.
-  - `evaluate(marker: str, env: Mapping[str, str]) -> bool` — grammar §3.5; marker
-    is parsed **entirely** before computation (notsupported tail over `or`/`and` — refusal, F5):
-    - comparison `variable op 'line/string'` or `'line/string' op variable`;
-    - `and`, `or` (`and` links tighter), parentheses;
-    - variables Python — all six operators, tuples integer with complement zeros
-      (`python_version == '3.12.0'` truly when `3.12`); literal not kinds `N(.N)*` — refusal;
-      string variables — only `==`/`!=` (F6).
+  - `evaluate(marker: str, env: Mapping[str, str]) -> bool` — grammar §3.5; the marker
+    is parsed **entirely** before evaluation (unsupported trailing content after `or`/`and` —
+    refusal, F5):
+    - comparison `variable op 'string'` or `'string' op variable`;
+    - `and`, `or` (`and` binds tighter), parentheses;
+    - Python version variables — all six operators, tuples compared as integers with
+      zero padding (`python_version == '3.12.0'` is true for `3.12`); literal not of the form
+      `N(.N)*` — refusal; string variables — only `==`/`!=` (F6).
 
     Other (`extra`, `group`, `platform_release`, `in`, `not`, `~=`, `===`, two variables or
-    two lines/strings, extra tokens, too deep nesting) — `UnsupportedLock` with text
-    marker.
-  - `ExpectedDist(name: str, version: str, source: SourceId)`; `name` normalized
-    `normalize_name` (N1) — that also function, what/that at `installed_distributions`.
+    two strings, extra tokens, too deep nesting) — `UnsupportedLock` with the marker text.
+  - `ExpectedDist(name: str, version: str, source: SourceId)`; `name` normalized via
+    `normalize_name` (N1) — the same function used in `installed_distributions`.
   - `LOCK_TOP_KEYS`, `LOCK_MANIFEST_KEYS` and `lock_layout_problems(data) -> list[str]` —
-    **one** set keys lock for verification header and for `uv_config_problems`
-    (complement A4): top level — `version`, `revision`, `requires-python`,
+    **one** set of lock keys for header verification and for `uv_config_problems`
+    (supplement A4): top level — `version`, `revision`, `requires-python`,
     `resolution-markers`, `supported-markers`, `required-markers`, `manifest`, `package`;
-    `[manifest]` — `constraints`, `overrides`, `excludes`, `build-constraints`; each key
-    `[options]` and any other key — problem with its name.
+    `[manifest]` — `constraints`, `overrides`, `excludes`, `build-constraints`; each
+    `[options]` key and any other key — a problem with that key's name.
   - `expected_distributions(lock: bytes, *, groups: tuple[str, ...], env: Mapping[str,
     str], root_dir: Path) -> frozenset[ExpectedDist]` — algorithm §3.5:
     - error UTF-8/TOML/nesting — `UnsupportedLock` (N5);
@@ -2176,16 +2177,16 @@ pre-flight verification); Linux was not measured — measurements delegated to T
 - [x] **Step 1: Failing tests** (how/as built)
 
 ```python
-# tests/df/test_boundary.py — synthetic layout по measurement uv 0.11.23: python/<key>,
-# reference uv на minor version, venv via/through it/her, scriptы с precise heads;
-# linked_libraries и run_as — stubs
+# tests/df/test_boundary.py — synthetic layout via measurement uv 0.11.23: python/<key>,
+# reference uv on minor version, venv via/through it/her, scripts with precise heads;
+# linked_libraries and run_as — stubs
 def test_measured_layout_passes(tmp_path, deps): ...
 def test_classify_bin(tmp_path): ...                         # all 8 magic numbers Mach-O, ELF, #!, other
 @pytest.mark.parametrize("shebang", ["#!/usr/bin/env python3", "#!/usr/local/bin/python3"])
 def test_foreign_shebang_refused(tmp_path, deps, shebang): ...
 def test_uv_trampoline_accepted(tmp_path, deps): ...         # exact bytes measurement (F1)
 def test_other_script_forms_refused(tmp_path, deps, head): ...  # dirname/realpath PBS,
-    # /usr/bin/python3 в trampoline, bin/python3, python another environments,
+    # /usr/bin/python3 in trampoline, bin/python3, python another environments,
     # <release>/src/x/run.sh (F2), extra argument
 def test_native_without_shebang_accepted(tmp_path, deps): ...
 def test_other_executable_refused(tmp_path, deps): ...
@@ -2196,18 +2197,18 @@ def test_missing_python_link_refused(tmp_path, deps): ...
 def test_pyvenv_home_outside_refused(tmp_path, deps): ...
 def test_pyvenv_home_must_be_canonical_python_bin(tmp_path, deps, home): ...  # ., //, lib, ..
 @pytest.mark.parametrize("defect", ["missing", "no-home", "no-include-system-site-packages"])
-def test_pyvenv_cfg_is_mandatory(tmp_path, deps, defect): ...   # (б) owner decision 22.10
-def test_pyvenv_system_site_value(tmp_path, deps, line, ok): ...  # False/false — да; true/yes — no
+def test_pyvenv_cfg_is_mandatory(tmp_path, deps, defect): ...   # (b) owner decision 22.10
+def test_pyvenv_system_site_value(tmp_path, deps, line, ok): ...  # False/false — yes; true/yes — no
 def test_pyvenv_cfg_line_break_differential_refused(tmp_path, deps, joint): ...
     # «home = <inside>\x0bhome = /elsewhere», \f, \x1c–\x1e, \x85, U+2028/2029, NUL
 def test_pyvenv_cfg_crlf_accepted(tmp_path, deps): ...
 def test_pyvenv_cfg_lone_cr_refused(tmp_path, deps): ...   # review round 1, F1
 def test_pyvenv_duplicate_key_refused(tmp_path, deps, key): ...
-def test_pyvenv_cfg_in_bin_refused(tmp_path, deps, name): ...   # F4, и по casefold
+def test_pyvenv_cfg_in_bin_refused(tmp_path, deps, name): ...   # F4, and via casefold
 def test_environments_on_different_pythons_refused(tmp_path, deps): ...   # F19
 def test_python_of_another_platform_refused(tmp_path, deps): ...
 def test_native_dep_outside_refused(tmp_path, deps): ...     # /opt/homebrew/lib/x.dylib
-def test_rpath_origin_inside_accepted(tmp_path, deps): ...   # ELF $ORIGIN, soname в .libs
+def test_rpath_origin_inside_accepted(tmp_path, deps): ...   # ELF $ORIGIN, soname in .libs
 def test_macho_rpath_and_loader_path_accepted(tmp_path, deps): ...
 def test_executable_path_in_python_bin_accepted(tmp_path, deps): ...
 def test_executable_path_outside_python_bin_refused(tmp_path, deps, libdeps): ...  # F9
@@ -2216,18 +2217,18 @@ def test_native_rules_refuse(tmp_path, deps, libdeps, needle): ...  # LC_DYLD_EN
     # @rpath not found, exit via/through @loader_path, bare name on macOS
 def test_rpath_inside_release_by_absolute_path_accepted(tmp_path, deps): ...
 def test_inspection_failure_is_a_problem(monkeypatch, tmp_path): ...   # F11
-def test_escaping_link_refused(tmp_path, deps): ...          # (г)
+def test_escaping_link_refused(tmp_path, deps): ...          # (d)
 def test_missing_expected_entrypoint_refused(tmp_path, deps): ...
 def test_entrypoint_in_wrong_case_refused(tmp_path, deps): ...   # F12
 def test_entrypoint_must_be_an_executable_script(tmp_path, deps): ...
-def test_stray_pth_refused(tmp_path, deps): ...              # (е)
+def test_stray_pth_refused(tmp_path, deps): ...              # (f)
 def test_untrusted_pth_walk_is_a_problem(tmp_path, deps): ...   # TreeError → line/string
 def test_unexpected_environment_refused(tmp_path, deps): ...
 def test_missing_environment_refused(tmp_path, deps): ...
 @pytest.mark.parametrize("name", ["sitecustomize.py", "sitecustomize.pyc",
                                   "sitecustomize.cpython-312-darwin.so", "sitecustomize/",
                                   "SiteCustomize.py"])
-def test_sitecustomize_refused(tmp_path, deps, name): ...    # (ё); register — по casefold
+def test_sitecustomize_refused(tmp_path, deps, name): ...    # (g); register — via casefold
 def test_sitecustomize_lookalikes_allowed(tmp_path, deps): ...
 @pytest.mark.parametrize("where", ["venv-site-packages", "python-stdlib",
                                    "python-lib-dynload"])
@@ -2236,26 +2237,26 @@ def test_sitecustomize_refused_everywhere_on_sys_path(tmp_path, deps, where): ..
 def test_pth_underscore_file_refused(tmp_path, deps, where): ...  # <exe>._pth (N5)
 def test_python_zip_present_refused(tmp_path, deps, name): ...   # F5
 def test_every_refused_startup_file_is_refused(tmp_path, deps, entry, kind): ...
-    # each line/string STARTUP_FILES с rule refused/absent, file и directory
+    # each line/string STARTUP_FILES with rule refused/absent, file and directory
 def test_startup_table_names_the_probed_build_markers(): ...
 def test_required_startup_landmark_missing_refused(tmp_path, deps, name): ...  # os.py, lib-dynload
-def test_base_bin_allowlist(tmp_path, deps): ...   # all measured names — да; other — no
+def test_base_bin_allowlist(tmp_path, deps): ...   # all measured names — yes; other — no
 def test_chain_layout_as_measured_passes(tmp_path, deps): ...
 def test_chain_listing_refuses_anything_else(tmp_path, deps, where, form): ...
     # 4 directory chains × file / directory / reference / case-sensitive duplicate
 def test_chain_listing_fixes_each_type(tmp_path, deps, path, form): ...
-def test_prefix_walk_out_of_the_key_dir_refused(tmp_path, deps, where): ...  # how/as в probesе
+def test_prefix_walk_out_of_the_key_dir_refused(tmp_path, deps, where): ...  # how/as in probes
 def test_required_landmark_type(tmp_path, deps, landmark, form): ...   # N2
 def test_usercustomize_is_a_reference_row(): ...                       # N3
 def test_minor_alias_text_is_pinned(tmp_path, deps, text): ...   # round 3
 def test_link_target_through_unlisted_dir_refused(tmp_path, deps, where): ...
-    # N4 how/as в probesе: python/.temp/a/b, venv/r1/a/b, src/a/b → key bin
+    # N4 how/as in probes: python/.temp/a/b, venv/r1/a/b, src/a/b → key bin
 def test_interpreter_link_text_is_pinned(tmp_path, deps, text): ...  # attributes., 2 hop, key
 def test_home_text_is_pinned(tmp_path, deps, home): ...   # via/through reference, form key, extra
 def test_base_interpreter_as_link_refused(tmp_path, deps): ...
 def test_python_copy_instead_of_link_refused(tmp_path, deps, name): ...  # three name uv
 def test_other_python_names_in_venv_bin_refused(tmp_path, deps, name, form): ...
-    # python3.13, PYTHON3, pythonw, Python; native и text; foreign/external native binary wheels — да
+    # python3.13, PYTHON3, pythonw, Python; native and text; foreign/external native binary wheels — yes
 def test_expected_entrypoints_package_rules(tmp_path, text, want): ...
     # package=false → ∅; without build-system → ∅; scripts → names; gui-scripts not enter
 def test_expected_entrypoints_refusals(tmp_path, text): ...  # dynamic, package="yes", "../x"
@@ -2268,7 +2269,7 @@ def test_help_outcomes_are_problems(runner, tmp_path, outcome, needle): ...  # d
 def test_launch_failure_is_problem_not_pass(runner, tmp_path): ...   # launched=False
 def test_runtime_sys_path_outside_refused(runner, tmp_path): ...     # /Users/x/site
 def test_runtime_sys_path_outside_checked_dirs_refused(runner, tmp_path, extra): ...
-    # (ж): site-packages base Python, foreign/external environments (F13), bin, bypass via/through ..
+    # (h): site-packages base Python, foreign/external environments (F13), bin, bypass via/through ..
 def test_runtime_sys_path_unresolvable_refused(runner, tmp_path, item): ...
 def test_present_zip_on_sys_path_refused(runner, tmp_path): ...      # F5
 def test_empty_sys_path_element_refused(runner, tmp_path, isolated): ...  # '' = cwd
@@ -2281,7 +2282,7 @@ def test_transfer_check_refuses_build_home_leftovers(fake_layout): ...
     # S1-R9-N1: current find via/through substituted run_as; build_home/cache remains, not a single
     # launch except/besides find; duplicate «with hidden cleanup build_home» this test not passes
 # tests/df/test_digest.py
-def test_resolve_in_tree_resolves_every_component(tmp_path, path): ...   # reference uv на minor
+def test_resolve_in_tree_resolves_every_component(tmp_path, path): ...   # reference uv on minor
 def test_resolve_in_tree_root_and_dirs(tmp_path): ...
 def test_resolve_in_tree_refusals(tmp_path, path): ...
 def test_resolve_in_tree_cycle_refused(tmp_path): ...
@@ -2291,8 +2292,8 @@ def test_boundary_leaves_pass_the_trusted_inventory(monkeypatch, fl, leaf): ...
 def test_boundary_leaves_list_every_problem(monkeypatch, fl, leaf): ...
 def test_transfer_check_in_route_only_finds(monkeypatch, fl): ...
 def test_twin_transfer_check_with_hidden_build_home_cleanup(monkeypatch, fl): ...
-    # R33.F3: events route verify are compared и via argv launches inside transfer_check —
-    # token run_as(df-build)+ one not distinguishes hidden deletion от find
+    # R33.F3: events route verify are compared and via argv launches inside transfer_check —
+    # token run_as(df-build)+ one not distinguishes hidden deletion from find
 ```
 
 - [x] **Step 2–4:** FAIL → implement → PASS. Mutation verification rules F1–F5, F9 —
@@ -2507,7 +2508,7 @@ transfer) was not measured — live acceptance Task 13.
 
 ```python
 # tests/df/test_admin.py
-def test_admin_code_comes_from_reference_not_release(fl): ...   # substitution df/ в release does not fall into в admin
+def test_admin_code_comes_from_reference_not_release(fl): ...   # substitution df/ in release does not fall into in admin
 def test_install_admin_python_argv_and_env_exact(fl): ...       # --no-bin, exact key, exactly 6 variables
 def test_umask_is_set_not_inherited(fl): ...
 def test_admin_tree_check_refuses(fl, spoil): ...               # g+w, o+w, abs, escaping, dangling, fifo
@@ -2516,16 +2517,16 @@ def test_python_below_floor_refused_before_uv(fl, python): ...
 def test_admin_home_refused_unless_root_0700(fl, spoil): ...
 def test_admin_tree_synced_before_mark(fl): ...    # route admin: sync_tree → sync_dir(admin) → write_mark
 def test_install_admin_is_leaf(fl): ...
-    # S1-R9-N1: events install_admin == PROTOCOLS["install_admin"]: ни write_mark, ни
-    # remove_own_tree, ни launch uv; admin_dir(id) already is/exists → StepFailed, tree not touched
+    # S1-R9-N1: events install_admin == PROTOCOLS["install_admin"]: neither write_mark, neither
+    # remove_own_tree, neither launch uv; admin_dir(id) already is/exists → StepFailed, tree not touched
 @pytest.mark.parametrize("stop", ["created", "renamed"])
 def test_install_admin_python_staging_then_rename(fl, stop): ...
-    # current list в current route, failure в stop, retry route admin: created —
+    # current list in current route, failure in stop, retry route admin: created —
     # remove_own_tree(.staging), then installation; renamed — condition py=absent falsely
 def test_install_admin_copies_only_files_and_dirs(fl, kind): ...   # link, dir-link, fifo
 def test_install_admin_modes_by_fchmod(fl, umask): ...
 def test_admin_ready_uses_passed_digest_only(fl): ...
-    # audit hook: admin_ready not opens releases.toml и marks; other digest → False
+    # audit hook: admin_ready not opens releases.toml and marks; other digest → False
 def test_admin_ready_digest_excludes_nothing(fl): ...
 def test_launcher_ready(fl, spoil): ...     # no-link, foreign/external text, rights/permissions, owner
 def test_launcher_never_named_df(fl): ...
@@ -2536,45 +2537,45 @@ def test_usr_local_link_only_when_trusted(fl, trusted): ...
 def test_uv_refuses_corrupt_download(tmp_path): ...             # local mirror, without marker
 def test_admin_python_relocation_precondition(tmp_path): ...    # opt-in DF_NETWORK_TESTS
 # tests/df/test_leaves.py — PRIMITIVES: current install_admin_python, install_admin,
-# link_command в test_primitive_protocols_match_table (7-D2 M4)
+# link_command in test_primitive_protocols_match_table (7-D2 M4)
 # tests/df/test_launcher_entry.py
 def test_entry_imports_only_stdlib_at_runtime(): ...
 def test_entry_paths_match_layout(tmp_path): ...
-def test_entry_raw_fields_match_df_state(): ...   # stub RawSnapshot и list fields Task 9
+def test_entry_raw_fields_match_df_state(): ...   # stub RawSnapshot and list fields Task 9
 def test_entry_digest_matches_df_digest(tmp_path, name): ...
-    # references, FIFO, twins NFC и caseа, long name, conversion lines/strings, unreadable file
+    # references, FIFO, twins NFC and cases, long name, conversion lines/strings, unreadable file
 def test_entry_digest_golden_vector(tmp_path): ...       # common vector test_digest.py
 def test_entry_check_names_matches_df(names): ...         # NUL, /, \n, not UTF-8, 300 byte
 def test_entry_generation_parsing_matches_journal(tmp_path, content): ...
     # common matrix test_journal.py + NUL, 64/65 byte, reference, directory, FIFO
 def test_entry_read_consistent_matches_journal(tmp_path, name, start, attempts): ...
 def test_entry_lock_open_matches_writer_lock(tmp_path, monkeypatch, case): ...
-    # reference, FIFO, directory, 0644, two strict references, foreign/external owner file и directory,
-    # g+w/o+w directories, reference instead of df/ и install/
+    # reference, FIFO, directory, 0644, two strict references, foreign/external owner file and directory,
+    # g+w/o+w directories, reference instead of df/ and install/
 def test_entry_lock_creates_no_directory(tmp_path, missing): ...
 def test_entry_pending_id_matches_accept(tmp_path, case): ...
 def test_entry_acquire_paths_copy_matches(tmp_path, monkeypatch, pending_id, trusted, root_owned): ...
-    # F3: equality when trusted local_bin, otherwise exactly на local_bin more
+    # F3: equality when trusted local_bin, otherwise exactly on local_bin more
 def test_entry_settle_syncs_like_settle_on_acquire(tmp_path, monkeypatch): ...
 def test_entry_releases_parse_matches_config(case): ...
 def test_entry_modes(tmp_path, monkeypatch, rec, as_root): ...
     # models set → writer (EX: even SH busy); doctor from root → reader without open(lock); is busy → code 2
 def test_entry_writer_settles_before_snapshot(tmp_path, monkeypatch, rec, as_root): ...
-    # writer: flock → sync по acquire_paths → first reading current; reader: not a single sync (S1-R6-N1)
+    # writer: flock → sync via acquire_paths → first reading current; reader: not a single sync (S1-R6-N1)
 def test_entry_resolves_current_once(tmp_path, monkeypatch, rec, as_root): ...
 def test_entry_refuses_revoked_and_pending(tmp_path, rec, as_root): ...
     # revoked, not registered, no current, foreign/external goal → code 2; pending → main
 def test_entry_reader_generation(tmp_path, monkeypatch, rec): ...
-    # generation is changed → three attempts, code 2; odd → Transitional(g) с found code;
+    # generation is changed → three attempts, code 2; odd → Transitional(g) with found code;
     # pending_present when even → Transitional
 def test_entry_passes_full_snapshot(tmp_path, rec, as_root): ...
-    # pause after reading; installation changes current и install.toml; main receives previous raw
+    # pause after reading; installation changes current and install.toml; main receives previous raw
 def test_entry_reader_transitional_reaches_main(tmp_path): ...   # subprocess, odd generation
-def test_admin_digest_mismatch_blocks_entry(tmp_path): ...       # fix admin/df/cli.py → code 2 до import
+def test_admin_digest_mismatch_blocks_entry(tmp_path): ...       # fix admin/df/cli.py → code 2 before import
 def test_entry_refuses_without_isolation_flags(tmp_path): ...
 def test_entry_writes_no_bytecode(tmp_path): ...                 # two launch: digest admin_dir not is changed
 def test_entry_ignores_foreign_df_and_pth(tmp_path, foreign_python): ...
-    # foreign/external df в site-packages и .pth с import: not are executed (-I -S); without -S .pth is executed
+    # foreign/external df in site-packages and .pth with import: not are executed (-I -S); without -S .pth is executed
 def test_bootstrap_allows_only_init_install(tmp_path, argv): ...
 def test_bootstrap_requires_isolation_flags(tmp_path, flags): ...
 def test_bootstrap_root_from_own_path_through_link(tmp_path): ...
@@ -2976,50 +2977,50 @@ def test_clean_pass_walks_rows_in_table_order(fake_world): ...
 @pytest.mark.parametrize("step", ["manifest", "trusted-paths", "build-user"])
 def test_interrupt_prep_step_then_rerun_completes(fake_world, step): ...   # current run_steps
 def test_crash_matrix(fake_world): ...
-    # transfer r18-local-check/model.py на current code (classification — those же ROWS, settle —
-    # those же FACT_SOURCES): model failure OS from fake_world enumerates effects fsutil, и **each
+    # transfer r18-local-check/model.py on current code (classification — those same ROWS, settle —
+    # those same FACT_SOURCES): model failure OS from fake_world enumerates effects fsutil, and **each
     # call fault_point** — point failure (window «apparently, not anchored»); failure OS rolls back
-    # everything неanchored/uncommitted. Starts/beginnings — first installation и update (reference already is/exists). For
-    # each points each actions — failure process и failure OS, до two in a row; retry —
+    # everything unanchored/uncommitted. Starts/beginnings — first installation and update (reference already is/exists). For
+    # each points each actions — failure process and failure OS, before two in a row; retry —
     # current path input → settle_on_acquire → main → recover_pending → drive (not drive
-    # separately, S1-R6-N1) reaches until committed, current, install.toml и command
+    # separately, S1-R6-N1) reaches until committed, current, install.toml and command
     # agreed; damaged not is reached. Outcome cleaner — branching (S1-R12-N1):
-    # fake_world passes и tree, и quarantine; executed all variants, except/besides NOT_MODELED
-    # (otherwise failure); each primitive is returned со own change pinned; tree
-    # not is lost from parent и quarantine simultaneously — по identity tree, а not по
-    # field (S1-R13-N2: second tree по to that же path not hides loss first).
+    # fake_world passes and tree, and quarantine; executed all variants, except/besides NOT_MODELED
+    # (otherwise failure); each primitive is returned with own change pinned; tree
+    # not is lost from parent and quarantine simultaneously — via identity tree, while not via
+    # field (S1-R13-N2: second tree via to that same path not hides loss first).
     # How/as is built (9-D2, R49 → R55): engine tests/df/crash_matrix.py (Matrix). Point
-    # failure — each fault_point и each synchronization current run (F5); POINTS
+    # failure — each fault_point and each synchronization current run (F5); POINTS
     # fault_point clean run anchored: first installation 49, update 26
-    # (update — с changed code input, so that launcher was executed). Each point —
-    # snapshot State, branches proceed со snapshot, prefix not is retried. CI (386 runs,
+    # (update — with changed code input, so that launcher was executed). Each point —
+    # snapshot State, branches proceed with snapshot, prefix not is retried. CI (386 runs,
     # MATRIX_RUNS): depth 1 — each fault_point × {failure process, failure OS} × both
-    # start; depth 2 — «failure process, then failure OS на first synchronization after
+    # start; depth 2 — «failure process, then failure OS on first synchronization after
     # settle_on_acquire retry» (F3); other configuration — only where current after
-    # failure no (I8); runs с unsuccessful cleaner (outcome quarantine) × 2. Expected id
+    # failure no (I8); runs with unsuccessful cleaner (outcome quarantine) × 2. Expected id
     # retry named explicitly (9-C C7: id run; after commit — next; SECOND — for
     # other configuration). Point, where under pending damaged release, — failure (i9 == []).
-    # Executed all simulated variants, all parents SYNC_PARENTS и all cases
-    # sync_twin_cases(). Depth 1 во all points synchronization, full iteration
-    # (FULL_CHUNKS cover exactly range(POINTS[start])) — only slow; depth 2 в
+    # Executed all simulated variants, all parents SYNC_PARENTS and all cases
+    # sync_twin_cases(). Depth 1 in all points synchronization, full iteration
+    # (FULL_CHUNKS cover exactly range(POINTS[start])) — only slow; depth 2 in
     # points synchronization retry not is iterated nowhere
 @pytest.mark.parametrize("dropped", ["etc_df", "opt_df", "releases", "release_root",
                                      "staging", "admin", "opt_bin", "local_bin"])
 def test_crash_matrix_settle_twins(fake_world, dropped): ...
     # settle without directory dropped → test_crash_matrix finds counterexample (absence —
-    # failure test); install и accept not required for security (§3.3 «Local
-    # verification»), но enter в settle. How/as is built (R55): each duplicate, waiting
-    # counterexample, в CI — pinned schedule в both sides (rule in place —
-    # counterexample no; removed — is/exists), PINNED_RUNS. REDUNDANT на current code (finding
+    # failure test); install and accept not required for security (§3.3 «Local
+    # verification»), but enter in settle. How/as is built (R55): each duplicate, waiting
+    # counterexample, in CI — pinned schedule in both sides (rule in place —
+    # counterexample no; removed — is/exists), PINNED_RUNS. REDUNDANT on current code (finding
     # 9-D2, rule remains): release_root (sole fact — mode root; mask
-    # verify_chmod и parent synchronization release.json when register —
-    # test_crash_matrix_release_root_masking) и admin (mask own synchronization
-    # install_admin и remove_own_tree — test_crash_matrix_settle_admin_masking); their
+    # verify_chmod and parent synchronization release.json when register —
+    # test_crash_matrix_release_root_masking) and admin (mask own synchronization
+    # install_admin and remove_own_tree — test_crash_matrix_settle_admin_masking); their
     # iteration — slow, test_crash_matrix_redundant_twins
 @pytest.mark.parametrize("start", ["first-install", "upgrade"])
 @pytest.mark.parametrize("window", ["releases.toml", "bin/darkfactory", "usr-local-link"])
 def test_visible_unsynced_then_retry_then_os_crash(fake_world, start, window): ...
-    # S1-R5-N1: failure process after rename, до sync_dir parent; retry; failure OS до
+    # S1-R5-N1: failure process after rename, before sync_dir parent; retry; failure OS before
     # next anchoring → current → registered intact-release, command is/exists,
     # pending.toml deleted only after it/her
 @pytest.mark.parametrize("mode", ["writer", "bootstrap"])
@@ -3029,128 +3030,128 @@ def test_rollback_with_unsynced_fact_then_os_crash(fake_world, mode, window): ..
     # (via/through input other configuration when pending unreachable: init refuses when
     # install.toml, install takes configuration from pending.toml).
     # S1-R6-N1, current path input/bootstrap → main → recover_pending (not drive):
-    # releases.toml — failure process after rename, до sync /etc/df; tree-removal — after
-    # deletion tree, до sync releases/. Retry с other configuration → rollback → failure OS →
+    # releases.toml — failure process after rename, before sync /etc/df; tree-removal — after
+    # deletion tree, before sync releases/. Retry with other configuration → rollback → failure OS →
     # no unregistered tree without pending.toml
 @pytest.mark.parametrize("trees", ["release", "admin", "release+admin"])
 def test_rollback_durable_before_pending_removed(fake_world, trees): ...
     # S1-R7-N1, path input/bootstrap → settle_on_acquire → recover_pending → cleanup →
-    # remove_durably(pending): trees durable до start rollback (в т. ч. root 0755);
-    # failure OS immediately after deletion pending.toml, до next drive → not a single
+    # remove_durably(pending): trees durable before start rollback (in incl. root 0755);
+    # failure OS immediately after deletion pending.toml, before next drive → not a single
     # root-tree id without pending.toml. Duplicates: protocol remove_own_tree without sync_dir
     # parent (releases/, then admin/) → counterexample must/is obligated be
     # (test_rollback_durable_twin_without_parent_sync[releases|admin])
 @pytest.mark.parametrize("case", ["after-tmp", "after-cache", "both-absent", "root-0700"])
 def test_verify_retry_after_build_home_cleanup(fake_world, case): ...
     # S1-R9-N1, current path drive → verify → cleanup_build_home → transfer_check:
-    # interruption after deletion tmp (after cache; both are absent/missing с start; root
-    # releases/<id> returned к 0700) → retry until committed; cleanup_build_home gives
+    # interruption after deletion tmp (after cache; both are absent/missing with start; root
+    # releases/<id> returned to 0700) → retry until committed; cleanup_build_home gives
     # "absent"; observer: not a single root-access inside build_home
 def test_cleanup_build_home_absent_differs_from_error(fake_world): ...
-    # find: code 0 и empty → "absent"; code ≠ 0 (no access к build_home) → StepFailed;
+    # find: code 0 and empty → "absent"; code ≠ 0 (no access to build_home) → StepFailed;
     # launched=False → StepFailed; not a single from them not "absent"
 def test_admin_python_rename_then_os_crash(fake_world): ...
-    # S1-R10-N2: interruption after rename Python до sync_dir(admin_python), then failure OS →
+    # S1-R10-N2: interruption after rename Python before sync_dir(admin_python), then failure OS →
     # retry: settle → Python no → route admin: remove_own_tree(.staging), installation,
-    # remove_own_tree(.staging) → committed; A not is true ни в one iteration without Python
+    # remove_own_tree(.staging) → committed; A not is true neither in one iteration without Python
 def test_upgrade_keeps_shared_admin_python(fake_world): ...
     # S1-R10-N2: Python profile already installed previous release → route admin skips
-    # install_admin_python; previous release и its admin/<id> not touched; A is true
+    # install_admin_python; previous release and its admin/<id> not touched; A is true
 @pytest.mark.parametrize("prim", sorted(ABSENT_OK))
 def test_crash_matrix_absent_ok_twins(fake_world, prim): ...
     # prim rejects absent object → for cleanup_build_home test_crash_matrix gives
     # refusal retry verify (form r9); for cleanup_tree — passes (all calls under
-    # conditions), how/as в r18-local-check/twins.py; other — failure. How/as is built (R55):
-    # cleanup_build_home — pinned schedule в CI в both sides; running
-    # cleanup_tree — slow. Form retry r9 в world without репо matches с first verify
+    # conditions), how/as in r18-local-check/twins.py; other — failure. How/as is built (R55):
+    # cleanup_build_home — pinned schedule in CI in both sides; running
+    # cleanup_tree — slow. Form retry r9 in world without repo matches with first verify
     # (build_home/cache no), its itself holds test_verify_retry_after_build_home_cleanup
 def test_verify_retry_after_staging_removed(fake_world): ...
-    # S1-R8-N1: verify deleted staging/<id>, chmod 0755 done/completed, process crashed до marks;
+    # S1-R8-N1: verify deleted staging/<id>, chmod 0755 done/completed, process crashed before marks;
     # retry current via/by input/bootstrap → copied → verify: steps cleanup_staging
     # skipped conditions, installation is completed
 def test_rollback_with_staging_container_then_os_crash(fake_world): ...
-    # S1-R8-N1: durable staging/<id> (с tree и without), retry с other configuration →
+    # S1-R8-N1: durable staging/<id> (with tree and without), retry with other configuration →
     # route rollback → failure OS immediately after deletion pending.toml → remainder id no
 @pytest.mark.parametrize("step", [(r, i) for r, s in ROUTES.items()
                                   for i, (g, *_) in enumerate(s) if g])
 def test_crash_matrix_route_guard_twins(fake_world, step): ...
-    # condition step step is considered true → test_crash_matrix gives refusal primitive на
+    # condition step step is considered true → test_crash_matrix gives refusal primitive on
     # absent object; exceptions models — exactly GUARD_NOT_NEEDED from
     # r18-local-check/twins.py (S1-R10-N3): ("cleanup", 1) — after step r=root object
-    # no, cleanup_tree absent — "removed"; ("launcher", 2) — в matrix
+    # no, cleanup_tree absent — "removed"; ("launcher", 2) — in matrix
     # /usr/local/bin trusted, forced truth nothing not changes; false branch
-    # verifies test_usr_local_link_only_when_trusted (Task 8a). На current code
+    # verifies test_usr_local_link_only_when_trusted (Task 8a). In the current code
     # (9-D2 F1, R55) literal test — only second: cleanup_tree rollback at first requires
-    # ready account df-build и for absent tree, therefore first condition needed и
-    # its duplicate waits counterexample. CI — 11 pinned schedules в both sides
+    # ready account df-build and for absent tree, therefore first condition needed and
+    # its duplicate waits counterexample. CI — 11 pinned schedules in both sides
 @pytest.mark.parametrize("case", sync_twin_cases())
 def test_crash_matrix_protocol_twins(fake_world, case): ...
-    # case = (protocol, variant, step[, parent]) — common source с twins.py (S1-R13-N3);
-    # sync-step substituted empty (for protocol from SYNC_PARENTS — only on call с this
+    # case = (protocol, variant, step[, parent]) — common source with twins.py (S1-R13-N3);
+    # sync-step substituted empty (for protocol from SYNC_PARENTS — only on call with this
     # parent) → test_crash_matrix gives counterexample exactly when case ∈ SYNC_NEEDED; otherwise
     # passes (covers settle after actions); for example, ("cleanup_tree", "tree", 2,
     # "releases") — counterexample, ("cleanup_tree", "tree", 2, "staging") — no.
-    # How/as is built (R55): waiting counterexample — 12 pinned schedules в CI в both
-    # sides; two from them are caught only failure OS в point synchronization (F5) —
-    # remove_own_tree parent admin_python и remove_empty_dir staging; their schedules
-    # anchored по name (Schedule.anchor: first synchronization staging/.quarantine after
-    # 3-й or 4-й record accept/<id>.toml), answer/response unreachable means «re-pin», а
+    # How/as is built (R55): waiting counterexample — 12 pinned schedules in CI in both
+    # sides; two from them are caught only failure OS in point synchronization (F5) —
+    # remove_own_tree parent admin_python and remove_empty_dir staging; their schedules
+    # anchored via name (Schedule.anchor: first synchronization staging/.quarantine after
+    # 3rd or 4th record accept/<id>.toml), answer/response unreachable means «re-pin», while
     # not defect. Running (covered settle after actions, 9-C C2) — slow
 def test_crash_matrix_acquire_twin(fake_world): ...
     # settle_on_acquire substituted empty → test_crash_matrix finds counterexample (absence
     # — failure test); model — twins.py «no settle_on_acquire». How/as is built: form
-    # no-op — pinned schedule в CI в both sides (that же, what/that у settle releases);
-    # form without id-dependent directories pending.toml (9-C C1) — REDUNDANT на current code:
-    # до drive their read only conditions route rollback, а primitive each step anchors/commits
-    # own result до deletion pending.toml (test_crash_matrix_acquire_twin_id_paths, slow)
+    # no-op — pinned schedule in CI in both sides (that same, what/that at settle releases);
+    # form without id-dependent directories pending.toml (9-C C1) — REDUNDANT on current code:
+    # before drive their read only conditions route rollback, while primitive each step anchors/commits
+    # own result before deletion pending.toml (test_crash_matrix_acquire_twin_id_paths, slow)
 @pytest.mark.parametrize("point", ["member", "mid-copy"])
 def test_crash_inside_copy_then_rerun(fake_world, point): ...
 @pytest.mark.parametrize("after", ["activate", "launcher", "commit-config:install.toml"])
 def test_crash_after_activation_completes_same_id(fake_world, after): ...
-    # retry: that же id, command installed, install.toml = pending, pending deleted last
+    # retry: that same id, command installed, install.toml = pending, pending deleted last
 @pytest.mark.parametrize("mark", ["verified", "admin"])
 @pytest.mark.parametrize("crash", ["process", "os"])
 def test_os_crash_model_keeps_only_synced_effects(fake_world, mark, crash): ...
-    # substitution fsutil: effects without sync are rolled back → retry not skips transfer-check и admin
+    # substitution fsutil: effects without sync are rolled back → retry not skips transfer-check and admin
 @pytest.mark.parametrize("action", ["activate", "commit-config"])
 def test_crash_after_activate_before_journal_done(fake_world, action): ...
-    # M19: in Task 9 — по facts (committed, without record done в journal); half
-    # «doctor: level 1 по facts» — Task 12 (test_level1_ignores_journal)
+    # M19: in Task 9 — via facts (committed, without record done in journal); half
+    # «doctor: level 1 via facts» — Task 12 (test_level1_ignores_journal)
 def test_resume_with_other_config_rolls_back(fake_world): ...
-    # interruption after build; retry init с other manifest_sha → tree cleaned, new id
+    # interruption after build; retry init with other manifest_sha → tree cleaned, new id
 def test_registered_unactivated_survives_rollback(fake_world): ...
 def test_rollback_after_unsynced_admin_removal_then_os_crash(fake_world): ...
     # counterexample models r4: failure process after deletion admin/<id> without sync_dir(admin);
-    # retry с other configuration (rollback); failure OS → admin/<id> not returned (settle)
+    # retry with other configuration (rollback); failure OS → admin/<id> not returned (settle)
 def test_rollback_after_verify_chmod(fake_world): ...
-    # interruption after chmod 0755 в verify; retry с other configuration → tree deleted
+    # interruption after chmod 0755 in verify; retry with other configuration → tree deleted
 def test_reader_interleaved_with_install_commit(fake_world): ...
-    # reader between reading current и install.toml; installation fully/completely transitions на B →
-    # reader receives snapshot A entirely or refusal, но not mixture; installation not waits reader
+    # reader between reading current and install.toml; installation fully/completely transitions on B →
+    # reader receives snapshot A entirely or refusal, but not mixture; installation not waits reader
 def test_process_crash_after_current_rename_then_os_crash(fake_world): ...
-    # failure process between rename current и sync_dir(opt); retry; then failure OS models
-    # after commit-config → current и install.toml agreed (counterexample r3-local-check)
+    # failure process between rename current and sync_dir(opt); retry; then failure OS models
+    # after commit-config → current and install.toml agreed (counterexample r3-local-check)
 def test_install_actions_cover_rows(): ...
 def test_action_table_is_route_unfolding(): ...
     # from Task 7 (R33.F4): keys install_calls(...) == route_leaves() ∪ WRAPS; block
-    # install-route-calls в docstring install_actions == render_route_calls()
+    # install-route-calls in docstring install_actions == render_route_calls()
 @pytest.mark.parametrize("name", sorted(ROUTES))
 def test_routes_match_table_with_real_calls(fake_world, name): ...
 def test_uv_config_refused_before_build_lists_all_repos(fake_world): ...
-    # Task 7a/§3.2: two репо — [tool.uv] exclude-newer у one, uv.toml у another →
-    # StepFailed("build") с both files и keys; not a single launch run_as(df-build)
+    # Task 7a/§3.2: two repo — [tool.uv] exclude-newer at one, uv.toml at another →
+    # StepFailed("build") with both files and keys; not a single launch run_as(df-build)
 def test_release_json_distributions_from_the_accepted_tree(fake_world): ...
     # I4 (renamed): distributions_declared == lists, which distribution_problems
-    # accepted на that же tree, read в fresh context run; registry —
+    # accepted on that same tree, read in fresh context run; registry —
     # index: "not declared"; lock_sha256 — from trusted checkout (M12)
     # R33.F3: test_routes_match_table Task 7 with all current calls (install_calls),
-    # without stubs LATER_LEAVES; that же python_key, what/that у install_actions
+    # without stubs LATER_LEAVES; that same python_key, what/that at install_actions
 def test_read_facts_binds_admin_predicates(fake_world): ...
-    # R33.F5: drive reads facts с df.admin.admin_ready и launcher_ready
+    # R33.F5: drive reads facts with df.admin.admin_ready and launcher_ready
 def test_install_digest_is_one_value(fake_world): ...
-    # from final review Task 7 (M1): install_digest, с which read_facts reads
+    # from final review Task 7 (M1): install_digest, with which read_facts reads
     # marks, == config_digest(install), under which their writes acceptance_calls; one
-    # value is passed both explicitly; duplicate с different values — drive costs на
+    # value is passed both explicitly; duplicate with different values — drive costs on
     # first post-verification (fail-closed)
 def test_home_found_by_retry_is_settled_before_ready(fake_world): ...
     # from Task 5 (R21, R33.F22). S1-R6-N1: rename_noreplace → failure process → retry
@@ -3160,42 +3161,42 @@ def test_rollback_failure_names_its_step(fake_world): ...
     # 7-D2: TreeError wrappers remove_own_tree / remove_empty_dir outside drive (rollback)
     # comes without name step — recover_pending calls/names step refusal
 def test_generation_even_after_success_and_rollback(fake_world): ...
-def test_init_lock_loser_changes_nothing(fake_world): ...   # second init when busy lock: files /etc/df и /var/lib/df byte-by-byte previous
+def test_init_lock_loser_changes_nothing(fake_world): ...   # second init when busy lock: files /etc/df and /var/lib/df byte-by-byte previous
 def test_init_refuses_existing_install(fake_world): ...
 @pytest.mark.parametrize("entry", ["bootstrap", "darkfactory"])
 @pytest.mark.parametrize("config", ["same", "other"])
 def test_init_with_pending_first_install(fake_world, entry, config): ...
-    # S1-R7-N3: first installation interrupted до commit-config (install.toml no, pending.toml
-    # is/exists): init с that же configuration continues that же id; с other — rollback и new id.
-    # I8: entry=bootstrap — so/thus; entry=darkfactory (interrupted after activate) — same и other
-    # continue that же id, requested configuration not is applied, warn в journal
+    # S1-R7-N3: first installation interrupted before commit-config (install.toml no, pending.toml
+    # is/exists): init with that same configuration continues that same id; with other — rollback and new id.
+    # I8: entry=bootstrap — so/thus; entry=darkfactory (interrupted after activate) — same and other
+    # continue that same id, requested configuration not is applied, warn in journal
 def test_init_with_pending_and_install_toml_refused(fake_world): ...
-    # pending.toml и install.toml is/exists → init code 2, «installation already is/exists: darkfactory install»;
+    # pending.toml and install.toml is/exists → init code 2, «installation already is/exists: darkfactory install»;
     # files byte-by-byte previous
 def test_commands_refuse_while_pending(fake_world): ...     # models set → code 2
-    # M19: common filter до dispatching; models — stub до Task 10
+    # M19: common filter before dispatching; models — stub before Task 10
 def test_init_requires_root(monkeypatch): ...               # euid≠0 → code 2, «needed sudo»
 # transferred from Task 8a (F4, F10, F16)
 def test_entry_raw_fields_match_df_state(): ...
     # launcher_entry.RAW_FIELDS == fields current df.state.RawSnapshot
 @pytest.mark.parametrize("run", ["bootstrap-init", "writer-upgrade", "writer-resume"])
 def test_main_rereads_nothing(fake_world, run): ...
-    # snapshot от input; observer os.open/os.readlink/os.stat/os.lstat: part snapshot в main
+    # snapshot from input; observer os.open/os.readlink/os.stat/os.lstat: part snapshot in main
     # are read only from white list I2 (Interfaces, state.py), pending.toml —
     # read_pending exactly one time; reader — not a single
 def test_install_committed_without_local_link(fake_world, capsys): ...
     # local_bin=trusted falsely → link_command not triggered/caused, L is true without references, installation
-    # reaches until committed и prints full path /opt/df/bin/darkfactory
+    # reaches until committed and prints full path /opt/df/bin/darkfactory
 def test_bootstrap_refuses_healthy_command(fake_world): ...
     # current, allowed, intact, L → code 2 «use darkfactory»; broken command
     # (L is false) or pending → bootstrap continues
 def test_reader_mode_refuses_writer_subcommand(fake_world): ...
     # main(["install"], mode="reader", ...) → code 2
 def test_rollback_to_other_admin_python_rewrites_launcher(fake_world): ...
-    # F16: rollback к release с other admin_python → route reaches до launcher, L is true
+    # F16: rollback to release with other admin_python → route reaches before launcher, L is true
 def test_entry_text_from_activated_admin_code(fake_world): ...
     # review Task 8a, M-1: input is written from admin/<id>/df/launcher_entry.py being activated id;
-    # launcher_ready compares с it/him же — bootstrap-checkout и code previous release not source
+    # launcher_ready compares with it/him same — bootstrap-checkout and code previous release not source
 
 # How/as is built — added parts 9-A…9-D2 (beyond list above)
 # test_release.py (9-A): next_id_names_are_exact (M1), next_id_broken_registry_refused,
@@ -3205,10 +3206,10 @@ def test_entry_text_from_activated_admin_code(fake_world): ...
 # register_appends_an_allowed_entry, register_refuses, register_wrappers_name_their_step,
 # rollback_calls_are_the_route_unfolding,
 # rollback_without_build_uid_refuses_a_foreign_tree (I5),
-# rollback_never_runs_as_build_user_before_it_is_ready и its positive duplicate
+# rollback_never_runs_as_build_user_before_it_is_ready and its positive duplicate
 # rollback_runs_the_cleaner_when_the_account_is_ready (9-A I-1),
 # clean_pass_routes_match_table_with_real_calls (D3: together with test_routes_match_table
-# Task 7 на all current callах), command_ready_reads_nothing_before_registration,
+# Task 7 on all current calls), command_ready_reads_nothing_before_registration,
 # command_ready_uses_the_entry_python, read_facts_asks_l_only_when_intact (m3),
 # launcher_without_registry_entry_refused, install_run_guards_its_invariants,
 # install_run_platform_is_the_hosts, python_declared_survives_a_new_process_after_verified
@@ -3216,13 +3217,13 @@ def test_entry_text_from_activated_admin_code(fake_world): ...
 # test_launcher_entry.py (entry_text from source), test_accept.py (python_declared
 # marks, entry_intact), test_drive.py (M4/M5 journal).
 # test_state.py (9-B): part snapshot, bad current, reference instead of part, snapshot
-# reader с pending — refusal.
+# reader with pending — refusal.
 def test_trust_order_before_any_execution(fake_world): ...
     # I6, test-observer: step 1 → step 2 → step 3 → fetch_reference → uv_config_refusal →
-    # retry_quarantine → drive; not a single git/uv/tar до successful step 2; positive
+    # retry_quarantine → drive; not a single git/uv/tar before successful step 2; positive
     # control — test_commands_run_as_df_build_only_after_step2
 def test_rollback_needs_trusted_parents(fake_world): ...
-    # I7: untrusted /opt → StepFailed("trusted-paths") до any deletion
+    # I7: untrusted /opt → StepFailed("trusted-paths") before any deletion
 def test_rollback_judges_an_absent_parent_by_its_ancestor(fake_world): ...
     # 9-B I-1: /opt/df no, /opt untrusted → refusal, pending.toml intact, lines/strings rollback no
 @pytest.mark.parametrize("side", ["opt", "etc"])
@@ -3234,7 +3235,7 @@ def test_third_current_is_refused(fake_world): ...                  # M10, witho
 def test_pending_text_and_digest_are_one_value(fake_world): ...     # M8
 def test_pending_must_match_the_snapshot(fake_world): ...           # I2
 def test_argv_forms_never_split_mode_and_dispatch(fake_world): ...
-    # 9-B I-2: 11 forms × 3 mode — `--` до и after subcommands, option до subcommands,
+    # 9-B I-2: 11 forms × 3 mode — `--` before and after subcommands, option before subcommands,
     # abbreviation, prefix subcommands, retry, empty argv, models set: code 2 without
     # tracings, run_install not triggered/caused, var not created
 def test_check_mode_refuses_any_disagreement(): ...
@@ -3242,38 +3243,38 @@ def test_exit_codes(fake_world): ...           # M7; «<Type>: message» for ref
 def test_bootstrap_proceeds_over_a_revoked_release(fake_world): ...
 def test_damaged_first_install_names_pending_then_current(fake_world): ...
     # renamed (I9 §5.6): «delete pending» before/earlier «unlink current»
-# test_crash_model.py (9-C): rules R1–R9 models failure OS и its limits L1–L4.
+# test_crash_model.py (9-C): rules R1–R9 models failure OS and its limits L1–L4.
 # test_crash_windows.py (9-C), beyond list above:
 # rollback_durable_twin_without_parent_sync, created_home_is_durable_before_ready,
 # fsutil_is_the_models, prep_dirs_keep_their_modes_across_os_crash,
 # lock_dirs_keep_their_modes_across_os_crash,
-# account_created_through_main[process|os] (9-C Minor 8: current create_build_user и
+# account_created_through_main[process|os] (9-C Minor 8: current create_build_user and
 # verify_build_user via/through main; only path platforms host — Linux in Task 13).
-# test_crash_create.py (9-C, class «created — в final kind/form»):
+# test_crash_create.py (9-C, class «created — in final kind/form»):
 @pytest.mark.parametrize("crash", ["process", "os"])
 def test_lock_and_step2_every_crash_position(fake_world, crash): ...
-    # each position phases locks и step 2 (106 points models, 27 calls df, number
-    # anchored): no visible name с неfinal mode; retry reaches до drive; after
-    # still/also one failure OS directories, lock и pending.toml — в final modes
+    # each position phases locks and step 2 (106 points models, 27 calls df, number
+    # anchored): no visible name with non-final mode; retry reaches before drive; after
+    # still/also one failure OS directories, lock and pending.toml — in final modes
 @pytest.mark.parametrize("crash", ["none", "process", "os"])
 def test_setgid_parents_never_leave_a_setgid_dir(fake_world, crash): ...
-    # R9 models (Linux, inheritance S_ISGID): /opt и /var/lib — 2755; retry reaches до
-    # drive, directories exactly в own modes, directories operator not touched
+    # R9 models (Linux, inheritance S_ISGID): /opt and /var/lib — 2755; retry reaches before
+    # drive, directories exactly in own modes, directories operator not touched
 def test_step2_widens_roots_narrower_dirs_only(fake_world): ...
 def test_pending_written_then_entry_retry_then_os_crash(fake_world): ...
-# test_fsutil.py (9-C, 9-D1): duplicates make_dir/create_file в each positions;
-# test_every_fs_mutation_is_accounted_for — each change ФС в df/*.py (flags os.open
-# по contents) accounted for в FS_SITES с cause; test_every_process_start_is_named —
-# each launch process accounted for в SUBPROCESS_CREATORS (limit guard: what/that do/make themselves
-# processes, code outside df/*.py и calls from another module он not sees — docstring).
+# test_fsutil.py (9-C, 9-D1): duplicates make_dir/create_file in each positions;
+# test_every_fs_mutation_is_accounted_for — each change FS in df/*.py (flags os.open
+# via contents) accounted for in FS_SITES with cause; test_every_process_start_is_named —
+# each launch process accounted for in SUBPROCESS_CREATORS (limit guard: what/that do/make themselves
+# processes, code outside df/*.py and calls from another module it does not see — docstring).
 # test_install_i9.py (9-D1; design task-9-i9-design.md §5; each refusal: code 2,
-# «darkfactory: damaged:», id release, without doctor; files /etc/df, /var/lib/df и current
-# до и after equal; no fetch_references, run_as и steps 1–3):
+# «darkfactory: damaged:», id release, without doctor; files /etc/df, /var/lib/df and current
+# before and after equal; no fetch_references, run_as and steps 1–3):
 @pytest.mark.parametrize("state", ["first-A2", "first-A4", "first-A5", "reinstall-A4",
                                    "reinstall-A5"])
 def test_i9_switched_damaged_refused(fake_world, state): ...
-    # G1(a) на four paths one states: writer install, bootstrap install, bootstrap
-    # init that же и other configuration; unlink — exactly у first installation до A5
+    # G1(a) on four paths one states: writer install, bootstrap install, bootstrap
+    # init that same and other configuration; unlink — exactly at first installation before A5
 def test_i9_switched_damaged_admin_entry_then_bootstrap(fake_world): ...
 @pytest.mark.parametrize("pending", [True, False])
 def test_i9_switched_unregistered(fake_world, pending): ...
@@ -3281,10 +3282,10 @@ def test_i9_bare_pending_deletion_first_install_refused(fake_world): ...
     # G1(b); generation remained odd, lines/strings generation warn no (G3)
 def test_i9_bare_deletion_and_even_generation_first_install_refused(fake_world): ...
 def test_i9_bare_deletion_first_install_other_config_refused(fake_world): ...
-    # manual fix install.toml на other sha — «not agreed с it/him», unlink
-def test_i9_switch_back_only_refused_early(fake_world): ...   # G2 до steps и network
+    # manual fix install.toml on other sha — «not agreed with it/him», unlink
+def test_i9_switch_back_only_refused_early(fake_world): ...   # G2 before steps and network
 def test_i9_registered_damaged_before_activate_refused_early(fake_world): ...
-def test_i9_models_set_refused_first(fake_world): ...   # G1 before/earlier filter pending и _later
+def test_i9_models_set_refused_first(fake_world): ...   # G1 before/earlier filter pending and _later
 def test_i9_backstop_uses_fresh_current(fake_world): ...
 def test_i9_backstop_damage_during_resume(fake_world): ...
     # «(is stopped: launcher: active → damaged)»
@@ -3304,11 +3305,11 @@ def test_i9_normal_path_retry_between_generation_and_pending(fake_world): ...
 def test_i9_normal_path_retry_before_activate(fake_world): ...
 def test_i9_committed_odd_generation_damaged(fake_world): ...
 def test_i9_bare_deletion_reinstall_proceeds(fake_world): ...
-    # R53: code 0, new id <sha12>-<plat>-3 ≠ R; activate и drive — only с new id;
-    # record R в registry not changed (registered, inactive)
+    # R53: code 0, new id <sha12>-<plat>-3 ≠ R; activate and drive — only with new id;
+    # record R in registry not changed (registered, inactive)
 def test_i9_resume_intact_unaffected(fake_world): ...
 def test_i9_rollback_other_config_unaffected(fake_world): ...
-def test_damaged_refusal_text(): ...            # exact texts G1(a)/G1(b)/G2, 9 caseв
+def test_damaged_refusal_text(): ...            # exact texts G1(a)/G1(b)/G2, 9 cases
 def test_damaged_refusal_never_advises_doctor(): ...
 # test_crash_matrix.py (9-D2), beyond six tests above (CI, except/besides marked slow):
 def test_crash_matrix_settle_admin_masking(fake_world): ...
@@ -3316,11 +3317,11 @@ def test_crash_matrix_settle_admin_masking(fake_world): ...
                                   "accept_copy/4"])
 def test_crash_matrix_drive_settle_masking(fake_world, pair): ...
     # settle iteration drive: everything in place — no; removed only synchronization pairs — no
-    # (its covers settle drive); removed both — counterexample. verify_chmod/1 и
-    # install_admin_python/3 он not covers (their mask register и
+    # (its covers settle drive); removed both — counterexample. verify_chmod/1 and
+    # install_admin_python/3 it does not covers (their mask register and
     # install_admin_python/1)
 def test_crash_matrix_release_root_masking(fake_world): ...
-    # verify_chmod/1 и release.json removed — no; still/also и settle release_root — counterexample
+    # verify_chmod/1 and release.json removed — no; still/also and settle release_root — counterexample
 def test_crash_matrix_acquire_twin_id_paths(fake_world): ...          # slow, REDUNDANT
 def test_crash_matrix_twin_hunts(fake_world, twin): ...               # slow
 def test_crash_matrix_redundant_twins(fake_world, twin, phase): ...   # slow
@@ -3328,7 +3329,7 @@ def test_crash_matrix_full(fake_world, chunk): ...                    # slow, 1 
 def test_crash_matrix_sync_points(fake_world, start): ...             # slow, F5
 def test_crash_matrix_quarantine_branches(fake_world, start): ...     # slow
 def test_crash_matrix_all_cleaners(fake_world, start): ...            # slow
-    # CI branches retry с unsuccessful cleaner only for releases; slow — all
+    # CI branches retry with unsuccessful cleaner only for releases; slow — all
 ```
 
 `fake_world` — fixture `tests/df/conftest.py`. Replaces only lower operation (rev 8,
@@ -3432,7 +3433,7 @@ def test_role_context_covers_all_roles():
     assert set(ROLE_CONTEXT) == set(ROLES)
     assert set(ROLE_CONTEXT.values()) == {"df-exec", "df-review"}
     assert {r for r, u in ROLE_CONTEXT.items() if u == "df-exec"} == {"interview", "author"}
-def test_unsupported_param_refused(tmp_path): ...   # params={"temperature": "0"} → ConfigError, в load и в set
+def test_unsupported_param_refused(tmp_path): ...   # params={"temperature": "0"} → ConfigError, in load and in set
 def test_product_override_wins_and_names_source(): ...
 def test_unknown_role_harness_key_refused(tmp_path): ...
 def test_set_preserves_other_entries_and_is_atomic(tmp_path): ...
@@ -3442,7 +3443,7 @@ def test_env_does_not_override(monkeypatch, tmp_path):
     assert resolve(parse_models(P.read_text()), "author", None)[0].model == "claude-opus-5-5"
 def test_list_columns_text_and_json(tmp_path, capsys): ...
 def test_list_uses_snapshot_text_only(tmp_path, capsys): ...
-    # models list receives snapshot A; models.toml replaced на B; audit hook: no open
+    # models list receives snapshot A; models.toml replaced on B; audit hook: no open
     # models.toml; output — per A
 def test_set_requires_root(monkeypatch): ...
 ```
@@ -3593,12 +3594,12 @@ def test_set_requires_root(monkeypatch): ...
 ```python
 def test_argv_claude_and_codex_exact(): ...
 def test_unverified_version_never_launches(monkeypatch): ...
-    # isolation_verified=False → runner not triggered/caused ни time, result «not is supported: …»
+    # isolation_verified=False → runner not triggered/caused neither time, result «not is supported: …»
 def test_unknown_executable_never_launched(monkeypatch, tmp_path): ...
-    # unknown SHA-256 → runner not triggered/caused ни time
+    # unknown SHA-256 → runner not triggered/caused neither time
 def test_single_launch_without_version_call(monkeypatch): ...
     # spy-runner: exactly one call, its argv/env — objects, elapsed admit; not a single
-    # call с --version; harness_version record = profile.version
+    # call with --version; harness_version record = profile.version
 def test_script_install_unsupported(tmp_path): ...       # #!/usr/bin/env node → «installation-script»
 @pytest.mark.parametrize("case", ["present-unapproved", "unreadable", "unobservable-not-excluded"])
 def test_managed_context_blocks_before_launch(monkeypatch, case): ...
@@ -3606,9 +3607,9 @@ def test_managed_context_blocks_before_launch(monkeypatch, case): ...
                                              ("without-exclusion", False),
                                              ("env-differs", False)])
 def test_exclusion_checked_on_actual_invocation(monkeypatch, formed, launched): ...
-    # one SHA и profile; runner triggered/caused exactly one time (probe) only when launched
-def test_launch_uses_admitted_argv_env(monkeypatch): ...   # runner received those же objects
-def test_exclusion_type_has_no_free_text(): ...   # fields Exclusion — only argv и env
+    # one SHA and profile; runner triggered/caused exactly one time (probe) only when launched
+def test_launch_uses_admitted_argv_env(monkeypatch): ...   # runner received those same objects
+def test_exclusion_type_has_no_free_text(): ...   # fields Exclusion — only argv and env
 def test_probe_cwd_with_project_file_in_parent_refused(tmp_path): ...
 def test_parse_claude_reports_actual_model(): ...
 def test_parse_codex_model_not_reported(): ...
@@ -3747,10 +3748,10 @@ def test_tampered_file_breaks_digest(fake_installed):   # §3.8 «substitution f
     assert render_brief(...).startswith("level 1: not achieved — release.digest")
 def test_doctor_transitional(fake_installed): ...      # Transitional(7) → JSON state=transitional
 def test_level1_uses_passed_snapshot_only(fake_installed): ...
-    # snapshot A passed; then install.toml, models.toml, releases.toml и current are changed на
-    # B; is called current chain main(read=Stable(A)) → doctor_main → level1_checks и
+    # snapshot A passed; then install.toml, models.toml, releases.toml and current are changed on
+    # B; is called current chain main(read=Stable(A)) → doctor_main → level1_checks and
     # section models, with all nested helpers (admin_ready, parse_models); audit hook:
-    # no open install.toml/releases.toml/models.toml/pending.toml и readlink current;
+    # no open install.toml/releases.toml/models.toml/pending.toml and readlink current;
     # result — per A (S1-R5-N2)
 def test_level1_ignores_journal(fake_installed): ...
     # journal empty or without activate: done → level 1 achieved; fake done without current → not achieved
@@ -3883,91 +3884,91 @@ def test_clean_pass_walks_automaton_in_order(root_world): ...
 @pytest.mark.parametrize("point", ["member", "mid-copy"])
 def test_crash_inside_accept_real_fs(root_world, point): ...
 @pytest.mark.parametrize("after", ["activate", "launcher"])
-def test_crash_after_activation_real_fs(root_world, after): ...   # retry: that же id, command is/exists, pending deleted
+def test_crash_after_activation_real_fs(root_world, after): ...   # retry: that same id, command is/exists, pending deleted
 @pytest.mark.parametrize("stop_after", ["intent", "attr:*", "home-mkdir", "home-chown",
                                         "home-rename"])
 def test_partial_account_creation_resumed(root_world, stop_after): ...
     # retry until ready; then whoami_as("df-build") = recorded UID/GID (S1-R5-N3).
     # attr:* — current stop/halt after each commands ACCOUNT_ATTRS this OS (macOS:
-    # after RecordName и each dscl-attribute; S1-R6-N2) — verification boundaries primitives
+    # after RecordName and each dscl-attribute; S1-R6-N2) — verification boundaries primitives
     # OS §3.3: partial record visible, retry appends only missing
 @pytest.mark.parametrize("case", ["record-before-intent", "partial-with-conflicting-gid"])
 def test_conflicting_record_not_adopted(root_world, case): ...
-    # pre-existing foreign/external record / partial record с foreign/external PrimaryGroupID → StepFailed,
+    # pre-existing foreign/external record / partial record with foreign/external PrimaryGroupID → StepFailed,
     # record not touched
 def test_foreign_home_dir_not_adopted(root_world): ...
-    # предexisting directory root на home path → StepFailed, directory not touched
+    # pre-existing directory root on home path → StepFailed, directory not touched
 def test_tamper_after_install_doctor_broken(root_world): ...
 @pytest.mark.parametrize("race", ["dir-to-link", "link-retarget", "file-to-fifo",
                                   "hardlink-root-only-file", "saved-fd-writer",
                                   "growing-file", "growing-tree"])
 def test_live_writer_during_copy(root_world, race): ...
     # writer — current process df-build, synchronization via/through _hook.
-    # Waiting: TreeError either/or result how/as usual tree; root-only sentinel в result not fell into
-    # (tar from df-build its did not read); observe_root_access(sources) на all path —
+    # Waiting: TreeError either/or result how/as usual tree; root-only sentinel in result not fell into
+    # (tar from df-build its did not read); observe_root_access(sources) on all path —
     # launch, classification, seal, reception, cleanup: violations empty, status="observed";
     # limits complied; vendor completed; open purposes from df-build → EACCES
 @pytest.mark.parametrize("twin", ["root-child-cat", "root-ctypes-open", "prepare-dir-reopen"])
 def test_root_access_observer_twins(root_world, twin): ...
-    # prepare-dir-reopen (S1-R8-N2): prepare_dir, again/re- opening releases/<id> по
-    # path after fchown, gives violation; current prepare_dir в coverage observation (boundary
+    # prepare-dir-reopen (S1-R8-N2): prepare_dir, again/re- opening releases/<id> via
+    # path after fchown, gives violation; current prepare_dir in coverage observation (boundary
     # — fchown) — violations empty, status="observed"
-    # duplicates S1-R5-N4 on both OS: root-descendant /bin/cat reads file source и
+    # duplicates S1-R5-N4 on both OS: root-descendant /bin/cat reads file source and
     # discards data; root-process reads file via/through ctypes libc.open — both give
-    # violation; sentinel в result in this case is absent/missing (audit-hook Python both skips)
+    # violation; sentinel in result in this case is absent/missing (audit-hook Python both skips)
 def test_tar_failure_as_root(root_world): ...
     # R33.F35: root-variant test refusal tar Task 7 — file, unreadable for df-build;
     # bsdtar terminates stream with stderr «tar: (null)» (refusal correct, text lacking —
-    # write в evidence), GNU tar — non-zero code (2)
+    # write in evidence), GNU tar — non-zero code (2)
 def test_cleanup_of_000_tree(root_world): ...
-    # df-build creates non-empty tree, puts/sets root и nested directories 000 и
-    # stops: primary cleanup в releases/, retry quarantine и cleanup в
+    # df-build creates non-empty tree, puts/sets root and nested directories 000 and
+    # stops: primary cleanup in releases/, retry quarantine and cleanup in
     # build_home delete tree; observe_root_access — how/as above (S1-R4-N4, S1-R5-N4);
     # GNU find on Ubuntu
 def test_forked_producer_reaped_via_spawn_as(root_world): ...
     # tar from df-build via/through current spawn_as substituted wrapper, which generates
-    # vendor и not waits its: after receive_tree no processes с UID df-build,
+    # vendor and not waits its: after receive_tree no processes with UID df-build,
     # partial copy root 0700 remained (S1-R10-N3), writer_lock free — on both OS
     # (S1-R4-N3); next darkfactory install removes its route copy-partial
 def test_gnu_padding_with_small_pipe(root_world): ...
     # Ubuntu: F_SETPIPE_SZ = 4096, GNU tar -b 64 (record 32 KiB): stream accepted without refusal
-    # by deadline; alignment enters в max_stream_bytes
+    # by deadline; alignment enters in max_stream_bytes
 def test_silent_producer_released(root_world): ...
-    # tar from df-build substituted на «writes 1 KiB и спит»: refusal за deadline, process df-build убит,
+    # tar from df-build substituted on «writes 1 KiB and sleeps»: refusal for deadline, process df-build killed,
     # partial copy root 0700 until next launch; after exit commands writer_lock
-    # free; retry с исправным tar — copy-partial deletes its и reaches until committed
+    # free; retry with working tar — copy-partial deletes its and reaches until committed
 def test_cleanup_of_growing_tree_quarantined_within_budget(root_world): ...
-    # writer df-build creates files faster find -delete: за budget+ε remainder в
-    # .quarantine, installation proceeds дальше; audit root-operations — how/as above
+    # writer df-build creates files faster find -delete: for budget+ε remainder in
+    # .quarantine, installation proceeds further; audit root-operations — how/as above
 def test_quarantine_removed_by_next_install(root_world): ...
     # writer is stopped → next installation (retry_quarantine) deletes remainder
 def test_build_user_after_seal_cannot_touch_destination(root_world): ...
-    # process df-build starts after seal: reads и changes staging (so/thus и intended), но not
-    # can открыть releases/<id> на record; result accepted how/as usual tree or refusal
+    # process df-build starts after seal: reads and changes staging (so/thus and intended), but not
+    # can open releases/<id> on record; result accepted how/as usual tree or refusal
 @pytest.mark.parametrize("target", ["/etc", "../../..", "{LR}/../../../../etc/passwd", "chain"])
 def test_dangerous_link_in_artifact_refused(root_world, target): ...
 def test_internal_absolute_links_survive_rename_and_copy(root_world): ...
 def test_missing_entrypoint_and_broken_help_refused(root_world): ...
 def test_runs_after_build_dir_and_cache_removed(root_world): ...      # dfprobe --help from df-build without network
 def test_boundary_on_real_release(root_world): ...
-    # R40/F9, §2 предполётной verification Task 8: current static_problems и transfer_check
-    # по release, collected/built build.py, on both OS; on Ubuntu write that, what/that on macOS
-    # измерено, а on Linux no: linkage PBS-interpreter с libpython3.X.so.1.0 (RUNPATH
-    # $ORIGIN/../lib) и is read ли then lib/libpython3.X.so.1.0._pth; RPATH/RUNPATH
-    # wheels core (manylinux .libs, soname without RPATH); threshold transition uv на sh-trampoline;
-    # sys.path both launches (ж); composition python/<key>/bin у PBS on Linux — замерен
+    # R40/F9, §2 preflight verification Task 8: current static_problems and transfer_check
+    # via release, collected/built build.py, on both OS; on Ubuntu write that, what/that on macOS
+    # measured, while on Linux no: linkage PBS-interpreter with libpython3.X.so.1.0 (RUNPATH
+    # $ORIGIN/../lib) and is read whether then lib/libpython3.X.so.1.0._pth; RPATH/RUNPATH
+    # wheels core (manylinux .libs, soname without RPATH); threshold transition uv on sh-trampoline;
+    # sys.path both launches (h); composition python/<key>/bin at PBS on Linux — measured
     # controller 22.10 (disposable VM podman amd64, uid 1000, uv 0.11.23, `uv python
-    # install 3.12.13`): those же 14 names, what/that on macOS; there же python/ = {.gitignore, .lock,
+    # install 3.12.13`): those same 14 names, what/that on macOS; there same python/ = {.gitignore, .lock,
     # .temp, reference-alias, directory key}, python/<key> = {BUILD, bin, include, lib,
     # share} — how/as on macOS, python/<key>/lib/lib on Linux no; CI confirms again/re-;
-    # forms text references venv и home: controller замерил on Linux amd64 22.10 (podman,
-    # uid 1000, uv 0.11.23) с argv builds (`uv python install --no-bin <key>`, `uv sync
+    # forms text references venv and home: controller measured on Linux amd64 22.10 (podman,
+    # uid 1000, uv 0.11.23) with argv builds (`uv python install --no-bin <key>`, `uv sync
     # --locked --no-editable --no-default-groups --project … --python
-    # <rel>/python/<key>/bin/python3.12`) — those же forms с alias и that же home, what/that на
-    # macOS: anchoring замерены on both OS, CI confirms; $ORIGIN у библиотеки,
-    # загруженной via/through reference-file в другом directory (glibc takes directory path loading,
-    # (в) — actual directory; review Task 8, round 1, nit 5). Discrepancy с rules
-    # (в)/(ж) — finding, not fix test
+    # <rel>/python/<key>/bin/python3.12`) — those same forms with alias and that same home, what/that on
+    # macOS: anchoring measured on both OS, CI confirms; $ORIGIN at libraries,
+    # loaded via/through reference-file in other directory (glibc takes directory path loading,
+    # (in) — actual directory; review Task 8, round 1, nit 5). Discrepancy with rules
+    # (in)/(h) — finding, not fix test
 @pytest.mark.parametrize("case", ["uid0", "admin-group", "foreign-home", "not-in-accounts"])
 def test_preexisting_build_user_refused_before_build(root_world, case): ...
     # separate account-decoy; not a single process builds not is running
@@ -3976,38 +3977,38 @@ def test_untrusted_cli_refused_before_exec(root_world, case): ...
 @pytest.mark.parametrize("target", ["release", "journal", "etc", "admin"])
 @pytest.mark.parametrize("op", ["create", "write", "rename", "delete", "chmod"])
 def test_build_user_cannot_modify(root_world, controls, target, op): ...
-    # на control objects, created test; paired operation в build_home passes
+    # on control objects, created test; paired operation in build_home passes
 def test_entrypoint_has_no_network(root_world, controls): ...
     # control address: with network=True: available, with network=False — connection error connection
 def test_broken_run_as_fails_suite(root_world, monkeypatch): ...
-    # run_as always returns 1 → controls crashes «infrastructure», а not PASS
+    # run_as always returns 1 → controls crashes «infrastructure», while not PASS
 def test_darkfactory_command_works_and_is_immutable(root_world): ...
-    # /opt/df/bin/darkfactory doctor и models list work; two launch not change digest admin и release
-def test_no_df_in_path(root_world): ...   # ни /opt/df/bin/df, ни /usr/local/bin/df not created
+    # /opt/df/bin/darkfactory doctor and models list work; two launch not change digest admin and release
+def test_no_df_in_path(root_world): ...   # neither /opt/df/bin/df, neither /usr/local/bin/df not created
 def test_admin_python_on_real_host(root_world): ...
     # Task 8a, F1/F8: on both OS current install_admin_python from root — exact key
-    # build.python_key (on Linux — variant builds, which выбрал uv: key matched, A
+    # build.python_key (on Linux — variant builds, which selected uv: key matched, A
     # is true, retry route not loops), verification in total tree passes; after
-    # rename sys.prefix == admin_python/<key>, not a single reference not indicates в .staging;
-    # corrupted loading via/through local mirror rejected. Linux до this run not
-    # замерялся — discrepancy с rules F1/F7/F8 — finding, not fix test
+    # rename sys.prefix == admin_python/<key>, not a single reference not indicates in .staging;
+    # corrupted loading via/through local mirror rejected. Linux before this run not
+    # was measured — discrepancy with rules F1/F7/F8 — finding, not fix test
 def test_step2_and_lock_under_setgid_parents_real_linux(root_world): ...
-    # from Task 9 (9-C I5, RC2-C1): Ubuntu, current ФС — /opt и /var/lib с 2755; bootstrap
-    # init reaches until committed; directories step 2 и chains locks — exactly в own
-    # modes (without S_ISGID), directories operator not touched. В Task 9 verified only
+    # from Task 9 (9-C I5, RC2-C1): Ubuntu, current FS — /opt and /var/lib with 2755; bootstrap
+    # init reaches until committed; directories step 2 and chains locks — exactly in own
+    # modes (without S_ISGID), directories operator not touched. In Task 9 verified only
     # by emulation (R9 models); discrepancy — finding
 @pytest.mark.parametrize("crash", ["process", "os"])
 def test_account_created_through_main_linux(root_world, crash): ...
-    # from Task 9 (9-C Minor 8, 9-D1 concern 5): current create_build_user/useradd и
+    # from Task 9 (9-C Minor 8, 9-D1 concern 5): current create_build_user/useradd and
     # verify_build_user via/through bootstrap init (main) on Ubuntu; interruption after rename
     # home directory, retry via/through main — committed; in Task 9 executed only path
     # platforms host (macOS)
 def test_linux_loader_residuals(root_world): ...
     # from Task 5 (R26, owner decision 22.10): Linux-guarantee approved_cli_problems not
-    # confirmed до this run — замерить remainders models loader: subdirectories
-    # glibc-hwcaps/tls system directories и record ld.so.cache outside ld.so.conf (itself/self
-    # ld.so.conf с include code already bypasses);
-    # approved CLI on Ubuntu not тянет библиотеку мимо SYSTEM_LIB_DIRS; discrepancy —
+    # confirmed before this run — measure remainders models loader: subdirectories
+    # glibc-hwcaps/tls system directories and record ld.so.cache outside ld.so.conf (itself/self
+    # ld.so.conf with include code already bypasses);
+    # approved CLI on Ubuntu not pulls library past SYSTEM_LIB_DIRS; discrepancy —
     # finding, not fix test
 ```
 

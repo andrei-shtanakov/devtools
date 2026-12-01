@@ -1,69 +1,62 @@
-# Переиздание tasks-спеки (supersede) — Implementation Plan
+# Tasks-spec reissue (supersede) — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use
 > superpowers:subagent-driven-development (recommended) or
 > superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Санкционированное переиздание tasks-спеки после correction'а
-вышестоящего бандла — новое поколение доставки со своей веткой, своим PR и
-своей записью в леджере.
+**Goal:** Authorized reissue of a tasks-spec after correction of the parent bundle — a new delivery generation with its own branch, its own PR and its own ledger entry.
 
-**Architecture:** Ревизии `tasks-deliver-v<N>` в `run.json` (старые записи
-неприкосновенны, связь вперёд через `supersedes`); проспективный
-пост-штамповый anchor как идентичность доставки; provenance correction-PR как
-источник подписи штампа; таблицы реконсиляции и восстановления коммита как
-явные переходы, а не «продолжить с шага N».
+**Architecture:** `tasks-deliver-v<N>` revisions in `run.json` (old entries are immutable, forward link via `supersedes`); prospective post-stamp anchor as delivery identity; provenance correction-PR as the stamp signature source; reconciliation and commit restoration tables as explicit transitions, not "continue from step N".
 
-**Tech Stack:** Python stdlib + PyYAML (канон `governance/`), pytest,
-FakeOps/`_StubOps`-фикстуры.
+**Tech Stack:** Python stdlib + PyYAML (`governance/` canon), pytest,
+FakeOps/`_StubOps` fixtures.
 
 **Spec:** `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md`
-(влита PR #163). Конфликты решаются в пользу спеки.
+(merged PR #163). Conflicts resolved in favor of spec.
 
 ## Global Constraints
 
-- Ключ ревизии — ровно `tasks-deliver-v<N>`; `N` выводится ИЗ ЛЕДЖЕРА
-  (максимальная существующая ревизия + 1), не из имён веток.
-- Терминальные статусы ревизии — только `completed` и `abandoned`. Статуса
-  `superseded` НЕТ: связь выражает поле `supersedes: <N>` у новой ревизии.
-- Завершённые ревизии и op `tasks-deliver` (v1) НИКОГДА не перезаписываются.
-- Равный anchor — успех (RC 0) и бесследность: `run.json` до и после
-  побайтово совпадает.
-- Никаких автоматических мержей; переиздание открывает PR и останавливается.
-- Порядок внутри доставки не меняется: dirty-гард → `checkout_and_pull` →
-  existence/composition/preflight/DT-граф → `ensure_branch` → штамп → рендер →
+- Revision key is exactly `tasks-deliver-v<N>`; `N` is derived FROM THE LEDGER
+  (maximum existing revision + 1), not from branch names.
+- Terminal revision statuses — only `completed` and `abandoned`. There is NO
+  `superseded` status: the link is expressed by `supersedes: <N>` field in the new revision.
+- Completed revisions and op `tasks-deliver` (v1) are NEVER overwritten.
+- Equal anchor — success (RC 0) and tracelessness: `run.json` before and after
+  matches byte-for-byte.
+- No automatic merges; reissue opens a PR and stops.
+- Order inside delivery does not change: dirty-guard → `checkout_and_pull` →
+  existence/composition/preflight/DT-graph → `ensure_branch` → stamp → render →
   commit → push → `create_draft_pr`.
-- `git`-чекаут не является delivery-эффектом; бесследность относится к
-  `run.json`.
-- Стиль — канон соседнего кода; 88 chars; ruff-гейта в репо нет.
-- Тесты: `uv run --frozen --group governance python -m pytest tests/ -q; echo RC=$?`.
+- `git` checkout is not a delivery effect; tracelessness refers to `run.json`.
+- Style — neighboring code canon; 88 chars; no ruff gate in repo.
+- Tests: `uv run --frozen --group governance python -m pytest tests/ -q; echo RC=$?`.
 
-## Карта файлов
+## File map
 
-- Modify: `governance/task_bridge.py` (ревизии, проспективный штамп,
-  provenance, реконсиляция, CLI-флаги), `governance/ops.py` (новые
-  read-only-операции git/gh), `README.md` (описание флагов).
-- Test: `tests/test_governance_task_bridge.py` (все новые сценарии),
-  `tests/test_governance_ops.py` (контракт новых Ops-методов).
+- Modify: `governance/task_bridge.py` (revisions, prospective stamp,
+  provenance, reconciliation, CLI flags), `governance/ops.py` (new
+  read-only git/gh operations), `README.md` (flag descriptions).
+- Test: `tests/test_governance_task_bridge.py` (all new scenarios),
+  `tests/test_governance_ops.py` (new Ops-method contract).
 
 ---
 
-### Task 1: Ops — read-only примитивы для provenance и восстановления
+### Task 1: Ops — read-only primitives for provenance and restoration
 
 **Files:**
 - Modify: `governance/ops.py`
 - Test: `tests/test_governance_ops.py`
 
 **Interfaces:**
-- Produces (Task 2–7 потребляют):
+- Produces (consumed by Tasks 2–7):
   - `Ops.last_commit_touching(target_dir: str, rel_path: str) -> str | None`
   - `Ops.prs_containing_commit(repo_slug: str, sha: str) -> list[dict]`
   - `Ops.rev_parse(target_dir: str, ref: str) -> str | None`
   - `Ops.blob_in_commit(target_dir: str, sha: str, rel_path: str) -> str | None`
   - `Ops.commit_parent(target_dir: str, sha: str) -> str | None`
 
-- [ ] **Step 1: Красные тесты** (`tests/test_governance_ops.py`)
+- [ ] **Step 1: Red tests** (`tests/test_governance_ops.py`)
 
 ```python
 def test_ops_protocol_declares_provenance_primitives() -> None:
@@ -79,7 +72,7 @@ def test_ops_protocol_declares_provenance_primitives() -> None:
 def test_real_ops_last_commit_touching_returns_none_without_history(
     tmp_path,
 ) -> None:
-    """Пустой репо: `git log` даёт rc != 0, но ответ честно «истории нет»."""
+    """Empty repo: `git log` gives rc != 0, but the honest answer is "no history"."""
     import subprocess
     from governance.ops import RealOps
 
@@ -87,23 +80,22 @@ def test_real_ops_last_commit_touching_returns_none_without_history(
     assert RealOps().last_commit_touching(str(tmp_path), "nope.md") is None
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
 Run: `uv run --frozen --group governance python -m pytest tests/test_governance_ops.py -q; echo RC=$?`
 
-- [ ] **Step 3: Реализация в `governance/ops.py`**
+- [ ] **Step 3: Implementation in `governance/ops.py`**
 
-В `Ops`-протокол добавить объявления, в `RealOps` — реализации. Канон
-соседей: `subprocess.run(..., capture_output=True, text=True)`, rc != 0 —
-`RuntimeError` с текстом stderr (транзиентный сбой НЕ равен «нет данных»).
+Add declarations to `Ops` protocol, add implementations to `RealOps`. Neighbor canon: `subprocess.run(..., capture_output=True, text=True)`, rc != 0 —
+`RuntimeError` with stderr text (transient failure is NOT equal to "no data").
 
 ```python
     def last_commit_touching(self, target_dir: str, rel_path: str) -> str | None:
-        """SHA последнего коммита, изменившего rel_path; None — не менялся.
+        """SHA of the last commit that changed rel_path; None — not changed.
 
-        HEAD проверяется ПЕРВЫМ: в репозитории без коммитов `git log`
-        выходит с rc != 0, и трактовать это как сбой значило бы отказывать
-        там, где ответ честно «истории нет» (замечание ревью PR #164).
+        HEAD is checked FIRST: in a repo without commits `git log`
+        exits with rc != 0, and treating that as failure would mean refusing
+        where the honest answer is "no history" (review comment PR #164).
         """
         if self.rev_parse(target_dir, "HEAD") is None:
             return None
@@ -120,14 +112,14 @@ Run: `uv run --frozen --group governance python -m pytest tests/test_governance_
         return sha or None
 
     def prs_containing_commit(self, repo_slug: str, sha: str) -> list[dict]:
-        """PR-ы, содержащие коммит (gh API). Сбой запроса — RuntimeError.
+        """PRs containing the commit (gh API). Request failure — RuntimeError.
 
-        Эндпоинт отдаёт REST-форму: `state: open|closed`, `merged_at`,
-        `merge_commit_sha`, и `merged_by` в нём приходит **null** даже у
-        вмерженного PR (проверено на живом ответе, замечание ревью #164).
-        Поэтому здесь только нормализация состава: snake_case → ожидаемые
-        ключи, `state` → OPEN|CLOSED|MERGED по факту `merged_at`. Подпись
-        (`mergedBy`) берётся отдельным запросом `pr_facts` — см. Task 3.
+        Endpoint returns REST form: `state: open|closed`, `merged_at`,
+        `merge_commit_sha`, and `merged_by` comes as **null** even for
+        a merged PR (verified on live response, review comment #164).
+        Therefore only shape normalization here: snake_case → expected
+        keys, `state` → OPEN|CLOSED|MERGED based on `merged_at`. Signature
+        (`mergedBy`) is fetched separately via `pr_facts` — see Task 3.
         """
         done = subprocess.run(
             ["gh", "api", f"repos/{repo_slug}/commits/{sha}/pulls",
@@ -152,7 +144,7 @@ Run: `uv run --frozen --group governance python -m pytest tests/test_governance_
         return found
 
     def rev_parse(self, target_dir: str, ref: str) -> str | None:
-        """SHA ссылки; None — ссылки нет (нормальный случай, не сбой)."""
+        """SHA of ref; None — ref not found (normal case, not a failure)."""
         done = subprocess.run(
             ["git", "-C", target_dir, "rev-parse", "--verify", "--quiet", ref],
             capture_output=True, text=True,
@@ -162,7 +154,7 @@ Run: `uv run --frozen --group governance python -m pytest tests/test_governance_
     def blob_in_commit(
         self, target_dir: str, sha: str, rel_path: str
     ) -> str | None:
-        """blob-хеш файла в коммите; None — файла в нём нет."""
+        """Blob hash of file in commit; None — file not in it."""
         done = subprocess.run(
             ["git", "-C", target_dir, "rev-parse", f"{sha}:{rel_path}"],
             capture_output=True, text=True,
@@ -170,7 +162,7 @@ Run: `uv run --frozen --group governance python -m pytest tests/test_governance_
         return done.stdout.strip() if done.returncode == 0 else None
 
     def commit_parent(self, target_dir: str, sha: str) -> str | None:
-        """SHA первого родителя; None — корневой коммит либо нет коммита."""
+        """SHA of first parent; None — root commit or commit not found."""
         done = subprocess.run(
             ["git", "-C", target_dir, "rev-parse", "--verify", "--quiet",
              f"{sha}^1"],
@@ -179,18 +171,18 @@ Run: `uv run --frozen --group governance python -m pytest tests/test_governance_
         return done.stdout.strip() or None
 ```
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/ops.py tests/test_governance_ops.py
-git commit -m "feat(ops): read-only примитивы provenance и восстановления коммита"
+git commit -m "feat(ops): read-only provenance and commit restoration primitives"
 ```
 
 ---
 
-### Task 2: Ревизии в леджере — нумерация, чтение, запись намерения
+### Task 2: Revisions in ledger — numbering, reading, writing intent
 
 **Files:**
 - Modify: `governance/task_bridge.py`
@@ -199,16 +191,16 @@ git commit -m "feat(ops): read-only примитивы provenance и восст�
 **Interfaces:**
 - Produces:
   - `_REVISION_PREFIX = "tasks-deliver-v"`
-  - `_revisions(state) -> list[tuple[int, dict]]` — (N, op) по возрастанию N
-  - `_last_delivery(state) -> tuple[int, dict] | None` — последняя запись
-    доставки: максимальная ревизия либо v1-op `tasks-deliver`; N=1 для v1
-  - `_next_revision(state) -> int` — max(N) + 1, минимум 2
+  - `_revisions(state) -> list[tuple[int, dict]]` — (N, op) in ascending N order
+  - `_last_delivery(state) -> tuple[int, dict] | None` — last delivery entry:
+    max revision or v1-op `tasks-deliver`; N=1 for v1
+  - `_next_revision(state) -> int` — max(N) + 1, minimum 2
   - `_start_revision(state, n, intent: dict) -> None` — write-ahead
-    `op_start`-эквивалент с полным намерением
+    `op_start` equivalent with full intent
   - `_complete_revision(state, n, **result) -> None`
   - `_abandon_revision(state, n, reason: str) -> None`
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_revision_numbering_starts_at_two_and_grows(tmp_path, monkeypatch):
@@ -268,7 +260,7 @@ def test_abandon_revision_is_terminal_and_keeps_reason(tmp_path, monkeypatch):
     monkeypatch.setattr(rs, "RUNS_ROOT", tmp_path / "runs")
     state = _recon_state(tmp_path, monkeypatch)
     tb._start_revision(state, 2, {"branch": "b", "base_sha": "s"})
-    tb._abandon_revision(state, 2, "оператор закрыл PR #99")
+    tb._abandon_revision(state, 2, "operator closed PR #99")
     saved = rs.load("r-recon").ops["tasks-deliver-v2"]
     assert saved["status"] == "abandoned"
     assert "PR #99" in saved["reason"]
@@ -285,20 +277,20 @@ def test_completed_v1_op_is_never_rewritten(tmp_path, monkeypatch):
     assert rs.load("r-recon").ops["tasks-deliver"] == before
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация** (в `governance/task_bridge.py`, рядом с
+- [ ] **Step 3: Implementation** (in `governance/task_bridge.py`, next to
       `deliver_for_run`)
 
 ```python
-#: Ключ ревизии переиздания. v1 живёт под историческим `tasks-deliver`
-#: (§I4 спеки): переименовать её значило бы переписать журнал.
+#: Reissue revision key. v1 lives under the historical `tasks-deliver`
+#: (spec §I4): renaming it would mean rewriting the ledger.
 _REVISION_PREFIX = "tasks-deliver-v"
 _V1_KEY = "tasks-deliver"
 
 
 def _revisions(state: RunState) -> list[tuple[int, dict]]:
-    """(N, op) всех ревизий переиздания по возрастанию N."""
+    """(N, op) of all reissue revisions in ascending N order."""
     found: list[tuple[int, dict]] = []
     for key, op in state.ops.items():
         if not key.startswith(_REVISION_PREFIX):
@@ -310,10 +302,10 @@ def _revisions(state: RunState) -> list[tuple[int, dict]]:
 
 
 def _last_delivery(state: RunState) -> tuple[int, dict] | None:
-    """Последняя запись доставки: старшая ревизия либо v1; None — доставок нет.
+    """Last delivery entry: highest revision or v1; None — no deliveries.
 
-    Ревизии в статусе `abandoned` пропускаются: они не доставили ничего,
-    и сравнивать anchor с ними нельзя.
+    Revisions with status `abandoned` are skipped: they delivered nothing,
+    and comparing anchor with them is not possible.
     """
     for n, op in reversed(_revisions(state)):
         if op.get("status") != "abandoned":
@@ -323,13 +315,13 @@ def _last_delivery(state: RunState) -> tuple[int, dict] | None:
 
 
 def _next_revision(state: RunState) -> int:
-    """Следующий N: максимум из леджера + 1, минимум 2 (v1 — историческая)."""
+    """Next N: max from ledger + 1, minimum 2 (v1 is historical)."""
     revs = _revisions(state)
     return (revs[-1][0] + 1) if revs else 2
 
 
 def _start_revision(state: RunState, n: int, intent: dict) -> None:
-    """Write-ahead намерения ревизии (§I4): пишется ДО единого эффекта."""
+    """Write-ahead revision intent (§I4): written BEFORE the single effect."""
     state.ops[f"{_REVISION_PREFIX}{n}"] = {
         "status": "started", "revision": n, "head_sha": None, **intent,
     }
@@ -345,26 +337,26 @@ def _complete_revision(state: RunState, n: int, **result: object) -> None:
 
 
 def _abandon_revision(state: RunState, n: int, reason: str) -> None:
-    """Терминальный `abandoned` с причиной — причина хранится навсегда."""
+    """Terminal `abandoned` with reason — reason is stored forever."""
     key = f"{_REVISION_PREFIX}{n}"
     if key not in state.ops:
-        raise RuntimeError(f"ревизии {n} нет в леджере — нечего абандонить")
+        raise RuntimeError(f"revision {n} not in ledger — nothing to abandon")
     if state.ops[key].get("status") == "completed":
         raise RuntimeError(
-            f"ревизия {n} завершена (PR #{state.ops[key].get('pr')}) — "
-            "завершённая запись не мутируется"
+            f"revision {n} completed (PR #{state.ops[key].get('pr')}) — "
+            "completed entry is not mutated"
         )
     state.ops[key] = {**state.ops[key], "status": "abandoned", "reason": reason}
     save(state)
 ```
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(bridge): ревизии переиздания в леджере — нумерация, намерение, терминальные статусы"
+git commit -m "feat(bridge): reissue revisions in ledger — numbering, intent, terminal statuses"
 ```
 
 ---
@@ -379,9 +371,9 @@ git commit -m "feat(bridge): ревизии переиздания в ледже
 - Consumes: `Ops.last_commit_touching`, `Ops.prs_containing_commit` (Task 1).
 - Produces: `_resolve_correction_pr(state, ops, anchor_rel, base_ref,
   approval_pr: int | None) -> tuple[int, str, str]` → `(pr, approved_by,
-  approved_at)`; любое препятствие — `RuntimeError`.
+  approved_at)`; any obstacle — `RuntimeError`.
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 class _ProvOps(_StubOps):
@@ -396,7 +388,7 @@ class _ProvOps(_StubOps):
         return self.prs
 
     def pr_facts(self, repo_slug, pr):
-        # Подпись живёт ЗДЕСЬ, а не в списке PR-ов по коммиту (ревью #164).
+        # Signature lives HERE, not in the commit's PR list (review #164).
         return {
             "state": "MERGED", "baseRefName": "master",
             "mergedAt": "2026-09-09T05:00:00Z",
@@ -427,7 +419,7 @@ def test_provenance_zero_candidates_refuses(tmp_path, monkeypatch):
     from governance import task_bridge as tb
 
     state = _recon_state(tmp_path, monkeypatch)
-    with pytest.raises(RuntimeError, match="подписи взять неоткуда"):
+    with pytest.raises(RuntimeError, match="no signature source"):
         tb._resolve_correction_pr(
             state, _ProvOps(prs=[]), "a/b.md", "master", None
         )
@@ -438,7 +430,7 @@ def test_provenance_two_candidates_refuses(tmp_path, monkeypatch):
 
     state = _recon_state(tmp_path, monkeypatch)
     other = {**_MERGED_PR, "number": 999}
-    with pytest.raises(RuntimeError, match="подписи взять неоткуда"):
+    with pytest.raises(RuntimeError, match="no signature source"):
         tb._resolve_correction_pr(
             state, _ProvOps(prs=[_MERGED_PR, other]), "a/b.md", "master", None
         )
@@ -448,7 +440,7 @@ def test_provenance_no_commit_touching_anchor_refuses(tmp_path, monkeypatch):
     from governance import task_bridge as tb
 
     state = _recon_state(tmp_path, monkeypatch)
-    with pytest.raises(RuntimeError, match="не менялся"):
+    with pytest.raises(RuntimeError, match="not changed"):
         tb._resolve_correction_pr(
             state, _ProvOps(commit=None), "a/b.md", "master", None
         )
@@ -465,15 +457,15 @@ def test_provenance_explicit_flag_is_verified_not_trusted(
         def pr_facts(self, repo_slug, pr):
             return {"state": "OPEN", "baseRefName": "master"}
 
-    with pytest.raises(RuntimeError, match="не вмержен"):
+    with pytest.raises(RuntimeError, match="not merged"):
         tb._resolve_correction_pr(
             state, _Explicit(), "a/b.md", "master", 500
         )
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
 ```python
 def _resolve_correction_pr(
@@ -483,20 +475,20 @@ def _resolve_correction_pr(
     base_ref: str,
     approval_pr: int | None,
 ) -> tuple[int, str, str]:
-    """PR, доставивший correction → (номер, approved_by, approved_at).
+    """PR that delivered correction → (number, approved_by, approved_at).
 
-    §I7 спеки: подпись штампа берётся у correction-PR, а не у исходного
-    бандл-PR — иначе штамп утверждает, что текущие байты одобрил человек,
-    одобрявший другую версию. Ноль или больше одного кандидатов — отказ:
-    гадать нельзя. `--approval-pr` заменяет ПОИСК (шаги 1–3), но не
-    ПРОВЕРКУ (шаг 4).
+    Spec §I7: stamp signature comes from the correction-PR, not the original
+    bundle-PR — otherwise the stamp claims the current bytes were approved by
+    someone who approved a different version. Zero or more than one candidates — refusal:
+    no guessing allowed. `--approval-pr` replaces SEARCH (steps 1–3), but not
+    VERIFICATION (step 4).
     """
     if approval_pr is None:
         sha = ops.last_commit_touching(state.target_dir, anchor_rel)
         if sha is None:
             raise RuntimeError(
-                f"{anchor_rel} не менялся в истории {base_ref} — "
-                "correction не найден, подписи взять неоткуда"
+                f"{anchor_rel} not changed in {base_ref} history — "
+                "correction not found, no signature source"
             )
         candidates = [
             p for p in ops.prs_containing_commit(state.repo_slug, sha)
@@ -504,18 +496,18 @@ def _resolve_correction_pr(
         ]
         if len(candidates) != 1:
             raise RuntimeError(
-                f"коммит {sha[:7]} связан с {len(candidates)} вмерженными "
-                f"PR в {base_ref} — подписи взять неоткуда; назовите PR "
-                "явно: --approval-pr <n>"
+                f"commit {sha[:7]} linked to {len(candidates)} merged "
+                f"PRs in {base_ref} — no signature source; name PR "
+                "explicitly: --approval-pr <n>"
             )
         number = candidates[0]["number"]
-        # Подпись — отдельным запросом: эндпоинт commits/<sha>/pulls отдаёт
-        # merged_by: null даже у вмерженного PR (ревью #164).
+        # Signature — separate request: commits/<sha>/pulls endpoint returns
+        # merged_by: null even for a merged PR (review #164).
         facts = ops.pr_facts(state.repo_slug, number)
         if facts.get("state") != "MERGED":
             raise RuntimeError(
-                f"PR #{number} найден по коммиту, но его состояние "
-                f"{facts.get('state')!r} — подписи взять неоткуда"
+                f"PR #{number} found by commit, but its state "
+                f"{facts.get('state')!r} — no signature source"
             )
         merged_by = (facts.get("mergedBy") or {}).get("login")
         merged_at = facts.get("mergedAt")
@@ -524,52 +516,52 @@ def _resolve_correction_pr(
         facts = ops.pr_facts(state.repo_slug, number)
         if facts.get("state") != "MERGED":
             raise RuntimeError(
-                f"--approval-pr {number}: PR не вмержен "
-                f"(state={facts.get('state')!r}) — проверка та же, что у "
-                "автоматического поиска"
+                f"--approval-pr {number}: PR not merged "
+                f"(state={facts.get('state')!r}) — same check as "
+                "automatic search"
             )
         if facts.get("baseRefName") != base_ref:
             raise RuntimeError(
-                f"--approval-pr {number}: нацелен в "
-                f"{facts.get('baseRefName')!r}, а не в {base_ref!r}"
+                f"--approval-pr {number}: targets "
+                f"{facts.get('baseRefName')!r}, not {base_ref!r}"
             )
         merged_by = (facts.get("mergedBy") or {}).get("login")
         merged_at = facts.get("mergedAt")
     if not merged_by or not merged_at:
         raise RuntimeError(
-            f"PR #{number}: нет mergedBy/mergedAt — подпись штампа неполна"
+            f"PR #{number}: no mergedBy/mergedAt — stamp signature incomplete"
         )
     return number, merged_by, merged_at
 ```
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(bridge): provenance correction-PR — поиск, верификация, явный --approval-pr"
+git commit -m "feat(bridge): provenance correction-PR — search, verification, explicit --approval-pr"
 ```
 
 ---
 
-### Task 4: Проспективный штамп и anchor
+### Task 4: Prospective stamp and anchor
 
 **Files:**
 - Modify: `governance/task_bridge.py`
 - Test: `tests/test_governance_task_bridge.py`
 
 **Interfaces:**
-- Consumes: `stamp_bundle_approved` (существующая), `_dag_for`, `_node_id`.
+- Consumes: `stamp_bundle_approved` (existing), `_dag_for`, `_node_id`.
 - Produces: `_prospective_anchor(target_dir, bundle_dir, approved_by,
-  approved_at, legacy_bundle) -> str` — blob-хеш терминального узла ПОСЛЕ
-  штампа, вычисленный БЕЗ записи на диск.
+  approved_at, legacy_bundle) -> str` — blob hash of terminal node AFTER
+  stamp, computed WITHOUT writing to disk.
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_prospective_anchor_matches_real_stamp(tmp_path) -> None:
-    """Проспективный anchor равен тому, что даст фактический штамп."""
+    """Prospective anchor equals what the actual stamp will produce."""
     from governance import task_bridge as tb
     from governance.stale_adapter import blob_sha1
 
@@ -604,14 +596,14 @@ def test_prospective_anchor_writes_nothing(tmp_path) -> None:
     assert before == after
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-`stamp_bundle_approved` пишет файлы на диск. Проспективный вариант обязан
-пройти те же преобразования без записи. Реализация — через временную копию
-каталога бандла (`tempfile.TemporaryDirectory`), где штамп выполняется
-физически, но вне рабочего дерева:
+`stamp_bundle_approved` writes files to disk. The prospective variant must
+go through the same transformations without writing. Implementation — via a temporary
+copy of the bundle directory (`tempfile.TemporaryDirectory`), where stamp is executed
+physically but outside the working tree:
 
 ```python
 def _prospective_anchor(
@@ -621,12 +613,12 @@ def _prospective_anchor(
     approved_at: str,
     legacy_bundle: int | None = None,
 ) -> str:
-    """blob терминального узла ПОСЛЕ штампа, без записи в рабочее дерево.
+    """blob of terminal node AFTER stamp, without writing to working tree.
 
-    §I2 спеки: сравнивать надо те байты, что уйдут в PR и после мержа
-    лягут в base, но штамп — эффект. Поэтому бандл копируется во временный
-    каталог, штампуется ТАМ, и хеш берётся оттуда; рабочее дерево не
-    трогается вовсе (проверяется тестом `..._writes_nothing`).
+    Spec §I2: compare the bytes that will go into the PR and after merge
+    land in base, but stamp is an effect. So the bundle is copied to a temporary
+    directory, stamped THERE, and hash taken from there; working tree not
+    touched at all (verified by test `..._writes_nothing`).
     """
     dag = _dag_for(legacy_bundle)
     with tempfile.TemporaryDirectory(prefix="prospective-stamp-") as tmp:
@@ -645,21 +637,21 @@ def _prospective_anchor(
         return blob_sha1(anchor_file.read_text(encoding="utf-8"))
 ```
 
-Импорт `tempfile` и `shutil` не нужен сверх stdlib-набора файла (`tempfile`
-добавить в начало модуля рядом с существующими импортами).
+Import of `tempfile` and `shutil` is not needed beyond the file's stdlib set (`tempfile`
+add to module start next to existing imports).
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(bridge): проспективный пост-штамповый anchor без записи в дерево"
+git commit -m "feat(bridge): prospective post-stamp anchor without writing to working tree"
 ```
 
 ---
 
-### Task 5: Сверка DAG предыдущей доставки
+### Task 5: Previous delivery DAG reconciliation
 
 **Files:**
 - Modify: `governance/task_bridge.py`
@@ -668,10 +660,10 @@ git commit -m "feat(bridge): проспективный пост-штампов�
 **Interfaces:**
 - Produces: `_previous_dag(state, prev_op, target_dir, bundle_dir) ->
   tuple[tuple[tuple[str, tuple[str, ...]], ...] | None, str]` →
-  `(dag, dag_source)`, где `dag_source ∈ {"previous_delivery",
+  `(dag, dag_source)`, where `dag_source ∈ {"previous_delivery",
   "derived_from_spec", "unavailable"}`.
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_previous_dag_from_revision_record(tmp_path, monkeypatch) -> None:
@@ -689,8 +681,8 @@ def test_previous_dag_from_revision_record(tmp_path, monkeypatch) -> None:
 def test_previous_dag_derived_from_bundle_composition(
     tmp_path, monkeypatch
 ) -> None:
-    """Легаси-v1 без записи dag: состав каталога совпадает ровно с одним
-    вариантом _dag_for."""
+    """Legacy-v1 without dag record: directory composition matches exactly one
+    _dag_for variant."""
     from governance import task_bridge as tb
 
     state = _recon_state(tmp_path, monkeypatch)
@@ -714,9 +706,9 @@ def test_previous_dag_unavailable_when_composition_matches_nothing(
     assert (dag, source) == (None, "unavailable")
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
 ```python
 def _previous_dag(
@@ -725,12 +717,12 @@ def _previous_dag(
     target_dir: str,
     bundle_dir: str,
 ) -> tuple[tuple[tuple[str, tuple[str, ...]], ...] | None, str]:
-    """DAG предыдущей доставки + откуда он взят (§I8 спеки).
+    """DAG of previous delivery + where it came from (spec §I8).
 
-    Запись `dag` в ревизии фиксирует ВЫБОР, не доказательство; для
-    легаси-v1 состав выводится из каталога бандла и обязан совпасть
-    ТОЧНО с одним из `_dag_for(None|3|4|5)` — `--legacy-bundle=5` это
-    отдельный вариант, а не префикс полного DAG.
+    The `dag` record in a revision captures the CHOICE, not evidence; for
+    legacy-v1 the composition is derived from the bundle directory and must match
+    EXACTLY one of `_dag_for(None|3|4|5)` — `--legacy-bundle=5` is
+    a separate variant, not a prefix of the full DAG.
     """
     recorded = prev_op.get("dag")
     if recorded:
@@ -748,18 +740,18 @@ def _previous_dag(
     return None, "unavailable"
 ```
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(bridge): вывод и сверка активного DAG предыдущей доставки"
+git commit -m "feat(bridge): derive and reconcile active DAG of previous delivery"
 ```
 
 ---
 
-### Task 6: Реконсиляция ревизии и восстановление коммита
+### Task 6: Revision reconciliation and commit restoration
 
 **Files:**
 - Modify: `governance/task_bridge.py`
@@ -768,13 +760,13 @@ git commit -m "feat(bridge): вывод и сверка активного DAG �
 **Interfaces:**
 - Consumes: Task 1 (`rev_parse`, `blob_in_commit`, `commit_parent`), Task 2.
 - Produces:
-  - `_reconcile_revision(state, ops, n, op, base_sha) -> str` — решение:
+  - `_reconcile_revision(state, ops, n, op, base_sha) -> str` — decision:
     `"return_pr"`, `"continue"`, `"complete"`, `"abandon_and_next"`,
-    либо `RuntimeError` (fail-closed);
-  - `_recover_commit(state, ops, op) -> str | None` — SHA принятого/
-    созданного коммита по таблице §I3.1 (None — коммита ещё нет).
+    or `RuntimeError` (fail-closed);
+  - `_recover_commit(state, ops, op) -> str | None` — SHA of accepted/
+    created commit per table §I3.1 (None — no commit yet).
 
-- [ ] **Step 1: Красные тесты** (таблица §I3 спеки — по строке на тест)
+- [ ] **Step 1: Red tests** (spec §I3 table — one test per row)
 
 ```python
 def test_reconcile_completed_open_pr_returns_it(tmp_path, monkeypatch):
@@ -836,7 +828,7 @@ def test_reconcile_closed_unmerged_fails_closed(tmp_path, monkeypatch):
         def pr_facts(self, repo_slug, pr):
             return {"state": "CLOSED"}
 
-    with pytest.raises(RuntimeError, match="отклонена"):
+    with pytest.raises(RuntimeError, match="rejected"):
         tb._reconcile_revision(state, _Ops(), 2, op, "s")
 
 
@@ -854,7 +846,7 @@ def test_reconcile_identity_mismatch_fails_closed(tmp_path, monkeypatch):
         def pr_facts(self, repo_slug, pr):
             return {"state": "OPEN", "headRefOid": "someone-else"}
 
-    with pytest.raises(RuntimeError, match="идентичность"):
+    with pytest.raises(RuntimeError, match="identity"):
         tb._reconcile_revision(state, _Ops(), 2, op, "s")
 
 
@@ -868,7 +860,7 @@ def test_reconcile_started_no_pr_shifted_base_abandons(tmp_path, monkeypatch):
 
 
 def test_recover_commit_accepts_matching_local_commit(tmp_path, monkeypatch):
-    """head_sha: null, но подходящий коммит есть — принимается, не пересоздаётся."""
+    """head_sha: null, but matching commit exists — accepted, not recreated."""
     from governance import task_bridge as tb
 
     state = _recon_state(tmp_path, monkeypatch)
@@ -905,39 +897,39 @@ def test_recover_commit_refuses_foreign_commit(tmp_path, monkeypatch):
         def blob_in_commit(self, target_dir, sha, rel_path):
             return "blob1"
 
-    with pytest.raises(RuntimeError, match="чужой коммит"):
+    with pytest.raises(RuntimeError, match="foreign commit"):
         tb._recover_commit(state, _Ops(), op)
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
 ```python
 def _reconcile_revision(
     state: RunState, ops: Ops, n: int, op: dict, base_sha: str
 ) -> str:
-    """Решение по таблице §I3 спеки. Возврат — имя перехода, не действие.
+    """Decision per spec §I3 table. Return — transition name, not action.
 
-    Имя ветки НЕ доказывает принадлежность: под ним может лежать чужая
-    работа, поэтому у каждого живого PR сверяется `headRefOid` с
-    записанным `head_sha` намерения.
+    Branch name does NOT prove ownership: someone else's work may be
+    under it, so for each live PR `headRefOid` is checked against
+    the recorded `head_sha` from intent.
     """
     branch = op.get("branch")
     pr = ops.find_pr(state.repo_slug, branch, any_state=True) if branch else None
     pr_state = ops.pr_facts(state.repo_slug, pr).get("state") if pr else None
     if pr is not None and pr_state not in ("OPEN", "MERGED"):
         raise RuntimeError(
-            f"PR #{pr} по ветке {branch} закрыт без мержа — ветка отклонена "
-            "человеком; переиздание fail-closed"
+            f"PR #{pr} for branch {branch} closed without merge — branch rejected "
+            "by human; reissue fail-closed"
         )
     if pr is not None and op.get("head_sha"):
         actual_head = ops.pr_facts(state.repo_slug, pr).get("headRefOid")
         if actual_head and actual_head != op["head_sha"]:
             raise RuntimeError(
-                f"идентичность не сошлась: PR #{pr} стоит на "
-                f"{actual_head[:7]}, намерение ревизии {n} — "
-                f"{op['head_sha'][:7]}; под тем же именем ветки чужая работа"
+                f"identity mismatch: PR #{pr} is at "
+                f"{actual_head[:7]}, revision {n} intent — "
+                f"{op['head_sha'][:7]}; someone else's work is under the same branch name"
             )
     if op.get("status") == "completed":
         return "return_pr"
@@ -948,27 +940,27 @@ def _reconcile_revision(
         if same_base:
             return "continue"
         raise RuntimeError(
-            f"ревизия {n} начата с другого base, а её PR #{pr} открыт: "
-            f"продолжать нельзя (PR выведен из {op.get('base_sha', '?')[:7]}), "
-            "и второй открытый PR заводить нельзя. Закройте его явно: "
+            f"revision {n} started from a different base, and its PR #{pr} is open: "
+            f"cannot continue (PR branched from {op.get('base_sha', '?')[:7]}), "
+            "and cannot open a second open PR. Close it explicitly: "
             f"--abandon-revision {n}"
         )
     return "continue" if same_base else "abandon_and_next"
 
 
 def _recover_commit(state: RunState, ops: Ops, op: dict) -> str | None:
-    """Таблица §I3.1: коммит и запись head_sha не атомарны.
+    """Table §I3.1: commit and head_sha record are not atomic.
 
-    Возврат: SHA коммита, который надо пушить (уже созданный или
-    принятый), либо None — коммита ещё нет, доставка создаёт его сама.
+    Return: SHA of commit to push (already created or
+    accepted), or None — no commit yet, delivery creates it itself.
     """
     branch, head = op.get("branch"), op.get("head_sha")
     local = ops.rev_parse(state.target_dir, branch) if branch else None
     if head:
         if local and local != head:
             raise RuntimeError(
-                f"remote/локальный head ветки {branch} = {local[:7]}, "
-                f"намерение — {head[:7]}: ветку двигали снаружи"
+                f"remote/local head of branch {branch} = {local[:7]}, "
+                f"intent — {head[:7]}: branch was moved externally"
             )
         return head
     if local is None:
@@ -979,23 +971,23 @@ def _recover_commit(state: RunState, ops: Ops, op: dict) -> str | None:
     if parent == op.get("base_sha") and blob == op.get("tasks_blob"):
         return local
     raise RuntimeError(
-        f"чужой коммит в ветке {branch}: родитель {parent!r} / блоб "
-        f"{blob!r} не отвечают намерению ревизии"
+        f"foreign commit in branch {branch}: parent {parent!r} / blob "
+        f"{blob!r} do not match revision intent"
     )
 ```
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(bridge): реконсиляция ревизии и восстановление коммита по таблицам спеки"
+git commit -m "feat(bridge): revision reconciliation and commit restoration per spec tables"
 ```
 
 ---
 
-### Task 7: `deliver_superseded` — сборка переиздания
+### Task 7: `deliver_superseded` — reissue assembly
 
 **Files:**
 - Modify: `governance/task_bridge.py`
@@ -1004,14 +996,14 @@ git commit -m "feat(bridge): реконсиляция ревизии и восс
 **Interfaces:**
 - Consumes: Task 2–6.
 - Produces: `deliver_superseded(state, ops, legacy_bundle=None,
-  approval_pr=None) -> int | None` — номер PR, либо `None` при бесследном
+  approval_pr=None) -> int | None` — PR number, or `None` on traceless
   no-op (§I5).
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_supersede_equal_anchor_is_traceless_noop(tmp_path, monkeypatch):
-    """Равный anchor: RC-успех, run.json побайтово прежний."""
+    """Equal anchor: RC-success, run.json byte-for-byte unchanged."""
     from governance import run_state as rs
     from governance import task_bridge as tb
 
@@ -1038,7 +1030,7 @@ def test_supersede_changed_anchor_opens_new_branch_and_pr(
 
     state = _recon_state(tmp_path, monkeypatch)
     state.ops["tasks-deliver"] = {"status": "completed", "pr": 5,
-                                  "anchor": "СТАРЫЙ-ДРУГОЙ"}
+                                  "anchor": "OLD-DIFFERENT"}
     rs.save(state)
     ops = _SupersedeOps(prs=[_MERGED_PR])
     pr = tb.deliver_superseded(state, ops)
@@ -1048,7 +1040,7 @@ def test_supersede_changed_anchor_opens_new_branch_and_pr(
     assert saved["status"] == "completed"
     assert saved["supersedes"] == 1
     assert saved["approval_pr"] == 403
-    assert rs.load("r-recon").ops["tasks-deliver"]["pr"] == 5   # v1 цела
+    assert rs.load("r-recon").ops["tasks-deliver"]["pr"] == 5   # v1 intact
 
 
 def test_supersede_version_is_monotonic(tmp_path, monkeypatch):
@@ -1060,7 +1052,7 @@ def test_supersede_version_is_monotonic(tmp_path, monkeypatch):
         "---\nspec_stage: tasks\nversion: 4\n---\n", encoding="utf-8"
     )
     state.ops["tasks-deliver"] = {"status": "completed", "pr": 5,
-                                  "anchor": "СТАРЫЙ"}
+                                  "anchor": "OLD"}
     ops = _SupersedeOps(prs=[_MERGED_PR])
     tb.deliver_superseded(state, ops)
     text = (Path(state.target_dir) / "spec/WS-alpha-7-tasks.md").read_text()
@@ -1073,11 +1065,11 @@ def test_supersede_dag_mismatch_fails_closed(tmp_path, monkeypatch):
 
     state = _recon_state(tmp_path, monkeypatch)
     state.ops["tasks-deliver"] = {
-        "status": "completed", "pr": 5, "anchor": "СТАРЫЙ",
+        "status": "completed", "pr": 5, "anchor": "OLD",
         "dag": [["00-charter.md", []], ["10-requirements.md", ["charter"]]],
     }
     rs.save(state)
-    with pytest.raises(RuntimeError, match="другая доставка"):
+    with pytest.raises(RuntimeError, match="different delivery"):
         tb.deliver_superseded(state, _SupersedeOps(prs=[_MERGED_PR]))
 
 
@@ -1088,19 +1080,19 @@ def test_supersede_legacy_without_anchor_records_unavailable(
     from governance import task_bridge as tb
 
     state = _recon_state(tmp_path, monkeypatch)
-    state.ops["tasks-deliver"] = {"status": "completed", "pr": 5}  # без anchor
+    state.ops["tasks-deliver"] = {"status": "completed", "pr": 5}  # without anchor
     rs.save(state)
     tb.deliver_superseded(state, _SupersedeOps(prs=[_MERGED_PR]))
     saved = rs.load("r-recon").ops["tasks-deliver-v2"]
     assert saved["comparison"] == "unavailable"
 ```
 
-`_SupersedeOps` — стаб на базе `_ProvOps`, добавляющий `rev_parse`/
-`commit_parent`/`blob_in_commit` (все `None`) и `find_pr` → `None`.
+`_SupersedeOps` — stub based on `_ProvOps`, adding `rev_parse`/
+`commit_parent`/`blob_in_commit` (all `None`) and `find_pr` → `None`.
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
 ```python
 def deliver_superseded(
@@ -1109,20 +1101,20 @@ def deliver_superseded(
     legacy_bundle: int | None = None,
     approval_pr: int | None = None,
 ) -> int | None:
-    """Санкционированное переиздание tasks-спеки (спека 2026-09-09).
+    """Authorized reissue of tasks-spec (spec 2026-09-09).
 
-    Порядок: синхронизация base → provenance → проспективный anchor →
-    сверка (§I5, §I8) → намерение → доставка в НОВУЮ ветку. Возврат
-    None — бесследный no-op: апстрим не менялся.
+    Order: base sync → provenance → prospective anchor →
+    reconciliation (§I5, §I8) → intent → delivery into NEW branch. Returns
+    None — traceless no-op: upstream not changed.
     """
     if state.status != "completed":
         raise RuntimeError(
-            f"run {state.run_id!r} в статусе {state.status!r}, нужен "
+            f"run {state.run_id!r} has status {state.status!r}, need "
             "'completed'"
         )
     if ops.is_dirty(state.target_dir):
         raise RuntimeError(
-            f"target_dir {state.target_dir!r} грязный — переиздание не начато"
+            f"target_dir {state.target_dir!r} is dirty — reissue not started"
         )
     base_ref = state.base_ref or "master"
     ops.checkout_and_pull(state.target_dir, base_ref)
@@ -1131,20 +1123,20 @@ def deliver_superseded(
     prev = _last_delivery(state)
     if prev is None:
         raise RuntimeError(
-            "доставок ещё не было — переиздавать нечего; обычная доставка "
-            "идёт без --supersede"
+            "no deliveries yet — nothing to reissue; normal delivery "
+            "runs without --supersede"
         )
     prev_n, prev_op = prev
 
-    # Незавершённая ревизия реконсилируется ДО любых новых эффектов.
+    # Unfinished revision is reconciled BEFORE any new effects.
     for n, op in reversed(_revisions(state)):
         if op.get("status") == "started":
             decision = _reconcile_revision(state, ops, n, op, base_sha)
             if decision == "abandon_and_next":
                 _abandon_revision(
                     state, n,
-                    f"base сдвинулся ({op.get('base_sha', '?')[:7]} → "
-                    f"{base_sha[:7]}), открытого PR нет",
+                    f"base shifted ({op.get('base_sha', '?')[:7]} → "
+                    f"{base_sha[:7]}), no open PR",
                 )
             break
 
@@ -1154,8 +1146,8 @@ def deliver_superseded(
     active = _dag_for(legacy_bundle)
     if dag is not None and dag != active:
         raise RuntimeError(
-            "состав активного DAG отличается от предыдущей доставки — "
-            "это не переиздание, а другая доставка"
+            "active DAG composition differs from previous delivery — "
+            "this is not a reissue, but a different delivery"
         )
     anchor_rel = f"{state.bundle_dir}/{active[-1][0]}"
     approval, approved_by, approved_at = _resolve_correction_pr(
@@ -1168,7 +1160,7 @@ def deliver_superseded(
     recorded_anchor = prev_op.get("anchor")
     if recorded_anchor is not None and recorded_anchor == prospective:
         print(
-            "апстрим не менялся — переиздание не требуется "
+            "upstream not changed — reissue not needed "
             f"(anchor {prospective[:7]})"
         )
         return None
@@ -1187,14 +1179,14 @@ def deliver_superseded(
         "dag_source": dag_source,
         "supersedes": prev_n,
         "expected_generated_at": generated_at,
-        "tasks_blob": None,      # заполняется после рендера, до коммита
+        "tasks_blob": None,      # filled after render, before commit
     }
     if recorded_anchor is None:
-        # §6 спеки: сверка была невозможна — фиксируем это В ЖУРНАЛЕ.
+        # Spec §6: comparison was not possible — record this IN THE LEDGER.
         intent["comparison"] = "unavailable"
         print(
-            "предыдущая доставка не записала anchor — сверка не "
-            "производилась (comparison: unavailable)"
+            "previous delivery did not record anchor — comparison not "
+            "performed (comparison: unavailable)"
         )
     _start_revision(state, n, intent)
     pr = deliver(
@@ -1220,28 +1212,28 @@ def deliver_superseded(
     return pr
 ```
 
-`deliver()` получает два новых необязательных параметра — `branch` (по
-умолчанию сегодняшний `f"spec/{ws_id}-tasks"`) и `version` (по умолчанию `1`).
-Их проброс в рендер — часть этого шага; сигнатура рендера
-`render_tasks_dt`/`render_tasks` не меняется, версия подставляется там, где
-сегодня захардкожена строка `"version: 1"`.
+`deliver()` receives two new optional parameters — `branch` (defaults to
+today's `f"spec/{ws_id}-tasks"`) and `version` (defaults to `1`).
+Forwarding them to the renderer is part of this step; the renderer signature
+`render_tasks_dt`/`render_tasks` does not change, version is substituted where
+today the string `"version: 1"` is hardcoded.
 
-`_previous_tasks_version(state)` — чтение `version:` из
-`spec/<ws-id>-tasks.md` в свежем base; файла нет либо frontmatter не
-разбирается — `RuntimeError` (fail-closed, §I6 + минор ревью #161).
+`_previous_tasks_version(state)` — reads `version:` from
+`spec/<ws-id>-tasks.md` in fresh base; file absent or frontmatter not
+parseable — `RuntimeError` (fail-closed, §I6 + minor review #161).
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(bridge): deliver_superseded — переиздание в новую ветку с ревизией в леджере"
+git commit -m "feat(bridge): deliver_superseded — reissue into new branch with revision in ledger"
 ```
 
 ---
 
-### Task 8: CLI, README и сквозной сценарий
+### Task 8: CLI, README and end-to-end scenario
 
 **Files:**
 - Modify: `governance/task_bridge.py` (main), `README.md`
@@ -1249,9 +1241,9 @@ git commit -m "feat(bridge): deliver_superseded — переиздание в н
 
 **Interfaces:**
 - Consumes: Task 7.
-- Produces: флаги `--supersede`, `--approval-pr <n>`, `--abandon-revision <n>`.
+- Produces: flags `--supersede`, `--approval-pr <n>`, `--abandon-revision <n>`.
 
-- [ ] **Step 1: Красные тесты**
+- [ ] **Step 1: Red tests**
 
 ```python
 def test_cli_supersede_calls_deliver_superseded(tmp_path, monkeypatch, capsys):
@@ -1295,7 +1287,7 @@ def test_cli_abandon_revision_marks_and_returns_zero(tmp_path, monkeypatch):
     tb._start_revision(state, 2, {"branch": "b", "base_sha": "s"})
     assert tb.main([
         "--run-id", "r-recon", "--abandon-revision", "2",
-        "--reason", "PR закрыт вручную",
+        "--reason", "PR closed manually",
     ]) == 0
     assert rs.load("r-recon").ops["tasks-deliver-v2"]["status"] == "abandoned"
 
@@ -1307,38 +1299,38 @@ def test_cli_abandon_revision_requires_reason(tmp_path, monkeypatch, capsys):
         tb.main(["--run-id", "r", "--abandon-revision", "2"])
 ```
 
-- [ ] **Step 2: Прогнать — FAIL.**
+- [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-В `main`: три новых аргумента и ветвления ДО существующих путей.
+In `main`: three new arguments and branches BEFORE existing paths.
 
 ```python
     parser.add_argument(
         "--supersede", action="store_true",
-        help="переиздать tasks-спеку после correction'а апстрима: новая "
-             "ветка spec/<ws-id>-tasks-v<N>, новый PR, отдельная ревизия в "
-             "леджере; равный anchor — успешный no-op без изменений",
+        help="reissue tasks-spec after upstream correction: new "
+             "branch spec/<ws-id>-tasks-v<N>, new PR, separate revision in "
+             "ledger; equal anchor — successful no-op without changes",
     )
     parser.add_argument(
         "--approval-pr", type=int, default=None,
-        help="явный correction-PR для подписи штампа, когда автоматика даёт "
-             "ноль или несколько кандидатов; проверяется так же",
+        help="explicit correction-PR for stamp signature, when automation gives "
+             "zero or multiple candidates; verified the same way",
     )
     parser.add_argument(
         "--abandon-revision", type=int, default=None,
-        help="перевести незавершённую ревизию переиздания в терминальный "
-             "abandoned (требует --reason)",
+        help="move an unfinished reissue revision to terminal "
+             "abandoned (requires --reason)",
     )
-    parser.add_argument("--reason", default=None, help="причина для --abandon-revision")
+    parser.add_argument("--reason", default=None, help="reason for --abandon-revision")
 ```
 
 ```python
     if args.abandon_revision is not None:
         if not args.reason:
-            parser.error("--abandon-revision требует --reason")
+            parser.error("--abandon-revision requires --reason")
         _abandon_revision(state, args.abandon_revision, args.reason)
-        print(f"ревизия {args.abandon_revision} помечена abandoned")
+        print(f"revision {args.abandon_revision} marked abandoned")
         return 0
     if args.supersede:
         try:
@@ -1351,35 +1343,35 @@ def test_cli_abandon_revision_requires_reason(tmp_path, monkeypatch, capsys):
             return 1
         if pr is None:
             return 0
-        print(f"переизданная tasks-спека доставлена: PR #{pr}")
+        print(f"reissued tasks-spec delivered: PR #{pr}")
         return 0
 ```
 
-README: строка в таблице инструментов о трёх флагах, одним предложением
-каждый.
+README: a row in the tools table about the three flags, one sentence
+each.
 
-- [ ] **Step 4: Прогнать — PASS; полный набор.**
+- [ ] **Step 4: Run — PASS; full suite.**
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py README.md
-git commit -m "feat(bridge): CLI переиздания — --supersede, --approval-pr, --abandon-revision"
+git commit -m "feat(bridge): reissue CLI — --supersede, --approval-pr, --abandon-revision"
 ```
 
 ---
 
-## Self-Review (выполнен при написании)
+## Self-Review (performed during authoring)
 
-1. **Spec coverage:** I1 — Task 7 (имя ветки `-v<N>`) + Task 2 (нумерация из
-   леджера); I2 — Task 4; I3 — Task 6 (обе таблицы); I4 — Task 2 (намерение,
-   неприкосновенность v1, `supersedes`); I5 — Task 7 (бесследный no-op с
-   побайтовой проверкой); I6 — Task 7 (`_previous_tasks_version` + проброс
-   `version`); I7 — Task 3; I8 — Task 5; I9 — Task 7/8 (мержей нет нигде);
-   §6 compatibility — Task 7 (`comparison: "unavailable"`); §4 таблица
-   поведения — тесты Task 6–8.
-2. **Placeholders:** формул и текстов отказов нет в виде «TBD»; каждый шаг
-   несёт код либо точную команду.
+1. **Spec coverage:** I1 — Task 7 (branch name `-v<N>`) + Task 2 (numbering from
+   ledger); I2 — Task 4; I3 — Task 6 (both tables); I4 — Task 2 (intent,
+   v1 immutability, `supersedes`); I5 — Task 7 (traceless no-op with
+   byte-for-byte check); I6 — Task 7 (`_previous_tasks_version` + forwarding
+   `version`); I7 — Task 3; I8 — Task 5; I9 — Task 7/8 (no merges anywhere);
+   §6 compatibility — Task 7 (`comparison: "unavailable"`); §4 behavior
+   table — tests in Task 6–8.
+2. **Placeholders:** no formulas or rejection texts as "TBD"; each step
+   carries code or an exact command.
 3. **Type consistency:** `_last_delivery → tuple[int, dict] | None`
    (Task 2 → 7), `_previous_dag → (dag|None, str)` (Task 5 → 7),
    `_reconcile_revision → str` (Task 6 → 7), `deliver_superseded →

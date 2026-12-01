@@ -12784,7 +12784,7 @@ def test_decider_memo_key_carries_full_identity(monkeypatch) -> None:
 
 @pytest.mark.parametrize("order", [(0, 1), (1, 0)], ids=["good_first", "bad_first"])
 def test_decider_memo_is_per_request_not_per_commit(monkeypatch, order) -> None:
-    """B1-2: два манифеста одного merge-коммита — вердикт каждого свой."""
+    """B1-2: two manifests of the same merge commit — each has its own verdict."""
     good = request("approve-1-0-1", {"requirements": (H_REQ, 1)})
     bad = request("approve-1-0-2", {"requirements": (H_REQ, 2)},
                   path_of=lambda n: "elsewhere/x.md")
@@ -12806,10 +12806,10 @@ def _git(repo: Path, *args: str) -> str:
 
 
 class GitOps(RealOps):
-    """Настоящий git + форджа стенда: PR по merge-коммиту и его голова."""
+    """Real git + stand forge: PR by merge commit and its head."""
 
     def __init__(self, prs: dict[str, tuple[int, str]]) -> None:
-        self.prs = prs  # merge-коммит → (номер PR, голова)
+        self.prs = prs  # merge commit → (PR number, head)
 
     def prs_containing_commit(self, slug, sha):
         hit = self.prs.get(sha)
@@ -12873,7 +12873,7 @@ def test_history_from_first_parent(repo: Path) -> None:
 
 
 def test_history_supports_squash_delivery(repo: Path) -> None:
-    """B1-9: голова одобренного коммита — из фактов PR, второй родитель не нужен."""
+    """B1-9: head of approved commit — from PR facts, second parent not needed."""
     req = request("approve-1-0-1", {"requirements": (H_REQ, 1)})
     head = _branch(repo, "cand", {manifest_path(WS, req.request_id): render_manifest(req)})
     sq = _squash(repo, "cand")
@@ -12883,8 +12883,8 @@ def test_history_supports_squash_delivery(repo: Path) -> None:
 
 @pytest.mark.parametrize("pull_ref", [True, False])
 def test_history_fetches_squash_head_absent_locally(tmp_path: Path, pull_ref: bool) -> None:
-    """B2-4: squash-голова есть только в `refs/pull/N/head` форджи — в клоне её нет;
-    читатель догружает её; без такого ref — `Unavailable`, а не «голова есть»."""
+    """B2-4: squash head exists only in `refs/pull/N/head` of the forge — not in the clone;
+    reader fetches it; without such ref — `Unavailable`, not "head present"."""
     origin = tmp_path / "origin"
     subprocess.run(["git", "init", "-q", "-b", "master", str(origin)], check=True)
     _git(origin, "config", "user.email", "t@e.st")
@@ -12903,13 +12903,13 @@ def test_history_fetches_squash_head_absent_locally(tmp_path: Path, pull_ref: bo
                    check=True)
     absent = subprocess.run(["git", "-C", str(clone), "cat-file", "-e", f"{head}^{{commit}}"],
                             check=False)
-    assert absent.returncode != 0  # головы в клоне действительно нет
+    assert absent.returncode != 0  # head is genuinely absent in the clone
     got = act_status.load_history(GitOps({sq: (7, head)}), _state(clone), "master")
     if pull_ref:
         assert got == (DeliveredRequest(sq, head, req),)
         _git(clone, "cat-file", "-e", f"{head}^{{commit}}")
     else:
-        assert isinstance(got, Unavailable) and "не догружена" in got.reason
+        assert isinstance(got, Unavailable) and "not fetched" in got.reason
 
 
 def test_history_manifest_commit_without_pr_unavailable(repo: Path) -> None:
@@ -12917,7 +12917,7 @@ def test_history_manifest_commit_without_pr_unavailable(repo: Path) -> None:
     _branch(repo, "cand", {manifest_path(WS, req.request_id): render_manifest(req)})
     _squash(repo, "cand")
     got = act_status.load_history(GitOps({}), _state(repo), "master")
-    assert isinstance(got, Unavailable) and "нужен ровно один" in got.reason
+    assert isinstance(got, Unavailable) and "exactly one required" in got.reason
 
 
 def test_manifest_edited_after_delivery_unavailable(repo: Path) -> None:
@@ -12928,32 +12928,32 @@ def test_manifest_edited_after_delivery_unavailable(repo: Path) -> None:
     (repo / path).write_text(render_manifest(req) + "# x\n")
     _git(repo, "commit", "-qam", "edit")
     got = act_status.load_history(GitOps({m1: (7, head)}), _state(repo), "master")
-    assert isinstance(got, Unavailable) and "запись истории изменена после доставки" in got.reason
+    assert isinstance(got, Unavailable) and "history record modified after delivery" in got.reason
 
 
 @pytest.mark.parametrize("component", ["request_id", "ws_id"])
 def test_history_manifest_off_its_path_unavailable(repo: Path, component: str) -> None:
-    """B2-3: манифест лежит по пути другой заявки / манифест чужого воркстрима в
-    approvals/ этого — событие не принимается (вход `_event`)."""
+    """B2-3: manifest lies on path of another request / manifest of foreign workstream in
+    approvals/ of this one — event not accepted (entry `_event`)."""
     req = request("approve-1-0-1", {"requirements": (H_REQ, 1)},
                   ws_id="ws-8" if component == "ws_id" else WS)
     path = manifest_path(WS, "approve-1-0-2" if component == "request_id" else "approve-1-0-1")
     head = _branch(repo, "cand", {path: render_manifest(req)})
     m1 = _merge(repo, "cand")
     got = act_status.load_history(GitOps({m1: (7, head)}), _state(repo), "master")
-    assert isinstance(got, Unavailable) and "манифест лежит не по своему пути" in got.reason
+    assert isinstance(got, Unavailable) and "manifest not at its own path" in got.reason
 
 
 @pytest.mark.parametrize("component", ["node", "generation"])
 def test_history_stop_off_its_path_unavailable(repo: Path, component: str) -> None:
-    """B2-3: запись остановки не по пути своего узла/поколения — не остановка."""
+    """B2-3: stop record not on path of its node/generation — not a stop."""
     stop = StopRecord("requirements", 1, "r")
     path = (stop_path(WS, "behaviour-spec", 1) if component == "node"
             else stop_path(WS, "requirements", 2))
     _branch(repo, "stop", {path: render_stop(stop)})
     _merge(repo, "stop")
     got = act_status.load_history(GitOps({}), _state(repo), "master")
-    assert isinstance(got, Unavailable) and "остановка лежит не по своему пути" in got.reason
+    assert isinstance(got, Unavailable) and "stop not at its own path" in got.reason
 
 
 def test_history_stop_edited_after_delivery_unavailable(repo: Path) -> None:
@@ -12961,24 +12961,24 @@ def test_history_stop_edited_after_delivery_unavailable(repo: Path) -> None:
     path = stop_path(WS, "requirements", 1)
     _branch(repo, "stop", {path: render_stop(stop)})
     _merge(repo, "stop")
-    (repo / path).write_text(render_stop(StopRecord("requirements", 1, "другая")))
+    (repo / path).write_text(render_stop(StopRecord("requirements", 1, "another")))
     _git(repo, "commit", "-qam", "edit stop")
     got = act_status.load_history(GitOps({}), _state(repo), "master")
-    assert isinstance(got, Unavailable) and "запись истории изменена после доставки" in got.reason
+    assert isinstance(got, Unavailable) and "history record modified after delivery" in got.reason
 
 
 def test_history_unreadable_base_unavailable() -> None:
-    """b4: first-parent базы не прочитан — история `Unavailable`, не пустая."""
+    """b4: first-parent of base not read — history `Unavailable`, not empty."""
     class _Ops:
         def first_parent_changes(self, target_dir, ref):
             return None
 
     got = act_status.load_history(_Ops(), SimpleNamespace(target_dir="/t", ws_id=WS), "master")
-    assert isinstance(got, Unavailable) and got.reason == "история master: first-parent не прочитан"
+    assert isinstance(got, Unavailable) and got.reason == "history master: first-parent not read"
 
 
 def test_history_stop_of_other_workstream_ignored(repo: Path) -> None:
-    """B2-3: остановка в approvals/ другого воркстрима — не событие этого."""
+    """B2-3: stop in approvals/ of another workstream — not an event of this one."""
     stop = StopRecord("requirements", 1, "r")
     _branch(repo, "stop", {stop_path("ws-8", "requirements", 1): render_stop(stop)})
     _merge(repo, "stop")
@@ -12986,7 +12986,7 @@ def test_history_stop_of_other_workstream_ignored(repo: Path) -> None:
 
 
 def test_first_parent_unreadable_is_none(tmp_path: Path) -> None:
-    """b4: `git log` не прочитан (не репозиторий) — `None`, а не пустая история."""
+    """b4: `git log` not read (not a repository) — `None`, not empty history."""
     assert RealOps().first_parent_changes(str(tmp_path), "master") is None
 
 
@@ -13002,11 +13002,11 @@ def test_pr_for_merge_needs_exactly_one() -> None:
     assert act_status.pr_for_merge(_Ops([{"number": 7, "state": "MERGED", "mergeCommit": m}]),
                                    "o/p", m) == 7
     got = act_status.pr_for_merge(_Ops([]), "o/p", m)
-    assert isinstance(got, Unavailable) and "нужен ровно один" in got.reason
+    assert isinstance(got, Unavailable) and "exactly one required" in got.reason
 
 
 def test_config_home_resolution() -> None:
-    """Заметки части A, п. 11: то же правило, что заявлено discovery (M2)."""
+    """Notes of part A, p. 11: same rule as declared by discovery (M2)."""
     from governance.act_settings import config_home
 
     assert config_home({"XDG_CONFIG_HOME": "/cfg"}) == Path("/cfg")
@@ -13015,8 +13015,8 @@ def test_config_home_resolution() -> None:
 
 
 class ProductOps(GitOps):
-    """Git и форджа стенда; источник снимка базы — локальный репозиторий продукта.
-    Единственный путь к локальному источнику — переопределение `_snapshot_url` в тесте."""
+    """Git and stand forge; base snapshot source — local product repository.
+    The only path to the local source — override `_snapshot_url` in the test."""
 
     def __init__(self, prs, product: Path) -> None:
         super().__init__(prs)
@@ -13028,9 +13028,9 @@ class ProductOps(GitOps):
 
 def remote_stop_world(tmp_path: Path, node: str = "requirements",
                       fname: str = "10-requirements.md") -> tuple[Path, Path, ProductOps]:
-    """d3–d4: репозиторий продукта с доставленной заявкой `review/v1` узла и его конвертом;
-    локальный клон снят ДO того, как в продукт доставлена остановка (база клона устарела).
-    Возвращает (продукт, клон, ops с форджей стенда и источником снимка — продуктом)."""
+    """d3–d4: product repository with delivered `review/v1` request of node and its envelope;
+    local clone taken BEFORE the stop was delivered to the product (clone base is stale).
+    Returns (product, clone, ops with stand forge and snapshot source — product)."""
     origin = tmp_path / "owner" / "p"
     origin.parent.mkdir(parents=True)
     subprocess.run(["git", "init", "-q", "-b", "master", str(origin)], check=True)
@@ -13050,14 +13050,14 @@ def remote_stop_world(tmp_path: Path, node: str = "requirements",
     _merge(origin, "final")
     clone = tmp_path / "clone"
     subprocess.run(["git", "clone", "-q", str(origin), str(clone)], check=True)
-    _branch(origin, "stop", {stop_path(WS, node, 1): render_stop(StopRecord(node, 1, "переоткрыт"))})
+    _branch(origin, "stop", {stop_path(WS, node, 1): render_stop(StopRecord(node, 1, "reopened"))})
     _merge(origin, "stop")
     return origin, clone, ProductOps({merge: (11, head)}, origin)
 
 
 def review_live(monkeypatch) -> None:
-    """Продукт в `review`; доверенный вердикт доставки — «принят» (стенд без форджи).
-    `statuses_at_base` и чтения git — настоящие."""
+    """Product in `review`; trusted delivery verdict — "accepted" (stand without forge).
+    `statuses_at_base` and git reads — real."""
     live = SimpleNamespace(mode="review", trust=None, journal=None)
     monkeypatch.setattr(act_status, "mode_probe", lambda state, deps=None: live)
     monkeypatch.setattr(act_status, "real_deps", lambda state, env=None: None)
@@ -13075,12 +13075,12 @@ def _refs(repo: Path) -> str:
     return _git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
 
 
-STOPPED = "узел requirements: not_approved:stopped:g1"
+STOPPED = "node requirements: not_approved:stopped:g1"
 
 
 def test_noop_refusal_reads_fresh_product_base(tmp_path: Path, monkeypatch) -> None:
-    """d3 (D3-1): локальная база клона устарела — по ней узел «approved»; проверка допуска
-    берёт свежий снимок продукта и видит остановку, без подмены `statuses_at_base`."""
+    """d3 (D3-1): local clone base is stale — node is "approved" by it; admission check
+    takes fresh product snapshot and sees the stop, without replacing `statuses_at_base`."""
     _origin, clone, ops = remote_stop_world(tmp_path)
     review_live(monkeypatch)
     state = clone_state(clone)
@@ -13090,8 +13090,8 @@ def test_noop_refusal_reads_fresh_product_base(tmp_path: Path, monkeypatch) -> N
 
 
 def test_snapshot_leaves_product_repo_untouched(tmp_path: Path, monkeypatch) -> None:
-    """d4–d5: снимок — во временном репозитории: ref'ы клона (в т. ч. `local-keep` из
-    mapping `remote.origin.fetch`), его `config` и `FETCH_HEAD` не тронуты; снимок свежий."""
+    """d4–d5: snapshot — in temporary repository: clone refs (incl. `local-keep` from
+    mapping `remote.origin.fetch`), its `config` and `FETCH_HEAD` untouched; snapshot is fresh."""
     _origin, clone, ops = remote_stop_world(tmp_path)
     _git(clone, "branch", "local-keep")
     _git(clone, "config", "remote.origin.fetch", "+refs/heads/master:refs/heads/local-keep")
@@ -13106,8 +13106,8 @@ def test_snapshot_leaves_product_repo_untouched(tmp_path: Path, monkeypatch) -> 
 
 
 def test_snapshot_ignores_origin_of_the_clone(tmp_path: Path, monkeypatch) -> None:
-    """d4 (D3-3): `origin` клона не читается — отстающая копия с совпадающим суффиксом пути
-    (`…/stale/owner/p`) свежести не подменяет; снимок — из источника продукта."""
+    """d4 (D3-3): clone's `origin` is not read — stale copy with matching path suffix
+    (`…/stale/owner/p`) does not substitute freshness; snapshot — from product source."""
     _origin, clone, ops = remote_stop_world(tmp_path)
     stale = tmp_path / "stale" / "owner" / "p"
     subprocess.run(["git", "clone", "-q", "--bare", str(clone), str(stale)], check=True)
@@ -13117,10 +13117,10 @@ def test_snapshot_ignores_origin_of_the_clone(tmp_path: Path, monkeypatch) -> No
 
 
 def test_injected_git_config_and_env_have_no_effect(tmp_path: Path, monkeypatch) -> None:
-    """d5 (TOCTOU D3-3): `url.*.insteadOf` на отстающую копию — в config клона, в
-    глобальном (`GIT_CONFIG_GLOBAL`), через `GIT_CONFIG_COUNT/KEY/VALUE`, и в config клона
-    МЕЖДУ созданием снимка и fetch; унаследованный `GIT_DIR` — ничего не меняет: снимок
-    свежий, источник — продукт."""
+    """d5 (TOCTOU D3-3): `url.*.insteadOf` to stale copy — in clone config, in
+    global (`GIT_CONFIG_GLOBAL`), via `GIT_CONFIG_COUNT/KEY/VALUE`, and in clone config
+    BETWEEN snapshot creation and fetch; inherited `GIT_DIR` — changes nothing: snapshot
+    is fresh, source — product."""
     from governance import ops as ops_mod
 
     origin, clone, ops = remote_stop_world(tmp_path)
@@ -13138,7 +13138,7 @@ def test_injected_git_config_and_env_have_no_effect(tmp_path: Path, monkeypatch)
 
     def run(cmd, **kw):
         done = real_run(cmd, **kw)
-        if "init" in cmd:  # между созданием снимка и fetch
+        if "init" in cmd:  # between snapshot creation and fetch
             real_run(["git", "-C", str(clone), "config", "--add", *rule],
                      env={"PATH": os.environ["PATH"]}, check=True)
         return done
@@ -13149,9 +13149,9 @@ def test_injected_git_config_and_env_have_no_effect(tmp_path: Path, monkeypatch)
 
 
 def test_production_snapshot_command_is_isolated(tmp_path: Path, monkeypatch) -> None:
-    """d4–d5: боевой источник — только `https://github.com/<repo_slug>.git`; `origin` не
-    спрашивается; fetch — во временном репозитории, credential helper сброшен и задан
-    явно (`gh` профиля runner'а), окружение — из allowlist без `GIT_*` извне, запросов нет."""
+    """d4–d5: production source — only `https://github.com/<repo_slug>.git`; `origin` not
+    queried; fetch — in temporary repository, credential helper reset and set
+    explicitly (`gh` of runner's profile), env — from allowlist without external `GIT_*`, no origin queries."""
     from governance import ops as ops_mod
 
     _origin, clone, _ops = remote_stop_world(tmp_path)
@@ -13177,7 +13177,7 @@ def test_production_snapshot_command_is_isolated(tmp_path: Path, monkeypatch) ->
     assert isolation == ("1", os.devnull, "0", str(profile))
     assert [k for k in env if k.startswith("GIT_") and k not in ISOLATION] == []
     assert not any("origin" in c for c, _e in calls)
-    assert got.detail == "fetch owner/p master: код 128"
+    assert got.detail == "fetch owner/p master: code 128"
 
 
 ISOLATION = {"GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_TERMINAL_PROMPT", "GIT_ASKPASS"}
@@ -13187,28 +13187,28 @@ ISOLATION = {"GIT_CONFIG_NOSYSTEM", "GIT_CONFIG_GLOBAL", "GIT_TERMINAL_PROMPT", 
                                   "../owner/p", "owner/p/extra", "-uowner/p", "owner/.."],
                          ids=["file_url", "local_path", "dotdot", "extra", "dash", "dot_repo"])
 def test_snapshot_rejects_non_slug_source(tmp_path: Path, monkeypatch, slug: str) -> None:
-    """d4: в источник снимка не попадает ни локальный путь, ни `file://`, ни что-либо,
-    кроме `owner/repo`; git не запускается."""
+    """d4: snapshot source accepts neither local path, nor `file://`, nor anything
+    other than `owner/repo`; git is not launched."""
     from governance import ops as ops_mod
 
     monkeypatch.setattr(ops_mod.subprocess, "run", lambda *a, **k: pytest.fail("git"))
     got = RealOps().snapshot_open(str(tmp_path), slug, "master")
-    assert got.detail == f"repo_slug {slug!r} — не owner/repo"
+    assert got.detail == f"repo_slug {slug!r} — not owner/repo"
 
 
 def test_noop_refusal_refuses_unfetchable_product(tmp_path: Path, monkeypatch) -> None:
-    """d3: репозиторий продукта не отвечает (путь исчез) — отказ, а не локальная база;
-    временный снимок удалён."""
+    """d3: product repository not responding (path disappeared) — refusal, not local base;
+    temporary snapshot removed."""
     origin, clone, ops = remote_stop_world(tmp_path)
     origin.rename(tmp_path / "owner" / "gone")
     review_live(monkeypatch)
     got = act_status.noop_refusal(clone_state(clone), ops, DAG, ["requirements"])
-    assert got == "свежая база: снимок owner/p@master: fetch owner/p master: код 128"
+    assert got == "fresh base: snapshot owner/p@master: fetch owner/p master: code 128"
 
 
 def test_interleaved_snapshots_are_independent(tmp_path: Path) -> None:
-    """d4–d5 (D3-4): два чередующихся вызова на одном клоне — один из отстающего источника;
-    у каждого свой временный репозиторий и свой SHA; после выхода оба удалены."""
+    """d4–d5 (D3-4): two interleaved calls on the same clone — one from stale source;
+    each has its own temporary repository and SHA; after exit both are removed."""
     origin, clone, fresh_ops = remote_stop_world(tmp_path)
     stale = tmp_path / "stale" / "owner" / "p"
     subprocess.run(["git", "clone", "-q", "--bare", str(clone), str(stale)], check=True)
@@ -13222,18 +13222,18 @@ def test_interleaved_snapshots_are_independent(tmp_path: Path) -> None:
 
 
 def test_snapshot_removed_on_exception(tmp_path: Path) -> None:
-    """d5: исключение внутри проверки — временный репозиторий снимка всё равно удалён."""
+    """d5: exception inside check — temporary snapshot repository removed nonetheless."""
     _origin, clone, ops = remote_stop_world(tmp_path)
     seen: list[str] = []
-    with pytest.raises(RuntimeError, match="сбой чтения"):
+    with pytest.raises(RuntimeError, match="read failure"):
         with act_status.fresh_base(clone_state(clone), ops) as snapshot:
             seen.append(snapshot[1].repo.git_dir)
-            raise RuntimeError("сбой чтения")
+            raise RuntimeError("read failure")
     assert Path(seen[0]).exists() is False
 
 
 class CredentialOps(ProductOps):
-    """Шов теста: credential helper — скрипт, отдающий токен; никакого другого пути."""
+    """Test seam: credential helper — script returning token; no other path."""
 
     def __init__(self, prs, product: Path, helper: str) -> None:
         super().__init__(prs, product)
@@ -13247,7 +13247,7 @@ TOKEN = "ghs_TEST_TOKEN_SECRET"
 
 
 def token_helper(tmp_path: Path) -> str:
-    """Helper-скрипт: токен — из файла (как у `gh`), не в собственном тексте helper'а."""
+    """Helper script: token — from file (like `gh`), not in the helper's own text."""
     secret = tmp_path / "token"
     secret.write_text(TOKEN)
     return (f'!f() {{ test "$1" = get && echo username=x-access-token && '
@@ -13256,8 +13256,8 @@ def token_helper(tmp_path: Path) -> str:
 
 def test_private_product_credentials_come_only_from_the_helper(tmp_path: Path,
                                                                monkeypatch) -> None:
-    """d5 (D3-6): приватный продукт — учётные данные отдаёт только явно заданный helper,
-    без интерактивного запроса; helper глобальной конфигурации не участвует."""
+    """d5 (D3-6): private product — credentials only from explicitly set helper,
+    without interactive prompt; global config helper does not participate."""
     _origin, _clone, ops = remote_stop_world(tmp_path)
     glob = tmp_path / "global.gitconfig"
     glob.write_text("[credential]\n\thelper = \"!echo password=FOREIGN\"\n")
@@ -13271,12 +13271,12 @@ def test_private_product_credentials_come_only_from_the_helper(tmp_path: Path,
 
 
 def test_token_never_in_argv_or_diagnostics(tmp_path: Path, monkeypatch) -> None:
-    """d5: fetch приватного продукта не удался — токена нет ни в argv, ни в диагностике."""
+    """d5: private product fetch failed — token not in argv or diagnostics."""
     from governance import ops as ops_mod
 
     _origin, clone, ops = remote_stop_world(tmp_path)
     cred = CredentialOps(ops.prs, ops.product, token_helper(tmp_path))
-    cred._snapshot_url = lambda slug: "https://127.0.0.1:9/owner/p.git"  # отказ соединения
+    cred._snapshot_url = lambda slug: "https://127.0.0.1:9/owner/p.git"  # connection refused
     argv: list[str] = []
     real_run = subprocess.run
     monkeypatch.setattr(ops_mod.subprocess, "run",
@@ -13287,8 +13287,8 @@ def test_token_never_in_argv_or_diagnostics(tmp_path: Path, monkeypatch) -> None
 
 
 def test_public_product_works_without_gh_token(tmp_path: Path, monkeypatch) -> None:
-    """d5: профиль `gh` без токена — публичный (здесь локальный) продукт читается анонимно,
-    helper не мешает; запрос учётных данных не интерактивен и завершается отказом."""
+    """d5: `gh` profile without token — public (here local) product read anonymously,
+    helper does not interfere; credential request is non-interactive and ends with refusal."""
     _origin, clone, ops = remote_stop_world(tmp_path)
     monkeypatch.setenv("REVIEW_GH_CONFIG_DIR", str(tmp_path / "empty-profile"))
     review_live(monkeypatch)
@@ -13302,7 +13302,7 @@ def test_public_product_works_without_gh_token(tmp_path: Path, monkeypatch) -> N
 
 
 class RecordingGitOps(ProductOps):
-    """Git стенда: любое чтение git мимо снимка (по `target_dir` клона) — записывается."""
+    """Stand git: any git read outside the snapshot (via clone `target_dir`) — recorded."""
 
     def __init__(self, prs, product: Path) -> None:
         super().__init__(prs, product)
@@ -13318,9 +13318,9 @@ class RecordingGitOps(ProductOps):
 
 
 def test_admission_reads_only_the_snapshot(tmp_path: Path, monkeypatch) -> None:
-    """d3–d5: внутри проверки допуска история, provenance старого акта, байты узла,
-    конверт и прямые входы читаются из временного репозитория снимка по OДНOМУ SHA; мимо
-    снимка (клоном продукта) не читается ничего."""
+    """d3–d5: inside admission check, history, old act provenance, node bytes,
+    envelope and direct inputs are read from temporary snapshot repository at ONE SHA; nothing
+    is read outside the snapshot (via product clone)."""
     from governance import ops as ops_mod
 
     origin, clone, base_ops = remote_stop_world(tmp_path)
@@ -13340,7 +13340,7 @@ def test_admission_reads_only_the_snapshot(tmp_path: Path, monkeypatch) -> None:
         statuses = act_status.statuses_at_base(state, reader, DAG, act_status.mode_probe(state),
                                                None, ref=snapshot)
         statuses.of("requirements")
-        statuses.blobs_of("behaviour-spec")  # прямой вход — requirements
+        statuses.blobs_of("behaviour-spec")  # direct input — requirements
         statuses.legacy("spec/15-behaviour-spec.md", BEH_TEXT)  # provenance
     assert ops.outside == []
     snapshot_refs = {snapshot}
@@ -13353,17 +13353,17 @@ def test_admission_reads_only_the_snapshot(tmp_path: Path, monkeypatch) -> None:
 @pytest.mark.parametrize("name", ["blob_in_commit", "commit_files", "checkout_and_pull",
                                   "is_ancestor", "show_repo_file_bytes"])
 def test_snapshot_ops_denies_unlisted_methods(tmp_path: Path, name: str) -> None:
-    """d5 (deny-by-default): метод вне пяти git-методов снимка и allowlist форджи —
-    `AttributeError` с именем метода; клон не читается."""
+    """d5 (deny-by-default): method outside the five snapshot git-methods and forge allowlist —
+    `AttributeError` with method name; clone not readable."""
     _origin, clone, ops = remote_stop_world(tmp_path)
     with act_status.fresh_base(clone_state(clone), ops) as (_sha, reader):
-        with pytest.raises(AttributeError, match=f"{name!r} не разрешён"):
+        with pytest.raises(AttributeError, match=f"{name!r} not permitted"):
             getattr(reader, name)
 
 
 def test_snapshot_forge_allowlist_reads_no_clone() -> None:
-    """d5: каждый метод allowlist форджи `SnapshotOps` — метод `RealOps` без `target_dir` и
-    без запуска `git`: локальный клон он прочитать не может."""
+    """d5: each forge allowlist method of `SnapshotOps` — a `RealOps` method without `target_dir`
+    and without launching `git`: it cannot read the local clone."""
     import inspect
 
     from governance import ops as ops_mod
@@ -13375,9 +13375,9 @@ def test_snapshot_forge_allowlist_reads_no_clone() -> None:
 
 
 def test_foreign_home_credentials_have_no_effect(tmp_path: Path, monkeypatch) -> None:
-    """d6 (D6-2): чужие `~/.netrc` и `~/.gitconfig` настоящего HOME не участвуют — процессы
-    git снимка получают пустой `HOME` (и `XDG_CONFIG_HOME`) внутри временного каталога
-    снимка; профиль `gh` передаётся абсолютным путём, разрешённым ДO подмены HOME."""
+    """d6 (D6-2): foreign `~/.netrc` and `~/.gitconfig` of the real HOME do not participate —
+    snapshot git processes receive an empty `HOME` (and `XDG_CONFIG_HOME`) inside the temporary
+    snapshot directory; `gh` profile passed as absolute path resolved BEFORE HOME substitution."""
     from governance import ops as ops_mod
 
     _origin, clone, ops = remote_stop_world(tmp_path)
@@ -13409,14 +13409,14 @@ def test_foreign_home_credentials_have_no_effect(tmp_path: Path, monkeypatch) ->
 `tests/test_act_legacy.py`:
 
 ```python
-"""Provenance старого одобрения: отрицательные двойники (§9.1 (а) п. 3; b1 B1-3, b2 B2-1,
+"""Provenance of old approval: negative doubles (§9.1 (a) p. 3; b1 B1-3, b2 B2-1,
 b3 B3-1/B3-3).
 
-Сквозной путь — настоящие `LegacyProbe → Decider.legacy → delivery_verdict →
-check_delivery → approve_node._legacy_outcome`; подменены только факты форджи,
-снимок старой политики и контекст доверия (до активации — `OLD_READER`). Каждый
-двойник ломает ровно один компонент при прочих верных и проверяет ТOЧНЫЙ код
-своей проверки.
+End-to-end path — real `LegacyProbe → Decider.legacy → delivery_verdict →
+check_delivery → approve_node._legacy_outcome`; only forge facts,
+old policy snapshot and trust context (before activation — `OLD_READER`) are substituted.
+Each double breaks exactly one component while all others are correct and verifies the EXACT
+code of its check.
 """
 
 from __future__ import annotations
@@ -13454,7 +13454,7 @@ def _git(repo: Path, *args: str) -> str:
                           capture_output=True, text=True).stdout.strip()
 
 
-def _text(status: str, by: str = "", at: str = "", body: str = "тело",
+def _text(status: str, by: str = "", at: str = "", body: str = "body",
           pins: dict | None = None) -> str:
     pin_lines = "".join(f"  {k}: '{v}'\n" for k, v in (pins or {}).items())
     pins_block = f"upstream_hashes:\n{pin_lines}" if pin_lines else "upstream_hashes: {}\n"
@@ -13466,7 +13466,7 @@ def _text(status: str, by: str = "", at: str = "", body: str = "тело",
 
 
 def code(got: str) -> str:
-    """Код проверки из ответа провайдера `not_approved:<код>:<деталь>`."""
+    """Check code from provider response `not_approved:<code>:<detail>`."""
     assert got.startswith("not_approved:"), got
     rest = got.removeprefix("not_approved:")
     return ":".join(rest.split(":")[:2]) if rest.startswith("legacy_admission:") \
@@ -13474,10 +13474,10 @@ def code(got: str) -> str:
 
 
 class World:
-    """Настоящий git: candidate (approval_pending) → finalize (подпись) → база;
-    леджер прогона с записью заявки и её пином старой политики."""
+    """Real git: candidate (approval_pending) → finalize (signature) → base;
+    run ledger with request record and its old policy pin."""
 
-    def __init__(self, tmp: Path, *, final_body: str = "тело",
+    def __init__(self, tmp: Path, *, final_body: str = "body",
                  final_pins: dict | None = None) -> None:
         r = self.repo = tmp / "p"
         subprocess.run(["git", "init", "-q", "-b", "master", str(r)], check=True)
@@ -13515,12 +13515,12 @@ class World:
             "policy": {"sha": PSHA, "fingerprint": FP},
         }}
         self.allowlist = frozenset({"alice"})
-        self.policy: object = None  # иначе — исход policy_snapshot
-        self.mode = "merge"  # режим продукта на T мержа candidate (merge — OLD_READER)
+        self.policy: object = None  # otherwise — policy_snapshot outcome
+        self.mode = "merge"  # product mode at T of candidate merge (merge — OLD_READER)
 
 
 class Ops(RealOps):
-    """git настоящий; форджа — PR по merge-коммиту, ветки и файлы PR, candidate."""
+    """Real git; forge — PR by merge-commit, branch and PR files, candidate."""
 
     def __init__(self, w: World) -> None:
         self.w = w
@@ -13549,7 +13549,7 @@ def world(tmp_path: Path) -> World:
 
 
 def judge(w: World, monkeypatch: pytest.MonkeyPatch, text: str | None = None) -> str:
-    """Сквозной вызов провайдера по узлу без события `review/v1`."""
+    """End-to-end provider call on a node without `review/v1` event."""
     snapshot = af.PolicySnapshot("owner/approval-policy", "main", "ALLOWLIST", PSHA,
                                  w.allowlist, FP)
     monkeypatch.setattr(af, "policy_snapshot", lambda ops, pinned_sha: w.policy or Fact(
@@ -13576,14 +13576,14 @@ def test_proven_legacy_act_before_activation_is_approved(world, monkeypatch) -> 
 
 
 def test_no_edit_of_node_in_history_refused(world, monkeypatch) -> None:
-    """B3-3: файла узла нет в истории базы (подпись не из базы) — `__call__`."""
+    """B3-3: node file not in base history (signature not from base) — `__call__`."""
     state = SimpleNamespace(repo_slug=PRODUCT, ws_id="ws-7", target_dir=str(world.repo))
     probe = act_status.LegacyProbe(state, Ops(world), "master", lambda pr, c: c(), DAG)
     assert code(probe("spec/99-absent.md", world.base_text)) == act_status.NO_EDIT
 
 
 def test_candidate_identity_round_trips_ssot_form() -> None:
-    """B3-2: форма candidate — только круговая подстановка в SSOT-шаблон."""
+    """B3-2: candidate form — only round-trip substitution into SSOT template."""
     assert act_status.candidate_identity(CAND) == ("ws-7", "approve-1-0-1")
     assert act_status.candidate_identity(FINAL) is None
     assert act_status.candidate_identity("spec/ws-7-approve-01-0-1") is None
@@ -13591,7 +13591,7 @@ def test_candidate_identity_round_trips_ssot_form() -> None:
 
 
 def test_frontmatter_signature_differs_from_last_edit(world, monkeypatch) -> None:
-    """Подпись frontmatter ≠ записи последней правки — отказ `__call__`, не позже."""
+    """Frontmatter signature ≠ last edit record — refusal `__call__`, not later."""
     text = world.base_text.replace("approved_by: 'alice'", "approved_by: 'bob'")
     assert code(judge(world, monkeypatch, text)) == act_status.NOT_SIGNATURE
 
@@ -13607,7 +13607,7 @@ def test_signature_without_finalize_pr_refused(world, monkeypatch) -> None:
 
 
 def test_finalize_of_other_workstream_refused(world, monkeypatch) -> None:
-    """B2-1: finalize/candidate чужого воркстрима — не акт этого узла."""
+    """B2-1: finalize/candidate of foreign workstream — not an act of this node."""
     world.final_branch = ab.finalize_branch("ws-8", 1, 0, 1)
     assert code(judge(world, monkeypatch)) == act_status.FOREIGN_WS
 
@@ -13628,7 +13628,7 @@ def test_candidate_absent_or_not_matching_signature(world, monkeypatch, candidat
 
 
 def test_node_not_in_candidate_refused(world, monkeypatch) -> None:
-    """B2-1: узел не среди файлов candidate — candidate его не выносил."""
+    """B2-1: node not among candidate files — candidate did not include it."""
     world.cand_files = (("spec/20-design.md", "MODIFIED"),)
     assert code(judge(world, monkeypatch)) == act_status.NOT_IN_CANDIDATE
 
@@ -13639,7 +13639,7 @@ def test_node_not_in_candidate_refused(world, monkeypatch) -> None:
     ("node_absent", act_status.LEDGER_NODE),
 ], ids=["absent", "other_candidate", "node_absent"])
 def test_ledger_record_binds_candidate_and_node(world, monkeypatch, case, expected) -> None:
-    """B3-1: пин старой политики — только из записи ЭТOЙ заявки леджера прогона."""
+    """B3-1: old policy pin — only from the record of THIS request in the run ledger."""
     op = world.ledger["approve-1-0-1"]
     if case == "absent":
         world.ledger.clear()
@@ -13650,18 +13650,18 @@ def test_ledger_record_binds_candidate_and_node(world, monkeypatch, case, expect
     assert code(judge(world, monkeypatch)) == expected
 
 
-# --- байтовая часть старого контракта (legacy_contract_refusal) ----------------------
+# --- byte part of old contract (legacy_contract_refusal) ----------------------
 
 
 def test_node_not_pending_in_candidate_refused(world, monkeypatch) -> None:
-    """B2-1: в голове candidate узел не `approval_pending` — не было заявки на него."""
+    """B2-1: node not `approval_pending` in candidate head — no request was made for it."""
     world.cand_head_ref = world.seed
     assert code(judge(world, monkeypatch)) == act_status.NOT_PENDING
 
 
 def test_node_bytes_changed_by_finalize_refused(tmp_path, monkeypatch) -> None:
-    """B2-1: подписаны не те байты, что выносились (правка тела в finalize)."""
-    assert code(judge(World(tmp_path, final_body="другое тело"), monkeypatch)) == \
+    """B2-1: bytes signed are not those that were included (body edit in finalize)."""
+    assert code(judge(World(tmp_path, final_body="different body"), monkeypatch)) == \
         act_status.BYTES
 
 
@@ -13669,22 +13669,22 @@ def test_hash_field_not_matching_base_bytes_refused(world, monkeypatch) -> None:
     text = world.base_text.replace("approved_content_hash: '", "approved_content_hash: 'x")
     w = world
     (w.repo / NODE).write_text(text)
-    _git(w.repo, "commit", "-qam", "tamper hash field")  # правка = новая подпись?
+    _git(w.repo, "commit", "-qam", "tamper hash field")  # edit = new signature?
     w.signed_by_pr = {_git(w.repo, "rev-parse", "HEAD"): 6}
     assert code(judge(w, monkeypatch, text)) == act_status.HASH_FIELD
 
 
 def test_signature_under_changed_pins_refused(tmp_path, monkeypatch) -> None:
-    """B2-1: подпись под другими пинами, чем выносились."""
+    """B2-1: signature under different pins than those included."""
     w = World(tmp_path, final_pins={"charter": "d" * 40})
     assert code(judge(w, monkeypatch)) == act_status.PINS
 
 
-# --- старый код авторизации (approve_node._legacy_outcome), B3-1 -------------------
+# --- old authorization code (approve_node._legacy_outcome), B3-1 -------------------
 
 
 def test_merger_outside_old_allowlist_refused(world, monkeypatch) -> None:
-    """Подпись согласована, но мержер не в закреплённой версии allowlist — отказ."""
+    """Signature agreed, but merger not in pinned allowlist version — refusal."""
     world.allowlist = frozenset({"bob"})
     assert code(judge(world, monkeypatch)) == "legacy_signature"
 
@@ -13695,40 +13695,40 @@ def test_old_pin_missing_refused(world, monkeypatch) -> None:
 
 
 def test_old_pin_substituted_is_unavailable(world, monkeypatch) -> None:
-    """Прочитан не тот снимок, что закрепляла заявка (отпечаток) — не установлено."""
+    """Snapshot read is not the one the request pinned (fingerprint) — not established."""
     world.ledger["approve-1-0-1"]["policy"]["fingerprint"] = "fp-other"
-    assert judge(world, monkeypatch).startswith("unavailable:политика")
+    assert judge(world, monkeypatch).startswith("unavailable:policy")
 
 
 def test_old_pin_unavailable_is_unavailable(world, monkeypatch) -> None:
     world.policy = Fact(Outcome.UNAVAILABLE, None, "approval-policy: 502")
-    assert judge(world, monkeypatch).startswith("unavailable:политика подписи")
+    assert judge(world, monkeypatch).startswith("unavailable:signature policy")
 
 
 def test_old_pin_superseded_is_policy_changed(world, monkeypatch) -> None:
-    refusal = af.PolicyRefusal(af.POLICY_REFUSAL_SUPERSEDED, "версия сменилась")
+    refusal = af.PolicyRefusal(af.POLICY_REFUSAL_SUPERSEDED, "version changed")
     world.policy = Fact(Outcome.FORBIDDEN, refusal, "superseded")
     assert code(judge(world, monkeypatch)) == "policy_changed"
 
 
 def test_snapshot_not_published_in_candidate_refused(world, monkeypatch) -> None:
-    """Старый код: в голове candidate узел не в форме снимка заявки (хеш леджера)."""
+    """Old code: node in candidate head is not in request snapshot form (ledger hash)."""
     world.ledger["approve-1-0-1"]["content_hashes"]["requirements"] = "sha:other"
     assert code(judge(world, monkeypatch)) == "legacy_unpublished"
 
 
-# --- admission и сам Decider.legacy ---------------------------------------------------
+# --- admission and Decider.legacy itself ---------------------------------------------------
 
 
 def test_candidate_delivered_after_activation_refused(world, monkeypatch) -> None:
-    """Заявка без манифеста, доставленная после ACT_MODE=review, — отказ admission."""
+    """Request without manifest, delivered after ACT_MODE=review — admission refusal."""
     world.mode = "review"
     assert code(judge(world, monkeypatch)).startswith("legacy_admission:")
 
 
 def test_decider_legacy_returns_contract_result(monkeypatch) -> None:
-    """B2-1: `Decider.legacy` отдаёт результат старой проверки, не безусловный
-    `LegacyAccepted` (настоящий `delivery_verdict`, OLD_READER)."""
+    """B2-1: `Decider.legacy` returns old check result, not unconditional
+    `LegacyAccepted` (real `delivery_verdict`, OLD_READER)."""
     ctx = context(modes={sha("p1"): "merge"}, request_act=None)
     _wire(monkeypatch, ctx)
     state = SimpleNamespace(repo_slug=PRODUCT, ws_id="ws-7", target_dir="/t",
@@ -13737,7 +13737,7 @@ def test_decider_legacy_returns_contract_result(monkeypatch) -> None:
                            journal=None, creds=(), gh=object(), now=None, sleep=None,
                            settings=None)
     decider = act_status.Decider(state, object(), deps, (), trust=_trust(ctx), journal=None)
-    refused = Rejected(act_status.PINS, "пины")
+    refused = Rejected(act_status.PINS, "pins")
     assert decider.legacy(5, lambda: refused) is refused
     assert decider.legacy(5, lambda: LegacyAccepted("alice")) == LegacyAccepted("alice")
 ```
@@ -13745,7 +13745,7 @@ def test_decider_legacy_returns_contract_result(monkeypatch) -> None:
 `tests/test_act_gate.py`:
 
 ```python
-"""Режим gate-check S4/S8 и провайдер статуса узла (O4, O14, §12 п. 2–3; R-10; b1)."""
+"""Gate-check mode S4/S8 and node status provider (O4, O14, §12 p. 2–3; R-10; b1)."""
 
 from __future__ import annotations
 
@@ -13774,10 +13774,10 @@ class _State:
 
 
 def _deps(binding) -> act_status.Deps:
-    # журнал отвечает отказом с собственной причиной: отключённая проверка выше него
-    # даёт ДРУГУЮ причину, а не исключение (b4, мутационная изоляция)
+    # journal responds with refusal for its own reason: disabled check above it
+    # gives a DIFFERENT reason, not an exception (b4, mutation isolation)
     return act_status.Deps(readers=None, binding=binding,
-                           journal=lambda readers, b: Unavailable("журнал стенда"), creds=(),
+                           journal=lambda readers, b: Unavailable("stand journal"), creds=(),
                            gh=None, now=None, sleep=None, settings=None)
 
 
@@ -13786,18 +13786,18 @@ def _live(mode: str) -> act_status.LivePolicy:
 
 
 def _real_probe(monkeypatch) -> None:
-    """Снять подмену `tests/conftest.py`: проверяется настоящий `live_policy`."""
+    """Remove `tests/conftest.py` substitution: testing real `live_policy`."""
     monkeypatch.setattr(act_status, "mode_probe",
                         lambda state, deps=None: act_status.live_policy(state, deps))
 
 
 def test_no_binding_is_unavailable_not_legacy(tmp_path: Path, monkeypatch) -> None:
-    """B1-5: потеря привязки — не «до миграции»: стоп, файл провайдера не пишется."""
+    """B1-5: loss of binding — not "before migration": stop, provider file not written."""
     _real_probe(monkeypatch)
     got = act_status.gate_run(_State(), object(), (), candidate=True,
                               out=tmp_path / "ns.json", deps=_deps(None))
     assert isinstance(got, Unavailable) and not (tmp_path / "ns.json").exists()
-    assert got.reason.startswith("нет привязки корня доверия")
+    assert got.reason.startswith("no trust root binding")
 
 
 def test_unreadable_binding_stops(tmp_path: Path, monkeypatch) -> None:
@@ -13810,7 +13810,7 @@ def test_unreadable_binding_stops(tmp_path: Path, monkeypatch) -> None:
 @pytest.mark.parametrize("mode", [act_trust.PRE_MIGRATION, "merge"])
 def test_pre_migration_and_merge_are_legacy(tmp_path: Path, monkeypatch, mode: str) -> None:
     monkeypatch.setattr(act_status, "mode_probe", lambda state, deps=None: _live(mode))
-    class _Ops:  # если проверка режима отключена — дайджест «не прочитан», не исключение
+    class _Ops:  # if mode check disabled — digest "not read", not exception
         def gate_snapshot_digest(self, target_dir, bundle_dir, *, candidate):
             return 1, "no digest"
 
@@ -13820,7 +13820,7 @@ def test_pre_migration_and_merge_are_legacy(tmp_path: Path, monkeypatch, mode: s
 
 
 def test_snapshot_digest_failure_stops(tmp_path: Path, monkeypatch) -> None:
-    """b4: `gate-check --print-snapshot-digest` упал — стоп шага, провайдер не пишется."""
+    """b4: `gate-check --print-snapshot-digest` failed — step stop, provider not written."""
     monkeypatch.setattr(act_status, "mode_probe", lambda state, deps=None: _live("review"))
 
     class _Ops:
@@ -13830,13 +13830,13 @@ def test_snapshot_digest_failure_stops(tmp_path: Path, monkeypatch) -> None:
     got = act_status.gate_run(_State(), _Ops(), (), candidate=True,
                               out=tmp_path / "ns.json", deps=_deps(object()))
     assert isinstance(got, Unavailable) and not (tmp_path / "ns.json").exists()
-    assert got.reason == "gate-check --print-snapshot-digest: код 2: boom"
+    assert got.reason == "gate-check --print-snapshot-digest: code 2: boom"
 
 
 def test_mode_unavailable_stops(tmp_path: Path, monkeypatch) -> None:
-    """Удалённая запись / откат review → merge — стоп шага, не legacy (B1-5)."""
+    """Deleted record / rollback review → merge — step stop, not legacy (B1-5)."""
     monkeypatch.setattr(act_status, "mode_probe",
-                        lambda state, deps=None: Unavailable("обратное переключение"))
+                        lambda state, deps=None: Unavailable("reverse switch"))
     got = act_status.gate_run(_State(), object(), (), candidate=True,
                               out=tmp_path / "ns.json", deps=_deps(object()))
     assert isinstance(got, Unavailable)
@@ -13861,8 +13861,8 @@ def test_review_mode_writes_provider_bound_to_digest(tmp_path: Path, monkeypatch
 
 
 def test_cli_accepts_provider_file_and_reports_not_approved(tmp_path: Path) -> None:
-    """Живой CLI пиненого steward: файл провайдера нашей формы принят; неодобренный
-    узел — GC-ACT-NOT-APPROVED, без провайдера — GC-ACT-PROVIDER-MISSING."""
+    """Live CLI of pinned steward: provider file of our form accepted; unapproved
+    node — GC-ACT-NOT-APPROVED, without provider — GC-ACT-PROVIDER-MISSING."""
     from tests.governance_fixtures.bundles import make_bundle, make_profile
 
     exe = ROOT / ".venv" / "bin" / "gate-check"
@@ -13874,7 +13874,7 @@ def test_cli_accepts_provider_file_and_reports_not_approved(tmp_path: Path) -> N
                             capture_output=True, text=True, check=True).stdout.strip()
     ns = tmp_path / "ns.json"
     ns.write_text(json.dumps({"snapshot_digest": digest,
-                              "nodes": {"requirements": "not_approved:нет конверта"}}))
+                              "nodes": {"requirements": "not_approved:no envelope"}}))
     run = [str(exe), "--candidate", str(bundle), "--profile", str(profile), "--act-mode",
            "review"]
     with_provider = subprocess.run([*run, "--node-status", str(ns)],
@@ -13897,7 +13897,7 @@ def _called(node: ast.AST) -> str:
 
 
 def _calls_here(stmt: ast.stmt) -> list[ast.Call]:
-    """Вызовы в выражениях самого оператора — без вложенных функций и лямбд."""
+    """Calls in the statement's own expressions — without nested functions and lambdas."""
     found: list[ast.Call] = []
     stack: list[ast.AST] = [stmt]
     while stack:
@@ -13909,8 +13909,8 @@ def _calls_here(stmt: ast.stmt) -> list[ast.Call]:
 
 
 def _probe_line(fn: ast.FunctionDef) -> int | None:
-    """Строка БЕЗУСЛOВНOГO `mode_probe`: оператор верхнего уровня тела функции
-    (присваивание или выражение), а не ветка `if`/цикла/`try`/лямбды."""
+    """Line of UNCONDITIONAL `mode_probe`: top-level statement of function body
+    (assignment or expression), not a branch of `if`/loop/`try`/lambda."""
     for stmt in fn.body:
         if isinstance(stmt, (ast.Assign, ast.AnnAssign, ast.Expr, ast.Return)) and any(
                 _called(c) == "mode_probe" for c in _calls_here(stmt)):
@@ -13919,8 +13919,8 @@ def _probe_line(fn: ast.FunctionDef) -> int | None:
 
 
 def _surface_offenders(root: Path) -> list[str]:
-    """Новые методы `Ops` части B — только из `governance/act_*`; чтение истории вне
-    `act_*` — только ПOСЛЕ безусловного `mode_probe` той же функции."""
+    """New Part B `Ops` methods — only from `governance/act_*`; history reading outside
+    `act_*` — only AFTER unconditional `mode_probe` of the same function."""
     offenders: list[str] = []
     for path in root.glob("governance/**/*.py"):
         if path.name.startswith("act_"):
@@ -13938,8 +13938,8 @@ def _surface_offenders(root: Path) -> list[str]:
                 continue
             probe = _probe_line(fn)
             if probe is None or min(history) <= probe:
-                offenders.append(f"{rel}:{fn.lineno} {fn.name}: история не после "
-                                 "безусловного mode_probe")
+                offenders.append(f"{rel}:{fn.lineno} {fn.name}: history not after "
+                                 "unconditional mode_probe")
     return offenders
 
 
@@ -14281,7 +14281,7 @@ def _equal_anchor_state(tmp_path: Path, monkeypatch):
 
     state = _recon_state(tmp_path, monkeypatch)
     state.ops["tasks-deliver"] = {
-        "status": "completed", "pr": 5, "anchor": "БЛOБ-ДOСТАВКИ-v1",
+        "status": "completed", "pr": 5, "anchor": "BLOB-DELIVERY-v1",
         "content_anchor": tb._content_anchor(state.target_dir, state.bundle_dir, None),
     }
     rs.save(state)
@@ -14293,8 +14293,8 @@ def _gate_reached(*_args):
 
 
 def test_review_noop_with_fresh_approval(tmp_path, monkeypatch) -> None:
-    """В-1 (решение владельца 01.11): хеш не менялся и узел `review/v1` одобрен сейчас —
-    бесследный no-op §I5 прежний."""
+    """B-1 (owner decision 01.11): hash unchanged and `review/v1` node is approved now —
+    traceless no-op §I5 as before."""
     from governance import task_bridge as tb
 
     _review_mode(monkeypatch, {"requirements": "approved"})
@@ -14310,9 +14310,9 @@ def test_review_noop_with_fresh_approval(tmp_path, monkeypatch) -> None:
 ], ids=["stop_delivered", "act_revoked", "trust_unavailable"])
 def test_review_noop_refused_without_fresh_approval(tmp_path, monkeypatch, capsys,
                                                     verdict: str) -> None:
-    """В-1: хеш не менялся, но допуск узла `review/v1` отозван (остановка, ревью
-    отозвано) или не проверяется (доверенный контекст недоступен) — no-op не объявляется,
-    дальше гейт §I12 по прежним правилам."""
+    """B-1: hash unchanged, but `review/v1` node admission revoked (stop, review
+    revoked) or not checked (trusted context unavailable) — no-op is not declared,
+    gate §I12 continues by old rules."""
     from governance import task_bridge as tb
 
     _review_mode(monkeypatch, {"requirements": verdict})
@@ -14325,7 +14325,7 @@ def test_review_noop_refused_without_fresh_approval(tmp_path, monkeypatch, capsy
 
 
 def test_review_noop_refused_when_mode_unset(tmp_path, monkeypatch, capsys) -> None:
-    """В-1: режим акта не установлен (нет привязки) — no-op не объявляется."""
+    """B-1: act mode not set (no binding) — no-op is not declared."""
     from governance import act_status
     from governance import task_bridge as tb
     from governance.act_time import Unavailable
@@ -14340,7 +14340,7 @@ def test_review_noop_refused_when_mode_unset(tmp_path, monkeypatch, capsys) -> N
 
 
 def test_noop_without_review_nodes_reads_no_statuses(tmp_path, monkeypatch) -> None:
-    """В-1: продукт до миграции — правило §I5 прежнее, статусы не читаются (квота С-1)."""
+    """B-1: product before migration — §I5 rule as before, statuses not read (quota C-1)."""
     from governance import act_status
     from governance import task_bridge as tb
 
@@ -14485,15 +14485,15 @@ class SnapshotOps:
         return self._git("rev-parse", "--verify", "--quiet", ref).stdout.strip() or None
 
     def fetch_branch(self, target_dir: str, branch: str) -> bool:
-        """Догрузка ref'а (голова squash-PR `refs/pull/N/head`) — в снимок, тем же
-        изолированным fetch из канонического источника."""
+        """Lazy-load of ref (squash-PR head `refs/pull/N/head`) — into snapshot, same
+        isolated fetch from canonical source."""
         ref = branch if branch.startswith("refs/") else f"refs/heads/{branch}"
         done = self._git(*_SNAPSHOT_FETCH, self.repo.url,
                          f"+{ref}:refs/snap/extra/{uuid.uuid4().hex}")
         return done.returncode == 0
 
 
-#: Fetch снимка: без тегов, без `FETCH_HEAD`, без отображения `remote.*.fetch`.
+#: Snapshot fetch: no tags, no `FETCH_HEAD`, no `remote.*.fetch` refmap.
 _SNAPSHOT_FETCH = ("fetch", "--quiet", "--no-tags", "--no-write-fetch-head", "--refmap=")
 
 
@@ -14565,7 +14565,7 @@ Methods of `RealOps`:
         affect source and fetch. Failure — `Unavailable`, temporary directory deleted;
         URL and token do not appear in diagnostics."""
         if not _REPO_SLUG.fullmatch(repo_slug):
-            return unavailable(f"repo_slug {repo_slug!r} — не owner/repo")
+            return unavailable(f"repo_slug {repo_slug!r} — not owner/repo")
         root = tempfile.mkdtemp(prefix="act-snapshot-")
         git_dir, home = str(Path(root) / "repo.git"), Path(root) / "home"
         home.mkdir()
@@ -14690,9 +14690,9 @@ def _legacy_outcome(state, ops, dag, op, key, facts) -> LegacyAccepted | Rejecte
                           "or head not named")
     if not published:
         return Rejected(_LEGACY_UNPUBLISHED,
-                        f"в голове PR #{pr} ({facts.get('headRefOid')}) лежат не все узлы "
-                        f"снимка заявки ({', '.join(op['nodes'])}), а PR уже закрыт либо "
-                        "вмержен: предъявлено человеку было не то, что заявка выносит")
+                        f"PR #{pr} head ({facts.get('headRefOid')}) does not contain all nodes "
+                        f"of request snapshot ({', '.join(op['nodes'])}), and PR is already closed "
+                        "or merged: what was shown to human differs from what the request proposes")
     event = af.merge_event(facts)
     if event.outcome is not Outcome.FOUND or event.value is None:
         return LegacyHalt(f"merge act of candidate-PR #{pr} — {event.detail}")
@@ -14744,7 +14744,7 @@ Tail of `_reconcile_candidate` after `OPEN` branch (replacing `:1840–1928`):
     event = af.merge_event(facts)
     if published and event.outcome is Outcome.ABSENT:
         al.abandon_request(state, key, f"candidate-PR #{pr} closed without merge — not approved")
-        return ApprovalOutcome(...)  # прежний текст без изменений
+        return ApprovalOutcome(...)  # previous text unchanged
     verdict = _legacy_outcome(state, ops, dag, op, key, facts)
     if isinstance(verdict, LegacyHalt):
         raise _unresolved(verdict.text) if verdict.wrap else RuntimeError(verdict.text)
@@ -14866,13 +14866,13 @@ def _pr_head(ops: Ops, state: RunState, pr: int) -> str | Unavailable:
     if not isinstance(head, str) or len(head) != 40:
         return Unavailable(f"head of PR #{pr} not named")
     if ops.rev_parse(state.target_dir, f"{head}^{{commit}}") is None:
-        ops.fetch_branch(state.target_dir, f"refs/pull/{pr}/head")  # squash: head вне базы
+        ops.fetch_branch(state.target_dir, f"refs/pull/{pr}/head")  # squash: head outside base
         if ops.rev_parse(state.target_dir, f"{head}^{{commit}}") is None:
             return Unavailable(f"head of PR #{pr} {head[:12]} not fetched (refs/pull/{pr}/head)")
     return head
 
 
-# --- история ------------------------------------------------------------------------
+# --- history -----------------------------------------------------------------------
 
 
 def _event(
@@ -15033,7 +15033,7 @@ class Decider:
         return hashes
 
     def _binding(self, event: DeliveredRequest, ident: RequestIdentity) -> Any:
-        """`Rejected(REQUEST_BINDING)` — установленное несовпадение; `Unavailable`; `None`."""
+        """`Rejected(REQUEST_BINDING)` — established mismatch; `Unavailable`; `None`."""
         req = event.request
         identity = manifest_refusal(req, ident) or paths_refusal(req, self.paths)
         if identity is not None:
@@ -15382,7 +15382,7 @@ class Statuses:
     def _envelope(self, node: str, current: DeliveredRequest, review_id: str) -> str | None:
         text = self.text_of(self.node_path(node))
         if text is None:
-            return "not_approved:нет файла узла"
+            return "not_approved:no node file"
         raw = self.text_of(envelope_path(self.ws_id, node))
         try:
             env = parse_envelope(raw) if raw is not None else None
@@ -15401,7 +15401,7 @@ def _blobs(state: RunState, ops: Ops, dag: Dag, ref: str | None):
     def read(node: str) -> Mapping[str, str] | Unavailable:
         fact = bundle_inputs.direct_blobs(state, ops, dag, node, ref)
         if fact.outcome is not FactOutcome.FOUND or fact.value is None:
-            return Unavailable(f"прямые входы {node}: {fact.detail}")
+            return Unavailable(f"direct inputs {node}: {fact.detail}")
         return fact.value
 
     return read
@@ -15410,8 +15410,8 @@ def _blobs(state: RunState, ops: Ops, dag: Dag, ref: str | None):
 def _statuses(state: RunState, ops: Ops, dag: Dag, live: LivePolicy, deps: Deps, *,
               text_of: Callable[[str], str | None], ref: str | None,
               snapshot: str) -> Statuses:
-    """`snapshot` — единственный снимок базы для истории и provenance старого акта (d3);
-    `ref` — входы узлов (`None` — рабочее дерево S4), `text_of` — байты узлов."""
+    """`snapshot` — the only base snapshot for history and provenance of old act (d3);
+    `ref` — node inputs (`None` — working tree S4), `text_of` — node bytes."""
     decider = Decider(state, ops, deps, dag, trust=live.trust, journal=live.journal)
     paths = _node_paths(state, dag)
     return Statuses(
@@ -15423,11 +15423,11 @@ def _statuses(state: RunState, ops: Ops, dag: Dag, live: LivePolicy, deps: Deps,
 
 def statuses_at_base(state: RunState, ops: Ops, dag: Dag, live: LivePolicy,
                      deps: Deps | None = None, *, ref: str | None = None) -> Statuses:
-    """Статусы по базе для гейта доставки и предложений (`read_dag_state`).
+    """Statuses from base for delivery gate and proposals (`read_dag_state`).
 
-    Только для продукта в `review` (`live.mode`); иначе путь старый (§10). `ref` — снимок
-    базы вместо локальной ветки (SHA от `fresh_base`, d3): им читаются история, provenance,
-    байты и входы узлов — всё."""
+    Only for product in `review` (`live.mode`); otherwise old path (§10). `ref` — base
+    snapshot instead of local branch (SHA from `fresh_base`, d3): it reads history, provenance,
+    bytes and node inputs — everything."""
     base = ref or state.base_ref or "master"
     return _statuses(state, ops, dag, live, deps or real_deps(state),
                      text_of=lambda path: ops.show_file(state.target_dir, base, path),
@@ -15439,7 +15439,7 @@ def statuses_at_base(state: RunState, ops: Ops, dag: Dag, live: LivePolicy,
 
 @dataclass(frozen=True)
 class LivePolicy:
-    """Текущая активация открытой эпохи, её набор и режим продукта (живое правило §6)."""
+    """Current activation of open epoch, its policy set and product mode (live rule §6)."""
 
     mode: str  # act_trust.PRE_MIGRATION | "merge" | "review"
     trust: Any  # act_trust.Trust
@@ -15449,13 +15449,13 @@ class LivePolicy:
 
 
 def live_policy(state: RunState, deps: Deps) -> LivePolicy | Unavailable:
-    """Режим продукта сейчас по истории режима (`act_trust.product_mode`).
+    """Current product mode from mode history (`act_trust.product_mode`).
 
-    Нет привязки, удалённая запись, откат `review → merge`, недочитанная
-    нужная история — `Unavailable`, а не legacy (§6.1, §10; ревизия b1)."""
+    No binding, remote record, `review → merge` rollback, unread required
+    history — `Unavailable`, not legacy (§6.1, §10; revision b1)."""
     if deps.binding is None:
-        return Unavailable("нет привязки корня доверия /etc/df/trust.toml (§6.1 п. 1) — "
-                           "режим продукта не установлен")
+        return Unavailable("no trust root binding /etc/df/trust.toml (§6.1 p. 1) — "
+                           "product mode not set")
     if isinstance(deps.binding, Unavailable):
         return deps.binding
     journal = deps.journal(deps.readers, deps.binding)
@@ -15476,30 +15476,30 @@ def live_policy(state: RunState, deps: Deps) -> LivePolicy | Unavailable:
     current = act_trust.current_activation(trust, ranges)
     if isinstance(current, Unavailable):
         return current
-    policy = sets.get(current.merge_commit, Unavailable("набор текущей активации не прочитан"))
+    policy = sets.get(current.merge_commit, Unavailable("current activation policy set not read"))
     if isinstance(policy, Unavailable):
         return policy
     return LivePolicy(mode, trust, journal, current, policy)
 
 
 def mode_probe(state: RunState, deps: Deps | None = None) -> LivePolicy | Unavailable:
-    """Единая точка «режим продукта сейчас» для путей вне `act_*` (гейты, DAG, создание).
+    """Single point for «current product mode» for paths outside `act_*` (gates, DAG, creation).
 
-    Тесты вне `act_*` подменяют её на `PRE_MIGRATION` (`tests/conftest.py`)."""
+    Tests outside `act_*` replace it with `PRE_MIGRATION` (`tests/conftest.py`)."""
     return live_policy(state, deps or real_deps(state))
 
 
 @contextmanager
 def fresh_base(state: RunState, ops: Ops) -> Iterator[tuple[str, Ops] | Unavailable]:
-    """Свежий изолированный снимок базы продукта для проверки допуска (ревью d2–d5):
-    `(SHA ветки <base> репозитория state.repo_slug, Ops чтений из снимка)` или
-    `Unavailable`. Снимок — временный репозиторий (`Ops.snapshot_open`): живёт до конца
-    блока `with`, то есть до конца всех чтений проверки, затем удаляется — и при
-    исключении. Все чтения проверки идут через отданные `Ops` и этот SHA."""
+    """Fresh isolated snapshot of product base for admission check (review d2–d5):
+    `(SHA of branch <base> of repo state.repo_slug, Ops for snapshot reads)` or
+    `Unavailable`. Snapshot — temporary repository (`Ops.snapshot_open`): lives until end
+    of `with` block, i.e. until end of all check reads, then deleted — including on
+    exception. All check reads go through the returned `Ops` and this SHA."""
     base = state.base_ref or "master"
     fact = ops.snapshot_open(state.target_dir, state.repo_slug, base)
     if fact.outcome is not FactOutcome.FOUND or fact.value is None:
-        yield Unavailable(f"снимок {state.repo_slug}@{base}: {fact.detail}")
+        yield Unavailable(f"snapshot {state.repo_slug}@{base}: {fact.detail}")
         return
     repo = fact.value
     try:
@@ -15510,23 +15510,23 @@ def fresh_base(state: RunState, ops: Ops) -> Iterator[tuple[str, Ops] | Unavaila
 
 def noop_refusal(state: RunState, ops: Ops, dag: Dag, nodes: Iterable[str] | None = None,
                  deps: Deps | None = None) -> str | None:
-    """Почему успех без полного пути не допускается, или `None` (решение владельца 01.11).
+    """Why success without full path is not allowed, or `None` (owner decision 01.11).
 
-    Любой успешный ранний выход — бесследный no-op §I5, повтор шага по сохранённому
-    результату, переход волны по завершённой заявке, возврат уже доставленного PR — для
-    продукта в `review` требует актуального допуска: каждый названный узел (`None` — все узлы
-    DAG) с событием `review/v1` — `approved` по `statuses_at_base` на свежем снимке базы
-    продукта (доверенный контекст, §9.1). Режим не установлен, снимок не получен, узел не
-    `approved` или статус недоступен — причина (fail closed); продукт не в `review` —
-    `None`, прежние правила. Все чтения — внутри `with fresh_base(...)`, через `Ops` снимка. Цена — квота С-1."""
+    Any successful early exit — traceless no-op §I5, step repeat on saved result,
+    wave transition on completed request, return of already-delivered PR — for
+    product in `review` requires current admission: each named node (`None` — all DAG nodes)
+    with `review/v1` event — `approved` per `statuses_at_base` on fresh base snapshot of
+    product (trusted context, §9.1). Mode not set, snapshot not obtained, node not
+    `approved` or status unavailable — reason (fail closed); product not in `review` —
+    `None`, old rules. All reads — inside `with fresh_base(...)`, through snapshot `Ops`. Cost — quota C-1."""
     live = mode_probe(state, deps)
     if isinstance(live, Unavailable):
-        return f"режим акта продукта: {live.reason}"
+        return f"product act mode: {live.reason}"
     if live.mode != "review":
         return None
-    with fresh_base(state, ops) as snapshot:  # d2–d5: изолированный свежий снимок продукта
+    with fresh_base(state, ops) as snapshot:  # d2–d5: isolated fresh product base snapshot
         if isinstance(snapshot, Unavailable):
-            return f"свежая база: {snapshot.reason}"
+            return f"fresh base: {snapshot.reason}"
         ref, reader = snapshot
         statuses = statuses_at_base(state, reader, dag, live, deps, ref=ref)
         wanted = None if nodes is None else set(nodes)
@@ -15536,11 +15536,11 @@ def noop_refusal(state: RunState, ops: Ops, dag: Dag, nodes: Iterable[str] | Non
                 continue
             verdict = statuses.of(node)
             if verdict != APPROVED:
-                return f"узел {node}: {verdict}"
+                return f"node {node}: {verdict}"
     return None
 
 
-# --- гейты steward (R-10) -----------------------------------------------------------
+# --- steward gates (R-10) ----------------------------------------------------------
 
 
 def _gate_statuses(state: RunState, ops: Ops, dag: Dag, deps: Deps,
@@ -15561,15 +15561,15 @@ def gate_run(
     state: RunState, ops: Ops, dag: Dag, *, candidate: bool, out: Path,
     deps: Deps | None = None,
 ) -> tuple[str, str | None] | Unavailable:
-    """Режим `gate-check` по режиму продукта (R-10) и файл провайдера (§12 п. 3)."""
+    """Mode of `gate-check` by product mode (R-10) and provider file (§12 p. 3)."""
     live = mode_probe(state, deps)
     if isinstance(live, Unavailable):
         return live
     if live.mode != "review":
-        return "legacy", None  # PRE_MIGRATION или merge — старый читатель (§10)
+        return "legacy", None  # PRE_MIGRATION or merge — old reader (§10)
     rc, digest = ops.gate_snapshot_digest(state.target_dir, state.bundle_dir, candidate=candidate)
     if rc != 0 or not digest.startswith("sha256:"):
-        return Unavailable(f"gate-check --print-snapshot-digest: код {rc}: {digest}")
+        return Unavailable(f"gate-check --print-snapshot-digest: code {rc}: {digest}")
     nodes = _gate_statuses(state, ops, dag, deps or real_deps(state), live)
     out.write_text(
         json.dumps({"snapshot_digest": digest, "nodes": nodes}, sort_keys=True),
@@ -15587,7 +15587,7 @@ def gate_run(
 
     live = act_status.mode_probe(state)
     if isinstance(live, Unavailable):
-        return DagState(None, unresolved=f"режим акта продукта: {live.reason}")
+        return DagState(None, unresolved=f"product act mode: {live.reason}")
     statuses = (act_status.statuses_at_base(state, ops, dag, live)
                 if live.mode == "review" else None)
 ```
@@ -15606,11 +15606,11 @@ and in the loop instead of the unconditional `na.node_debt(...)`:
 
 ```python
 def _review_debt(node: str, text: str, verdict: str) -> na.NodeDebt:
-    """Долг узла в продукте `review`: причина — ответ статуса, процедура — новая заявка."""
+    """Node debt in `review` product: reason — status response, procedure — new request."""
     status = split_frontmatter(text)[0].get("status")
     return na.NodeDebt(
         node, status, na.DEBT_REVIEW_V1, verdict.removeprefix("not_approved:"),
-        f"--approve-node {node} (заявка review/v1: approve человека по head)",
+        f"--approve-node {node} (review/v1 request: human approve on head)",
     )
 ```
 
@@ -15622,7 +15622,7 @@ def _review_debt(node: str, text: str, verdict: str) -> na.NodeDebt:
 
     live = act_status.mode_probe(state)
     if isinstance(live, Unavailable):
-        raise _unresolved(f"режим акта продукта (upstream {node_id}): {live.reason}")
+        raise _unresolved(f"product act mode (upstream {node_id}): {live.reason}")
     statuses = (act_status.statuses_at_base(state, ops, dag, live)
                 if live.mode == "review" else None)
     for up in _upstreams(dag, node_id):
@@ -15630,18 +15630,18 @@ def _review_debt(node: str, text: str, verdict: str) -> na.NodeDebt:
         if statuses is not None:
             verdict = statuses.of(up)
             if verdict.startswith("unavailable:"):
-                raise _unresolved(f"upstream {up} узла {node_id}: {verdict}")
+                raise _unresolved(f"upstream {up} of node {node_id}: {verdict}")
             if verdict != act_status.APPROVED:
-                raise RuntimeError(f"upstream {up} не одобрен (review/v1): "
+                raise RuntimeError(f"upstream {up} not approved (review/v1): "
                                    f"{_review_debt(up, text, verdict).reason}")
             continue
-        debt = na.node_debt(  # прежний код без изменений
+        debt = na.node_debt(  # previous code unchanged
             up,
             text,
             _base_upstream_blobs(ops, state, dag, up),
             awaiting_merge_pr=_pr_awaiting_merge(state, up),
         )
-        ...  # прежние `continue` / `RuntimeError` без изменений
+        ...  # previous `continue` / `RuntimeError` unchanged
 ```
 
 In words: one `mode_probe`; `Unavailable` → `_unresolved`;
@@ -15673,7 +15673,7 @@ and unconditionality suffice: `mode_probe` outside `act_*` — the only point re
     )
     if isinstance(gate, Unavailable):
         (run_dir(state.run_id) / "gate-findings.txt").write_text(
-            f"error GC-ACT-UNAVAILABLE(devtools): режим акта не установлен — {gate.reason}\n",
+            f"error GC-ACT-UNAVAILABLE(devtools): act mode not set — {gate.reason}\n",
             encoding="utf-8",
         )
         state.status = "stopped_gate"
@@ -15691,7 +15691,7 @@ the reason and `return False` (step is resumable, like other S8 stops):
 
 ```python
     if isinstance(gate, Unavailable):
-        print(f"S8: режим акта не установлен — {gate.reason}; шаг остановлен (resumable)")
+        print(f"S8: act mode not set — {gate.reason}; step stopped (resumable)")
         return False
 ```
 
@@ -15734,8 +15734,8 @@ local, as in other paths outside `act_*`, — no import cycle):
 def _admission_refusal(
     state: RunState, ops: Ops, legacy_bundle: int | None
 ) -> str | None:
-    """Актуальный допуск узлов `review/v1` бандла перед успехом без полного пути
-    (решение владельца 01.11) — `act_status.noop_refusal` по DAG прогона."""
+    """Current admission of `review/v1` bundle nodes before success without full path
+    (owner decision 01.11) — `act_status.noop_refusal` by run DAG."""
     from governance import act_status
 
     return act_status.noop_refusal(state, ops, _dag_for(legacy_bundle))
@@ -15744,11 +15744,11 @@ def _admission_refusal(
 def _require_admission(
     state: RunState, ops: Ops, legacy_bundle: int | None, done: str
 ) -> None:
-    """Успех по сохранённому результату (доставка уже есть) — только при актуальном
-    допуске узлов `review/v1`; иначе отказ (fail closed), сохранённое не меняется."""
+    """Success on saved result (delivery already exists) — only with current
+    admission of `review/v1` nodes; otherwise refusal (fail closed), saved state unchanged."""
     refusal = _admission_refusal(state, ops, legacy_bundle)
     if refusal is not None:
-        raise RuntimeError(f"{done}, но допуск review/v1 не подтверждён — {refusal}")
+        raise RuntimeError(f"{done}, but review/v1 admission not confirmed — {refusal}")
 ```
 
 `deliver_superseded` (~4510–4542): the traceless no-op condition is extracted into name `traceless` (the comment
@@ -15756,20 +15756,20 @@ about `replace_fields` — unchanged), and no-op requires confirmed admission:
 
 ```python
     traceless = (
-        # (прежний комментарий про `replace_fields` — без изменений)
+        # (previous comment about `replace_fields` — unchanged)
         not replace_fields and comparable and recorded_content == content
     )
-    # В-1 (решение владельца 01.11): равный хеш — оптимизация, допуск узлов
-    # `review/v1` проверяется заново перед no-op; не подтверждён — дальше гейт
-    # §I12 (`read_dag_state`) по прежним правилам: долг — отказ, недоступно — стоп.
+    # B-1 (owner decision 01.11): equal hash — optimization, node admission
+    # `review/v1` re-checked before no-op; not confirmed — continue gate
+    # §I12 (`read_dag_state`) by old rules: debt — refusal, unavailable — stop.
     unconfirmed = _admission_refusal(state, ops, legacy_bundle) if traceless else None
     if unconfirmed is not None:
         print(
-            "апстрим не менялся, но допуск review/v1 не подтверждён — "
-            f"бесследного no-op нет ({unconfirmed})"
+            "upstream unchanged, but review/v1 admission not confirmed — "
+            f"traceless no-op denied ({unconfirmed})"
         )
     if traceless and unconfirmed is None:
-        ...  # прежнее тело no-op: печать, `_debt_notice`, `return SupersedeResult("noop")`
+        ...  # previous no-op body: print, `_debt_notice`, `return SupersedeResult("noop")`
 ```
 
 Successes on saved result (d1) — the `_require_admission(...)` line **before** each one:
@@ -15795,9 +15795,9 @@ changed. Existing tests of these outcomes — unchanged: `tests/conftest.py` giv
 ```python
     key = wave_key(state, "gate-candidate")
     if op_status(state, key) == "completed":
-        # Решение владельца 01.11: сохранённый зелёный гейт — успех без полного пути;
-        # для `review/v1` — только при актуальном допуске судимых им узлов (уровни
-        # ниже волны), иначе гейт заново по прежним правилам.
+        # Owner decision 01.11: saved green gate — success without full path;
+        # for `review/v1` — only with current admission of its judged nodes (levels
+        # below wave), otherwise gate again by old rules.
         from governance import act_status
 
         settled = [n for n, level in bundle_dag.levels(_wave_dag()).items()
@@ -15805,8 +15805,8 @@ changed. Existing tests of these outcomes — unchanged: `tests/conftest.py` giv
         refusal = act_status.noop_refusal(state, ops, _wave_dag(), settled)
         if refusal is None:
             return True
-        print(f"S4: сохранённый гейт не принят — допуск review/v1 не подтверждён "
-              f"({refusal}); гейт заново")
+        print(f"S4: saved gate not accepted — review/v1 admission not confirmed "
+              f"({refusal}); gate again")
         op_start(state, key)
 ```
 
@@ -15817,16 +15817,16 @@ changed. Existing tests of these outcomes — unchanged: `tests/conftest.py` giv
     gate_op = state.ops.get(key)
 
     if gate_op is not None and gate_op["status"] == "completed" and gate_op.get("exit") == 0:
-        # Решение владельца 01.11: сохранённый зелёный S8 — успех без полного пути;
-        # для `review/v1` — только при актуальном допуске всех узлов, иначе гейт заново.
+        # Owner decision 01.11: saved green S8 — success without full path;
+        # for `review/v1` — only with current admission of all nodes, otherwise gate again.
         from governance import act_status
 
         refusal = act_status.noop_refusal(state, ops, _wave_dag())
         if refusal is not None:
-            print(f"S8: сохранённый гейт не принят — допуск review/v1 не подтверждён "
-                  f"({refusal}); гейт заново")
-            # d2: допуск утрачен — прогон не завершён; нетерминальный статус сохраняется
-            # (`op_start` пишет состояние) ДO любого шага, способного упасть
+            print(f"S8: saved gate not accepted — review/v1 admission not confirmed "
+                  f"({refusal}); gate again")
+            # d2: admission lost — run not completed; non-terminal status is saved
+            # (`op_start` writes state) BEFORE any step that can fail
             state.status = "running"
             op_start(state, key)
             gate_op = state.ops[key]
@@ -15843,12 +15843,12 @@ as the first lines of the body:
                   if level == _wave_level(state)]
     refusal = act_status.noop_refusal(state, ops, dag, wave_nodes)
     if refusal is not None:
-        # Решение владельца 01.11: переход по завершённой заявке — успех по сохранённому
-        # результату; для `review/v1` — только при актуальном допуске узлов волны.
+        # Owner decision 01.11: transition on completed request — success on saved
+        # result; for `review/v1` — only with current admission of wave nodes.
         _stop_with_comment(
             state, ops, "stopped_review",
-            f"волна {state.wave}: заявка завершена, но допуск review/v1 не подтверждён — "
-            f"{refusal}; разберите узел (`--reopen`/`--repropose`), затем resume",
+            f"wave {state.wave}: request completed, but review/v1 admission not confirmed — "
+            f"{refusal}; resolve node (`--reopen`/`--repropose`), then resume",
         )
         return state
 ```
@@ -15868,7 +15868,7 @@ git add governance/act_status.py governance/ops.py governance/act_settings.py \
   governance/node_approval.py governance/approve_node.py governance/runner.py \
   governance/task_bridge.py tests/conftest.py tests/test_act_status.py tests/test_act_legacy.py \
   tests/test_act_gate.py tests/test_governance_runner.py tests/test_governance_task_bridge.py
-git commit -m "feat(act): статус узла review/v1 — история, provenance, провайдер gate-check, режим S4/S8, хеш DAG"
+git commit -m "feat(act): review/v1 node status — history, provenance, gate-check provider, S4/S8 mode, DAG hash"
 ```
 
 ### Task 15: Agent delivery of candidate `review/v1` — pre-merge check and second boundary
@@ -15950,7 +15950,7 @@ decision by `check_delivery` after delivery (Task 13) — pre-merge check is not
 `tests/test_act_premerge.py`:
 
 ```python
-"""Предпроверка агентской доставки candidate review/v1 (§8.2; Task 15)."""
+"""Pre-check of agent delivery of candidate review/v1 (§8.2; Task 15)."""
 
 from __future__ import annotations
 
@@ -15998,7 +15998,7 @@ def manifest(pin: str = ACT, request_id: str = "approve-2-1-1", ws_id: str = "ws
 
 
 class Journal:
-    """Журнал периметра: регистрация блокирует следующие решения (§6.3)."""
+    """Perimeter journal: registration blocks subsequent decisions (§6.3)."""
 
     def __init__(self, state: str = "clear") -> None:
         self.state, self.recorded = state, []
@@ -16041,7 +16041,7 @@ class World:
             for r in facts.reviews})
 
     def real_perimeter(self) -> None:
-        """Настоящий `load_trust`: снимок подменён, журнал и самоотчёт — свои."""
+        """Real `load_trust`: snapshot replaced, journal and self-report — own."""
         self.monkeypatch.setattr(act_trust, "load_trust", REAL_LOAD_TRUST)
         self.monkeypatch.setattr(act_trust, "read_trust_snapshot", lambda anon, b: SNAP)
         self.monkeypatch.setattr(act_trust, "_rulesets", lambda anon, snap: None)
@@ -16082,7 +16082,7 @@ def test_clean_premerge_passes(world: World) -> None:
 
 
 def test_recent_approve_waits_past_second(world: World) -> None:
-    """Approve 1 с назад → сон до max + 2 с."""
+    """Approve 1 s ago → sleep until max + 2 s."""
     world.approve_at = "2026-10-12T11:59:59Z"
     assert world.run() == 0
     assert world.slept == [1.0]
@@ -16095,7 +16095,7 @@ def test_recent_activation_waits(world: World) -> None:
 
 def test_clock_skew_beyond_ten_seconds_unset(world: World, capsys) -> None:
     world.approve_at = "2026-10-12T12:00:20Z"
-    assert world.run() == 2 and "часы расходятся" in capsys.readouterr().err
+    assert world.run() == 2 and "clocks diverge" in capsys.readouterr().err
 
 
 def test_stale_pin_refused(world: World, capsys) -> None:
@@ -16105,15 +16105,15 @@ def test_stale_pin_refused(world: World, capsys) -> None:
 
 @pytest.mark.parametrize("field", ["request_id", "ws_id", "product"])
 def test_manifest_of_other_identity_refused(world: World, capsys, field: str) -> None:
-    """Идентичность (product, ws_id, request_id) — по ветке и `--repo`, не по манифесту."""
+    """Identity (product, ws_id, request_id) — from branch and `--repo`, not manifest."""
     world.manifest = manifest(**{field: {"request_id": "approve-2-1-2", "ws_id": "ws-8",
                                          "product": "owner/other"}[field]})
-    assert world.run() == 3 and f"манифест: {field}" in capsys.readouterr().err
+    assert world.run() == 3 and f"manifest: {field}" in capsys.readouterr().err
 
 
 def test_review_facts_head_differs_refused(world: World, capsys) -> None:
-    """B2-3/B3-8: ревью-факты PR названы на другой голове, чем `--head` мержа; approve
-    человека в фактах есть на голове `--head` — отказ только проверкой головы."""
+    """B2-3/B3-8: PR review-facts reference a different head than merge `--head`; human
+    approve in facts exists on `--head` — refusal only by head check."""
     review = v3.Review("11", "alice", "User", "APPROVED", HEAD, world.approve_at)
     world.reads = [v3.ReviewFacts(SLUG, 7, "2" * 40, "master", "OPEN", (review,), ())]
     assert world.run() == 3 and "≠ --head" in capsys.readouterr().err
@@ -16121,7 +16121,7 @@ def test_review_facts_head_differs_refused(world: World, capsys) -> None:
 
 def test_no_approve_refused(world: World, capsys) -> None:
     world.reads = [v3.ReviewFacts(SLUG, 7, HEAD, "master", "OPEN", (), ())]
-    assert world.run() == 3 and "нет approve человека" in capsys.readouterr().err
+    assert world.run() == 3 and "no human approve" in capsys.readouterr().err
 
 
 def test_reread_sees_dismissal_unset(world: World, capsys) -> None:
@@ -16131,41 +16131,41 @@ def test_reread_sees_dismissal_unset(world: World, capsys) -> None:
                         dismissals=(v3.Dismissal("11", "carol", "2026-10-12T12:00:01Z",
                                                  "APPROVED"),))
     world.reads = [first, dismissed]
-    assert world.run() == 2 and "изменились за время ожидания" in capsys.readouterr().err
+    assert world.run() == 2 and "changed during wait" in capsys.readouterr().err
 
 
 def test_merger_outside_allowlist_refused(world: World, capsys) -> None:
     assert world.run("--merger", "stranger", "--merger-type", "User") == 3
-    assert "не пройдёт D3" in capsys.readouterr().err
+    assert "will not pass D3" in capsys.readouterr().err
 
 
 def test_no_manifest_refused(world: World, capsys) -> None:
     world.manifest = None
-    assert world.run() == 3 and "нет манифеста" in capsys.readouterr().err
+    assert world.run() == 3 and "no manifest" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("mode,code", [
     (act_trust.PRE_MIGRATION, 3), ("merge", 3),
-    (Unavailable("ACT_MODE: обратное переключение review → merge"), 2),
+    (Unavailable("ACT_MODE: reverse switch review → merge"), 2),
 ], ids=["pre_migration", "merge", "unset"])
 def test_product_mode_gate(world: World, monkeypatch, capsys, mode, code: int) -> None:
-    """B1-5: режим — по истории; неустановленный (удаление, откат) — 2, не отказ-legacy."""
+    """B1-5: mode — from history; unset (deletion, rollback) — 2, not legacy-refusal."""
     monkeypatch.setattr(act_trust, "product_mode", lambda *a: mode)
     assert world.run() == code
-    reason = "режим продукта: " if code == 2 else "— не review"
+    reason = "product mode: " if code == 2 else "— not review"
     assert reason in capsys.readouterr().err
 
 
 def test_existing_block_stops_premerge(world: World, capsys) -> None:
-    """B1-4: блок, зарегистрированный другим потребителем, останавливает мерж."""
+    """B1-4: block registered by another consumer stops merge."""
     world.real_perimeter()
     world.journal = Journal("blocked")
     assert world.run() == 2
-    assert "заблокирован" in capsys.readouterr().err
+    assert "blocked" in capsys.readouterr().err
 
 
 def test_detected_violation_registered_and_blocks_restart(world: World, capsys) -> None:
-    """B1-4: нарушение, найденное предпроверкой, записано; повторный запуск видит блок."""
+    """B1-4: violation found by pre-check is recorded; repeated run sees block."""
     world.real_perimeter()
     world.creds = (act_trust.Credential("env:GH_TOKEN", token="ghp_x"),)
     world.perms = {"env:GH_TOKEN": {"admin": True, "maintain": True, "push": True}}
@@ -16174,36 +16174,36 @@ def test_detected_violation_registered_and_blocks_restart(world: World, capsys) 
     capsys.readouterr()
     world.perms = {}
     assert world.run() == 2
-    assert "заблокирован" in capsys.readouterr().err
+    assert "blocked" in capsys.readouterr().err
 
 
 def test_journal_unavailable_is_unset(world: World, capsys) -> None:
-    world.journal = Unavailable("журнал периметра (dev): integrity")
-    assert world.run() == 2 and "журнал периметра: " in capsys.readouterr().err
+    world.journal = Unavailable("perimeter journal (dev): integrity")
+    assert world.run() == 2 and "perimeter journal: " in capsys.readouterr().err
 
 
 def test_app_installation_violation_recorded(world: World, capsys) -> None:
-    """B1-11: установка App на репо доверия — у держателя ключа; событие журнала, 2."""
-    world.installations = lambda binding: ("df-trust", "установка App 9 видит df-trust (11)")
+    """B1-11: App installation on trust repo — at key holder; journal event, 2."""
+    world.installations = lambda binding: ("df-trust", "App 9 install sees df-trust (11)")
     assert world.run() == 2
-    assert world.journal.recorded == [("df-trust", "установка App 9 видит df-trust (11)")]
+    assert world.journal.recorded == [("df-trust", "App 9 install sees df-trust (11)")]
     assert act_premerge.REGISTERED in capsys.readouterr().err
 
 
 def test_app_installations_unknown_is_unset(world: World, capsys) -> None:
     world.installations = lambda binding: Unavailable("GET /app/installations: HTTP 502")
     assert world.run() == 2 and world.journal.recorded == []
-    assert "установки App: " in capsys.readouterr().err
+    assert "App installations: " in capsys.readouterr().err
 
 
 def test_no_binding_refused(world: World, monkeypatch, capsys) -> None:
     deps = act_premerge.PremergeDeps(
         readers=act_trust.Readers(world.as_credential), gh=object(), binding=None,
-        journal=Unavailable("нет привязки"), now=lambda: NOW, sleep=world.sleep, creds=())
+        journal=Unavailable("no binding"), now=lambda: NOW, sleep=world.sleep, creds=())
     argv = ["--repo", SLUG, "--pr", "7", "--head", HEAD, "--head-ref", BRANCH,
             "--merge-profile", "/x", "--merger", "m", "--merger-type", "Bot"]
     assert act_premerge.main(argv, deps=deps) == 3
-    assert "без корня доверия" in capsys.readouterr().err
+    assert "without trust root" in capsys.readouterr().err
 
 
 def test_unverified_premise_printed_but_not_blocking(world, capsys) -> None:
@@ -16222,8 +16222,8 @@ def test_request_of_branch(branch: str, expected) -> None:
 
 
 def test_premerge_chain_has_no_df_and_no_projection() -> None:
-    """R-16 и п. 8 заметок части A: цепочка обвязки — без df/ и без node_approval,
-    но с узким журналом периметра."""
+    """R-16 and part A notes §8: binding chain — without df/ and without node_approval,
+    but with narrow perimeter journal."""
     from pathlib import Path
 
     from tests.harness_trust import closure
@@ -16321,23 +16321,23 @@ fail with `returncode == 3` (the wrapper still unconditionally refuses candidate
 
 ```python
 def merger_allowed(policy: PolicySet, login: str, hint: str | None) -> bool:
-    """D3 до мержа: тот же предикат, что `decide` применит к фактической доставке."""
+    """D3 before merge: the same predicate that `decide` applies to actual delivery."""
     return _merger_ok(policy, login, hint)
 ```
 
 `governance/act_premerge.py`:
 
 ```python
-"""Предпроверка агентской доставки candidate `review/v1` (спека §8.2, §9.1).
+"""Pre-check of agent delivery of candidate `review/v1` (spec §8.2, §9.1).
 
-Этот файл ИСПOЛНЯЕТ `merge-pr.sh` — файлом, в своём окружении:
+This file EXECUTES `merge-pr.sh` — as a file, in its own environment:
 `uv run --frozen --exact --group governance --no-config --no-env-file python -I
-<этот файл> …` (форму распознаёт `tests/harness_trust.py`). Цепочка импортов —
-только защищённые `governance/act_*`, `facts`, `ssot_env`; журнал периметра —
-узкий клиент `act_journal_wire` (без `df/`, ревизия b1): уже зарегистрированный
-блок останавливает мерж, обнаруженное здесь нарушение регистрируется. Коды:
-0 — мерж разрешён (граница секунды выдержана), 3 — отказ, 2 — не установлено.
-Предпроверка не подпись: окончательно решает `check_delivery` (Task 13).
+<this file> …` (form recognized by `tests/harness_trust.py`). Import chain —
+only protected `governance/act_*`, `facts`, `ssot_env`; perimeter journal —
+narrow client `act_journal_wire` (without `df/`, revision b1): already registered
+block stops merge, violation found here is registered. Codes:
+0 — merge allowed (second boundary held), 3 — refusal, 2 — not set.
+Pre-check is not signature: `check_delivery` decides finally (Task 13).
 """
 
 from __future__ import annotations
@@ -16346,8 +16346,8 @@ import sys
 from pathlib import Path
 
 if __package__ in (None, "") and "governance" not in sys.modules:
-    # Исполнение файлом под `python -I`: пакет — явно по пути, без дерева в
-    # sys.path (тот же приём, что `brief_merge_check.py`).
+    # Execution as file under `python -I`: package — explicit by path, without tree in
+    # sys.path (same approach as `brief_merge_check.py`).
     import importlib.util
 
     _pkg_dir = Path(__file__).resolve().parent
@@ -16383,10 +16383,10 @@ PATTERNS = Path(__file__).resolve().parent.parent / "contracts/approval-branches
 AGENT_GH_CONFIG_DIR = Path(
     os.environ.get("REVIEW_GH_CONFIG_DIR") or Path.home() / ".config" / "review"
 )
-REGISTERED = " — событие записано в журнал периметра; мерж не выполнен"
+REGISTERED = " — event recorded in perimeter journal; merge not performed"
 
 Installations = Callable[[act_trust.Binding], "act_trust.Found"]
-"""Самоотчёт установок App у держателя ключа (Task 15a); `None` — режим профиля."""
+"""Self-report of App installations at key holder (Task 15a); `None` — profile mode."""
 
 
 class _Stop(Exception):
@@ -16397,12 +16397,12 @@ class _Stop(Exception):
 
 @dataclass(frozen=True)
 class PremergeDeps:
-    """Внешние чтения предпроверки; тесты подменяют целиком."""
+    """External reads for pre-check; tests replace entirely."""
 
     readers: act_trust.Readers
     gh: Any
     binding: Any  # Binding | None | Unavailable
-    journal: Any  # act_trust.Journal | Unavailable — по привязке
+    journal: Any  # act_trust.Journal | Unavailable — by binding
     now: Callable[[], datetime]
     sleep: Callable[[float], None]
     creds: tuple[act_trust.Credential, ...]
@@ -16410,10 +16410,10 @@ class PremergeDeps:
 
 
 def request_of_branch(head_ref: str) -> tuple[str, str] | None:
-    """`(ws_id, request_key)` по форме candidate из SSOT `patterns.env`; finalize — нет."""
+    """`(ws_id, request_key)` from candidate form in SSOT `patterns.env`; finalize — not."""
     text = PATTERNS.read_text(encoding="utf-8")
     template = ssot_env.definition_lines(text, "APPROVAL_CANDIDATE_TEMPLATE")[0].strip()
-    pattern = re.escape(template)  # полное совпадение: finalize (`…-final`) не подходит
+    pattern = re.escape(template)  # full match: finalize (`…-final`) does not fit
     for name, group in (("ws_id", r"(?P<ws_id>.+?)"), ("wave", r"(?P<wave>\d+)"),
                         ("step", r"(?P<step>\d+)"), ("attempt", r"(?P<attempt>\d+)")):
         pattern = pattern.replace(re.escape("{" + name + "}"), group)
@@ -16429,27 +16429,27 @@ def _manifest_text(deps: PremergeDeps, repo: str, head: str, path: str) -> str |
 
 
 def _live(deps: PremergeDeps, trust: act_trust.Trust, product: str):
-    """Текущая активация, её набор и режим продукта по ПOЛНOЙ истории (B1-5)."""
+    """Current activation, its set and product mode from FULL history (B1-5)."""
     now = deps.now()
-    anchors = act_trust.load_anchor_times(trust, now)  # Task 11c: транспорт — из `trust`
+    anchors = act_trust.load_anchor_times(trust, now)  # Task 11c: transport — from `trust`
     loaded = act_trust.load_ranges(trust, anchors, now, deps.journal)
     if isinstance(loaded, Unavailable):
-        raise _Stop(EXIT_UNSET, f"история источника политики: {loaded.reason}")
+        raise _Stop(EXIT_UNSET, f"policy source history: {loaded.reason}")
     ranges, sets = loaded
     mode = act_trust.product_mode(trust, ranges, sets, product, now)
     if isinstance(mode, Unavailable):
-        raise _Stop(EXIT_UNSET, f"режим продукта: {mode.reason}")
+        raise _Stop(EXIT_UNSET, f"product mode: {mode.reason}")
     if mode != "review":
-        raise _Stop(EXIT_REFUSED, f"ACT_MODE[{product}] = {mode} — не review")
+        raise _Stop(EXIT_REFUSED, f"ACT_MODE[{product}] = {mode} — not review")
     current = act_trust.current_activation(trust, ranges)
     if isinstance(current, Unavailable):
-        raise _Stop(EXIT_UNSET, f"текущая активация: {current.reason}")
-    policy = sets.get(current.merge_commit, Unavailable("набор текущей активации не прочитан"))
+        raise _Stop(EXIT_UNSET, f"current activation: {current.reason}")
+    policy = sets.get(current.merge_commit, Unavailable("current activation policy set not read"))
     if isinstance(policy, Unavailable):
         raise _Stop(EXIT_UNSET, policy.reason)
     span = ranges[trust.epochs[-1].epoch]
     if isinstance(span, Unavailable):
-        raise _Stop(EXIT_UNSET, f"диапазон открытой эпохи: {span.reason}")
+        raise _Stop(EXIT_UNSET, f"open epoch range: {span.reason}")
     return current, policy, span
 
 
@@ -16461,24 +16461,24 @@ def _boundary(facts: Any, span: Sequence[Any]) -> datetime:
 
 
 def _trust(deps: PremergeDeps) -> act_trust.Trust:
-    """Привязка, журнал, проверки периметра; App — самоотчёт установок (B1-11)."""
+    """Binding, journal, perimeter checks; App — installations self-report (B1-11)."""
     if deps.binding is None:
-        raise _Stop(EXIT_REFUSED, "заявка review/v1 без корня доверия (нет /etc/df/trust.toml)")
+        raise _Stop(EXIT_REFUSED, "review/v1 request without trust root (no /etc/df/trust.toml)")
     if isinstance(deps.binding, Unavailable):
         raise _Stop(EXIT_UNSET, deps.binding.reason)
     if isinstance(deps.journal, Unavailable):
-        raise _Stop(EXIT_UNSET, f"журнал периметра: {deps.journal.reason}")
+        raise _Stop(EXIT_UNSET, f"perimeter journal: {deps.journal.reason}")
     trust = act_trust.load_trust(deps.readers, deps.binding, deps.journal, creds=deps.creds)
     if isinstance(trust, Unavailable):
         raise _Stop(EXIT_UNSET, trust.reason)
     if deps.installations is not None:
         found = deps.installations(deps.binding)
         if isinstance(found, Unavailable):
-            raise _Stop(EXIT_UNSET, f"установки App: {found.reason}")
+            raise _Stop(EXIT_UNSET, f"App installations: {found.reason}")
         if found is not None:
             failed = deps.journal.record(trust.snapshot, found[0], found[1])
-            tail = REGISTERED if failed is None else f"; регистрация: {failed.reason}"
-            raise _Stop(EXIT_UNSET, f"нарушение периметра: {found[1]}{tail}")
+            tail = REGISTERED if failed is None else f"; registration: {failed.reason}"
+            raise _Stop(EXIT_UNSET, f"perimeter violation: {found[1]}{tail}")
     for name in trust.unverified:
         print(f"unverified premise: {name}", file=sys.stderr)
     return trust
@@ -16487,47 +16487,47 @@ def _trust(deps: PremergeDeps) -> act_trust.Trust:
 def _check(args: argparse.Namespace, deps: PremergeDeps) -> None:
     branch = request_of_branch(args.head_ref)
     if branch is None:
-        raise _Stop(EXIT_REFUSED, f"ветка {args.head_ref!r} — не форма candidate")
+        raise _Stop(EXIT_REFUSED, f"branch {args.head_ref!r} — not candidate form")
     ident = RequestIdentity(args.repo, *branch)
     trust = _trust(deps)
     current, policy, span = _live(deps, trust, args.repo)
     text = _manifest_text(deps, args.repo, args.head, ident.manifest_path)
     if isinstance(text, Unavailable):
-        raise _Stop(EXIT_UNSET, f"манифест: {text.reason}")
+        raise _Stop(EXIT_UNSET, f"manifest: {text.reason}")
     if text is None:
-        raise _Stop(EXIT_REFUSED, f"в {args.head[:12]} нет манифеста {ident.request_id}")
+        raise _Stop(EXIT_REFUSED, f"no manifest {ident.request_id} in {args.head[:12]}")
     try:
         req = parse_manifest(text)
     except RequestError as exc:
-        raise _Stop(EXIT_REFUSED, f"манифест: {exc}") from exc
+        raise _Stop(EXIT_REFUSED, f"manifest: {exc}") from exc
     refusal = manifest_refusal(req, ident) or live_policy_refusal(req.policy, current.merge_commit)
     if refusal is not None:
         raise _Stop(EXIT_REFUSED, refusal)
     if not merger_allowed(policy, args.merger, args.merger_type):
-        raise _Stop(EXIT_REFUSED, f"мержер {args.merger} не пройдёт D3")
+        raise _Stop(EXIT_REFUSED, f"merger {args.merger} will not pass D3")
     facts = _act(args, deps, policy)
     wait = (_boundary(facts, span) + GAP - deps.now()).total_seconds()
     if wait > MAX_WAIT:
-        raise _Stop(EXIT_UNSET, f"граница секунды через {wait:.0f} с — часы расходятся")
+        raise _Stop(EXIT_UNSET, f"second boundary in {wait:.0f} s — clocks diverge")
     if wait > 0:
         deps.sleep(wait)
     again = act_facts.open_review(deps.gh, args.repo, args.pr)
     current2, _policy2, _span2 = _live(deps, trust, args.repo)
     if again != facts or current2 != current:
-        raise _Stop(EXIT_UNSET, "ревью или текущая активация изменились за время ожидания")
+        raise _Stop(EXIT_UNSET, "review or current activation changed during wait")
 
 
 def _act(args: argparse.Namespace, deps: PremergeDeps, policy: Any) -> Any:
     facts = act_facts.open_review(deps.gh, args.repo, args.pr)
     if isinstance(facts, Unavailable):
-        raise _Stop(EXIT_UNSET, f"ревью PR #{args.pr}: {facts.reason}")
+        raise _Stop(EXIT_UNSET, f"review PR #{args.pr}: {facts.reason}")
     if facts.head_sha != args.head:
-        raise _Stop(EXIT_REFUSED, f"голова PR {facts.head_sha[:12]} ≠ --head {args.head[:12]}")
+        raise _Stop(EXIT_REFUSED, f"PR head {facts.head_sha[:12]} ≠ --head {args.head[:12]}")
     effective = act_facts.effective(facts, Clock(deps.now()))
     if isinstance(effective, Unavailable):
         raise _Stop(EXIT_UNSET, effective.reason)
     if find_act(args.head, effective, policy) is None:
-        raise _Stop(EXIT_REFUSED, f"нет approve человека на {args.head[:12]}")
+        raise _Stop(EXIT_REFUSED, f"no human approve on {args.head[:12]}")
     return facts
 
 
@@ -16541,11 +16541,11 @@ def _parser() -> argparse.ArgumentParser:
 
 
 def real_deps(args: argparse.Namespace, env: dict[str, str] | None = None) -> PremergeDeps:
-    """Боевые чтения: GraphQL под профилем агента, привязка, журнал, самоотчёт `gh`;
-    транспорт источников доверия строит `load_trust` (Task 11c)."""
+    """Live reads: GraphQL under agent profile, binding, journal, `gh` self-report;
+    trust source transport built by `load_trust` (Task 11c)."""
     env = dict(os.environ) if env is None else env
     binding = act_trust.load_binding()
-    journal: Any = Unavailable("нет привязки")
+    journal: Any = Unavailable("no binding")
     if isinstance(binding, act_trust.Binding):
         journal = act_journal_wire.journal_for_premerge(
             env=env,
@@ -16566,7 +16566,7 @@ def real_deps(args: argparse.Namespace, env: dict[str, str] | None = None) -> Pr
 
 
 def main(argv: Sequence[str] | None = None, deps: PremergeDeps | None = None) -> int:
-    """CLI предпроверки; см. докстринг модуля."""
+    """Pre-check CLI; see module docstring."""
     args = _parser().parse_args(argv)
     deps = deps or real_deps(args)
     try:
@@ -16584,9 +16584,9 @@ if __name__ == "__main__":
 `merge-pr.sh` — a function next to `die`:
 
 ```sh
-#: Лейбл-рубильник «акт — approve человека, доставляет агент» (review/v1).
+#: Label switch "act — human approve, agent delivers" (review/v1).
 HUMAN_APPROVAL_LABEL="human-approval-required"
-#: Своё окружение предпроверки (как у brief_merge_check в human-merge.sh).
+#: Own pre-check environment (like brief_merge_check in human-merge.sh).
 premerge_env="${HOME}/.cache/devtools/act-premerge-venv"
 
 has_label() {
@@ -16612,11 +16612,11 @@ and the guard block:
 case "$head_ref" in
     $finalize_glob) : ;;
     $candidate_glob)
-        has_label "$HUMAN_APPROVAL_LABEL" || die 3 "PR ${slug}#${pr}: ветка \
-'$head_ref' — candidate-PR шага одобрения (§I12). Его мерж человеком из allowlist \
-И ЕСТЬ акт одобрения узлов; агентский мерж сжёг бы заявку впустую. Мержит человек."
-        # review/v1: акт — approve человека; доставка агентом после предпроверки
-        # (спека §8.2, §9.1). Исполняется ФАЙЛOМ в своём окружении.
+        has_label "$HUMAN_APPROVAL_LABEL" || die 3 "PR ${slug}#${pr}: branch \
+'$head_ref' — approval step candidate-PR (§I12). Its merge by human from allowlist \
+IS the act of node approval; agent merge would burn the request in vain. Human merges."
+        # review/v1: act — human approve; agent delivery after pre-check
+        # (spec §8.2, §9.1). Executed as FILE in its own environment.
         premerge_rc=0
         premerge_out=$(cd "$script_dir" && UV_PROJECT_ENVIRONMENT="$premerge_env" \
             uv run --frozen --exact --group governance --no-config --no-env-file \
@@ -16627,8 +16627,8 @@ case "$head_ref" in
         [ -n "$premerge_out" ] && echo "$premerge_out" >&2
         case "$premerge_rc" in
             0) : ;;
-            3) die 3 "PR ${slug}#${pr}: предпроверка акта review/v1 отказала — мерж не выполняется" ;;
-            *) die 2 "PR ${slug}#${pr}: предпроверка акта не установила факт (код $premerge_rc) — повторите" ;;
+            3) die 3 "PR ${slug}#${pr}: review/v1 act pre-check refused — merge not performed" ;;
+            *) die 2 "PR ${slug}#${pr}: act pre-check did not establish fact (code $premerge_rc) — retry" ;;
         esac ;;
 esac
 ```
@@ -16661,7 +16661,7 @@ Expected: PASS. `shellcheck merge-pr.sh` — clean. Full suite, ruff, pyrefly.
 git add governance/act_premerge.py governance/act_decision.py governance/act_projection.py \
   merge-pr.sh tests/harness_trust.py tests/test_act_premerge.py tests/test_merge_pr.py \
   tests/test_act_wiring.py
-git commit -m "feat(merge-pr): доставка candidate review/v1 агентом после предпроверки и границы секунды"
+git commit -m "feat(merge-pr): agent delivery of candidate review/v1 after pre-check and second boundary"
 ```
 
 ### Task 15a: `merge-pr.sh` in the context of a GitHub App
@@ -16714,7 +16714,7 @@ Rules:
   response factory, JWT verified with `jwt.decode` using the public key of the test pair):
 
 ```python
-"""Личность App и самоотчёт установок (спека §9.4, §6.2; Task 15a)."""
+"""App identity and installations self-report (spec §9.4, §6.2; Task 15a)."""
 
 from __future__ import annotations
 
@@ -16745,7 +16745,7 @@ def key(tmp_path):
 
 
 class Http:
-    """Oтветы по `(метод, путь)`; репо установки — по её токену (`visible`)."""
+    """Responses by `(method, path)`; installation repo — by its token (`visible`)."""
 
     def __init__(self, routes: dict, visible: dict[int, list[int]] | None = None) -> None:
         self.routes, self.visible, self.seen = routes, visible or {}, []
@@ -16761,7 +16761,7 @@ class Http:
 
 
 def _installs(*pages: list[dict]) -> dict:
-    """Маршруты списка установок по страницам и токены метаданных для каждой."""
+    """Installation list routes by pages and metadata tokens for each."""
     routes: dict = {("GET", INST.format(n)): (200, page) for n, page in enumerate(pages, 1)}
     for page in pages:
         for item in page:
@@ -16785,7 +16785,7 @@ def test_identity_uses_jwt_not_gh_user(key) -> None:
     })
     got = act_app_token.app_identity(5285716, path, "o/p", http=http, now=1_700_000_000)
     assert got == ("df-probe-reviewer[bot]", "ghs_x")
-    # Подпись проверяется; срок — отдельно от часов прогона (ревизия b1, B1-16).
+    # Signature checked; expiry — separately from run clock (revision b1, B1-16).
     claims = jwt.decode(http.seen[0][2].removeprefix("Bearer "), public, algorithms=["RS256"],
                         options={"verify_exp": False, "verify_iat": False})
     assert claims["iss"] == "5285716"
@@ -16794,8 +16794,8 @@ def test_identity_uses_jwt_not_gh_user(key) -> None:
 
 
 def test_identity_unreadable_is_unavailable(key) -> None:
-    """B3-8: ответ `/app` не принят — отказ этой проверки; установка и токен отвечают
-    успешно, чтобы отключённая проверка не была подменена следующей."""
+    """B3-8: `/app` response not accepted — this check refusal; installation and token respond
+    successfully so disabled check is not replaced by the next one."""
     http = Http({("GET", "/app"): (403, {"message": "x"}),
                  ("GET", "/repos/o/p/installation"): (200, {"id": 9}),
                  ("POST", "/app/installations/9/access_tokens"): (201, {"token": "ghs_x"})})
@@ -16804,18 +16804,18 @@ def test_identity_unreadable_is_unavailable(key) -> None:
 
 
 def test_installation_unreadable_is_unavailable(key) -> None:
-    """Установка App на целевой репо не прочитана — отказ этой проверки."""
+    """App installation on target repo not read — this check refusal."""
     http = Http({("GET", "/app"): (200, {"slug": "df"}),
                  ("GET", "/repos/o/p/installation"): (404, None),
                  ("POST", "/app/installations/9/access_tokens"): (201, {"token": "ghs_x"})})
     got = act_app_token.app_identity(1, key[0], "o/p", http=http, now=0)
-    assert isinstance(got, Unavailable) and got.reason == "установка App на o/p: HTTP 404"
+    assert isinstance(got, Unavailable) and got.reason == "App installation on o/p: HTTP 404"
 
 
 def test_installation_on_trust_repo_is_violation(key) -> None:
     http = Http({**_installs([{"id": 9}]), **_repos([7, 22])})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert got == ("approval-policy", "установка App 9 видит approval-policy (22)")
+    assert got == ("approval-policy", "App 9 install sees approval-policy (22)")
 
 
 def test_installations_clean(key) -> None:
@@ -16824,26 +16824,26 @@ def test_installations_clean(key) -> None:
 
 
 def test_installation_token_refused_is_unavailable(key) -> None:
-    """b4: токен метаданных установки не выдан — список не проверен, не «чисто»."""
+    """b4: installation metadata token not issued — list not checked, not «clean»."""
     http = Http({("GET", INST.format(1)): (200, [{"id": 9}])})  # POST access_tokens → 502
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert isinstance(got, Unavailable) and got.reason == "токен установки 9: HTTP 502"
+    assert isinstance(got, Unavailable) and got.reason == "installation 9 token: HTTP 502"
 
 
 def test_violation_on_second_installations_page(key) -> None:
-    """B1-12: установка на репо доверия на второй странице не теряется."""
+    """B1-12: installation on trust repo on second page is not lost."""
     first = [{"id": 1000 + n} for n in range(100)]
     http = Http(_installs(first, [{"id": 9}]), visible={9: [11]})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert got == ("df-trust", "установка App 9 видит df-trust (11)")
+    assert got == ("df-trust", "App 9 install sees df-trust (11)")
 
 
 def test_full_last_page_requires_empty_next(key) -> None:
-    """Ровно 100 установок: полнота — по пустой следующей странице, не по догадке."""
+    """Exactly 100 installations: completeness — by empty next page, not by guess."""
     page = [{"id": n} for n in range(1, 101)]
-    http = Http(_installs(page))  # страница 2 не отвечает (502)
+    http = Http(_installs(page))  # page 2 does not respond (502)
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert isinstance(got, Unavailable) and "стр. 2" in got.reason
+    assert isinstance(got, Unavailable) and "p. 2" in got.reason
     http = Http({**_installs(page), ("GET", INST.format(2)): (200, [])})
     assert act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0) is None
 
@@ -16855,7 +16855,7 @@ def test_repositories_total_mismatch_is_unavailable(key) -> None:
 
 
 def test_http_does_not_follow_redirects() -> None:
-    """B1-12: 3xx возвращается кодом — запрос с Authorization на новый адрес не идёт."""
+    """B1-12: 3xx returned as code — request with Authorization to new address not sent."""
     handler = act_app_token._NoRedirect()
     req = urllib.request.Request("https://api.github.com/app",
                                  headers={"Authorization": "Bearer x"})
@@ -16865,7 +16865,7 @@ def test_http_does_not_follow_redirects() -> None:
                for h in act_app_token._OPENER.handlers)
 
 
-# --- сквозной App → act_premerge → load_trust (ревизия b1, B1-11) -------------------
+# --- end-to-end App → act_premerge → load_trust (revision b1, B1-11) ----------------
 
 def _app_world(monkeypatch, key, env: dict[str, str], visible: dict[int, list[int]]):
     from pathlib import Path
@@ -16877,23 +16877,23 @@ def _app_world(monkeypatch, key, env: dict[str, str], visible: dict[int, list[in
     world.real_perimeter()
     world.creds = act_trust.credentials(env, agent_dir=Path("/x/review"),
                                         merge_dir=Path("/x/merge"))
-    world.perms = {"env:GH_TOKEN": {}}  # токен установки: `permissions` в ответе нет
+    world.perms = {"env:GH_TOKEN": {}}  # installation token: `permissions` absent in response
     world.installations = act_premerge.app_installations(
         1, key[0], http=Http(_installs([{"id": 9}]), visible))
     return world
 
 
 def test_app_mode_premerge_clean(monkeypatch, key) -> None:
-    """Запуск с `GH_TOKEN=""`: производный токен не держится и не самоотчитывается."""
+    """Run with `GH_TOKEN=""`: derived token not held and not self-reported."""
     world = _app_world(monkeypatch, key, {"GH_TOKEN": ""}, {9: [7]})
     assert world.run() == 0 and world.journal.recorded == []
 
 
 def test_app_token_leaked_into_env_is_unset(monkeypatch, key, capsys) -> None:
-    """Двойник: токен установки в `GH_TOKEN` — самоотчёт невозможен (§6.2), 2."""
+    """Twin: installation token in `GH_TOKEN` — self-report not possible (§6.2), 2."""
     world = _app_world(monkeypatch, key, {"GH_TOKEN": "ghs_inst"}, {9: [7]})
     assert world.run() == 2 and world.journal.recorded == []
-    assert "самоотчёт env:GH_TOKEN" in capsys.readouterr().err
+    assert "self-report env:GH_TOKEN" in capsys.readouterr().err
 
 
 def test_app_installation_on_policy_repo_registered(monkeypatch, key) -> None:
@@ -16915,10 +16915,10 @@ stub writes the value; B1-11), while the subsequent `gh` merge call carries the 
 - [ ] **Step 3: Implement** — `governance/act_app_token.py`:
 
 ```python
-"""Личность GitHub App для обвязки мержа (спека §9.4) и самоотчёт установок (§6.2).
+"""GitHub App identity for merge binding (spec §9.4) and installations self-report (§6.2).
 
-Исполняется `merge-pr.sh` файлом (форма Task 15). JWT — `pyjwt[crypto]`
-(группа governance, пин в uv.lock); HTTP — stdlib `urllib`, без перенаправлений.
+Executed by `merge-pr.sh` as file (Task 15 form). JWT — `pyjwt[crypto]`
+(governance group, pinned in uv.lock); HTTP — stdlib `urllib`, no redirects.
 """
 
 from __future__ import annotations
@@ -16952,11 +16952,11 @@ PER_PAGE = 100
 MAX_PAGES = 50
 Http = Callable[..., tuple[int, object]]
 Found = tuple[str, str] | Unavailable | None
-"""Как `act_trust.Found`: нарушение `(роль репо, деталь)`, недоступность или чисто."""
+"""Like `act_trust.Found`: violation `(repo role, detail)`, unavailability or clean."""
 
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
-    """3xx не исполняется: ответ возвращается кодом (Authorization не уезжает)."""
+    """3xx not followed: response returned as code (Authorization not sent)."""
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):  # noqa: ANN001
         return None
@@ -16980,25 +16980,25 @@ def _http(method: str, path: str, auth: str, body: dict | None = None) -> tuple[
 
 
 def _pages(http: Http, path: str, auth: str, field: str | None) -> list | Unavailable:
-    """Все страницы списка: до первой неполной страницы (полнота по построению).
+    """All list pages: up to first incomplete page (completeness by construction).
 
-    `field` — ключ списка в объекте с `total_count` (тогда сумма сверяется с
-    ним); `None` — ответ сам список. Больше `MAX_PAGES` — `Unavailable`."""
+    `field` — list key in object with `total_count` (then sum is verified against
+    it); `None` — response is list itself. More than `MAX_PAGES` — `Unavailable`."""
     items: list = []
     total: object = None
     for page in range(1, MAX_PAGES + 1):
         status, data = http("GET", f"{path}?per_page={PER_PAGE}&page={page}", auth)
         chunk = data.get(field) if field and isinstance(data, dict) else data
         if status != 200 or not isinstance(chunk, list):
-            return Unavailable(f"GET {path} (стр. {page}): HTTP {status}")
+            return Unavailable(f"GET {path} (p. {page}): HTTP {status}")
         if field:
             total = data.get("total_count") if isinstance(data, dict) else None
         items.extend(chunk)
         if len(chunk) < PER_PAGE:
             if field and total != len(items):
-                return Unavailable(f"GET {path}: {len(items)} из total_count={total!r}")
+                return Unavailable(f"GET {path}: {len(items)} of total_count={total!r}")
             return items
-    return Unavailable(f"GET {path}: больше {MAX_PAGES} страниц")
+    return Unavailable(f"GET {path}: more than {MAX_PAGES} pages")
 
 
 def _jwt(app_id: int, key: Path, now: int) -> str:
@@ -17012,13 +17012,13 @@ def _token(http: Http, bearer: str, installation: int, body: dict | None = None)
     status, data = http("POST", f"/app/installations/{installation}/access_tokens", bearer, body)
     token = data.get("token") if isinstance(data, dict) else None
     if status != 201 or not isinstance(token, str):
-        return Unavailable(f"токен установки {installation}: HTTP {status}")
+        return Unavailable(f"installation {installation} token: HTTP {status}")
     return token
 
 
 def app_identity(app_id: int, key: Path, repo: str, *, http: Http = _http,
                  now: int | None = None) -> tuple[str, str] | Unavailable:
-    """`(<slug>[bot], токен установки на repo)` — личность без `gh api user` (403)."""
+    """`(<slug>[bot], installation token on repo)` — identity without `gh api user` (403)."""
     bearer = "Bearer " + _jwt(app_id, key, int(time.time()) if now is None else now)
     status, data = http("GET", "/app", bearer)
     slug = data.get("slug") if isinstance(data, dict) else None
@@ -17027,7 +17027,7 @@ def app_identity(app_id: int, key: Path, repo: str, *, http: Http = _http,
     status, data = http("GET", f"/repos/{repo}/installation", bearer)
     installation = data.get("id") if isinstance(data, dict) else None
     if status != 200 or type(installation) is not int:
-        return Unavailable(f"установка App на {repo}: HTTP {status}")
+        return Unavailable(f"App installation on {repo}: HTTP {status}")
     token = _token(http, bearer, installation)
     if isinstance(token, Unavailable):
         return token
@@ -17036,9 +17036,9 @@ def app_identity(app_id: int, key: Path, repo: str, *, http: Http = _http,
 
 def installations_refusal(app_id: int, key: Path, trust_repos: Mapping[str, int], *,
                           http: Http = _http, now: int | None = None) -> Found:
-    """Установка App, видящая репо доверия, — нарушение `(роль, деталь)` (§6.2:
-    проверяется держатель ключа, не производный токен). Oба списка — со всеми
-    страницами (ревизия b1, B1-12); неполный — `Unavailable`, не «чисто»."""
+    """App installation seeing trust repo — violation `(role, detail)` (§6.2:
+    key holder is checked, not derived token). Both lists — with all
+    pages (revision b1, B1-12); incomplete — `Unavailable`, not «clean»."""
     bearer = "Bearer " + _jwt(app_id, key, int(time.time()) if now is None else now)
     installations = _pages(http, "/app/installations", bearer, None)
     if isinstance(installations, Unavailable):
@@ -17046,22 +17046,22 @@ def installations_refusal(app_id: int, key: Path, trust_repos: Mapping[str, int]
     for item in installations:
         ident = item.get("id") if isinstance(item, dict) else None
         if type(ident) is not int:
-            return Unavailable("установка без id")
+            return Unavailable("installation without id")
         token = _token(http, bearer, ident, {"permissions": {"metadata": "read"}})
         if isinstance(token, Unavailable):
             return token
         repos = _pages(http, "/installation/repositories", f"token {token}", "repositories")
         if isinstance(repos, Unavailable):
-            return Unavailable(f"репо установки {ident}: {repos.reason}")
+            return Unavailable(f"installation {ident} repos: {repos.reason}")
         seen = {r.get("id") for r in repos if isinstance(r, dict)}
         for role, repo_id in trust_repos.items():
             if repo_id in seen:
-                return role, f"установка App {ident} видит {role} ({repo_id})"
+                return role, f"App {ident} install sees {role} ({repo_id})"
     return None
 
 
 def main(argv: list[str] | None = None) -> int:
-    """CLI для `merge-pr.sh`: две строки — `<slug>[bot]` и токен; иначе код 2."""
+    """CLI for `merge-pr.sh`: two lines — `<slug>[bot]` and token; otherwise code 2."""
     p = argparse.ArgumentParser(prog="act_app_token")
     p.add_argument("--app-id", required=True, type=int)
     p.add_argument("--key", required=True, type=Path)
@@ -17091,8 +17091,8 @@ another host.)
 ```sh
 app_mode=0
 if [ -n "${MERGE_APP_ID:-}" ] || [ -n "${MERGE_APP_KEY:-}" ]; then
-    [ -n "${MERGE_APP_ID:-}" ] && [ -n "${MERGE_APP_KEY:-}" ] || die 2 "App-режим: \
-нужны оба MERGE_APP_ID и MERGE_APP_KEY"
+    [ -n "${MERGE_APP_ID:-}" ] && [ -n "${MERGE_APP_KEY:-}" ] || die 2 "App mode: \
+both MERGE_APP_ID and MERGE_APP_KEY required"
     app_mode=1
 fi
 ```
@@ -17103,15 +17103,15 @@ App mode eligibility depends on the label and branch form):
 ```sh
 if [ "$app_mode" -eq 1 ]; then
     case "$head_ref" in
-        $candidate_glob) has_label "$HUMAN_APPROVAL_LABEL" || die 2 "App-режим только для \
-candidate review/v1 (метка $HUMAN_APPROVAL_LABEL)" ;;
-        *) die 2 "App-режим только для candidate review/v1" ;;
+        $candidate_glob) has_label "$HUMAN_APPROVAL_LABEL" || die 2 "App mode only for \
+candidate review/v1 (label $HUMAN_APPROVAL_LABEL)" ;;
+        *) die 2 "App mode only for candidate review/v1" ;;
     esac
     app_out=$(cd "$script_dir" && UV_PROJECT_ENVIRONMENT="$premerge_env" \
         uv run --frozen --exact --group governance --no-config --no-env-file \
         python -I "$script_dir/governance/act_app_token.py" \
         --app-id "$MERGE_APP_ID" --key "$MERGE_APP_KEY" --repo "$slug") \
-        || die 2 "App-режим: личность App не установлена"
+        || die 2 "App mode: App identity not established"
     login=$(printf '%s\n' "$app_out" | sed -n '1p')
     GH_TOKEN=$(printf '%s\n' "$app_out" | sed -n '2p')
     export GH_TOKEN
@@ -17134,7 +17134,7 @@ App mode — as a separate line of the same form, with empty `GH_TOKEN` and the 
                 --merger-type "$merger_type" \
                 --app-id "$MERGE_APP_ID" --app-key "$MERGE_APP_KEY") || premerge_rc=$?
         else
-            premerge_out=$(…форма Task 15 без изменений…) || premerge_rc=$?
+            premerge_out=$(…Task 15 form unchanged…) || premerge_rc=$?
         fi
 ```
 
@@ -17146,11 +17146,11 @@ review b2.)
 
 ```python
 def app_installations(app_id: int, key: Path, *, http: Any = None) -> Installations:
-    """Самоотчёт установок App у держателя ключа (§6.2; ревизия b1, B1-11).
+    """App installations self-report at key holder (§6.2; revision b1, B1-11).
 
-    Производный токен установки предпроверка не держит (`merge-pr.sh` запускает
-    её с `GH_TOKEN=""`), поэтому `_self_report` его не опрашивает; прочие
-    credentials процесса (`GITHUB_TOKEN`, профили) проверяются как обычно."""
+    Pre-check does not hold derived installation token (`merge-pr.sh` launches
+    it with `GH_TOKEN=""`), so `_self_report` does not query it; other
+    process credentials (`GITHUB_TOKEN`, profiles) checked as usual."""
     from governance import act_app_token
 
     def check(binding: act_trust.Binding) -> act_trust.Found:
@@ -17178,7 +17178,7 @@ None`.
 ```bash
 git add merge-pr.sh governance/act_app_token.py governance/act_premerge.py pyproject.toml \
   uv.lock tests/test_merge_pr.py tests/test_act_app_token.py
-git commit -m "feat(merge-pr): App-режим — личность через JWT и токен установки, самоотчёт установок"
+git commit -m "feat(merge-pr): App mode — identity via JWT and installation token, installations self-report"
 ```
 
 ### Task 16: Migration barrier and affected-requests report
@@ -17251,7 +17251,7 @@ source — OPEN candidates with manifests; unavailable product → `gaps`; empty
 - [ ] **Step 1: Write the failing tests** — `tests/test_act_barrier.py`:
 
 ```python
-"""Барьер миграции по форджу (§10, Q9; Task 16)."""
+"""Migration barrier by forge (§10, Q9; Task 16)."""
 
 from __future__ import annotations
 
@@ -17279,7 +17279,7 @@ PENDING = "---\nstatus: approval_pending\n---\nbody\n"
 
 @pytest.fixture(autouse=True)
 def _runs(tmp_path, monkeypatch: pytest.MonkeyPatch) -> None:
-    """Локальные леджеры — только стенда, не настоящего out/governance-runs."""
+    """Local ledgers — stand only, not real out/governance-runs."""
     monkeypatch.setattr(rs, "RUNS_ROOT", tmp_path / "runs")
 
 
@@ -17297,7 +17297,7 @@ class Ops:
     def __init__(self, prs: list[dict], **kw: object) -> None:
         self.prs = prs
         self.files: dict[tuple[str, str], str] = {(HEAD, NODE): PENDING, **kw.get("files", {})}
-        self.manifests: dict[str, str] = kw.get("manifests", {})  # head sha -> текст
+        self.manifests: dict[str, str] = kw.get("manifests", {})  # head sha -> text
         self.comments: dict[int, list[PrComment]] = kw.get("comments", {})
         self.pr_files: dict[int, tuple] = kw.get("pr_files", {})
         self.fail_list = kw.get("fail_list", False)
@@ -17349,7 +17349,7 @@ def pr(number: int, branch: str, state: str, **kw: object) -> dict:
 
 
 def test_identity_only_for_request_branches() -> None:
-    """b4: идентичность заявки — только у веток формы candidate/finalize."""
+    """b4: request identity — only for branches of candidate/finalize form."""
     assert act_barrier._identity(P, CAND) == IDENT
     assert act_barrier._identity(P, FINAL) == IDENT
     assert act_barrier._identity(P, "brief/ws-7") is None
@@ -17358,7 +17358,7 @@ def test_identity_only_for_request_branches() -> None:
 def test_without_attestation_incomplete() -> None:
     got = run(Ops([]), attested=())
     assert got.items == () and not got.complete
-    assert got.gaps == ("draining других установок не подтверждён (--attest-drained)",)
+    assert got.gaps == ("draining of other installations not confirmed (--attest-drained)",)
 
 
 def test_clean_and_attested_complete() -> None:
@@ -17368,13 +17368,13 @@ def test_clean_and_attested_complete() -> None:
 
 def test_draining_off_incomplete() -> None:
     got = run(Ops([]), draining=False)
-    assert not got.complete and got.gaps == ("draining не включён (act.toml act_migration)",)
+    assert not got.complete and got.gaps == ("draining not enabled (act.toml act_migration)",)
 
 
 @pytest.mark.parametrize("branch,item", [
-    (CAND, "#5 candidate OPEN без маркера: манифеста нет в голове; маркера миграции нет"),
-    (FINAL, "#5 finalize OPEN без маркера: манифеста нет в голове; маркера миграции нет"),
-    ("brief/ws-7", "#5 brief-PR OPEN — заявка v1 без маркера"),
+    (CAND, "#5 candidate OPEN without marker: no manifest in head; no migration marker"),
+    (FINAL, "#5 finalize OPEN without marker: no manifest in head; no migration marker"),
+    ("brief/ws-7", "#5 brief-PR OPEN — v1 request without marker"),
 ], ids=["candidate", "finalize", "brief"])
 def test_open_unmarked_stage_is_live(branch: str, item: str) -> None:
     """`_marked` × NO_MANIFEST_FILE (candidate/finalize); `_judge` × brief OPEN."""
@@ -17387,14 +17387,14 @@ def test_open_review_candidate_is_not_a_barrier() -> None:
 
 
 @pytest.mark.parametrize("text,reason", [
-    ("act: review/v1\n", "манифест не разобран"),  # не манифест: строгий разбор
-    ("schema: [не yaml\n", "манифест не разобран"),
-    (manifest(ws_id="ws-8"), "манифест чужой заявки: манифест: ws_id"),
-    (manifest(request_id="approve-2-1-2"), "манифест чужой заявки: манифест: request_id"),
-    (manifest(product="owner/q"), "манифест чужой заявки: манифест: product"),
+    ("act: review/v1\n", "manifest not parsed"),  # not manifest: strict parsing
+    ("schema: [not yaml\n", "manifest not parsed"),
+    (manifest(ws_id="ws-8"), "manifest of another request: manifest: ws_id"),
+    (manifest(request_id="approve-2-1-2"), "manifest of another request: manifest: request_id"),
+    (manifest(product="owner/q"), "manifest of another request: manifest: product"),
 ], ids=["not_manifest", "bad_yaml", "ws_id", "request_id", "product"])
 def test_malformed_or_foreign_manifest_is_not_a_marker(text: str, reason: str) -> None:
-    """B1-13/B1-14/b4: найденный файл — ещё не манифест этой заявки; причина — своя."""
+    """B1-13/B1-14/b4: found file — not yet manifest of this request; reason — its own."""
     got = run(Ops([pr(5, CAND, "OPEN")], manifests={HEAD: text}))
     assert len(got.items) == 1 and reason in got.items[0]
 
@@ -17408,16 +17408,16 @@ def test_merged_legacy_with_signed_node_is_resolved() -> None:
 def test_merged_legacy_without_signature_in_base_is_live() -> None:
     ops = Ops([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")],
               files={(TIP, NODE): signed(by="bob", at="2026-09-01T00:00:00Z")})
-    assert run(ops).items == (f"#5 candidate MERGED: {NODE} — подпись другого акта "
+    assert run(ops).items == (f"#5 candidate MERGED: {NODE} — signature of another act "
                               "— merged-but-unrecorded",)
 
 
 def test_unapproved_node_in_base_is_live() -> None:
-    """B3-3: подпись этого акта есть, но статус узла в базе — не `approved` (`_signed`)."""
+    """B3-3: this act signature present, but node status in base — not `approved` (`_signed`)."""
     text = signed().replace("status: approved", "status: approval_pending")
     ops = Ops([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], files={(TIP, NODE): text})
     items = run(ops).items
-    assert len(items) == 1 and "статус узла в базе не approved" in items[0]
+    assert len(items) == 1 and "node status in base not approved" in items[0]
 
 
 def test_node_covered_later_is_resolved() -> None:
@@ -17427,20 +17427,20 @@ def test_node_covered_later_is_resolved() -> None:
 
 
 def test_partial_finalize_leaves_candidate_live() -> None:
-    """B1-13: candidate отдал два узла; finalize подписал один — заявка не разобрана."""
+    """B1-13: candidate gave two nodes; finalize signed one — request not parsed."""
     ops = Ops([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")],
               pr_files={5: ((NODE, "MODIFIED"), (NODE2, "MODIFIED")),
                         6: ((NODE, "MODIFIED"),)},
               files={(HEAD, NODE2): PENDING, (TIP, NODE): signed()})
     got = run(ops)
-    assert got.items == (f"#5 candidate MERGED: {NODE2} — узла нет в базе "
+    assert got.items == (f"#5 candidate MERGED: {NODE2} — node not in base "
                          "— merged-but-unrecorded",)
 
 
 def test_empty_finalize_does_not_resolve() -> None:
-    """B1-13: состав берётся из candidate, а не из (пустого) finalize."""
+    """B1-13: composition taken from candidate, not from (empty) finalize."""
     ops = Ops([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], pr_files={6: ()})
-    assert run(ops).items == (f"#5 candidate MERGED: {NODE} — узла нет в базе "
+    assert run(ops).items == (f"#5 candidate MERGED: {NODE} — node not in base "
                               "— merged-but-unrecorded",)
 
 
@@ -17448,15 +17448,15 @@ def test_candidate_without_pending_nodes_is_live() -> None:
     ops = Ops([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")],
               files={(HEAD, NODE): signed()})
     got = run(ops)
-    assert len(got.items) == 1 and "узлов на одобрении не найдено" in got.items[0]
+    assert len(got.items) == 1 and "no nodes found for approval" in got.items[0]
 
 
 @pytest.mark.parametrize("finalize", [None, "OPEN", "CLOSED"], ids=["absent", "open", "closed"])
 def test_merged_candidate_without_finalize_is_live(finalize: str | None) -> None:
-    """B3-3: finalize нет / открыт / закрыт без мержа — заявка не разобрана."""
+    """B3-3: finalize absent / open / closed without merge — request not parsed."""
     prs = [pr(5, CAND, "MERGED")] + ([pr(6, FINAL, finalize)] if finalize else [])
     got = run(Ops(prs, files={(TIP, NODE): signed()}))
-    assert got.items[0] == ("#5 candidate MERGED без смёрженного finalize — "
+    assert got.items[0] == ("#5 candidate MERGED without merged finalize — "
                             "pending-finalize")
 
 
@@ -17466,20 +17466,20 @@ def test_human_migration_marker_resolves() -> None:
 
 
 @pytest.mark.parametrize("comment,reason", [
-    (PrComment("c1", "ai-prosto", MARK, "t", None), "маркер не от human_approvers"),
-    (PrComment("c1", "alice", MARK, "t", "2026-10-11"), "маркер правлен"),
+    (PrComment("c1", "ai-prosto", MARK, "t", None), "marker not from human_approvers"),
+    (PrComment("c1", "alice", MARK, "t", "2026-10-11"), "marker edited"),
     (PrComment("c1", "alice", "<!-- act-migrated: approve-2-1-1 -->", "t", None),
-     "маркер не этой заявки"),
+     "marker not of this request"),
     (PrComment("c1", "alice", RequestIdentity(P, "ws-8", "approve-2-1-1").migration_marker,
-               "t", None), "маркер не этой заявки"),
+               "t", None), "marker not of this request"),
     (PrComment("c1", "alice", RequestIdentity(P, "ws-7", "approve-9-9-9").migration_marker,
-               "t", None), "маркер не этой заявки"),
+               "t", None), "marker not of this request"),
     (PrComment("c1", "alice", RequestIdentity("owner/q", "ws-7", "approve-2-1-1")
-               .migration_marker, "t", None), "маркер не этой заявки"),
+               .migration_marker, "t", None), "marker not of this request"),
 ], ids=["author", "edited", "old_form", "ws_id", "request_id", "product"])
 def test_marker_must_be_human_unedited_and_this_request(comment: PrComment, reason: str) -> None:
-    """B1-14/b4: маркер агента, правленый, старой формы или с чужой идентичностью —
-    отвергнут с причиной своей проверки."""
+    """B1-14/b4: agent marker, edited, old form, or with wrong identity —
+    rejected with its own check reason."""
     got = run(Ops([pr(5, CAND, "OPEN")], comments={5: [comment]}))
     assert len(got.items) == 1 and got.items[0].endswith(reason)
 
@@ -17492,7 +17492,7 @@ def test_merged_brief_needs_human_confirmation() -> None:
 
 
 def _brief_runs(monkeypatch, tmp_path, runs: dict[str, tuple[dict, bool]]) -> None:
-    """Локальные прогоны: `interview.approval` и наличие штампа брифа."""
+    """Local runs: `interview.approval` and presence of brief stamp."""
     from types import SimpleNamespace
 
     states = {rid: SimpleNamespace(interview={"approval": approval}, repo_slug=P,
@@ -17508,14 +17508,14 @@ def _brief_runs(monkeypatch, tmp_path, runs: dict[str, tuple[dict, bool]]) -> No
 
 @pytest.mark.parametrize("approval,stamped,reason", [
     ({"repo": P, "pr": 7}, True, None),
-    ({"repo": "owner/q", "pr": 7}, True, "нет прогона с interview.approval этого PR"),
-    ({"repo": P, "pr": 8}, True, "нет прогона с interview.approval этого PR"),
-    ({"repo": P, "pr": 7}, False, "нет файла штампа брифа"),
+    ({"repo": "owner/q", "pr": 7}, True, "no run with interview.approval of this PR"),
+    ({"repo": P, "pr": 8}, True, "no run with interview.approval of this PR"),
+    ({"repo": P, "pr": 7}, False, "no brief stamp file"),
 ], ids=["match", "other_product", "other_pr", "no_stamp"])
 def test_local_brief_stamp_binds_product_pr_and_file(monkeypatch, tmp_path, approval,
                                                      stamped, reason) -> None:
-    """B3-2/B3-3: штамп брифа доказывает разбор только своего продукта, своего PR и при
-    наличии файла штампа (`_local_brief_stamp`); причина отказа — своя."""
+    """B3-2/B3-3: brief stamp proves parsing only of own product, own PR and with
+    presence of stamp file (`_local_brief_stamp`); refusal reason — its own."""
     _brief_runs(monkeypatch, tmp_path, {"r1": (approval, stamped)})
     got = run(Ops([pr(7, "brief/ws-7", "MERGED")]))
     if reason is None:
@@ -17525,8 +17525,8 @@ def test_local_brief_stamp_binds_product_pr_and_file(monkeypatch, tmp_path, appr
 
 
 def test_local_live_request_without_pr_is_item(monkeypatch) -> None:
-    """B3-2: живая заявка локального леджера без маркера, не дошедшая до PR — пункт
-    (`_local_items`); заявка другого продукта — нет."""
+    """B3-2: live request of local ledger without marker, not yet reached PR — item
+    (`_local_items`); request of another product — no."""
     from types import SimpleNamespace
 
     from governance import approval_ledger as al
@@ -17535,23 +17535,23 @@ def test_local_live_request_without_pr_is_item(monkeypatch) -> None:
     monkeypatch.setattr(rs, "load", lambda rid: states[rid])
     monkeypatch.setattr(al, "live_requests", lambda state: [((2, 1, 1), {})])
     got = run(Ops([]), runs=("r1", "r2"))
-    assert got.items == ("r1:approve-2-1-1 — заявка без маркера до PR",)
+    assert got.items == ("r1:approve-2-1-1 — request without marker before PR",)
 
 
 def test_unreadable_local_ledger_incomplete(monkeypatch) -> None:
-    """B3-2: нечитаемый леджер прогона — пробел полноты, а не «пусто» (`live_unmarked`)."""
+    """B3-2: unreadable run ledger — completeness gap, not «empty» (`live_unmarked`)."""
     def broken(run_id):
-        raise ValueError("битый run.json")
+        raise ValueError("corrupted run.json")
 
     monkeypatch.setattr(rs, "load", broken)
     got = run(Ops([]), runs=("r1",))
-    assert not got.complete and "леджер r1 не читается" in got.gaps[0]
+    assert not got.complete and "ledger r1 unreadable" in got.gaps[0]
 
 
 def test_broken_pagination_incomplete() -> None:
     got = run(Ops([], fail_list=True))
     assert not got.complete and got.items == ()
-    assert got.gaps == ("список PR owner/p неполон: graphql: pagination broken",)
+    assert got.gaps == ("PR list owner/p incomplete: graphql: pagination broken",)
 
 
 def test_invalidate_posts_marker_for_human_only() -> None:
@@ -17563,7 +17563,7 @@ def test_invalidate_posts_marker_for_human_only() -> None:
 
 
 def test_invalidate_touches_only_selected_workstream(monkeypatch) -> None:
-    """B1-14: тот же ключ approve-2-1-1 в двух воркстримах — инвалидируется один."""
+    """B1-14: same key approve-2-1-1 in two workstreams — one is invalidated."""
     from types import SimpleNamespace
 
     from governance import approval_ledger as al
@@ -17587,7 +17587,7 @@ def test_review_preview_unavailable_product_incomplete() -> None:
     bad = Ops([], fail_list=True)
     got = act_barrier.live_review_requests({"owner/p": good, "owner/b": bad})
     assert len(got.items) == 1 and not got.complete
-    assert got.gaps == ("owner/b: список PR неполон — graphql: pagination broken",)
+    assert got.gaps == ("owner/b: PR list incomplete — graphql: pagination broken",)
 ```
 
 Identity table meta-test (revisions b2–b4, R-17: exhaustive classification of Part B definitions
@@ -17595,38 +17595,38 @@ by the rule "check-refusal = judgment site", exact reason per row; the table in 
 is a human-readable copy) — `tests/test_act_identity_table.py`:
 
 ```python
-"""Таблица идентичности судимых объектов: исчерпывающая классификация определений
-части B (ревизии b2–b4, R-17; правило «класс, а не экземпляр»).
+"""Identity table of judged objects: exhaustive classification of part B definitions
+(revisions b2–b4, R-17; rule "class, not instance").
 
-Механизм (ревизия b4), каждое свойство — отдельный мета-тест:
+Mechanism (revision b4), each property — separate meta-test:
 
-1. Состав. Рекурсивный обход AST (вложенные функции и классы, `async def`,
-   определения под `if`/`try`) всех модулей части B и перечисленных дополнений
-   части B в существующие модули; каждое определение — ровно в одном реестре.
-2. Классификация по правилу, а не по имени. `NOT_JUDGMENT` допустим, только если в
-   собственном теле функции нет условного пути к отказу (`raise`, `return
+1. Composition. Recursive AST traversal (nested functions and classes, `async def`,
+   definitions under `if`/`try`) of all part B modules and listed additions
+   of part B to existing modules; each definition — in exactly one registry.
+2. Classification by rule, not by name. `NOT_JUDGMENT` allowed only if in
+   function's own body there is no conditional path to refusal (`raise`, `return
    Unavailable/Rejected/Violation/_Stop/LegacyHalt`, `cls(..., error=…)`,
-   `_unresolved`, `_invalidate`, ответ `unavailable:`/`not_approved:`, условный
-   `return False`, форма «отказ | None», отказ, присвоенный имени и возвращённый
-   позже); ложные срабатывания — `GUARD_EXEMPT` с причиной. Детектор — ПЕРЕКРЁСТНАЯ
-   проверка формы, а не доказательство полноты: отказ иной формы (доменный объект,
-   вызов помощника, вернувший отказ) он не видит. Реестр ведёт ревьюер задачи: каждое
-   новое определение части B и каждая новая проверка внутри изменённой существующей
-   функции (`MODIFIED_EXISTING`) вносятся руками при ревью, с двойником.
-3. Точная причина. Строка `JUDGMENT` = компонент × функция проверки × литерал
-   проверки (встречается в её исходнике ровно один раз — то есть принадлежит одной
-   проверке) × двойник × литерал утверждения: по AST литерал (или имя, связанное с
-   ним) входит в `assert` о результате либо в `pytest.raises(..., match=…)` —
-   утверждение только о типе или коде выхода не засчитывается; механизм проверяется
-   собственными отрицательными двойниками (`test_reason_link_mechanism`).
-4. Маркеры положительного суждения — перекрёстная проверка (`MARKERS`).
+   `_unresolved`, `_invalidate`, response `unavailable:`/`not_approved:`, conditional
+   `return False`, form «refusal | None», refusal assigned to name and returned
+   later); false positives — `GUARD_EXEMPT` with reason. Detector — CROSS-CHECK
+   of form, not proof of completeness: refusal of other form (domain object,
+   helper call returning refusal) it does not see. Registry maintained by task reviewer: each
+   new part B definition and each new check inside modified existing
+   function (`MODIFIED_EXISTING`) is entered manually at review, with twin.
+3. Exact reason. `JUDGMENT` row = component × check function × check literal
+   (appears in its source exactly once — i.e. belongs to one
+   check) × twin × assertion literal: by AST literal (or name bound to
+   it) enters `assert` about result or `pytest.raises(..., match=…)` —
+   assertion only about type or exit code not counted; mechanism verified
+   by own negative twins (`test_reason_link_mechanism`).
+4. Positive judgment markers — cross-check (`MARKERS`).
 
-Мутационная проверка строк (обойти проверку → двойник падает на утверждении, а не
-исключением) обязательна перед коммитом Task 16 по ВСЕМ строкам, включая стенд
+Mutation check of rows (bypassing check → twin fails on assertion, not
+exception) is mandatory before Task 16 commit for ALL rows, including stand
 `World` (`tests/act_mutation.py`, Task 16 Step 4a).
 """
 
-# ruff: noqa: E501 — таблица данных: строка = место × компонент × тест, перенос её не читается
+# ruff: noqa: E501 — data table: row = location × component × test, wrapping is not readable
 
 from __future__ import annotations
 
@@ -17639,8 +17639,8 @@ ROOT = Path(__file__).resolve().parent.parent
 MODULES = ("act_facts", "act_anon", "act_check", "act_trust", "act_journal", "act_context",
            "act_identity", "act_journal_wire", "act_status", "act_node", "act_premerge",
            "act_app_token", "act_barrier")
-#: Oпределения, которые часть B добавляет в существующие модули (полный перечень по
-#: листингам Tasks 11–16); изменённые существующие функции — в разделе ревизии плана.
+#: Definitions that part B adds to existing modules (full list by
+#: listings of Tasks 11–16); modified existing functions — in plan revision section.
 EXISTING_ADDITIONS = {
     "ops": ("_gate_check_exe", "_act_args", "Ops.gate_snapshot_digest",
             "RealOps.gate_snapshot_digest", "Ops.first_parent_changes",
@@ -17659,9 +17659,9 @@ EXISTING_ADDITIONS = {
     "act_settings": ("config_home",),
     "approve_node": ("_legacy_outcome", "_review_debt"),
 }
-#: Изменённые частью B СУЩЕСТВУЮЩИЕ функции (не дополнения): новая проверка — кортеж имён,
-#: каждое — ключ `JUDGMENT` `<функция>#<имя>`; новой проверки нет — причина строкой. Список
-#: ведёт ревьюер задачи (детектор формы его не доказывает); сверено с листингами Tasks 11–16.
+#: EXISTING functions modified by part B (not additions): new check — tuple of names,
+#: each — `JUDGMENT` key `<function>#<name>`; no new check — reason as string. List
+#: maintained by task reviewer (form detector does not prove it); verified against listings Tasks 11–16.
 MODIFIED_EXISTING = {
     "approve_node._propose": ("act_incompatible", "other_pin", "status_unavailable",
                               "successor_joins_live", "mode_unavailable",
@@ -17674,23 +17674,23 @@ MODIFIED_EXISTING = {
     "runner._step_s8": ("act_mode_unset", "completed_admission", "run_status"),
     "runner._next_wave": ("admission",),
     "act_envelope.envelope_refusal": ("bytes", "pins"),
-    "approve_node._advance": "маршрутизация в `act_node.route` до выбора шага; своей проверки нет",
-    "approve_node._reconcile_candidate": "проверки вынесены в `_legacy_outcome` (Task 14 Step 3a), новых нет",
-    "approve_node.propose_from_source": "делегирует `act_node.creation` (место суждения); своей проверки нет",
-    "approve_node._sync_branch_to_snapshot": "пишет манифест из `act_node.manifest_file`; проверок нет",
-    "approve_node.approve_node": "пробрасывает `predecessor` в `_propose`; проверок нет",
-    "approval_ledger.start_request": "пишет поле `predecessor`; проверок нет",
-    "task_bridge._canonical_dag_hash": "хеш (В-1), не суждение",
-    "task_bridge._content_anchor": "пробрасывает `ws_id`; не суждение",
+    "approve_node._advance": "routing in `act_node.route` before step selection; no own check",
+    "approve_node._reconcile_candidate": "checks extracted to `_legacy_outcome` (Task 14 Step 3a), no new",
+    "approve_node.propose_from_source": "delegates to `act_node.creation` (judgment point); no own check",
+    "approve_node._sync_branch_to_snapshot": "writes manifest from `act_node.manifest_file`; no checks",
+    "approve_node.approve_node": "passes `predecessor` to `_propose`; no checks",
+    "approval_ledger.start_request": "writes `predecessor` field; no checks",
+    "task_bridge._canonical_dag_hash": "hash (B-1), not judgment",
+    "task_bridge._content_anchor": "passes `ws_id`; not judgment",
     "task_bridge.deliver_superseded": ("review_noop", "replacement_repeat", "returned_pr",
                                        "returned_merged", "returned_open", "redo_intent",
                                        "returned_v1"),
     "task_bridge.deliver_for_run": ("completed", "adopted"),
-    "act_envelope.current_event": "выводится из `node_history` (п. 9 (Б), 01.11); своей проверки нет",
-    "act_envelope.next_generation": "выводится из `node_history` (п. 9 (Б), 01.11); своей проверки нет",
-    "ops.RealOps.gate_check_s8": "аргументы `--act-mode`/`--node-status`; не суждение",
-    "ops.RealOps.gate_check_candidate": "аргументы `--act-mode`/`--node-status`; не суждение",
-    "bundle_state.candidate_state": "`act_mode=\"legacy\"` в `collect_bundle`; не суждение",
+    "act_envelope.current_event": "derived from `node_history` (§9 (B), 01.11); no own check",
+    "act_envelope.next_generation": "derived from `node_history` (§9 (B), 01.11); no own check",
+    "ops.RealOps.gate_check_s8": "arguments `--act-mode`/`--node-status`; not judgment",
+    "ops.RealOps.gate_check_candidate": "arguments `--act-mode`/`--node-status`; not judgment",
+    "bundle_state.candidate_state": "`act_mode=\"legacy\"` in `collect_bundle`; not judgment",
 }
 
 S, N, L = "tests/test_act_status.py", "tests/test_act_node.py", "tests/test_act_legacy.py"
@@ -17703,17 +17703,17 @@ X, K, F = "tests/test_act_context.py", "tests/test_act_app_token.py", "tests/tes
 RP, OB = "tests/test_act_repropose.py", "tests/test_act_ops_body.py"
 ENVELOPE_FIELDS = ("node", "request_id", "generation", "manifest_path", "head_sha",
                    "self_hash", "upstream_pins", "merge_commit", "review_id", "policy")
-ENV_CHECK = {"node": "подставлен для", "request_id": "конверт другого поколения",
-             "generation": "конверт другого поколения"}
+ENV_CHECK = {"node": "substituted for", "request_id": "envelope of another generation",
+             "generation": "envelope of another generation"}
 
 
 def r(component, check, lit, twin, tlit=None):
-    """Строка: компонент, функция проверки, литерал проверки, двойник, литерал assert."""
+    """Row: component, check function, check literal, twin, assert literal."""
     return (component, check, lit, twin, lit if tlit is None else tlit)
 
 
 JUDGMENT = {
-    # --- act_facts: граница библиотеки steward
+    # --- act_facts: steward library boundary
     "act_facts._call": (r("library_exception", "act_facts._call", "except Exception",
                           f"{F}::test_call_turns_exception_into_unavailable",
                           '"steward read_act_facts: OSError: socket"'),),
@@ -17724,15 +17724,15 @@ JUDGMENT = {
         r("memo_only_sha", "act_anon.AnonTransport.send", "_IMMUTABLE.match(path)",
           f"{A}::test_memo_only_for_sha_addressed_paths", "t.sent == [commit, pulls, pulls]"),
         r("relative_get", "act_anon.AnonTransport.send", "_UNSAFE_PATH.search(path)",
-          f"{A}::test_only_relative_get", '"только GET относительного пути"'),
+          f"{A}::test_only_relative_get", '"only GET of relative path"'),
     ),
     "act_anon._response": (r("size_limit", "act_anon._response", "len(raw) > MAX_BODY",
-                             f"{A}::test_oversized_response_refused", '"anon: ответ больше 8 байт"'),),
+                             f"{A}::test_oversized_response_refused", '"anon: response larger than 8 bytes"'),),
     "act_anon.AnonTransport._fetch": (r("transport_failure", "act_anon.AnonTransport._fetch",
                                         "except Exception as exc",
                                         f"{A}::test_transport_failure_is_status_none", '"TimeoutError"'),),
     "act_anon.contents_bytes": (
-        r("blob_oid", "act_anon.contents_bytes", "содержимое не равно blob",
+        r("blob_oid", "act_anon.contents_bytes", "content not equal to blob",
           f"{A}::test_contents_bytes_checked_against_blob_oid"),
         r("absent", "act_anon.contents_bytes", "resp.status == 404",
           f"{A}::test_contents_absent_vs_unreadable", "is None"),
@@ -17762,7 +17762,7 @@ JUDGMENT = {
                               f"{C}::test_interepoch_gap_refused_for_review", "EPOCH_GAP"),),
     "act_check._span": (r("activation_order", "act_check._span", "later.at < earlier.at",
                           f"{C}::test_activations_out_of_order_unavailable",
-                          "merged_at активаций противоречит first-parent"),),
+                          "merged_at of activations contradicts first-parent"),),
     "act_check._pinned_policy": (
         r("activation_pin", "act_check._pinned_policy",
           "pin.activation_commit != seen[-1].merge_commit",
@@ -17785,19 +17785,19 @@ JUDGMENT = {
     ),
     "act_check._legacy_verdict": (r("legacy_missing", "act_check._legacy_verdict", "ctx.legacy is None",
                                     f"{C}::test_old_reader_without_legacy_verdict_unavailable",
-                                    "вердикт старой проверки не вычислен"),),
+                                    "old check verdict not computed"),),
     # --- act_trust (Task 12a)
     "act_trust.parse_binding": (
         r("transport", "act_trust.parse_binding", 'data["transport"] != "public"',
-          f"{T}::test_binding_rejects_bad_text[transport]", '"только transport"'),
+          f"{T}::test_binding_rejects_bad_text[transport]", '"only transport"'),
         r("keys", "act_trust.parse_binding", 'set(data) - {"schema"} != set(_BINDING_KEYS)',
-          f"{T}::test_binding_rejects_bad_text[keys]", '"ключи"'),
+          f"{T}::test_binding_rejects_bad_text[keys]", '"keys"'),
         r("ids", "act_trust.parse_binding", "data[k] <= 0",
-          f"{T}::test_binding_rejects_bad_text[ids]", '"положительные целые"'),
+          f"{T}::test_binding_rejects_bad_text[ids]", '"positive integers"'),
     ),
     "act_trust.load_binding": (
         r("owner", "act_trust.load_binding", "st.st_uid != owner_uid",
-          f"{T}::test_binding_symlink_or_foreign_owner_refused", "не файл root"),
+          f"{T}::test_binding_symlink_or_foreign_owner_refused", "not root file"),
         r("absent", "act_trust.load_binding", "except FileNotFoundError",
           f"{T}::test_binding_absent_is_none", "is None"),
     ),
@@ -17805,56 +17805,56 @@ JUDGMENT = {
                          f"{T}::test_branch_head_unreadable_is_unavailable", "branches/main: HTTP 500"),),
     "act_trust._named": (
         r("full_name", "act_trust._named", 'body.get("full_name") != expected',
-          f"{T}::test_root_substitution_refused[df_trust_name]", '"привязка —"'),
+          f"{T}::test_root_substitution_refused[df_trust_name]", '"binding —"'),
         r("public", "act_trust._named", 'body.get("private") is not False',
-          f"{T}::test_root_substitution_refused[private_root]", '"только публичные"'),
+          f"{T}::test_root_substitution_refused[private_root]", '"only public"'),
     ),
     "act_trust._chain": (r("commit_identity", "act_trust._chain", 'body.get("sha") != sha',
-                           f"{T}::test_commit_answer_for_other_sha_unavailable", "ответ не о том коммите"),),
+                           f"{T}::test_commit_answer_for_other_sha_unavailable", "response not about that commit"),),
     "act_trust._journal_versions": (r("journal_deleted", "act_trust._journal_versions", "if versions:",
                                       f"{T}::test_journal_deleted_after_appearing_unavailable",
-                                      "epochs.yaml удалён"),),
+                                      "epochs.yaml deleted"),),
     "act_trust._checked_epochs": (
         r("bootstrap_first", "act_trust._checked_epochs",
           "first[0].anchor != source.bootstrap_activation",
-          f"{T}::test_first_version_must_be_bootstrap", "не bootstrap"),
+          f"{T}::test_first_version_must_be_bootstrap", "not bootstrap"),
         r("transition", "act_trust._checked_epochs", "except JournalError",
-          f"{T}::test_rewritten_closed_epoch_in_history_unavailable", "недопустимый переход журнала"),
+          f"{T}::test_rewritten_closed_epoch_in_history_unavailable", "impermissible journal transition"),
     ),
     "act_trust.read_trust_snapshot": (r("head_named", "act_trust.read_trust_snapshot",
                                         "len(head) != 40",
                                         f"{T}::test_branch_head_not_named_is_unavailable",
-                                        '"голова main не прочитана"'),),
+                                        '"main head not read"'),),
     "act_trust.gh_get": (
         r("gh_failed", "act_trust.gh_get", "done.returncode != 0",
           f"{T}::test_gh_get_failures_are_unavailable", "(profile:agent): boom"),
         r("not_json", "act_trust.gh_get", "except ValueError",
-          f"{T}::test_gh_get_failures_are_unavailable", "ответ не JSON"),
+          f"{T}::test_gh_get_failures_are_unavailable", "response not JSON"),
     ),
     "act_trust._self_report": (
         r("push_on_policy", "act_trust._self_report", "isinstance(verdict, Violation)",
-          f"{T}::test_token_with_push_records_and_blocks", 'startswith("env:GH_TOKEN на ")'),
+          f"{T}::test_token_with_push_records_and_blocks", 'startswith("env:GH_TOKEN on ")'),
         r("push_on_df_trust", "act_trust._self_report", "isinstance(verdict, Violation)",
-          f"{T}::test_merge_profile_with_push_on_df_trust", 'startswith("profile:merge на ")'),
+          f"{T}::test_merge_profile_with_push_on_df_trust", 'startswith("profile:merge on ")'),
         r("unreadable", "act_trust._self_report", "isinstance(verdict, Unavailable) and gap is None",
           f"{T}::test_self_report_404_is_unavailable_without_record",
-          'startswith("самоотчёт profile:agent")'),
+          'startswith("self-report profile:agent")'),
     ),
     "act_trust._rulesets": (r("pull_request_rule", "act_trust._rulesets",
                               "missing := sorted(REQUIRED_RULES - kinds)",
-                              f"{T}::test_ruleset_without_pull_request_is_violation", '"нет правил"'),),
+                              f"{T}::test_ruleset_without_pull_request_is_violation", '"no rules"'),),
     "act_trust._rebase": (
         r("rebase_true", "act_trust._rebase", "if value is True",
           f"{T}::test_rebase_true_is_violation", '"allow_rebase_merge = true"'),
         r("rebase_hidden", "act_trust._rebase", "if value is None",
           f"{T}::test_rebase_hidden_is_unverified_premise", '("allow_rebase_merge",)'),
     ),
-    "act_trust._register": (r("violation_event", "act_trust._register", "нарушение периметра: {detail}",
+    "act_trust._register": (r("violation_event", "act_trust._register", "perimeter violation: {detail}",
                               f"{T}::test_token_with_push_records_and_blocks",
-                              'startswith("нарушение периметра: ")'),),
+                              'startswith("perimeter violation: ")'),),
     "act_trust._snapshot_for_decision": (
         r("blocked", "act_trust._snapshot_for_decision", 'state != "clear"',
-          f"{T}::test_blocked_journal_blocks", '"периметр заблокирован"'),
+          f"{T}::test_blocked_journal_blocks", '"perimeter blocked"'),
         r("stale", "act_trust._snapshot_for_decision", "state == STALE",
           f"{T}::test_stale_snapshot_reloads", '["clear"]'),
     ),
@@ -17863,40 +17863,40 @@ JUDGMENT = {
     "act_trust.policy_set": (
         r("bytes_vs_activation", "act_trust.policy_set",
           "hashlib.sha256(raw).hexdigest() != digest",
-          f"{T}::test_policy_bytes_not_matching_activation_is_mixing", '"смешение версий"'),
+          f"{T}::test_policy_bytes_not_matching_activation_is_mixing", '"version mixing"'),
         r("actors_file", "act_trust.policy_set", "if digest is None",
-          f"{T}::test_activation_without_actors_file_unavailable", '": нет policy/actors.yaml"'),
+          f"{T}::test_activation_without_actors_file_unavailable", '": no policy/actors.yaml"'),
     ),
     "act_trust.load_ranges": (
         r("history_violation", "act_trust.load_ranges", "isinstance(got, act_facts.HistoryBreak)",
-          f"{T}::test_history_violation_records_event", '"нарушение периметра"'),
-        r("unknown_anchor", "act_trust.load_ranges", "якорь эпохи {epoch.epoch}",
-          f"{T}::test_unknown_anchor_time_makes_range_unavailable", '"якорь эпохи 1: object_missing"'),
+          f"{T}::test_history_violation_records_event", '"perimeter violation"'),
+        r("unknown_anchor", "act_trust.load_ranges", "epoch anchor {epoch.epoch}",
+          f"{T}::test_unknown_anchor_time_makes_range_unavailable", '"epoch anchor 1: object_missing"'),
     ),
-    "act_trust._modes": (r("unread_set", "act_trust._modes", "набор {a.merge_commit[:12]}",
+    "act_trust._modes": (r("unread_set", "act_trust._modes", "set {a.merge_commit[:12]}",
                            f"{T}::test_mode_history_with_unread_set_is_unavailable",
-                           'startswith(f"набор {views[1].merge_commit[:12]}")'),),
+                           'startswith(f"set {views[1].merge_commit[:12]}")'),),
     "act_trust.product_mode": (
         r("never_entered", "act_trust.product_mode", "if not entered",
           f"{T}::test_mode_never_entered_is_pre_migration", "PRE_MIGRATION"),
         r("removed", "act_trust.product_mode", 'tail[-1] == ""',
           f"{T}::test_mode_removed_or_rolled_back_is_unavailable[merge_removed]",
-          '"удалён после первой записи"'),
+          '"deleted after first record"'),
         r("rolled_back", "act_trust.product_mode", '"review" in tail',
           f"{T}::test_mode_removed_or_rolled_back_is_unavailable[rolled_back]",
-          '"обратное переключение review → merge"'),
-        r("prior_epoch", "act_trust.product_mode", "история режима, эпоха",
-          f"{T}::test_mode_needs_prior_epoch_unless_review", '"история режима, эпоха 1"'),
+          '"reverse switch review → merge"'),
+        r("prior_epoch", "act_trust.product_mode", "mode history, epoch",
+          f"{T}::test_mode_needs_prior_epoch_unless_review", '"mode history, epoch 1"'),
     ),
     "act_trust.current_activation": (r("open_epoch", "act_trust.current_activation", "if not span",
                                        f"{T}::test_current_activation_is_last_of_open_epoch_or_unavailable",
-                                       '"в открытой эпохе нет активаций"'),),
-    # --- журналы периметра
+                                       '"no activations in open epoch"'),),
+    # --- perimeter journals
     "act_journal.ForgeEpochs.head": (r("root", "act_journal.ForgeEpochs.head",
                                        "snap.root.id_tuple != tuple(root)",
                                        f"{J}::test_forge_epochs_refuse_other_root", '"root_mismatch"'),),
     "act_journal._status_of": (
-        r("snapshot_identity", "act_journal._status_of", "ответ не о снимке решения",
+        r("snapshot_identity", "act_journal._status_of", "response not about decision snapshot",
           f"{J}::test_status_answer_about_other_snapshot_unavailable"),
         r("state", "act_journal._status_of", 'state not in ("blocked", "clear")',
           f"{J}::test_status_answer_about_other_snapshot_unavailable", '"периметр: x"'),
@@ -18184,7 +18184,7 @@ JUDGMENT = {
     "task_bridge._require_admission": (r("refused", "task_bridge._require_admission",
                                          "if refusal is not None",
                                          f"{TB}::test_stored_success_requires_admission[returned_pr]",
-                                         '"допуск review/v1 не подтверждён — узел requirements"'),),
+                                         '"review/v1 admission not confirmed — node requirements"'),),
     "act_status.Statuses._compute": (
         r("stop", "act_status.Statuses._compute", "isinstance(current, DeliveredStop)",
           f"{S}::test_stop_makes_node_not_approved", '"not_approved:stopped:g1"'),
@@ -18201,9 +18201,9 @@ JUDGMENT = {
           for f in ENVELOPE_FIELDS),
         r("ws_id", "act_envelope.envelope_refusal", "нет конверта — не одобрен",
           f"{S}::test_envelope_of_other_workstream_not_used", '"нет конверта"'),
-        r("node_bytes", "act_envelope.envelope_refusal", "байты узла изменились после одобрения",
+        r("node_bytes", "act_envelope.envelope_refusal", "node bytes changed after approval",
           f"{S}::test_provider_twin_changed_candidate_bytes_not_approved"),
-        r("current_pins", "act_envelope.envelope_refusal", "upstream-пины изменились после одобрения",
+        r("current_pins", "act_envelope.envelope_refusal", "upstream pins changed after approval",
           f"{S}::test_cascade_by_pins_without_a_history_record"),
         r("generation", "act_envelope.envelope_refusal", "конверт другого поколения",
           f"{S}::test_previous_generation_envelope_with_same_bytes_refused"),
@@ -18490,52 +18490,52 @@ JUDGMENT = {
                                                   f"{N}::test_read_dag_state_review_debt",
                                                   '"act:d1_no_act"'),),
     "approve_node._require_upstream_ready#mode_unset": (r("mode", "approve_node._require_upstream_ready",
-                                                          "режим акта продукта (upstream {node_id})",
+                                                          "product act mode (upstream {node_id})",
                                                           f"{N}::test_upstream_readiness_in_review[mode_unset]",
-                                                          "режим акта продукта"),),
+                                                          "product act mode"),),
     "approve_node._require_upstream_ready#upstream_unavailable": (r("status", "approve_node._require_upstream_ready",
-                                                                    "upstream {up} узла {node_id}: {verdict}",
+                                                                    "upstream {up} of node {node_id}: {verdict}",
                                                                     f"{N}::test_upstream_readiness_in_review[upstream_unavailable]",
-                                                                    "upstream charter узла"),),
+                                                                    "upstream charter of node"),),
     "approve_node._require_upstream_ready#upstream_not_approved": (r("debt", "approve_node._require_upstream_ready",
-                                                                     "не одобрен (review/v1)",
+                                                                     "not approved (review/v1)",
                                                                      f"{N}::test_upstream_readiness_in_review[upstream_not_approved]",
-                                                                     "не одобрен"),),
+                                                                     "not approved"),),
     "approve_node._try_agent_merge#form": (r("form", "approve_node._try_agent_merge",
                                              "form() if form is not None",
                                              f"{N}::test_finalize_form_defect_blocks_agent_merge",
-                                             '"коммит конверта трогает лишний путь"'),),
+                                             '"envelope commit touches extra path"'),),
     "runner._step_gate#act_mode_unset": (r("mode", "runner._step_gate", "GC-ACT-UNAVAILABLE(devtools)",
                                            "tests/test_governance_runner.py::test_s4_stops_when_act_mode_unset"),),
-    "runner._step_s8#act_mode_unset": (r("mode", "runner._step_s8", "S8: режим акта не установлен",
+    "runner._step_s8#act_mode_unset": (r("mode", "runner._step_s8", "S8: act mode not set",
                                          "tests/test_governance_runner.py::test_s8_stops_when_act_mode_unset"),),
-    'task_bridge.deliver_superseded#replacement_repeat': (r("admission", 'task_bridge.deliver_superseded', 'f"возврат PR #{repeated.pr} замены первой доставки"',
+    'task_bridge.deliver_superseded#replacement_repeat': (r("admission", 'task_bridge.deliver_superseded', 'f"returning PR #{repeated.pr} of first delivery replacement"',
         f"{TB}::test_stored_success_requires_admission[v1_replacement]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
-    'task_bridge.deliver_superseded#returned_pr': (r("admission", 'task_bridge.deliver_superseded', 'f"возврат PR #{pr} ревизии {n}"',
+        '"review/v1 admission not confirmed — node requirements"'),),
+    'task_bridge.deliver_superseded#returned_pr': (r("admission", 'task_bridge.deliver_superseded', 'f"returning PR #{pr} of revision {n}"',
         f"{TB}::test_stored_success_requires_admission[returned_pr]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
-    'task_bridge.deliver_superseded#returned_merged': (r("admission", 'task_bridge.deliver_superseded', 'f"возврат вмерженного PR #{pr} ревизии {n}"',
+        '"review/v1 admission not confirmed — node requirements"'),),
+    'task_bridge.deliver_superseded#returned_merged': (r("admission", 'task_bridge.deliver_superseded', 'f"returning merged PR #{pr} of revision {n}"',
         f"{TB}::test_stored_success_requires_admission[returned_merged]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
-    'task_bridge.deliver_superseded#returned_open': (r("admission", 'task_bridge.deliver_superseded', 'f"возврат открытого PR #{pr} ревизии {n}"',
+        '"review/v1 admission not confirmed — node requirements"'),),
+    'task_bridge.deliver_superseded#returned_open': (r("admission", 'task_bridge.deliver_superseded', 'f"returning open PR #{pr} of revision {n}"',
         f"{TB}::test_stored_success_requires_admission[returned_open]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
-    'task_bridge.deliver_superseded#redo_intent': (r("admission", 'task_bridge.deliver_superseded', 'f"повтор доставки ревизии {n} из намерения"',
+        '"review/v1 admission not confirmed — node requirements"'),),
+    'task_bridge.deliver_superseded#redo_intent': (r("admission", 'task_bridge.deliver_superseded', 'f"re-delivery of revision {n} from intent"',
         f"{TB}::test_stored_success_requires_admission[redo_intent]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
-    'task_bridge.deliver_superseded#returned_v1': (r("admission", 'task_bridge.deliver_superseded', 'f"возврат PR #{v1_pr} первой доставки"',
+        '"review/v1 admission not confirmed — node requirements"'),),
+    'task_bridge.deliver_superseded#returned_v1': (r("admission", 'task_bridge.deliver_superseded', 'f"returning PR #{v1_pr} of first delivery"',
         f"{TB}::test_stored_success_requires_admission[returned_v1]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
-    'task_bridge.deliver_for_run#completed': (r("admission", 'task_bridge.deliver_for_run', 'f"tasks-спека уже доставлена (PR #{pr_done})"',
+        '"review/v1 admission not confirmed — node requirements"'),),
+    'task_bridge.deliver_for_run#completed': (r("admission", 'task_bridge.deliver_for_run', 'f"tasks-spec already delivered (PR #{pr_done})"',
         f"{TB}::test_stored_success_requires_admission[for_run_completed]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
-    'task_bridge.deliver_for_run#adopted': (r("admission", 'task_bridge.deliver_for_run', 'f"принят существующий PR #{existing}"',
+        '"review/v1 admission not confirmed — node requirements"'),),
+    'task_bridge.deliver_for_run#adopted': (r("admission", 'task_bridge.deliver_for_run', 'f"adopted existing PR #{existing}"',
         f"{TB}::test_stored_success_requires_admission[for_run_adopted]",
-        '"допуск review/v1 не подтверждён — узел requirements"'),),
+        '"review/v1 admission not confirmed — node requirements"'),),
     "runner._step_gate#completed_admission": (r("admission", "runner._step_gate", "refusal is None",
         "tests/test_governance_runner.py::test_s4_completed_gate_rerun_without_admission[stop_delivered]",
-        '"гейт S4 заново"'),),
+        '"S4 gate re-run"'),),
     "runner._step_s8#completed_admission": (r("admission", "runner._step_s8", "refusal is not None",
         "tests/test_governance_runner.py::test_s8_completed_gate_rerun_without_admission[stop_delivered]",
         '"started"'),),
@@ -18545,9 +18545,9 @@ JUDGMENT = {
         "tests/test_governance_runner.py::test_next_wave_needs_admission[stop_delivered]",
         '"stopped_review"'),),
     "approve_node._propose#mode_unavailable": (r("mode", "approve_node._propose",
-        "режим акта продукта (узел {node_id})",
+        "product act mode (node {node_id})",
         f"{N}::test_frontmatter_noop_refused_when_mode_unavailable",
-        '"режим акта продукта .узел charter.: нет привязки"'),),
+        '"product act mode .node charter.: no binding"'),),
     "approve_node._propose#legacy_noop_review": (r("status", "approve_node._propose",
         "debt is None and statuses is not None",
         f"{N}::test_frontmatter_noop_in_review_needs_status",
@@ -18555,28 +18555,28 @@ JUDGMENT = {
     "task_bridge.deliver_superseded#review_noop": (r("noop", "task_bridge.deliver_superseded",
                                                      "traceless and unconfirmed is None",
                                                      f"{TB}::test_review_noop_refused_without_fresh_approval[stop_delivered]",
-                                                     '"гейт §I12 вызван"'),),
+                                                     '"§I12 gate triggered"'),),
     "act_envelope.envelope_refusal#bytes": (r("bytes", "act_envelope.envelope_refusal",
-                                              "байты узла изменились после одобрения",
+                                              "node bytes changed after approval",
                                               f"{S}::test_provider_twin_changed_candidate_bytes_not_approved"),),
     "act_envelope.envelope_refusal#pins": (r("pins", "act_envelope.envelope_refusal",
-                                             "upstream-пины изменились после одобрения",
+                                             "upstream pins changed after approval",
                                              f"{S}::test_cascade_by_pins_without_a_history_record"),),
     "ops.RealOps.pr_body_fact": (r("gh_failed", "ops.RealOps.pr_body_fact", "done.returncode != 0",
-                                   f"{OB}::test_pr_body_unreadable_is_unavailable", '"тело PR #7: no network"'),),
+                                   f"{OB}::test_pr_body_unreadable_is_unavailable", '"PR #7 body: no network"'),),
 }
 
 
-_ADAPTER = "адаптер чтения steward: перевод исхода библиотеки; отказ не порождает (его порождает `_call`/`_own`)"
-_HELPER = "вычисляет вход суждения без собственной проверки-отказа; судит вызывающий вход"
-_BUILD = "строит значение/запрос; проверок-отказов нет"
-_IO = "транспорт/ввод-вывод без проверки-отказа"
+_ADAPTER = "steward read adapter: translates library outcome; does not produce a refusal (produced by `_call`/`_own`)"
+_HELPER = "computes judgment input without its own refusal check; calling context judges the input"
+_BUILD = "builds a value/request; no refusal checks"
+_IO = "transport/I-O without refusal check"
 NOT_JUDGMENT = {
-    "task_bridge._admission_refusal": "делегирует `act_status.noop_refusal` (место суждения)",
+    "task_bridge._admission_refusal": "delegates to `act_status.noop_refusal` (judgment site)",
     **{f"act_facts.{n}": _ADAPTER for n in (
         "_v3", "gh_transport", "_delivery", "read", "open_review", "effective", "event_stamps",
         "review_requires", "_activation", "history", "activation")},
-    "act_anon._NoRedirect.redirect_request": "транспортная политика (3xx не исполняется); отказа об объекте нет",
+    "act_anon._NoRedirect.redirect_request": "transport policy (3xx not followed); no object refusal",
     "act_anon._default_open": _IO,
     "act_anon.AnonTransport.__init__": _BUILD,
     **{f"act_check.{n}": _HELPER for n in (
@@ -18584,101 +18584,101 @@ NOT_JUDGMENT = {
         "_mode_history")},
     "act_trust.TrustRoot.id_tuple": _BUILD, "act_trust.Trust.source": _BUILD,
     "act_trust.Trust.epochs": _BUILD, "act_trust.Trust.root": _BUILD,
-    "act_trust.Journal.status": "протокол (Protocol); суждение — у реализаций",
-    "act_trust.Journal.record": "протокол (Protocol); запись, не суждение",
-    # С-1: `act_trust.default_readers` остаётся `_BUILD` и после Task 11c (`Readers(gh_get)`);
-    # места суждения Task 11c — в её Step 7
+    "act_trust.Journal.status": "protocol (Protocol); judgment — in implementations",
+    "act_trust.Journal.record": "protocol (Protocol); record, not judgment",
+    # C-1: `act_trust.default_readers` stays `_BUILD` even after Task 11c (`Readers(gh_get)`);
+    # judgment sites of Task 11c — in its Step 7
     "act_trust.default_readers": _BUILD, "act_trust._repo_path": _BUILD,
-    "act_trust.credentials": "перечень того, что процесс держит; судит `_self_report`",
+    "act_trust.credentials": "list of what the process holds; `_self_report` judges",
     "act_trust._roles": _BUILD,
-    "act_trust.load_anchor_times": "собирает времена якорей; недоступность — значение, судит `_epoch_at`",
+    "act_trust.load_anchor_times": "collects anchor times; unavailability is a value, `_epoch_at` judges",
     "act_journal._now": _BUILD,
-    "act_journal._publisher_present": "наличие файла издателя; выбор — `journal_for`",
+    "act_journal._publisher_present": "publisher file presence; selection — `journal_for`",
     "act_journal.ForgeEpochs.__init__": _BUILD, "act_journal._root_id": _BUILD,
     "act_journal.DevJournal.__init__": _BUILD, "act_journal.DevJournal._request": _BUILD,
     "act_journal.InstalledJournal.__init__": _BUILD,
-    "act_journal.InstalledJournal.status.reload": "обратный вызов клиента издателя: отмечает сдвиг снимка (STALE решает `status`)",
+    "act_journal.InstalledJournal.status.reload": "publisher client callback: marks snapshot shift (STALE resolves `status`)",
     "act_identity.RequestIdentity.manifest_path": _BUILD,
     "act_identity.RequestIdentity.migration_marker": _BUILD,
     "act_identity.RequestIdentity.memo_key": _BUILD,
     "act_journal_wire._now": _BUILD, "act_journal_wire._root_id": _BUILD,
     "act_journal_wire.WireJournal.__init__": _BUILD, "act_journal_wire.DevStoreJournal.__init__": _BUILD,
     "act_status._rel": _BUILD, "act_status._node_paths": _BUILD,
-    "act_status._no": "форматирует ответ провайдера `not_approved:<код>:<деталь>`; проверок нет",
+    "act_status._no": "formats provider response `not_approved:<code>:<detail>`; no checks",
     "act_status.real_deps": _BUILD, "act_status.real_deps.journal": _BUILD,
     "act_status.Decider.__init__": _BUILD, "act_status.Decider.journal": _BUILD,
     "act_status.LegacyProbe.__init__": _BUILD, "act_status.LegacyProbe._changes": _IO,
     "act_status.Statuses.__init__": _BUILD, "act_status.Statuses._upstreams": _BUILD,
-    "act_status.Statuses._stopped": "выбирает текст причины для уже решённого отказа (`_compute`)",
-    "act_status._blobs": "фабрика читателя (`_blobs.read` — место суждения)",
+    "act_status.Statuses._stopped": "selects reason text for already-resolved refusal (`_compute`)",
+    "act_status._blobs": "reader factory (`_blobs.read` — judgment site)",
     "act_status._statuses": _BUILD, "act_status.statuses_at_base": _BUILD,
-    "act_status.mode_probe": "точка подмены для тестов вне act_*; суждение — `live_policy`",
-    "act_status._gate_statuses": "собирает статусы для провайдера; суждения — `Statuses`",
+    "act_status.mode_probe": "substitution point for tests outside act_*; judgment — `live_policy`",
+    "act_status._gate_statuses": "collects statuses for provider; judgments — `Statuses`",
     "act_status._gate_statuses.text_of": _IO,
     "act_node.generation_of": _BUILD, "act_node.request_of": _BUILD,
     "act_node.manifest_file": _BUILD, "act_node.label_for": _BUILD,
-    "act_node._invalidate": "терминальная запись без условия; причина — у вызывающего",
-    "act_node._legacy": "фабрика вердикта старого кода (`_legacy.verdict` — место суждения)",
-    "act_node._agent_merge": "оркестровка агентского мержа; форма — `envelope_commit_defect`",
-    "act_node._in_base": "отвечает фактом достижимости (`bool | None`); отказ — `_require_in_base`/`reopen`",
-    "act_node.audit_late_dismissals": "аудит; решения не меняет (приёмка №10)",
-    "act_node._create_successor": "оркестровка: создаёт преемника через `approve_node`; проверок нет",
+    "act_node._invalidate": "terminal write without condition; reason — at caller",
+    "act_node._legacy": "legacy code verdict factory (`_legacy.verdict` — judgment site)",
+    "act_node._agent_merge": "agent merge orchestration; form — `envelope_commit_defect`",
+    "act_node._in_base": "answers with reachability fact (`bool | None`); refusal — `_require_in_base`/`reopen`",
+    "act_node.audit_late_dismissals": "audit; does not change decisions (acceptance #10)",
+    "act_node._create_successor": "orchestration: creates successor via `approve_node`; no checks",
     "act_premerge._Stop.__init__": _BUILD,
-    "act_premerge._boundary": "вычисляет момент границы; расхождение часов судит `_check`",
+    "act_premerge._boundary": "computes boundary moment; clock skew judged by `_check`",
     "act_premerge._manifest_text": _IO,
-    "act_premerge.app_installations": "фабрика проверки; суждение — `installations_refusal`",
-    "act_premerge.app_installations.check": "делегирует `act_app_token.installations_refusal`",
+    "act_premerge.app_installations": "check factory; judgment — `installations_refusal`",
+    "act_premerge.app_installations.check": "delegates to `act_app_token.installations_refusal`",
     "act_premerge._parser": _BUILD, "act_premerge.real_deps": _BUILD,
-    "act_premerge.main": "отображение исхода `_check` в код выхода",
-    "act_app_token._NoRedirect.redirect_request": "транспортная политика; отказа об объекте нет",
+    "act_premerge.main": "maps `_check` outcome to exit code",
+    "act_app_token._NoRedirect.redirect_request": "transport policy; no object refusal",
     "act_app_token._http": _IO, "act_app_token._jwt": _BUILD,
-    "act_app_token.main": "CLI вокруг `app_identity`",
-    "act_barrier._kind": "классификация формы ветки; суждения — `_judge`",
+    "act_app_token.main": "CLI wrapper for `app_identity`",
+    "act_barrier._kind": "branch form classification; judgments — `_judge`",
     "act_barrier._head": _IO,
-    "act_barrier.main": "CLI вокруг `live_unmarked`/`invalidate`",
-    # дополнения части B в существующие модули
+    "act_barrier.main": "CLI wrapper for `live_unmarked`/`invalidate`",
+    # Part B additions to existing modules
     "ops._gate_check_exe": _BUILD, "ops._act_args": _BUILD,
-    "ops.Ops.gate_snapshot_digest": "протокол", "ops.Ops.first_parent_changes": "протокол",
-    "ops.Ops.pr_body_fact": "протокол", "ops.Ops.snapshot_open": "протокол",
-    "ops.Ops.snapshot_reader": "протокол", "ops.Ops.snapshot_close": "протокол",
+    "ops.Ops.gate_snapshot_digest": "protocol", "ops.Ops.first_parent_changes": "protocol",
+    "ops.Ops.pr_body_fact": "protocol", "ops.Ops.snapshot_open": "protocol",
+    "ops.Ops.snapshot_reader": "protocol", "ops.Ops.snapshot_close": "protocol",
     "ops.RealOps.snapshot_reader": _BUILD, "ops.RealOps.snapshot_close": _IO,
     "ops.SnapshotOps.__init__": _BUILD,
     "ops.SnapshotOps._git": _IO, "ops.SnapshotOps.first_parent_changes": _IO,
     "ops.SnapshotOps.show_file": _IO, "ops.SnapshotOps.show_file_bytes": _IO,
     "ops.SnapshotOps.rev_parse": _IO, "ops.SnapshotOps.fetch_branch": _IO,
-    "ops._parse_first_parent": "разбор вывода `git log`; не суждение",
-    "ops.RealOps.gate_snapshot_digest": "возвращает код и вывод CLI; судит `gate_run`",
-    "approval_ledger.record_review_act": "запись акта; проверок нет",
+    "ops._parse_first_parent": "parsing `git log` output; not a judgment",
+    "ops.RealOps.gate_snapshot_digest": "returns CLI code and output; `gate_run` judges",
+    "approval_ledger.record_review_act": "act record; no checks",
     "approval_ledger.audit_events": _BUILD,
-    "approval_ledger.record_audit": "идемпотентная запись события аудита (повтор — `False`, не отказ)",
-    "act_decision.find_act": "делегирует `_act` (часть A); `None` — нет акта, судит вызывающий",
-    "act_decision.merger_allowed": "делегирует `_merger_ok` (часть A)",
+    "approval_ledger.record_audit": "idempotent audit event record (repeat — `False`, not a refusal)",
+    "act_decision.find_act": "delegates to `_act` (Part A); `None` — no act, calling context judges",
+    "act_decision.merger_allowed": "delegates to `_merger_ok` (Part A)",
     "act_envelope.expected_envelope": _BUILD,
-    "act_settings.config_home": "правило пути XDG; относительный путь — откат на дефолт, не отказ",
+    "act_settings.config_home": "XDG path rule; relative path — fallback to default, not a refusal",
     "approve_node._review_debt": _BUILD,
 }
 
-#: Ложные срабатывания детектора проверок-отказов: путь, похожий на отказ, отказом
-#: о судимом объекте не является (функция остаётся в NOT_JUDGMENT).
+#: False positives of the refusal-check detector: a path that looks like a refusal
+#: does not constitute a refusal about the judged object (function stays in NOT_JUDGMENT).
 GUARD_EXEMPT = {
-    "act_status.Statuses._stopped": "`False` — «не остановлен», выбор текста причины",
-    "approval_ledger.record_audit": "`False` — событие уже записано (идемпотентность)",
-    "act_node.manifest_file": "`None` — заявка без маркера (legacy), не отказ",
+    "act_status.Statuses._stopped": "`False` — 'not stopped', selecting reason text",
+    "approval_ledger.record_audit": "`False` — event already recorded (idempotency)",
+    "act_node.manifest_file": "`None` — unmarked request (legacy), not a refusal",
 }
 
 
-#: Перекрёстная проверка: функция с признаком положительного суждения — в JUDGMENT.
+#: Cross-check: a function with positive judgment indicator — in JUDGMENT.
 MARKERS = {"APPROVED", "Accepted", "LegacyAccepted", "complete_request"}
 REFUSE_CALLS = {"Unavailable", "Rejected", "Violation", "_Stop", "unavailable", "_unresolved",
                 "_invalidate", "_no", "LegacyHalt"}
 CONDITIONAL = (ast.If, ast.IfExp, ast.While, ast.For, ast.Try, ast.ExceptHandler, ast.BoolOp)
 SCOPES = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef, ast.Lambda)
-#: Утверждения, которые не называют причину конкретной проверки.
+#: Assertions that do not name the reason of a specific check.
 GENERIC = {"Unavailable", "isinstance", "== 2", "== 3", "== 0", "not_approved:", "unavailable:"}
 
 
 def _walk(module: str) -> dict[str, tuple[ast.AST, str]]:
-    """Квалифицированное имя → (определение, исходник модуля), рекурсивно."""
+    """Qualified name → (definition, module source), recursively."""
     src = (ROOT / "governance" / f"{module}.py").read_text(encoding="utf-8")
     found: dict[str, tuple[ast.AST, str]] = {}
 
@@ -18719,14 +18719,14 @@ def _function(qualified: str) -> tuple[ast.AST | None, str]:
 
 
 def _refusal_paths(fn: ast.AST) -> list[int]:
-    """Строки условных путей к отказу в собственном теле функции."""
+    """Lines of conditional refusal paths in the function's own body."""
     found: list[int] = []
 
     def refusing(value: ast.AST | None) -> bool:
         if isinstance(value, ast.Call):
             func = value.func
             name = func.attr if isinstance(func, ast.Attribute) else getattr(func, "id", "")
-            # доменный отказ вида `cls(None, error=…)` (ответ транспорта) — тоже отказ (b5)
+            # domain refusal of the form `cls(None, error=…)` (transport response) — also a refusal (b5)
             return name in REFUSE_CALLS or any(kw.arg == "error" for kw in value.keywords)
         if isinstance(value, ast.Constant):
             return value.value is False or (isinstance(value.value, str)
@@ -18742,7 +18742,7 @@ def _refusal_paths(fn: ast.AST) -> list[int]:
             inside = conditional or isinstance(node, CONDITIONAL)
             if inside and (isinstance(child, ast.Raise)
                            or (isinstance(child, ast.Return) and refusing(child.value))
-                           # отказ, присвоенный имени/атрибуту и возвращённый позже (b5)
+                           # refusal assigned to a name/attribute and returned later (b5)
                            or (isinstance(child, (ast.Assign, ast.AnnAssign)) and refusing(child.value))
                            or (isinstance(child, ast.Call) and refusing(child)
                                and isinstance(node, ast.Expr))):
@@ -18754,8 +18754,8 @@ def _refusal_paths(fn: ast.AST) -> list[int]:
 
 
 def _refusal_or_none(fn: ast.AST) -> list[int]:
-    """Форма «отказ | None»: функция возвращает и `None`, и значение, и хотя бы один из
-    возвратов — условный (отказ-строка, кортеж нарушения, `None` как «не установлено»)."""
+    """The form "refusal | None": the function returns both `None` and a value, and at least one
+    return is conditional (refusal string, violation tuple, `None` as "not set")."""
     returns: list[tuple[bool, bool, int]] = []
 
     def visit(node: ast.AST, conditional: bool) -> None:
@@ -18796,31 +18796,31 @@ def _twin(ref: str) -> tuple[ast.FunctionDef | None, str, str]:
 def test_every_definition_classified_exactly_once() -> None:
     defs = _definitions()
     missing = sorted(q for q, (node, _s) in defs.items() if node is None)
-    assert missing == [], f"дополнения части B не найдены в коде: {missing}"
+    assert missing == [], f"part B additions not found in code: {missing}"
     judged = {k for k in JUDGMENT if "#" not in k}
     plain = set(NOT_JUDGMENT)
-    assert sorted(set(defs) - judged - plain) == [], "определения вне реестров"
-    assert sorted(judged & plain) == [], "определения в обоих реестрах"
-    assert sorted((judged | plain) - set(defs)) == [], "реестр называет исчезнувшие определения"
+    assert sorted(set(defs) - judged - plain) == [], "definitions outside registries"
+    assert sorted(judged & plain) == [], "definitions in both registries"
+    assert sorted((judged | plain) - set(defs)) == [], "registry names disappeared definitions"
 
 
 def test_modified_functions_audited() -> None:
-    """b5 (B3-9): новые проверки внутри изменённых существующих функций — в `JUDGMENT`."""
+    """b5 (B3-9): new checks inside modified existing functions — in `JUDGMENT`."""
     guards = {k for k in JUDGMENT if "#" in k}
     expected = {f"{func}#{g}" for func, entry in MODIFIED_EXISTING.items()
                 if isinstance(entry, tuple) for g in entry}
-    assert sorted(guards ^ expected) == [], "ключи `<функция>#<проверка>` ≠ MODIFIED_EXISTING"
+    assert sorted(guards ^ expected) == [], "keys `<function>#<check>` ≠ MODIFIED_EXISTING"
     missing = sorted(f for f in MODIFIED_EXISTING if _function(f)[0] is None)
-    assert missing == [], f"изменённые функции не найдены: {missing}"
+    assert missing == [], f"modified functions not found: {missing}"
     assert [f for f, e in MODIFIED_EXISTING.items() if isinstance(e, str) and not e.strip()] == []
 
 
 def test_not_judgment_has_no_refusal_guard() -> None:
-    """Правило b4: проверка-отказ в собственном теле — значит место суждения."""
+    """Rule b4: check-refusal in own body — means judgment point."""
     defs = _definitions()
     guarded = {q: _refusal_paths(defs[q][0]) for q in NOT_JUDGMENT}
     assert sorted(q for q, lines in guarded.items() if lines and q not in GUARD_EXEMPT) == []
-    assert sorted(q for q in GUARD_EXEMPT if not guarded.get(q)) == [], "устаревшие исключения"
+    assert sorted(q for q in GUARD_EXEMPT if not guarded.get(q)) == [], "stale exemptions"
 
 
 def test_every_judgment_has_rows_and_exemption_a_reason() -> None:
@@ -18831,25 +18831,25 @@ def test_every_judgment_has_rows_and_exemption_a_reason() -> None:
 @pytest.mark.parametrize("site,component,check,lit,twin,tlit", ROWS,
                          ids=[f"{r[0]}:{r[1]}" for r in ROWS])
 def test_row_check_literal_belongs_to_one_check(site, component, check, lit, twin, tlit) -> None:
-    """(a) литерал проверки — в исходнике функции проверки ровно один раз."""
+    """(a) check literal — in check function source exactly once."""
     node, src = _function(check)
-    assert node is not None, f"{site} × {component}: функции проверки {check} нет"
-    assert src.count(lit) == 1, f"{check}: литерал {lit!r} встречается {src.count(lit)} раз"
+    assert node is not None, f"{site} × {component}: check function {check} not found"
+    assert src.count(lit) == 1, f"{check}: literal {lit!r} appears {src.count(lit)} times"
 
 
 def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
-    """Причина участвует в проверяемом условии о результате (b5–b7, B3-10/B6-3/B7-1).
+    """Reason participates in the checked condition about the result (b5–b7, B3-10/B6-3/B7-1).
 
-    Разбирается только `Assert.test` (не сообщение `msg`), на конъюнкты `and`. Конъюнкт —
-    сравнение `==`/`in`/`is` (или `startswith`/`endswith`) с происхождением сторон:
-    наблюдаемая сторона укоренена (база цепочки атрибутов/подписок/вызовов) в локальном
-    значении или вызове, а не в ожиданиях; ожидания — литерал и имена, связанные с ним без
-    вычисления (присваивание, `parametrize`, константы модуля). Принимается: (а) наблюдаемая
-    сторона без литерала против стороны с литералом; (б) литерал называет наблюдаемое
-    выражение (`decider._memo`) против чистого ожидания; (в) литерал — всё сравнение
-    (`… is None`) с наблюдаемой и ожидаемой сторонами; либо литерал (имя) в
-    `pytest.raises(..., match=…)`. Fail closed: сравнение только ожиданий, `or`, `not`, IfExp,
-    `!=`/`not in`, тавтология, утверждение только о типе — не засчитываются."""
+    Only `Assert.test` is parsed (not message `msg`), into `and` conjuncts. A conjunct is
+    a comparison `==`/`in`/`is` (or `startswith`/`endswith`) with side origins:
+    observed side is rooted (base of attribute/subscript/call chain) in a local
+    value or call, not in expectations; expectations — literal and names bound to it without
+    computation (assignment, `parametrize`, module constants). Accepted: (a) observed
+    side without literal vs side with literal; (b) literal names observed
+    expression (`decider._memo`) vs pure expectation; (c) literal — the whole comparison
+    (`… is None`) with observed and expected sides; or literal (name) in
+    `pytest.raises(..., match=…)`. Fail closed: comparison of expectations only, `or`, `not`, IfExp,
+    `!=`/`not in`, tautology, assertion about type only — not counted."""
     def seg(node: ast.AST) -> str:
         return ast.get_source_segment(module_src, node) or ""
 
@@ -18857,7 +18857,7 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
             "bool", "int"}
 
     def no_call(node: ast.AST) -> bool:
-        """Нет вычисления вне лямбд и конструкторов данных (`dict(…)` — данные)."""
+        """No computation outside lambdas and data constructors (`dict(…)` — data)."""
         stack = [node]
         while stack:
             n = stack.pop()
@@ -18867,7 +18867,7 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
         return True
 
     def names_of(targets: list[ast.AST]) -> set[str]:
-        """Только имена (в т. ч. в распаковке), не базы атрибутов/подписок."""
+        """Only names (including in unpacking), not attribute/subscript bases."""
         out: set[str] = set()
         for t in targets:
             if isinstance(t, ast.Name):
@@ -18881,8 +18881,8 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
                 for n in scope if isinstance(n, (ast.Assign, ast.AnnAssign)) and n.value is not None]
 
     own, module = assigns(list(ast.walk(fn))), assigns(ast.parse(module_src).body)
-    constants = {n for names, _ in module for n in names}  # данные модуля — не наблюдение
-    bound: set[str] = set()  # ожидания: связанные с литералом данные (без вычисления)
+    constants = {n for names, _ in module for n in names}  # module data — not observation
+    bound: set[str] = set()  # expectations: data bound to literal (without computation)
     for names, value in own + module:
         if tlit in seg(value) and no_call(value):
             bound |= names
@@ -18893,7 +18893,7 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
                      ",".join(e.value for e in getattr(first, "elts", []) if isinstance(e, ast.Constant)))
             bound |= {n.strip() for n in str(names).split(",")}
     changed = True
-    while changed:  # имена, выведенные из ожиданий без вычисления (`a, b = TABLE[c]`)
+    while changed:  # names derived from expectations without computation (`a, b = TABLE[c]`)
         changed = False
         for names, value in own:
             if no_call(value) and {n.id for n in ast.walk(value) if isinstance(n, ast.Name)} & bound:
@@ -18901,12 +18901,12 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
                     bound |= names
                     changed = True
 
-    # локальные данные без вычисления (`commit = "…"`) — ожидание; пустой контейнер — сборщик,
-    # который наполняет проверяемый код (`seen = []`), — наблюдение
+    # local data without computation (`commit = "…"`) — expectation; empty container — collector,
+    # filled by checked code (`seen = []`), — observation
     empty = (ast.List(elts=[]), ast.Dict(keys=[], values=[]))
     data: set[str] = set()
     changed = True
-    while changed:  # данные — из литералов и других данных, не из наблюдаемых имён
+    while changed:  # data — from literals and other data, not from observed names
         changed = False
         for names, value in own:
             local = {t.id for c in ast.walk(value) if isinstance(c, ast.comprehension)
@@ -18918,7 +18918,7 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
                 changed = True
 
     def rooted(node: ast.AST) -> bool:
-        """Наблюдаемое: корень цепочки — локальное значение/фикстура или вызов, не ожидание."""
+        """Observable: chain root — local value/fixture or call, not expectation."""
         if isinstance(node, ast.Name):
             return node.id not in bound | constants | data
         if isinstance(node, (ast.Tuple, ast.List)):
@@ -18941,7 +18941,7 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
         return node.id if isinstance(node, ast.Name) else None
 
     def inputs_only(node: ast.AST) -> bool:
-        """Oжидания в наблюдаемой стороне — только аргументы вызова (входы), не её корень."""
+        """Expectations on the observed side — only call arguments (inputs), not its root."""
         args = {id(n) for c in ast.walk(node) if isinstance(c, ast.Call)
                 for a in [*c.args, *(k.value for k in c.keywords)] for n in ast.walk(a)}
         return all(id(n) in args for n in ast.walk(node)
@@ -18964,8 +18964,8 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
             sides = [e.left, *e.comparators]
             pairs = [(a, b) for a in sides for b in sides if a is not b]
             if tlit in seg(e) and not any(tlit in seg(s) for s in sides):
-                # литерал — всё сравнение вместе с оператором (`… is not None`, `x is refused`):
-                # наблюдаемая сторона против ожидания или значения с другим корнем
+                # literal — the full comparison with operator (`… is not None`, `x is refused`):
+                # observed side against expectation or value with a different root
                 return any(observed(a) and (expectation(b) or root(b) not in (None, root(a)))
                            for a, b in pairs)
             if not all(isinstance(op, (ast.Eq, ast.In, ast.Is)) for op in e.ops):
@@ -18988,30 +18988,30 @@ def asserts_reason(fn: ast.FunctionDef, module_src: str, tlit: str) -> bool:
 
 
 def _assert_src(body: str, module: str = "") -> bool:
-    """Вспомогательное для самопроверки механизма: тело теста → asserts_reason."""
+    """Helper for mechanism self-check: test body → asserts_reason."""
     src = module + "\n\ndef test_twin(x):\n" + "\n".join("    " + ln for ln in body.splitlines())
     fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef))
-    return asserts_reason(fn, src, "ПРИЧИНА")
+    return asserts_reason(fn, src, "REASON")
 
 
 @pytest.mark.parametrize("body,module,expected", [
-    ('got = f()\nassert got.reason == "ПРИЧИНА"', "", True),
-    ('expected = "ПРИЧИНА"\ngot = f()\nassert got.reason == expected', "", True),
-    ('with pytest.raises(E, match="ПРИЧИНА"):\n    f()', "", True),
-    ('expected = "ПРИЧИНА"\ngot = f()\nassert isinstance(got, Unavailable)', "", False),
+    ('got = f()\nassert got.reason == "REASON"', "", True),
+    ('expected = "REASON"\ngot = f()\nassert got.reason == expected', "", True),
+    ('with pytest.raises(E, match="REASON"):\n    f()', "", True),
+    ('expected = "REASON"\ngot = f()\nassert isinstance(got, Unavailable)', "", False),
     ('got = f()  # ПРИЧИНА\nassert isinstance(got, Unavailable)', "", False),
-    ('got = f()\nassert isinstance(got, Unavailable)', 'REASON = "ПРИЧИНА"', False),
-    ('got = f()\nassert got.reason == REASON', 'REASON = "ПРИЧИНА"', True),
-    ('unused = "ПРИЧИНА"\nassert f() == 3', "", False),
-    ('got = f()\nassert isinstance(got, Unavailable), "ПРИЧИНА"', "", False),
-    ('expected = "ПРИЧИНА"\ngot = f()\nassert isinstance(got, Unavailable), expected', "", False),
-    ('assert "ПРИЧИНА"', "", False),
+    ('got = f()\nassert isinstance(got, Unavailable)', 'REASON = "REASON"', False),
+    ('got = f()\nassert got.reason == REASON', 'REASON = "REASON"', True),
+    ('unused = "REASON"\nassert f() == 3', "", False),
+    ('got = f()\nassert isinstance(got, Unavailable), "REASON"', "", False),
+    ('expected = "REASON"\ngot = f()\nassert isinstance(got, Unavailable), expected', "", False),
+    ('assert "REASON"', "", False),
     ('expected = {"reason": "REASON"}\ngot = f()\nassert isinstance(got, Unavailable)\n'
      'assert expected["reason"] == expected["reason"]', "", False),
-    ('got = f()\nassert True or got.reason == "ПРИЧИНА"', "", False),
-    ('got = f()\nassert got.reason != "ПРИЧИНА"', "", False),
-    ('got = f()\nassert not got.reason == "ПРИЧИНА"', "", False),
-    ('got = f()\nassert got.reason == "ПРИЧИНА" if x else True', "", False),
+    ('got = f()\nassert True or got.reason == "REASON"', "", False),
+    ('got = f()\nassert got.reason != "REASON"', "", False),
+    ('got = f()\nassert not got.reason == "REASON"', "", False),
+    ('got = f()\nassert got.reason == "REASON" if x else True', "", False),
     ('got = f()\nassert isinstance(got, Unavailable) and got.reason == "REASON"', "", True),
     ('got = f()\nassert got.reason.startswith("REASON")', "", True),
     ('expected = dict(reason="REASON")\nassert expected["reason"] == "REASON"', "", False),
@@ -19324,7 +19324,7 @@ def live_unmarked(product: str, ops, *, humans: frozenset[str], confirmed: froze
     if not draining:
         gaps.append("draining not enabled (act.toml act_migration)")
     if not attested:
-        gaps.append("draining других установок не подтверждён (--attest-drained)")
+        gaps.append("draining of other installations not confirmed (--attest-drained)")
     try:
         prs = ops.prs_by_head_prefix(product, "")
     except RuntimeError as exc:
@@ -19552,27 +19552,27 @@ BYPASS: dict[str, tuple[str, str]] = {
         'return own'),
     'act_check._decide:approver': ('        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)'),
-    'act_check._decide:dismissal': ('        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")',
+    'act_check._decide:dismissal': ('        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)'),
-    'act_check.check_delivery:act_head': ('        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")',
+    'act_check.check_delivery:act_head': ('        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)'),
     'act_facts._call:library_exception': ('return Unavailable(f"steward {what}: {type(exc).__name__}: {exc}")',
         'return None'),
     'act_facts._own:steward_unavailable': ('return Unavailable(got.reason)',
         'return got'),
-    'act_journal.DevJournal.record:store_refused': ('return Unavailable(f"журнал периметра (dev): {exc.reason}")',
+    'act_journal.DevJournal.record:store_refused': ('return Unavailable(f"perimeter journal (dev): {exc.reason}")',
         'return None'),
-    'act_journal_wire.DevStoreJournal.record:insert_failed': ('return Unavailable(f"журнал периметра (dev): событие не записано: {exc}")',
+    'act_journal_wire.DevStoreJournal.record:insert_failed': ('return Unavailable(f"perimeter journal (dev): event not written: {exc}")',
         'return None'),
     'act_journal_wire.DevStoreJournal.status:blocking': ('"blocked" if rows else "clear"',
         '"clear"'),
-    'act_journal_wire.WireJournal._call:garbled': ('return Unavailable(f"{op}: ответ издателя не разобран (код {done.returncode})")',
+    'act_journal_wire.WireJournal._call:garbled': ('return Unavailable(f"{op}: publisher response not parsed (code {done.returncode})")',
         'return {}'),
-    'act_node._manifest:parseable': ('_invalidate(state, key, f"манифест в одобренном коммите не читается: {exc}")',
+    'act_node._manifest:parseable': ('_invalidate(state, key, f"manifest in approved commit not readable: {exc}")',
         'return None'),
-    'act_premerge._check:manifest_present': ('raise _Stop(EXIT_REFUSED, f"в {args.head[:12]} нет манифеста {ident.request_id}")',
+    'act_premerge._check:manifest_present': ('raise _Stop(EXIT_REFUSED, f"no manifest {ident.request_id} in {args.head[:12]}")',
         'return'),
-    'act_premerge._trust:app_unknown': ('raise _Stop(EXIT_UNSET, f"установки App: {found.reason}")',
+    'act_premerge._trust:app_unknown': ('raise _Stop(EXIT_UNSET, f"App settings: {found.reason}")',
         'found = None'),
     'act_premerge.request_of_branch:form': ('    if match is None:\n        return None',
         '    if match is None:\n        match = re.fullmatch(pattern, "spec/ws-9-approve-9-9-9")'),
@@ -19582,21 +19582,21 @@ BYPASS: dict[str, tuple[str, str]] = {
         'key = (event.merge_commit,)'),
     'act_status.Decider._decide:head_sha': ('head_sha=event.head_sha',
         'head_sha="0" * 40'),
-    'act_status.Decider._head_hashes:head_bytes': ('            if text is None:\n                return Unavailable(f"{entry.path} в {event.head_sha[:12]} не читается")',
-        '            if text is None:\n                text = "---\\nspec_stage: x\\nstatus: approval_pending\\nversion: 1\\n---\\nтело\\n"'),
+    'act_status.Decider._head_hashes:head_bytes': ('            if text is None:\n                return Unavailable(f"{entry.path} in {event.head_sha[:12]} not readable")',
+        '            if text is None:\n                text = "---\\nspec_stage: x\\nstatus: approval_pending\\nversion: 1\\n---\\nbody\\n"'),
     'act_status.Decider.legacy:contract_result': ('legacy=contract',
         'legacy=lambda: LegacyAccepted("alice")'),
-    'act_status.Decider.trust:binding': ('self._trust = Unavailable("нет привязки корня доверия (§6.1 п. 1)")',
+    'act_status.Decider.trust:binding': ('self._trust = Unavailable("no trust root binding (§6.1 p. 1)")',
         'self._trust = act_trust.Trust(None, ())'),
-    'act_status.LegacyProbe._candidate:ledger_node': ('return _no(LEDGER_NODE, f"заявка {key} леджера не выносила узел {node}")',
+    'act_status.LegacyProbe._candidate:ledger_node': ('return _no(LEDGER_NODE, f"request {key} of ledger did not produce node {node}")',
         'return APPROVED'),
     'act_status.LegacyProbe._candidate:ledger_record': ('        if op is None:\n',
         '        if op is None:\n            op = {}\n        if False:\n'),
-    'act_status.LegacyProbe._finalize_branch:via_pr': ('            return _no(NOT_VIA_PR, "подпись внесена не смёрженным PR")',
+    'act_status.LegacyProbe._finalize_branch:via_pr': ('            return _no(NOT_VIA_PR, "signature not via merged PR")',
         '            merged = [0]'),
     'act_status.Statuses._compute:delivery_verdict': ('return f"not_approved:act:{getattr(verdict, \'code\', type(verdict).__name__)}"',
         'verdict = Accepted(current.merge_commit, "x", "11", "alice")'),
-    'act_status.Statuses._envelope:ws_id': ('return f"узел {node}: нет конверта — не одобрен"',
+    'act_status.Statuses._envelope:ws_id': ('return f"node {node}: no envelope — not approved"',
         'return None'),
     'act_status.Statuses.is_review:no_event': ('current_event(self.history, node) is not None',
         'True'),
@@ -19606,9 +19606,9 @@ BYPASS: dict[str, tuple[str, str]] = {
         '        if isinstance(pr, Unavailable):\n            return None'),
     'act_status.fresh_base:closed': ('ops.snapshot_close(repo)',
         'pass'),
-    'act_status.fresh_base:snapshot_unavailable': ('yield Unavailable(f"снимок {state.repo_slug}@{base}: {fact.detail}")',
+    'act_status.fresh_base:snapshot_unavailable': ('yield Unavailable(f"snapshot {state.repo_slug}@{base}: {fact.detail}")',
         'yield base, ops'),
-    'act_status.gate_run:snapshot_digest': ('return Unavailable(f"gate-check --print-snapshot-digest: код {rc}: {digest}")',
+    'act_status.gate_run:snapshot_digest': ('return Unavailable(f"gate-check --print-snapshot-digest: code {rc}: {digest}")',
         'return "review", str(out)'),
     'act_status.load_history:base_unread': ('    if rows is None:\n        return Unavailable',
         '    if rows is None:\n        rows = []\n    if False:\n        return Unavailable'),
@@ -19618,39 +19618,39 @@ BYPASS: dict[str, tuple[str, str]] = {
         'load_history(ops, state, state.base_ref or "master")'),
     'act_status.noop_refusal:legacy_snapshot': ('LegacyProbe(state, ops, snapshot, decider.legacy, dag)',
         'LegacyProbe(state, ops, state.base_ref or "master", decider.legacy, dag)'),
-    'act_status.noop_refusal:mode_unset': ('return f"режим акта продукта: {live.reason}"',
+    'act_status.noop_refusal:mode_unset': ('return f"product act mode: {live.reason}"',
         'return None'),
-    'act_status.noop_refusal:stale_base': ('return f"свежая база: {snapshot.reason}"',
+    'act_status.noop_refusal:stale_base': ('return f"fresh base: {snapshot.reason}"',
         'snapshot = (state.base_ref or "master", ops)'),
     'act_status.pr_for_merge:exactly_one': ('    if len(found) != 1:',
         '    if not found:\n        found = [7]\n    if False:'),
-    'act_trust._checked_epochs:transition': ('return Unavailable(f"недопустимый переход журнала: {exc}")',
+    'act_trust._checked_epochs:transition': ('return Unavailable(f"invalid journal transition: {exc}")',
         'pass'),
     'act_trust._journal_versions:journal_deleted': ('if versions:',
         'if False:'),
-    'act_trust._modes:unread_set': ('return Unavailable(f"набор {a.merge_commit[:12]}: {policy.reason}")',
+    'act_trust._modes:unread_set': ('return Unavailable(f"set {a.merge_commit[:12]}: {policy.reason}")',
         'continue'),
-    'act_trust._register:violation_event': ('return Unavailable(f"нарушение периметра: {detail}")',
+    'act_trust._register:violation_event': ('return Unavailable(f"perimeter violation: {detail}")',
         'return None'),
-    'act_trust.current_activation:open_epoch': ('    if not span:\n        return Unavailable("в открытой эпохе нет активаций")',
+    'act_trust.current_activation:open_epoch': ('    if not span:\n        return Unavailable("no activations in open epoch")',
         '    if not span:\n        span = next(s for s in ranges.values() if isinstance(s, tuple) and s)'),
-    'act_trust.gh_get:not_json': ('return unavailable(f"gh api {path} ({cred.label}): ответ не JSON")',
+    'act_trust.gh_get:not_json': ('return unavailable(f"gh api {path} ({cred.label}): response not JSON")',
         'return Fact(Outcome.FOUND, None, "ok")'),
     'act_trust.load_binding:absent': ('    except FileNotFoundError:\n        return None\n',
-        '    except FileNotFoundError as exc:\n        return Unavailable(f"привязка {path}: {exc}")\n'),
+        '    except FileNotFoundError as exc:\n        return Unavailable(f"binding {path}: {exc}")\n'),
     'act_trust.load_ranges:history_violation': ('return _register(journal, trust.snapshot, ("approval-policy", got.reason))',
         'got = ()'),
-    'act_trust.load_ranges:unknown_anchor': ('ranges[epoch.epoch] = Unavailable(f"якорь эпохи {epoch.epoch}: {at.reason}")\n            continue',
+    'act_trust.load_ranges:unknown_anchor': ('ranges[epoch.epoch] = Unavailable(f"epoch anchor {epoch.epoch}: {at.reason}")\n            continue',
         'at = t'),
     'act_trust.product_mode:never_entered': ('if not entered:\n        return PRE_MIGRATION',
         'if not entered:\n        return "merge"'),
-    'act_trust.product_mode:prior_epoch': ('return Unavailable(f"история режима, эпоха {epoch.epoch}: {span.reason}")',
+    'act_trust.product_mode:prior_epoch': ('return Unavailable(f"mode history, epoch {epoch.epoch}: {span.reason}")',
         'continue'),
-    'act_trust.read_trust_snapshot:head_named': ('return Unavailable(f"{repo}: голова {binding.df_trust_branch} не прочитана")',
+    'act_trust.read_trust_snapshot:head_named': ('return Unavailable(f"{repo}: head {binding.df_trust_branch} not read")',
         'head = "0" * 40'),
     'approve_node._legacy_outcome:old_pin_missing': ('    if not pinned:\n',
         '    if not pinned:\n        pinned = {"sha": None, "fingerprint": None}\n    if False:\n'),
-    'approve_node._propose#mode_unavailable:mode': ('raise _unresolved(f"режим акта продукта (узел {node_id}): {live.reason}")',
+    'approve_node._propose#mode_unavailable:mode': ('raise _unresolved(f"product act mode (node {node_id}): {live.reason}")',
         'live = act_status.LivePolicy("merge", None, None, None, None)'),
     'approve_node._try_agent_merge#form:form': ('defect = form() if form is not None else _envelope_form_defect(state, ops, dag, op, nodes, head)',
         'defect = None'),
@@ -19680,39 +19680,39 @@ BYPASS: dict[str, tuple[str, str]] = {
         'if True:'),
     'runner._step_s8#run_status:status': ('state.status = "running"',
         'pass'),
-    'task_bridge.deliver_for_run#adopted:admission': ('_require_admission(state, ops, legacy_bundle, f"принят существующий PR #{existing}")',
+    'task_bridge.deliver_for_run#adopted:admission': ('_require_admission(state, ops, legacy_bundle, f"adopted existing PR #{existing}")',
         'pass'),
-    'task_bridge.deliver_for_run#completed:admission': ('_require_admission(state, ops, legacy_bundle, f"tasks-спека уже доставлена (PR #{pr_done})")',
+    'task_bridge.deliver_for_run#completed:admission': ('_require_admission(state, ops, legacy_bundle, f"tasks-spec already delivered (PR #{pr_done})")',
         'pass'),
-    'task_bridge.deliver_superseded#redo_intent:admission': ('_require_admission(state, ops, legacy_bundle, f"повтор доставки ревизии {n} из намерения")',
+    'task_bridge.deliver_superseded#redo_intent:admission': ('_require_admission(state, ops, legacy_bundle, f"repeat delivery of revision {n} from intent")',
         'pass'),
-    'task_bridge.deliver_superseded#replacement_repeat:admission': ('_require_admission(state, ops, legacy_bundle, f"возврат PR #{repeated.pr} замены первой доставки")',
+    'task_bridge.deliver_superseded#replacement_repeat:admission': ('_require_admission(state, ops, legacy_bundle, f"return PR #{repeated.pr} of first delivery replacement")',
         'pass'),
-    'task_bridge.deliver_superseded#returned_merged:admission': ('_require_admission(state, ops, legacy_bundle, f"возврат вмерженного PR #{pr} ревизии {n}")',
+    'task_bridge.deliver_superseded#returned_merged:admission': ('_require_admission(state, ops, legacy_bundle, f"return merged PR #{pr} of revision {n}")',
         'pass'),
-    'task_bridge.deliver_superseded#returned_open:admission': ('_require_admission(state, ops, legacy_bundle, f"возврат открытого PR #{pr} ревизии {n}")',
+    'task_bridge.deliver_superseded#returned_open:admission': ('_require_admission(state, ops, legacy_bundle, f"return open PR #{pr} of revision {n}")',
         'pass'),
-    'task_bridge.deliver_superseded#returned_pr:admission': ('_require_admission(state, ops, legacy_bundle, f"возврат PR #{pr} ревизии {n}")',
+    'task_bridge.deliver_superseded#returned_pr:admission': ('_require_admission(state, ops, legacy_bundle, f"return PR #{pr} of revision {n}")',
         'pass'),
-    'task_bridge.deliver_superseded#returned_v1:admission': ('_require_admission(state, ops, legacy_bundle, f"возврат PR #{v1_pr} первой доставки")',
+    'task_bridge.deliver_superseded#returned_v1:admission': ('_require_admission(state, ops, legacy_bundle, f"return PR #{v1_pr} of first delivery")',
         'pass'),
     'task_bridge.deliver_superseded#review_noop:noop': ('if traceless and unconfirmed is None:',
         'if traceless:'),
 }
-#: Oбход невозможен (без данных продолжить нечем) — решение ревьюера с причиной.
+#: Bypass impossible (no data to continue with) — reviewer decision with reason.
 RULED: dict[str, str] = {
     'act_check.check_delivery:not_merged':
-        'PR не смёржен (или нет merged_at): нет T — перебор порядков на T невозможен, `parse_ts(None)`; обход с корректными данными подменил бы факт мержа, проверяемый этой же строкой; двойник утверждает `WaitingDelivery()`',
+        'PR not merged (or no merged_at): no T — iterating orders at T is impossible, `parse_ts(None)`; bypass with valid data would substitute the merge fact verified by this same row; twin asserts `WaitingDelivery()`',
     'act_context.delivery_verdict:not_merged':
-        'PR не смёржен: нет T и фактов доставки — продолжить без них нечем; обход с корректными данными невозможен, проверяется причина (O3) и отдельный двойник «ranges не читаются»',
+        'PR not merged: no T and no delivery facts — cannot continue without them; bypass with valid data is impossible, reason is verified (O3) and a separate twin "ranges not readable"',
     'act_journal.DevJournal._open:store':
-        'хранилище журнала не открывается (битое/утраченное): продолжить без БД нечем; обход невозможен, проверяется причина (O3)',
+        'journal store fails to open (corrupt/lost): cannot continue without DB; bypass impossible, reason verified (O3)',
     'act_journal.DevJournal.status:lost':
-        'причина «lost» порождается хранилищем `df.publisher` (exc.reason), обработчик общий; обход невозможен (без БД нечем продолжить); двойник утверждает причину хранилища',
+        'reason "lost" is produced by `df.publisher` store (exc.reason), handler is shared; bypass impossible (cannot continue without DB); twin asserts store reason',
     'act_journal_wire.DevStoreJournal._open:missing':
-        'нет файла блокировки — нет хранилища, продолжить без дескриптора нечем; обход невозможен, проверяется причина (O3)',
+        'no lock file — no store, cannot continue without descriptor; bypass impossible, reason verified (O3)',
     'ops.RealOps.snapshot_open:refmap':
-        'fetch снимка — по URL и во временный репозиторий без `remote.*`: git не применяет `remote.*.fetch` к fetch по URL (проверено), а `FETCH_HEAD` пишется во временный репозиторий, который удаляется; `--refmap=` и `--no-write-fetch-head` в `_SNAPSHOT_FETCH` — защита на случай смены источника; обход неотличим; неприкосновенность репозитория продукта проверяет двойник `test_snapshot_leaves_product_repo_untouched`',
+        'snapshot fetch — by URL and into a temporary repo without `remote.*`: git does not apply `remote.*.fetch` to fetch by URL (verified), and `FETCH_HEAD` is written to the temporary repo which is deleted; `--refmap=` and `--no-write-fetch-head` in `_SNAPSHOT_FETCH` — protection in case the source changes; bypass is indistinguishable; product repo integrity verified by twin `test_snapshot_leaves_product_repo_untouched`',
 }
 
 
@@ -19723,7 +19723,7 @@ def _locate(path: Path, qualified: str) -> tuple[str, ast.AST | None]:
     def find(node: ast.AST, names: list[str]) -> ast.AST | None:
         if not names:
             return node
-        # все одноимённые определения, а не первое (протокол и реализация, `@overload`)
+        # all same-name definitions, not just the first (protocol and implementation, `@overload`)
         return next((got for c in ast.walk(node) if isinstance(c, defs) and c.name == names[0]
                      for got in [find(c, names[1:])] if got is not None), None)
 
@@ -19776,7 +19776,7 @@ def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="act_mutation")
     p.add_argument("--out", required=True, type=Path)
     p.add_argument("--only", action="append", default=[])
-    p.add_argument("--check", action="store_true", help="только применимость, без двойников")
+    p.add_argument("--check", action="store_true", help="applicability only, without twins")
     args = p.parse_args(argv)
     results = []
     for site, comp, check, lit, twin, _tlit in ROWS:
@@ -19786,7 +19786,7 @@ def main(argv: list[str] | None = None) -> int:
         path = ROOT / "governance" / f"{check.split('.')[0]}.py"
         src, fn = _locate(path, check)
         if fn is None:
-            results.append({"row": key, "status": "n/a", "note": "функция проверки не найдена"})
+            results.append({"row": key, "status": "n/a", "note": "check function not found"})
             continue
         if key in RULED:
             results.append({"row": key, "status": "ruled", "note": RULED[key]})
@@ -19798,7 +19798,7 @@ def main(argv: list[str] | None = None) -> int:
         else:
             mutated = _guard_off(src, fn, lit)
         if mutated is None:
-            results.append({"row": key, "status": "n/a", "note": "оператор обхода не применим"})
+            results.append({"row": key, "status": "n/a", "note": "bypass operator not applicable"})
             continue
         if args.check:
             results.append({"row": key, "status": "applicable"})
@@ -19827,7 +19827,7 @@ if __name__ == "__main__":
 git add governance/act_barrier.py Makefile tests/test_act_barrier.py \
   tests/test_act_identity_table.py tests/act_mutation.py \
   docs/superpowers/plans/2026-10-12-approval-act-review.runs/
-git commit -m "feat(act): барьер миграции по форджу и предпросмотр затрагиваемых заявок (§10, Q9)"
+git commit -m "feat(act): migration barrier by forge and preview of affected requests (§10, Q9)"
 ```
 
 **End of Part B → PR devtools #2** (authority-root, merge by human). Before the PR — a general
@@ -19953,7 +19953,7 @@ git add contracts/discovery-approval governance/approval_request.py governance/b
   governance/brief_merge_check.py human-merge.sh merge-pr.sh governance/act_premerge.py \
   governance/brief_provenance.py tests/test_act_brief.py tests/test_approval_request.py \
   tests/test_brief_tools.py tests/test_brief_provenance.py tests/test_discovery_approval.py
-git commit -m "feat(act): бриф review/v1 — заявка v2, агентская доставка после approve, проверка"
+git commit -m "feat(act): brief review/v1 — v2 request, agent delivery after approve, verification"
 ```
 
 **End of Part C → PR devtools #3** (authority-root, merge by human).
@@ -20077,7 +20077,7 @@ step changes only one thing: whether the installation creates `review/v1` reques
 
 ```bash
 git add governance/act_settings.py tests/test_act_settings.py CLAUDE.md
-git commit -m "feat(act): review/v1 по умолчанию после живой приёмки M3"
+git commit -m "feat(act): review/v1 as default after live acceptance M3"
 ```
 
 ---

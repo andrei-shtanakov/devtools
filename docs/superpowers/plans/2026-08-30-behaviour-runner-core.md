@@ -1,67 +1,67 @@
-# Behaviour Runner Core (этап B1) Implementation Plan
+# Behaviour Runner Core (stage B1) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Шаговый runner конвейера behaviour-spec (S0–S8) поверх governance-ядра
-этапа A: убиваемый/возобновляемый, с policy-источниками осей merge_gate, честными
-состояниями `waiting_human_merge`/`merged_unverified` и CLI-входом. TUI — этап B2.
+**Goal:** Step-by-step runner of the behaviour-spec pipeline (S0–S8) on top of the stage A
+governance core: killable/resumable, with policy sources for merge_gate axes, honest
+`waiting_human_merge`/`merged_unverified` states and a CLI entry point. TUI — stage B2.
 
-**Architecture:** Три новых модуля в `governance/`: `policy_sources` (оси Authority
-и Safety из вендоренной копии steward-политики и CLAUDE.md целевого репо),
-`run_state` (журнал операций write-ahead + атомарный `run.json` в
-`devtools/out/governance-runs/<run-id>/`), `ops` (протокол внешних эффектов
-git/gh/review/codex/gate-check: RealOps — тонкие subprocess-обёртки, FakeOps в
-тестах) и `runner` (машина S0–S8 с reconciliation перед каждым внешним эффектом).
-Гейт S4 — `bundle_state.candidate_state` этапа A; право S7 — `merge_gate.decide`.
+**Architecture:** Three new modules in `governance/`: `policy_sources` (Authority and
+Safety axes from the vendored copy of steward policy and CLAUDE.md of the target repo),
+`run_state` (write-ahead operations log + atomic `run.json` in
+`devtools/out/governance-runs/<run-id>/`), `ops` (protocol of external effects
+git/gh/review/codex/gate-check: RealOps — thin subprocess wrappers, FakeOps in
+tests) and `runner` (S0–S8 machine with reconciliation before each external effect).
+Gate S4 — `bundle_state.candidate_state` from stage A; authority S7 — `merge_gate.decide`.
 
-**Tech Stack:** Python ≥3.12; uv-группа `governance` (пин steward уже стоит,
-console script `gate-check` доступен в venv — для S8); yaml — транзитивно из
-steward (только в группе); gh CLI; `review-pr.sh` (S6); `codex exec` (S2/S3).
+**Tech Stack:** Python ≥3.12; uv group `governance` (steward pin already in place,
+console script `gate-check` available in venv — for S8); yaml — transitively from
+steward (only in the group); gh CLI; `review-pr.sh` (S6); `codex exec` (S2/S3).
 
 **Spec:** `docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md`
-(v4, GO). Этап B1 покрывает §4 (runner), §5 (S0–S8 без TUI), §6 (источники осей),
-§12 п.3 + S8; console (§4 console.py) — этап B2.
+(v4, GO). Stage B1 covers §4 (runner), §5 (S0–S8 without TUI), §6 (axis sources),
+§12 p.3 + S8; console (§4 console.py) — stage B2.
 
 ## Global Constraints
 
-- Ветка `feat/behaviour-runner-core`; коммиты с трейлером
+- Branch `feat/behaviour-runner-core`; commits with trailer
   `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
-- Внешние эффекты ТОЛЬКО через протокол `Ops`; ни одного прямого subprocess в
-  `runner.py` — иначе тесты и reconciliation теряют смысл.
-- Каждый шаг с внешним эффектом: `pending → started → completed` в журнале +
-  reconciliation по фактическому состоянию ДО повторного эффекта (спека §4).
-- Fail-closed везде: неизвестность/пустота/не-нулевой exit никогда не читаются
-  как зелёное (спека §8).
-- Runner пишет только под `devtools/out/governance-runs/<run-id>/` (плюс
-  `.steward/` в целевом чекауте — ignored operational state S8, спека §4).
-- Тесты: `uv run --frozen --group governance pytest tests/test_governance_*.py -q`;
-  line length ≤ 88 (len() по символам, не awk).
-- steward-политика — вендоренной пинованной копией
-  (`contracts/steward-actor-policy/v1/`), integrity по sha256 из PIN;
-  расхождение = `Safety(None, "unknown")`, не exception.
+- External effects ONLY through the `Ops` protocol; not a single direct subprocess in
+  `runner.py` — otherwise tests and reconciliation lose their purpose.
+- Each step with an external effect: `pending → started → completed` in the log +
+  reconciliation by actual state BEFORE the repeated effect (spec §4).
+- Fail-closed everywhere: unknown/empty/non-zero exit never read as
+  green (spec §8).
+- Runner writes only under `devtools/out/governance-runs/<run-id>/` (plus
+  `.steward/` in the target checkout — ignored operational state S8, spec §4).
+- Tests: `uv run --frozen --group governance pytest tests/test_governance_*.py -q`;
+  line length ≤ 88 (len() in characters, not awk).
+- steward policy — as a vendored pinned copy
+  (`contracts/steward-actor-policy/v1/`), integrity by sha256 from PIN;
+  mismatch = `Safety(None, "unknown")`, not exception.
 
 ---
 
-### Task 1: Вендор steward-actor-policy + policy_sources.py (+ tick TODO этапа A)
+### Task 1: Vendor steward-actor-policy + policy_sources.py (+ tick TODO stage A)
 
 **Files:**
-- Create: `contracts/steward-actor-policy/v1/approval-policy.yaml` (копия из
-  `../steward/profiles/approval-policy.yaml` — чекаут steward на пин-коммите)
+- Create: `contracts/steward-actor-policy/v1/approval-policy.yaml` (copy from
+  `../steward/profiles/approval-policy.yaml` — steward checkout at the pin commit)
 - Create: `contracts/steward-actor-policy/v1/PIN`
 - Create: `governance/policy_sources.py`
 - Test: `tests/test_governance_policy_sources.py`
-- Modify: `TODO.md` (пункт `@id:behaviour-governance-core` → `[x]` с «PR #87»)
-- Create: `docs/superpowers/plans/2026-08-30-behaviour-runner-core.md` (этот план,
-  уже лежит untracked — закоммитить)
+- Modify: `TODO.md` (item `@id:behaviour-governance-core` → `[x]` with "PR #87")
+- Create: `docs/superpowers/plans/2026-08-30-behaviour-runner-core.md` (this plan,
+  already untracked — commit it)
 
 **Interfaces:**
-- Produces: `load_safety(actor: str = "ai-prosto") -> Safety` (тип из
+- Produces: `load_safety(actor: str = "ai-prosto") -> Safety` (type from
   `governance.merge_gate`); `repo_authority(target_dir: Path) -> str | None`
-  («Мерж: человек» в CLAUDE.md → `"human"`, иначе None);
-  `ecosystem_authority() -> str` (конфига флота ещё нет → `"agent"`, ECO-011
-  переходное правило); `build_authority(target_dir, run_override) -> Authority`.
+  ("Merge: human" in CLAUDE.md → `"human"`, otherwise None);
+  `ecosystem_authority() -> str` (no fleet config yet → `"agent"`, ECO-011
+  transitional rule); `build_authority(target_dir, run_override) -> Authority`.
 
-- [ ] **Step 1: Вендор копии**
+- [ ] **Step 1: Vendor copy**
 
 ```bash
 cd ~/labs/all_ai_orchestrators/devtools
@@ -73,14 +73,14 @@ shasum -a 256 contracts/steward-actor-policy/v1/approval-policy.yaml | \
   > contracts/steward-actor-policy/v1/PIN
 ```
 
-Перед копированием проверить, что чекаут steward стоит на пине:
-`git -C ../steward rev-parse master` == `4a1c7c44…` (иначе BLOCKED — спросить
-контролёра).
+Before copying, verify that the steward checkout is on the pin:
+`git -C ../steward rev-parse master` == `4a1c7c44…` (otherwise BLOCKED — ask
+the controller).
 
-- [ ] **Step 2: Падающие тесты**
+- [ ] **Step 2: Failing tests**
 
 ```python
-"""Оси merge_gate из реальных источников (спека §6): вендоренная политика + CLAUDE.md."""
+"""Axes of merge_gate from real sources (spec §6): vendored policy + CLAUDE.md."""
 
 from __future__ import annotations
 
@@ -100,7 +100,7 @@ from governance.policy_sources import (
 def test_safety_from_vendored_copy() -> None:
     s = load_safety("ai-prosto")
     assert isinstance(s, Safety)
-    # факт сегодняшней политики: флаг False, ai-prosto не в списках -> unknown
+    # today's policy fact: flag False, ai-prosto not in the lists -> unknown
     assert s.agent_merge_allowed is False
     assert s.actor_class == "unknown"
 
@@ -122,11 +122,11 @@ def test_safety_missing_copy_is_unknown(tmp_path: Path, monkeypatch) -> None:
 
 
 def test_repo_authority_reads_claude_md(tmp_path: Path) -> None:
-    (tmp_path / "CLAUDE.md").write_text("## Git workflow\n- Мерж: человек\n")
+    (tmp_path / "CLAUDE.md").write_text("## Git workflow\n- Merge: human\n")
     assert repo_authority(tmp_path) == "human"
-    (tmp_path / "CLAUDE.md").write_text("обычный текст без объявления\n")
+    (tmp_path / "CLAUDE.md").write_text("ordinary text without a declaration\n")
     assert repo_authority(tmp_path) is None
-    assert repo_authority(tmp_path / "нет-такого") is None
+    assert repo_authority(tmp_path / "no-such") is None
 
 
 def test_ecosystem_default_is_agent() -> None:
@@ -134,33 +134,32 @@ def test_ecosystem_default_is_agent() -> None:
 
 
 def test_build_authority_only_tightens(tmp_path: Path) -> None:
-    (tmp_path / "CLAUDE.md").write_text("- Мерж: человек\n")
+    (tmp_path / "CLAUDE.md").write_text("- Merge: human\n")
     a = build_authority(tmp_path, run_override=None)
     assert a == Authority(ecosystem="agent", repo="human", run=None)
     assert a.effective() == "human"
-    b = build_authority(tmp_path / "пусто", run_override="human")
+    b = build_authority(tmp_path / "empty", run_override="human")
     assert b.run == "human" and b.effective() == "human"
 ```
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_policy_sources.py -q`
-→ FAIL (модуля нет).
+→ FAIL (no module).
 
-- [ ] **Step 3: Реализация `governance/policy_sources.py`**
+- [ ] **Step 3: Implementation `governance/policy_sources.py`**
 
 ```python
-"""Оси merge_gate из реальных источников (спека §6).
+"""Axes of merge_gate from real sources (spec §6).
 
-Ось 1 (requested authority, ADR-ECO-011): экосистемный конфиг флота ещё не
-существует (его схему фиксирует арка issue-runner) — по переходному правилу
-ECO-011 отсутствие объявления читается как дефолт "agent". Репо-уровень —
-строка «Мерж: человек» в CLAUDE.md целевого репо. Прогон может только
-ужесточить (run_override).
+Axis 1 (requested authority, ADR-ECO-011): the fleet ecosystem config does not
+yet exist (its schema is fixed by the issue-runner arc) — per the ECO-011
+transitional rule, absence of a declaration reads as default "agent". Repo level —
+the line "Merge: human" in target repo CLAUDE.md. A run can only tighten (run_override).
 
-Ось 2 (safety, steward): вендоренная пинованная копия среза approval-policy
-(contracts/steward-actor-policy/v1/, integrity по sha256 из PIN). Любое
-расхождение/отсутствие = Safety(None, "unknown") — fail-closed, merge_gate
-сам отправит такой вердикт человеку. yaml — транзитивная зависимость пина
-steward, живёт только в uv-группе governance.
+Axis 2 (safety, steward): vendored pinned copy of approval-policy slice
+(contracts/steward-actor-policy/v1/, integrity via sha256 from PIN). Any
+mismatch/absence = Safety(None, "unknown") — fail-closed, merge_gate
+will send such a verdict to human itself. yaml — transitive dependency of steward pin,
+lives only in the governance uv-group.
 """
 
 from __future__ import annotations
@@ -179,11 +178,11 @@ CONTRACT_DIR = (
     / "steward-actor-policy"
     / "v1"
 )
-_HUMAN_LINE = re.compile(r"(?m)^\s*[-*]?\s*Мерж:\s*человек\b")
+_HUMAN_LINE = re.compile(r"(?m)^\s*[-*]?\s*Merge:\s*human\b")
 
 
 def load_safety(actor: str = "ai-prosto") -> Safety:
-    """Срез steward-политики из вендоренной копии; сбой = unknown."""
+    """Steward policy slice from the vendored copy; failure = unknown."""
     policy = CONTRACT_DIR / "approval-policy.yaml"
     pin = CONTRACT_DIR / "PIN"
     try:
@@ -210,7 +209,7 @@ def load_safety(actor: str = "ai-prosto") -> Safety:
 
 
 def repo_authority(target_dir: Path) -> str | None:
-    """«Мерж: человек» в CLAUDE.md целевого репо -> human; иначе None."""
+    """"Merge: human" in target repo CLAUDE.md -> human; otherwise None."""
     claude = Path(target_dir) / "CLAUDE.md"
     try:
         text = claude.read_text(encoding="utf-8")
@@ -220,7 +219,7 @@ def repo_authority(target_dir: Path) -> str | None:
 
 
 def ecosystem_authority() -> str:
-    """Конфиг флота ещё не существует: отсутствие объявления = agent (ECO-011)."""
+    """Fleet config does not exist yet: absence of declaration = agent (ECO-011)."""
     return "agent"
 
 
@@ -232,29 +231,29 @@ def build_authority(target_dir: Path, run_override: str | None) -> Authority:
     )
 ```
 
-Точные ключи yaml (`agent_identities`/`human_identities` — списки строк
-`github:<login>` или иная форма) сверить с фактическим содержимым вендоренной
-копии; если формат иной (например, маппинги) — адаптировать парсинг и тест
-`test_safety_from_vendored_copy` под факт, инвариант «не в списках → unknown»
-не менять.
+Verify the exact yaml keys (`agent_identities`/`human_identities` — lists of strings
+`github:<login>` or another form) against the actual content of the vendored copy;
+if the format is different (e.g., mappings) — adapt the parsing and test
+`test_safety_from_vendored_copy` to match the fact, do NOT change the invariant
+"not in lists → unknown".
 
-- [ ] **Step 4: TODO tick + зелёный прогон + коммит**
+- [ ] **Step 4: TODO tick + green run + commit**
 
-В `TODO.md` строку `- [ ] Governance-ядро (этап A)…` → `- [x] …; PR #87`.
+In `TODO.md` change the line `- [ ] Governance core (stage A)…` → `- [x] …; PR #87`.
 
 ```bash
 uv run --frozen --group governance pytest tests/test_governance_policy_sources.py -q
 git add contracts/steward-actor-policy/ governance/policy_sources.py \
   tests/test_governance_policy_sources.py TODO.md \
   docs/superpowers/plans/2026-08-30-behaviour-runner-core.md
-git commit -m "feat(governance): policy_sources — оси merge_gate из вендоренной политики и CLAUDE.md
+git commit -m "feat(governance): policy_sources — merge_gate axes from vendored policy and CLAUDE.md
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 2: `run_state.py` — журнал операций и атомарный run.json
+### Task 2: `run_state.py` — operations log and atomic run.json
 
 **Files:**
 - Create: `governance/run_state.py`
@@ -269,26 +268,26 @@ RUNS_ROOT: Path  # devtools/out/governance-runs
 class RunState:
     run_id: str; subject: str; repo: str; repo_slug: str; ws_id: str
     target_dir: str; bundle_dir: str; profile: str
-    merge_authority: str | None   # run-уровень, только ужесточение (None|"human")
+    merge_authority: str | None   # run-level, tightening only (None|"human")
     status: str    # running|waiting_human_merge|stopped_review|merged_unverified|completed
     branch: str; pr: int | None; head: str | None
     ops: dict[str, dict]          # key -> {"status": pending|started|completed, ...result}
     remediated_by: str | None
 
 def new_run(subject, repo, repo_slug, ws_id, target_dir, bundle_dir, profile,
-            run_id, merge_authority=None) -> RunState   # run_id подаётся снаружи
+            run_id, merge_authority=None) -> RunState   # run_id is supplied externally
 def run_dir(run_id) -> Path
-def save(state) -> None            # temp+os.replace, атомарно
+def save(state) -> None            # temp+os.replace, atomic
 def load(run_id) -> RunState
-def op_status(state, key) -> str   # "new" если ключа нет
-def op_start(state, key) -> None   # пишет started И СОХРАНЯЕТ (write-ahead)
+def op_status(state, key) -> str   # "new" if key is absent
+def op_start(state, key) -> None   # writes started AND SAVES (write-ahead)
 def op_complete(state, key, **result) -> None  # completed + result + save
 ```
 
-- [ ] **Step 1: Падающие тесты** (`tests/test_governance_run_state.py`)
+- [ ] **Step 1: Failing tests** (`tests/test_governance_run_state.py`)
 
 ```python
-"""Журнал операций runner'а: write-ahead, атомарность, resume (спека §4)."""
+"""Runner operations log: write-ahead, atomicity, resume (spec §4)."""
 
 from __future__ import annotations
 
@@ -308,7 +307,7 @@ def runs_root(tmp_path: Path, monkeypatch):
 
 def _mk(runs_root) -> rs.RunState:
     s = rs.new_run(
-        subject="тестовый функционал", repo="alpha", repo_slug="owner/alpha",
+        subject="test feature", repo="alpha", repo_slug="owner/alpha",
         ws_id="WS-T1", target_dir="/tmp/alpha", bundle_dir="workstreams/WS-T1/spec",
         profile="profiles/team-exp.yaml", run_id="r-0001",
     )
@@ -327,7 +326,7 @@ def test_write_ahead_persists_started(runs_root) -> None:
     s = _mk(runs_root)
     rs.op_start(s, "branch")
     on_disk = rs.load("r-0001")
-    assert rs.op_status(on_disk, "branch") == "started"  # записано ДО эффекта
+    assert rs.op_status(on_disk, "branch") == "started"  # written BEFORE the effect
 
 
 def test_op_complete_stores_result(runs_root) -> None:
@@ -354,78 +353,78 @@ def test_run_override_only_tightens(runs_root) -> None:
                    run_id="r-2", merge_authority="agent")
 ```
 
-Run → FAIL. **Step 2: Реализация** — dataclass + `asdict`/`json`; `new_run`
-валидирует `merge_authority in (None, "human")` (ослаблять уровни выше нельзя —
-спека §6); `save`: `run_dir.mkdir(parents=True)`, `tempfile.mkstemp` в том же
-каталоге + `os.replace`; `op_start`/`op_complete` мутируют `state.ops` и зовут
-`save` (write-ahead — спека §4). **Step 3:** зелёный прогон. **Step 4:** коммит
-`feat(governance): run_state — write-ahead журнал прогона` (+трейлер).
+Run → FAIL. **Step 2: Implementation** — dataclass + `asdict`/`json`; `new_run`
+validates `merge_authority in (None, "human")` (loosening upper levels is prohibited —
+spec §6); `save`: `run_dir.mkdir(parents=True)`, `tempfile.mkstemp` in the same
+directory + `os.replace`; `op_start`/`op_complete` mutate `state.ops` and call
+`save` (write-ahead — spec §4). **Step 3:** green run. **Step 4:** commit
+`feat(governance): run_state — write-ahead run log` (+trailer).
 
 ---
 
-### Task 3: `ops.py` — протокол внешних эффектов + RealOps
+### Task 3: `ops.py` — external effects protocol + RealOps
 
 **Files:**
 - Create: `governance/ops.py`
 - Test: `tests/test_governance_ops.py`
 
 **Interfaces:**
-- Produces: `class Ops(Protocol)` с методами (все — единственная точка внешних
-  эффектов; сигнатуры дословно):
+- Produces: `class Ops(Protocol)` with methods (all — single point of external
+  effects; signatures verbatim):
 
 ```python
-ensure_branch(target_dir: str, branch: str) -> None      # создать если нет
+ensure_branch(target_dir: str, branch: str) -> None      # create if absent
 head_sha(target_dir: str, branch: str) -> str
 push_branch(target_dir: str, branch: str) -> None
 find_pr(repo_slug: str, branch: str) -> int | None
 create_draft_pr(target_dir: str, repo_slug: str, branch: str,
                 title: str, body: str, label: str) -> int
 mark_ready(repo_slug: str, pr: int) -> None
-review(repo_name: str, pr: int) -> int                   # exit-код review-pr.sh
-pr_facts(repo_slug: str, pr: int) -> dict                # сырой gh-JSON
+review(repo_name: str, pr: int) -> int                   # exit code of review-pr.sh
+pr_facts(repo_slug: str, pr: int) -> dict                # raw gh-JSON
 pr_files(repo_slug: str, pr: int) -> list[str]
-unresolved_threads(repo_slug: str, pr: int) -> bool | None  # None = не смогли узнать
-merge(repo_slug: str, pr: int, sha: str) -> bool         # PUT от ai-prosto
+unresolved_threads(repo_slug: str, pr: int) -> bool | None  # None = could not determine
+merge(repo_slug: str, pr: int, sha: str) -> bool         # PUT from ai-prosto
 comment(repo_slug: str, pr: int, body: str) -> None
 author(target_dir: str, kind: str, subject: str, bundle_dir: str) -> int
 gate_check_s8(target_dir: str, bundle_dir: str, profile: str) -> int
 create_issue(repo_slug: str, title: str, body: str) -> int
 ```
 
-  и `class RealOps` (subprocess-обёртки). FakeOps живёт в тестах runner'а
-  (Task 4), не здесь.
+  and `class RealOps` (subprocess wrappers). FakeOps lives in runner tests
+  (Task 4), not here.
 
-- [ ] **Step 1: Тесты построения команд** — RealOps тестируется перехватом
-  argv (monkeypatch `governance.ops.subprocess.run` на фейк, возвращающий
-  заданные stdout/returncode), БЕЗ живых вызовов:
+- [ ] **Step 1: Command construction tests** — RealOps tested by intercepting
+  argv (monkeypatch `governance.ops.subprocess.run` to a fake returning
+  given stdout/returncode), WITHOUT live calls:
 
 ```python
-"""RealOps: точные команды внешних эффектов (спека §5/§8)."""
+"""RealOps: exact external-effect commands (spec §5/§8)."""
 ```
 
-Кейсы (каждый — отдельный тест, проверяющий argv и разбор результата):
-1. `merge` → команда `gh api -X PUT repos/<slug>/pulls/<pr>/merge -f merge_method=merge -f sha=<sha>` и env содержит `GH_CONFIG_DIR=~/.config/review` (актор — ai-prosto, ADR-ECO-011 D3); returncode 0 → True, не-0 → False (не exception);
-2. `review` → `["sh", str(<devtools>/review-pr.sh), repo_name, str(pr)]`, cwd=devtools-корень; возврат = returncode как есть (0/1/2/3/4);
-3. `create_draft_pr` → `gh pr create --draft --label codex-review …` (лейбл обязателен — спека §5 S5) c `-R <slug>`; из stdout-URL извлекается номер;
-4. `gate_check_s8` → команда `[<venv>/bin/gate-check или "gate-check", "--bundle", <bundle>, "--profile", <profile>, "--emit-verdicts"]`, cwd=target_dir; ТОЧНЫЕ флаги CLI сверить с `gate-check --help` пинованного скрипта (он установлен в venv) и зафиксировать в тесте фактические — это мини-характеризация;
-5. `author` → `codex exec --ephemeral --sandbox workspace-write <prompt>`, cwd=target_dir; промпт содержит kind, subject и bundle_dir;
-6. `unresolved_threads` → gh GraphQL-запрос reviewThreads; ошибка запроса → None (не False!);
+Cases (each — a separate test verifying argv and result parsing):
+1. `merge` → command `gh api -X PUT repos/<slug>/pulls/<pr>/merge -f merge_method=merge -f sha=<sha>` and env contains `GH_CONFIG_DIR=~/.config/review` (actor — ai-prosto, ADR-ECO-011 D3); returncode 0 → True, non-0 → False (not exception);
+2. `review` → `["sh", str(<devtools>/review-pr.sh), repo_name, str(pr)]`, cwd=devtools root; return = returncode as-is (0/1/2/3/4);
+3. `create_draft_pr` → `gh pr create --draft --label codex-review …` (label required — spec §5 S5) with `-R <slug>`; number extracted from stdout URL;
+4. `gate_check_s8` → command `[<venv>/bin/gate-check or "gate-check", "--bundle", <bundle>, "--profile", <profile>, "--emit-verdicts"]`, cwd=target_dir; EXACT CLI flags — verify with `gate-check --help` of the pinned script (installed in venv) and record actual flags in the test — this is a mini-characterization;
+5. `author` → `codex exec --ephemeral --sandbox workspace-write <prompt>`, cwd=target_dir; prompt contains kind, subject and bundle_dir;
+6. `unresolved_threads` → gh GraphQL query reviewThreads; query error → None (not False!);
 7. `create_issue` → `gh issue create -R <slug> --label inbox …`.
 
-- [ ] **Step 2: Реализация RealOps** — тонкие методы, каждый ≤15 строк;
+- [ ] **Step 2: Implementation RealOps** — thin methods, each ≤15 lines;
   `pr_facts` = `gh pr view <pr> -R <slug> --json mergeable,mergeStateStatus,statusCheckRollup,isDraft,headRefOid,baseRefName,state,mergedAt`;
-  никаких интерпретаций в ops (интерпретация — в runner). `gate-check --help`
-  прогнать один раз при реализации и записать фактическую сигнатуру CLI в
-  докстринг метода. **Step 3:** зелёный прогон. **Step 4:** коммит
-  `feat(governance): ops — протокол внешних эффектов и RealOps` (+трейлер).
+  no interpretations in ops (interpretation — in runner). Run `gate-check --help`
+  once during implementation and record the actual CLI signature in the method
+  docstring. **Step 3:** green run. **Step 4:** commit
+  `feat(governance): ops — external effects protocol and RealOps` (+trailer).
 
 ---
 
-### Task 4: `runner.py` — машина S0–S7 с reconciliation
+### Task 4: `runner.py` — S0–S7 state machine with reconciliation
 
 **Files:**
 - Create: `governance/runner.py`
-- Test: `tests/test_governance_runner.py` (+ FakeOps здесь же)
+- Test: `tests/test_governance_runner.py` (+ FakeOps here)
 
 **Interfaces:**
 - Consumes: run_state (T2), Ops (T3), `policy_sources.build_authority`/
@@ -435,149 +434,148 @@ create_issue(repo_slug: str, title: str, body: str) -> int
 ```python
 def start(subject, repo, repo_slug, ws_id, target_dir, bundle_dir, profile,
           run_id, ops, merge_authority=None) -> RunState   # S0 + advance()
-def advance(state, ops) -> RunState   # выполняет шаги до стопа/завершения
+def advance(state, ops) -> RunState   # executes steps until stop/completion
 def facts_from(pr_facts: dict, files: list[str], threads: bool | None) -> PrFacts
 ```
 
-Шаги и их op-ключи: `branch`(S1) → `author-charter`/`author-requirements`(S2) →
+Steps and their op-keys: `branch`(S1) → `author-charter`/`author-requirements`(S2) →
 `author-behaviour`(S3) → `gate-candidate`(S4) → `push`+`pr`(S5) →
-`ready`+`review`(S6) → `verdict`+`merge`(S7). Каждый шаг: если op completed —
-пропустить; если started — сперва reconciliation (см. ниже), потом решать.
+`ready`+`review`(S6) → `verdict`+`merge`(S7). Each step: if op completed —
+skip; if started — reconciliation first (see below), then decide.
 
-**Reconciliation (спека §4, дословно в код):**
-- `branch` started: `ensure_branch` идемпотентен по построению (создать-если-нет);
-- `pr` started: `find_pr(slug, branch)` — есть → op_complete с его номером,
-  второй PR не открывать;
-- `review` started: exit неизвестен → перезапустить `review` (review-pr.sh сам
-  наследует вердикт по fp — повтор дешёвый);
-- `merge` started: `pr_facts.state == MERGED` → op_complete, иначе повторить
-  merge с тем же sha (PUT с sha безопасен при гонке).
+**Reconciliation (spec §4, verbatim in code):**
+- `branch` started: `ensure_branch` is idempotent by design (create-if-absent);
+- `pr` started: `find_pr(slug, branch)` — found → op_complete with its number,
+  do not open a second PR;
+- `review` started: exit unknown → restart `review` (review-pr.sh inherits verdict
+  by fp — repeat is cheap);
+- `merge` started: `pr_facts.state == MERGED` → op_complete, otherwise retry
+  merge with the same sha (PUT with sha is safe under a race).
 
-**S2/S3:** для каждого из `charter`/`requirements`/`behaviour-spec`: если файл
-`<bundle_dir>/<NN>-<kind>.md` уже существует — op_complete(skipped=True), иначе
-`ops.author(...)`; exit != 0 → status `stopped_author`, стоп.
+**S2/S3:** for each of `charter`/`requirements`/`behaviour-spec`: if file
+`<bundle_dir>/<NN>-<kind>.md` already exists — op_complete(skipped=True), otherwise
+`ops.author(...)`; exit != 0 → status `stopped_author`, stop.
 
 **S4:** `candidate_state(profile, bundle)`; `error_count > 0` → status
-`stopped_gate`, findings в `run_dir/gate-findings.txt`, стоп. `required_absent`
-не блокирует, но пишется в результат op (спека: выбор узлов этапа — дело
-потребителя; для конвейера B1 обязательные узлы — charter/requirements/
-behaviour-spec — гарантированы S2/S3).
+`stopped_gate`, findings in `run_dir/gate-findings.txt`, stop. `required_absent`
+does not block, but is written to the op result (spec: node selection per stage is the
+consumer's responsibility; for B1 pipeline the required nodes — charter/requirements/
+behaviour-spec — are guaranteed by S2/S3).
 
 **S6:** `ops.review(repo, pr)`; exit 0 → op_complete(exit=0); exit 1 →
-`comment` («ревью нашло находки, прогон остановлен») + status `stopped_review`;
-2/3 → comment («прибор не отработал») + `stopped_review`; 4 → op сбрасывается в
-pending (голова уехала — повторить весь S6 при следующем advance).
+`comment` ("review found findings, run stopped") + status `stopped_review`;
+2/3 → comment ("tool did not complete") + `stopped_review`; 4 → op reset to
+pending (head moved — retry all of S6 on next advance).
 
 **S7:** `authority = build_authority(target_dir, state.merge_authority)`;
 `safety = load_safety()`; `facts = facts_from(...)`; `verdict = decide(...)`.
-`agent` → `ops.merge(slug, pr, head)`; True → op_complete + переход к S8-фазе
+`agent` → `ops.merge(slug, pr, head)`; True → op_complete + transition to S8 phase
 (Task 5); False → comment + `waiting_human_merge`. `human`/`refuse` → comment
-с reason + status `waiting_human_merge` (refuse — `stopped_gate`).
+with reason + status `waiting_human_merge` (refuse — `stopped_gate`).
 
-**`facts_from` маппинг (fail-closed):** rollup: непустой список и все
-conclusion ∈ {SUCCESS, NEUTRAL, SKIPPED} → "green"; пустой список → "empty";
-любой FAILURE/… → "red"; иначе "unknown". mergeable: "MERGEABLE" → "mergeable",
-"CONFLICTING" → "conflicting", иначе "unknown". behind_base: из
-mergeStateStatus == "BEHIND". unresolved_threads: None → True (не смогли узнать
-= считаем нерешёнными). diff_class: все пути под bundle_dir/ или docs/ →
-"document", иначе "code". touches_authority_root: путь начинается с ".github/"
-или "profiles/".
+**`facts_from` mapping (fail-closed):** rollup: non-empty list and all
+conclusion ∈ {SUCCESS, NEUTRAL, SKIPPED} → "green"; empty list → "empty";
+any FAILURE/… → "red"; otherwise "unknown". mergeable: "MERGEABLE" → "mergeable",
+"CONFLICTING" → "conflicting", otherwise "unknown". behind_base: from
+mergeStateStatus == "BEHIND". unresolved_threads: None → True (could not determine
+= treat as unresolved). diff_class: all paths under bundle_dir/ or docs/ →
+"document", otherwise "code". touches_authority_root: path starts with ".github/"
+or "profiles/".
 
-- [ ] **Step 1: FakeOps + падающие тесты.** FakeOps — класс со сценарием
-  (dict-поля: existing_branches, existing_prs, review_exit, facts, merge_ok,
-  authored=[], comments=[], merged=[]), каждый метод пишет в журнал вызовов.
-  Тесты (минимум):
+- [ ] **Step 1: FakeOps + failing tests.** FakeOps — a class with a scenario
+  (dict fields: existing_branches, existing_prs, review_exit, facts, merge_ok,
+  authored=[], comments=[], merged=[]), each method writes to a call log.
+  Tests (minimum):
 
-1. `test_happy_path_agent_merge` — чистый прогон: FakeOps с review_exit=0,
-   зелёными facts; monkeypatch `load_safety` → Safety(True, "agent") и
-   `candidate_state` → BundleState с error_count=0; итог: merge вызван с head,
-   статус после S7 — продолжение на S8 (в B1-тесте Task 4: op "merge" completed);
-2. `test_today_reality_waits_human` — БЕЗ monkeypatch safety (реальная
-   вендоренная копия: allowed=False) → merge НЕ вызывался, comment оставлен,
+1. `test_happy_path_agent_merge` — clean run: FakeOps with review_exit=0,
+   green facts; monkeypatch `load_safety` → Safety(True, "agent") and
+   `candidate_state` → BundleState with error_count=0; result: merge called with head,
+   status after S7 — continuation to S8 (in B1-test Task 4: op "merge" completed);
+2. `test_today_reality_waits_human` — WITHOUT monkeypatch safety (real
+   vendored copy: allowed=False) → merge NOT called, comment left,
    status waiting_human_merge;
 3. `test_review_request_changes_stops` — review_exit=1 → stopped_review,
-   merge не вызывался;
-4. `test_resume_does_not_duplicate_pr` — первый advance убит после создания PR
-   (op "pr" started, FakeOps.existing_prs содержит его); повторный advance —
-   `create_draft_pr` НЕ вызван второй раз, номер взят из find_pr;
+   merge not called;
+4. `test_resume_does_not_duplicate_pr` — first advance killed after PR creation
+   (op "pr" started, FakeOps.existing_prs contains it); second advance —
+   `create_draft_pr` NOT called a second time, number taken from find_pr;
 5. `test_gate_red_stops` — candidate_state → error_count=2 → stopped_gate,
-   PR не создавался;
-6. `test_author_skips_existing_files` — файлы бандла существуют →
-   ops.author не вызывался;
-7. `test_facts_from_fail_closed` — таблица: пустой rollup → "empty",
-   threads=None → unresolved True, файл вне bundle_dir → "code".
+   PR not created;
+6. `test_author_skips_existing_files` — bundle files exist →
+   ops.author not called;
+7. `test_facts_from_fail_closed` — table: empty rollup → "empty",
+   threads=None → unresolved True, file outside bundle_dir → "code".
 
-- [ ] **Step 2: Реализация** по описанию выше; `advance` — цикл по шагам с
-  ранним выходом на любом не-running статусе. **Step 3:** зелёный прогон +
-  регресс всех governance-тестов. **Step 4:** коммит
-  `feat(governance): runner S0–S7 — идемпотентная машина с reconciliation`.
+- [ ] **Step 2: Implementation** per description above; `advance` — a loop over steps with
+  early exit on any non-running status. **Step 3:** green run +
+  regression of all governance tests. **Step 4:** commit
+  `feat(governance): runner S0–S7 — idempotent machine with reconciliation`.
 
 ---
 
-### Task 5: S8 + `merged_unverified` + дочерний verification-run
+### Task 5: S8 + `merged_unverified` + child verification-run
 
 **Files:**
-- Modify: `governance/runner.py`, `governance/run_state.py` (поле уже есть)
-- Test: `tests/test_governance_runner.py` (дополнение)
+- Modify: `governance/runner.py`, `governance/run_state.py` (field already present)
+- Test: `tests/test_governance_runner.py` (addition)
 
 **Interfaces:**
-- Produces: `resume(run_id, ops) -> RunState` (после human-мержа:
+- Produces: `resume(run_id, ops) -> RunState` (after human merge:
   `waiting_human_merge` + pr_facts.state==MERGED → S8); `verify(parent_run_id,
-  ops, run_id) -> RunState` (дочерний run c `remediated_by`, исполняет только S8).
+  ops, run_id) -> RunState` (child run with `remediated_by`, executes only S8).
 
-Логика S8 (op `gate-authoritative`): `ops.gate_check_s8(...)`; exit 0 → status
-`completed`. Не-0 → status `merged_unverified` НАВСЕГДА (спека §5):
-- вывод gate-check → `run_dir/s8-findings.txt`;
-- `ops.create_issue(repo_slug, …)` — remediation-issue по ADR-ECO-006: тело
-  начинается `slug: beh-remediation-<ws_id>` и `from: devtools#<run_id>`,
-  дальше findings; лейбл inbox (в create_issue уже зашит);
-- исходный run никогда не переходит в completed; повторный `advance`/`resume`
-  на merged_unverified — отказ с подсказкой «создайте verification-run»;
-- `verify(...)`: новый RunState (remediated_by=parent, те же координаты),
-  сразу S8; exit 0 → completed (у ПОТОМКА), parent не трогается.
+S8 logic (op `gate-authoritative`): `ops.gate_check_s8(...)`; exit 0 → status
+`completed`. Non-0 → status `merged_unverified` FOREVER (spec §5):
+- gate-check output → `run_dir/s8-findings.txt`;
+- `ops.create_issue(repo_slug, …)` — remediation-issue per ADR-ECO-006: body
+  starts with `slug: beh-remediation-<ws_id>` and `from: devtools#<run_id>`,
+  then findings; inbox label (already built into create_issue);
+- original run never transitions to completed; repeated `advance`/`resume`
+  on merged_unverified — refusal with hint "create a verification-run";
+- `verify(...)`: new RunState (remediated_by=parent, same coordinates),
+  directly S8; exit 0 → completed (for the CHILD), parent untouched.
 
-Тесты: happy S8 → completed; s8 fail → merged_unverified + issue создан с
-`slug:`/`from:` в теле + повторный advance отвергнут; verify-потомок доходит до
-completed, parent остаётся merged_unverified; resume из waiting_human_merge при
-MERGED-факте идёт в S8, при OPEN — остаётся ждать. Коммит
+Tests: happy S8 → completed; s8 fail → merged_unverified + issue created with
+`slug:`/`from:` in body + repeated advance rejected; verify child reaches
+completed, parent stays merged_unverified; resume from waiting_human_merge with
+MERGED fact goes to S8, with OPEN — stays waiting. Commit
 `feat(governance): S8 authoritative + merged_unverified + verification-run`.
 
 ---
 
-### Task 6: CLI, make-цель, README/TODO, финальные проверки
+### Task 6: CLI, make target, README/TODO, final checks
 
 **Files:**
-- Modify: `governance/runner.py` (блок `main()` + `if __name__`), `Makefile`,
+- Modify: `governance/runner.py` (block `main()` + `if __name__`), `Makefile`,
   `README.md`, `TODO.md`
 
 **Interfaces:**
 - Produces: `uv run --frozen --group governance python -m governance.runner
-  start|resume|verify|status …`; make-цель `behaviour-run`.
+  start|resume|verify|status …`; make target `behaviour-run`.
 
-- [ ] **Step 1: CLI** — argparse-сабкоманды:
+- [ ] **Step 1: CLI** — argparse subcommands:
   `start --subject … --repo … --repo-slug … --ws-id … --target-dir …
   [--bundle-dir workstreams/<ws>/spec] [--profile profiles/team-exp.yaml]
-  [--merge-authority human] [--run-id …]` (run_id по умолчанию:
+  [--merge-authority human] [--run-id …]` (run_id defaults to:
   `f"{ws_id}-{os.urandom(3).hex()}"`);
-  `resume --run-id`; `verify --parent --run-id`; `status --run-id` (печать
-  run.json человекочитаемо). Все команды строят RealOps.
+  `resume --run-id`; `verify --parent --run-id`; `status --run-id` (print
+  run.json in human-readable format). All commands construct RealOps.
 - [ ] **Step 2: Makefile** — `behaviour-run: ; @uv run --frozen --group governance python -m governance.runner $(ARGS)`
-  + help-строка. README: короткий блок в секцию governance (start/resume/verify,
-  где лежат run'ы, что S7 сегодня уходит в waiting_human_merge из-за
-  agent_merge_allowed=false — по данным, не по коду). TODO: пункт
-  `@id:behaviour-runner` дополнить «B1 (runner) — PR #<этот>; B2 (console) — следующий».
-- [ ] **Step 3: Финальные проверки**
+  + help string. README: short block in the governance section (start/resume/verify,
+  where runs are stored, that S7 today goes to waiting_human_merge because
+  agent_merge_allowed=false — data-driven, not code). TODO: extend item
+  `@id:behaviour-runner` with "B1 (runner) — PR #<this>; B2 (console) — next".
+- [ ] **Step 3: Final checks**
 
 ```bash
 python3 -m py_compile governance/*.py
-uv run --frozen --group governance pytest -q          # весь репо
-uv sync --frozen && uv run --frozen pytest -q          # skip-гигиена без группы
-uv sync --frozen --group governance                    # вернуть venv
-# line length: python len() по всем новым/правленым файлам
+uv run --frozen --group governance pytest -q          # whole repo
+uv sync --frozen && uv run --frozen pytest -q          # skip-hygiene without group
+uv sync --frozen --group governance                    # restore venv
+# line length: python len() for all new/edited files
 ```
 
-- [ ] **Step 4: Коммит + push + PR** (`gh pr create`, тело: что/чего
-  стоило/незакрыто — B2 console, ecosystem-config, steward identities issue).
-  Приёмка и мерж — контролёром: `review-pr.sh --dry-run --write-verdict` →
-  `--use-verdict` → **мерж от ai-prosto** (боевой тест DarkFactory после
-  переработки рулсета).
+- [ ] **Step 4: Commit + push + PR** (`gh pr create`, body: what/what was involved/what's not closed — B2 console, ecosystem-config, steward identities issue).
+  Acceptance and merge — by controller: `review-pr.sh --dry-run --write-verdict` →
+  `--use-verdict` → **merge by ai-prosto** (live DarkFactory test after ruleset
+  rework).

@@ -1,101 +1,100 @@
-# Verification-потомок исполняет только S8 — план (devtools#384)
+# Verification child executes only S8 — plan (devtools#384)
 
 **Spec:** `docs/superpowers/specs/2026-09-24-verification-child-s8-only-design.md`
-— **не согласована на момент написания плана**; Task 0 это фиксирует.
+— **not agreed at time of writing the plan**; Task 0 fixes that.
 
-**Tech Stack:** Python 3.12, `uv run --frozen pytest -q`, ветка → PR → ревью.
+**Tech Stack:** Python 3.12, `uv run --frozen pytest -q`, branch → PR → review.
 
 ## Global Constraints
 
-- Родитель не трогается ни в одном сценарии — проверяется байтами.
-- Пересмотр D3 (страж меняет предикат) — часть контракта, а не деталь:
-  доказывается тестом, что сила стража на исторических прогонах не упала.
-- Коммиты по-русски, трейлеры `Epic: eco.dark-factory` и `Co-Authored-By`.
+- Parent is not touched in any scenario — verified byte-by-byte.
+- D3 revision (guard changes predicate) — part of the contract, not an implementation detail:
+  proven by a test that the guard's coverage over historical runs has not decreased.
+- Commits with trailers `Epic: eco.dark-factory` and `Co-Authored-By`.
 
 ---
 
-### Task 0: Согласование спеки (решение владельца)
+### Task 0: Spec agreement (owner decision)
 
-- [x] **Step 1** — D1, **D1a**, D2–D4. Ключевое к согласованию: потомок
-  наследует `authoring` родителя, а исключение из стража даёт **полный
-  предикат §2a** — `remediated_by` непуст И родитель читается И его
-  статус `merged_unverified` И `merge` завершён со `source ==
-  remediated_by`. Формулировка «работа по авторингу ещё возможна» из
-  первой редакции ОТВЕРГНУТА: по ней двенадцать исторических прогонов с
-  завершённым `merge` получили бы перезапуск S8. Терминальность потомка
-  сохраняется. Без согласования код не начинается.
-
----
-
-### Task 1: Основание `merge=completed`
-
-- [x] **Step 1: Failing test** — `verify()` отказывает, если op `merge`
-  родителя не `completed`; отказ ДО создания каталога потомка.
-- [x] **Step 2: Failing test** — потомок несёт `merge` со ссылкой на
-  родителя (`source: <parent_run_id>`), записанный ДО `gate_check_s8`
-  (порядок в `ops.calls`).
-- [x] **Step 3: Реализация + Run + Commit.**
+- [x] **Step 1** — D1, **D1a**, D2–D4. Key for agreement: child inherits parent's
+  `authoring`, and the guard exclusion gives the **full predicate §2a** —
+  `remediated_by` is non-empty AND parent is readable AND its status is
+  `merged_unverified` AND `merge` is completed with `source ==
+  remediated_by`. The phrasing "authoring work is still possible" from
+  the first draft is REJECTED: by it twelve historical runs with completed
+  `merge` would get an S8 restart. Child terminality is preserved.
+  Without agreement, code does not start.
 
 ---
 
-### Task 2: Страж меняет предикат
+### Task 1: Foundation `merge=completed`
 
-- [x] **Step 1: Failing test** — `resume` потомка после нетерминального
-  отказа НЕ отказывает и исполняет только S8; в журнале нет `author`,
+- [x] **Step 1: Failing test** — `verify()` fails if the parent's `merge` op
+  is not `completed`; fail BEFORE creating the child directory.
+- [x] **Step 2: Failing test** — child carries `merge` with a reference to
+  the parent (`source: <parent_run_id>`), recorded BEFORE `gate_check_s8`
+  (order in `ops.calls`).
+- [x] **Step 3: Implementation + Run + Commit.**
+
+---
+
+### Task 2: Guard changes predicate
+
+- [x] **Step 1: Failing test** — `resume` of a child after a non-terminal
+  failure does NOT fail and executes only S8; journal contains no `author`,
   `create_draft_pr`, `merge`.
-- [x] **Step 2: Failing tests (негативная половина)** — сила стража не
-  упала. Обязательный случай — **исторический legacy-леджер С
-  завершённым `merge`** (таких в `out/governance-runs` двенадцать): он
-  НЕ получает S8-повтор, потому что `remediated_by` у него пуст. Плюс
-  три fail-closed случая границы: `merge` без `source`; `source` не
-  равен `remediated_by`; родитель нечитаем либо не `merged_unverified`.
-- [x] **Step 3: Реализация** — предикат допуска: `remediated_by` непуст
-  И родитель читается И его статус `merged_unverified` И `merge`
-  завершён со `source == remediated_by`. НЕ «legacy и merge не
-  завершён»: по нему двенадцать исторических прогонов получили бы
-  перезапуск S8.
+- [x] **Step 2: Failing tests (negative half)** — guard coverage has not decreased.
+  Mandatory case — **historical legacy ledger WITH completed `merge`**
+  (twelve such in `out/governance-runs`): it does NOT get an S8 restart,
+  because its `remediated_by` is empty. Plus three fail-closed boundary
+  cases: `merge` without `source`; `source` not equal to `remediated_by`;
+  parent unreadable or not `merged_unverified`.
+- [x] **Step 3: Implementation** — admission predicate: `remediated_by` non-empty
+  AND parent readable AND its status `merged_unverified` AND `merge`
+  completed with `source == remediated_by`. NOT "legacy and merge not
+  completed": by that, twelve historical runs would get an S8 restart.
 - [x] **Step 4: Run + Commit.**
 
 ---
 
-### Task 3: Наследование `authoring` и потребители леджера
+### Task 3: `authoring` inheritance and ledger consumers
 
-- [x] **Step 1** — `verify()` передаёт `authoring=parent.authoring`.
-- [x] **Step 2: Failing test** — консоль показывает потомка без
-  строк-заглушек; `_wave_pr` не ищет candidate-PR у потомка legacy-цикла.
+- [x] **Step 1** — `verify()` passes `authoring=parent.authoring`.
+- [x] **Step 2: Failing test** — console shows child without
+  placeholder lines; `_wave_pr` does not search for a candidate-PR in a legacy-cycle child.
 - [x] **Step 3: Run + Commit.**
 
 ---
 
-### Task 4: Регрессионный сценарий целиком
+### Task 4: Full regression scenario
 
-- [x] **Step 1** — один тест, проходящий весь путь: отказ
-  `checkout_and_pull` → сохранение → **загрузка леджера с диска** →
-  `resume` → `completed`. Переиспользовать объект в памяти нельзя: тогда
-  проверялась бы не персистентность, а поле живого состояния.
-- [x] **Step 2** — родитель побайтово тот же до и после.
-- [x] **Step 3: Починить `_blocking_merged_unverified` по D4a.**
-  Держатель — корень цикла (`merged_unverified` с пустым
-  `remediated_by`); потомки с ДОКАЗАННОЙ связью держателями не являются,
-  с недоказанной — являются (fail-closed, как §2a).
-- [x] **Step 4: Регрессия лока ЦЕЛИКОМ** — родитель → провальный потомок
-  → успешный брат → новый прогон с тем же `ws_id` разрешён; до успеха
-  запрещён на каждом шаге.
-- [x] **Step 4a: Негативные случаи принадлежности к циклу.** Потомок с
-  нечитаемым `remediated_by`; **читаемый корень, но противоречивый
-  `source`** — и отдельным утверждением: успешный брат такой
-  самостоятельный блокер НЕ снимает. Иначе «лок отпустило» и «блокер
-  перестал считаться» окажутся неразличимы.
-- [x] **Step 4b: Повторный `resume` завершённого потомка** — возврат без
-  эффектов: `gate_check_s8` и любой другой op не вызываются, `run.json`
-  побайтово тот же. Проверять журналом вызовов: статус у завершённого
-  прогона совпадает до и после при ЛЮБОМ поведении.
+- [x] **Step 1** — one test covering the whole path: `checkout_and_pull`
+  failure → save → **load ledger from disk** →
+  `resume` → `completed`. Reusing an in-memory object is not allowed: that
+  would test a live state field, not persistence.
+- [x] **Step 2** — parent is byte-identical before and after.
+- [x] **Step 3: Fix `_blocking_merged_unverified` per D4a.**
+  Holder — cycle root (`merged_unverified` with empty `remediated_by`);
+  children with PROVEN link are not holders, with unproven link — are holders
+  (fail-closed, as §2a).
+- [x] **Step 4: Lock regression IN FULL** — parent → failing child →
+  successful sibling → new run with same `ws_id` is allowed; before success
+  it is forbidden at every step.
+- [x] **Step 4a: Negative cases of cycle membership.** Child with
+  unreadable `remediated_by`; **readable root but contradictory
+  `source`** — and separately: a successful sibling does NOT release such
+  an independent blocker. Otherwise "lock released" and "blocker stopped counting"
+  would be indistinguishable.
+- [x] **Step 4b: Repeated `resume` of a completed child** — returns without
+  effects: `gate_check_s8` and any other op are not called, `run.json`
+  byte-identical. Verify via call log: status of the completed run matches before and after
+  regardless of behavior.
 - [x] **Step 5: Run + Commit.**
 
 ---
 
-### Task 5: Доки и закрытие
+### Task 5: Docs and closure
 
-- [x] **Step 1** — строка в CLAUDE.md про verification-потомка.
-- [x] **Step 2** — спека S13 (§4) получает отсылку к пересмотру D3.
-- [x] **Step 3** — devtools#384 закрыт, evidence приложен.
+- [x] **Step 1** — CLAUDE.md line about the verification child.
+- [x] **Step 2** — spec S13 (§4) gets a reference to the D3 revision.
+- [x] **Step 3** — devtools#384 closed, evidence attached.
