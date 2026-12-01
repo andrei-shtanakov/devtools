@@ -18991,63 +18991,63 @@ def _assert_src(body: str, module: str = "") -> bool:
     """Вспомогательное для самопроверки механизма: тело теста → asserts_reason."""
     src = module + "\n\ndef test_twin(x):\n" + "\n".join("    " + ln for ln in body.splitlines())
     fn = next(n for n in ast.parse(src).body if isinstance(n, ast.FunctionDef))
-    return asserts_reason(fn, src, "REASON_VAL")
+    return asserts_reason(fn, src, "ПРИЧИНА")
 
 
 @pytest.mark.parametrize("body,module,expected", [
-    ('got = f()\nassert got.reason == "REASON_VAL"', "", True),
-    ('expected = "REASON_VAL"\ngot = f()\nassert got.reason == expected', "", True),
-    ('with pytest.raises(E, match="REASON_VAL"):\n    f()', "", True),
-    ('expected = "REASON_VAL"\ngot = f()\nassert isinstance(got, Unavailable)', "", False),
-    ('got = f()  # REASON_VAL\nassert isinstance(got, Unavailable)', "", False),
-    ('got = f()\nassert isinstance(got, Unavailable)', 'REASON = "REASON_VAL"', False),
-    ('got = f()\nassert got.reason == REASON', 'REASON = "REASON_VAL"', True),
-    ('unused = "REASON_VAL"\nassert f() == 3', "", False),
-    ('got = f()\nassert isinstance(got, Unavailable), "REASON_VAL"', "", False),
-    ('expected = "REASON_VAL"\ngot = f()\nassert isinstance(got, Unavailable), expected', "", False),
-    ('assert "REASON_VAL"', "", False),
-    ('expected = {"reason": "REASON_VAL"}\ngot = f()\nassert isinstance(got, Unavailable)\n'
+    ('got = f()\nassert got.reason == "ПРИЧИНА"', "", True),
+    ('expected = "ПРИЧИНА"\ngot = f()\nassert got.reason == expected', "", True),
+    ('with pytest.raises(E, match="ПРИЧИНА"):\n    f()', "", True),
+    ('expected = "ПРИЧИНА"\ngot = f()\nassert isinstance(got, Unavailable)', "", False),
+    ('got = f()  # ПРИЧИНА\nassert isinstance(got, Unavailable)', "", False),
+    ('got = f()\nassert isinstance(got, Unavailable)', 'REASON = "ПРИЧИНА"', False),
+    ('got = f()\nassert got.reason == REASON', 'REASON = "ПРИЧИНА"', True),
+    ('unused = "ПРИЧИНА"\nassert f() == 3', "", False),
+    ('got = f()\nassert isinstance(got, Unavailable), "ПРИЧИНА"', "", False),
+    ('expected = "ПРИЧИНА"\ngot = f()\nassert isinstance(got, Unavailable), expected', "", False),
+    ('assert "ПРИЧИНА"', "", False),
+    ('expected = {"reason": "REASON"}\ngot = f()\nassert isinstance(got, Unavailable)\n'
      'assert expected["reason"] == expected["reason"]', "", False),
-    ('got = f()\nassert True or got.reason == "REASON_VAL"', "", False),
-    ('got = f()\nassert got.reason != "REASON_VAL"', "", False),
-    ('got = f()\nassert not got.reason == "REASON_VAL"', "", False),
-    ('got = f()\nassert got.reason == "REASON_VAL" if x else True', "", False),
-    ('got = f()\nassert isinstance(got, Unavailable) and got.reason == "REASON_VAL"', "", True),
-    ('got = f()\nassert got.reason.startswith("REASON_VAL")', "", True),
-    ('expected = dict(reason="REASON_VAL")\nassert expected["reason"] == "REASON_VAL"', "", False),
-    ('assert REASON == "REASON_VAL"', 'REASON = "REASON_VAL"', False),
+    ('got = f()\nassert True or got.reason == "ПРИЧИНА"', "", False),
+    ('got = f()\nassert got.reason != "ПРИЧИНА"', "", False),
+    ('got = f()\nassert not got.reason == "ПРИЧИНА"', "", False),
+    ('got = f()\nassert got.reason == "ПРИЧИНА" if x else True', "", False),
+    ('got = f()\nassert isinstance(got, Unavailable) and got.reason == "REASON"', "", True),
+    ('got = f()\nassert got.reason.startswith("REASON")', "", True),
+    ('expected = dict(reason="REASON")\nassert expected["reason"] == "REASON"', "", False),
+    ('assert REASON == "REASON"', 'REASON = "REASON"', False),
 ], ids=["literal_in_assert", "bound_name", "raises_match", "assignment_only",
         "comment_only", "module_constant_unused", "module_constant_used", "exit_code_only",
         "message_only", "bound_in_message", "tautology", "expected_vs_expected", "or_true_branch",
         "not_equal", "negated", "ifexp", "and_conjunct", "startswith", "expected_dict_call",
         "constant_vs_literal"])
 def test_reason_link_mechanism(body: str, module: str, expected: bool) -> None:
-    """B3-10: самопроверка механизма (b) на отрицательных и положительных двойниках."""
+    """B3-10: mechanism self-check (b) on negative and positive twins."""
     assert _assert_src(body, module) is expected
 
 
 @pytest.mark.parametrize("site,component,check,lit,twin,tlit", ROWS,
                          ids=[f"{r[0]}:{r[1]}" for r in ROWS])
 def test_row_twin_asserts_exact_reason(site, component, check, lit, twin, tlit) -> None:
-    """(b) двойник утверждает именно причину своей проверки (связь — по AST)."""
+    """(b) twin asserts exactly the reason of its check (link — by AST)."""
     fn, text, module_src = _twin(twin)
-    assert fn is not None, f"{site} × {component}: двойника {twin} нет"
-    assert tlit.strip() not in GENERIC, f"{twin}: утверждение {tlit!r} не называет причину"
-    assert asserts_reason(fn, module_src, tlit), f"{twin}: {tlit!r} не входит в утверждение"
+    assert fn is not None, f"{site} × {component}: twin {twin} not found"
+    assert tlit.strip() not in GENERIC, f"{twin}: assertion {tlit!r} does not name the reason"
+    assert asserts_reason(fn, module_src, tlit), f"{twin}: {tlit!r} not in assertion"
     if "[" in twin:
         param = twin.split("[", 1)[1].rstrip("]")
         marks = [d for d in fn.decorator_list if "parametrize" in ast.unparse(d)]
-        assert marks, f"{twin}: параметр назван, а тест не параметризован"
+        assert marks, f"{twin}: parameter named, but test is not parametrized"
         literal_ids = [[e.value for e in kw.value.elts if isinstance(e, ast.Constant)]
                        for d in marks if isinstance(d, ast.Call) for kw in d.keywords
                        if kw.arg == "ids" and isinstance(kw.value, ast.List)]
         if literal_ids:
-            assert any(param in ids for ids in literal_ids), f"{twin}: такого id нет"
+            assert any(param in ids for ids in literal_ids), f"{twin}: no such id"
 
 
 def test_markers_imply_judgment() -> None:
     def body_names(node: ast.AST) -> set:
-        body = ast.Module(body=list(node.body), type_ignores=[])  # без аннотаций сигнатуры
+        body = ast.Module(body=list(node.body), type_ignores=[])  # without signature annotations
         return {getattr(n, "id", getattr(n, "attr", None)) for n in ast.walk(body)}
 
     marked = sorted(q for q, (node, _s) in _definitions().items() if body_names(node) & MARKERS)
@@ -19060,13 +19060,13 @@ def test_markers_imply_judgment() -> None:
 - [ ] **Step 3: Implement** — `governance/act_barrier.py`:
 
 ```python
-"""Барьер миграции акта по продукту (спека §10 «Единый барьер миграции», Q9).
+"""Product act migration barrier (spec §10 «Unified Migration Barrier», Q9).
 
-Полнота выводится из форджи, локальные леджеры — дополнение (другую
-установку локально не видно). Пустой отчёт без draining и без аттестации
-других установок — не полнота (`gaps`). Вызывает `darkfactory setup-repo
-apply` (спека B) в человеческом контексте дважды: перед предложением
-активации и перед её мержем.
+Completeness is derived from the forge; local ledgers — supplement (another
+installation is not visible locally). Empty report without draining and without attestation
+of other installations — not completeness (`gaps`). Calls `darkfactory setup-repo
+apply` (spec B) in human context twice: before activation proposal
+and before its merge.
 """
 
 from __future__ import annotations
@@ -19094,7 +19094,7 @@ PENDING = "approval_pending"
 
 @dataclass(frozen=True)
 class BarrierReport:
-    """Живые заявки без маркера; `complete` — отчёт полон (нет `gaps`)."""
+    """Live requests without marker; `complete` — report complete (no `gaps`)."""
 
     items: tuple[str, ...]
     complete: bool
@@ -19110,7 +19110,7 @@ def _kind(branch: str) -> str | None:
 
 
 def _identity(product: str, branch: str) -> RequestIdentity | None:
-    """Полная идентичность заявки ветки candidate/finalize (B1-14)."""
+    """Full request identity for candidate/finalize branch (B1-14)."""
     stem = branch.removeprefix("spec/").removesuffix(ab.finalize_suffix())
     m = _CANDIDATE.match(stem)
     if m is None:
@@ -19125,40 +19125,40 @@ def _head(product: str, ops, number: int) -> str | None:
 
 @dataclass(frozen=True)
 class Unmarked:
-    """Не маркер — с причиной ЭТOЙ проверки (ревизия b4: у каждой проверки своя причина,
-    двойник проверяет ровно её)."""
+    """Not a marker — with the reason of THIS check (revision b4: each check has its own reason,
+    twin verifies exactly it)."""
 
     reason: str
 
 
-NOT_REQUEST_FORM = "ветка не формы заявки"
-NO_MANIFEST_FILE = "манифеста нет в голове"
-MANIFEST_UNPARSED = "манифест не разобран"
-MANIFEST_FOREIGN = "манифест чужой заявки"
-NO_MARKER = "маркера миграции нет"
-MARKER_AUTHOR = "маркер не от human_approvers"
-MARKER_EDITED = "маркер правлен"
-MARKER_FOREIGN = "маркер не этой заявки"
-SIGNED_STATUS = "статус узла в базе не approved"
-SIGNED_OTHER = "подпись другого акта"
-NODE_MISSING = "узла нет в базе"
-NO_STAMP_RUN = "нет прогона с interview.approval этого PR"
-NO_STAMP_FILE = "нет файла штампа брифа"
+NOT_REQUEST_FORM = "branch not of request form"
+NO_MANIFEST_FILE = "no manifest in head"
+MANIFEST_UNPARSED = "manifest not parsed"
+MANIFEST_FOREIGN = "foreign request manifest"
+NO_MARKER = "no migration marker"
+MARKER_AUTHOR = "marker not from human_approvers"
+MARKER_EDITED = "marker edited"
+MARKER_FOREIGN = "marker not of this request"
+SIGNED_STATUS = "node status in base not approved"
+SIGNED_OTHER = "signature of another act"
+NODE_MISSING = "node absent in base"
+NO_STAMP_RUN = "no run with interview.approval of this PR"
+NO_STAMP_FILE = "no brief stamp file"
 
 
 def _marked(product: str, ops, number: int, branch: str) -> bool | str | Unmarked:
-    """Действительный манифест `review/v1` ЭТOЙ заявки в голове PR (B1-13): разобран
-    строго и называет её идентичность — `True`; иначе `Unmarked(причина)`. Строка —
-    факт не установлен."""
+    """Valid `review/v1` manifest of THIS request in PR head (B1-13): strictly parsed
+    and naming its identity — `True`; otherwise `Unmarked(reason)`. String —
+    fact not established."""
     ident = _identity(product, branch)
     if ident is None:
         return Unmarked(NOT_REQUEST_FORM)
     head = _head(product, ops, number)
     if head is None:
-        return f"#{number}: голова не прочитана"
+        return f"#{number}: head not read"
     fact = ops.repo_file_fact(product, head, ident.manifest_path)
     if fact.outcome is Outcome.UNAVAILABLE:
-        return f"#{number}: манифест не прочитан — {fact.detail}"
+        return f"#{number}: manifest not read — {fact.detail}"
     if fact.outcome is not Outcome.FOUND or fact.value is None:
         return Unmarked(NO_MANIFEST_FILE)
     try:
@@ -19173,11 +19173,11 @@ def _marked(product: str, ops, number: int, branch: str) -> bool | str | Unmarke
 
 def _migrated(product: str, ops, number: int, ident: RequestIdentity,
               humans: frozenset[str]) -> bool | str | Unmarked:
-    """Маркер `act_migrated` именно этой заявки — дословно, от человека, без правок;
-    отвергнутый маркер — `Unmarked` с причиной последней отвергнувшей проверки."""
+    """Marker `act_migrated` of exactly this request — verbatim, from human, unedited;
+    rejected marker — `Unmarked` with reason of last rejecting check."""
     fact = ops.pr_comments_fact(product, number)
     if fact.outcome is not Outcome.FOUND or fact.value is None:
-        return f"#{number}: комментарии не прочитаны — {fact.detail}"
+        return f"#{number}: comments not read — {fact.detail}"
     why = NO_MARKER
     for c in fact.value:
         if "act-migrated" not in c.body:
@@ -19194,7 +19194,7 @@ def _migrated(product: str, ops, number: int, ident: RequestIdentity,
 
 
 def _signed(text: str, by: str, at: str) -> str | None:
-    """Подпись этого (или более позднего) акта в базе — `None`; иначе причина."""
+    """Signature of this (or later) act in base — `None`; otherwise reason."""
     meta, _ = split_frontmatter(text)
     if meta.get("status") != "approved":
         return SIGNED_STATUS
@@ -19207,17 +19207,17 @@ def _signed(text: str, by: str, at: str) -> str | None:
 
 
 def _candidate_nodes(product: str, ops, number: int) -> list[str] | str:
-    """Узлы, которые candidate отдал на одобрение: его файлы со `status:
-    approval_pending` в его голове — независимо от того, что выбрал finalize (B1-13)."""
+    """Nodes that candidate submitted for approval: its files with `status:
+    approval_pending` in its head — regardless of what finalize selected (B1-13)."""
     files = ops.brief_pr_fact(product, number)
     head = _head(product, ops, number)
     if files.outcome is not Outcome.FOUND or files.value is None or head is None:
-        return f"#{number}: состав или голова candidate не прочитаны"
+        return f"#{number}: candidate composition or head not read"
     nodes: list[str] = []
     for path, _change in files.value.files:
         text = ops.repo_file_fact(product, head, path)
         if text.outcome is Outcome.UNAVAILABLE:
-            return f"#{number}: {path} в голове candidate не прочитан"
+            return f"#{number}: {path} in candidate head not read"
         if text.outcome is Outcome.FOUND and text.value and path.endswith(".md"):
             meta, _ = split_frontmatter(text.value)
             if meta.get("status") == PENDING:
@@ -19229,18 +19229,18 @@ def _legacy_resolved(product: str, ops, number: int, branch: str,
                      by_branch: Mapping[str, dict]) -> str | tuple[str] | None:
     final = by_branch.get(branch + ab.finalize_suffix())
     if final is None or final["state"] != "MERGED":
-        return f"#{number} candidate MERGED без смёрженного finalize — pending-finalize"
+        return f"#{number} candidate MERGED without merged finalize — pending-finalize"
     nodes = _candidate_nodes(product, ops, number)
     if isinstance(nodes, str):
         return (nodes,)
     if not nodes:
-        return f"#{number} candidate MERGED: узлов на одобрении не найдено — разберите вручную"
+        return f"#{number} candidate MERGED: no nodes found awaiting approval — handle manually"
     facts = ops.pr_facts(product, number)
     by = (facts.get("mergedBy") or {}).get("login")
     at = facts.get("mergedAt")
     tip = ops.default_branch_fact(product)
     if tip.outcome is not Outcome.FOUND or tip.value is None:
-        return (f"#{number}: голова базы не прочитана",)
+        return (f"#{number}: base head not read",)
     for path in nodes:
         text = ops.repo_file_fact(product, tip.value.sha, path)
         why = (NODE_MISSING if text.outcome is not Outcome.FOUND or text.value is None
@@ -19251,7 +19251,7 @@ def _legacy_resolved(product: str, ops, number: int, branch: str,
 
 
 def _judge(product, ops, pr: dict, by_branch, humans, confirmed) -> str | None | tuple[str]:
-    """Пункт отчёта, `None` — разобран, `(gap,)` — факт не установлен."""
+    """Report item, `None` — resolved, `(gap,)` — fact not established."""
     branch, state, number = pr["headRefName"], pr["state"], pr["number"]
     kind = _kind(branch)
     if kind is None or state == "CLOSED":
@@ -19267,26 +19267,26 @@ def _judge(product, ops, pr: dict, by_branch, humans, confirmed) -> str | None |
         unmigrated = migrated.reason
     if kind == "brief":
         if state == "OPEN":
-            return f"#{number} brief-PR OPEN — заявка v1 без маркера"
+            return f"#{number} brief-PR OPEN — request v1 without marker"
         stamp = None if number in confirmed else _local_brief_stamp(product, number)
         if stamp is None:
             return None
-        return (f"#{number} brief-PR MERGED — штамп не доказан локально ({stamp}); требует "
-                f"подтверждения человека (--confirm-resolved {number})")  # пункт, не пробел
+        return (f"#{number} brief-PR MERGED — stamp not proven locally ({stamp}); requires "
+                f"human confirmation (--confirm-resolved {number})")  # item, not gap
     marked = _marked(product, ops, number, branch)
     if isinstance(marked, str):
         return (marked,)
     if marked is True:
         return None
     if state == "OPEN":
-        return f"#{number} {kind} OPEN без маркера: {marked.reason}; {unmigrated}"
+        return f"#{number} {kind} OPEN without marker: {marked.reason}; {unmigrated}"
     if kind == "finalize":
-        return None  # судится вместе со своим candidate
+        return None  # judged together with its candidate
     return _legacy_resolved(product, ops, number, branch, by_branch)
 
 
 def _local_brief_stamp(product: str, number: int) -> str | None:
-    """Локальное доказательство штампа брифа — `None`; иначе причина."""
+    """Local proof of brief stamp — `None`; otherwise reason."""
     for run_id in rs.all_run_ids():
         try:
             state = rs.load(run_id)
@@ -19305,30 +19305,30 @@ def _local_items(product: str, runs: Iterable[str]) -> tuple[list[str], list[str
         try:
             state = rs.load(run_id)
         except (OSError, ValueError) as exc:
-            gaps.append(f"леджер {run_id} не читается: {exc}")
+            gaps.append(f"ledger {run_id} not readable: {exc}")
             continue
         if state.repo_slug != product:
             continue
         for nums, op in al.live_requests(state):
             if op.get("act") is None and op.get("candidate_pr") is None:
-                items.append(f"{run_id}:{al.request_key(*nums)} — заявка без маркера до PR")
+                items.append(f"{run_id}:{al.request_key(*nums)} — request without marker before PR")
     return items, gaps
 
 
 def live_unmarked(product: str, ops, *, humans: frozenset[str], confirmed: frozenset[int],
                   attested: Sequence[str], draining: bool, runs: Iterable[str]
                   ) -> BarrierReport:
-    """Живые заявки без маркера продукта по форджу и локальным леджерам (§10 п. 2)."""
+    """Live unmarked requests for product by forge and local ledgers (§10 item 2)."""
     items: list[str] = []
     gaps: list[str] = []
     if not draining:
-        gaps.append("draining не включён (act.toml act_migration)")
+        gaps.append("draining not enabled (act.toml act_migration)")
     if not attested:
         gaps.append("draining других установок не подтверждён (--attest-drained)")
     try:
         prs = ops.prs_by_head_prefix(product, "")
     except RuntimeError as exc:
-        gaps.append(f"список PR {product} неполон: {exc}")
+        gaps.append(f"PR list {product} incomplete: {exc}")
         prs = []
     by_branch = {p["headRefName"]: p for p in prs}
     for pr in prs:
@@ -19343,14 +19343,14 @@ def live_unmarked(product: str, ops, *, humans: frozenset[str], confirmed: froze
 
 
 def live_review_requests(ops_by_product: Mapping[str, object]) -> BarrierReport:
-    """Живые заявки `review/v1` продуктов источника (предпросмотр Q9, спека B)."""
+    """Live `review/v1` requests of source products (Q9 preview, spec B)."""
     items: list[str] = []
     gaps: list[str] = []
     for product, ops in ops_by_product.items():
         try:
             prs = ops.prs_by_head_prefix(product, "")
         except RuntimeError as exc:
-            gaps.append(f"{product}: список PR неполон — {exc}")
+            gaps.append(f"{product}: PR list incomplete — {exc}")
             continue
         for pr in prs:
             if pr["state"] != "OPEN" or _kind(pr["headRefName"]) != "candidate":
@@ -19359,24 +19359,24 @@ def live_review_requests(ops_by_product: Mapping[str, object]) -> BarrierReport:
             if isinstance(marked, str):
                 gaps.append(f"{product}{marked}")
             elif marked is True:
-                items.append(f"{product}#{pr['number']} — живая заявка review/v1")
+                items.append(f"{product}#{pr['number']} — live review/v1 request")
     return BarrierReport(tuple(items), not gaps, tuple(gaps))
 
 
 def invalidate(product: str, ops, pr: int, *, humans: frozenset[str], caller: str) -> str:
-    """`act_migrated` по форджу: маркер от человека из `human_approvers` (§10 п. 2)."""
+    """`act_migrated` by forge: marker from human in `human_approvers` (§10 item 2)."""
     if caller not in humans:
-        raise RuntimeError(f"{caller} не в human_approvers текущей активации — маркер не ставится")
+        raise RuntimeError(f"{caller} not in human_approvers of current activation — marker not placed")
     branch = next((p["headRefName"] for p in ops.prs_by_head_prefix(product, "")
                    if p["number"] == pr), None)
     ident = _identity(product, branch or "")
     if ident is None:
-        raise RuntimeError(f"PR #{pr} не candidate/finalize заявки узла")
+        raise RuntimeError(f"PR #{pr} not candidate/finalize of node request")
     ops.comment(product, pr, ident.migration_marker)
     for run_id in rs.all_run_ids():
         state = rs.load(run_id)
         if (state.repo_slug, state.ws_id) != (ident.product, ident.ws_id):
-            continue  # тот же ключ в другом воркстриме — другая заявка (B1-14)
+            continue  # same key in another workstream — different request (B1-14)
         op = state.ops.get(ident.request_id)
         if op is not None and al.is_live(op):
             al.invalidate_request(state, ident.request_id, "act_migrated")
@@ -19385,7 +19385,7 @@ def invalidate(product: str, ops, pr: int, *, humans: frozenset[str], caller: st
 
 ```python
 def main(argv: Sequence[str] | None = None) -> int:
-    """CLI барьера: 0 — пусто и полно; 1 — есть живые; 3 — неполно."""
+    """Barrier CLI: 0 — empty and complete; 1 — live requests exist; 3 — incomplete."""
     from governance import act_status
     from governance.act_settings import config_home, load_settings
     from governance.act_time import Unavailable
@@ -19402,11 +19402,11 @@ def main(argv: Sequence[str] | None = None) -> int:
     probe = SimpleNamespace(repo_slug=args.product, run_id="act-barrier", base_ref=None)
     deps = act_status.real_deps(probe)  # type: ignore[arg-type]
     if deps.binding is None or isinstance(deps.binding, Unavailable):
-        print("act_barrier: корень доверия не прочитан — барьер неполон", file=sys.stderr)
+        print("act_barrier: trust root not read — barrier incomplete", file=sys.stderr)
         return 3
     live = act_status.live_policy(probe, deps)  # type: ignore[arg-type]
     if isinstance(live, Unavailable):
-        print(f"act_barrier: текущая активация — {live.reason}", file=sys.stderr)
+        print(f"act_barrier: current activation — {live.reason}", file=sys.stderr)
         return 3
     humans = frozenset(live.policy.approvers)
     if args.invalidate is not None:
@@ -19518,7 +19518,7 @@ sys.path.insert(0, str(ROOT))
 
 from tests.test_act_identity_table import ROWS  # noqa: E402
 
-#: Oбход с корректными данными: `site:component` → (фрагмент в функции проверки, замена).
+#: Bypass with valid data: `site:component` → (fragment in check function, replacement).
 BYPASS: dict[str, tuple[str, str]] = {
     'act_anon.AnonTransport._fetch:transport_failure': ('return cls(None, error=f"anon: {type(exc).__name__}: {exc}")',
         'return cls(200, body={}, link=None)'),
