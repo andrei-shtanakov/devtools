@@ -92,14 +92,14 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--https",
         action="store_true",
-        help="переписать ssh-URL'ы на https (CI без ключа)",
+        help="rewrite ssh URLs to https (CI without a key)",
     )
     parser.add_argument("--depth", type=int, default=1)
     args = parser.parse_args(argv)
     try:
         return clone_fleet(args.manifest, args.root, https=args.https, depth=args.depth)
     except (OSError, tomllib.TOMLDecodeError) as err:
-        print(f"clone-fleet: манифест не прочитан/не разобран: {err}", file=sys.stderr)
+        print(f"clone-fleet: manifest could not be read/parsed: {err}", file=sys.stderr)
         return 2
 
 

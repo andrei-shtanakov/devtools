@@ -151,7 +151,7 @@ def test_accept_pr_target_dir_missing(tmp_path, monkeypatch, capsys) -> None:
     _cfg(tmp_path, monkeypatch, tmp_path / "ws", mode="strict")
     rc = accept_pr.main(["--repo", "kapelle", "--pr", "1"])
     out = capsys.readouterr().out
-    assert rc == 2 and "конфиг DarkFactory" in out and "нет каталога kapelle" in out
+    assert rc == 2 and "DarkFactory config" in out and "нет каталога kapelle" in out
 
 
 def test_spec_loop_workspace_root_lazy(tmp_path, monkeypatch) -> None:
@@ -213,8 +213,8 @@ def test_script_fleet_root_env_beats_config(script, tmp_path, monkeypatch) -> No
 def test_script_without_config_refuses(script, tmp_path) -> None:
     done = _run(script, {"XDG_CONFIG_HOME": str(tmp_path / "empty")}, tmp_path)
     assert done.returncode == 2
-    assert "конфиг DarkFactory" in done.stderr and "config.toml" in done.stderr
-    assert done.stderr.count("конфиг DarkFactory") == 1, done.stderr
+    assert "DarkFactory config" in done.stderr and "config.toml" in done.stderr
+    assert done.stderr.count("DarkFactory config") == 1, done.stderr
 
 
 @pytest.mark.no_df_config
@@ -276,7 +276,7 @@ def test_runner_main_names_config_error(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(runner, "_main", boom)
     assert runner.main(["resume", "--run-id", "r"]) == 2
     err = capsys.readouterr().err
-    assert "runner: конфиг DarkFactory: workspace.root=/w" in err
+    assert "runner: DarkFactory config: workspace.root=/w" in err
     assert "Traceback" not in err
 
 
@@ -295,7 +295,7 @@ def test_brief_tools_approve_missing_discovery_publishes_nothing(
     monkeypatch.setattr(brief_tools, "approve", approve)
     assert brief_tools.main(["approve", "--run", "r", "--pr", "1"]) == 2
     err = capsys.readouterr().err
-    assert "brief-tools: конфиг DarkFactory: workspace.root=" in err
+    assert "brief-tools: DarkFactory config: workspace.root=" in err
     assert "нет каталога discovery" in err and "Traceback" not in err
     assert not target.exists()
 
@@ -310,4 +310,4 @@ def test_brief_tools_main_names_config_error_from_ops(
 
     monkeypatch.setattr(brief_tools, "propose", boom)
     assert brief_tools.main(["propose", "--run", "r"]) == 2
-    assert "brief-tools: конфиг DarkFactory: x" in capsys.readouterr().err
+    assert "brief-tools: DarkFactory config: x" in capsys.readouterr().err

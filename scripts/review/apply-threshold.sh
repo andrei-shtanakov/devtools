@@ -53,18 +53,18 @@ while [ $# -gt 0 ]; do
 done
 
 [ -n "$verdict" ] || { usage; exit 2; }
-[ -f "$verdict" ] || { echo "вердикт не найден: $verdict" >&2; exit 2; }
+[ -f "$verdict" ] || { echo "verdict file not found: $verdict" >&2; exit 2; }
 
 case "$format" in
     markdown|text) ;;
-    *) echo "неизвестный --format: $format" >&2; exit 2 ;;
+    *) echo "unknown --format: $format" >&2; exit 2 ;;
 esac
 
 # Префлайт jq — по образцу sha256sum/shasum в build-prompt.sh/checksum.sh:
 # отсутствие инструмента — отказ конфигурации (код 2) с названной причиной,
 # а не смерть шелла кодом 127 вне документированного контракта 0/1/2.
 command -v jq >/dev/null 2>&1 || {
-    echo "jq не найден в PATH — сверить и отрендерить вердикт нечем." >&2
+    echo "jq not found in PATH — cannot verify and render verdict." >&2
     exit 2
 }
 
@@ -100,10 +100,10 @@ jq -e '(.findings | type == "array")
                        and (.reason | type == "string")))
        and (.note | type == "string")' \
     "$verdict" >/dev/null 2>&1 \
-    || { echo "вердикт нечитаем: находка вне схемы v2 — отсутствующее или нестроковое" \
-        "текстовое поле, kind/severity/confidence вне enum, line не число или не 0" \
-        "при kind: file-missing, evidence не массив объектов file/line/reason," \
-        "либо note не строка" >&2; exit 2; }
+    || { echo "verdict is unreadable: a finding is outside schema v2 — missing or non-string" \
+        "text field, kind/severity/confidence outside enum, line is not an integer or not 0" \
+        "for kind: file-missing, evidence is not an array of file/line/reason objects," \
+        "or note is not a string" >&2; exit 2; }
 
 total=$(jq '.findings | length' "$verdict")
 
@@ -118,28 +118,28 @@ total=$(jq '.findings | length' "$verdict")
 # НЕ проверяется на >0: 0 — легитимный указатель уровня файла, а не пустота.
 BLOCKING_DEF='def blank: ((. // "") | gsub("\\s"; "") | length) == 0;
 def missing:
-    [ (if (.confidence // "") != "high" then "confidence не high" else empty end),
-      (if (.file | blank) then "нет file" else empty end),
-      (if (.scenario | blank) then "нет scenario" else empty end),
-      (if (.observed_result | blank) then "нет observed_result" else empty end),
+    [ (if (.confidence // "") != "high" then "confidence not high" else empty end),
+      (if (.file | blank) then "no file" else empty end),
+      (if (.scenario | blank) then "no scenario" else empty end),
+      (if (.observed_result | blank) then "no observed_result" else empty end),
       (if ([(.evidence // [])[]
             | select((.reason | blank | not) and (.file | blank | not))] | length) == 0
-       then "нет evidence" else empty end) ];
+       then "no evidence" else empty end) ];
 def blocking: (.severity | IN("blocker", "major")) and (missing | length == 0);'
 
 blocking=$(jq "$BLOCKING_DEF"'[.findings[] | select(blocking)] | length' "$verdict")
 
 if [ "$format" = markdown ]; then
-    echo "## Ревью Codex — независимый чек"
+    echo "## Codex Review — independent check"
 else
-    echo "Ревью Codex — независимый чек"
+    echo "Codex Review — independent check"
 fi
 echo
 jq -r '.note // ""' "$verdict"
 echo
 
 if [ "$total" = 0 ]; then
-    echo "Находок нет."
+    echo "No findings."
 elif [ "$format" = markdown ]; then
     # Блок на находку, не таблица: v2-поля в строку таблицы не помещаются, а
     # обрезать evidence ради ширины значило бы прятать ровно то, ради чего он
@@ -148,21 +148,21 @@ elif [ "$format" = markdown ]; then
     jq -r "$BLOCKING_DEF"'
         def cell: (. // "") | tostring | gsub("\r?\n"; " ");
         def kindline: if .kind == "file-missing" then
-                          "- Тип: `file-missing` — находка утверждает, что файла "
-                          + "нет; проверяется по дереву\n"
+                          "- Type: `file-missing` — the finding states that the file "
+                          + "is absent; can be verified against the tree\n"
                       else "" end;
         def ev: [.evidence[]? | "`\(.file|cell):\(.line|cell)` — \(.reason|cell)"]
                 | join("; ");
         def gate: if (.severity | IN("blocker", "major")) | not then
-                      "не блокирует по severity"
-                  elif blocking then "БЛОКИРУЕТ"
-                  else "не блокирует: " + (missing | join(", ")) end;
+                      "does not block by severity"
+                  elif blocking then "BLOCKS"
+                  else "does not block: " + (missing | join(", ")) end;
         .findings[]
         | "### [\(.severity|cell)] \(.title|cell) — `\(.file|cell):\(.line|cell)`\n"
           + kindline
-          + "- Сценарий: \(.scenario|cell)\n"
-          + "- Наблюдаемое: \(.observed_result|cell)\n"
-          + "- Ожидаемое: \(.expected_result|cell)\n"
+          + "- Scenario: \(.scenario|cell)\n"
+          + "- Observed: \(.observed_result|cell)\n"
+          + "- Expected: \(.expected_result|cell)\n"
           + "- Evidence: \(if (.evidence // []) | length == 0 then "—" else ev end)\n"
           + "- confidence: \(.confidence|cell) → \(gate)\n"
     ' "$verdict"
@@ -170,26 +170,26 @@ else
     jq -r "$BLOCKING_DEF"'
         def cell: (. // "") | tostring | gsub("\r?\n"; " ");
         def kindline: if .kind == "file-missing" then
-                          "    тип: file-missing — находка утверждает, что файла "
-                          + "нет; проверяется по дереву\n"
+                          "    type: file-missing — the finding states that the file "
+                          + "is absent; can be verified against the tree\n"
                       else "" end;
         def gate: if (.severity | IN("blocker", "major")) | not then
-                      "не блокирует по severity"
-                  elif blocking then "БЛОКИРУЕТ"
-                  else "не блокирует: " + (missing | join(", ")) end;
+                      "does not block by severity"
+                  elif blocking then "BLOCKS"
+                  else "does not block: " + (missing | join(", ")) end;
         .findings[]
         | "[\(.severity|cell)/\(.confidence|cell)] \(.title|cell) (\(.file|cell):\(.line|cell))\n"
           + kindline
-          + "    сценарий: \(.scenario|cell)\n"
-          + "    наблюдаемое: \(.observed_result|cell); ожидаемое: \(.expected_result|cell)\n"
+          + "    scenario: \(.scenario|cell)\n"
+          + "    observed: \(.observed_result|cell); expected: \(.expected_result|cell)\n"
           + "    evidence: \([.evidence[]? | "\(.file|cell):\(.line|cell) — \(.reason|cell)"] | join("; "))\n"
           + "    \(gate)\n"
     ' "$verdict"
 fi
 
 echo
-echo "_Порог: красным делают только \`blocker\`/\`major\` с \`confidence: high\`"
-echo "и заполненными scenario, observed_result и evidence. Это чек, не аппрув —"
-echo "и не замена ревью человека._"
+echo "_Threshold: only \`blocker\`/\`major\` findings with \`confidence: high\`"
+echo "and filled-in scenario, observed_result, and evidence make it red. This is a check, not an approve —"
+echo "and not a substitute for a human review._"
 
 [ "$blocking" -eq 0 ] || exit 1

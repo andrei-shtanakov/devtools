@@ -1930,7 +1930,7 @@ def test_admit_red_probe_never_starts_the_harness(admit_doubles, capsys):
     protocol = (
         admit_doubles.base / "ev" / "d-author-sandbox-admit-unknown.md"
     ).read_text()
-    assert "НЕ ПРОШЛО" in protocol and "харнесс не запускался" in protocol
+    assert "НЕ ПРОШЛО" in protocol and "harness did not start" in protocol
     assert "[[admitted]]" not in capsys.readouterr().out
     assert list((admit_doubles.base / "xdg/devtools/agent-calls").iterdir()) == []
 

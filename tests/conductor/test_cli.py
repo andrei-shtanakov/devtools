@@ -159,7 +159,7 @@ def test_missing_or_broken_replay_exit_3_with_message(tmp_path: Path, capsys) ->
     for path in (tmp_path / "nope.json", broken, wrong):
         assert main(["status", "--replay", str(path)]) == 3, path
         err = capsys.readouterr().err
-        assert "входы не прочитаны" in err and len(err.strip().splitlines()) == 1
+        assert "inputs not read" in err and len(err.strip().splitlines()) == 1
 
 
 def test_broken_manifest_exit_3_with_message(tmp_path: Path, capsys) -> None:
@@ -169,7 +169,7 @@ def test_broken_manifest_exit_3_with_message(tmp_path: Path, capsys) -> None:
     for path in (bad_toml, no_owner):
         argv = ["status", "--no-fetch", "--root", str(tmp_path), "--manifest"]
         assert main([*argv, str(path)]) == 3, path
-        assert "входы не прочитаны" in capsys.readouterr().err
+        assert "inputs not read" in capsys.readouterr().err
 
 
 def test_bad_args_print_usage(capsys) -> None:

@@ -343,7 +343,7 @@ def preflight(target: Path) -> list[Finding]:
 def main(argv: list[str] | None = None) -> int:
     """CLI: --repo <имя соседа>, --workspace (default: родитель devtools)."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", required=True, help="имя репо (dispatcher)")
+    parser.add_argument("--repo", required=True, help="repo name (dispatcher)")
     parser.add_argument(
         "--workspace",
         default=str(Path(__file__).resolve().parent.parent),
@@ -351,7 +351,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     target = Path(args.workspace) / args.repo
     if not (target / ".git").exists():
-        print(f"spec-run-preflight: {target} не найден или не git-репо")
+        print(f"spec-run-preflight: {target} not found or not a git repo")
         return 2
 
     findings = preflight(target)
@@ -359,9 +359,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"[{f.level}] {f.check}: {f.detail}")
     fails = [f for f in findings if f.level == "FAIL"]
     if fails:
-        print(f"spec-run-preflight: {len(fails)} FAIL — прогон не готов")
+        print(f"spec-run-preflight: {len(fails)} FAIL — run not ready")
         return 1
-    print(f"spec-run-preflight: {target.name} готов к прогону spec-runner")
+    print(f"spec-run-preflight: {target.name} ready for spec-runner run")
     return 0
 
 

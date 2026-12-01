@@ -1,57 +1,57 @@
-# E1: вход governance-конвейера из discovery-brief
+# E1: governance pipeline input from discovery-brief
 
-Дата: 2026-09-13. Статус: draft, на ревью владельца.
-Источник решения: принятый план
+Date: 2026-09-13. Status: draft, under owner review.
+Decision source: approved plan
 `prograph-vault/authored/notes/2026-09-13-pipeline-interview-to-implementation-plan.md`,
-§3 E1; исполняемый пункт — `TODO.md`
+§3 E1; executable item — `TODO.md`
 `@id:spec-loop-brief-input`.
 
-## 1. Цель и граница
+## 1. Goal and boundary
 
-`make spec-loop` получает новый вход `--brief <path>` и начинает обычный
-governance-прогон не с одного `SUBJECT`, а с уже авторенного и проверяемого
-discovery-brief. Бриф становится неизменяемым source-слоем того же bundle-PR;
-charter и requirements обязаны выводиться из него и пиновать его байты.
+`make spec-loop` receives a new input `--brief <path>` and starts a normal
+governance run not from a single `SUBJECT`, but from an already authored and
+verifiable discovery-brief. The brief becomes the immutable source layer of that
+same bundle-PR; charter and requirements must be derived from it and pin its bytes.
 
-Граница author ≠ execute сохраняется буквально:
+The author ≠ execute boundary is preserved literally:
 
-- `discovery` ведёт интервью и авторит brief, но не открывает продуктовый PR;
-- `devtools` принимает готовый brief, проверяет его, переносит в репо-цель и
-  открывает governance-конвейер;
-- E1 не запускает интервью. Вызов стадии Need и пауза `awaiting_input` — E2.
+- `discovery` conducts the interview and authors the brief, but does not open a product PR;
+- `devtools` accepts the finished brief, validates it, transfers it to the target repo and
+  opens the governance pipeline;
+- E1 does not launch an interview. Invoking the Need stage and the `awaiting_input` pause — E2.
 
-Обычный `spec-loop` без `--brief` сохраняет шестиузловой бандл и прежнее
-поведение. E1 не превращает новый источник в обязательный для исторических и
-ручных прогонов.
+Normal `spec-loop` without `--brief` preserves the six-node bundle and previous
+behavior. E1 does not make the new source mandatory for historical and manual runs.
 
-## 2. Разрешение двух фреймов
+## 2. Resolving the two frames
 
-План требует живую приёмку engineer-фрейма, но записи `G-NN`/`FR-NN`
-определены только customer-фреймом. Это не альтернативные трактовки:
-engineer-brief по контракту обязан ссылаться через `traces_to` на approved
-customer-brief и содержит системную реальность (`S/IF/CON/AP/RK`) плюс
-feasibility-вердикты по Must-FR upstream.
+The plan requires a live acceptance of the engineer frame, but `G-NN`/`FR-NN`
+records are defined only by the customer frame. These are not alternative interpretations:
+an engineer-brief by contract must reference through `traces_to` an approved
+customer-brief and contains system reality (`S/IF/CON/AP/RK`) plus
+feasibility verdicts on upstream Must-FRs.
 
-Поэтому E1 принимает оба легальных входа:
+Therefore E1 accepts both legal inputs:
 
-| primary frame | источник G/J/FR/NFR | дополнительный контекст |
+| primary frame | source of G/J/FR/NFR | additional context |
 |---|---|---|
-| `customer` | сам primary brief | нет |
-| `engineer` | ровно один approved customer-brief из `traces_to` | primary engineer-brief |
+| `customer` | primary brief itself | none |
+| `engineer` | exactly one approved customer-brief from `traces_to` | primary engineer-brief |
 
-Для engineer-входа недостаточно передать модели только primary-файл: тогда
-FR пришлось бы пересочинить по feasibility-прозе. Недостаточно и прочитать
-customer-файл только с машины оператора: bundle-PR не нёс бы источник, из
-которого получены requirements. Оба файла поэтому входят в bundle-PR.
+For engineer input it is not enough to pass only the primary file to the model:
+FRs would have to be reinvented from feasibility prose. It is also not enough to
+read the customer file only from the operator's machine: the bundle-PR would not
+carry the source from which requirements were derived. Both files therefore go
+into the bundle-PR.
 
-E1-адаптер намеренно уже общего GC-16: ссылка engineer → customer должна быть
-ровно одним относительным `*.md`-путём без абсолютного пути и `..`. Несколько
-разрешившихся customer-источников неоднозначны; непереносимая ссылка не может
-стать durable source. Оба исхода — отказ до run-id, ветки и платного author.
+The E1 adapter is intentionally narrower than the general GC-16: the engineer → customer
+reference must be exactly one relative `*.md` path without an absolute path or `..`.
+Multiple resolved customer sources are ambiguous; a non-portable reference cannot
+become a durable source. Both outcomes — refusal before run-id, branch and paid author.
 
-## 3. Вендоренный контракт и входной гейт
+## 3. Vendored contract and input gate
 
-В devtools появляется точная пиненая копия из discovery-toolkit:
+An exact pinned copy from discovery-toolkit appears in devtools:
 
 ```text
 governance/discovery_contract/
@@ -60,61 +60,61 @@ governance/discovery_contract/
   PINNED.txt
 ```
 
-Начальный upstream pin — тот, который уже доказан runtime discovery:
-`ee93092fdfe6195c28c7392d85b41c6b94b9fe0a`. Вендоренные Python-байты не
-редактируются локально. Адаптация к spec-loop живёт в отдельном модуле
+Initial upstream pin — the one already proven by discovery runtime:
+`ee93092fdfe6195c28c7392d85b41c6b94b9fe0a`. Vendored Python bytes are not
+edited locally. Adaptation to spec-loop lives in a separate module
 `governance/brief_input.py`.
 
-Две раздельные гарантии повторяют discovery, не изображают одну другой:
+Two separate guarantees repeat discovery, without one pretending to be the other:
 
-1. PR-check: manifest покрывает весь ожидаемый surface; локальные digest
-   совпадают с `PINNED.txt`; при доступном upstream те же байты читаются из
-   дерева на pinned commit. Недоступный upstream = `unknown`, не `pass`.
-2. Scheduled drift-check: default branch upstream всё ещё указывает на pin;
-   уехал — failure, upstream недоступен — `unknown` и ненулевой exit.
+1. PR-check: manifest covers all expected surface; local digests match `PINNED.txt`;
+   when upstream is available, the same bytes are read from the tree at the pinned
+   commit. Unavailable upstream = `unknown`, not `pass`.
+2. Scheduled drift-check: upstream's default branch still points to the pin;
+   shifted — failure, upstream unavailable — `unknown` and non-zero exit.
 
-`gate_check.check(text, base_dir=path.parent)` запускается до создания
-прогона. Pass означает ноль findings уровня `error`; warning не превращается
-в error, потому что это сменило бы контракт discovery. Поле
-`validation: pass` отдельно проверяется самим GC-15.
+`gate_check.check(text, base_dir=path.parent)` runs before creating a run.
+Pass means zero findings at level `error`; warnings do not become errors because
+that would change the discovery contract. Field `validation: pass` is separately
+verified by GC-15 itself.
 
-Для engineer-входа после primary-гейта адаптер:
+For engineer input after the primary gate the adapter:
 
-- извлекает frame и переносимый path-ref;
-- разрешает customer-файл тем же правилом vendored gate;
-- требует `interview.frame: customer` и `status: approved` у upstream;
-- отдельно прогоняет gate_check на customer-файле;
-- отказывает при любой ошибке или неоднозначности.
+- extracts frame and portable path-ref;
+- resolves the customer file by the same vendored gate rule;
+- requires `interview.frame: customer` and `status: approved` at upstream;
+- separately runs gate_check on the customer file;
+- refuses on any error or ambiguity.
 
-Диагностика перечисляет `GC-NN`, ref и message; «gate-check не смог
-запуститься/прочитать YAML» никогда не читается как pass.
+Diagnostics list `GC-NN`, ref and message; "gate-check failed to run/read YAML"
+is never read as pass.
 
-## 4. Размещение source-слоя
+## 4. Source layer placement
 
-Primary-файл переносится побайтово в:
+The primary file is transferred byte-for-byte to:
 
 ```text
 workstreams/<ws-id>/spec/00-discovery/brief.md
 ```
 
-Для engineer-входа customer-файл переносится побайтово под
-`00-discovery/<исходный traces_to path>`. Ограничение §2 гарантирует, что
-путь остаётся внутри `00-discovery/`; поэтому неизменённый primary brief
-повторно проходит GC-12/GC-16 уже в целевом bundle. Коллизия с `brief.md`
-или вторым source-файлом — fail-closed.
+For engineer input the customer file is transferred byte-for-byte to
+`00-discovery/<original traces_to path>`. The §2 restriction guarantees that
+the path remains inside `00-discovery/`; therefore the unchanged primary brief
+passes GC-12/GC-16 again in the target bundle. Collision with `brief.md`
+or a second source file — fail-closed.
 
-Source-слой материализуется новым write-ahead op `materialize-brief` после
-создания ветки S1 и до первого author-вызова S2. Коммит S3 коммитит весь
-`bundle_dir`, поэтому source и шесть authored-узлов едут одним bundle-PR.
-Отдельного brief-PR нет. Source-файлы добавляются в индекс поштучно и
-принудительно (`git add -f`): ignore-правила репо-цели (`workstreams/*/spec/*`
-с carve-out только `!*.md`) про подкаталог `00-discovery/` не знают, и
-обычный `git add -- <bundle_dir>` пропускал его молча (живой прогон
-2026-09-14, spec-runner#490). После коммита раннер fail-closed сверяет blob
-каждого source-файла в HEAD с descriptor: отсутствие или расхождение ⇒
-`stopped_author` с именем файла, push не выполняется.
+The source layer materializes via a new write-ahead op `materialize-brief` after
+branch creation S1 and before the first author call S2. Commit S3 commits the entire
+`bundle_dir`, so source and six authored nodes travel in one bundle-PR.
+No separate brief-PR exists. Source files are added to the index one by one and
+forcibly (`git add -f`): the target repo's ignore rules (`workstreams/*/spec/*`
+with carve-out only `!*.md`) do not know about the `00-discovery/` subdirectory,
+and an ordinary `git add -- <bundle_dir>` skipped it silently (live run
+2026-09-14, spec-runner#490). After commit, the runner fail-closed verifies the
+blob of each source file in HEAD against the descriptor: absence or mismatch ⇒
+`stopped_author` with file name, push is not performed.
 
-`RunState` получает обратносуместимое опциональное поле `brief`:
+`RunState` receives a backward-compatible optional field `brief`:
 
 ```json
 {
@@ -126,152 +126,150 @@ Source-слой материализуется новым write-ahead op `materi
 }
 ```
 
-Фактические байты, не переданные хэши, являются источником истины. На resume
-каждый записанный blob пересчитывается до author/commit; расхождение — стоп.
-После потери локального ledger E0.6a восстанавливает descriptor из файлов
-MERGED bundle-PR и пересчитывает хэши, не выдумывая исходный путь машины.
+Actual bytes, not passed hashes, are the source of truth. On resume each
+recorded blob is recomputed before author/commit; mismatch — stop.
+After local ledger loss, E0.6a restores the descriptor from the files of the
+MERGED bundle-PR and recomputes hashes, without inventing the original machine path.
 
-Source-файлы не становятся узлами человеческого approval DAG §I12:
-discovery-gate и человеческое одобрение governance-узла — разные акты.
-Engineer-brief легально имеет `status: draft` при `validation: pass`, поэтому
-принудительное `status: approved` либо автоматический §I12 approve были бы
-ложной подписью. Approval DAG остаётся charter → … → decomposition.
+Source files do not become nodes of the human approval DAG §I12:
+discovery-gate and human approval of a governance node are different acts.
+Engineer-brief may legitimately have `status: draft` with `validation: pass`,
+so forcing `status: approved` or automatic §I12 approve would be a false signature.
+The approval DAG remains charter → … → decomposition.
 
-## 5. Пины charter и честная одобренность
+## 5. Charter pins and honest approvedness
 
-В brief-enabled прогоне charter несёт source-рёбра:
+In a brief-enabled run the charter carries source edges:
 
 ```yaml
 traces_to: [discovery-brief]  # engineer: + discovery-customer
 upstream_hashes:
   discovery-brief: "<blob 00-discovery/brief.md>"
-  # только engineer:
+  # engineer only:
   discovery-customer: "<blob resolved customer brief>"
 ```
 
-Это supplemental upstream'ы charter, а не новые profile nodes. Чтобы они не
-исчезли при `--approve-node charter`, определение прямых входных blob'ов
-выносится в одну функцию `bundle_inputs.direct_blobs(...)`. Её используют:
+These are supplemental upstreams of the charter, not new profile nodes. So they
+do not disappear on `--approve-node charter`, the definition of direct input blobs
+is extracted into a single function `bundle_inputs.direct_blobs(...)`. Used by:
 
-- S4 prospective source-гейт;
-- создание approval intent и candidate bytes;
-- финальная сверка candidate/finalize;
-- `read_dag_state`, то есть гейт доставки §I12.
+- S4 prospective source gate;
+- creation of approval intent and candidate bytes;
+- final candidate/finalize comparison;
+- `read_dag_state`, i.e., the delivery gate §I12.
 
-Ни один из этих потребителей не сравнивает пины charter с пустым словарём и
-не переписывает их только стандартными DAG upstream'ами. Для прогона без
-brief функция возвращает прежний пустой набор charter upstream и старые байты
-не меняются.
+None of these consumers compares charter pins with an empty dict or
+overwrites them with only standard DAG upstreams. For a run without brief,
+the function returns the previous empty charter upstream set and old bytes
+are not changed.
 
-Терминальный anchor tasks-спеки уже транзитивно видит source: requirements
-пинует blob charter, дальнейшая цепочка пинов доходит до decomposition.
-`content_anchor` дополнительно включает canonical bytes всех `source_paths`;
-иначе он вырезал бы `upstream_hashes` как provenance и первое supersede после
-изменения brief ошибочно считало бы содержание неизменным.
+The terminal anchor of the tasks spec already transitively sees the source:
+requirements pins the charter blob, the further pin chain reaches decomposition.
+`content_anchor` additionally includes canonical bytes of all `source_paths`;
+otherwise it would cut out `upstream_hashes` as provenance and the first supersede
+after a brief change would incorrectly treat the content as unchanged.
 
-## 6. Авторинг из source, не по памяти модели
+## 6. Authoring from source, not from model memory
 
-`Ops.author` получает опциональный `BriefContext`; только prompts charter и
-requirements используют его.
+`Ops.author` receives an optional `BriefContext`; only charter and requirements
+prompts use it.
 
-Customer-вход:
+Customer input:
 
-- charter читает primary и переносит G/J/CON/OUT/M/RK как продуктовую рамку;
-- requirements читает primary, сохраняет все исходные `FR-NN`/`NFR-NN`, их
-  Priority, Acceptance/Target и трассы на существующие G/J/CON.
+- charter reads primary and transfers G/J/CON/OUT/M/RK as the product frame;
+- requirements reads primary, preserves all original `FR-NN`/`NFR-NN`, their
+  Priority, Acceptance/Target and traces to existing G/J/CON.
 
-Engineer-вход:
+Engineer input:
 
-- обе стадии читают approved customer source как продуктовый источник;
-- primary engineer source добавляет S/IF/CON/AP/RK и feasibility-ограничения,
-  но не является лицензией придумать или перенумеровать FR.
+- both stages read approved customer source as the product source;
+- primary engineer source adds S/IF/CON/AP/RK and feasibility constraints,
+  but is not a license to invent or renumber FRs.
 
-Промпт называет абсолютные в рамках target repo пути, source blob'ы и правило
-«source IDs are immutable». Текст brief не вставляется в argv целиком: агент
-читает уже материализованные файлы в worktree, а command-line не становится
-второй копией артефакта.
+The prompt names absolute-within-target-repo paths, source blobs and the rule
+"source IDs are immutable". The brief text is not inserted into argv in full:
+the agent reads the already materialized files in the worktree, and the command
+line does not become a second copy of the artifact.
 
-После появления либо обнаружения `10-requirements.md`, но до следующего
-платного author-вызова, чистый `brief_guard` проверяет:
+After `10-requirements.md` appears or is discovered, but before the next paid
+author call, a pure `brief_guard` checks:
 
-- каждый source `FR-NN` присутствует в requirements ровно один раз;
-- каждый source Must-FR остаётся Must;
-- каждый source `NFR-NN` присутствует ровно один раз;
-- downstream не переиспользовал source ID для другого класса;
-- requirements frontmatter несёт корректный pin charter (существующий гейт)
-  и charter несёт source pins §5.
+- each source `FR-NN` appears in requirements exactly once;
+- each source Must-FR remains Must;
+- each source `NFR-NN` appears exactly once;
+- downstream has not reused the source ID for a different class;
+- requirements frontmatter carries the correct charter pin (existing gate)
+  and charter carries source pins §5.
 
-Точное семантическое равенство свободной прозы машинно не заявляется:
-исполняемый гейт держит идентичность/полноту ID и priority, а терминальное
-review — смысл переноса. Найденное расхождение пишет
-`brief-findings.txt`, ставит `stopped_author` и не покупает behaviour/design/
+Exact semantic equality of free prose is not claimed mechanically:
+the executable gate holds ID identity/completeness and priority, and terminal
+review — the meaning of the transfer. A found discrepancy writes
+`brief-findings.txt`, sets `stopped_author` and does not purchase behaviour/design/
 acceptance/decomposition.
 
-## 7. Изменения по файлам
+## 7. File changes
 
-| Файл | Изменение |
+| File | Change |
 |---|---|
-| `governance/discovery_contract/*` | точная vendored copy + pin |
-| `tools/check_discovery_vendor.py`, `.github/workflows/*` | integrity и scheduled drift; unknown ненулевой |
+| `governance/discovery_contract/*` | exact vendored copy + pin |
+| `tools/check_discovery_vendor.py`, `.github/workflows/*` | integrity and scheduled drift; unknown is non-zero |
 | `governance/brief_input.py` | intake, frame/source resolution, portable layout, source descriptors, pure coverage guard |
-| `governance/run_state.py` | optional `brief`, совместимый load старых ledger |
-| `governance/spec_loop.py` | `--brief`; preflight до run-id; recovery descriptor из bundle-PR |
-| `governance/runner.py` | `materialize-brief` между branch и author; source guard сразу после requirements |
-| `governance/ops.py` | BriefContext в prompts charter/requirements |
-| `governance/bundle_inputs.py` | единый вычислитель supplemental source blobs |
-| `governance/approve_node.py`, `governance/task_bridge.py` | approval/delivery используют единый вычислитель; content_anchor включает source bytes |
-| `README.md`, `Makefile`, `TODO.md` | CLI, границы E1, evidence живого прогона |
+| `governance/run_state.py` | optional `brief`, backward-compatible load of old ledger |
+| `governance/spec_loop.py` | `--brief`; preflight before run-id; recovery descriptor from bundle-PR |
+| `governance/runner.py` | `materialize-brief` between branch and author; source guard immediately after requirements |
+| `governance/ops.py` | BriefContext in charter/requirements prompts |
+| `governance/bundle_inputs.py` | single supplemental source blobs calculator |
+| `governance/approve_node.py`, `governance/task_bridge.py` | approval/delivery use single calculator; content_anchor includes source bytes |
+| `README.md`, `Makefile`, `TODO.md` | CLI, E1 boundaries, live run evidence |
 
-Профиль `team-exp` не меняется: source не является approval-узлом steward.
-Vendored discovery brief с неизвестным этому профилю `spec_stage: discovery`
-даёт штатный `GC-STAGE warn`, не error; обязательный pass самого brief держит
-отдельный vendored gate до S1 и повторная source-сверка S4.
+The `team-exp` profile is not changed: source is not a steward approval node.
+Vendored discovery brief with `spec_stage: discovery` unknown to this profile
+produces a standard `GC-STAGE warn`, not an error; mandatory pass of the brief itself
+is held by a separate vendored gate before S1 and repeated source verification at S4.
 
-## 8. Тесты и приёмка
+## 8. Tests and acceptance
 
 ### Unit/contract
 
 - customer pass; customer error; warning-only pass;
-- engineer pass с ровно одним approved customer upstream;
-- engineer без upstream, с draft/non-customer upstream, несколькими refs,
-  absolute/`..` path — fail-closed до run-id;
-- source bytes сохраняются точно и повторно проходят gate из bundle layout;
-- Must-FR отсутствует/понижен/задвоен — named finding; все source FR/NFR
-  перенесены — pass;
-- vendored manifest нельзя сузить удалением строки; digest/provenance/drift;
-  upstream unavailable = unknown, не pass.
+- engineer pass with exactly one approved customer upstream;
+- engineer without upstream, with draft/non-customer upstream, multiple refs,
+  absolute/`..` path — fail-closed before run-id;
+- source bytes preserved exactly and pass gate from bundle layout again;
+- Must-FR missing/downgraded/duplicated — named finding; all source FR/NFR
+  transferred — pass;
+- vendored manifest cannot be narrowed by removing a line; digest/provenance/drift;
+  upstream unavailable = unknown, not pass.
 
 ### Runner/reconciliation
 
-- branch → materialize-brief → author-charter по порядку;
-- source mismatch на resume не вызывает author;
-- requirements guard останавливает следующие платные узлы;
-- commit включает весь source layer тем же bundle-PR;
-- старый ledger без `brief` и обычный CLI без `--brief` байт-в-байт прежние;
-- GitHub recovery восстанавливает source descriptor из MERGED bundle-PR;
-- approval charter сохраняет и проверяет supplemental pins на proposal,
-  finalize и delivery;
-- изменение source при supersede меняет `content_anchor`.
+- branch → materialize-brief → author-charter in order;
+- source mismatch on resume does not invoke author;
+- requirements guard stops subsequent paid nodes;
+- commit includes the entire source layer in the same bundle-PR;
+- old ledger without `brief` and plain CLI without `--brief` are byte-for-byte identical;
+- GitHub recovery restores source descriptor from MERGED bundle-PR;
+- approval charter preserves and verifies supplemental pins on proposal,
+  finalize and delivery;
+- source change on supersede changes `content_anchor`.
 
 ### Live acceptance
 
-1. `discovery` выпускает реальный ready/pass engineer-brief с approved
+1. `discovery` releases a real ready/pass engineer-brief with approved
    customer upstream.
-2. `make spec-loop ... ARGS='--brief <engineer.md>'` создаёт bundle-PR с
-   обоими source-файлами и шестью governance-узлами.
-3. После человеческого мержа и §I12 approve всех governance-узлов создаётся
-   tasks-PR; source pins остаются в approved charter.
-4. Tasks-спека проходит human approve/conform и исполняется spec-runner
-   `run --strict` до terminal result.
-5. Evidence фиксирует run-id, оба PR, source blob'ы, S8 verdict и итог
-   spec-runner; ручного редактирования brief/governance-узлов между стадиями
-   нет.
+2. `make spec-loop ... ARGS='--brief <engineer.md>'` creates a bundle-PR with
+   both source files and six governance nodes.
+3. After human merge and §I12 approve of all governance nodes, a tasks-PR is created;
+   source pins remain in approved charter.
+4. Tasks spec passes human approve/conform and is executed by spec-runner
+   `run --strict` through terminal result.
+5. Evidence records run-id, both PRs, source blobs, S8 verdict and spec-runner
+   outcome; no manual editing of brief/governance nodes between stages.
 
-## 9. Вне объёма
+## 9. Out of scope
 
-Запуск discovery/цикл вопросов (`--need`, E2); customer-интервью внешнего
-продукта и ProductProposal (`--proposal`, E3); хранение transcript; изменение
-контракта discovery или steward; превращение source в §I12 approval-node;
-семантический LLM-judge равенства prose; несколько customer upstream'ов;
-кросс-репный продукт Mode-2; миграция исторических bundle/tasks-спек.
-
+Launching discovery/question cycle (`--need`, E2); customer interview of an external
+product and ProductProposal (`--proposal`, E3); transcript storage; changing the
+discovery or steward contract; turning source into an §I12 approval node;
+semantic LLM-judge equality of prose; multiple customer upstreams;
+cross-repo product Mode-2; migration of historical bundle/tasks specs.

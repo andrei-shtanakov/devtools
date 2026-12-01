@@ -17899,12 +17899,12 @@ JUDGMENT = {
         r("snapshot_identity", "act_journal._status_of", "response not about decision snapshot",
           f"{J}::test_status_answer_about_other_snapshot_unavailable"),
         r("state", "act_journal._status_of", 'state not in ("blocked", "clear")',
-          f"{J}::test_status_answer_about_other_snapshot_unavailable", '"периметр: x"'),
+          f"{J}::test_status_answer_about_other_snapshot_unavailable", '"perimeter: x"'),
     ),
     "act_journal.DevJournal._open": (r("store", "act_journal.DevJournal._open",
                                        "except (store.Unavailable, OSError)",
                                        f"{J}::test_corrupted_store_blocks",
-                                       'startswith("журнал периметра (dev): ")'),),
+                                       'startswith("perimeter journal (dev): ")'),),
     "act_journal.DevJournal.status": (
         r("stale", "act_journal._status_of", '"stale_snapshot"',
           f"{J}::test_stale_snapshot_reported", "act_trust.STALE"),
@@ -17914,7 +17914,7 @@ JUDGMENT = {
     "act_journal.DevJournal.record": (r("store_refused", "act_journal.DevJournal.record",
                                         "except store.Unavailable as exc",
                                         f"{J}::test_dev_record_refused_by_store_is_unavailable",
-                                        '"журнал периметра (dev): integrity"'),),
+                                        '"perimeter journal (dev): integrity"'),),
     "act_journal.InstalledJournal.status": (r("df_run", "act_journal.journal_for", "if not df_run",
                                               f"{J}::test_installed_journal_requires_df_run",
                                               '"DF_RUN_ID"'),),
@@ -17927,9 +17927,9 @@ JUDGMENT = {
     "act_journal_wire.WireJournal._call": (r("garbled", "act_journal_wire.WireJournal._call",
                                              'resp.get("schema") != RESPONSE_SCHEMA',
                                              f"{W}::test_wire_garbled_or_refused_answers_unavailable",
-                                             '"ответ издателя не разобран"'),),
+                                             '"publisher response not parsed"'),),
     "act_journal_wire.WireJournal.status": (r("snapshot_identity", "act_journal_wire.WireJournal.status",
-                                              "ответ не о снимке решения",
+                                              "response not about decision snapshot",
                                               f"{W}::test_wire_stale_and_foreign_snapshot"),),
     "act_journal_wire.WireJournal.record": (r("refused", "act_journal_wire.WireJournal.record",
                                               'resp.get("outcome") != "done"',
@@ -17939,7 +17939,7 @@ JUDGMENT = {
         r("restore", "act_journal_wire.DevStoreJournal._open", "(self.base / RESTORE_INTENT).exists()",
           f"{W}::test_restore_intent_and_corruption_unavailable", '"restore_incomplete"'),
         r("missing", "act_journal_wire.DevStoreJournal._open", "except FileNotFoundError",
-          f"{W}::test_missing_store_is_unavailable", '"не создан"'),
+          f"{W}::test_missing_store_is_unavailable", '"not created"'),
     ),
     "act_journal_wire.DevStoreJournal.status": (r("blocking", "act_journal_wire.DevStoreJournal.status",
                                                   '"blocked" if rows else "clear"',
@@ -17948,7 +17948,7 @@ JUDGMENT = {
     "act_journal_wire.DevStoreJournal.record": (r("insert_failed", "act_journal_wire.DevStoreJournal.record",
                                                   "except sqlite3.Error as exc",
                                                   f"{W}::test_record_insert_failure_is_unavailable",
-                                                  '"событие не записано"'),),
+                                                  '"event not written"'),),
     "act_journal_wire.journal_for_premerge": (r("df_run", "act_journal_wire.journal_for_premerge",
                                                 "if not df_run",
                                                 f"{W}::test_premerge_selection_follows_publisher_presence",
@@ -17963,47 +17963,47 @@ JUDGMENT = {
     # --- act_identity
     "act_identity.manifest_refusal": tuple(
         r(c, "act_identity.manifest_refusal", "if got != want",
-          f"{I}::test_each_identity_component_is_checked[{c}]", 'f"манифест: {field} other"')
+          f"{I}::test_each_identity_component_is_checked[{c}]", 'f"manifest: {field} other"')
         for c in ("product", "ws_id", "request_id")),
     "act_identity.paths_refusal": (
         r("node_in_dag", "act_identity.paths_refusal", "if want is None",
-          f"{I}::test_node_outside_dag_and_wrong_path", '"не из активного DAG"'),
+          f"{I}::test_node_outside_dag_and_wrong_path", '"not from active DAG"'),
         r("node_path", "act_identity.paths_refusal", "if entry.path != want",
-          f"{I}::test_node_outside_dag_and_wrong_path", '"путь узла"'),
+          f"{I}::test_node_outside_dag_and_wrong_path", '"node path"'),
     ),
     "act_identity.head_manifest_refusal": (
         r("in_head", "act_identity.head_manifest_refusal", "if text_at_head is None",
-          f"{I}::test_manifest_only_in_delivery_or_changed", '"не в одобренном head"'),
+          f"{I}::test_manifest_only_in_delivery_or_changed", '"not in approved head"'),
         r("bytes", "act_identity.head_manifest_refusal", "if text_at_head != text_delivered",
           f"{I}::test_manifest_only_in_delivery_or_changed", '"≠"'),
     ),
     # --- act_status (Task 14)
     "act_status.pr_for_merge": (r("exactly_one", "act_status.pr_for_merge", "len(found) != 1",
-                                  f"{S}::test_pr_for_merge_needs_exactly_one", '"нужен ровно один"'),),
-    "act_status._pr_head": (r("head_fetched", "act_status._pr_head", "не догружена",
+                                  f"{S}::test_pr_for_merge_needs_exactly_one", '"exactly one required"'),),
+    "act_status._pr_head": (r("head_fetched", "act_status._pr_head", "not fetched",
                               f"{S}::test_history_fetches_squash_head_absent_locally"),),
     "act_status._event": (
-        r("request:path", "act_status._event", "манифест лежит не по своему пути",
+        r("request:path", "act_status._event", "manifest not at its own path",
           f"{S}::test_history_manifest_off_its_path_unavailable[ws_id]"),
         r("request:no_pr", "act_status._event", "if isinstance(pr, Unavailable)",
-          f"{S}::test_history_manifest_commit_without_pr_unavailable", '"нужен ровно один"'),
+          f"{S}::test_history_manifest_commit_without_pr_unavailable", '"exactly one required"'),
         r("immutable", "act_status._event", 'if status != "A"',
-          f"{S}::test_manifest_edited_after_delivery_unavailable", '"запись истории изменена после доставки"'),
+          f"{S}::test_manifest_edited_after_delivery_unavailable", '"history record modified after delivery"'),
         r("stop:ws_id", "act_status._event", "if not path.startswith((requests_dir, stops_dir))",
           f"{S}::test_history_stop_of_other_workstream_ignored", '== ()'),
-        r("stop:path", "act_status._event", "остановка лежит не по своему пути",
+        r("stop:path", "act_status._event", "stop not at its own path",
           f"{S}::test_history_stop_off_its_path_unavailable[node]"),
     ),
     "act_status.load_history": (r("base_unread", "act_status.load_history", "if rows is None",
                                   f"{S}::test_history_unreadable_base_unavailable",
-                                  '"история master: first-parent не прочитан"'),),
+                                  '"history master: first-parent not read"'),),
     "act_status.Decider._binding": (
         r("identity", "act_status.Decider._binding", "if identity is not None",
-          f"{S}::test_decider_refuses_unbound_manifest[foreign_ws]", '"манифест: ws_id"'),
+          f"{S}::test_decider_refuses_unbound_manifest[foreign_ws]", '"manifest: ws_id"'),
         r("head_manifest", "act_status.Decider._binding", "if copy is not None",
-          f"{S}::test_decider_refuses_unbound_manifest[absent_in_head]", '"не в одобренном head"'),
+          f"{S}::test_decider_refuses_unbound_manifest[absent_in_head]", '"not in approved head"'),
         r("upstream_pins", "act_status.Decider._binding", "dict(req.upstream_pins[node]) != fact.value",
-          f"{S}::test_decider_refuses_unbound_manifest[pins_changed]", '"upstream-пины"'),
+          f"{S}::test_decider_refuses_unbound_manifest[pins_changed]", '"upstream-pins"'),
     ),
     "act_status.Decider.__call__": (
         r("memo_key", "act_status.Decider.__call__", "key = (*ident.memo_key, event.merge_commit)",
@@ -18014,13 +18014,13 @@ JUDGMENT = {
     ),
     "act_status.Decider.trust": (r("binding", "act_status.Decider.trust", "if binding is None",
                                    f"{S}::test_decider_without_binding_trust_unavailable",
-                                   '"нет привязки корня доверия (§6.1 п. 1)"'),),
+                                   '"no trust root binding (§6.1 p. 1)"'),),
     "act_status.Decider._head_hashes": (r("head_bytes", "act_status.Decider._head_hashes", "if text is None",
                                           f"{S}::test_decider_head_bytes_unreadable_unavailable",
-                                          "не читается"),),
+                                          "not readable"),),
     "act_status.Decider._decide": (
         r("merge_commit", "act_status.Decider._decide", "delivery.merge_commit != event.merge_commit",
-          f"{S}::test_decider_delivery_of_other_merge_commit_unavailable", "доставил"),
+          f"{S}::test_decider_delivery_of_other_merge_commit_unavailable", "delivered"),
         r("head_sha", "act_status.Decider._decide", "head_sha=event.head_sha",
           f"{S}::test_decider_judges_review_on_event_head", '"h" * 40'),
     ),
@@ -18089,7 +18089,7 @@ JUDGMENT = {
                                                    f"{L}::test_node_bytes_changed_by_finalize_refused",
                                                    "act_status.BYTES"),),
     "act_status.Statuses.of": (r("memo_node", "act_status.Statuses.of", "if node not in self._memo",
-                                 f"{S}::test_statuses_memo_is_per_node[approved_first]", '"нет конверта"'),),
+                                 f"{S}::test_statuses_memo_is_per_node[approved_first]", '"no envelope"'),),
     "act_status.Statuses.is_review": (r("no_event", "act_status.Statuses.is_review",
                                         "current_event(self.history, node) is not None",
                                         f"{S}::test_legacy_node_needs_provenance_not_frontmatter",
@@ -18097,19 +18097,19 @@ JUDGMENT = {
     "act_status.Statuses._legacy": (r("debt_first", "act_status.Statuses._legacy", "if debt is not None",
                                       f"{S}::test_legacy_probe_not_called_for_debt_node",
                                       '"not_approved:debt_status"'),),
-    "act_envelope.node_history": (  # п. 9 (Б), решение владельца 01.11
+    "act_envelope.node_history": (  # §9 (B), owner decision 01.11
         r("stop_generation", "act_envelope.node_history",
           "isinstance(event, DeliveredStop) and (gen != last or last == 0)",
           f"{E}::test_stop_of_other_generation_is_noop",
-          '"узел req: остановка поколения 1, действует 2"'),
+          '"node req: stop generation 1, active 2"'),
         r("stop_without_request", "act_envelope.node_history",
           "isinstance(event, DeliveredStop) and (gen != last or last == 0)",
           f"{E}::test_stop_before_any_request_ignored",
-          '"узел req: остановка поколения 1, действует 0"'),
+          '"node req: stop generation 1, active 0"'),
         r("request_generation", "act_envelope.node_history",
           "isinstance(event, DeliveredRequest) and gen <= last",
           f"{E}::test_non_monotonic_request_ignored",
-          '"узел req: поколение 2 не больше прежнего 2"'),
+          '"node req: generation 2 not greater than previous 2"'),
     ),
     "act_status.fresh_base": (
         r("snapshot_unavailable", "act_status.fresh_base",
@@ -18124,7 +18124,7 @@ JUDGMENT = {
     "ops.RealOps._credential_helper": (r("gh_profile", "ops.RealOps._credential_helper",
                                          '"!gh auth git-credential"', f"{S}::test_production_snapshot_command_is_isolated",
                                          '"credential.helper=!gh auth git-credential"'),),
-    "ops.RealOps._snapshot_env": (  # d5: изолированное окружение git снимка
+    "ops.RealOps._snapshot_env": (  # d5: isolated git snapshot environment
         r("allowlist", "ops.RealOps._snapshot_env", "for k in _SNAPSHOT_ENV_KEEP if k in os.environ",
           f"{S}::test_injected_git_config_and_env_have_no_effect", "STOPPED"),
         r("no_global", "ops.RealOps._snapshot_env", "GIT_CONFIG_GLOBAL=os.devnull", f"{S}::test_production_snapshot_command_is_isolated",
@@ -18146,19 +18146,19 @@ JUDGMENT = {
     "ops.SnapshotOps.__getattr__": (r("deny", "ops.SnapshotOps.__getattr__",
                                       "if name in SNAPSHOT_FORGE_METHODS",
                                       f"{S}::test_snapshot_ops_denies_unlisted_methods[blob_in_commit]",
-                                      "не разрешён"),),
-    "ops.RealOps.snapshot_open": (  # d3–d5: свежий изолированный снимок базы продукта
+                                      "not permitted"),),
+    "ops.RealOps.snapshot_open": (  # d3–d5: fresh isolated product base snapshot
         r("slug_shape", "ops.RealOps.snapshot_open", "not _REPO_SLUG.fullmatch(repo_slug)",
-          f"{S}::test_snapshot_rejects_non_slug_source[local_path]", "не owner/repo"),
+          f"{S}::test_snapshot_rejects_non_slug_source[local_path]", "not owner/repo"),
         r("fetch_failed", "ops.RealOps.snapshot_open", "done.returncode != 0",
           f"{S}::test_noop_refusal_refuses_unfetchable_product",
-          '"свежая база: снимок owner/p@master: fetch owner/p master: код 128"'),
+          '"fresh base: snapshot owner/p@master: fetch owner/p master: code 128"'),
         r("own_repo", "ops.RealOps.snapshot_open", 'tempfile.mkdtemp(prefix="act-snapshot-")',
           f"{S}::test_interleaved_snapshots_are_independent", "len(set(dirs)) == 2"),
         r("refmap", "ops.RealOps.snapshot_open", "*_SNAPSHOT_FETCH, url",
           f"{S}::test_snapshot_leaves_product_repo_untouched", "_refs(clone) == refs_before"),
     ),
-    "act_status.noop_refusal": (  # В-1, d1, d2 — решение владельца 01.11
+    "act_status.noop_refusal": (  # B-1, d1, d2 — owner decision 01.11
         r("stale_base", "act_status.noop_refusal", "isinstance(snapshot, Unavailable)",
           f"{RN}::test_admission_refused_when_base_not_refreshed[s8]", '"no_success"'),
         r("fresh_ref", "act_status.noop_refusal", "ref=ref",
@@ -18170,7 +18170,7 @@ JUDGMENT = {
           f"{S}::test_admission_reads_only_the_snapshot", "node_reads == snapshot_refs"),
         r("mode_unset", "act_status.noop_refusal", "isinstance(live, Unavailable)",
           f"{TB}::test_review_noop_refused_when_mode_unset",
-          '"бесследного no-op нет (режим акта продукта: нет привязки)"'),
+          '"traceless no-op not possible (product act mode: no binding)"'),
         r("stopped", "act_status.noop_refusal", "verdict != APPROVED",
           f"{TB}::test_review_noop_refused_without_fresh_approval[stop_delivered]",
           '"not_approved:stopped:g1"'),
@@ -18196,34 +18196,34 @@ JUDGMENT = {
     ),
     "act_status.Statuses._envelope": (
         *(r(f"envelope:{f}", "act_envelope.envelope_refusal",
-            ENV_CHECK.get(f, "конверт не совпадает с манифестом заявки"),
+            ENV_CHECK.get(f, "envelope does not match request manifest"),
             f"{S}::test_envelope_component_substituted_not_approved[{f}]", "reason in got")
           for f in ENVELOPE_FIELDS),
-        r("ws_id", "act_envelope.envelope_refusal", "нет конверта — не одобрен",
-          f"{S}::test_envelope_of_other_workstream_not_used", '"нет конверта"'),
+        r("ws_id", "act_envelope.envelope_refusal", "no envelope — not approved",
+          f"{S}::test_envelope_of_other_workstream_not_used", '"no envelope"'),
         r("node_bytes", "act_envelope.envelope_refusal", "node bytes changed after approval",
           f"{S}::test_provider_twin_changed_candidate_bytes_not_approved"),
         r("current_pins", "act_envelope.envelope_refusal", "upstream pins changed after approval",
           f"{S}::test_cascade_by_pins_without_a_history_record"),
-        r("generation", "act_envelope.envelope_refusal", "конверт другого поколения",
+        r("generation", "act_envelope.envelope_refusal", "envelope of another generation",
           f"{S}::test_previous_generation_envelope_with_same_bytes_refused"),
     ),
-    "act_status._blobs.read": (r("inputs_unread", "act_status._blobs.read", "прямые входы {node}",
+    "act_status._blobs.read": (r("inputs_unread", "act_status._blobs.read", "direct inputs {node}",
                                  f"{S}::test_blobs_reader_unavailable_names_node",
-                                 '"прямые входы requirements: объект недоступен"'),),
+                                 '"direct inputs requirements: object unavailable"'),),
     "act_status.live_policy": (r("binding", "act_status.live_policy", "deps.binding is None",
                                  f"{G}::test_no_binding_is_unavailable_not_legacy",
-                                 '"нет привязки корня доверия"'),),
+                                 '"no trust root binding"'),),
     "act_status.gate_run": (
         r("legacy_mode", "act_status.gate_run", 'live.mode != "review"',
           f"{G}::test_pre_migration_and_merge_are_legacy", '("legacy", None)'),
         r("snapshot_digest", "act_status.gate_run", 'not digest.startswith("sha256:")',
-          f"{G}::test_snapshot_digest_failure_stops", '"gate-check --print-snapshot-digest: код 2: boom"'),
+          f"{G}::test_snapshot_digest_failure_stops", '"gate-check --print-snapshot-digest: code 2: boom"'),
     ),
     # --- act_node (Task 13, 13a)
     "act_node.creation": (
         r("mode_unset", "act_node.creation", "isinstance(live, Unavailable)",
-          f"{N}::test_unset_mode_refuses_creation", '"режим акта"'),
+          f"{N}::test_unset_mode_refuses_creation", '"act mode"'),
         r("draining", "act_node.creation", "if settings.draining",
           f"{N}::test_draining_refuses_unmarked_creation", "draining"),
         r("review_v1_off", "act_node.creation", "if not settings.review_v1",
@@ -18231,40 +18231,40 @@ JUDGMENT = {
     ),
     "act_node._manifest": (r("parseable", "act_node._manifest", "except RequestError",
                              f"{N}::test_unreadable_manifest_in_head_invalidates",
-                             '"манифест в одобренном коммите не читается"'),),
+                             '"manifest in approved commit not readable"'),),
     "act_node._binding_refusal": (
         r("identity", "act_node._binding_refusal", "if refusal is not None",
-          f"{N}::test_foreign_identity_binding_invalidates[ws_id]", '"манифест: ws_id ws-other"'),
+          f"{N}::test_foreign_identity_binding_invalidates[ws_id]", '"manifest: ws_id ws-other"'),
         r("upstream_pins", "act_node._binding_refusal", "dict(req.upstream_pins[node]) != fact.value",
-          f"{N}::test_foreign_identity_binding_invalidates[upstream_pins]", '"upstream-пины"'),
+          f"{N}::test_foreign_identity_binding_invalidates[upstream_pins]", '"upstream-pins"'),
     ),
     "act_node._check_marked": (r("act_mirror", "act_node._check_marked",
                                  '(op.get("act") == ACT_REVIEW_V1) != (req is not None)',
                                  f"{N}::test_act_removed_from_ledger_with_manifest_in_head",
-                                 '"зеркало act в run.json расходится"'),),
+                                 '"act mirror in run.json diverges"'),),
     "act_node.route": (r("merged_unmarked_mode", "act_node.route", "live.mode == act_trust.PRE_MIGRATION",
-                         f"{N}::test_merged_unmarked_with_unset_mode_stays_alive", '"режим акта"'),),
+                         f"{N}::test_merged_unmarked_with_unset_mode_stays_alive", '"act mode"'),),
     "act_node._open": (
         r("mode", "act_node._open", 'live.mode != "review"',
-          f"{N}::test_open_candidate_in_merge_mode_refused", '"а режим продукта сейчас — merge"'),
+          f"{N}::test_open_candidate_in_merge_mode_refused", '"current product mode — merge"'),
         r("live_pin", "act_node._open", "refusal is not None",
           f"{N}::test_live_request_with_old_pin_invalidated", '"policy_changed"'),
         r("head", "act_node._open", "facts.head_sha != head",
-          f"{N}::test_open_candidate_head_moved_between_reads", '"сдвинулась между чтениями"'),
+          f"{N}::test_open_candidate_head_moved_between_reads", '"moved between reads"'),
         r("act", "act_node._open", "if act is None",
           f"{N}::test_open_without_approve_waits", "WAITING_HUMAN_APPROVAL"),
     ),
     "act_node._legacy.verdict": (r("halt", "act_node._legacy.verdict", "isinstance(got, an.LegacyHalt)",
-                                   f"{N}::test_legacy_halt_is_unresolved", '"политика недоступна"'),),
+                                   f"{N}::test_legacy_halt_is_unresolved", '"policy unavailable"'),),
     "act_node._head_hashes": (r("head_bytes", "act_node._head_hashes", "if text is None",
-                                f"{N}::test_head_hashes_unreadable_node_unavailable", "не читается"),),
+                                f"{N}::test_head_hashes_unreadable_node_unavailable", "not readable"),),
     "act_node._merged": (r("rejected", "act_node._merged", "isinstance(outcome, Rejected)",
                            f"{N}::test_legacy_candidate_merged_after_review_activation_refused",
                            "STATUS_INVALIDATED"),),
     "act_node._record_act": (r("recorded_act", "act_node._record_act",
                                '(op["review_id"], op["merge_commit"]) != (accepted.review_id',
                                f"{N}::test_recorded_act_differs_from_decision_unresolved",
-                               '"записан акт 99/"'),),
+                               '"act 99/ recorded"'),),
     "act_node.envelope_commit_defect": (
         r("paths", "act_node.envelope_commit_defect", "set(touched) != set(want)",
           f"{N}::test_envelope_commit_defect_twins[extra_path]", "is not None"),
@@ -18273,31 +18273,31 @@ JUDGMENT = {
     ),
     "act_node._finalize": (r("commit_made", "act_node._finalize", "if head is None:\n            raise",
                              f"{N}::test_envelope_commit_not_made_is_refused",
-                             '"коммит конверта не состоялся"'),),
+                             '"envelope commit did not happen"'),),
     "act_node._reconcile_finalize": (
         *(r(f"envelope:{f}", "act_node._reconcile_finalize", "if got != text",
             f"{N}::test_finalize_delivered_envelope_component_substituted_invalidates[{f}]",
-            '"не тот конверт"') for f in ENVELOPE_FIELDS),
+            '"wrong envelope"') for f in ENVELOPE_FIELDS),
         r("current_admission", "act_node._reconcile_finalize", "if refusal is not None",
           f"{N}::test_stop_between_act_and_finalize_merge_not_reported_approved",
-          '"узлы не одобрены — узел charter: not_approved:stopped:g1"'),
+          '"nodes not approved — node charter: not_approved:stopped:g1"'),
     ),
     "act_node._require_in_base": (r("in_base", "act_node._require_in_base", "if not reached",
-                                    f"{N}::test_finalize_merged_outside_base_invalidates", '"не в базу"'),),
+                                    f"{N}::test_finalize_merged_outside_base_invalidates", '"not into base"'),),
     "act_node.reopen": (
         *(r(c, "act_node.reopen", "ops.show_file(state.target_dir, event.value.commit, path) != record",
-            f"{N}::test_reopen_refuses_stop_pr_without_record[{c}]", '"записи остановки"')
+            f"{N}::test_reopen_refuses_stop_pr_without_record[{c}]", '"stop record"')
           for c in ("none", "other_node", "other_generation", "other_reason")),
-        r("in_base", "act_node.reopen", "смёржен не в базу — узел",
-          f"{N}::test_reopen_refuses_stop_pr_outside_base", '"не в базу"'),
+        r("in_base", "act_node.reopen", "merged not into base — node",
+          f"{N}::test_reopen_refuses_stop_pr_outside_base", '"not into base"'),
         r("current_event_after", "act_node.reopen", "current_event(after, node) != stopped",
-          f"{N}::test_reopen_new_event_between_read_and_stop_check", '"не эта остановка"'),
+          f"{N}::test_reopen_new_event_between_read_and_stop_check", '"not this stop"'),
         r("already_stopped", "act_node.reopen", "not isinstance(current, DeliveredRequest)",
           f"{N}::test_reopen_already_delivered_stop_is_idempotent", "is None"),
     ),
     "act_node.repropose": (
         r("unknown", "act_node.repropose", "if op is None",
-          f"{RP}::test_unknown_request_refused", '"нет в леджере"'),
+          f"{RP}::test_unknown_request_refused", '"not in ledger"'),
         r("completed", "act_node.repropose", 'op.get("status") == al.STATUS_COMPLETED',
           f"{RP}::test_completed_request_refused", '"--reopen"'),
     ),
@@ -18308,183 +18308,183 @@ JUDGMENT = {
     ),
     "act_premerge._trust": (
         r("binding", "act_premerge._trust", "deps.binding is None",
-          f"{P}::test_no_binding_refused", '"без корня доверия"'),
+          f"{P}::test_no_binding_refused", '"without trust root"'),
         r("journal", "act_premerge._trust", "isinstance(deps.journal, Unavailable)",
-          f"{P}::test_journal_unavailable_is_unset", '"журнал периметра: "'),
-        r("app_unknown", "act_premerge._trust", "установки App: ",
-          f"{P}::test_app_installations_unknown_is_unset", '"установки App: "'),
+          f"{P}::test_journal_unavailable_is_unset", '"perimeter journal: "'),
+        r("app_unknown", "act_premerge._trust", "App installations: ",
+          f"{P}::test_app_installations_unknown_is_unset", '"App installations: "'),
         r("app_violation", "act_premerge._trust", "if found is not None",
           f"{P}::test_app_installation_violation_recorded", "act_premerge.REGISTERED"),
     ),
     "act_premerge._live": (
         r("mode_unset", "act_premerge._live", "isinstance(mode, Unavailable)",
-          f"{P}::test_product_mode_gate[unset]", '"режим продукта: "'),
+          f"{P}::test_product_mode_gate[unset]", '"product mode: "'),
         r("not_review", "act_premerge._live", 'if mode != "review"',
-          f"{P}::test_product_mode_gate[merge]", '"— не review"'),
+          f"{P}::test_product_mode_gate[merge]", '"— not review"'),
     ),
     "act_premerge._check": (
         r("identity", "act_premerge._check", "if refusal is not None",
-          f"{P}::test_manifest_of_other_identity_refused[ws_id]", 'f"манифест: {field}"'),
+          f"{P}::test_manifest_of_other_identity_refused[ws_id]", 'f"manifest: {field}"'),
         r("manifest_present", "act_premerge._check", "if text is None",
-          f"{P}::test_no_manifest_refused", '"нет манифеста"'),
+          f"{P}::test_no_manifest_refused", '"no manifest"'),
         r("merger", "act_premerge._check", "not merger_allowed(policy, args.merger",
-          f"{P}::test_merger_outside_allowlist_refused", '"не пройдёт D3"'),
+          f"{P}::test_merger_outside_allowlist_refused", '"will not pass D3"'),
         r("skew", "act_premerge._check", "wait > MAX_WAIT",
-          f"{P}::test_clock_skew_beyond_ten_seconds_unset", '"часы расходятся"'),
+          f"{P}::test_clock_skew_beyond_ten_seconds_unset", '"clocks diverge"'),
         r("reread", "act_premerge._check", "again != facts or current2 != current",
-          f"{P}::test_reread_sees_dismissal_unset", '"изменились за время ожидания"'),
+          f"{P}::test_reread_sees_dismissal_unset", '"changed during wait"'),
     ),
     "act_premerge._act": (
         r("head_sha", "act_premerge._act", "facts.head_sha != args.head",
           f"{P}::test_review_facts_head_differs_refused", '"≠ --head"'),
         r("act", "act_premerge._act", "find_act(args.head, effective, policy) is None",
-          f"{P}::test_no_approve_refused", '"нет approve человека"'),
+          f"{P}::test_no_approve_refused", '"no human approve"'),
     ),
     # --- act_app_token (Task 15a)
     "act_app_token._pages": (
         r("completeness", "act_app_token._pages", "status != 200 or not isinstance(chunk, list)",
-          f"{K}::test_full_last_page_requires_empty_next", '"стр. 2"'),
+          f"{K}::test_full_last_page_requires_empty_next", '"p. 2"'),
         r("total_count", "act_app_token._pages", "field and total != len(items)",
           f"{K}::test_repositories_total_mismatch_is_unavailable", '"total_count"'),
     ),
     "act_app_token._token": (r("token", "act_app_token._token", "status != 201",
                                f"{K}::test_installation_token_refused_is_unavailable",
-                               '"токен установки 9: HTTP 502"'),),
+                               '"installation 9 token: HTTP 502"'),),
     "act_app_token.app_identity": (
         r("app", "act_app_token.app_identity", "status != 200 or not isinstance(slug, str)",
           f"{K}::test_identity_unreadable_is_unavailable", '"GET /app: HTTP 403"'),
         r("installation", "act_app_token.app_identity", "type(installation) is not int",
-          f"{K}::test_installation_unreadable_is_unavailable", '"установка App на o/p: HTTP 404"'),
+          f"{K}::test_installation_unreadable_is_unavailable", '"App installation on o/p: HTTP 404"'),
     ),
     "act_app_token.installations_refusal": (
         r("trust_repo", "act_app_token.installations_refusal", "if repo_id in seen",
-          f"{K}::test_installation_on_trust_repo_is_violation", '"установка App 9 видит approval-policy (22)"'),
+          f"{K}::test_installation_on_trust_repo_is_violation", '"App 9 install sees approval-policy (22)"'),
         r("second_page", "act_app_token.installations_refusal", "if repo_id in seen",
-          f"{K}::test_violation_on_second_installations_page", '"установка App 9 видит df-trust (11)"'),
+          f"{K}::test_violation_on_second_installations_page", '"App 9 install sees df-trust (11)"'),
     ),
     # --- act_barrier (Task 16)
     "act_barrier._marked": (
         r("absent", "act_barrier._marked", "Unmarked(NO_MANIFEST_FILE)",
-          f"{B}::test_open_unmarked_stage_is_live[candidate]", "манифеста нет в голове"),
+          f"{B}::test_open_unmarked_stage_is_live[candidate]", "no manifest in head"),
         r("unparsed", "act_barrier._marked", "Unmarked(f\"{MANIFEST_UNPARSED}",
-          f"{B}::test_malformed_or_foreign_manifest_is_not_a_marker[bad_yaml]", '"манифест не разобран"'),
+          f"{B}::test_malformed_or_foreign_manifest_is_not_a_marker[bad_yaml]", '"manifest not parsed"'),
         r("foreign", "act_barrier._marked", "if refusal is not None",
           f"{B}::test_malformed_or_foreign_manifest_is_not_a_marker[ws_id]",
-          '"манифест чужой заявки: манифест: ws_id"'),
+          '"manifest of another request: manifest: ws_id"'),
     ),
     "act_barrier._migrated": (
         r("author", "act_barrier._migrated", "c.author not in humans",
-          f"{B}::test_marker_must_be_human_unedited_and_this_request[author]", '"маркер не от human_approvers"'),
+          f"{B}::test_marker_must_be_human_unedited_and_this_request[author]", '"marker not from human_approvers"'),
         r("edited", "act_barrier._migrated", "c.last_edited_at is not None",
-          f"{B}::test_marker_must_be_human_unedited_and_this_request[edited]", '"маркер правлен"'),
+          f"{B}::test_marker_must_be_human_unedited_and_this_request[edited]", '"marker edited"'),
         r("identity", "act_barrier._migrated", "c.body.strip() != ident.migration_marker",
-          f"{B}::test_marker_must_be_human_unedited_and_this_request[ws_id]", '"маркер не этой заявки"'),
+          f"{B}::test_marker_must_be_human_unedited_and_this_request[ws_id]", '"marker not of this request"'),
     ),
     "act_barrier._signed": (
         r("status", "act_barrier._signed", 'meta.get("status") != "approved"',
-          f"{B}::test_unapproved_node_in_base_is_live", '"статус узла в базе не approved"'),
+          f"{B}::test_unapproved_node_in_base_is_live", '"node status in base not approved"'),
         r("signer", "act_barrier._signed", "later > at",
-          f"{B}::test_merged_legacy_without_signature_in_base_is_live", "подпись другого акта"),
+          f"{B}::test_merged_legacy_without_signature_in_base_is_live", "signature of another act"),
     ),
     "act_barrier._candidate_nodes": (r("pending", "act_barrier._candidate_nodes", 'meta.get("status") == PENDING',
                                        f"{B}::test_candidate_without_pending_nodes_is_live",
-                                       '"узлов на одобрении не найдено"'),),
+                                       '"no nodes found for approval"'),),
     "act_barrier._legacy_resolved": (
         r("finalize_merged", "act_barrier._legacy_resolved", 'final["state"] != "MERGED"',
           f"{B}::test_merged_candidate_without_finalize_is_live[open]", '"pending-finalize"'),
         r("node_in_base", "act_barrier._legacy_resolved", "text.outcome is not Outcome.FOUND",
-          f"{B}::test_partial_finalize_leaves_candidate_live", "узла нет в базе"),
+          f"{B}::test_partial_finalize_leaves_candidate_live", "node not in base"),
         r("nodes_found", "act_barrier._legacy_resolved", "if not nodes",
-          f"{B}::test_candidate_without_pending_nodes_is_live", '"узлов на одобрении не найдено"'),
+          f"{B}::test_candidate_without_pending_nodes_is_live", '"no nodes found for approval"'),
     ),
     "act_barrier._judge": (
-        r("brief_open", "act_barrier._judge", "brief-PR OPEN — заявка v1 без маркера",
+        r("brief_open", "act_barrier._judge", "brief-PR OPEN — v1 request without marker",
           f"{B}::test_open_unmarked_stage_is_live[brief]"),
         r("brief_merged", "act_barrier._judge", "if stamp is None",
           f"{B}::test_merged_brief_needs_human_confirmation", '"--confirm-resolved 7"'),
-        r("open_unmarked", "act_barrier._judge", "OPEN без маркера: {marked.reason}",
-          f"{B}::test_open_unmarked_stage_is_live[finalize]", "OPEN без маркера: манифеста нет в голове"),
+        r("open_unmarked", "act_barrier._judge", "OPEN without marker: {marked.reason}",
+          f"{B}::test_open_unmarked_stage_is_live[finalize]", "OPEN without marker: no manifest in head"),
     ),
     "act_barrier._local_brief_stamp": (
         r("run", "act_barrier._local_brief_stamp",
           'approval.get("repo") == product and approval.get("pr") == number',
           f"{B}::test_local_brief_stamp_binds_product_pr_and_file[other_product]",
-          '"нет прогона с interview.approval этого PR"'),
+          '"no run with interview.approval of this PR"'),
         r("file", "act_barrier._local_brief_stamp", "stamped.is_file()",
-          f"{B}::test_local_brief_stamp_binds_product_pr_and_file[no_stamp]", '"нет файла штампа брифа"'),
+          f"{B}::test_local_brief_stamp_binds_product_pr_and_file[no_stamp]", '"no brief stamp file"'),
     ),
     "act_barrier._local_items": (
         r("live_local", "act_barrier._local_items", 'op.get("act") is None and op.get("candidate_pr") is None',
-          f"{B}::test_local_live_request_without_pr_is_item", '"r1:approve-2-1-1 — заявка без маркера до PR"'),
-        r("unreadable", "act_barrier._local_items", "леджер {run_id} не читается",
-          f"{B}::test_unreadable_local_ledger_incomplete", '"леджер r1 не читается"'),
+          f"{B}::test_local_live_request_without_pr_is_item", '"r1:approve-2-1-1 — request without marker before PR"'),
+        r("unreadable", "act_barrier._local_items", "ledger {run_id} unreadable",
+          f"{B}::test_unreadable_local_ledger_incomplete", '"ledger r1 unreadable"'),
     ),
     "act_barrier.live_unmarked": (
         r("draining", "act_barrier.live_unmarked", "if not draining",
-          f"{B}::test_draining_off_incomplete", '"draining не включён (act.toml act_migration)"'),
+          f"{B}::test_draining_off_incomplete", '"draining not enabled (act.toml act_migration)"'),
         r("attestation", "act_barrier.live_unmarked", "if not attested",
-          f"{B}::test_without_attestation_incomplete", '"draining других установок не подтверждён'),
-        r("pagination", "act_barrier.live_unmarked", "список PR {product} неполон",
-          f"{B}::test_broken_pagination_incomplete", '"список PR owner/p неполон'),
+          f"{B}::test_without_attestation_incomplete", '"draining of other installations not confirmed'),
+        r("pagination", "act_barrier.live_unmarked", "PR list {product} incomplete",
+          f"{B}::test_broken_pagination_incomplete", '"PR list owner/p incomplete'),
     ),
     "act_barrier.live_review_requests": (r("product_gaps", "act_barrier.live_review_requests",
-                                           "{product}: список PR неполон",
+                                           "{product}: PR list incomplete",
                                            f"{B}::test_review_preview_unavailable_product_incomplete",
-                                           '"owner/b: список PR неполон'),),
+                                           '"owner/b: PR list incomplete'),),
     "act_barrier.invalidate": (
         r("human", "act_barrier.invalidate", "if caller not in humans",
           f"{B}::test_invalidate_posts_marker_for_human_only", '"human_approvers"'),
         r("ws_id", "act_barrier.invalidate", "(state.repo_slug, state.ws_id) != (ident.product, ident.ws_id)",
           f"{B}::test_invalidate_touches_only_selected_workstream", 'hit == ["ws-7"]'),
     ),
-    # --- дополнения части B в существующие модули
+    # --- part B additions to existing modules
     "approve_node._legacy_outcome": (
         r("old_allowlist", "approve_node._legacy_outcome", "signature.outcome is Outcome.FORBIDDEN",
           f"{L}::test_merger_outside_old_allowlist_refused", '"legacy_signature"'),
         r("old_pin_missing", "approve_node._legacy_outcome", "if not pinned",
           f"{L}::test_old_pin_missing_refused", '"legacy_unpinned"'),
         r("old_pin_substituted", "approve_node._legacy_outcome", 'snapshot.fingerprint != pinned["fingerprint"]',
-          f"{L}::test_old_pin_substituted_is_unavailable", '"unavailable:политика"'),
+          f"{L}::test_old_pin_substituted_is_unavailable", '"unavailable:policy"'),
         r("old_pin_unavailable", "approve_node._legacy_outcome", "policy.outcome is Outcome.UNAVAILABLE",
-          f"{L}::test_old_pin_unavailable_is_unavailable", '"unavailable:политика подписи"'),
+          f"{L}::test_old_pin_unavailable_is_unavailable", '"unavailable:signature policy"'),
         r("old_pin_superseded", "approve_node._legacy_outcome", "refusal.kind == af.POLICY_REFUSAL_SUPERSEDED",
           f"{L}::test_old_pin_superseded_is_policy_changed", '"policy_changed"'),
         r("snapshot_published", "approve_node._legacy_outcome", "if not published",
           f"{L}::test_snapshot_not_published_in_candidate_refused", '"legacy_unpublished"'),
     ),
     "approval_ledger.successor_of": (r("single_successor", "approval_ledger.successor_of", "len(found) > 1",
-                                       f"{RP}::test_two_successors_refused", '"несколько преемников"'),),
+                                       f"{RP}::test_two_successors_refused", '"multiple successors"'),),
     "act_barrier._identity": (r("request_form", "act_barrier._identity", "if m is None",
                                 f"{B}::test_identity_only_for_request_branches", '"brief/ws-7") is None'),),
     "ops.RealOps.first_parent_changes": (r("git_failed", "ops.RealOps.first_parent_changes",
                                            "if done.returncode != 0",
                                            f"{S}::test_first_parent_unreadable_is_none",
                                            '"master") is None'),),
-    # --- новые проверки части B внутри изменённых существующих функций (ключ `<функция>#<проверка>`)
+    # --- new part B checks inside modified existing functions (key `<function>#<check>`)
     "approve_node._propose#act_incompatible": (r("act", "approve_node._propose",
                                                  'joined[1].get("act") != made.act',
                                                  f"{N}::test_join_live_legacy_request_refused",
-                                                 '"в одну заявку они не соединяются"'),),
+                                                 '"they cannot be joined into one request"'),),
     "approve_node._propose#other_pin": (r("policy_pin", "approve_node._propose",
                                           'joined[1]["policy"] != policy_record',
                                           f"{N}::test_join_request_pinned_to_other_activation_refused",
-                                          '"закрепила другую активацию"'),),
+                                          '"pinned a different activation"'),),
     "approve_node._propose#status_unavailable": (r("status", "approve_node._propose",
-                                                   "статус узла {node_id}: {verdict}",
+                                                   "node {node_id} status: {verdict}",
                                                    f"{N}::test_review_status_unavailable_blocks_proposal",
-                                                   '"статус узла charter: unavailable:история"'),),
+                                                   '"node charter status: unavailable:history"'),),
     "approve_node._propose#successor_joins_live": (r("successor", "approve_node._propose",
                                                      "predecessor is not None and joined is not None",
                                                      f"{RP}::test_successor_refused_when_step_has_live_request",
-                                                     '"уже есть — продвиньте её"'),),
+                                                     '"already exists — advance it"'),),
     "approve_node.read_dag_state#mode_unset": (r("mode", "approve_node.read_dag_state",
-                                                 "unresolved=f\"режим акта продукта: {live.reason}\"",
+                                                 "unresolved=f\"product act mode: {live.reason}\"",
                                                  f"{N}::test_read_dag_state_mode_unset",
-                                                 '"режим акта продукта: нет привязки корня доверия"'),),
+                                                 '"product act mode: no trust root binding"'),),
     "approve_node.read_dag_state#status_unavailable": (r("status", "approve_node.read_dag_state",
                                                          'if verdict.startswith("unavailable:")',
                                                          f"{N}::test_read_dag_state_status_unavailable",
-                                                         '"unavailable:история"'),),
+                                                         '"unavailable:history"'),),
     "approve_node.read_dag_state#review_debt": (r("debt", "approve_node.read_dag_state",
                                                   "debts.append(_review_debt(node, texts[node], verdict))",
                                                   f"{N}::test_read_dag_state_review_debt",
@@ -18999,7 +18999,7 @@ def _assert_src(body: str, module: str = "") -> bool:
     ('expected = "REASON"\ngot = f()\nassert got.reason == expected', "", True),
     ('with pytest.raises(E, match="REASON"):\n    f()', "", True),
     ('expected = "REASON"\ngot = f()\nassert isinstance(got, Unavailable)', "", False),
-    ('got = f()  # ПРИЧИНА\nassert isinstance(got, Unavailable)', "", False),
+    ('got = f()  # REASON\nassert isinstance(got, Unavailable)', "", False),
     ('got = f()\nassert isinstance(got, Unavailable)', 'REASON = "REASON"', False),
     ('got = f()\nassert got.reason == REASON', 'REASON = "REASON"', True),
     ('unused = "REASON"\nassert f() == 3', "", False),
@@ -19475,30 +19475,30 @@ does this). A request delivered after switching while bypassing draining fails a
 `tests/act_mutation.py` — implementation:
 
 ```python
-"""Oбязательный мутационный проход по строкам реестра идентичности (Task 16 Step 4a).
+"""Mandatory mutation pass over identity registry rows (Task 16 Step 4a).
 
-Для КАЖДOЙ строки `tests/test_act_identity_table.py::ROWS`, включая двойники на стенде
-`World` (`tests/test_act_node.py`, `tests/test_act_repropose.py`) и проверки внутри
-изменённых существующих функций (`<функция>#<проверка>`): обойти проверку и запустить
-названный двойник отдельно. Итог строки:
+For EACH row `tests/test_act_identity_table.py::ROWS`, including stand twins
+`World` (`tests/test_act_node.py`, `tests/test_act_repropose.py`) and checks inside
+modified existing functions (`<function>#<check>`): bypass check and run
+the named twin separately. Row result:
 
-- `closed` — двойник упал на утверждении (`AssertionError`, `DID NOT RAISE`, regex
+- `closed` — twin failed on assertion (`AssertionError`, `DID NOT RAISE`, regex
   `match=`, `pytest.fail`);
-- `survived` — двойник прошёл; `error` — упал иным исключением; `n/a` — оператор не
-  применим. Любой из трёх БЛOКИРУЕТ коммит Task 16: двойник или оператор чинятся, либо
-  строка вносится в `RULED` с причиной (решение ревьюера задачи, видно в диффе).
+- `survived` — twin passed; `error` — failed with other exception; `n/a` — operator not
+  applicable. Any of the three BLOCKS Task 16 commit: twin or operator fixed, or
+  row entered in `RULED` with reason (task reviewer decision, visible in diff).
 
-Oператоры обхода: по умолчанию — условие самого внутреннего `if`/IfExp с литералом
-проверки → `False`; для проверок, без которых дальнейший код падает (несущие), для
-«принимающих» проверок, памяти и замыканий — `BYPASS`: замена, дающая корректные данные
-(проверка «пропустила», дальше — штатный путь). Подмена причины («МУТАНТ», O3) —
-только проверка причины: инструмент её не применяет, обход ею НЕ закрывается.
+Bypass operators: default — condition of innermost `if`/IfExp with check literal
+check → `False`; for checks without which further code fails (load-bearing), for
+«accepting» checks, memory and closures — `BYPASS`: replacement giving correct data
+(check «passed through», then — normal path). Reason substitution («MUTANT», O3) —
+only checks the reason: tool does not apply it, bypass is NOT closed by it.
 
-Сначала `--check` — только применимость операторов ко ВСЕМ строкам, без двойников
-(b6: должно быть N/N; `n/a` чинится оператором `BYPASS` или записью `RULED`). Затем
-запуск: `uv run --group governance python tests/act_mutation.py --out <файл.json>`;
-байткод не пишется и очищается перед каждым мутантом (иначе мутант той же длины в ту
-же секунду исполнит код предыдущего).
+First `--check` — only applicability of operators to ALL rows, without twins
+(b6: should be N/N; `n/a` fixed by `BYPASS` operator or `RULED` entry). Then
+run: `uv run --group governance python tests/act_mutation.py --out <file.json>`;
+bytecode is not written and cleared before each mutant (otherwise mutant of same length in
+the same second would execute previous one's code).
 """
 
 from __future__ import annotations
@@ -19522,7 +19522,7 @@ from tests.test_act_identity_table import ROWS  # noqa: E402
 BYPASS: dict[str, tuple[str, str]] = {
     'act_anon.AnonTransport._fetch:transport_failure': ('return cls(None, error=f"anon: {type(exc).__name__}: {exc}")',
         'return cls(200, body={}, link=None)'),
-    'act_app_token._pages:completeness': ('return Unavailable(f"GET {path} (стр. {page}): HTTP {status}")',
+    'act_app_token._pages:completeness': ('return Unavailable(f"GET {path} (p. {page}): HTTP {status}")',
         'return items'),
     'act_barrier._candidate_nodes:pending': ('meta.get("status") == PENDING',
         'True'),
@@ -19534,7 +19534,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         'True'),
     'act_barrier._local_brief_stamp:run': ('approval.get("repo") == product and approval.get("pr") == number',
         'True'),
-    'act_barrier._local_items:unreadable': ('gaps.append(f"леджер {run_id} не читается: {exc}")',
+    'act_barrier._local_items:unreadable': ('gaps.append(f"ledger {run_id} unreadable: {exc}")',
         'pass'),
     'act_barrier._marked:absent': ('return Unmarked(NO_MANIFEST_FILE)',
         'return True'),
@@ -19542,15 +19542,15 @@ BYPASS: dict[str, tuple[str, str]] = {
         'return True'),
     'act_barrier._signed:signer': ('later > at',
         'True'),
-    'act_barrier.live_review_requests:product_gaps': ('gaps.append(f"{product}: список PR неполон — {exc}")',
+    'act_barrier.live_review_requests:product_gaps': ('gaps.append(f"{product}: PR list incomplete — {exc}")',
         'pass'),
-    'act_barrier.live_unmarked:pagination': ('gaps.append(f"список PR {product} неполон: {exc}")',
+    'act_barrier.live_unmarked:pagination': ('gaps.append(f"PR list {product} incomplete: {exc}")',
         'pass'),
     'act_check._admission:marker_before_bootstrap': ('ctx.request_act is None',
         'True'),
     'act_check._admission:mode_after_review': ('return Rejected(ADMISSION, admission.reason)',
         'return own'),
-    'act_check._decide:approver': ('        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")',
+    'act_check._decide:approver': ('        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)'),
     'act_check._decide:dismissal': ('        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)'),
@@ -19814,7 +19814,7 @@ def main(argv: list[str] | None = None) -> int:
     blocking = [r for r in results if r["status"] not in ("closed", "ruled", "applicable")]
     for r in blocking:
         print(f"act_mutation: {r['status']}: {r['row']}", file=sys.stderr)
-    print(f"act_mutation: {len(results) - len(blocking)}/{len(results)} закрыто или решено")
+    print(f"act_mutation: {len(results) - len(blocking)}/{len(results)} closed or resolved")
     return 1 if blocking else 0
 
 

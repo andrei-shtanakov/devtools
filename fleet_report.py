@@ -30,7 +30,7 @@ def _ahead_behind(repo: dict[str, Any]) -> str:
     local = _local(repo)
     ahead, behind = local.get("ahead"), local.get("behind")
     if ahead is None and behind is None:
-        return "нет upstream"
+        return "no upstream"
     return f"↑{ahead or 0} ↓{behind or 0}"
 
 
@@ -41,21 +41,21 @@ def _needs_attention(repo: dict[str, Any]) -> list[str]:
     if local.get("error"):
         reasons.append(f"git: {local['error']}")
     if local.get("dirty"):
-        reasons.append("незакоммиченные изменения")
+        reasons.append("uncommitted changes")
     if local.get("ahead"):
-        reasons.append(f"впереди upstream на {local['ahead']}")
+        reasons.append(f"ahead of upstream by {local['ahead']}")
     if local.get("behind"):
-        reasons.append(f"отстаёт от upstream на {local['behind']}")
+        reasons.append(f"behind upstream by {local['behind']}")
     gh = _gh(repo)
     if gh:
         if gh.get("error"):
             reasons.append(f"github: {gh['error']}")
         pulls = gh.get("pulls") or []
         if pulls:
-            reasons.append(f"открытых PR: {len(pulls)}")
+            reasons.append(f"open PRs: {len(pulls)}")
         issues = gh.get("issues")
         if issues:
-            reasons.append(f"открытых issues: {len(issues)}")
+            reasons.append(f"open issues: {len(issues)}")
         alerts = gh.get("alerts")
         if alerts:
             reasons.append(f"security alerts: {alerts}")
@@ -79,34 +79,34 @@ def render(snapshot: dict[str, Any]) -> str:
         "writer: devtools/fleet_report.py",
         "---",
         "",
-        f"# Флот: {len(repos)} репо · host `{host}`",
+        f"# Fleet: {len(repos)} repos · host `{host}`",
         "",
-        f"> Workspace: `{workspace}` · Снято: {generated}",
+        f"> Workspace: `{workspace}` · Generated: {generated}",
     ]
     if gh_error:
-        lines += ["", f"> ⚠️ GitHub-данные недоступны: {gh_error} (git-only отчёт)"]
+        lines += ["", f"> ⚠️ GitHub data unavailable: {gh_error} (git-only report)"]
 
     attention = [(r, _needs_attention(r)) for r in repos]
     attention = [(r, why) for r, why in attention if why]
-    lines += ["", "## Требует внимания", ""]
+    lines += ["", "## Needs attention", ""]
     if attention:
         for repo, why in attention:
             lines.append(f"- **{repo['dir']}** — {'; '.join(why)}")
     else:
-        lines.append("Всё чисто: рабочие деревья без изменений, ahead/behind 0.")
+        lines.append("All clean: working trees have no changes, ahead/behind 0.")
 
     lines += [
         "",
-        "## Сводка",
+        "## Summary",
         "",
-        "| Репо | Ветка | ↑↓ | Dirty | PRs | Issues | Alerts |",
+        "| Repo | Branch | ↑↓ | Dirty | PRs | Issues | Alerts |",
         "|---|---|---|---|---|---|---|",
     ]
     for repo in repos:
         local = _local(repo)
         gh = _gh(repo)
         branch = local.get("branch") or "—"
-        dirty = "да" if local.get("dirty") else "нет"
+        dirty = "yes" if local.get("dirty") else "no"
         if gh:
             prs = str(len(gh.get("pulls") or []))
             issues_val = gh.get("issues")
@@ -122,7 +122,7 @@ def render(snapshot: dict[str, Any]) -> str:
 
     no_remote = [r["dir"] for r in repos if not r.get("remote")]
     if no_remote:
-        lines += ["", f"Без GitHub-remote: {', '.join(no_remote)}."]
+        lines += ["", f"Without GitHub remote: {', '.join(no_remote)}."]
     lines.append("")
     return "\n".join(lines)
 
@@ -133,7 +133,7 @@ def main() -> None:
         "--input", type=Path, default=None, help="snapshot JSON (default: stdin)"
     )
     parser.add_argument(
-        "--out", type=Path, default=None, help="файл или каталог (default: stdout)"
+        "--out", type=Path, default=None, help="file or directory (default: stdout)"
     )
     args = parser.parse_args()
 
@@ -141,7 +141,7 @@ def main() -> None:
     try:
         snapshot = json.loads(raw)
     except json.JSONDecodeError as err:
-        print(f"Некорректный snapshot-JSON: {err}", file=sys.stderr)
+        print(f"Invalid snapshot JSON: {err}", file=sys.stderr)
         raise SystemExit(1) from err
 
     report = render(snapshot)

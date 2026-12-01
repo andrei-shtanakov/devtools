@@ -232,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     for w in warns:
         print(f"closure_gate: warning: {w}")
     if warns:
-        print(f"closure_gate: предупреждений {len(warns)}")
+        print(f"closure_gate: {len(warns)} warning(s)")
     for e in errors:
         print(f"closure_gate: error: {e}")
     return 1 if errors else 0

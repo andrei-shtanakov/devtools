@@ -1,47 +1,47 @@
-# GitHub App conductor — создание, ключ, установка (срез 1, шаги владельца)
+# GitHub App conductor — creation, key, installation (slice 1, owner steps)
 
-Права и место установки — `sandbox.md` п. 2 и спека среза 1
+Permissions and installation scope — `sandbox.md` p. 2 and slice 1 spec
 (`docs/superpowers/specs/2026-09-30-conductor-slice-1-design.md`, §4.3, §9).
-Здесь — пошагово, что нажать и куда положить. Все шаги делает владелец:
-App, ключ и установка — акт владельца, агент их не создаёт.
+Here — step by step: what to click and where to put things. All steps are done by the owner:
+App, key and installation are an owner act; the agent does not create them.
 
-## 1. Создать App
+## 1. Create the App
 
-github.com → аватар → **Settings** → **Developer settings** → **GitHub Apps** →
+github.com → avatar → **Settings** → **Developer settings** → **GitHub Apps** →
 **New GitHub App** (https://github.com/settings/apps/new).
 
-| поле | значение |
+| field | value |
 |---|---|
-| GitHub App name | любое уникальное, например `conductor-pr0sto`. Имя `conductor` в GitHub может быть занято. conductor берёт логин бота из `GET /app` (`<slug>[bot]`), поэтому имя в коде не зашито |
+| GitHub App name | any unique name, e.g. `conductor-pr0sto`. The name `conductor` may be taken on GitHub. conductor takes the bot login from `GET /app` (`<slug>[bot]`), so the name is not hardcoded |
 | Homepage URL | `https://github.com/andrei-shtanakov/devtools` |
-| Callback URL, Setup URL | пусто |
-| Webhook → Active | **снять галочку**: conductor ходит по расписанию и вебхуки не принимает |
+| Callback URL, Setup URL | empty |
+| Webhook → Active | **uncheck**: conductor runs on schedule and does not accept webhooks |
 | Where can this GitHub App be installed? | **Only on this account** |
 
-**Repository permissions** — ровно эти, остальное `No access`:
+**Repository permissions** — exactly these, everything else `No access`:
 
-| право | уровень | зачем |
+| permission | level | purpose |
 |---|---|---|
-| Issues | Read and write | очередь владельца, напоминания, комментарии, закрытие/переоткрытие issues, timeline |
-| Pull requests | Read and write | `GET pulls/{n}` и комментарии на PR (`pr_nudge`) |
-| Metadata | Read-only | обязательное, ставится само |
+| Issues | Read and write | owner queue, nudges, comments, close/reopen issues, timeline |
+| Pull requests | Read and write | `GET pulls/{n}` and PR comments (`pr_nudge`) |
+| Metadata | Read-only | mandatory, set automatically |
 
-Почему не больше (сверено по коду 2026-10-03): вызовы App в `conductor/` — только
-`/repos/{r}`, `/repos/{r}/installation`, `/repos/{r}/issues…` (создание,
-комментарий, `PATCH`, timeline) и `/repos/{r}/pulls/{n}`. В `contents`, `checks`,
-`statuses` App не ходит — чтения идут токеном чтения хоста (`gh`). Срез 1 «ни
-веток, ни PR» (спека §0), поэтому `contents: write` не нужен: прежний список в
-`sandbox.md` п. 2 (`contents: write`, `checks: read`, `statuses: read`) сужен
-этим документом. Права `actions` нет намеренно: логи CI conductor не читает.
-**Organization / Account permissions** — ничего. **Subscribe to events** — ничего.
+Why not more (verified against code 2026-10-03): App calls in `conductor/` — only
+`/repos/{r}`, `/repos/{r}/installation`, `/repos/{r}/issues…` (create,
+comment, `PATCH`, timeline) and `/repos/{r}/pulls/{n}`. App does not access `contents`, `checks`,
+`statuses` — reads go via host read token (`gh`). Slice 1 "no branches, no PRs"
+(spec §0), so `contents: write` is not needed: the previous list in
+`sandbox.md` p. 2 (`contents: write`, `checks: read`, `statuses: read`) is narrowed by
+this document. `actions` permission is intentionally absent: conductor does not read CI logs.
+**Organization / Account permissions** — nothing. **Subscribe to events** — nothing.
 
-**Create GitHub App** → на странице App запомнить **App ID** (число).
+**Create GitHub App** → on the App page note the **App ID** (a number).
 
-## 2. Ключ
+## 2. Key
 
-На странице App → **Private keys** → **Generate a private key** — скачается
-`<slug>.<дата>.private-key.pem`. Ключ — только на хосте-писателе (VPS
-`vmi3423913`, `ssh admin@pr0sto.net`), в репо и на Mac не хранить:
+On the App page → **Private keys** → **Generate a private key** — this downloads
+`<slug>.<date>.private-key.pem`. The key — only on the writer host (VPS
+`vmi3423913`, `ssh admin@pr0sto.net`), do not store in the repo or on Mac:
 
 ```bash
 scp ~/Downloads/<slug>.*.private-key.pem admin@pr0sto.net:/tmp/conductor.pem
@@ -51,29 +51,29 @@ ssh admin@pr0sto.net 'sudo install -d -o conductor -g conductor -m 0700 /srv/con
 rm ~/Downloads/<slug>.*.private-key.pem
 ```
 
-Отзыв ключа — удалить его в **Private keys** (сценарий A11 приёмки проверяет,
-что после этого записей нет).
+Revoke the key — delete it under **Private keys** (acceptance scenario A11 checks
+that after this no records remain).
 
-## 3. Установка — сначала только песочница
+## 3. Installation — sandbox first only
 
-Песочница (`sandbox.md`): владелец создаёт `andrei-shtanakov/conductor-sandbox`
-(приватное) и `andrei-shtanakov/conductor-sandbox-outside`.
+Sandbox (`sandbox.md`): owner creates `andrei-shtanakov/conductor-sandbox`
+(private) and `andrei-shtanakov/conductor-sandbox-outside`.
 
-**Видимость песочницы — решить до создания.** `sandbox.md` п. 1 называет
-`conductor-sandbox` приватным, а п. 3 требует, чтобы учётные данные чтения хоста
-(`/srv/conductor/gh/hosts.yml` — classic PAT `ai-prosto` **без scope**,
-`deploy/conductor/README.md`) видели оба репо. Токен без scope приватный репо не
-читает. Варианты: (а) песочница **публичная**, как весь флот, — токен не меняется;
-(б) приватная — `ai-prosto` добавить коллаборатором с правом чтения и выпустить
-токен со scope `repo` (он даст и запись — шире, чем у хоста сейчас).
-Рекомендация — (а).
+**Sandbox visibility — decide before creation.** `sandbox.md` p. 1 names
+`conductor-sandbox` as private, and p. 3 requires that the host read credentials
+(`/srv/conductor/gh/hosts.yml` — classic PAT `ai-prosto` **without scope**,
+`deploy/conductor/README.md`) can see both repos. A token without scope cannot read a private repo.
+Options: (a) sandbox is **public**, like the whole fleet — token does not change;
+(b) private — add `ai-prosto` as collaborator with read access and issue a token with
+scope `repo` (it also grants write — wider than the host has now).
+Recommendation — (a).
 
-Страница App → **Install App** → аккаунт `andrei-shtanakov` → **Only select
-repositories** → **только** `conductor-sandbox` (не `-outside`: сценарий A10
-проверяет адрес вне забора). После установки URL вида
-`https://github.com/settings/installations/<число>` — это **Installation ID**.
+App page → **Install App** → account `andrei-shtanakov` → **Only select
+repositories** → **only** `conductor-sandbox` (not `-outside`: scenario A10
+checks an address outside the fence). After installation a URL like
+`https://github.com/settings/installations/<number>` — this is the **Installation ID**.
 
-## 4. Конфиг приёмки на VPS
+## 4. Acceptance config on VPS
 
 ```bash
 ssh admin@pr0sto.net
@@ -82,19 +82,19 @@ sudo -u conductor chmod 0600 /srv/conductor/acceptance.toml
 sudo -u conductor ${EDITOR:-nano} /srv/conductor/acceptance.toml   # app_id, installation_id, OWNER → andrei-shtanakov
 ```
 
-Проверка ключа и установки (без записей):
+Check key and installation (without writes):
 
 ```bash
 cd /srv/conductor/devtools && sudo -u conductor uv run --frozen python -m conductor init-state --config /srv/conductor/acceptance.toml
 ```
 
-Дальше — `sandbox.md` (содержимое песочницы, выдержка суток, прогон A1–A13) и
-квитанция по `TEMPLATE-slice1.md`.
+Next — `sandbox.md` (sandbox contents, 24-hour wait, A1–A13 run) and
+receipt per `TEMPLATE-slice1.md`.
 
-## 5. Флот — только после принятой квитанции
+## 5. Fleet — only after an accepted receipt
 
-`deploy/conductor/README.md`, «Срез 1 — запись», пп. 3–7: установка App на репо
-флота (**Only select repositories**, по составу манифеста), `conductor.toml` с тем
-же `app_id` и `installation_id` **этой** установки, неделя тени
-(`shadow = true`, `autonomy = 0`), затем ступени `enabled_actions` правками
-`roadmap.toml` зонтика.
+`deploy/conductor/README.md`, "Slice 1 — write mode", pp. 3–7: install App on fleet repos
+(**Only select repositories**, per manifest composition), `conductor.toml` with the same
+`app_id` and `installation_id` **of this** installation, one week of shadow mode
+(`shadow = true`, `autonomy = 0`), then `enabled_actions` increments via
+`roadmap.toml` umbrella edits.

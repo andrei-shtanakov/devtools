@@ -51,14 +51,14 @@ set -eu
 usage() {
     echo "usage: human-merge.sh <repo> <pr-number> [--expect-head <sha>]" \
         "[--merge|--squash] [--dry-run]" >&2
-    echo "  <repo> — имя каталога репо во флоте; мерж от учётки ОПЕРАТОРА" >&2
-    echo "  (HUMAN_GH_CONFIG_DIR, иначе accounts.human_gh_config_dir конфига" >&2
-    echo "  DarkFactory; агентский профиль — отказ)" >&2
-    echo "  логин обязан входить в политику approval-policy (версия — пин из тела PR);" >&2
-    echo "  в mode=test репо политики нет: логин обязан равняться accounts.human" >&2
-    echo "  переменная AUTHORIZED_APPROVER_ACCOUNTS больше не читается — выставленная даёт отказ" >&2
-    echo "  защиту ветки НЕ обходит (--admin нет): под ruleset'ом с обязательным" >&2
-    echo "  ревью мерж пройдёт только при наличии ревью на PR (devtools#277)" >&2
+    echo "  <repo> — repo directory name in the fleet; merge from OPERATOR account" >&2
+    echo "  (HUMAN_GH_CONFIG_DIR, else accounts.human_gh_config_dir from" >&2
+    echo "  DarkFactory config; agent profile — refused)" >&2
+    echo "  login must be in approval-policy (version — pin from PR body);" >&2
+    echo "  in mode=test policy repo is absent: login must equal accounts.human" >&2
+    echo "  AUTHORIZED_APPROVER_ACCOUNTS is no longer read — if set, the run is refused" >&2
+    echo "  does NOT bypass branch protection (no --admin): under a ruleset with required" >&2
+    echo "  review, merge proceeds only when a review exists on the PR (devtools#277)" >&2
 }
 
 die() { _code="$1"; shift; echo "$*" >&2; exit "$_code"; }
@@ -76,7 +76,7 @@ expect_head=""; method="merge"; dry_run=0
 while [ $# -gt 0 ]; do
     case "$1" in
         --expect-head)
-            [ $# -ge 2 ] || die 2 "--expect-head требует sha"
+            [ $# -ge 2 ] || die 2 "--expect-head requires a sha"
             expect_head="$2"; shift 2 ;;
         --merge) method="merge"; shift ;;
         --squash) method="squash"; shift ;;
@@ -84,7 +84,7 @@ while [ $# -gt 0 ]; do
         *) usage; exit 2 ;;
     esac
 done
-case "$pr" in *[!0-9]*|"") die 2 "номер PR должен быть числом: '$pr'" ;; esac
+case "$pr" in *[!0-9]*|"") die 2 "PR number must be an integer: '$pr'" ;; esac
 
 # Профиль человека: HUMAN_GH_CONFIG_DIR, иначе `accounts.human_gh_config_dir`
 # конфига DarkFactory (df_config.sh; отказ конфига — код 2). Агентский профиль
@@ -110,8 +110,8 @@ if [ -z "$agent_profile" ]; then
     agent_profile=$(df_cfg accounts.agent_gh_config_dir) || exit $?
 fi
 if [ "$df_mode" != "test" ] && [ "$human_profile" = "$agent_profile" ]; then
-    die 2 "профиль человека указывает на агентский профиль ($agent_profile) — \
-человеческий мерж от учётки агента невозможен"
+    die 2 "human profile points to the agent profile ($agent_profile) — \
+human merge from agent account is not possible"
 fi
 gh_h() {
     GH_CONFIG_DIR="$human_profile" gh "$@"
@@ -119,14 +119,14 @@ gh_h() {
 
 if [ -z "${FLEET_ROOT:-}" ]; then FLEET_ROOT=$(df_cfg workspace.root) || exit $?; fi
 repo_dir="$FLEET_ROOT/$repo"
-[ -d "$repo_dir" ] || die 2 "репо '$repo' не найдено в $FLEET_ROOT"
+[ -d "$repo_dir" ] || die 2 "repo '$repo' not found in $FLEET_ROOT"
 origin_url=$(git -C "$repo_dir" config --get remote.origin.url) \
-    || die 2 "у '$repo' не настроен remote origin"
+    || die 2 "'$repo' has no remote origin configured"
 case "$origin_url" in
     git@github.com:*)       slug="${origin_url#git@github.com:}" ;;
     https://github.com/*)   slug="${origin_url#https://github.com/}" ;;
     ssh://git@github.com/*) slug="${origin_url#ssh://git@github.com/}" ;;
-    *) die 2 "origin '$origin_url' не похож на GitHub" ;;
+    *) die 2 "origin '$origin_url' does not look like a GitHub URL" ;;
 esac
 slug="${slug%.git}"
 
@@ -134,7 +134,7 @@ slug="${slug%.git}"
 # 2026-09-22-approver-policy-trusted-source, §4.5). Переменная окружения
 # больше не источник: выставленная — отказ, чтобы старое правило не
 # исполнялось молча не так, как задумано.
-[ -z "${AUTHORIZED_APPROVER_ACCOUNTS+x}" ] || die 3 "AUTHORIZED_APPROVER_ACCOUNTS выставлена, но переменная больше не источник политики — источник репозиторий approval-policy; снимите её"
+[ -z "${AUTHORIZED_APPROVER_ACCOUNTS+x}" ] || die 3 "AUTHORIZED_APPROVER_ACCOUNTS is set, but this variable is no longer the policy source — the source is the approval-policy repository; unset it"
 # strict: координаты — SSOT contracts/approval-policy-source/v1/source.env под
 # authority-root; конфиг домашнего каталога источник не перенаправляет, а
 # `[policy]` конфига обязан с SSOT совпасть (иначе отказ 2; отсутствие
@@ -142,9 +142,9 @@ slug="${slug%.git}"
 # не используется и не сверяется, approver = `accounts.human`.
 # Правило — как в governance/policy_rule.py.
 src="$script_dir/contracts/approval-policy-source/v1/source.env"
-p_repo=$(ssot_key "$src" APPROVAL_POLICY_REPO "SSOT источника политики") || exit $?
-p_ref=$(ssot_key "$src" APPROVAL_POLICY_REF "SSOT источника политики") || exit $?
-p_path=$(ssot_key "$src" APPROVAL_POLICY_PATH "SSOT источника политики") || exit $?
+p_repo=$(ssot_key "$src" APPROVAL_POLICY_REPO "SSOT policy source") || exit $?
+p_ref=$(ssot_key "$src" APPROVAL_POLICY_REF "SSOT policy source") || exit $?
+p_path=$(ssot_key "$src" APPROVAL_POLICY_PATH "SSOT policy source") || exit $?
 # Файла конфига нет — нет и `[policy]`, сверять нечего (путь — правило
 # `config_home` из governance/df_config.py (act_settings его реэкспортирует):
 # только абсолютный XDG_CONFIG_HOME, иначе ~/.config).
@@ -156,30 +156,30 @@ if [ -e "$df_conf_file" ] || [ -L "$df_conf_file" ]; then
         c_ref=$(df_cfg policy.ref) || exit $?
         c_path=$(df_cfg policy.path) || exit $?
         [ "$c_repo|$c_ref|$c_path" = "$p_repo|$p_ref|$p_path" ] || die 2 "config \
-[policy] расходится с authority-root SSOT: конфиг $c_repo@$c_ref:$c_path, \
+[policy] diverges from authority-root SSOT: config $c_repo@$c_ref:$c_path, \
 $src $p_repo@$p_ref:$p_path"
     fi
 fi
 p_owner="${p_repo%%/*}"; p_name="${p_repo#*/}"
 
-login=$(gh_h api user --jq .login 2>&1) || die 2 "профиль оператора не отвечает: $login"
+login=$(gh_h api user --jq .login 2>&1) || die 2 "operator profile not responding: $login"
 
 if ! facts=$(gh_h pr view "$pr" --repo "$slug" \
         --json state,headRefOid,mergeStateStatus,body,headRefName \
         --jq '.state, .headRefOid, .mergeStateStatus, (.body // "" | gsub("\n";" ")), .headRefName' 2>&1); then
-    die 2 "не удалось прочитать PR ${slug}#${pr}: $facts"
+    die 2 "could not read PR ${slug}#${pr}: $facts"
 fi
 state=$(printf '%s\n' "$facts" | sed -n '1p')
 head_oid=$(printf '%s\n' "$facts" | sed -n '2p')
 merge_state=$(printf '%s\n' "$facts" | sed -n '3p')
 body=$(printf '%s\n' "$facts" | sed -n '4p')
 head_ref=$(printf '%s\n' "$facts" | sed -n '5p')
-[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} не открыт (state=$state)"
-[ -n "$head_oid" ] || die 2 "PR ${slug}#${pr}: голова не установлена"
+[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} is not open (state=$state)"
+[ -n "$head_oid" ] || die 2 "PR ${slug}#${pr}: head not established"
 # Имя ветки — вход классификации ниже; пустое или `null` ушло бы в ветвь
 # «прочий PR» и сняло проверку пина (major адресного ревью PR #344).
 [ -n "$head_ref" ] && [ "$head_ref" != "null" ] \
-    || die 2 "PR ${slug}#${pr}: имя head-ветки не установлено — тип PR неизвестен, мерж не выполняется"
+    || die 2 "PR ${slug}#${pr}: head branch name not established — PR type unknown, merge not performed"
 
 # brief-PR (спека need-stage §11.3 п.6): заявка читается форджем по
 # ПРОВЕРЕННОЙ голове `head_oid`; мерж ниже пинуется тем же sha= — смена
@@ -200,9 +200,9 @@ brief_check_env="${HOME}/.cache/devtools/brief-merge-check-venv"
 # результата (код 2), «повторите» при этом НЕ печатается.
 brief_check_failed() {
     case "$1" in
-        11) die 3 "brief-PR ${slug}#${pr}: заявка отклонена — мерж не выполняется" ;;
-        10) die 2 "brief-PR ${slug}#${pr}: факт форджа не установлен — повторите" ;;
-        *) die 2 "brief-PR ${slug}#${pr}: проверяльщик не запустился или не дал результата (код $1) — мерж не выполняется" ;;
+        11) die 3 "brief-PR ${slug}#${pr}: request rejected — merge not performed" ;;
+        10) die 2 "brief-PR ${slug}#${pr}: forge fact not established — retry" ;;
+        *) die 2 "brief-PR ${slug}#${pr}: checker did not launch or did not produce a result (code $1) — merge not performed" ;;
     esac
 }
 brief_pin=""
@@ -216,9 +216,9 @@ case "$head_ref" in
             || brief_check_failed $?
         brief_pin=$(printf '%s\n' "$brief_pin" | tail -n 1)
         case "$brief_pin" in
-            *[!0-9a-f]*|"") die 2 "brief-PR ${slug}#${pr}: проверяльщик не вернул пин политики" ;;
+            *[!0-9a-f]*|"") die 2 "brief-PR ${slug}#${pr}: checker did not return a policy pin" ;;
         esac
-        [ "${#brief_pin}" -eq 40 ] || die 2 "brief-PR ${slug}#${pr}: пин политики не 40 hex"
+        [ "${#brief_pin}" -eq 40 ] || die 2 "brief-PR ${slug}#${pr}: policy pin is not 40 hex"
         ;;
 esac
 # Версия политики, по которой судится логин. У candidate-PR (форма ветки —
@@ -233,13 +233,13 @@ esac
 # проверки allowlist, — путь strict без изменений (не переотступлен).
 if [ "$df_mode" = "test" ]; then
     human_account=$(df_cfg accounts.human) || exit $?
-    [ "$login" = "$human_account" ] || die 3 "логин '$login' — не accounts.human ('$human_account'): подписать от этого профиля нельзя"
+    [ "$login" = "$human_account" ] || die 3 "login '$login' is not accounts.human ('$human_account'): cannot sign from this profile"
     case "$head_ref" in
         brief/*)
             # Версия синтетической политики = функция accounts.human: если
             # утверждающий сменился после проверки brief-PR — акт не сойдётся.
             current=$(df_cfg test.approver_version) || exit $?
-            [ "$current" = "$brief_pin" ] || die 3 "утверждающий в конфиге сменился после проверки brief-PR (пин $brief_pin, актуальная $current) — мерж не создаст годного акта" ;;
+            [ "$current" = "$brief_pin" ] || die 3 "approver in config changed after brief-PR check (pin $brief_pin, current $current) — merge would not produce a valid act" ;;
     esac
 else
 _globs=$(approval_globs "$APPROVAL_PATTERNS") || exit $?
@@ -248,13 +248,13 @@ finalize_glob=$(printf '%s\n' "$_globs" | sed -n '2p')
 current=$(gh_h api graphql -f 'query=query($o:String!,$n:String!,$q:String!,$p:String!){repository(owner:$o,name:$n){ref(qualifiedName:$q){target{... on Commit{history(first:1,path:$p){nodes{oid}}}}}}}' \
     -F "o=$p_owner" -F "n=$p_name" -F "q=refs/heads/$p_ref" -F "p=$p_path" \
     --jq '.data.repository.ref.target.history.nodes[0].oid' 2>&1) \
-    || die 2 "версия политики $p_repo не прочитана: $current"
+    || die 2 "policy version $p_repo not read: $current"
 case "$head_ref" in
     brief/*)
         # Мержер авторизуется по пину, ПРОВЕРЕННОМУ вместе с заявкой; если
         # актуальная версия ушла после проверки — мерж не создал бы годного
         # акта (ревью части B, B1).
-        [ "$current" = "$brief_pin" ] || die 3 "политика сменилась после проверки brief-PR (пин $brief_pin, актуальная $current) — мерж не создаст годного акта"
+        [ "$current" = "$brief_pin" ] || die 3 "policy changed after brief-PR check (pin $brief_pin, current $current) — merge would not produce a valid act"
         version="$brief_pin" ;;
     $finalize_glob)
         # finalize — суффикс candidate-формы, проверяется ПЕРВЫМ: иначе
@@ -262,8 +262,8 @@ case "$head_ref" in
         version="$current" ;;
     $candidate_glob)
         pin=$(printf '%s\n' "$body" | sed -n 's/.*policy: [^@ ]*@\([0-9a-f]\{40\}\).*/\1/p' | head -n 1)
-        [ -n "$pin" ] || die 2 "PR ${slug}#${pr}: candidate без строки 'policy: <repo>@<sha>' в теле — candidate старого формата; новый candidate"
-        [ "$current" = "$pin" ] || die 3 "политика сменилась после candidate (закреплена $pin, актуальная $current) — мерж не создаст подписи; новый candidate"
+        [ -n "$pin" ] || die 2 "PR ${slug}#${pr}: candidate has no 'policy: <repo>@<sha>' line in body — old-format candidate; create a new candidate"
+        [ "$current" = "$pin" ] || die 3 "policy changed after candidate (pinned $pin, current $current) — merge would not produce a valid signature; create a new candidate"
         version="$pin" ;;
     *)
         version="$current" ;;
@@ -271,11 +271,11 @@ esac
 text=$(gh_h api graphql -f 'query=query($o:String!,$n:String!,$s:GitObjectID!,$p:String!){repository(owner:$o,name:$n){object(oid:$s){... on Commit{file(path:$p){object{... on Blob{text}}}}}}}' \
     -F "o=$p_owner" -F "n=$p_name" -F "s=$version" -F "p=$p_path" \
     --jq '.data.repository.object.file.object.text' 2>&1) \
-    || die 2 "политика $p_repo@$version не прочитана: $text"
+    || die 2 "policy $p_repo@$version not read: $text"
 # `file: null` печатается как строка `null` → ниже отказ «без ключа» (код 3):
 # для скрипта это приемлемо и названо здесь.
 allow=$(printf '%s\n' "$text" | sed -n 's/^[[:space:]]*AUTHORIZED_APPROVER_ACCOUNTS=//p' | head -n 1 | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-[ -n "$allow" ] || die 3 "политика $p_repo@$version без AUTHORIZED_APPROVER_ACCOUNTS — подписать не может никто"
+[ -n "$allow" ] || die 3 "policy $p_repo@$version has no AUTHORIZED_APPROVER_ACCOUNTS — no one can sign"
 _ok=0
 _saved_ifs="$IFS"; IFS=','
 for _acc in $allow; do
@@ -283,25 +283,25 @@ for _acc in $allow; do
     [ "$_acc" = "$login" ] && _ok=1
 done
 IFS="$_saved_ifs"
-[ "$_ok" -eq 1 ] || die 3 "логин '$login' не входит в политику $p_repo@$version ($allow)"
+[ "$_ok" -eq 1 ] || die 3 "login '$login' is not in policy $p_repo@$version ($allow)"
 fi
 if [ -n "$expect_head" ] && [ "$expect_head" != "$head_oid" ]; then
-    die 2 "PR ${slug}#${pr}: голова $head_oid, вызывающий ждал $expect_head — перепроверьте"
+    die 2 "PR ${slug}#${pr}: head is $head_oid, caller expected $expect_head — re-verify"
 fi
 # Тот же allowlist состояний, что у merge-pr.sh: BLOCKED — политика базы
 # для обычного актора, человек с bypass мержит; DIRTY/BEHIND/UNKNOWN — нет.
 case "$merge_state" in
     CLEAN|HAS_HOOKS|UNSTABLE|BLOCKED) : ;;
-    *) die 2 "PR ${slug}#${pr}: mergeStateStatus='$merge_state' не в числе \
-разрешающих мерж (CLEAN|HAS_HOOKS|UNSTABLE|BLOCKED)" ;;
+    *) die 2 "PR ${slug}#${pr}: mergeStateStatus='$merge_state' not among \
+merge-permitting values (CLEAN|HAS_HOOKS|UNSTABLE|BLOCKED)" ;;
 esac
 
 if [ "$dry_run" -eq 1 ]; then
-    echo "human-merge (dry-run): $login мержит ${slug}#${pr} ($method, sha=$head_oid, merge_state=$merge_state)"
+    echo "human-merge (dry-run): $login merges ${slug}#${pr} ($method, sha=$head_oid, merge_state=$merge_state)"
     exit 0
 fi
 if ! out=$(gh_h api -X PUT "repos/$slug/pulls/$pr/merge" \
         -f merge_method="$method" -f sha="$head_oid" 2>&1); then
-    die 4 "форджа отклонила мерж ${slug}#${pr}: $out"
+    die 4 "forge rejected merge of ${slug}#${pr}: $out"
 fi
-echo "смержено человеком: ${slug}#${pr} ($method, голова $head_oid, merge_state=$merge_state) от $login"
+echo "merged by human: ${slug}#${pr} ($method, head $head_oid, merge_state=$merge_state) by $login"

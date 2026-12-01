@@ -1,100 +1,99 @@
-# DarkFactory: справка скила
+# DarkFactory: skill reference
 
-Точные слова ответов, поля `dfl pending --json` и коды выхода. Источник
-истины — `dfl`: на непонятный ответ `dfl reply` отказывает (код 2) с
-подсказкой, вопрос остаётся ждать. Регистр слов не важен.
+Exact answer words, `dfl pending --json` fields, and exit codes. Source of truth is `dfl`:
+on an unrecognised answer `dfl reply` rejects (code 2) with a hint, the question
+remains waiting. Case does not matter.
 
-Язык: английские слова принимаются только там, где они названы ниже.
-Enterprise-путь `dfl` ведёт всегда по-русски, `--lang` там не действует;
-`неизвестно` и слова «владельца нет» — только русские, категории — русские
-слова из таблицы «Починка». Поэтому в enterprise отвечай `dfl` русскими
-словами (`пропустить`, `неизвестно`, `да`), человеку переводи, а дословное
-поле `text` раскладки пиши словами человека как есть.
+Language: English words are accepted only where named below.
+The enterprise track of `dfl` always runs in Russian, `--lang` has no effect there;
+`неизвестно` and the words "no owner" are Russian only; categories are Russian words
+from the "Repair" table. So on the enterprise track answer `dfl` with Russian words
+(`пропустить`, `неизвестно`, `да`), translate for the user, and write the verbatim
+`text` field in the user's exact words.
 
-## Виды вопросов
+## Question kinds
 
-| `kind` | Что спрашивает | Чем отвечать |
+| `kind` | What it asks | How to answer |
 |---|---|---|
-| `review` | Пауза просмотра этапа (бриф, дизайн, декомпозиция): посмотреть файлы из `links`. | `dfl reply --id <id> --text дальше` — этап готов (`дальше`, `да`, `ок`, `1`, `next`, `yes`, `ok`, `done`). Иначе — замечания словами (`--text '<замечания>'`); пустой ответ не принимается. |
-| `remarks-confirm` | «Удалить D-02 …?», «Снять Must …?», «Принять правку …?»; `options` — `[<слово>, "оставить"]`. | Да: `1`, `да`, `yes` или слово вопроса (`удалить`/`remove`, `снять`/`drop`, `принять`/`accept`). Нет: `2`, `нет`, `оставить`, `оставить как было`, `keep`, `keep as it was`. |
-| `edge` | Находка смысловой проверки (edge-check) и варианты решения в `options`. | Номер варианта `1`…N; `своё: <решение>` (`own: …`); `не согласен: <почему>` (`disagree: …`). После префикса нужен текст. |
-| `manual` | Ручная проверка поведения (что проверить руками; `links` — где). | `1` / `выполнено` / `passed`; `2` / `не выполнено` / `failed`, можно с заметкой: `не выполнено: <что не так>`; `3` / `с оговоркой` / `принять с оговоркой` / `passed with caveat` — только с текстом: `с оговоркой: <текст>`. |
-| `interview-question` | Вопрос интервью enterprise (discovery). | По существу — раскладка: `dfl answer --items <файл> --id <id>`. Не по существу: `dfl reply --id <id> --text пропустить` (`пропустить`, `не знаю`, `skip`, `don't know`). |
-| `interview-topup` | Добор непокрытой обязательной темы («Не хватает: …»). | Как `interview-question`: `dfl answer --items <файл> --id <id>` или `пропустить`. |
-| `interview-repair` | Починка находки проверки брифа; смысл — по `key`. | См. «Починка» ниже. |
-| `interview-personal` | «Нужен бриф»: личное интервью ведёшь ты. | `dfl reply` не принимает. Реплики: `dfl note --id <id> --role agent\|human --text '…'` (у `agent` — `--option '…'` на вариант; каждая реплика `agent` — вопрос в счёт лимита, `human` — нет); бриф: `dfl brief --id <id> --file <бриф.json>` (`--accept-uncovered` — только с согласия человека). |
-| `brief-confirm` | «Верно?» по сводке брифа, которую построил `dfl`. | Согласие: `1`, `да`, `верно`, `ок`, `yes`, `ok` (конечная пунктуация не важна). Любой другой ответ со словами — поправка: `поправить: <что>` / `fix: <what>` или просто текст. Голое `2` или `поправить:` без текста — отказ. |
+| `review` | Phase review pause (brief, design, decomposition): look at files from `links`. | `dfl reply --id <id> --text next` — phase is ready (`дальше`, `да`, `ок`, `1`, `next`, `yes`, `ok`, `done`). Otherwise — remarks as text (`--text '<remarks>'`); empty answer not accepted. |
+| `remarks-confirm` | "Delete D-02 …?", "Drop Must …?", "Accept edit …?"; `options` — `[<word>, "оставить"]`. | Yes: `1`, `да`, `yes` or the question word (`удалить`/`remove`, `снять`/`drop`, `принять`/`accept`). No: `2`, `нет`, `оставить`, `оставить как было`, `keep`, `keep as it was`. |
+| `edge` | Edge-check finding and resolution options in `options`. | Option number `1`…N; `own: <decision>`; `disagree: <why>`. Text is required after the prefix. |
+| `manual` | Manual behaviour check (what to check by hand; `links` — where). | `1` / `выполнено` / `passed`; `2` / `не выполнено` / `failed`, can include a note: `failed: <what's wrong>`; `3` / `с оговоркой` / `принять с оговоркой` / `passed with caveat` — only with text: `passed with caveat: <text>`. |
+| `interview-question` | Enterprise interview question (discovery). | On-topic — layout: `dfl answer --items <file> --id <id>`. Off-topic: `dfl reply --id <id> --text пропустить` (`пропустить`, `не знаю`, `skip`, `don't know`). |
+| `interview-topup` | Coverage top-up for a mandatory topic ("Missing: …"). | Same as `interview-question`: `dfl answer --items <file> --id <id>` or `пропустить`. |
+| `interview-repair` | Fix a brief check finding; meaning — by `key`. | See "Repair" below. |
+| `interview-personal` | "Brief needed": you run the personal interview. | `dfl reply` does not accept it. Entries: `dfl note --id <id> --role agent\|human --text '…'` (`agent` has `--option '…'` for an option; each `agent` entry counts as a question, `human` does not); brief: `dfl brief --id <id> --file <brief.json>` (`--accept-uncovered` — only with the user's agreement). |
+| `brief-confirm` | "Correct?" on the brief summary `dfl` built. | Agree: `1`, `да`, `верно`, `ок`, `yes`, `ok` (trailing punctuation doesn't matter). Any other text with words — a correction: `fix: <what>` or just plain text. Bare `2` or `fix:` without text — rejection. |
 
-### Починка (`interview-repair`) по `key`
+### Repair (`interview-repair`) by `key`
 
-| `key` | Ответ |
+| `key` | Answer |
 |---|---|
-| `verdict:FR-NN` | Вердикт реализуемости: `dfl reply --id <id> --text да`, что не так — словами, или `пропустить`. |
-| `category:<id>` | Категория требования словами: `скорость`, `стоимость`, `безопасность`, `регламент`, `вред людям`, `доступность`, `качество` (можно несколько). `да` — принять догадку `data.hypothesis` (предложи её как предложение). |
-| `owner:<домен>` | Владелец: имя/роль словами или `неизвестно` (`никто`, `нет`, `пока нет`). |
-| `assumptions` | Кто и к какой дате подтвердит допущения — словами. |
-| `nfr:perf`, `nfr:cost` | Ожидания по скорости/стоимости: раскладка `dfl answer --items <файл> --id <id>` или `dfl reply --id <id> --text неизвестно`. |
-| прочие (`criterion:…`, `table:…`, трассы) | Раскладка `dfl answer --items <файл> --id <id>`. |
+| `verdict:FR-NN` | Feasibility verdict: `dfl reply --id <id> --text да`, or explain what's wrong, or `пропустить`. |
+| `category:<id>` | Requirement category in words: `скорость`, `стоимость`, `безопасность`, `регламент`, `вред людям`, `доступность`, `качество` (multiple allowed). `да` — accept the guess in `data.hypothesis` (suggest it as a proposal). |
+| `owner:<domain>` | Owner: name/role in words or `неизвестно` (`никто`, `нет`, `пока нет`). |
+| `assumptions` | Who and by what date will confirm assumptions — in words. |
+| `nfr:perf`, `nfr:cost` | Speed/cost expectations: layout `dfl answer --items <file> --id <id>` or `dfl reply --id <id> --text неизвестно`. |
+| others (`criterion:…`, `table:…`, traces) | Layout `dfl answer --items <file> --id <id>`. |
 
-Каждый из них можно `пропустить` через `dfl reply`. Подсказка, какой
-командой отвечать, есть и в самом вопросе: `data.answer`, `accepts`.
+Each can be `пропустить` via `dfl reply`. A hint of which command to answer with is
+in the question itself: `data.answer`, `accepts`.
 
-Ответы-слова на `verdict:`, `category:`, `owner:` и `assumptions` `dfl reply`
-принимает любым непустым текстом (код 0); разбирает их следующий `dfl run`.
-Не разобрал (например, «категория не узнана — ответьте словами (…)») — он
-отказывает с причиной, вопрос снова ждёт: переспроси человека и ответь
-заново.
+Word answers for `verdict:`, `category:`, `owner:` and `assumptions` — `dfl reply`
+accepts any non-empty text (code 0); the next `dfl run` parses them.
+If it failed to parse (e.g. "category not recognised — answer in words (…)") it rejects
+with a reason, the question waits again: ask the user and answer again.
 
 ## `dfl pending --json`
 
-`null` — вопроса нет. Иначе объект:
+`null` — no question. Otherwise an object:
 
-- `id` — передавать в `--id` как есть; меняется вместе с вопросом.
-- `kind` — вид (таблица выше); `key` — место вопроса (у починки — что чинить).
-- `text` — текст вопроса для человека; `options` — варианты (номер = позиция
-  с 1); `links` — файлы/ссылки для просмотра; `accepts` — что принимается.
-- `run_id`, `at` — прогон и время; `answered` — ответ уже записан
-  (дальше `dfl run`).
-- `data` (не у всех видов):
-  - интервью enterprise: `topic`, `label` (тема), `holder`, `entries`
-    (действующие пункты), `prompt` (правила и схема раскладки; вместо
-    `<<ответ человека>>` подставь слова человека), `answer` (какой командой
-    отвечать), у категории — `hypothesis`;
-  - `interview-personal`: `subject`, `transcript` (путь к файлу журнала
-    разговора `interview.jsonl` — прочитать можно, писать нельзя),
-    `prompt` (путь к промпту интервьюера — прочитай файл), `lang`,
-    `questions` / `max_questions`, `checks_in_row` / `max_checks_in_row`.
+- `id` — pass to `--id` as-is; changes with the question.
+- `kind` — kind (table above); `key` — question location (for repair — what to fix).
+- `text` — question text for the user; `options` — options (number = position from 1);
+  `links` — files/links to look at; `accepts` — what is accepted.
+- `run_id`, `at` — run and time; `answered` — answer already recorded
+  (then `dfl run`).
+- `data` (not in all kinds):
+  - enterprise interview: `topic`, `label` (topic), `holder`, `entries`
+    (current items), `prompt` (rules and layout schema; substitute the user's words
+    in place of `<<user's answer>>`), `answer` (which command to answer with),
+    for category — `hypothesis`;
+  - `interview-personal`: `subject`, `transcript` (path to the interview log file
+    `interview.jsonl` — can be read, cannot be written), `prompt` (path to the
+    interviewer prompt — read the file), `lang`, `questions` / `max_questions`,
+    `checks_in_row` / `max_checks_in_row`.
 
-Файл раскладки для `dfl answer --items`: JSON
-`{"text": "<слова человека>", "items": [...]}`, пункты — в схеме из
-`data.prompt`. Файл брифа для `dfl brief`: объект `goals` / `functions` /
-`context` / `open_items` по форме «Бриф» из промпта интервьюера, без обёртки
-`{"brief": …}`.
+Layout file for `dfl answer --items`: JSON
+`{"text": "<user's words>", "items": [...]}`, items — in the schema from
+`data.prompt`. Brief file for `dfl brief`: the object `goals` / `functions` /
+`context` / `open_items` as in the "Brief" form from the interviewer prompt, without a
+`{"brief": …}` wrapper.
 
-## Коды выхода
+## Exit codes
 
-| Команда | 0 | 1 | 2 |
+| Command | 0 | 1 | 2 |
 |---|---|---|---|
-| `dfl reply` | ответ записан — дальше `dfl run` | — | отказ: ответ не годится, вопрос другой (`id` устарел) или вопроса нет |
-| `dfl answer --items` | раскладка принята и сделан следующий шаг `dfl run` (дальше — его вывод и код) | шаг `dfl run` после принятой раскладки не удался | отказ: раскладка не принята, discovery не принял, вопрос другой |
-| `dfl note` | реплика записана | — | отказ: пустая реплика, `--option` у `human`, лимит вопросов, вопрос другой |
-| `dfl brief` | бриф принят: сводка, ждёт `brief-confirm` | проблемы брифа перечислены — исправь и сдай снова (обычный шаг) | отказ: файл не JSON, форма не та, вопрос другой |
-| `dfl run` | шаг сделан или ждёт человека («ждёт ответа») | шаг не удался — причина в выводе | отказ с причиной и «что сделать» |
+| `dfl reply` | answer recorded — then `dfl run` | — | rejection: answer invalid, different question (`id` stale) or no question |
+| `dfl answer --items` | layout accepted and next `dfl run` step done (then — its output and code) | `dfl run` step after accepted layout failed | rejection: layout not accepted, discovery did not accept, different question |
+| `dfl note` | entry recorded | — | rejection: empty entry, `--option` for `human`, question limit, different question |
+| `dfl brief` | brief accepted: summary, waiting for `brief-confirm` | brief problems listed — fix and resubmit (normal step) | rejection: file not JSON, wrong form, different question |
+| `dfl run` | step done or waiting for user ("awaiting an answer") | step failed — reason in output | rejection with reason and "what to do" |
 
-Отказы печатаются блоком: команда и код, «причина», «что сделать».
-Лог последнего вызова — `dfl log`; сбой, который не понять, — `dfl report`
-(предложи человеку, issue уйдёт разработчикам).
+Rejections print as a block: command and code, "reason", "what to do".
+Last call log — `dfl log`; a failure that is hard to understand — `dfl report`
+(suggest it to the user, an issue will go to the developers).
 
-## Состояние
+## State
 
-- `dfl status` — прогоны репо и что дальше; `dfl status -v` — подробнее.
-- `dfl interview --json` — что собрано в интервью (enterprise: `question`,
-  `coverage`, `findings`, `readiness`; личный: `questions`, `max_questions`,
-  `checks_in_row`, `draft`).
-- Бросить тему — `dfl abandon` (только по просьбе человека; открытые PR он
-  не закрывает).
+- `dfl status` — repo runs and what's next; `dfl status -v` — more detail.
+- `dfl interview --json` — what has been collected in the interview (enterprise:
+  `question`, `coverage`, `findings`, `readiness`; personal: `questions`,
+  `max_questions`, `checks_in_row`, `draft`).
+- Abandon a topic — `dfl abandon` (only at the user's request; it does not close
+  open PRs).
 
-Подробно о цикле — памятка `<devtools>/docs/darkfactory-for-colleagues.md`
-(`<devtools>` — по умолчанию `~/darkfactory/devtools`, точный путь — строка
-`cd "…"` в `~/.local/bin/dfl`), разделы «Без терминала (`dfl pending` /
-`dfl reply`)» и «Через Claude Code Desktop».
+For full cycle details see the memo `<devtools>/docs/darkfactory-for-colleagues.md`
+(`<devtools>` — by default `~/darkfactory/devtools`, exact path is in the `cd "…"` line
+of `~/.local/bin/dfl`), sections "Without a terminal (`dfl pending` / `dfl reply`)" and
+"Via Claude Code Desktop".

@@ -796,7 +796,7 @@ def _launch_in(
     rel, unsaved = _save_transcript(ready.run_dir, call.filename, run, started)
     if unsaved is not None:
         return _refuse(unsaved + " — перенос не делается")
-    print(f"транскрипт вызова: {ready.run_dir / rel}", file=sys.stderr)
+    print(f"call transcript: {ready.run_dir / rel}", file=sys.stderr)
     if run.code is None:
         outcome = _refuse("таймаут авторского вызова — перенос не делается")
     elif run.code != 0:

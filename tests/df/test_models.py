@@ -492,7 +492,7 @@ def test_set_requires_root(w: World, capsys: pytest.CaptureFixture[str]) -> None
     w.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     gen = journal.read_generation(w.lay)
     assert w.writer(SET_AUTHOR) == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert not models_path(w).exists()
     assert journal.read_generation(w.lay) == gen
 
@@ -529,12 +529,12 @@ def test_list_columns_text_and_json(
     assert code == 0
     lines = out.splitlines()
     assert lines[0].split() == [
-        "роль",
+        "role",
         "harness",
         "model",
         "effort",
-        "источник",
-        "проверка",
+        "source",
+        "check",
     ]
     rows = {line.split()[0]: line for line in lines[1:]}
     assert list(rows) == list(ROLES)
@@ -547,7 +547,7 @@ def test_list_columns_text_and_json(
     ]
     assert rows["reviewer"].split()[3] == "—"
     assert rows["judge"].split()[1:4] == ["—", "—", "—"]
-    assert "не задано" in rows["judge"]
+    assert "not set" in rows["judge"]
     assert all(line.rstrip().endswith("не проверено") for line in lines[1:])
 
     data = list_json(lay, capsys, P.read_bytes())
@@ -613,7 +613,7 @@ def test_list_product_refused_in_stage1(
     )
     assert code == 2
     err = capsys.readouterr().err
-    assert "реестр продуктов не поддерживается до этапа 3" in err
+    assert "product registry not supported before stage 3" in err
     assert "не зарегистрирован" not in err
 
 

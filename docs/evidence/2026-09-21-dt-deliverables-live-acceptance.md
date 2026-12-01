@@ -1,98 +1,95 @@
-# Живая приёмка контракта результатов поставки DT (devtools#282)
+# Live Acceptance of DT Deliverables Contract (devtools#282)
 
-**Дата:** 2026-09-21. **Прогон:** `s6-op-resume-devtools-276-20260921-2c43e7`.
-**Цель:** `devtools` (свой репо, не сосед — PR с авторенным содержимым
-складываем туда, где мы владельцы), клон `out/live/devtools-282` @ `02cf71b`.
-**Предмет:** реальный открытый дефект devtools#276, не филлер.
+**Date:** 2026-09-21. **Run:** `s6-op-resume-devtools-276-20260921-2c43e7`.
+**Target:** `devtools` (own repo, not a neighbor — PR with authored content goes
+where we are owners), clone `out/live/devtools-282` @ `02cf71b`.
+**Subject:** real open defect devtools#276, not a filler.
 
-До этого прогона весь контур был проверен ТОЛЬКО модульно. Три утверждения
-требовали живого наблюдения, и каждое проверено вердиктом судей репо, а не
-самоотчётом авторящей модели.
+Before this run the entire pipeline had only been verified by unit tests. Three assertions
+required live observation, and each was verified by repo judge verdicts, not
+by the authoring model's self-report.
 
-## Наблюдение 1 — авторинг выпускает контракт
+## Observation 1 — Authoring Emits the Contract
 
-Сгенерированный `30-decomposition.md` (коммит `261026d`):
+Generated `30-decomposition.md` (commit `261026d`):
 
-| факт | значение |
+| fact | value |
 |---|---|
-| `dt_contract_version: 2` во frontmatter | есть |
-| DT-задач | 3 |
-| блоков `delivers:` | 3 из 3 |
-| объявленных результатов | 22 (DT-01: 4, DT-02: 14, DT-03: 4) |
-| из них с `covered_by` | 14 |
-| с `restates` | 0 (повторов в этом бандле нет) |
+| `dt_contract_version: 2` in frontmatter | present |
+| DT tasks | 3 |
+| `delivers:` blocks | 3 of 3 |
+| declared deliverables | 22 (DT-01: 4, DT-02: 14, DT-03: 4) |
+| of which with `covered_by` | 14 |
+| with `restates` | 0 (no repeats in this bundle) |
 
-## Наблюдение 2 — гейт принимает живой вывод
+## Observation 2 — Gate Accepts Live Output
 
-| судья | вердикт |
+| judge | verdict |
 |---|---|
-| `dt_contract_findings` (индекс узлов из файлов бандла) | **0 ошибок, 0 предупреждений** |
-| `parse_dt_tasks` — находки формы | нет |
-| S4-гейт прогона | `gate-findings.txt` НЕ создан — ни ошибок, ни варнингов |
+| `dt_contract_findings` (node index from bundle files) | **0 errors, 0 warnings** |
+| `parse_dt_tasks` — form findings | none |
+| S4-gate of run | `gate-findings.txt` NOT created — no errors, no warnings |
 
-Индекс узлов, против которого разрешались `sources`: requirements 22 id,
+Node index against which `sources` were resolved: requirements 22 ids,
 design 6, behaviour-spec 20, acceptance 21, decomposition 3.
 
-Отсутствие файла находок — попутное подтверждение среза 3: до флипа дефолта
-этот прогон получил бы warning о легаси на каждом зелёном гейте.
+Absence of the findings file — incidental confirmation of slice 3: before the default flip
+this run would have received a warning about legacy on every green gate.
 
-## Наблюдение 3 — проекция доезжает в живой tasks.md
+## Observation 3 — Projection Arrives in Live tasks.md
 
-Доставлено PR #309, `spec/s6-op-resume-devtools-276-20260921-tasks.md`:
+Delivered as PR #309, `spec/s6-op-resume-devtools-276-20260921-tasks.md`:
 
-| факт | значение |
+| fact | value |
 |---|---|
-| задач | 3 |
-| метастрок `**Delivers:**` | 3, суммарно все 22 id |
-| собственных пунктов `- [ ] DEL-NN (kind): …` | 8 |
-| пунктов сценариев с аннотацией | 9 (несут 14 покрытых результатов) |
+| tasks | 3 |
+| `**Delivers:**` meta-lines | 3, totalling all 22 ids |
+| own `- [ ] DEL-NN (kind): …` items | 8 |
+| scenario items with annotation | 9 (carry 14 covered deliverables) |
 
-8 собственных + 14 покрытых = 22 объявленных. Ни один не потерян; это же
-утверждение независимо держит пост-условие моста, которое отказало бы в
-доставке при любой потере.
+8 own + 14 covered = 22 declared. None lost; the same assertion is independently
+held by the bridge post-condition, which would have refused delivery on any loss.
 
-## Путь целиком
+## Full Path
 
-| фаза | факт |
+| phase | fact |
 |---|---|
-| авторинг 6 узлов → гейт → бандл-PR | #296, approve ревью-контура, мерж владельцем → `eb56e73` |
+| authoring 6 nodes → gate → bundle-PR | #296, review-circuit approve, merged by owner → `eb56e73` |
 | §I12, charter | candidate #297 → finalize #298 |
 | §I12, requirements | #299 → #300 |
 | §I12, behaviour-spec | #301 → #302 |
 | §I12, design | #303 → #304 |
 | §I12, acceptance | #305 → #306 |
 | §I12, decomposition | #307 → #308 |
-| доставка | `completed`, tasks-PR #309 |
+| delivery | `completed`, tasks-PR #309 |
 
-## Находки приёмки
+## Acceptance Findings
 
-### 1. devtools#277 подтверждён живьём, шесть раз подряд
+### 1. devtools#277 Confirmed Live, Six Times in a Row
 
-Агентский мерж finalize-PR отклоняла форджа **на каждом** из шести узлов:
-защита ветки требует approve и зелёный `test`, а `merge-pr.sh` вызывается
-сразу после создания PR, когда проверки ещё `pending`/`queued`. Отказ
-корректный (код 4, fail-closed), но приводит к тому, что автоматический
-шаг §I12 не доходит до конца ни разу.
+Agent merge of finalize-PR was rejected by the forge **on every** one of the six nodes:
+branch protection requires an approve and green `test`, while `merge-pr.sh` is called
+immediately after PR creation, when checks are still `pending`/`queued`. The failure is
+correct (exit 4, fail-closed), but it means the automated §I12 step never completes.
 
-Обход, применённый оператором вручную: после создания finalize-PR
-опубликовать ревью (`review-pr.sh` — PR прозаический, идёт scope-аттестация,
-модель не зовётся и бюджет не тратится), дождаться зелёных проверок и затем
-мержить. Так прошли пять из шести finalize-PR (#300, #302, #304, #306, #308);
-#298 смержил владелец раньше, чем оператор дошёл до мержа.
+Workaround applied by operator manually: after creating finalize-PR publish a review
+(`review-pr.sh` — PR is prose-only, scope attestation issued, model not called, budget not spent),
+wait for green checks and then merge. Five of six finalize-PRs went this way (#300, #302, #304, #306, #308);
+#298 was merged by owner before operator got to the merge.
 
-Это не обход защиты, а недостающий шаг в обвязке: она обязана дождаться
-проверок и опубликовать аттестацию ДО попытки мержа. Пункт живёт в #277.
+This is not a protection bypass, but a missing step in the wrapper: it must wait for checks
+and publish the attestation BEFORE attempting the merge. Item lives in #277.
 
-### 2. Аннотация покрытого результата стала непрактично длинной
+### 2. Covered Deliverable Annotation Became Impractically Long
 
-Изменение поведения, внесённое вместе с §3b.6 и НЕ объявленное тогда: в
-срезе 2 аннотация несла только id (`(DEL-02)`), теперь — полный текст
-результата для ВСЕХ покрытых, а не только для повторов
+Behavior change introduced together with §3b.6 and NOT announced then: in slice 2
+the annotation carried only the id (`(DEL-02)`), now — full deliverable text for ALL
+covered ones, not just repeats
 (`append(d.id)` → `append(_deliverable_text(d))`, `a286b91` → §3b.6).
 
-На живом бандле это даёт строки чек-листа под 370 символов: один пункт
-сценария несёт статменты двух покрытых результатов целиком.
+On a live bundle this produces checklist lines under 370 characters: a single scenario item
+carries the full statements of two covered deliverables.
 
-Обе стороны имеют основание, и выбор за владельцем: прежняя форма не
-доводила обязательство покрытого результата до исполнителя вовсе (против
-инварианта §3b), новая доводит, но делает пункт трудночитаемым.
+Both sides have merit, and the choice is the owner's: the old form did not convey the
+covered deliverable's obligation to the implementer at all (against §3b invariant),
+the new one conveys it but makes the item hard to read.

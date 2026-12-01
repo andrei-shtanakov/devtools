@@ -1,39 +1,38 @@
-# criteria-closure/v1 — вендоренная копия
+# criteria-closure/v1 — vendored copy
 
-Владелец схемы — **spec-runner** (производитель `verify --criteria`; заявка
-spec-runner#603). devtools — потребитель: спека
+Schema owner — **spec-runner** (producer of `verify --criteria`; claim
+spec-runner#603). devtools — consumer: spec
 `docs/superpowers/specs/2026-09-28-bundle-criteria-oracle-design.md` §4–§5.
 
-Схемы запроса/ответа v1, эталоны ответов и `min-spec-runner.env`
-вендорены @ spec-runner **v4.5.0** (`1de715c`, release X: B2a — схемы, B2b —
-`verify --criteria`; схемы и эталоны побайтно те же, что в B2a @ `3a1b9aa`).
-`PIN` (`SOURCE: spec-runner @ <sha>`) и `manifest.json` (sha256 обеих схем и
-`min-spec-runner.env`) сходятся — `vendored()` возвращает `True`;
-`MIN_SPEC_RUNNER_VERSION=4.5.0` — байты производителя, не наша правка.
-**Оракул доступен**, когда установленный spec-runner не ниже 4.5.0
-(`oracle_available()`); ниже — `criteria-close` отвечает `not-applicable:
-spec-runner-version`. Начиная со среза 2a `closure_gate` не читает
-доступность оракула вовсе: `not_applicable_reason: spec-runner-version`
-всегда красный (оракул уже выпущен @ 4.5.0 — закрытие нужно перегнать на
-машине с установленным spec-runner ≥ min, не ждать от гейта зачёта).
-Значение `pending` в `min-spec-runner.env` (до релиза) `read_min_version()`
-по-прежнему читает как «команда не выпущена».
+Request/response schemas v1, response references and `min-spec-runner.env`
+vendored @ spec-runner **v4.5.0** (`1de715c`, release X: B2a — schemas, B2b —
+`verify --criteria`; schemas and references are byte-identical to B2a @ `3a1b9aa`).
+`PIN` (`SOURCE: spec-runner @ <sha>`) and `manifest.json` (sha256 of both schemas and
+`min-spec-runner.env`) agree — `vendored()` returns `True`;
+`MIN_SPEC_RUNNER_VERSION=4.5.0` — producer's bytes, not our edit.
+**Oracle is available** when the installed spec-runner is not below 4.5.0
+(`oracle_available()`); below — `criteria-close` answers `not-applicable:
+spec-runner-version`. Starting from slice 2a `closure_gate` does not read oracle
+availability at all: `not_applicable_reason: spec-runner-version` is always red
+(oracle already released @ 4.5.0 — closure must be re-run on a machine with
+spec-runner ≥ min installed, not wait for the gate to accept it).
+The value `pending` in `min-spec-runner.env` (before release) is still read by
+`read_min_version()` as "command not released".
 
-Эталонные ответы — отдельная вендоренная копия `fixtures/responses/` со
-своими `PIN`/`manifest.json` (апстрим — `tests/fixtures/criteria-closure/v1/responses/`
-spec-runner).
+Reference responses — a separate vendored copy `fixtures/responses/` with their own
+`PIN`/`manifest.json` (upstream — `tests/fixtures/criteria-closure/v1/responses/`
+in spec-runner).
 
-Две гарантии вендоринга: **целостность** — `integrity_findings()` локально в
-CI без соседа; **дрейф** — `drift_findings()` против апстрима по ref из `PIN`
-(в CI отсутствие апстрима — ошибка, локально — `not-checked`).
+Two vendoring guarantees: **integrity** — `integrity_findings()` locally in CI without
+the sibling; **drift** — `drift_findings()` against upstream by ref from `PIN`
+(in CI the absence of upstream is an error, locally — `not-checked`).
 
-## `fixtures/ownership/` — общие фикстуры владения токеном
+## `fixtures/ownership/` — shared token ownership fixtures
 
-Отдельная вендоренная копия со **своими** `PIN` и `manifest.json` (апстрим —
-`tests/fixtures/criteria-closure/v1/ownership/` spec-runner, дизайн #603 §6.3,
-devtools#491) — независимая от корневого `PIN` схем выше. Байты — это кейсы
-(CRLF, одиночный CR, BOM, NUL,
-form feed): `-text` в `.gitattributes`, исключены из ruff. Проверка —
-`tests/test_governance_ownership_fixtures.py`: все `owned` совпадают с
-`expected.json`, целостность по manifest, дрейф против соседнего чекаута
-spec-runner (нет чекаута — `not-checked`).
+A separate vendored copy with its **own** `PIN` and `manifest.json` (upstream —
+`tests/fixtures/criteria-closure/v1/ownership/` in spec-runner, design #603 §6.3,
+devtools#491) — independent from the root `PIN` of the schemas above. Bytes — these are
+edge cases (CRLF, lone CR, BOM, NUL, form feed): `-text` in `.gitattributes`, excluded
+from ruff. Check — `tests/test_governance_ownership_fixtures.py`: all `owned` match
+`expected.json`, integrity by manifest, drift against the sibling spec-runner checkout
+(no checkout — `not-checked`).

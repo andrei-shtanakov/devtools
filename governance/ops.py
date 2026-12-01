@@ -2045,7 +2045,7 @@ class RealOps(BriefFactsMixin):
         try:
             profile = review_gh_config_dir()
         except df_config.ConfigError as exc:
-            print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
+            print(f"DarkFactory config: {exc}", file=sys.stderr)
             return None
         if not profile.is_dir():
             return None

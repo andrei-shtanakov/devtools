@@ -432,13 +432,13 @@ def main(argv: list[str] | None = None) -> int:
         "--manifest",
         type=Path,
         default=None,
-        help="workspace-manifest.toml (по умолчанию — из зонтика workspace)",
+        help="workspace-manifest.toml (default: from workspace umbrella)",
     )
     parser.add_argument("--lock-age-min", type=float, default=60.0)
     parser.add_argument(
         "--no-github",
         action="store_true",
-        help="не ходить в gh: ветки показываются с пометкой PR state unknown",
+        help="skip gh: branches shown with 'PR state unknown' label",
     )
     args = parser.parse_args(argv)
     manifest = args.manifest or (
@@ -447,7 +447,7 @@ def main(argv: list[str] | None = None) -> int:
     try:
         repos = manifest_set(manifest)
     except (OSError, tomllib.TOMLDecodeError) as err:
-        print(f"salvage-scan: манифест не прочитан/не разобран: {err}", file=sys.stderr)
+        print(f"salvage-scan: manifest not read/not parsed: {err}", file=sys.stderr)
         return 2
 
     now = time()

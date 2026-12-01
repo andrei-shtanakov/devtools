@@ -1,39 +1,36 @@
-# Живая приёмка волнового режима, прогон 2 из 2 (devtools `@id:waves-live-acceptance`)
+# Live Acceptance of Wave Mode, Run 2 of 2 (devtools `@id:waves-live-acceptance`)
 
-**Дата:** 2026-09-23. **Прогон:** `i5-traceless-noop-after-abandon-20260923-3e0ea3`,
-`authoring: waves`, `merge_authority: human` (жёстко), статус — `completed`.
-**Цель:** `devtools`, клон `out/live/devtools-171` @ `ead354d` — дерево **с
-правкой #362**.
-**Предмет:** реальный открытый дефект devtools#171 — §I5 объявляет бесследность
-no-op проверяемым свойством, но есть достижимый путь, где `run.json` уже
-переписан, а оператору сказано, что переиздание не выполнялось.
-**Бриф:** `out/discovery-briefs/i5-traceless-noop/discovery-brief-customer.md`,
-customer-фрейм, `generated_by: operator`; допуск проверен `inspect_brief` до
-запуска.
+**Date:** 2026-09-23. **Run:** `i5-traceless-noop-after-abandon-20260923-3e0ea3`,
+`authoring: waves`, `merge_authority: human` (hardcoded), status — `completed`.
+**Target:** `devtools`, clone `out/live/devtools-171` @ `ead354d` — tree **with
+fix #362**.
+**Subject:** real open defect devtools#171 — §I5 declares no-op traceability a
+verifiable property, but there is a reachable path where `run.json` has already been
+rewritten yet the operator is told that re-publishing was not performed.
+**Brief:** `out/discovery-briefs/i5-traceless-noop/discovery-brief-customer.md`,
+customer-frame, `generated_by: operator`; clearance verified with `inspect_brief` before launch.
 
-Прогон 1 — `docs/evidence/2026-09-22-waves-live-run.md`.
+Run 1 — `docs/evidence/2026-09-22-waves-live-run.md`.
 
-## Главное различие двух прогонов
+## Key Difference Between the Two Runs
 
-Оба выполнили все четыре критерия §6.3. Но **выполнили их по-разному**, и
-именно это различие делает вторую приёмку осмысленной, а не повторной:
+Both fulfilled all four §6.3 criteria. But **they fulfilled them differently**, and
+exactly this difference makes the second acceptance meaningful rather than repetitive:
 
-| | прогон 1 (2026-09-22) | прогон 2 (2026-09-23) |
+| | run 1 (2026-09-22) | run 2 (2026-09-23) |
 |---|---|---|
-| дерево | до правки #362 | после правки #362 |
-| отказов `405` на мерже finalize | **5 из 5** волн | **0 из 5** |
-| ручных `resume` из-за незелёных проверок | 5 | **0** |
-| внешний скрипт оператора | **был** — ждал зелени и повторял `resume` | **не запускался** |
-| конверты, смерженные агентом | 5, каждый после обхода | **5 подряд, самостоятельно** |
-| кругов edge-check | 24 | 18 |
+| tree | before fix #362 | after fix #362 |
+| `405` failures on finalize merge | **5 of 5** waves | **0 of 5** |
+| manual `resume` due to non-green checks | 5 | **0** |
+| operator's external script | **present** — waited for green and repeated `resume` | **not launched** |
+| envelopes merged by agent | 5, each after a workaround | **5 consecutively, autonomously** |
+| edge-check rounds | 24 | 18 |
 
-Прогон 1 показал, что контур **доходит до конца при участии оператора на
-каждой волне**. Прогон 2 показал, что он доходит **сам**. Первое для флипа
-дефолта недостаточно: сертифицировать предполагается контур без няньки.
+Run 1 showed that the circuit **reaches completion with operator assistance on each wave**. Run 2 showed that it completes **on its own**. The first is insufficient for the default flip: what is being certified is the unassisted circuit.
 
-## Подписи (леджер, сверено с фактами форджи)
+## Signatures (ledger, verified against forge facts)
 
-| заявка | узлы | candidate | `merged_by` | конверт | `merged_by` |
+| request | nodes | candidate | `merged_by` | envelope | `merged_by` |
 |---|---|---|---|---|---|
 | approve-1-0-1 | charter | #363 | andrei-shtanakov | #364 | ai-prosto |
 | approve-1-1-1 | requirements | #365 | andrei-shtanakov | #366 | ai-prosto |
@@ -41,23 +38,22 @@ customer-фрейм, `generated_by: operator`; допуск проверен `in
 | approve-1-3-1 | **design + acceptance** | #369 | andrei-shtanakov | #370 | ai-prosto |
 | approve-1-4-1 | decomposition | #371 | andrei-shtanakov | #372 | ai-prosto |
 
-Различитель agent/human чист: ни один candidate не мержен агентом, ни один
-конверт — человеком.
+Agent/human distinguisher is clean: no candidate merged by agent, no envelope by human.
 
-## Четыре критерия §6.3
+## Four Criteria §6.3
 
-| критерий | ожидание | факт |
+| criterion | expectation | fact |
 |---|---|---|
-| человеческих актов на бандл | 6 | **6** |
-| edge-check evidence и его ревью на каждом candidate | на всех | **5 из 5** |
-| платных ревью моделью на candidate/finalize | 0 | **0** (везде prose-only scope-аттестация) |
-| правок узлов после одобрения без `--reopen` | 0 | **0** |
+| human acts on bundle | 6 | **6** |
+| edge-check evidence and its review on each candidate | on all | **5 of 5** |
+| paid model reviews on candidate/finalize | 0 | **0** (prose-only scope attestation everywhere) |
+| node edits after approval without `--reopen` | 0 | **0** |
 
-Все пять рёбер — `PASS`.
+All five edges — `PASS`.
 
-## Edge-check: 18 кругов
+## Edge-check: 18 rounds
 
-| волна | узлы | кругов |
+| wave | nodes | rounds |
 |---|---|---|
 | W1 | charter | 1 |
 | W2 | requirements | 8 |
@@ -65,55 +61,53 @@ customer-фрейм, `generated_by: operator`; допуск проверен `in
 | W4 | design + acceptance | 5 |
 | W5 | decomposition | 1 |
 
-**Восьмёрка волны 2 почти целиком авторская, а не текстовая:** из восьми
-кругов исходный текст ловили два, остальные — последствия моих же правок.
-Наблюдение, ради которого это записано: контур ловит не только первый текст,
-но и **регрессии правок**, и это для приёмки скорее свойство, чем издержка.
+**Wave 2's eight rounds are almost entirely authoring, not textual:** of eight
+rounds only two caught the original text, the rest — consequences of my own fixes.
+The observation worth recording: the circuit catches not just the first text, but also
+**fix regressions**, which is for the acceptance more a property than a cost.
 
-Три класса, давшие больше половины находок за оба прогона:
+Three classes that contributed more than half of findings across both runs:
 
-- **критерий, проверяемый чтением, а не наблюдением** (R3/R4);
-- **обязательство без трассы** — и отдельно то, что честная оговорка об
-  отсутствии трассы находку НЕ снимает: лечится снятием обязательства;
-- **единица правки крупнее единицы вывода** — снятое решение выживает в
-  соседнем абзаце, таблице или заголовке.
+- **criterion verifiable by reading, not by observation** (R3/R4);
+- **obligation without trace** — and separately the fact that an honest caveat about
+  the missing trace does NOT remove the finding: cure is removing the obligation;
+- **edit unit larger than derivation unit** — the removed decision survives in a
+  neighboring paragraph, table or heading.
 
-Четвёртый класс, наблюдённый только во втором прогоне: **правка, устраняющая
-форму, вносит ошибку по существу**. Дважды формулировка критерия менялась без
-перепроверки против сценариев, которые он обязан покрывать (NFR-05 получил
-невыполнимое условие; ссылка на BEH-18 обосновывала обязательство, которого
-тот прямо не требует).
+Fourth class, observed only in the second run: **a fix eliminating form introduces a
+substantive error**. Twice a criterion's wording was changed without rechecking against
+the scenarios it must cover (NFR-05 received an unsatisfiable condition; a reference to
+BEH-18 justified an obligation that it does not directly require).
 
-## Два отказа, не бывшие находками
+## Two Failures That Were Not Findings
 
-- **`invalid_line_range`** (волна 2): ревьюер сослался на строки 353–358 в
-  файле из 356 строк, и вердикт волны обнулился. Отказ fail-closed и по
-  существу верный — находка с несуществующим адресом не засчитывается, — но
-  цена промаха на две строки есть потеря целого круга. Повторно не
-  воспроизвёлся.
-- **Словоформа в пине** (волна 4): `S-обяз` была запинована как
-  `запись реконсиляции`, а предписанная тем же дизайном редакция говорит
-  «возможность **записи** реконсиляции §I3» — подстроки там нет. Требование
-  провалилось бы на тексте, написанном по собственному указанию. Пин
-  переведён на неизменяемую часть `реконсиляции §I3`.
+- **`invalid_line_range`** (wave 2): reviewer referenced lines 353–358 in a 356-line
+  file, and the wave verdict was voided. Failure is fail-closed and substantively correct —
+  a finding with a non-existent address does not count — but the cost of a two-line miss
+  is a lost entire round. Did not reproduce again.
+- **Word form in pin** (wave 4): `S-obligation` was pinned as
+  `reconciliation record`, while the prescribed formulation in the same design reads
+  "possibility of **recording** reconciliation §I3" — the substring is absent. The requirement
+  would have failed on text written following its own instruction. Pin moved to the
+  immutable part `reconciliation §I3`.
 
-## Объявленное отступление
+## Declared Deviation
 
-Дизайн волны 4 объявил отступление от **BEH-21** (подписан волной 3):
-сценарий просит формулировку о неустановленном факте на всех трёх входах,
-механизм даёт её только на `base_sha` — на двух других факт установлен
-вызовом, и «не установлено» было бы ложью о собственном состоянии.
-Отступление объявлено в дизайне с причиной; `--reopen behaviour-spec` владелец
-не запрашивал, candidate волны 4 влит вместе с ним.
+Wave 4 design declared a deviation from **BEH-21** (signed in wave 3):
+the scenario asks for a formulation about an unestablished fact on all three inputs,
+but the mechanism gives it only on `base_sha` — on the other two the fact is established
+by the call, and "not established" would be a lie about its own state.
+Deviation declared in design with reason; `--reopen behaviour-spec` was not requested by owner,
+wave 4 candidate was merged together with it.
 
-## Доставка
+## Delivery
 
-tasks-спека: **PR #373**, draft. Одобрение — отдельное решение владельца.
+Tasks-spec: **PR #373**, draft. Approval — a separate owner decision.
 
-## Вывод
+## Conclusion
 
-Условие S13 (два живых прогона) выполнено, и второй прогон снял то, чего не
-хватало первому: контур завершает волну сам. Переключение дефолта на `waves`
-и удаление прежнего пути — **отдельные шаги и отдельное решение владельца**;
-S13 прямо разводит их («дефолт после двух живых прогонов — волны; прежний путь
-удаляется отдельным пунктом»).
+S13 condition (two live runs) is fulfilled, and the second run removed what was missing
+from the first: the circuit completes a wave on its own. Flipping the default to `waves`
+and removing the old path are **separate steps and a separate owner decision**;
+S13 explicitly separates them ("default after two live runs — waves; old path removed in a
+separate item").

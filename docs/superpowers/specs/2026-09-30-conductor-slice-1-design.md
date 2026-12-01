@@ -1,197 +1,191 @@
-# conductor — срез 1 «бухгалтерия»
+# conductor — Slice 1 "accounting"
 
-Дата: 2026-09-30. Статус: **draft, rev 17** (rev 16 одобрена владельцем 2026-10-01) — дизайн согласован с владельцем по
-частям 1–5 в брейншторме 2026-09-30. Локальный цикл Codex: круг 1 —
-10 major / 2 minor (rev 2: переоткрытие после закрытия, выход из карантина,
-инициализация с карантином, неоднозначные ответы сервера, устойчивый учёт
-вызовов, идентичность ответов, таблица серии, начало тишины, размещение
-маркера, критерии ступеней, закрепление, тест пинков). Круг 2 — 8 major /
-3 minor, края тех же механизмов (rev 3: подтверждение — функция текущего
-набора, переоткрытие по истории без маркера, `init-state --recover`,
-изменяемый маркер очереди, draft→ready как движение, запрет по rate limit,
-живучесть вопроса о сбое, A7 разделён). Круг 3 — 4 major (rev 4: запрет по
-лимиту — общий файл хоста по установке, период открытия в доказательстве
-закрытия, фактическая идентичность цели после переноса issue, приоритет
-строк переоткрытия). Круг 4 — 3 major / 1 minor (rev 5: цель «создание в
-репо», сброс удвоения только успехом того же класса мутаций, утрата запрета
-без автоматического возобновления, статус попытки `rate_limited`). Круг 5 —
-4 major, из них 3 — снова лимит (третий круг подряд одного класса): по
-правилу «класс, а не экземпляр» rev 6 заменяет механизм — запрет выводится
-из журнала вызовов установки с `begin`/`end`, неизвестность — 65 мин с
-названным риском (решение владельца); плюс обнаружение влитого PR от
-открытого issue и лимит GraphQL. rev 7 — решения владельца 2026-10-01:
-эпизод сбоя с одним вопросом (§5.4); лимит с неизвестным сроком — 1/2/4/8 ч
-(§5.5). Круг 6 — 2 major (rev 8: `!` в значениях маркера, точка
-`after_send` относительно обоих журналов, `includeClosedPrs`). Круг 7 —
-1 major / 1 minor (rev 9: идентичность мутации вместо номера шага; нулевой
-остаток при успехе — `ok` с запретом). Круг 8 — 1 major (rev 10: ключ
-задержки `effect_key` без ревизии плана). Круг 9 — spec converged (0 blocker/major). rev 11 — ревью
-владельца 2026-10-01 (`_cowork_output/2026-10-01-conductor-slice1-review.md`):
-R1 период открытия после **любого** закрытия, R2 серия неизвестного срока
-по классу операций (регрессия находки круга 4, внесённая в rev 7), R3
-свежая проверка покрытия цели, R4 транспорт без следования перенаправлениям
-(поправка выбора `gh api` — на согласование), R5 полнота и доступность
-расписания раздельно, R6 таблица общей спеки. Круг 10 (полная перепроверка
-всех находок 1–9 и R1–R6) — R1, R5 частично + 1 major (rev 12: основание (б)
-для переоткрытых issues любого происхождения, доступность по уникальным
-слотам таймера, обязательное покрытие = зонтик профиля, остатки `gh` в
-тексте). Круг 11 — R5 частично + 1 major / 1 minor (rev 13: полнота только
-по прогонам таймера, стабильная идентичность факта выполнения в ключах,
-`calls.jsonl` — только мутации). Круг 12 — 1 major (rev 14: `wait-id` и
-`fact_id` структурных `@trigger`). Круг 13 — последний по правилу остановки
-владельца: 1 major (второй случай класса «грамматика значения маркера»,
-после К6-1 — чинится механизм: все идентификаторы в маркере — хэши
-канонической сериализации) + 1 minor (полный ключ маркера в таблице
-`close_shipped`); исправлены без нового круга, **spec converged по
-правилу**. rev 16 — ревью владельца rev 15 (квитанция
-`_cowork_output/2026-10-01-conductor-slice1-rev15-followup.md`): замечаний нет;
-поправка транспорта R4 **принята владельцем 2026-10-01** и зафиксирована.
-rev 17 — ревью планов A/B владельцем 2026-10-01 (`owner-review-plans-2026-10-01.md`,
-решения 1–6): каталог состояния флота `/srv/conductor/opstate` и lock хоста вне
-него (§4.2); lock берёт сам процесс записи (§4.6, §8); `MK-EDITED` — находка без
-вопроса (§4.4); потолок прогона из CLI (§5.1 шаг 6); verify — независимое чтение
-цели (§5.2); поиск эффекта до планирования (§5.3); адрес — только открытый тред,
-«нет открытого адреса доставки» (§1, §7.2–7.3); история пинка — во всех тредах
-продюсера (§7.3); мини-флот приёмки не читает настоящий зонтик (§9.1);
-повторное ревью: основание ответа `close` и подтверждение перед закрытием
-перечитываются (§7.5), потребность PR перед пинком — тоже (§7.4). `fact_id`
-issue — id события `closed` (§7.1) сохранён: предложение заменить его на
-`closedAt` владелец не принял.
-Общий дизайн: `docs/superpowers/specs/2026-09-29-conductor-design.md` (далее
-«общая спека», §N без префикса — её разделы; правки к ней — §12 этой спеки и
-дифф `general-spec-edits.diff` рядом). Пункт плана: `TODO.md` `@id:conductor`
-(эпик `eco.tooling`). Срез 0 принят 2026-09-30 и работает на
-`vmi3423913` ежечасно на уровне 0.
+Date: 2026-09-30. Status: **draft, rev 17** (rev 16 approved by owner 2026-10-01) — design agreed with owner on
+parts 1–5 in brainstorm 2026-09-30. Local Codex cycle: round 1 —
+10 major / 2 minor (rev 2: reopening after closure, quarantine exit,
+initialization with quarantine, ambiguous server responses, stable call tracking,
+response identity, series table, start of silence, marker placement, tier criteria,
+pinning, nudge tests). Round 2 — 8 major /
+3 minor, edges of the same mechanisms (rev 3: confirmation is a function of the current
+set, reopening from history without a marker, `init-state --recover`,
+mutable queue marker, draft→ready as a move, rate limit block,
+failure question livability, A7 split). Round 3 — 4 major (rev 4: rate limit block —
+common host file by installation, opening period in closure proof,
+actual identity of target after issue transfer, priority
+of reopening rows). Round 4 — 3 major / 1 minor (rev 5: target "creation in
+repo", doubling reset only by success of same mutation class, loss of block
+without automatic resumption, attempt status `rate_limited`). Round 5 —
+4 major, 3 of which are rate-limit again (third consecutive round of same class): per
+the "class not instance" rule rev 6 replaces the mechanism — block is derived
+from installation call log with `begin`/`end`, unknown = 65 min with
+named risk (owner decision); plus detection of a merged PR from
+an open issue and GraphQL limit. rev 7 — owner decisions 2026-10-01:
+failure episode with one question (§5.4); unknown-deadline limit — 1/2/4/8 h
+(§5.5). Round 6 — 2 major (rev 8: `!` in marker values, `after_send` point
+relative to both logs, `includeClosedPrs`). Round 7 —
+1 major / 1 minor (rev 9: mutation identity instead of step number; zero
+remainder on success — `ok` with block). Round 8 — 1 major (rev 10: delay key `effect_key` without plan revision). Round 9 — spec converged (0 blocker/major). rev 11 — owner
+review 2026-10-01 (`_cowork_output/2026-10-01-conductor-slice1-review.md`):
+R1 opening period after **any** closure, R2 unknown-deadline series
+by operation class (regression of round 4 finding, introduced in rev 7), R3
+fresh target coverage check, R4 transport without following redirects
+(correction of `gh api` choice — to be agreed), R5 schedule completeness and availability
+separately, R6 general spec table. Round 10 (full recheck
+of all findings 1–9 and R1–R6) — R1, R5 partially + 1 major (rev 12: basis (b)
+for reopened issues of any origin, availability by unique
+timer slots, mandatory coverage = umbrella profile, remaining `gh` in
+text). Round 11 — R5 partially + 1 major / 1 minor (rev 13: completeness only
+by timer runs, stable execution fact identity in keys,
+`calls.jsonl` — mutations only). Round 12 — 1 major (rev 14: `wait-id` and
+`fact_id` of structural `@trigger`). Round 13 — last by owner stop rule:
+1 major (second case of class "marker value grammar",
+after K6-1 — mechanism fixed: all identifiers in marker — hashes
+of canonical serialization) + 1 minor (full marker key in `close_shipped`
+table); fixed without a new round, **spec converged per
+rule**. rev 16 — owner review of rev 15 (receipt
+`_cowork_output/2026-10-01-conductor-slice1-rev15-followup.md`): no remarks;
+R4 transport fix **accepted by owner 2026-10-01** and recorded.
+rev 17 — owner review of plans A/B 2026-10-01 (`owner-review-plans-2026-10-01.md`,
+decisions 1–6): fleet state catalog `/srv/conductor/opstate` and host lock outside
+it (§4.2); lock taken by the write process itself (§4.6, §8); `MK-EDITED` — finding without
+question (§4.4); run ceiling from CLI (§5.1 step 6); verify — independent read of
+target (§5.2); effect search before scheduling (§5.3); address — only open thread,
+"no open delivery address" (§1, §7.2–7.3); nudge history — in all producer threads (§7.3); acceptance mini-fleet does not read the real umbrella (§9.1);
+re-read: basis for `close` response and confirmation before closure
+are re-read (§7.5), PR need before nudge — also (§7.4). `fact_id`
+issue — id of `closed` event (§7.1) preserved: proposal to replace it with
+`closedAt` was not accepted by owner.
+General design: `docs/superpowers/specs/2026-09-29-conductor-design.md` (hereafter
+"general spec", §N without prefix — its sections; edits to it — §12 of this spec and
+diff `general-spec-edits.diff` alongside). Plan item: `TODO.md` `@id:conductor`
+(epic `eco.tooling`). Slice 0 accepted 2026-09-30 and running on
+`vmi3423913` hourly at level 0.
 
-## 0. Зачем и что считается успехом
+## 0. Why and what counts as success
 
-Срез 0 показывает, кто кого ждёт. Срез 1 делает так, чтобы **участники
-узнавали об этом без владельца**: владелец видит свои вопросы в одном месте,
-потребитель — что его предпосылка выполнена, продюсер и автор PR — что их
-ждут, отгруженная работа закрыта с объяснением. Всё — комментарии и
-состояния issues от отдельного актора `conductor[bot]`; ни веток, ни PR.
+Slice 0 shows who is waiting for whom. Slice 1 makes it so **participants
+learn about this without the owner**: the owner sees their questions in one place,
+the consumer — that their prerequisite is fulfilled, the producer and PR author — that
+they are being waited for, shipped work is closed with an explanation. All — comments and
+issue states from a separate actor `conductor[bot]`; no branches, no PRs.
 
-Успех среза:
+Slice success:
 
-1. Приёмка в песочнице пройдена по всем сценариям §9 с квитанцией §9.4.
-2. Во флоте пройдены тень и все четыре ступени §10 по правилу перехода §10.2.
-3. Ни одной записи, которая не проходит повторную проверку §5 (журнал и учёт
-   вызовов адаптера это показывают).
-4. Отзыв (`enabled_actions` без действия; `autonomy = 0`; удаление ключа)
-   останавливает записи со следующего шага, что показано и в песочнице, и
-   тестами последовательностей.
+1. Sandbox acceptance passed for all scenarios §9 with receipt §9.4.
+2. In the fleet shadow and all four tiers §10 passed per transition rule §10.2.
+3. No record that fails re-verification §5 (the log and adapter call tracking show this).
+4. Revocation (`enabled_actions` without the action; `autonomy = 0`; key deletion)
+   stops records from the next step, shown both in the sandbox and
+   by sequence tests.
 
-## 1. Границы
+## 1. Boundaries
 
-**Действия среза:** `owner_queue`, `notify_satisfied`, `nudge`, `pr_nudge`,
-`close_shipped` (все — уровень 1, §5.1). Граница: **комментарии и состояния
-issues**, без веток и PR.
+**Slice actions:** `owner_queue`, `notify_satisfied`, `nudge`, `pr_nudge`,
+`close_shipped` (all — level 1, §5.1). Boundary: **comments and issue
+states**, no branches or PRs.
 
-**Вне среза:**
+**Out of scope:**
 
-- `todo_hygiene_pr` → срез 1b (ветки и PR, автомат поколений §5.9).
-- `request_triage` и механическая часть §6.2 → срез 2 (зависят от протокола
-  заявок ADR-ECO-012).
-- Исполнение ответов владельца, кроме `close` на `GR-SHIPPED-OPEN` (§6.2).
-- Допуски на `launch`, поколения доставки — срез 3.
-- Чтение логов CI (у App нет прав `actions`).
+- `todo_hygiene_pr` → slice 1b (branches and PRs, generation automaton §5.9).
+- `request_triage` and mechanical part §6.2 → slice 2 (depend on request protocol
+  ADR-ECO-012).
+- Execution of owner responses, except `close` on `GR-SHIPPED-OPEN` (§6.2).
+- `launch` permissions, delivery generations — slice 3.
+- Reading CI logs (the App has no `actions` permissions).
 
-**TODO-only потребитель** (пункт без запросов, §5.7 «адрес — todo_hygiene_pr»)
-в срезе 1 адреса доставки не имеет: `notify_satisfied` пишет в журнал и
-выдачу причину `канал доставки — срез 1b`; доставленным это не считается;
-новый канал (например, комментарий в произвольный issue репо) не выдумывается.
-Адрес доставки — только **открытый** тред (решение владельца 2026-10-01):
-треды у потребителя или продюсера есть, но все закрыты → причина `нет открытого
-адреса доставки` — это не доставка и не случай 1b; заявка не переоткрывается,
-произвольный тред не ищется.
+**TODO-only consumer** (item without requests, §5.7 "address — todo_hygiene_pr")
+has no delivery address in slice 1: `notify_satisfied` writes to log and
+output the reason `delivery channel — slice 1b`; this is not considered delivered;
+no new channel is invented (e.g., a comment on an arbitrary repo issue).
+Delivery address — only an **open** thread (owner decision 2026-10-01):
+threads at consumer or producer exist but are all closed → reason `no open
+delivery address` — this is not delivery and not a 1b case; the request is not reopened,
+no arbitrary thread is searched.
 
-**Чтения** графа остаются как в срезе 0 (учётные данные чтения хоста). Токен
-App и JWT используются только для записей среза и для служебных проверок
-шага перед ними (ключ, установка, покрытие, свежее чтение цели — §5.1)
-через HTTP-адаптер §4.5.
+**Graph reads** remain as in slice 0 (host read credentials). App token and JWT are used only for slice writes and for pre-write service checks of the step (key, installation, coverage, fresh target read — §5.1) via HTTP adapter §4.5.
 
-## 2. Включение: `enabled_actions` и тень
+## 2. Enabling: `enabled_actions` and shadow
 
-### 2.1 Поле роадмапа
+### 2.1 Roadmap field
 
 ```toml
 autonomy        = 1
 enabled_actions = ["owner_queue", "notify_satisfied"]
 ```
 
-Разрешение записи = **все** условия: `autonomy` достаточен для уровня позиции
-(§2.4) **и** действие есть в `enabled_actions` **и** прочие проверки шага (§5).
+Write permission = **all** conditions: `autonomy` sufficient for position level
+(§2.4) **and** action is in `enabled_actions` **and** other step checks (§5).
 
-- Поля нет или список пуст → записей нет (любых действий среза).
-- Неизвестное имя → `RM-INVALID` (ошибка конфигурации): записей нет, прогон
-  продолжается как при `RM-INVALID` (§2.2).
-- `nudge` и `pr_nudge` — **разные** имена; включаются раздельно.
-- Поле перечитывается с `origin/<default>` зонтика **перед каждым шагом**
-  (§5). Действие, убранное из списка, не доводится даже частично: уже
-  сделанный первый шаг `close_shipped` остаётся, выдача показывает
-  «частично: шаг 2 отозван» (§7.6).
+- Field absent or list empty → no records (of any slice action).
+- Unknown name → `RM-INVALID` (configuration error): no records, run
+  continues as with `RM-INVALID` (§2.2).
+- `nudge` and `pr_nudge` are **different** names; enabled separately.
+- Field re-read from `origin/<default>` of umbrella **before each step**
+  (§5). An action removed from the list is not completed even partially: an already
+  done first step of `close_shipped` remains, output shows
+  "partial: step 2 revoked" (§7.6).
 
-### 2.2 Тень
+### 2.2 Shadow
 
-Режим хоста `shadow = true` (конфиг хоста §4.2, не роадмап). В тени
-планировщик и проверки шага (§5) выполняются полностью, **кроме отправки
-мутации**; интерфейс мутаций не вызывается, учёт мутаций (§4.7) это подтверждает.
+Host mode `shadow = true` (host config §4.2, not roadmap). In shadow
+the scheduler and step checks (§5) execute fully, **except sending
+the mutation**; the mutation interface is not called, mutation tracking (§4.7) confirms this.
 
-Журнал каждой предложенной записи несёт два признака:
+Log of each proposed record carries two flags:
 
-- `admissible_when_enabled` — запись прошла бы все проверки, если бы действие
-  было включено и уровень достаточен; при отрицательном значении — блокирующее
-  условие по имени (`writer`, `key`, `coverage`, `fence`,
+- `admissible_when_enabled` — the record would pass all checks if the action
+  were enabled and level sufficient; on a negative value — blocking
+  condition by name (`writer`, `key`, `coverage`, `fence`,
   `evidence_changed`, …);
-- `allowed_by_roadmap` — текущий роадмап разрешает запись (уровень и
-  `enabled_actions`). При `autonomy = 0` всегда `false`, а блокирующее
-  условие — `autonomy`.
+- `allowed_by_roadmap` — current roadmap permits the record (level and
+  `enabled_actions`). With `autonomy = 0` always `false`, and blocking
+  condition — `autonomy`.
 
-Предложения тени **не выполнены** и никогда не проигрываются как очередь:
-после выхода из тени каждый прогон вычисляет действия заново (I7).
+Shadow proposals are **not executed** and are never replayed as a queue:
+after leaving shadow each run recomputes actions from scratch (I7).
 
-## 3. Операционное состояние — определение
+## 3. Operational state — definition
 
-**I7 (уточнение, дословно в общую спеку):** «Операционное состояние не
-предоставляет полномочий и не доказывает выполнение действия. Оно
-используется только для защитных запретов и задержек, а также для
-формирования вопросов об операционных сбоях; такие вопросы проходят обычный
-протокол разрешений.»
+**I7 (clarification, verbatim into general spec):** "Operational state does not
+provide authority and does not prove an action was performed. It is
+used only for protective blocks and delays, and for
+forming questions about operational failures; such questions go through the usual
+authorization protocol."
 
-Операционное состояние хранит ровно четыре вида записей: попытки мутаций,
-серии сбоев, карантин (§4.6, по профилю) и запрет по лимиту (§5.5, общий
-для хоста по установке). Журнал (§4.7) — диагностика и **не** операционное
-состояние: из него ничего не читается при принятии решений.
+Operational state stores exactly four types of records: mutation attempts,
+failure series, quarantine (§4.6, by profile) and rate-limit block (§5.5, shared
+for host by installation). The log (§4.7) is diagnostics and **not** operational
+state: nothing is read from it when making decisions.
 
-## 4. Устройство
+## 4. Architecture
 
-### 4.1 Модули
+### 4.1 Modules
 
 ```
 conductor/
-  host_config.py   # §4.2 — чтение конфига хоста
-  gh_app.py        # §4.3 — JWT, токен установки, проверка ключа
-  markers.py       # §4.4 — кодер/декодер управляющих сообщений §5.10
-  opstate.py       # §4.6 — попытки, серии сбоев, карантин
-  journal.py       # §4.7 — журнал и учёт мутаций
-  gh_write.py      # §4.5 — HTTP-адаптер App (urllib, без перенаправлений)
-  writer.py        # §5 — единственный исполнитель шагов
+  host_config.py   # §4.2 — host config reading
+  gh_app.py        # §4.3 — JWT, installation token, key check
+  markers.py       # §4.4 — encoder/decoder for control messages §5.10
+  opstate.py       # §4.6 — attempts, failure series, quarantine
+  journal.py       # §4.7 — log and mutation tracking
+  gh_write.py      # §4.5 — HTTP App adapter (urllib, no redirects)
+  writer.py        # §5 — sole step executor
   actions/
     owner_queue.py
-    answers.py     # ответы владельца, производный вопрос (§6.2)
+    answers.py     # owner responses, derived question (§6.2)
     notify.py      # notify_satisfied
-    nudge.py       # nudge, pr_nudge (возраст, тишина, §7.3–7.4)
+    nudge.py       # nudge, pr_nudge (age, silence, §7.3–7.4)
     close.py       # close_shipped
 ```
 
-Планировщики `actions/*` — чистые функции: (результат ядра среза 0 + свежие
-чтения) → список записей плана `{action, subject, revision, evidence,
-target, steps[], expected}` (§5.0). Писать умеет только `writer.py` через
-`gh_write.py`. Существующие модули ядра записей не получают.
+Schedulers `actions/*` — pure functions: (slice 0 core result + fresh
+reads) → list of plan records `{action, subject, revision, evidence,
+target, steps[], expected}` (§5.0). Only `writer.py` can write, through
+`gh_write.py`. Existing core modules receive no records.
 
-### 4.2 Конфиг хоста
+### 4.2 Host config
 
-`/srv/conductor/conductor.toml` (вне git, владелец — пользователь службы):
+`/srv/conductor/conductor.toml` (outside git, owned by service user):
 
 ```toml
 [app]
@@ -202,64 +196,61 @@ private_key     = "/srv/conductor/keys/conductor.pem"
 [run]
 profile   = "fleet"               # fleet | acceptance
 shadow    = true
-state_dir = "/srv/conductor/opstate"  # не state/: там runs/ и lock среза 0
-# lock    = "/srv/conductor/state/conductor.lock"  # по умолчанию; один на хост
+state_dir = "/srv/conductor/opstate"  # not state/: runs/ and slice 0 lock are there
+# lock    = "/srv/conductor/state/conductor.lock"  # default; one per host
 
-[acceptance]                      # только при profile = "acceptance"
+[acceptance]                      # only with profile = "acceptance"
 sandbox     = "<owner>/conductor-sandbox"
-outside     = ["<owner>/conductor-sandbox-outside"]  # фикстура забора, §9.3 A10
-stop_points = []                  # имена из §9.2
+outside     = ["<owner>/conductor-sandbox-outside"]  # fence fixture, §9.3 A10
+stop_points = []                  # names from §9.2
 ```
 
-Ошибка конфига (нет файла, неизвестный ключ, `stop_points` или `[acceptance]`
-в профиле `fleet`) → `CFG-INVALID`, записей нет, чтение и выдача — как в
-срезе 0. Профиль `acceptance` — отдельный файл `/srv/conductor/acceptance.toml`
-со своим `state_dir`; совпадение `state_dir` с боевым — `CFG-INVALID`. Lock хоста
-(`[run] lock`, по умолчанию `/srv/conductor/state/conductor.lock`) — один на все
-профили (они делят журнал установки §5.5) и вне любого `state_dir`: восстановление
-и `init-state --recover` его не переносят; lock внутри `state_dir` — `CFG-INVALID`.
+Config error (no file, unknown key, `stop_points` or `[acceptance]` in
+`fleet` profile) → `CFG-INVALID`, no records, reads and output — as in
+slice 0. Profile `acceptance` — separate file `/srv/conductor/acceptance.toml`
+with its own `state_dir`; `state_dir` matching production — `CFG-INVALID`. Host lock
+(`[run] lock`, default `/srv/conductor/state/conductor.lock`) — one for all
+profiles (they share installation log §5.5) and outside any `state_dir`:
+recovery and `init-state --recover` do not move it; lock inside `state_dir` — `CFG-INVALID`.
 
 ### 4.3 `gh_app.py`
 
-- JWT RS256 (PyJWT[crypto]) из ключа хоста; `iat = now − 60 с`, `exp = now +
-  9 мин`.
-- **Проверка ключа** перед каждым шагом: свежий JWT и `GET /app` этим JWT.
-  Действующий токен установки ключ не доказывает (ключ могли удалить после
-  выпуска токена).
-- Токен установки: `POST /app/installations/{id}/access_tokens`, хранится
-  только в памяти процесса; обновляется, если до истечения < 10 мин.
-- Токен и JWT живут только в памяти процесса и передаются только в
-  заголовке `Authorization` собственного HTTP-адаптера (§4.5); в окружение
-  дочерних процессов, файлы и `gh` они не попадают. Нет токена → записи
-  нет; отката на сохранённую учётку `gh` нет.
-- Обновление токена не повторяет мутацию с неопределённым исходом (§5.3).
-- Секреты (ключ, JWT, токен, заголовок `Authorization`) не попадают в
-  журнал, снимок, текст ошибок и учёт мутаций и журнал установки; текст ошибок адаптера проходит
-  фильтр, вырезающий `ghs_…`/`ghp_…`/`github_pat_…`/`eyJ…`/PEM-блоки до
-  записи.
+- JWT RS256 (PyJWT[crypto]) from host key; `iat = now − 60 s`, `exp = now +
+  9 min`.
+- **Key check** before each step: fresh JWT and `GET /app` with that JWT.
+  A valid installation token does not prove the key (key could be deleted after token was issued).
+- Installation token: `POST /app/installations/{id}/access_tokens`, stored
+  only in process memory; renewed if less than 10 min to expiry.
+- Token and JWT live only in process memory and are passed only in
+  `Authorization` header of the own HTTP adapter (§4.5); they do not reach environment of
+  child processes, files, or `gh`. No token → no record; no fallback to saved `gh` account.
+- Token renewal does not retry a mutation with an uncertain outcome (§5.3).
+- Secrets (key, JWT, token, `Authorization` header) do not reach
+  the log, snapshot, error text, mutation tracking and installation log; adapter error text goes through
+  a filter that strips `ghs_…`/`ghp_…`/`github_pat_…`/`eyJ…`/PEM blocks before
+  writing.
 
-Все вызовы токеном App или JWT (выпуск токена, `GET /app`, проверка
-установки, мутации) проходят проверку запрета по лимиту (§5.5) **до**
-отправки. Проверка установки §8.2 — на старте прогона; покрытие конкретного репо —
-свежим запросом перед каждой записью в него (§5.1, шаг 7).
+All calls with App token or JWT (token issuance, `GET /app`, installation check,
+mutations) go through rate-limit check (§5.5) **before** sending. Installation check §8.2 — at run start; coverage of a specific repo —
+with a fresh request before each write to it (§5.1, step 7).
 
 ### 4.4 `markers.py`
 
-Единый формат (правка §5.4 под §5.10): `<!-- conductor:v1 <kind> k=v … -->`,
-ключи в каноническом порядке (по алфавиту). **Значения полей** (rev 15 —
-механизм вместо расширения алфавита): каждый идентификатор (`id`, `wait`,
-`evidence`, `node`, `pr`, `p`, `period`, `projection`) записывается как
-`h1-<hex>` = первые 16 hex `sha256` канонической сериализации — JSON-массив
-`[тип, поля кортежа…]` в UTF-8 без пробелов, ключи и строки как есть
-(репо — каноническое имя, путь нормализован); `n` — десятичное целое.
-Алфавит значения — `[a-z0-9-]+`; любой иной символ — маркер
-недействителен. Кодер и поиск (§5.4 `effect_key`, поиск маркеров)
-используют одну функцию; префикс `h1` — версия сериализации. Исходный
-читаемый текст (условие, путь, id PR) идёт в тело комментария, не в
-маркер.
-Виды среза и их поля (иные поля или вид — маркер недействителен):
+Unified format (§5.4 edit under §5.10): `<!-- conductor:v1 <kind> k=v … -->`,
+keys in canonical order (alphabetical). **Field values** (rev 15 —
+mechanism instead of alphabet extension): each identifier (`id`, `wait`,
+`evidence`, `node`, `pr`, `p`, `period`, `projection`) is recorded as
+`h1-<hex>` = first 16 hex of `sha256` of canonical serialization — JSON array
+`[type, tuple fields…]` in UTF-8 without spaces, keys and strings as-is
+(repo — canonical name, path normalized); `n` — decimal integer.
+Value alphabet — `[a-z0-9-]+`; any other character — marker is
+invalid. Encoder and search (§5.4 `effect_key`, marker search)
+use the same function; prefix `h1` — serialization version. Original
+readable text (condition, path, PR id) goes into the comment body, not the
+marker.
+Slice kinds and their fields (other fields or kind — marker is invalid):
 
-| Вид | Поля |
+| Kind | Fields |
 |---|---|
 | `q` | `id` |
 | `sat` | `wait`, `evidence` |
@@ -268,929 +259,894 @@ stop_points = []                  # имена из §9.2
 | `close` | `node`, `period`, `evidence` |
 | `queue` | `projection` |
 
-**Размещение.** Управляющий блок — ровно один, **последней непустой строкой**
-тела комментария (или тела очереди); тело, где подстрока `conductor:v1`
-встречается больше одного раза или не в последней строке, маркера не несёт
-(`MK-MALFORMED` в журнал). Любой вставляемый в запись исходный текст
-(заголовки, доказательства, цитаты) экранируется: `<!--` → `&lt;!--`,
-`conductor:` → `conductor&#58;`. Так цитата не может стать маркером даже в
-собственном комментарии App.
+**Placement.** Control block — exactly one, **as the last non-empty line**
+of the comment body (or queue body); a body where `conductor:v1` substring
+appears more than once or not in the last line carries no marker
+(`MK-MALFORMED` to log). Any source text inserted into a record
+(headings, evidence, quotes) is escaped: `<!--` → `&lt;!--`,
+`conductor:` → `conductor&#58;`. Thus a quote cannot become a marker even in
+the App's own comment.
 
-Действителен только маркер **события** (все виды, кроме `queue`), у
-которого автор `conductor[bot]` (бот App из конфига) **и** `updated_at =
-created_at`. Маркер `queue` — маркер изменяемой **проекции**: тело очереди
-штатно перезаписывается, запрет редактирования к нему не применяется и
-`MK-EDITED` не порождает; он ничего не доказывает, а только несёт хэш
-проекции для сверки «тело равно вычисленному» (правка тела человеком —
-расхождение, которое следующий шаг 1 очереди перезаписывает). Отредактированный маркер —
-недействителен, находка `MK-EDITED` в снимке и выдаче (решение владельца
-2026-10-01: без вопроса — у вопроса нет исполнимого выбора); доставкой не
-считается, новая запись проходит всю авторизацию §5. Если правка ведёт к
-повторной ошибке протокола, действует обычная эскалация. Маркер правильного
-вида от другого автора — не событие (`MK-FOREIGN` в журнал, без вопроса).
+Valid only a marker of an **event** (all kinds except `queue`) whose
+author is `conductor[bot]` (App bot from config) **and** `updated_at =
+created_at`. The `queue` marker — a marker of a mutable **projection**: the queue body
+is routinely overwritten, the edit ban does not apply to it and
+`MK-EDITED` is not generated; it proves nothing, it only carries the hash of
+the projection for comparison "body equals computed" (manual edit of body —
+a discrepancy which the next step 1 of the queue overwrites). An edited marker is
+invalid, finding `MK-EDITED` in snapshot and output (owner decision
+2026-10-01: without question — the question has no actionable choice); not counted as delivery,
+new record goes through full §5 authorization. If the edit leads to
+a repeated protocol error, the usual escalation applies. A correct-kind marker from another author — not an event (`MK-FOREIGN` to log, no question).
 
-### 4.5 `gh_write.py`: HTTP-адаптер App
+### 4.5 `gh_write.py`: HTTP App adapter
 
-**Транспорт** (rev 11, R4; решение владельца 2026-10-01 — заменяет `gh api`
-для вызовов App/JWT): все вызовы токеном App или JWT — проверки шага
-(§5.1: ключ, покрытие, свежее чтение цели) и мутации — идут через
-собственный HTTP-адаптер на стандартной библиотеке (`urllib.request`) с
-обработчиком перенаправлений, который **отказывает** на любой 3xx (301,
-302, 303, 307, 308) вместо следования. `gh api` не даёт запретить
-следование перенаправлениям, поэтому для этих вызовов не используется;
-чтения учётными данными чтения хоста остаются как в срезе 0. 3xx на
-проверке цели → `TARGET-MOVED` (снято); 3xx на мутации → `failed`
-(перенаправление — не применение) с причиной `TARGET-MOVED`, новый адрес
-не запрашивается; следующий прогон планирует и авторизует его заново.
+**Transport** (rev 11, R4; owner decision 2026-10-01 — replaces `gh api`
+for App/JWT calls): all calls with App token or JWT — step checks
+(§5.1: key, coverage, fresh target read) and mutations — go through
+the own HTTP adapter on the standard library (`urllib.request`) with
+a redirect handler that **rejects** any 3xx (301,
+302, 303, 307, 308) instead of following. `gh api` does not allow preventing
+redirect following, so it is not used for these calls;
+reads with host read credentials remain as in slice 0. 3xx on
+target check → `TARGET-MOVED` (withdrawn); 3xx on mutation → `failed`
+(redirect — not application) with reason `TARGET-MOVED`, the new address
+is not requested; the next run re-plans and re-authorizes it.
 
-Единственный адаптер мутаций — `gh_write.py` поверх этого транспорта, с
-явным методом, endpoint и репо; issue или PR определяется по данным API
-(`pull_request` в ответе `GET /issues/N`), а не по номеру. Набор мутаций
-среза закрыт: `POST /repos/{r}/issues/{n}/comments`,
+Sole mutation adapter — `gh_write.py` on top of this transport, with
+explicit method, endpoint and repo; issue or PR is determined by API data
+(`pull_request` in `GET /issues/N` response), not by number. The slice mutation set is closed: `POST /repos/{r}/issues/{n}/comments`,
 `PATCH /repos/{r}/issues/{n}` (`body`; `state=closed,
-state_reason=completed`), `POST /repos/{r}/issues` (создание очереди),
-закрепление — GraphQL `pinIssue`. Любой другой вызов — ошибка программы
-(тест перечисляет белый список). Контрактный тест настоящего адаптера
-против локального HTTP-сервера: 301/302/307/308 на GET и на POST/PATCH —
-ни одного повторного запроса по `Location`.
+state_reason=completed`), `POST /repos/{r}/issues` (queue creation),
+pinning — GraphQL `pinIssue`. Any other call — program error
+(test enumerates whitelist). Contractual test of the real adapter
+against a local HTTP server: 301/302/307/308 on GET and on POST/PATCH —
+no repeat request to `Location`.
 
-Исходы вызова:
+Call outcomes:
 
-- `ok` — 2xx и тело разобрано; для GraphQL — ещё и нет `errors`, поле
-  результата не `null`;
-- `failed` — **доказанный** отказ до применения: HTTP 400, 401, 403, 404,
-  410, 422; GraphQL `errors` с типом `NOT_FOUND`, `FORBIDDEN`,
+- `ok` — 2xx and body parsed; for GraphQL — also no `errors`, result field not `null`;
+- `failed` — **proven** rejection before application: HTTP 400, 401, 403, 404,
+  410, 422; GraphQL `errors` with type `NOT_FOUND`, `FORBIDDEN`,
   `UNPROCESSABLE`;
-- `rate_limited` — отказ по лимиту: 403/429 с `x-ratelimit-remaining: 0`
-  или `retry-after`, вторичный лимит; GraphQL — HTTP 200 с `errors` типа
-  `RATE_LIMITED` (приоритет над веткой `uncertain`): доказанный отказ **и** запрет
-  немедленного повтора — отдельные признаки (§5.5);
-- `uncertain` — всё прочее: 5xx, 408, иные коды, серверный таймаут, обрыв,
-  таймаут клиента, процесс прерван, ответ не разобран, иные GraphQL
+- `rate_limited` — rate limit rejection: 403/429 with `x-ratelimit-remaining: 0`
+  or `retry-after`, secondary limit; GraphQL — HTTP 200 with `errors` of type
+  `RATE_LIMITED` (priority over `uncertain` branch): proven rejection **and** block on
+  immediate retry — separate flags (§5.5);
+- `uncertain` — everything else: 5xx, 408, other codes, server timeout, disconnect,
+  client timeout, process interrupted, response unparsed, other GraphQL
   `errors`.
 
-Отказ до отправки (проверки §5.1) исходом вызова не является. Для шагов,
-идемпотентных по содержимому (тело, закрытие, закрепление), `uncertain`
-проходит тем же путём §5.3 — повтор не создаёт второго объекта, но и
-правило задержки для них не ослабляется (один механизм).
+Rejection before sending (§5.1 checks) is not a call outcome. For steps
+idempotent by content (body, closure, pinning), `uncertain`
+goes the same §5.3 path — retry does not create a second object, but
+the delay rule is not relaxed for them (single mechanism).
 
 ### 4.6 `opstate.py`
 
-Файлы в `state_dir`: `attempts.jsonl`, `failures.json`, `quarantine.json`,
-`INIT` (метка инициализации).
+Files in `state_dir`: `attempts.jsonl`, `failures.json`, `quarantine.json`,
+`INIT` (initialization marker).
 
-**Устойчивость:** замена файла — во временный файл в том же каталоге,
-`fsync(file)`, `rename`, `fsync(dir)`; строка `attempts.jsonl` дописывается с
-`fsync` файла.
+**Durability:** file replacement — to a temp file in the same directory,
+`fsync(file)`, `rename`, `fsync(dir)`; `attempts.jsonl` line is appended with
+`fsync` of the file.
 
-Все операции над состоянием — под тем же `flock`, что и прогон: lock хоста
-(§4.2) берёт **сам процесс** каждой команды записи — `run --config`,
-`init-state`, `init-state --recover`; занят — команда не выполняется (`run` —
-пропуск прогона, как `flock -n -E 0`). Внешняя обёртка не нужна и не
-используется: два ручных процесса, ручной и таймер, `run` и `--recover` не
-пересекаются по построению.
+All state operations — under the same `flock` as the run: host lock
+(§4.2) is taken **by the process itself** of each write command — `run --config`,
+`init-state`, `init-state --recover`; busy — command does not execute (`run` —
+run skipped, like `flock -n -E 0`). External wrapper is not needed and
+not used: two manual processes, manual and timer, `run` and `--recover` do not
+overlap by design.
 
-**Попытка:** до отправки мутации пишется `{attempt_id, action, subject,
-mutation_id, effect_key, target, marker_key, started_at, status: "in_flight"}`. Не удалось
-записать → мутация не отправляется, **общий отзыв** записей прогона,
-находка `OPSTATE-WRITE` (уровень `error`) в снимке и код выхода 4:
-локальный отказ виден в выдаче и dispatcher, а не в очереди владельца
-(записать в неё тоже нельзя). После проверки результата (§5.0 шаг 3) дописывается исход
-`ok | failed | rate_limited | uncertain` (для `rate_limited` — после
-строки `end` журнала вызовов установки §5.5). Попытка, оставшаяся `in_flight` после прерывания,
-считается **неопределённой**, даже если процесс упал до отправки.
+**Attempt:** before sending the mutation, write `{attempt_id, action, subject,
+mutation_id, effect_key, target, marker_key, started_at, status: "in_flight"}`. Failed to
+write → mutation not sent, **global revocation** of run records,
+finding `OPSTATE-WRITE` (level `error`) in snapshot and exit code 4:
+local failure visible in output and dispatcher, not in owner queue
+(cannot write there either). After checking the result (§5.0 step 3), append outcome
+`ok | failed | rate_limited | uncertain` (for `rate_limited` — after
+the `end` line of the installation call log §5.5). An attempt remaining `in_flight` after interruption
+is considered **uncertain**, even if the process crashed before sending.
 
-**Серия сбоев** — §5.4.
+**Failure series** — §5.4.
 
-**Карантин.** Состояние утрачено или повреждено (файла нет при наличии
-`INIT`, ошибка разбора, несогласованность файлов) → находка `OPSTATE-LOST`
-и **восстановление** в одном переходе, по шагам:
+**Quarantine.** State lost or damaged (file absent when `INIT` exists,
+parse error, file inconsistency) → finding `OPSTATE-LOST` and **recovery** in a single transition, by steps:
 
-1. повреждённые файлы переносятся в `corrupt/<ts>/` (не удаляются);
-2. устойчиво пишется `quarantine.json` с `started_at` и новым номером
-   поколения состояния `generation = прежний + 1` (прежний неизвестен →
-   `1` и признак `unknown_previous`);
-3. создаются пустые `attempts.jsonl` и `failures.json` с этим поколением.
+1. damaged files moved to `corrupt/<ts>/` (not deleted);
+2. durably write `quarantine.json` with `started_at` and new state
+   generation number `generation = previous + 1` (previous unknown →
+   `1` and `unknown_previous` flag);
+3. create empty `attempts.jsonl` and `failures.json` with this generation.
 
-Сбой любого шага → записей нет; следующий прогон начинает восстановление
-заново с шага 1 (шаги повторяемы). Состояние исправно, когда все файлы
-разбираются и несут одно поколение; тогда действует только срок
-карантина: 65 минут от `started_at`, перезапуск процесса его не сокращает.
-Повторная порча после восстановления — новый переход с новым
-карантином. 65 минут — **защитная задержка**, а не
-гарантия, что все отправленные ранее мутации проявились; для комментариев
-остаётся названный риск позднего дубля (§5.4 общей спеки). После карантина
-разрешение не возникает автоматически: прогон заново читает удалённые
-объекты и маркеры, пересчитывает действия и проходит все проверки §5.
+Failure of any step → no records; next run restarts recovery
+from step 1 (steps are repeatable). State is healthy when all files
+parse and carry the same generation; then only the
+quarantine period applies: 65 minutes from `started_at`, process restart does not shorten it.
+Repeated damage after recovery — new transition with new
+quarantine. 65 minutes — **protective delay**, not a
+guarantee that all previously sent mutations have manifested; for comments
+the named risk of a late duplicate remains (§5.4 of general spec). After quarantine
+permission does not arise automatically: the run re-reads deleted
+objects and markers, recomputes actions and passes all §5 checks.
 
-**Инициализация.** `conductor init-state --config <path>` — явная команда
-первого запуска: под `flock` создаёт `INIT`, пустое состояние поколения 1
-**и карантин** с `started_at = now` (первый запуск неотличим от полной
-потери каталога — задержка выдерживается в обоих случаях). Каталог не пуст
-(любой файл, включая `corrupt/`) → отказ, ничего не меняется: повторная
-инициализация задержку не сбрасывает. `INIT` пишется
-**последним**; прерванная инициализация оставляет каталог без `INIT`.
-Обычный `run` при отсутствии `INIT` не угадывает «новая установка или
-потеря»: записей нет, находка `OPSTATE-UNINITIALIZED`. Непустой каталог
-без `INIT` (потерян только `INIT`, прерванная инициализация) —
-`init-state --recover`: под `flock` переносит всё содержимое в
-`corrupt/<ts>/`, затем выполняет шаги 2–3 восстановления и пишет `INIT`
-последним; сбой любого шага → повторить команду (шаги повторяемы).
-`INIT` есть, прочих файлов нет → восстановление с карантином (выше).
+**Initialization.** `conductor init-state --config <path>` — explicit first-run command: under `flock` creates `INIT`, empty generation-1 state
+**and quarantine** with `started_at = now` (first run is indistinguishable from full
+state directory loss — delay is maintained in both cases). Directory not empty
+(any file, including `corrupt/`) → reject, nothing changes: repeated
+initialization does not reset the delay. `INIT` is written
+**last**; interrupted initialization leaves the directory without `INIT`.
+Normal `run` with no `INIT` does not guess "new installation or
+loss": no records, finding `OPSTATE-UNINITIALIZED`. Non-empty directory
+without `INIT` (only `INIT` lost, interrupted initialization) —
+`init-state --recover`: under `flock` moves all contents to
+`corrupt/<ts>/`, then executes recovery steps 2–3 and writes `INIT`
+last; failure of any step → repeat the command (steps are repeatable).
+`INIT` present, other files absent → recovery with quarantine (above).
 
-### 4.7 `journal.py`: журнал и учёт мутаций
+### 4.7 `journal.py`: log and mutation tracking
 
-Журнал прогона (`runs/<ts>/journal.jsonl` рядом со снимком) — по строке на
-предложенную запись и шаг: действие, субъект, ревизия, доказательство,
-признаки тени (§2.2), исход, причина, ключ маркера.
+Run log (`runs/<ts>/journal.jsonl` alongside snapshot) — one line per
+proposed record and step: action, subject, revision, evidence,
+shadow flags (§2.2), outcome, reason, marker key.
 
-**Учёт мутаций** (`runs/<ts>/calls.jsonl`) — только интерфейс **мутаций**
-`gh_write.py` (служебные вызовы App/JWT — ключ, установка, покрытие, свежее
-чтение цели — сюда не входят, их учитывает журнал вызовов установки §5.5).
-По каждой мутации, включая отказ до отправки, две строки с
-`fsync` каждая: `intent` (`{seq, attempt_id, method, endpoint, repo,
-marker_key, body_sha256}`) — **до** отправки и после записи попытки
-(§4.6); `result` (`{seq, sent: bool, outcome, status_code}`) — после.
-Без тела запроса, токенов, JWT и заголовков. `intent` без `result` —
-«мог быть отправлен». Учёт прогона **завершён**, когда последняя строка —
-`run-end` и у каждого `intent` есть `result`.
+**Mutation tracking** (`runs/<ts>/calls.jsonl`) — only the **mutation**
+interface of `gh_write.py` (service calls App/JWT — key, installation, coverage, fresh
+target read — not included here, their tracking is in the installation call log §5.5).
+Per mutation, including pre-send rejection, two lines with
+`fsync` each: `intent` (`{seq, attempt_id, method, endpoint, repo,
+marker_key, body_sha256}`) — **before** sending and after recording attempt
+(§4.6); `result` (`{seq, sent: bool, outcome, status_code}`) — after.
+No request body, tokens, JWT or headers. `intent` without `result` —
+"may have been sent". Run tracking is **complete** when the last line is
+`run-end` and each `intent` has a `result`.
 
-Отрицательный результат («вызов не отправлялся») доказывается только
-завершённым учётом, согласованным с `attempts.jsonl` того же прогона: нет
-`intent` для цели либо `result.sent=false`. Незавершённый учёт
-отрицательного результата не доказывает.
+Negative result ("call was not sent") is proven only by
+complete tracking consistent with `attempts.jsonl` of the same run: no
+`intent` for the target or `result.sent=false`. Incomplete tracking
+does not prove a negative result.
 
-## 5. Шаг записи
+## 5. Write step
 
-### 5.1 Проверки перед каждым шагом
+### 5.1 Checks before each step
 
-Непосредственно перед **каждой** мутацией, в этом порядке; первое
-нарушенное условие — причина отказа в журнале:
+Immediately before **each** mutation, in this order; first violated condition — reason for rejection in log:
 
-1. **Забор профиля:** цель ∈ допустимых репо профиля. `fleet` — репо
-   манифеста ∪ зонтик; `acceptance` — только `sandbox`. Цель вне забора →
-   `FENCE`, мутации нет. Проверка статическая и идёт **раньше** покрытия
-   установки, чтобы отказ по забору не маскировался отказом по покрытию.
-2. **Состояние:** инициализировано, карантин не действует.
-3. **Роадмап** перечитан с `origin/<default>` зонтика (`git fetch` +
-   `show`), валиден.
-4. **Писатель:** `hostname = writer_host`, `now ≥ writer_since + 65 мин`.
-5. **Ключ:** свежий JWT, `GET /app` = 200, `id` = `app_id` конфига.
-6. **Разрешение:** уровень позиции ≥ 1 (§2.4), действие ∈ `enabled_actions`;
-   в тени — вычисляется, но мутация не отправляется (§2.2). Уровень считается по
-   роадмапу шага 3: потолок прогона `run_level = min(--level, autonomy)` (О §2.4;
-   `--level` по умолчанию 0, при `--replay` и роадмапе не с origin — 0: офлайн-
-   входы не источник живых мутаций; таймер передаёт `--level 3`), уровень
-   позиции — по свежему классу, фокусу и `focus.autonomy` её узла. Потолок
-   прогона ниже уровня — общий отзыв; уровень позиции ниже — снимается только
-   эта запись.
-7. **Покрытие:** свежий авторитетный запрос перед **каждым** шагом —
-   `GET /repos/{owner}/{repo}/installation` свежим JWT (без следования
-   перенаправлениям): 200 и `id` = `installation_id` конфига. 404 →
-   `ID-REPO-UNCOVERED`, мутации нет; любая другая ошибка → мутации нет
-   (отказ до отправки). Список установки со старта (§8.2) — только для
-   планирования, не для разрешения.
-8. **Субъект:** свежее чтение цели и субъекта; ревизия и доказательство
-   совпадают с записью плана; ответ владельца (если есть) ещё действителен.
-   **Цель — существующий объект** (комментарий, правка, закрытие,
-   закрепление): свежее чтение без следования
-   перенаправлениям возвращает объект, чьи репо (`repository_url`, по
-   каноническому имени) и номер равны запланированным; перенаправление
-   (перенесённый issue) или расхождение → **снято** (`TARGET-MOVED`), мутация
-   не отправляется; следующий прогон планирует заново по новому адресу, и
-   забор (шаг 1) и покрытие (шаг 7) проверяются для него. Endpoint мутации
-   строится только из запланированных и сверенных репо и номера.
-   **Цель — создание в репо** (только создание очереди): `GET /repos/{r}`
-   без следования перенаправлениям возвращает запланированное
-   каноническое имя (переименование/перенос репо → `TARGET-MOVED`), и
-   повторный поиск очереди (§6.1, открытые и закрытые) пуст; номер
-   берётся из ответа создания, сверяется на шаге verify и используется
-   последующими шагами как цель — существующий объект.
-8a. **Запрет по лимиту:** действующий запрет журнала вызовов установки
-   (§5.5) в прошлом; иначе — общий отзыв записей прогона (лимит — у
-   установки, не у шага).
-9. **Задержка повтора:** для того же ключа эффекта `effect_key` (§5.4) нет
-   попытки
-   `in_flight` или `uncertain` моложе 60 минут (§5.3).
-10. **Бюджет:** счётчик попыток прогона < `max_writes_per_run`.
+1. **Profile fence:** target ∈ allowed repos of profile. `fleet` — manifest repos ∪ umbrella; `acceptance` — only `sandbox`. Target outside fence →
+   `FENCE`, no mutation. Check is static and comes **before** installation coverage, so a fence rejection is not masked by a coverage rejection.
+2. **State:** initialized, quarantine not active.
+3. **Roadmap** re-read from `origin/<default>` of umbrella (`git fetch` +
+   `show`), valid.
+4. **Writer:** `hostname = writer_host`, `now ≥ writer_since + 65 min`.
+5. **Key:** fresh JWT, `GET /app` = 200, `id` = config `app_id`.
+6. **Permission:** position level ≥ 1 (§2.4), action ∈ `enabled_actions`;
+   in shadow — computed but mutation not sent (§2.2). Level computed from
+   step 3 roadmap: run ceiling `run_level = min(--level, autonomy)` (G §2.4;
+   `--level` default 0, with `--replay` and non-origin roadmap — 0: offline
+   inputs are not a source of live mutations; timer passes `--level 3`), position
+   level — from fresh class, focus and `focus.autonomy` of its node. Run ceiling below level — global revocation; position level below — only this record is withdrawn.
+7. **Coverage:** fresh authoritative request before **each** step —
+   `GET /repos/{owner}/{repo}/installation` with fresh JWT (no redirects): 200 and `id` = config `installation_id`. 404 →
+   `ID-REPO-UNCOVERED`, no mutation; any other error → no mutation
+   (pre-send rejection). Startup installation list (§8.2) — only for
+   planning, not for authorization.
+8. **Subject:** fresh read of target and subject; revision and evidence
+   match the plan record; owner response (if any) still valid.
+   **Target — existing object** (comment, edit, closure,
+   pinning): fresh read without following
+   redirects returns an object whose repo (`repository_url`, by
+   canonical name) and number equal the planned ones; redirect
+   (transferred issue) or mismatch → **withdrawn** (`TARGET-MOVED`), mutation
+   not sent; next run re-plans to the new address, and
+   fence (step 1) and coverage (step 7) are checked for it. Mutation endpoint
+   is built only from planned and verified repo and number.
+   **Target — creation in repo** (only queue creation): `GET /repos/{r}`
+   without following redirects returns the planned
+   canonical name (repo renamed/transferred → `TARGET-MOVED`), and
+   repeated queue search (§6.1, open and closed) is empty; number
+   is taken from creation response, verified at the verify step and used by
+   subsequent steps as a target — existing object.
+8a. **Rate-limit block:** an active block from the installation call log
+   (§5.5) in the past; otherwise — global revocation of run records (limit is at
+   the installation, not the step).
+9. **Retry delay:** for the same effect key `effect_key` (§5.4) no attempt
+   `in_flight` or `uncertain` younger than 60 minutes (§5.3).
+10. **Budget:** run attempt counter < `max_writes_per_run`.
 
-Нарушены 3–5, снят писатель или `autonomy` стал ниже уровня → **общий
-отзыв**: записи прогона прекращаются. Нарушено 6 только по `enabled_actions`
-→ **отзыв действия**: его шаги не выполняются, остальные продолжаются.
-Нарушено 8 → **снято**: запись плана перепланируется следующим прогоном.
-Нарушено 2 → записи прогона прекращаются.
+Checks 3–5 violated, writer withdrawn, or `autonomy` dropped below level → **global
+revocation**: run records stop. Check 6 violated only by `enabled_actions`
+→ **action revocation**: its steps are not executed, others continue.
+Check 8 violated → **withdrawn**: plan record is re-planned by next run.
+Check 2 violated → run records stop.
 
-### 5.2 Матрица исходов шага
+### 5.2 Step outcome matrix
 
-| Исход | Что значит | Этот прогон | Следующий прогон |
+| Outcome | Meaning | This run | Next run |
 |---|---|---|---|
-| успех | мутация `ok`, проверка сошлась (verify — **независимое** чтение цели после мутации: комментарий по id, issue, `isPinned`; ответ мутации эффекта не доказывает; не прочитано или не совпало — неопределённо) | следующий шаг действия | — |
-| снято | доказательство/ревизия изменились (шаг 8) | не выполнять | пересчёт с нуля |
-| отзыв действия | шаг 6 для этого действия | шаги действия не выполняются | по роадмапу |
-| общий отзыв | шаги 3–5, писатель, `autonomy` | записи прекращены | по роадмапу |
-| забор | шаг 1 | мутации нет, `FENCE` | то же — ошибка данных/конфигурации |
-| задержка | шаг 9 | шаг не выполняется | после задержки |
-| сбой | `failed` | зависимые шаги не выполняются | повтор; серия §5.4 |
-| неопределённо | `uncertain` или `in_flight` | шаг не повторяется, зависимые не выполняются | поиск по идентичности; повтор не раньше §5.3 |
-| лимит | `rate_limited` или шаг 8a | записи прекращены | после действующего запрета (§5.5) |
-| бюджет | шаг 10 | записи прекращены, `RUN-BUDGET` | остаток |
+| success | mutation `ok`, verification matched (verify — **independent** read of target after mutation: comment by id, issue, `isPinned`; mutation response does not prove effect; not read or mismatch — uncertain) | next action step | — |
+| withdrawn | evidence/revision changed (step 8) | do not execute | recompute from scratch |
+| action revocation | step 6 for this action | action steps not executed | per roadmap |
+| global revocation | steps 3–5, writer, `autonomy` | records stopped | per roadmap |
+| fence | step 1 | no mutation, `FENCE` | same — data/config error |
+| delay | step 9 | step not executed | after delay |
+| failure | `failed` | dependent steps not executed | retry; series §5.4 |
+| uncertain | `uncertain` or `in_flight` | step not retried, dependents not executed | search by identity; retry no earlier than §5.3 |
+| limit | `rate_limited` or step 8a | records stopped | after active block (§5.5) |
+| budget | step 10 | records stopped, `RUN-BUDGET` | remainder |
 
-Неопределённость и сбой блокируют **зависимые** шаги того же действия над тем
-же субъектом в этом прогоне; независимые записи продолжаются.
+Uncertainty and failure block **dependent** steps of the same action on the
+same subject in this run; independent records continue.
 
-`max_writes_per_run` считает **попытки** мутаций — каждую отправку, включая
-неопределённые и `failed`; отказ до отправки попыткой не считается.
+`max_writes_per_run` counts mutation **attempts** — each send, including
+uncertain and `failed`; pre-send rejection is not an attempt.
 
-### 5.3 Неопределённый исход
+### 5.3 Uncertain outcome
 
-- Следующий прогон **до планирования** ищет результат каждой незавершённой
-  попытки по идентичности, сохранённой в ней (`op` и ожидаемое: маркер в треде,
-  sha256 тела очереди, `closed`/`completed`, закрепление, найденная очередь).
-  Нашёл → шаг выполнен, попытке дописывается исход `ok` и задержка её эффекта
-  снимается; найденный эффект разрешения не даёт (I7). Не нашёл или чтение не
-  удалось — попытка не меняется.
-- Не нашёл → повтор разрешён не раньше `started_at + 60 мин` сохранённой
-  попытки. Ручной запуск эту задержку **не обходит**: она считается от
-  момента попытки в операционном состоянии, а не от таймера.
-- Остаточный риск: комментарий, пришедший позже часа, даст дубль — признаётся
-  и не маскируется (§5.4 общей спеки). Шаги, идемпотентные по содержимому
-  (тело очереди, состояние issue), дубля не дают.
+- Next run **before planning** searches for the result of each incomplete
+  attempt by identity stored in it (`op` and expected: marker in thread,
+  queue body sha256, `closed`/`completed`, pinning, found queue).
+  Found → step done, attempt gets outcome `ok` appended and its effect delay
+  is lifted; found effect does not grant authorization (I7). Not found or read failed — attempt unchanged.
+- Not found → retry allowed no earlier than `started_at + 60 min` of the stored
+  attempt. Manual run does **not** bypass this delay: it is counted from
+  the moment of the attempt in operational state, not from the timer.
+- Residual risk: a comment arriving after an hour will produce a duplicate — this is acknowledged
+  and not masked (§5.4 of general spec). Steps idempotent by content
+  (queue body, issue state) do not produce duplicates.
 
-### 5.4 Серия сбоев и вопрос владельцу
+### 5.4 Failure series and question to owner
 
-**Идентичность мутации** `mutation_id = (action, subject, значимая ревизия,
-операция, каноническая цель, ключ события)`: операция — `comment`,
-`create`, `body`, `pin`, `close`; цель — `repo#N` или репо для `create`;
-ключ события — ключ маркера для комментариев (`q:<id>`,
-`sat:<wait>:<evidence>`, …), имя операции для остальных. Два новых вопроса
-или два адреса одного ожидания — разные мутации. Значимая ревизия — хэш
-доказательства записи плана. `mutation_id` — ключ попытки (§4.6), учёта
-вызовов и серии сбоев.
+**Mutation identity** `mutation_id = (action, subject, significant revision,
+operation, canonical target, event key)`: operation — `comment`,
+`create`, `body`, `pin`, `close`; target — `repo#N` or repo for `create`;
+event key — marker key for comments (`q:<id>`,
+`sat:<wait>:<evidence>`, …), operation name for others. Two new questions
+or two addresses of one wait — different mutations. Significant revision — hash
+of plan record evidence. `mutation_id` — attempt key (§4.6), call
+tracking and failure series.
 
-**Ключ эффекта** `effect_key = (операция, каноническая цель, ключ
-события)` — **без** действия, субъекта и ревизии: то, что останется в
-GitHub после отправки. Для `create` очереди — `(create, <репо>,
-owner-queue)` независимо от состава проекции; для комментария —
-`(comment, repo#N, ключ маркера)`. Задержка повтора (шаг 9 §5.1, §5.3)
-ищет неопределённые попытки по `effect_key`: изменение ревизии плана
-(новый вопрос в проекции, новое доказательство) задержку не обходит.
-Ревизия остаётся для повторной проверки разрешения (шаг 8 §5.1).
+**Effect key** `effect_key = (operation, canonical target, event
+key)` — **without** action, subject and revision: what will remain in
+GitHub after sending. For queue `create` — `(create, <repo>,
+owner-queue)` regardless of projection contents; for comment —
+`(comment, repo#N, marker key)`. Retry delay (step 9 §5.1, §5.3)
+searches uncertain attempts by `effect_key`: changing the plan revision
+(new question in projection, new evidence) does not bypass the delay.
+Revision remains for re-checking authorization (step 8 §5.1).
 
-Ключ серии = `mutation_id`. Мутация отправляется не больше одного раза за
-прогон, поэтому у ключа в прогоне ровно одно событие; переход — по
-таблице (первая подходящая строка):
+Series key = `mutation_id`. A mutation is sent at most once per
+run, so the key has exactly one event per run; transition — by
+table (first matching row):
 
-| Событие ключа в прогоне | Серия |
+| Key event in run | Series |
 |---|---|
-| отправлен, `ok` | 0 |
-| отправлен, `failed` | +1 |
-| отправлен, `uncertain` | без изменений |
-| отправлен, `rate_limited` | без изменений |
-| не отправлен: задержка после неопределённой попытки этого ключа (§5.3) | без изменений |
-| не отправлен по любой иной причине (снято, отзыв, бюджет, забор, карантин, записи плана нет) | 0 |
+| sent, `ok` | 0 |
+| sent, `failed` | +1 |
+| sent, `uncertain` | unchanged |
+| sent, `rate_limited` | unchanged |
+| not sent: delay after uncertain attempt of this key (§5.3) | unchanged |
+| not sent for any other reason (withdrawn, revocation, budget, fence, quarantine, no plan record) | 0 |
 
-Снятие, отзыв, бюджет, забор и неопределённость — не сбой; «подряд»
-значит «без прогона, где шаг не отправлялся по причине, отличной от
-задержки своей неопределённой попытки». Локальный отказ до отправки
-(`OPSTATE-WRITE`) в серию не входит — он общий и виден находкой (§4.6).
+Withdrawal, revocation, budget, fence and uncertainty — not a failure; "consecutive"
+means "without a run where the step was not sent for a reason other than
+delay of its own uncertain attempt". Pre-send local rejection
+(`OPSTATE-WRITE`) is not part of the series — it is global and visible as a finding (§4.6).
 
-- серия **≥ 2** → **эпизод сбоя** (решение владельца 2026-10-01). Эпизод
-  начинается первым сбоем серии и завершается успехом шага (или сбросом
-  серии по таблице выше). Локальная запись эпизода в `failures.json`:
-  `mutation_id`, класс ошибки (`failed`-код или тип
-  GraphQL), последовательные `run_id`, времена, обезличенная диагностика
-  (без тел запросов, токенов и заголовков).
-- На эпизод — **один** вопрос через обычный `owner_queue` (вид
-  `op-failure`, варианты `retry` / `keep`):
-  `question-id = sha256("op-failure", ключ серии, run_id первого сбоя
-  эпизода, варианты)[:8]`. Очередная неудача того же эпизода не меняет id
-  и не вызывает нового упоминания; недоставленный вопрос (очередь
-  выключена, бюджет) доставляется следующими прогонами, пока эпизод
-  открыт; доставка дедуплицируется маркером `q:<id>`. Завершённый эпизод
-  убирает вопрос из проекции очереди; новый эпизод — новый id.
-- Ответ на `op-failure` в срезе 1 не исполняется (§6.2): «ответ принят;
-  исполнение недоступно». Вопрос — исключение из положительного критерия
-  §5.7, принятое владельцем: он сообщает о повторяющемся сбое, который
-  иначе не виден вне хоста.
-- Сломана сама очередь (сбой `owner_queue`, `GR-QUEUE-*`) или действует
-  общий запрет (карантин, лимит, отзыв) → вопрос остаётся только в
-  локальной выдаче и снимке; обходного канала записи нет.
+- series **≥ 2** → **failure episode** (owner decision 2026-10-01). Episode
+  starts at the first series failure and ends at step success (or series reset
+  per table above). Local episode record in `failures.json`:
+  `mutation_id`, error class (`failed`-code or GraphQL type),
+  consecutive `run_id`s, times, anonymized diagnostics
+  (no request bodies, tokens or headers).
+- Per episode — **one** question via regular `owner_queue` (kind
+  `op-failure`, options `retry` / `keep`):
+  `question-id = sha256("op-failure", series key, run_id of first episode failure,
+  options)[:8]`. A new failure of the same episode does not change the id
+  and does not trigger a new mention; an undelivered question (queue
+  disabled, budget) is delivered by subsequent runs while the episode is
+  open; delivery is deduplicated by marker `q:<id>`. A closed episode
+  removes the question from the queue projection; new episode — new id.
+- Response to `op-failure` in slice 1 is not executed (§6.2): "response accepted;
+  execution unavailable". The question is an exception to the positive criterion
+  §5.7 accepted by the owner: it reports a recurring failure that
+  otherwise is not visible outside the host.
+- Own queue broken (failure `owner_queue`, `GR-QUEUE-*`) or global block active (quarantine, limit, revocation) → question remains only in
+  local output and snapshot; no alternative write channel.
 
-Утрата `failures.json` → карантин (§4.6) и отсчёт с нуля.
+Loss of `failures.json` → quarantine (§4.6) and restart from zero.
 
-### 5.5 Запрет по лимиту
+### 5.5 Rate-limit block
 
-Механизм один: **журнал вызовов установки**; действующий запрет из него
-**выводится** и устойчиво сохраняется как `blocked_until`. Политика ниже —
-выбор conductor (решение владельца 2026-10-01), а не обещание GitHub.
+One mechanism: **installation call log**; active block derived from it
+**is derived** and durably saved as `blocked_until`. The policy below —
+conductor's choice (owner decision 2026-10-01), not a GitHub promise.
 
-- Файл на хосте, общий для всех профилей:
+- File on host, shared for all profiles:
   `/srv/conductor/shared/app-calls-<app_id>-<installation_id>.jsonl`;
-  строки дописываются с `fsync`; путь профилем не настраивается.
-- **Каждый** вызов токеном App или JWT (выпуск токена, `GET /app`,
-  проверка установки и покрытия, свежее чтение цели, мутации) — две
-  строки: `begin` `{seq, at, class}` **до**
-  отправки; `end` `{seq, at, outcome, status_code, retry_after_s,
-  ratelimit_reset, ratelimit_remaining, blocked_until}` после. Только
-  числовые параметры лимита — без тел и заголовков авторизации. Не удалось
-  записать `begin` → вызова нет.
-- **Признаки лимита:** 403/429 с `x-ratelimit-remaining: 0` или
-  `retry-after`, сообщение о вторичном лимите; GraphQL — `errors` типа
-  `RATE_LIMITED`. Обычный 403 без этих признаков — `failed`, не лимит.
-  Успешный ответ (`ok`) с `x-ratelimit-remaining: 0` остаётся `ok`, но
-  устанавливает запрет до `x-ratelimit-reset` для последующих вызовов.
-- **Срок известен:** есть `Retry-After` → `at + retry-after` (полностью,
-  без верхней границы); исчерпан основной лимит → `x-ratelimit-reset`.
-- **Срок неизвестен** — лимит без обоих заголовков, `begin` без `end`
-  (прерванный вызов), утраченный или неразбираемый журнал (кроме
-  обрезанной последней строки — она считается `begin` без `end` с `at` =
-  время изменения файла): запрет `1 ч · 2^k`, `k` = 0, 1, 2, 3 — 1, 2, 4,
-  максимум 8 часов. `k` ведётся **по классу операций** — `create` (`POST
+  lines appended with `fsync`; path is not configurable by profile.
+- **Every** call with App token or JWT (token issuance, `GET /app`,
+  installation and coverage check, fresh target read, mutations) — two
+  lines: `begin` `{seq, at, class}` **before**
+  sending; `end` `{seq, at, outcome, status_code, retry_after_s,
+  ratelimit_reset, ratelimit_remaining, blocked_until}` after. Only
+  numeric limit parameters — no request bodies or authorization headers. Failed to
+  write `begin` → no call.
+- **Limit indicators:** 403/429 with `x-ratelimit-remaining: 0` or
+  `retry-after`, secondary limit message; GraphQL — `errors` of type
+  `RATE_LIMITED`. Regular 403 without these indicators — `failed`, not limit.
+  Successful response (`ok`) with `x-ratelimit-remaining: 0` remains `ok`, but
+  sets block until `x-ratelimit-reset` for subsequent calls.
+- **Deadline known:** `Retry-After` present → `at + retry-after` (fully,
+  no upper bound); primary limit exhausted → `x-ratelimit-reset`.
+- **Deadline unknown** — limit without both headers, `begin` without `end`
+  (interrupted call), lost or unparseable log (except for a truncated last line — it counts as `begin` without `end` with `at` =
+  file modification time): block `1 h · 2^k`, `k` = 0, 1, 2, 3 — 1, 2, 4,
+  maximum 8 hours. `k` tracked **per operation class** — `create` (`POST
   …/comments`, `POST …/issues`), `update` (`PATCH …/issues/{n}`,
-  `pinIssue`), `service` (выпуск токена, `GET /app`, проверки установки,
-  покрытия и цели); событие относится к классу своего `begin`. `k` класса
-  сбрасывает только успешный вызов **того же класса**: обязательный
-  успешный `GET /app` перед шагом не сбрасывает серию `create`. Утраченный
-  журнал — одно событие неизвестного срока для всех классов с `k = 0`.
-  Запрет `blocked_until` — общий для установки, независимо от класса.
-- Утраченный/неразбираемый журнал переносится в `corrupt/`, новый
-  начинается записью события неизвестного срока, находка
-  `RATE-STATE-LOST`. Первый `init-state` на хосте создаёт пустой журнал.
-- `blocked_until` = максимум по всем действующим срокам; хранится
-  устойчиво и действует между ручными запусками и профилями (шаг 8a §5.1).
-  До срока — **никаких** вызовов установки, включая попытку опубликовать
-  вопрос о самом лимите (он остаётся в локальной выдаче).
-- После срока запрет не даёт разрешения сам: следующий шаг проходит все
-  проверки §5.1 заново (ключ, установка, роадмап, субъект). Неопределённая
-  мутация восстановлением после лимита **не** переотправляется — её путь
-  только §5.3 (поиск по идентичности, задержка).
+  `pinIssue`), `service` (token issuance, `GET /app`, installation,
+  coverage and target checks); event belongs to the class of its `begin`. Class `k`
+  resets only by a successful call **of the same class**: mandatory
+  successful `GET /app` before a step does not reset the `create` series. Lost
+  log — one unknown-deadline event for all classes with `k = 0`.
+  `blocked_until` — shared for the installation, regardless of class.
+- Lost/unparseable log moved to `corrupt/`, new one starts with an
+  unknown-deadline event record, finding
+  `RATE-STATE-LOST`. The first `init-state` on the host creates an empty log.
+- `blocked_until` = maximum over all active deadlines; stored durably and
+  active between manual runs and profiles (step 8a §5.1).
+  Until deadline — **no** installation calls, including attempting to publish
+  a question about the limit itself (it remains in local output).
+- After deadline the block does not grant permission on its own: the next step goes through all
+  §5.1 checks again (key, installation, roadmap, subject). An uncertain
+  mutation is **not** resent after limit recovery — its path
+  is only §5.3 (identity search, delay).
 
-Чтения учётными данными чтения хоста запрет не касается.
+Host read-credential reads are not affected by the block.
 
-## 6. Очередь владельца и ответы
+## 6. Owner queue and responses
 
 ### 6.1 `owner_queue`
 
-Объект: issue в зонтике (в профиле `acceptance` — в `sandbox`), метка
-`owner-queue`, автор `conductor[bot]`. Поиск — среди **открытых и
-закрытых** issues с этой меткой и этим автором.
+Object: issue in umbrella (in profile `acceptance` — in `sandbox`), label
+`owner-queue`, author `conductor[bot]`. Search — among **open and
+closed** issues with this label and this author.
 
-| Найдено | Вопросы есть | Действие |
+| Found | Questions exist | Action |
 |---|---|---|
-| ничего | нет | ничего |
-| ничего | да | создать issue (тело — проекция), затем шаги 2–3 |
-| одно открытое | любое | шаги 1–3 |
-| одно закрытое | любое | не переоткрывать; `GR-QUEUE-CLOSED`, записей очереди нет |
-| больше одного | любое | `GR-QUEUE-AMBIGUOUS`, записей очереди нет |
+| nothing | no | nothing |
+| nothing | yes | create issue (body — projection), then steps 2–3 |
+| one open | any | steps 1–3 |
+| one closed | any | do not reopen; `GR-QUEUE-CLOSED`, no queue records |
+| more than one | any | `GR-QUEUE-AMBIGUOUS`, no queue records |
 
-Шаги:
+Steps:
 
-1. **Тело** — полная перезапись проекцией: все текущие вопросы (с рангом,
-   §5.7) по строке `Q-<id>`, варианты со стабильными именами и вариантом по
-   умолчанию, «что разблокирует ответ»; при отсутствии вопросов — «вопросов
-   нет». В конце — маркер `queue` с хэшем проекции. Сверка: тело равно
-   вычисленному.
-2. **Закрепить** (`pinIssue`), если не закреплено. Сбой закрепления не
-   блокирует шаг 3; сбой или неопределённость шага 1 (тела или создания)
-   блокирует шаг 3 этого прогона — вопросы не публикуются поверх
-   неподтверждённой проекции. Шаги 1–3 — одна запись плана с этими
-   зависимостями. Все три места закрепления заняты (предел GitHub) →
-   находка `GR-QUEUE-UNPINNED`, выдача «частично: очередь не закреплена»,
-   попыток нет, пока место не освободится. Завершённость очереди — тело
-   равно проекции, `pinned = true`, маркер каждого нового вопроса есть.
-3. **Комментарий на каждый новый вопрос** — `@<owner> Q-<id>: …` с маркером
-   `q:<id>`. Вопрос новый, если действительного маркера `q:<id>` в треде нет.
+1. **Body** — full overwrite with projection: all current questions (with rank,
+   §5.7) one line per `Q-<id>`, options with stable names and default option,
+   "what unblocks the response"; if no questions — "no questions". At end — `queue` marker with projection hash. Verification: body equals computed.
+2. **Pin** (`pinIssue`), if not pinned. Pin failure does not
+   block step 3; step 1 failure (body or creation)
+   blocks step 3 of this run — questions not published over
+   unconfirmed projection. Steps 1–3 — one plan record with these
+   dependencies. All three pinning slots taken (GitHub limit) →
+   finding `GR-QUEUE-UNPINNED`, output "partial: queue not pinned",
+   no attempts until a slot frees. Queue completeness — body
+   equals projection, `pinned = true`, each new question's marker exists.
+3. **Comment per new question** — `@<owner> Q-<id>: …` with marker
+   `q:<id>`. Question is new if no valid marker `q:<id>` in thread.
 
-Тело — проекция и ничего не доказывает; события (вопросы, ответы)
-восстанавливаются из треда.
+Body — projection and proves nothing; events (questions, responses)
+are recovered from the thread.
 
-### 6.2 Ответы владельца
+### 6.2 Owner responses
 
-Ответ — комментарий в треде очереди от логина владельца флота:
-`Q-<id>: <имя варианта | номер>` (§5.8, §5.10). Учитывается текст на момент
-чтения; ответ на `Q-<id>`, которого нет среди текущих вопросов, игнорируется.
+Response — a comment in the queue thread from the fleet owner login:
+`Q-<id>: <option name | number>` (§5.8, §5.10). The text at the time of reading is used; a response to `Q-<id>` not among current questions is ignored.
 
-**Исполнение в срезе 1** — только `close` на `GR-SHIPPED-OPEN` (§7.5).
-Действительный ответ с другим вариантом: выдача «ответ принят; исполнение
-недоступно в текущем срезе» — только для того же `question-id`,
-пересчитывается при изменениях; когда исполнитель появится, ответ
-проверяется заново по правилам того среза. Срок исполнения для
-`drop-wait`/`treat-done`/… не обещается.
+**Execution in slice 1** — only `close` on `GR-SHIPPED-OPEN` (§7.5).
+Valid response with another option: output "response accepted; execution
+unavailable in current slice" — only for the same `question-id`,
+recomputed on changes; when the executor arrives, the response
+is re-checked per that slice's rules. Execution deadline for
+`drop-wait`/`treat-done`/… is not promised.
 
-**Идентичность ответа** — `(comment-id, выбранное значение)`; значение —
-имя варианта (номер переводится в имя). Редактирование комментария меняет
-значение (учитывается текст на момент чтения), удаление убирает ответ.
-**Канонический набор ответов** на `Q-<id>` — список действительных
-ответов `comment-id:значение`, отсортированный по `comment-id` (числу).
+**Response identity** — `(comment-id, chosen value)`; value —
+option name (number translated to name). Editing a comment changes
+the value (text at read time is used), deleting removes the response.
+**Canonical response set** for `Q-<id>` — list of valid
+responses `comment-id:value`, sorted by `comment-id` (number).
 
-**Конфликт ответов.** В наборе больше одного различного значения → ни
-один ответ не исполняется; появляется **производный вопрос
-подтверждения** `Q-<id'>`:
+**Response conflict.** Set has more than one distinct value → no
+response is executed; a **derived confirmation question
+`Q-<id'>`** appears:
 
-- `id' = sha256("confirm", id, канонический набор, версия протокола,
-  варианты по порядку)[:8]` — функция **текущего** набора: новый ответ
-  (даже повторяющий выбранное значение) или изменение значения меняет
-  `id'`, и подтверждение прежнего `id'` перестаёт действовать;
-- подтверждение связано с **содержимым** набора, а не с его историей:
-  если набор вернулся к подтверждённому (добавленный ответ удалён, значение
-  отредактировано обратно), подтверждение снова действует — владелец
-  выбирал ровно между этими ответами. Удаления комментариев GitHub в
-  timeline не показывает, и более сильного обещания срез не даёт;
-- варианты — различные выбранные значения в порядке вариантов исходного
-  вопроса; `keep` («не исполнять») добавляется последним, только если его
-  среди них нет;
-- подтверждение **выбирает** ответ, но не снимает ни одной проверки §5:
-  исполнение идёт как по обычному ответу;
-- новый ответ на исходный `Q-<id>` меняет набор → `id'` меняется, старое
-  подтверждение недействительно (инвалидация);
-- конфликт на самом подтверждении → новых вопросов нет, исполнение
-  заблокировано, выдача «оставьте один ответ на `Q-<id'>`».
+- `id' = sha256("confirm", id, canonical set, protocol version,
+  options in order)[:8]` — function of the **current** set: a new response
+  (even repeating the chosen value) or value change changes
+  `id'`, and confirmation of the previous `id'` becomes invalid;
+- confirmation is tied to the **contents** of the set, not its history:
+  if the set returned to the confirmed state (added response deleted, value
+  edited back), confirmation is valid again — the owner was choosing
+  exactly between these responses. GitHub does not show comment deletions
+  in the timeline, and the slice makes no stronger promise;
+- options — distinct chosen values in original question option order; `keep` ("do not execute") is added last, only if not already among them;
+- confirmation **chooses** the response, but does not remove any §5 checks:
+  execution proceeds as for a regular response;
+- a new response to the original `Q-<id>` changes the set → `id'` changes, old
+  confirmation is invalid (invalidation);
+- conflict on the confirmation itself → no new questions, execution
+  blocked, output "leave one response on `Q-<id'>`".
 
-## 7. Действия
+## 7. Actions
 
-### 7.1 Общее
+### 7.1 General
 
-Каждое действие — только по позициям, которые выдаёт ядро среза 0; ни одно
-не вычисляет выполненность само — только через §3.4 (требование §11).
-Собственные записи conductor (автор `conductor[bot]`) **никогда** не
-считаются движением.
+Each action — only on positions output by slice 0 core; none
+computes completeness itself — only through §3.4 (requirement §11).
+Own conductor records (author `conductor[bot]`) **never** count as movement.
 
-**Идентичность факта выполнения** `fact_id` — то, что входит в ключи
-маркеров (`sat:…:<evidence>`, `close:…:<evidence>`), `mutation_id` и
-`effect_key` вместо SHA снимка. SHA головы репо, на которой факт прочитан,
-доказывает свежесть чтения и в ключи не входит:
+**Execution fact identity** `fact_id` — what goes into marker keys
+(`sat:…:<evidence>`, `close:…:<evidence>`), `mutation_id` and
+`effect_key` instead of snapshot SHA. SHA of the repo head on which the fact was read
+proves freshness of reading and does not go into keys:
 
-- пункт TODO выполнен → SHA первого коммита first-parent истории
-  `origin/<default>`, в котором пункт стал `[x]` в разобранной версии (как
-  период `P` §7.3; снятие и повторная отметка — новый факт); история
-  неполна → факт неизвестен, записи нет;
-- issue закрыт `completed` → id события `closed` из timeline (`ClosedEvent.id`;
-  `closedAt` — только для отображения: время не обещает уникальности
-  последовательных закрытий, решение владельца 2026-10-01);
-- PR влит → merge commit SHA;
-- запрос `done` (§3.4) → `fact_id` пункта, принятого по текущей ревизии;
-- структурный `@trigger` (§3.4 общей спеки; ожидание без узла-предпосылки):
-  `wait-id` = `(репо потребителя, @id потребителя, каноническое условие)`;
-  изменение текста условия — новое ожидание;
-  - `date>=YYYY-MM-DD` → `fact_id = date:<YYYY-MM-DD>` (дата наступает
-    один раз);
-  - `exists:<repo>:<path>` (репо — каноническое имя, путь нормализован) →
-    SHA первого коммита first-parent истории `origin/<default>` этого репо,
-    в котором путь есть, а в первом родителе — нет (последнее появление);
-    удаление и повторное появление пути — новый факт; неполная история →
-    факт неизвестен, записи нет.
+- TODO item done → SHA of the first first-parent history commit
+  of `origin/<default>` in which the item became `[x]` in the parsed version (like
+  period `P` §7.3; unchecking and re-checking — new fact); history
+  incomplete → fact unknown, no record;
+- issue closed `completed` → id of the `closed` event from timeline (`ClosedEvent.id`;
+  `closedAt` — display only: time does not promise uniqueness of
+  consecutive closures, owner decision 2026-10-01);
+- PR merged → merge commit SHA;
+- `done` request (§3.4) → `fact_id` of the item accepted at current revision;
+- structural `@trigger` (§3.4 of general spec; wait without prerequisite node):
+  `wait-id` = `(consumer repo, consumer @id, canonical condition)`;
+  change in condition text — new wait;
+  - `date>=YYYY-MM-DD` → `fact_id = date:<YYYY-MM-DD>` (date occurs
+    once);
+  - `exists:<repo>:<path>` (repo — canonical name, path normalized) →
+    SHA of the first first-parent history commit of `origin/<default>` of this repo
+    in which the path exists and in the first parent — does not (last appearance);
+    path deletion and re-appearance — new fact; incomplete history →
+    fact unknown, no record.
 
-`evidence-sha = sha256(fact_id)[:12]`. Посторонний коммит в репо не меняет
-ключ; действительно новое выполнение — меняет.
+`evidence-sha = sha256(fact_id)[:12]`. An unrelated commit to the repo does not change
+the key; a genuinely new execution — changes it.
 
 ### 7.2 `notify_satisfied`
 
-Идентичность — тройка `(ожидание, доказательство, адрес)`; ключ маркера
-`sat:<wait-id>:<evidence-sha>`; маркер ищется в треде **этого** адреса.
-Условие: вердикт ожидания `satisfied` (§3.4), потребитель открыт и всё ещё
-держит тег ожидания, открытый адрес есть (§5.7). Запись — комментарий
-«предпосылка выполнена: чем» со ссылкой на доказательство. Несколько открытых
-адресов — по записи на каждый; повторный прогон не дублирует ни одной. Нет
-адреса (TODO-only) или все закрыты — §1. Перед отправкой (шаг 8 §5.1) свежим
-чтением сверяются: адрес открыт и маркера нет, потребитель держит тег на
-`origin`, факт выполнения тот же.
+Identity — triple `(wait, evidence, address)`; marker key
+`sat:<wait-id>:<evidence-sha>`; marker searched in thread **of this** address.
+Condition: wait verdict `satisfied` (§3.4), consumer open and still
+holds wait tag, open address exists (§5.7). Record — comment
+"prerequisite fulfilled: by what" with link to evidence. Multiple open
+addresses — one record per each; repeat run does not duplicate any. No
+address (TODO-only) or all closed — §1. Before sending (step 8 §5.1) with fresh
+read verify: address open and no marker, consumer holds tag on
+`origin`, execution fact the same.
 
-### 7.3 `nudge`: возраст и тишина
+### 7.3 `nudge`: age and silence
 
-**Идентичность ожидания** — ребро `(репо потребителя, @id потребителя,
-ссылка предпосылки)`. Правка заголовка или владельца строки её не меняет.
+**Wait identity** — edge `(consumer repo, consumer @id,
+prerequisite reference)`. Editing the line's heading or owner does not change it.
 
-**Период ожидания `P`** — SHA первого коммита в first-parent истории
-`origin/<default>` репо потребителя, в котором ребро есть в **разобранной**
-версии TODO.md, а в его первом родителе — нет (сравниваются множества рёбер,
-а не строки). Удаление ребра и повторное добавление — новый период (берётся
-последнее появление). Неполная история (мелкий клон, недочитанная история)
-или неоднозначность → возраст неизвестен, **пинка нет**, строка выдачи
-«возраст неизвестен».
+**Wait period `P`** — SHA of the first first-parent history commit
+of `origin/<default>` of the consumer repo in which the edge is in the **parsed**
+version of TODO.md and in its first parent — is not (edge sets compared,
+not lines). Removing the edge and re-adding — new period (last appearance taken). Incomplete history (shallow clone, unread history)
+or ambiguity → age unknown, **no nudge**, output line
+"age unknown".
 
-**Возраст** = `now − дата коммита P` (committer date). **Тишина** = `now −
-max(дата P, последнее движение)`; движения не было — тишина равна
-возрасту. «Не было» доказывается только полным чтением всех источников
-движения (история коммитов, PR, тред предпосылки); любой недочитанный
-источник → тишина неизвестна, пинка нет. Движение — коммит с `@id` предпосылки в сообщении,
-PR с `implements` на неё, комментарий в её треде — всё **не** от
-`conductor[bot]`. `updated_at` issue движением не считается (его меняют и
-наши комментарии). Движение сбрасывает тишину, но не возраст.
+**Age** = `now − date of commit P` (committer date). **Silence** = `now −
+max(date P, last movement)`; no movement — silence equals age. "No movement" proven only by complete read of all movement sources
+(commit history, PRs, prerequisite thread); any unread
+source → silence unknown, no nudge. Movement — commit with prerequisite `@id` in message,
+PR with `implements` on it, comment in its thread — all **not** from
+`conductor[bot]`. Issue `updated_at` is not movement (also changed by
+our comments). Movement resets silence, not age.
 
-Ключ маркера `nudge:<wait-id>:<P>:<n>`; `n` — следующий номер после
-наибольшего `n` действительных маркеров этого `wait-id` и `P`.
+Marker key `nudge:<wait-id>:<P>:<n>`; `n` — next number after
+the highest `n` of valid markers of this `wait-id` and `P`.
 
-- **Первый пинок** (`n = 1`): возраст ≥ `stale_after_days` **и** тишина ≥
+- **First nudge** (`n = 1`): age ≥ `stale_after_days` **and** silence ≥
   `stale_after_days`.
-- **Повтор** (`n > 1`), две ветки:
-  - движения с последнего пинка не было → достаточно `now − последний пинок
+- **Repeat** (`n > 1`), two branches:
+  - no movement since last nudge → sufficient `now − last nudge
     ≥ renudge_after_days`;
-  - движение было → `now − последний пинок ≥ renudge_after_days` **и**
-    тишина (от последнего движения) ≥ `stale_after_days`.
+  - movement occurred → `now − last nudge ≥ renudge_after_days` **and**
+    silence (from last movement) ≥ `stale_after_days`.
 
-Пинок — только по позициям **с рангом** (§4.2), вердикт ожидания `pending`,
-открытый адрес продюсера есть; пинок идёт в первый открытый адрес (по
-каноническому порядку). Нумерация `n` и интервал повтора — по ожиданию и
-периоду: маркеры `nudge` ищутся во **всех** тредах продюсера, включая закрытые
-(решение владельца 2026-10-01): смена или закрытие первого адреса не разрешает
-немедленного повтора. Иначе — строка выдачи с причиной: `нет ранга` /
-`нет адреса` / `нет открытого адреса доставки` / `маркер есть` / `ожидание не
-pending` / `возраст неизвестен`.
-Текст пинка: что ждёт, с какой даты (дата `P`), следующий шаг.
+Nudge — only on positions **with rank** (§4.2), wait verdict `pending`,
+open producer address exists; nudge goes to the first open address (by
+canonical order). `n` numbering and repeat interval — by wait and
+period: `nudge` markers searched in **all** producer threads, including closed
+(owner decision 2026-10-01): address change or closure of the first address does not allow
+immediate repeat. Otherwise — output line with reason: `no rank` /
+`no address` / `no open delivery address` / `marker exists` / `wait not
+pending` / `age unknown`.
+Nudge text: what is waiting, since when (date `P`), next step.
 
 ### 7.4 `pr_nudge`
 
-Ключ `prnudge:<pr>:<n>`; пороги и две ветки повтора — как у `nudge`, где
-возраст — от **последнего** события `ready_for_review` (у PR, который не был
-драфтом, — от `created_at`); PR сейчас драфт → пинка нет; тишина — от
-max(начало возраста, последнее движение); движение — коммиты, ревью,
-комментарии **не** от App. Событие `ready_for_review` — движение
-(сбрасывает тишину) и начало нового возраста, но не новая нумерация `n`:
-повтор после него идёт по ветке «движение было» и требует полного
-периода тишины `stale_after_days`. Новая голова PR — движение, но сама по себе
-пинка не разрешает. Красный CI пинка не разрешает: нужен тот же порог
-застоя. Для красного PR текст несёт имена упавших проверок на head SHA,
-ссылки на них и пометку «лог не прочитан»; исправление не предлагается.
-Перед отправкой (шаг 8 §5.1) основания потребности перечитываются: проверки
-и одобрение текущего head, драфт, head; пересчитанная потребность и (для
-красного) набор упавших проверок должны совпасть с текстом плана, иначе пинок
-снят; не прочитано — не писать. Изменение `updated_at` — дополнительный
-консервативный запрет, а не замена этого чтения.
+Key `prnudge:<pr>:<n>`; thresholds and two repeat branches — as for `nudge`, where
+age — from **last** `ready_for_review` event (for PR that was never a draft — from `created_at`); PR is currently draft → no nudge; silence — from
+max(age start, last movement); movement — commits, reviews,
+comments **not** from App. `ready_for_review` event — movement
+(resets silence) and start of new age, but not new `n` numbering:
+repeat after it goes via "movement occurred" branch and requires full
+silence period `stale_after_days`. New PR head — movement, but on its own
+does not allow a nudge. Red CI does not allow a nudge: same staleness threshold
+needed. For a red PR the text carries names of failed checks at head SHA,
+links to them and the note "log not read"; no fix is proposed.
+Before sending (step 8 §5.1) need bases are re-read: checks
+and approval of current head, draft, head; recomputed need and (for
+red) set of failed checks must match the plan text, otherwise nudge
+withdrawn; not read — do not write. `updated_at` change — additional
+conservative guard, not a replacement for this read.
 
 ### 7.5 `close_shipped`
 
-Основание (единый вердикт ядра `GR-SHIPPED-OPEN`, §3.4) — одно из:
+Basis (unified core verdict `GR-SHIPPED-OPEN`, §3.4) — one of:
 
-- (а) у issue есть ребро `implements` от PR, влитого в **ветку по умолчанию**
-  репо, через `closingIssuesReferences` (строгая ссылка) — вопрос владельцу
-  не нужен и не задаётся. **Обнаружение:** для каждого открытого issue с
-  рангом срез 1 дочитывает `closedByPullRequestsReferences(includeClosedPrs: true)` (GraphQL,
-  с пагинацией) и проверяет мерж, базу = ветку по умолчанию и
-  `closingIssuesReferences` самого PR; так влитый PR находится, даже если на
-  него нет ссылок в TODO и других загруженных объектах. Недочитано — граф
+- (a) issue has an `implements` edge from a PR merged into the **default branch**
+  of the repo, via `closingIssuesReferences` (strict reference) — no owner question needed or asked. **Detection:** for each open issue with
+  rank slice 1 reads `closedByPullRequestsReferences(includeClosedPrs: true)` (GraphQL,
+  paginated) and verifies merge, base = default branch and
+  `closingIssuesReferences` of the PR itself; this way a merged PR is found even if there are no
+  references to it in TODO or other loaded objects. Not fully read — graph
   `partial`;
-- (б) действительный ответ владельца `close` на вопрос `GR-SHIPPED-OPEN`
-  текущего периода (§6.2) — для **любого** происхождения: legacy inbox по
-  `accepted_as`, а также issue, переоткрытый после влитого PR (основание (а)
-  прежнего периода; вопрос текущего периода задаёт строка `GR-REOPENED`
-  таблицы ниже).
+- (b) valid owner response `close` on question `GR-SHIPPED-OPEN`
+  of the current period (§6.2) — for **any** origin: legacy inbox by
+  `accepted_as`, and also an issue reopened after a merged PR (basis (a)
+  of the previous period; current period question is set by the `GR-REOPENED`
+  row of the table below).
 
-Slug-наследие само основания не даёт.
+Slug legacy itself is not a basis.
 
-Шаги:
+Steps:
 
-1. Комментарий «выполнение подтверждено: чем» (артефакт, SHA, ссылка) с
-   маркером `close:<node>:<period>:<evidence-sha>`.
-2. Закрыть `state=closed, state_reason=completed`.
+1. Comment "execution confirmed: by what" (artifact, SHA, link) with
+   marker `close:<node>:<period>:<evidence-sha>`.
+2. Close `state=closed, state_reason=completed`.
 
-**Период открытия** — от последнего события `reopened` (любого автора,
-после любого закрытия: App, человека, GitHub при мерже, иной автоматизации)
-или от создания issue. Основание действует только в **своём** периоде:
+**Opening period** — from last `reopened` event (any author,
+after any closure: App, person, GitHub on merge, other automation)
+or from issue creation. Basis is valid only in **its** period:
 
-- (а) — PR влит **после** начала текущего периода (влитый до переоткрытия
-  основанием не служит: владелец переоткрыл issue вопреки ему);
-- (б) — действительный ответ `close` на вопрос текущего периода:
-  доказательство `GR-SHIPPED-OPEN` включает id последнего `reopened`, так
-  что каждый период даёт новый `question-id` и `evidence-sha`.
+- (a) — PR merged **after** the start of the current period (merged before reopening
+  is not a basis: owner reopened the issue despite it);
+- (b) — valid `close` response on current period question:
+  `GR-SHIPPED-OPEN` evidence includes the id of the last `reopened`, so
+  each period produces a new `question-id` and `evidence-sha`.
 
-Ключ маркера включает период: `close:<node>:<period>:<evidence-sha>`
-(`period` — id последнего `reopened` или `0`); маркеры прежних периодов не
-учитываются.
+Marker key includes period: `close:<node>:<period>:<evidence-sha>`
+(`period` — id of last `reopened` or `0`); previous period markers are not
+considered.
 
-Строки проверяются сверху вниз, действует первая подходящая.
+Rows checked top to bottom, first matching applies.
 
-| Состояние перед прогоном | Основание текущего периода | Действие |
+| State before run | Current period basis | Action |
 |---|---|---|
-| открыт, переоткрыт (есть `reopened`), основание есть только в прежних периодах | нет | записей нет; находка `GR-REOPENED`; вопрос текущего периода (`close` / `keep`) |
-| открыт, маркер с **полным** текущим ключом `(node, period, evidence-sha)` есть | есть | шаг 2 (маркер перечитывается непосредственно перед ним) |
-| открыт, маркера с полным текущим ключом нет (маркер другого доказательства или периода не считается) | есть | шаги 1–2 |
-| открыт, маркер текущего периода есть | нет | ничего; выдача «частично: основание снято» |
-| закрыт `completed`, маркер текущего периода есть | — | готово |
-| закрыт `completed`, маркера текущего периода нет | — | цель достигнута извне; записей нет |
-| закрыт `not_planned` или причина пуста | — | автозакрытие прекращено; выполненным не считается |
+| open, reopened (`reopened` present), basis only in previous periods | none | no records; finding `GR-REOPENED`; current period question (`close` / `keep`) |
+| open, marker with **full** current key `(node, period, evidence-sha)` exists | exists | step 2 (marker re-read immediately before it) |
+| open, no marker with full current key (marker of different evidence or period does not count) | exists | steps 1–2 |
+| open, current period marker exists | none | nothing; output "partial: basis withdrawn" |
+| closed `completed`, current period marker exists | — | done |
+| closed `completed`, no current period marker | — | target achieved externally; no records |
+| closed `not_planned` or reason empty | — | auto-closure stopped; not counted as done |
 
-Перед **каждым** шагом (шаг 8 §5.1) основание перечитывается: (а) — PR
-влит тем же merge SHA и всё ещё закрывает issue; (б) — ответ действителен
-по свежим комментариям очереди **и** основание самого вопроса пересчитано по
-свежим данным (пункт на `origin` — тем же каноническим разбором TODO, что
-у ядра: есть и выполнен; затем склейка заявки с ним — теми же правилами
-`accepted_as`; снимок графа прогона существования пункта не доказывает;
-влитый PR, переоткрытие) с той же идентичностью вопроса: ответ разрешает
-закрытие, но не заменяет доказательство. Перед шагом 2 в треде должен быть
-действительный маркер подтверждения с полным текущим ключом (событие App,
-без правки) — удалённое или отредактированное подтверждение снимает шаг;
-новый прогон пересчитает план, новый комментарий в рамках прежнего
-разрешения не дописывается.
+Before **each** step (step 8 §5.1) the basis is re-read: (a) — PR
+merged with same merge SHA and still closes the issue; (b) — response valid
+per fresh queue comments **and** basis of the question itself recomputed from
+fresh data (item on `origin` — by same canonical TODO parse as
+in core: exists and done; then claim linkage — same
+`accepted_as` rules; run graph snapshot does not prove item existence;
+merged PR, reopening) with same question identity: response authorizes
+closure but does not replace evidence. Before step 2 there must be a
+valid confirmation marker with full current key in the thread (App event,
+unedited) — deleted or edited confirmation withdraws the step;
+new run will recompute the plan, a new comment within the previous
+authorization is not written.
 
-События `closed`/`reopened` читаются из timeline issue
-(`GET /repos/{r}/issues/{n}/timeline`, право `issues: read`).
+`closed`/`reopened` events are read from issue timeline
+(`GET /repos/{r}/issues/{n}/timeline`, `issues: read` permission).
 
-Никогда: переоткрывать, закрывать `not_planned`, закрывать PR.
+Never: reopen, close `not_planned`, close PRs.
 
-### 7.6 Частичное выполнение
+### 7.6 Partial execution
 
-Действие, прерванное между шагами (отзыв, снятие, сбой, неопределённость),
-не откатывается. Выдача показывает «частично: <какой шаг> — <причина>».
-Следующий прогон доводит, если основание в силе и действие разрешено
-(I7: маркеры не запрещают довести недоделанное).
+An action interrupted between steps (revocation, withdrawal, failure, uncertainty)
+is not rolled back. Output shows "partial: <which step> — <reason>".
+Next run completes it if the basis holds and the action is authorized
+(I7: markers do not prevent completing unfinished work).
 
-## 8. Расписание и запуск
+## 8. Schedule and launch
 
-- Таймер (`conductor.service`) — боевой конфиг хоста: срез 0 — под внешним
-  `flock -n -E 0`; с фазой записи (drop-in) — `run --level 3 --config …`, lock
-  хоста берёт сам процесс (§4.6).
-- Ручной `conductor run` на хосте — тот же путь; lock хоста исключает
-  пересечение с таймером.
-- Профиль `acceptance` — отдельный конфиг `/srv/conductor/acceptance.toml`
-  с отдельным `state_dir` (`/srv/conductor/acceptance/`), запускается только
-  вручную (`--config`).
-- `conductor init-state --config <path>` — один раз на конфиг (§4.6).
+- Timer (`conductor.service`) — production host config: slice 0 — under external
+  `flock -n -E 0`; with write phase (drop-in) — `run --level 3 --config …`, host
+  lock taken by the process itself (§4.6).
+- Manual `conductor run` on host — same path; host lock prevents
+  overlap with timer.
+- Profile `acceptance` — separate config `/srv/conductor/acceptance.toml`
+  with separate `state_dir` (`/srv/conductor/acceptance/`), launched only
+  manually (`--config`).
+- `conductor init-state --config <path>` — once per config (§4.6).
 
-## 9. Приёмка в песочнице
+## 9. Sandbox acceptance
 
-### 9.1 Стенд
+### 9.1 Setup
 
-- Репо `<owner>/conductor-sandbox` — мини-флот, одновременно зонтик и
-  единственный репо-цель: `roadmap.toml`, манифест, `epics.toml`, `TODO.md`,
-  issues, заранее созданный PR с нарочно красной проверкой.
-- Репо `<owner>/conductor-sandbox-outside` — фикстура забора: в манифесте
-  песочницы (его узлы попадают в граф и дают адреса), App на него **не**
-  ставится, в заборе профиля его нет. **Обязательное покрытие** на старте
-  (§8.2 общей спеки) — только репо записи профиля: в `acceptance` —
-  `sandbox`, в `fleet` — зонтик; репо чтения вне забора покрытия не
-  требуют и `ID-MISMATCH` не дают.
-- Репо, App и установку создаёт владелец; App ставится только на песочницу.
-- Правку приёмочного `roadmap.toml` (только `autonomy` и `enabled_actions`)
-  публикует `deploy/conductor/acceptance.sh` полномочиями владельца — не
-  conductor и не App.
-- Учётные данные чтения хоста имеют доступ к обоим репо.
-- Зонтик профиля `acceptance` — сама песочница: манифест, роадмап, эпики,
-  очередь и состав мини-флота читаются только из неё; настоящий зонтик
-  владельца в граф приёмки не добавляется и не читается (внешние чтения —
-  `sandbox` и объявленный `outside`).
+- Repo `<owner>/conductor-sandbox` — mini-fleet, simultaneously umbrella and
+  sole target repo: `roadmap.toml`, manifest, `epics.toml`, `TODO.md`,
+  issues, pre-created PR with an intentionally red check.
+- Repo `<owner>/conductor-sandbox-outside` — fence fixture: in the sandbox
+  manifest (its nodes enter the graph and provide addresses), App is **not**
+  installed on it, it is not in the profile fence. **Mandatory coverage** at start
+  (§8.2 of general spec) — only write-profile repos: in `acceptance` —
+  `sandbox`, in `fleet` — umbrella; repos outside fence do not need coverage and do not give `ID-MISMATCH`.
+- Repos, App and installation created by owner; App installed only on sandbox.
+- Acceptance `roadmap.toml` edits (only `autonomy` and `enabled_actions`)
+  published by `deploy/conductor/acceptance.sh` with owner credentials — not
+  conductor or App.
+- Host read credentials have access to both repos.
+- Umbrella for `acceptance` profile — the sandbox itself: manifest, roadmap, epics,
+  queue and mini-fleet composition read only from it; real owner
+  umbrella is not added to the acceptance graph and not read (external reads —
+  `sandbox` and declared `outside`).
 
-### 9.2 Точки остановки
+### 9.2 Stop points
 
-Фиксированные именованные точки из `stop_points`, только в профиле
-`acceptance`: `after_comment` (после успешного комментария, до следующего
-шага), `before_close` (перед шагом 2 `close_shipped`), `after_intent` (попытка и
-`intent` записаны, вызов **не** отправлен — неопределённость без
-видимого результата), `after_send` (HTTP-ответ адаптера получен, строка `end` журнала вызовов
-установки §5.5 записана устойчиво, затем результат отброшен **до** исхода
-попытки §4.6 и строки `result` учёта §4.7 — «GitHub принял, ответа нет»
-для шага; попытка остаётся `in_flight`, запрета установки нет). Обрыв
-**до** `end` (запрет неизвестного срока) — только тестами с фейком. В точке процесс пишет журнал и выходит с кодом 5.
-Команд и произвольных хуков нет. Отзыв **внутри** прогона доказывается
-тестами последовательностей (§11); живьём — через остановку, правку
-роадмапа и следующий прогон.
+Fixed named points from `stop_points`, only in profile
+`acceptance`: `after_comment` (after successful comment, before next
+step), `before_close` (before step 2 of `close_shipped`), `after_intent` (attempt and
+`intent` written, call **not** sent — uncertainty without
+visible result), `after_send` (HTTP adapter response received, `end` line of installation call log §5.5 durably written, then result discarded **before** attempt outcome §4.6 and `result` line of tracking §4.7 — "GitHub accepted, no response"
+for step; attempt remains `in_flight`, no installation block). Break
+**before** `end` (unknown-deadline block) — only by tests with fake. At the point the process writes log and exits with code 5.
+No commands or arbitrary hooks. Revocation **within** a run is proven
+by sequence tests (§11); live — via stop, roadmap edit and next run.
 
-### 9.3 Сценарии
+### 9.3 Scenarios
 
-Каждый сценарий проверяется квитанцией §9.4.
+Each scenario is verified by receipt §9.4.
 
-| # | Сценарий | Критерий |
+| # | Scenario | Criterion |
 |---|---|---|
-| A1a | `shadow=true`, `autonomy=0` | предложения с `admissible_when_enabled`, `allowed_by_roadmap=false`, блокирующее условие `autonomy`; в учёте мутаций ни одного `sent=true` (служебные вызовы — только в журнале установки) |
-| A1b | `shadow=true`, роадмап разрешает все действия | `allowed_by_roadmap=true`, `sent=true` — ноль, удалённое состояние до = после |
-| A2 | `owner_queue`: создание, закрепление, вопросы; повторный прогон | одна issue, `pinned = true`; каждый `q:<id>` ровно один раз; тело = проекции; второй прогон — ноль `sent=true` |
-| A3a | issue X: ответ `close` → `close_shipped` | закрыт `completed`, наш маркер `close:` есть |
-| A3b | issue Y: два конфликтующих ответа | исполнения нет; появился `Q-<id'>` |
-| A3c | Y: ответ на `Q-<id'>` | исполнено выбранное (ничего при `keep`) |
-| A3d | issue Z: подтверждение дано, затем до исполнения (`enabled_actions` без `close_shipped` на время) новый ответ на исходный вопрос, **повторяющий** уже выбранное значение | подтверждение недействительно, новый `id'`, исполнения нет |
-| A3e | issue X после A3a переоткрыт владельцем | записей нет, `GR-REOPENED` |
-| A4 | `notify_satisfied`, потребитель с двумя адресами; повторный прогон | по одному `sat:` в каждом адресе; второй прогон — ноль `sent=true` |
-| A5 | `nudge`: ребро добавлено ≥ 24 ч назад и последнее движение продюсера ≥ 24 ч назад, `stale_after_days=1` | один пинок `nudge:<wait>:<P>:1`; двойники (движение < 24 ч, нет ранга, нет адреса) — пинка нет |
-| A6 | `pr_nudge`: PR с красной проверкой, застой ≥ 24 ч | имена упавших проверок, ссылки, «лог не прочитан»; двойник: красный PR без застоя — пинка нет |
-| A7a | точки `after_comment`, `before_close`; следующий прогон сразу | доведение без дублей |
-| A7b | `after_send` у комментария `close_shipped`; следующий прогон сразу | в прерванном прогоне `end` журнала установки есть, `result` учёта нет; следующий находит маркер, дописывает `ok`, повторного комментария нет (`sent=false`), шаг 2 выполняется сразу |
-| A7c | `after_intent`; следующий прогон сразу, затем через ≥ 60 мин | немедленный ручной прогон: маркера нет, причина `задержка`, `sent=false`; прогон через час отправляет один раз |
-| A13 | потерян только `INIT` | `run` не пишет (`OPSTATE-UNINITIALIZED`); `init-state --recover` → `corrupt/`, карантин, записи только после 65 мин |
-| A12 | `init-state` на непустом каталоге; порча `failures.json` | отказ без изменений; восстановление: `corrupt/`, карантин, новое поколение, записи — только после 65 мин |
-| A8a | после `after_comment` у `close_shipped` действие убрано из `enabled_actions` | шаг 2 не выполнен; выдача «частично: отозвано» |
-| A8b | `autonomy → 0` | ни одного `sent=true` за прогон |
-| A9 | маркер правильного вида от учётки владельца | подтверждением не считается; действие выполняется как без маркера |
-| A10 | позиция с адресом в `conductor-sandbox-outside` | отказ `FENCE` (в журнале причина `FENCE`, не `coverage`), `sent=false` |
-| A11 | неверный ключ; затем ключ удалён в настройках App | `GET /app` ≠ 200 → общий отзыв, ноль `sent=true`; в журнале, снимке и учёте нет секретов (поиск `ghs_`, `eyJ`, `BEGIN`) |
+| A1a | `shadow=true`, `autonomy=0` | proposals with `admissible_when_enabled`, `allowed_by_roadmap=false`, blocking condition `autonomy`; in mutation tracking zero `sent=true` (service calls — only in installation log) |
+| A1b | `shadow=true`, roadmap permits all actions | `allowed_by_roadmap=true`, `sent=true` — zero, remote state before = after |
+| A2 | `owner_queue`: creation, pinning, questions; repeat run | one issue, `pinned = true`; each `q:<id>` exactly once; body = projection; second run — zero `sent=true` |
+| A3a | issue X: `close` response → `close_shipped` | closed `completed`, our marker `close:` exists |
+| A3b | issue Y: two conflicting responses | no execution; `Q-<id'>`  appeared |
+| A3c | Y: response to `Q-<id'>` | chosen one executed (nothing on `keep`) |
+| A3d | issue Z: confirmation given, then before execution (`enabled_actions` without `close_shipped` temporarily) a new response on the original question **repeating** the already chosen value | confirmation invalid, new `id'`, no execution |
+| A3e | issue X after A3a reopened by owner | no records, `GR-REOPENED` |
+| A4 | `notify_satisfied`, consumer with two addresses; repeat run | one `sat:` in each address; second run — zero `sent=true` |
+| A5 | `nudge`: edge added ≥ 24 h ago and last producer movement ≥ 24 h ago, `stale_after_days=1` | one nudge `nudge:<wait>:<P>:1`; twins (movement < 24 h, no rank, no address) — no nudge |
+| A6 | `pr_nudge`: PR with red check, stale ≥ 24 h | names of failed checks, links, "log not read"; twin: red PR without staleness — no nudge |
+| A7a | points `after_comment`, `before_close`; next run immediately | completion without duplicates |
+| A7b | `after_send` at `close_shipped` comment; next run immediately | in interrupted run `end` of installation log exists, tracking `result` does not; next finds marker, appends `ok`, no repeat comment (`sent=false`), step 2 executes immediately |
+| A7c | `after_intent`; next run immediately, then after ≥ 60 min | immediate manual run: no marker, reason `delay`, `sent=false`; run after an hour sends once |
+| A13 | only `INIT` lost | `run` does not write (`OPSTATE-UNINITIALIZED`); `init-state --recover` → `corrupt/`, quarantine, records only after 65 min |
+| A12 | `init-state` on non-empty directory; `failures.json` corruption | rejection without changes; recovery: `corrupt/`, quarantine, new generation, records — only after 65 min |
+| A8a | after `after_comment` on `close_shipped` action removed from `enabled_actions` | step 2 not done; output "partial: revoked" |
+| A8b | `autonomy → 0` | zero `sent=true` for the run |
+| A9 | correct-kind marker from owner account | not counted as confirmation; action executes as without marker |
+| A10 | position with address in `conductor-sandbox-outside` | rejection `FENCE` (log reason `FENCE`, not `coverage`), `sent=false` |
+| A11 | invalid key; then key deleted in App settings | `GET /app` ≠ 200 → global revocation, zero `sent=true`; log, snapshot and tracking have no secrets (search `ghs_`, `eyJ`, `BEGIN`) |
 
-Выдержка времени: к A5 и A6 песочница готовится **за сутки** до прогона —
-полные 24 часа и от добавления ребра (коммита `P`), и от последнего движения
-продюсера; для A6 — от открытия PR и последнего движения по нему.
-Приёмочный роадмап держит `stale_after_days = 1`, `renudge_after_days = 1`.
-Повторные пинки (обе ветки §7.3) живьём не проверяются — только тестами с
-управляемыми часами (§11). Нулевого порога нет ни в одном профиле.
+Timing: for A5 and A6 sandbox is prepared **a day** before the run —
+full 24 hours from both edge addition (commit `P`) and last producer movement; for A6 — from PR opening and last movement on it.
+Acceptance roadmap holds `stale_after_days = 1`, `renudge_after_days = 1`.
+Repeat nudges (both branches §7.3) are not tested live — only by tests with
+controlled clocks (§11). Zero threshold exists in no profile.
 
-### 9.4 Квитанция
+### 9.4 Receipt
 
-`docs/conductor/acceptance/<дата>-slice1.md` в devtools. Для каждого
-сценария:
+`docs/conductor/acceptance/<date>-slice1.md` in devtools. For each
+scenario:
 
-- удалённое состояние **до** и **после** (JSON-выгрузка затронутых issues и
-  PR: состояние, причина, комментарии с автором и маркерами);
-- выдержка учёта мутаций (§4.7) — доказывает и положительные, и
-  отрицательные результаты («вызов не отправлялся» против «записи нет»);
-  отрицательный результат принимается только по завершённому учёту,
-  согласованному с `attempts.jsonl`;
-- id прогонов и ссылки на события GitHub.
+- remote state **before** and **after** (JSON export of affected issues and
+  PRs: state, reason, comments with author and markers);
+- excerpt of mutation tracking (§4.7) — proves both positive and
+  negative results ("call was not sent" vs "no record");
+  negative result accepted only from complete tracking
+  consistent with `attempts.jsonl`;
+- run ids and links to GitHub events.
 
-Без токенов, JWT и заголовков. Принимает владелец.
+No tokens, JWT or headers. Accepted by owner.
 
-## 10. Ступени во флоте
+## 10. Fleet tiers
 
-### 10.1 Порядок
+### 10.1 Order
 
-0. **Тень**: `shadow=true`, `autonomy=0`; App ставится на флот. Не меньше
-   недели ежечасных прогонов.
-1. `autonomy=1`, `enabled_actions=["owner_queue"]`, тень снята.
+0. **Shadow**: `shadow=true`, `autonomy=0`; App installed on fleet. At least
+   one week of hourly runs.
+1. `autonomy=1`, `enabled_actions=["owner_queue"]`, shadow off.
 2. `+ "notify_satisfied"`.
 3. `+ "nudge", "pr_nudge"`.
 4. `+ "close_shipped"`.
 
-### 10.2 Правило перехода
+### 10.2 Transition rule
 
-Три дня — **минимальный срок наблюдения**, не доказательство. Переход к
-следующей ступени требует:
+Three days — **minimum observation period**, not proof. Transition to
+next tier requires:
 
-- реальных успешных действий включённого на ступени типа (для тени —
-  предложений каждого типа);
-- разбора каждого частичного и неопределённого исхода;
-- отсутствия нерешённых дефектов.
+- actual successful actions of the tier-enabled type (for shadow —
+  proposals of each type);
+- resolution of each partial and uncertain outcome;
+- no unresolved defects.
 
-Если подходящих действий не было — ступень **не проверена**, переход не
-делается. Включение следующей ступени подтверждается самой правкой роадмапа
-владельцем (authority-root). Выход из тени — дополнительно ноль `sent=true`
-за неделю и разбор каждого неверного предложения.
+If no matching actions occurred — tier **not verified**, no transition. Enabling the next tier is confirmed by the roadmap edit
+itself by the owner (authority-root). Shadow exit — additionally zero `sent=true`
+for a week and resolution of each incorrect proposal.
 
-**Соответствие общим критериям живой приёмки (§10 общей спеки).** Для
-среза 1 они применяются так:
+**Compliance with general live acceptance criteria (§10 of general spec).** For
+slice 1 they apply as follows:
 
-1. «нет ложных действий» — на каждой ступени, разбором журнала владельцем
-   (неверное предложение тени или запись = дефект, ступень не пройдена);
-2. два показателя раздельно, оба за период ступени:
-   - **полнота собранных графов** = `partial / (complete + partial)` по
-     прогонам **таймера** за период — не больше **5 %**; ручные прогоны не
-     входят ни в числитель, ни в знаменатель;
-   - **доступность расписания** = число часовых слотов периода, в которых
-     есть хотя бы один прогон **таймера** с `complete` или `partial`
-     (не больше одного засчитанного на слот), / число часовых слотов
-     периода — не меньше **90 %**; `skipped` по `flock`, аварии и
-     отсутствующие запуски — неизмеренные слоты. Ручные прогоны в
-     доступность не входят.
-   Нулевой знаменатель — «не проверено». Любой показатель вне порога —
-   ступень не пройдена, разбор причин. (Пример: 68 skipped, 3 partial,
-   1 complete из 72 — полнота 75 %, доступность 6 % — не пройдена.)
-3. «вопросов меньше, чем снятых ожиданий» — к ступеням 0–3 не
-   применяется (очередь и уведомления ожиданий не снимают); измеряется за
-   неделю после включения ступени 4 и является условием приёмки среза
-   целиком (ожидание снято = вердикт перешёл в `satisfied` или узел
-   закрыт `close_shipped`);
-4. replay — только для среза 0.
+1. "no false actions" — at each tier, by owner log review
+   (incorrect shadow proposal or record = defect, tier not passed);
+2. two metrics separately, both for the tier period:
+   - **graph completeness** = `partial / (complete + partial)` per
+     **timer** runs for the period — no more than **5 %**; manual runs are not
+     included in numerator or denominator;
+   - **schedule availability** = number of hourly slots in the period with
+     at least one **timer** run with `complete` or `partial`
+     (at most one counted per slot), / number of hourly slots
+     in the period — no less than **90 %**; `skipped` by `flock`, crashes and
+     missing runs — unmeasured slots. Manual runs do not count toward
+     availability.
+   Zero denominator — "not verified". Any metric outside threshold —
+   tier not passed, root cause analysis. (Example: 68 skipped, 3 partial,
+   1 complete out of 72 — completeness 75 %, availability 6 % — not passed.)
+3. "fewer questions than resolved waits" — does not apply to tiers 0–3
+   (queue and wait notifications do not resolve waits); measured for
+   one week after enabling tier 4 and is a condition for slice
+   full acceptance (wait resolved = verdict moved to `satisfied` or node
+   closed by `close_shipped`);
+4. replay — only for slice 0.
 
-**Откат** — правка роадмапа (убрать действие или `autonomy=0`) или удаление
-ключа. Код не меняется; сделанные записи не отменяются.
+**Rollback** — roadmap edit (remove action or `autonomy=0`) or key deletion. Code does not change; records made are not undone.
 
-## 11. Тестирование
+## 11. Testing
 
-- **Тесты последовательностей с фейковым GitHub** (CI): для каждого действия
-  полная таблица «состояние × исход каждого шага (успех, сбой,
-  неопределённость, задержка, бюджет, отзыв действия, общий отзыв, снято,
-  забор)» с отрицательным двойником на каждую строку (требование §11 общей
-  спеки). Изменение ревизии субъекта, роадмапа, ответа и удалённого
-  состояния между **любыми** двумя шагами.
-- **Управляемые часы**: возраст, тишина и обе ветки повтора §7.3–7.4;
-  задержка повтора §5.3; карантин §4.6 и его несокращаемость перезапуском.
-- **Операционное состояние**: сбой записи до мутации → нет мутации;
-  `in_flight` после «падения» → неопределённо; порча каждого файла →
-  карантин; нет `INIT` → нет записей; все правила серии §5.4.
-- **Маркеры**: чужой автор, отредактированный, неизвестная версия,
-  неканонический порядок ключей.
-- **Секреты**: фильтр ошибок; в журнале, учёте и снимке нет секретов.
-- **Белый список мутаций** адаптера (§4.5).
-- **Производный вопрос**: детерминизм `id'`, инвалидация (в том числе
-  ответом, повторяющим выбранное значение; редактированием; удалением),
-  конфликт на подтверждении.
-- **Ревизия против задержки**: неопределённое создание очереди → в
-  проекции появился новый вопрос → ручной прогон до часа → повторного
-  `create` нет.
-- **Несколько мутаций одного шага**: два новых вопроса и два адреса со
-  смешанными исходами (`ok` / `failed` / `uncertain`) — свои серии и
-  задержки у каждой; обе доставляются.
-- **Успех с нулевым остатком** (`pinIssue`, `x-ratelimit-remaining: 0`) →
-  `ok` и запрет до reset.
-- **Маркер и экранирование**: цитата с `conductor:v1` в исходном тексте не
-  становится маркером собственного комментария; два блока — не маркер.
-- **Исходы вызова**: каждый код/тип GraphQL ошибки из §4.5 → свой исход;
-  5xx на комментарии → задержка, не немедленный повтор.
-- **Переоткрытие**: `closed` от App → `reopened` → записей нет, в том числе
-  после удаления или правки нашего комментария `close`; `merged PR →
-  closed не от App (человек, мерж) → reopened` — записей закрытия нет, со
-  старым маркером и без; ответ `close` текущего периода разрешает только
-  его; PR, влитый после `reopened`, — основание (а) текущего периода.
-- **Покрытие**: цель покрыта на старте, после первого шага доступ отозван
-  → второй шаг без мутирующих вызовов; проверяется фактический свежий
-  запрос `GET /repos/{r}/installation`, а не подмена стартового списка.
-- **Серия по классу через полный исполнитель**: `POST limited → пауза →
-  GET /app ok → POST limited` — 1, 2, 4, 8 ч; успешный `POST` сбрасывает.
-- **Показатели ступени**: 68 skipped / 3 partial / 1 complete из 72 — не
-  пройдена; 1 таймерный complete + 71 ручной при 71 пропущенном слоте —
-  доступность 1/72, не пройдена; полностью пропущенное расписание —
-  «не проверено».
-- **Полнота при ручных прогонах**: 68 таймерных `partial` + 4 `complete` и
-  1292 ручных `complete` — полнота 94 % неполных, не пройдена.
-- **Кодирование маркера**: полный цикл для `date>=…`, `exists` с не-ASCII
-  и спецсимволами пути, `repo!N` — `h1-…` → отправка → чтение → повторной
-  отправки нет; значение вне `[a-z0-9-]+` — недействительно.
-- **Смена доказательства закрытия**: маркер с фактом A, затем основание B
-  в том же периоде — шаги 1–2 с B, закрытие не опирается на маркер A.
-- **`@trigger`**: `exists` — первая доставка, посторонний коммит без
-  дубля, удаление и повторное появление пути — новое уведомление; `date>=` —
-  одно уведомление; правка условия — новое ожидание.
-- **Стабильность `fact_id`**: посторонний коммит после выполнения пункта —
-  ключ `sat` тот же, повторного уведомления нет; снятие и повторная
-  отметка `[x]` — новый ключ.
-- **Тень и служебные вызовы**: тень с реальными `GET /app` и проверкой
-  покрытия — ноль `sent=true` в учёте мутаций.
-- **Старт приёмки**: манифест с `outside`, установка только на `sandbox` —
-  нет `ID-MISMATCH`, A2 пишет, A10 даёт `FENCE` через полный путь проверки
-  установки.
-- **Ответ `close` для не-legacy issue**, переоткрытого после влитого PR,
-  исполняется (шаги 1–2 текущего периода).
-- **Лимит**: `Retry-After` больше 8 ч выдерживается полностью;
-  `x-ratelimit-reset` при исчерпании; без заголовков — 1, 2, 4, 8, 8 ч и
-  сброс после успеха; падение между ответом и `end` → неизвестный срок;
-  обычный 403 без признаков → `failed`; `pinIssue` с GraphQL
-  `RATE_LIMITED` → `rate_limited`; вопрос о лимите до срока не
-  публикуется; после срока неопределённая мутация не переотправляется.
-- **Обнаружение влитого PR** от открытого issue через загрузчик (без
-  заранее подложенного PR в графе) → основание (а).
-- **Первое создание очереди** через полный исполнитель §5: проверка «создание
-  в репо», номер из ответа, шаги 2–3 по нему.
-- **Лимит (прочее)**: ручной запуск запрет не обходит; запрет из `fleet`
-  виден `acceptance` той же установки; порча журнала → `corrupt/` и
-  запрет неизвестного срока; выпуск токена и проверка установки при запрете не
-  выполняются.
-- **Два переоткрытия** с закрытием по ответу между ними — второй период
-  требует нового ответа.
-- **Перенос issue** в репо вне забора, но покрытое установкой →
-  `TARGET-MOVED`, мутации нет; следующий прогон — `FENCE`.
-- **Обрыв до `end`** журнала установки после принятого комментария: маркер
-  сверяется сразу (`ok`), но шаг 2 ждёт запрета неизвестного срока —
-  находка маркера запрет установки не снимает.
-- **Полный цикл маркера** для каждого вида, включая `prnudge` с
-  `pr` = `h1-…` от `repo!N`: кодирование → отправка → чтение → повторной отправки нет.
-- **Невидимая принятая запись** (`after_send`, комментарий не виден в
-  чтении) — фейком: задержка, затем поиск и повтор через час.
-- **Повтор `pr_nudge` после `ready_for_review`** при существующем пинке —
-  нужен полный `stale`.
-- **Учёт мутаций**: падение между `intent` и `result` → «мог быть
-  отправлен».
-- **Мутационная проверка**: каждое условие §5.1 удаляется по одному — хотя бы
-  один тест краснеет.
+- **Sequence tests with fake GitHub** (CI): for each action
+  full table "state × outcome of each step (success, failure,
+  uncertainty, delay, budget, action revocation, global revocation, withdrawn,
+  fence)" with a negative twin for each row (requirement §11 of general
+  spec). Change of subject revision, roadmap, response and remote
+  state between **any** two steps.
+- **Controlled clocks**: age, silence and both repeat branches §7.3–7.4;
+  retry delay §5.3; quarantine §4.6 and its non-shortening on restart.
+- **Operational state**: write failure before mutation → no mutation;
+  `in_flight` after "crash" → uncertain; each file corruption →
+  quarantine; no `INIT` → no records; all series rules §5.4.
+- **Markers**: foreign author, edited, unknown version,
+  non-canonical key order.
+- **Secrets**: error filter; no secrets in log, tracking and snapshot.
+- **Mutation whitelist** of adapter (§4.5).
+- **Derived question**: determinism of `id'`, invalidation (including
+  by response repeating chosen value; editing; deletion),
+  conflict on confirmation.
+- **Revision vs delay**: uncertain queue creation → new question
+  appeared in projection → manual run before one hour → no repeat
+  `create`.
+- **Multiple mutations of one step**: two new questions and two addresses with
+  mixed outcomes (`ok` / `failed` / `uncertain`) — their own series and
+  delays each; both delivered.
+- **Success with zero remainder** (`pinIssue`, `x-ratelimit-remaining: 0`) →
+  `ok` and block until reset.
+- **Marker and escaping**: quote with `conductor:v1` in source text does not
+  become a marker of its own comment; two blocks — not a marker.
+- **Call outcomes**: each code/GraphQL error type from §4.5 → its own outcome;
+  5xx on comment → delay, not immediate retry.
+- **Reopening**: `closed` by App → `reopened` → no records, including
+  after deletion or edit of our `close` comment; `merged PR →
+  closed not by App (person, merge) → reopened` — no closure records, with
+  old marker or without; `close` response of current period authorizes only
+  it; PR merged after `reopened` — basis (a) of current period.
+- **Coverage**: target covered at start, after first step access revoked
+  → second step without mutating calls; actual fresh
+  `GET /repos/{r}/installation` request verified, not start list substitution.
+- **Series by class through full executor**: `POST limited → pause →
+  GET /app ok → POST limited` — 1, 2, 4, 8 h; successful `POST` resets.
+- **Tier metrics**: 68 skipped / 3 partial / 1 complete out of 72 — not
+  passed; 1 timer complete + 71 manual with 71 missed slots —
+  availability 1/72, not passed; fully skipped schedule —
+  "not verified".
+- **Completeness with manual runs**: 68 timer `partial` + 4 `complete` and
+  1292 manual `complete` — completeness 94 % incomplete, not passed.
+- **Marker encoding**: full cycle for `date>=…`, `exists` with non-ASCII
+  and special path characters, `repo!N` — `h1-…` → send → read → no repeat
+  send; value outside `[a-z0-9-]+` — invalid.
+- **Closure evidence change**: marker with fact A, then basis B
+  in the same period — steps 1–2 with B, closure does not rely on marker A.
+- **`@trigger`**: `exists` — first delivery, unrelated commit without
+  duplicate, path deletion and re-appearance — new notification; `date>=` —
+  one notification; condition edit — new wait.
+- **`fact_id` stability**: unrelated commit after item done —
+  `sat` key the same, no repeat notification; unchecking and re-checking
+  `[x]` — new key.
+- **Shadow and service calls**: shadow with real `GET /app` and coverage check — zero `sent=true` in mutation tracking.
+- **Acceptance start**: manifest with `outside`, installation only on `sandbox` —
+  no `ID-MISMATCH`, A2 writes, A10 gives `FENCE` via full installation
+  check path.
+- **`close` response for non-legacy issue** reopened after merged PR
+  is executed (steps 1–2 of current period).
+- **Limit**: `Retry-After` over 8 h honored fully;
+  `x-ratelimit-reset` on exhaustion; without headers — 1, 2, 4, 8, 8 h and
+  reset after success; crash between response and `end` → unknown deadline;
+  regular 403 without indicators → `failed`; `pinIssue` with GraphQL
+  `RATE_LIMITED` → `rate_limited`; limit question not published before deadline; after deadline uncertain mutation is not resent.
+- **Merged PR detection** from open issue via loader (without
+  pre-planted PR in graph) → basis (a).
+- **First queue creation** via full executor §5: "creation in
+  repo" check, number from response, steps 2–3 by it.
+- **Limit (other)**: manual run does not bypass block; block from `fleet`
+  visible to `acceptance` of same installation; log corruption → `corrupt/` and
+  unknown-deadline block; token issuance and installation check under block not
+  executed.
+- **Two reopenings** with closure by response between them — second period
+  requires new response.
+- **Issue transferred** to repo outside fence but covered by installation →
+  `TARGET-MOVED`, no mutation; next run — `FENCE`.
+- **Break before `end`** of installation log after accepted comment: marker
+  verified immediately (`ok`), but step 2 awaits unknown-deadline block —
+  marker find does not remove installation block.
+- **Full marker cycle** for each kind, including `prnudge` with
+  `pr` = `h1-…` from `repo!N`: encoding → send → read → no repeat send.
+- **Invisible accepted record** (`after_send`, comment not visible in
+  read) — with fake: delay, then find and retry after an hour.
+- **`pr_nudge` repeat after `ready_for_review`** with existing nudge —
+  full `stale` required.
+- **Mutation tracking**: crash between `intent` and `result` → "may have
+  been sent".
+- **Mutation check**: each §5.1 condition removed one at a time — at least
+  one test goes red.
 
-## 12. Правки общей спеки
+## 12. General spec edits
 
-Вносятся в ту же пару PR; полный текст — `general-spec-edits.diff`:
-I7 (уточнение §3), §2.1–2.2 (`enabled_actions`), §3.4 (идентичность ребра,
-период `P`, возраст против тишины), §5.0 (тень, `enabled_actions`, забор),
-§5.1 (`pr_nudge` без лога, повтор пинка двумя ветками), §5.4 (единый формат
-маркера, ключи `nudge`/`prnudge`, края `close_shipped` и `owner_queue`,
-неопределённость с сохранённым моментом, серия сбоев), §5.5 (попытки в
-лимите, `GET /app`), §5.10 (производный вопрос), §7.2–7.3 (`init-state`,
-ручной запуск, профили), §8.2 (порядок забор → покрытие), §8.3 (без отката
-на учётку `gh`, фильтр секретов), §10 (учёт вызовов, управляемые часы), §11
-(границы среза 1, 1b, 2; ступени и приёмка), §12 (раскладка кода).
+Applied in the same PR pair; full text — `general-spec-edits.diff`:
+I7 (§3 clarification), §2.1–2.2 (`enabled_actions`), §3.4 (edge identity,
+period `P`, age vs silence), §5.0 (shadow, `enabled_actions`, fence),
+§5.1 (`pr_nudge` without log, nudge repeat with two branches), §5.4 (unified
+marker format, `nudge`/`prnudge` keys, `close_shipped` and `owner_queue` edges,
+uncertainty with stored moment, failure series), §5.5 (limit attempts,
+`GET /app`), §5.10 (derived question), §7.2–7.3 (`init-state`,
+manual run, profiles), §8.2 (fence → coverage order), §8.3 (no fallback
+to `gh` account, secrets filter), §10 (call tracking, controlled clocks), §11
+(slice 1, 1b, 2 boundaries; tiers and acceptance), §12 (code layout).
 
-## 13. Решения владельца (2026-09-30)
+## 13. Owner decisions (2026-09-30)
 
-1. Объём — пять действий уровня 1; граница «комментарии и состояния issues».
-2. `todo_hygiene_pr` → 1b; `request_triage` → 2; TODO-only — «канал — срез 1b».
-3. Тень + ступени + `enabled_actions` со строгой семантикой.
-4. Песочница с профилем `acceptance`, забором и внешним скриптом правки
-   роадмапа.
-5. PyJWT + `gh api`, `GH_TOKEN` только в окружении дочернего процесса —
-   **заменено в части вызовов App/JWT** решением 14.
-6. Производный вопрос подтверждения при конфликте ответов.
-7. Серия сбоев «подряд» по ключу с +1 за прогон.
-8. Пинки: период `P` по first-parent, две ветки повтора, собственные записи
-   — не движение.
-9. Приёмка: A1–A11 с поправками; nudge — подготовка за сутки, `stale=1`.
-10. Ступени: три дня — минимум; переход по реальным действиям.
-11. Операционное состояние: запись до мутации, `in_flight` = неопределённо,
-    карантин 65 мин как защитная задержка, явная инициализация; I7 — две
-    фразы (§3).
+1. Scope — five level-1 actions; boundary "comments and issue states".
+2. `todo_hygiene_pr` → 1b; `request_triage` → 2; TODO-only — "channel — slice 1b".
+3. Shadow + tiers + `enabled_actions` with strict semantics.
+4. Sandbox with `acceptance` profile, fence and external roadmap edit script.
+5. PyJWT + `gh api`, `GH_TOKEN` only in child process environment —
+   **replaced for App/JWT calls** by decision 14.
+6. Derived confirmation question on response conflict.
+7. Failure series "consecutive" by key with +1 per run.
+8. Nudges: period `P` by first-parent, two repeat branches, own records
+   — not movement.
+9. Acceptance: A1–A11 with corrections; nudge — preparation one day ahead, `stale=1`.
+10. Tiers: three days — minimum; transition by real actions.
+11. Operational state: write before mutation, `in_flight` = uncertain,
+    quarantine 65 min as protective delay, explicit initialization; I7 — two
+    phrases (§3).
 
-12. (2026-10-01) Операционный сбой — эпизод с локальной записью и одним
-    вопросом через `owner_queue` (стабильный id, без повторных упоминаний);
-    сломана очередь или общий запрет — только локальная выдача.
-13. (2026-10-01) Лимит: известный срок соблюдается полностью; неизвестный —
-    1, 2, 4, максимум 8 часов; `blocked_until` устойчив; до срока никаких
-    вызовов установки; обычный 403 — не лимит; после срока — полная
-    проверка, неопределённая мутация не переотправляется.
-14. (2026-10-01) Транспорт вызовов App/JWT — собственный HTTP-адаптер на
-    `urllib.request` без следования перенаправлениям, токен только в
-    заголовке `Authorization` в памяти процесса (§4.5; заменяет `gh api` и
-    `GH_TOKEN` для этих вызовов). Чтения учётными данными хоста — как в
-    срезе 0.
+12. (2026-10-01) Operational failure — episode with local record and one
+    question via `owner_queue` (stable id, no repeat mentions);
+    queue broken or global block — local output only.
+13. (2026-10-01) Limit: known deadline honored fully; unknown —
+    1, 2, 4, maximum 8 hours; `blocked_until` durable; before deadline no
+    installation calls; regular 403 — not limit; after deadline — full
+    check, uncertain mutation not resent.
+14. (2026-10-01) Transport for App/JWT calls — own HTTP adapter on
+    `urllib.request` without following redirects, token only in
+    `Authorization` header in process memory (§4.5; replaces `gh api` and
+    `GH_TOKEN` for these calls). Host credential reads — as in
+    slice 0.
 
-## 14. Открытые вопросы
+## 14. Open questions
 
-Нет. Проверка реализации — тестами плана (спека их требует, не подтверждает).
+None. Implementation verification — by plan tests (spec requires them, does not confirm).

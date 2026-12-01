@@ -1,118 +1,113 @@
-# Контрольный прогон хвоста S7 (@id:s7-control-run)
+# S7 Tail Control Run (@id:s7-control-run)
 
-**Дата:** 2026-09-21. **Прогон:** `review-pr-unreachable-base-coverage-20260921-3f8af3`.
-**Цель:** `devtools` (свой репо), клон `out/live/devtools-s7` @ `1563a0e`.
-**Предмет:** реальный открытый хвост `@id:review-scope-unreachable-base-coverage`
-— непокрытый `die 2` при недостижимой базе в `review-pr.sh`, не филлер.
-**Вход:** `--brief` (не `--need`) — рукописный customer-бриф, прошедший
-вендоренный gate_check с 0 findings.
-**Харнесс авторинга:** `claude` / `claude-opus-5`, один проход, без
-автоматических повторов; первый отказ — остановка и разбор.
+**Date:** 2026-09-21. **Run:** `review-pr-unreachable-base-coverage-20260921-3f8af3`.
+**Target:** `devtools` (own repo), clone `out/live/devtools-s7` @ `1563a0e`.
+**Subject:** real open tail `@id:review-scope-unreachable-base-coverage`
+— uncovered `die 2` on unreachable base in `review-pr.sh`, not a filler.
+**Entry:** `--brief` (not `--need`) — handwritten customer-brief that passed
+vendored gate_check with 0 findings.
+**Authoring harness:** `claude` / `claude-opus-5`, single pass, no automatic retries;
+first failure — stop and investigate.
 
-Предмет проверки — §9.2 спеки need-stage
-(`docs/superpowers/specs/2026-09-15-need-stage-design.md`). Исполнение задач
-в критерий не входит.
+Subject of verification — §9.2 of the need-stage spec
+(`docs/superpowers/specs/2026-09-15-need-stage-design.md`). Task execution is not part of the criterion.
 
-## Круг 1 — остановка на S4
+## Round 1 — Stop at S4
 
-Все шесть узлов авторинга — `exit 0` с первого захода; бандл (7 файлов,
-1576 строк) закоммичен локально. Гейт S4 отказал пятью находками одного
-класса:
+All six authoring nodes — `exit 0` on first try; bundle (7 files,
+1576 lines) committed locally. S4 gate failed with five findings of one class:
 
 ```
-error GC-DT-CONTRACT: DT-01: delivers DEL-09 ссылается на charter#CON-01 —
-  узел 'charter' в бандле отсутствует
-  (известны: acceptance, behaviour-spec, decomposition, design, requirements)
+error GC-DT-CONTRACT: DT-01: delivers DEL-09 references charter#CON-01 —
+  node 'charter' absent from bundle
+  (known: acceptance, behaviour-spec, decomposition, design, requirements)
 ```
 
-Остальные 42 ссылки `sources` разрешились (acceptance 18, behaviour-spec 9,
-design 8, requirements 7). Сломался прибор, не авторинг: гейт перечислял
-узлы собственным кортежем, и `charter` в него не попал, хотя
-`00-charter.md` лежал в бандле. Классы `CON-*`, `M-*`, `OUT-*`, `RK-*`
-существуют ТОЛЬКО в charter — значит у результата поставки, происходящего от
-ограничения или метрики, не было в бандле ни одного законного адреса.
+The other 42 `sources` references resolved (acceptance 18, behaviour-spec 9,
+design 8, requirements 7). The instrument broke, not authoring: the gate listed
+nodes from its own tuple, and `charter` was not in it, even though
+`00-charter.md` was in the bundle. Classes `CON-*`, `M-*`, `OUT-*`, `RK-*`
+exist ONLY in charter — meaning a deliverable originating from a constraint or
+metric had no valid address in the bundle.
 
-Починено **PR #313** (`81d0bae`): состав индекса выводится из объявленного
-состава бандла (`bundle_dag.node_filenames()` над активным DAG), второго
-перечня узлов не остаётся; кратность определения доезжает до проверки ссылки
-(`node_id_counts`, ссылка на дважды определённый id отвергается как
-неоднозначная). Контракт уточнён — §3b.2 спеки decomposition-node.
+Fixed in **PR #313** (`81d0bae`): the index composition is derived from the declared
+bundle composition (`bundle_dag.node_filenames()` over the active DAG), no second
+node list remains; duplicate definition count reaches the reference check
+(`node_id_counts`, reference to a doubly-defined id is rejected as ambiguous). Contract
+clarified — §3b.2 of the decomposition-node spec.
 
-### Миграция бандла
+### Bundle Migration
 
-Коммит `3dae57f` на ветке прогона. Только оформление: 14 заголовков
-`#### <ID>` вставлены НАД существующими пунктами, потеряно 0 исходных строк,
-все добавленные непустые строки — заголовки (сверено против закоммиченного
-оригинала `966f151`). Тринадцать пунктов, у которых id уже стоял в начале,
-повышены механически; `M-01` — редакционное решение владельца о месте
-определения, текст дословно. Шесть id, упомянутых только внутри прозы
-(`G-01/02`, `P-01/02`, `J-01/02`), в определения НЕ повышались.
+Commit `3dae57f` on the run branch. Formatting only: 14 `#### <ID>` headings
+inserted ABOVE existing items, 0 original lines lost, all added non-empty lines
+are headings (verified against committed original `966f151`). Thirteen items where
+id was already at the start were promoted mechanically; `M-01` — owner's editorial
+decision on where to place the definition, text verbatim. Six ids mentioned only inside
+prose (`G-01/02`, `P-01/02`, `J-01/02`) were NOT promoted to definitions.
 
-`upstream_hashes` пересчитаны каскадом в топологическом порядке `BUNDLE_DAG`
-— 8 пинов в 5 узлах, замена текстовая по строке пина. Первая попытка шла
-через `split_frontmatter`/`join_frontmatter` и переписала
-`traces_to: [charter]` в блочный стиль, сняв кавычки с хэшей; откачено как
-правка авторского текста сверх задачи.
+`upstream_hashes` recalculated cascadingly in topological `BUNDLE_DAG` order
+— 8 pins in 5 nodes, replacement by pin line text. First attempt went through
+`split_frontmatter`/`join_frontmatter` and rewrote
+`traces_to: [charter]` to block style, stripping quotes from hashes; rolled back as
+an edit to the authored text beyond the task.
 
-## Круг 2 — §9.2 по пунктам
+## Round 2 — §9.2 by Item
 
-| критерий §9.2 | факт |
+| §9.2 criterion | fact |
 |---|---|
-| раннер САМ дошёл до `waiting_human_merge` | да, без вмешательства после зелёного S4 |
-| мерж бандл-PR через `make human-merge` | #314, `merged_by=andrei-shtanakov`, голова пинована `--expect-head` |
-| `resume` подтвердил факт и перевёл на S8 | `merge: completed (merged=True)` |
-| S8 `exit=0`, НЕ `merged_unverified` | `gate-authoritative: completed (exit=0)`, `status: completed` |
-| заведён draft tasks-PR | #328 (draft) |
-| получена approved tasks-спека | `status: approved`, `version: 2`, `approved_by: andrei-shtanakov`, `validation: pass`, `traces_to: [decomposition]`, пин на вмерженный узел |
+| runner reached `waiting_human_merge` ON ITS OWN | yes, without intervention after green S4 |
+| bundle-PR merge via `make human-merge` | #314, `merged_by=andrei-shtanakov`, head pinned with `--expect-head` |
+| `resume` confirmed fact and transitioned to S8 | `merge: completed (merged=True)` |
+| S8 `exit=0`, NOT `merged_unverified` | `gate-authoritative: completed (exit=0)`, `status: completed` |
+| draft tasks-PR created | #328 (draft) |
+| approved tasks-spec received | `status: approved`, `version: 2`, `approved_by: andrei-shtanakov`, `validation: pass`, `traces_to: [decomposition]`, pin on merged node |
 
-Нормализация frontmatter после approve — PR #329.
+Frontmatter normalization after approve — PR #329.
 
-Путь §I12: бандл-PR #314 → узлы #316→#317, #318→#319, #320→#321, #322→#323,
+§I12 path: bundle-PR #314 → nodes #316→#317, #318→#319, #320→#321, #322→#323,
 #324→#325, #326→#327 → tasks-PR #328 → conform #329.
 
-## Негативный контроль — СОГЛАСОВАННОЕ ОТКЛОНЕНИЕ
+## Negative Control — AGREED DEVIATION
 
-Штатный путь (`waiting_human_merge` → мерж человеком → реконсиляция) пройден
-живьём. Обход — мерж вне раннера из `stopped_review`/`stopped_author`/
-`stopped_gate` — живьём НЕ воспроизводился. Вместо него три регрессии на
-зафиксированном SHA `81d0bae`:
+The standard path (`waiting_human_merge` → human merge → reconciliation) was traversed
+live. The bypass — merge outside runner from `stopped_review`/`stopped_author`/
+`stopped_gate` — was NOT reproduced live. Instead, three regressions on
+fixed SHA `81d0bae`:
 
 - `test_resume_from_stopped_review_pr_merged_out_of_band_runs_s8`
 - `test_resume_from_stopped_author_pr_merged_out_of_band_runs_s8`
 - `test_resume_from_stopped_gate_pr_merged_out_of_band_runs_s8`
 
-3 passed. **Это отклонение, а не выполнение**: живой обход остаётся
-непроверенным, и ссылаться на прогон как на доказательство §9.2 ЦЕЛИКОМ
-нельзя.
+3 passed. **This is a deviation, not fulfillment**: the live bypass remains
+unverified, and the run cannot be cited as evidence for §9.2 IN FULL.
 
-## Человеческие акты — девять вместо восьми
+## Human Acts — Nine Instead of Eight
 
-1 мерж бандл-PR + 6 мержей candidate-PR §I12 + 1 approve tasks-спеки +
-**1 потерянный**: candidate #315 смержен верно, но финализирующую команду
-запускал агент, у которого `AUTHORIZED_APPROVER_ACCOUNTS` в окружении не
-было. Контур увидел пустой allowlist, подписи не признал, заявка
-`approve-1-0-1` — `invalidated`. Операторская ошибка, не цена процедуры.
+1 bundle-PR merge + 6 §I12 candidate-PR merges + 1 tasks-spec approve +
+**1 lost**: candidate #315 merged correctly, but the finalizing command was
+run by an agent that had no `AUTHORIZED_APPROVER_ACCOUNTS` in its environment.
+The circuit saw an empty allowlist, did not recognize the signature, request
+`approve-1-0-1` — `invalidated`. Operator error, not process cost.
 
-## Находки конвейера
+## Pipeline Findings
 
-| # | наблюдаемый дефект | статус |
+| # | observed defect | status |
 |---|---|---|
-| 1 | charter не адресуем в `delivers.sources` | закрыто #313 |
-| 2 | агентский мерж finalize отклоняет форджа (6/6 узлов, код 4) | devtools#277, подтверждено повторно |
-| 3 | `AUTHORIZED_APPROVER_ACCOUNTS` не переживает границу процессов | новый пункт |
-| 4 | политика подписи приходит из окружения проверяющего | новый пункт |
-| 5 | зелёный гейт не стирает `gate-findings.txt` прошлого круга | новый пункт |
-| 6 | tasks-PR кодовый из-за `evidence/*.jsonl` | новый пункт |
-| 7 | штамп одобрения переформатирует авторский frontmatter | новый пункт |
-| 8 | Copilot пришёл на #317 вопреки правилу «OFF по умолчанию» | новый пункт |
+| 1 | charter not addressable in `delivers.sources` | closed #313 |
+| 2 | agent merge of finalize rejected by forge (6/6 nodes, exit 4) | devtools#277, confirmed again |
+| 3 | `AUTHORIZED_APPROVER_ACCOUNTS` does not survive process boundary | new item |
+| 4 | approval policy comes from verifier's environment | new item |
+| 5 | green gate does not clear `gate-findings.txt` from previous round | new item |
+| 6 | tasks-PR classified as code due to `evidence/*.jsonl` | new item |
+| 7 | approval stamp reformats authored frontmatter | new item |
+| 8 | Copilot showed up on #317 despite "OFF by default" rule | new item |
 
-Подробности — в соответствующих пунктах `TODO.md`.
+Details — in corresponding `TODO.md` items.
 
-## Цена
+## Cost
 
-Платного: **один проход авторинга** шести узлов (claude-opus-5, все `exit=0`
-с первого раза) и **один круг терминального ревью** на PR #313 (approve, 0
-находок). Ревью бандл-PR и всех шести конвертов подписи — бесплатные
-scope-аттестации `kind=prose-only`: модель не вызывалась, бюджет не
-списывался. Денежного потолка инструмент не даёт: `ops._author_argv`
-собирает вызов без `--max-budget-usd`.
+Paid: **single authoring pass** of six nodes (claude-opus-5, all `exit=0`
+on first try) and **one terminal review round** on PR #313 (approve, 0 findings).
+Bundle-PR review and all six signature envelopes — free prose-only scope attestations
+`kind=prose-only`: model not called, budget not spent. The instrument does not give a
+dollar ceiling: `ops._author_argv` builds the call without `--max-budget-usd`.

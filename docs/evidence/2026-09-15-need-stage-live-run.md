@@ -1,469 +1,456 @@
-# Живая приёмка E2 — `spec-loop --need` на предмете spec-runner#480
+# Live Acceptance E2 — `spec-loop --need` on spec-runner#480
 
-Дата: 2026-09-15. Пункт плана: `TODO.md` `@id:spec-loop-need-stage` (E2 плана
-«интервью → реализация», prograph-vault 2026-09-13). Спека:
-`docs/superpowers/specs/2026-09-15-need-stage-design.md` §9. Код E2: devtools#246
-(мерж `72ca635`).
+Date: 2026-09-15. Plan item: `TODO.md` `@id:spec-loop-need-stage` (E2 of the
+"interview → implementation" plan, prograph-vault 2026-09-13). Spec:
+`docs/superpowers/specs/2026-09-15-need-stage-design.md` §9. E2 code: devtools#246
+(merge `72ca635`).
 
-## Объявление прогона
+## Run Declaration
 
 | | |
 |---|---|
-| subject | Durable continuation checkpoint и evidence для run/call/attempt (spec-runner#480) |
+| subject | Durable continuation checkpoint and evidence for run/call/attempt (spec-runner#480) |
 | repo / target | spec-runner, `andrei-shtanakov/spec-runner` |
 | run-id | `durable-continuation-checkpoint-evidence-20260915-4c2a3e` |
 | ws-id | `durable-continuation-checkpoint-evidence-20260915` |
-| frame / stakeholder | customer / `spec-runner-owner` (декларация оператора, D3) |
-| author_backend | disp (авторинг behaviour-узла через document-пайплайн disputatio) |
-| SHA devtools | `72ca635` (master) |
-| SHA discovery | `9baf5d6` (ветка `docs/refresh-baseline-grounding-decision`, от master отличается только `TODO.md`) |
-| SHA spec-runner | `6bd1dc3` (master, чистый, = origin) |
-| discovery session | `s-63347ea83272`, `$DISCOVERY_HOME` = `~/.discovery` (умолчание) |
+| frame / stakeholder | customer / `spec-runner-owner` (operator declaration, D3) |
+| author_backend | disp (behaviour node authoring via disputatio document pipeline) |
+| devtools SHA | `72ca635` (master) |
+| discovery SHA | `9baf5d6` (branch `docs/refresh-baseline-grounding-decision`, differs from master only in `TODO.md`) |
+| spec-runner SHA | `6bd1dc3` (master, clean, = origin) |
+| discovery session | `s-63347ea83272`, `$DISCOVERY_HOME` = `~/.discovery` (default) |
 
-Роли в интервью: содержание всех 19 ответов — стейкхолдер `spec-runner-owner`
-(владелец, в чате); транскрипция в YAML и вызовы `discovery answer` — оператор
-(fleet-агент devtools). Транскрипт не публикуется (§2.4 плана); хеш — ниже.
+Interview roles: content of all 19 answers — stakeholder `spec-runner-owner`
+(owner, in chat); transcription to YAML and `discovery answer` calls — operator
+(devtools fleet agent). Transcript not published (plan §2.4); hash — below.
 
-## Стадия Need — коды вызовов
+## Need Stage — Call Codes
 
-| # | вызов | код | lifecycle / gate / readiness | next_action |
+| # | call | code | lifecycle / gate / readiness | next_action |
 |---|---|---|---|---|
 | 0 | `start --frame customer --target andrei-shtanakov/spec-runner` | 20 | awaiting_input / — / — | customer.goals.01 |
-| 1–17 | `answer` ×17 (goals.01–03, personas.01–02, jobs.01–02, functions.01–03, nfr.01–02, constraints.01–02, success_metrics.01–02, out_of_scope.01) | 20 | awaiting_input / pass / incomplete → **ready** после out_of_scope.01 | следующий вопрос банка |
+| 1–17 | `answer` ×17 (goals.01–03, personas.01–02, jobs.01–02, functions.01–03, nfr.01–02, constraints.01–02, success_metrics.01–02, out_of_scope.01) | 20 | awaiting_input / pass / incomplete → **ready** after out_of_scope.01 | next bank question |
 | 18 | `answer` (out_of_scope.02) | 20 | awaiting_input / pass / ready | risks.01 |
 | 19 | `answer` (risks.01) | **0** | complete / pass / ready | {} |
-| — | `status` (повтор кнопки) | 0 | complete / pass / ready | — |
+| — | `status` (button repeat) | 0 | complete / pass / ready | — |
 | — | `brief --out …/.brief.tmp` | 0 | complete / pass / ready | — |
 
-Записи брифа: G-01…03, P-01…04, J-01…03, FR-01…09 (8 Must, 1 Should),
-NFR-01…07, CON-01…08, M-01…07, OUT-01…10; findings гейта — 0 на каждом шаге.
+Brief records: G-01…03, P-01…04, J-01…03, FR-01…09 (8 Must, 1 Should),
+NFR-01…07, CON-01…08, M-01…07, OUT-01…10; gate findings — 0 on each step.
 
-## Пауза `waiting_interview` — отсутствие ветки и worktree
+## `waiting_interview` Pause — No Branch and No Worktree
 
-Между `start` (код 20) и повтором кнопки после кода 0:
+Between `start` (code 20) and button repeat after code 0:
 
 ```
 $ git -C spec-runner branch --list 'spec/*' | wc -l   → 0
-$ git -C spec-runner worktree list | wc -l            → 1   (только основной чекаут)
+$ git -C spec-runner worktree list | wc -l            → 1   (main checkout only)
 $ ls out/governance-runs/durable-…-4c2a3e/            → run.json (status waiting_interview)
 ```
 
-Проверено дважды: сразу после `start` и непосредственно перед повтором кнопки.
-Ветка `spec/durable-continuation-checkpoint-evidence-20260915-behaviour`
-появилась только после публикации брифа (S1).
+Checked twice: immediately after `start` and right before the button repeat.
+Branch `spec/durable-continuation-checkpoint-evidence-20260915-behaviour`
+appeared only after brief publication (S1).
 
-## Публикация брифа и descriptor source-слоя
+## Brief Publication and Source-Layer Descriptor
 
 | | |
 |---|---|
-| SHA-256 transcript (`journal.jsonl`, 38 событий) | `e24b6b2effdf3e4c256ba88ef11ec56dafcb3c81e727e48657ce0b99ae74d0d5` |
+| SHA-256 transcript (`journal.jsonl`, 38 events) | `e24b6b2effdf3e4c256ba88ef11ec56dafcb3c81e727e48657ce0b99ae74d0d5` |
 | SHA-256 `brief.md` | `bd826c29d31d4a186f11f2fa1c8944eac46bf5dfc12a84caa61328a686cf2285` |
 | git-blob `discovery-brief` (descriptor) | `3f6e98075ebcf037371445458cc3a2cd752dd830` |
 | `interview.completed_at` | `2026-09-15T13:55:51+00:00` |
 | descriptor | `frame: customer`, `primary: 00-discovery/brief.md`, `source_paths: [00-discovery/brief.md]` |
-| ops | `interview-start` completed (session_id), `interview-brief` completed (brief_blob), `branch` completed, `materialize-brief` completed (те же blobs) |
+| ops | `interview-start` completed (session_id), `interview-brief` completed (brief_blob), `branch` completed, `materialize-brief` completed (same blobs) |
 
-Бриф остаётся `status: draft` (D5); `generated_at` = `created_at` сессии.
+Brief remains `status: draft` (D5); `generated_at` = session `created_at`.
 
-## Ход прогона после публикации брифа
+## Run Progress After Brief Publication
 
-S1 (`branch`) и materialize-brief завершились в том же вызове кнопки,
-что и публикация брифа (ops в таблице выше); дальше — авторинг узлов.
+S1 (`branch`) and materialize-brief completed in the same button call
+as brief publication (ops in table above); then — node authoring.
 
-## Авторинг: charter, requirements (codex-путь) и behaviour-узел через disp
+## Authoring: Charter, Requirements (codex path) and Behaviour Node via disp
 
-Charter и requirements авторятся штатным путём (`author-charter`,
-`author-requirements` — completed, exit=0, skipped=False, оба с
-`brief_context`). Первый вызов disp на behaviour-узле дал два дефекта
-нашей стороны — оба в коде, который до этого прогона живым не проверялся
-(PR #203/#242, чекбокс `behaviour-document-runner-residuals` намеренно
-ждал живого прогона):
+Charter and requirements authored via standard path (`author-charter`,
+`author-requirements` — completed, exit=0, skipped=False, both with
+`brief_context`). First disp call on the behaviour node gave two defects
+on our side — both in code that had not been tested live before this run
+(PR #203/#242, checkbox `behaviour-document-runner-residuals` deliberately
+waited for a live run):
 
-| # | стоп | причина | исправление |
+| # | stop | reason | fix |
 |---|---|---|---|
-| D-1 | `stopped_author`, disp код 2: `[agents]/[limits] непригодны: нет обязательного ключа agents.author.adapter` | `_write_disp_doc_config` писал пустые `[agents.author]`/`[agents.reviewer]`/`[limits]`, считая их «дефолтами соседа»; по SPEC-002 §3.2 `adapter`/`model` обязательны у обеих ролей, `[limits]` — четыре обязательных целых | devtools PR #248 (agent-merge `fc07867`): `ops.disp_agent(role)` — адаптер/модель из харнесс-слоя оператора (author ← `AUTHOR_*`, reviewer ← `REVIEW_*`; claude → `claude_code`, codex → `codex`; codex без модели — стоп с причиной до вызова соседа), `[limits]` — значения примера `docs/document-pipeline.md` |
-| D-2 | `stopped_author`, disp код 2: `рабочее дерево не готово к run: … untracked-пути вне .disputatio/` (`00-charter.md`, `10-requirements.md`) | раннер отдавал соседу бандл незакоммиченным; document-pipeline соседа (§2) на первом PROPOSING делает `reset --hard` + `clean` и fail-closed отказывает на любом постороннем untracked-пути | devtools PR #249 (agent-merge `b29d797`): перед первым `run` (не перед `resume`) раннер коммитит бандл и source-слой E1 той же процедурой, что S3 (`_commit_bundle`) |
+| D-1 | `stopped_author`, disp code 2: `[agents]/[limits] unsuitable: missing required key agents.author.adapter` | `_write_disp_doc_config` wrote empty `[agents.author]`/`[agents.reviewer]`/`[limits]`, treating them as "neighbor defaults"; per SPEC-002 §3.2 `adapter`/`model` are required for both roles, `[limits]` — four required integers | devtools PR #248 (agent-merge `fc07867`): `ops.disp_agent(role)` — adapter/model from operator harness layer (author ← `AUTHOR_*`, reviewer ← `REVIEW_*`; claude → `claude_code`, codex → `codex`; codex without model — stop with reason before calling neighbor), `[limits]` — values from `docs/document-pipeline.md` example |
+| D-2 | `stopped_author`, disp code 2: `working tree not ready for run: … untracked paths outside .disputatio/` (`00-charter.md`, `10-requirements.md`) | runner was passing neighbor the bundle uncommitted; neighbor's document-pipeline (§2) on first PROPOSING does `reset --hard` + `clean` and fail-closed rejects any foreign untracked path | devtools PR #249 (agent-merge `b29d797`): before first `run` (not before `resume`) runner commits bundle and E1 source-layer by same procedure as S3 (`_commit_bundle`) |
 
-Оба стопа — честные: статус `stopped_author`, причина в логе, пины
-`disp_slug`/`disp_anchor_dir` в run.json записаны до первого вызова
-соседа (`beh-durable-continuation-checkpoint-evidence-20260915`,
-`<run-dir>/disp-anchors`), каталог пайплайна сосед не создал ⇒ повтор —
-снова `run`, не `resume` (ровно один путь retry, #204 п.3). Кнопка
-`spec-loop` на `stopped_author` отказала (продолжает только
-`waiting_human_merge`/`completed`), продолжение — `make behaviour-run
-ARGS='resume --run-id …'` после каждой правки.
+Both stops are honest: status `stopped_author`, reason in log, pins
+`disp_slug`/`disp_anchor_dir` in run.json written before first neighbor call
+(`beh-durable-continuation-checkpoint-evidence-20260915`,
+`<run-dir>/disp-anchors`), pipeline directory not created by neighbor ⇒ retry —
+again `run`, not `resume` (exactly one retry path, #204 p.3). Button
+`spec-loop` on `stopped_author` refused (continues only on
+`waiting_human_merge`/`completed`), continuation — `make behaviour-run
+ARGS='resume --run-id …'` after each fix.
 
-После D-2 (resume на master `b29d797`): коммит `4fcee1d` на ветке
-`spec/durable-continuation-checkpoint-evidence-20260915-behaviour` — три
-файла (`00-charter.md`, `00-discovery/brief.md` с `-f`, `10-requirements.md`,
-1717 строк); каталог `.disputatio/pipelines/beh-durable-continuation-checkpoint-evidence-20260915`
-создан соседом — пайплайн пошёл.
+After D-2 (resume on master `b29d797`): commit `4fcee1d` on branch
+`spec/durable-continuation-checkpoint-evidence-20260915-behaviour` — three
+files (`00-charter.md`, `00-discovery/brief.md` with `-f`, `10-requirements.md`,
+1717 lines); directory `.disputatio/pipelines/beh-durable-continuation-checkpoint-evidence-20260915`
+created by neighbor — pipeline started.
 
-### Behaviour-узел через disp — факты пайплайна
+### Behaviour Node via disp — Pipeline Facts
 
 | | |
 |---|---|
-| slug / каталог | `beh-durable-continuation-checkpoint-evidence-20260915`, `spec-runner/.disputatio/pipelines/<slug>/` (у соседа untracked, в бандл не входит) |
-| adapters | author `claude_code` / `claude-opus-5`, reviewer `claude_code` / `claude-opus-5` (харнесс-слой оператора, PR #248) |
-| анкер P9 | `<run-dir>/disp-anchors/a5323a965ad7679c` — вне дерева цели, пин `disp_anchor_dir` в run.json |
-| фазы | IDLE → DOC_LOOP (14:43:38Z) → EXPORTING (`document_converged`, 15:21:25Z) → DONE; `exported partial=false` |
-| doc-сессия | `doc-r1`, outcome `converged`; 2 раунда (анти-сикофантия: раунд 1 approve'ом не закрывается) |
-| коммиты соседа на ветке | `95d54f4` «disputatio: round 001» (+1105), `c8c0473` «disputatio: round 002» (+72/−17) |
-| узел | `15-behaviour-spec.md`, 1160 строк, blob `5cb4398372028daa2c0d9f0823f06c09b84e0c9c` |
+| slug / directory | `beh-durable-continuation-checkpoint-evidence-20260915`, `spec-runner/.disputatio/pipelines/<slug>/` (at neighbor untracked, not in bundle) |
+| adapters | author `claude_code` / `claude-opus-5`, reviewer `claude_code` / `claude-opus-5` (operator harness layer, PR #248) |
+| anchor P9 | `<run-dir>/disp-anchors/a5323a965ad7679c` — outside target tree, pin `disp_anchor_dir` in run.json |
+| phases | IDLE → DOC_LOOP (14:43:38Z) → EXPORTING (`document_converged`, 15:21:25Z) → DONE; `exported partial=false` |
+| doc-session | `doc-r1`, outcome `converged`; 2 rounds (anti-sycophancy: round 1 does not close on approve) |
+| neighbor commits on branch | `95d54f4` "disputatio: round 001" (+1105), `c8c0473` "disputatio: round 002" (+72/−17) |
+| node | `15-behaviour-spec.md`, 1160 lines, blob `5cb4398372028daa2c0d9f0823f06c09b84e0c9c` |
 | runner op | `author-behaviour` completed, exit=0, skipped=False |
 
-Дальше раннер пошёл штатно: `author-design` completed (exit=0; upstream-пины
-на requirements/behaviour сверены `git hash-object`), `author-acceptance`
+Then runner continued normally: `author-design` completed (exit=0; upstream pins
+on requirements/behaviour verified by `git hash-object`), `author-acceptance`
 started.
 
-## S3–S6: коммит, гейты, bundle-PR, ревью
+## S3–S6: Commit, Gates, Bundle-PR, Review
 
 | | |
 |---|---|
-| S3 `commit` | completed; source-слой `00-discovery/brief.md` в HEAD сверен по blob (`3f6e9807…`) |
-| S4 `gate-candidate` | completed, exit=0 (профиль `profiles/team-exp.yaml`) |
-| S5 `push`/`pr`/`ready` | completed; **bundle-PR spec-runner#522**, голова `a39e77cc262a8b163f1e32bd9ceeae093b899750`, база `6bd1dc3`, 7 файлов, +5348 |
-| S6 `review` | **stopped_review** — «прибор не отработал» (D-3) |
+| S3 `commit` | completed; source-layer `00-discovery/brief.md` in HEAD verified by blob (`3f6e9807…`) |
+| S4 `gate-candidate` | completed, exit=0 (profile `profiles/team-exp.yaml`) |
+| S5 `push`/`pr`/`ready` | completed; **bundle-PR spec-runner#522**, head `a39e77cc262a8b163f1e32bd9ceeae093b899750`, base `6bd1dc3`, 7 files, +5348 |
+| S6 `review` | **stopped_review** — "instrument did not complete" (D-3) |
 
-| # | стоп | причина | исправление |
+| # | stop | reason | fix |
 |---|---|---|---|
-| D-3 | `stopped_review`, кит код 2: `диф больше поддерживаемого одним прогоном: 7 файл(ов), 447260 байт (потолки 30 / 400000)` | бандл из семи узлов превысил умолчание кита по байтам; кит предлагает поднять потолок явно (`local.sh --max-diff-bytes`), но `review-pr.sh` флаг не пробрасывал — пути восстановления не было; S6 раннера (`RealOps.review` без параметров) тем более | devtools PR #250 (харнесс-путь, **мерж — человек**): `--max-diff-bytes N`/`--max-diff-files N`, env-фолбэк `REVIEW_MAX_DIFF_BYTES`/`REVIEW_MAX_DIFF_FILES` для S6 раннера; один набор в оба вызова кита (отпечаток и полный прогон); источник потолка — в шапке вердикта. Ревью #250 — из доверенного дерева (драйвер origin/master, head через `FLEET_ROOT`), 2 круга, «находок нет» |
+| D-3 | `stopped_review`, kit code 2: `diff exceeds what is supported in one run: 7 file(s), 447260 bytes (limits 30 / 400000)` | bundle of seven nodes exceeded kit's byte default; kit suggests raising the limit explicitly (`local.sh --max-diff-bytes`), but `review-pr.sh` did not pass the flag — no recovery path; S6 runner (`RealOps.review` without parameters) even more so | devtools PR #250 (harness path, **merge by human**): `--max-diff-bytes N`/`--max-diff-files N`, env fallback `REVIEW_MAX_DIFF_BYTES`/`REVIEW_MAX_DIFF_FILES` for S6 runner; one set to both kit calls (fingerprint and full run); limit source — in verdict header. Review #250 — from trusted tree (driver origin/master, head via `FLEET_ROOT`), 2 rounds, "no findings" |
 
-Стоп честный: комментарий «прибор не отработал» на PR #522, статус
-`stopped_review`, ops `gate-candidate`/`push`/`ready` сохранены (голова не
-уехала). Продолжение после мержа #250:
+Stop is honest: comment "instrument did not complete" on PR #522, status
+`stopped_review`, ops `gate-candidate`/`push`/`ready` saved (head did not move).
+Continuation after merging #250:
 `REVIEW_MAX_DIFF_BYTES=500000 make behaviour-run ARGS='resume --run-id durable-continuation-checkpoint-evidence-20260915-4c2a3e'`.
 
-### S6, круг 1 (dry-run с поднятым потолком, до мержа #250)
+### S6, Round 1 (dry-run with raised limit, before merging #250)
 
-Dry-run ревью #522 драйвером из головы PR #250 (`--max-diff-bytes 500000`,
-ничего не опубликовано): **request-changes** — 2 major, 3 minor, все с
-evidence по коду spec-runner, оба major сверены с деревом до правки
-(`_acquire_run_lock` — только `cmd_run` без `--force`, `cli.py:217`;
-три платных сайта `cli_plan.py:170/660/797`). Фикс бандла на PR-ветке —
-коммит `a90bcf2` (5 узлов, +369/−130; цепочка `upstream_hashes` пересчитана
-и сверена; `gate-check --candidate` 0 error(s)). Решения, вынесенные в
-бандл и требующие взгляда владельца: точка run-start в диспетчере по
-множеству платящих подкоманд (incl. `retry`/`watch`/`run --force`);
-`plan:interactive` — третий сайт; три новых stop reason и девятый closure
-kind `idle_timeout` (аддитивно, с CHANGELOG-нотой); `run_claude_async`
-предложен к удалению вместе с публичным экспортом (production-вызовов нет).
-Продолжение после мержа #250: resume из `stopped_review` сбрасывает диапазон
-commit→review — S4 на новом содержимом, push, свежее ревью.
+Dry-run review of #522 from driver at PR #250 head (`--max-diff-bytes 500000`,
+nothing published): **request-changes** — 2 major, 3 minor, all with evidence
+in spec-runner code, both majors verified against tree before fix
+(`_acquire_run_lock` — only `cmd_run` without `--force`, `cli.py:217`;
+three paid sites `cli_plan.py:170/660/797`). Bundle fix on PR branch —
+commit `a90bcf2` (5 nodes, +369/−130; `upstream_hashes` chain recomputed
+and verified; `gate-check --candidate` 0 error(s)). Decisions put into
+bundle requiring owner review: run-start point in dispatcher for all paying
+subcommands (incl. `retry`/`watch`/`run --force`);
+`plan:interactive` — third site; three new stop reasons and ninth closure
+kind `idle_timeout` (additive, with CHANGELOG note); `run_claude_async`
+proposed for removal with public export (no production calls).
+Continuation after merging #250: resume from `stopped_review` resets the
+commit→review range — S4 on new content, push, fresh review.
 
-### S6, круг 2 (после мержа #250, голова `a90bcf2`)
+### S6, Round 2 (after merging #250, head `a90bcf2`)
 
-Resume из `stopped_review` на master `0898d88` с `REVIEW_MAX_DIFF_BYTES=500000`:
-диапазон commit→review сброшен, S4 `gate-candidate` completed (exit=0) на
-новом содержимом, S5 push — голова #522 `a90bcf2`. Ревью S6 отработало,
-но публикация сорвалась на финальной сверке головы (`gh` GraphQL —
-`dial tcp … i/o timeout`) → `stopped_review` «прибор не отработал», вердикт
-платного вызова потерян (сетевой инцидент, не дефект контура; повтор через
-`--dry-run --write-verdict` → `--use-verdict`, чтобы второй сбой сети не
-потерял вызов). Вердикт круга 2 опубликован от ai-prosto:
-**request-changes** — 1 major (Q-12: `spec-runner reset` удаляет DB с
-индексом open calls без audit → open call повторяется молча; сверено:
-`cli_info.py:568` `cmd_reset` → `state_file.unlink()`), 4 minor (инвентарь
-выходов `run`, AC-30 и lock, ярлык BEH-07 в charter/requirements,
-task-history/audit-log против SSOT #478). Пять находок круга 1 закрыты и
-не повторяются. Шапка вердикта несёт факт поднятого потолка
-(`--max-diff-bytes 500000 (флаг)`). Фикс круга 2 — на PR-ветке (субагент).
+Resume from `stopped_review` on master `0898d88` with `REVIEW_MAX_DIFF_BYTES=500000`:
+range commit→review reset, S4 `gate-candidate` completed (exit=0) on
+new content, S5 push — #522 head `a90bcf2`. Review S6 ran but publication
+failed on final head check (`gh` GraphQL —
+`dial tcp … i/o timeout`) → `stopped_review` "instrument did not complete", paid call verdict
+lost (network incident, not circuit defect; retry via
+`--dry-run --write-verdict` → `--use-verdict` to prevent second network failure
+from losing the call). Round 2 verdict published from ai-prosto:
+**request-changes** — 1 major (Q-12: `spec-runner reset` deletes DB with
+open calls index without audit → open call repeats silently; verified:
+`cli_info.py:568` `cmd_reset` → `state_file.unlink()`), 4 minor (exit
+inventory for `run`, AC-30 and lock, label BEH-07 in charter/requirements,
+task-history/audit-log vs SSOT #478). Five round 1 findings closed and
+not repeated. Verdict header carries raised limit fact
+(`--max-diff-bytes 500000 (flag)`). Round 2 fix — on PR branch (subagent).
 
-Фикс круга 2 — коммит `59a45a8` (6 узлов, +398/−172; цепочка
-`upstream_hashes` 9/9 сверена; `gate-check --candidate` rc=0), запушен
-вручную (S5 на resume — no-op). Решения в бандле, требующие взгляда
-владельца: Q-12 — двуветочная процедура старта (без `last_run_id` в DB open
-calls поднимаются из store по новому индексу workstream-а; `reset` платящей
-подкомандой не становится); инвентарь выходов `run` — таблица на 16 строк,
-`RUN_STOP_REASONS` — шесть значений, governance-гейт — четвёртый гард
-старта; `dry_run` — отдельный kind closure; семейство `error_<kind>`
-(сверх находок: без него правило «stop-reason вне словаря — отказ
-сериализации» роняло бы closure на рядовом проваленном прогоне);
-task-history/audit-log — в bundle срезами прогона через BEH-23 → AC-21 →
-DT-13. Круг 3 — dry-run с `--write-verdict`, публикация `--use-verdict`.
+Round 2 fix — commit `59a45a8` (6 nodes, +398/−172; `upstream_hashes`
+chain 9/9 verified; `gate-check --candidate` rc=0), pushed manually
+(S5 on resume — no-op). Bundle decisions requiring owner review: Q-12 —
+two-branch start procedure (without `last_run_id` in DB, open calls rise from
+store by new workstream index; `reset` does not become a paying subcommand);
+`run` exit inventory — 16-row table, `RUN_STOP_REASONS` — six values, governance
+gate — fourth start guard; `dry_run` — separate closure kind; `error_<kind>`
+family (beyond findings: without it the "stop-reason outside dictionary — serialization
+refusal" rule would crash closure on a regular failed run);
+task-history/audit-log — in bundle as run slices via BEH-23 → AC-21 →
+DT-13. Round 3 — dry-run with `--write-verdict`, publication `--use-verdict`.
 
-### S6, круг 3 (голова `59a45a8`)
+### S6, Round 3 (head `59a45a8`)
 
-**request-changes** — 1 major: kind closure не определён для платящих
-подкоманд вне `_run_tasks_inner` (`retry`, `watch`, `doctor`, `plan`,
-`review-pr`, `tdd *`, `budget authorize`, `restore`) — прямое следствие
-решения круга 1 (run-start в диспетчере для всех платящих подкоманд) и
-инвентаря круга 2, построенного только для `run`. Опись росла по кругу —
-круг 4 делает её полной сразу: все выходы всех подкоманд
-`PAYING_SUBCOMMANDS` плюс общее правило вывода kind из исхода handler-а.
-Пять находок круга 2 (1 major + 4 minor) закрыты и не повторяются.
+**request-changes** — 1 major: closure kind not defined for paying
+subcommands outside `_run_tasks_inner` (`retry`, `watch`, `doctor`, `plan`,
+`review-pr`, `tdd *`, `budget authorize`, `restore`) — direct consequence
+of round 1 decision (run-start in dispatcher for all paying subcommands) and
+round 2 inventory built only for `run`. Inventory grew per round —
+round 4 makes it complete upfront: all exits of all subcommands
+`PAYING_SUBCOMMANDS` plus the general rule for deriving kind from handler outcome.
+Five round 2 findings (1 major + 4 minor) closed and not repeated.
 
-Фикс круга 3 — коммит `bef9887` (5 узлов, +376/−41; цепочка 9/9; gate
-rc=0), запушен. Инвентарь пересобран для всех десяти платящих подкоманд
-(у `run` — три сайта вне прежней границы; у остальных девяти — 56 сайтов
-с файлом, строкой и исходом; `restore` — из design, подкоманды в дереве
-ещё нет). Design §6.3 — общее правило вывода kind при несообщённой
-причине: `completed` даёт единственная клетка «код 0 и работа выполнена»;
-`RUN_STOP_REASONS` не растёт, растёт `CLOSURE_KINDS` (двенадцать
-closure-only reason'ов). Новый BEH-46 (46 сценариев), AC-27, DT-10.
-Сомнение для владельца: `watch --tui` — сайты в daemon-треде сообщают
-причину process-wide `RunContext` (новая проводка, симметрично `run --tui`).
+Round 3 fix — commit `bef9887` (5 nodes, +376/−41; chain 9/9; gate
+rc=0), pushed. Inventory rebuilt for all ten paying subcommands
+(`run` — three sites outside previous boundary; other nine — 56 sites
+with file, line and outcome; `restore` — from design, subcommand not in tree
+yet). Design §6.3 — general rule for deriving kind on unreported reason:
+`completed` given only by the one cell "code 0 and work done";
+`RUN_STOP_REASONS` does not grow, `CLOSURE_KINDS` grows (twelve
+closure-only reasons). New BEH-46 (46 scenarios), AC-27, DT-10.
+Owner uncertainty: `watch --tui` — daemon-thread sites report reason via
+process-wide `RunContext` (new wiring, symmetric to `run --tui`).
 
-### S6, круг 4 (голова `bef9887`)
+### S6, Round 4 (head `bef9887`)
 
-Диф вырос до 534 863 байт — кит отказал на моём же потолке 500 000 ещё до
-платного вызова (fp-режим), повтор с `--max-diff-bytes 700000`.
-**request-changes** — 1 major (restore проверяет open calls только по
-восстанавливаемому `run_id`, тогда как FR-02 требует namespace-wide:
-restore более раннего run повторил бы open call позднего run молча), 3 minor
-(классификация rc 2 у `plan --gated` как infrastructure_error; `evidence
-close-call`/`purge` меняют continuation-state, но вне `PAYING_SUBCOMMANDS`;
-рецепт BEH-05 с настоящим именем `claude` блокируется существующим гвардом
-`_no_real_agent_calls`). Инвентарь выходов круга 3 принят.
+Diff grew to 534,863 bytes — kit refused on my own 500,000 limit before
+the paid call (fp-mode), retry with `--max-diff-bytes 700000`.
+**request-changes** — 1 major (`restore` checks open calls only by
+the recoverable `run_id`, while FR-02 requires namespace-wide:
+restore of an earlier run would silently repeat an open call of a later run), 3 minor
+(classification of rc 2 for `plan --gated` as infrastructure_error; `evidence
+close-call`/`purge` change continuation-state but are outside `PAYING_SUBCOMMANDS`;
+BEH-05 recipe with actual `claude` name blocked by existing guard
+`_no_real_agent_calls`). Round 3 exit inventory accepted.
 
-Фикс круга 4 — коммит `95ebf36` (цепочка 9/9; gate rc=0), запушен; диф
-PR — 7 файлов, +6539. Решения: проверка restore namespace-wide по индексу
-workstream-а, различитель ветвей Q-12 — meta `continuation_index`
-(`local`/`restored`) вместо `last_run_id`; таблица путей open calls /
-continuation-state — design §2.6 (15 строк, одно место); rc 2 у `plan
---gated` → `spec_governance → policy_refusal`, интерактивный цикл без
-стадии → `no_ready`; `evidence close-call`/`purge` — в `PAYING_SUBCOMMANDS`;
-гвард `_no_real_agent_calls` переезжает на одно имя `paid_call._spawn`.
-Сомнения для владельца: restore более раннего `run_id` отказывает и без
-open call у позднего прогона (откат на ранний checkpoint закрыт как
-операция — «иное решение владельца — один флаг и одна ветка», §7.2); два
-одновременно живых каталога с одним `workstream_key` — ограничение FR-02,
-не закрыто; переезд гварда меняет поведение harness-а тестов.
+Round 4 fix — commit `95ebf36` (chain 9/9; gate rc=0), pushed; PR diff —
+7 files, +6539. Decisions: restore check namespace-wide by workstream index,
+Q-12 branch discriminator — meta `continuation_index`
+(`local`/`restored`) instead of `last_run_id`; open calls /
+continuation-state path table — design §2.6 (15 rows, one place); rc 2 for `plan
+--gated` → `spec_governance → policy_refusal`, interactive cycle without
+stage → `no_ready`; `evidence close-call`/`purge` — in `PAYING_SUBCOMMANDS`;
+guard `_no_real_agent_calls` moves to one name `paid_call._spawn`.
+Owner uncertainties: restore of an earlier `run_id` refuses even without
+an open call from a later run (rollback to early checkpoint closed as
+operation — "different owner decision — one flag and one branch", §7.2);
+two simultaneously live directories with the same `workstream_key` — FR-02 limit,
+not closed; guard move changes harness test behavior.
 
-### S6, круг 5 (голова `95ebf36`)
+### S6, Round 5 (head `95ebf36`)
 
-Первый запуск убит системой по нехватке памяти до вердикта (платный вызов
-не потерян — verdict-файла нет); повтор detached. **request-changes** —
-2 major high (инвентарь `run` не видит путь «задача не выполнена, стоп не
-сработал» → дефолт `completed` при exit≠0; семейство `error_<kind>`
-ключуется на несуществующем kind `infrastructure` — в `ERROR_KINDS` дерева
-есть `instrument`), 1 major medium (reason'ы closure у DT-09/DT-12 без ребра
-к DT-10), 3 minor (kind vs reason в BEH-11/42, AC-08/38; счёт платящих
-подкоманд; DT-02 правит файл владельца DT-14). Пять кругов S6: каждый фикс
-закрывает находки круга и открывает 1–2 major следующего в той же зоне —
-таксономия closure §6.3. Решение о продолжении — владельцу.
+First run killed by system due to OOM before verdict (paid call not lost —
+no verdict file); retry detached. **request-changes** — 2 major high
+confidence (`run` inventory misses path "task not done, stop not triggered" →
+default `completed` on exit≠0; `error_<kind>` family keyed on non-existent kind
+`infrastructure` — in tree's `ERROR_KINDS` there is `instrument`),
+1 major medium (closure reasons for DT-09/DT-12 without edge to DT-10),
+3 minor (kind vs reason in BEH-11/42, AC-08/38; paying subcommand count;
+DT-02 edits file owned by DT-14). Five S6 rounds: each fix closes round
+findings and opens 1–2 majors in next round in the same zone —
+closure taxonomy §6.3. Decision on continuation — to owner.
 
-Решение владельца (2026-09-16): один круг с мандатом на упрощение, жёсткий
-стоп после него. Фикс круга 5 — коммит `57fe973` (597/−810; полный диф PR
-6539 → 6326 вставок; цепочка 9/9; gate rc=0), запушен. Модель closure:
-пять kind'ов (`completed`, `refused`, `failed`, `interrupted`, `crashed`),
-одна функция из кода выхода и исхода работы в `finally` диспетчера;
-`reason` — свободная строка; `note_stop`, `error_<kind>`, `CLOSURE_KINDS`
-по stop-reason'ам, closure-only причины и оба инвентаря сайтов удалены;
-`RUN_STOP_REASONS` не растёт. Утрачены три различения (названы в design,
-FR-07, BEH-46): отказ правила vs поломка инструмента у подкоманд без
-attempt'ов; код 1 vs 2 (остаётся в `exit_code`); таймер vs «нечего
-делать». Неправдивый `status` на ранних остановках — «Вне объёма» явной
-строкой.
+Owner decision (2026-09-16): one round with mandate for simplification, hard
+stop after it. Round 5 fix — commit `57fe973` (597/−810; full PR diff
+6539 → 6326 insertions; chain 9/9; gate rc=0), pushed. Closure model:
+five kinds (`completed`, `refused`, `failed`, `interrupted`, `crashed`),
+one function from exit code and work outcome in dispatcher `finally`;
+`reason` — free string; `note_stop`, `error_<kind>`, `CLOSURE_KINDS`
+by stop-reasons, closure-only reasons and both site inventories deleted;
+`RUN_STOP_REASONS` does not grow. Three distinctions lost (named in design,
+FR-07, BEH-46): rule refusal vs instrument failure for subcommands without
+attempts; code 1 vs 2 (stays in `exit_code`); timer vs "nothing to do".
+Incorrect `status` on early stops — "Out of scope" as an explicit string.
 
-### S6, круг 6 (голова `57fe973`) — жёсткий стоп
+### S6, Round 6 (head `57fe973`) — hard stop
 
-Первый запуск: ревьюер (`harness-claude`) завершился кодом 1 без вердикта
-(лимит расходов подписки; владелец поднял лимит), повтор. **request-changes**
-— 1 major (kind `interrupted` не выводим из «как handler ушёл»: в дереве
-SIGINT/SIGTERM не завершают handler — `_signal_handler` в `main()` лишь
-поднимает флаг), 3 minor (`error_kind` gate-отказа — `policy`, не
-`hook_failure`; BEH-46 пропускает `watch` с красной pre-run validation;
-прозаические ссылки на blob upstream-узлов устарели). Пять major-зон
-предыдущих кругов закрыты: упрощение сработало — остался один узкий
-механический вопрос. По решению владельца — стоп; PR #522 в
+First run: reviewer (`harness-claude`) exited with code 1 without verdict
+(subscription spend limit; owner raised limit), retry. **request-changes**
+— 1 major (kind `interrupted` not derivable from "how handler exited": in tree
+SIGINT/SIGTERM do not terminate handler — `_signal_handler` in `main()` only
+sets a flag), 3 minor (`error_kind` for gate refusal — `policy`, not
+`hook_failure`; BEH-46 misses `watch` with red pre-run validation;
+prose references to upstream node blobs outdated). Five major zones of
+previous rounds closed: simplification worked — only one narrow mechanical
+question remains. Per owner decision — stop; PR #522 in
 request-changes, run `stopped_review`.
 
-Решение владельца: один точечный микро-круг (четыре находки, без
-редизайна). Первый запуск субагента-фиксера упал на месячном лимите
-расходов подписки (владелец поднял); повтор — коммит `3907996` (цепочка
-9/9; gate rc=0), запушен. Решения: `interrupted` — вариант (a), диспетчер
-читает `executor._shutdown_requested` как третий факт (оговорка:
-stop-marker в него не попадает; FR-07 и п. (3) §6.3 сужены до «таймер
-или stop-marker»); `error_kind` gate-отказа — `policy`; `watch` с красной
-pre-run validation — в перечне `completed` BEH-46; blob-ссылки в прозе
-заменены ссылкой на frontmatter. Круг 7 — dry-run с `--write-verdict`.
+Owner decision: one targeted micro-round (four findings, no redesign).
+First run of fixer subagent failed on monthly subscription spend limit
+(owner raised it); retry — commit `3907996` (chain 9/9; gate rc=0),
+pushed. Decisions: `interrupted` — variant (a), dispatcher reads
+`executor._shutdown_requested` as third fact (caveat:
+stop-marker does not go there; FR-07 and §6.3 p.(3) narrowed to "timer
+or stop-marker"); `error_kind` for gate refusal — `policy`; `watch` with red
+pre-run validation — in `completed` BEH-46 list; prose blob references
+replaced with frontmatter reference. Round 7 — dry-run with `--write-verdict`.
 
-### S6, круг 7 (голова `3907996`) — стоп
+### S6, Round 7 (head `3907996`) — stop
 
-**request-changes** — 2 major (оба в зоне open calls / Q-12, не closure:
-маркер `continuation_index: local` пишется `RunContext.start()` до того,
-как его читает процедура open calls, — ветка (2) после restore
-недостижима; процедура объявлена для `retry`/`watch`, но единственный
-названный сайт — `_run_tasks_inner`, через который они не проходят), 1
-minor (acceptance ссылается на снятое замечание к upstream). Четыре
-находки круга 6 закрыты; зона closure (§6.3) больше не даёт находок.
-Решение владельца 2026-09-16 — остановка и передача (см. «Итог» ниже).
+**request-changes** — 2 major (both in open calls / Q-12 zone, not closure:
+`continuation_index: local` marker written by `RunContext.start()` before
+the open calls procedure reads it — branch (2) after restore is unreachable;
+procedure declared for `retry`/`watch`, but the only named site —
+`_run_tasks_inner`, which they do not go through), 1 minor (acceptance references
+removed note to upstream). Four round 6 findings closed; closure zone (§6.3)
+no longer produces findings.
+Owner decision 2026-09-16 — stop and hand off (see "Result" below).
 
-### S6, круг 8 (после возобновления сессии 2026-09-17, голова `2fec3f8`)
+### S6, Round 8 (after session resume 2026-09-17, head `2fec3f8`)
 
-Владелец решил продолжить точечным фиксом ровно трёх находок круга 7.
-Фикс — коммит `2fec3f8` (решения шире буквы двух находок: `start()`
-маркер `continuation_index` больше не пишет, ставит сама процедура на
-успешной ветке (2); новый именованный рубеж `cli._run_start_gate` — общая
-точка для `run`/`retry`/`watch`, три сайта). Цепочка 9/9, gate rc=0,
-запушен. Три находки круга 7 закрыты фиксом (обе major зоны open calls
-и minor устаревшую ссылку в acceptance); ревью вернулось в ту же зону
-новой находкой: **request-changes** — 1 major high
-confidence (правило «любой более поздний прогон workstream-а без open
-calls → отказ `needs-human`» из круга 4 делает документированный путь
-восстановления недостижимым: сама дверь `evidence close-call`, закрывающая
-open call, создаёт более поздний прогон без open calls и тем самым
-навсегда блокирует restore — BEH-09/AC-08 при этом утверждают, что после
-close-call restore применяется; внутреннее противоречие трёх узлов), 1
-major medium confidence (`restore` пишет свой run-start в индекс до
-собственных проверок — попадает под своё же правило отказа), 2 minor
-medium (`doctor` в эфемерном scratch-проекте; перенос гварда не называет
-тип отказа). Итого восемь кругов S6, три зоны major по очереди: сайты/лок
-(1–2), closure (3–6), open calls (2, 4, 7, 8). Решение о продолжении —
-снова за владельцем.
+Owner decided to continue with a targeted fix of exactly three round 7 findings.
+Fix — commit `2fec3f8` (decisions go wider than the two findings: `start()`
+marker `continuation_index` no longer written there, set by the procedure itself on
+successful branch (2); new named landmark `cli._run_start_gate` — shared
+point for `run`/`retry`/`watch`, three sites). Chain 9/9, gate rc=0,
+pushed. Three round 7 findings closed by fix (both major open calls zones
+and minor outdated reference in acceptance); review returned to the same zone
+with new finding: **request-changes** — 1 major high
+confidence (rule "any later workstream run without open calls → `needs-human`
+refusal" from round 4 makes the documented recovery path unreachable:
+the door `evidence close-call` itself, which closes an open call, creates a later run
+without open calls and thereby permanently blocks restore — BEH-09/AC-08
+meanwhile claim that after close-call restore applies; internal contradiction
+of three nodes), 1 major medium confidence (`restore` writes its run-start
+to index before its own checks — falls under its own refusal rule), 2 minor
+medium (`doctor` in ephemeral scratch project; guard move does not name
+the failure type). Total eight S6 rounds, three major zones in turn: sites/lock
+(1–2), closure (3–6), open calls (2, 4, 7, 8). Decision on continuation —
+again to owner.
 
-### Правки владельца и ручной мерж #522 (2026-09-17, после круга 8 — БЕЗ подтверждающего круга ревью)
+### Owner Edits and Manual Merge of #522 (2026-09-17, after round 8 — WITHOUT confirming review round)
 
-Круг 8 дал четыре находки: 1 major high confidence (правило круга 4
-блокирует restore через собственную дверь `evidence close-call`), 1 major
-medium confidence (`restore` пишет свой run-start в индекс до собственных
-проверок — попадает под своё же правило), 2 minor (`doctor` в эфемерном
-scratch-проекте; перенос гварда не называет тип отказа).
+Round 8 gave four findings: 1 major high confidence (round 4 rule
+blocks restore through its own door `evidence close-call`), 1 major
+medium confidence (`restore` writes its run-start to index before its own
+checks — falls under its own rule), 2 minor (`doctor` in ephemeral
+scratch project; guard move does not name failure type).
 
-Владелец сам отработал ТОЛЬКО находку правила круга 4 (коммиты
-spec-runner `4104711` «исключение evidence close-call/purge из правила
-«более поздний прогон без open calls блокирует restore»» и `d6f11c5`
-«пересчёт upstream_hashes») и смержил **spec-runner#522** напрямую из
-GitHub (`973081b`, `mergedBy: andrei-shtanakov`) — минуя S7 раннера и
-минуя терминальное ревью этих двух коммитов. Три находки круга 8 —
-major medium confidence про `restore` и оба minor — остались
-неотработанными; полный текст — в вердикте ai-prosto на spec-runner#522
-(голова `2fec3f8` — это и есть круг 8; ранее здесь ошибочно стояла
-`95ebf36`, голова круга 5). Это НЕ дополнительный круг терминального
-ревью — счёт кругов S6 остаётся восемь (§ выше). Судьба этих трёх —
-раздел «Остатки круга 8: доработка 2026-09-18» ниже.
+Owner worked ONLY on the round 4 rule finding themselves (commits
+spec-runner `4104711` "exclude evidence close-call/purge from rule 'later run without open calls blocks restore'" and `d6f11c5`
+"recompute upstream_hashes") and merged **spec-runner#522** directly from
+GitHub (`973081b`, `mergedBy: andrei-shtanakov`) — bypassing S7 runner and
+bypassing terminal review of these two commits. Three round 8 findings —
+major medium confidence about `restore` and both minors — remained
+unresolved; full text — in ai-prosto verdict on spec-runner#522
+(head `2fec3f8` — that is round 8; previously here was erroneously `95ebf36`,
+round 5 head). This is NOT an additional terminal review round — S6 round count
+stays at eight (§ above). Fate of these three — section "Round 8 Leftovers: Follow-up 2026-09-18" below.
 
-### D-4: resume из `stopped_review` не реконсилировал мерж вне S7
+### D-4: resume from `stopped_review` did not reconcile out-of-band merge
 
-Раннер стоял в `stopped_review` (S6 red, op `review` = `started`).
-Reconciliation «PR уже `MERGED`» существовала только для
-`waiting_human_merge`/`stopped_merge_refused` — из `stopped_review` `resume`
-сбросил бы `commit`→`review` и попытался `push_branch` на ветку, которую
-GitHub уже удалил (`--delete-branch` при мерже) — неперехваченная ошибка.
+Runner was in `stopped_review` (S6 red, op `review` = `started`).
+Reconciliation "PR already `MERGED`" existed only for
+`waiting_human_merge`/`stopped_merge_refused` — from `stopped_review` `resume`
+would reset `commit`→`review` and try `push_branch` on a branch that
+GitHub already deleted (`--delete-branch` at merge) — uncaught error.
 
-| # | причина | исправление |
+| # | reason | fix |
 |---|---|---|
-| D-4 | реконсиляция «PR MERGED» не покрывала `stopped_gate`/`stopped_review`/`stopped_author` | devtools PR #253 (agent-merge `ce24cb8`, 4 круга ревью): общий `_reconcile_pr_merged_out_of_band`, короткое замыкание в `advance()` на `op "merge" == completed` (покрывает и нетерминальный отказ S8), `state.base_ref` из фактов PR, гард грязного дерева перед переходом на S8 (тот же, что `task_bridge.deliver_for_run`) |
+| D-4 | "PR MERGED" reconciliation did not cover `stopped_gate`/`stopped_review`/`stopped_author` | devtools PR #253 (agent-merge `ce24cb8`, 4 review rounds): shared `_reconcile_pr_merged_out_of_band`, short-circuit in `advance()` on `op "merge" == completed` (covers non-terminal S8 failure too), `state.base_ref` from PR facts, dirty tree guard before transitioning to S8 (same as `task_bridge.deliver_for_run`) |
 
-Resume после мержа #253 (`make behaviour-run ARGS='resume --run-id
+Resume after merging #253 (`make behaviour-run ARGS='resume --run-id
 durable-continuation-checkpoint-evidence-20260915-4c2a3e'`, master
-`ce24cb8`): реконсиляция сработала на первом же заходе — `merge`
-зафиксирован (`merged=True`), `sync-default`/`gate-authoritative`
-отработали (exit=0) без переигрывания `review`/`push`/`commit`. **Run
+`ce24cb8`): reconciliation triggered on first attempt — `merge`
+recorded (`merged=True`), `sync-default`/`gate-authoritative`
+ran (exit=0) without replaying `review`/`push`/`commit`. **Run
 `durable-continuation-checkpoint-evidence-20260915-4c2a3e` — `completed`.**
 
-## Итог
+## Result
 
-| Требование §9 спеки | Факт |
+| §9 spec requirement | Fact |
 |---|---|
-| один прогон `spec-loop --need --frame customer --stakeholder <role>` на реальном предмете с реальным стейкхолдером | выполнен: spec-runner#480, стейкхолдер `spec-runner-owner`, 19 ответов через `discovery answer` вне spec-loop |
-| пауза `waiting_interview` без ветки/worktree/авторинга; повтор кнопки → `brief` → S1 по E1 | выполнено (разделы выше: 0 `spec/*` веток, 1 worktree; descriptor, blobs) |
-| SHA devtools/discovery, session id, коды вызовов, SHA-256 брифа и transcript | записаны |
-| stakeholder role, descriptor source-слоя | записаны |
-| номера bundle-/tasks-/approval-PR, approved tasks-спека | **bundle-PR spec-runner#522** смержен (`973081b`); **run `completed`** (S8 authoritative gate exit=0 на master); tasks-/approval-PR — **ещё не заведены**, отдельный шаг `make behaviour-tasks` (E1-путь) |
-| `behaviour-document-runner-residuals`: disp использован, `disp_slug`/`disp_anchor_dir` в evidence | выполнено (раздел «Behaviour-узел через disp»): пайплайн сошёлся за 2 раунда, узел экспортирован, пины в run.json |
+| one `spec-loop --need --frame customer --stakeholder <role>` run on a real subject with a real stakeholder | done: spec-runner#480, stakeholder `spec-runner-owner`, 19 answers via `discovery answer` outside spec-loop |
+| `waiting_interview` pause without branch/worktree/authoring; button repeat → `brief` → S1 per E1 | done (sections above: 0 `spec/*` branches, 1 worktree; descriptor, blobs) |
+| devtools/discovery SHAs, session id, call codes, brief and transcript SHA-256 | recorded |
+| stakeholder role, source-layer descriptor | recorded |
+| bundle-/tasks-/approval-PR numbers, approved tasks-spec | **bundle-PR spec-runner#522** merged (`973081b`); **run `completed`** (S8 authoritative gate exit=0 on master); tasks-/approval-PR — **not yet created**, separate step `make behaviour-tasks` (E1 path) |
+| `behaviour-document-runner-residuals`: disp used, `disp_slug`/`disp_anchor_dir` in evidence | done (section "Behaviour Node via disp"): pipeline converged in 2 rounds, node exported, pins in run.json |
 
-Стадия Need, путь до S5 и итоговый мерж бандла отработали до конца.
-Терминальное ревью бандла заняло восемь кругов (major-зоны сменяли друг
-друга: сайты и lock → таксономия closure → процедура open calls); семь
-из них закрыты фиксами субагентов на PR-ветке, каждый раз с зелёным
-гейтом `--candidate` и сверенной цепочкой `upstream_hashes` (коммиты
-`a90bcf2`, `59a45a8`, `bef9887`, `95ebf36`, `57fe973`, `3907996`,
-`2fec3f8`). Круг 8 закрыт частично: владелец коммитами `4104711`/`d6f11c5`
-отработал только 1 major high confidence из четырёх находок и смержил
-PR вручную, минуя S7 раннера и терминальное ревью этих двух коммитов —
-major medium confidence про `restore` и 2 minor остались неотработанными
-(вердикт ai-prosto на #522, голова `2fec3f8`); разобраны 2026-09-18 — две
-из трёх закрыты (#524/#526), третья (`doctor`) не закрыта, раздел ниже. Четыре дефекта
-devtools, найденные живым прогоном, исправлены и влиты: #248, #249 —
-agent-merge; #250 — харнесс, мерж владельца; #253 (reconciliation мержа
-вне S7) — agent-merge, 4 круга ревью.
+Need stage, path to S5 and final bundle merge ran to completion.
+Terminal bundle review took eight rounds (major zones alternated: sites
+and lock → closure taxonomy → open calls procedure); seven closed by
+subagent fixes on the PR branch, each with green `--candidate` gate
+and verified `upstream_hashes` chain (commits `a90bcf2`, `59a45a8`,
+`bef9887`, `95ebf36`, `57fe973`, `3907996`, `2fec3f8`). Round 8 closed
+partially: owner by commits `4104711`/`d6f11c5` handled only 1 major high
+confidence out of four findings and merged PR manually, bypassing S7 runner
+and terminal review of these two commits — major medium confidence about
+`restore` and 2 minors remained unresolved (ai-prosto verdict on #522,
+head `2fec3f8`); addressed 2026-09-18 — two of three closed (#524/#526),
+third (`doctor`) not closed, section below. Four devtools defects found
+by live run, fixed and merged: #248, #249 — agent-merge; #250 — harness,
+owner merge; #253 (merge reconciliation outside S7) — agent-merge, 4 review rounds.
 
-По букве §9 спеки приёмка E2 НЕ завершена: `waiting_human_merge` раннером
-не пройден (PR смержен человеком в обход S7), tasks-/approval-PR не
-заведены, approved tasks-спеки нет. Что доказано живым прогоном: стадия
-Need работает от `start` до published-брифа и materialize без ручных
-вмешательств; disp-авторинг сходится; S3–S6 (с найденными и починенными
-дефектами #248/#249/#250) и S7/S8-реконсиляция (после #253) доводят run
-до `completed`. Чекбокс `spec-loop-need-stage` **остаётся открытым** —
-решение о его закрытии (в т.ч. решение принять §9 частично выполненной) —
-за владельцем, как и было зафиксировано ранее в этом документе. Три
-находки круга 8, оставшиеся неотработанными на момент мержа #522,
-разобраны 2026-09-18: две закрыты (#524/#526), третья (`doctor`) **не
-закрыта** и вынесена в spec-runner#525 — раздел ниже. Следующий
-шаг вне зависимости от этого решения — `make behaviour-tasks ARGS='--run-id
-durable-continuation-checkpoint-evidence-20260915-4c2a3e'` (черновик
-tasks.md-спеки из смерженного бандла, approve — человек, §I12, узел за
-узлом).
+By the letter of §9 spec, E2 acceptance is NOT complete: `waiting_human_merge`
+not passed by runner (PR merged by human bypassing S7), tasks-/approval-PR
+not created, no approved tasks-spec. What was proven by live run: Need stage
+works from `start` to published brief and materialize without manual intervention;
+disp authoring converges; S3–S6 (with found and fixed defects #248/#249/#250)
+and S7/S8 reconciliation (after #253) bring run to `completed`. Checkbox
+`spec-loop-need-stage` **remains open** — decision on its closure (including
+decision to accept §9 as partially done) — to owner, as was recorded earlier
+in this document. Three round 8 findings that were unresolved at #522 merge time
+were addressed 2026-09-18: two closed (#524/#526), third (`doctor`) **not
+closed** and moved to spec-runner#525 — section below. Next step regardless
+of that decision — `make behaviour-tasks ARGS='--run-id
+durable-continuation-checkpoint-evidence-20260915-4c2a3e'` (draft
+tasks.md-spec from merged bundle, approve — human, §I12, node by node).
 
-Уроки для конвейера (не для этого прогона): бандл в 6.3k строк за один
-disp-проход — за пределами того, что терминальное ревью подтверждает за
-разумное число кругов; потолок кита пришлось поднимать трижды (умолчание
-400k → 500k → 700k в ходе прогона → 800k для продолжения). Кандидат в
-план: ограничение размера behaviour-узла или дробление на несколько PR —
-отдельным пунктом TODO по решению владельца. Второй урок — из D-4:
-reconciliation «мерж вне контролируемого пути» была реализована только
-для тех стопов, где она была впервые нужна (`waiting_human_merge`), а не
-как общее свойство раннера — обобщить такие гварды на весь класс входа,
-не на конкретный наблюдённый случай.
+Pipeline lessons (not for this run): a 6.3k-line bundle in one disp pass —
+beyond what terminal review confirms in a reasonable number of rounds;
+kit limit had to be raised three times (default 400k → 500k → 700k during
+run → 800k to continue). Candidate for plan: behaviour node size limit or
+splitting into multiple PRs — separate TODO item per owner decision. Second
+lesson — from D-4: "merge outside controlled path" reconciliation was only
+implemented for the stops where it was first needed (`waiting_human_merge`),
+not as a general runner property — generalize such guards to the whole input class,
+not to the specific observed case.
 
 
-## Остатки круга 8: доработка 2026-09-18
+## Round 8 Leftovers: Follow-up 2026-09-18
 
-Три находки круга 8 (вердикт ai-prosto на spec-runner#522, голова
-`2fec3f8`), не отработанные до ручного мержа бандла, были проверены на
-влитом дереве `ae0ed9e` — все три оказались живыми. Диффы владельца
-(`4104711` + `d6f11c5`, 3 и 3 файла) касались ровно одной находки из
-четырёх.
+Three round 8 findings (ai-prosto verdict on spec-runner#522, head
+`2fec3f8`), unresolved before manual bundle merge, were checked on
+merged tree `ae0ed9e` — all three were live. Owner diffs
+(`4104711` + `d6f11c5`, 3 and 3 files) touched exactly one finding of four.
 
-| Находка круга 8 | Итог |
+| Round 8 finding | Result |
 |---|---|
-| [major, medium] `restore` пишет собственный run-start в индекс до своих проверок и попадает под собственное правило отказа | закрыта: spec-runner#524 (`312d7f0`, мерж владельца) + #526 (`ef8b32e`, agent-merge) |
-| [minor] перечень «цены» переноса autouse-гварда на `paid_call._spawn` не называет тип отказа | закрыта: #524 |
-| [minor] `doctor` объявлен покрытым seam-ом «без правок», хотя платный вызов идёт в эфемерном scratch-проекте | **не закрыта**, вынесена в spec-runner#525 |
+| [major, medium] `restore` writes its own run-start to index before its checks and falls under its own refusal rule | closed: spec-runner#524 (`312d7f0`, owner merge) + #526 (`ef8b32e`, agent-merge) |
+| [minor] list of "costs" of moving autouse-guard to `paid_call._spawn` does not name the failure type | closed: #524 |
+| [minor] `doctor` declared covered by seam "without changes", though paid call goes in ephemeral scratch project | **not closed**, moved to spec-runner#525 |
 
-### Что вскрылось сверх круга 8
+### What Was Found Beyond Round 8
 
-Ревью доработки нашло два дефекта, которых круг 8 не касался, и оба в
-`master` на момент начала работы:
+The follow-up review found two defects that round 8 had not touched, both in
+`master` at the start of work:
 
-- **FR-05 содержал ложное утверждение в Must.** «Прогон того же
-  workstream-а, начатый позже восстанавливаемого, — тоже отказ» — правило,
-  которое реализация обязана нарушить, иначе закрыть open call ради
-  восстановления и затем восстановиться нельзя ни одним путём. Переписано
-  в #526.
-- **Критерий шага 5 был невычислим.** Проверка (6) читает индекс
-  workstream-а и `run-start.json`; поля «прогон добавил continuation-state»
-  там нет, а косвенные признаки инвертированы в обе стороны (у
-  неблокирующей двери `evidence close-call` checkpoint есть, у блокирующего
-  `plan` — нет). Ключом сделан закрытый перечень подкоманд плюс acknowledged
-  checkpoint, с механическим гвардом полноты
+- **FR-05 contained a false statement in Must.** "A run of the same workstream started
+  later than the recoverable one — also a refusal" — a rule the implementation must
+  violate, otherwise closing an open call for recovery and then recovering is
+  impossible by any path. Rewritten in #526.
+- **Step 5 criterion was uncomputable.** Check (6) reads workstream index and
+  `run-start.json`; there is no field "run added continuation-state" there, and
+  indirect signs are inverted both ways (non-blocking door `evidence close-call`
+  has a checkpoint, blocking `plan` does not). Key made a closed subcommand list plus
+  acknowledged checkpoint, with mechanical completeness guard
   `set(PAYING_SUBCOMMANDS) == BLOCKING | NON_BLOCKING`.
 
-### Принятые пробелы
+### Accepted Gaps
 
-- **spec-runner#525** — сайт `doctor`: провенанс `doctor` не производится
-  ни одним сайтом, `task_id` пробы сталкивается с реальной `TASK-001`
-  проекта, checkpoint-ы пробы уходят в store вызывающего (и потому проба
-  может стать кандидатом в «выход» отказа `restore`), относительный
-  store-root уезжает со scratch-каталогом. Требует названного механизма и
-  правки карты модулей — за пределами правки формулировок.
-- **spec-runner#527** — окно доставки checkpoint-а. Решение владельца
-  2026-09-18: fail-closed по неизвестности невозможен (он делает
-  недостижимым путь «дверь `close-call` → restore»), поэтому прогон,
-  убитый между записью mutation и доставкой, не блокирует, и его правка
-  теряется молча. Закрывается сужением окна — синхронным ack
-  mutation-checkpoint-а для подкоманд без платного вызова.
+- **spec-runner#525** — `doctor` site: `doctor` provenance not produced by
+  any site, `task_id` of probe collides with real `TASK-001` of the project,
+  probe checkpoints go to store of the caller (and thus probe can become a candidate
+  for `restore` refusal "exit"), relative store-root moves with the scratch directory.
+  Requires a named mechanism and module map edit — beyond text changes.
+- **spec-runner#527** — checkpoint delivery window. Owner decision
+  2026-09-18: fail-closed on unknowns is impossible (it makes the path
+  "door `close-call` → restore" unreachable), therefore a run killed between
+  mutation write and delivery does not block, and its edit is silently lost.
+  Closed by narrowing the window — synchronous mutation-checkpoint ack
+  for subcommands without a paid call.
 
-### Цена
+### Cost
 
-Четырнадцать платных кругов терминального ревью: пять по #524, девять по
-#526. Каждый круг находил дефект, который иначе уехал бы в реализацию;
-ядро правила при этом правилось трижды (перечень → перечень + checkpoint →
-единый предикат acknowledged), и каждая правка ядра открывала новую дыру в
-периферии. Урок для конвейера — тот же по форме, что и урок про размер
-бандла выше: правка нормативного текста в зоне, где нормы ссылаются друг на
-друга (requirements ↔ design ↔ behaviour ↔ acceptance ↔ decomposition),
-стоит кругов пропорционально числу мест, где норма пересказана; дешевле
-там, где у вывода одно место, а остальное — ссылка.
+Fourteen paid terminal review rounds: five on #524, nine on #526.
+Each round found a defect that otherwise would have gone into implementation;
+the core rule was rewritten three times (list → list + checkpoint →
+single acknowledged predicate), and each core rewrite opened a new hole in
+the periphery. Pipeline lesson — same in form as the bundle size lesson above:
+editing normative text in a zone where norms reference each other (requirements
+↔ design ↔ behaviour ↔ acceptance ↔ decomposition) costs rounds proportional
+to the number of places where the norm is repeated; cheaper where a conclusion
+has one place and the rest are references.

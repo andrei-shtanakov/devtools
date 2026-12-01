@@ -677,7 +677,7 @@ def test_app_half_pair_is_usage_error(world: World, capsys, extra) -> None:
     `merge-pr.sh` читает 2 как «повтор уместен», а расхождение версий обвязки
     повтор не лечит."""
     assert world.run(*extra) == act_premerge.EXIT_REFUSED
-    assert "нужны оба --app-id и --app-key" in capsys.readouterr().err
+    assert "need both --app-id and --app-key" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

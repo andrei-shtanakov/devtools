@@ -5,7 +5,7 @@ set -eu
 case "$(uname -s)" in
     Darwin | Linux) ;;
     *)
-        echo "install.sh: поддерживается только macOS (Darwin) и Linux" >&2
+        echo "install.sh: only macOS (Darwin) and Linux are supported" >&2
         exit 1
         ;;
 esac
@@ -17,12 +17,12 @@ for tool in git gh uv claude make jq; do
     fi
 done
 if [ -n "$missing" ]; then
-    echo "install.sh: не найдены программы:$missing" >&2
+    echo "install.sh: missing tools:$missing" >&2
     exit 1
 fi
 
 if ! gh auth status >/dev/null 2>&1; then
-    echo "install.sh: gh не авторизован — выполните 'gh auth login'" >&2
+    echo "install.sh: gh not logged in — run 'gh auth login'" >&2
     exit 1
 fi
 

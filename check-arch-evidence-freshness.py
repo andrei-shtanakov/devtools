@@ -404,12 +404,12 @@ def read_status(path: Path, now: datetime) -> int:
         # fail-fast по схеме ДО разбора остальных полей: чужой файл с кривым
         # next_expected_at должен читаться как «чужая схема», не «не разбирается»
         if schema != STATUS_SCHEMA:
-            print(f"unknown: чужая схема статус-файла {schema!r} — {path}")
+            print(f"unknown: unexpected schema in status file {schema!r} — {path}")
             return 2
         next_expected = parse_iso(status["next_expected_at"])
         verdict = status["status"]
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as err:
-        print(f"unknown: статус-файл отсутствует/не разбирается ({err}) — {path}")
+        print(f"unknown: status file missing/unparseable ({err}) — {path}")
         return 2
     if now > next_expected:
         print(
@@ -481,13 +481,13 @@ def main(argv: list[str] | None = None) -> int:
     )
     parser.add_argument("--status-file", type=Path, default=DEFAULT_STATUS)
     parser.add_argument(
-        "--now", default=None, help="ISO-время 'сейчас' (тесты); по умолчанию UTC now"
+        "--now", default=None, help="ISO time for 'now' (tests); default: UTC now"
     )
     parser.add_argument("--max-age-days", type=int, default=30)
     parser.add_argument("--next-expected-hours", type=int, default=26)
     parser.add_argument("--escalate", action="store_true")
     parser.add_argument(
-        "--read", action="store_true", help="режим читателя: unknown при просрочке"
+        "--read", action="store_true", help="reader mode: unknown when overdue"
     )
     args = parser.parse_args(argv)
     now = parse_iso(args.now) if args.now else datetime.now(UTC)

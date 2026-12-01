@@ -1,49 +1,50 @@
-# Proposal: graph-vs-registry drift check (fleet-агент)
+# Proposal: graph-vs-registry drift check (fleet agent)
 
-**Дата:** 2026-07-10
-**Статус:** реализовано — `check-graph-registry-drift.py`, цель `make graph-drift`,
-аллоулист `graph-registry-allowlist.toml` (коммит `354b448`). Эскиз ниже реализован
-целиком и с добавкой: сверх diff-а в обе стороны чекер репортит третий класс находок —
-устаревшее заявление реестра «not yet connected» о проекте, у которого рёбра есть.
-**Семья:** та же, что `check-contract-drift.sh` / `check-agent-id-conformance.py` —
-сверка derived-артефакта с authored-источником, уровнем выше.
+**Date:** 2026-07-10
+**Status:** implemented — `check-graph-registry-drift.py`, target `make graph-drift`,
+allowlist `graph-registry-allowlist.toml` (commit `354b448`). The sketch below is fully
+implemented and with an addition: beyond a two-way diff, the checker also reports a third
+class of findings — a stale registry claim of "not yet connected" for a project that
+already has edges.
+**Family:** same as `check-contract-drift.sh` / `check-agent-id-conformance.py` —
+comparing a derived artifact with an authored source, one level up.
 
-## Кейс-первопричина
+## Root-cause case
 
-Граф prograph (derived) показывает proctor полностью изолированным — 0 рёбер.
-Карта интеграций в COWORK_CONTEXT (authored) говорит: dispatcher ↔ proctor связаны
-с 2026-07-05 (`dispatcher/core/collectors/proctor.py` читает `config/proctor.yaml`,
-`data/state.db`, логи proctor). Связь реализована чтением файлов с диска — ни импорта,
-ни MCP-вызова, ни общего контракт-файла, поэтому все три детектора prograph её не видят.
-Dispatcher так задуман («reads on-disk artifacts, проекты не должны быть даже
-запущены») — значит, невидимы ВСЕ его рёбра к подопечным, не только proctor.
-Расхождение нашлось глазами на схеме; должно ловиться механически.
+The prograph graph (derived) shows proctor as completely isolated — 0 edges.
+The integration map in COWORK_CONTEXT (authored) says: dispatcher ↔ proctor are connected
+since 2026-07-05 (`dispatcher/core/collectors/proctor.py` reads `config/proctor.yaml`,
+`data/state.db`, proctor logs). The connection is implemented through on-disk file reading — no
+imports, no MCP calls, no shared contract file, so all three prograph detectors do not see it.
+Dispatcher is designed that way ("reads on-disk artifacts, projects do not need to even
+be running") — meaning ALL its edges to its subjects are invisible, not just proctor.
+The discrepancy was found visually on the diagram; it should be caught mechanically.
 
-## Инвариант
+## Invariant
 
-> Каждая связь из карты интеграций (COWORK_CONTEXT → `prograph-vault/authored/registry/`)
-> имеет соответствующее ребро в графе prograph (любого типа), и наоборот: рёбра графа
-> между проектами, отсутствующие в карте, репортятся как недокументированные.
+> Every connection from the integration map (COWORK_CONTEXT → `prograph-vault/authored/registry/`)
+> has a corresponding edge in the prograph graph (of any type), and vice versa: graph edges
+> between projects absent from the map are reported as undocumented.
 
-## Эскиз чекера (`check-graph-registry-drift.py`)
+## Checker sketch (`check-graph-registry-drift.py`)
 
-1. Источник A (authored): распарсить карту интеграций из registry
-   (`prograph-vault/authored/registry/registry.md` / COWORK_CONTEXT) → множество пар
+1. Source A (authored): parse the integration map from registry
+   (`prograph-vault/authored/registry/registry.md` / COWORK_CONTEXT) → set of pairs
    `{a, b}`.
-2. Источник B (derived): рёбра графа — `prograph mcp`-тул `find_edges` либо
-   `GET /api/graph`, либо напрямую `.prograph/graph.db` → множество пар.
-3. Diff в обе стороны:
-   - в карте, но не в графе → `undetected integration` (кандидат на declared-edge
-     декларацию в манифесте проекта — см. prograph/TODO.md «Declared edges»);
-   - в графе, но не в карте → `undocumented integration` (обновить карту).
-4. Выход: exit 1 при непустом diff + отчёт; известные допущения — в allowlist-файле
-   рядом (как у contract-drift).
+2. Source B (derived): graph edges — `prograph mcp` tool `find_edges` or
+   `GET /api/graph`, or directly `.prograph/graph.db` → set of pairs.
+3. Two-way diff:
+   - in map, but not in graph → `undetected integration` (candidate for declared-edge
+     declaration in the project manifest — see prograph/TODO.md "Declared edges");
+   - in graph, but not in map → `undocumented integration` (update the map).
+4. Output: exit 1 on non-empty diff + report; known exceptions — in an allowlist file
+   nearby (as with contract-drift).
 
-## Зависимости и порядок
+## Dependencies and order
 
-- Уже можно строить: обе стороны читаются сегодня (registry + graph.db snapshot 4).
-- Ложные срабатывания на файловых интеграциях исчезнут, когда prograph научится
-  declared edges (`[tool.prograph] reads = [...]`, дальний план M12) — до тех пор такие
-  пары живут в allowlist с комментарием.
-- Нюанс namespace-ов: карта и граф оперируют именами репо; runtime service-id
-  (`proctor-a`, ADR 2026-07-07) в сверке не участвуют.
+- Can be built now: both sides are readable today (registry + graph.db snapshot 4).
+- False positives on file integrations will disappear when prograph learns
+  declared edges (`[tool.prograph] reads = [...]`, distant plan M12) — until then such
+  pairs live in the allowlist with a comment.
+- Namespace note: the map and graph operate on repo names; runtime service-id
+  (`proctor-a`, ADR 2026-07-07) is not part of the comparison.

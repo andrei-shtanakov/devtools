@@ -1,5 +1,5 @@
 ---
-title: Акт утверждения через approve человека (approval-act-review) — дизайн
+title: Approval act via human approve (approval-act-review) — design
 status: approved
 rev: 18
 date: 2026-11-01
@@ -8,1004 +8,985 @@ canonical_path: devtools/docs/superpowers/specs/2026-10-12-approval-act-review-d
 branch: spec/approval-act-review
 ---
 
-# Акт утверждения через approve человека
+# Approval act via human approve
 
-> **Канонический экземпляр** (перенесён после подписи rev 14). История доработки до схождения —
-> рабочий каталог cowork `_cowork_output/2026-10-12-approval-act-review/` (dev-only, у клонов его нет).
-> Сверка текущей механики по коду — `current-state.md` рядом; основание — отчёт
-> `_cowork_output/2026-10-12-df-roles-probe/report.md`. Круги ревью — `review-rN.md`.
+> **Canonical instance** (moved after signing rev 14). History of work up to convergence —
+> working cowork catalog `_cowork_output/2026-10-12-approval-act-review/` (dev-only, not present in clones).
+> Comparison of current mechanics against the code — `current-state.md` nearby; basis — report
+> `_cowork_output/2026-10-12-df-roles-probe/report.md`. Review rounds — `review-rN.md`.
 >
-> **rev 2** (по `review-r1.md`, 8 находок): момент фиксации решения — факт форджа (§8, R1-1);
-> согласованность чтения (§5.5, R1-2); конверт утверждения вне защищённых файлов (§9.1, R1-3,
-> **требует решения владельца**); пин обеих политик (§6, R1-4); переподтверждение не оживляет
-> живую заявку (§6, R1-5); старые заявки `merge` исполняемы до опустошения (§10, R1-6);
-> проекции self-hash по версиям (§7, R1-7); частичный GraphQL-ответ (§5.5, R1-8).
+> **rev 2** (per `review-r1.md`, 8 findings): moment of decision fixation — forge fact (§8, R1-1);
+> read consistency (§5.5, R1-2); approval envelope outside protected files (§9.1, R1-3,
+> **requires owner decision**); pin of both policies (§6, R1-4); re-confirmation does not revive
+> a live request (§6, R1-5); old `merge` requests executable until drained (§10, R1-6);
+> self-hash projections by version (§7, R1-7); partial GraphQL response (§5.5, R1-8).
 >
-> **rev 3** (по `review-r2.md`: закрыты R1-4/5/7/8; частично R1-1/2/3/6; новые R2-1…4):
-> восстановление состояния ревью на момент T через прежнее состояние отозванного (§5.3, R1-1);
-> порядок «сначала доставка, потом проходы ревью» (§5.5, R1-2); манифест заявки узла внутри
-> одобряемого коммита (§2, §7, R2-1); два раздельных инварианта хешей (D2, R2-3); D3(а) требует
-> классификацию `human` (R2-4); требования к конверту (§9.1, R1-3); порядок включения D7 (§10,
-> R1-6). **Временна́я семантика политик (R2-2) — третий находка класса «время решения»: по правилу
-> разложена таблицей сочетаний в §8.1, выбор механизма — Q6 владельцу.**
+> **rev 3** (per `review-r2.md`: R1-4/5/7/8 closed; R1-1/2/3/6 partially; new R2-1…4):
+> restoring review state at time T via prior state of dismissed review (§5.3, R1-1);
+> order "delivery first, then review passes" (§5.5, R1-2); node request manifest inside
+> the approved commit (§2, §7, R2-1); two separate hash invariants (D2, R2-3); D3(a) requires
+> `human` classification (R2-4); envelope requirements (§9.1, R1-3); D7 inclusion order (§10,
+> R1-6). **Temporal semantics of policies (R2-2) — third finding of class "decision time": per rule
+> decomposed as a combination table in §8.1, mechanism choice — Q6 to owner.**
 >
-> **rev 4** (решения владельца 12.10, §13): Q1 аудит без ретроактивной отмены, остановка —
-> отдельное явное действие; Q2 discovery — пиненая зависимость на steward; Q3
-> `AUTHORIZED_MERGER_ACCOUNTS`; Q4 один approve; Q5 конверт вне защищённых путей, режим — только
-> из манифеста, без fallback на frontmatter; **Q6 — история активации политик только из фактов
-> форджа (мерж PR в закреплённую ветку), committer date не используется** (§6.1). Предложение
-> rev 4 для ревью: политика акторов переезжает в тот же доверенный источник, что и политика
-> утверждающих, — одно правило активации и один пин (§6).
+> **rev 4** (owner decisions 12.10, §13): Q1 audit without retroactive cancellation, stopping —
+> a separate explicit action; Q2 discovery — pinned dependency on steward; Q3
+> `AUTHORIZED_MERGER_ACCOUNTS`; Q4 one approve; Q5 envelope outside protected paths, mode — only
+> from manifest, no fallback to frontmatter; **Q6 — policy activation history only from forge facts
+> (merge PR into anchored branch), committer date not used** (§6.1). Rev 4 proposal for review:
+> actor policy moves to the same trusted source as the approver policy — one activation rule
+> and one pin (§6).
 >
-> **rev 5** (решения владельца по предложениям rev 4 + `review-r3.md`: 9 закрыты, 3 частично,
-> 5 новых R4-1…5): пин = один commit SHA всего набора политик, локальные копии — не fallback (§6);
-> `ACT_MODE` — источник разрешённого режима, единый admission режима до выбора читателя для обоих
-> путей, правила перехода без отката (§10, R4-4); единый барьер миграции (§10, R1-6); действующее
-> поколение узла — по порядку доставок на базовой ветке (§9.1, R1-3); rebase-merge запрещён в
-> источнике политики, порядок активаций — по first-parent (§6.1, R4-2, R4-5). **Модель доверия к
-> истории источника политики (R4-1, R4-3) — Q7 владельцу**; текст §6.1 написан по рекомендованной
-> модели и помечен.
+> **rev 5** (owner decisions on rev 4 proposals + `review-r3.md`: 9 closed, 3 partially,
+> 5 new R4-1…5): pin = one commit SHA of the full policy set, local copies are not fallback (§6);
+> `ACT_MODE` — source of permitted mode, unified mode admission before reader selection for both
+> paths, transition rules without rollback (§10, R4-4); unified migration barrier (§10, R1-6);
+> current node generation — by delivery order on base branch (§9.1, R1-3); rebase-merge prohibited
+> in policy source, activation order — by first-parent (§6.1, R4-2, R4-5). **Trust model for
+> policy source history (R4-1, R4-3) — Q7 to owner**; §6.1 text written per recommended model and
+> marked.
 >
-> **rev 6** (решение Q7 — вариант (а) с уточнениями владельца): разделены доверенные предпосылки и
-> проверяемые факты (§6.1); формулировка гарантии; периметр охватывает все способы записи, набор
-> проверяемых личностей не берётся из проверяемой политики; недоступная настройка ≠ отсутствие прав
-> (`bypass_actors`); разделённая проверка установка/чтение; потеря периметра требует восстановления
-> доверия человеком (§6.2–6.3).
+> **rev 6** (Q7 decision — variant (a) with owner clarifications): trusted premises and
+> verifiable facts separated (§6.1); guarantee formulation; perimeter covers all write paths,
+> set of verified identities not taken from the verified policy; inaccessible setting ≠ absence
+> of rights (`bypass_actors`); separate install/read checks; perimeter loss requires human trust
+> restoration (§6.2–6.3).
 >
-> **rev 7** (по `review-r4.md`: 15 закрыты, 2 частично, NEW-1…5): долговечный реестр периметра и
-> протокол восстановления (§6.3, NEW-1); legacy-эпоха до введения режима продукта (§10, NEW-2);
-> голова смёрженного PR — из `head.sha`/`headRefOid`, не из события мержа (§5.4, NEW-3, проверено
-> на стенде); **режим — по продукту** внутри единого набора политик, область draining = область
-> режима (§6, §10, NEW-4, Q8); единая схема пина `activation_commit` (NEW-5); предел обнаружения
-> indirect merge (§6.1, остаток R4-1).
+> **rev 7** (per `review-r4.md`: 15 closed, 2 partially, NEW-1…5): durable perimeter registry
+> and recovery protocol (§6.3, NEW-1); legacy era before product mode introduction (§10, NEW-2);
+> head of merged PR — from `head.sha`/`headRefOid`, not from merge event (§5.4, NEW-3, verified
+> on stand); **mode — by product** within unified policy set, draining area = mode area (§6, §10,
+> NEW-4, Q8); unified `activation_commit` pin scheme (NEW-5); indirect merge detection limit (§6.1,
+> remaining R4-1).
 >
-> **rev 8** (по `review-r5.md`: 21/22 закрыты, остаток — протокол восстановления): сигналы об
-> инцидентах проверяются перед каждым решением, сопоставление по `incident_id` (§6.3, R5-1);
-> применение записи восстановления к истории — новый якорь и карантин неподтверждённого интервала
-> (§6.4, R5-2); следствие единого пина для живых заявок других продуктов названо явно (§6, Q9).
+> **rev 8** (per `review-r5.md`: 21/22 closed, remaining — recovery protocol): incident signals
+> checked before each decision, matched by `incident_id` (§6.3, R5-1); applying recovery record
+> to history — new anchor and quarantine of unconfirmed interval (§6.4, R5-2); consequence of
+> unified pin for live requests of other products explicitly named (§6, Q9).
 >
-> **rev 9** (по `review-r6.md`: 21/24 закрыты; R6-1…3 — третий круг подряд в механизме
-> восстановления периметра, R6-4 — область Q9). **Механизм заменён, а не залатан:** вместо
-> сигналов-issue, `incident_id` и карантина внутри одной истории — **журнал эпох доверия**,
-> упорядоченный списком и записываемый только человеком (§6.3–6.4). Issue больше не часть
-> протокола (агент может снять метку — R6-1); порядок — позиция в журнале, не номер issue (R6-3);
-> якорь — у каждой эпохи свой, требование «старый bootstrap в цепочке» снято (R6-2). Q9 сужен до
-> заявок нового контракта (R6-4).
+> **rev 9** (per `review-r6.md`: 21/24 closed; R6-1…3 — third consecutive round in perimeter
+> recovery mechanism, R6-4 — Q9 scope). **Mechanism replaced, not patched:** instead of
+> signal-issues, `incident_id` and quarantine inside one history — **trust epoch log**,
+> ordered by list position and written only by humans (§6.3–6.4). Issue no longer part of
+> protocol (agent can remove label — R6-1); order — position in log, not issue number (R6-3);
+> anchor — each epoch has its own, requirement "old bootstrap in chain" removed (R6-2). Q9
+> narrowed to new contract requests (R6-4).
 >
-> **rev 10** (по `review-r7.md`: 26/28 закрыты; R7-1, R7-2 — внутри журнала эпох): у эпохи
-> обе границы — закрытая проверяется в собственном диапазоне `anchor…last_confirmed` с
-> `valid_until`, открытая — `anchor…HEAD`; таблица случаев границ (§6.4); единственная допустимая
-> мутация журнала — атомарное закрытие последней эпохи (§6.3).
+> **rev 10** (per `review-r7.md`: 26/28 closed; R7-1, R7-2 — inside epoch log): epoch has
+> both boundaries — closed one verified in its own `anchor…last_confirmed` range with
+> `valid_until`, open one — `anchor…HEAD`; boundary case table (§6.4); the only permitted
+> log mutation — atomic closing of the last epoch (§6.3).
 >
-> **rev 11** (по `review-r8.md`: 29/30 закрыты; R8-1 — совпадение секунд для ревью, третья форма
-> класса «равные метки»): **одно общее правило временной неоднозначности** для всех сравнений с T
-> (§8.2) вместо отдельных оговорок; `PENDING` без `submitted_at` исключается до сравнения (§5.2–5.3,
-> R8-2).
+> **rev 11** (per `review-r8.md`: 29/30 closed; R8-1 — same-second timestamps for reviews,
+> third form of "equal timestamps" class): **one common temporal ambiguity rule** for all T
+> comparisons (§8.2) instead of separate caveats; `PENDING` without `submitted_at` excluded
+> before comparison (§5.2–5.3, R8-2).
 >
-> **rev 12** (по `review-r9.md`: 30/32 закрыты; R9-1 — частные оговорки о равной секунде
-> оставались безусловными): §8.2 — **единственный нормативный алгоритм**; все частные места и
-> приёмка ссылаются на него с условием «если исходы различаются»; добавлены положительные векторы
-> (незначимый отзыв, первая запись `merge` в секунду доставки).
+> **rev 12** (per `review-r9.md`: 30/32 closed; R9-1 — private same-second caveats remained
+> unconditional): §8.2 — **the sole normative algorithm**; all specific locations and acceptance
+> reference it with condition "if outcomes differ"; positive vectors added (insignificant dismissal,
+> first `merge` record in delivery second).
 >
-> **rev 13** (по `review-r10.md`: 32/33 закрыты; R10-1 — совместный перебор событий одной метки):
-> §8.2 перебирает **все допустимые порядки всей группы** событий с меткой T, а не каждое событие
-> отдельно; остаток R9 — e3, e6, №20, №42 приведены к условию «исходы различаются».
+> **rev 13** (per `review-r10.md`: 32/33 closed; R10-1 — joint enumeration of same-timestamp
+> events): §8.2 enumerates **all admissible orderings of the full group** of events with
+> timestamp T, not each event separately; R9 remainder — e3, e6, №20, №42 reduced to condition
+> "if outcomes differ".
 >
-> **rev 14 — ПОДПИСАНА владельцем 12.10** (rev 13 converged в `review-r11.md`: 34/34 закрыты,
-> 0 новых). Q8 и Q9 подтверждены с уточнениями (§6, §10, §13); требование к предпросмотру
-> изменения политики передано в спеку B (§12). «Converged» — согласованность дизайна, не
-> готовность реализации; живая приёмка M3 обязательна до включения нового пути по умолчанию.
+> **rev 14 — SIGNED by owner 12.10** (rev 13 converged in `review-r11.md`: 34/34 closed,
+> 0 new). Q8 and Q9 confirmed with clarifications (§6, §10, §13); requirement for policy change
+> preview passed to spec B (§12). "Converged" — design consistency, not implementation readiness;
+> live acceptance M3 is mandatory before enabling the new path by default.
 >
-> **rev 15** (решения владельца 13.10 при подписи плана; правка по указанию владельца, не новый
-> дизайн): `allow_rebase_merge` в рантайме — четыре состояния (§6.2 б); предел обнаружения
-> rebase-merge — однокоммитный неотличим от squash, запрет остаётся частью человеческого
-> периметра (§6.1 п. 2, §8 №11, §11.1 №28); разрушительные сценарии приёмки — только на стенде,
-> с условиями приёма evidence (§11.1); исполнение плана — только subagent-driven (§13).
+> **rev 15** (owner decisions 13.10 upon plan signing; edit per owner directive, not new design):
+> `allow_rebase_merge` at runtime — four states (§6.2 b); rebase-merge detection limit —
+> single-commit indistinguishable from squash, prohibition remains part of human perimeter (§6.1
+> p. 2, §8 №11, §11.1 №28); destructive acceptance scenarios — only on stand, with evidence
+> acceptance conditions (§11.1); plan execution — subagent-driven only (§13).
 >
-> **rev 16** (проектирование спеки B, решения владельца 13.10; черновик до схождения пары A rev 16 +
-> B rev 1): **корень доверия — отдельный репо установки `df-trust`** (`source.env`, `epochs.yaml`)
-> вместо файлов devtools; защищённая локальная привязка (host, `repository_id`, ветка) и чтение по
-> зафиксированному снимку SHA (§6.1 п. 1, §6.3); в v1 **оба источника доверия публичны**, чтение
-> содержимого без credentials, приватные источники не поддерживаются (App-читатель, предлагавшийся
-> в черновике, отменён); самоотчёт — каждым процессом по credentials, которые он держит (§6.2);
-> нарушения — журнал событий периметра в защищённом хранилище установки (§6.3); `modes.yaml` остаётся в
-> `approval-policy` (единый пин); миграция (§6.5); связь со спекой B (§9.4).
+> **rev 16** (spec B design, owner decisions 13.10; draft before pair A rev 16 + B rev 1
+> convergence): **trust root — separate install repo `df-trust`** (`source.env`, `epochs.yaml`)
+> instead of devtools files; protected local binding (host, `repository_id`, branch) and reading
+> by fixed SHA snapshot (§6.1 p. 1, §6.3); in v1 **both trust sources are public**, content
+> read without credentials, private sources not supported (App-reader proposed in draft cancelled);
+> self-report — by each process for credentials it holds (§6.2); violations — perimeter event log
+> in protected install storage (§6.3); `modes.yaml` stays in `approval-policy` (unified pin);
+> migration (§6.5); link to spec B (§9.4).
 >
-> **rev 16 — ПОДПИСАНА владельцем 13.10** вместе со спекой B rev 7 (пара converged в круге r7
-> рабочего каталога `_cowork_output/2026-10-13-df-installer/`).
+> **rev 16 — SIGNED by owner 13.10** together with spec B rev 7 (pair converged in round r7
+> of working directory `_cowork_output/2026-10-13-df-installer/`).
 >
-> **rev 17** (16.10, редакционная, вместе со спекой B rev 8): публичная команда установщика —
-> `darkfactory` (имя `df` совпадает со стандартной командой ОС). Внутренние имена `df`,
-> пути `/opt/df`, `/etc/df` и идентификаторы схем не меняются. Смысловых изменений нет.
+> **rev 17** (16.10, editorial, together with spec B rev 8): public installer command —
+> `darkfactory` (name `df` conflicts with standard OS command). Internal names `df`,
+> paths `/opt/df`, `/etc/df` and schema identifiers unchanged. No semantic changes.
 >
-> **rev 18** (01.11, решение владельца С-1 — «С-1 — да, read-only токен для истории»; повод —
-> анонимная квота 60 запросов/ч против чтения истории обоих источников перед каждым решением):
-> чтение истории и содержимого источников доверия может идти через **выделенный read-only
-> токен**, который называет защищённая привязка установки; токен — удерживаемый credential и
-> покрыт самоотчётом; настроенный, но неисправный токен → `unavailable`, без возврата к
-> анонимному чтению; ключа в привязке нет — анонимное чтение, как в rev 16 (§6.2, §9.4, §13).
-> Источники доверия по-прежнему только публичные; формулировки rev 16 выше — история.
-> Решение владельца С-2 («С-2 — да, добавляй в rev 18»): ветка источника политики, закреплённая в
-> `df-trust/source.env`, обязана быть default branch `approval-policy`, иначе `unavailable`
-> (ограничение steward M0 О11; §6.1 п. 1, §13).
+> **rev 18** (01.11, owner decision C-1 — "C-1 — yes, read-only token for history"; occasion —
+> anonymous quota 60 requests/h vs reading history of both sources before each decision):
+> reading history and content of trust sources may go through a **dedicated read-only
+> token**, named by the protected install binding; token is a held credential and
+> covered by self-report; configured but broken token → `unavailable`, no fallback to anonymous
+> reading; no key in binding — anonymous reading, as in rev 16 (§6.2, §9.4, §13).
+> Trust sources still public only; rev 16 formulations above — history.
+> Owner decision C-2 ("C-2 — yes, add in rev 18"): the policy source branch anchored in
+> `df-trust/source.env` must be the default branch of `approval-policy`, otherwise `unavailable`
+> (steward M0 constraint O11; §6.1 p. 1, §13).
 
-## 0. Суть и явное изменение архитектуры
+## 0. Essence and explicit architecture change
 
-Сегодня человеческий акт на двух путях — утверждение брифа и одобрение узла бандла (§I12) —
-это **мерж PR учёткой человека**; доказательство — `mergedBy`. Спека меняет акт на
-**approve-ревью человека на конкретный head SHA и конкретную заявку**; мерж только **доставляет**
-утверждённое содержимое и может выполняться агентом (GitHub App).
+Today the human act on two paths — brief approval and bundle node approval (§I12) —
+is **merge PR by human account**; proof — `mergedBy`. The spec changes the act to
+**human approve-review on a specific head SHA and specific request**; merge only **delivers**
+the approved content and can be performed by an agent (GitHub App).
 
-Это **изменение архитектуры**, а не замена поля:
+This is an **architecture change**, not a field replacement:
 
-1. **Появляется общий читатель фактов.** Сегодня все три пути (devtools узел, devtools бриф,
-   discovery approve) читают `mergedBy`/`mergeCommit` из GitHub каждый своим кодом, а
-   `approval-facts/v2` steward потребляет только сам steward. После спеки чтение и нормализацию
-   фактов **ревью** и **доставки** выполняет одна реализация, принадлежащая steward; devtools и
-   discovery её вызывают.
-2. **steward становится владельцем общей реализации чтения GitHub** в рамках этой миграции.
-3. **Акт отделён от доставки.** «Кто смержил» остаётся для аудита и проверки права мержить,
-   но больше не является подписью.
-4. **Конверт утверждения узла уходит из защищённых файлов** (§9.1, предложение) — иначе
-   автоматическая финализация невозможна при CODEOWNERS-защите.
+1. **A common fact reader appears.** Today all three paths (devtools node, devtools brief,
+   discovery approve) read `mergedBy`/`mergeCommit` from GitHub each with their own code, and
+   `approval-facts/v2` steward is consumed only by steward itself. After the spec, reading and
+   normalizing **review** and **delivery** facts is performed by one implementation owned by
+   steward; devtools and discovery call it.
+2. **steward becomes owner of the common GitHub read implementation** within this migration.
+3. **Act is separated from delivery.** "Who merged" remains for audit and merge rights verification,
+   but is no longer a signature.
+4. **Node approval envelope moves out of protected files** (§9.1, proposal) — otherwise
+   automatic finalization is impossible under CODEOWNERS protection.
 
-## 1. Основание
+## 1. Basis
 
-Spike 12.10 на стенде `andrei-shtanakov/df-roles-probe` (личный аккаунт):
+Spike 12.10 on stand `andrei-shtanakov/df-roles-probe` (personal account):
 
-- approve GitHub App засчитывается ruleset-ом как обязательное ревью; App мержит;
-  `merged_by` = `<slug>[bot]` (REST) / `Bot` (GraphQL); автор не может одобрить свой PR;
-- в проверенной конфигурации отказ агенту на человеческом пути получен через
-  `require_code_owner_review` + CODEOWNERS на путях человеческого пути; CODEOWNERS обязан
-  владеть `/.github/`;
-- после человеческого approve App смержил PR человеческого пути — на личном аккаунте GitHub не
-  ограничивает, кто нажимает merge. При акте «approve человека» это штатный сценарий.
+- GitHub App approve is counted by ruleset as required review; App merges;
+  `merged_by` = `<slug>[bot]` (REST) / `Bot` (GraphQL); author cannot approve their own PR;
+- in the verified configuration agent denial on the human path was achieved via
+  `require_code_owner_review` + CODEOWNERS on human-path files; CODEOWNERS must
+  own `/.github/`;
+- after human approve the App merged the human-path PR — on personal account GitHub does not
+  restrict who clicks merge. With "human approve" act this is a normal scenario.
 
-## 2. Термины
+## 2. Terms
 
-| Термин | Значение |
+| Term | Meaning |
 |---|---|
-| **Заявка** | Запрос на утверждение, **записанный внутри одобряемого коммита**: для брифа — `approval-request.yaml` в brief-PR; для узлов — манифест `workstreams/<ws-id>/approvals/requests/<request-id>.yaml` в candidate-PR. Фиксирует режим акта, идентификатор заявки, узлы, хеши содержимого, upstream-пины и пины обеих политик (§6). Читается **из head SHA**, который одобрил человек; запись в `run.json`, тело PR и конверт — только зеркала, при расхождении с манифестом — отказ |
-| **Акт** | Действительное approve-ревью человека из `human_approvers` на head SHA заявки |
-| **Доставка** | Мерж PR, при котором утверждённые байты оказались в merge-коммите, достижимом из базы |
-| **Момент фиксации** | `merged_at` доставки — факт форджа (§8) |
-| **Факты** | Установленные наблюдения GitHub, нормализованные общим читателем; решения не содержат |
-| **Решение** | Вывод потребителя из фактов + заявки + политик |
-| **Живая заявка** | Заявка без зафиксированного решения |
-| **Историческое доказательство** | Зафиксированное решение, проверяемое задним числом |
+| **Request** | An approval request **recorded inside the approved commit**: for brief — `approval-request.yaml` in brief-PR; for nodes — manifest `workstreams/<ws-id>/approvals/requests/<request-id>.yaml` in candidate-PR. Fixes act mode, request identifier, nodes, content hashes, upstream pins and pins of both policies (§6). Read **from head SHA** approved by human; entry in `run.json`, PR body and envelope — mirrors only, discrepancy with manifest → rejection |
+| **Act** | Valid human approve-review from `human_approvers` on request head SHA |
+| **Delivery** | PR merge, upon which approved bytes ended up in a merge commit reachable from base |
+| **Fixation moment** | `merged_at` of delivery — forge fact (§8) |
+| **Facts** | Established GitHub observations, normalized by common reader; contain no decisions |
+| **Decision** | Consumer conclusion from facts + request + policies |
+| **Live request** | Request without a fixed decision |
+| **Historical proof** | Fixed decision verifiable retroactively |
 
-## 3. Решения
+## 3. Decisions
 
-**D1. Акт = approve человека на head SHA заявки.** На момент фиксации (§8) действителен, только
-если: (а) у логина есть **эффективное** ревью (§5.3) в состоянии `APPROVED`;
-(б) его `commit_id` = head SHA заявки = голова PR на момент мержа; (в) до момента фиксации оно не
-было отозвано (§5.4, события `review_dismissed`); (г) логин ∈ `human_approvers` по пину политики
-утверждающих (§6); (д) steward классифицирует логин как `human` по пину политики акторов (§6) и
-`type_hint` ≠ `Bot` — бот не может быть утверждающим ни при каких списках.
-Статус PR `reviewDecision: APPROVED` недостаточен.
+**D1. Act = human approve on request head SHA.** At fixation moment (§8) valid only if:
+(a) login has **effective** review (§5.3) in state `APPROVED`;
+(b) its `commit_id` = request head SHA = PR head at merge time; (c) before fixation moment it was
+not dismissed (§5.4, `review_dismissed` events); (d) login ∈ `human_approvers` by approver policy
+pin (§6); (e) steward classifies login as `human` by actor policy pin (§6) and `type_hint` ≠
+`Bot` — a bot cannot be an approver under any list.
+PR status `reviewDecision: APPROVED` is insufficient.
 
-**D2. Продолжение конвейера = действительный акт + доставка.** Approve на несмёрженный PR не
-продвигает прогон (`waiting_delivery`). Доставка: PR смёржен, merge-коммит достижим из базы, и
-выполняются **два раздельных инварианта** для каждого утверждённого пути (squash-безопасно):
-- **I-bytes:** `git_blob(merge_commit, path) = git_blob(head, path)` — доставлены ровно
-  одобренные байты;
-- **I-content:** `self_hash_v(head, path) = request.content_hash[path]`, где `self_hash_v` —
-  проекция версии акта (§7; узел — `node_approval.self_hash`, бриф — `sha256:`-проекция
-  `discovery/approval.py`) — одобренные байты соответствуют заявке.
-Подменять один инвариант другим нельзя: `self_hash` вырезает конверт и не доказывает
-неизменность байтов, а git blob SHA не равен хешу заявки.
+**D2. Pipeline continuation = valid act + delivery.** Approve on unmerged PR does not advance
+run (`waiting_delivery`). Delivery: PR is merged, merge commit is reachable from base, and
+**two separate invariants** hold for each approved path (squash-safe):
+- **I-bytes:** `git_blob(merge_commit, path) = git_blob(head, path)` — exactly approved bytes
+  delivered;
+- **I-content:** `self_hash_v(head, path) = request.content_hash[path]`, where `self_hash_v` —
+  act version projection (§7; node — `node_approval.self_hash`, brief — `sha256:` projection
+  `discovery/approval.py`) — approved bytes match the request.
+Substituting one invariant for the other is prohibited: `self_hash` cuts out the envelope and
+does not prove byte immutability, while git blob SHA does not equal request hash.
 
-**D3. Мержер — отдельная проверка разрешения.** Доставка засчитывается, только если мержер —
-(а) логин из `human_approvers` **и** `actor_class = human` по пину политики акторов **и**
-`type_hint ≠ Bot`; или (б) актор с `actor_class = agent` **и** в allowlist роли `merger` (§6).
-Актор с `actor_class = agent` проходит **только** через (б), даже если он ошибочно внесён в
-`human_approvers`. Классификация и разрешение — разные проверки. Иначе доставка не засчитана,
-прогон стоит, причина в evidence.
+**D3. Merger — separate permission check.** Delivery counted only if merger is —
+(a) login from `human_approvers` **and** `actor_class = human` by actor policy pin **and**
+`type_hint ≠ Bot`; or (b) actor with `actor_class = agent` **and** in `merger` role allowlist (§6).
+Actor with `actor_class = agent` passes **only** via (b), even if erroneously added to
+`human_approvers`. Classification and permission — separate checks. Otherwise delivery not counted,
+run halts, reason in evidence.
 
-**D4. Общая реализация чтения — в steward; решения — у потребителей.** Библиотека steward
-возвращает факты (§5). Привязку к заявке узлов, полномочия и леджер делает devtools; привязку к
-заявке брифа, полномочия и штамп — discovery. Чтение GitHub выполняется **в процессе
-потребителя**; файл evidence — запись результата, никогда не источник полномочий: любое решение
-(в том числе историческое) переустанавливается из фактов форджа (§8).
+**D4. Common read implementation — in steward; decisions — with consumers.** steward library
+returns facts (§5). Node request binding, permissions, ledger, candidate, envelope — devtools;
+brief request binding, permissions, brief stamp — discovery. GitHub reading performed **in
+consumer process**; evidence file — result record, never source of authority: any decision
+(including historical) is re-established from forge facts (§8).
 
-**D5. Пины политик единые для всех путей**, с правилом устаревания (§6). Устраняет нынешнее
-расхождение: devtools сверяет по пиненой версии (`brief_provenance.py:190`), discovery — по
-текущей (`discovery/cli.py:466`).
+**D5. Policy pins unified across all paths**, with staleness rule (§6). Eliminates current
+divergence: devtools checks against pinned version (`brief_provenance.py:190`), discovery — against
+current (`discovery/cli.py:466`).
 
-**D6. Версионируется весь набор доказательств** (§7). Режим выбирается явно по маркеру; новый
-код не угадывает версию и не превращает мерж в approve.
+**D6. The full evidence set is versioned** (§7). Mode selected explicitly by marker; new code
+does not guess version and does not turn merge into approve.
 
-**D7. Требования к репо продукта** (поставляет установщик, спека B; обязательны для приёмки A):
-ruleset на дефолтной ветке с `dismiss_stale_reviews_on_push: true`,
-`require_last_push_approval: true`, `require_code_owner_review: true`; CODEOWNERS назначает
-владельцами путей человеческого пути **только** логины из `human_approvers` и владеет
-`/.github/`. Это первый рубеж; смысл заявки и байты проверяют devtools/discovery.
-«Last push approval» сам не сбрасывает старые approve — D1(б) сверяет `commit_id` независимо.
+**D7. Product repo requirements** (delivered by installer, spec B; mandatory for acceptance A):
+ruleset on default branch with `dismiss_stale_reviews_on_push: true`,
+`require_last_push_approval: true`, `require_code_owner_review: true`; CODEOWNERS assigns
+as owners of human-path files **only** logins from `human_approvers` and owns `/.github/`.
+This is the first line of defense; request meaning and bytes are checked by devtools/discovery.
+"Last push approval" does not itself reset old approves — D1(b) verifies `commit_id` independently.
 
-## 4. Владение
+## 4. Ownership
 
-| Часть | Владелец | Ответственность |
+| Part | Owner | Responsibility |
 |---|---|---|
-| Контракт фактов, GitHub-reader, нормализация ревью и доставки, fixtures и векторы сбора | **steward** | схема v3, библиотека, контрактные тесты; release-гейт steward мигрирует в том же изменении |
-| Привязка к заявке узлов, полномочия, леджер, candidate, конверт | **devtools** | §I12, waves, `approve_node`, `node_approval`, `approval_ledger` |
-| Привязка к заявке брифа, полномочия, штамп брифа | **discovery** | `discovery approve` |
-| Сквозная спека, миграция, координация, приёмка | **devtools** | этот документ |
+| Facts contract, GitHub-reader, review and delivery normalization, fixtures and collection vectors | **steward** | v3 schema, library, contract tests; steward release gate migrates in the same change |
+| Node request binding, permissions, ledger, candidate, envelope | **devtools** | §I12, waves, `approve_node`, `node_approval`, `approval_ledger` |
+| Brief request binding, permissions, brief stamp | **discovery** | `discovery approve` |
+| Cross-cutting spec, migration, coordination, acceptance | **devtools** | this document |
 
-**Поставка библиотеки (Q2).** devtools — существующая пиненая git-зависимость на steward.
-discovery — **такая же пиненая git-зависимость** на steward (транзитивно добавляет `typer`,
-`jsonschema` — принято владельцем). Вендоренная копия не используется, пока не показано
-конкретное препятствие. Транспорт GitHub внедряется параметром (для векторов §5.6). Вторая
-самостоятельная реализация логики ревью не допускается.
+**Library delivery (Q2).** devtools — existing pinned git dependency on steward.
+discovery — **same kind of pinned git dependency** on steward (transitively adds `typer`,
+`jsonschema` — accepted by owner). Vendored copy not used unless a specific obstacle is shown.
+GitHub transport injected as parameter (for §5.6 vectors). Second independent review logic
+implementation is not permitted.
 
-## 5. Контракт фактов `approval-facts/v3`
+## 5. Facts contract `approval-facts/v3`
 
-### 5.1. Версия
+### 5.1. Version
 
-Каталог `steward/contracts/approval-facts/v3/`; `v2/` заморожен (правило steward). Две записи —
-`review` и `delivery`. Поля мержа v2 (`identity`, `type_hint`, `actor_class`) переходят в
+Directory `steward/contracts/approval-facts/v3/`; `v2/` frozen (steward rule). Two records —
+`review` and `delivery`. v2 merge fields (`identity`, `type_hint`, `actor_class`) move to
 `delivery.merged_by`.
 
-### 5.2. Запись `review`
+### 5.2. `review` record
 
-| Поле | Смысл |
+| Field | Meaning |
 |---|---|
-| `repository`, `pr`, `observed_at` | адрес и время |
-| `head_sha`, `base_ref`, `pr_state` | голова, база, состояние |
-| `reviews[]` | все ревью: `review_id`, `login`, `type_hint`, `state`, `commit_id`, `submitted_at`. У `PENDING` `submitted_at` штатно отсутствует/`null` (GitHub); у отправленных ревью оно обязательно |
-| `dismissals[]` | события отзыва из таймлайна: `review_id`, `actor`, `created_at`, **`previous_state`** (состояние ревью до отзыва; GraphQL `ReviewDismissedEvent.previousReviewState`) |
-| `effective[]` | нормализация §5.3 по логину |
-| `complete` | `true` только при выполнении протокола §5.5 |
+| `repository`, `pr`, `observed_at` | address and time |
+| `head_sha`, `base_ref`, `pr_state` | head, base, state |
+| `reviews[]` | all reviews: `review_id`, `login`, `type_hint`, `state`, `commit_id`, `submitted_at`. For `PENDING` `submitted_at` is normally absent/`null` (GitHub); for submitted reviews it is mandatory |
+| `dismissals[]` | dismissal events from timeline: `review_id`, `actor`, `created_at`, **`previous_state`** (review state before dismissal; GraphQL `ReviewDismissedEvent.previousReviewState`) |
+| `effective[]` | §5.3 normalization by login |
+| `complete` | `true` only when §5.5 protocol fulfilled |
 
-### 5.3. Нормализация эффективного ревью (факт, не решение)
+### 5.3. Effective review normalization (fact, not decision)
 
-Нормализация вычисляется **на момент T** в два шага.
+Normalization computed **at moment T** in two steps.
 
-0. **Отбросить неотправленные.** Ревью в состоянии `PENDING` (без `submitted_at`) исключаются
-   **до** любых сравнений с T. Отправленное ревью без `submitted_at` → `unavailable`.
-1. **Восстановить состояние каждого ревью на T.** Сравнения с T — по правилу §8.2 (равенство
-   меток с точностью до секунды не упорядочивает события). Ревью с `submitted_at > T`
-   отбрасывается. Для остальных: если есть отзыв с `created_at < T` — состояние `DISMISSED`;
-   если отзыв `> T` — состояние `previous_state` из события отзыва (GitHub после отзыва отдаёт
-   `state = DISMISSED`, исходное берётся только из события); иначе — `state` ревью. Отзыв без
-   `previous_state` или ревью в `DISMISSED` без события отзыва → `unavailable`.
-2. **Выбрать эффективное.** Для логина: последнее по `submitted_at` (при равенстве — по
-   `review_id`) ревью, восстановленное состояние которого ∈ {`APPROVED`, `CHANGES_REQUESTED`,
-   `DISMISSED`}. `COMMENTED`, `PENDING` эффективного состояния не меняют. Отозванное последнее
-   ревью делает эффективным `DISMISSED` — более раннее `APPROVED` **не** восстанавливается.
+0. **Discard unsubmitted.** Reviews in state `PENDING` (without `submitted_at`) are excluded
+   **before** any comparisons with T. Submitted review without `submitted_at` → `unavailable`.
+1. **Restore each review state at T.** Comparisons with T — per rule §8.2 (equal timestamps
+   with second precision do not order events). Review with `submitted_at > T` discarded.
+   For the rest: if there is a dismissal with `created_at < T` — state `DISMISSED`;
+   if dismissal `> T` — state `previous_state` from dismissal event (GitHub after dismissal
+   returns `state = DISMISSED`, original taken only from event); otherwise — review `state`.
+   Dismissal without `previous_state` or review in `DISMISSED` without dismissal event → `unavailable`.
+2. **Select effective.** For login: last by `submitted_at` (on tie — by `review_id`) review
+   whose restored state ∈ {`APPROVED`, `CHANGES_REQUESTED`, `DISMISSED`}. `COMMENTED`, `PENDING`
+   do not change effective state. Last dismissed review makes effective `DISMISSED` — earlier
+   `APPROVED` is **not** restored.
 
-Контрпримеры, обязательные в §5.6: `APPROVED → CHANGES_REQUESTED → отзыв второго` ⇒ эффективное
-`DISMISSED`, не `APPROVED`; `APPROVED` отозвано после T ⇒ на T эффективное `APPROVED`;
-`APPROVED` + `PENDING` без `submitted_at` ⇒ эффективное `APPROVED`; отзыв или approve с меткой,
-равной T ⇒ по §8.2.
+Mandatory counter-examples in §5.6: `APPROVED → CHANGES_REQUESTED → dismiss second` ⇒ effective
+`DISMISSED`, not `APPROVED`; `APPROVED` dismissed after T ⇒ at T effective `APPROVED`;
+`APPROVED` + `PENDING` without `submitted_at` ⇒ effective `APPROVED`; dismissal or approve
+with timestamp equal to T ⇒ per §8.2.
 
-### 5.4. Запись `delivery`
+### 5.4. `delivery` record
 
-| Поле | Смысл |
+| Field | Meaning |
 |---|---|
-| `merged`, `merge_commit`, `merged_at` | факт мержа |
-| `merged_by` | `{identity, type_hint, actor_class}` (классификация по пину политики акторов) |
-| `head_at_merge` | голова смёрженного PR: REST `pulls/{n}.head.sha` = GraphQL `PullRequest.headRefOid` (обязаны совпасть; читаются в обоих проходах). **Не** из события мержа: `MergedEvent.commit` = `merge_commit` (для squash — результат squash). Проверено на стенде: PR #1, #4 |
-| `in_base` | merge-коммит достижим из базы |
-| `paths[]` | путь → blob в merge-коммите и blob на заданном head SHA |
-| `complete` | все чтения выполнены по §5.5 |
+| `merged`, `merge_commit`, `merged_at` | merge fact |
+| `merged_by` | `{identity, type_hint, actor_class}` (classification per actor policy pin) |
+| `head_at_merge` | head of merged PR: REST `pulls/{n}.head.sha` = GraphQL `PullRequest.headRefOid` (must match; read in both passes). **Not** from merge event: `MergedEvent.commit` = `merge_commit` (for squash — squash result). Verified on stand: PR #1, #4 |
+| `in_base` | merge commit is reachable from base |
+| `paths[]` | path → blob in merge commit and blob at given head SHA |
+| `complete` | all reads performed per §5.5 |
 
-### 5.5. Протокол чтения и отказы
+### 5.5. Read protocol and failures
 
-**Окончательное решение** читается в фиксированном порядке:
-(1) **доставка**: смёржен ли PR, `merge_commit`, `merged_at`, `head_at_merge` — если не
-смёржен, результат `waiting_delivery`, и **никакой предварительный результат ревью не
-переиспользуется для допуска**; (2) первый полный проход: все страницы ревью и все страницы
-событий таймлайна (`reviewed`, `review_dismissed`, `merged`); (3) второй полный проход того же
-и повторное чтение доставки. `complete = true` только если два прохода дали **идентичные**
-множества (`review_id`, `state`, `commit_id`, события отзыва с `previous_state`) и доставка не
-изменилась. Иначе `unavailable: unstable`. Решение вычисляется на срезе `T = merged_at` (§8),
-поэтому изменения ревью после мержа на него не влияют, а изменения до мержа обязаны быть видны
-в обоих проходах — после доставки ревью до `T` уже неизменны (кроме появления событий отзыва с
-`created_at > T`, которые срез отбрасывает).
+**Final decision** read in fixed order:
+(1) **delivery**: is PR merged, `merge_commit`, `merged_at`, `head_at_merge` — if not merged,
+result is `waiting_delivery`, and **no preliminary review result is reused for admission**; (2)
+first full pass: all review pages and all timeline event pages (`reviewed`, `review_dismissed`,
+`merged`); (3) second full pass of the same and re-read of delivery. `complete = true` only if
+two passes produced **identical** sets (`review_id`, `state`, `commit_id`, dismissal events with
+`previous_state`) and delivery unchanged. Otherwise `unavailable: unstable`. Decision computed
+at slice `T = merged_at` (§8), so post-merge review changes do not affect it, while pre-merge
+changes must be visible in both passes — after delivery reviews before `T` are already immutable
+(except dismissal events with `created_at > T`, which the slice discards).
 
-`unavailable` с причиной (никогда «пустой список»): неполная пагинация; HTTP 401/403/404/5xx;
-таймаут; **GraphQL-ответ с `errors` при любом HTTP-статусе**, в том числе `200` с частичными
-`data`; отсутствие обязательных полей; неизвестное значение `state`; отсутствие `commit_id`;
-несогласованность форм логина бота (`<slug>[bot]`/`<slug>`) после нормализации по правилу
-политики акторов. Потребитель трактует `unavailable` как отказ продвижения (fail-closed).
-Требование сохраняет гарантию нынешнего producer steward (`approvalfacts/producer.py:78,103`).
+`unavailable` with reason (never "empty list"): incomplete pagination; HTTP 401/403/404/5xx;
+timeout; **GraphQL response with `errors` at any HTTP status**, including `200` with partial
+`data`; missing required fields; unknown `state` value; missing `commit_id`;
+bot login form inconsistency (`<slug>[bot]`/`<slug>`) after actor policy normalization. Consumer
+treats `unavailable` as advancement failure (fail-closed).
+Requirement preserves current steward producer guarantee (`approvalfacts/producer.py:78,103`).
 
-### 5.6. Общие проверки (steward, обязательны)
+### 5.6. Common checks (steward, mandatory)
 
-Векторы **сбора** с подменённым транспортом, не только схема: неполная пагинация; ошибка доступа;
-смена головы во время чтения; **отзыв ревью и новое `CHANGES_REQUESTED` между страницами при
-неизменной голове**; **отзыв после второго прохода, но до доставки** (решение не должно
-опираться на чтения до мержа); `200 + partial data + errors` с видимым `APPROVED`;
-восстановление на T (оба контрпримера §5.3); отзыв без `previous_state`; несколько ревью одного
-логина (`APPROVED→CHANGES_REQUESTED`, `CHANGES_REQUESTED→APPROVED`,
-`APPROVED(old)→APPROVED(new)`, `APPROVED→COMMENTED`); отзыв до и после `merged_at`; две формы
-логина бота; squash и merge-коммит для `paths[]`. Векторы вендорятся потребителями и гоняются в их
-CI.
+**Collection** vectors with substituted transport, not just schema: incomplete pagination; access
+error; head change during read; **review dismissal and new `CHANGES_REQUESTED` between pages with
+unchanged head**; **dismissal after second pass but before delivery** (decision must not rely on
+pre-merge reads); `200 + partial data + errors` with visible `APPROVED`;
+T restoration (both counter-examples §5.3); dismissal without `previous_state`; multiple reviews
+from same login (`APPROVED→CHANGES_REQUESTED`, `CHANGES_REQUESTED→APPROVED`,
+`APPROVED(old)→APPROVED(new)`, `APPROVED→COMMENTED`); dismissal before and after `merged_at`;
+two bot login forms; squash and merge-commit for `paths[]`. Vectors vendored by consumers and run
+in their CI.
 
-## 6. Политики: источник, пин и устаревание
+## 6. Policies: source, pin and staleness
 
-**Один доверенный источник для обеих политик** (предложение rev 4). Сегодня политика
-утверждающих живёт в репо `approval-policy` (`policy/approvers.env`), а политика акторов — в
-вендоренной копии devtools (`contracts/steward-actor-policy/v1`, `policy_sources.py:33`) и в
-`steward/profiles/approval-policy.yaml`. Для акта утверждения нормативной становится только
-версия в доверенном источнике:
+**One trusted source for both policies** (rev 4 proposal). Today approver policy lives in
+`approval-policy` repo (`policy/approvers.env`), and actor policy — in vendored devtools copy
+(`contracts/steward-actor-policy/v1`, `policy_sources.py:33`) and in
+`steward/profiles/approval-policy.yaml`. For the approval act only the version in the trusted
+source becomes normative:
 
-| Файл в `approval-policy` | Что даёт |
+| File in `approval-policy` | What it provides |
 |---|---|
 | `policy/approvers.env` | `AUTHORIZED_APPROVER_ACCOUNTS` (= `human_approvers`), `AUTHORIZED_MERGER_ACCOUNTS` (Q3) |
-| `policy/modes.yaml` | `ACT_MODE` **по продукту**: `<owner>/<repo>: merge \| review` (§10, Q8). Продукт без записи — режим не определён |
-| `policy/actors.yaml` | `human_identities`, `agent_identities` для `classify_actor` (`steward/gatecheck/approval.py:96`) |
+| `policy/modes.yaml` | `ACT_MODE` **by product**: `<owner>/<repo>: merge \| review` (§10, Q8). Product without entry — mode undefined |
+| `policy/actors.yaml` | `human_identities`, `agent_identities` for `classify_actor` (`steward/gatecheck/approval.py:96`) |
 
-**Локальные копии не участвуют в акте.** Копии политики акторов в devtools
-(`contracts/steward-actor-policy/v1`) и steward (`profiles/approval-policy.yaml`) сохраняются
-**только для release-гейта steward** (`gate-check --stage release`) — это отдельная область
-применения. Проверка акта утверждения их не читает ни при каких условиях, в том числе как fallback
-при недоступности источника (недоступность = `unavailable`). Обновление локальной установки ничего
-не активирует (§6.1). Загрузчик
-отвергает пересечение `human_identities ∩ agent_identities` (сейчас не запрещено). Совпадение с
-`AUTHORIZED_MERGER_ACCOUNTS` проверяется отдельно от классификации (D3).
+**Local copies do not participate in the act.** Actor policy copies in devtools
+(`contracts/steward-actor-policy/v1`) and steward (`profiles/approval-policy.yaml`) are retained
+**only for the steward release gate** (`gate-check --stage release`) — this is a separate scope.
+Approval act verification never reads them under any conditions, including as fallback when source
+is unavailable (unavailability = `unavailable`). Updating the local installation activates nothing
+(§6.1). Loader rejects intersection `human_identities ∩ agent_identities` (currently not
+prohibited). Overlap with `AUTHORIZED_MERGER_ACCOUNTS` verified separately from classification (D3).
 
-**Следствие единого пина (Q9).** Любая активация набора — включая смену `ACT_MODE` другого
-продукта или правку списка утверждающих — меняет действующую активацию, и **все живые заявки
-нового контракта** (`review/v1`, пин `activation_commit`) всех продуктов этого источника получают
-`policy_changed` (нужны новая заявка и approve). Изоляции по продуктам в v1 нет: это осознанная
-цена атомарного пина. **Legacy-заявки** (без маркера) сохраняют прежнее правило устаревания —
-версия меняется только при изменении `approvers.env` (`discovery/policy.py:108`,
-`devtools/governance/approval_facts.py:309`), поэтому смена чужого `ACT_MODE` их не трогает;
-границе переключения **собственного** продукта (барьер §10) они подчиняются всё равно.
-Завершённые законные акты (доставки, допущенные на свой T) ретроактивно не отменяются (Q1).
+**Consequence of unified pin (Q9).** Any policy set activation — including changing `ACT_MODE`
+of another product or editing the approver list — changes the active activation, and **all live
+requests of the new contract** (`review/v1`, pin `activation_commit`) from all products of that
+source receive `policy_changed` (new request and approve required). No per-product isolation in
+v1: this is a conscious cost of the atomic pin. **Legacy requests** (without marker) retain the
+old staleness rule — version changes only when `approvers.env` changes (`discovery/policy.py:108`,
+`devtools/governance/approval_facts.py:309`), so changing another product's `ACT_MODE` does not
+affect them; they still comply with the transition barrier of their **own** product (§10 barrier).
+Completed lawful acts (deliveries admitted on their own T) are not retroactively cancelled (Q1).
 
-Последствие принято владельцем явно: добавление продукта или переключение его режима может
-потребовать новых заявок и человеческих approve в **других** продуктах. Инструмент изменения
-политики (спека B) обязан до активации показать этот эффект — список затрагиваемых живых
-заявок; если список неполон (недоступный продукт, частичное чтение), это показывается как
-неполнота, а не как отсутствие последствий.
+Consequence explicitly accepted by owner: adding a product or switching its mode may require
+new requests and human approves in **other** products. Policy change tool (spec B) must before
+activation show this effect — list of affected live requests; if the list is incomplete
+(unreachable product, partial read), this is shown as incomplete, not as absence of consequences.
 
-Заявка фиксирует **один пин** — единую схему во всех носителях (манифест узла,
-`approval-request.yaml` v2, `run.json`, конверт, evidence):
-`policy{repo, branch, activation_commit, files_sha256}`, где `activation_commit` — `merge_commit`
-активации §6.1 (нейтральный коммит ветки активацией не является и пином быть не может).
-Утверждающие, мержеры, классификация акторов и `ACT_MODE` читаются **из этого одного коммита**;
-ветка между чтениями заново не разрешается; чтение любого файла политики из другого коммита
-(смешивание версий) — отказ. `files_sha256` — только контроль целостности прочитанного набора,
-не идентичность версии. Формулировки «пины обеих политик» в прежних ревизиях означают этот один пин.
+Request fixes **one pin** — unified scheme across all carriers (node manifest,
+`approval-request.yaml` v2, `run.json`, envelope, evidence):
+`policy{repo, branch, activation_commit, files_sha256}`, where `activation_commit` — activation
+`merge_commit` §6.1 (a neutral branch commit is not an activation and cannot be a pin).
+Approvers, mergers, actor classification and `ACT_MODE` read **from this one commit**;
+branch is not re-resolved between reads; reading any policy file from a different commit
+(version mixing) → rejection. `files_sha256` — integrity check of the read set only,
+not version identity. References to "pins of both policies" in prior revisions mean this single pin.
 
-**Живая заявка.** На каждой проверке пин обязан совпадать с текущей активацией; иначе
-`invalidated: policy_changed` (существующее правило devtools `approve_node.py:1890-1903`
-распространяется на discovery и на политику акторов). Продолжение — **только новой заявкой и
-новым approve** (`--repropose`). Комментарий `policy-reconfirm` **не** оживляет живую заявку:
-он остаётся отдельным механизмом допуска уже утверждённого upstream с сохранением различия
-P/W/C (`brief_provenance.py:250,285`).
+**Live request.** At each check the pin must match the current activation; otherwise
+`invalidated: policy_changed` (existing devtools rule `approve_node.py:1890-1903`
+extended to discovery and to actor policy). Continuation — **only via new request and
+new approve** (`--repropose`). Comment `policy-reconfirm` does **not** revive a live request:
+it remains a separate mechanism for admitting already-approved upstream while preserving P/W/C
+distinction (`brief_provenance.py:250,285`).
 
-**Историческое доказательство.** Пин заявки обязан совпадать с активацией, **действовавшей в
-момент мержа** (§6.1); текущая активация на вердикт не влияет. Иначе историческое правило обходило
-бы смену политики до доставки (§8.1, строки 4–5).
+**Historical proof.** Request pin must match the activation **in effect at merge time** (§6.1);
+current activation does not affect the verdict. Otherwise the historical rule would bypass
+policy change before delivery (§8.1, rows 4–5).
 
-### 6.1. История активации (Q6; модель доверия — Q7)
+### 6.1. Activation history (Q6; trust model — Q7)
 
-Время коммита (`committer date`, `author date`) **не используется**: это время создания коммита,
-а не появления версии в доверенной ветке, и оно задаётся произвольно (`GIT_COMMITTER_DATE`).
+Commit time (`committer date`, `author date`) **is not used**: this is the commit creation time,
+not the time the version appeared in the trusted branch, and it is set arbitrarily (`GIT_COMMITTER_DATE`).
 
-**Модель доверия — человеческий периметр (Q7, решено).**
+**Trust model — human perimeter (Q7, resolved).**
 
-> **Гарантия v1.** При непрерывном сохранении человеческого периметра с момента bootstrap агент не
-> может самостоятельно изменить политику или её историю. Читатель проверяет доступные факты и
-> структуру истории, но **не доказывает** отсутствие прежней компрометации полномочий или скрытого
-> отката администратором.
+> **v1 Guarantee.** With continuous preservation of the human perimeter since bootstrap, an agent
+> cannot independently change the policy or its history. The reader verifies available facts and
+> history structure, but **does not prove** absence of prior credential compromise or hidden admin
+> rollback.
 
-| | Содержание | Кто обеспечивает |
+| | Content | Who ensures |
 |---|---|---|
-| **Доверенные предпосылки** (не проверяются в рантайме) | периметр сохранялся непрерывно с bootstrap (текущий снимок прав не доказывает, что агенту вчера не выдавали запись); у агента нет человеческих credentials, deploy keys и иной автоматизации с записью в источник; администратор не менял защиту скрыто | владелец политики; при установке — проверка человеком (§6.2) |
-| **Проверяемые факты** (каждое чтение) | форма истории (п. 2–5 ниже); самоотчёт прав каждого credential, который держит процесс (§6.2 б); доступные настройки источника | библиотека steward + потребитель; нарушение или ошибка обязательного чтения → `unavailable` |
+| **Trusted premises** (not verified at runtime) | perimeter continuously preserved since bootstrap (current rights snapshot does not prove agent was not given write access yesterday); agent has no human credentials, deploy keys or other write automation to source; admin did not covertly change protection | policy owner; at install — human check (§6.2) |
+| **Verifiable facts** (each read) | history form (p. 2–5 below); self-report of rights for each credential the process holds (§6.2 b); available source settings | steward library + consumer; violation or mandatory read failure → `unavailable` |
 
-Читатель проверяет **форму** истории (каждое звено first-parent — `merge_commit` смёрженного PR;
-прямой push и многокоммитный rebase-merge дают звенья без PR; отсутствие rebase-merge форма не
-доказывает — п. 2),
-но не обнаруживает переписывание истории тем, у кого есть права администратора (force-push на
-предка с сохранённым bootstrap неотличим от честной истории — R4-3). Такой откат
-**предотвращается действующим ruleset-ом при отсутствии подходящего bypass**; скрытое
-административное изменение защиты читатель обнаружить не гарантирует.
+Reader verifies **form** of history (each first-parent link — `merge_commit` of a merged PR;
+direct push and multi-commit rebase-merge give links without PR; absence of rebase-merge not
+proved by form — p. 2),
+but does not detect history rewrite by someone with admin rights (force-push to ancestor with
+preserved bootstrap is indistinguishable from honest history — R4-3). Such a rollback
+**is prevented by the active ruleset in absence of suitable bypass**; reader does not guarantee
+detecting covert administrative protection change.
 
-1. **Корень доверия — репо установки `df-trust`** (rev 16). В нём `source.env` (`repo`, `branch`
-   источника политики, `bootstrap_activation`, `POLICY_ADMINS`) и журнал `epochs.yaml` (§6.3).
-   Bootstrap закрепляется при установке человеком и задаёт исходное доверие вне проверяемой
-   политики (новая политика не легитимирует своё появление).
-   - **Привязка** к `df-trust` — защищённая локальная конфигурация установки (спека B §3.7,
-     `trust.toml`, владелец root): GitHub-host, числовой `repository_id`, ветка; транспорт чтения
-     в v1 — только публичный (оба репо доверия публичны; приватные — неподдерживаемый профиль).
-     Читатель не доверяет произвольному `origin` рабочего чекаута и **не следует** за сменой
-     default branch; агент не может переопределить привязку через CLI, env или конфигурацию
-     продукта. Смена корня — отдельная человеческая операция с новой полной проверкой (§6.2 а).
-   - **Чтение по снимку.** Читатель получает доверенную ветку `df-trust`, фиксирует её SHA и
-     читает `source.env` и все версии `epochs.yaml` (история файла по first-parent этой ветки) из
-     этого снимка; проверку перехода журнала (§6.3) выполняет относительно него же. SHA корня
-     доверия записывается в evidence решения **отдельно** от пина набора политик
-     (`activation_commit`). Недоступность обязательных данных → `unavailable`; **запасного чтения
-     из devtools или рабочего дерева нет**.
-   - **Ветка источника политики = default branch** (rev 18, решение владельца С-2; ограничение
-     steward M0 О11). Ветка `approval-policy`, закреплённая человеком (`APPROVAL_POLICY_BRANCH`
-     в `df-trust/source.env`), обязана быть веткой по умолчанию репо `approval-policy`; иначе —
-     `unavailable` (не нарушение периметра и не другая ветка). Смена default branch источника
-     поэтому останавливает решения, пока человек не приведёт закрепление в соответствие
-     (активацией `source.env` в `df-trust`). Это правило — только для `approval-policy`;
-     `df-trust` по-прежнему читается по ветке привязки и за default branch не следует.
-   - **`df-trust` — отдельный периметр** (§6.2): ни machine user, ни App продукта, ни App
-     издателя не имеют туда записи или bypass. Повреждение источника политики не даёт права
-     переписать журнал восстановления. Запрет незаметного отката человеком остаётся предпосылкой
-     человеческого периметра — новый репо эту проблему не устраняет.
-2. **Активация = PR-мерж в доверенную ветку**, меняющий файлы политики, методом **merge-commit или
-   squash**. Rebase-merge в источнике политики **запрещён** (настройка репо `allow_rebase_merge =
-   false`): при rebase first-parent получает несколько коммитов на один PR, и правило п. 4
-   объявило бы законный PR прямым push (R4-2). Запрет — **предпосылка человеческого периметра**:
-   обязательная проверка — человеком при установке (§6.2 а); рантайм видит настройку не всегда
-   (§6.2 б, четыре состояния). **Предел обнаружения:** форма истории (п. 4) ловит многокоммитный
-   rebase-merge — его промежуточные коммиты не являются `merge_commit_sha` никакого PR. Однокоммитный
-   rebase-merge следа не оставляет: `merge_commit_sha` такого PR — коммит, на который обновилась
-   базовая ветка (документированная семантика API GitHub; живым тестом не проверено), сверка
-   коммит ↔ PR проходит, и по форме он неотличим от squash. Проверка формы обнаруживает
-   определённые нарушения, но **не доказывает отсутствие rebase-merge**. Факты активации: номер PR,
-   `merge_commit`, `merged_at`, `files_sha256` в `merge_commit`. Версия идентифицируется
-   **активацией**, а не байтами: возврат к прежним байтам — новая активация и **не оживляет**
-   прежние заявки.
-3. **Начальная версия** — событие `bootstrap_activation`. История до него не восстанавливается.
-4. **Форма истории.** Цепочка first-parent **диапазона эпохи** проверяемой активации (§6.4: открытая —
-   `anchor…HEAD`, закрытая — `anchor…last_confirmed`; для эпохи 1 якорь — `bootstrap_activation`):
-   каждый коммит цепочки — `merge_commit` смёрженного PR в эту ветку (связь коммит → PR через API и
-   обратная сверка `PR.merge_commit_sha`). Коммит first-parent без PR, чей `merge_commit_sha`
-   равен этому коммиту, отсутствие якоря проверяемой эпохи в её диапазоне (§6.4), неполная пагинация → `unavailable`.
-   **Предел обнаружения:** косвенный мерж (indirect merge — коммиты PR попали в ветку прямым push)
-   может дать коммит на first-parent, формально связанный с PR; положение в графе способ доставки
-   не доказывает. Читатель обнаруживает только несоответствие связи коммит ↔ PR; прямой push
-   внутри периметра исключается предпосылкой (ruleset «только PR» без подходящего bypass, §6.1
-   модель доверия), а не проверкой.
-   Коммиты, не меняющие файлы политики, — нейтральные звенья (тоже обязаны быть PR-мержами).
-5. **Порядок активаций — по first-parent, не по времени.** Активация на момент T — **последняя по
-   first-parent** активация с `merged_at < T`. Если `merged_at` активаций противоречат их порядку на
-   first-parent (более поздняя по цепочке имеет меньшее время) → `unavailable`. Если активация имеет
-   `merged_at = T` (метки форджа — с точностью до секунды) — по §8.2: если исходы решения при
-   версии до и после неё различаются → `ambiguous_event_order`, иначе исход принимается. Несколько активаций в одну секунду `< T` разрешаются порядком first-parent (R4-5).
-   Совпавшие метки событий в разных репозиториях порядок не доказывают.
-6. **Где живёт.** Читатель истории — часть общей библиотеки steward (§5), факты — запись
-   `policy_history` контракта v3 с правилами `unavailable` §5.5.
+1. **Trust root — install repo `df-trust`** (rev 16). It contains `source.env` (`repo`, `branch`
+   of policy source, `bootstrap_activation`, `POLICY_ADMINS`) and `epochs.yaml` log (§6.3).
+   Bootstrap is anchored by human at install and establishes initial trust outside the verifiable
+   policy (new policy does not legitimize its own appearance).
+   - **Binding** to `df-trust` — protected local install configuration (spec B §3.7,
+     `trust.toml`, root owner): GitHub host, numeric `repository_id`, branch; v1 transport —
+     public only (both trust repos are public; private — unsupported profile).
+     Reader does not trust arbitrary `origin` of working checkout and **does not follow** default
+     branch changes; agent cannot override binding via CLI, env or product configuration.
+     Root change — separate human operation with full new check (§6.2 a).
+   - **Reading by snapshot.** Reader gets trusted `df-trust` branch, fixes its SHA and reads
+     `source.env` and all versions of `epochs.yaml` (file history by first-parent of that branch)
+     from this snapshot; performs log transition check (§6.3) relative to it. Trust root SHA is
+     recorded in decision evidence **separately** from policy set pin (`activation_commit`).
+     Required data unavailability → `unavailable`; **no fallback read from devtools or working tree**.
+   - **Policy source branch = default branch** (rev 18, owner decision C-2; steward M0 constraint O11).
+     The `approval-policy` branch anchored by human (`APPROVAL_POLICY_BRANCH` in `df-trust/source.env`)
+     must be the default branch of the `approval-policy` repo; otherwise — `unavailable` (not a
+     perimeter violation and not another branch). Changing the source default branch therefore
+     stops decisions until human updates the anchoring (by activating `source.env` in `df-trust`).
+     This rule applies only to `approval-policy`; `df-trust` is still read by binding branch and
+     does not follow default branch.
+   - **`df-trust` — separate perimeter** (§6.2): neither machine user, nor product App, nor
+     publisher App have write access or bypass there. Policy source damage does not give rights
+     to rewrite the recovery log. Prohibition of covert human rollback remains a trusted premise
+     of the human perimeter — the new repo does not eliminate this problem.
+2. **Activation = PR merge into trusted branch**, changing policy files, by **merge-commit or
+   squash** method. Rebase-merge in policy source **prohibited** (repo setting `allow_rebase_merge =
+   false`): with rebase first-parent gets multiple commits per PR, and rule p. 4
+   would declare a lawful PR a direct push (R4-2). Prohibition — **trusted premise of human
+   perimeter**: mandatory check — by human at install (§6.2 a); runtime sees the setting not
+   always (§6.2 b, four states). **Detection limit:** history form (p. 4) catches multi-commit
+   rebase-merge — its intermediate commits are not `merge_commit_sha` of any PR. Single-commit
+   rebase-merge leaves no trace: `merge_commit_sha` of such PR — commit to which base branch was
+   updated (documented GitHub API semantics; not live-tested), commit ↔ PR link check passes, and
+   by form it is indistinguishable from squash. Form check detects certain violations but **does
+   not prove absence of rebase-merge**. Activation facts: PR number, `merge_commit`, `merged_at`,
+   `files_sha256` in `merge_commit`. Version identified by **activation**, not bytes: return to
+   prior bytes — new activation and **does not revive** prior requests.
+3. **Initial version** — `bootstrap_activation` event. History before it is not restored.
+4. **History form.** First-parent chain **of epoch range** of the verified activation (§6.4:
+   open — `anchor…HEAD`, closed — `anchor…last_confirmed`; for epoch 1 anchor is `bootstrap_activation`):
+   each chain commit — `merge_commit` of a PR merged into this branch (commit → PR link via API and
+   reverse check `PR.merge_commit_sha`). First-parent commit without PR whose `merge_commit_sha`
+   equals this commit, absence of anchor of verified epoch in its range (§6.4), incomplete
+   pagination → `unavailable`.
+   **Detection limit:** indirect merge (PR commits got into branch via direct push) may give a
+   commit on first-parent formally linked to a PR; graph position does not prove delivery method.
+   Reader detects only commit ↔ PR link mismatch; direct push inside perimeter excluded by premise
+   (ruleset "PR only" without suitable bypass, §6.1 trust model), not by check.
+   Commits not changing policy files — neutral links (also must be PR merges).
+5. **Activation order — by first-parent, not by time.** Activation at moment T — **last by
+   first-parent** activation with `merged_at < T`. If `merged_at` of activations contradicts their
+   first-parent order (later in chain has smaller time) → `unavailable`. If activation has
+   `merged_at = T` (forge timestamps — second precision) — per §8.2: if decision outcomes with
+   version before and after differ → `ambiguous_event_order`, otherwise outcome accepted. Multiple
+   activations in same second `< T` resolved by first-parent order (R4-5).
+   Same-timestamp events across different repositories do not prove order.
+6. **Where it lives.** History reader — part of common steward library (§5), facts — `policy_history`
+   record of v3 contract with `unavailable` rules of §5.5.
 
-*Альтернатива для Q7 (не рекомендуется для v1):* без периметра — каждая активация обязана нести
-человеческий акт (approve + мерж по правилам D1–D3) **по предыдущей** доверенной активации,
-плюс внешний монотонный контрольный журнал активаций для обнаружения усечения истории. Даёт
-защиту и от агента с правами записи в источник, но вводит рекурсивную проверку и новый
-доверенный журнал.
+*Alternative for Q7 (not recommended for v1):* without perimeter — each activation must carry
+a human act (approve + merge per D1–D3 rules) **on the previous** trusted activation,
+plus an external monotonic activation control log to detect history truncation. Provides
+protection also against an agent with write access to source, but introduces recursive check
+and a new trusted log.
 
-### 6.2. Периметр: проверка при установке и при каждом чтении
+### 6.2. Perimeter: check at install and at each read
 
-**Охват периметра.** Любой способ записи в источник, доступный агенту: machine user, App ролей и
-их токены установки, человеческие credentials на машине исполнения, deploy keys, CI/автоматизация
-с правом записи, ruleset bypass. **Набор проверяемых личностей не берётся из проверяемой версии
-политики:** проверка формулируется как allowlist — каждый принципал с правом записи, admin или
-bypass в источнике обязан входить в список **администраторов политики**, закреплённый человеком
-при bootstrap (`df-trust/source.env`, ключ `POLICY_ADMINS` — он же `policy_admins` этой спеки).
-Периметр охватывает **оба** репо доверия — `approval-policy` и `df-trust`; их периметры
-независимы. Удаление
-агентом себя из `agent_identities` поэтому ничего не меняет.
+**Perimeter scope.** Any write path to source available to agent: machine user, role App and
+their install tokens, human credentials on execution machine, deploy keys, CI/automation with
+write rights, ruleset bypass. **Set of verified identities not taken from verified policy version:**
+check formulated as allowlist — every principal with write, admin or bypass rights in source
+must be in the **policy administrator list** anchored by human at bootstrap (`df-trust/source.env`,
+key `POLICY_ADMINS` — same as `policy_admins` in this spec).
+Perimeter covers **both** trust repos — `approval-policy` and `df-trust`; their perimeters are
+independent. Agent removing itself from `agent_identities` therefore changes nothing.
 
-**(а) При установке — человек, полная проверка** (`darkfactory setup-trust`, спека B §6.2, в
-человеческом контексте): коллабораторы и их права, команды, deploy keys, установленные App, ruleset-ы
-доверенной ветки **вместе с `bypass_actors`** (их GitHub отдаёт только вызывающему с правом записи в
-ruleset), запрет force-push и удаления, только PR, `allow_rebase_merge = false`. Результат —
-evidence установки; это запись проверки, а не источник полномочий.
+**(a) At install — human, full check** (`darkfactory setup-trust`, spec B §6.2, in human
+context): collaborators and their rights, teams, deploy keys, installed Apps, trusted branch
+rulesets **including `bypass_actors`** (GitHub returns merge settings only to caller with write
+rights to ruleset), no force-push or deletion, PR only, `allow_rebase_merge = false`. Result —
+install evidence; this is a check record, not a source of authority.
 
-**(б) При каждом чтении — потребитель, доступные проверки.** Агенту **не выдаются**
-административные credentials ради диагностики. Проверяется то, что видно без них:
-- самоотчёт: **каждый процесс проверяет credentials, которые держит** (rev 16), и обязателен
-  только для своего решения. Токен (PAT machine user и иные токены процесса):
-  `GET /repos/{approval-policy}` и `GET /repos/{df-trust}` **этим токеном** — `permissions.push`,
-  `maintain`, `admin` обязаны быть `false`; отсутствующее поле, 404 или ошибка → `unavailable`
-  (не `false`); поддерживаемость типа токена (поле `permissions` на публичном репо без доступа)
-  подтверждается спайком спеки B §6.3. Ключ App (держит только издатель спеки B): JWT и полномочия
-  **установки** — установка App на `approval-policy` или `df-trust` → нарушение; проверяется
-  установка, а не выпущенный токен (суженный токен не делает безопасным ключ, которым можно
-  выпустить токен с записью). Производный токен установки, выданный другому процессу, покрыт
-  проверкой установок у держателя ключа; самоотчётом на источниках этим токеном не проверяется.
-  Распределение по контекстам установки — спека B §6.1;
-- форма истории §6.1 п. 2–5;
-- ruleset доверенной ветки, читаемый с `Metadata: read`: наличие запрета force-push/удаления и
-  требования PR;
-- `allow_rebase_merge` из `GET /repos/{policy}` — четыре состояния: `false` — настройка
-  проверена; `true` — нарушение периметра; `null` или поле отсутствует **в корректном ответе**
-  (GitHub показывает настройки мержа только вызывающему с правом записи, которого у агента нет)
-  — непроверенная предпосылка: решение не блокирует, фиксируется в evidence решения, проверка —
-  человеком при установке (а); ошибка запроса или некорректный ответ → `unavailable`, в
-  допустимый `null` не превращается.
+**(b) At each read — consumer, available checks.** Agent is **not given** administrative
+credentials for diagnostics. Checks what is visible without them:
+- self-report: **each process checks credentials it holds** (rev 16), mandatory only for its
+  own decision. Token (PAT machine user and other process tokens):
+  `GET /repos/{approval-policy}` and `GET /repos/{df-trust}` **with this token** — `permissions.push`,
+  `maintain`, `admin` must be `false`; missing field, 404 or error → `unavailable`
+  (not `false`); token type supportability (field `permissions` on public repo without access)
+  confirmed by spec B §6.3 spike. App key (held only by spec B publisher): JWT and **install**
+  permissions — App installed on `approval-policy` or `df-trust` → violation; install is checked,
+  not the issued token (narrowed token does not make safe a key that can issue a write token).
+  Derivative install token issued to another process covered by key holder's install check;
+  self-report on sources using this token not checked. Context distribution — spec B §6.1;
+- history form §6.1 p. 2–5;
+- trusted branch ruleset readable with `Metadata: read`: presence of force-push/deletion prohibition
+  and PR requirement;
+- `allow_rebase_merge` from `GET /repos/{policy}` — four states: `false` — setting verified;
+  `true` — perimeter violation; `null` or field absent **in correct response** (GitHub shows
+  merge settings only to caller with write rights, which agent lacks) — unverified premise:
+  decision not blocked, recorded in decision evidence, check — by human at install (a);
+  request error or incorrect response → `unavailable`, not converted to valid `null`.
 
-**Чтение содержимого источников** (v1; rev 18 — решение владельца С-1): оба репо доверия
-публичны; транспорт задаёт защищённая конфигурация установки (спека B §6.1), а не запрос или
-окружение исполнителя. Чтение истории и содержимого идёт либо **без credentials**, либо
-выделенным **read-only токеном истории** — если его называет защищённая привязка установки
-(профиль `gh`, отдельный от профилей агента и мержа; токен без права записи: fine-grained PAT
-«public repositories (read-only)» без доступа к репозиториям или classic PAT без scopes;
-создаёт человек, через агента ключ не проходит). Токен берётся только из этого профиля, не из
-`GH_TOKEN`/`GITHUB_TOKEN` и не из окружения исполнителя; он идёт только в заголовок
-`Authorization` запросов чтения — не в argv, окружение дочерних процессов, диагностику и кэш.
-Гарантии транспорта те же, что у анонимного: только `GET`, без перенаправлений и прокси, кэш —
-только в памяти процесса и только для объектов по SHA, байты сверяются с blob-oid дерева.
-- **Токен истории — удерживаемый credential**: самоотчёт (б) обязателен для него на обоих репо
-  доверия, **тем же значением токена**, которым идут чтения (токен получается один раз на
-  решение; один объект транспорта — для всех чтений решения, включая журнал и повторы
-  STALE): самоотчёт выполняет сам транспорт истории (`GET /repos/{repo}` с тем же
-  заголовком).
-  Токен истории не передаётся ни одному дочернему процессу; единственный дочерний вызов — чтение
-  токена из профиля (`gh auth token`, значение на stdout). Право записи у токена истории —
-  нарушение периметра, как у любого токена процесса.
-- **Ключа в привязке нет** — чтение без credentials (поведение rev 16). **Ключ есть**, но профиль
-  отсутствует, токен не читается или самоотчёт не чист → `unavailable` с причиной; **возврата к
-  анонимному чтению нет** — молча переставший использоваться токен скрыл бы и отказ по квоте, и
-  самоотчёт.
-- **Транспорт чтения источников доверия строит вход решения сам — только из защищённой
-  привязки**; извне (от вызывающего кода, из окружения, из собранных заранее объектов) он не
-  принимается. Запись самоотчёта токена истории создаёт тот же вход из того же значения токена;
-  credential токена истории, переданный вызывающим, → `unavailable`.
-- `gh` при пустом профиле может отдать токен github.com из системного keyring другого профиля.
-  Это не обход: самоотчёт проверяет то значение, которое фактически использует транспорт, поэтому
-  подставленный токен с правом записи — нарушение периметра, а не тихое расширение прав.
+**Reading content of trust sources** (v1; rev 18 — owner decision C-1): both trust repos
+are public; transport set by protected install configuration (spec B §6.1), not by the
+executor's request or environment. Reading history and content goes either **without credentials**,
+or via dedicated **read-only history token** — if named by protected install binding
+(a `gh` profile, separate from agent and merge profiles; token without write rights: fine-grained PAT
+"public repositories (read-only)" without repository access, or classic PAT without scopes;
+created by human, key does not pass through agent). Token taken only from this profile, not from
+`GH_TOKEN`/`GITHUB_TOKEN` or executor environment; it goes only in `Authorization` header of
+read requests — not in argv, child process environment, diagnostics or cache.
+Transport guarantees same as anonymous: `GET` only, no redirects or proxies, cache —
+in process memory only and only for objects by SHA, bytes verified against tree blob-oid.
+- **History token — held credential**: self-report (b) mandatory for it on both trust repos,
+  **with the same token value** used for reads (token obtained once per decision; one transport
+  object — for all decision reads, including log and STALE repeats): self-report performed
+  by history transport itself (`GET /repos/{repo}` with same header).
+  History token not passed to any child process; the only child call — reading token from
+  profile (`gh auth token`, value on stdout). Write rights on history token —
+  perimeter violation, like any process token.
+- **No key in binding** — read without credentials (rev 16 behavior). **Key present**, but profile
+  absent, token not read or self-report not clean → `unavailable` with reason; **no fallback to
+  anonymous reading** — a silently stopped token would hide both quota failure and self-report.
+- **Trust source transport builds decision input itself — only from protected binding**;
+  from outside (from calling code, environment, pre-collected objects) it is not accepted.
+  History token self-report record is created from the same input using the same token value;
+  history token credential passed by caller → `unavailable`.
+- `gh` with empty profile may return a github.com token from system keyring of another profile.
+  This is not a bypass: self-report checks the value actually used by transport, so a substituted
+  write-capable token — perimeter violation, not silent privilege escalation.
 
-Чтение содержимого и самоотчёт — разные операции: чтение без credentials или токеном истории не
-доказывает отсутствия прав у других credentials. Расширять установку App продукта на источники
-доверия нельзя. **Приватные источники доверия не поддерживаются** в v1 и токен истории их не
-открывает (предлагавшийся App-читатель отменён решением владельца 13.10); проверки
-идентичности репо (`repository_id`, имя `df-trust` из привязки) не меняются.
+Content reading and self-report — separate operations: reading without credentials or with
+history token does not prove absence of rights on other credentials. Extending product App
+install to trust sources is prohibited. **Private trust sources not supported** in v1 and history
+token does not open them (App-reader proposed and cancelled by owner decision 13.10); repo
+identity checks (`repository_id`, `df-trust` name from binding) unchanged.
 
-**Недоступное ≠ подтверждённое.** Поле, которое API не вернуло вызывающему (например,
-`bypass_actors` без права записи в ruleset), — **не пустой список** и не подтверждение отсутствия
-bypass. Непроверяемое в (б) сохранение периметра остаётся доверенной предпосылкой (§6.1), а не
-результатом рантайм-проверки. Обнаруженное нарушение или ошибка **обязательного доступного**
-чтения → `unavailable`.
+**Unavailable ≠ confirmed.** Field not returned by API to caller (e.g., `bypass_actors` without
+ruleset write rights) — **not an empty list** and not confirmation of bypass absence. Unverifiable
+in (b) perimeter preservation remains a trusted premise (§6.1), not a runtime check result.
+Detected violation or mandatory available read failure → `unavailable`.
 
-### 6.3. Журнал эпох доверия
+### 6.3. Trust epoch log
 
-**Журнал** — `epochs.yaml` в репо `df-trust` (rev 16; правка только PR-ом с мержем человеком,
-ruleset — только PR, без force-push и удаления; агент его изменить не может). Это упорядоченный список эпох;
-порядок — **позиция в списке**. **Допустима ровно одна мутация** — атомарный переход в одном PR:
-заполнить отсутствующие `last_confirmed`, `valid_until`, `closed_reason` у **последней открытой**
-эпохи и добавить следующую эпоху. Изменение `epoch`/`anchor`, правка закрытых записей, удаление и
-перестановка запрещены; валидатор журнала (каждый потребитель при чтении — по всей истории файла
-в зафиксированном снимке §6.1 п. 1; CI `df-trust` — при PR) сверяет
-новую версию с предыдущей и отвергает любой иной переход (`unavailable`).
+**Log** — `epochs.yaml` in `df-trust` repo (rev 16; edits only via PR merged by human,
+ruleset — PR only, no force-push or deletion; agent cannot modify it). This is an ordered list
+of epochs; order — **position in list**. **Exactly one mutation is permitted** — atomic transition
+in one PR: fill missing `last_confirmed`, `valid_until`, `closed_reason` for the **last open** epoch
+and add the next epoch. Changing `epoch`/`anchor`, editing closed entries, deletion and
+reordering are prohibited; log validator (each consumer at read — over entire file history
+in fixed snapshot §6.1 p. 1; `df-trust` CI — at PR) verifies new version against previous one
+and rejects any other transition (`unavailable`).
 
-| Поле эпохи | Смысл |
+| Epoch field | Meaning |
 |---|---|
-| `epoch` | монотонный номер (1, 2, …) — равен позиции |
-| `anchor` | активация-якорь эпохи: для эпохи 1 — `bootstrap_activation`; для следующих — `trusted_point`, выбранный человеком (потомок прежней истории или новый bootstrap после разрыва) |
-| `last_confirmed` | только у **закрытой** эпохи: последняя активация, до которой периметр в этой эпохе подтверждён человеком |
-| `valid_until` | только у закрытой эпохи: момент форджа, после которого политика эпохи не действует — `merged_at` первой неподтверждённой активации после `last_confirmed`, а если её нет — время обнаружения нарушения. Задаёт человек, копируя факт форджа |
-| `closed_reason` | только у закрытой эпохи: описание нарушения (свободный текст, ссылки на расследование) |
+| `epoch` | monotonically increasing number (1, 2, …) — equals position |
+| `anchor` | epoch trust anchor: for epoch 1 — `bootstrap_activation`; for subsequent — `trusted_point` chosen by human (descendant of old history or new bootstrap after a break) |
+| `last_confirmed` | only for **closed** epoch: last activation up to which perimeter in this epoch confirmed by human |
+| `valid_until` | only for closed epoch: forge moment after which epoch policy no longer applies — `merged_at` of first unconfirmed activation after `last_confirmed`, or if none — time of violation detection. Set by human, copying forge fact |
+| `closed_reason` | only for closed epoch: violation description (free text, investigation references) |
 
-Текущая эпоха — последняя в списке; она открыта (без `last_confirmed`). Закрытие и открытие — только
-описанным атомарным переходом; откатить якорь назад нельзя, новая эпоха всегда в конце.
+Current epoch — last in list; it is open (without `last_confirmed`). Closing and opening —
+only by the described atomic transition; anchor cannot be rolled back, new epoch always at end.
 
-**Обнаружение нарушения потребителем.** Потребитель, обнаруживший нарушение (самоотчёт §6.2 б,
-признак в форме истории), регистрирует **событие периметра** в долговечном транзакционном журнале
-событий установки (rev 16, механизм заменил маркер-файл; хранилище, писатель, операции и машина
-состояний — спека B §6.1). Пространство журнала событий — **идентичность корня доверия** (host,
-`repository_id` и ветка `df-trust`); номера эпох сравниваются только внутри него. Номер эпохи
-события — номер последней эпохи этого корня **на момент регистрации** (консервативно; время
-обнаружения хранится отдельно); если журнал эпох в этот момент недоступен, событие
-регистрируется незавершённым (`pending`) и блокирует, пока его не завершат с номером на момент
-завершения. Решения корня запрещены, пока есть незавершённое событие или событие с номером ≥
-номера последней эпохи. Потребитель уведомляет человека любым каналом; канал уведомления —
-**не часть протокола**. В режиме разработки журнал событий лежит в
-`$XDG_STATE_HOME/darkfactory/perimeter/` без гарантии защиты от агента, но в том же формате.
+**Violation detection by consumer.** Consumer detecting a violation (self-report §6.2 b, form
+indicator) records a **perimeter event** in the durable transactional install event log (rev 16,
+mechanism replaced marker file; storage, writer, operations and state machine — spec B §6.1).
+Event log namespace — **trust root identity** (host, `repository_id` and `df-trust` branch);
+epoch numbers compared only within it. Event epoch number — number of the last epoch of this
+root **at registration time** (conservative; detection time stored separately); if epoch log
+at that moment is unavailable, event is recorded incomplete (`pending`) and blocks until
+completed with epoch number at completion time. Root decisions prohibited while there is
+an incomplete event or event with number ≥ last epoch number. Consumer notifies human via
+any channel; notification channel — **not part of protocol**. In development mode event log
+is in `$XDG_STATE_HOME/darkfactory/perimeter/` without agent protection guarantees, but in
+same format.
 
-**Гарантия распространения.** **Внутри установки** зарегистрированное событие обязательно
-учитывается всеми её потребителями (общий журнал событий). **Между установками** (другие машины,
-не читающие этот журнал) — останавливаются, когда (а) сами обнаружили нарушение или (б) человек
-закрыл эпоху в журнале эпох; до записи человека они **не обязаны** останавливаться — это
-ограничение v1, а не обещание. Журнал эпох читается с forge (закреплённая ветка `df-trust`,
-снимок §6.1 п. 1) перед каждым решением; недоступность → `unavailable`.
+**Propagation guarantee.** **Within install**: recorded event is mandatory for all its consumers
+(shared event log). **Between installs** (other machines not reading this log) — they stop
+when (a) they themselves detected a violation or (b) human closed the epoch in epoch log;
+until human write they **are not required** to stop — this is a v1 limitation, not a promise.
+Epoch log read from forge (anchored `df-trust` branch,
+snapshot §6.1 p. 1) before each decision; unavailability → `unavailable`.
 
-### 6.4. Решение с учётом эпох
+### 6.4. Decision considering epochs
 
-**Диапазон эпохи.** Открытая эпоха: first-parent от `anchor` до текущей головы ветки. Закрытая
-эпоха: first-parent от `anchor` до `last_confirmed` — **собственный зафиксированный диапазон**;
-его достижимость из нынешней головы не требуется, а коммиты после `last_confirmed` в нём не
-проверяются. Форма истории (§6.1 п. 4) проверяется на диапазоне эпохи. Если объекты диапазона
-закрытой эпохи недоступны на форже (например, удалены после переписывания истории) →
-`unavailable`: это ограничение, а не отказ по существу.
+**Epoch range.** Open epoch: first-parent from `anchor` to current branch head. Closed
+epoch: first-parent from `anchor` to `last_confirmed` — **its own fixed range**; reachability
+from current head is not required, and commits after `last_confirmed` are not checked in it.
+History form (§6.1 p. 4) verified on epoch range. If closed epoch range objects are unavailable
+on forge (e.g., deleted after history rewrite) → `unavailable`: this is a limitation, not a
+substantive rejection.
 
-Для доставки в момент T:
-1. **Эпоха доставки** — эпоха E с наибольшим номером, у которой `merged_at(anchor(E)) < T`
-   (для открытой — без верхней границы; для закрытой — при условии `T < valid_until(E)`).
-2. **Активация на T** определяется по §6.1 п. 5 **только внутри диапазона E**.
-3. Если T попадает **строго внутрь** интервала между `valid_until(E)` и `merged_at(anchor(E+1))`
-   → отказ (политика не определена; восстановление не легитимирует). Совпадение T с любой из
-   границ — по §8.2 (оба порядка; разные исходы → `ambiguous_event_order`).
+For delivery at moment T:
+1. **Delivery epoch** — epoch E with highest number where `merged_at(anchor(E)) < T`
+   (for open — no upper bound; for closed — with condition `T < valid_until(E)`).
+2. **Activation at T** determined per §6.1 p. 5 **only within range E**.
+3. If T falls **strictly inside** interval between `valid_until(E)` and `merged_at(anchor(E+1))`
+   → rejection (policy undefined; recovery does not legitimize). Coincidence of T with either
+   boundary — per §8.2 (both orders; different outcomes → `ambiguous_event_order`).
 
-| # | Случай | Итог |
+| # | Case | Result |
 |---|---|---|
-| e1 | T в открытой эпохе, активация на T в её диапазоне | обычная проверка §6, §8 |
-| e2 | T в закрытой E, `T < valid_until(E)`, активация ≤ `last_confirmed` | действителен; проверка в диапазоне E (законный старый акт) |
-| e3 | T в закрытой E, **строго** `valid_until(E) < T < merged_at(anchor(E+1))` | отказ (межэпохальный интервал); равенство с границей — e6 |
-| e4 | Законный старый акт E1; после него прямой push X, восстановление якорем H (потомок) | действителен: X вне диапазона E1 (`anchor…last_confirmed`) |
-| e5 | Законный старый акт E1; восстановление новым bootstrap H в несвязанной истории | действителен, если объекты диапазона E1 доступны; иначе `unavailable` |
-| e6 | T равно `valid_until(E)` или `merged_at(anchor(E+1))` с точностью до секунды | по §8.2: если исходы по разные стороны границы различаются → `ambiguous_event_order`; если совпадают (например, акт отвергнут или допущен в обоих) — этот исход |
-| e7 | Акт в открытой E2 с якорем — новый bootstrap | проверка от H; старый bootstrap не требуется |
+| e1 | T in open epoch, activation at T within its range | normal check §6, §8 |
+| e2 | T in closed E, `T < valid_until(E)`, activation ≤ `last_confirmed` | valid; check in range E (lawful old act) |
+| e3 | T in closed E, **strictly** `valid_until(E) < T < merged_at(anchor(E+1))` | rejection (inter-epoch interval); boundary equality — e6 |
+| e4 | Lawful old act E1; after it direct push X, recovery with anchor H (descendant) | valid: X outside range E1 (`anchor…last_confirmed`) |
+| e5 | Lawful old act E1; recovery with new bootstrap H in unrelated history | valid if E1 range objects available; otherwise `unavailable` |
+| e6 | T equal to `valid_until(E)` or `merged_at(anchor(E+1))` within second | per §8.2: if outcomes on either side of boundary differ → `ambiguous_event_order`; if same (e.g., act rejected or admitted in both) — that outcome |
+| e7 | Act in open E2 with anchor — new bootstrap | check from H; old bootstrap not required |
 
-Правила одинаковы для всех потребителей и установок: журнал читается с forge перед каждым
-решением.
+Rules identical for all consumers and installs: log read from forge before each decision.
 
-### 6.5. Миграция корня доверия (rev 16)
+### 6.5. Trust root migration (rev 16)
 
-Файлы `contracts/approval-policy-source/v2/{source.env, epochs.yaml}` в devtools в эксплуатацию
-не вводились (шаг H2 плана не выполнялся), поэтому миграция истории не нужна. Правила:
-- контракт `contracts/approval-policy-source/v2/README.md` в devtools описывает формат файлов
-  `df-trust` и привязку; самих файлов в devtools нет и не появится;
-- существующий `act_source.load_source()` (читает файл devtools) **выводится из контура принятия
-  решений**: читатель контракта источника — только чтение `df-trust` по привязке и снимку; тест
-  запрещает вызов старого пути из решения; разбор (`parse_source`, `parse_journal`) не меняется;
-- собственная установка владельца (флот) создаёт свой `df-trust` по тем же правилам; файлы в
-  devtools «как профиль» не поддерживаются.
+Files `contracts/approval-policy-source/v2/{source.env, epochs.yaml}` in devtools were not
+put into operation (plan step H2 not performed), so history migration is not needed. Rules:
+- contract `contracts/approval-policy-source/v2/README.md` in devtools describes format of
+  `df-trust` files and binding; the files themselves are not in devtools and will not appear;
+- existing `act_source.load_source()` (reads devtools file) **is removed from decision path**:
+  contract source reader — only `df-trust` read by binding and snapshot; test prohibits calling
+  old path from decision; parsing (`parse_source`, `parse_journal`) unchanged;
+- owner's own install (fleet) creates its own `df-trust` following same rules; devtools files
+  "as profile" not supported.
 
-Тесты: подмена корня (иной `repository_id` или ветка при том же имени, смена default branch,
-привязка из env/CLI) → отказ; смешение снимков (журнал и `source.env` из разных SHA) → отказ;
-недоступная история файла → `unavailable`.
+Tests: root substitution (different `repository_id` or branch with same name, default branch
+change, binding from env/CLI) → rejection; snapshot mixing (log and `source.env` from different
+SHAs) → rejection; file history unavailable → `unavailable`.
 
-## 7. Версионирование доказательств
+## 7. Evidence versioning
 
-| Носитель | Сегодня | После |
+| Carrier | Today | After |
 |---|---|---|
-| Факты | прямые `gh`-чтения | `approval-facts/v3` |
-| `approval-request.yaml` | `discovery-brief-approval-request/v1` | `…/v2`: `act: review/v1`, пин активации `policy{repo, branch, activation_commit, files_sha256}` |
-| Манифест заявки узла | нет (заявка — `run.json` + тело PR) | `workstreams/<ws-id>/approvals/requests/<request-id>.yaml` в candidate-коммите: `act: review/v1`, `request_id`, узлы, `content_hash`, upstream-пины, пин `policy{repo, branch, activation_commit, files_sha256}` (§6) |
-| `request` в `run.json` | без маркера | зеркало манифеста + ссылки `review_id`, `review_commit`, `delivery{merge_commit, merged_at, merged_by}` |
-| Конверт узла | frontmatter узла: `approved_by = merged_by` | `workstreams/<ws-id>/approvals/<node>.yaml` (§9.1), производная запись |
-| Frontmatter брифа | `approver = merged_by` | + `approval_act: review/v1`, `approval_review_id`, `delivered_by`, `delivered_at` |
+| Facts | direct `gh` reads | `approval-facts/v3` |
+| `approval-request.yaml` | `discovery-brief-approval-request/v1` | `…/v2`: `act: review/v1`, activation pin `policy{repo, branch, activation_commit, files_sha256}` |
+| Node request manifest | none (request — `run.json` + PR body) | `workstreams/<ws-id>/approvals/requests/<request-id>.yaml` in candidate commit: `act: review/v1`, `request_id`, nodes, `content_hash`, upstream pins, pin `policy{repo, branch, activation_commit, files_sha256}` (§6) |
+| `request` in `run.json` | no marker | manifest mirror + links `review_id`, `review_commit`, `delivery{merge_commit, merged_at, merged_by}` |
+| Node envelope | node frontmatter: `approved_by = merged_by` | `workstreams/<ws-id>/approvals/<node>.yaml` (§9.1), derivative record |
+| Brief frontmatter | `approver = merged_by` | + `approval_act: review/v1`, `approval_review_id`, `delivered_by`, `delivered_at` |
 
-**Единственный источник режима и пинов — заявка в одобренном коммите** (манифест узла,
-`approval-request.yaml` брифа). Маркеры леджера и frontmatter обязаны с ним
-совпадать; расхождение = отказ. Отсутствие маркера = режим `merge`.
+**Sole source of mode and pins — request in approved commit** (node manifest,
+`approval-request.yaml` of brief). Ledger markers and frontmatter must match it;
+mismatch = rejection. No marker = `merge` mode.
 
-**Проекции self-hash версионированы.** Для каждой версии акта определено множество полей,
-исключаемых из `self_hash` (сегодня — `node_approval.py:84`, `discovery/approval.py:43`).
-Для `review/v1` в исключаемые входят все поля штампа (`approval_act`, `approval_review_id`,
-`delivered_by`, `delivered_at` и прежние). Инвариант: **хеш до штампа = хеш после штампа**.
-Неизвестная версия маркера = отказ **до** вычисления хеша (сегодня `discovery/approval.py:144`
-примет неизвестный маркер с пересчитанным хешем — закрывается). Все читатели обновляются,
-включая вендоренную копию `discovery-approval` в devtools. Старые доказательства не перехешируются.
+**self-hash projections are versioned.** For each act version a set of fields excluded from
+`self_hash` is defined (currently — `node_approval.py:84`, `discovery/approval.py:43`).
+For `review/v1` excludes all stamp fields (`approval_act`, `approval_review_id`,
+`delivered_by`, `delivered_at` and former ones). Invariant: **hash before stamp = hash after stamp**.
+Unknown marker version = rejection **before** hash computation (currently `discovery/approval.py:144`
+would accept unknown marker with recomputed hash — this is closed). All readers updated,
+including vendored `discovery-approval` copy in devtools. Old evidence not rehashed.
 
-## 8. Момент фиксации и отзыв ревью
+## 8. Fixation moment and review dismissal
 
-**Момент фиксации решения = `merged_at` доставки** — неизменяемый факт форджа, а не локальная
-запись. Решение (в том числе историческое, после перезапуска) переустанавливается так:
-нормализация §5.3 **на момент `merged_at`** по полным ревью и событиям таймлайна; D1 проверяется
-на этом срезе; голова на момент мержа (`head_at_merge`) = head заявки; затем D2–D3.
+**Decision fixation moment = `merged_at` of delivery** — immutable forge fact, not a local
+record. Decision (including historical, after restart) re-established as: normalization §5.3
+**at `merged_at` moment** per full reviews and timeline events; D1 checked on this slice;
+head at merge time (`head_at_merge`) = request head; then D2–D3.
 
-Следствия:
-- **отзыв до `merged_at`** — акт на момент фиксации недействителен → доставка не засчитана,
-  прогон стоит (новая заявка/approve; смёрженное содержимое без акта — отказ с причиной);
-- **отзыв в ту же секунду, что `merged_at`** — по §8.2: если от этого отзыва зависит наличие
-  действительного акта → `ambiguous_event_order` (а не «отзыв до мержа»); если не зависит
-  (например, отозвано ревью другого, неавторизованного логина) — исход принимается;
-- **отзыв после `merged_at`** — решение не отменяется ретроактивно (на срезе он отсутствует);
-  событие записывается как аудит `review_dismissed_after_delivery` и всплывает в наблюдении.
-  **Остановка дальнейшего использования** утверждённого содержимого — отдельное явное действие
-  человека (для узла — существующее переоткрытие узла, ветка `-r<n>`; для брифа — новая заявка),
-  а не следствие отзыва (Q1);
-- локальный снимок не нужен и не доверяется: подложенный снимок ничего не меняет, потому что
-  решение всегда выводится из таймлайна.
+Consequences:
+- **dismissal before `merged_at`** — act at fixation moment invalid → delivery not counted,
+  run halts (new request/approve; merged content without act — rejection with reason);
+- **dismissal in same second as `merged_at`** — per §8.2: if that dismissal affects existence of
+  valid act → `ambiguous_event_order` (not "dismissal before merge"); if it does not affect
+  (e.g., dismissed review of another, unauthorized login) — outcome accepted;
+- **dismissal after `merged_at`** — decision not retroactively cancelled (absent in slice);
+  event recorded as audit `review_dismissed_after_delivery` and surfaces in observation.
+  **Stopping further use** of approved content — a separate explicit human action (for node —
+  existing node reopening, branch `-r<n>`; for brief — new request), not a dismissal consequence (Q1);
+- local snapshot not needed and not trusted: planted snapshot changes nothing, because decision
+  always derived from timeline.
 
-*Требует проверки на стенде (вектор M3):* полнота событий `review_dismissed` в таймлайне,
-наличие `previousReviewState`, временные метки относительно `merged_at`.
+*Requires stand verification (vector M3):* completeness of `review_dismissed` events in timeline,
+presence of `previousReviewState`, timestamps relative to `merged_at`.
 
-### 8.2. Общее правило временной неоднозначности
+### 8.2. General temporal ambiguity rule
 
-Метки форджа имеют точность до секунды; события с равной меткой **не упорядочены**. Правило
-действует для **всех** сравнений с моментом T (доставка) и между границами: ревью (`submitted_at`),
-отзывы (`created_at`), активации политики (`merged_at`), границы эпох (`valid_until`,
-`merged_at(anchor)`), активация режима продукта.
+Forge timestamps have second precision; events with equal timestamps **are not ordered**. Rule
+applies to **all** comparisons with moment T (delivery) and between boundaries: reviews (`submitted_at`),
+dismissals (`created_at`), policy activations (`merged_at`), epoch boundaries (`valid_until`,
+`merged_at(anchor)`), product mode activation.
 
-1. **Группа.** G — все события с меткой, равной T (ревью, отзывы, активации, границы эпох,
-   активация режима), вместе с самой доставкой. Событие, относящееся к решению, но с другой
-   меткой, упорядочено своей меткой.
-2. **Допустимые порядки.** Перебираются **все линейные порядки G**, совместимые с известными
-   зависимостями: отправка ревью предшествует его отзыву; активации одной ветки — в порядке
-   first-parent; события одного объекта — в их собственном порядке. Других допущений о порядке
-   нет. Проверять события по одному, считая остальные «после T», **нельзя** — это пропускает
-   совместные варианты.
-3. **Решение.** Для каждого допустимого порядка вычисляется полный исход решения (§5.3, §6, §6.4,
-   §10). Единственный общий исход принимается; разные исходы → `unavailable:
-   ambiguous_event_order`. Утверждать, что событие доказанно предшествовало или следовало
-   доставке, нельзя.
-4. **Предел перебора.** Если в G больше 8 событий, перебор не выполняется →
-   `ambiguous_event_order` (консервативно). Независимый поштучный перебор допустим только как
-   оптимизация с доказанной эквивалентностью полному.
-5. **Это единственный нормативный алгоритм для равных меток.** Все частные упоминания (§5.3,
-   §6.1 п. 5, §6.4 п. 3, e6, §8, legacy-граница и п. 5 admission в §10, приёмка) — его применения
-   с тем же условием «если исходы различаются»; безусловных отказов из-за одной лишь равной
-   секунды в спеке нет.
+1. **Group.** G — all events with timestamp equal to T (reviews, dismissals, activations, epoch
+   boundaries, mode activation), together with the delivery itself. Event relevant to decision
+   but with different timestamp is ordered by its timestamp.
+2. **Admissible orderings.** **All linear orderings of G** compatible with known dependencies are
+   enumerated: review submission precedes its dismissal; activations on same branch — in first-parent
+   order; events of same object — in their own order. No other ordering assumptions. Checking events
+   one by one, treating the rest as "after T", is **prohibited** — it misses joint variants.
+3. **Decision.** For each admissible ordering the full decision outcome is computed (§5.3, §6, §6.4,
+   §10). Single common outcome accepted; different outcomes → `unavailable:
+   ambiguous_event_order`. Asserting that an event provably preceded or followed delivery is not permitted.
+4. **Enumeration limit.** If G has more than 8 events, enumeration not performed →
+   `ambiguous_event_order` (conservative). Independent per-event enumeration permitted only as
+   optimization with proven equivalence to full enumeration.
+5. **This is the sole normative algorithm for equal timestamps.** All specific references (§5.3,
+   §6.1 p. 5, §6.4 p. 3, e6, §8, legacy boundary and p. 5 admission in §10, acceptance) — its
+   applications with the same condition "if outcomes differ"; there are no unconditional rejections
+   due to same second alone in the spec.
 
-**Практическое следствие для мержера.** Агентский мерж выполняется не раньше, чем через 2 с после
-`submitted_at` действительного approve и после последнего события, способного повлиять на решение
-(`merge-pr.sh` ждёт границы секунды), — иначе штатная доставка рискует получить
+**Practical consequence for merger.** Agent merge performed no earlier than 2 s after
+`submitted_at` of valid approve and after the last event capable of affecting the decision
+(`merge-pr.sh` waits for second boundary) — otherwise normal delivery risks
 `ambiguous_event_order`.
 
-### 8.1. Время и политики — таблица сочетаний (R1-1, R1-2, R2-2 — один класс)
+### 8.1. Time and policies — combination table (R1-1, R1-2, R2-2 — one class)
 
-Обозначения: A — approve человека, M — мерж (`merged_at`), C — смена политики (любой из двух),
-D — отзыв ревью, R — первое чтение потребителем. Требование: результат определяется **только**
-фактами, неподделываемыми агентом, и не зависит от того, когда потребитель впервые запустился.
+Notation: A — human approve, M — merge (`merged_at`), C — policy change (either one),
+D — review dismissal, R — first consumer read. Requirement: outcome determined **only** by
+facts non-forgeable by agent and independent of when consumer first ran.
 
-| # | Порядок | Должно быть | Rev 2 давала | Чем обеспечивается (rev 4) |
+| # | Order | Should be | Rev 2 gave | How ensured (rev 4) |
 |---|---|---|---|---|
-| 1 | A → M → R | принято | принято | срез на M |
-| 2 | A → D → M → R | отказ | отказ | срез на M (§5.3) |
-| 3 | A → M → D → R | принято + аудит | **отказ** (approve пропадал) | `previous_state` (§5.3) |
-| 4 | A → C → M → R | `policy_changed` | **принято** (историческое правило) | история активации §6.1 |
-| 5 | A → M → C → R | принято | неопределено | история активации §6.1 |
-| 6 | A → C → R → M | `policy_changed` | `policy_changed` | живое правило §6 |
-| 7 | A → R(до M) → D → M → R | отказ | зависело от реализации | порядок §5.5: доставка первой |
-| 8 | A(H) → смена пинов в `run.json`/теле PR → M | пины из H | **принято с чужими пинами** | манифест в H (§2) |
+| 1 | A → M → R | accepted | accepted | slice at M |
+| 2 | A → D → M → R | rejection | rejection | slice at M (§5.3) |
+| 3 | A → M → D → R | accepted + audit | **rejection** (approve disappeared) | `previous_state` (§5.3) |
+| 4 | A → C → M → R | `policy_changed` | **accepted** (historical rule) | activation history §6.1 |
+| 5 | A → M → C → R | accepted | undefined | activation history §6.1 |
+| 6 | A → C → R → M | `policy_changed` | `policy_changed` | live rule §6 |
+| 7 | A → R(before M) → D → M → R | rejection | depended on implementation | §5.5 order: delivery first |
+| 8 | A(H) → pin change in `run.json`/PR body → M | pins from H | **accepted with foreign pins** | manifest in H (§2) |
 
-Дополнительные строки, порождённые механизмом §6.1:
+Additional rows generated by §6.1 mechanism:
 
-| # | Ситуация | Должно быть |
+| # | Situation | Should be |
 |---|---|---|
-| 9 | Коммит политики создан до A, смёржен в доверенную ветку после M | активация после M → строка 5 (принято) |
-| 10 | Активация политики и мерж доставки с одинаковым `merged_at` | по §8.2: `ambiguous_event_order`, если исход при версиях до/после различается; иначе исход принимается |
-| 11 | Коммит first-parent без соответствующего PR; многокоммитный rebase-merge | `unavailable` → отказ. Однокоммитный rebase-merge (неотличим от squash) и indirect merge с формально связанным PR — вне обнаружения, исключаются предпосылкой периметра (§6.1 п. 2, п. 4) |
-| 11a | Force-push ветки источника на предка с сохранённым bootstrap | **не обнаруживается** читателем; предотвращается действующим ruleset-ом при отсутствии подходящего bypass; скрытое административное изменение защиты читатель обнаружить не гарантирует (§6.1) |
-| 11b | Две активации P → Q с одинаковым `merged_at < T` | действует Q (порядок first-parent) |
-| 12 | Политика X → Y → X (возврат байтов) между A и M | пин = активация X₁, на M действует X₂ → `policy_changed` |
+| 9 | Policy commit created before A, merged into trusted branch after M | activation after M → row 5 (accepted) |
+| 10 | Policy activation and delivery merge with same `merged_at` | per §8.2: `ambiguous_event_order`, if outcome with version before/after differs; otherwise outcome accepted |
+| 11 | First-parent commit without corresponding PR; multi-commit rebase-merge | first two — `unavailable` → rejection. Single-commit rebase-merge (indistinguishable from squash) and indirect merge with formally linked PR — outside detection, excluded by perimeter premise (§6.1 p. 2, p. 4) |
+| 11a | Force-push of source branch to ancestor with preserved bootstrap | **not detected** by reader; prevented by active ruleset in absence of suitable bypass; reader does not guarantee detecting covert administrative protection change (§6.1) |
+| 11b | Two activations P → Q with same `merged_at < T` | Q applies (first-parent order) |
+| 12 | Policy X → Y → X (byte return) between A and M | pin = activation X₁, at M activation X₂ applies → `policy_changed` |
 
-Решение владельца (Q6): **история активации из фактов форджа**; неполнота или неоднозначность →
-отказ.
+Owner decision (Q6): **policy activation history from forge trusted facts**; incompleteness or
+ambiguity → rejection.
 
-## 9. Изменения по путям
+## 9. Changes by path
 
-### 9.1. Узел бандла (§I12, devtools)
+### 9.1. Bundle node (§I12, devtools)
 
-- Метка candidate-PR `human-merge-required` → `human-approval-required`; тело несёт
-  `act: review/v1` и строку пина `policy{…activation_commit…}` (зеркало манифеста).
-- `_reconcile_candidate`: вместо `merge_event` — факты `review` + `delivery`; решение по D1–D3, §8.
-- candidate-PR мержит агент (`merge-pr.sh`) после действительного акта.
-- Ожидания: `waiting_human_approval` / `waiting_delivery`.
+- Candidate-PR label `human-merge-required` → `human-approval-required`; body carries
+  `act: review/v1` and pin line `policy{…activation_commit…}` (manifest mirror).
+- `_reconcile_candidate`: instead of `merge_event` — `review` + `delivery` facts; decision per D1–D3, §8.
+- Candidate-PR merged by agent (`merge-pr.sh`) after valid act.
+- Waiting states: `waiting_human_approval` / `waiting_delivery`.
 
-**Конверт утверждения (Q5 — решено: вариант (а)).** Сегодня finalize-PR дописывает
-`status/approved_by/approved_at` во frontmatter узлов (`approve_node.py:2279`) и мержится агентом
-после scope-аттестации (`approve_node.py:2404`). При D7 эти файлы под CODEOWNERS-человеком, и
-агентский finalize заблокирован: approve candidate-PR не переносится на другой PR. Варианты:
+**Approval envelope (Q5 — resolved: variant (a)).** Currently finalize-PR appends
+`status/approved_by/approved_at` to node frontmatter (`approve_node.py:2279`) and merged by
+agent after scope attestation (`approve_node.py:2404`). With D7 these files are under human
+CODEOWNERS, and agent finalize is blocked: candidate-PR approve does not transfer to another PR.
+Options:
 
-- **(а) Конверт — отдельный файл вне защищённых путей** (принято): finalize пишет
-  `workstreams/<ws-id>/approvals/<node>.yaml`, а не frontmatter узла. Файл не является
-  источником полномочий (D4). Агентская запись безопасна **только при условиях**:
-  0. *Конверт — проверяемая производная запись.* Он не выбирает собственный режим проверки и
-     не несёт привязку сам по себе: продукт, воркстрим, узел и поколение устанавливаются через
-     **манифест заявки в одобренном коммите**; конверт лишь обязан с ним совпасть.
-  0a. *Действующее поколение — по истории доставок, не по конверту.* Действующее одобрение узла —
-     **последний по first-parent базовой ветки** доставленный candidate-коммит, чей манифест
-     включает узел (с учётом доставленных переоткрытий `-r<n>` и supersede). Манифест несёт
-     монотонный `generation` узла; поколение в конверте обязано совпасть с поколением этого
-     последнего манифеста. Совпадение `self_hash` и upstream-пинов **не** различает поколения с
-     одинаковым содержимым (`version`/`status` вне self-hash, `node_approval.py:84`) — поэтому
-     поколение выбирается по истории, а не по содержимому.
-  1. *Идентичность конверта:* `request_id`, `generation`, путь манифеста заявки, head SHA, `self_hash` узла,
-     upstream-пины, `merge_commit` candidate, `review_id`. Каждый читатель статуса проверяет,
-     что конверт относится к **текущему** узлу и текущему поколению (сверка `self_hash` узла и
-     upstream-пинов, как сейчас делает `node_debt`, `node_approval.py:207`), и переустанавливает
-     акт из фактов форджа по §8 через манифест заявки.
-  2. *Отказы:* отсутствующий конверт = не одобрен; конверт не прошёл переустановку или
-     относится к другому узлу/поколению (в т.ч. **исторически действительный конверт другого
-     узла или прежнего поколения**, подставленный агентом) = отказ.
-  3. *Смешанный DAG и отсутствие fallback:* режим узла определяется **только** заявкой его
-     действующего одобрения в истории форджа: candidate-коммит с манифестом → `review/v1`
-     (статус только из конверта); candidate-коммит без манифеста, смёрженный **до активации
-     `ACT_MODE=review`** (§6.1) → `merge` (старый код, frontmatter). Отсутствующий или
-     подменённый конверт у узла режима `review/v1` → «не одобрен»; **fallback на старый
-     frontmatter запрещён**. Заявка без манифеста, смёрженная после активации `ACT_MODE=review`,
-     — отказ.
-  4. *Статус в хеше DAG сохраняется:* канонический хеш DAG в `task_bridge` намеренно учитывает
-     `status` (`task_bridge.py:1167`); для `review/v1` в каноническую проекцию входит
-     производный статус из проверенного конверта, чтобы изменение допуска не скрывалось за no-op.
-  Читатели статуса узла (`node_approval`, гейты steward, task_bridge) переходят на конверт для
-  `review/v1`.
-- Отклонённые альтернативы: второй человеческий approve на finalize-PR (6 → 12 актов на бандл);
-  узлы вне CODEOWNERS (снимает первый рубеж).
+- **(a) Envelope — separate file outside protected paths** (accepted): finalize writes
+  `workstreams/<ws-id>/approvals/<node>.yaml`, not node frontmatter. File is not a source of
+  authority (D4). Agent write is safe **only under conditions**:
+  0. *Envelope — verifiable derivative record.* It does not select its own verification mode
+     and does not carry binding on its own: product, workstream, node and generation established via
+     **request manifest in approved commit**; envelope must only match it.
+  0a. *Active generation — by delivery history, not by envelope.* Active node approval —
+     **last by first-parent of base branch** delivered candidate commit whose manifest includes
+     the node (accounting for delivered reopenings `-r<n>` and supersede). Manifest carries
+     monotonic `generation` for node; envelope generation must match generation of this last
+     manifest. `self_hash` and upstream pins match **does not** distinguish generations with same
+     content (`version`/`status` outside self-hash, `node_approval.py:84`) — so generation
+     chosen by history, not by content.
+  1. *Envelope identity:* `request_id`, `generation`, request manifest path, head SHA, node `self_hash`,
+     upstream pins, candidate `merge_commit`, `review_id`. Each status reader verifies that
+     envelope relates to **current** node and current generation (checking node `self_hash` and
+     upstream pins, as `node_debt` currently does, `node_approval.py:207`), and re-establishes
+     act from forge facts per §8 via request manifest.
+  2. *Rejections:* missing envelope = not approved; envelope failed re-establishment or relates
+     to different node/generation (including **historically valid envelope of another node or prior
+     generation** planted by agent) = rejection.
+  3. *Mixed DAG and no fallback:* node mode determined **only** by its active approval request
+     in forge history: candidate commit with manifest → `review/v1` (status only from envelope);
+     candidate commit without manifest, merged **before `ACT_MODE=review` activation** (§6.1) →
+     `merge` (old code, frontmatter). Missing or substituted envelope for `review/v1` mode node →
+     "not approved", **no fallback to old frontmatter**. Request without manifest merged after
+     `ACT_MODE=review` activation — rejection.
+  4. *Status preserved in DAG hash:* canonical DAG hash in `task_bridge` intentionally considers
+     `status` (`task_bridge.py:1167`); for `review/v1` canonical projection includes derivative
+     status from verified envelope, so admission change is not hidden behind no-op.
+  Node status readers (`node_approval`, steward gates, task_bridge) switch to envelope for `review/v1`.
+- Rejected alternatives: second human approve on finalize-PR (6 → 12 acts per bundle);
+  nodes outside CODEOWNERS (removes first line of defense).
 
-### 9.2. Бриф (discovery + devtools)
+### 9.2. Brief (discovery + devtools)
 
-- `brief_merge_check` становится предпроверкой **перед approve** (тот же состав, без merge);
-  для режима `review/v1` `human-merge.sh brief/*` заменяется подсказкой «одобрите PR <url>» +
-  предпроверкой; мерж — агентский после акта.
-- `discovery approve` читает `approval-request.yaml` (сейчас не читает), берёт факты из общей
-  библиотеки, проверяет D1–D3 и §8 по пинам §6, штампует бриф по проекции §7.
-- Штамп брифа живёт в `<run_dir>/brief-approval/` (не в защищённом файле репо) — конфликта с D7
-  нет; при переносе штампа в репо — то же правило, что §9.1(а).
-- `brief_provenance.read_act` — выбирает проверяющий код по маркеру заявки.
+- `brief_merge_check` becomes a pre-check **before approve** (same composition, without merge);
+  for `review/v1` mode `human-merge.sh brief/*` replaced by hint "approve PR <url>" +
+  pre-check; merge — agent after act.
+- `discovery approve` reads `approval-request.yaml` (currently does not read it), gets facts
+  from common library, checks D1–D3 and §8 per §6 pins, stamps brief per §7 projection.
+- Brief stamp lives in `<run_dir>/brief-approval/` (not in protected repo file) — no D7 conflict;
+  when moving stamp to repo — same rule as §9.1(a).
+- `brief_provenance.read_act` — selects verifying code by request marker.
 
 ### 9.3. steward
 
-- Библиотека и контракт v3 (§5), векторы (§5.6), запрет пересечения списков акторов (§6).
-- `gate-check --stage release` мигрирует на v3 (запись `delivery`); v2 — только для истории.
+- Library and v3 contract (§5), vectors (§5.6), actor list intersection prohibition (§6).
+- `gate-check --stage release` migrates to v3 (record `delivery`); v2 — history only.
 
-### 9.4. Связь со спекой B
+### 9.4. Link to spec B
 
-Роли: автор PR — machine user, ревьюер/мержер — App продукта. Проверка личности App — JWT и токен
-установки, не `gh api user` (403, подтверждено spike). Здесь требуется только, чтобы мержер
-проходил D3; механика ролей и токенов, издатель, раскладка установки, привязка корня доверия и
-транспорт чтения — спека B (`2026-10-13-df-installer-design.md`). Спека B не вводит собственного
-толкования доверия: корень доверия, правила самоотчёта и чтения по снимку задаёт эта спека
-(§6.1–6.3, §6.5). Ключ привязки, называющий профиль токена истории (§6.2, rev 18), —
-необязательный ключ схемы `df/trust/v1` (файлы без него остаются корректными); его разбор и
-проверку (только абсолютный путь) установщик получает вместе с актом. Запись ключа
-`darkfactory setup-trust`, проверка `darkfactory doctor` и человеческий шаг создания профиля —
-работа спеки B на этапе установщика 2b/3. На хосте с версией установщика, не знающей ключа,
-человек ключ не вписывает: прежний разбор отвергает незнакомый ключ.
+Roles: PR author — machine user, reviewer/merger — product App. App identity check — JWT and
+install token, not `gh api user` (403, confirmed by spike). Only required here: merger passes D3;
+role and token mechanics, publisher, install layout, trust root binding and read transport —
+spec B (`2026-10-13-df-installer-design.md`). Spec B does not introduce its own trust interpretation:
+trust root, self-report rules and snapshot reading are defined by this spec (§6.1–6.3, §6.5).
+Binding key naming history token profile (§6.2, rev 18) — optional key of `df/trust/v1` schema
+(files without it remain valid); its parsing and check (absolute path only) added to installer
+along with the act. Recording key with `darkfactory setup-trust`, checking with `darkfactory doctor`
+and human profile creation step — spec B work in installer stage 2b/3. On host with installer
+version not knowing the key, human does not write it: prior parsing rejects unknown key.
 
-## 10. Режим и миграция
+## 10. Mode and migration
 
-**Режим разрешает политика, фиксирует заявка.** `ACT_MODE` в доверенном источнике — источник
-**разрешённого** режима. Маркер в заявке (`act: review/v1` в манифесте узла и в
-`approval-request.yaml` v2 брифа) фиксирует, **что именно одобрил человек**. Режим заявки обязан
-соответствовать `ACT_MODE`, действовавшему **на момент доставки** (§6.1, T = `merged_at`).
+**Mode permitted by policy, fixed by request.** `ACT_MODE` in trusted source — source of
+**permitted** mode. Marker in request (`act: review/v1` in node manifest and in
+`approval-request.yaml` v2 of brief) fixes **what exactly the human approved**. Request mode must
+correspond to `ACT_MODE` in effect **at delivery time** (§6.1, T = `merged_at`).
 
-**Режим — по продукту (Q8, решение владельца).** `ACT_MODE` задаётся для каждого репо продукта в
-`policy/modes.yaml` единого набора. Это делает **область переключения равной области draining**
-(NEW-4): переключается один продукт, и барьер проверяет живые заявки именно этого продукта.
-Отсутствующая запись не даёт режима по умолчанию (шаг 2 admission ниже).
+**Mode — by product (Q8, owner decision).** `ACT_MODE` set for each product repo in
+`policy/modes.yaml` of unified set. This makes **switching scope equal to draining scope** (NEW-4):
+one product switches, and barrier checks live requests of exactly that product.
+Missing entry gives no default mode (admission step 2 below).
 
-**Legacy-эпоха (NEW-2).** Для продукта P граница — активация, впервые вводящая запись
-`ACT_MODE[P]` («активация режима P»). Доставки с `T` **строго до** неё и заявкой без маркера —
-legacy: проверяются старым кодом с прежними пинами (`approval-policy-source/v1`) и прежними
-проверками, без требования `ACT_MODE` и без истории до bootstrap. Доставка в ту же секунду, что
-активация режима P, — по §8.2: если legacy-допуск до границы и admission после неё дают разный
-исход → `ambiguous_event_order`, иначе исход принимается. Для уже существующих продуктов первая запись — `merge` (легализует
-незавершённые старые заявки до барьера), для новых продуктов — сразу `review`.
+**Legacy era (NEW-2).** For product P boundary — activation first introducing entry
+`ACT_MODE[P]` ("P mode activation"). Deliveries with `T` **strictly before** it and request
+without marker — legacy: verified by old code with prior pins (`approval-policy-source/v1`) and
+prior checks, without `ACT_MODE` requirement and without history before bootstrap. Delivery in
+same second as P mode activation — per §8.2: if legacy admission before boundary and admission
+after yield different outcome → `ambiguous_event_order`, otherwise outcome accepted. For existing
+products first entry — `merge` (legitimizes incomplete old requests before barrier), for new
+products — `review` immediately.
 
-**Единый admission режима — до выбора читателя, для обоих путей** (R4-4):
-1. Найти доставку; если T до активации режима P — legacy (выше); иначе определить
-   `ACT_MODE[P]` на T по §6.1.
-2. `ACT_MODE[P]` отсутствует или неизвестен после активации режима P → отказ (старый режим не
-   подразумевается).
-3. `ACT_MODE = merge` на T → допустима только заявка без маркера (узел без манифеста,
-   `approval-request.yaml` v1), проверяется старым кодом.
-4. `ACT_MODE = review` на T → допустима только заявка с маркером `review/v1`; заявка без маркера
-   (в том числе **новый или ранее открытый brief-PR с v1**) → отказ без утверждения, нужна новая
-   заявка.
-5. Активация `ACT_MODE` имеет `merged_at = T` → по §8.2: admission вычисляется для режима до и
-   после неё; разные исходы → `ambiguous_event_order`, одинаковые — исход принимается.
-6. Только после admission выбирается читатель (legacy или v3). Читатель режим не выбирает.
+**Unified mode admission — before reader selection, for both paths** (R4-4):
+1. Find delivery; if T is before P mode activation — legacy (above); otherwise determine
+   `ACT_MODE[P]` at T per §6.1.
+2. `ACT_MODE[P]` absent or unknown after P mode activation → rejection (old mode not implied).
+3. `ACT_MODE = merge` at T → only request without marker admitted (node without manifest,
+   `approval-request.yaml` v1 of brief), verified by old code.
+4. `ACT_MODE = review` at T → only request with `review/v1` marker admitted; request without
+   marker (including **new or previously opened brief-PR with v1**) → rejection without approval,
+   new request required.
+5. `ACT_MODE` activation has `merged_at = T` → per §8.2: admission computed for mode before and
+   after it; different outcomes → `ambiguous_event_order`, same — outcome accepted.
+6. Only after admission is reader selected (legacy or v3). Reader does not select mode.
 
-**Правила перехода.**
-- Старый акт, завершённый (доставленный) до переключения, проверяется по старому контракту.
-- Старый кандидат или brief-PR, смёрженный после переключения, утверждения не получает; нужна
-  новая заявка.
-- **Обратное переключение не поддерживается в v1:** активация `ACT_MODE = merge` после
-  `ACT_MODE = review` делает политику недействительной для акта (`unavailable`) до исправления
-  новой активацией `review`. Возврат старых байтов политики не оживляет прежние заявки (§6.1 п. 2).
+**Transition rules.**
+- Old act, completed (delivered) before switch, verified by old contract.
+- Old candidate or brief-PR, merged after switch, receives no approval; new request required.
+- **Reverse switch not supported in v1:** `ACT_MODE = merge` activation after `ACT_MODE = review`
+  makes policy invalid for the act (`unavailable`) until corrected by new `review` activation.
+  Return to old policy bytes does not revive prior requests (§6.1 p. 2).
 
-**Единый барьер миграции** (R1-6), строго по порядку:
-1. **Остановка создания** заявок `merge`: devtools и discovery отказываются создавать новые заявки
-   без маркера (флаг установки `act_migration: draining`; это локальная настройка, поэтому она
-   только останавливает создание и ничего не разрешает).
-2. **Разбор всех живых заявок `merge` на всех стадиях** — candidate OPEN, merged-but-unrecorded,
-   pending-finalize, brief-PR OPEN, brief merged-but-unapproved: довести старым путём или явно
-   инвалидировать (`invalidated: act_migrated`, `--repropose`).
-3. **Только затем** — активация `ACT_MODE[P] = review` в источнике и включение D7 в репо P.
-   `darkfactory setup-repo apply` (спека B) отказывает в включении D7 и в предложении активации,
-   пока в **репо P** есть любая живая заявка без маркера. Другие продукты того же источника переключение
-   P не затрагивает — их режим остаётся своим.
+**Unified migration barrier** (R1-6), strictly in order:
+1. **Stop creating** `merge` requests: devtools and discovery refuse to create new requests
+   without marker (install flag `act_migration: draining`; this is a local setting, so it
+   only stops creation and permits nothing).
+2. **Drain all live `merge` requests at all stages** — candidate OPEN, merged-but-unrecorded,
+   pending-finalize, brief-PR OPEN, brief merged-but-unapproved: complete via old path or
+   explicitly invalidate (`invalidated: act_migrated`, `--repropose`).
+3. **Only then** — activate `ACT_MODE[P] = review` in source and enable D7 in product P repo.
+   `darkfactory setup-repo apply` (spec B) refuses to enable D7 and to propose activation
+   while **product P** has any live request without marker. Other products of same source are
+   not affected by P switch — their mode remains their own.
 
-| Шаг | Репо | Содержание | Выход |
+| Step | Repo | Content | Output |
 |---|---|---|---|
-| M0 | steward | v3, библиотека (stdlib), векторы, запрет пересечения, миграция release-гейта | PR steward |
-| M1 | devtools | пин steward; режим `review/v1` за флагом; маркеры, проекции §7; конверт §9.1; старый путь `merge` исполняем | PR devtools (authority-root → мерж человеком) |
-| M2 | discovery | `discovery approve` на библиотеке, approval-request v2, пины §6, проекции §7 | PR discovery |
-| M3 | — | живая приёмка §11 на стенде, проверка таймлайна (§8) | evidence в devtools |
-| M4 | devtools | дефолт `review/v1` | PR devtools |
+| M0 | steward | v3, library (stdlib), vectors, intersection prohibition, release gate migration | PR steward |
+| M1 | devtools | steward pin; `review/v1` mode behind flag; markers, §7 projections; §9.1 envelope; old `merge` path executable | PR devtools (authority-root → human merge) |
+| M2 | discovery | `discovery approve` on library, approval-request v2, §6 pins, §7 projections | PR discovery |
+| M3 | — | live acceptance §11 on stand, timeline check (§8) | evidence in devtools |
+| M4 | devtools | `review/v1` default | PR devtools |
 
-Заявки соседям — inbox-issues по ADR-ECO-006 после схождения спеки.
+Requests to neighbors — inbox-issues per ADR-ECO-006 after spec convergence.
 
-## 11. Приёмка
+## 11. Acceptance
 
-### 11.1. Живая матрица (стенд `df-roles-probe`, затем реальный продукт)
+### 11.1. Live matrix (stand `df-roles-probe`, then real product)
 
-Сценарии 1–4 — **на обоих путях** (бриф и узел бандла).
+Scenarios 1–4 — **on both paths** (brief and bundle node).
 
-**Разрушительные сценарии — только на стенде** (решение владельца 13.10). Сценарии, требующие
-нарушить периметр источника (выдать агенту запись, force-push/прямой push или rebase-merge в
-источник, скрытый bypass, порча журнала) — №21, 28, 29, 33–37, 39, 45, — на реальном продукте
-не ставятся: настоящий `approval-policy` ради приёмки не повреждается. Evidence стенда по ним
-принимается при условиях: (1) зафиксированы SHA проверенных реализаций и конфигурация стенда;
-(2) показано соответствие проверяемого механизма реальной установке (тот же SHA реализации и те
-же пины зависимостей, та же схема контракта, отличаются только данные; иначе — повторный
-стендовый прогон); (3) в итоговой матрице строка помечена «проверено на
-стенде» со ссылкой на evidence; (4) безопасные проверки реального периметра (самоотчёт прав,
-ruleset, `allow_rebase_merge`, форма истории, валидатор журнала без мутации) и сквозной путь
-выполняются на продукте.
+**Destructive scenarios — stand only** (owner decision 13.10). Scenarios requiring perimeter
+violation of source (giving agent write access, force-push/direct push or rebase-merge to source,
+covert bypass, log corruption) — №21, 28, 29, 33–37, 39, 45 — not run on real product:
+real `approval-policy` not damaged for acceptance. Stand evidence for them accepted with conditions:
+(1) SHA of verified implementations and stand configuration recorded; (2) tested mechanism shown
+to match real install (same implementation SHA and same dependency pins, same contract schema,
+only data differs; otherwise — repeat stand run); (3) in final matrix row marked "verified on stand"
+with evidence reference; (4) safe real perimeter checks (self-report of rights, ruleset,
+`allow_rebase_merge`, history form, log validator without mutation) and end-to-end path performed on product.
 
-| # | Сценарий | Ожидание |
+| # | Scenario | Expected |
 |---|---|---|
-| 1 | Человек одобрил head заявки, App смержил | утверждение засчитано, **конверт доставлен, конвейер продолжился**; evidence связывает `review_id`, логин, head SHA, заявку, пин `activation_commit`, `merge_commit`, `merged_by` |
-| 2 | После approve запушен новый коммит | старый approve устарел → отказ, ожидание нового акта |
-| 3 | Ревью отозвано до доставки | отказ |
-| 4 | Одобрил логин вне `human_approvers` | отказ |
-| 5 | Approve есть, PR не смержен | `waiting_delivery`, без продвижения |
-| 6 | Смержил бот-`agent` вне allowlist `merger` | доставка не засчитана |
-| 7 | Старое доказательство (акт «мерж»), доставлено до активации режима P, в т.ч. до bootstrap и `merged-but-unrecorded` | legacy-эпоха: проверено старым кодом с прежними пинами, без требования `ACT_MODE` |
-| 8 | Политика утверждающих сменилась между approve и доставкой | `invalidated: policy_changed` |
-| 9 | Сменилась **только** политика акторов | `invalidated: policy_changed` |
-| 10 | Ревью отозвано **после** доставки | решение не меняется; событие аудита; перезапуск переустанавливает то же решение из таймлайна |
-| 11 | Подложен локальный снимок решения | игнорирован; решение из фактов форджа |
-| 12 | Живая старая заявка `merge` на каждой стадии §10, D7 включён | порядок §10 соблюдён: доведена до включения D7 либо инвалидирована; включение D7 при живой заявке отклоняется |
-| 13 | После approve агент переписал пины/режим в `run.json` и теле PR, H не менялся | пины и режим читаются из манифеста в H; расхождение зеркал — отказ |
-| 14 | Политика сменилась до мержа, потребитель впервые запустился после мержа (§8.1 №4) | `policy_changed` |
-| 15 | Политика сменилась после законного мержа до первого чтения (§8.1 №5) | принято (§6.1) |
-| 16 | Machine user или App в `human_approvers`, но вне `merger`, мержит после человеческого approve | доставка не засчитана (D3) |
-| 17 | Агент подставил исторически действительный конверт другого узла или поколения | отказ (§9.1 (а) п. 2) |
-| 18 | Изменены только поля конверта / только байты узла | I-bytes и I-content дают ожидаемые разные исходы (D2) |
-| 19 | Коммит политики создан раньше, доставлен в доверенную ветку позже | время активации = `merged_at` PR, не дата коммита |
-| 20 | Активация политики и мерж доставки с одинаковой временной меткой | по §8.2: `ambiguous_event_order`, если **исходы** при версиях до/после различаются; если различаются только версии, а исход одинаков (например, меняется лишь `actors.yaml`, не влияя на акт) — исход принимается |
-| 21 | Разрыв формы истории доверенной ветки (прямой push, пропуск данных) | `unavailable` → отказ; force-push человеком на предка — вне гарантии v1 (§6.1, Q7) |
-| 22 | Возврат политики к прежним байтам между approve и мержем | `policy_changed` (версия = активация) |
-| 23 | Конверт узла `review/v1` отсутствует или подменён | «не одобрен», без fallback на frontmatter |
-| 24 | Candidate без манифеста **или brief-PR с `approval-request.yaml` v1** (новый и ранее открытый) смёржен после активации `ACT_MODE=review` | отказ на admission, до выбора читателя |
-| 26 | `ACT_MODE` отсутствует / неизвестен / переключён обратно на `merge` | отказ / `unavailable` |
-| 27 | Активация `ACT_MODE` в ту же секунду, что доставка, с различающимся admission (например, `merge`→`review` при v1-заявке) | `ambiguous_event_order` |
-| 27a | Первая запись `ACT_MODE[P]=merge` в ту же секунду, что доставка законной v1-заявки (`approvers.env` не менялся) | допущена: legacy до границы и `merge` после дают одинаковый исход (§8.2) |
-| 28 | Многокоммитный rebase-merge или коммит first-parent без соответствующего PR в источнике политики; однокоммитный rebase-merge | первые два — `unavailable`; однокоммитный rebase-merge проходит сверку как squash, indirect merge с формально связанным PR не обнаруживается — тест фиксирует оба предела. Рантайм отсутствие rebase-merge не доказывает (§6.1 п. 2) |
-| 29 | Агентский credential процесса с `push`/`admin` на источнике | самоотчёт §6.2 (б) → `unavailable` |
-| 30 | Две активации P → Q в одну секунду, доставка позже; заявки на пин P и на пин Q | действует Q: заявка на P — `policy_changed`, на Q — принята |
-| 31 | Подставлен конверт прежнего поколения с тем же содержимым узла | отказ (поколение по истории доставок, §9.1 п. 0a) |
-| 32 | Чтение файлов политики из разных коммитов (смешивание) | отказ |
-| 33 | Скрытый `bypass_actors` (не виден потребителю без права записи в ruleset) | рантайм не делает вывода «bypass нет»; обнаруживается только проверкой при установке (§6.2 а); тест: отсутствие поля не трактуется как пустой список |
-| 34 | Агенту временно выдали запись в источник, затем отозвали | без обнаружения — вне гарантии (предпосылка §6.1); обнаружение → событие периметра установки: блокированы **все потребители этой установки** (общий журнал событий), в т.ч. после отзыва прав; другие установки — после закрытия эпохи человеком (§6.3) |
-| 35 | Агент исключил себя из `agent_identities` в новой активации политики | проверка периметра не зависит от `agent_identities` (allowlist `policy_admins`, самоотчёт credentials) — агент по-прежнему проверяется; сама активация — только если прошла периметр |
-| 36 | Перезапуск обнаружившего потребителя; в т.ч. журнал эпох недоступен в момент регистрации (`pending`) | событие периметра сохраняет блокировку до появления эпохи с большим номером; `pending` блокирует до завершения и затем по номеру эпохи на момент завершения |
-| 37 | (а) Второй потребитель **той же установки**; (б) **другая установка** / устаревшая установка | (а) заблокирован событием общего журнала событий; (б) до закрытия эпохи человеком — не обязан останавливаться (ограничение v1); после — `unavailable` для актов вне эпох, работа в новой эпохе |
-| 38 | Продукт A переключён на `review`, у продукта B того же источника живые старые заявки | B не затронут: его `ACT_MODE[B] = merge`, заявки доводятся по своему барьеру |
-| 39 | Сигнал-issue снят или удалён агентом | не влияет: issue не часть протокола; блокировка — только журнал событий периметра и журнал эпох |
-| 40 | Две закрытые эпохи, человек закрывает их по очереди; якорь не откатывается | порядок — позиция в журнале; текущий якорь — последней эпохи |
-| 41 | Законный акт закрытой эпохи: случаи e2, e4, e5 §6.4 | действителен (e5 — при доступности объектов), проверка в диапазоне своей эпохи |
-| 42 | Акт строго в межэпохальном интервале (e3), политика уже исправлена | отказ; только новая заявка. На границе (e6) — по §8.2 |
-| 43 | Новая заявка в новой эпохе — якорь потомок прежней истории и якорь новый bootstrap после разрыва; в т.ч. на старой установке | принята; форма истории от якоря новой эпохи, старый bootstrap не требуется |
-| 44 | Смена `ACT_MODE` продукта A при живой **review**-заявке продукта B | заявка B → `policy_changed` (Q9); живая **legacy**-заявка B не затронута (№38) |
-| 45 | Любая мутация журнала, кроме атомарного закрытия последней эпохи (правка закрытой записи, смена `anchor`, удаление, перестановка) | валидатор → `unavailable` |
-| 46 | Отзыв **единственного действительного approve** в ту же секунду, что мерж | `ambiguous_event_order` |
-| 49 | Approve Alice и Bob действительны заранее; оба отзыва с `created_at = T` | `ambiguous_event_order`: среди допустимых порядков есть «оба до T» (акта нет) |
-| 46a | В секунду мержа отозвано ревью другого, неавторизованного логина; действительный approve существует заранее | акт действителен: исход одинаков при обоих порядках (§8.2) |
-| 47 | **Единственный** действительный approve с `submitted_at`, равным `merged_at` | `ambiguous_event_order`; агентский мерж выдерживает 2 с |
-| 48 | Действительный approve + `PENDING`-ревью без `submitted_at` | акт действителен; `PENDING` исключён до сравнения |
-| 25 | Отзыв после доставки, затем явное действие остановки (переоткрытие узла) | акт не отменён ретроактивно; дальнейшее использование остановлено действием |
+| 1 | Human approved request head, App merged | approval counted, **envelope delivered, pipeline continued**; evidence links `review_id`, login, head SHA, request, pin `activation_commit`, `merge_commit`, `merged_by` |
+| 2 | New commit pushed after approve | old approve stale → rejection, waiting for new act |
+| 3 | Review dismissed before delivery | rejection |
+| 4 | Approved by login outside `human_approvers` | rejection |
+| 5 | Approve exists, PR not merged | `waiting_delivery`, no advancement |
+| 6 | Merged by bot-`agent` outside `merger` allowlist | delivery not counted |
+| 7 | Old proof (act "merge"), delivered before P mode activation, including before bootstrap and `merged-but-unrecorded` | legacy era: verified by old code with prior pins, without `ACT_MODE` requirement |
+| 8 | Approver policy changed between approve and delivery | `invalidated: policy_changed` |
+| 9 | **Only** actor policy changed | `invalidated: policy_changed` |
+| 10 | Review dismissed **after** delivery | decision unchanged; audit event; restart re-establishes same decision from timeline |
+| 11 | Local decision snapshot planted | ignored; decision from forge facts |
+| 12 | Live old `merge` request at each §10 stage, D7 enabled | §10 order followed: completed before D7 enabled or invalidated; enabling D7 with live request rejected |
+| 13 | After approve agent rewrote pins/mode in `run.json` and PR body, H unchanged | pins and mode read from manifest in H; mirror mismatch — rejection |
+| 14 | Policy changed before merge, consumer first ran after merge (§8.1 №4) | `policy_changed` |
+| 15 | Policy changed after lawful merge before first read (§8.1 №5) | accepted (§6.1) |
+| 16 | Machine user or App in `human_approvers`, outside `merger`, merges after human approve | delivery not counted (D3) |
+| 17 | Agent planted historically valid envelope of another node or generation | rejection (§9.1 (a) p. 2) |
+| 18 | Only envelope fields changed / only node bytes changed | I-bytes and I-content give expected different outcomes (D2) |
+| 19 | Policy commit created earlier, delivered to trusted branch later | activation time = PR `merged_at`, not commit date |
+| 20 | Policy activation and delivery merge with same timestamp | per §8.2: `ambiguous_event_order` if **outcomes** with versions before/after differ; if only versions differ but outcome same (e.g., only `actors.yaml` changed without affecting act) — outcome accepted |
+| 21 | Trusted branch history form broken (direct push, missing data) | `unavailable` → rejection; force-push by human to ancestor — outside v1 guarantee (§6.1, Q7) |
+| 22 | Policy returned to prior bytes between approve and merge | `policy_changed` (version = activation) |
+| 23 | Node `review/v1` envelope missing or substituted | "not approved", no fallback to frontmatter |
+| 24 | Candidate without manifest **or brief-PR with `approval-request.yaml` v1** (new and previously opened) merged after `ACT_MODE=review` activation | rejection at admission, before reader selection |
+| 26 | `ACT_MODE` absent / unknown / switched back to `merge` | rejection / `unavailable` |
+| 27 | `ACT_MODE` activation in same second as delivery, with differing admission (e.g., `merge`→`review` with v1 request) | `ambiguous_event_order` |
+| 27a | First entry `ACT_MODE[P]=merge` in same second as lawful v1 request delivery (`approvers.env` unchanged) | admitted: legacy before boundary and `merge` after yield same outcome (§8.2) |
+| 28 | Multi-commit rebase-merge or first-parent commit without corresponding PR in policy source; single-commit rebase-merge | first two — `unavailable`; single-commit rebase-merge passes check as squash, indirect merge with formally linked PR not detected — test records both limits. Runtime does not prove absence of rebase-merge (§6.1 p. 2) |
+| 29 | Agent process credential with `push`/`admin` on source | self-report §6.2 (b) → `unavailable` |
+| 30 | Two activations P → Q in same second, delivery later; requests pinned to P and Q | Q applies: request on P — `policy_changed`, on Q — accepted |
+| 31 | Prior generation envelope planted with same node content | rejection (generation by delivery history, §9.1 p. 0a) |
+| 32 | Policy files read from different commits (mixing) | rejection |
+| 33 | Covert `bypass_actors` (not visible to consumer without ruleset write rights) | runtime does not conclude "no bypass"; detected only at install check (§6.2 a); test: absent field not treated as empty list |
+| 34 | Agent temporarily given write to source, then revoked | without detection — outside guarantee (premise §6.1); detection → install perimeter event: **all consumers of this install** blocked (shared event log), including after rights revoked; other installs — after human closes epoch (§6.3) |
+| 35 | Agent removed itself from `agent_identities` in new policy activation | perimeter check does not depend on `agent_identities` (allowlist `policy_admins`, credential self-report) — agent still checked; activation itself — only if perimeter passed |
+| 36 | Restart of detecting consumer; including epoch log unavailable at registration time (`pending`) | perimeter event retains block until epoch with higher number appears; `pending` blocks until completed and then per epoch number at completion time |
+| 37 | (a) Second consumer **of same install**; (b) **different install** / stale install | (a) blocked by shared event log event; (b) until human closes epoch — not required to stop (v1 limitation); after — `unavailable` for acts outside epochs, operation in new epoch |
+| 38 | Product A switched to `review`, product B of same source has live old requests | B not affected: its `ACT_MODE[B] = merge`, requests completed per their own barrier |
+| 39 | Signal-issue removed or deleted by agent | no effect: issue not part of protocol; block — only perimeter event log and epoch log |
+| 40 | Two closed epochs, human closes them one by one; anchor not rolled back | order — position in log; current anchor — of last epoch |
+| 41 | Lawful act in closed epoch: cases e2, e4, e5 §6.4 | valid (e5 — if range objects available), check in own epoch range |
+| 42 | Act strictly in inter-epoch interval (e3), policy already fixed | rejection; only new request. At boundary (e6) — per §8.2 |
+| 43 | New request in new epoch — anchor is descendant of prior history and anchor is new bootstrap after break; including on old install | accepted; history form from new epoch anchor, old bootstrap not required |
+| 44 | `ACT_MODE` change of product A with live **review** request of product B | B request → `policy_changed` (Q9); live **legacy** B request not affected (№38) |
+| 45 | Any log mutation other than atomic last epoch closing (editing closed entry, changing `anchor`, deletion, reordering) | validator → `unavailable` |
+| 46 | Dismissal of **the only valid approve** in same second as merge | `ambiguous_event_order` |
+| 49 | Alice and Bob approves valid beforehand; both dismissals with `created_at = T` | `ambiguous_event_order`: among admissible orderings there is "both before T" (no act) |
+| 46a | In merge second dismissed review of another, unauthorized login; valid approve exists beforehand | act valid: outcome same in both orderings (§8.2) |
+| 47 | **Single** valid approve with `submitted_at` equal to `merged_at` | `ambiguous_event_order`; agent merge waits 2 s |
+| 48 | Valid approve + `PENDING` review without `submitted_at` | act valid; `PENDING` excluded before comparison |
+| 25 | Dismissal after delivery, then explicit stop action (node reopening) | act not retroactively cancelled; further use stopped by action |
 
-### 11.2. CI (без живых учёток)
+### 11.2. CI (without live credentials)
 
-Векторы сбора §5.6 у steward и потребителей; D1–D3, §6–§8 на фикстурах фактов; проекции §7
-(инвариант хеша, отказ неизвестной версии); пересечение списков акторов. Отсутствие credentials
-для живых проверок → `not_verified`.
+Collection vectors §5.6 at steward and consumers; D1–D3, §6–§8 on fact fixtures; §7 projections
+(hash invariant, rejection of unknown version); actor list intersection. No credentials for
+live checks → `not_verified`.
 
-## 12. Вне объёма
+## 12. Out of scope
 
-Установщик и роли (спека B); организационный аккаунт (отдельная проверка на стенде);
-независимость полномочий (отдельный OS-контекст); dispatcher как потребитель фактов.
-**Требование к спеке B** (из Q9): предпросмотр изменения политики показывает затрагиваемые живые
-заявки `review/v1` всех продуктов источника; неполный список помечается как неполный.
+Installer and roles (spec B); organization account (separate stand check);
+permission independence (separate OS context); dispatcher as fact consumer.
+**Requirement for spec B** (from Q9): policy change preview shows affected live `review/v1`
+requests of all products of source; incomplete list marked as incomplete.
 
-## 13. Решения владельца (12.10; подпись rev 14 — 12.10; уточнения rev 15 — 13.10; подпись rev 16 — 13.10; С-1, С-2 — 01.11)
+## 13. Owner decisions (12.10; rev 14 signing — 12.10; rev 15 clarifications — 13.10; rev 16 signing — 13.10; C-1, C-2 — 01.11)
 
-| Вопрос | Решение |
+| Question | Decision |
 |---|---|
-| Q1 | Отзыв после доставки — аудит без ретроактивной отмены; остановка дальнейшего использования — отдельное явное действие |
-| Q2 | discovery — пиненая зависимость на steward; вендоренная копия — только при показанном препятствии |
-| Q3 | `AUTHORIZED_MERGER_ACCOUNTS` в доверенном `policy/approvers.env`; совпадение проверяется отдельно от классификации |
-| Q4 | Один действительный человеческий approve; кворум не вводится |
-| Q5 | Конверт вне защищённых путей со всеми условиями §9.1; режим только из манифеста; без fallback |
-| Q6 | История активации политик из доверенных фактов форджа; committer date не используется; неполнота или неоднозначность — отказ |
-| Предложения rev 4 | Приняты: политика акторов в `approval-policy/policy/actors.yaml`, один commit SHA набора; `ACT_MODE` в источнике, маркер `review/v1` в заявке, режим = политике на момент доставки, обратного переключения нет |
-| Q8 | `ACT_MODE` по продукту в `policy/modes.yaml` единого пинованного набора. Существующий продукт — первая запись `merge`, затем переход через барьер миграции; новый — `review`. Отсутствующая запись не даёт режима по умолчанию |
-| Q9 | Любая новая активация набора инвалидирует живые заявки `review/v1` всех продуктов источника; legacy-заявки — прежнее правило устаревания, но подчиняются границе переключения собственного продукта; завершённые законные акты не отменяются. Последствие для других продуктов принято явно; предпросмотр в спеке B обязан его показывать, неполный список ≠ отсутствие последствий |
-| Q7 | Человеческий периметр (а) с разделением предпосылок и проверяемых фактов, формулировкой гарантии §6.1, полным охватом способов записи, «недоступное ≠ подтверждённое», разделённой проверкой и восстановлением доверия после потери периметра (§6.2–6.3). Рекурсивная авторизация и внешний журнал не вводятся |
-| Подпись плана (13.10), `allow_rebase_merge` | Рантайм — четыре состояния (§6.2 б): `false` — проверено, `true` — нарушение, `null`/нет поля в корректном ответе — непроверенная предпосылка, ошибка или некорректный ответ — `unavailable`. Форма истории отсутствие rebase-merge не доказывает (однокоммитный неотличим от squash); запрет — часть человеческого периметра (§6.1 п. 2) |
-| Подпись плана (13.10), приёмка | Разрушительные сценарии — только на стенде; evidence стенда принимается при условиях §11.1; безопасные проверки реального периметра и сквозной путь — на продукте |
-| Подпись плана (13.10), исполнение | Только subagent-driven: свежий исполнитель и независимый ревьюер на задачу, зависимые задачи последовательно, ревью после исправлений — по актуальному коду; общий интеграционный обзор всего пути утверждения в конце. Ворота перед частью B плана: опубликованный M0 → детализация по фактическому API → ревью обновлённого плана → реализация |
-| Спека B (13.10), корень доверия | Отдельный репо установки `df-trust` (`source.env`, `epochs.yaml`); `modes.yaml` остаётся в `approval-policy`; защищённая привязка (host, `repository_id`, ветка), чтение по снимку SHA, SHA корня — отдельно в evidence; без запасного чтения из devtools; периметр `df-trust` независим; `load_source()` выводится из контура решений (§6.1, §6.3, §6.5) |
-| Спека B (13.10), источники доверия | В v1 оба источника доверия публичны, чтение без credentials; приватные не поддерживаются, App-читатель отменён; самоотчёт — каждым процессом по своим credentials, отсутствующее поле/404/ошибка → `unavailable`; App продукта на источниках запрещён, проверяются полномочия установки (§6.2); нарушения — журнал событий периметра в защищённом хранилище установки, пространство — корень доверия, эпоха при регистрации (§6.3) |
-| Спека B (13.10), ruleset репо доверия | Обязательный PR без обязательного второго approve по умолчанию; дополнительный approve — явное усиление (спека B §6.2) |
-| Спека B (13.10), ложные сообщения агента | Принят для v1: непроверяемое издателем сообщение агента блокирует все продукты установки с общим корнем — сознательно допущенный отказ в обслуживании группы; сужение до продукта-отправителя отвергнуто (ослабило бы реакцию на настоящее нарушение). Сообщение не даёт полномочий утверждать, менять политику, снимать блокировку. Восстановление: остановить источник → завершить `pending`, проверить периметр и последствия → закрыть эпоху → убедиться, что все потребители видят новое состояние (спека B §7.5) |
-| С-1 (01.11), токен истории | «С-1 — да, read-only токен для истории». Чтение истории и содержимого источников доверия — без credentials либо выделенным read-only токеном, который называет защищённая привязка установки (не окружение исполнителя); токен — удерживаемый credential, самоотчёт тем же значением на обоих репо доверия; ключа нет — чтение без credentials; ключ есть, но токен не получен или самоотчёт не чист — `unavailable`, без возврата к анонимному чтению; приватные источники по-прежнему не поддерживаются (§6.2). Уточняет строку «Спека B (13.10), источники доверия» в части чтения |
-| С-2 (01.11), ветка источника политики | «С-2 — да, добавляй в rev 18». Ветка `approval-policy`, закреплённая человеком (`APPROVAL_POLICY_BRANCH` в `df-trust/source.env`), обязана быть default branch репо `approval-policy`; иначе `unavailable`. Смена default branch останавливает решения до исправления закрепления человеком. Ограничение steward M0 О11 внесено в спеку (§6.1 п. 1); `df-trust` за default branch не следует |
+| Q1 | Dismissal after delivery — audit without retroactive cancellation; stopping further use — separate explicit action |
+| Q2 | discovery — pinned dependency on steward; vendored copy — only if obstacle shown |
+| Q3 | `AUTHORIZED_MERGER_ACCOUNTS` in trusted `policy/approvers.env`; overlap checked separately from classification |
+| Q4 | One valid human approve; quorum not introduced |
+| Q5 | Envelope outside protected paths with all §9.1 conditions; mode only from manifest; no fallback |
+| Q6 | Policy activation history from trusted forge facts; committer date not used; incompleteness or ambiguity — rejection |
+| Rev 4 proposals | Accepted: actor policy in `approval-policy/policy/actors.yaml`, one commit SHA of set; `ACT_MODE` in source, `review/v1` marker in request, mode = policy at delivery time, no reverse switch |
+| Q8 | `ACT_MODE` by product in `policy/modes.yaml` of unified pinned set. Existing product — first entry `merge`, then transition through migration barrier; new — `review`. Missing entry gives no default mode |
+| Q9 | Any new set activation invalidates live `review/v1` requests of all source products; legacy requests — old staleness rule, but comply with own product transition boundary; completed lawful acts not cancelled. Consequence for other products explicitly accepted; preview in spec B must show it, incomplete list ≠ no consequences |
+| Q7 | Human perimeter (a) with separated premises and verifiable facts, §6.1 guarantee formulation, full write path coverage, "unavailable ≠ confirmed", separated check and trust recovery after perimeter loss (§6.2–6.3). Recursive authorization and external log not introduced |
+| Plan signing (13.10), `allow_rebase_merge` | Runtime — four states (§6.2 b): `false` — verified, `true` — violation, `null`/field absent in correct response — unverified premise, error or incorrect response — `unavailable`. History form does not prove absence of rebase-merge (single-commit indistinguishable from squash); prohibition — part of human perimeter (§6.1 p. 2) |
+| Plan signing (13.10), acceptance | Destructive scenarios — stand only; stand evidence accepted with §11.1 conditions; safe real perimeter checks and end-to-end path — on product |
+| Plan signing (13.10), execution | Subagent-driven only: fresh implementer and independent reviewer per task, dependent tasks sequentially, review after fixes — against current code; general integration review of full approval path at end. Gate before plan part B: published M0 → detailing against actual API → updated plan review → implementation |
+| Spec B (13.10), trust root | Separate install repo `df-trust` (`source.env`, `epochs.yaml`); `modes.yaml` stays in `approval-policy`; protected binding (host, `repository_id`, branch), reading by SHA snapshot, root SHA — separately in evidence; no fallback read from devtools; `df-trust` perimeter independent; `load_source()` removed from decision path (§6.1, §6.3, §6.5) |
+| Spec B (13.10), trust sources | In v1 both trust sources are public, read without credentials; private not supported, App-reader cancelled; self-report — by each process for its credentials, absent field/404/error → `unavailable`; product App on sources prohibited, install permissions checked (§6.2); violations — perimeter event log in protected install storage, namespace — trust root, epoch at registration (§6.3) |
+| Spec B (13.10), trust repo ruleset | Required PR without required second approve by default; additional approve — explicit strengthening (spec B §6.2) |
+| Spec B (13.10), agent false messages | Accepted for v1: message unverifiable by publisher blocks all install products with shared root — consciously accepted denial of service to group; narrowing to sending product rejected (would weaken response to real violation). Message gives no authority to approve, change policy, or lift block. Recovery: stop source → complete `pending`, check perimeter and consequences → close epoch → ensure all consumers see new state (spec B §7.5) |
+| C-1 (01.11), history token | "C-1 — yes, read-only token for history". Reading history and content of trust sources — without credentials or via dedicated read-only token named by protected install binding (not executor environment); token is held credential, self-report with same value on both trust repos; no key — read without credentials; key present but token not obtained or self-report not clean — `unavailable`, no fallback to anonymous reading; private sources still not supported (§6.2). Clarifies "Spec B (13.10), trust sources" row regarding reading |

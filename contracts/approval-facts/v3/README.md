@@ -1,66 +1,71 @@
-# `approval-facts/v3` — факты акта approve, история источника политики, векторы сбора
+# `approval-facts/v3` — approve act facts, policy source history, collection vectors
 
-> **Канон живёт здесь** (репо steward). `../v2/` **заморожен**: опубликованная версия
-> контракта не меняется ни байтом. Потребители (devtools, discovery) вендорят пиненую копию
-> этого каталога и сверяют её целостность по `MANIFEST.json`.
+> **Canon lives here** (steward repo). `../v2/` **is frozen**: a published contract version
+> does not change by a single byte. Consumers (devtools, discovery) vendor a pinned copy
+> of this directory and verify its integrity via `MANIFEST.json`.
 
-Нормативная семантика — спека steward `docs/superpowers/specs/2026-10-30-approval-facts-v3-design.md`
-(§3–§6) поверх сквозной спеки devtools «Акт утверждения через approve человека» (§5, §6.1,
-§8.2). Этот файл — справочник по форме; при расхождении права спека.
+Normative semantics — steward spec
+`docs/superpowers/specs/2026-10-30-approval-facts-v3-design.md` (§3–§6) on top of the
+cross-cutting devtools spec "Human approval act via approve" (§5, §6.1, §8.2). This file
+is a form reference; on discrepancy the spec takes precedence.
 
-## Состав
+## Contents
 
-| Файл | Что |
+| File | What |
 |---|---|
-| `SCHEMA.json` | JSON Schema draft 2020-12, `additionalProperties: false` у каждого объекта; `$defs`: `review_record`, `delivery_record`, `policy_history_record`, `header`/`result` (файл release-гейта) |
-| `vectors/*.json` | векторы акта (`read_act_facts`) — форма, которую читает тест devtools Task 11 |
-| `vectors/{open_review,history,activation}/*.json` | векторы `read_open_review`, `read_policy_history`, `read_activation` (вне нерекурсивного `glob("*.json")` devtools) |
-| `MANIFEST.json` | `{"vectors": {"<путь от vectors/>": "<sha256>"}}` — каждый файл `vectors/` |
+| `SCHEMA.json` | JSON Schema draft 2020-12, `additionalProperties: false` on each object; `$defs`: `review_record`, `delivery_record`, `policy_history_record`, `header`/`result` (release gate file) |
+| `vectors/*.json` | act vectors (`read_act_facts`) — the form that devtools Task 11 test reads |
+| `vectors/{open_review,history,activation}/*.json` | vectors for `read_open_review`, `read_policy_history`, `read_activation` (outside the non-recursive `glob("*.json")` of devtools) |
+| `MANIFEST.json` | `{"vectors": {"<path from vectors/>": "<sha256>"}}` — every file under `vectors/` |
 
-Библиотека — `steward.approvalfacts.v3` (сеть только через внедрённый `Transport`); записи
-строит `steward.approvalfacts.v3.records`.
+Library — `steward.approvalfacts.v3` (network only via injected `Transport`); records are
+built by `steward.approvalfacts.v3.records`.
 
-## Факты (спека §3.1)
+## Facts (spec §3.1)
 
-| Тип | Поля |
+| Type | Fields |
 |---|---|
-| `Review` | `review_id` (десятичная строка `databaseId`), `login` (GraphQL-форма, у бота без `[bot]`), `type_hint` (`User`\|`Bot`), `state` (`PENDING`\|`COMMENTED`\|`APPROVED`\|`CHANGES_REQUESTED`\|`DISMISSED`), `commit_id`, `submitted_at` (`null` только у `PENDING`) |
+| `Review` | `review_id` (decimal string `databaseId`), `login` (GraphQL form, bot without `[bot]`), `type_hint` (`User`\|`Bot`), `state` (`PENDING`\|`COMMENTED`\|`APPROVED`\|`CHANGES_REQUESTED`\|`DISMISSED`), `commit_id`, `submitted_at` (`null` only for `PENDING`) |
 | `Dismissal` | `review_id`, `actor`, `created_at`, `previous_state` (`APPROVED`\|`CHANGES_REQUESTED`\|`COMMENTED`) |
 | `ReviewFacts` | `repository`, `pr`, `head_sha`, `base_ref`, `pr_state`, `reviews`, `dismissals` |
 | `Delivery` | `merged`, `merge_commit`, `merged_at`, `merged_by_login`, `merged_by_type_hint`, `head_at_merge`, `in_base`, `paths[]` |
-| `PathBlob` | `path`, `blob_at_merge` (`null` — путь установленно отсутствует в merge-коммите), `blob_at_head` |
-| `Activation` | `pr`, `merge_commit`, `merged_at` (из PR, не из коммита), `files_sha256` (hex без префикса; отсутствующий файл — без ключа) |
-| `Unavailable` / `HistoryViolation` | `reason` = `<code>` или `<code>: <detail>` (у `HistoryViolation` — только `<code>: <detail>`, спека §3.1), `code` — из закрытого словаря |
+| `PathBlob` | `path`, `blob_at_merge` (`null` — path confirmed absent in merge commit), `blob_at_head` |
+| `Activation` | `pr`, `merge_commit`, `merged_at` (from PR, not from commit), `files_sha256` (hex without prefix; absent file — no key) |
+| `Unavailable` / `HistoryViolation` | `reason` = `<code>` or `<code>: <detail>` (for `HistoryViolation` — only `<code>: <detail>`, spec §3.1), `code` — from closed dictionary |
 
-Записи `SCHEMA.json` — сериализация тех же фактов: `review_record` добавляет `observed_at`,
-`effective[]` (эффективные ревью по логину), `t` и `before` — момент и ключи равных меток, на
-которых `effective[]` вычислен (решение M0-I: `effective[]` — состояние на `t`, **не** на
-`observed_at`), — и `complete: true`; `delivery_record` —
-`merged_by{identity: "github:<login>", type_hint, actor_class}` (`actor_class` ставит
-классифицирующий вызывающий, иначе `null`); `policy_history_record` — `activations[]` |
-`violation` (`complete: true`) | `unavailable` (`complete: false`).
+`SCHEMA.json` records — serialization of the same facts: `review_record` adds
+`observed_at`, `effective[]` (effective reviews by login), `t` and `before` — the moment
+and keys of equal timestamps at which `effective[]` was computed (decision M0-I:
+`effective[]` is state at `t`, **not** at `observed_at`) — and `complete: true`;
+`delivery_record` — `merged_by{identity: "github:<login>", type_hint, actor_class}`
+(`actor_class` is set by the classifying caller, otherwise `null`);
+`policy_history_record` — `activations[]` | `violation` (`complete: true`) |
+`unavailable` (`complete: false`).
 
-## Канон меток
+## Timestamp canon
 
-Одна форма — `YYYY-MM-DDTHH:MM:SSZ` (`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$`). Метки форджа
-приводятся к ней при чтении (`+00:00` → `Z`); доли секунды и метки без зоны —
-`Unavailable: bad_timestamp`.
+One form — `YYYY-MM-DDTHH:MM:SSZ` (`^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ$`). Forge
+timestamps are normalized to it on read (`+00:00` → `Z`); sub-second fractions and
+timestamps without a timezone — `Unavailable: bad_timestamp`.
 
-## Восстановление на T (спека §3.5)
+## Reconstruction at T (spec §3.5)
 
-`effective_reviews(facts, t, *, before)`: сравнение события с T — `<` до, `>` после, `==` до
-**тогда и только тогда**, когда ключ события ∈ `before` (`("review", id)`,
-`("dismissal", review_id)`); перебор порядков равных меток — у потребителя (§8.2 devtools).
+`effective_reviews(facts, t, *, before)`: event comparison with T — `<` before, `>` after,
+`==` before **if and only if** the event key ∈ `before` (`("review", id)`,
+`("dismissal", review_id)`); iteration over orderings of equal timestamps — at the
+consumer (§8.2 devtools).
 
-0. Безусловно и до сравнения с T: отзыв без `previous_state`, отправленное ревью без
-   `submitted_at`, `DISMISSED` без события отзыва — `Unavailable`; `PENDING` исключается.
-1. Ревью после T отбрасывается; отзыв до T → `DISMISSED`, после T → `previous_state`, нет
-   отзыва → `state`.
-2. По логину — последнее по `(submitted_at, int(review_id))` ревью с восстановленным
-   состоянием ∈ {`APPROVED`, `CHANGES_REQUESTED`, `DISMISSED`}; `COMMENTED`/`PENDING` его не
-   меняют; отозванное последнее даёт `DISMISSED`, раннее `APPROVED` не восстанавливается.
+0. Unconditionally and before comparison with T: a dismissal without `previous_state`,
+   a submitted review without `submitted_at`, `DISMISSED` without a dismissal event —
+   `Unavailable`; `PENDING` is excluded.
+1. A review after T is discarded; a dismissal before T → `DISMISSED`, after T →
+   `previous_state`, no dismissal → `state`.
+2. Per login — the last review by `(submitted_at, int(review_id))` with a reconstructed
+   state ∈ {`APPROVED`, `CHANGES_REQUESTED`, `DISMISSED`}; `COMMENTED`/`PENDING` do not
+   change it; a dismissed last review gives `DISMISSED`, an earlier `APPROVED` is not
+   restored.
 
-## Закрытые словари причин (спека §3.6)
+## Closed reason dictionaries (spec §3.6)
 
 `Unavailable`: `transport`, `http`, `graphql_errors`, `malformed`, `pagination`,
 `bad_timestamp`, `unknown_state`, `missing_commit_id`, `missing_submitted_at`,
@@ -72,26 +77,26 @@
 `HistoryViolation`: `commit_without_pr`, `rebase_intermediate`, `pr_base_mismatch`,
 `anchor_not_reached`.
 
-`Unavailable` — никогда не «пустой список» и не разрешение: потребитель трактует его как
-отказ продвижения.
+`Unavailable` — never an "empty list" and never a resolution: the consumer treats it as
+an advancement refusal.
 
-## Пределы обнаружения (спека §3.7)
+## Detection limits (spec §3.7)
 
-- Многокоммитный rebase-merge — `HistoryViolation` при обеих гипотезах об API:
-  промежуточный коммит, ассоциированный со смёрженным PR с другим `merge_commit_sha`, —
-  `rebase_intermediate` (живьём подтверждено для коммитов ветки по умолчанию); без
-  ассоциации — `commit_without_pr`. В решении коды не различаются.
-- **Однокоммитный rebase-merge** неотличим от squash и возвращается как `Activation` —
-  **предел, не нарушение**: результат не доказывает отсутствия rebase-merge (вектор
-  `history/rebase_single_commit_accepted.json`).
-- Indirect merge с формально связанным PR и force-push на предка с сохранённым якорем не
-  обнаруживаются.
-- HTTP 404 — никогда не «установленное отсутствие»: отсутствие файла устанавливается только
-  полным (`truncated = false`) успешно прочитанным деревом коммита.
+- Multi-commit rebase-merge — `HistoryViolation` under both API hypotheses: an
+  intermediate commit associated with a merged PR with a different `merge_commit_sha` —
+  `rebase_intermediate` (confirmed live for default-branch commits); without association
+  — `commit_without_pr`. In the decision the codes are not distinguished.
+- **Single-commit rebase-merge** is indistinguishable from squash and is returned as
+  `Activation` — **a limit, not a violation**: the result does not prove the absence of
+  rebase-merge (vector `history/rebase_single_commit_accepted.json`).
+- Indirect merge with a formally linked PR and force-push to an ancestor with a preserved
+  anchor are not detected.
+- HTTP 404 — never "confirmed absence": file absence is established only by a fully
+  (`truncated = false`) successfully read commit tree.
 
-## Векторы (спека §5)
+## Vectors (spec §5)
 
-Вектор — вход, записанные обмены `ReplayTransport` и ожидание:
+A vector — input, recorded `ReplayTransport` exchanges and expectation:
 
 ```json
 {
@@ -106,103 +111,108 @@
 }
 ```
 
-Входы по виду: `act` — `repo`, `pr`, `paths`, `t` (`null` у несмёрженного, иначе равен
-`merged_at` доставки — срез акта, спека §3.3 п. 7), `before`;
+Inputs by kind: `act` — `repo`, `pr`, `paths`, `t` (`null` for unmerged, otherwise equal
+to `merged_at` of delivery — act slice, spec §3.3 p. 7), `before`;
 `open_review` — `repo`, `pr`, `t`, `before`; `history` — `repo`, `branch`, `anchor`,
 `until`, `files`; `activation` — `repo`, `merge_commit`, `files`.
 
-`expect` — ровно одно из:
+`expect` — exactly one of:
 
-| Вид | Ожидание |
+| Kind | Expectation |
 |---|---|
-| `act` | `{"unavailable": "<code>"}` (от `read_act_facts`); `{"waiting_delivery": true}`; `{"effective": {login: state}, "effective_commit"?: {login: sha}, "delivery"?: {подмножество полей Delivery; paths — список объектов}}` |
-| `open_review` | `{"unavailable": "<code>"}`; `{"effective": {…}, "effective_commit"?: {…}}` на `t` |
+| `act` | `{"unavailable": "<code>"}` (from `read_act_facts`); `{"waiting_delivery": true}`; `{"effective": {login: state}, "effective_commit"?: {login: sha}, "delivery"?: {subset of Delivery fields; paths — list of objects}}` |
+| `open_review` | `{"unavailable": "<code>"}`; `{"effective": {…}, "effective_commit"?: {…}}` at `t` |
 | `history` | `{"activations": [{pr, merge_commit, merged_at, files_sha256}, …]}`; `{"violation": "<code>"}`; `{"unavailable": "<code>"}` |
 | `activation` | `{"activation": {…}}`; `{"unavailable": "<code>"}` |
 
-**Прогон (нормативно для любого потребителя, решение M0-J).** Векторы **обязательно**
-гоняются через `steward.approvalfacts.v3.run_vector(vector) -> VectorOutcome` (пройден, если
-`outcome.ok`; иначе `outcome.problems` называет расхождения) или через эквивалент с **обеими**
-строгими проверками:
+**Running (normative for any consumer, decision M0-J).** Vectors **must** be run through
+`steward.approvalfacts.v3.run_vector(vector) -> VectorOutcome` (passed if `outcome.ok`;
+otherwise `outcome.problems` names discrepancies) or through an equivalent with **both**
+strict checks:
 
-1. **полный порядок запросов** = порядку записанных обменов (`ReplayTransport` — FIFO на ключ
-   `(method, path, op, variables, query)` и общий порядок сам не проверяет);
-2. **полное потребление**: `unexpected == []` и `unused() == []`;
+1. **full request order** = order of recorded exchanges (`ReplayTransport` — FIFO on key
+   `(method, path, op, variables, query)` and overall order it does not check itself);
+2. **full consumption**: `unexpected == []` and `unused() == []`;
 
-и с точным сравнением исхода: код `Unavailable` равен `expect.unavailable` (не только тип),
-`waiting_delivery` — ветка **до** `effective` (у несмёрженного PR фактов ревью нет, `t: null`),
-`delivery` и `effective_commit` сверяются, у вектора акта `t` = `delivery.merged_at`. Отрицательный вектор несёт только обмены,
-потреблённые до отказа: библиотека, пропустившая дефект, дочитает запись до конца и получит
-`Unavailable: transport`, поэтому проверка «результат — какой-то отказ» проходит вакуумно
-(замер ревью Task 7: мутанты «51 страница», «`errors` при 200 игнорируются», «`ghost`
-установлен» выживают без строгих проверок и убиваются `run_vector`). Текст GraphQL-запроса в
-обменах — канонический текст `queries.py`.
+and with exact outcome comparison: `Unavailable` code equals `expect.unavailable` (not
+only type), `waiting_delivery` — branch **before** `effective` (an unmerged PR has no
+review facts, `t: null`), `delivery` and `effective_commit` are compared, for an act
+vector `t` = `delivery.merged_at`. A negative vector carries only the exchanges consumed
+before the failure: a library that missed a defect will read the record to the end and
+get `Unavailable: transport`, so the check "result — some failure" passes vacuously
+(review measurement Task 7: mutants "51 pages", "`errors` ignored at 200", "`ghost` set"
+survive without strict checks and are killed by `run_vector`). The GraphQL query text in
+exchanges is the canonical text from `queries.py`.
 
-**Происхождение.** Векторы не пишутся руками: генератор
-`scripts/gen_approval_facts_v3_vectors.py` выводит каждый из живых read-only снимков
-`tests/fixtures/approvalfacts_v3/live/` (`derived_from`) закрытым списком преобразований
-(`transforms`, реализация — `scripts/approval_facts_v3_derive.py`):
+**Provenance.** Vectors are not written by hand: the generator
+`scripts/gen_approval_facts_v3_vectors.py` derives each from live read-only snapshots
+`tests/fixtures/approvalfacts_v3/live/` (`derived_from`) via a closed list of transforms
+(`transforms`, implementation — `scripts/approval_facts_v3_derive.py`):
 
-| `op` | Действие |
+| `op` | Action |
 |---|---|
-| `set_field(path, value)` | заменить существующее поле; под `data` — только запрошенные поля |
-| `drop_field(path)` | стереть существующий ключ |
-| `append_node(path, node)` | дописать узел; ключи — ровно поля текста запроса |
-| `retime(path, ts)` | заменить метку времени |
-| `repeat_exchange(name)` | дописать копии обменов операции (второй проход) |
-| `page_split(path, n)` | разрезать страницу `nodes` на две с курсором |
-| `select(keep)` | решение контроллера M0-H: выбрать и упорядочить живые обмены (индексы `keep`, без повторов) — потреблённый префикс отказа; составной вектор из обменов разных снимков в порядке библиотеки; содержимого не меняет |
+| `set_field(path, value)` | replace an existing field; under `data` — only requested fields |
+| `drop_field(path)` | erase an existing key |
+| `append_node(path, node)` | append a node; keys — exactly the query text fields |
+| `retime(path, ts)` | replace a timestamp |
+| `repeat_exchange(name)` | append copies of the operation's exchanges (second pass) |
+| `page_split(path, n)` | split a `nodes` page into two with a cursor |
+| `select(keep)` | controller decision M0-H: select and order live exchanges (indices `keep`, no repeats) — consumed prefix of a failure; a composite vector from exchanges of different snapshots in library order; does not change content |
 
-Имя, повторённое в `derived_from`, склеивает обмены снимка повторно: векторы `open_review`
-`clean` и `review_on_non_head_commit` — **один** живой проход, повторённый вторым (у акта
-второй проход — настоящий второй запрос снимка).
+A name repeated in `derived_from` glues the snapshot's exchanges again: vectors
+`open_review` `clean` and `review_on_non_head_commit` — **one** live pass, repeated as
+the second (for act, the second pass is a real second snapshot request).
 
-Положительные векторы акта `live_pr657.json` (merge-коммит) и `live_pr636.json` (squash) и
-`not_merged.json` (#606) — **неизменённые** живые последовательности (`transforms: []`).
-Отрицательный вектор несёт **ровно одно** нарушение. **Исключение —
-`open_review/race_between_pages`:** проход 1 разорван между страницами и потому нецелен сам
-по себе (отзыв ревью, которое на странице 1 ещё `APPROVED`) — нарушений больше одного по
-природе сценария «между страницами»; библиотека сравнивает проходы раньше проверки фактов
-(`unstable`). Его двойник с одним нарушением — `dismiss_and_cr_between_passes.json`.
+Positive act vectors `live_pr657.json` (merge-commit) and `live_pr636.json` (squash) and
+`not_merged.json` (#606) — **unchanged** live sequences (`transforms: []`).
+A negative vector carries **exactly one** violation. **Exception —
+`open_review/race_between_pages`:** pass 1 is interrupted between pages and therefore
+incomplete by itself (a review dismissed that was `APPROVED` on page 1) — more than one
+violation by the nature of the "between pages" scenario; the library compares passes
+before checking facts (`unstable`). Its twin with a single violation —
+`dismiss_and_cr_between_passes.json`.
 
-**Одинаковые пары оставлены намеренно** — это двойники разных отрицательных векторов, не
-дедуплицировать: `dismissal_normal_twin` = `dismissal_with_previous_state_twin` (различаются
-только `title`; двойники `dismissal_actor_no_typename` и `dismissal_without_previous_state`),
-`bot_login_two_forms` / `clean_approve_app_merge` (один транспорт, `expect` первого —
-подмножество; группа §5.6 «две формы логина бота» и чистый акт). Узел `ReviewDismissedEvent` живьём не
-снят (в разрешённых репо нет ни одного отзыва): его форма — по схеме GitHub и тексту запроса
-E4, вектор помечен `"unverified_shape": "ReviewDismissedEvent"`, проверка формы — живой
-смоук. Персоны `alice`/`bob` — `set_field` логинов авторов двух живых ревью #657.
+**Identical pairs are kept intentionally** — these are twins of different negative
+vectors, do not deduplicate: `dismissal_normal_twin` = `dismissal_with_previous_state_twin`
+(differ only in `title`; twins of `dismissal_actor_no_typename` and
+`dismissal_without_previous_state`), `bot_login_two_forms` / `clean_approve_app_merge`
+(one transport, `expect` of the first — subset; group §5.6 "two forms of bot login" and
+clean act). `ReviewDismissedEvent` node has not been captured live (no dismissals in
+accessible repos): its shape — from GitHub schema and query text E4, the vector is
+marked `"unverified_shape": "ReviewDismissedEvent"`, shape verification — live smoke.
+Personas `alice`/`bob` — `set_field` of the logins of two live review authors from #657.
 
-Перегенерация (повторный запуск даёт те же байты; запись атомарна, манифест обновляется;
-`--out` — только каталог `vectors` без посторонних файлов, иначе генератор отказывает):
+Regeneration (a repeated run gives the same bytes; write is atomic, manifest is updated;
+`--out` — only the `vectors` directory without extraneous files, otherwise the generator
+refuses):
 
 ```bash
 uv run python scripts/gen_approval_facts_v3_vectors.py --out contracts/approval-facts/v3/vectors
 ```
 
-## Файл release-гейта (спека §6)
+## Release gate file (spec §6)
 
-`.steward/approval_facts.jsonl` с `schema_version: "3"`: `header` (поля v2) и по одной
-`result` на элемент scope; поля мержа v2 переехали в `result.delivery` (`delivery_record`).
-Читатель — `steward.approvalfacts.v3.release_reader.load_release_facts`; одиннадцать
-инвариантов v2-читателя (`../v2/README.md`) действуют, инвариант 7 — по матрице полей §6.
+`.steward/approval_facts.jsonl` with `schema_version: "3"`: `header` (v2 fields) and
+one `result` per scope element; v2 merge fields moved to `result.delivery`
+(`delivery_record`). Reader — `steward.approvalfacts.v3.release_reader.load_release_facts`;
+eleven v2-reader invariants (`../v2/README.md`) apply, invariant 7 — per fields matrix
+§6.
 
-**Известный пробел инварианта 9 унаследован из v2.** Алиасы сравниваются только по записям
-с доставкой (`merged`/`actor_unavailable`, ключ — `delivery.merge_commit`); запись с
-`delivery: null` (`not_found`, `no_matching_pr`, `not_merged`) в сравнение не входит. Файл
-`pr:42 → merged, merge_commit=X` вместе с `merge_sha:X → not_found` валиден, хотя
-утверждает о SHA `X` две несовместимые вещи; гейт разрешает его через индекс
-(`by_merge_sha()` → `merged`), а не через отрицательный алиас. Это решение читающего гейта,
-не форма файла; открытый хвост — `approval-facts-index-precedence-over-negative-alias` в
-`TODO.md` steward'а.
+**Known invariant 9 gap inherited from v2.** Aliases are compared only by records with
+delivery (`merged`/`actor_unavailable`, key — `delivery.merge_commit`); a record with
+`delivery: null` (`not_found`, `no_matching_pr`, `not_merged`) is not included in the
+comparison. File `pr:42 → merged, merge_commit=X` together with `merge_sha:X → not_found`
+is valid, though it asserts two incompatible things about SHA `X`; the gate resolves it
+via index (`by_merge_sha()` → `merged`), not via negative alias. This is the reading
+gate's decision, not the file form; the open tail —
+`approval-facts-index-precedence-over-negative-alias` in steward's `TODO.md`.
 
-## Вендоринг потребителем
+## Vendoring by consumer
 
-Копировать `vectors/` целиком. Манифест — `contracts/approval-facts/v3/MANIFEST.json`
-(**рядом** с `vectors/`, не внутри: `git archive … contracts/approval-facts/v3/vectors` его
-не захватит; ключи — пути от `vectors/`). Целостность копии — sha256 каждого файла по этому
-манифесту в обе стороны (нет лишних, нет недостающих) **или** по собственному списку
-дайджестов, снятому с пинованного SHA steward. Это гарантия copy-integrity; дрейф апстрима —
-отдельный вопрос подъёма пина. Векторы и манифест объявлены `linguist-generated`
-(`.gitattributes`): их правят только перегенерацией.
+Copy `vectors/` entirely. Manifest — `contracts/approval-facts/v3/MANIFEST.json`
+(**next to** `vectors/`, not inside it: `git archive … contracts/approval-facts/v3/vectors`
+would not capture it; keys — paths from `vectors/`). Copy integrity — sha256 of each
+file per this manifest in both directions (no extra, no missing) **or** per an own digest
+list taken from a pinned SHA of steward. This is a copy-integrity guarantee; upstream
+drift is a separate pin-bump question. Vectors and manifest are declared
+`linguist-generated` (`.gitattributes`): they are changed only by regeneration.

@@ -169,7 +169,7 @@ def main(argv: list[str] | None = None) -> int:
     except CheckError as exc:
         print(f"brief-merge-check: {exc}", file=sys.stderr)
         return EXIT_RETRY if exc.retry else EXIT_ERROR
-    print(f"brief-PR #{args.pr}: заявка годна", file=sys.stderr)
+    print(f"brief-PR #{args.pr}: request is valid", file=sys.stderr)
     print(pin)
     return 0
 

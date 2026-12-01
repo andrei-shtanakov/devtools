@@ -99,7 +99,7 @@ def main() -> int:
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
     if head != pinned:
-        print(f"discovery HEAD {head} ≠ пина {pinned}", file=sys.stderr)
+        print(f"discovery HEAD {head} ≠ pin {pinned}", file=sys.stderr)
         return 2
     os.environ.pop(policy.ALLOWLIST_KEY, None)
     draft = (fixtures / "draft-brief.md").read_text(encoding="utf-8")
@@ -130,7 +130,7 @@ def main() -> int:
                 ]
             )
         if code != 0:
-            print(f"approve вернул {code}: {out.getvalue()}", file=sys.stderr)
+            print(f"approve returned {code}: {out.getvalue()}", file=sys.stderr)
             return 2
         signed = brief.read_text(encoding="utf-8")
     (fixtures / "signed-brief.md").write_text(signed, encoding="utf-8")

@@ -9277,9 +9277,9 @@ def test_cli_replace_requires_reason_and_supersede(capsys):
     [
         (
             ["--replace-revision", "3", "--abandon-revision", "2", "--reason", "р"],
-            "--replace-revision и --abandon-revision",
+            "--replace-revision and --abandon-revision",
         ),
-        (["--supersede", "--reason", "р"], "--reason осмыслен только"),
+        (["--supersede", "--reason", "р"], "--reason only makes sense"),
     ],
     ids=["with-abandon", "reason-without-transition"],
 )
@@ -11793,7 +11793,7 @@ def test_cli_owner_confirm_only_with_replace_of_v1(capsys):
             tb.main(["--run-id", "r", *argv])
         assert exc.value.code == 2
         assert (
-            "--owner-confirm осмыслен только с --replace-revision 1"
+            "--owner-confirm only makes sense with --replace-revision 1"
             in capsys.readouterr().err
         )
 
@@ -13159,4 +13159,4 @@ def test_cli_broken_config_is_exit_2_not_traceback(
     cfg.write_text("mode = [\n", encoding="utf-8")
 
     assert task_bridge.main(["--run-id", "r-bridge-cfg"]) == 2
-    assert "task_bridge: конфиг DarkFactory: " in capsys.readouterr().out
+    assert "task_bridge: DarkFactory config: " in capsys.readouterr().out

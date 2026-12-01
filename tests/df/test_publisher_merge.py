@@ -1958,13 +1958,13 @@ def test_doctor_damaged_phases_are_named(
     run(world, capsys)
     store.phase_path(world.lay, key_of(world), "armed").write_text("{bad")
     text = doctor._owners(doctor._Level2(world.snap, world.lay, True, product=7))
-    assert "фазы нарушены" in text and "фаза intent" not in text
+    assert "phases damaged" in text and "phase intent" not in text
 
 
 def test_readme_documents_unknown_procedure() -> None:
     """Owner decision 03.11: the operator's five steps of spec 5.4 are in the
     README, and the stage-2 section lists the four roles."""
-    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text()
+    readme = (Path(__file__).resolve().parents[2] / "ADDITIONAL_INFO_RU.md").read_text()
     head = "### Издатель: исход `unknown` мержа"
     assert head in readme
     section = readme.split(head, 1)[1].split("\n### ", 1)[0]

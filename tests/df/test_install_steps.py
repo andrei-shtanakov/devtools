@@ -169,7 +169,7 @@ def test_init_requires_root(w: World, capsys: pytest.CaptureFixture[str]) -> Non
     w.mp.setattr(journal, "writer_lock", lambda lay: locks.append(lay))
     for argv in (w.init_argv(), ["install"]):
         assert w.bootstrap(argv) == 2
-        assert "требует root" in capsys.readouterr().err
+        assert "requires root" in capsys.readouterr().err
     assert locks == []
     assert not os.path.lexists(w.lay.var)
 
@@ -213,7 +213,7 @@ def test_reader_mode_refuses_writer_subcommand(
     w.mp.setattr(install, "run_install", lambda *a, **kw: runs.append(a))
     for argv in (["install"], w.init_argv(), MODELS_SET):
         assert w.reader(argv, Stable(raw, raw.generation)) == 2
-        assert "без блокировки" in capsys.readouterr().err
+        assert "without lock" in capsys.readouterr().err
     assert runs == []
 
 
@@ -221,10 +221,10 @@ def test_reader_transitional(w: World, capsys: pytest.CaptureFixture[str]) -> No
     """A reader in a transitional state: `doctor` shows it (Task 12), the
     rest refuse naming the interrupted operation."""
     assert w.reader(["models", "list"], Transitional(3)) == 2
-    assert "идёт или прервана административная операция" in capsys.readouterr().err
+    assert "an administrative operation is running or was interrupted" in capsys.readouterr().err
     assert w.reader(["doctor"], Transitional(3)) == 2
     out = capsys.readouterr().out
-    assert out.startswith("уровень 1: не достигнут — install.transitional: ")
+    assert out.startswith("level 1: not reached — install.transitional: ")
 
 
 @pytest.mark.parametrize(
@@ -1086,7 +1086,7 @@ def test_bootstrap_rejects_other_subcommands(
     """`main(mode="bootstrap")` runs only `init`/`install`, as `bootstrap.py`
     does; nothing is created."""
     assert w.bootstrap(argv) == 2
-    assert "только init или install" in capsys.readouterr().err
+    assert "only accepts init or install" in capsys.readouterr().err
     assert not os.path.lexists(w.lay.var)
 
 
@@ -1241,7 +1241,7 @@ def test_argv_forms_never_split_mode_and_dispatch(
     assert "Traceback" not in err
     # only the legitimate writer form in writer mode reaches the euid check
     legit = (form, mode) == ("models-set", "writer")
-    assert ("требует root" in err) == legit
+    assert ("requires root" in err) == legit
     if "--" in argv and form != "dashdash-after-install":
         # the second layer: `--` itself never reaches argparse or a dispatch
         # (argparse would read `models -- set …` as `models set …`)

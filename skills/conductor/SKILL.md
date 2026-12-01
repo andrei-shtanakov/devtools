@@ -1,20 +1,20 @@
 ---
 name: conductor
-description: Советчик флота — что сейчас главное, почему issue/пункт не закрыт, кто кого ждёт. Использовать при вопросах «почему не закрыт X», «что дальше», «кто чего ждёт».
+description: Fleet advisor — what matters most right now, why an issue/item is not closed, who is waiting for whom. Use for questions like "why is X not closed", "what's next", "who is waiting for what".
 ---
 
-# conductor — советчик (срез 0)
+# conductor — advisor (slice 0)
 
-Ничего не пишет во флот. Команды — из devtools:
+Writes nothing to the fleet. Commands from devtools:
 
-- `make conductor ARGS=status` — фокусы, очередь с `why`, «нужны решения»,
-  циклы, ожидания, вопросы владельцу.
-- `make conductor ARGS="why <node>"` — цепочка от узла до листьев с
-  `need/actor`; `<node>` — `todo://<repo>/<id>`, `<repo>#<N>` или `<repo>!<N>`.
-- `make conductor ARGS="plan --level 3"` — что conductor сделал бы на уровне 3
-  (`launch?` — authority-root ещё не проверяется).
-- `make conductor ARGS="record out/conductor/replays/<дата>"` — сохранить входы;
-  `python -m conductor status --replay <dir>/inputs.json` — разбор без сети.
+- `make conductor ARGS=status` — focus areas, queue with `why`, "decisions needed",
+  cycles, waits, questions for the owner.
+- `make conductor ARGS="why <node>"` — chain from the node to its leaves with
+  `need/actor`; `<node>` is `todo://<repo>/<id>`, `<repo>#<N>` or `<repo>!<N>`.
+- `make conductor ARGS="plan --level 3"` — what conductor would do at level 3
+  (`launch?` — authority-root not checked yet).
+- `make conductor ARGS="record out/conductor/replays/<date>"` — save inputs;
+  `python -m conductor status --replay <dir>/inputs.json` — analysis without network.
 
-Отвечая пользователю, цитируй строку `why` и называй `partial`, если граф
-неполон: «блокеров нет» на неполном графе не утверждается.
+When answering the user, quote the `why` line and say `partial` if the graph is
+incomplete: "no blockers" is not asserted on an incomplete graph.

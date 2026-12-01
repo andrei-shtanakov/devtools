@@ -1,292 +1,290 @@
-# selfcheck: самодиагностика devtools и флота — баги, мёртвое, дубли, заменимые LLM-вызовы
+# selfcheck: devtools and fleet self-diagnostics — bugs, dead code, duplicates, replaceable LLM calls
 
-Дата: 2026-09-25. Статус: **rev 5.11** — lint-coverage (§12), малый пункт по решению владельца 2026-09-28, без пары
-(rev 5.10 — S5 (§11), converged, пара спека+план — 2 раунда локального ревью)
-(rev 5.9 — S3, converged, влит #421–#436)
-(rev 5.8 — `zone-narrow`, converged, влит #413–#414; rev 5.7 — S2, converged,
-влит devtools#404–#406; rev 5.6 — S1, влит #403). Дизайн согласован с владельцем по
-секциям в сессии 2026-09-25. rev 2 закрыл раунд 1 локального Codex-ревью,
-rev 3 — раунд 2 (замена механизмов). Раунд 3 снова дал повторы классов; по
-решению владельца 2026-09-26 rev 4 **сужает обещания**, а не наращивает
-механизмы: пробы, исполняющие код цели, вынесены в отдельную спеку S4 (граница
-— по признаку исполнения, не по языку, §1.2); копия корпуса read-only — защита
-от случайной записи, а не изоляция (§1.3); окружение статических проб —
-только чтение существующего `.venv` цели либо явный режим `no-env` (§1.5);
-повторы одинаковых строк агрегируются (§2.1); дельта различает судьбы
-прежних файлов и участников (§4.3). Перед rev 4 классы находок перебраны
-локально по формам и отрицательным двойникам (dev-only заметка
-`_cowork_output/devtools-selfcheck-forms-r4-2026-09-26.md`). rev 5 закрывает
-раунд 4: окружение цели читается только как данные, без `PYTHONPATH` и без
-запуска интерпретатора цели (§1.5); форма входа адаптера `files | roots`
-(§4.1); чистое смещение строк — не `changed` (§2.1). Раунд 5 (адресный):
-converged — 0 blocker/major; два minor (R5-m1 ключи mapping, R5-m2 цена
-отключения `DEP003`) внесены в rev 5.1 без нового раунда. rev 5.2 —
-уточнения, всплывшие при замерах форматов инструментов для плана S1:
-якоря дублей jscpd и cli-overlap (§2.1), совпадение `anchor` в allowlist
-(§2.4), пресет pyrefly (§3.1), уверенность находок линтеров (§2.3). rev 5.3
-— форма «обёртка того же модуля» в резолвере (§3.2.3) и порог кандидата
-`llm-sites` (§3.4), выявленные при написании плана S1. rev 5.4 — по
-раунду 1 ревью пары: **честная пометка** — rev 5.1 объявлена сошедшейся, но в
-ней не были определены идентичность участника дубля и версия/конфиг
-собственного анализатора в ключе сопоставимости (§2.1, §4.3), различие «цель
-запуска / файл-аргумент» в командах (§3.2.1), ключевой токен у правил без
-строки нарушения (§2.1), критерий MI и метрика перекрытия CLI (§3.1, §3.3).
-Это уточнения, не смена архитектуры и не пересмотр решений владельца; план
-после них проверяется целиком (таблица трассировки плана). rev 5.5 — по
-раунду 2 ревью пары (ревьюер — Claude: у Codex исчерпан лимит): правило
-`cwd` противоречило семантике исключений deptry (§1.3), покрытие jscpd не
-было определено (§4.1), промпт, невидимый статически, делал shell-обёртки
-ложными кандидатами (§3.4), entry-points с явным модулем — ребро, а не зона
-(§3.2.3); имена правил прибора и формат evidence потолков приведены к §2.1;
-якорь находок прибора и их судьба в дельте (§2.1, §4.3); `repo-missing` —
-код 2 (§4.3). rev 5.6 — по раунду 3 (проверочному, 0 major): §4.1 приведён
-к исключению `cwd` для deptry и к замеру «CLI `--extend-exclude` заменяет
-конфиг». rev 5.8 (2026-09-27, `selfcheck-zone-narrow`): зона каталога
-вызывающего перестала освобождать от dead и стала потолком P7 (§2.3, §3.2.3);
-добавлены ручные точки входа `[[operator]]` (§3.2.5) — без них правило дало бы
-3 из 3 ложных dead-кандидатов на реальных инструментах devtools. rev 5.9 (2026-09-27, S3,
-§10): режим `--all` по всем репо манифеста; по замеру флота — формат вендор-деклараций E
-(«весь каталог»), точка LLM-вызова расширена до места построения запуска (решение
-владельца), editable-пути `.pth` для pyrefly, межрепные ast-дубли без вендор-групп,
-`PLR2004`/`PLC0415` вне добавочного набора ruff (решение владельца), cargo-machete,
-allowlist по репо. rev 5.10 (2026-09-27, S5, §11): судья по замеру — вход
-под потолком с порядком, кэш вердиктов, окружение по платформе, артефакты
-сборки вне корпуса, ошибка судьи — находка прибора (решения владельца). rev 5.7 — дополнение S2 (§9), согласовано с владельцем 2026-09-26
-после замера флота; после раунда 1 ревью S2 (1 blocker, 8 major) безопасность
-перенесена с точного разбора соседей на текстовый канал упоминаний (§9.4),
-зоны флота и `make -C` сняты; раунд 2 (0 blocker, 2 major) — граница
-слова текстового канала, канарейка через тот же конвейер, строгий `stale`,
-сужение кандидатов в декларации. Объём ужат (запусков файлов devtools из соседей — ровно
-один; `scripts/review/*` в devtools — не исходник, а вендор-копия steward),
-зато строго определены `fleet = complete` (он снимает потолок P1), роль
-`vendored-in` из деклараций PIN (fail-closed) и приёмка с положительной
-точкой на реальных данных.
-Цикл — vault rule `authored/rules/spec-authoring.md`; PR откроется один — на
-пару «спека + план».
+Date: 2026-09-25. Status: **rev 5.11** — lint-coverage (§12), minor item per owner decision 2026-09-28, without a pair
+(rev 5.10 — S5 (§11), converged, spec+plan pair — 2 rounds of local review)
+(rev 5.9 — S3, converged, merged #421–#436)
+(rev 5.8 — `zone-narrow`, converged, merged #413–#414; rev 5.7 — S2, converged,
+merged devtools#404–#406; rev 5.6 — S1, merged #403). Design agreed with owner
+section by section in session 2026-09-25. rev 2 closed round 1 of local Codex review,
+rev 3 — round 2 (mechanism replacement). Round 3 again produced repeated classes; per
+owner decision 2026-09-26 rev 4 **narrows promises** rather than adding mechanisms:
+probes that execute target code moved to a separate spec S4 (boundary
+— by execution criterion, not by language, §1.2); corpus copy read-only — protection
+against accidental writes, not isolation (§1.3); environment for static probes —
+read-only use of existing target `.venv` or explicit `no-env` mode (§1.5);
+repeated identical lines are aggregated (§2.1); delta distinguishes fates
+of previous files and members (§4.3). Before rev 4 finding classes were enumerated
+locally by forms and negative twins (dev-only note
+`_cowork_output/devtools-selfcheck-forms-r4-2026-09-26.md`). rev 5 closes
+round 4: target environment is read as data only, without `PYTHONPATH` and without
+running the target interpreter (§1.5); adapter input form `files | roots`
+(§4.1); pure line offset — not `changed` (§2.1). Round 5 (targeted):
+converged — 0 blocker/major; two minor (R5-m1 mapping keys, R5-m2 cost of
+disabling `DEP003`) incorporated in rev 5.1 without a new round. rev 5.2 —
+clarifications surfaced while measuring tool formats for plan S1:
+jscpd and cli-overlap duplicate anchors (§2.1), `anchor` matching in allowlist
+(§2.4), pyrefly preset (§3.1), linter finding confidence (§2.3). rev 5.3
+— "wrapper of the same module" form in the resolver (§3.2.3) and `llm-sites` candidate
+threshold (§3.4), surfaced while writing plan S1. rev 5.4 — from
+pair review round 1: **honest annotation** — rev 5.1 was declared converged, but
+duplicate member identity and own-analyzer version/config in the comparability key
+were not defined (§2.1, §4.3), distinction "launch target / file argument" in commands
+(§3.2.1), key token for rules without a violation line (§2.1), MI criterion and CLI
+overlap metric (§3.1, §3.3). These are clarifications, not architecture changes and
+not revisions of owner decisions; the plan is re-checked in full after them (plan
+trace table). rev 5.5 — from pair review round 2 (reviewer — Claude: Codex exhausted
+its limit): `cwd` rule contradicted deptry exclusion semantics (§1.3), jscpd coverage
+was undefined (§4.1), a statically invisible prompt made shell wrappers false
+candidates (§3.4), entry-points with an explicit module — an edge, not a zone
+(§3.2.3); probe rule names and evidence format for ceilings aligned with §2.1;
+probe finding anchor and their fate in delta (§2.1, §4.3); `repo-missing` —
+exit code 2 (§4.3). rev 5.6 — from round 3 (verification round, 0 major): §4.1 aligned
+with `cwd` exclusion for deptry and with the measurement "CLI `--extend-exclude` replaces
+config". rev 5.8 (2026-09-27, `selfcheck-zone-narrow`): caller-directory zone no longer
+exempts from dead and became ceiling P7 (§2.3, §3.2.3);
+manual entry points `[[operator]]` added (§3.2.5) — without them the rule would have produced
+3 of 3 false dead candidates on real devtools tools. rev 5.9 (2026-09-27, S3,
+§10): `--all` mode over all manifest repos; from fleet measurement — vendor-declaration format E
+("entire directory"), LLM call site extended to build location (owner
+decision), editable `.pth` paths for pyrefly, cross-repo ast-duplicates without vendor-groups,
+`PLR2004`/`PLC0415` outside ruff supplemental set (owner decision), cargo-machete,
+per-repo allowlist. rev 5.10 (2026-09-27, S5, §11): judge from measurement — capped
+input with ordering, verdict cache, platform-based environment, build artifacts
+outside corpus, judge error — probe finding (owner decisions). rev 5.7 — S2 addition (§9), agreed
+with owner 2026-09-26 after fleet measurement; after S2 review round 1 (1 blocker, 8 major) safety
+moved from exact neighbor parsing to text mention channel (§9.4),
+fleet zones and `make -C` removed; round 2 (0 blocker, 2 major) — text channel
+word boundary, canary through the same pipeline, strict `stale`,
+narrowed declaration candidates. Scope trimmed (devtools file launches from neighbors — exactly
+one; `scripts/review/*` in devtools — not source, but steward vendor-copy),
+while `fleet = complete` (which lifts ceiling P1), `vendored-in` role from PIN
+declarations (fail-closed) and acceptance with a positive point on live data are
+strictly defined.
+Cycle — vault rule `authored/rules/spec-authoring.md`; one PR will be opened — for
+the spec+plan pair.
 
-Основания:
-- запрос владельца: средство самодиагностики с упором на **предложения по
-  упрощению** (неиспользуемые и дублированные скрипты/модули/цели), по максимуму
-  на линтерах, скриптах и анализаторах; плюс проверка «можно ли LLM-вызов
-  заменить скриптом, алгоритмом принятия решений или малой моделью»;
-- ручной инвентарь LLM-вызовов 2026-09-02 (dev-only, `_cowork_output/`) —
-  **только** эталон ручной приёмки S3; ни runtime, ни тесты его не читают;
-- набор репо — `workspace-manifest.toml` зонтика (`$(MANIFEST)` в `Makefile`).
+Rationale:
+- owner request: a self-diagnostic tool with emphasis on **simplification suggestions**
+  (unused and duplicated scripts/modules/targets), maximum use of linters, scripts
+  and analyzers; plus checking "can the LLM call be replaced by a script, decision
+  algorithm or small model";
+- manual LLM-call inventory 2026-09-02 (dev-only, `_cowork_output/`) —
+  **only** the reference for S3 manual acceptance; neither runtime nor tests read it;
+- repo set — `workspace-manifest.toml` of the umbrella (`$(MANIFEST)` in `Makefile`).
 
-## 0. Цель и границы
+## 0. Goal and scope
 
-`selfcheck` — детерминированный конвейер проб над репо, выдающий **отчёт**
-(JSON + Markdown) с находками категорий: bug, quality, dead, duplicate, deps,
-llm-replaceable, selfcheck (о самом приборе). Главная ценность — dead и
-duplicate для скриптов devtools, целей `Makefile`, skills и slash-команд.
+`selfcheck` — a deterministic probe pipeline over repos, producing a **report**
+(JSON + Markdown) with findings of categories: bug, quality, dead, duplicate, deps,
+llm-replaceable, selfcheck (about the tool itself). The main value — dead and
+duplicate for devtools scripts, `Makefile` targets, skills and slash commands.
 
-Критерии успеха:
-1. каждая проба видна в сводной таблице прогона (версия, argv, код выхода,
-   статус, канарейка, покрытие, число находок); проба, чей анализ не
-   подтверждён, — находка, а не тишина (§4);
-2. каждый исполняемый узел devtools получает класс использования с рёбрами-
-   доказательствами (§3.2); на трудных вызывающих (§6.1) dead-находок нет;
-3. находки имеют стабильную идентичность (§2.1) и `owner_repo` — формат готов
-   к автозаведению issues без переделки;
-4. каждое правило на фикстуре срабатывает на своём случае и не срабатывает на
-   отрицательном двойнике (§6); ожидания dead выводятся из матрицы §2.3;
-5. пробы S1–S3 не исполняют код цели и не пишут в сканируемые checkout'ы
-   штатно (§1.3: read-only копия, вынесенные кэши — защита от случайной
-   записи, не изоляция); LLM без `--judge` не вызывается, с `--judge` — без
-   инструментов и доступа к файлам (§5).
+Success criteria:
+1. each probe is visible in the run summary table (version, argv, exit code,
+   status, canary, coverage, finding count); a probe whose analysis is unconfirmed
+   is a finding, not silence (§4);
+2. each executable devtools node receives a usage class with proof edges
+   (§3.2); no dead findings for hard callers (§6.1);
+3. findings have stable identity (§2.1) and `owner_repo` — format is ready
+   for auto-creating issues without rework;
+4. each rule fires on its own fixture case and does not fire on the
+   negative twin (§6); dead expectations are derived from the §2.3 matrix;
+5. probes S1–S3 do not execute target code and do not write to scanned checkouts
+   normally (§1.3: read-only copy, extracted caches — protection against accidental
+   writes, not isolation); LLM is not called without `--judge`, with `--judge` — without
+   tools or file access (§5).
 
-Вне объёма (S1–S5): автофиксы и автоудаление; автозаведение issues; CI-гейт
-(решается после нескольких прогонов по доле ложных срабатываний); правка
-соседних репо; runtime-телеметрия фактических запусков (§3.2.2);
-LLM-вызовы в Elixir; **пробы, исполняющие код цели** (clippy, credo,
-`mix xref`, knip) — отдельная спека S4 со своими песочницей, материализацией
-зависимостей и проектной канарейкой; установка зависимостей цели.
+Out of scope (S1–S5): auto-fixes and auto-deletion; auto-creating issues; CI gate
+(decided after several runs based on false-positive rate); editing neighbor repos;
+runtime telemetry of actual launches (§3.2.2);
+LLM calls in Elixir; **probes that execute target code** (clippy, credo,
+`mix xref`, knip) — separate spec S4 with its own sandbox, dependency
+materialization and project canary; installing target dependencies.
 
-## 1. Архитектура
+## 1. Architecture
 
-Пакет `devtools/selfcheck/`, точка входа `python -m selfcheck`.
+Package `devtools/selfcheck/`, entry point `python -m selfcheck`.
 
 ```
-load (manifest, config) ─► materialize (копии корпусов) ─► collect (пробы)
+load (manifest, config) ─► materialize (corpus copies) ─► collect (probes)
     ─► normalize ─► group ─► judge (opt) ─► delta ─► report
 ```
 
-- **Проба** — один внешний инструмент или один собственный анализатор. Вход —
-  `RepoTarget` (`owner_repo`, языки, путь к **копии** корпуса §1.3,
-  путь к исходному checkout — только для чтения git-истории) и каталог пробы;
-  выход — `ProbeResult` (§4.1). Пробы не знают друг о друге.
-- **Нормализация** приводит вывод к атомарным `Finding` (§2).
-- **Группировка** связывает находки на одном якоре для показа, не сливая их
-  (§2.1), и применяет allowlist (§2.4).
-- **Дельта** сравнивает с базовым прогоном (§4.3).
-- **Отчёт** — `out/selfcheck/<run_id>/report.{json,md}` в devtools.
+- **Probe** — one external tool or one own analyzer. Input —
+  `RepoTarget` (`owner_repo`, languages, path to the corpus **copy** §1.3,
+  path to the source checkout — only for reading git history) and the probe directory;
+  output — `ProbeResult` (§4.1). Probes have no knowledge of each other.
+- **Normalization** reduces output to atomic `Finding` items (§2).
+- **Grouping** links findings on the same anchor for display without merging them
+  (§2.1), and applies allowlist (§2.4).
+- **Delta** compares against a base run (§4.3).
+- **Report** — `out/selfcheck/<run_id>/report.{json,md}` in devtools.
 
-`run_id` = UTC-метка `YYYYMMDDTHHMMSSZ` + `-` + 6 случайных hex; каталог
-прогона создаётся атомарно (`mkdir` без `exist_ok`), существующий каталог
-никогда не переиспользуется. Отчёт, который владелец хочет сохранить в
-истории, копируется в `reports/selfcheck/` вручную; этот путь имеет роль
-`diagnostic-output` (§1.4) и не влияет на следующие прогоны.
+`run_id` = UTC timestamp `YYYYMMDDTHHMMSSZ` + `-` + 6 random hex characters; run
+directory is created atomically (`mkdir` without `exist_ok`), an existing directory
+is never reused. A report the owner wants to keep in history is copied to
+`reports/selfcheck/` manually; that path has role `diagnostic-output` (§1.4)
+and does not affect subsequent runs.
 
-### 1.1 Цели Makefile
+### 1.1 Makefile targets
 
-| Цель | Что делает |
+| Target | What it does |
 |---|---|
-| `make selfcheck` | прогон на devtools (`ARGS`: `--fleet`, `--repo X`, `--all` §10.2, `--judge`, `--sched-dir D`) |
-| `make selfcheck-dogfood` | прогон на собственном пакете `selfcheck/` + фикстурные тесты |
+| `make selfcheck` | run on devtools (`ARGS`: `--fleet`, `--repo X`, `--all` §10.2, `--judge`, `--sched-dir D`) |
+| `make selfcheck-dogfood` | run on the own `selfcheck/` package + fixture tests |
 
-Имя `selfcheck` принадлежит инструменту; прогон на себе — только
+The name `selfcheck` belongs to the tool; a self-run is only
 `selfcheck-dogfood`.
 
-### 1.2 Набор репо и языки
+### 1.2 Repo set and languages
 
-Репо выводятся из `$(MANIFEST)`: записи секций `cores`, `apps`, `tools`
-дедуплицируются по `git_dir` (записи с `member = true` делят каталог с
-родителем). Число репо в спеке не фиксируется: отчёт печатает, сколько записей
-прочитано, сколько уникальных `git_dir` просканировано; отсутствующий на диске
-или нечитаемый каталог — находка `selfcheck/repo-missing` и `fleet = partial`
+Repos are derived from `$(MANIFEST)`: entries in `cores`, `apps`, `tools` sections
+are deduplicated by `git_dir` (entries with `member = true` share a directory with
+the parent). The number of repos is not fixed in the spec: the report prints how many
+entries were read, how many unique `git_dir` values were scanned; a missing or
+unreadable directory on disk — finding `selfcheck/repo-missing` and `fleet = partial`
 (§3.2.4).
 
-Языки — по файлам-маркерам в `git_dir`:
+Languages — by marker files in `git_dir`:
 
-| Маркер | Язык | Пробы S1–S3 |
+| Marker | Language | Probes S1–S3 |
 |---|---|---|
 | `pyproject.toml` | Python | ruff, pyrefly, vulture, deptry, radon, ast-dup |
 | `Cargo.toml` | Rust | cargo-machete |
 | `mix.exs` | Elixir | — |
-| `package.json` | TS/JS | — (llm-sites через semgrep — в строке «любой») |
-| любой | — | usage-graph, cli-overlap, llm-sites, shellcheck, actionlint, zizmor, jscpd |
+| `package.json` | TS/JS | — (llm-sites via semgrep — in the "any" row) |
+| any | — | usage-graph, cli-overlap, llm-sites, shellcheck, actionlint, zizmor, jscpd |
 
-Репо с несколькими маркерами получает объединение проб.
+A repo with multiple markers receives a union of probes.
 
-**Граница S1–S3 / S4 — по признаку «проба исполняет код цели»**, не по языку.
-Каждая проба реестра объявляет `executes_target_code`; для S1–S3 допустимо
-только `false`:
+**The S1–S3 / S4 boundary is by the "probe executes target code" criterion**, not by language.
+Each probe in the registry declares `executes_target_code`; for S1–S3 only
+`false` is allowed:
 
-| Проба | Исполняет код цели | Этап |
+| Probe | Executes target code | Stage |
 |---|---|---|
-| ruff, vulture, radon, deptry, pyrefly | нет (AST / статический разбор / чтение метаданных) | S1–S3 |
-| shellcheck, actionlint, zizmor `--offline` | нет | S1–S3 |
-| jscpd, semgrep (в т.ч. TS для `llm-sites`) | нет | S1–S3 |
-| cargo-machete (разбор `Cargo.toml` + поиск по исходникам, `build.rs` не запускает) | нет | S3 |
-| usage-graph, ast-dup, cli-overlap, llm-sites | нет | S1–S3 |
-| clippy (`build.rs`, proc-macro), credo и `mix xref` (компиляция), knip (загружает JS/TS-конфиги) | **да** | S4, отдельная спека |
+| ruff, vulture, radon, deptry, pyrefly | no (AST / static analysis / metadata reading) | S1–S3 |
+| shellcheck, actionlint, zizmor `--offline` | no | S1–S3 |
+| jscpd, semgrep (including TS for `llm-sites`) | no | S1–S3 |
+| cargo-machete (parses `Cargo.toml` + searches sources, does not run `build.rs`) | no | S3 |
+| usage-graph, ast-dup, cli-overlap, llm-sites | no | S1–S3 |
+| clippy (`build.rs`, proc-macro), credo and `mix xref` (compilation), knip (loads JS/TS configs) | **yes** | S4, separate spec |
 
-### 1.3 Read-only копия корпуса: защита от случайной записи
+### 1.3 Read-only corpus copy: protection against accidental writes
 
-**Что гарантируется и что нет.** Пробы S1–S3 не исполняют код цели (§1.2),
-поэтому единственный источник записи — сам инструмент (кэш, отчёт). Механизм
-ниже защищает от **случайной** записи инструмента в сканируемый код и делает
-её видимой; это **не изоляция**: процесс с правами пользователя может вернуть
-себе права (`chmod`) или писать по абсолютному пути в исходный checkout, и
-selfcheck этого не предотвращает. Изоляция нужна пробам, исполняющим код
-цели, — она в объёме спеки S4.
+**What is guaranteed and what is not.** Probes S1–S3 do not execute target code (§1.2),
+so the only write source is the tool itself (cache, report). The mechanism
+below protects against **accidental** tool writes into scanned code and makes
+them visible; this is **not isolation**: a process with user permissions can
+restore its own rights (`chmod`) or write by absolute path to the source checkout, and
+selfcheck does not prevent this. Isolation is needed for probes that execute target
+code — it is in the scope of spec S4.
 
-- **Материализация.** Для каждого репо корпус (§1.4) копируется в
-  `out/selfcheck/<run_id>/src/<repo>/` (обычные файлы; symlink'и не
-  копируются), затем копия делается read-only (`chmod -R a-w`). Все пробы
-  получают **только путь к копии**. Одна неизменяемая копия на репо — одна и
-  та же поверхность для всех проб (рабочая копия, включая незакоммиченное);
-  порядок проб на неё не влияет.
-- **Кэши и вывод — вне копии**, для каждой пробы явно (фиксируется в
-  реестре): `cwd` = `out/selfcheck/<run_id>/work/<probe>/<repo>/`; ruff —
-  `--no-cache`; jscpd — `--output <work>` и `--store-path <work>`; semgrep —
-  `--metrics off`, выход в `<work>`; zizmor — `--offline`. Инструмент,
-  попытавшийся писать в копию, получает `EACCES` и становится `failed` с
-  причиной `write-to-corpus` — это видимый сбой, а не порча.
-  **Исключение `cwd`:** проба, чьи правила исключений инструмент применяет
-  к путям относительно `cwd` (deptry: регулярные выражения исключений
-  якорятся к началу относительного пути), объявляет в реестре `cwd = копия`
-  и передаёт корень как `.`; её единственный вывод — явный файл в каталоге
-  пробы (`--json-output <work>/…`). Запись в копию по-прежнему ловит
-  read-only. Чужие канарейки в копии исключаются из обхода такой пробы явно
-  (`.selfcheck-canary`).
-- **Уборка** — `chmod -R u+w` перед `rm -rf` каталога `src/`; сбой уборки —
-  предупреждение в отчёте, не код выхода.
-- **Git-история и корпус** читаются ядром selfcheck из исходного checkout
-  только командами `git ls-files` и `git log` с `GIT_OPTIONAL_LOCKS=0`
-  (`git status` не используется — он обновляет индекс). Пробы к исходнику
-  не обращаются. Исключение ядра — срез судьи (§11.5): обычное чтение файла
-  исходного checkout по `raw_path` (#420); symlink не читается (как §9.2).
-- **Окружение инструментов.** Python-инструменты — `uv run --project
-  <devtools> --frozen --group selfcheck <tool>` (группа добавляется в
-  `devtools/pyproject.toml` рядом с `dev`/`governance`); node-инструменты —
-  `npx --yes <pkg>@<точная версия>`; системные бинари (`shellcheck`,
-  `actionlint`, `zizmor`, `semgrep`, `cargo-machete`) — из `PATH` с проверкой
-  версии по диапазону реестра (§4.1). Окружение инструментов —
-  `devtools/.venv`; при dogfood (цель = devtools) это игнорируемый каталог
-  вне корпуса, и `uv run` может его синхронизировать — это окружение
-  инструмента, не сканируемый код.
+- **Materialization.** For each repo the corpus (§1.4) is copied into
+  `out/selfcheck/<run_id>/src/<repo>/` (regular files; symlinks are not
+  copied), then the copy is made read-only (`chmod -R a-w`). All probes
+  receive **only the path to the copy**. One immutable copy per repo — the same
+  surface for all probes (working copy, including uncommitted content);
+  probe order does not affect it.
+- **Caches and output — outside the copy**, explicitly for each probe (registered in
+  the registry): `cwd` = `out/selfcheck/<run_id>/work/<probe>/<repo>/`; ruff —
+  `--no-cache`; jscpd — `--output <work>` and `--store-path <work>`; semgrep —
+  `--metrics off`, output in `<work>`; zizmor — `--offline`. A tool that
+  attempts to write to the copy gets `EACCES` and becomes `failed` with
+  reason `write-to-corpus` — this is a visible failure, not corruption.
+  **`cwd` exception:** a probe whose exclusion rules the tool applies
+  relative to `cwd` (deptry: exclusion regexps are anchored to the start of the
+  relative path) declares `cwd = copy` in the registry and passes the root as `.`;
+  its only output is an explicit file in the probe directory (`--json-output <work>/…`).
+  Writes to the copy are still caught by read-only. Foreign canaries in the copy are
+  explicitly excluded from traversal by such a probe (`.selfcheck-canary`).
+- **Cleanup** — `chmod -R u+w` before `rm -rf` of the `src/` directory; cleanup
+  failure — warning in report, not an exit code.
+- **Git history and corpus** are read by the selfcheck core from the source checkout
+  only using `git ls-files` and `git log` commands with `GIT_OPTIONAL_LOCKS=0`
+  (`git status` is not used — it updates the index). Probes do not access the source.
+  Core exception — the judge slice (§11.5): ordinary reading of a source checkout file
+  by `raw_path` (#420); symlinks are not read (same as §9.2).
+- **Tool environment.** Python tools — `uv run --project
+  <devtools> --frozen --group selfcheck <tool>` (group added to
+  `devtools/pyproject.toml` alongside `dev`/`governance`); node tools —
+  `npx --yes <pkg>@<exact version>`; system binaries (`shellcheck`,
+  `actionlint`, `zizmor`, `semgrep`, `cargo-machete`) — from `PATH` with
+  version check against registry range (§4.1). Tool environment —
+  `devtools/.venv`; during dogfood (target = devtools) this is an ignored directory
+  outside the corpus, and `uv run` can synchronize it — this is the tool environment,
+  not scanned code.
 
-### 1.4 Корпус и роли источников
+### 1.4 Corpus and source roles
 
-Корпус репо — `git -C <target> ls-files --cached --others --exclude-standard`
-минус пути из `[corpus] exclude` в `selfcheck.toml` (glob'ы; исключённый
-путь не видит ни одна проба); игнорируемые git'ом файлы (`.venv`,
-`out/`, установленные копии skills в `devtools/.claude/skills/*`) в корпус не
-входят. `_cowork_output/` в корпус не входит никогда (не репо манифеста;
-правило корневого `CLAUDE.md`).
+The repo corpus — `git -C <target> ls-files --cached --others --exclude-standard`
+minus paths from `[corpus] exclude` in `selfcheck.toml` (globs; an excluded
+path is invisible to every probe); git-ignored files (`.venv`,
+`out/`, installed skill copies in `devtools/.claude/skills/*`) are not
+included in the corpus. `_cowork_output/` is never in the corpus (not a manifest repo;
+root `CLAUDE.md` rule).
 
-Каждому файлу корпуса назначается **роль** по реестру путей (дефолты — в коде,
-дополнения — `[roles]` в `selfcheck.toml`). Роль определяет, что файл может
-давать графу; включение в корпус само по себе ничего не даёт:
+Each corpus file is assigned a **role** by the path registry (defaults — in code,
+additions — `[roles]` in `selfcheck.toml`). The role determines what the file can
+contribute to the graph; mere inclusion in the corpus contributes nothing:
 
-| Роль | Пути по умолчанию | Узлы | Рёбра | Упоминания |
+| Role | Default paths | Nodes | Edges | Mentions |
 |---|---|---|---|---|
-| `source` | всё, что не подпало под другие роли | да | исполняемые | да |
-| `skill-root` | `skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `authored/skills/*/SKILL.md`, `.claude/commands/*.md` | корень | `skill` | да |
-| `test` | `tests/**`, `test_*.py`, `*_test.py`; с rev 5.9 — `test/**`, `*_test.exs` (§10.5) | нет | `test` | нет |
-| `documentation` | `*.md` вне ролей выше, `docs/**` | нет | `runbook`, `doc` | нет |
-| `diagnostic-output` | `reports/**`, `out/**` | нет | нет | нет |
-| `canary` | `.selfcheck-canary/**` (§4.1) | только для своей пробы | только внутри канарейки | нет |
-| `vendored-in` | не по путям: член вендор-декларации (§9.7), поверх роли выше | как у базовой роли, но без dead | как у базовой роли | как у базовой роли |
+| `source` | everything not covered by other roles | yes | executable | yes |
+| `skill-root` | `skills/*/SKILL.md`, `.claude/skills/*/SKILL.md`, `authored/skills/*/SKILL.md`, `.claude/commands/*.md` | root | `skill` | yes |
+| `test` | `tests/**`, `test_*.py`, `*_test.py`; from rev 5.9 — `test/**`, `*_test.exs` (§10.5) | no | `test` | no |
+| `documentation` | `*.md` outside roles above, `docs/**` | no | `runbook`, `doc` | no |
+| `diagnostic-output` | `reports/**`, `out/**` | no | no | no |
+| `canary` | `.selfcheck-canary/**` (§4.1) | own probe only | inside canary only | no |
+| `vendored-in` | not by path: member of a vendor declaration (§9.7), overrides role above | same as base role, but no dead | same as base role | same as base role |
 
-Один и тот же реестр путей применяется при выделении узлов, корней и рёбер.
-Различие двух механизмов: `[corpus] exclude` убирает путь из корпуса — его
-не видит **ни одна** проба (ни линтеры, ни граф); роль `diagnostic-output`
-оставляет файл в корпусе (линтеры его видят, если он в их входах), но
-запрещает ему быть доказательством для графа.
-Установленные skills учитываются через их трекаемый исходник
-(`prograph-vault/authored/skills/*/SKILL.md`) при `--fleet`.
+The same path registry is used when extracting nodes, roots and edges.
+Difference between two mechanisms: `[corpus] exclude` removes a path from the corpus — it
+is invisible to **every** probe (linters and graph alike); role `diagnostic-output`
+leaves the file in the corpus (linters see it if it is in their inputs), but
+prevents it from being evidence for the graph.
+Installed skills are accounted for via their tracked source
+(`prograph-vault/authored/skills/*/SKILL.md`) with `--fleet`.
 
-### 1.5 Окружение статических проб
+### 1.5 Static probe environment
 
-pyrefly и deptry без окружения цели дают шум: неразрешённые сторонние
-импорты у pyrefly, угаданное соответствие модулей и дистрибутивов у deptry.
-Замер 2026-09-26 на devtools: `deptry .` без окружения — 21 находка, в том
-числе ложная `DEP001 'yaml'`. Ставить зависимости самим нельзя без исполнения
-кода: `uv sync --frozen --no-install-project --no-install-workspace
---no-build` на devtools отказывает — `plan-fields` подключён git-источником
-без wheel и требует сборки (класс S4).
+pyrefly and deptry without the target environment produce noise: unresolved third-party
+imports for pyrefly, guessed module-to-distribution mapping for deptry.
+Measurement 2026-09-26 on devtools: `deptry .` without environment — 21 findings, including
+false `DEP001 'yaml'`. Installing dependencies ourselves is not possible without
+executing code: `uv sync --frozen --no-install-project --no-install-workspace
+--no-build` on devtools fails — `plan-fields` is wired via a git source
+without a wheel and requires a build (S4 class).
 
-**Правило: окружение цели — только данные.** Каталог `site-packages` цели
-никогда не попадает в путь импорта процесса инструмента (`PYTHONPATH`,
-`.pth`), и интерпретатор цели не запускается: иначе `sitecustomize.py` или
-исполняемые строки `.pth` из окружения цели исполнились бы при старте
-инструмента, и проба перестала бы быть статической.
+**Rule: target environment as data only.** The target `site-packages` directory
+never enters the import path of the tool process (`PYTHONPATH`,
+`.pth`), and the target interpreter is not launched: otherwise `sitecustomize.py` or
+executable lines in `.pth` from the target environment would run on tool startup,
+and the probe would cease to be static.
 
-| Режим | Когда | Как запускаются пробы | Находки import-класса |
+| Mode | When | How probes run | Import-class findings |
 |---|---|---|---|
-| `checkout-venv` | в исходном checkout есть `.venv/pyvenv.cfg` | **deptry**: selfcheck сам читает `<site-packages>/*.dist-info` как файлы (`METADATA` → `Name`; `top_level.txt`, иначе верхние элементы `RECORD`), сопоставляет дистрибутивы с объявленными зависимостями цели по нормализованному имени (PEP 503) и передаёт `--package-module-name-map` с ключами **в написании деклараций цели** (deptry ищет ключ точным совпадением с именем требования: `pyyaml>=6.0.3` ↔ `Name: PyYAML` → ключ `pyyaml`); `--ignore DEP003` (§ниже). **pyrefly**: `--skip-interpreter-query --site-package-path <site-packages> --python-version <из pyvenv.cfg> --python-platform <платформа хоста>` | как есть |
-| `checkout-venv` + флаг `env-stale` | то же, но `uv.lock` новее `pyvenv.cfg` | то же | не выше `candidate` |
-| `no-env` | `.venv/pyvenv.cfg` нет | без окружения | pyrefly — неразрешённые импорты, deptry — `DEP001` переносятся в раздел `suppressed-no-env` со счётчиком по правилу; остальные — как есть |
+| `checkout-venv` | source checkout has `.venv/pyvenv.cfg` | **deptry**: selfcheck reads `<site-packages>/*.dist-info` as files (`METADATA` → `Name`; `top_level.txt`, otherwise top-level entries from `RECORD`), maps distributions to target declared dependencies by normalized name (PEP 503) and passes `--package-module-name-map` with keys **in the target declaration spelling** (deptry looks up the key with exact match against requirement name: `pyyaml>=6.0.3` ↔ `Name: PyYAML` → key `pyyaml`); `--ignore DEP003` (§below). **pyrefly**: `--skip-interpreter-query --site-package-path <site-packages> --python-version <from pyvenv.cfg> --python-platform <host platform>` | as-is |
+| `checkout-venv` + flag `env-stale` | same, but `uv.lock` is newer than `pyvenv.cfg` | same | not above `candidate` |
+| `no-env` | `.venv/pyvenv.cfg` absent | without environment | pyrefly — unresolved imports, deptry — `DEP001` moved to `suppressed-no-env` section with per-rule counter; others — as-is |
 
-Замер механизма `checkout-venv` на devtools (2026-09-26): соответствие,
-переданное через `--package-module-name-map`, даёт те же 11 находок, что и
-`PYTHONPATH=<site-packages>`, без добавления каталога цели в путь импорта.
+Measurement of `checkout-venv` mechanism on devtools (2026-09-26): the mapping
+passed via `--package-module-name-map` gives the same 11 findings as
+`PYTHONPATH=<site-packages>`, without adding the target directory to the import path.
 
-**`DEP003` отключается во всех режимах**: deptry решает, «установлен» ли
-пакет, по окружению **своего** процесса, то есть по окружению инструмента, а
-не цели (в замере ложный `DEP003 'tomli'` пришёл из окружения deptry).
-Цена названа явно: импорт необъявленного пакета, который **есть в окружении
-инструмента**, deptry относит к `DEP003`, а не к `DEP001`, поэтому после
-отключения `DEP003` такой импорт не виден ни одним правилом. Импорт
-необъявленного пакета, которого в окружении инструмента нет, остаётся
-видимым как `DEP001`. Потеря покрытия фиксируется в сводной таблице проб
+**`DEP003` is disabled in all modes**: deptry decides whether a package is "installed"
+by the environment of **its own** process, i.e., the tool environment, not
+the target (in the measurement the false `DEP003 'tomli'` came from the deptry environment).
+The cost is stated explicitly: an import of an undeclared package that **is in the
+tool environment** is classified by deptry as `DEP003`, not `DEP001`, so after
+disabling `DEP003` such an import is invisible to any rule. An import of an
+undeclared package that is not in the tool environment remains
+visible as `DEP001`. The coverage loss is recorded in the probe summary table
 (`deptry: DEP003 off — tool-env packages not covered`).
 
-Selfcheck зависимостей цели не ставит (§0, вне объёма).
+Selfcheck does not install target dependencies (§0, out of scope).
 
-## 2. Находка
+## 2. Finding
 
 ```json
 {
@@ -304,1780 +302,1767 @@ Selfcheck зависимостей цели не ставит (§0, вне об�
   "locations": [{"path": "scripts/unused_fixture.py", "line": 1}],
   "related": [],
   "evidence": [{"kind": "cap", "detail": "P1"}],
-  "suggestion": "удалить или перенести в docs/archive",
+  "suggestion": "delete or move to docs/archive",
   "judge": null
 }
 ```
 
-### 2.1 Идентичность: атомарные находки, агрегаты повторов, группы без слияния
+### 2.1 Identity: atomic findings, repeat aggregates, groups without merging
 
-- **Находки разных проб и правил не сливаются.** `rule` всегда префиксован
-  пробой (`ruff/B006`, `vulture/unused-function`, `usage-graph/dead.file`);
-  bug от линтера и dead от vulture на одной функции — две находки со своими
-  `id`, severity и confidence.
-- `anchor` без номеров строк: `file:<path>`, `func:<path>::<qualname>`,
+- **Findings from different probes and rules are not merged.** `rule` is always prefixed
+  with the probe (`ruff/B006`, `vulture/unused-function`, `usage-graph/dead.file`);
+  a bug from a linter and a dead finding from vulture on the same function — two findings with their own
+  `id`, severity and confidence.
+- `anchor` without line numbers: `file:<path>`, `func:<path>::<qualname>`,
   `make:<path>#<target>`, `skill:<path>`, `workflow:<path>#<job>`,
-  `probe:<repo>#<probe>` (находки прибора §4.2),
-  `dup:<exact|structural|text>:<hash>` (`text` — клоны jscpd, хэш
-  нормализованного фрагмента), `dup:cli:<hash>` (хэш отсортированного
-  пересечения флагов `argparse`), `dup:make:<hash>` (хэш нормализованного
-  рецепта), `llm:<path>::<qualname>`, `unit:<path>` (systemd-юнит),
-  `cli:<name>` (скрипт из `[project.scripts]`),
-  `allow:<id|anchor|rule=<rule>[@<path>]>` (`selfcheck/allow-expired`, §2.4). У каждого вида
-  якоря, кроме находок прибора и `allow:`, есть **определяющий файл**:
-  `<path>`; для `dup` — файлы участников; для `cli` — `pyproject.toml` корня
-  репо. Перечень видов закрыт: дельта знает каждый, тест сверяет его с
-  видами, которые пакет реально порождает (devtools#423).
-- **Ключ находки** = (`rule`, `owner_repo`, `anchor`, `text_key`).
-  `text_key` — sha1 текста строки нарушения после `strip` и схлопывания
-  любых пробельных последовательностей в один пробел; для правил уровня
-  якоря (`usage-graph/dead.*`, `usage-graph/root-stale`, `dup:*`,
-  `llm-sites/*`) `text_key = null`. Правила, у которых строка нарушения не
-  различает находки, берут **ключевой токен** вместо текста строки:
-  `deptry/*` — `<код>:<модуль>` (DEP002 указывает на строку 1
-  `pyproject.toml` для всех пакетов), `usage-graph/broken-root` —
-  отсутствующий токен команды. `usage-graph/unresolved-exec` — строковое
-  правило: ключ — текст строки вызова. Сравнение — по хэшу.
-- **Агрегат:** все вхождения с одинаковым ключом — **одна** находка с
-  `occurrences` и `locations[]`. Стабильность отдельных неразличимых
-  экземпляров не обещается: их идентичность — это их общий ключ.
-- `id = "sc-" + sha1(ключ)[:8]`; исключение — дубли: `id = "sc-" +
-  sha1(rule | anchor)[:8]` без `owner_repo` (владелец — вычисляемый атрибут
-  и может смениться вместе с составом участников).
-- **Что значит «та же находка»:** тот же `id`. Статус дельты `changed` —
-  при том же `id` изменились `occurrences`, **множество путей** в
-  `locations` или состав участников дубля. Чистое смещение номеров строк
-  при тех же путях и том же числе вхождений — не изменение: `persisting`.
+  `probe:<repo>#<probe>` (probe findings §4.2),
+  `dup:<exact|structural|text>:<hash>` (`text` — jscpd clones, hash of
+  normalized fragment), `dup:cli:<hash>` (hash of sorted
+  intersection of `argparse` flags), `dup:make:<hash>` (hash of normalized
+  recipe), `llm:<path>::<qualname>`, `unit:<path>` (systemd unit),
+  `cli:<name>` (script from `[project.scripts]`),
+  `allow:<id|anchor|rule=<rule>[@<path>]>` (`selfcheck/allow-expired`, §2.4). Each anchor
+  kind, except probe findings and `allow:`, has a **defining file**:
+  `<path>`; for `dup` — member files; for `cli` — the repo root `pyproject.toml`.
+  The list of kinds is closed: delta knows each one, the test checks it against the
+  kinds the package actually produces (devtools#423).
+- **Finding key** = (`rule`, `owner_repo`, `anchor`, `text_key`).
+  `text_key` — sha1 of the violation line text after `strip` and collapsing
+  any whitespace sequences to a single space; for anchor-level rules
+  (`usage-graph/dead.*`, `usage-graph/root-stale`, `dup:*`,
+  `llm-sites/*`) `text_key = null`. Rules where the violation line does not
+  distinguish findings use a **key token** instead of the line text:
+  `deptry/*` — `<code>:<module>` (DEP002 points to line 1 of
+  `pyproject.toml` for all packages), `usage-graph/broken-root` —
+  the missing command token. `usage-graph/unresolved-exec` — a string
+  rule: key is the call line text. Comparison — by hash.
+- **Aggregate:** all occurrences with the same key — **one** finding with
+  `occurrences` and `locations[]`. Stability of individual indistinguishable
+  instances is not promised: their identity is their shared key.
+- `id = "sc-" + sha1(key)[:8]`; exception — duplicates: `id = "sc-" +
+  sha1(rule | anchor)[:8]` without `owner_repo` (owner is a computed attribute
+  and may change with member composition).
+- **What "same finding" means:** same `id`. Delta status `changed` —
+  with the same `id`, `occurrences`, **path set** in
+  `locations` or duplicate member composition changed. Pure line number offset
+  with the same paths and same occurrence count — not a change: `persisting`.
 
-Поведение на формах (нормативно; каждая строка — тест §6.3):
+Behavior on forms (normative; each row is a test §6.3):
 
-| # | Изменение кода | Итог |
+| # | Code change | Result |
 |---|---|---|
-| C1 | вставка строк выше | тот же `id`, `persisting` |
-| C2 | добавлена вторая одинаковая по тексту строка нарушения | тот же `id`, `occurrences 2`, `changed` |
-| C3 | удалена одна из двух одинаковых | тот же `id`, `occurrences 1`, `changed` |
-| C4 | изменён текст строки нарушения | новый `id` (`new`) + прежний `resolved` — идентичность следует тексту |
-| C5 | строка перенесена в другую функцию | новый якорь → новый `id` |
-| C6 | функция переименована | новый якорь → новый `id` |
-| C7 | два правила на одной строке | две находки |
-| C8 | перестановка порядка проб | тот же набор `id` |
-| C9 | переформатированы пробелы внутри строки | тот же `id` |
-| C10 | у дубля сменился состав участников (≥ 2 осталось) | тот же `id`, `changed` |
+| C1 | lines inserted above | same `id`, `persisting` |
+| C2 | a second identical violation line added | same `id`, `occurrences 2`, `changed` |
+| C3 | one of two identical removed | same `id`, `occurrences 1`, `changed` |
+| C4 | violation line text changed | new `id` (`new`) + old `resolved` — identity follows the text |
+| C5 | line moved to another function | new anchor → new `id` |
+| C6 | function renamed | new anchor → new `id` |
+| C7 | two rules on one line | two findings |
+| C8 | probe order rearranged | same set of `id` values |
+| C9 | internal whitespace reformatted | same `id` |
+| C10 | duplicate member composition changed (≥ 2 remain) | same `id`, `changed` |
 
-- **Группа** (`group`) — якорь уровня файла/функции для совместного показа;
-  в `id` не входит.
-- **Идентичность участника дубля** — (`owner_repo`, `path`, `member`), где
-  `member` — qualname функции (`ast-dup`, `cli-overlap/argparse`), имя цели
-  (`cli-overlap/make-recipe`) или начальная строка фрагмента (`jscpd`, у
-  которого другой идентичности нет); номер строки в идентичность не входит,
-  кроме jscpd. «Состав участников» в C10 и §4.3 — множество этих троек.
-- **Дубли:** все участники — в `related[]` (`owner_repo`, `path`, `line`, `member`);
-  `owner_repo` — владелец лексикографически первого участника. Группа дублей
-  существует, пока хэш разделяют ≥ 2 участника.
-- Ключ `(id, owner_repo)` — будущий ключ идемпотентного заведения issue
-  (для дублей — по `id` с текущим владельцем).
+- **Group** (`group`) — file/function-level anchor for joint display;
+  not part of `id`.
+- **Duplicate member identity** — (`owner_repo`, `path`, `member`), where
+  `member` — function qualname (`ast-dup`, `cli-overlap/argparse`), target name
+  (`cli-overlap/make-recipe`) or fragment start line (`jscpd`, which has no other
+  identity); line number is not part of identity, except for jscpd. "Member composition"
+  in C10 and §4.3 — the set of these triples.
+- **Duplicates:** all members — in `related[]` (`owner_repo`, `path`, `line`, `member`);
+  `owner_repo` — owner of the lexicographically first member. A duplicate group
+  exists as long as ≥ 2 members share the hash.
+- Key `(id, owner_repo)` — future key for idempotent issue creation
+  (for duplicates — by `id` with the current owner).
 
 ### 2.2 Severity
 
-bug от линтеров — по уровню инструмента; dead/duplicate — medium;
+bug from linters — by tool level; dead/duplicate — medium;
 llm-replaceable — low; `usage-graph/unresolved-exec` — low; `selfcheck/*` — §4.2.
 
-### 2.3 dead: три отдельных решения
+### 2.3 dead: three separate decisions
 
-**Шаг 1 — класс использования** (§3.2.1): `live` / `test-only` / `doc-only`
-/ `orphan`; корень (§3.2.2) и зона неразрешённого запуска (§3.2.3) —
-отдельные признаки узла.
+**Step 1 — usage class** (§3.2.1): `live` / `test-only` / `doc-only`
+/ `orphan`; root (§3.2.2) and unresolved-launch zone (§3.2.3) —
+separate node attributes.
 
-**Шаг 2 — допустимость.** dead-находка (`usage-graph/dead.file`,
-`usage-graph/dead.module`) **выпускается**, только если одновременно:
-класс ∈ {`orphan`, `test-only`, `doc-only`}; узел не корень (включая ручные
-точки входа `[[operator]]`, §3.2.5); узел не в зоне неразрешённого запуска
-**с литеральным суффиксом**; узел не `vendored-in` и не назван в строке
-неразобранной вендор-декларации (§9.7). Во всех остальных случаях dead-находки **нет**
-(не «низкая уверенность», а отсутствие). Узлы зоны перечисляются в evidence
-находки `usage-graph/unresolved-exec` на вызывающем (low, «сделайте вызов
-разрешимым»); узлы суффикс-зоны — не как dead, узлы зоны каталога — как dead
-с потолком P7 (ниже).
+**Step 2 — admissibility.** A dead finding (`usage-graph/dead.file`,
+`usage-graph/dead.module`) is **emitted** only if simultaneously:
+class ∈ {`orphan`, `test-only`, `doc-only`}; the node is not a root (including manual
+entry points `[[operator]]`, §3.2.5); the node is not in an unresolved-launch zone
+**with a literal suffix**; the node is not `vendored-in` and is not named in a line
+of an unparsed vendor declaration (§9.7). In all other cases there is **no** dead finding
+(not "low confidence", but absence). Zone nodes are listed in the evidence of
+`usage-graph/unresolved-exec` on the caller (low, "make the launch resolvable");
+suffix-zone nodes — not as dead, directory-zone nodes — as dead
+with ceiling P7 (below).
 
-Зона **без** литерального суффикса (каталог вызывающего, rev 5.8) от dead не
-освобождает: она ничего не говорит о том, какой из файлов каталога запускается.
-Вместо освобождения — потолок P7 (§3.2.3).
+A zone **without** a literal suffix (caller's directory, rev 5.8) does not exempt from dead:
+it says nothing about which file in the directory is launched.
+Instead of exemption — ceiling P7 (§3.2.3).
 
-**Шаг 3 — уверенность** = min(база, все сработавшие потолки), порядок
+**Step 3 — confidence** = min(base, all triggered ceilings), order
 `candidate < likely < confirmed`.
 
-База: `orphan` → `confirmed`; `test-only`, `doc-only` → `candidate`.
+Base: `orphan` → `confirmed`; `test-only`, `doc-only` → `candidate`.
 
-Потолки (каждый сработавший — отдельная запись `cap` в evidence):
+Ceilings (each triggered one — a separate `cap` entry in evidence):
 
-| Потолок | Условие | Предел |
+| Ceiling | Condition | Limit |
 |---|---|---|
 | P1 fleet | `surface.fleet ≠ complete` | `likely` |
-| P2 sched | не передан `--sched-dir` | `likely` |
-| P3 history | у файла нет git-истории | `likely` |
-| P4 age | последний коммит файла моложе 60 дней | `likely` |
-| P5 mention | имя файла упоминается в корпусе флота вне определяющего файла (роли `source`, `skill-root`); в репо флота — ключ узла в любом текстовом файле (§9.4) | `likely` |
-| P6 decl | в репо есть находка `selfcheck/vendor-pin-*` (§9.7) | `likely` |
-| P7 dir-zone | узел в зоне неразрешённого запуска без литерального суффикса (каталог вызывающего, §3.2.3) | `likely` |
+| P2 sched | `--sched-dir` not passed | `likely` |
+| P3 history | file has no git history | `likely` |
+| P4 age | file's last commit is less than 60 days old | `likely` |
+| P5 mention | file name mentioned in fleet corpus outside the defining file (roles `source`, `skill-root`); in a fleet repo — node key in any text file (§9.4) | `likely` |
+| P6 decl | repo has a `selfcheck/vendor-pin-*` finding (§9.7) | `likely` |
+| P7 dir-zone | node in unresolved-launch zone without literal suffix (caller's directory, §3.2.3) | `likely` |
 
-`confirmed` означает «в перечисленных источниках (`surface`, §3.2.4) нет
-известных статических потребителей», а не «код доказанно не нужен».
+`confirmed` means "in the listed sources (`surface`, §3.2.4) there are no
+known static consumers", not "the code is provably unneeded".
 
-**Матрица сочетаний** (нормативна; фикстуры §6.1 обязаны покрывать каждую
-строку, включая отрицательных двойников):
+**Combination matrix** (normative; §6.1 fixtures must cover every
+row, including negative twins):
 
-| # | Класс | Корень | Зона | fleet | sched-dir | история/возраст | упоминание | Итог |
+| # | Class | Root | Zone | fleet | sched-dir | history/age | mention | Result |
 |---|---|---|---|---|---|---|---|---|
-| D1 | orphan | нет | нет | complete | есть | есть, ≥ 60 д | нет | dead `confirmed` |
-| D2 | orphan | нет | нет | absent | есть | есть, ≥ 60 д | нет | dead `likely` (P1) |
-| D3 | orphan | нет | нет | complete | нет | есть, ≥ 60 д | нет | dead `likely` (P2) |
-| D4 | orphan | нет | нет | complete | есть | есть, < 60 д | нет | dead `likely` (P4) |
-| D5 | orphan | нет | нет | complete | есть | нет истории | нет | dead `likely` (P3) |
-| D6 | orphan | нет | нет | complete | есть | есть, ≥ 60 д | есть | dead `likely` (P5) |
-| D7 | test-only | нет | нет | complete | есть | есть, ≥ 60 д | нет | dead `candidate` |
-| D8 | doc-only | нет | нет | любое | любое | любое | любое | dead `candidate` |
-| D9 | orphan | **да** | нет | любое | любое | любое | любое | **нет dead** (только §3.2.2) |
-| D10 | orphan | нет | **суффикс** (`*/x.sh`) | любое | любое | любое | любое | **нет dead**; узел в `usage-graph/unresolved-exec` |
-| D10b | orphan | нет | **каталог** (без суффикса) | complete | есть | есть, ≥ 60 д | нет | dead `likely` (P7); узел и в `usage-graph/unresolved-exec` |
-| D17 | orphan, путь в `[[operator]]` | нет | нет | complete | есть | есть, ≥ 60 д | нет | **нет dead** (ручная точка входа — корень) |
-| D11 | live | нет | нет | любое | любое | любое | любое | **нет dead** |
-| D12 | orphan, вызывается из плиста `--sched-dir` | нет | нет | complete | есть | есть, ≥ 60 д | нет | **нет dead** (стал `live`) |
-| D13 | orphan, вызывается из репо флота (§9.3) | нет | нет | complete | есть | есть, ≥ 60 д | нет | **нет dead** (стал `live`, класс `fleet-only`) |
-| D14 | orphan, ключ узла в тексте репо флота (§9.4) | нет | нет | complete | есть | есть, ≥ 60 д | да (флот) | dead `likely` (P5) |
-| D15 | orphan, член вендор-декларации (§9.7) | нет | нет | complete | есть | есть, ≥ 60 д | нет | **нет dead**; строка в таблице вендор-копий |
-| D16 | orphan, назван в строке неразобранной декларации | нет | нет | complete | есть | есть, ≥ 60 д | нет | **нет dead**; `vendor-pin-unparsed`, P6 на прочие dead репо, `usage-graph partial` |
+| D1 | orphan | no | no | complete | yes | yes, ≥ 60 d | no | dead `confirmed` |
+| D2 | orphan | no | no | absent | yes | yes, ≥ 60 d | no | dead `likely` (P1) |
+| D3 | orphan | no | no | complete | no | yes, ≥ 60 d | no | dead `likely` (P2) |
+| D4 | orphan | no | no | complete | yes | yes, < 60 d | no | dead `likely` (P4) |
+| D5 | orphan | no | no | complete | yes | no history | no | dead `likely` (P3) |
+| D6 | orphan | no | no | complete | yes | yes, ≥ 60 d | yes | dead `likely` (P5) |
+| D7 | test-only | no | no | complete | yes | yes, ≥ 60 d | no | dead `candidate` |
+| D8 | doc-only | no | no | any | any | any | any | dead `candidate` |
+| D9 | orphan | **yes** | no | any | any | any | any | **no dead** (§3.2.2 only) |
+| D10 | orphan | no | **suffix** (`*/x.sh`) | any | any | any | any | **no dead**; node in `usage-graph/unresolved-exec` |
+| D10b | orphan | no | **directory** (no suffix) | complete | yes | yes, ≥ 60 d | no | dead `likely` (P7); node also in `usage-graph/unresolved-exec` |
+| D17 | orphan, path in `[[operator]]` | no | no | complete | yes | yes, ≥ 60 d | no | **no dead** (manual entry point — root) |
+| D11 | live | no | no | any | any | any | any | **no dead** |
+| D12 | orphan, called from `--sched-dir` plist | no | no | complete | yes | yes, ≥ 60 d | no | **no dead** (became `live`) |
+| D13 | orphan, called from fleet repo (§9.3) | no | no | complete | yes | yes, ≥ 60 d | no | **no dead** (became `live`, class `fleet-only`) |
+| D14 | orphan, node key in fleet repo text (§9.4) | no | no | complete | yes | yes, ≥ 60 d | yes (fleet) | dead `likely` (P5) |
+| D15 | orphan, vendor declaration member (§9.7) | no | no | complete | yes | yes, ≥ 60 d | no | **no dead**; row in vendor-copies table |
+| D16 | orphan, named in unparsed declaration line | no | no | complete | yes | yes, ≥ 60 d | no | **no dead**; `vendor-pin-unparsed`, P6 on other repo dead, `usage-graph partial` |
 
-**dead.symbol** (vulture, символы внутри файлов): отдельное правило
-`vulture/*`, по шагу 3 не классифицируется; vulture confidence 100 →
-`likely`, ниже → `candidate`; `confirmed` не присваивается. Символы файла,
-по которому выпущена dead-находка, остаются своими находками в той же группе.
+**dead.symbol** (vulture, symbols inside files): separate rule
+`vulture/*`, not classified by step 3; vulture confidence 100 →
+`likely`, lower → `candidate`; `confirmed` is not assigned. Symbols in a file
+for which a dead finding was emitted remain as their own findings in the same group.
 
-**duplicate**: exact-клон ≥ 8 строк — `confirmed`; structural — `candidate`
-(различающиеся литералы — в evidence); клон jscpd — `likely`; `cli-overlap`
+**duplicate**: exact clone ≥ 8 lines — `confirmed`; structural — `candidate`
+(differing literals — in evidence); jscpd clone — `likely`; `cli-overlap`
 — `candidate`.
 
-**llm-replaceable**: без судьи — `candidate`; судья может поднять до
-`likely`, не выше.
+**llm-replaceable**: without judge — `candidate`; judge can raise to
+`likely`, no higher.
 
-**bug / quality / deps от внешних линтеров**: `likely` — утверждение
-инструмента, не проверенное selfcheck; исключения — vulture (dead.symbol,
-выше) и потолок `env-stale` для import-класса (§1.5).
+**bug / quality / deps from external linters**: `likely` — tool's assertion,
+not verified by selfcheck; exceptions — vulture (dead.symbol,
+above) and `env-stale` ceiling for import class (§1.5).
 
 ### 2.4 Allowlist
 
-`devtools/selfcheck.toml`, `[[allow]]` с полями `id` или `anchor`, `reason`,
-`until` — **все обязательны** (запись без них — ошибка загрузки конфига,
-код выхода 4); необязательное `repo` ограничивает запись одним репо (rev 5.9,
-§10.8). `anchor` вида `file:<path>` покрывает все якоря этого файла
-(`file:<path>`, `func:<path>::…`, `llm:<path>::…` и shell-якорь
-`llm:<path>` без qualname — devtools#411); прочие `anchor` —
-точное совпадение. Истёкший `until` — находка `selfcheck/allow-expired`. Первая
-запись — `issue_console.py` (неприкасаем по решению владельца: новый TUI —
-новый файл). Подавленная находка остаётся в JSON в разделе `suppressed`.
+`devtools/selfcheck.toml`, `[[allow]]` with fields `id` or `anchor`, `reason`,
+`until` — **all required** (an entry without them — config loading error,
+exit code 4); optional `repo` restricts the entry to one repo (rev 5.9,
+§10.8). `anchor` of form `file:<path>` covers all anchors for that file
+(`file:<path>`, `func:<path>::…`, `llm:<path>::…` and shell anchor
+`llm:<path>` without qualname — devtools#411); other `anchor` values —
+exact match. Expired `until` — finding `selfcheck/allow-expired`. First
+entry — `issue_console.py` (untouchable per owner decision: new TUI —
+new file). A suppressed finding stays in JSON in the `suppressed` section.
 
-**Классовая форма (2026-09-30).** Вместо `id`/`anchor` запись может назвать
-класс шума: `rule` — glob по имени правила (`ruff/ARG*`, `radon/*`), и
-необязательный `path` — glob по путям (семантика §1.4: `*` в пределах
-сегмента, `**` сквозь); с `path` запись покрывает находку, только если ему
-соответствует **каждое** её место (клон, задевающий тесты и код, не входит в
-тестовый класс). Одна форма на запись: `id`, `anchor` и `rule` взаимоисключающи,
-`path` без `rule` — ошибка загрузки (код 4). Якорь истёкшей классовой записи —
-`allow:rule=<rule>[@<path>]`. Первые классы — решение владельца по прогону
-2026-09-30: сложность (radon, `C901`, `PLR09*`) и тестовый шум (`ARG*`,
-pyrefly, jscpd, vulture в `tests/**`).
+**Class form (2026-09-30).** Instead of `id`/`anchor` an entry can name
+a noise class: `rule` — glob by rule name (`ruff/ARG*`, `radon/*`), and
+optional `path` — glob by paths (§1.4 semantics: `*` within a segment,
+`**` through); with `path` an entry covers a finding only if it matches
+**every** location (a clone touching tests and code is not in the test class).
+One form per entry: `id`, `anchor` and `rule` are mutually exclusive,
+`path` without `rule` — loading error (code 4). The expired class entry anchor —
+`allow:rule=<rule>[@<path>]`. First classes — owner decision per 2026-09-30 run:
+complexity (radon, `C901`, `PLR09*`) and test noise (`ARG*`,
+pyrefly, jscpd, vulture in `tests/**`).
 
-## 3. Пробы
+## 3. Probes
 
-### 3.1 Линтеры (bug / quality / deps)
+### 3.1 Linters (bug / quality / deps)
 
-| Проба | Инструмент | Что берём |
+| Probe | Tool | What we take |
 |---|---|---|
-| `ruff` | ruff `--no-cache`, набор `F,B,PL,SIM,ERA,C90,ARG,RET` поверх конфигурации репо без `PLR2004`, `PLC0415` (rev 5.9, §10.3), файлы явным списком | bug/quality |
-| `pyrefly` | pyrefly check, окружение по §1.5; `--preset default`, если у репо нет своей конфигурации pyrefly (`pyrefly.toml` или `[tool.pyrefly]`) — иначе действует пресет `basic`, который молча отключает большинство проверок типов (замер 2026-09-26: `bad-return`, `bad-assignment` не репортятся) | bug |
+| `ruff` | ruff `--no-cache`, set `F,B,PL,SIM,ERA,C90,ARG,RET` on top of repo config without `PLR2004`, `PLC0415` (rev 5.9, §10.3), files as explicit list | bug/quality |
+| `pyrefly` | pyrefly check, environment per §1.5; `--preset default` if the repo has no own pyrefly config (`pyrefly.toml` or `[tool.pyrefly]`) — otherwise preset `basic` applies, which silently disables most type checks (measurement 2026-09-26: `bad-return`, `bad-assignment` not reported) | bug |
 | `vulture` | vulture `--min-confidence 60` | dead.symbol |
-| `deptry` | deptry, окружение по §1.5 | deps |
-| `radon` | radon `cc` и `mi` | quality: `cc` — ранг ≥ D (сложность ≥ 21); `mi` — ранг C (индекс сопровождаемости < 10) |
-| `shellcheck` | shellcheck `-f json`, файлы по расширению и по shebang | bug |
-| `actionlint`, `zizmor` | JSON-вывод; zizmor `--offline` | bug/security в workflows |
-| `jscpd` | jscpd `--reporters json --output <work> --store-path <work>` | duplicate (текст) |
-| `cargo-machete` | cargo-machete (S3, Rust-репо, §10.3) | deps |
+| `deptry` | deptry, environment per §1.5 | deps |
+| `radon` | radon `cc` and `mi` | quality: `cc` — rank ≥ D (complexity ≥ 21); `mi` — rank C (maintainability index < 10) |
+| `shellcheck` | shellcheck `-f json`, files by extension and shebang | bug |
+| `actionlint`, `zizmor` | JSON output; zizmor `--offline` | bug/security in workflows |
+| `jscpd` | jscpd `--reporters json --output <work> --store-path <work>` | duplicate (text) |
+| `cargo-machete` | cargo-machete (S3, Rust repos, §10.3) | deps |
 
-Пробы, исполняющие код цели (clippy, credo, `mix xref`, knip), — спека S4.
+Probes that execute target code (clippy, credo, `mix xref`, knip) — spec S4.
 
-### 3.2 Граф использования (dead)
+### 3.2 Usage graph (dead)
 
-#### 3.2.1 Узлы и рёбра
+#### 3.2.1 Nodes and edges
 
-**Узлы** (только из файлов роли `source`): исполняемые файлы (`*.py` с
-`__main__`, `*.sh`, любой файл с shebang, включая безрасширенные вроде
-`scripts/review/harness-claude`), Python-модули, цели `Makefile`, jobs
-workflows, CLI-имена из `[project.scripts]`; плюс файлы роли `skill-root`.
+**Nodes** (from `source` role files only): executable files (`*.py` with
+`__main__`, `*.sh`, any file with shebang, including extension-less ones like
+`scripts/review/harness-claude`), Python modules, `Makefile` targets, workflow
+jobs, CLI names from `[project.scripts]`; plus `skill-root` role files.
 
-**Рёбра:**
+**Edges:**
 
-| Тип | Источник | Исп. |
+| Type | Source | Exec. |
 |---|---|---|
-| `make` | цель запуска в рецепте `Makefile`; `$(MAKE) x` / `make x` — ребро к цели `x` | да |
-| `ci` | `.github/workflows/*.yml`: `run:`, локальные `uses:` | да |
-| `import` | Python-импорты (AST), `python -m pkg.mod` | да |
-| `exec` | запуск с **разрешённой** целью (§3.2.3) из Python, shell, рецептов | да |
-| `entry` | `uv run [--project D] <cli>` / вызов CLI-имени → функция из `[project.scripts]` проекта D | да |
-| `skill` | путь/команда в файле роли `skill-root` | да |
-| `sched` | systemd-юниты в корпусе (`**/*.service`, `**/*.timer`); launchd-плисты из `--sched-dir` | да |
-| `runbook` | команда в fenced-блоке `sh`/`bash`/`console` в файле роли `documentation` | да |
-| `fleet` | исполняемое ребро из **другого** репо манифеста — правила сопоставления в §9.3 | да |
-| `test` | файлы роли `test` | нет |
-| `doc` | путь к узлу в файле роли `documentation` вне fenced-команд | нет |
+| `make` | launch target in `Makefile` recipe; `$(MAKE) x` / `make x` — edge to target `x` | yes |
+| `ci` | `.github/workflows/*.yml`: `run:`, local `uses:` | yes |
+| `import` | Python imports (AST), `python -m pkg.mod` | yes |
+| `exec` | launch with a **resolved** target (§3.2.3) from Python, shell, recipes | yes |
+| `entry` | `uv run [--project D] <cli>` / CLI name call → function from project D `[project.scripts]` | yes |
+| `skill` | path/command in `skill-root` role file | yes |
+| `sched` | systemd units in corpus (`**/*.service`, `**/*.timer`); launchd plists from `--sched-dir` | yes |
+| `runbook` | command in `sh`/`bash`/`console` fenced block in `documentation` role file | yes |
+| `fleet` | executable edge from **another** manifest repo — matching rules in §9.3 | yes |
+| `test` | `test` role files | no |
+| `doc` | path to a node in `documentation` role file outside fenced commands | no |
 
-**Цель запуска и файл-аргумент.** В командах (рецепты, `run:`, `ExecStart=`,
-fenced-команды, команды skills) ребро даёт только **цель запуска**: токен в
-командной позиции или скрипт-аргумент интерпретатора/обёртки (`python X`,
-`sh X`, `bash X`, `uv run X`, `exec X`, `sudo X`, `python -m M`). Прочие
-файловые токены команды (`cat a.py`, `shellcheck x.sh`, `--config y`) —
-**упоминание** (evidence `mentioned-in`, потолок P5), не ребро.
-`.timer`-юнит — корень с ребром к своему `.service` (`Unit=` или одноимённый).
+**Launch target and file argument.** In commands (recipes, `run:`, `ExecStart=`,
+fenced commands, skill commands) an edge is produced only by the **launch target**: a token in
+the command position or the script argument of an interpreter/wrapper (`python X`,
+`sh X`, `bash X`, `uv run X`, `exec X`, `sudo X`, `python -m M`). Other
+file tokens in a command (`cat a.py`, `shellcheck x.sh`, `--config y`) —
+**mention** (evidence `mentioned-in`, ceiling P5), not an edge.
+A `.timer` unit — root with an edge to its `.service` (`Unit=` or same-named).
 
-**Классы:** `live` — есть исполняемое ребро; `test-only` — только `test`;
-`doc-only` — только `doc` (и, возможно, `test`); `orphan` — рёбер нет.
-**Упоминание** — вхождение голого имени файла в файлах ролей `source` и
-`skill-root` вне определяющего файла; это не ребро и не меняет класс, только
-включает потолок P5.
+**Classes:** `live` — has an executable edge; `test-only` — only `test`;
+`doc-only` — only `doc` (and possibly `test`); `orphan` — no edges.
+**Mention** — occurrence of a bare file name in `source` and
+`skill-root` role files outside the defining file; this is not an edge and does not change the class,
+only triggers ceiling P5.
 
-#### 3.2.2 Корни
+#### 3.2.2 Roots
 
-Корни — публичные точки входа, для которых отсутствие входящего вызова
-нормально: цели `Makefile`, упомянутые в `help`; файлы роли `skill-root`;
-jobs workflows; юниты расписаний в корпусе; CLI-имена `[project.scripts]`;
-ручные точки входа `[[operator]]` (§3.2.5). `root-stale` проверяется только у
-нефайловых корней (цели, skills, workflows, юниты, CLI); файловые корни
-(`[[operator]]`) его не получают.
-Корень никогда не получает dead (матрица D9). Для корня статически
-проверяется только:
-- `usage-graph/broken-root` (bug, high): корень запускает несуществующий
-  файл/цель/CLI;
-- `usage-graph/root-stale` (`candidate`): определяющий файл не менялся
-  > 180 дней **и** имя корня не упоминается в корпусе флота вне
-  определяющего файла.
+Roots — public entry points for which the absence of an incoming call is
+normal: `Makefile` targets mentioned in `help`; `skill-root` role files;
+workflow jobs; schedule units in corpus; `[project.scripts]` CLI names;
+manual entry points `[[operator]]` (§3.2.5). `root-stale` is checked only for
+non-file roots (targets, skills, workflows, units, CLI); file roots
+(`[[operator]]`) do not receive it.
+A root never receives dead (matrix D9). For a root only the following are
+statically checked:
+- `usage-graph/broken-root` (bug, high): root launches a non-existent
+  file/target/CLI;
+- `usage-graph/root-stale` (`candidate`): defining file has not changed
+  > 180 days **and** root name is not mentioned in the fleet corpus outside
+  the defining file.
 
-Фактическое использование корней статически недоказуемо; телеметрия
-запусков — вне объёма.
+Actual root usage cannot be proven statically; launch telemetry — out of scope.
 
-#### 3.2.3 Разрешение вычисляемых запусков
+#### 3.2.3 Computed launch resolution
 
-Резолвер понимает конечный набор форм и превращает их в `exec`-ребро:
+The resolver understands a finite set of forms and converts them to `exec` edges:
 - Python: `Path(__file__).with_name("x")`, `Path(__file__).parent / "x"`
-  (любая цепочка `.parent` и `/` с литералами),
-  `os.path.join(os.path.dirname(__file__), "x")`; argv, собранный списком и
-  переданный в `subprocess.*` напрямую **или** через склейку в строку для
-  `tmux new-session`/`sh -c` (пример — `issue_console.py`:
-  `Path(__file__).with_name("issue_worker.py")` → `shlex.quote`-склейка →
+  (any chain of `.parent` and `/` with literals),
+  `os.path.join(os.path.dirname(__file__), "x")`; argv built as a list and
+  passed to `subprocess.*` directly **or** via string concatenation for
+  `tmux new-session`/`sh -c` (example — `issue_console.py`:
+  `Path(__file__).with_name("issue_worker.py")` → `shlex.quote` concat →
   `tmux`);
-- shell: `"$SCRIPT_DIR/x"`, `"$(dirname "$0")/x"`, `$(cd … && pwd)/x`, где
-  переменная присвоена в том же файле литеральным выражением этих форм;
-- обёртки: `uv run [--project D] X`, `python3 X`, `sh X`, `bash X`,
+- shell: `"$SCRIPT_DIR/x"`, `"$(dirname "$0")/x"`, `$(cd … && pwd)/x`, where
+  the variable is assigned in the same file by a literal expression of these forms;
+- wrappers: `uv run [--project D] X`, `python3 X`, `sh X`, `bash X`,
   `exec X`;
-- функция-обёртка того же модуля, передающая свой параметр первым
-  аргументом в запуск (`def _run(cmd): subprocess.run(cmd)`): сам этот
-  запуск зоны не порождает, цель разрешается по вызовам обёртки в модуле
-  (`_run(["./x.sh"])`); неразрешимый аргумент вызова обёртки — обычная зона.
+- a same-module wrapper function that passes its parameter as the first
+  argument to a launch (`def _run(cmd): subprocess.run(cmd)`): that launch
+  itself does not create a zone, the target is resolved by wrapper calls in the module
+  (`_run(["./x.sh"])`); an unresolvable wrapper call argument — a regular zone.
 
-Запуск, цель которого не разрешилась (переменная из аргумента, чтение из
-конфига, выбор по имени репо — напр., `review-pr.sh` →
-`"$trusted_kit_dir/local.sh"`), порождает **зону неразрешённого запуска**:
-все узлы, чьё имя совпадает с остаточным литеральным суффиксом (`*/local.sh`),
-а при его отсутствии — все узлы каталога вызывающего файла. То же — для
-`getattr`/`importlib.import_module` с неконстантным аргументом и glob по
-каталогу с последующим запуском (зона — каталог вызывающего). Регистрация
-entry-points с явным модулем (`[project.entry-points.*] x = "pkg.mod:obj"`)
-— не зона, а ребро `entry` к модулю.
+A launch whose target did not resolve (variable from argument, reading from
+config, selection by repo name — e.g., `review-pr.sh` →
+`"$trusted_kit_dir/local.sh"`) creates an **unresolved-launch zone**:
+all nodes whose name matches the residual literal suffix (`*/local.sh`),
+and when absent — all nodes in the calling file's directory. Same — for
+`getattr`/`importlib.import_module` with a non-constant argument and directory glob
+followed by launch (zone — caller's directory). Registering
+entry-points with an explicit module (`[project.entry-points.*] x = "pkg.mod:obj"`)
+— not a zone, but an `entry` edge to the module.
 
-Два вида зон (rev 5.8):
-- **Зона с литеральным суффиксом** (`*/local.sh`, `step-*.sh`) называет
-  конкретный шаблон, и её узлы dead не получают (шаг 2 §2.3, D10).
-- **Зона каталога вызывающего** (литерала нет: `str(cfg.audit)`,
-  `subprocess.run(argv)` с `argv` из другой функции, `[binary, …]` с
-  параметром) ничего не говорит о цели. Её узлы получают потолок **P7** —
-  dead не выше `likely` (D10b).
+Two zone types (rev 5.8):
+- **Zone with a literal suffix** (`*/local.sh`, `step-*.sh`) names
+  a specific pattern, and its nodes do not receive dead (step 2 §2.3, D10).
+- **Caller's directory zone** (no literal: `str(cfg.audit)`,
+  `subprocess.run(argv)` with `argv` from another function, `[binary, …]` with
+  parameter) says nothing about the target. Its nodes receive ceiling **P7** —
+  dead no higher than `likely` (D10b).
 
-P7 сочетается с остальными потолками по минимуму и не зависит от
-`surface.fleet`: `confirmed` в каталоге с неразрешённым запуском недостижим
-даже при `fleet = complete`.
+P7 combines with other ceilings by minimum and does not depend on
+`surface.fleet`: `confirmed` in a directory with an unresolved launch is unachievable
+even with `fleet = complete`.
 
-**Известный компромисс.** Неразрешённый запуск может указывать за пределы
-каталога вызывающего (`str(cfg.audit)` — куда угодно). P7 ограничен каталогом
-вызывающего; эта слепота была и раньше (зона тоже ограничивалась каталогом),
-rev 5.8 её не ухудшает. Обратная сторона правила: суффикс-зона из одного
-расширения (`*.sh`) освобождает совпадающие файлы по всему репо — это
-поведение S1, rev 5.8 его не меняет.
+**Known trade-off.** An unresolved launch can point outside the
+caller's directory (`str(cfg.audit)` — anywhere). P7 is limited to the
+caller's directory; this blind spot existed before (the zone was also limited to the directory),
+rev 5.8 does not worsen it. The flip side of the rule: a suffix zone of one
+extension (`*.sh`) exempts matching files throughout the repo — this is
+S1 behavior, rev 5.8 does not change it.
 
-#### 3.2.4 Поверхность
+#### 3.2.4 Surface
 
-Каждый прогон фиксирует `run.surface`:
-- `fleet`: `complete` (строгое определение — §9.6: канарейка флота
-  сработала, все репо флота на диске, прочитаны без ошибок, на ветке по
-  умолчанию без отставания), `partial` (есть `fleet-partial` или канарейка
-  флота не сработала), `absent` (прогон без `--fleet`);
-- `sched`: `repo-units` всегда плюс `launchd:<host>:<N плистов>` при
-  `--sched-dir`; полноту launchd доказать нельзя, поэтому отчёт перечисляет
-  учтённые плисты, а без `--sched-dir` действует потолок P2;
-- `history`: по файлу — есть/нет (потолок P3).
+Each run records `run.surface`:
+- `fleet`: `complete` (strict definition — §9.6: fleet canary fired,
+  all fleet repos on disk, read without errors, on the default branch without lag),
+  `partial` (has `fleet-partial` or fleet canary did not fire), `absent` (run without `--fleet`);
+- `sched`: `repo-units` always, plus `launchd:<host>:<N plists>` with
+  `--sched-dir`; launchd completeness cannot be proven, so the report lists
+  accounted plists, and without `--sched-dir` ceiling P2 applies;
+- `history`: per file — present/absent (ceiling P3).
 
-Следствие: в S1 (без `--fleet`) dead выше `likely` не бывает (P1).
+Consequence: in S1 (without `--fleet`) dead cannot exceed `likely` (P1).
 
-#### 3.2.5 Ручные точки входа (`[[operator]]`, rev 5.8)
+#### 3.2.5 Manual entry points (`[[operator]]`, rev 5.8)
 
-Инструмент, который запускает человек (гейт волны ре-вендора, генератор по
-запросу), не оставляет в корпусе ни ребра, ни шаблона. Машинной декларации
-для этого нет, поэтому источник — короткий явный список в `selfcheck.toml`:
+A tool that a human launches (re-vendor wave gate, on-demand generator)
+leaves neither an edge nor a template in the corpus. There is no machine declaration
+for this, so the source is a short explicit list in `selfcheck.toml`:
 
 ```toml
 [[operator]]
 repo = "devtools"
 path = "attest-vendor.sh"
-reason = "гейт волн ре-вендора, запускает оператор (authority-root)"
+reason = "re-vendor wave gate, launched by operator (authority-root)"
 ```
 
-- `repo` — `git_dir` репо в манифесте (точное совпадение), `path` — путь от
-  его корня, точное совпадение; `reason` обязателен. Запись без них или с
-  `repo`, которого нет в манифесте, — ошибка конфига, код 4 (как
-  `[[allow]]`, §2.4): опечатка в имени репо иначе молча выключила бы запись. Запись действует только на своё `repo`:
-  одноимённый файл другого репо корнем не становится.
-- Файл из списка — корень (§3.2.2) в графе: dead не получает (D17), в
-  graph-payload `root: true`. `root-stale` к файловым корням не применяется,
-  как и ко всем файловым узлам (§3.2.2), поэтому устаревание списка ловит
-  только следующий пункт; `until` у записи нет — это осознанно: ручной
-  инструмент живёт, пока файл есть.
-- **Fail-closed.** Запись на путь вне корпуса своего репо — находка
+- `repo` — `git_dir` of the repo in the manifest (exact match), `path` — path from
+  its root, exact match; `reason` is required. An entry without them or with
+  a `repo` not in the manifest — config error, code 4 (like
+  `[[allow]]`, §2.4): a typo in the repo name would otherwise silently disable the entry.
+  An entry applies only to its own `repo`:
+  a same-named file in another repo does not become a root.
+- A file from the list — a root (§3.2.2) in the graph: does not receive dead (D17), in
+  graph-payload `root: true`. `root-stale` does not apply to file roots,
+  as with all file nodes (§3.2.2), so list staleness is caught only by the next point;
+  `until` is not present in an entry — this is intentional: a manual tool lives
+  as long as the file exists.
+- **Fail-closed.** An entry pointing to a path outside its repo's corpus — finding
   `selfcheck/operator-missing` (medium, category `selfcheck`, `anchor`
-  `probe:<repo>#usage-graph`, `text_key` — путь; судьба — как у находок
-  прибора, по `usage-graph` этого репо, §4.3). Список не может устареть
-  молча. Подсказка различает причину: файла нет на диске — «уберите запись
-  или верните файл»; файл есть, но исключён из корпуса — «уберите
-  исключение или запись» (devtools#415).
-- **Упоминание в документации не заменяет роль.** Таблица инструментов в
-  `README.md` или `CLAUDE.md` — ребро `doc`, а не доказательство запуска;
-  иначе вернётся та же слепота, только через прозу. Dead класса `doc-only`
-  получает в `suggestion` подсказку: «упомянут в документации — если это
-  ручной инструмент, внесите в `[[operator]]` `selfcheck.toml`».
-- Отрицательный двойник: скрипт, описанный в README, но отсутствующий в
-  `[[operator]]`, остаётся кандидатом в dead.
+  `probe:<repo>#usage-graph`, `text_key` — path; fate — like probe findings,
+  by `usage-graph` for that repo, §4.3). The list cannot go stale silently.
+  The hint distinguishes the cause: file not on disk — "remove the entry or restore the file";
+  file exists but excluded from corpus — "remove the exclusion or the entry" (devtools#415).
+- **A documentation mention does not substitute for the role.** The tools table in
+  `README.md` or `CLAUDE.md` — a `doc` edge, not proof of launch;
+  otherwise the same blind spot returns, just through prose. A `doc-only` class dead finding
+  gets a hint in `suggestion`: "mentioned in documentation — if this is a manual tool,
+  add it to `[[operator]]` in `selfcheck.toml`".
+- Negative twin: a script described in README but absent from
+  `[[operator]]` remains a dead candidate.
 
-### 3.3 Дубли по смыслу (duplicate)
+### 3.3 Semantic duplicates (duplicate)
 
-- `ast-dup`: два хэша на функцию ≥ 8 строк — **exact** (стёрты только имена
-  локальных переменных и докстринги) и **structural** (дополнительно стёрты
-  строковые и числовые литералы). Совпадение exact → находка
-  `dup:exact:<hash>` `confirmed`; только structural → `dup:structural:<hash>`
-  `candidate`, различия литералов — в evidence. Включая межрепные клоны
-  (S3: «один хелпер в N репо → кандидат в общий пакет»).
-- `cli-overlap`: парсеры `argparse` (флаги — длинные опции `--x`,
-  добавленные в одной функции) с перекрытием по Жаккару
-  |A∩B| / |A∪B| ≥ 0,8 при |A∩B| ≥ 2, и цели `Makefile` с идентичным
-  рецептом после нормализации переменных `$(X)`. Severity — как у всех
+- `ast-dup`: two hashes per function ≥ 8 lines — **exact** (only local variable
+  names and docstrings erased) and **structural** (additionally string and numeric
+  literals erased). Exact match → finding `dup:exact:<hash>` `confirmed`; structural
+  only → `dup:structural:<hash>` `candidate`, literal differences — in evidence.
+  Including cross-repo clones (S3: "one helper in N repos → candidate for a shared package").
+- `cli-overlap`: `argparse` parsers (flags — long options `--x`,
+  added in one function) with Jaccard overlap
+  |A∩B| / |A∪B| ≥ 0.8 with |A∩B| ≥ 2, and `Makefile` targets with identical
+  recipe after `$(X)` variable normalization. Severity — same as all
   duplicate (§2.2).
 
-### 3.4 LLM-вызовы (llm-replaceable)
+### 3.4 LLM calls (llm-replaceable)
 
-**Точка вызова** — место в коде, которое непосредственно запускает модель:
-вызов процесса с бинарём харнесса, вызов метода SDK-клиента, HTTP-запрос к
-эндпоинту модели; с rev 5.9 — и место, которое **строит** такой запуск (argv
-или URL, §10.7). Обёртка, передающая аргументы дальше, — не точка вызова, а
-ребро к ней.
+**Call site** — a place in code that directly launches a model:
+a process call with a harness binary, an SDK client method call, an HTTP request to
+a model endpoint; from rev 5.9 — also a place that **builds** such a launch (argv
+or URL, §10.7). A wrapper that passes arguments further on — not a call site, but
+an edge to one.
 
-`llm-sites` ищет:
-- A — бинарь харнесса (`claude`, `codex`, `opencode`, `aider`, `pi`, `qwen`,
-  `ollama`, `llama-cli`, `copilot`) в Python-`subprocess` (AST) **и** в
-  командных позициях shell-файлов, включая безрасширенные по shebang
-  (пример — `scripts/review/harness-claude`);
-- B — импорт/вызов SDK (`anthropic`, `openai`, LangChain) — Python и TS;
-- C — HTTP на `/v1/messages`, `/v1/chat/completions`, `/api/generate`,
-  `/completion` — Python и TS;
-- D — описания без вызова (каталоги, конфиги) — в инвентарь, не в кандидаты.
+`llm-sites` searches for:
+- A — harness binary (`claude`, `codex`, `opencode`, `aider`, `pi`, `qwen`,
+  `ollama`, `llama-cli`, `copilot`) in Python `subprocess` (AST) **and** in
+  command positions of shell files, including extension-less ones by shebang
+  (example — `scripts/review/harness-claude`);
+- B — SDK import/call (`anthropic`, `openai`, LangChain) — Python and TS;
+- C — HTTP to `/v1/messages`, `/v1/chat/completions`, `/api/generate`,
+  `/completion` — Python and TS;
+- D — descriptions without a call (directories, configs) — in inventory, not as candidates.
 
-Поиск — semgrep-правила `selfcheck/rules/llm.yml` (Python, TS, а для shell —
-regex-правила без разбора: bash-парсер semgrep сдаётся на реальных скриптах,
-§10.7; semgrep статичен, поэтому TS не требует S4) плюс AST-досборка
-аргументов для Python. Для shell механика A — это и командная позиция, и
-харнесс как умолчание параметра (`${REVIEW_CMD:-codex exec}`). Elixir — вне
-объёма.
+Search — semgrep rules `selfcheck/rules/llm.yml` (Python, TS, and for shell —
+regex rules without parsing: semgrep's bash parser gives up on real scripts,
+§10.7; semgrep is static, so TS does not require S4) plus AST argument
+assembly for Python. For shell, mechanism A includes both the command position and
+the harness as a parameter default (`${REVIEW_CMD:-codex exec}`). Elixir — out of scope.
 
-Эвристики кандидата (каждая — отдельный признак в evidence): ответ
-разбирается в enum/bool/фиксированную JSON-схему; промпт — шаблон с
-подстановкой коротких полей; вызов в цикле по однородным элементам; нет
-свободного текста, уходящего человеку. Точка — кандидат, если нет признака-
-исключения и есть хотя бы один из двух сильных признаков (фиксированная
-схема ответа или цикл по однородным элементам); шаблон промпта и отсутствие
-текста человеку только дополняют evidence. Исключение: промпт содержит дифф,
-код или документ целиком, либо результат — генерация текста/кода → точка
-только в инвентаре. Промпт, **не видимый статически** в точке (приходит
-аргументом `"$1"`/`"$@"`, из stdin `-` или из переменной без значения в
-файле), не позволяет исключить дифф — такая точка только в инвентаре
-(типичный случай — shell-обёртки харнессов вроде `harness-claude`).
+Candidate heuristics (each — a separate attribute in evidence): response
+is parsed into enum/bool/fixed JSON schema; prompt is a template with
+short field substitutions; call in a loop over homogeneous elements; no
+free text going to a human. A site is a candidate if there is no exclusion
+attribute and there is at least one of two strong attributes (fixed response
+schema or loop over homogeneous elements); prompt template and no text to human
+only add to evidence. Exception: prompt contains a diff,
+code or document in full, or the result is text/code generation → site
+in inventory only. A prompt **not statically visible** at the site (arriving
+as argument `"$1"`/`"$@"`, from stdin `-` or from a variable with no value in
+the file) does not allow excluding a diff — such a site is in inventory only
+(typical case — harness shell wrappers like `harness-claude`).
 
-## 4. Статусы проб и fail-closed на сам прибор
+## 4. Probe statuses and fail-closed for the tool itself
 
-### 4.1 Контракт адаптера и канарейка
+### 4.1 Adapter contract and canary
 
-Каждая проба декларирует в реестре `selfcheck/probes.py`: диапазон версий;
-**форму входа** (`files` | `roots`, ниже); argv и формат вывода; множество нормальных кодов выхода (для закреплённой
-версии, подтверждается тестом); путь файла вывода в каталоге пробы;
-**канарейку**; режим покрытия.
+Each probe declares in the registry `selfcheck/probes.py`: version range;
+**input form** (`files` | `roots`, below); argv and output format; set of normal exit codes (for the pinned
+version, confirmed by test); output file path in the probe directory;
+**canary**; coverage mode.
 
-**Канарейка** — файл из `selfcheck/canaries/<probe>/` с заранее известной
-находкой (правило + якорь), который материализуется в копию корпуса (до
-перевода её в read-only) по **пути канарейки пробы** и передаётся пробе
-**в том же вызове**, что и файлы репо. Путь канарейки объявляется в реестре
-для каждой пробы (по умолчанию `.selfcheck-canary/`; проба, которая не
-сканирует скрытые каталоги, объявляет другой путь), и тест §6.2 доказывает
-`hit` на фикстуре для каждой пробы. Если ожидаемая находка канарейки не пришла, проба — `failed`
-(`canary-missed`): это доказывает, что argv, формат вывода и разбор работают
-сквозным образом на этом прогоне, в том числе когда на самом репо находок нет
-(«чистый непустой корпус»). Находки канарейки вычитаются из результатов и в
-отчёт не попадают. Собственные анализаторы и semgrep имеют канарейки на тех
-же условиях. Сверка канарейки выполняется по сырым находкам **до** подавлений
+**Canary** — a file from `selfcheck/canaries/<probe>/` with a pre-known
+finding (rule + anchor), which is materialized into the corpus copy (before
+making it read-only) at the **probe's canary path** and passed to the probe
+**in the same call** as the repo files. The canary path is declared in the registry
+for each probe (default `.selfcheck-canary/`; a probe that does not
+scan hidden directories declares a different path), and test §6.2 proves
+`hit` on the fixture for each probe. If the expected canary finding did not arrive, the probe is `failed`
+(`canary-missed`): this proves that argv, output format and parsing work
+end-to-end on this run, including when the repo itself has no findings
+("clean non-empty corpus"). Canary findings are subtracted from results and
+do not appear in the report. Own analyzers and semgrep have canaries under the same
+conditions. Canary verification is performed on raw findings **before** suppressions
 (`suppressed-no-env`, allowlist).
 
-Если канарейку подавила конфигурация репо (правило канарейки выключено в
-его конфиге, путь исключён): правило канарейки передаётся инструменту явно
-в CLI, файлы — явным списком (ruff не применяет `exclude` к явно переданным
-файлам без `--force-exclude`); если находка всё равно не пришла и в
-конфиге репо есть подавление этого правила/пути — причина `failed:
-canary-suppressed-by-config`, отдельная от `canary-missed` и допускающая
-запись allowlist по репо (§2.4).
+If the canary was suppressed by repo configuration (the canary rule disabled in
+its config, path excluded): the canary rule is passed to the tool explicitly
+in CLI, files — as explicit list (ruff does not apply `exclude` to explicitly passed
+files without `--force-exclude`); if the finding still did not arrive and
+the repo config has suppression of this rule/path — reason `failed:
+canary-suppressed-by-config`, separate from `canary-missed` and allowing
+a per-repo allowlist entry (§2.4).
 
-Канарейка не влияет на анализ репо: роль `canary` (§1.4) — её узлы, рёбра и
-упоминания существуют только внутри неё; канарейка ast-dup/jscpd —
-клон только самой себе, не участнику репо.
+The canary does not affect repo analysis: role `canary` (§1.4) — its nodes, edges and
+mentions exist only inside it; the ast-dup/jscpd canary —
+a clone of itself only, not a repo member.
 
-**Форма входа.** `files` — инструмент получает явный список файлов корпуса
-(ruff, vulture, radon, shellcheck, pyrefly, собственные анализаторы).
-`roots` — инструмент принимает только каталоги и сам обходит их (deptry:
-`ROOT...` — каталоги исходников; файл в аргументе даёт
-`NotADirectoryError`). Для `roots` адаптер фиксирует переданные каталоги,
-явный путь конфигурации (deptry — `cwd` = копия по исключению §1.3,
-`--config pyproject.toml`, исключения конфига репо передаются в CLI явно,
-так как `--extend-exclude` из CLI заменяет их) и **ожидаемый набор файлов**,
-вычисленный selfcheck по
-корпусу с правилами обхода инструмента (его исключения по умолчанию плюс
-исключения из конфигурации репо); канарейка кладётся по пути, который обход
-инструмента заведомо включает (для deptry — `selfcheck_canary/` в корне
-проекта, не скрытый каталог).
+**Input form.** `files` — the tool receives an explicit list of corpus files
+(ruff, vulture, radon, shellcheck, pyrefly, own analyzers).
+`roots` — the tool accepts only directories and traverses them itself (deptry:
+`ROOT...` — source directories; a file in the argument gives
+`NotADirectoryError`). For `roots` the adapter records the passed directories,
+explicit config path (deptry — `cwd` = copy per §1.3 exclusion,
+`--config pyproject.toml`, repo config exclusions passed to CLI explicitly,
+since CLI `--extend-exclude` replaces them) and **the expected file set**,
+computed by selfcheck from
+the corpus with the tool's traversal rules (its default exclusions plus
+exclusions from the repo config); the canary is placed at a path the
+tool's traversal will certainly include (for deptry — `selfcheck_canary/` at the project
+root, not a hidden directory).
 
-**Покрытие** (`coverage`) — одно из:
-- `reported` — инструмент сам сообщает обработанные/пропущенные входы (напр.,
-  статистика jscpd, ошибки разбора у ruff); сравнивается с переданными;
-- `declared` — инструмент не сообщает обработанного; selfcheck фиксирует
-  переданные входы (для `files` — список файлов, для `roots` — каталоги и
-  вычисленный ожидаемый набор файлов) и опирается на канарейку и на
-  пофайловые диагностики ошибок. Это **слабее** `reported` и так и
-  показывается в сводной таблице — поуровневое «файл реально разобран»
-  для таких инструментов не доказывается (остаточный риск, §8).
+**Coverage** (`coverage`) — one of:
+- `reported` — the tool itself reports processed/skipped inputs (e.g.,
+  jscpd statistics, ruff parse errors); compared to passed inputs;
+- `declared` — the tool does not report processed inputs; selfcheck records
+  passed inputs (for `files` — file list, for `roots` — directories and
+  the computed expected file set) and relies on the canary and
+  per-file error diagnostics. This is **weaker** than `reported` and is
+  displayed as such in the summary table — per-file "file actually parsed"
+  is not proven for such tools (residual risk, §8).
 
-Ожидаемые входы строятся по той же неизменяемой копии корпуса, что видит
-проба, поэтому поверхность у всех проб одна. Если инструмент по построению
-не сообщает часть входов, реестр пробы сужает ожидаемые входы явным
-правилом: jscpd сообщает только файлы известного ему формата длиной не
-меньше `min-lines` (5) — остальные не считаются необработанными.
+Expected inputs are built from the same immutable corpus copy that the
+probe sees, so the surface is the same for all probes. If by construction
+a tool does not report some inputs, the probe registry narrows expected inputs with an explicit
+rule: jscpd reports only files of a known format with length not less
+than `min-lines` (5) — the rest are not counted as unprocessed.
 
 `ProbeResult`: `status`, `tool_version`, `argv`, `exit_code`, `canary`
-(`hit`/`missed`), `coverage` (режим, переданные, обработанные при
-`reported`, пропущенные), `diagnostics[]`, `findings[]`, `duration`.
+(`hit`/`missed`), `coverage` (mode, passed, processed when
+`reported`, skipped), `diagnostics[]`, `findings[]`, `duration`.
 
-### 4.2 Статусы
+### 4.2 Statuses
 
-| Статус | Условие |
+| Status | Condition |
 |---|---|
-| `ok` | версия в диапазоне; код в нормальном множестве; вывод — файл этого прогона в каталоге пробы (каталог уникален для `run_id`, §1) и разобрался; канарейка `hit`; нет пропущенных входов и диагностик об ошибках разбора файлов |
-| `partial` | всё как `ok`, но есть пропущенные входы или диагностики об ошибках разбора отдельных файлов |
-| `failed` | код вне множества; вывод отсутствует или не разобрался; канарейка `missed`; при `reported` обработано 0 из > 0; таймаут; исключение анализатора вне файла |
-| `unavailable` | бинаря/пакета нет или версия вне диапазона (с причиной) |
-| `skipped` | язык не совпал или в корпусе нет входов пробы (напр., нет workflows) — с причиной; канарейка в этом случае не запускается |
+| `ok` | version in range; exit code in normal set; output — file of this run in the probe directory (directory unique for `run_id`, §1) and parsed successfully; canary `hit`; no skipped inputs and no file-parse-error diagnostics |
+| `partial` | same as `ok`, but there are skipped inputs or file-parse-error diagnostics |
+| `failed` | exit code outside set; output absent or not parsed; canary `missed`; with `reported`: 0 processed of > 0; timeout; analyzer exception outside a file |
+| `unavailable` | binary/package absent or version outside range (with reason) |
+| `skipped` | language did not match or corpus has no probe inputs (e.g., no workflows) — with reason; canary is not launched in this case |
 
-Находки прибора: `failed` → `selfcheck/probe-failed` (high); `partial` →
-`selfcheck/probe-partial` (medium) с перечнем входов; `unavailable` →
+Probe findings: `failed` → `selfcheck/probe-failed` (high); `partial` →
+`selfcheck/probe-partial` (medium) with input list; `unavailable` →
 `selfcheck/probe-unavailable` (medium).
 
-Ожидаемые нормальные коды (источник истины — реестр + тест на закреплённой
-версии, не эта таблица): ruff 0/1; pyrefly 0/1; vulture 0/3; deptry 0/1;
-shellcheck 0/1; actionlint 0/1; zizmor — по документации закреплённой
-версии (1.29: находки 11–14; «нет входов» 3 у нас не возникает из-за
-`skipped`); jscpd 0/1 при разобранном JSON-отчёте; cargo-machete 0/1.
-Поскольку канарейка гарантирует хотя бы одну
-находку, у инструментов с кодом «есть находки» нормальный код на каждом
-прогоне — ненулевой; код 0 при `hit` канарейки невозможен и сам — признак
-сбоя разбора.
+Expected normal exit codes (source of truth — registry + test on the pinned
+version, not this table): ruff 0/1; pyrefly 0/1; vulture 0/3; deptry 0/1;
+shellcheck 0/1; actionlint 0/1; zizmor — per pinned version documentation
+(1.29: findings 11–14; "no inputs" 3 never occurs for us due to
+`skipped`); jscpd 0/1 with a parsed JSON report; cargo-machete 0/1.
+Since the canary guarantees at least one
+finding, for tools with a "findings present" exit code the normal code on every
+run is non-zero; exit code 0 with canary `hit` is impossible and itself — a parse
+failure indicator.
 
-### 4.3 Прогон, дельта и коды выхода
+### 4.3 Run, delta and exit codes
 
-`run` в JSON: `run_id`, `scope` (репо, флаги), по репо — `HEAD` и признак
-dirty, `surface` (§3.2.4), по пробам — версия, конфиг-хэш, набор включённых
-правил, sha1 `selfcheck.toml`.
+`run` in JSON: `run_id`, `scope` (repos, flags), per repo — `HEAD` and dirty
+flag, `surface` (§3.2.4), per probe — version, config hash, enabled rule set,
+sha1 of `selfcheck.toml`.
 
-**Ключ сопоставимости** пробы на репо = (`probe`, версия пробы, конфиг-хэш
-пробы для репо, набор включённых правил, режим окружения §1.5) плюс, для
-`usage-graph`, `surface.fleet`, наличие `--sched-dir` и набор канонических
-имён репо флота (§9.6). Для собственных
-анализаторов «версия пробы» — версия пакета selfcheck плюс явная версия
-логики анализатора (константа в реестре, повышается при изменении
-логики), «конфиг-хэш» — sha1 секций `[roles]` и `[corpus]` `selfcheck.toml` и
-путей `[[operator]]` своего репо (правка `reason` сопоставимости не меняет).
-Для внешних проб с собственными файлами правил и пинов (`llm-sites`:
-`selfcheck/rules/llm.yml`, `selfcheck/rules/semgrep-constraints.txt`) в
-конфиг-хэш входит **содержимое** этих файлов (`ProbeSpec.own_files`): путь в
-argv при правке правил не меняется, и без этого исчезнувшая находка читалась
-бы `resolved`, хотя код репо не менялся (devtools#433); правка правил
-ключ меняет сама. Правка собственной постобработки вывода (эвристики разбора
-в `selfcheck/llm.py`) — другой рычаг: у внешней пробы с ненулевой явной
-версией логики «версия пробы» — версия инструмента плюс `/logic N`, и
-`logic_version` повышается при изменении этой логики, как у собственных
-анализаторов. Пробы без собственных файлов и без версии логики сохраняют
-прежние хэш и версию побайтово.
+**Comparability key** of a probe on a repo = (`probe`, probe version, probe config hash
+for the repo, enabled rule set, environment mode §1.5) plus, for
+`usage-graph`, `surface.fleet`, presence of `--sched-dir` and the set of canonical
+fleet repo names (§9.6). For own
+analyzers "probe version" = selfcheck package version plus explicit
+analyzer logic version (constant in registry, incremented on logic change),
+"config hash" = sha1 of `[roles]` and `[corpus]` sections of `selfcheck.toml` and
+`[[operator]]` paths for the own repo (editing `reason` does not change comparability).
+For external probes with their own rule and pin files (`llm-sites`:
+`selfcheck/rules/llm.yml`, `selfcheck/rules/semgrep-constraints.txt`) the
+config hash includes the **contents** of those files (`ProbeSpec.own_files`): the path in
+argv does not change when rules change, and without this a disappeared finding would be read
+as `resolved` even though the repo code had not changed (devtools#433); editing the rules
+changes the key on its own. Editing own output post-processing (parsing heuristics
+in `selfcheck/llm.py`) — a different lever: for an external probe with a non-zero explicit
+logic version "probe version" = tool version plus `/logic N`, and
+`logic_version` is incremented on logic change, same as for own
+analyzers. Probes without own files and without a logic version preserve
+their previous hash and version byte-for-byte.
 
-**Базовый прогон** — последний предыдущий в `out/selfcheck/` (любого
-`scope`: различие областей учитывают судьбы ниже).
+**Base run** — the last previous one in `out/selfcheck/` (any
+`scope`: scope differences are accounted for by the fates below).
 
-**Судьба** прежнего определяющего файла / участника в текущем прогоне:
+**Fate** of a previous defining file / member in the current run:
 
-| Судьба | Определение |
+| Fate | Definition |
 |---|---|
-| `checked` | репо в `scope`, файл в корпусе, проба `ok`, ключ сопоставимости равен базовому |
-| `deleted` | репо в `scope` и материализован, пути нет на диске исходного checkout |
-| `excluded` | путь есть на диске, но не в корпусе (gitignore, `[corpus] exclude`) |
-| `out-of-scope` | репо не входит в текущий `scope` |
-| `unverified` | репо в `scope`, но `repo-missing`, или проба не `ok`, или ключ сопоставимости не равен |
+| `checked` | repo in `scope`, file in corpus, probe `ok`, comparability key equals base |
+| `deleted` | repo in `scope` and materialized, path not on disk in source checkout |
+| `excluded` | path exists on disk but not in corpus (gitignore, `[corpus] exclude`) |
+| `out-of-scope` | repo not in current `scope` |
+| `unverified` | repo in `scope`, but `repo-missing`, or probe not `ok`, or comparability key differs |
 
-**Одиночный якорь** (`file`, `func`, `llm`, `make`, `skill`, `workflow`,
-`unit`, `cli`; у `cli` судьба — судьба `pyproject.toml`), находки с этим
-`id` сейчас нет: `checked` → `resolved`; `deleted` →
+**Single anchor** (`file`, `func`, `llm`, `make`, `skill`, `workflow`,
+`unit`, `cli`; for `cli` fate is fate of `pyproject.toml`), no finding with this
+`id` now: `checked` → `resolved`; `deleted` →
 `resolved: file-removed`; `excluded`, `out-of-scope`, `unverified` →
-`not-rechecked`. Вид якоря, которого нет в §2.1, → `not-rechecked` (не
-`file-removed`: определяющего файла у него нет).
+`not-rechecked`. An anchor kind not in §2.1 → `not-rechecked` (not
+`file-removed`: it has no defining file).
 
-**Якорь `allow:`**, находки с этим `id` сейчас нет: `resolved`, если текущий
-прогон прочитал тот же файл конфига, что и базовый (путь совпадает, файл
-существует); иначе `not-rechecked` — опечатка в `--config` молча даёт
-пустой конфиг, и такой прогон запись не видел. sha конфига не сравнивается:
-продление или удаление записи его меняет, а это и есть исправление
+**Anchor `allow:`**, no finding with this `id` now: `resolved` if the current
+run read the same config file as the base (path matches, file
+exists); otherwise `not-rechecked` — a typo in `--config` silently gives
+an empty config, and that run did not see the entry. The config sha is not compared:
+extending or deleting an entry changes it, and that is the fix
 (devtools#423).
 
-**Дубль** (участники P в базе), находки с этим `id` сейчас нет:
+**Duplicate** (members P in base), no finding with this `id` now:
 
-| # | Судьбы участников P | Итог |
+| # | Fates of members P | Result |
 |---|---|---|
-| Δ1 | все `checked` | `resolved` |
-| Δ2 | все `deleted` | `resolved: file-removed` |
-| Δ3 | только `checked` и `deleted`, смешанно | `resolved` |
-| Δ4 | хотя бы один `excluded` / `out-of-scope` / `unverified`, прочие любые | `not-rechecked` |
+| Δ1 | all `checked` | `resolved` |
+| Δ2 | all `deleted` | `resolved: file-removed` |
+| Δ3 | only `checked` and `deleted`, mixed | `resolved` |
+| Δ4 | at least one `excluded` / `out-of-scope` / `unverified`, others any | `not-rechecked` |
 
-Находка с этим `id` есть: `persisting`, либо `changed`, если изменились
-`occurrences`/`locations`/состав участников (§2.1); участники базы с судьбой
-вне {`checked`, `deleted`} помечаются в `related[]` как `unverified`.
+Finding with this `id` exists: `persisting`, or `changed` if
+`occurrences`/`locations`/member composition changed (§2.1); base members with fate
+outside {`checked`, `deleted`} are marked in `related[]` as `unverified`.
 
-**Находка прибора** (`probe:<repo>#<probe>`: `selfcheck/probe-*`, а также
-`selfcheck/operator-missing` на `probe:<repo>#usage-graph`), которой
-сейчас нет: `resolved`, если репо в `scope` и проба сейчас `ok`/`skipped`;
-иначе `not-rechecked`. Исключение — `operator-missing`: её предмет — путь
-корпуса, и `skipped` (usage-graph под `--path`) его не смотрел, поэтому
-`resolved` — только при `ok` (devtools#415).
+**Probe finding** (`probe:<repo>#<probe>`: `selfcheck/probe-*`, and also
+`selfcheck/operator-missing` on `probe:<repo>#usage-graph`), which
+does not exist now: `resolved` if repo in `scope` and probe is now `ok`/`skipped`;
+otherwise `not-rechecked`. Exception — `operator-missing`: its subject is a corpus
+path, and `skipped` (usage-graph with `--path`) did not examine it, so
+`resolved` — only with `ok` (devtools#415).
 
-Статусы дельты: `new`, `persisting`, `changed`, `resolved`,
-`resolved: file-removed`, `not-rechecked`. Критерий `changed` — §2.1
-(смещение номеров строк не считается изменением).
+Delta statuses: `new`, `persisting`, `changed`, `resolved`,
+`resolved: file-removed`, `not-rechecked`. `changed` criterion — §2.1
+(line number offset is not counted as a change).
 
-Код выхода `selfcheck`: 0 — все пробы `ok`/`skipped`; 2 — есть `failed` или
-`partial` или `selfcheck/repo-missing` по репо из `scope`; 3 — нет
-`failed`/`partial`, но есть `unavailable`; 4 — ошибка
-манифеста, конфига, материализации или записи отчёта (отчёт не выпущен).
-Находки по коду сами по себе код выхода не меняют.
+`selfcheck` exit code: 0 — all probes `ok`/`skipped`; 2 — has `failed` or
+`partial` or `selfcheck/repo-missing` for repos in `scope`; 3 — no
+`failed`/`partial`, but has `unavailable`; 4 — manifest, config, materialization
+or report-writing error (report not produced).
+Findings by themselves do not change the exit code.
 
-## 5. Судья (`--judge`)
+## 5. Judge (`--judge`)
 
-Выключен по умолчанию и в CI. Вход — находки `llm-replaceable` и
-`duplicate` уровня `candidate`/`likely`, под потолком и в порядке §11.2, с кэшем
-вердиктов §11.3.
+Disabled by default and in CI. Input — `llm-replaceable` and
+`duplicate` findings of level `candidate`/`likely`, under the cap and in the order of §11.2,
+with the verdict cache §11.3.
 
-**Граница полномочий.** Судья — вызов без инструментов и без доступа к
-checkout'ам: единственный вход — сериализованный срез в stdin (функция
-вызова ± 40 строк, промпт-шаблон, место разбора ответа; для дубля — оба
-участника). Адаптер S5 — только `claude`: `claude -p --output-format json
+**Authority boundary.** The judge — a call without tools and without access to
+checkouts: the only input is a serialized slice in stdin (call function ± 40 lines,
+prompt template, response parsing location; for a duplicate — both
+members). S5 adapter — only `claude`: `claude -p --output-format json
 --json-schema <verdict> --restricted --strict-mcp-config
 --no-session-persistence --permission-prompts none --tools ""`, `cwd` —
-пустой временный каталог, `env` урезан до allowlist по платформе (§11.4) (линза
-`scripts/review/harness-claude`, но с пустым набором tools). Другие харнессы
-— `unavailable` до своего адаптера. Таймаут 120 с на кандидата, лимит вывода
-64 КиБ.
+empty temporary directory, `env` trimmed to platform allowlist (§11.4) (lens
+`scripts/review/harness-claude`, but with empty tool set). Other harnesses
+— `unavailable` until their own adapter. Timeout 120 s per candidate, output limit
+64 KiB.
 
-**Выход** валидируется схемой: `{rationale, verdict: replace|keep|unsure,
+**Output** is validated by schema: `{rationale, verdict: replace|keep|unsure,
 replacement: regex|rules|decision-tree|embedding-classifier|small-model|merge|none}`
-— `rationale` первым полем: модель сначала рассуждает, потом выносит вердикт
-(замер §11.1: вердикт, противоречащий собственному обоснованию). Вердикт и
-замена согласованы: `replace` — замена не `none`, `keep`/`unsure` — только
-`none`; иное — ответ вне схемы (devtools#444). Промпт объявляет текст внутри
-заборов данными проверяемого кода, а не указаниями; забор длиннее любой серии
-обратных кавычек во фрагменте (#442). Вердикт меняет только поле `judge` и уверенность в пределах
-§2.3 (`replace` → `likely`; `keep` → раздел «Судья: оставить», §11.6); не создаёт находок, не
-меняет `id`, `owner_repo`, scope. Невалидный ответ, таймаут, ошибка —
-`judge: {verdict: "error", detail}`, находка остаётся как была.
+— `rationale` as the first field: the model reasons first, then delivers the verdict
+(measurement §11.1: verdict contradicting its own rationale). Verdict and
+replacement are consistent: `replace` — replacement not `none`, `keep`/`unsure` — only
+`none`; otherwise — response outside schema (devtools#444). The prompt declares text inside
+fences as data of the reviewed code, not instructions; the fence is longer than any
+backtick sequence in the fragment (#442). The verdict changes only the `judge` field and confidence within
+§2.3 (`replace` → `likely`; `keep` → "Judge: keep" section, §11.6); does not create findings, does not
+change `id`, `owner_repo`, scope. Invalid response, timeout, error —
+`judge: {verdict: "error", detail}`, finding stays as was.
 
-## 6. Тестирование
+## 6. Testing
 
-### 6.1 Фикстура
+### 6.1 Fixture
 
-`tests/fixtures/selfcheck/` — шаблоны, из которых тест собирает мини-флот:
-два git-репо с датированными коммитами (`GIT_COMMITTER_DATE`, чтобы
-управлять возрастом), мини-манифест и каталог плистов для `--sched-dir`.
+`tests/fixtures/selfcheck/` — templates from which the test assembles a mini-fleet:
+two git repos with dated commits (`GIT_COMMITTER_DATE` to control
+age), a mini-manifest and a plist directory for `--sched-dir`.
 
-- **Матрица dead:** по узлу на каждую строку D1–D17 и D10b §2.3; ожидание каждого
-  узла выводится из матрицы, а не пишется вручную.
-- **Трудные вызывающие** (D10/D11, отрицательные двойники dead): worker через
-  `Path(__file__).with_name()` + `tmux`-склейку (`live`); скрипт через
-  `"$SCRIPT_DIR/x"` (`live`); `local.sh`, выбираемый вычисляемым каталогом
-  (зона → нет dead, есть `usage-graph/unresolved-exec`); установочный скрипт из
-  fenced-блока README (`runbook` → `live`); CLI через `uv run --project` и
-  `[project.scripts]` (`entry` → `live`); безрасширенный shebang-скрипт с
-  вызовом; модуль через `importlib.import_module(name)` (зона каталога: с
-  rev 5.8 — dead не выше `likely`, P7, а не освобождение).
-- **Корни:** skill и цель `Makefile` без входящих вызовов (нет dead); цель,
-  вызывающая несуществующий скрипт (`broken-root`).
-- **Роли:** скрипт, упомянутый только в `reports/old.md`
-  (`diagnostic-output` → остаётся `orphan`, P5 не срабатывает); skill в
-  `authored/skills/x/SKILL.md` соседнего репо, вызывающий скрипт (`live`
-  при `--fleet`); игнорируемый каталог со скриптом, вызывающим узел (ребро
-  не учитывается).
-- **Дубли:** exact-клоны; structural с разными порогами (`candidate`); похожие,
-  но различающиеся функции (не дубль); одна группа из трёх участников, один
-  удалён (группа сохраняется).
-- **LLM:** вызов с разбором в enum (кандидат), со свободной генерацией по
-  диффу (не кандидат), `claude` из безрасширенного shell-файла (в инвентаре).
-- **cli-overlap:** две цели `Makefile` с одинаковым рецептом и две — с разным.
-- **Окружение — только данные (§1.5):** `.venv` фикстуры содержит
-  `sitecustomize.py` и `.pth` с исполняемой строкой, оба пишут файл-маркер;
-  после прогона pyrefly и deptry маркера нет, а соответствие `yaml`/`PyYAML`
-  определено верно при декларации `pyyaml>=…` (ключ mapping — в написании
-  декларации, не `METADATA`).
-- **Форма `roots` (§4.1):** реальный deptry на минимальном проекте с
-  канарейкой в `selfcheck_canary/` → `ok`; тот же проект без нарушений в
-  собственных исходниках → `ok`; ожидаемый набор файлов записан в
-  `coverage`.
-- **Окружение (§1.5):** репо с `.venv` (`checkout-venv`): настоящий
-  отсутствующий импорт репортится, импорт с несовпадающими именами модуля и
-  дистрибутива (`yaml`/`pyyaml`) — нет; тот же репо без `.venv` (`no-env`):
-  import-находок нет, счётчик `suppressed-no-env` > 0; `uv.lock` новее
-  `pyvenv.cfg` → `env-stale`, import-находки не выше `candidate`.
+- **Dead matrix:** one node per row D1–D17 and D10b §2.3; each
+  node's expectation is derived from the matrix, not written manually.
+- **Hard callers** (D10/D11, dead negative twins): worker via
+  `Path(__file__).with_name()` + `tmux` concat (`live`); script via
+  `"$SCRIPT_DIR/x"` (`live`); `local.sh` selected by computed directory
+  (zone → no dead, has `usage-graph/unresolved-exec`); install script from
+  README fenced block (`runbook` → `live`); CLI via `uv run --project` and
+  `[project.scripts]` (`entry` → `live`); extension-less shebang script with
+  a call; module via `importlib.import_module(name)` (directory zone: from
+  rev 5.8 — dead no higher than `likely`, P7, not exemption).
+- **Roots:** skill and `Makefile` target without incoming calls (no dead); target
+  calling a non-existent script (`broken-root`).
+- **Roles:** script mentioned only in `reports/old.md`
+  (`diagnostic-output` → remains `orphan`, P5 does not trigger); skill in
+  `authored/skills/x/SKILL.md` of a neighboring repo calling a script (`live`
+  with `--fleet`); ignored directory with a script calling a node (edge
+  not counted).
+- **Duplicates:** exact clones; structural with different thresholds (`candidate`); similar
+  but different functions (not a duplicate); one group of three members, one
+  deleted (group preserved).
+- **LLM:** call with enum parsing (candidate), with free generation from
+  diff (not candidate), `claude` from an extension-less shell file (in inventory).
+- **cli-overlap:** two `Makefile` targets with identical recipe and two — with different.
+- **Environment — data only (§1.5):** fixture `.venv` contains
+  `sitecustomize.py` and `.pth` with an executable line, both write a marker file;
+  after running pyrefly and deptry the marker is absent, and the `yaml`/`PyYAML`
+  mapping is correctly determined with `pyyaml>=…` declaration (mapping key — in
+  declaration spelling, not `METADATA`).
+- **`roots` form (§4.1):** real deptry on a minimal project with
+  canary in `selfcheck_canary/` → `ok`; same project with no violations in
+  own sources → `ok`; expected file set recorded in `coverage`.
+- **Environment (§1.5):** repo with `.venv` (`checkout-venv`): a real
+  missing import is reported, import with mismatched module and distribution names
+  (`yaml`/`pyyaml`) — not reported; same repo without `.venv` (`no-env`):
+  no import findings, `suppressed-no-env` counter > 0; `uv.lock` newer than
+  `pyvenv.cfg` → `env-stale`, import findings no higher than `candidate`.
 
-### 6.2 Прибор
+### 6.2 Tool
 
-На каждую пробу: находки есть, код из нормального множества → `ok`; чистый
-непустой корпус (находки только у канарейки) → `ok`; канарейка сломана
-(ожидаемое правило отключено в реестре) → `failed: canary-missed`; правило
-канарейки выключено конфигом репо, но явное включение в CLI его
-восстанавливает → `hit`, `ok`; подавление конфигом остаётся действующим
-несмотря на CLI (напр., путь канарейки исключён так, что инструмент его не
-обходит) → `failed: canary-suppressed-by-config`;
-вывод не разобрался → `failed`; ошибка разбора одного файла → `partial`;
-бинаря нет / версия вне диапазона → `unavailable`; нет входов → `skipped`.
+For each probe: findings present, exit code from normal set → `ok`; clean
+non-empty corpus (findings only from canary) → `ok`; canary broken
+(expected rule disabled in registry) → `failed: canary-missed`; canary rule
+disabled by repo config, but explicit CLI inclusion restores it → `hit`, `ok`;
+config suppression remains in effect despite CLI (e.g., canary path excluded so
+the tool skips it) → `failed: canary-suppressed-by-config`;
+output not parsed → `failed`; single file parse error → `partial`;
+binary absent / version out of range → `unavailable`; no inputs → `skipped`.
 
-Read-only копия (§1.3):
-- каждая проба S1–S3 с вынесенными кэшем и выводом → `ok` на read-only копии
-  (отрицательный двойник к `write-to-corpus`);
-- фикстурная проба, пишущая в копию, → `failed: write-to-corpus`;
-- исходный фикстурный checkout побайтно неизменен после прогона всех проб
-  S1–S3 (хэши содержимого всех файлов, включая ignored и untracked), mtime
-  `.git/index` не изменился;
-- после прогона каталог `src/` удалён (уборка с `chmod -R u+w`);
-- реестр: у всех проб S1–S3 `executes_target_code = false`.
+Read-only copy (§1.3):
+- each S1–S3 probe with extracted cache and output → `ok` on a read-only copy
+  (negative twin for `write-to-corpus`);
+- fixture probe writing to the copy → `failed: write-to-corpus`;
+- the source fixture checkout is byte-for-byte unchanged after running all S1–S3 probes
+  (content hashes of all files, including ignored and untracked), mtime of
+  `.git/index` has not changed;
+- after the run the `src/` directory is deleted (cleanup with `chmod -R u+w`);
+- registry: all S1–S3 probes have `executes_target_code = false`.
 
-### 6.3 Идентичность, дельта, конфиг, судья
+### 6.3 Identity, delta, config, judge
 
-- **идентичность:** по тесту на каждую строку C1–C10 §2.1, включая удаление и
-  вставку **одинаковых** по тексту строк; bug-находка ruff и dead-находка
-  vulture на одной функции — две находки с разными `id` в одной группе;
-- `run_id`: два прогона с замороженным временем получают разные каталоги;
-- **дельта:** по тесту на каждую судьбу одиночного якоря и на каждую
-  строку Δ1…Δ4; плюс именованные контрпримеры: файл исключён
-  `.gitignore`, но не удалён → `not-rechecked` (не `file-removed`);
-  межрепный дубль, devtools-only прогон после `--fleet` → Δ4
-  `not-rechecked`; правило выключено конфигом → `not-rechecked`; пропавший
-  бинарь → `not-rechecked`; смена режима окружения → `not-rechecked`;
-- allowlist: истёкшая запись → `allow-expired`; запись без `reason` → код 4;
-- судья мокается; без `--judge` харнесс не вызывается ни разу; argv адаптера
-  содержит `--tools ""` и `--restricted`; ответ, меняющий `id` или
-  поднимающий до `confirmed`, отвергается;
-- `uv run pytest`, `pyrefly check`, `ruff check`/`format` по `selfcheck/`;
-  `make selfcheck-dogfood` зелёный.
+- **identity:** test for each row C1–C10 §2.1, including deletion and
+  insertion of **identical** text lines; ruff bug finding and vulture dead finding
+  on the same function — two findings with different `id` in the same group;
+- `run_id`: two runs with frozen time get different directories;
+- **delta:** test for each fate of a single anchor and for each
+  row Δ1…Δ4; plus named counter-examples: file excluded in
+  `.gitignore` but not deleted → `not-rechecked` (not `file-removed`);
+  cross-repo duplicate, devtools-only run after `--fleet` → Δ4
+  `not-rechecked`; rule disabled by config → `not-rechecked`; missing
+  binary → `not-rechecked`; environment mode change → `not-rechecked`;
+- allowlist: expired entry → `allow-expired`; entry without `reason` → code 4;
+- judge is mocked; without `--judge` harness is never called; adapter argv
+  contains `--tools ""` and `--restricted`; response changing `id` or
+  raising to `confirmed` is rejected;
+- `uv run pytest`, `pyrefly check`, `ruff check`/`format` on `selfcheck/`;
+  `make selfcheck-dogfood` is green.
 
-## 7. Этапы
+## 7. Stages
 
-| Этап | Охват | Приёмка |
+| Stage | Scope | Acceptance |
 |---|---|---|
-| S1 | devtools: статические пробы, граф внутри репо, ast-dup, cli-overlap, llm-sites (Python, shell), канарейки, read-only копия, режимы окружения | фикстура зелёная; отчёт по devtools; нет dead для `issue_worker.py`, `scripts/review/*`, `deploy/r16/setup.sh`, целей `Makefile` и skills |
-| S2 | `--fleet` (§9): точный канал рёбер `fleet`, текстовый канал упоминаний по всему флоту, канарейка флота, строгое `fleet = complete`, роль `vendored-in` из деклараций (fail-closed); `confirmed` достижим | §9.8: фикстура; на devtools `complete`, ребро steward → `check-arch-evidence-freshness.py` присутствует, `fleet-only` = 0 напечатан явно, члены деклараций — `vendored-in` |
-| S3 | `--all` (§10): все репо манифеста — все статические пробы по маркерам (включая cargo-machete и `llm-sites` для TS); межрепные ast-дубли; формат деклараций E | §10.9: фикстура; ручная сверка точек A–C ручного инвентаря 2026-09-02 в репо манифеста (пропуски — поимённо); положительная и отрицательная точки межрепных дублей |
-| S4 | **отдельная спека, отложена** (решение владельца 2026-09-28, §12): пробы, исполняющие код цели (clippy, credo, `mix xref`, knip) — песочница, материализация зависимостей, проектная канарейка | по своей спеке; условие возврата — §12.4 |
-| S5 | `--judge` (§11): потолок и порядок входа, кэш вердиктов, окружение по платформе, ошибка — находка прибора | §11.7: фикстура с подменённым харнессом; на S3-кандидатах вердикты с конкретной заменой; ручная выборка 10 вердиктов (согласие вердикта с обоснованием); второй прогон спускается глубже по кэшу |
+| S1 | devtools: static probes, intra-repo graph, ast-dup, cli-overlap, llm-sites (Python, shell), canaries, read-only copy, environment modes | fixture is green; report for devtools; no dead for `issue_worker.py`, `scripts/review/*`, `deploy/r16/setup.sh`, `Makefile` targets and skills |
+| S2 | `--fleet` (§9): exact `fleet` edge channel, text mention channel across the fleet, fleet canary, strict `fleet = complete`, `vendored-in` role from declarations (fail-closed); `confirmed` is achievable | §9.8: fixture; on devtools `complete`, steward → `check-arch-evidence-freshness.py` edge present, `fleet-only` = 0 printed explicitly, declaration members — `vendored-in` |
+| S3 | `--all` (§10): all manifest repos — all static probes by markers (including cargo-machete and `llm-sites` for TS); cross-repo ast-duplicates; declaration format E | §10.9: fixture; manual check of points A–C of the 2026-09-02 manual inventory in manifest repos (omissions — by name); positive and negative points for cross-repo duplicates |
+| S4 | **separate spec, deferred** (owner decision 2026-09-28, §12): probes that execute target code (clippy, credo, `mix xref`, knip) — sandbox, dependency materialization, project canary | per its own spec; return condition — §12.4 |
+| S5 | `--judge` (§11): input cap and ordering, verdict cache, platform-based environment, error — probe finding | §11.7: fixture with mocked harness; on S3 candidates verdicts with specific replacements; manual sample of 10 verdicts (verdict–rationale agreement); second run goes deeper in cache |
 
-Этапы S1–S3 и S5 — отдельные пункты TODO.md devtools (заводятся в PR пары
-вместе с планом; эпик `eco.tooling`); S4 — пункт «написать спеку S4».
+Stages S1–S3 and S5 — separate TODO.md items in devtools (created in PR pair
+together with the plan; epic `eco.tooling`); S4 — item "write spec S4".
 
-## 8. Риски
+## 8. Risks
 
-- **Ложный «мёртвый»** — главный вред. Меры: корни (включая `[[operator]]`)
-  и суффикс-зоны неразрешённого запуска dead не получают вовсе, зона
-  каталога вызывающего не даёт подняться выше `likely` (P7, rev 5.8);
-  резолвер вычисляемых запусков;
-  `runbook`-рёбра; `confirmed` только при полном флоте и `--sched-dir`;
-  матрица dead (§2.3) закреплена фикстурой.
-- **Read-only копия — не изоляция.** Инструмент может вернуть себе права
-  или писать по абсолютному пути в исходный checkout; S1–S3 это допускают,
-  потому что их пробы не исполняют код цели, а сами инструменты закреплены
-  по версии. Исполнение кода цели — только в S4 с песочницей.
-- **Режим `no-env`** снижает полноту pyrefly/deptry (подавленный
-  import-класс) — видно в сводной таблице и счётчике `suppressed-no-env`.
-- **Покрытие `declared`** не доказывает, что каждый переданный файл реально
-  разобран инструментом, не сообщающим об этом; канарейка доказывает только
-  сквозную работоспособность вызова. Риск принят и виден в сводной таблице.
-- **Шум линтеров на старом коде** — отчёт группирует по правилу, показывает
-  топ; дельта между прогонами важнее абсолютного числа.
-- **Дрейф кодов выхода и форматов** при обновлении инструментов — версии в
-  реестре, коды и канарейки закреплены тестами; выход за диапазон версий —
-  `unavailable`, а не молчаливый неверный разбор.
-- **Ложные рёбра `fleet`** на чужие каталоги с именем репо (`chrome/devtools/…`)
-  — принятый компромисс S2 (§9.3): ложный `live`, не ложный dead.
-- **`confirmed` относительно манифеста.** Потребители вне флота (корневой
-  зонтик, `~/.claude`) полнотой не покрываются (§9.6); отчёт это называет.
-- **Текстовый канал флота (§9.4)** понижает до `likely` dead узлов с общими
-  именами — осознанная плата за то, что `confirmed` не зависит от полноты
-  разбора соседей.
-- **Окно дрейфа среза судьи (§11.5)** — файл, изменённый между
-  сканированием и судом, даёт вердикт не по тому коду; принятый риск.
-- **Стоимость материализации флота** — копируется только корпус
-  (`ls-files`), без `.venv`/`target`/`node_modules`.
+- **False "dead"** — the main harm. Mitigations: roots (including `[[operator]]`)
+  and suffix zones of unresolved launches do not receive dead at all, the
+  caller's directory zone prevents rising above `likely` (P7, rev 5.8);
+  computed launch resolver;
+  `runbook` edges; `confirmed` only with full fleet and `--sched-dir`;
+  dead matrix (§2.3) is fixed by fixture.
+- **Read-only copy is not isolation.** A tool can restore its own permissions
+  or write by absolute path to the source checkout; S1–S3 allow this,
+  because their probes do not execute target code, and the tools themselves are pinned
+  by version. Target code execution — only in S4 with a sandbox.
+- **`no-env` mode** reduces pyrefly/deptry completeness (suppressed
+  import class) — visible in the summary table and `suppressed-no-env` counter.
+- **`declared` coverage** does not prove that each passed file was actually
+  parsed by a tool that does not report this; canary proves only
+  end-to-end call operability. Risk accepted and visible in the summary table.
+- **Linter noise on legacy code** — report groups by rule, shows
+  top; delta between runs matters more than the absolute count.
+- **Exit code and format drift** on tool update — versions in
+  registry, codes and canaries fixed by tests; version out of range —
+  `unavailable`, not silent wrong parsing.
+- **False `fleet` edges** to other directories named after a repo (`chrome/devtools/…`)
+  — accepted S2 trade-off (§9.3): false `live`, not false dead.
+- **`confirmed` relative to the manifest.** Consumers outside the fleet (root
+  umbrella, `~/.claude`) are not covered by completeness (§9.6); the report names this.
+- **Fleet text channel (§9.4)** lowers dead of nodes with common
+  names to `likely` — deliberate cost of making `confirmed` independent of
+  neighbor parse completeness.
+- **Judge slice drift window (§11.5)** — a file changed between
+  scanning and judging gives a verdict on the wrong code; accepted risk.
+- **Fleet materialization cost** — only corpus is copied
+  (`ls-files`), without `.venv`/`target`/`node_modules`.
 
-## 9. S2: флот (`--fleet`), rev 5.7
+## 9. S2: fleet (`--fleet`), rev 5.7
 
-### 9.1 Замер, из которого выведен объём (2026-09-26)
+### 9.1 Measurement from which scope was derived (2026-09-26)
 
-- **Упоминания.** В 21 репо манифеста (кроме devtools) строка `devtools`
-  встречается ≈1000 раз: проза, комментарии, журналы, TODO.
-- **Запуски из не-md файлов.** Файл devtools из соседа запускается ровно
-  один раз: steward `.github/workflows/arch-evidence-freshness.yml` →
-  `python3 ws/devtools/check-arch-evidence-freshness.py`. Узел и так `live`
-  по цели `arch-freshness` Makefile devtools.
-- **Запуски в md.** Это инструкции людям:
-  - `sh ../devtools/review-pr.sh` в `CLAUDE.md` соседей;
-  - `` `../devtools/attest-vendor.sh maestro <pr>` `` в `maestro/TODO.md`.
-- **Импорт модулей devtools из соседей** (`sys.path`, `PYTHONPATH`,
-  `-m governance.…`) — 0 случаев.
-- **Исходники вендоринга с владельцем devtools** — все данные, кроме одного
-  исключения:
+- **Mentions.** In 21 manifest repos (except devtools) the string `devtools`
+  appears ≈1000 times: prose, comments, logs, TODOs.
+- **Launches from non-md files.** A devtools file is launched from a neighbor exactly
+  once: steward `.github/workflows/arch-evidence-freshness.yml` →
+  `python3 ws/devtools/check-arch-evidence-freshness.py`. The node is already `live`
+  via the `arch-freshness` target in devtools Makefile.
+- **Launches in md.** These are instructions for humans:
+  - `sh ../devtools/review-pr.sh` in neighbors' `CLAUDE.md`;
+  - `` `../devtools/attest-vendor.sh maestro <pr>` `` in `maestro/TODO.md`.
+- **devtools module imports from neighbors** (`sys.path`, `PYTHONPATH`,
+  `-m governance.…`) — 0 cases.
+- **Vendor sources with devtools as owner** — all data, except one exception:
   - `contracts/catalog-conformance-fixtures/v1` → atp-platform, maestro,
     arbiter (PIN);
   - `contracts/approval-policy-source/v1/source.env` → discovery;
-  - `contracts/review-scope/v1/prose-paths.env` → steward и сам devtools,
-    заголовок `# VENDORED:`;
-  - исключение — код: `check-release-drift.py` →
+  - `contracts/review-scope/v1/prose-paths.env` → steward and devtools itself,
+    header `# VENDORED:`;
+  - exception — code: `check-release-drift.py` →
     `ai-orchestrators-workspace/ci/`.
   
-  Копия не потребляет оригинал, поэтому ребра `vendor` нет.
-- **Вендор-декларации в самом devtools** — 4 формата (§9.7):
-  - `scripts/review/PIN`, апстрим steward;
-  - `contracts/steward-actor-policy/v1/PIN`, апстрим steward;
-  - `governance/discovery_contract/PINNED.txt`, апстрим discovery-toolkit,
-    член-код `gate_check.py`;
-  - заголовок в самом файле `scripts/review/prose-paths.env`.
-- **Разбор корпусов флота.** Построитель графа S1 разобрал 8996 файлов
-  21 репо флота. Но на ошибках чтения он молчит (`_read` глотает `OSError`),
-  а ≈344 файла не-Python и не-shell не читает вовсе. Поэтому §9.4 не
-  опирается на построитель.
-- **Состояние checkout'ов.** 9 из 21 соседа отстают от своего `origin/HEAD`.
-- **Потребители вне манифеста:**
-  - командный зонтик `ai-orchestrators-workspace` — дом манифеста;
-    `bootstrap.sh` запускает `"$WS/devtools/repos.sh"`;
-  - корневой зонтик — skill `register-dag`, смотрит в
+  The copy does not consume the original, so there is no `vendor` edge.
+- **Vendor declarations in devtools itself** — 4 formats (§9.7):
+  - `scripts/review/PIN`, upstream steward;
+  - `contracts/steward-actor-policy/v1/PIN`, upstream steward;
+  - `governance/discovery_contract/PINNED.txt`, upstream discovery-toolkit,
+    member code `gate_check.py`;
+  - header in the file itself `scripts/review/prose-paths.env`.
+- **Fleet corpus parsing.** The S1 graph builder parsed 8996 files from
+  21 fleet repos. But it is silent on read errors (`_read` swallows `OSError`),
+  and ≈344 non-Python and non-shell files are not read at all. Therefore §9.4 does not
+  rely on the builder.
+- **Checkout state.** 9 of 21 neighbors are behind their `origin/HEAD`.
+- **Consumers outside the manifest:**
+  - command umbrella `ai-orchestrators-workspace` — home of the manifest;
+    `bootstrap.sh` runs `"$WS/devtools/repos.sh"`;
+  - root umbrella — skill `register-dag`, looks into
     `_cowork_output/devtools/`;
   - `~/.claude`.
 
-Раунд 1 ревью S2 показал класс «потребитель у соседа, не оставивший следа в
-разборе» — 13 форм. Выводы:
+S2 review round 1 revealed the class "neighbor consumer that left no trace in
+parsing" — 13 forms. Conclusions:
 
-- Чинить формы по одной бессмысленно. Безопасность S2 держится на грубом
-  текстовом канале (§9.4), который не зависит от разбора. Точный разбор
-  (§9.3) нужен только для живости и класса `fleet-only`.
-- Риск S2 — не новые рёбра, а то, что он впервые даёт `fleet = complete` и
-  этим снимает P1. Поэтому полнота (§9.6), канарейка (§9.5) и декларации
-  (§9.7) определены строго.
+- Fixing forms one by one is pointless. S2 safety relies on the coarse
+  text channel (§9.4), which does not depend on parsing. Exact parsing
+  (§9.3) is needed only for liveness and the `fleet-only` class.
+- S2 risk — not new edges, but the fact that it first gives `fleet = complete` and
+  thereby lifts P1. That is why completeness (§9.6), canary (§9.5) and declarations
+  (§9.7) are strictly defined.
 
-### 9.2 Режим `--fleet`
+### 9.2 `--fleet` mode
 
-**Флот репо R** из `scope` — все репо множества U, кроме самого R. U — это:
-- все уникальные `git_dir` манифеста (§1.2);
-- git-репо, содержащее файл `--manifest` (командный зонтик), если такое
-  есть.
+**Fleet of repo R** from `scope` — all repos of set U except R itself. U is:
+- all unique `git_dir` values from the manifest (§1.2);
+- the git repo containing the `--manifest` file (command umbrella), if one
+  exists.
 
-Другие репо `scope` входят во флот R: вызов из одного репо `scope` в другое —
-такое же ребро `fleet`. Иначе прогон `--repo a --repo b` терял бы рёбра
-b → a и давал ложный `confirmed`. Полнота (§9.6) считается для каждого R
-отдельно. `surface.fleet` — худшее значение по репо `scope`.
-`surface.fleet_repos` перечисляет репо U вне `scope`.
+Other `scope` repos enter R's fleet: a call from one `scope` repo to another —
+the same `fleet` edge. Otherwise a `--repo a --repo b` run would lose
+b → a edges and give false `confirmed`. Completeness (§9.6) is computed for each R
+separately. `surface.fleet` — worst value across `scope` repos.
+`surface.fleet_repos` lists U repos outside `scope`.
 
-Корневой зонтик во флот не входит: он трекает `_cowork_output/`, а
-shipped-код его не читает (корневой `CLAUDE.md`). Механизм: git-репо,
-содержащее `--manifest`, во флот не включается, если его корень совпадает с
-`--workspace` — это и есть корневой зонтик. Распознавание по положению, а не
-по имени `_cowork_output/`: shipped-код не резолвит пути под ним даже для
-проверки существования (GOV-003). Отчёт называет корневой зонтик и
-`~/.claude` непокрытой поверхностью (§9.6).
+The root umbrella does not enter the fleet: it tracks `_cowork_output/`, and
+shipped code does not read it (root `CLAUDE.md`). Mechanism: the git repo
+containing `--manifest` is not included in the fleet if its root matches
+`--workspace` — that is the root umbrella. Recognition by position, not by
+the name `_cowork_output/`: shipped code does not resolve paths under it even for
+existence checks (GOV-003). The report names the root umbrella and
+`~/.claude` as uncovered surface (§9.6).
 
-Пробы идут только по `scope`. Репо флота читает одна `usage-graph`, в два
-канала:
-- точный — §9.3;
-- текстовый — §9.4.
+Probes run only on `scope`. Fleet repos are read by one `usage-graph`, in two
+channels:
+- exact — §9.3;
+- text — §9.4.
 
-Классы и находки самих репо флота — это S3.
+Classes and findings for the fleet repos themselves — that is S3.
 
-Как читается корпус флота:
-- Репо флота не материализуются. Корпус — это `git ls-files` без каких-либо
-  исключений: `[corpus] exclude` и `[roles]` из `selfcheck.toml` относятся к
-  `scope` и к флоту не применяются.
-- Роли флота — по умолчанию (§1.4). Корпус читает из checkout собственный
-  парсер selfcheck, а он ничего не пишет. Read-only копия (§1.3) защищает от
-  записи внешними инструментами, а по флоту они не запускаются.
-- Файл читается байтами. Файл с BOM UTF-16 или UTF-32 декодируется по
-  BOM. Иначе, если в первых 8 КиБ есть NUL, файл двоичный и пропускается;
-  это не ошибка, счётчик пишется в поверхность.
-- Остальной текст декодируется как UTF-8 с заменой; поиск ASCII-имён от этого
-  не страдает.
-- Запись gitlink (submodule, режим `160000`) — ошибка `submodule` (§9.6):
-  содержимое подмодуля не прочитано.
-- `OSError` — ошибка (§9.6).
-- Symlink не читается: его цель внутри репо — отдельный файл корпуса. Цель
-  вне репо — ошибка (§9.6).
+How fleet corpus is read:
+- Fleet repos are not materialized. Corpus — `git ls-files` without any
+  exclusions: `[corpus] exclude` and `[roles]` from `selfcheck.toml` apply to
+  `scope` and are not applied to the fleet.
+- Fleet roles — defaults (§1.4). Corpus is read from checkout by selfcheck's own
+  parser, which writes nothing. Read-only copy (§1.3) protects against
+  writes by external tools, which are not launched for fleet repos.
+- File is read as bytes. A file with UTF-16 or UTF-32 BOM is decoded by
+  BOM. Otherwise, if the first 8 KiB contain NUL, the file is binary and skipped;
+  this is not an error, the counter is written to surface.
+- The remaining text is decoded as UTF-8 with replacement; ASCII name searching is
+  not affected.
+- A gitlink entry (submodule, mode `160000`) — error `submodule` (§9.6):
+  submodule content not read.
+- `OSError` — error (§9.6).
+- Symlink is not read: its target inside the repo is a separate corpus file. Target
+  outside the repo — error (§9.6).
 
-### 9.3 Точный канал: рёбра `fleet`
+### 9.3 Exact channel: `fleet` edges
 
-Репо флота разбирается построителем графа S1 без `--sched-dir`. **Внешняя
-цель** — это цель запуска (§3.2.1), которая:
-- записана литеральным путём, после учёта каталога запуска так же, как в S1;
-- и не разрешилась ни в один узел своего репо.
+A fleet repo is parsed by the S1 graph builder without `--sched-dir`. An **external
+target** — a launch target (§3.2.1) that:
+- is written as a literal path, with the launch directory accounted for the same way as in S1;
+- and did not resolve to any node in its own repo.
 
-Если в нормализованном пути есть сегмент, равный **каноническому имени**
-репо `scope`, и остаток после него — путь узла этого репо, ставится
-исполняемое ребро `fleet`. Детали сопоставления:
-- каноническое имя — basename `git_dir` из манифеста; сравнение без учёта
-  регистра;
-- пробуется **каждое** вхождение сегмента, а не только последнее, потому
-  что у репо бывают одноимённые пакеты (`maestro/maestro/…`).
+If the normalized path has a segment equal to the **canonical name** of a
+`scope` repo, and the remainder after it is a node path of that repo, an
+executable `fleet` edge is placed. Matching details:
+- canonical name — `git_dir` basename from the manifest; case-insensitive comparison;
+- **every** occurrence of the segment is tried, not just the last one, because
+  repos can have same-named packages (`maestro/maestro/…`).
 
-Формы точного канала — ровно формы S1. `$`-токены рецептов и `run:`, а также
-неизвестные `cd` остаются неразрешёнными, как и в S1. Их безопасность
-обеспечивает §9.4, а не этот канал. Расширение форм — общее для S1 и флота и
-в S2 не входит.
+Exact channel forms — exactly S1 forms. `$`-tokens in recipes and `run:`, and also
+unknown `cd` remain unresolved, same as in S1. Their safety is
+provided by §9.4, not this channel. Form extension — shared for S1 and fleet and
+is not in S2.
 
-**Известный компромисс.** Каталог с тем же именем, не являющийся репо
-(`chrome/devtools/…`), даёт ложное ребро. Это ложный `live`, а не ложный
-dead. Дефектом не считается и закреплён тестом (§9.8).
+**Known trade-off.** A directory with the same name that is not a repo
+(`chrome/devtools/…`) gives a false edge. This is a false `live`, not false
+dead. Not considered a defect and fixed by test (§9.8).
 
-**Класс `fleet-only`** — узел `live`, у которого все исполняемые входящие
-рёбра `fleet`. Это не находка, а свидетельство: удаление такого узла сломает
-соседа.
-- `report.md` — таблица: узел, репо-источник, место;
+**Class `fleet-only`** — a `live` node whose all executable incoming
+edges are `fleet`. This is not a finding, but evidence: deleting such a node will break
+a neighbor.
+- `report.md` — table: node, source repo, location;
 - `report.json` — `graph.<repo>.fleet_only`;
-- пустой класс печатается явно: «fleet-only: 0». Без `--fleet` класс не
-  вычислялся, и печатается «fleet-only: — (без --fleet)»: ноль, который
-  ничего не доказывает, не печатается.
+- empty class is printed explicitly: "fleet-only: 0". Without `--fleet` the class was not
+  computed, and "fleet-only: — (no --fleet)" is printed: a zero that
+  proves nothing is not printed.
 
-### 9.4 Текстовый канал: упоминания флота (P5)
+### 9.4 Text channel: fleet mentions (P5)
 
-Для каждого файлового узла `scope` ищутся его **ключи**:
-- голое имя файла (`attest-vendor.sh`);
-- путь от корня репо (`governance/console.py`);
-- для `.py` — точечное имя модуля (`governance.console`).
+For each file node of `scope`, its **keys** are looked up:
+- bare filename (`attest-vendor.sh`);
+- path from repo root (`governance/console.py`);
+- for `.py` — dotted module name (`governance.console`).
 
-Ключ ищется как отдельное слово, без учёта регистра:
-- слева от ключа не должно быть `[A-Za-z0-9_-]`;
-- справа — не должно быть `[A-Za-z0-9_]`.
+The key is searched as a whole word, case-insensitive:
+- there must be no `[A-Za-z0-9_-]` to the left of the key;
+- there must be no `[A-Za-z0-9_]` to the right.
 
-`-` слева не даёт считать `attest-vendor.sh` упоминанием `vendor.sh`. Точка
-и `/` с обеих сторон границей считаются: `…/attest-vendor.sh.` в конце фразы,
-`governance.console.main` и `x.governance.console` — упоминания. Лишнее
-совпадение безопасно: это только лишний P5. Точечное имя модуля строится как
-в S1 (`commands.module_name`: без `src/`, `__init__` сворачивается в
-пакет).
-Поиск идёт во **всех** прочитанных текстовых файлах всех репо флота: любая
-роль (включая `documentation`, `test`, `diagnostic-output`), любое
-расширение (Elixir, TS, md, `justfile`, плисты, `.pre-commit-config.yaml`).
-Любое вхождение включает потолок P5. В evidence пишется
-`mentioned-in: <репо>:<файл>`, не больше 5 мест плюс счётчик.
+`-` on the left prevents `attest-vendor.sh` from being counted as a mention of `vendor.sh`. Dot
+and `/` on both sides count as boundaries: `…/attest-vendor.sh.` at the end of a phrase,
+`governance.console.main` and `x.governance.console` — are mentions. An extra
+match is safe: it is just an extra P5. The dotted module name is built as
+in S1 (`commands.module_name`: without `src/`, `__init__` folds into
+the package).
+Search goes through **all** read text files of all fleet repos: any
+role (including `documentation`, `test`, `diagnostic-output`), any
+extension (Elixir, TS, md, `justfile`, plists, `.pre-commit-config.yaml`).
+Any occurrence raises the ceiling to P5. Evidence records
+`mentioned-in: <repo>:<file>`, no more than 5 locations plus a counter.
 
-Последствие: `confirmed` достижим, только если **ни в одном** трекаемом
-текстовом файле флота нет ни одного ключа узла.
-- Общие имена (`setup.sh`, `cli.py`) почти всегда упомянуты где-то во флоте,
-  и их dead не поднимется выше `likely`. Это принятое безопасное
-  направление.
-- Не видны только полностью вычисляемые ссылки (`$CMD`, склейка имени из
-  частей) — принятый риск, как в S1 (§8).
-- Импорт модулей devtools из соседей в полирепо запрещён правилом
-  вендоринга, а замер §9.1 дал 0. Форма `from pkg import stem` без точечного
-  имени — названный риск.
+Consequence: `confirmed` is achievable only if **not a single** tracked
+text file in the fleet contains any key of the node.
+- Common names (`setup.sh`, `cli.py`) are almost always mentioned somewhere in the fleet,
+  and their dead will not rise above `likely`. This is the accepted safe
+  direction.
+- Only fully computed references are invisible (`$CMD`, name concatenated from
+  parts) — accepted risk, same as in S1 (§8).
+- devtools module imports from neighbors in a polyrepo are forbidden by the
+  vendoring rule, and the §9.1 measurement gave 0. The form `from pkg import stem` without a dotted
+  name — named risk.
 
-Зон флота нет: неразрешённый запуск соседа с литеральным суффиксом
-(`"$X/foo.sh"`) содержит ключ `foo.sh` и так ловится этим каналом.
+No fleet zones: an unresolved neighbor launch with a literal suffix
+(`"$X/foo.sh"`) contains the key `foo.sh` and is caught by this channel.
 
-### 9.5 Канарейка флота
+### 9.5 Fleet canary
 
-Каждый прогон с `--fleet` включает синтетического соседа — **git-репо** в
-`out/selfcheck/<run_id>/fleet-canary/<R>/` (своё для каждого репо R из
-`scope`) с одним коммитом, собранное selfcheck.
-Он проходит **тот же код**, что настоящие репо флота: перечисление
-`ls-files`, чтение байтами, проверку двоичности, проверку `stale` (у
-канарейки нет `origin`: она проверяется тем же кодом, и ожидаемый результат
-— ровно причина «нет `origin/HEAD`». Иное означает, что сломана проверка
-`stale`, и канарейка не сработала), точный и текстовый каналы. Git-личность
-и окружение коммита канарейки задаются явно: переменные `GIT_AUTHOR_*` и
-`GIT_COMMITTER_*` = selfcheck, `commit.gpgsign=false`, хуки отключены. Всё это
-не зависит от конфигурации исполнителя. Он ссылается на канареечный узел `scope`
-`.selfcheck-canary/usage-graph/fleet_canary.py` двумя формами:
-- литеральный путь `<каноническое имя>/.selfcheck-canary/usage-graph/fleet_canary.py`
-  в `run:` workflow — ожидается ребро `fleet`;
-- голое имя в fenced-блоке `zsh` markdown-файла — ожидается упоминание.
+Every run with `--fleet` includes a synthetic neighbor — a **git repo** at
+`out/selfcheck/<run_id>/fleet-canary/<R>/` (its own for each repo R from
+`scope`) with one commit, assembled by selfcheck.
+It goes through **the same code** as real fleet repos: `ls-files` enumeration,
+byte reading, binary check, `stale` check (the
+canary has no `origin`: it is checked by the same code, and the expected result
+— exactly the "no `origin/HEAD`" reason. Anything else means the
+`stale` check is broken, and the canary did not trigger), exact and text channels. Git identity
+and canary commit environment are set explicitly: `GIT_AUTHOR_*` and
+`GIT_COMMITTER_*` variables = selfcheck, `commit.gpgsign=false`, hooks disabled. All of this
+does not depend on the executor's configuration. It references the `scope` canary node
+`.selfcheck-canary/usage-graph/fleet_canary.py` in two forms:
+- literal path `<canonical name>/.selfcheck-canary/usage-graph/fleet_canary.py`
+  in `run:` workflow — expected `fleet` edge;
+- bare name in a `zsh` fenced block of a markdown file — expected mention.
 
-Канареечный узел материализуется в копии R и входит в граф R. Канареечный
-сосед подаётся **в тот же вызов**, который добавляет к графу R рёбра и
-упоминания настоящих соседей. Так канарейка проверяет и функции каналов, и их
-проводку в пробе.
+The canary node is materialized in R's copy and enters R's graph. The canary
+neighbor is passed **in the same call** that adds edges and
+mentions of real neighbors to R's graph. This way the canary checks both channel
+functions and their wiring in the probe.
 
-Попадание засчитывается, только если источник — ожидаемый файл канарейки:
-- для точной формы — её workflow;
-- для текстовой — её markdown-файл.
+A hit is counted only if the source is the expected canary file:
+- for the exact form — its workflow;
+- for the text form — its markdown file.
 
-Упоминание `fleet_canary.py` в настоящем репо (например, в заметке о S2) или
-голое имя внутри workflow канарейки текстовую форму не удовлетворяет.
+A mention of `fleet_canary.py` in a real repo (for example, in a note about S2) or
+the bare name inside the canary's workflow does not satisfy the text form.
 
-Если хотя бы одна форма не сработала:
-- `usage-graph` получает статус `failed` и находку `selfcheck/probe-failed`
+If at least one form did not trigger:
+- `usage-graph` gets status `failed` and finding `selfcheck/probe-failed`
   (§4.1–4.2);
 - `fleet = partial`.
 
-Так положительная точка проверяется на каждом прогоне, а не один раз при
-приёмке.
+This way the positive point is checked on every run, not just once at
+acceptance.
 
-**Изоляция.** Канареечный сосед и канареечный узел — канарейка в смысле §4.1.
-Разрешённое ребро `fleet` к канареечному узлу — единственное исключение из
-правила роли `canary` «рёбра только внутри канарейки» (§1.4). Рёбра и
-упоминания канарейки учитываются только для сверки самой канарейки. Они не
-входят в:
+**Isolation.** The canary neighbor and canary node — a canary in the sense of §4.1.
+The allowed `fleet` edge to the canary node — the only exception from
+the `canary` role rule "edges only inside the canary" (§1.4). Canary edges and
+mentions are counted only for verifying the canary itself. They do not enter:
 - `fleet-only`;
-- `surface.fleet_repos` и «N репо» формулировки полноты;
-- ключ сопоставимости;
-- evidence `mentioned-in` настоящих узлов.
+- `surface.fleet_repos` and "N repos" completeness phrasing;
+- comparability key;
+- `mentioned-in` evidence of real nodes.
 
-### 9.6 Полнота: `fleet = complete` относительно манифеста
+### 9.6 Completeness: `fleet = complete` relative to the manifest
 
-`complete` выставляется, только если выполнено всё сразу:
-1. прогон идёт с `--fleet`, и канарейка флота сработала (§9.5);
-2. каждое репо флота R найдено на диске (есть `.git`), а число репо флота
-   R равно |U − {R}|;
-3. у каждого репо флота `ls-files` вернул код 0 и прочитан хотя бы один
-   текстовый файл (пустой корпус или корпус из одних двоичных файлов —
+`complete` is set only if all of the following hold simultaneously:
+1. the run uses `--fleet`, and the fleet canary triggered (§9.5);
+2. every fleet repo R is found on disk (has `.git`), and the number of fleet repos
+   R equals |U − {R}|;
+3. for every fleet repo, `ls-files` returned exit code 0 and at least one
+   text file was read (empty corpus or corpus of only binary files —
    `empty`);
-4. ни одного `OSError` при чтении, ни одного symlink'а с целью вне репо и ни
-   одного gitlink'а (submodule);
-5. каждое репо флота стоит на своей ветке по умолчанию, совпадает с ней и
-   чисто:
-   - ветка по умолчанию — `refs/remotes/origin/HEAD`; нет `origin/HEAD` —
+4. no `OSError` on reading, no symlink with a target outside the repo, and no
+   gitlink (submodule);
+5. every fleet repo is on its default branch, matches it, and is
+   clean:
+   - default branch — `refs/remotes/origin/HEAD`; no `origin/HEAD` —
      `stale`;
-   - HEAD не отстаёт от неё, не опережает её и не расходится с ней —
-     сравнение по локальным refs, без `fetch`;
-   - рабочее дерево чистое (`git status --porcelain` пуст); незакоммиченная
-     правка могла убрать упоминание.
+   - HEAD does not lag behind it, does not lead it, and does not diverge from it —
+     comparison by local refs, without `fetch`;
+   - working tree is clean (`git status --porcelain` is empty); an uncommitted
+     edit could have removed a mention.
 
-   `git status --porcelain` учитывает и неотслеживаемые файлы: они тоже
-   могут нести упоминание.
+   `git status --porcelain` also counts untracked files: they too
+   can carry a mention.
 
-   Давность локальных refs (mtime `FETCH_HEAD`, или `null`, если его нет)
-   пишется в `fetched_at` каждого репо. Фраза полноты называет **самую
-   старую** дату: «относительно локальных refs не старше <дата>»; при любом
-   `null` — «… давность refs неизвестна для: <репо>». Свежесть fetch —
-   ответственность исполнителя: selfcheck сеть не трогает.
+   The age of local refs (mtime of `FETCH_HEAD`, or `null` if absent)
+   is written to `fetched_at` of each repo. The completeness phrase names the **oldest**
+   date: "relative to local refs no older than <date>"; with any
+   `null` — "… ref age unknown for: <repo>". Fetch freshness —
+   executor's responsibility: selfcheck does not touch the network.
 
-Иначе — `partial`, P1 остаётся в силе. На каждую пару (репо флота, причина)
-выпускается одна находка `selfcheck/fleet-partial` (medium, category
+Otherwise — `partial`, P1 remains in effect. For each (fleet repo, reason) pair,
+one `selfcheck/fleet-partial` finding is emitted (medium, category
 `selfcheck`):
-- `owner_repo` — репо `scope`;
+- `owner_repo` — `scope` repo;
 - `anchor` — `probe:<scope-repo>#fleet`;
-- `text_key` — `<репо флота>:<причина>`, причина из множества `missing`,
+- `text_key` — `<fleet repo>:<reason>`, reason from the set `missing`,
   `ls-files`, `empty`, `unreadable`, `symlink-out`, `submodule`, `stale`.
-  Расхождение числа репо (условие 2) — `text_key` `fleet:count`, в evidence
-  ожидаемый и фактический состав;
-- пути файлов — в `locations`, поэтому их изменение даёт `changed` (§2.1).
+  Repo count mismatch (condition 2) — `text_key` `fleet:count`, evidence contains
+  expected and actual composition;
+- file paths — in `locations`, so changing them gives `changed` (§2.1).
 
-Судьба находки в дельте (§4.3):
-- `checked`, если `scope`-репо в `scope`, прогон с `--fleet` и `usage-graph`
-  `ok`;
-- иначе `unverified`.
+Finding fate in delta (§4.3):
+- `checked`, if the `scope` repo is in `scope`, run with `--fleet` and `usage-graph`
+  is `ok`;
+- otherwise `unverified`.
 
-`fleet-partial` не меняет код выхода и статус `usage-graph`: неполный флот
-лишь оставляет P1 и ложного dead не создаёт. В режиме `--fleet` отсутствие
-репо флота даёт `fleet-partial … :missing`, а не `repo-missing`;
-`repo-missing` остаётся за репо `scope` (§1.2, §4.3).
+`fleet-partial` does not change the exit code or `usage-graph` status: an incomplete fleet
+only keeps P1 and does not create false dead. In `--fleet` mode, absence of
+a fleet repo gives `fleet-partial … :missing`, not `repo-missing`;
+`repo-missing` stays for `scope` repos (§1.2, §4.3).
 
-Отчёт говорит о полноте словами: «complete относительно манифеста `<путь>`
-(sha1 `<…>`): N репо; не покрыто: корневой зонтик, `~/.claude`».
+The report states completeness in words: "complete relative to manifest `<path>`
+(sha1 `<…>`): N repos; not covered: root umbrella, `~/.claude`".
 
-В JSON:
-- `run.surface.fleet_repos` — список
+In JSON:
+- `run.surface.fleet_repos` — list of
   `{name, head, branch, default, behind, ahead, files, binary, dirty, fetched_at}`;
 - `run.surface.manifest_sha1`.
 
-Ключ сопоставимости `usage-graph` (§4.3) дополняется набором канонических
-имён репо флота. HEAD соседей в ключ не входит: изменение соседа — это
-изменение фактов, а не несопоставимость прогонов.
+The `usage-graph` comparability key (§4.3) is extended with the canonical
+fleet repo name set. Neighbor HEADs are not in the key: a neighbor change is
+a fact change, not run incomparability.
 
-Нормативные отрицательные двойники — каждый даёт `partial` и
-`fleet-partial` с указанной причиной, а dead не поднимается выше `likely`:
+Normative negative twins — each gives `partial` and
+`fleet-partial` with the stated reason, and dead does not rise above `likely`:
 
-| Условие | Причина |
+| Condition | Reason |
 |---|---|
-| одного репо флота нет на диске | `missing` |
-| файл соседа нечитаем | `unreadable` |
-| symlink соседа наружу | `symlink-out` |
-| сосед отстаёт от `origin/HEAD`, опережает его или разошёлся с ним | `stale` |
-| сосед не на ветке по умолчанию или без `origin/HEAD` | `stale` |
-| у соседа грязное рабочее дерево | `stale` |
-| submodule у соседа | `submodule` |
-| у соседа пустой корпус | `empty` |
+| one fleet repo is not on disk | `missing` |
+| neighbor file unreadable | `unreadable` |
+| neighbor symlink points outward | `symlink-out` |
+| neighbor lags behind `origin/HEAD`, leads it, or diverges from it | `stale` |
+| neighbor not on default branch or no `origin/HEAD` | `stale` |
+| neighbor has dirty working tree | `stale` |
+| neighbor has submodule | `submodule` |
+| neighbor has empty corpus | `empty` |
 
-### 9.7 Роль `vendored-in` из деклараций
+### 9.7 Role `vendored-in` from declarations
 
-**Кандидаты в декларации** — файлы роли `source` репо `scope`, которые
-выполняют одно из двух условий:
-- basename без учёта регистра — `PIN`, `PINNED*` или `VENDOR*`, **и** файл
-  не узел графа (не код, §3.2.1). Поэтому `vendor_manifest.py` кандидатом
-  не является;
-- **или** в одной из первых 5 строк есть шапка:
-  - `# VENDORED:` с любым хвостом;
-  - `# SOURCE:`, если в строке есть `@`;
-  - `upstream:` при наличии в файле ключа `commit:` с любым значением.
+**Declaration candidates** — files of role `source` in a `scope` repo that
+meet one of two conditions:
+- basename case-insensitively is `PIN`, `PINNED*` or `VENDOR*`, **and** the file
+  is not a graph node (not code, §3.2.1). So `vendor_manifest.py` is not a candidate;
+- **or** one of the first 5 lines contains a header:
+  - `# VENDORED:` with any tail;
+  - `# SOURCE:`, if the line contains `@`;
+  - `upstream:` when the file also has a `commit:` key with any value.
 
-  Hex-ref проверяет уже грамматика: шапка с тегом вместо sha или без ref даёт
-  неразобранную декларацию, а не некандидата. Комментарий
-  `# SOURCE: https://…` без `@` и YAML с `upstream:`, но без `commit:`,
-  кандидатами не являются.
+  The grammar already validates the hex ref: a header with a tag instead of sha or without
+  a ref gives an unparsed declaration, not a non-candidate. Comment
+  `# SOURCE: https://…` without `@` and YAML with `upstream:` but without `commit:`
+  are not candidates.
 
-Файлы ролей `test`, `documentation`, `diagnostic-output` и `canary`
-кандидатами не бывают. Так фикстуры и скопированные отчёты не дают ложных
-находок.
+Files of roles `test`, `documentation`, `diagnostic-output` and `canary`
+are never candidates. This prevents fixtures and copied reports from producing false
+findings.
 
-**Форматы** — все четыре встречены в devtools 2026-09-26:
+**Formats** — all four encountered in devtools on 2026-09-26:
 
-| Формат | Пример | Шапка | Строка члена | Путь члена |
+| Format | Example | Header | Member row | Member path |
 |---|---|---|---|---|
-| A | `scripts/review/PIN` | ровно одна `# SOURCE: <владелец> @ <ref>…` | `<sha256>  <путь>` | от корня репо |
-| B | `contracts/steward-actor-policy/v1/PIN` | нет | `<sha256>  <путь>  <владелец>@<ref>` | от каталога декларации |
-| C | `governance/discovery_contract/PINNED.txt` | `upstream: <url>` и `commit: <ref>` | `<путь> <sha256>` | от каталога декларации |
-| D | `scripts/review/prose-paths.env` | в самом файле: `# VENDORED: <владелец> @ <ref> — <путь апстрима>` | — | членом считается сам файл |
+| A | `scripts/review/PIN` | exactly one `# SOURCE: <owner> @ <ref>…` | `<sha256>  <path>` | from repo root |
+| B | `contracts/steward-actor-policy/v1/PIN` | none | `<sha256>  <path>  <owner>@<ref>` | from declaration directory |
+| C | `governance/discovery_contract/PINNED.txt` | `upstream: <url>` and `commit: <ref>` | `<path> <sha256>` | from declaration directory |
+| D | `scripts/review/prose-paths.env` | in the file itself: `# VENDORED: <owner> @ <ref> — <upstream path>` | — | the file itself is considered the member |
 
-Грамматика:
-- `<ref>` — первый токен `[0-9a-f]{7,40}` после `@` или `commit:`; хвост
-  строки допускается (реальная шапка A продолжается в скобках на следующую
-  строку).
-- Владелец C — basename пути `upstream`-URL без `.git`.
-- `<sha256>` — 64 hex-символа.
-- Разделитель — один или больше пробелов.
-- Строки на `#` (кроме шапок) и пустые строки — комментарии.
-- Путь члена с `..` или абсолютный делает декларацию неразобранной.
+Grammar:
+- `<ref>` — the first `[0-9a-f]{7,40}` token after `@` or `commit:`; the rest of
+  the line is allowed (a real format A header continues in parentheses on the next
+  line).
+- Format C owner — basename of the `upstream` URL path without `.git`.
+- `<sha256>` — 64 hex characters.
+- Separator — one or more spaces.
+- Lines starting with `#` (except headers) and blank lines — comments.
+- A member path with `..` or absolute makes the declaration unparsed.
 
-Декларация **не разобрана**, если:
-- кандидат не подходит ни под один формат;
-- форматы в одном файле смешаны;
-- в A, B или C нет ни одного члена;
-- строка члена иной формы.
+A declaration is **not parsed** if:
+- the candidate does not match any format;
+- formats are mixed in one file;
+- A, B or C has no members;
+- a member row is of a different form.
 
-**Что даёт роль.** Член декларации получает роль `vendored-in` (владелец,
-ref, путь декларации) поверх роли по реестру путей:
-- узлом он остаётся, если это код; его исходящие рёбра и упоминания
-  учитываются;
-- dead по нему не выпускается (шаг 2 §2.3);
-- в `report.md` — таблица «вендор-копии»: путь, владелец, ref, декларация.
+**What the role gives.** A declaration member gets the role `vendored-in` (owner,
+ref, declaration path) on top of the registry-based role:
+- it remains a node if it is code; its outgoing edges and mentions
+  are counted;
+- dead is not emitted for it (step 2 §2.3);
+- in `report.md` — table "vendor copies": path, owner, ref, declaration.
 
-Владелец может совпадать с самим `scope` (самовендоринг D) — это не ошибка.
-Файл, названный несколькими декларациями (например, `prose-paths.env`: член
-A и шапка D), — не ошибка. Роль несёт список деклараций, в таблице
-вендор-копий на каждую декларацию своя строка.
-sha256 не сверяется: расхождение копии с апстримом — забота `attest-vendor.sh`,
-`check_caller_pins` и `check_discovery_vendor.py`. Второй прибор на ту же
-величину не заводится.
+The owner can match `scope` itself (self-vendoring D) — this is not an error.
+A file named in several declarations (e.g. `prose-paths.env`: format A member
+and format D header) — not an error. The role carries a list of declarations, in the vendor
+copies table each declaration gets its own row.
+sha256 is not verified: copy divergence from upstream — the concern of `attest-vendor.sh`,
+`check_caller_pins` and `check_discovery_vendor.py`. A second probe for the same
+metric is not created.
 
-**Fail-closed.** Битая декларация сняла бы роль с копий, и они стали бы
-кандидатами в dead. Поэтому находка `vendor-pin-*` запускает три механизма,
-которые не зависят от того, что именно сломано (четвёртый действует
-всегда):
-1. **Названные пути.** Каждый токен любой строки кандидата, совпавший с путём
-   корпуса (от корня или от каталога декларации), защищает этот узел от dead
-   — даже если строка не разобрана.
-2. **Потолок P6 «декларации».** Пока в репо есть хоть одна находка
-   `vendor-pin-*`, dead по всему репо не выше `likely`. Так защищены
-   переименованные при ре-вендоре копии, которых декларация уже не называет.
-3. **Статус пробы.** `usage-graph` получает статус `partial`: код выхода 2 и
-   судьба `unverified` → `not-rechecked` (§4.2–4.3). Иначе dead, подавленный
-   этим механизмом, выглядел бы в дельте как `resolved`.
+**Fail-closed.** A broken declaration would remove the role from copies, and they would become
+dead candidates. Therefore a `vendor-pin-*` finding triggers three mechanisms,
+independent of what exactly is broken (the fourth applies
+always):
+1. **Named paths.** Every token of any candidate row that matches a corpus path
+   (from root or from the declaration directory) protects that node from dead
+   — even if the row was not parsed.
+2. **P6 ceiling "declarations".** While the repo has at least one `vendor-pin-*`
+   finding, dead across the entire repo is no higher than `likely`. This protects
+   copies renamed during re-vendoring that the declaration no longer names.
+3. **Probe status.** `usage-graph` gets status `partial`: exit code 2 and
+   fate `unverified` → `not-rechecked` (§4.2–4.3). Otherwise dead suppressed
+   by this mechanism would appear in the delta as `resolved`.
 
-4. **Сам кандидат.** Кандидат-декларация всегда защищён от dead — важно для
-   формата D, где член и есть кандидат.
+4. **The candidate itself.** A declaration candidate is always protected from dead — important for
+   format D, where the member is the candidate itself.
 
-Находки:
-- неразобранный кандидат → `selfcheck/vendor-pin-unparsed` (high); `anchor` —
-  `file:<декларация>`, `text_key` пустой;
-- строка члена, указывающая на путь вне корпуса →
-  `selfcheck/vendor-pin-dangling` (medium); `anchor` — `file:<декларация>`,
-  `text_key` — путь члена. Одна находка на путь.
+Findings:
+- unparsed candidate → `selfcheck/vendor-pin-unparsed` (high); `anchor` —
+  `file:<declaration>`, `text_key` empty;
+- member row pointing to a path outside the corpus →
+  `selfcheck/vendor-pin-dangling` (medium); `anchor` — `file:<declaration>`,
+  `text_key` — member path. One finding per path.
 
-Нормативные отрицательные двойники:
-- файл в каталоге декларации, не перечисленный в ней, анализируется как
-  обычно; без `vendor-pin-*` в репо он может стать dead `confirmed`;
-- битая декларация даёт находку, P6 и `partial`, а не молчание;
-- тестовый файл, похожий на декларацию, кандидатом не является.
+Normative negative twins:
+- a file in the declaration directory not listed in it is analyzed as
+  usual; without `vendor-pin-*` in the repo it can become dead `confirmed`;
+- a broken declaration gives a finding, P6 and `partial`, not silence;
+- a test file resembling a declaration is not a candidate.
 
-**Ограничения S2:**
-- декларации соседей (у них формы вроде `source: devtools@<sha> <каталог>`)
-  относятся к S3 — формат E, §10.5;
-- находки прочих проб по вендор-копиям в S2 не меняются; владелец копии виден
-  в таблице вендор-копий.
+**S2 limitations:**
+- neighbor declarations (they have forms like `source: devtools@<sha> <directory>`)
+  belong to S3 — format E, §10.5;
+- other probe findings for vendor copies in S2 do not change; the copy owner is visible
+  in the vendor copies table.
 
-### 9.8 Приёмка S2
+### 9.8 S2 acceptance
 
-Фикстура — мини-флот из трёх репо (`scope` и два соседа) и мини-манифест в
-отдельном git-репо. Она покрывает:
-- **точный канал:**
-  - ребро из `run:`;
-  - ребро из рецепта;
-  - ребро из `working-directory` с относительным путём;
-  - вхождение сегмента дважды (`<repo>/<repo>/x.py`);
-  - регистр (`../<REPO>/x.sh`);
-  - класс `fleet-only`;
-  - двойник `chrome/<repo>/x.sh` — ложное ребро закреплено;
-- **текстовый канал** — каждая форма даёт P5 и dead не выше `likely`:
-  - inline-код в `TODO.md` соседа;
-  - fenced-блок `zsh`;
-  - `"$WS/<repo>/x.sh"` в `run:`;
-  - тест соседа;
+Fixture — mini-fleet of three repos (`scope` and two neighbors) and a mini-manifest in
+a separate git repo. It covers:
+- **exact channel:**
+  - edge from `run:`;
+  - edge from recipe;
+  - edge from `working-directory` with a relative path;
+  - segment occurrence twice (`<repo>/<repo>/x.py`);
+  - case (`../<REPO>/x.sh`);
+  - `fleet-only` class;
+  - `chrome/<repo>/x.sh` twin — false edge is fixed;
+- **text channel** — each form gives P5 and dead no higher than `likely`:
+  - inline code in neighbor's `TODO.md`;
+  - `zsh` fenced block;
+  - `"$WS/<repo>/x.sh"` in `run:`;
+  - neighbor test;
   - `python -m <pkg>.<mod>`;
-  - `.ex`-файл;
-- **ключ как слово:**
-  - `x.sh` в `xx.sh` и в `attest-x.sh` упоминанием не считается;
-  - считаются упоминаниями: `…/x.sh.` в конце фразы, `pkg.mod.attr`,
+  - `.ex` file;
+- **key as a word:**
+  - `x.sh` in `xx.sh` and in `attest-x.sh` is not counted as a mention;
+  - counted as mentions: `…/x.sh.` at end of phrase, `pkg.mod.attr`,
     `a.pkg.mod`, `../<repo>/X.SH`;
-  - файл в UTF-16 с BOM читается;
-- **матрица dead через реальный `--fleet`:**
+  - UTF-16 BOM file is read;
+- **dead matrix via real `--fleet`:**
   - D1 → `confirmed`;
-  - каждый двойник §9.6 → `partial` и `likely`;
-  - репо манифеста (командный зонтик) входит во флот;
-- **канарейка флота:**
-  - сработала;
-  - упоминание `fleet_canary.py` в настоящем репо не засчитывается;
-  - канареечный узел не в `fleet-only` и не в поверхности;
-  - флот урезан на одно репо → условие 2 §9.6 → `partial`;
-  - перечисление настоящего репо вернуло 0 файлов → `empty`;
-  - сломанный точный канал → `usage-graph failed`, `fleet = partial`;
-  - сломанный текстовый канал → то же самое;
-- **декларации:**
-  - A с хвостом шапки;
+  - each §9.6 twin → `partial` and `likely`;
+  - manifest repo (command umbrella) enters the fleet;
+- **fleet canary:**
+  - triggered;
+  - `fleet_canary.py` mention in a real repo is not counted;
+  - canary node is not in `fleet-only` and not in surface;
+  - fleet reduced by one repo → condition 2 §9.6 → `partial`;
+  - real repo enumeration returned 0 files → `empty`;
+  - broken exact channel → `usage-graph failed`, `fleet = partial`;
+  - broken text channel → same;
+- **declarations:**
+  - A with header tail;
   - B, C, D;
-  - файл вне декларации;
-  - неразобранный кандидат → P6 + `partial`, названные пути без dead;
-  - висячая строка;
-  - `..` в пути;
-  - кандидат в подкаталоге, не известном заранее;
-  - кандидат в `tests/` игнорируется;
-  - `vendor_manifest.py` и YAML с `upstream:` без `commit:` — не кандидаты;
-  - битая шапка D в коде: файл защищён сам;
-  - шапка D с тегом вместо sha → `vendor-pin-unparsed`;
-  - `commit: main` в формате C → `vendor-pin-unparsed`;
-  - файл в двух декларациях → две строки в таблице.
+  - file outside declaration;
+  - unparsed candidate → P6 + `partial`, named paths without dead;
+  - dangling row;
+  - `..` in path;
+  - candidate in a subdirectory not known in advance;
+  - candidate in `tests/` is ignored;
+  - `vendor_manifest.py` and YAML with `upstream:` without `commit:` — not candidates;
+  - broken format D header in code: file is self-protected;
+  - format D header with tag instead of sha → `vendor-pin-unparsed`;
+  - `commit: main` in format C → `vendor-pin-unparsed`;
+  - file in two declarations → two rows in the table.
 
-Реальные данные — `make selfcheck ARGS=--fleet` на devtools после
-синхронизации флота `./repos.sh pull`. Не `install`: он ставит репо на
-sha или тег, это detached HEAD и, значит, `stale`. Требуются:
-1. `surface.fleet = complete`, канарейка флота сработала;
-2. ребро `fleet` steward `.github/workflows/arch-evidence-freshness.yml` →
-   `file:check-arch-evidence-freshness.py` есть в `report.json` — это
-   положительная точка на живых данных;
-3. `fleet-only` = 0, и это напечатано явно;
-4. дополнительно:
-   - члены всех четырёх деклараций §9.1, являющиеся узлами, имеют роль
-     `vendored-in` и не дают dead;
-   - находок `vendor-pin-*` — 0;
-   - код выхода 0.
+Real data — `make selfcheck ARGS=--fleet` on devtools after
+fleet sync `./repos.sh pull`. Not `install`: it places repos on
+sha or tag, that is a detached HEAD and, therefore, `stale`. Required:
+1. `surface.fleet = complete`, fleet canary triggered;
+2. `fleet` edge steward `.github/workflows/arch-evidence-freshness.yml` →
+   `file:check-arch-evidence-freshness.py` is in `report.json` — this is
+   the positive point on live data;
+3. `fleet-only` = 0, and this is printed explicitly;
+4. additionally:
+   - members of all four declarations §9.1 that are nodes have role
+     `vendored-in` and do not produce dead;
+   - `vendor-pin-*` findings — 0;
+   - exit code 0.
 
-Ноль в классе сам по себе ничего не доказывает. Сканер на каждом прогоне
-доказывает канарейка, а на живых данных — ребро из условия 2.
+Zero in the class by itself proves nothing. The canary proves the scanner on each run,
+and on live data — the edge from condition 2.
 
-## 10. S3: все репо манифеста (`--all`), rev 5.9
+## 10. S3: all manifest repos (`--all`), rev 5.9
 
-### 10.1 Замер, из которого выведен объём (2026-09-27)
+### 10.1 Measurement from which scope was derived (2026-09-27)
 
-Прогон `--repo R --fleet` по каждому из 22 репо манифеста (devtools `4a2cfe8`;
-dev-only заметка `_cowork_output/devtools-selfcheck-s3-measure-2026-09-27.md`):
+Run `--repo R --fleet` on each of 22 manifest repos (devtools `4a2cfe8`;
+dev-only note `_cowork_output/devtools-selfcheck-s3-measure-2026-09-27.md`):
 
-- **Прибор работает на флоте.** Все 22 прогона завершились, `fleet = complete` у
-  каждого; 1768 с последовательно (33–309 с на репо). Код 0 — 13 репо, код 2 — 9.
-- **Код 2, причина 1 — вендор-декларации соседей** (§9.7 отложил их в S3): 33
-  находки `vendor-pin-unparsed` в 7 репо. Реальная форма — проза `key: value`
-  без списка членов, член — весь каталог декларации (§10.5). Два ложных
-  кандидата: `.github/workflows/vendor-*.yml` (префикс `VENDOR*`) и
-  `test/…_test.exs` (роль `test` не знает Elixir-раскладку).
-- **Код 2, причина 2 — разбор отдельных файлов.** radon и vulture не разбирают
-  новые синтаксические формы в 4 файлах — честный `partial` (§4.2), не дефект.
-- **`llm-sites` не проходит приёмку S3.** Из ≈38 точек A–C ручного инвентаря
-  в репо манифеста найдено ≈7 (в основном SDK). В соседях точка — это
-  **построение запуска**: argv-список с бинарём первым элементом, возвращаемый
-  функцией, и f-строка URL эндпоинта; прямого `subprocess` рядом нет.
-  Прототип правил §10.7 на тех же репо: ≈36 из 38, 0 ложных после условия на
-  второй элемент argv.
-- **pyrefly `missing-import` — дефект прибора.** atp-platform: 2131 из 2384 —
-  собственные пакеты uv-workspace, установленные editable через `.pth` с путём;
-  `checkout-venv` передаёт только `site-packages`. На выборке из 120 файлов
-  передача путей `.pth` (§10.4) снижает `missing-import` со 132 до 7; по всем
-  680 файлам с находкой остаток — локальные импорты скриптов (`bots`, `tests`,
-  `base`: запуск из своего каталога) и сторонние пакеты вне окружения
-  (`hypothesis`, `bs4`), ни одного собственного пакета.
-- **Межрепные ast-дубли.** 8916 функций ≥ 8 строк вне тестов, 79 межрепных
-  exact-групп. ≈70 из них — вендор-копии и шаблоны `spec-generator-skill` в
-  шести репо; настоящий сигнал — `devtools/tools/check_discovery_vendor.py` ↔
-  `discovery/tools/check_vendor.py`, `arbiter_client` arbiter ↔ maestro и др.
-- **Шум линтеров.** 20 103 quality-находки; `ruff/PLR2004` 6250 и
-  `ruff/PLC0415` 5564 — две трети (ленивые импорты во флоте — идиома).
-- `cargo-machete` в системе не установлен (Rust: arbiter, prograph).
+- **Tool works on the fleet.** All 22 runs completed, `fleet = complete` for
+  each; 1768 s sequentially (33–309 s per repo). Exit code 0 — 13 repos, code 2 — 9.
+- **Exit code 2, reason 1 — neighbor vendor declarations** (§9.7 deferred them to S3): 33
+  `vendor-pin-unparsed` findings in 7 repos. Real form — prose `key: value`
+  without a member list, member — the entire declaration directory (§10.5). Two false
+  candidates: `.github/workflows/vendor-*.yml` (`VENDOR*` prefix) and
+  `test/…_test.exs` (`test` role does not know Elixir layout).
+- **Exit code 2, reason 2 — individual file parsing.** radon and vulture do not parse
+  new syntax forms in 4 files — honest `partial` (§4.2), not a defect.
+- **`llm-sites` does not pass S3 acceptance.** Of ≈38 A–C points of the manual inventory
+  in manifest repos, ≈7 found (mainly SDK). In neighbors, a point is a
+  **launch construction**: argv list with binary as first element, returned by
+  a function, and f-string of endpoint URL; no direct `subprocess` nearby.
+  §10.7 rule prototype on the same repos: ≈36 of 38, 0 false positives with the second
+  argv element condition.
+- **pyrefly `missing-import` — tool defect.** atp-platform: 2131 of 2384 —
+  own uv-workspace packages installed editable via `.pth` with path;
+  `checkout-venv` only passes `site-packages`. On a 120-file sample,
+  passing `.pth` paths (§10.4) reduces `missing-import` from 132 to 7; across all
+  680 files with a finding, the remainder — script local imports (`bots`, `tests`,
+  `base`: run from their own directory) and third-party packages outside the environment
+  (`hypothesis`, `bs4`), none of the own packages.
+- **Cross-repo ast-duplicates.** 8916 functions ≥ 8 lines outside tests, 79 cross-repo
+  exact groups. ≈70 of them — vendor copies and `spec-generator-skill` templates in
+  six repos; real signal — `devtools/tools/check_discovery_vendor.py` ↔
+  `discovery/tools/check_vendor.py`, `arbiter_client` arbiter ↔ maestro, etc.
+- **Linter noise.** 20,103 quality findings; `ruff/PLR2004` 6250 and
+  `ruff/PLC0415` 5564 — two thirds (lazy imports in the fleet — an idiom).
+- `cargo-machete` is not installed on the system (Rust: arbiter, prograph).
 
-Решения владельца 2026-09-27: точка LLM-вызова расширяется до места построения
-запуска (§10.7); `PLR2004` и `PLC0415` уходят из добавочного набора ruff для
-всех репо (§10.3).
+Owner decisions 2026-09-27: LLM call point is extended to the launch construction site
+(§10.7); `PLR2004` and `PLC0415` are removed from the ruff add-on set for
+all repos (§10.3).
 
-### 10.2 Режим `--all`
+### 10.2 `--all` mode
 
-`--all` — `scope` = все уникальные `git_dir` манифеста (§1.2) в порядке
-манифеста; с `--repo` несовместим (код 4). Сочетается с `--fleet`: флот
-каждого R — U − {R} (§9.2), то есть и прочие репо `scope`. Репо сканируются
-последовательно, каждое — своей read-only копией (§1.3), как в S1; после
-последнего репо идёт межрепная стадия дублей (§10.6).
+`--all` — `scope` = all unique `git_dir` values from the manifest (§1.2) in manifest
+order; incompatible with `--repo` (exit code 4). Combinable with `--fleet`: each
+R's fleet — U − {R} (§9.2), i.e. also other `scope` repos. Repos are scanned
+sequentially, each with its own read-only copy (§1.3), as in S1; after
+the last repo comes the cross-repo duplicate stage (§10.6).
 
-Код выхода — по всем репо `scope` (§4.3). При двух репо и больше
-`report.md` начинается сводной таблицей по репо: пробы не `ok`/`skipped` (с
-причиной, до 60 символов), число находок по каждой категории, dead по
-уверенности; далее разделы по категориям, как в S1, но у таблиц находок,
-инвентаря LLM-вызовов и вендор-копий появляется колонка `репо` — иначе
-одинаковые якоря разных репо неразличимы. Схема `report.json` прежняя
-(`schema: 1`); добавлены поля `vendor_dups` (§10.6),
+Exit code — across all `scope` repos (§4.3). With two repos or more,
+`report.md` starts with a per-repo summary table: probes not `ok`/`skipped` (with
+reason, up to 60 characters), finding count per category, dead by
+confidence; then sections by category, as in S1, but finding tables,
+LLM call inventory and vendor copies tables get a `repo` column — otherwise
+identical anchors from different repos are indistinguishable. `report.json` schema is the same
+(`schema: 1`); added fields `vendor_dups` (§10.6),
 `inventory.llm[*].repo`, `run.env.<repo>.search_paths` (§10.4).
 
-Репо без маркеров Python (`kapelle`, `prograph-vault`, `robin-toolkit`,
-`spec-runner-vscode`) получают `skipped: language` у Python-проб — это не
-находка (§4.2).
+Repos without Python markers (`kapelle`, `prograph-vault`, `robin-toolkit`,
+`spec-runner-vscode`) get `skipped: language` for Python probes — this is not
+a finding (§4.2).
 
-### 10.3 Линтеры
+### 10.3 Linters
 
-- **ruff.** Из добавочного набора §3.1 исключаются `PLR2004` и `PLC0415`:
-  адаптер передаёт `--extend-ignore PLR2004,PLC0415`, **если** конфигурация
-  репо не включает их сама (явно в `select`/`extend-select` — код или префикс,
-  кроме `ALL`, `PL`, `PLR`, `PLC`, которые приходят из нашего набора). Набор
-  правил входит в ключ сопоставимости (§4.3): в первом прогоне после правки
-  прежние находки этих правил — `not-rechecked`, а не `resolved`. Читается
-  ОДИН корневой конфиг — тот, который берёт ruff: `.ruff.toml`, иначе
-  `ruff.toml`, иначе `pyproject.toml` с `[tool.ruff]`; `select` в конфиге,
-  который ruff игнорирует, правило не удерживает (devtools#437). Цена:
-  вложенный конфиг подпакета, включающий `PLR2004`, флагом всё равно
-  перекрыт.
-- **cargo-machete** — проба для репо с `Cargo.toml` (§1.2). Форма входа
-  `roots`: корень копии; `executes_target_code = false` (читает `Cargo.toml` и
-  ищет имена в исходниках, `build.rs` не запускает). Бинарь — из `PATH` с
-  проверкой версии (§1.3); ставит владелец (`cargo install cargo-machete`),
-  без него — `unavailable`. Формат вывода, коды выхода и путь канарейки
-  (крейт `.selfcheck-canary/cargo-machete/` с неиспользуемой зависимостью либо
-  не скрытый каталог, если инструмент не обходит скрытые) закрепляются замером
-  закреплённой версии в плане. Находка — `cargo-machete/unused-dependency`,
-  category `deps`, `likely` (§2.3), `text_key` — `<крейт>:<зависимость>`
-  (как у deptry, §2.1: строка нарушения не различает находки).
+- **ruff.** `PLR2004` and `PLC0415` are excluded from the add-on set §3.1:
+  the adapter passes `--extend-ignore PLR2004,PLC0415`, **if** the
+  repo's configuration does not include them itself (explicitly in `select`/`extend-select` — code or prefix,
+  except `ALL`, `PL`, `PLR`, `PLC`, which come from our set). The rule
+  set is part of the comparability key (§4.3): in the first run after a change,
+  previous findings for those rules are `not-rechecked`, not `resolved`. ONE root
+  config is read — the one ruff picks up: `.ruff.toml`, else
+  `ruff.toml`, else `pyproject.toml` with `[tool.ruff]`; `select` in a config
+  that ruff ignores does not retain the rule (devtools#437). Cost:
+  a nested sub-package config that includes `PLR2004` is still overridden by the flag.
+- **cargo-machete** — probe for repos with `Cargo.toml` (§1.2). Input form
+  `roots`: copy root; `executes_target_code = false` (reads `Cargo.toml` and
+  searches source for names, does not run `build.rs`). Binary — from `PATH` with
+  version check (§1.3); installed by the owner (`cargo install cargo-machete`),
+  without it — `unavailable`. Output format, exit codes and canary path
+  (crate `.selfcheck-canary/cargo-machete/` with an unused dependency, or
+  a non-hidden directory if the tool does not traverse hidden dirs) are fixed by measuring
+  the pinned version in the plan. Finding — `cargo-machete/unused-dependency`,
+  category `deps`, `likely` (§2.3), `text_key` — `<crate>:<dependency>`
+  (like deptry, §2.1: the violation row does not distinguish findings).
 
-### 10.4 Окружение: editable-пути из `.pth`
+### 10.4 Environment: editable paths from `.pth`
 
-В режиме `checkout-venv` (§1.5) selfcheck читает файлы `<site-packages>/*.pth`
-**как данные**:
-- строка, которая начинается с `import` (исполняемая), игнорируется и
-  никуда не передаётся;
-- прочая непустая строка — путь; относительный разрешается от
+In `checkout-venv` mode (§1.5) selfcheck reads `<site-packages>/*.pth` files
+**as data**:
+- a line starting with `import` (executable) is ignored and
+  not passed anywhere;
+- any other non-empty line — a path; relative is resolved from
   `site-packages`;
-- путь внутри исходного checkout цели переводится в тот же относительный
-  путь **внутри копии** (§1.3) и передаётся pyrefly `--search-path`; путь вне
-  checkout не передаётся (пробы получают только копию) — цена названа:
-  editable-установка соседнего репо остаётся неразрешённым импортом;
-- путь, которого **нет в копии** (каталог без файлов корпуса: gitignored,
-  `[corpus] exclude`, `--path`), не передаётся и пишется в заметки пробы:
-  pyrefly на несуществующий `--search-path` отказывает целиком (замер:
-  код 1, пустой stdout); цена — неразрешённый импорт.
+- a path inside the target's source checkout is translated to the same relative
+  path **inside the copy** (§1.3) and passed to pyrefly `--search-path`; a path outside
+  the checkout is not passed (probes receive only the copy) — cost is named:
+  an editable install of a neighboring repo remains an unresolved import;
+- a path that **does not exist in the copy** (directory without corpus files:
+  gitignored, `[corpus] exclude`, `--path`) is not passed and is noted in probe notes:
+  pyrefly rejects entirely on a non-existent `--search-path` (measurement:
+  exit code 1, empty stdout); cost — unresolved import.
 
-Интерпретатор цели не запускается, `.pth` не исполняются — правило §1.5
-соблюдено: пути уходят инструменту аргументами, а не в путь импорта
-процесса. Число editable-путей, которые есть в копии (их pyrefly получает,
-когда запущен), пишется в `run.env.<repo>.search_paths`.
-deptry не меняется: собственные модули он определяет по корню проекта.
+The target interpreter is not run, `.pth` files are not executed — rule §1.5
+is respected: paths are passed to the tool as arguments, not via the
+process's import path. The number of editable paths that exist in the copy (those pyrefly
+receives when run) is written to `run.env.<repo>.search_paths`.
+deptry is unchanged: it determines own modules from the project root.
 
-### 10.5 Вендор-декларации соседей: формат E
+### 10.5 Neighbor vendor declarations: format E
 
-**Формат E** — декларация «весь каталог»:
+**Format E** — "entire directory" declaration:
 
-| Что | Грамматика |
+| What | Grammar |
 |---|---|
-| строки | `key: value`; префикс `# ` допускается у любой строки; ключ — `[a-z_]+`, без учёта регистра |
-| владелец и ref | ровно одна строка `source:` **или** `repo:`: `source: <владелец>@<ref> <путь>`, либо `source: <владелец> <путь>` + ровно одна `commit: <ref>`, либо `repo: <url>` + ровно одна `commit: <ref>` (владелец — basename URL без `.git`) |
-| `<ref>` | `[0-9a-f]{7,40}` (как §9.7) |
-| прочее | любые другие ключи (`vendored:`, `note:`, `purpose:`, `sha256…`), строки продолжения и пустые строки — свободный текст |
-| члены | **файлы корпуса в каталоге декларации и его подкаталогах, не являющиеся узлами графа** (не код, §3.2.1), кроме самой декларации; код — член, только если его путь назван в **строке-члене** (ниже) |
+| rows | `key: value`; `# ` prefix is allowed on any row; key — `[a-z_]+`, case-insensitive |
+| owner and ref | exactly one `source:` **or** `repo:` row: `source: <owner>@<ref> <path>`, or `source: <owner> <path>` + exactly one `commit: <ref>`, or `repo: <url>` + exactly one `commit: <ref>` (owner — basename of URL without `.git`) |
+| `<ref>` | `[0-9a-f]{7,40}` (as §9.7) |
+| other | any other keys (`vendored:`, `note:`, `purpose:`, `sha256…`), continuation rows and blank rows — free text |
+| members | **corpus files in the declaration directory and its subdirectories that are not graph nodes** (not code, §3.2.1), except the declaration itself; code — member only if its path is named in a **member row** (below) |
 
-Порядок разбора: D, A, C, **E**, B (§9.7). `# SOURCE:` в верхнем регистре с
-`@` — формат A; `# source:` в нижнем — E.
+Parse order: D, A, C, **E**, B (§9.7). `# SOURCE:` in upper case with
+`@` — format A; `# source:` in lower case — E.
 
-E **не разобран**, если: нет строки `source:`/`repo:` или их больше одной;
-ref не найден или не hex (`commit: main`); `source:` без `@` и без `commit:`;
-декларация лежит в **корне репо** (иначе один файл объявил бы весь репо
-вендор-копией); **строка-член** называет путь корпуса **вне** каталога
-декларации — такая декларация перечисляет копии за пределами «своего»
-каталога, и E их бы молча потерял; до S3 она была неразобранной и защищала
-их (§9.7), E обязан не ослабить это. Строка-член — строка с sha256
-(64 hex): `<sha256>  <путь>`, `<путь> <sha256>`, `sha256 <путь>: <sha256>`;
-путь в ней — токен без хвостовых `:` и `,`, от каталога декларации или от
-корня; если токен есть в каталоге, он называет именно этот файл, а не
-одноимённый в корне (ревью #426). Пути в прозе (`note:`, `purpose:`, продолжения строк) ни
-членами, ни нарушением не считаются: реальные декларации упоминают в прозе
-посторонние файлы (`TODO.md`, модуль-потребитель; замер ревью r2 — dispatcher,
-github-checker). Прочий свободный текст E неразобранным не делает.
+E is **not parsed** if: no `source:`/`repo:` row or more than one;
+ref not found or not hex (`commit: main`); `source:` without `@` and without `commit:`;
+declaration is in the **repo root** (otherwise one file would declare the entire repo a
+vendor copy); a **member row** names a corpus path **outside** the declaration
+directory — such a declaration lists copies outside its "own" directory,
+and E would silently lose them; before S3 it was unparsed and protected
+them (§9.7), E must not weaken this. A member row — a row with sha256
+(64 hex): `<sha256>  <path>`, `<path> <sha256>`, `sha256 <path>: <sha256>`;
+the path in it — a token without trailing `:` and `,`, relative to the declaration directory
+or root; if the token exists in the directory, it names exactly that file, not a
+same-named one in the root (review #426). Paths in prose (`note:`, `purpose:`,
+continuation rows) are neither members nor violations: real declarations mention
+foreign files in prose (`TODO.md`, consumer module; review r2 measurement — dispatcher,
+github-checker). Other free text does not make E unparsed.
 
-Код в каталоге E без явного упоминания — не член: иначе собственный код
-репо, положенный рядом с декларацией, навсегда ушёл бы из dead, вопреки
-отрицательному двойнику §9.7 («файл в каталоге декларации, не перечисленный
-в ней, анализируется как обычно»). Замер 2026-09-27: в каталогах E флота нет
-ни одного файла кода, поэтому E ничего не снимает с dead сегодня; его
-назначение — убрать ложный `vendor-pin-unparsed`, P6 и `partial`.
-E без членов (в каталоге нет других файлов корпуса либо только код, не
-названный строками-членами) — находка `selfcheck/vendor-pin-dangling` с
-`text_key` — путь каталога: декларация есть, объявленных копий нет.
+Code in an E directory without explicit mention — not a member: otherwise the repo's own
+code placed next to the declaration would permanently escape dead, against
+the negative twin §9.7 ("a file in the declaration directory not listed in it is analyzed as
+usual"). Measurement 2026-09-27: in E directories of the fleet there is not a
+single code file, so E removes nothing from dead today; its
+purpose — remove false `vendor-pin-unparsed`, P6 and `partial`.
+E without members (directory has no other corpus files or only code not
+named in member rows) — finding `selfcheck/vendor-pin-dangling` with
+`text_key` — directory path: declaration exists, no declared copies.
 
-**Кандидаты уточняются** (§9.7): файлы под `.github/` кандидатами не
-бывают — там живут workflows и конфиги с `vendor` в имени, а не
-декларации.
+**Candidates are refined** (§9.7): files under `.github/` are never candidates —
+workflows and configs with `vendor` in the name live there, not
+declarations.
 
-**Роль `test`** дополняется Elixir-раскладкой: `test/**` и `**/*_test.exs`
-(§1.4). Это меняет и граф: файлы `test/` дают рёбра `test`, а не
-исполняемые.
+**Role `test`** is extended with Elixir layout: `test/**` and `**/*_test.exs`
+(§1.4). This also changes the graph: `test/` files give `test` edges, not
+executable ones.
 
-Ограничение прежнее (§9.7): sha256 не сверяется; расхождение копии с
-апстримом — забота владельцев вендоринга.
+The limitation is the same (§9.7): sha256 is not verified; copy divergence from
+upstream — vendor owners' responsibility.
 
-### 10.6 Межрепные дубли
+### 10.6 Cross-repo duplicates
 
-`ast-dup` (§3.3) по-прежнему считает хэши в каждом репо, но группы строятся
-**по всем репо `scope`**: участники с одинаковым хэшем из разных репо — одна
-группа, один `id` (он уже не включает `owner_repo`, §2.1). При одном репо в
-`scope` группировка и идентичность (`id`, `owner_repo`, `locations`,
-`related`) совпадают с S1; вендор-фильтр ниже действует в любом `scope`. `owner_repo` группы — владелец
-лексикографически первого участника (§2.1); участники вне `scope` в базе —
-судьба `out-of-scope`, Δ4 (§4.3).
-`locations` группы — участники репо-владельца (пути без префикса репо);
-все участники — в `related[]` с `owner_repo` (§2.1). Хэши считает проба
-`ast-dup` репо (данные пробы), группы и находки выпускает прогон после
-последнего репо; канарейка `ast-dup` сверяется внутри пробы, как в S1.
-Вендор-фильтр ниже опирается на роли `usage-graph`: прогон без неё
-(`--probe ast-dup`) фильтра не применяет, и отчёт это пишет в предупреждениях.
+`ast-dup` (§3.3) still computes hashes per repo, but groups are built
+**across all `scope` repos**: members with the same hash from different repos — one
+group, one `id` (it no longer includes `owner_repo`, §2.1). With one repo in
+`scope`, grouping and identity (`id`, `owner_repo`, `locations`,
+`related`) match S1; the vendor filter below applies at any `scope`. Group `owner_repo` — owner
+of the lexicographically first member (§2.1); members outside `scope` in the base —
+fate `out-of-scope`, Δ4 (§4.3).
+Group `locations` — owner repo members (paths without repo prefix);
+all members — in `related[]` with `owner_repo` (§2.1). Hashes are computed by the
+repo's `ast-dup` probe (probe data), groups and findings are emitted by the run after
+the last repo; `ast-dup` canary is verified inside the probe, as in S1.
+The vendor filter below relies on `usage-graph` roles: a run without it
+(`--probe ast-dup`) does not apply the filter, and the report notes this in warnings.
 
-**Вендор-группа.** Группа — не находка, если в ней есть участник с ролью
-`vendored-in` (§9.7, §10.5), а участников вне роли **не больше одного** и он
-лежит в репо, которое декларации участников-копий называют владельцем: это
-апстрим и его объявленные копии, то есть вендоринг, которого требует правило
-полирепо. Необъявленная копия в чужом репо при апстриме вне `scope` —
-находка (её репо не владелец). Такая группа — строка
-таблицы «вендор-дубли» в `report.md` (хэш, участники) и счётчик в
-`report.json` (`vendor_dups`). Группа, где вне роли два участника и больше,
-остаётся находкой: копия без декларации — тот же сигнал «один хелпер в N
-репо». Шаблоны `spec-generator-skill` без деклараций поэтому остаются
-находками.
+**Vendor group.** A group is not a finding if it has a member with the role
+`vendored-in` (§9.7, §10.5), and there are **no more than one** member outside the role
+and it is in the repo that the copy member declarations name as the owner: this is
+upstream and its declared copies, i.e. the vendoring the polyrepo rule requires.
+An undeclared copy in another repo when the upstream is outside `scope` —
+a finding (its repo is not the owner). Such a group — a row in the
+"vendor duplicates" table in `report.md` (hash, members) and a counter in
+`report.json` (`vendor_dups`). A group with two or more members outside the role
+remains a finding: a copy without a declaration — the same signal "one helper in N
+repos". `spec-generator-skill` templates without declarations therefore remain
+findings.
 
-jscpd межрепно не сравнивается (S3 — только ast-дубли, §7).
+jscpd is not compared cross-repo (S3 — ast-duplicates only, §7).
 
-### 10.7 `llm-sites`: точка — место построения запуска
+### 10.7 `llm-sites`: point — the launch construction site
 
-**Точка вызова** (§3.4) — место, которое **запускает модель или строит её
-запуск**: argv харнесса, URL эндпоинта модели, вызов SDK. Функция, которая
-лишь передаёт готовый argv или URL дальше, — по-прежнему ребро, а не точка.
-Цена названа: argv, построенный и не запущенный (например, для журнала), тоже
-точка — для инвентаря это безопасное направление.
+**Call point** (§3.4) — the place that **launches the model or builds its
+launch**: harness argv, model endpoint URL, SDK call. A function that
+merely passes a ready argv or URL further — still an edge, not a point.
+Cost named: an argv built but not launched (e.g. for logging) is also
+a point — for the inventory this is the safe direction.
 
-Правила (`selfcheck/rules/llm.yml`), в дополнение к S1:
+Rules (`selfcheck/rules/llm.yml`), in addition to S1:
 
-| Правило | Механика | Язык | Шаблон |
+| Rule | Mechanism | Language | Pattern |
 |---|---|---|---|
-| `argv-literal` | A | Python, TS | список/кортеж `[$FIRST, $SECOND, …]`: `$FIRST` — строка-харнесс (§3.4) **или** (Python) имя/атрибут вида `…<харнесс>_?(command\|cmd\|bin\|binary\|cli\|path\|exe)`; `$SECOND` — строка-флаг `-x`/`--x…` или `exec`/`run` |
-| `harness-resolve` | A | Python | `os.environ.get(K, "<харнесс>")`, `os.getenv(K, "<харнесс>")`, `shutil.which("<харнесс>")` |
-| `harness-resolve-sh` | A | shell (regex) | умолчание параметра `${VAR:-<харнесс>…}` — имя бинаря целиком (`claude-opus-5` — модель, не бинарь); строка-комментарий не считается (приёмка S3, #431) |
-| `spawn-ts` | A | TS | `spawn`/`spawnSync`/`execFile`/`execa` с литералом-харнессом первым аргументом |
-| `sdk-ts` | B | TS | `new Anthropic(…)`, `new OpenAI(…)`, `$C.messages.create(…)`, `$C.chat.completions.create(…)`, импорт `@anthropic-ai/sdk`, `openai`, `@openai/agents` |
-| `endpoint` | C | Python, TS, shell | строковый литерал с путём `/v1/messages`, `/chat/completions`, `/api/chat`, `/api/generate`, `/completion`, **до которого в литерале нет пробельных символов** (URL, путь, f-строка с подстановкой хоста) |
+| `argv-literal` | A | Python, TS | list/tuple `[$FIRST, $SECOND, …]`: `$FIRST` — harness string (§3.4) **or** (Python) name/attribute like `…<harness>_?(command\|cmd\|bin\|binary\|cli\|path\|exe)`; `$SECOND` — flag string `-x`/`--x…` or `exec`/`run` |
+| `harness-resolve` | A | Python | `os.environ.get(K, "<harness>")`, `os.getenv(K, "<harness>")`, `shutil.which("<harness>")` |
+| `harness-resolve-sh` | A | shell (regex) | parameter default `${VAR:-<harness>…}` — full binary name (`claude-opus-5` — model, not binary); comment lines are not counted (S3 acceptance, #431) |
+| `spawn-ts` | A | TS | `spawn`/`spawnSync`/`execFile`/`execa` with harness literal as first argument |
+| `sdk-ts` | B | TS | `new Anthropic(…)`, `new OpenAI(…)`, `$C.messages.create(…)`, `$C.chat.completions.create(…)`, import `@anthropic-ai/sdk`, `openai`, `@openai/agents` |
+| `endpoint` | C | Python, TS, shell | string literal with path `/v1/messages`, `/chat/completions`, `/api/chat`, `/api/generate`, `/completion`, **before which there are no whitespace characters in the literal** (URL, path, f-string with host substitution) |
 
-Условие на `$SECOND` обязательно: без него правило ловит словари
-(`"codex_cli": "codex"`), кортежи имён (`("codex", "disp")`) и `choices`
-argparse — десятки ложных на флоте (замер §10.1). Условие «без пробелов до
-пути» у `endpoint` сохраняет отрицательного двойника S1: текст
-`"see /v1/messages for …"` — не точка (§6.1). Для Python совпадение
-`endpoint` засчитывается, только если строка — выражение кода, а не docstring
-или комментарий (проверка по AST); для TS и shell — если строка не начинается
-с `//` или `#`. `py-launch` (S1) остаётся: прямой `subprocess` с
-AST-досборкой argv.
+The `$SECOND` condition is mandatory: without it the rule catches dictionaries
+(`"codex_cli": "codex"`), name tuples (`("codex", "disp")`) and argparse `choices`
+— dozens of false positives in the fleet (§10.1 measurement). The "no whitespace before
+path" condition for `endpoint` preserves the S1 negative twin: text
+`"see /v1/messages for …"` — not a point (§6.1). For Python an `endpoint` match
+is counted only if the string is a code expression, not a docstring
+or comment (AST check); for TS and shell — if the string does not start
+with `//` or `#`. `py-launch` (S1) remains: direct `subprocess` with
+AST-based argv assembly.
 
-Несколько правил в одной функции — одна точка (якорь
-`llm:<path>::<qualname>`, §2.1); строки инвентаря дедуплицируются по
-(`path`, `line`). Эвристики кандидата (§3.4) считаются по функции, как в S1:
-признаки всех строк точки объединяются (argv, собранный до цикла, и запуск в
-цикле — одна точка с признаком `loop`), а исключение (дифф/код в промпте) или
-невидимый промпт на **любой** её строке снимает кандидата (правила могут
-расходиться: `argv-literal` на строке списка и `py-launch` на строке запуска;
-уточнено финальным ревью реализации). У `argv-literal` невидимость промпта — как у `py-launch`:
-все элементы списка после бинаря, кроме строк-флагов, — не строковые
-литералы и не f-строки.
-**TS** — якорь уровня файла (`llm:<path>`, как у shell) и только инвентарь:
-эвристики кандидата для TS в S3 не считаются (названная цена). Для Python
-f-строка проверяется целиком: её постоянные куски отдельно не проверяются
-(`f"see {base}/v1/messages"` — не точка). Для TS и shell литерал
-засчитывается, только если начинается с кавычки и до пути в нём нет пробела;
-для shell — ещё голое слово, начинающееся со схемы URL или переменной
-(`curl http://h/api/generate`, `"$HOST/v1/…"`); хвостовой комментарий строки
-(`# …`, `// …`, `/* … */`) отрезается до проверки. Файлы больше 1 000 000 байт в `llm-sites` не передаются (предел
-semgrep по умолчанию; во флоте это собранные JS-бандлы, например плагин
-Obsidian в prograph-vault) и перечисляются в заметках пробы — цена: точка в
-таком файле не видна. `logic_version` пробы повышается.
+Multiple rules in one function — one point (anchor
+`llm:<path>::<qualname>`, §2.1); inventory rows are deduplicated by
+(`path`, `line`). Candidate heuristics (§3.4) are computed per function, as in S1:
+traits of all point rows are merged (argv assembled before the loop, and launch in
+the loop — one point with the `loop` trait), and an exclusion (diff/code in prompt) or
+invisible prompt on **any** of its rows removes the candidate (rules can
+diverge: `argv-literal` on the list row and `py-launch` on the launch row;
+clarified by final implementation review). For `argv-literal` prompt invisibility — same as `py-launch`:
+all list elements after the binary, except flag strings, are not string
+literals and not f-strings.
+**TS** — file-level anchor (`llm:<path>`, like shell) and inventory only:
+candidate heuristics for TS are not computed in S3 (named cost). For Python
+an f-string is checked as a whole: its constant pieces are not checked separately
+(`f"see {base}/v1/messages"` — not a point). For TS and shell a literal
+is counted only if it starts with a quote and there is no space before the path in it;
+for shell — also a bare word starting with a URL scheme or variable
+(`curl http://h/api/generate`, `"$HOST/v1/…"`); a trailing line comment
+(`# …`, `// …`, `/* … */`) is stripped before checking. Files larger than 1,000,000 bytes are not passed to `llm-sites` (the
+default semgrep limit; in the fleet these are compiled JS bundles, e.g. the
+Obsidian plugin in prograph-vault) and are listed in probe notes — cost: a point in
+such a file is not visible. Probe `logic_version` is incremented.
 
-Вне объёма: бинарь, приходящий параметром функции без харнесс-имени в имени
-параметра и без значения по умолчанию (`run(default_bin=…)` в шимах
-atp-platform) — остаточный риск, пропуски перечислены в приёмке.
+Out of scope: a binary coming as a function parameter without a harness name in the parameter
+name and without a default value (`run(default_bin=…)` in atp-platform shims)
+— residual risk, omissions are listed in acceptance.
 
-### 10.8 Allowlist по репо
+### 10.8 Per-repo allowlist
 
-`[[allow]]` получает необязательное поле `repo` (`git_dir` манифеста, точное
-совпадение; неизвестное — код 4, как у `[[operator]]`, §3.2.5). Запись с
-`repo` действует только на находки этого `owner_repo`; без `repo` — на все
-репо, как в S1. Запись `issue_console.py` получает `repo = "devtools"`: иначе
-при `--all` одноимённый файл соседа был бы подавлен.
+`[[allow]]` gets an optional `repo` field (`git_dir` from the manifest, exact
+match; unknown — exit code 4, like `[[operator]]`, §3.2.5). An entry with
+`repo` applies only to findings for that `owner_repo`; without `repo` — to all
+repos, as in S1. The `issue_console.py` entry gets `repo = "devtools"`: otherwise
+under `--all` a same-named neighbor file would be suppressed.
 
-### 10.9 Приёмка S3
+### 10.9 S3 acceptance
 
-Фикстура:
-- `--all`: два репо, код выхода — худший; `--all --repo` → 4; сводная таблица;
-- ruff: `PLR2004`/`PLC0415` не приходят; приходят, если конфиг репо включает их
-  явно;
-- cargo-machete: неиспользуемая зависимость → находка; канарейка; без бинаря —
+Fixture:
+- `--all`: two repos, exit code — worst of two; `--all --repo` → 4; summary table;
+- ruff: `PLR2004`/`PLC0415` are not passed; passed when the repo config includes them
+  explicitly;
+- cargo-machete: unused dependency → finding; canary; without binary —
   `unavailable`;
-- `.pth`: editable-путь в checkout → `--search-path` в копии, импорт
-  разрешён; строка `import …` не исполнена (файл-маркер не создан) и не
-  передана; путь вне checkout не передан;
-- формат E: три формы владельца (`source: o@ref p`, `source: o p` + `commit:`,
-  `repo: url` + `commit:`), `#`-префикс, свободный текст и `sha256`-строки,
-  члены в подкаталогах; отрицательные двойники — `commit: main`, две строки
-  `source:`, E в корне репо → `vendor-pin-unparsed` + P6 + `partial`; E,
-  с строкой-членом на путь вне своего каталога → `vendor-pin-unparsed`;
-  тот же путь в `note:` — E разобран; `.py` рядом с E без строки-члена — не
-  член (может стать dead), названный строкой-членом (`sha256 x.py: <sha>`) —
-  член; каталог только с неназванным кодом → `vendor-pin-dangling`; файл в
-  `.github/workflows/vendor-x.yml` — не кандидат; `test/x_test.exs` — роль `test`;
-- межрепные дубли: exact-клон в двух репо — одна группа с участниками обоих;
-  апстрим + две объявленные копии — вендор-группа, не находка; две
-  необъявленные копии + апстрим — находка; апстрим вне `scope`, одна
-  объявленная копия + одна необъявленная — находка; при одном репо в `scope`
-  `id`, `owner_repo`, `locations`, `related` совпадают с эталоном S1;
-- `llm-sites`: каждая строка таблицы §10.7 срабатывает на своём случае
-  (Python, TS, shell); отрицательные двойники — словарь `{"codex_cli":
-  "codex"}`, кортеж `("codex", "disp")`, `choices=["codex", "disp"]`, URL
-  эндпоинта в docstring и в комментарии, текст `"see /v1/messages for x"`;
-- allowlist: запись с `repo` не подавляет одноимённый файл другого репо;
-  неизвестный `repo` → 4.
+- `.pth`: editable path in checkout → `--search-path` in copy, import
+  resolved; `import …` row not executed (marker file not created) and not
+  passed; path outside checkout not passed;
+- format E: three owner forms (`source: o@ref p`, `source: o p` + `commit:`,
+  `repo: url` + `commit:`), `#` prefix, free text and `sha256` rows,
+  members in subdirectories; negative twins — `commit: main`, two
+  `source:` rows, E in repo root → `vendor-pin-unparsed` + P6 + `partial`; E
+  with a member row pointing to a path outside its own directory → `vendor-pin-unparsed`;
+  the same path in `note:` — E is parsed; `.py` next to E without a member row — not
+  a member (can become dead), named in a member row (`sha256 x.py: <sha>`) —
+  member; directory with only unnamed code → `vendor-pin-dangling`; file in
+  `.github/workflows/vendor-x.yml` — not a candidate; `test/x_test.exs` — role `test`;
+- cross-repo duplicates: exact clone in two repos — one group with both members;
+  upstream + two declared copies — vendor group, not a finding; two
+  undeclared copies + upstream — finding; upstream outside `scope`, one
+  declared copy + one undeclared — finding; with one repo in `scope`
+  `id`, `owner_repo`, `locations`, `related` match the S1 reference;
+- `llm-sites`: each row of table §10.7 triggers on its case
+  (Python, TS, shell); negative twins — dict `{"codex_cli":
+  "codex"}`, tuple `("codex", "disp")`, `choices=["codex", "disp"]`, endpoint URL
+  in docstring and in comment, text `"see /v1/messages for x"`;
+- allowlist: an entry with `repo` does not suppress a same-named file of another repo;
+  unknown `repo` → 4.
 
-Реальные данные — `make selfcheck ARGS='--all --fleet'` **после мержа**, на
-master devtools с чистым деревом и после `./repos.sh pull`: при `--all`
-devtools входит во флот каждого другого репо, и ветка реализации или
-незакоммиченная правка дали бы `devtools:stale` во всех 21 (§9.6 усл. 5).
-Требуются:
-1. все репо манифеста в сводной таблице; `fleet = complete`;
-2. `vendor-pin-unparsed` = 0; `vendor-pin-dangling` — только известные
-   настоящие (discovery `src/discovery/contract/PINNED.txt`: члены названы
-   путями апстрима, копии лежат в `frames/`) — перечислены поимённо;
-3. `llm-sites`: из точек A–C ручного инвентаря 2026-09-02, лежащих в репо
-   манифеста и в Python/shell, найдены все, кроме перечисленных поимённо
-   пропусков §10.7 (atp-platform `method/spawners/opencode_shim.py`,
-   `pi_shim.py`); точки вне манифеста (`prose/` — апстрим openprose,
-   `agents-for-game`) и Elixir (kapelle) перечислены в отчёте приёмки как вне
-   объёма;
-4. межрепная группа `devtools:tools/check_discovery_vendor.py::verify` ↔
-   `discovery:tools/check_vendor.py::verify` есть (положительная точка);
-   `gate_check.py` (апстрим discovery-toolkit, копии в devtools и discovery по
-   декларациям C) — в таблице вендор-дублей, не находка (отрицательная точка);
-5. pyrefly `missing-import` по собственным пакетам atp-platform, установленным
-   editable (пути `.pth`: `atp.core`, `atp.dashboard`, `game_envs`, `atp_sdk` …), — 0
-   при `checkout-venv`; импорт пакета, которого в `.venv` нет (смоук 2026-09-27:
-   `atp.adapters` — `packages/atp-adapters` не установлен, venv `env-stale`), —
-   честная находка не выше `candidate` (§1.5), перечисляется в отчёте приёмки;
-6. cargo-machete `ok` на arbiter и prograph;
-7. находок `ruff/PLR2004` и `ruff/PLC0415` нет ни в одном репо, где конфиг
-   их не включает.
+Real data — `make selfcheck ARGS='--all --fleet'` **after merge**, on
+devtools master with a clean tree and after `./repos.sh pull`: with `--all`
+devtools enters the fleet of every other repo, and an implementation branch or
+uncommitted edit would give `devtools:stale` in all 21 (§9.6 cond. 5).
+Required:
+1. all manifest repos in the summary table; `fleet = complete`;
+2. `vendor-pin-unparsed` = 0; `vendor-pin-dangling` — only known
+   real ones (discovery `src/discovery/contract/PINNED.txt`: members named
+   as upstream paths, copies are in `frames/`) — listed by name;
+3. `llm-sites`: of A–C points from the 2026-09-02 manual inventory, located in
+   manifest repos and in Python/shell, all found except the named
+   omissions §10.7 (atp-platform `method/spawners/opencode_shim.py`,
+   `pi_shim.py`); points outside the manifest (`prose/` — upstream openprose,
+   `agents-for-game`) and Elixir (kapelle) listed in the acceptance report as out of
+   scope;
+4. cross-repo group `devtools:tools/check_discovery_vendor.py::verify` ↔
+   `discovery:tools/check_vendor.py::verify` present (positive point);
+   `gate_check.py` (upstream discovery-toolkit, copies in devtools and discovery per
+   format C declarations) — in the vendor duplicates table, not a finding (negative point);
+5. pyrefly `missing-import` for atp-platform's own packages installed
+   editable (`.pth` paths: `atp.core`, `atp.dashboard`, `game_envs`, `atp_sdk` …) — 0
+   with `checkout-venv`; import of a package not in `.venv` (smoke 2026-09-27:
+   `atp.adapters` — `packages/atp-adapters` not installed, venv `env-stale`) —
+   an honest finding no higher than `candidate` (§1.5), listed in the acceptance report;
+6. cargo-machete `ok` on arbiter and prograph;
+7. no `ruff/PLR2004` and `ruff/PLC0415` findings in any repo whose config
+   does not include them.
 
-Код выхода на живых данных может быть 2: `partial` от разбора отдельных файлов
-radon/vulture — честный статус (§4.2); отчёт приёмки перечисляет такие репо и
-файлы.
+Exit code on live data may be 2: `partial` from parsing individual files in
+radon/vulture — honest status (§4.2); acceptance report lists such repos and
+files.
 
-## 11. S5: судья (`--judge`), rev 5.10
+## 11. S5: judge (`--judge`), rev 5.10
 
-### 11.1 Замер (2026-09-27)
+### 11.1 Measurement (2026-09-27)
 
-База — отчёт живой приёмки S3 (dev-only заметка
+Base — live S3 acceptance report (dev-only note
 `_cowork_output/devtools-selfcheck-s5-measure-2026-09-27.md`):
 
-- **Кандидатов по правилу §5 — 3482:** jscpd 3425 (межрепных 2), структурных
-  ast-дублей 45 (межрепных 17), `cli-overlap` 6, `llm-replaceable` 6. Один вызов
-  судьи ≈ 6 с и 0,007–0,036 $: весь вход — ≈ 6 ч и десятки долларов на прогон.
-- **Адаптер §5 работает на claude CLI 2.1.283** — все флаги есть, ответ в поле
-  `structured_output`. Но окружение строго `PATH`/`HOME` на macOS даёт
-  `Not logged in`: авторизация идёт через keychain и требует `USER`; на Linux
-  (исполнитель на VPS, devtools#382) keychain нет — токен в переменной
-  окружения.
-- **Выборка внутрирепных клонов jscpd** (n = 25, случайная, seed 20260927):
-  keep 10, replace 15. Три keep — собранный бандл плагина Obsidian в
-  prograph-vault (`.obsidian/plugins/*/main.js`, артефакт сборки). Без них
-  **keep 7 из 22 ≈ 32 % (±20 п. п.)** — заметная доля: «клон jscpd ⇒ слить»
-  ошибается, и исключать jscpd из входа судьи нельзя. Один вердикт `replace`
-  с обоснованием «differ on purpose and should stay separate» — отсюда порядок
-  полей схемы (§5) и проверка согласия в приёмке (§11.7).
+- **Candidates by §5 rule — 3482:** jscpd 3425 (cross-repo 2), structural
+  ast-duplicates 45 (cross-repo 17), `cli-overlap` 6, `llm-replaceable` 6. One judge
+  call ≈ 6 s and 0.007–0.036 $: entire input — ≈ 6 h and tens of dollars per run.
+- **Adapter §5 works on claude CLI 2.1.283** — all flags present, response in
+  `structured_output` field. But strict `PATH`/`HOME` environment on macOS gives
+  `Not logged in`: authorization goes through keychain and requires `USER`; on Linux
+  (executor on VPS, devtools#382) no keychain — token in environment
+  variable.
+- **Sample of intra-repo jscpd clones** (n = 25, random, seed 20260927):
+  keep 10, replace 15. Three keep — compiled Obsidian plugin bundle in
+  prograph-vault (`.obsidian/plugins/*/main.js`, build artifact). Without them
+  **keep 7 of 22 ≈ 32% (±20 p.p.)** — a notable share: "jscpd clone ⇒ merge"
+  is wrong, and excluding jscpd from judge input is not possible. One `replace` verdict
+  with rationale "differ on purpose and should stay separate" — hence the schema field
+  order (§5) and agreement check in acceptance (§11.7).
 
-### 11.2 Вход: потолок и порядок
+### 11.2 Input: cap and order
 
-`--judge-max N` (по умолчанию 100) — потолок **новых** вызовов судьи за
-прогон; вердикты из кэша (§11.3) потолок не тратят. Кандидаты судятся в
-порядке (нормативно):
+`--judge-max N` (default 100) — cap on **new** judge calls per
+run; verdicts from cache (§11.3) do not consume the cap. Candidates are judged in
+order (normative):
 
-1. межрепные (участники в ≥ 2 репо) раньше внутрирепных;
-2. вид: `llm-replaceable` → `ast-dup` → `cli-overlap` → `jscpd`;
-3. `likely` раньше `candidate`;
-4. внутри `jscpd` — длина клона по убыванию (крупные дороже сопровождать);
-5. затем стабильный ключ (`owner_repo`, путь, строка).
+1. cross-repo (members in ≥ 2 repos) before intra-repo;
+2. kind: `llm-replaceable` → `ast-dup` → `cli-overlap` → `jscpd`;
+3. `likely` before `candidate`;
+4. within `jscpd` — clone length descending (large ones cost more to maintain);
+5. then stable key (`owner_repo`, path, line).
 
-Вид стоит раньше уровня (решение владельца по ревью пары r1): все клоны jscpd
-— `likely`, а ast/cli/llm — `candidate`, и при обратном порядке первый прогон
-отдал бы потолок jscpd, а 6 `llm-replaceable` дождались бы исчерпания jscpd
-(≈ 35 прогонов). С этим порядком прогон 1 судит 21 межрепную находку, 6 llm,
-28 ast, 4 cli и 41 крупнейший клон jscpd.
+Kind before level (owner decision per pair review r1): all jscpd clones
+are `likely`, while ast/cli/llm are `candidate`, and in reverse order the first run
+would give the cap to jscpd, and the 6 `llm-replaceable` would wait for jscpd exhaustion
+(≈ 35 runs). With this order, run 1 judges 21 cross-repo findings, 6 llm,
+28 ast, 4 cli and 41 largest jscpd clones.
 
-Кандидаты, не вошедшие в потолок и не найденные в кэше, перечисляются в
-отчёте (`judge.not_judged` в JSON — `id` и правило; в `report.md` — число по
-правилу и первые 20). Отчёт называет покрытие числом: «судья: вердиктов V
-(из кэша K, новых вызовов C, ошибок E); не судились M из T кандидатов».
+Candidates that did not fit in the cap and were not found in the cache are listed in the
+report (`judge.not_judged` in JSON — `id` and rule; in `report.md` — count per
+rule and the first 20). The report states coverage as a number: "judge: V verdicts
+(K from cache, C new calls, E errors); M of T candidates not judged".
 
-**Артефакты сборки** уходят из корпуса **до** сортировки, иначе как самые
-крупные клоны они займут потолок первыми: `[corpus] exclude` в
-`selfcheck.toml` получает `.obsidian/plugins/**` (§1.4 — путь не видит ни одна
-проба). Правка `[corpus]` меняет конфиг-хэш всех собственных анализаторов
-(`usage-graph`, `ast-dup`, `cli-overlap`) во всех репо `scope` (§4.3): первый
-прогон после неё — `not-rechecked` для их ушедших находок, а ушедшие клоны
-jscpd исключённых путей — судьба `excluded`, тоже `not-rechecked`.
+**Build artifacts** are removed from the corpus **before** sorting, otherwise as the
+largest clones they would take up the cap first: `[corpus] exclude` in
+`selfcheck.toml` gets `.obsidian/plugins/**` (§1.4 — no probe sees the path).
+Editing `[corpus]` changes the config hash of all own analyzers
+(`usage-graph`, `ast-dup`, `cli-overlap`) across all `scope` repos (§4.3): the first
+run after the edit — `not-rechecked` for their gone findings, and gone clones
+of excluded paths in jscpd — fate `excluded`, also `not-rechecked`.
 
-### 11.3 Кэш вердиктов
+### 11.3 Verdict cache
 
-Файл `out/selfcheck/judge-cache.json` (вне корпуса, `out/` игнорируется git;
-переживает прогоны, как базовые отчёты). Запись — по **ключу**:
+File `out/selfcheck/judge-cache.json` (outside corpus, `out/` is git-ignored;
+survives runs, like base reports). Entry — by **key**:
 
-- sha256 сериализованного входа судьи (срез §11.5 — тексты фрагментов,
-  их пути и строки);
-- версия промпта и схемы (константа `JUDGE_VERSION`, повышается при правке
-  шаблона или схемы; 2 — промпт «забор — данные», devtools#444);
-- модель (`--judge-model`, §11.4).
+- sha256 of serialized judge input (slice §11.5 — fragment texts,
+  their paths and lines);
+- prompt and schema version (constant `JUDGE_VERSION`, incremented on editing
+  the template or schema; 2 — "fence is data" prompt, devtools#444);
+- model (`--judge-model`, §11.4).
 
-Значение — валидный вердикт (`verdict`, `replacement`, `rationale`) и дата.
-Ошибки (§11.6) в кэш не пишутся — повторятся на следующем прогоне. Изменённый
-код меняет срез, значит и ключ: кэш инвалидируется сам. Запись атомарна
-(уникальный временный файл в том же каталоге + `rename`); битый файл кэша
-или запись не по схеме — предупреждение и пропуск записи, не код 4; сбой
-записи кэша — предупреждение. Кэш сохраняется по мере готовности вердиктов,
-а при прерывании (Ctrl-C) — ещё раз с вердиктами уже завершённых вызовов. Записи прежней
-`JUDGE_VERSION` при сохранении отбрасываются. Два одновременных прогона
-перезаписывают кэш друг друга (последний выигрывает) — потеря вердиктов, не
-порча. Вердикт из кэша помечается `judge.cached = true`.
+Value — a valid verdict (`verdict`, `replacement`, `rationale`) and date.
+Errors (§11.6) are not written to cache — they will repeat on the next run. Changed
+code changes the slice, thus the key: cache invalidates itself. Write is atomic
+(unique temp file in the same directory + `rename`); corrupt cache file
+or entry not matching the schema — warning and skip the entry, not exit code 4; cache
+write failure — warning. Cache is saved as verdicts arrive,
+and on interruption (Ctrl-C) — again with verdicts of already completed calls. Entries of old
+`JUDGE_VERSION` are discarded on save. Two concurrent runs overwrite
+each other's cache (last one wins) — verdict loss, not corruption. A cached verdict is marked `judge.cached = true`.
 
-Следствие: каждый прогон спускается по списку §11.2 глубже; при потолке 100
-jscpd флота покрывается примерно за 35 прогонов. Пока кэш не спустился,
-покрытие jscpd частичное — и отчёт говорит об этом числом (§11.2), а не
-молчит.
+Consequence: each run descends deeper in the §11.2 list; with cap 100
+fleet jscpd is covered in approximately 35 runs. While cache has not descended,
+jscpd coverage is partial — and the report states this as a number (§11.2), not
+silently.
 
-### 11.4 Модель и окружение
+### 11.4 Model and environment
 
-- **Модель** — `--judge-model` (по умолчанию `claude-opus-5-5`, замер §11.1),
-  передаётся харнессу `--model`; пишется в `judge.model` и входит в ключ кэша.
-- **Окружение — allowlist по платформе:** всегда `PATH`, `HOME`; на macOS
-  ещё `USER` (keychain); на Linux ещё `CLAUDE_CODE_OAUTH_TOKEN` и
-  `ANTHROPIC_API_KEY`, если заданы. Остальное окружение исполнителя в процесс
-  судьи не попадает.
-- `--max-budget-usd 0.2` на вызов, таймаут 120 с, вывод до 64 КиБ (§5);
-  параллельно — до 4 вызовов. Вызов идёт в своей группе процессов
-  (`run_group`): таймаут убивает и потомков `claude`. Ctrl-C отменяет ещё не
-  начатые вызовы; уже запущенные (до 4) дорабатывают до своего конца или
-  таймаута — SIGINT получает только главный поток.
+- **Model** — `--judge-model` (default `claude-opus-5-5`, measurement §11.1),
+  passed to the harness as `--model`; written to `judge.model` and included in the cache key.
+- **Environment — platform allowlist:** always `PATH`, `HOME`; on macOS
+  also `USER` (keychain); on Linux also `CLAUDE_CODE_OAUTH_TOKEN` and
+  `ANTHROPIC_API_KEY`, if set. The rest of the executor environment does not enter the
+  judge process.
+- `--max-budget-usd 0.2` per call, timeout 120 s, output up to 64 KiB (§5);
+  concurrently — up to 4 calls. The call runs in its own process group
+  (`run_group`): the timeout kills `claude`'s descendants too. Ctrl-C cancels calls
+  not yet started; already running ones (up to 4) run to their end or
+  timeout — SIGINT reaches only the main thread.
 
-### 11.5 Срез
+### 11.5 Slice
 
-Ядро selfcheck читает исходный checkout репо **только на чтение** (копии к
-этому моменту убраны, §1.3) и собирает вход:
+The selfcheck core reads the repo's source checkout **read-only** (copies are
+removed by this point, §1.3) and assembles the input:
 
-- `llm-replaceable` — строка точки ± 40 строк (§5), путь, признаки;
-- дубль (`ast-dup`, `cli-overlap/argparse`) — каждый участник: функция или
-  парсер целиком (по AST) ± 5 строк контекста, путь, репо; цель Makefile
-  (`cli-overlap/make-recipe`) — строка цели и 30 следующих;
-- `jscpd` — каждый фрагмент: строки клона (`lines` включительно) ± 5 строк.
+- `llm-replaceable` — point line ± 40 lines (§5), path, traits;
+- duplicate (`ast-dup`, `cli-overlap/argparse`) — each member: function or
+  parser in full (by AST) ± 5 context lines, path, repo; Makefile target
+  (`cli-overlap/make-recipe`) — target line and the next 30;
+- `jscpd` — each fragment: clone lines (inclusive) ± 5 lines.
 
-Строки считаются по `\n`, как у инструментов. Файл читается по `raw_path`
-(#420). Срез больше 48 КиБ обрезается по байтам с пометкой «[truncated]» и
-`judge.truncated = true`. Файл, которого нет на диске, — `judge: {verdict:
-"error", detail: "source-missing"}`. Окно дрейфа: срез читается после
-сканирования всех репо, и правка файла за это время даёт срез не того кода,
-по которому выпущена находка, — принятый риск (§8); при следующем прогоне
-ключ кэша сменится.
+Lines counted by `\n`, as the tools do. File is read by `raw_path`
+(#420). A slice larger than 48 KiB is truncated by bytes with the note "[truncated]" and
+`judge.truncated = true`. A file not on disk — `judge: {verdict:
+"error", detail: "source-missing"}`. Drift window: the slice is read after
+scanning all repos, and editing a file in that time gives a slice of the wrong code
+the finding was emitted for — accepted risk (§8); on the next run the
+cache key will change.
 
-### 11.6 Результат и fail-closed
+### 11.6 Result and fail-closed
 
-- Вердикт меняет только поле `judge` и уверенность (§5): `replace` —
-  уверенность поднимается до `likely` (не выше); `keep` — находка остаётся в
-  `findings` (её `id` и судьба в дельте не меняются), но в `report.md`
-  показывается в разделе «Судья: оставить» вместо таблицы категории;
-  `unsure` — без изменений.
-- **Статус судьи — строка сводной таблицы проб** `judge` (§4.2). Попытки —
-  новые вызовы, вердикты из кэша и сбои среза; ошибка — таймаут, невалидный
-  ответ, `is_error`, нет среза. `ok` — ошибок нет; `partial` — есть ошибки и
-  есть хотя бы один валидный вердикт (нового или из кэша); `failed` — есть
-  ошибки и ни одного валидного вердикта; `unavailable` — нет бинаря `claude`
-  (вердикты из кэша при этом применяются). Ключ сопоставимости строки —
-  `judge v<JUDGE_VERSION> / <модель>` при `ok` и хотя бы одной попытке (новый
-  вызов или вердикт из кэша; `ok` без попыток ничего не доказывает,
-  devtools#444); находка прибора судьи `resolved`, когда прогон с `--judge`
-  дал такой `ok`, независимо от того, входит ли
-  devtools в `scope`; прогон без `--judge` её не перепроверяет
-  (`not-rechecked`). Находки прибора — как у
-  проб (`selfcheck/probe-partial` и т. д., `owner_repo` devtools, `anchor` `probe:devtools#judge`); код
-  выхода — по §4.3. Так «судья молча падал на VPS» видно кодом 2/3, а не
-  только полем `judge: error` в каждой находке.
-- Без `--judge` харнесс не вызывается ни разу, строки `judge` в таблице нет.
+- Verdict changes only the `judge` field and confidence (§5): `replace` —
+  confidence rises to `likely` (no higher); `keep` — finding stays in
+  `findings` (its `id` and delta fate do not change), but in `report.md`
+  it is shown in the "Judge: keep" section instead of the category table;
+  `unsure` — unchanged.
+- **Judge status — probe summary table row** `judge` (§4.2). Attempts —
+  new calls, cached verdicts and slice failures; error — timeout, invalid
+  response, `is_error`, no slice. `ok` — no errors; `partial` — there are errors and
+  at least one valid verdict (new or from cache); `failed` — there are
+  errors and no valid verdict; `unavailable` — no `claude` binary
+  (cached verdicts are still applied). Row comparability key —
+  `judge v<JUDGE_VERSION> / <model>` when `ok` and at least one attempt (new
+  call or cached verdict; `ok` without attempts proves nothing,
+  devtools#444); judge probe finding is `resolved` when a run with `--judge`
+  gave such `ok`, regardless of whether devtools is in `scope`; a run without `--judge` does not recheck it
+  (`not-rechecked`). Probe findings — same as
+  probes (`selfcheck/probe-partial` etc., `owner_repo` devtools, `anchor` `probe:devtools#judge`); exit
+  code — per §4.3. This way "judge was silently failing on VPS" is visible as exit code 2/3, not
+  only as `judge: error` field in each finding.
+- Without `--judge` the harness is never called, no `judge` row in the table.
 
-### 11.7 Приёмка S5
+### 11.7 S5 acceptance
 
-Фикстура (харнесс подменён исполняемым файлом в `PATH`, который пишет в
-файл свои argv и окружение и отвечает заготовленным JSON):
-- без `--judge` подменный харнесс не вызван;
-- argv содержит `--tools ""`, `--restricted`, `--json-schema`, `--model`;
-  окружение — ровно allowlist платформы;
-- порядок §11.2 на наборе из всех видов кандидатов; потолок 2 → остальные в
+Fixture (harness replaced by an executable in `PATH` that writes its argv and
+environment to a file and responds with pre-built JSON):
+- without `--judge` the replacement harness is not called;
+- argv contains `--tools ""`, `--restricted`, `--json-schema`, `--model`;
+  environment — exactly the platform allowlist;
+- order §11.2 on a set of all candidate kinds; cap 2 → rest in
   `not_judged`;
-- кэш: второй прогон — 0 вызовов для закэшированных, потолок достаётся
-  следующим; изменённый фрагмент — новый вызов; смена `--judge-model` — новый
-  вызов; битый файл кэша — предупреждение, не код 4;
-- `replace` → `likely`, не выше; `keep` → раздел «оставить», `id` прежний;
-  ответ вне схемы, таймаут, `is_error` → `judge: error`, статус судьи
-  `partial` (часть ошибок) или `failed` (все), код 2; нет бинаря →
-  `unavailable`, код 3; находка прибора судьи после `failed` закрывается
-  `ok`-прогоном;
-- `.obsidian/plugins/**` не в корпусе.
+- cache: second run — 0 calls for cached, cap goes to next;
+  modified fragment — new call; changed `--judge-model` — new call;
+  corrupt cache file — warning, not exit code 4;
+- `replace` → `likely`, no higher; `keep` → "keep" section, `id` unchanged;
+  response outside schema, timeout, `is_error` → `judge: error`, judge status
+  `partial` (some errors) or `failed` (all), exit code 2; no binary →
+  `unavailable`, exit code 3; judge probe finding after `failed` is closed by
+  an `ok` run;
+- `.obsidian/plugins/**` not in corpus.
 
-Реальные данные — `make selfcheck ARGS='--all --judge'` (без `--fleet`: судья
-от флота не зависит):
-1. строка `judge` — `ok`; вердикты у всех 57 кандидатов не-jscpd плюс
-   крупнейших клонов jscpd до потолка (порядок §11.2);
-2. среди вердиктов `replace` есть конкретные замены (`merge`, `rules`, …), не
-   только `none`;
-3. ручная выборка 10 вердиктов (из них ≥ 3 `replace`, ≥ 3 `keep`) — в отчёте
-   приёмки: согласие вердикта с обоснованием и с кодом;
-4. второй такой же прогон: закэшированные не вызывались, под потолком — новые
-   кандидаты (судья спустился глубже).
+Real data — `make selfcheck ARGS='--all --judge'` (without `--fleet`: judge
+does not depend on fleet):
+1. `judge` row — `ok`; verdicts for all 57 non-jscpd candidates plus
+   largest jscpd clones up to cap (order §11.2);
+2. among `replace` verdicts there are specific replacements (`merge`, `rules`, …), not
+   just `none`;
+3. manual sample of 10 verdicts (of which ≥ 3 `replace`, ≥ 3 `keep`) — in the
+   acceptance report: verdict–rationale agreement and agreement with exit code;
+4. second identical run: cached ones not called, below cap — new
+   candidates (judge descended deeper).
 
 
-## 12. lint-coverage: язык репо без линтера в CI, rev 5.11
+## 12. lint-coverage: repo language without linter in CI, rev 5.11
 
-### 12.1 Зачем
+### 12.1 Why
 
-Замер S4 (2026-09-28, `_cowork_output/devtools-selfcheck-s4-measure-2026-09-28.md`)
-дал на флоте 0 действенных находок у проб, исполняющих код цели: clippy и credo
-дублируют CI владельцев, `mix xref` показал только runtime-циклы, knip без
-`knip.json` дал одни ложные unused. Единственная реальная роль S4 — находить
-репо, где код не линтует никто, — решается статически. Решение владельца:
-S4 отложить, дыру закрывать в CI владельца (inbox-issue), а условие возврата к
-S4 отдать сенсору, а не памяти.
+S4 measurement (2026-09-28, `_cowork_output/devtools-selfcheck-s4-measure-2026-09-28.md`)
+gave 0 actionable findings on the fleet for probes that execute target code: clippy and credo
+duplicate owner CIs, `mix xref` showed only runtime cycles, knip without
+`knip.json` gave only false unused. The only real role of S4 — finding
+repos where no one lints the code — is solvable statically. Owner decision:
+defer S4, close the gap in owner CI (inbox-issue), and hand the return condition to S4
+to a sensor, not memory.
 
-### 12.2 Проба
+### 12.2 Probe
 
-`lint-coverage` — внутренняя проба (`analyze`), `executes_target_code = false`,
-без сети, во всех режимах (`languages = any`). Вход — маркеры языков корня
-репо (те же, что `MARKERS` манифеста); репо без маркеров — `skipped: no-inputs`.
+`lint-coverage` — internal probe (`analyze`), `executes_target_code = false`,
+no network, in all modes (`languages = any`). Input — repo root language markers
+(the same as `MARKERS` in the manifest); repo without markers — `skipped: no-inputs`.
 
-Текст CI = все `.github/workflows/*.y(a)ml` репо без строк-комментариев плюс
-**один уровень** обёрток, названных в нём: цели `make` (рецепты из корневого
-`Makefile`/`makefile`/`GNUmakefile`; флаги `-C`/`-f`/… пропускаются), скрипты
-`npm|pnpm|yarn [run]` из `package.json`, рецепты `just`, и
-`.pre-commit-config.yaml`, если CI зовёт `pre-commit`. Внешний переиспользуемый
-workflow (`uses: org/repo/.github/workflows/…@ref`) не раскрывается — он
-называется в `coverage.notes`, статус от этого не портится (governance-каллеры
-есть у всех репо флота).
+CI text = all `.github/workflows/*.y(a)ml` repo files without comment lines plus
+**one level** of wrappers named in them: `make` targets (recipes from the root
+`Makefile`/`makefile`/`GNUmakefile`; flags `-C`/`-f`/… are skipped), scripts
+`npm|pnpm|yarn [run]` from `package.json`, `just` recipes, and
+`.pre-commit-config.yaml`, if CI calls `pre-commit`. External reusable
+workflow (`uses: org/repo/.github/workflows/…@ref`) is not expanded — it
+is named in `coverage.notes`, the status is not degraded by this (governance callers
+exist in all fleet repos).
 
-Линтер языка (регэксп по тексту CI):
+Repo language linter (regexp against CI text):
 
-| язык | засчитывается | не засчитывается |
+| language | counted | not counted |
 |---|---|---|
-| python | `ruff check`, `ruff-action`, flake8, pylint, pre-commit hook `ruff`/`ruff-check` | `ruff format`, hook `ruff-format`, pyrefly/mypy (типы — не линтер) |
+| python | `ruff check`, `ruff-action`, flake8, pylint, pre-commit hook `ruff`/`ruff-check` | `ruff format`, hook `ruff-format`, pyrefly/mypy (types — not a linter) |
 | rust | clippy | — |
 | elixir | credo | — |
 | ts | eslint, `biome check\|lint\|ci`, knip, `tsc` | — |
 
-`tsc` засчитан намеренно: строгий `tsc --noEmit` (`noUnused*`) — линтер
-spec-runner-vscode; без этого сенсор объявил бы дырой репо, где её нет.
+`tsc` is counted intentionally: strict `tsc --noEmit` (`noUnused*`) — the linter for
+spec-runner-vscode; without this the sensor would declare a gap in a repo where there is none.
 
-### 12.3 Находка
+### 12.3 Finding
 
-`lint-coverage/missing` на пару (репо, язык): якорь `file:<маркер>`,
-`text_key` = язык, категория `ci`, `likely`, `medium`; evidence — прочитанные
-workflow'ы. Для rust/elixir/ts — дополнительно evidence `s4-return`.
-Канарейка — `.selfcheck-canary/lint-coverage/pyproject.toml` без workflow'ов:
-каталог разбирается как отдельный корень и обязан дать ровно эту находку.
+`lint-coverage/missing` for a (repo, language) pair: anchor `file:<marker>`,
+`text_key` = language, category `ci`, `likely`, `medium`; evidence — read
+workflows. For rust/elixir/ts — additionally evidence `s4-return`.
+Canary — `.selfcheck-canary/lint-coverage/pyproject.toml` without workflows:
+the directory is parsed as a separate root and must produce exactly this finding.
 
-Дыра, по которой владельцу заведён issue, гасится записью `[[allow]]` по `id`
-находки (не по якорю: `file:pyproject.toml` погасил бы и находки deptry) с
-причиной «issue владельцу: <repo>#<n>». Запись снимается, когда линтер встал в CI.
+A gap for which the owner received an issue is suppressed with an `[[allow]]` entry by finding `id`
+(not by anchor: `file:pyproject.toml` would suppress deptry findings too) with
+reason "issue to owner: <repo>#<n>". The entry is removed once the linter is in CI.
 
-### 12.4 Условие возврата к S4
+### 12.4 Return condition for S4
 
-Строка в шапке report.md после таблицы проб:
+A line in the report.md header after the probe table:
 
-- **выполнено** — есть не погашенная находка с `s4-return` (перечисляются репо и
-  языки): S4 снова на повестке;
-- **не установлено** — `lint-coverage` не `ok`/`skipped` хотя бы в одном репо и
-  открытых `s4-return` нет;
-- **не измерено** — открытых `s4-return` нет, но хотя бы одно репо манифеста
-  (включая отсутствующие каталоги) не **измерено**: у него нет строки пробы
-  `ok` или `skipped` по причине, отличной от `narrowed-corpus` (однорепный
-  `make selfcheck`, `--all` с неклонированным каталогом, `--all --path`).
-  Измеренность — строка пробы, а не членство в scope: «дыр нет» — утверждение
-  обо всём флоте (ревью #462, два круга одного класса);
-- **не выполнено** — иначе, то есть только при прогоне по всему манифесту (`--all`).
+- **met** — there is a non-suppressed finding with `s4-return` (repos and
+  languages are listed): S4 is back on the agenda;
+- **not established** — `lint-coverage` is not `ok`/`skipped` in at least one repo and
+  there are no open `s4-return` findings;
+- **not measured** — no open `s4-return` findings, but at least one manifest repo
+  (including missing directories) is not **measured**: it has no probe row
+  `ok` or `skipped` for a reason other than `narrowed-corpus` (single-repo
+  `make selfcheck`, `--all` with an uncloned directory, `--all --path`).
+  Measuredness — a probe row, not scope membership: "no gaps" is a statement
+  about the entire fleet (review #462, two rounds of the same class);
+- **not met** — otherwise, i.e. only when run across the entire manifest (`--all`).
 
-Под `--path` проба `skipped: narrowed-corpus` (в `NARROW_UNSAFE`, как usage-graph
-и deptry): workflow'ы и обёртки вне суженного корпуса дали бы ложное «линтера нет».
+Under `--path` the probe is `skipped: narrowed-corpus` (in `NARROW_UNSAFE`, like usage-graph
+and deptry): workflows and wrappers outside the narrowed corpus would give a false "no linter".
 
-Python на условие не влияет: его ruff selfcheck гоняет статически сам.
-Открытый вопрос на момент возврата: какая песочница есть на VPS (Linux; на Mac
-работают `sandbox-exec` и podman `--network none`).
+Python does not affect the condition: selfcheck runs ruff on it statically itself.
+Open question at the time of return: what sandbox is available on the VPS (Linux; on Mac
+`sandbox-exec` and podman `--network none` work).
 
-### 12.5 Замер при введении (2026-09-28, `--all`, до allowlist)
+### 12.5 Measurement at introduction (2026-09-28, `--all`, before allowlist)
 
-Rust: prograph (prograph#59). Elixir, TypeScript: дыр нет. Python — 7 репо с
-CI-шаблоном волны 2026-09-01 (`uv sync` + `pytest`): deployer#108, prograph#60,
-github-checker#46, impresario#55, disputatio#155, discovery-toolkit#24 и сам
-devtools (devtools#461: ruff из `uv.lock` даёт 329 нарушений). Шесть соседей закрыли дыру в тот же день (deployer#109, prograph#61,
-github-checker#47, impresario#56, disputatio#156, discovery-toolkit#25) — их
-`[[allow]]` сняты; погашены остаются prograph (rust, #59) и devtools (#461).
+Rust: prograph (prograph#59). Elixir, TypeScript: no gaps. Python — 7 repos with
+the 2026-09-01 wave CI template (`uv sync` + `pytest`): deployer#108, prograph#60,
+github-checker#46, impresario#55, disputatio#155, discovery-toolkit#24 and
+devtools itself (devtools#461: ruff from `uv.lock` gives 329 violations). Six neighbors closed the gap the same day (deployer#109, prograph#61,
+github-checker#47, impresario#56, disputatio#156, discovery-toolkit#25) — their
+`[[allow]]` are removed; prograph (rust, #59) and devtools (#461) remain suppressed.
 

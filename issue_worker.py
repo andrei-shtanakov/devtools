@@ -57,7 +57,7 @@ def main() -> int:
     p.add_argument(
         "--owner",
         required=True,
-        help="owner репо issue — gh резолвит по slug, не по cwd",
+        help="repo owner for the issue — gh resolves by slug, not cwd",
     )
     p.add_argument("--number", required=True, type=int)
     p.add_argument("--author", required=True)
@@ -68,7 +68,7 @@ def main() -> int:
         "--output-root",
         required=True,
         type=Path,
-        help="абсолютный devtools/out (результат не в целевом репо)",
+        help="absolute devtools/out path (output not in the target repo)",
     )
     p.add_argument("--url", default="")
     args = p.parse_args()
@@ -135,14 +135,14 @@ Return only the structured result required by the supplied JSON schema.
         try:
             done = subprocess.run(cmd, check=False)
         except (OSError, subprocess.SubprocessError) as exc:
-            print(f"issue-worker: не удалось запустить codex: {exc}")
+            print(f"issue-worker: could not launch codex: {exc}")
             return 3
         if done.returncode:
             return done.returncode
         try:
             result = json.loads(raw.read_text())
         except (OSError, ValueError) as exc:
-            print(f"issue-worker: невалидный результат codex: {exc}")
+            print(f"issue-worker: invalid codex result: {exc}")
             return 3
     final.write_text(
         json.dumps(enforce_policy(result, decision), ensure_ascii=False, indent=2)

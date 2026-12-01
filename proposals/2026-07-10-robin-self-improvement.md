@@ -1,65 +1,65 @@
-# Robin: recent_changes + петля самоконтроля и самосовершенствования
+# Robin: recent_changes + self-monitoring and self-improvement loop
 
-> Предложение (draft). Дом артефакта: `devtools/proposals/`.
-> Основание: инцидент 2026-07-09 «сегодняшние изменения» + обсуждение 2026-07-10.
-> Статус: на ревью у Andrei. Внедрение в robin-runtime — только через PR.
+> Proposal (draft). Artifact home: `devtools/proposals/`.
+> Basis: incident 2026-07-09 "today's changes" + discussion 2026-07-10.
+> Status: under review by Andrei. Implementation in robin-runtime — only via PR.
 
 ## TL;DR
 
-1. Провал Robin на «сегодняшних изменениях» — не слабость поиска, а отсутствие
-   инструмента для темпоральных запросов + галлюцинированный негатив («изменений
-   нет» вместо «не знаю»). Семантический поиск (zvec и т.п.) этот класс не лечит.
-2. Предлагается инструмент `recent_changes` (git log + status по всем репо
-   workspace) — сначала скрипт в devtools, затем PR в robin-runtime как второй tool
-   рядом с `kb.py`.
-3. Самосовершенствование = **само-предложение**: Robin никогда не меняет свой
-   код/промпт сам; он логирует провалы, кластеризует их и выпускает PR-предложения
-   (KB-гэпы → vault, инструментальные гэпы → спеки spec-runner). Человек ревьюит.
-4. Петля из 4 ступеней: (1) компенсация формулировки в моменте → (2) фиксация
-   провалов → (3) еженедельный саморазбор → (4) провалы становятся eval-тестами
-   в atp-platform, которые гейтят каждое следующее улучшение.
+1. Robin's failure on "today's changes" is not a search weakness, but the absence of
+   a tool for temporal queries + hallucinated negative ("no changes" instead of "I don't know").
+   Semantic search (zvec etc.) does not fix this class.
+2. A `recent_changes` tool is proposed (git log + status across all workspace repos) —
+   first as a script in devtools, then as a PR to robin-runtime as a second tool
+   alongside `kb.py`.
+3. Self-improvement = **self-proposal**: Robin never changes its own code/prompt;
+   it logs failures, clusters them, and issues PR proposals
+   (KB gaps → vault, tooling gaps → spec-runner specs). The human reviews.
+4. Loop of 4 stages: (1) in-the-moment phrasing compensation → (2) failure recording
+   → (3) weekly self-review → (4) failures become eval tests
+   in atp-platform, which gate every subsequent improvement.
 
 ---
 
-## 1. Инцидент-кейс (готовый блок для `prograph-vault/QUESTIONS.md`)
+## 1. Incident case (ready block for `prograph-vault/QUESTIONS.md`)
 
 ```markdown
-### 2026-07-09 — «какие сегодняшние изменения в проекте?»
-- **Ответ Robin:** «изменений нет» (неверно: изменения были).
-- **Причина 1 (tooling gap):** темпоральный запрос обслужен единственным
-  инструментом — поиском по KB. Ответ на «что изменилось сегодня» не лежит
-  в документах — он вычисляется из git-метаданных (log/status/mtime).
-- **Причина 2 (spec bug, negative evidence):** ноль результатов поиска
-  интерпретирован как «изменений нет». Нарушение правила «escalate "not in
-  the KB" instead of hallucinating». Hardening «negative-evidence» из
-  ROBIN-SPEC Appendix предвидел этот failure mode — не реализован.
-- **Фикс:** инструмент recent_changes (см. devtools/proposals/
-  2026-07-10-robin-self-improvement.md) + правило negative-evidence в промпт.
-- **Eval-кейс:** «сегодняшние изменения» → ожидаемый класс ответа: temporal,
-  источник git, либо честная эскалация.
+### 2026-07-09 — "what are today's changes in the project?"
+- **Robin's answer:** "no changes" (incorrect: there were changes).
+- **Root cause 1 (tooling gap):** the temporal query was served by the only
+  available tool — KB search. The answer to "what changed today" is not in
+  documents — it is computed from git metadata (log/status/mtime).
+- **Root cause 2 (spec bug, negative evidence):** zero search results
+  interpreted as "no changes". Violation of the rule "escalate 'not in
+  the KB' instead of hallucinating". The "negative-evidence" hardening from
+  ROBIN-SPEC Appendix anticipated this failure mode — not implemented.
+- **Fix:** recent_changes tool (see devtools/proposals/
+  2026-07-10-robin-self-improvement.md) + negative-evidence rule in prompt.
+- **Eval case:** "today's changes" → expected answer class: temporal,
+  source git, or honest escalation.
 ```
 
-## 2. Диагноз
+## 2. Diagnosis
 
-| Симптом | Настоящая причина | Что НЕ поможет |
+| Symptom | Root cause | What will NOT help |
 |---|---|---|
-| «нет слова "сегодняшний" в лексиконе» | один инструмент (KB-поиск) на все классы вопросов; темпоральные вопросы требуют git-метаданных, а не поиска | эмбеддинги/zvec: вектор «сегодняшний» найдёт заметки *про* даты, но не факт изменений |
-| уверенное «изменений нет» | отсутствие правила negative-evidence: пустая выдача ≠ доказательство отсутствия | увеличение recall поиска — усугубит (больше ложно-релевантного grounding) |
+| "'today' not in vocabulary" | single tool (KB search) for all question classes; temporal questions require git metadata, not search | embeddings/zvec: vector for "today" will find notes *about* dates, but not the fact of changes |
+| confident "no changes" | absence of negative-evidence rule: empty results ≠ proof of absence | increasing search recall — will make it worse (more false-positive grounding) |
 
 ---
 
-## 3. Инструмент `recent_changes`
+## 3. `recent_changes` tool
 
-**Контракт.** Вход: `since` (ISO-дата | `midnight` | `"3 days ago"`), опц. `repo`.
-Выход: JSON по каждому репо: коммиты за период **плюс незакоммиченные файлы**
-(вчерашние изменения могли быть именно uncommitted — git log их не видит!).
-Строго read-only.
+**Contract.** Input: `since` (ISO-date | `midnight` | `"3 days ago"`), opt. `repo`.
+Output: JSON per repo: commits in period **plus uncommitted files**
+(yesterday's changes may be exactly uncommitted — git log won't see them!).
+Strictly read-only.
 
-**Эскиз (Python, ~40 строк, без зависимостей):**
+**Sketch (Python, ~40 lines, no dependencies):**
 
 ```python
 #!/usr/bin/env python3
-"""recent_changes — что изменилось в workspace с момента X. READ-ONLY."""
+"""recent_changes — what changed in workspace since X. READ-ONLY."""
 import json, subprocess, sys
 from pathlib import Path
 
@@ -93,126 +93,126 @@ if __name__ == "__main__":
     print(json.dumps(recent_changes(root, since), ensure_ascii=False, indent=2))
 ```
 
-**Путь внедрения (двухшаговый, по правилам workspace):**
+**Deployment path (two-step, following workspace rules):**
 
-| Шаг | Где | Почему |
+| Step | Where | Why |
 |---|---|---|
-| 1. `devtools/recent_changes.py` + цель `make today` | devtools (наш репо, свободный коммит) | обкатка без трогания robin-runtime; сразу полезен человеку в терминале |
-| 2. PR в robin-runtime: tool рядом с `src/robin/kb.py` | robin-runtime (чужой репо → только PR) | Robin получает второй инструмент; описания инструментов позволяют LLM самому выбрать «поиск знаний» vs «изменения за период» — никакого «лексикона» не нужно |
+| 1. `devtools/recent_changes.py` + target `make today` | devtools (our repo, free commit) | trial run without touching robin-runtime; immediately useful for humans in the terminal |
+| 2. PR to robin-runtime: tool alongside `src/robin/kb.py` | robin-runtime (neighbor repo → PR only) | Robin gets a second tool; tool descriptions allow the LLM to choose "knowledge search" vs "changes over period" on its own — no "vocabulary" needed |
 
 ---
 
-## 4. Петля самоконтроля (4 ступени)
+## 4. Self-monitoring loop (4 stages)
 
-### Ступень 1 — компенсация формулировки в моменте
-Пользователь не обязан формулировать «правильно» — Robin компенсирует:
+### Stage 1 — in-the-moment phrasing compensation
+The user should not have to phrase questions "correctly" — Robin compensates:
 
-- **Query rewriting:** перед поиском LLM генерит 2–3 переформулировки вопроса
-  (синонимы, en/ru, термины экосистемы) и ищет по всем. Кривая формулировка
-  человека перестаёт быть фатальной.
-- **Встречный уточняющий вопрос:** пустая/противоречивая выдача → один короткий
-  уточняющий вопрос в чат («про изменения в git или про решение в KB?»),
-  а не молчание и не «нет».
-- **Правило negative-evidence (жёсткий инвариант):** пустой поиск →
-  «в KB не нашёл, эскалирую» — НИКОГДА утвердительное отсутствие.
-- Стоимость: правки промпта + ~20 строк; без новых репо и зависимостей.
+- **Query rewriting:** before searching, the LLM generates 2–3 rephrased versions of the
+  question (synonyms, en/ru, ecosystem terms) and searches all of them. A clumsy
+  phrasing from the user stops being fatal.
+- **Follow-up clarifying question:** empty/contradictory results → one short
+  clarifying question in chat ("about changes in git or a decision in KB?"),
+  not silence and not "no".
+- **Negative-evidence rule (hard invariant):** empty search →
+  "not found in KB, escalating" — NEVER an affirmative negative.
+- Cost: prompt edits + ~20 lines; no new repos or dependencies.
 
-### Ступень 2 — фиксация провалов
-Каждый диалог — в append-only лог (`var/`, уже в M0-дизайне). Провал детектится по:
+### Stage 2 — failure recording
+Every dialog — in an append-only log (`var/`, already in M0 design). Failure detected by:
 
-| Сигнал | Как ловим |
+| Signal | How we catch it |
 |---|---|
-| ноль результатов retrieval | из лога автоматически |
-| переформулировка вопроса тем же человеком в течение ~5 мин | сильнейший маркер неудачи первого ответа; окно по chat_id |
-| явный фидбек | Telegram: реакция 👎 на сообщение бота / команда `/gap <комментарий>` |
-| эскалация «не в KB» | уже KB-gap по определению (паттерн duty #1) |
+| zero retrieval results | from log automatically |
+| rephrasing by the same person within ~5 min | strongest marker of first-answer failure; window by chat_id |
+| explicit feedback | Telegram: 👎 reaction on bot message / command `/gap <comment>` |
+| "not in KB" escalation | already a KB-gap by definition (duty pattern #1) |
 
-Запись: `{ts, chat, question, rewrites, retrieval_hits, answer_class, fail_signal}`.
-PII — не в общий лог открытым текстом (ROBIN-SPEC §6.5).
+Record: `{ts, chat, question, rewrites, retrieval_hits, answer_class, fail_signal}`.
+PII — not in a shared log in plaintext (ROBIN-SPEC §6.5).
 
-### Ступень 3 — еженедельный саморазбор (черновик duty для `duties.md`)
+### Stage 3 — weekly self-review (duty draft for `duties.md`)
 
 ```markdown
-### N. Self-review — разбор провалов недели
+### N. Self-review — weekly failure analysis
 - **Trigger:** `0 18 * * FRI` (<TZ>).
-- **Inputs:** interaction log (var/) за неделю; QUESTIONS.md.
-- **Behavior:** кластеризовать провалы (класс вопроса × причина); для каждого
-  кластера подготовить артефакт: KB-гэп → PR-кандидат в prograph-vault
-  (staged-learning, read-back verified §6.4); инструментальный гэп → черновик
-  спеки для spec-runner; неоднозначность формулировок → кандидаты в synonyms/
-  rewrite-подсказки промпта (тоже PR).
-- **Output:** сводка «N провалов → M предложений» + ссылки на PR/спеки.
-- **Destination:** DM мейнтейнеру; сводка в team-канал.
-- **Инвариант:** Robin НЕ мержит и НЕ меняет себя сам — только предлагает.
+- **Inputs:** interaction log (var/) for the week; QUESTIONS.md.
+- **Behavior:** cluster failures (question class × cause); for each
+  cluster prepare an artifact: KB gap → PR candidate to prograph-vault
+  (staged-learning, read-back verified §6.4); tooling gap → draft
+  spec for spec-runner; phrasing ambiguity → candidates for synonyms/
+  rewrite hints in prompt (also PR).
+- **Output:** summary "N failures → M proposals" + links to PRs/specs.
+- **Destination:** DM to maintainer; summary to team channel.
+- **Invariant:** Robin does NOT merge and does NOT change itself — only proposes.
 - **Owner:** Andrei.
 ```
 
-### Ступень 4 — провалы становятся тестами (atp-platform)
-Каждый разобранный кейс → eval-кейс: `{question, expected_answer_class,
-expected_source | escalation}`. Набор гоняется через atp-platform при каждом
-изменении Robin (промпт, инструменты, retrieval) — регрессионный гейт: улучшение
-принимается, только если старые кейсы не сломались. Это тот же benchmark-gated
-паттерн, которым экосистема промоутит агентов в routing (ADR-ECO-003a).
+### Stage 4 — failures become tests (atp-platform)
+Each analyzed case → eval case: `{question, expected_answer_class,
+expected_source | escalation}`. The set runs through atp-platform on every
+Robin change (prompt, tools, retrieval) — a regression gate: an improvement
+is accepted only if old cases didn't break. This is the same benchmark-gated
+pattern the ecosystem uses to promote agents in routing (ADR-ECO-003a).
 
-Замыкание петли: **провал → лог → разбор → PR-предложение → человек мержит →
-кейс уходит в eval → eval гейтит следующие изменения.**
-
----
-
-## Мультиязычность: грузинский (добавлено 2026-07-10)
-
-Контекст: в команде носитель грузинского. Требование реальное, не гипотеза.
-
-1. **Язык ответа — уже в спеке.** Правило M1 «answer in asker's language»
-   покрывает кейс: вопрос на ka → ответ на ka. DM с носителем работает
-   автоматически; принудительный ka для отдельного чата — одна настройка
-   в chat registry (`config.py`). Форсировать ka глобально не нужно.
-2. **Обязательный фикс — retrieval через языковой барьер.** KB на ru/en;
-   вопрос на ka не имеет с документами ни одного общего слова — keyword-поиск
-   провалится всегда. Query rewriting (Ступень 1) обязан **переводить** запрос
-   в ru/en-поисковые термины, не только переформулировать. Без этого пункта
-   грузинский не работает вовсе.
-3. **Цитаты — в оригинале.** Ответ на ka, источники/цитаты — как в KB (ru/en).
-   Не переводить цитаты: перевод ломает проверяемость grounding.
-4. **KB остаётся ru/en.** Robin — переводческий слой поверх канона. Параллельные
-   ka-документы в vault не заводить — это гарантированный drift двух версий.
-5. **Стоимость.** Грузинское письмо токенизируется неэкономно (заметно больше
-   токенов на тот же текст) — учесть в cost cap Robin (§7): ka-чат дороже
-   за сообщение.
-6. **Eval силами носителя (Ступень 4).** Попросить коллегу написать 5–10
-   реальных вопросов на ka → в eval-набор atp-platform. Регрессия качества
-   ka-ответов ловится автоматически, а не вручную носителем.
-7. **Аргумент за мультиязычные эмбеддинги — теперь настоящий.** Кросс-языковой
-   семантический поиск (ka-вопрос ↔ ru/en-документы в одном векторном
-   пространстве) — первый кейс, где эмбеддинги/zvec дают то, чего rewriting
-   не даёт в принципе. Решение — по замеру Ступени 4: «rewriting+перевод vs
-   мультиязычные эмбеддинги» на реальных ka-вопросах.
+Loop closure: **failure → log → review → PR proposal → human merges →
+case goes to eval → eval gates next changes.**
 
 ---
 
-## 5. Метрики (позже — панель в dispatcher)
+## Multilingual support: Georgian (added 2026-07-10)
 
-answer-rate (доля вопросов с grounded-ответом), escalation-rate (честные «не
-нашёл»), reformulation-rate (доля диалогов с переформулировкой — прокси кривых
-формулировок/слабого rewriting), gap-conversion (доля провалов, дошедших до
-смерженного PR). Тренд важнее абсолютов: петля работает, если reformulation-rate
-и повторные провалы одного класса падают от недели к неделе.
+Context: a Georgian speaker is on the team. This is a real requirement, not a hypothesis.
 
-## 6. Рекомендуемые действия (порядок)
+1. **Response language — already in spec.** Rule M1 "answer in asker's language"
+   covers the case: question in ka → answer in ka. DM with a native speaker works
+   automatically; forcing ka for a specific chat — one setting
+   in chat registry (`config.py`). Forcing ka globally is not needed.
+2. **Required fix — retrieval across the language barrier.** KB is in ru/en;
+   a question in ka has no words in common with the documents — keyword search
+   will always fail. Query rewriting (Stage 1) must **translate** the query
+   into ru/en search terms, not just rephrase. Without this point, Georgian
+   doesn't work at all.
+3. **Citations — in original.** Answer in ka, sources/citations — as in KB (ru/en).
+   Do not translate citations: translation breaks grounding verifiability.
+4. **KB stays ru/en.** Robin is a translation layer over the canon. Do not create
+   parallel ka-documents in vault — that guarantees drift between two versions.
+5. **Cost.** Georgian script tokenizes inefficiently (noticeably more tokens per
+   same text) — account for this in Robin's cost cap (§7): ka-chat costs more
+   per message.
+6. **Eval by native speaker (Stage 4).** Ask the colleague to write 5–10
+   real questions in ka → into the atp-platform eval set. Quality regression for
+   ka-answers is caught automatically, not manually by the native speaker.
+7. **Argument for multilingual embeddings — now real.** Cross-language
+   semantic search (ka-question ↔ ru/en-documents in one vector space) — the first
+   case where embeddings/zvec give what rewriting cannot in principle. Decision —
+   based on Stage 4 measurement: "rewriting+translation vs multilingual embeddings"
+   on real ka-questions.
 
-1. ✅ сегодня: этот файл в `devtools/proposals/`; блок из §1 — в
-   `prograph-vault/QUESTIONS.md` (PR или руками).
-2. `devtools/recent_changes.py` + `make today` — обкатка на живом workspace.
-3. Ступень 1 в robin-runtime (PR: промпт-правила + query rewriting).
-4. PR: `recent_changes` как tool Robin + выбор инструмента по описанию.
-5. Ступень 2 (лог провалов + Telegram-фидбек) → Ступень 3 (duty) →
-   Ступень 4 (eval-набор в atp-platform, стартовый кейс — из §1).
-6. Мультиязычность: перевод в query rewriting (вместе с п. 3); попросить
-   носителя ka про 5–10 eval-вопросов; цитаты в оригинале — правило промпта.
+---
 
-## Ссылки
+## 5. Metrics (later — panel in dispatcher)
 
-- robin-runtime/README.md — правило «каждый вопрос без ответа → QUESTIONS.md»
-- prograph-vault/robin/duties.md — формат duty, паттерн KB-gap (duty #1)
-- devtools/repos.sh — автодискавери репо, переиспользуется recent_changes
-- ROBIN-SPEC Appendix — negative-evidence/liveness hardening (предвиден, не реализован)
+answer-rate (share of questions with grounded answer), escalation-rate (honest "not found"),
+reformulation-rate (share of dialogs with rephrasing — proxy for clumsy phrasing/weak
+rewriting), gap-conversion (share of failures that reached a merged PR). Trend matters
+more than absolutes: the loop is working if reformulation-rate and repeated failures of
+the same class decrease week over week.
+
+## 6. Recommended actions (order)
+
+1. ✅ today: this file in `devtools/proposals/`; block from §1 — in
+   `prograph-vault/QUESTIONS.md` (PR or manually).
+2. `devtools/recent_changes.py` + `make today` — trial run on live workspace.
+3. Stage 1 in robin-runtime (PR: prompt rules + query rewriting).
+4. PR: `recent_changes` as Robin tool + tool selection by description.
+5. Stage 2 (failure log + Telegram feedback) → Stage 3 (duty) →
+   Stage 4 (eval set in atp-platform, starting case — from §1).
+6. Multilingual: translation in query rewriting (together with item 3); ask the
+   Georgian speaker for 5–10 eval questions; citations in original — prompt rule.
+
+## Links
+
+- robin-runtime/README.md — rule "every unanswered question → QUESTIONS.md"
+- prograph-vault/robin/duties.md — duty format, KB-gap pattern (duty #1)
+- devtools/repos.sh — repo auto-discovery, reused by recent_changes
+- ROBIN-SPEC Appendix — negative-evidence/liveness hardening (anticipated, not implemented)

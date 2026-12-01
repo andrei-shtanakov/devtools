@@ -71,15 +71,16 @@ set -eu
 
 usage() {
     echo "usage: attest-vendor.sh <repo> <pr> [--dry-run]" >&2
-    echo "  <repo> — имя каталога репо во флоте (например dispatcher)" >&2
-    echo "  <pr> — номер PR ре-вендора кита в этом репо" >&2
-    echo "  --dry-run — напечатать тело аттестации, ничего не публиковать" >&2
-    echo "  ОГРАНИЧЕНИЕ: аттестуется только PR, состоящий РОВНО из членов" >&2
-    echo "  кита и его PIN. PR, везущий что-то ещё — например" >&2
-    echo "  .github/codex/review-prompt.md, который намеренно вне инвентаря" >&2
-    echo "  (репо-данные, не член кита), — получит отказ кодом 3. Это не" >&2
-    echo "  дефект: одобрять весь PR, проверив только кит, нельзя. Такой PR" >&2
-    echo "  остаётся предметом обычного ревью." >&2
+    echo "  <repo> — repo directory name in the fleet (e.g. dispatcher)" >&2
+    echo "  <pr> — PR number for the kit re-vendor in that repo" >&2
+    echo "  --dry-run — print attestation body, publish nothing" >&2
+    echo "  CONSTRAINT: only PRs consisting EXACTLY of kit members and" >&2
+    echo "  their PIN are attested. A PR carrying anything else — e.g." >&2
+    echo "  .github/codex/review-prompt.md, intentionally outside the" >&2
+    echo "  inventory (repo data, not a kit member) — is rejected with" >&2
+    echo "  code 3. This is not a defect: approving a full PR after" >&2
+    echo "  checking only the kit is not allowed. Such a PR requires a" >&2
+    echo "  normal review." >&2
 }
 
 die() {
@@ -126,37 +127,37 @@ if [ -z "$repo" ] || [ -z "$pr" ]; then
     exit 2
 fi
 case "$pr" in
-    *[!0-9]*|"") die 2 "номер PR должен быть числом, получено: '$pr'" ;;
+    *[!0-9]*|"") die 2 "PR number must be an integer, got: '$pr'" ;;
 esac
 
 if [ -z "${FLEET_ROOT:-}" ]; then FLEET_ROOT=$(df_cfg workspace.root) || exit $?; fi
 repo_dir="$FLEET_ROOT/$repo"
-[ -d "$repo_dir" ] || die 2 "репо '$repo' не найдено в $FLEET_ROOT"
+[ -d "$repo_dir" ] || die 2 "repo '$repo' not found in $FLEET_ROOT"
 repo_dir=$(cd "$repo_dir" && pwd)
 
 steward_dir="${STEWARD_DIR:-$FLEET_ROOT/steward}"
-[ -d "$steward_dir" ] || die 2 "апстрим 'steward' не найден: $steward_dir"
+[ -d "$steward_dir" ] || die 2 "upstream 'steward' not found: $steward_dir"
 steward_dir=$(cd "$steward_dir" && pwd)
 
 if ! command -v jq >/dev/null 2>&1; then
-    die 2 "jq не найден — состояние прошлых ревью (красный вердикт/дедуп)" \
-        "не определить, аттестация не публикуется."
+    die 2 "jq not found — cannot determine prior review state (red verdict/dedup)," \
+        "attestation not published."
 fi
 
 # Slug из СЫРОГО remote.origin.url — та же логика, что у review-pr.sh.
 if ! origin_url=$(git -C "$repo_dir" config --get remote.origin.url); then
-    die 2 "у '$repo' не настроен remote origin"
+    die 2 "remote origin not configured for '$repo'"
 fi
 case "$origin_url" in
     git@github.com:*)        slug="${origin_url#git@github.com:}" ;;
     https://github.com/*)    slug="${origin_url#https://github.com/}" ;;
     ssh://git@github.com/*)  slug="${origin_url#ssh://git@github.com/}" ;;
-    *) die 2 "origin '$origin_url' не похож на GitHub — slug не вывести" ;;
+    *) die 2 "origin '$origin_url' does not look like GitHub — cannot derive slug" ;;
 esac
 slug="${slug%.git}"
 case "$slug" in
     */*) : ;;
-    *) die 2 "не удалось разобрать owner/name из origin '$origin_url'" ;;
+    *) die 2 "could not parse owner/name from origin '$origin_url'" ;;
 esac
 
 # Профиль публикации — env, иначе конфиг DarkFactory (`accounts.agent*`,
@@ -169,25 +170,25 @@ if [ -z "${REVIEW_LOGIN:-}" ]; then
 fi
 
 # Preflight профиля — ДО любых обращений к PR.
-[ -d "$REVIEW_GH_CONFIG_DIR" ] || die 2 "профиля аттестатора нет: \
-$REVIEW_GH_CONFIG_DIR — выполните:
+[ -d "$REVIEW_GH_CONFIG_DIR" ] || die 2 "attester profile not found: \
+$REVIEW_GH_CONFIG_DIR — run:
   GH_CONFIG_DIR=\"$REVIEW_GH_CONFIG_DIR\" gh auth login --hostname github.com --web"
 if ! login=$(gh_r api user --jq .login 2>&1); then
-    die 2 "профиль аттестатора не отвечает: $login"
+    die 2 "attester profile not responding: $login"
 fi
 [ "$login" = "$REVIEW_LOGIN" ] \
-    || die 2 "профиль отдаёт логин '$login', ожидался '$REVIEW_LOGIN' — \
-не тот аккаунт, публиковать нельзя"
+    || die 2 "profile returned login '$login', expected '$REVIEW_LOGIN' — \
+wrong account, publishing not allowed"
 
 if ! pr_info=$(gh_r pr view "$pr" --repo "$slug" \
     --json baseRefName,headRefOid,state \
     --jq '.baseRefName + " " + .headRefOid + " " + .state' 2>&1); then
-    die 2 "не удалось прочитать PR ${slug}#${pr}: $pr_info"
+    die 2 "could not read PR ${slug}#${pr}: $pr_info"
 fi
 read -r base_ref head_oid state <<EOF
 $pr_info
 EOF
-[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} не открыт (state=$state)"
+[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} is not open (state=$state)"
 
 work=$(mktemp -d)
 attest_tree_added=0
@@ -210,31 +211,31 @@ trap cleanup EXIT
 # защита от гашения красного вердикта и от повторной публикации.
 if ! reviews_json=$(gh_r api --paginate "repos/$slug/pulls/$pr/reviews" \
     2>&1); then
-    die 2 "не удалось прочитать прошлые ревью ${slug}#${pr}: $reviews_json"
+    die 2 "could not read prior reviews ${slug}#${pr}: $reviews_json"
 fi
 if ! lr_delivered_state=$(printf '%s' "$reviews_json" | jq -rs \
     '([ .[][] | select(.user.login == "'"$REVIEW_LOGIN"'")
        | select(.state == "APPROVED" or .state == "CHANGES_REQUESTED") ]
      | last) as $r | if $r == null then "none" else $r.state end' \
     2>&1); then
-    die 2 "не удалось разобрать прошлые ревью ${slug}#${pr} (jq): \
+    die 2 "could not parse prior reviews ${slug}#${pr} (jq): \
 $lr_delivered_state"
 fi
-[ "$lr_delivered_state" != "CHANGES_REQUESTED" ] || die 2 "последнее \
-доставленное ревью $REVIEW_LOGIN на ${slug}#${pr} — CHANGES_REQUESTED: \
-аттестация не публикуется (не гасит красный вердикт синтетическим \
-approve) — PR остаётся человеку."
+[ "$lr_delivered_state" != "CHANGES_REQUESTED" ] || die 2 "last delivered \
+review by $REVIEW_LOGIN on ${slug}#${pr} is CHANGES_REQUESTED: \
+attestation not published (does not dismiss red verdict with synthetic \
+approve) — PR remains for a human."
 
 # --- Материализация головы PR (review-pr.sh, тот же приём) -----------------
 if ! fetch_err=$(git -C "$repo_dir" fetch -q origin \
     "+pull/$pr/head:$attest_ref" 2>&1); then
     echo "$fetch_err" >&2
-    die 2 "не удалось зафетчить голову PR ${slug}#${pr}"
+    die 2 "could not fetch head of PR ${slug}#${pr}"
 fi
 head_sha=$(git -C "$repo_dir" rev-parse "$attest_ref")
 if [ "$head_sha" != "$head_oid" ]; then
-    echo "ЗАМЕТКА: API отдал голову $head_oid, зафетчено $head_sha —" \
-        "аттестуем зафетченное." >&2
+    echo "NOTE: API returned head $head_oid, fetched $head_sha —" \
+        "attesting the fetched version." >&2
 fi
 
 # Дедуп НЕ здесь: он стоит ПОСЛЕ сверки (см. ниже, перед публикацией) и
@@ -247,7 +248,7 @@ head_tree="$work/attest-tree"
 if ! worktree_err=$(git -C "$repo_dir" worktree add --detach \
     "$head_tree" "$head_sha" 2>&1); then
     echo "$worktree_err" >&2
-    die 2 "не удалось материализовать head $head_sha во временный worktree"
+    die 2 "could not materialize head $head_sha into a temporary worktree"
 fi
 attest_tree_added=1
 
@@ -255,9 +256,9 @@ attest_tree_added=1
 pin_rel="scripts/review/PIN"
 pin_path="$head_tree/$pin_rel"
 [ ! -L "$pin_path" ] \
-    || die 2 "PIN — симлинк, а обязан быть обычным файлом: $pin_rel"
-[ -f "$pin_path" ] || die 2 "в голове PR ${slug}#${pr} нет $pin_rel"
-[ -r "$pin_path" ] || die 2 "$pin_rel в голове PR нечитаем"
+    || die 2 "PIN is a symlink, must be a regular file: $pin_rel"
+[ -f "$pin_path" ] || die 2 "PR head ${slug}#${pr} has no $pin_rel"
+[ -r "$pin_path" ] || die 2 "$pin_rel in PR head is not readable"
 
 # Извлекает SHA (возможно, СОКРАЩЁННЫЙ) апстрима из строки "# SOURCE:
 # steward @ <sha> ..." файла $1 в parsed_sha; $2 — человекочитаемое имя
@@ -270,17 +271,17 @@ pin_path="$head_tree/$pin_rel"
 # не теряется, просто переносится с формата на факт.
 parse_source_sha() {
     _pss_line=$(grep -m1 '^# SOURCE: steward @ ' "$1") || \
-        die 2 "в $2 нет строки '# SOURCE: steward @ <sha>' — заявленный \
-апстрим не назван"
+        die 2 "no '# SOURCE: steward @ <sha>' line in $2 — claimed \
+upstream not named"
     _pss_line=${_pss_line%"$cr"}
     parsed_sha="${_pss_line#'# SOURCE: steward @ '}"
     parsed_sha="${parsed_sha%% *}"
     case "$parsed_sha" in
-        ''|*[!0-9a-f]*) die 2 "SHA апстрима не hex, получено из \
-SOURCE-строки '$_pss_line' ($2): '$parsed_sha'" ;;
+        ''|*[!0-9a-f]*) die 2 "upstream SHA is not hex, got from \
+SOURCE line '$_pss_line' ($2): '$parsed_sha'" ;;
     esac
 }
-parse_source_sha "$pin_path" "$pin_rel в голове PR"
+parse_source_sha "$pin_path" "$pin_rel in PR head"
 upstream_sha_raw="$parsed_sha"
 
 # --- I1: провенанс SOURCE обязан быть вменяемым — резолвиться в ЕДИНСТВЕННЫЙ
@@ -298,21 +299,21 @@ upstream_sha_raw="$parsed_sha"
 # обновления — это осознанное свойство правила, не дефект.
 if ! fetch_err=$(git -C "$steward_dir" fetch -q origin 2>&1); then
     echo "$fetch_err" >&2
-    die 2 "не удалось освежить steward (git fetch origin) — без свежей \
-базы ancestry-проверке и сверке с апстримом доверять нельзя."
+    die 2 "could not refresh steward (git fetch origin) — without a fresh \
+base, ancestry check and upstream comparison cannot be trusted."
 fi
 if ! upstream_sha=$(git -C "$steward_dir" rev-parse --verify \
     "${upstream_sha_raw}^{commit}" 2>"$work/resolve-source.err"); then
     cat "$work/resolve-source.err" >&2
-    die 2 "SHA апстрима '$upstream_sha_raw' из $pin_rel в голове PR не \
-резолвится в единственный коммит steward (неизвестен или неоднозначен \
-после fetch) — провенанс не подтверждён"
+    die 2 "upstream SHA '$upstream_sha_raw' from $pin_rel in PR head does not \
+resolve to a single steward commit (unknown or ambiguous after fetch) — \
+provenance not confirmed"
 fi
 if ! git -C "$steward_dir" merge-base --is-ancestor \
     "$upstream_sha" "$STEWARD_TRUSTED_REF"; then
-    die 3 "steward @ $upstream_sha НЕ является предком доверенной ветки \
-$STEWARD_TRUSTED_REF — заявленный апстрим вне доверенной истории, \
-аттестация не публикуется."
+    die 3 "steward @ $upstream_sha is NOT an ancestor of trusted branch \
+$STEWARD_TRUSTED_REF — claimed upstream is outside trusted history, \
+attestation not published."
 fi
 # Коммит, с которым реально идёт сверка — ПИННУЕТСЯ здесь же (не просто имя
 # ветки): фетч и разрешение $STEWARD_TRUSTED_REF в одну и ту же строку —
@@ -321,13 +322,13 @@ fi
 # между двумя git-командами.
 current_upstream_sha=$(git -C "$steward_dir" rev-parse \
     "$STEWARD_TRUSTED_REF") \
-    || die 2 "не удалось разрешить $STEWARD_TRUSTED_REF в steward"
+    || die 2 "could not resolve $STEWARD_TRUSTED_REF in steward"
 
 # Фетч базы PR нужен для I2 (диапазон диффа) ниже.
 if ! fetch_err=$(git -C "$repo_dir" fetch -q origin \
     "+refs/heads/$base_ref:refs/remotes/origin/$base_ref" 2>&1); then
     echo "$fetch_err" >&2
-    die 2 "не удалось освежить базу origin/$base_ref"
+    die 2 "could not refresh base origin/$base_ref"
 fi
 
 # --- Инвентарь и полнота PIN: checksum.sh ИЗ ТЕКУЩЕГО АПСТРИМА -------------
@@ -344,7 +345,7 @@ if ! git -C "$steward_dir" show \
     "${current_upstream_sha}:scripts/review/checksum.sh" \
     > "$upstream_checksum" 2>"$work/checksum-extract.err"; then
     cat "$work/checksum-extract.err" >&2
-    die 2 "не удалось извлечь scripts/review/checksum.sh из апстрима \
+    die 2 "could not extract scripts/review/checksum.sh from upstream \
 steward @ $current_upstream_sha ($STEWARD_TRUSTED_REF)"
 fi
 # CHECKSUM_KIT_EXTRA — операторский хук ДОБАВЛЕНИЯ членов инвентаря (см.
@@ -361,9 +362,9 @@ set -e
 # при коде 0: это защита C2, а не только «убрать грязь при отказе».
 echo "$checksum_out" >&2
 if [ "$checksum_code" -ne 0 ]; then
-    die 3 "checksum.sh (апстрим steward @ $current_upstream_sha, \
-$STEWARD_TRUSTED_REF) --pin вернул $checksum_code — сверка НЕ прошла, \
-аттестация не публикуется."
+    die 3 "checksum.sh (upstream steward @ $current_upstream_sha, \
+$STEWARD_TRUSTED_REF) --pin returned $checksum_code — comparison FAILED, \
+attestation not published."
 fi
 
 # --- Перечень членов кита из ТЕПЕРЬ УЖЕ доверенного PIN головы --------------
@@ -389,13 +390,13 @@ while IFS= read -r line || [ -n "$line" ]; do
     esac
     path="${line#*  }"
     if [ "$path" = "$line" ] || [ -z "$path" ]; then
-        die 2 "битая строка PIN (ожидался '<sha256>  <путь>'): $line"
+        die 2 "malformed PIN line (expected '<sha256>  <path>'): $line"
     fi
     compared=$((compared + 1))
     printf '%s\n' "$path" >> "$members_file"
 done < "$pin_path"
-[ "$compared" -gt 0 ] || die 2 "$pin_rel не перечисляет ни одного файла — \
-сравнивать нечего"
+[ "$compared" -gt 0 ] || die 2 "$pin_rel lists no files — \
+nothing to compare"
 
 # --- Честное число для тела: N из M членов апстрима ------------------------
 # required_kit_default читается из УЖЕ ИЗВЛЕЧЁННОГО апстримного checksum.sh
@@ -407,13 +408,13 @@ done < "$pin_path"
 # без строки PIN (двухшаговый ре-вендор состава кита, devtools#228) — то
 # есть заявляло бы больше, чем доказано.
 inv_line=$(grep -m1 '^required_kit_default=' "$upstream_checksum") \
-    || die 2 "не удалось определить полный инвентарь апстрима — нет \
-required_kit_default в checksum.sh steward @ $current_upstream_sha"
+    || die 2 "could not determine full upstream inventory — no \
+required_kit_default in checksum.sh steward @ $current_upstream_sha"
 inv_tokens="${inv_line#required_kit_default=\"}"
 inv_tokens="${inv_tokens%\"}"
 case "$inv_tokens" in
-    *'"'*) die 2 "неожиданный формат required_kit_default в checksum.sh \
-апстрима — не удалось разобрать полный инвентарь" ;;
+    *'"'*) die 2 "unexpected required_kit_default format in upstream checksum.sh \
+— could not parse full inventory" ;;
 esac
 total_members=0
 missing_optional=""
@@ -430,8 +431,8 @@ $missing_optional
     esac
 done
 set +f
-[ "$total_members" -gt 0 ] || die 2 "апстримный инвентарь пуст — \
-required_kit_default в checksum.sh не назвал ни одного члена"
+[ "$total_members" -gt 0 ] || die 2 "upstream inventory is empty — \
+required_kit_default in checksum.sh named no members"
 # Дедуп: дублирующая строка PIN не должна раздувать число в теле — кит
 # считает её отдельным «проверенным» файлом, тело обязано быть честнее.
 distinct_compared=$(sort -u "$members_file" | wc -l | tr -d ' ')
@@ -444,13 +445,13 @@ distinct_compared=$(sort -u "$members_file" | wc -l | tr -d ' ')
 if ! merge_base=$(git -C "$repo_dir" merge-base \
     "origin/$base_ref" "$head_sha" 2>"$work/mb.err"); then
     cat "$work/mb.err" >&2
-    die 2 "не удалось определить merge-base с origin/$base_ref"
+    die 2 "could not determine merge-base with origin/$base_ref"
 fi
 changed_paths="$work/changed.list"
 if ! git -C "$repo_dir" diff --no-renames --name-only \
     "$merge_base..$head_sha" > "$changed_paths" 2>"$work/diff.err"; then
     cat "$work/diff.err" >&2
-    die 2 "не удалось получить список изменённых путей PR"
+    die 2 "could not get list of changed paths in PR"
 fi
 out_of_scope=""
 while IFS= read -r cp || [ -n "$cp" ]; do
@@ -461,9 +462,9 @@ while IFS= read -r cp || [ -n "$cp" ]; do
   $cp"
 done < "$changed_paths"
 if [ -n "$out_of_scope" ]; then
-    echo "PR ${slug}#${pr} трогает пути вне состава кита:$out_of_scope" >&2
-    die 3 "аттестация не публикуется — PR не целиком состоит из ре-вендора \
-кита, посторонний диф остаётся предметом обычного ревью."
+    echo "PR ${slug}#${pr} touches paths outside kit inventory:$out_of_scope" >&2
+    die 3 "attestation not published — PR does not consist entirely of kit re-vendor, \
+out-of-scope diff requires a normal review."
 fi
 
 # --- Ядро: побайтовая и режимная сверка каждого члена с ТЕКУЩИМ апстримом -
@@ -487,8 +488,8 @@ tree_entry() {
     # $1 = commit-ish, $2 = path, $3 = репо. Результат — te_mode/te_type/
     # te_oid; возврат 1, если пути на этом коммите нет.
     _te_line=$(git -C "$3" ls-tree "$1" -- "$2" 2>"$work/lstree.err") \
-        || { cat "$work/lstree.err" >&2; die 2 "git ls-tree отказал для \
-$2 @ $1 в $3"; }
+        || { cat "$work/lstree.err" >&2; die 2 "git ls-tree failed for \
+$2 @ $1 in $3"; }
     if [ -z "$_te_line" ]; then
         te_mode=""; te_type=""; te_oid=""
         return 1
@@ -508,7 +509,7 @@ while IFS= read -r path || [ -n "$path" ]; do
     if ! tree_entry "$head_sha" "$path" "$repo_dir"; then
         mismatched=$((mismatched + 1))
         mismatch_report="$mismatch_report
-  $path — отсутствует в голове PR"
+  $path — absent from PR head"
         continue
     fi
     head_mode="$te_mode"; head_type="$te_type"; head_oid="$te_oid"
@@ -516,7 +517,7 @@ while IFS= read -r path || [ -n "$path" ]; do
     if ! tree_entry "$current_upstream_sha" "$path" "$steward_dir"; then
         mismatched=$((mismatched + 1))
         mismatch_report="$mismatch_report
-  $path — отсутствует в текущем апстриме steward @ $current_upstream_sha"
+  $path — absent from current upstream steward @ $current_upstream_sha"
         continue
     fi
     up_mode="$te_mode"; up_type="$te_type"; up_oid="$te_oid"
@@ -524,29 +525,29 @@ while IFS= read -r path || [ -n "$path" ]; do
     if [ "$head_type" != blob ] || [ "$up_type" != blob ]; then
         mismatched=$((mismatched + 1))
         mismatch_report="$mismatch_report
-  $path — не обычный файл (голова: $head_type, апстрим: $up_type)"
+  $path — not a regular file (head: $head_type, upstream: $up_type)"
         continue
     fi
     if [ "$head_mode" != "$up_mode" ]; then
         mismatched=$((mismatched + 1))
         mismatch_report="$mismatch_report
-  $path — режим расходится (голова $head_mode, апстрим $up_mode)"
+  $path — mode mismatch (head $head_mode, upstream $up_mode)"
         continue
     fi
     if [ "$head_oid" != "$up_oid" ]; then
         mismatched=$((mismatched + 1))
         mismatch_report="$mismatch_report
-  $path — байты расходятся с апстримом"
+  $path — bytes differ from upstream"
     fi
 done < "$members_file"
 
 if [ "$mismatched" -gt 0 ]; then
-    echo "СВЕРКА С АПСТРИМОМ НЕ ПРОШЛА: $mismatched из $compared член(ов) \
-разошлись с ТЕКУЩИМ steward @ $current_upstream_sha ($STEWARD_TRUSTED_REF):\
+    echo "UPSTREAM COMPARISON FAILED: $mismatched of $compared member(s) \
+differ from CURRENT steward @ $current_upstream_sha ($STEWARD_TRUSTED_REF):\
 $mismatch_report" >&2
-    die 3 "аттестация не публикуется — вендор-копия не доказана как копия \
-ТЕКУЩЕГО апстрима ($STEWARD_TRUSTED_REF steward); заявленный в PIN SOURCE \
-коммит здесь не при чём — сверка всегда идёт с сегодняшним апстримом."
+    die 3 "attestation not published — vendor copy not proven as copy of \
+CURRENT upstream ($STEWARD_TRUSTED_REF steward); the SOURCE commit named in \
+PIN is irrelevant — comparison always runs against today's upstream."
 fi
 
 # --- Тело аттестации: ТОЛЬКО наш собственный вычисленный текст (C2) --------
@@ -563,34 +564,34 @@ upstream=$current_upstream_sha -->"
     echo "## Vendor-copy integrity attestation — review-kit"
     echo
     echo "- PR: ${slug}#${pr}, head \`$head_sha\`"
-    echo "- заявленный апстрим (из шапки $pin_rel: \`$upstream_sha_raw\`," \
-        "резолвлен в единственный коммит steward): steward @" \
-        "\`$upstream_sha\`, подтверждён как предок" \
-        "\`$STEWARD_TRUSTED_REF\` steward (санитарная проверка" \
-        "провенанса, не якорь сверки)"
-    echo "- сверка идёт с ТЕКУЩИМ апстримом: steward @" \
-        "\`$current_upstream_sha\` (\`$STEWARD_TRUSTED_REF\` на момент" \
-        "прогона) — движение кита в steward после этого прогона делает" \
-        "аттестацию неактуальной до повторного прогона"
-    echo "- инвентарь и полнота PIN сверены исполнением checksum.sh," \
-        "ИЗВЛЕЧЁННОГО ИЗ ТЕКУЩЕГО АПСТРИМА (не из дерева PR и не из" \
-        "коммита SOURCE), против PIN и дерева головы: код 0"
-    echo "- диапазон PR (\`${base_ref}\`..head) целиком лежит внутри" \
-        "состава кита — посторонних путей нет"
-    echo "- побайтовая и режимная сверка по git-объектам (не по чекауту)" \
-        "с ТЕКУЩИМ апстримом:" \
-        "$distinct_compared из $total_members член(ов) апстрима" \
-        "присутствуют в этой копии, все присутствующие совпали"
+    echo "- claimed upstream (from $pin_rel header: \`$upstream_sha_raw\`," \
+        "resolved to a single steward commit): steward @" \
+        "\`$upstream_sha\`, confirmed as ancestor of" \
+        "\`$STEWARD_TRUSTED_REF\` steward (provenance sanity check," \
+        "not a comparison anchor)"
+    echo "- comparison runs against CURRENT upstream: steward @" \
+        "\`$current_upstream_sha\` (\`$STEWARD_TRUSTED_REF\` at run time)" \
+        "— any kit movement in steward after this run makes the" \
+        "attestation stale until re-run"
+    echo "- inventory and PIN completeness verified by running checksum.sh," \
+        "EXTRACTED FROM CURRENT UPSTREAM (not from PR tree or SOURCE commit)," \
+        "against PIN and head tree: exit 0"
+    echo "- PR range (\`${base_ref}\`..head) lies entirely within" \
+        "kit inventory — no out-of-scope paths"
+    echo "- byte-exact and mode comparison via git objects (not checkout)" \
+        "against CURRENT upstream:" \
+        "$distinct_compared of $total_members upstream member(s)" \
+        "present in this copy, all present members matched"
     if [ -n "$missing_optional" ]; then
-        echo "- переходные члены апстрима, отсутствующие в этой копии" \
-            "(легально для промежуточного состояния двухшаговой раскатки" \
-            "состава кита — сверка их не покрывает):$missing_optional"
+        echo "- transitional upstream members absent from this copy" \
+            "(legal for intermediate state of two-step kit composition" \
+            "re-vendor — not covered by this comparison):$missing_optional"
     fi
     echo
-    echo "**Это НЕ содержательное ревью.** Модель не вызывалась, семантика" \
-        "изменений не проверялась. Это не \`codex-terminal-review\` —" \
-        "детерминированная аттестация целостности вендор-копии. Required" \
-        "CI checks остаются обязательным независимым условием мержа."
+    echo "**This is NOT a content review.** No model was called, semantics" \
+        "of changes were not checked. This is not a \`codex-terminal-review\` —" \
+        "it is a deterministic vendor-copy integrity attestation. Required" \
+        "CI checks remain a mandatory independent condition for merge."
     echo
     echo "$marker"
 } > "$work/body.md"
@@ -603,23 +604,23 @@ upstream=$current_upstream_sha -->"
 body_text=$(cat "$work/body.md")
 marker_count=$(printf '%s' "$body_text" | grep -o -- '<!--' | wc -l \
     | tr -d ' ')
-[ "$marker_count" -eq 1 ] || die 2 "тело аттестации содержит $marker_count \
-последовательностей '<!--', ожидалась ровно одна (собственный маркер) — \
-публикация отказана (защита от инъекции маркера, C2)."
+[ "$marker_count" -eq 1 ] || die 2 "attestation body contains $marker_count \
+'<!--' sequences, expected exactly one (own marker) — \
+publish refused (marker injection guard, C2)."
 case "$body_text" in
     *"$marker"*) : ;;
-    *) die 2 "тело аттестации не содержит ожидаемый собственный маркер — \
-публикация отказана." ;;
+    *) die 2 "attestation body does not contain expected own marker — \
+publish refused." ;;
 esac
 
 # --- Публикация -------------------------------------------------------------
 check_head_current() {
     if ! cur_oid=$(gh_r pr view "$pr" --repo "$slug" \
         --json headRefOid --jq .headRefOid 2>&1); then
-        die 2 "не удалось перепроверить голову PR: $cur_oid"
+        die 2 "could not re-check PR head: $cur_oid"
     fi
-    [ "$cur_oid" = "$head_sha" ] || die 4 "голова PR уехала: сверен \
-$head_sha, сейчас $cur_oid — перегоните аттестацию."
+    [ "$cur_oid" = "$head_sha" ] || die 4 "PR head moved: compared \
+$head_sha, now $cur_oid — re-run attestation."
 }
 
 # Дедуп по ПОЛНОМУ маркеру (голова И апстрим): сверка уже выполнена и чиста,
@@ -631,17 +632,17 @@ if ! dedup_seen=$(printf '%s' "$reviews_json" | jq -rs --arg m "$marker" \
     '([ .[][] | select(.user.login == "'"$REVIEW_LOGIN"'")
        | select((.body // "") | contains($m)) ] | length) > 0' \
     2>&1); then
-    die 2 "не удалось проверить дедуп по прошлым ревью (jq): $dedup_seen"
+    die 2 "could not check dedup against prior reviews (jq): $dedup_seen"
 fi
 if [ "$dedup_seen" = "true" ]; then
-    echo "ЗАМЕТКА: аттестация с этой головой и этим апстримом уже" \
-        "опубликована — сверка повторно выполнена и чиста, публикация не" \
-        "нужна."
+    echo "NOTE: attestation for this head and upstream was already" \
+        "published — comparison re-run and clean, no publication" \
+        "needed."
     exit 0
 fi
 
 if [ "$dry_run" -eq 1 ]; then
-    echo "=== dry-run: аттестация не публикуется ==="
+    echo "=== dry-run: attestation not published ==="
     cat "$work/body.md"
     exit 0
 fi
@@ -649,7 +650,7 @@ fi
 check_head_current
 if ! gh_r pr review "$pr" --repo "$slug" --approve \
     --body-file "$work/body.md"; then
-    die 2 "сверка чиста, но публикация аттестации не удалась."
+    die 2 "comparison clean, but attestation publish failed."
 fi
-echo "опубликовано: --approve на ${slug}#${pr} (head $head_sha) от $login"
+echo "published: --approve on ${slug}#${pr} (head $head_sha) from $login"
 exit 0

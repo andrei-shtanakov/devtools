@@ -3629,7 +3629,7 @@ def _replacement_close(state: RunState, ops: Ops, op: dict) -> None:
             "продолжается: новый PR завёлся бы вторым открытым на ту же "
             "спеку"
         )
-    print(f"заменяемый PR #{pr} закрыт")
+    print(f"replaced PR #{pr} closed")
 
 
 def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
@@ -3751,7 +3751,7 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
             "удалите её вручную"
         )
     if removed:
-        print(f"ветка заменённой ревизии удалена ({', '.join(removed)}): {branch}")
+        print(f"branch of replaced revision deleted ({', '.join(removed)}): {branch}")
 
 
 def _previous_dag(
@@ -4508,7 +4508,7 @@ def deliver_superseded(
                 state, ops, legacy_bundle, f"возврат PR #{pr} ревизии {n}"
             )
             _replacement_cleanup(state, ops, op)
-            print(f"ревизия {n} уже доставлена — PR #{pr}; новая ревизия не заводится")
+            print(f"revision {n} already delivered — PR #{pr}; new revision not created")
             return SupersedeResult("returned", pr)
         if decision == "complete":
             _require_admission(
@@ -4525,7 +4525,7 @@ def deliver_superseded(
             _replacement_cleanup(state, ops, op)
             # Доставка состоялась; нужно ли ещё одно переиздание — решает
             # следующий запуск по §I5.
-            print(f"ревизия {n} доставлена ранее — PR #{pr} вмержен")
+            print(f"revision {n} previously delivered — PR #{pr} merged")
             return SupersedeResult("returned", pr)
         # "continue": возобновляем ревизию n в ЕЁ ветке, а не заводим новую.
         if _dag_for(legacy_bundle) != tuple(
@@ -4555,7 +4555,7 @@ def deliver_superseded(
                 head_sha=op["head_sha"],  # непуст по гварду выше
             )
             _replacement_cleanup(state, ops, op)
-            print(f"ревизия {n} доставлена ранее — PR #{pr}")
+            print(f"revision {n} previously delivered — PR #{pr}")
             return SupersedeResult("returned", pr)
         # PR-а нет: доставка не дошла до последнего шага. Повторяем её
         # ДЕТЕРМИНИРОВАННО из намерения — байты те же, потому что
@@ -4689,7 +4689,7 @@ def deliver_superseded(
         # Единственная точка печати (Механика п. 4): привязана к тому же
         # исходу, которым сверка §I8 отменяется — рядом с условием отказа
         # ниже и до §I5, формой §I5 (`comparison: unavailable`, devtools#173).
-        print(f"сверка §I8 не производилась (comparison: unavailable): {dag_reason}")
+        print(f"§I8 check was not performed (comparison: unavailable): {dag_reason}")
     if dag is not None and dag != active:
         raise RuntimeError(
             "состав активного DAG отличается от предыдущей доставки — "
@@ -4727,17 +4727,17 @@ def deliver_superseded(
     unconfirmed = _admission_refusal(state, ops, legacy_bundle) if traceless else None
     if unconfirmed is not None:
         print(
-            "апстрим не менялся, но допуск review/v1 не подтверждён — "
-            f"бесследного no-op нет ({unconfirmed})"
+            "upstream unchanged, but review/v1 admission not confirmed — "
+            f"traceless no-op not available ({unconfirmed})"
         )
     if traceless and unconfirmed is None:
         print(
-            "апстрим не менялся — переиздание не требуется "
+            "upstream unchanged — republication not required "
             f"(content_anchor {content[:7]})"
         )
         if abandoned is not None:
             n_abandoned, abandon_reason = abandoned
-            print(f"ревизия {n_abandoned} брошена этим вызовом: {abandon_reason}")
+            print(f"revision {n_abandoned} abandoned in this call: {abandon_reason}")
         notice = _debt_notice(
             state,
             ops,
@@ -5006,8 +5006,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--deliver-approve",
         action="store_true",
-        help="после `spec approve tasks --profile …` владельца: проверить "
-        "штамп и доставить его PR-ом",
+        help="after owner `spec approve tasks --profile …`: verify "
+        "the stamp and deliver it via PR",
     )
     # Снятый флаг (devtools#386) принимается парсером и ОТКАЗЫВАЕТ с
     # названной причиной — «unrecognized arguments» не сказал бы, куда идти.
@@ -5021,79 +5021,78 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         choices=(3, 4, 5),
         default=None,
-        help="точный фактический состав легаси-бандла: 3 — "
-        "charter+requirements+behaviour-spec (без design/acceptance/"
-        "decomposition); 4 — + design (без acceptance/decomposition); "
-        "5 — + decomposition, но БЕЗ acceptance (бандл до раскатки "
-        "acceptance-узла, decomposition пинует только design); без флага — "
-        "полный DAG (+ acceptance, decomposition пинует design и "
-        "acceptance); значение обязано совпасть с составом каталога РОВНО, "
-        "лишний либо недостающий узел отказывает",
+        help="exact actual legacy bundle composition: 3 — "
+        "charter+requirements+behaviour-spec (no design/acceptance/"
+        "decomposition); 4 — + design (no acceptance/decomposition); "
+        "5 — + decomposition but WITHOUT acceptance (bundle before the "
+        "acceptance node was rolled out, decomposition pins only design); no flag — "
+        "full DAG (+ acceptance, decomposition pins design and "
+        "acceptance); value must match the catalog composition EXACTLY, "
+        "an extra or missing node fails",
     )
     parser.add_argument(
         "--approve-node",
         default=None,
         metavar="NODE-ID",
-        help="одобрение узла бандла — человеческий акт (§I12): вынести "
-        "узел активного DAG на одобрение candidate-PR-ом, а после "
-        "мержа этого PR человеком записать подпись финализирующим "
-        "PR-ом. Принимается ТОЛЬКО node-id активного DAG (не путь): "
-        "approve есть акт о позиции в графе, а не о файле на диске. "
-        "Повтор над честно одобренным узлом — бесследный no-op; "
-        "approved-узел с разошедшимися пинами — отказ",
+        help="bundle node approval — human act (§I12): put a node of the "
+        "active DAG up for approval via a candidate PR, then after the "
+        "human merges that PR, record the signature via a finalizing PR. "
+        "Only a node-id of the active DAG is accepted (not a path): "
+        "approve is an act about a position in the graph, not about a file on disk. "
+        "Repeating on a legitimately approved node — traceless no-op; "
+        "approved node with diverged pins — fails",
     )
     parser.add_argument(
         "--repropose",
         default=None,
         metavar="REQUEST-KEY",
-        help="переиздать заявку на одобрение узла (approve-W-K-A) новой заявкой с "
-        "текущим пином: штатный выход после policy_changed, ambiguous_event_order "
-        "и неустранимого «факт не установлен»; прежняя запись не переписывается",
+        help="re-propose the node approval request (approve-W-K-A) with a new request "
+        "at the current pin: standard exit after policy_changed, ambiguous_event_order "
+        "and an irresolvable 'fact not established'; the previous record is not overwritten",
     )
     parser.add_argument(
         "--supersede",
         action="store_true",
-        help="переиздать tasks-спеку после correction'а апстрима: новая "
-        "ветка spec/<ws-id>-tasks-v<N>, новый PR, отдельная ревизия в "
-        "леджере; неизменившееся содержание апстрима "
-        "(content_anchor) — успешный no-op без изменений",
+        help="re-publish the tasks spec after an upstream correction: new "
+        "branch spec/<ws-id>-tasks-v<N>, new PR, separate revision in the "
+        "ledger; unchanged upstream content "
+        "(content_anchor) — successful no-op with no changes",
     )
     parser.add_argument(
         "--abandon-revision",
         type=int,
         default=None,
-        help="перевести незавершённую ревизию переиздания в терминальный "
-        "abandoned (требует --reason)",
+        help="move an unfinished re-publication revision to the terminal "
+        "abandoned state (requires --reason)",
     )
     parser.add_argument(
         "--reason",
         default=None,
-        help="причина решения для --abandon-revision либо "
-        "--replace-revision; флаг ОДИН на оба перехода, потому что "
-        "они взаимоисключающи (гвард ниже) — двусмысленности нет, а "
-        "в леджер причина ложится своим полем каждого перехода "
+        help="decision reason for --abandon-revision or "
+        "--replace-revision; ONE flag for both transitions because "
+        "they are mutually exclusive (guard below) — no ambiguity, and "
+        "the reason goes into the ledger as its own field for each transition "
         "(reason / replacement_reason)",
     )
     parser.add_argument(
         "--replace-revision",
         type=int,
         default=None,
-        help="явный replace-переход (только с --supersede): отозвать "
-        "незамерженное предложение названной ревизии — новая "
-        "ревизия несёт replaces_revision/replaces_pr, PR "
-        "отозванной закрывается механикой, её ветка удаляется; "
-        "требует --reason. N = 1 — только отклонённая первая "
-        "доставка (PR закрыт без мержа): новая ревизия доставляется "
-        "из состояния «успешной доставки нет» (supersedes: null, "
-        "version: 1)",
+        help="explicit replace transition (only with --supersede): revoke "
+        "the unmerged proposal of the named revision — the new revision "
+        "carries replaces_revision/replaces_pr, the PR of the revoked one "
+        "is closed by the mechanism, its branch is deleted; "
+        "requires --reason. N = 1 — only a rejected first delivery "
+        "(PR closed without merge): the new revision is delivered from "
+        "the state 'no successful delivery' (supersedes: null, version: 1)",
     )
     parser.add_argument(
         "--owner-confirm",
         action="store_true",
-        help="только с --replace-revision 1: владелец подтверждает, что "
-        "первую доставку отклонил он, когда по фактам форджи этого не "
-        "установить (закрыла учётка агента либо удаление ветки); "
-        "вызывающая учётка пишется в replacement_confirmed_by",
+        help="only with --replace-revision 1: owner confirms that "
+        "they rejected the first delivery when this cannot be established "
+        "from forge facts (closed by agent account or branch deletion); "
+        "the calling account is written to replacement_confirmed_by",
     )
     args = parser.parse_args(argv)
     if args.conform_approve:
@@ -5155,42 +5154,41 @@ def main(argv: list[str] | None = None) -> int:
         # и заодно он тот самый, который делает общий `--reason`
         # однозначным (переходы не сосуществуют, толковать нечего).
         parser.error(
-            "--replace-revision и --abandon-revision — разные переходы: "
-            "запускайте их отдельными прогонами"
+            "--replace-revision and --abandon-revision are different transitions: "
+            "run them in separate invocations"
         )
     if args.abandon_revision is not None and not args.reason:
-        parser.error("--abandon-revision требует --reason")
+        parser.error("--abandon-revision requires --reason")
     if args.replace_revision is not None and not args.supersede:
         # Замена — часть переиздания (порядок владельца: закрыть
         # предложение и доставить новое одним переходом), сама по себе
         # она ничего не доставляет. Без --supersede прогон выполнил бы
         # ОБЫЧНУЮ доставку и молча — не то, что просил оператор.
         parser.error(
-            "--replace-revision осмыслен только с --supersede: замена "
-            "снимает старое предложение и доставляет новое одним переходом"
+            "--replace-revision only makes sense with --supersede: replacement "
+            "closes the old proposal and delivers the new one in one transition"
         )
     if args.owner_confirm and args.replace_revision != 1:
         # Гейт «закрыл человек» стоит только у замены первой доставки
         # (спека 2026-09-28 §8); в остальных переходах флаг ничего бы не
         # подтверждал, и молча съесть его — выполнить не то, что просили.
         parser.error(
-            "--owner-confirm осмыслен только с --replace-revision 1: он "
-            "подтверждает отклонение первой доставки владельцем"
+            "--owner-confirm only makes sense with --replace-revision 1: it "
+            "confirms the owner rejection of the first delivery"
         )
     if args.replace_revision == 1 and not (args.reason or "").strip():
         # Отдельный текст правила N = 1: причина — единственный след того,
         # почему первая доставка отклонена (журнал `replacement_reason`).
         parser.error(
-            "--replace-revision 1 требует непустой --reason: причина "
-            "отклонения первой доставки уходит в журнал ревизии "
-            "(replacement_reason)"
+            "--replace-revision 1 requires a non-empty --reason: the rejection "
+            "reason is written to the revision log (replacement_reason)"
         )
     if args.replace_revision is not None and not args.reason:
         # Причина обязательна (требование владельца): она уходит в
         # леджер полем `replacement_reason` и в комментарий закрываемого
         # PR — единственное место, где потом читается, почему
         # предложение отозвали.
-        parser.error("--replace-revision требует --reason")
+        parser.error("--replace-revision requires --reason")
     if args.reason and (
         args.abandon_revision is None and args.replace_revision is None
     ):
@@ -5199,14 +5197,14 @@ def main(argv: list[str] | None = None) -> int:
         # которое оператор обосновывал (та же мотивировка, что у
         # `--approval-pr` без `--supersede`).
         parser.error(
-            "--reason осмыслен только с --abandon-revision либо "
-            "--replace-revision: без перехода причину некуда записать"
+            "--reason only makes sense with --abandon-revision or "
+            "--replace-revision: without a transition there is nowhere to record the reason"
         )
     state = load(args.run_id)
     try:
         refusal = mode_refusal(state)
     except df_config.ConfigError as exc:
-        print(f"task_bridge: конфиг DarkFactory: {exc}")
+        print(f"task_bridge: DarkFactory config: {exc}")
         return 2
     if refusal is not None:
         print(f"task_bridge: {refusal}")
@@ -5262,7 +5260,7 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as exc:
             print(f"task_bridge: {exc}")
             return 1
-        print(f"ревизия {args.abandon_revision} помечена abandoned")
+        print(f"revision {args.abandon_revision} marked abandoned")
         return 0
     if args.supersede:
         try:
@@ -5288,7 +5286,7 @@ def main(argv: list[str] | None = None) -> int:
         # строка «переизданная доставлена» поверх них противоречила бы им
         # и читалась бы последней — оператор шёл мержить чужой PR.
         if result.kind == "delivered":
-            print(f"переизданная tasks-спека доставлена: PR #{result.pr}")
+            print(f"republished tasks-spec delivered: PR #{result.pr}")
         return 0
     if args.deliver_approve:
         try:
@@ -5296,7 +5294,7 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as exc:
             print(f"task_bridge: {exc}")
             return 1
-        print(f"approve-штамп доставлен: PR #{pr} ({state.repo_slug})")
+        print(f"approve stamp delivered: PR #{pr} ({state.repo_slug})")
         return 0
     # Доставка — только через deliver_for_run (durable reconciliation,
     # кнопка spec-loop): write-ahead op tasks-deliver + поиск уже
@@ -5306,7 +5304,7 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"task_bridge: {exc}")
         return 1
-    print(f"draft tasks-спека доставлена: PR #{pr} ({state.repo_slug})")
+    print(f"draft tasks-spec delivered: PR #{pr} ({state.repo_slug})")
     return 0
 
 

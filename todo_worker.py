@@ -389,13 +389,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--uri", help="todo://<repo>/<id>")
     parser.add_argument("--repo")
     parser.add_argument("--id", dest="item_id")
-    parser.add_argument("--pack", help="готовый JSON-пак вместо сборки")
+    parser.add_argument("--pack", help="pre-built JSON pack instead of assembly")
     parser.add_argument("--mode", choices=("plan", "execute"), default="plan")
     parser.add_argument(
         "--output-root",
         type=Path,
         default=Path(__file__).resolve().parent / "out",
-        help="куда писать результат; не целевой репо",
+        help="where to write output; not in the target repo",
     )
     parser.add_argument("--root", default=None, help="workspace root")
     parser.add_argument("--manifest", default=None)
@@ -406,13 +406,13 @@ def main(argv: list[str] | None = None) -> int:
         const="",
         default=None,
         metavar="OWNER",
-        help="спросить gh об исходном inbox-issue "
-        "(owner по умолчанию — inbox.DEFAULT_OWNER)",
+        help="query gh for the originating inbox issue "
+        "(owner defaults to inbox.DEFAULT_OWNER)",
     )
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="показать промпт и решение гейта, не звать харнесс",
+        help="show prompt and gate decision without calling the harness",
     )
     args = parser.parse_args(argv)
 

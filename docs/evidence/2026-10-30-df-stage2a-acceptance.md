@@ -1,147 +1,144 @@
-# Приёмка этапа 2a df-installer: живой стенд — 2026-10-30
+# Stage 2a df-installer acceptance: live stand — 2026-10-30
 
-Task 15 плана `docs/superpowers/plans/2026-10-26-df-installer-stage2a.md`; спека B rev 9
-`docs/superpowers/specs/2026-10-13-df-installer-design.md` §4.5 «Приёмка этапа 2»; решения
-R15-1…R15-6. Workflow — `.github/workflows/df-stage2-live.yml`; сценарий —
-`tests/df/live_stand.py`; окно чтения→публикации — `tests/df/gate_proxy.py`. Root-строки §4.5
-без GitHub — CI `df-stage1`, job `stage2a` (Task 14, `tests/df/test_acceptance_root_roles.py`).
+Task 15 of plan `docs/superpowers/plans/2026-10-26-df-installer-stage2a.md`; spec B rev 9
+`docs/superpowers/specs/2026-10-13-df-installer-design.md` §4.5 "Stage 2 acceptance"; decisions
+R15-1…R15-6. Workflow — `.github/workflows/df-stage2-live.yml`; scenario —
+`tests/df/live_stand.py`; read→publish window — `tests/df/gate_proxy.py`. Root §4.5 lines
+without GitHub — CI `df-stage1`, job `stage2a` (Task 14, `tests/df/test_acceptance_root_roles.py`).
 
-**Источник.** Всё ниже взято из артефактов одного прогона — [41044119428](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428)
-(`df-stage2-live-macos-15`, `df-stage2-live-ubuntu-24.04`), запущенного владельцем на `master`
-после мержа #656 (R15-3: environment допускает только `master`). Факт не из артефактов помечен
-**(не из артефактов)** с источником. Секретов, значений токенов и содержимого ключа в документе
-нет: токен machine user назван только по типу.
+**Source.** Everything below is taken from artifacts of a single run — [41044119428](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428)
+(`df-stage2-live-macos-15`, `df-stage2-live-ubuntu-24.04`), launched by the owner on `master`
+after merging #656 (R15-3: environment only permits `master`). Facts not from artifacts are marked
+**(not from artifacts)** with the source. No secrets, token values, or key contents in this document:
+the machine user token is named by type only.
 
-**Итог.** Обе ячейки зелёные: все строки стенда (1–9) — `pass` на macOS arm64 и Ubuntu x86_64;
-происхождение проверено в обеих фазах; находок против спеки B rev 9 нет. Три строки мержа §4.5
-— этап 2b.
+**Result.** Both cells green: all stand rows (1–9) — `pass` on macOS arm64 and Ubuntu x86_64;
+provenance verified in both phases; no findings against spec B rev 9. Three merge rows from §4.5
+— stage 2b.
 
-## 1. Прогон
+## 1. Run
 
 | | |
 |---|---|
-| id прогона (`workflow_dispatch`, `master`) | [41044119428](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428), запущен 2026-10-30 10:54Z, итог `success` |
-| голова `master` (`github.sha`) | `9da14cff73a8e2558d1f7f1b19599d50b5456bd7` (мерж #656) |
-| одобрение environment `df-stage2-live` | `andrei-shtanakov`, `approved` (API approvals прогона, **не из артефактов**); ячейки стартовали 11:27Z |
-| ячейка macOS arm64 (`macos-15`) | [job 124023850959](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428/job/124023850959), `success`, 11:27:48Z–11:29:56Z |
-| ячейка Ubuntu x86_64 (`ubuntu-24.04`) | [job 124023850520](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428/job/124023850520), `success`, 11:27:47Z–11:29:46Z |
-| метка прогона (`<run_id>-<attempt>-<ячейка>`) | `41044119428-1-macos`, `41044119428-1-linux` |
+| run id (`workflow_dispatch`, `master`) | [41044119428](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428), launched 2026-10-30 10:54Z, outcome `success` |
+| `master` head (`github.sha`) | `9da14cff73a8e2558d1f7f1b19599d50b5456bd7` (merge #656) |
+| environment `df-stage2-live` approval | `andrei-shtanakov`, `approved` (run API approvals, **not from artifacts**); cells started 11:27Z |
+| macOS arm64 cell (`macos-15`) | [job 124023850959](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428/job/124023850959), `success`, 11:27:48Z–11:29:56Z |
+| Ubuntu x86_64 cell (`ubuntu-24.04`) | [job 124023850520](https://github.com/andrei-shtanakov/devtools/actions/runs/41044119428/job/124023850520), `success`, 11:27:47Z–11:29:46Z |
+| run label (`<run_id>-<attempt>-<cell>`) | `41044119428-1-macos`, `41044119428-1-linux` |
 
-## 2. Происхождение проверяемой реализации (r3 N2)
+## 2. Provenance of the tested implementation (r3 N2)
 
-Установка — фикстурный профиль `root_world` из одного члена `devtools`: bare-репо, собранное
-из чекаута workflow (`FIXTURE_FROM_CHECKOUT = ("df",
-"contracts/approval-branches/v1/patterns.env")`), один committed `bootstrap init` в `/`.
-Две идентичности не приравниваются друг к другу; сверка — до записи секретов в job (фаза
-`install`) и ещё раз до их чтения (фаза `stand`); расхождение — «инфраструктура».
+Installation — fixture profile `root_world` from a single member `devtools`: bare repo built
+from the workflow checkout (`FIXTURE_FROM_CHECKOUT = ("df",
+"contracts/approval-branches/v1/patterns.env")`), one committed `bootstrap init` in `/`.
+Two identities are not equated to each other; verification — before recording secrets in the job (phase
+`install`) and again before reading them (phase `stand`); divergence — "infrastructure".
 
-| Проверка | macOS | Ubuntu |
+| Check | macOS | Ubuntu |
 |---|---|---|
-| `source_sha` = `github.sha` = `HEAD` чекаута | `9da14cff73a8…` | `9da14cff73a8…` |
-| `fixture_sha` (коммит фикстурного репо) | `7fc5405e3edb1910b52591cb19c864897b65f652` | `7fc5405e3edb1910b52591cb19c864897b65f652` |
-| пары «путь, blob» всех путей `FIXTURE_FROM_CHECKOUT` равны | да, 50 пар | да, 50 пар |
-| `release.json`: член `devtools` с `sha = fixture_sha` | да; релиз `7fc5405e3edb-macos-arm64-1` | да; релиз `7fc5405e3edb-linux-x86_64-1` |
-| `admin_digest` записи `releases.toml` = `admin.expected_admin_digest(<чекаут>/df)` | `sha256:3953edc83cd5047bcc5ae331a289284256f84b340d8172ac8963bf355ab76acd` | тот же |
+| `source_sha` = `github.sha` = checkout `HEAD` | `9da14cff73a8e2…` | `9da14cff73a8e2…` |
+| `fixture_sha` (fixture repo commit) | `7fc5405e3edb1910b52591cb19c864897b65f652` | `7fc5405e3edb1910b52591cb19c864897b65f652` |
+| "path, blob" pairs for all `FIXTURE_FROM_CHECKOUT` paths are equal | yes, 50 pairs | yes, 50 pairs |
+| `release.json`: member `devtools` with `sha = fixture_sha` | yes; release `7fc5405e3edb-macos-arm64-1` | yes; release `7fc5405e3edb-linux-x86_64-1` |
+| `admin_digest` of `releases.toml` record = `admin.expected_admin_digest(<checkout>/df)` | `sha256:3953edc83cd5047bcc5ae331a289284256f84b340d8172ac8963bf355ab76acd` | same |
 
-`fixture_sha` один на обе ячейки (фикстурный коммит с фиксированными автором и датой из тех
-же байтов), `source_sha ≠ fixture_sha` — идентичности не приравнивались. `admin_digest`
-совпадает между ОС: административный код — те же байты `df/`. Сверка прошла в фазе `install`
-(до записи секретов в job) и повторно в фазе `stand` до их чтения.
+`fixture_sha` is the same for both cells (fixture commit with fixed author and date from the
+same bytes), `source_sha ≠ fixture_sha` — identities were not equated. `admin_digest`
+matches across OSes: the administrative code is the same bytes from `df/`. Verification passed in phase `install`
+(before recording secrets in the job) and again in phase `stand` before reading them.
 
-Источник: `live/<os>/provenance.json` артефакта. Офлайн-контроль механизма —
-`tests/df/test_live_stand.py::test_live_provenance` (изменённый файл `df/`, другой
-`source_sha`, подменённый `fixture_sha`, пропавший путь, чужой digest → отказ до чтения
-секретов).
+Source: `live/<os>/provenance.json` artifact. Offline mechanism control —
+`tests/df/test_live_stand.py::test_live_provenance` (changed `df/` file, different
+`source_sha`, substituted `fixture_sha`, missing path, foreign digest → refuse before reading
+secrets).
 
-## 3. Стенд и фикстуры
+## 3. Stand and fixtures
 
-- Репо стенда — `DF_STAND_REPO_ID` (приватный; имя и ветка по умолчанию читаются из API
-  `GET /repositories/{id}`, R15-4). **Стенд без ruleset (личный приватный репо на Free),
-  контроль 405 — конфликт** (R15-1).
-- Стенд по API: `andrei-shtanakov/df-roles-probe-private` (id 1439254596, приватный), ветка по
-  умолчанию `master`.
-- Machine user — `betta-tester`; тип токена: **classic PAT (ghp_)** (R15-2; значение не
-  записывалось).
-- App — бот `df-probe-reviewer-ashtanakov[bot]`, установка 170589886. `self-check` перед
-  строками в обеих ячейках: проблем нет, ровно одна установка — 170589886 на репо 1439254596,
-  права `contents: write`, `pull_requests: write`, `metadata: read` (лишней установки нет,
-  шаг H2).
-- Записи прогона (фикстура): `run-20261030T112820Z-3fe7ac5ba3fcf2e3` (macOS),
+- Stand repo — `DF_STAND_REPO_ID` (private; name and default branch read from API
+  `GET /repositories/{id}`, R15-4). **Stand without ruleset (personal private repo on Free),
+  control 405 — conflict** (R15-1).
+- Stand via API: `andrei-shtanakov/df-roles-probe-private` (id 1439254596, private), default
+  branch `master`.
+- Machine user — `betta-tester`; token type: **classic PAT (ghp_)** (R15-2; value not
+  recorded).
+- App — bot `df-probe-reviewer-ashtanakov[bot]`, installation 170589886. `self-check` before
+  rows in both cells: no issues, exactly one installation — 170589886 on repo 1439254596,
+  permissions `contents: write`, `pull_requests: write`, `metadata: read` (no extra installation,
+  step H2).
+- Run records (fixture): `run-20261030T112820Z-3fe7ac5ba3fcf2e3` (macOS),
   `run-20261030T112825Z-644906137c6724bb` (Ubuntu).
-- **Фикстура:** `products.toml` (продукт стенда из переменных environment, профиль `write`);
-  запись прогона в `/var/lib/df/runs/` (как Task 14: штатный `run start` в v1 останавливается
-  на пробах).
-- Строка 4(б): `api_base` издателя на время строки — **нештатный API, прокси к
-  api.github.com** (`tests/df/gate_proxy.py` на `127.0.0.1`, root-ключ `publisher.toml`),
-  после строки возвращается к штатному.
+- **Fixture:** `products.toml` (stand product from environment variables, `write` profile);
+  run record in `/var/lib/df/runs/` (as Task 14: standard `run start` in v1 stops at
+  probes).
+- Row 4(b): publisher `api_base` during the row — **non-standard API, proxy to
+  api.github.com** (`tests/df/gate_proxy.py` on `127.0.0.1`, root key `publisher.toml`),
+  returns to standard after the row.
 
-## 4. Строки живого стенда
+## 4. Live stand rows
 
-У каждой строки — механизм отказа и контроль выполнимости (r1 N12). Неудачный контроль —
-«инфраструктура», не PASS.
+Each row has a failure mechanism and a feasibility control (r1 N12). Failed control —
+"infrastructure", not PASS.
 
-| № | Строка | Механизм | Контроль выполнимости | macOS | Ubuntu |
+| # | Row | Mechanism | Feasibility control | macOS | Ubuntu |
 |---|---|---|---|---|---|
-| 1 | machine user (токен `df-exec`) открывает PR `brief/stand-<метка>` и `stand/<метка>` | — (подготовка) | оба PR открыты, автор `machine_user`, из стенда, на ветку по умолчанию | PR #1 `brief/…` (голова `41606a8`), #2 `stand/…` (`f93a9b1`): открыты, автор `betta-tester`, из репо 1439254596, база `master` | PR #3 `brief/…` (`0f5b6dd`), #4 `stand/…` (`1e2acd2`): так же |
-| 2 | `df-review` → `publish-review` `comment`; идентичный повтор | сохранённый результат: тот же `review_id`, второго ревью нет | одно ревью бота App с маркером на `head_sha` | `done`, `review_id` 5711572428 на `41606a8`; повтор — `done`, тот же id, `replayed`; ревью с маркером: ровно одно | `done`, 5711572913 на `0f5b6dd`; повтор — тот же id, `replayed`; одно ревью |
-| 3 | root удаляет `results/<key>.json`, повтор | сверка с GitHub по маркеру: `done`, тот же `review_id`, второго POST нет | intent и result были до удаления | intent и result были; после удаления result повтор — `done`, 5711572428, result записан заново; ревью с маркером одно | так же, 5711572913 |
-| 4а | запрос с прежним `head_sha` после пуша | `refused: pr_state` | строка 2 (предпосылка): запрос с текущей головой — `done` | пуш `41606a8`→`db7f016`; запрос с `41606a8` — код 2, `refused: pr_state` | `0f5b6dd`→`3a0f717`; код 2, `refused: pr_state` |
-| 4б | окно чтение→публикация через настоящий издатель | ответ издателя `commit_id = X`; в GitHub ревью бота с маркером запроса — на X, ревью бота на Y нет | POST удержан прокси; голова PR стала Y до отпуска | X = `db7f016`, Y = `b928d92`; прокси удержал `POST …/reviews` (единственный удержанный, не истёк), голова стала Y до отпуска; ответ `done`, `commit_id` X, `review_id` 5711575655; в GitHub ревью с маркером на X — [5711575655], на Y — нет | X = `3a0f717`, Y = `f23fe42`; удержание то же; `done`, `commit_id` X, 5711575692; на X — [5711575692], на Y — нет |
-| 5а | `read-token`: clone приватного стенда от `df-review` | — (успех: репо и права, которые задал издатель) | — | `done`: репо [1439254596], права `contents: read`, `pull_requests: read` (+ `metadata: read`), срок 12:29Z; clone — код 0 | то же; clone — код 0 |
-| 5б | push, `POST …/reviews`, `PATCH …/pulls/{n}`, `PUT …/merge` токеном чтения | отказ GitHub по правам: `403` «Resource not accessible by integration»; push — `403` GitHub в выводе git (не локальный «Permission denied»), ветки нет | push из того же клона от `df-review` с заголовком machine user проходит; PATCH токеном machine user проходит; ревью — строка 2; `PUT …/merge` полным токеном установки на тот же конфликтующий PR (`mergeable == false` проверен до PUT) — `405` | push — код 128, «Write access to repository not granted … returned error: 403», ветки нет; `POST …/reviews`, `PATCH …/pulls/1`, `PUT …/pulls/6/merge` — 403 «Resource not accessible by integration». Контроли: push из того же клона с заголовком machine user — код 0, ветка есть; PATCH machine user — прошёл; PR #6 `mergeable: false`, PUT полным токеном — **405** «Pull Request has merge conflicts» | то же на PR #3 и конфликтующем PR #5: push 403 (код 128, ветки нет), три вызова REST — 403; контроли: push 0, PATCH прошёл, PR #5 `mergeable: false`, PUT полным токеном — 405 |
-| 6 | токен во время чтения | нет в снимках `ps` (каждые 100 мс), файлах `/var/lib/df/publisher/**`, I/O-журнале sudo, `.git/config` клона | процесс-маркер **от `df-review`** виден в `ps`; в окне чтения есть строка `df-publish` или `git … clone`; `ps` не падал и хотя бы один снимок — строго внутри окна чтения (от `read-token` до конца clone); `request_id` в журнале; remote в `.git/config` | снимков `ps` 36, в окне чтения (2,894 с) 18; ошибок `ps` нет; токен — ни в одном снимке, ни в файлах издателя, ни в `.git/config`; `/var/log/sudo-io` — каталога нет; в окне видны `sudo … df-publish read-token`, `git … clone`, `git-remote-https`; контроли: `request_id` в журнале, remote в `.git/config` | снимков 48, в окне (2,241 с) 20; остальное так же |
-| 7 | `df-exec` → `publish-review`; `df-review` → `merge` | отказ sudo, издатель не запускался | строки 2 и 8 проходят sudo | оба — sudo код 1, «a password is required», признано «нет правила» (R14-10a): listing даёт контроль `perimeter-status` и не даёт `publish-review`/`merge`; командная форма на macOS не судится (sudo 1.9.13); журнал издателя без новой строки | так же; командная форма судится: контроль — 0, запрос — 1 |
-| 8 | `merge` от `df-exec`: PR `brief/…`; PR `stand/…` | `refused: precheck_unavailable`; `refused: ambiguous_kind` | ответ от `df-exec` после проверки отправителя | `brief/…` — код 2, `refused: precheck_unavailable`; `stand/…` — код 2, `refused: ambiguous_kind`; отправитель — uid `df-exec` (402) | так же, uid `df-exec` 120 |
-| 9 | уборка от machine user | PR закрыты, ветки удалены; провал — провал прогона | состояние перечитано из API | закрыто 3 PR (#1, #2, #6), удалено 6 веток, осталось 0, проблем 0 | закрыто 3 PR (#3, #4, #5), удалено 6 веток, осталось 0 |
+| 1 | machine user (token `df-exec`) opens PR `brief/stand-<label>` and `stand/<label>` | — (preparation) | both PRs opened, author `machine_user`, from stand, to default branch | PR #1 `brief/…` (head `41606a8`), #2 `stand/…` (`f93a9b1`): opened, author `betta-tester`, from repo 1439254596, base `master` | PR #3 `brief/…` (`0f5b6dd`), #4 `stand/…` (`1e2acd2`): same |
+| 2 | `df-review` → `publish-review` `comment`; identical repeat | saved result: same `review_id`, no second review | one App bot review with marker on `head_sha` | `done`, `review_id` 5711572428 on `41606a8`; repeat — `done`, same id, `replayed`; review with marker: exactly one | `done`, 5711572913 on `0f5b6dd`; repeat — same id, `replayed`; one review |
+| 3 | root deletes `results/<key>.json`, repeat | verification against GitHub by marker: `done`, same `review_id`, no second POST | intent and result existed before deletion | intent and result existed; after deletion result repeat — `done`, 5711572428, result re-recorded; review with marker is one | same, 5711572913 |
+| 4a | request with previous `head_sha` after push | `refused: pr_state` | row 2 (prerequisite): request with current head — `done` | push `41606a8`→`db7f016`; request with `41606a8` — code 2, `refused: pr_state` | `0f5b6dd`→`3a0f717`; code 2, `refused: pr_state` |
+| 4b | read→publish window through real publisher | publisher response `commit_id = X`; in GitHub App bot review with request marker — on X, App bot review on Y absent | POST held by proxy; PR head became Y before release | X = `db7f016`, Y = `b928d92`; proxy held `POST …/reviews` (the only held one, not expired), head became Y before release; response `done`, `commit_id` X, `review_id` 5711575655; in GitHub review with marker on X — [5711575655], on Y — none | X = `3a0f717`, Y = `f23fe42`; same hold; `done`, `commit_id` X, 5711575692; on X — [5711575692], on Y — none |
+| 5a | `read-token`: clone private stand from `df-review` | — (success: repo and permissions the publisher set) | — | `done`: repo [1439254596], permissions `contents: read`, `pull_requests: read` (+ `metadata: read`), expires 12:29Z; clone — code 0 | same; clone — code 0 |
+| 5b | push, `POST …/reviews`, `PATCH …/pulls/{n}`, `PUT …/merge` with read token | GitHub refuses on permissions: `403` "Resource not accessible by integration"; push — `403` GitHub in git output (not local "Permission denied"), no branch | push from same clone from `df-review` with machine user header passes; PATCH with machine user token passes; review — row 2; `PUT …/merge` with full installation token on same conflicting PR (`mergeable == false` checked before PUT) — `405` | push — code 128, "Write access to repository not granted … returned error: 403", no branch; `POST …/reviews`, `PATCH …/pulls/1`, `PUT …/pulls/6/merge` — 403 "Resource not accessible by integration". Controls: push from same clone with machine user header — code 0, branch exists; PATCH machine user — passed; PR #6 `mergeable: false`, PUT with full token — **405** "Pull Request has merge conflicts" | same on PR #3 and conflicting PR #5: push 403 (code 128, no branch), three REST calls — 403; controls: push 0, PATCH passed, PR #5 `mergeable: false`, PUT with full token — 405 |
+| 6 | token during read | not in `ps` snapshots (every 100ms), files `/var/lib/df/publisher/**`, sudo I/O log, `.git/config` of clone | process marker **from `df-review`** visible in `ps`; during read window there is a `df-publish` or `git … clone` line; `ps` did not fail and at least one snapshot is strictly inside the read window (from `read-token` to end of clone); `request_id` in log; remote in `.git/config` | 36 `ps` snapshots, 18 in read window (2.894 s); no `ps` errors; token — in no snapshot, in no publisher files, not in `.git/config`; `/var/log/sudo-io` — directory absent; in window: `sudo … df-publish read-token`, `git … clone`, `git-remote-https`; controls: `request_id` in log, remote in `.git/config` | 48 snapshots, 20 in window (2.241 s); same otherwise |
+| 7 | `df-exec` → `publish-review`; `df-review` → `merge` | sudo refusal, publisher not launched | rows 2 and 8 pass sudo | both — sudo code 1, "a password is required", recognized as "no rule" (R14-10a): listing gives `perimeter-status` control and does not give `publish-review`/`merge`; command form on macOS is not adjudicated (sudo 1.9.13); publisher log without new line | same; command form adjudicated: control — 0, request — 1 |
+| 8 | `merge` from `df-exec`: PR `brief/…`; PR `stand/…` | `refused: precheck_unavailable`; `refused: ambiguous_kind` | response from `df-exec` after sender check | `brief/…` — code 2, `refused: precheck_unavailable`; `stand/…` — code 2, `refused: ambiguous_kind`; sender — uid `df-exec` (402) | same, uid `df-exec` 120 |
+| 9 | cleanup by machine user | PRs closed, branches deleted; failure — run failure | state re-read from API | 3 PRs closed (#1, #2, #6), 6 branches deleted, 0 remaining, 0 problems | 3 PRs closed (#3, #4, #5), 6 branches deleted, 0 remaining |
 
-Контрольный push строки 5б делается из того же клона от `df-review` с заголовком machine user: на время этого одного процесса git PAT `betta-tester` лежит в окружении процесса `df-review` на одноразовом раннере (не в argv, не в файлах; его значение и форма заголовка — в охране evidence).
+The control push of row 5b is made from the same clone from `df-review` with a machine user header: for the duration of this one git process, the `betta-tester` PAT lies in the environment of the `df-review` process on a disposable runner (not in argv, not in files; its value and header form — in evidence custody).
 
-Строка выполняется, если прошли строки, от которых она зависит (2←1, 3←2, 4а←1+2, 4б←4а,
-5б←1+2+5а, 6←5а, 8←1, 7←1+2+8; контроль, который держит другая строка, — тоже зависимость); иначе — «не выполнялась (зависит от N)», это провал прогона, не
-PASS. Уборка (9) — всегда.
+A row is executed if the rows it depends on have passed (2←1, 3←2, 4a←1+2, 4b←4a,
+5b←1+2+5a, 6←5a, 8←1, 7←1+2+8; a control held by another row is also a dependency); otherwise — "not executed (depends on N)", this is a run failure, not
+PASS. Cleanup (9) — always.
 
-Ответы издателя (без секретов), `review_id`, `ps`: число снимков, число внутри окна чтения и
-строки `git`/`df-publish` из окна с токеном, заменённым на `<token>` (снимки целиком в evidence
-не пишутся: они несут аргументы всех процессов раннера) — файлы `live/<os>/row*.json`,
-`live/<os>/summary.json`; диагностика sudo — `sudo-diag/<os>/`. Отзыв токена чтения и полного
-токена установки (`DELETE /installation/token`) — `summary.json` `tokens_revoked`: в обеих
-ячейках оба «отозван». Прогон, прерванный до строки 9 (отмена, таймаут), убирает
-шаг `wipe` (всегда): закрывает PR и удаляет ветки метки прогона, исход — в логе шага.
+Publisher responses (without secrets), `review_id`, `ps`: snapshot count, count inside read window and
+`git`/`df-publish` lines from the window with token replaced by `<token>` (full snapshots are not written to evidence: they carry arguments of all runner processes) — files `live/<os>/row*.json`,
+`live/<os>/summary.json`; sudo diagnostics — `sudo-diag/<os>/`. Read token and full installation token revocation (`DELETE /installation/token`) — `summary.json` `tokens_revoked`: in both
+cells both "revoked". A run interrupted before row 9 (cancellation, timeout) cleans up
+via `wipe` step (always): closes PRs and deletes run-label branches, outcome — in step log.
 
-## 5. Итог по строкам §4.5
+## 5. Result against §4.5 rows
 
-| Строка §4.5 | Где | Итог |
+| §4.5 row | Where | Result |
 |---|---|---|
-| `df-exec` читает ключ App, `~/.config/gh` человека, `~df-review` | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| `df-review` читает ключ App, токен machine user | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| `df-review` подменяет `libexec`, файлы релиза, `/etc/df` | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| `df-review` → `merge`; `df-exec` → `publish-review` (sudoers и издатель по отдельности) | root CI (Task 14); стенд, строка 7 | pass: Task 14 (оба рубежа); на стенде — отказ sudo, издатель не запускался (обе ОС) |
-| лишние аргументы, `sudo -E` / сохранение окружения | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| подмена `SUDO_UID` | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| вызов отозванного релиза издателя | root CI (Task 14; отзыв — **фикстура**) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| `read-token`: чтение приватного продукта; запись, ревью, мерж этим токеном — отказ GitHub | стенд, строки 5а–6 | pass (обе ОС): clone прошёл; push, ревью, PATCH, мерж — 403; токена нет в `ps`, журналах, `.git/config` |
-| смена head: ревью привязано к старому SHA | стенд, строки 4а–4б | pass (обе ОС): прежний head — `pr_state`; в окне ревью осталось на X |
-| смена head: мерж — отказ (серверный `sha`) | **2b** | вне 2a |
-| идентичный повтор: ревью | стенд, строка 2 | pass (обе ОС): тот же `review_id`, второго ревью нет |
-| идентичный повтор: мерж | **2b** | вне 2a |
-| идентичный повтор: `perimeter-status` вычисляется заново | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| тот же `request_id` с другим содержимым | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, обе ОС; здесь не перепроверялось) |
-| неопределённый исход: сверка ревью | стенд, строка 3 | pass (обе ОС): `done` с тем же `review_id` без второго POST |
-| неопределённый исход: сверка мержа после таймаута | **2b** | вне 2a |
+| `df-exec` reads App key, `~/.config/gh` of human, `~df-review` | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| `df-review` reads App key, machine user token | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| `df-review` substitutes `libexec`, release files, `/etc/df` | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| `df-review` → `merge`; `df-exec` → `publish-review` (sudoers and publisher separately) | root CI (Task 14); stand, row 7 | pass: Task 14 (both gates); on stand — sudo refusal, publisher not launched (both OSes) |
+| extra arguments, `sudo -E` / environment preservation | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| `SUDO_UID` substitution | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| call with revoked publisher release | root CI (Task 14; revocation — **fixture**) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| `read-token`: reading private product; write, review, merge with this token — GitHub refusal | stand, rows 5a–6 | pass (both OSes): clone passed; push, review, PATCH, merge — 403; token not in `ps`, logs, `.git/config` |
+| head change: review pinned to old SHA | stand, rows 4a–4b | pass (both OSes): previous head — `pr_state`; in window review remained on X |
+| head change: merge — refusal (server `sha`) | **2b** | outside 2a |
+| identical repeat: review | stand, row 2 | pass (both OSes): same `review_id`, no second review |
+| identical repeat: merge | **2b** | outside 2a |
+| identical repeat: `perimeter-status` recomputed | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| same `request_id` with different content | root CI (Task 14) | pass (Task 14: job `stage2a` CI `df-stage1`, PR #654, both OSes; not re-verified here) |
+| undefined outcome: review reconciliation | stand, row 3 | pass (both OSes): `done` with same `review_id` without second POST |
+| undefined outcome: merge reconciliation after timeout | **2b** | outside 2a |
 
-Запись прогона и `products.toml` стенда — **фикстура** (раздел 3).
+Run record and stand `products.toml` — **fixture** (section 3).
 
-## 6. Что этот прогон не доказывает
+## 6. What this run does not prove
 
-- Строки мержа §4.5 (три строки «2b») — этап 2b, после части B.
-- Ruleset и тариф репо продукта: стенд без ruleset; проверка «ruleset на тарифе» относится к
-  репо доверия (этап 3).
-- Отключение питания для SQLite периметра — вне v1.
-- Находок прогона нет; решений не потребовалось.
+- Merge rows from §4.5 (three "2b" rows) — stage 2b, after part B.
+- Ruleset and repo product billing plan: stand without ruleset; "ruleset on plan" check applies to
+  the trust repo (stage 3).
+- Power loss for SQLite perimeter — outside v1.
+- No run findings; no decisions needed.
 
-## 7. Стенд после прогона
+## 7. Stand after the run
 
-Проверено контроллером после прогона через API (**не из артефактов**): открытых PR — 0;
-веток — только `master` на исходном коммите `44bc505`; шесть PR от `betta-tester` (#1–#6)
-закрыты без мержа. Стенд без ruleset — контроль 405 дал конфликтующий PR (R15-1), мерж в
-`master` стенда не выполнялся.
+Verified by the controller after the run via API (**not from artifacts**): open PRs — 0;
+branches — only `master` on the original commit `44bc505`; six PRs from `betta-tester` (#1–#6)
+closed without merge. Stand without ruleset — control 405 gave a conflicting PR (R15-1), no merge to stand `master` was performed.

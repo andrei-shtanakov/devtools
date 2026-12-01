@@ -1,225 +1,222 @@
-# Пин базы вердикта: живая верхушка и отпечаток вместо `baseRefOid`
+# Verdict base pin: live tip and fingerprint instead of `baseRefOid`
 
-**Дата:** 2026-09-15 (ревизия 3 — по терминальному ревью #234: вход ревьюера якорен на merge-base; после D1 повтор уже наследует вердикт по fp, D2 — лишь автоматизация повтора; диагностика кода 5 и правила доверия к маркеру — в объёме; ревизия 4 — потребители base_oid, base0 = пин мержа, приёмка D2 на уровне Ops). **Статус:** accepted — решения владельца 2026-09-15 (§6); ревизия 5 —
-три уточнения круга 4 ревью #234 внесены; ревизия 6 — compare гварда 4 тоже на живую
-верхушку (ревью #235), D1 реализован. **Область:** `merge-pr.sh` (гвард базы), `governance/accept_pr.py`
-(реконсиляция после отказа), без изменений в review-kit.
+**Date:** 2026-09-15 (revision 3 — per terminal review #234: reviewer input is anchored
+to merge-base; after D1, a repeat already inherits the verdict by fp, D2 is merely
+automation of the repeat; code 5 diagnostics and marker trust rules — in scope;
+revision 4 — base_oid consumers, base0 = merge pin, D2 acceptance at Ops level). **Status:** accepted — owner decisions 2026-09-15 (§6); revision 5 —
+three round 4 clarifications from review #234 incorporated; revision 6 — guard 4 compare also on live
+tip (review #235), D1 implemented. **Scope:** `merge-pr.sh` (base guard), `governance/accept_pr.py`
+(reconciliation after refusal), no changes to review-kit.
 
-## 1. Дефект
+## 1. Defect
 
-`merge-pr.sh --expect-base <sha>` сравнивает sha, который передал вызывающий,
-с полем `pulls/{n}.baseRefOid` GitHub (`merge-pr.sh:460`). Вызывающий
-(`accept_pr.py:~205`) передаёт `base0` — верхушку `origin/<base>` на момент
-**локального гарда путей** (`changed_paths`: свой `git fetch origin <base>`,
-`rev-parse FETCH_HEAD`, `ops.py:581`). Ревью делает собственный fetch позже
-(`review-pr.sh:509–516`) и может видеть более новую верхушку; с `base0` его
-вход совпадает по построению только в части merge-base и
-generated-деклараций (§2). `base0` — пин мержа, не «база ревью». А `baseRefOid` —
-снимок базы **на момент создания PR или последнего update-branch**; при
-мержах в `master` GitHub его не пересчитывает.
+`merge-pr.sh --expect-base <sha>` compares the sha passed by the caller with
+the `pulls/{n}.baseRefOid` GitHub field (`merge-pr.sh:460`). The caller
+(`accept_pr.py:~205`) passes `base0` — the tip of `origin/<base>` at the time of
+the **local path guard** (`changed_paths`: own `git fetch origin <base>`,
+`rev-parse FETCH_HEAD`, `ops.py:581`). Review does its own fetch later
+(`review-pr.sh:509–516`) and may see a newer tip; its input coincides with `base0`
+by construction only in terms of merge-base and
+generated declarations (§2). `base0` is the merge pin, not "the review base". And
+`baseRefOid` — a snapshot of the base **at the time of PR creation or last update-branch**;
+GitHub does not recompute it on merges into `master`.
 
-Сравниваются две разные величины. Гвард проходит только пока `master` не
-двигался с момента открытия PR — совпадение, не проверка. Живая приёмка E1
-(spec-runner#512): три отказа подряд «база уехала — вердикт вынесен от
-f770cac, сейчас 95a77a5» при `origin/master == f770cac` везде. Обход
-`update-branch` меняет голову и стоит платного круга ревью; каждый
-параллельный мерж в `master` наказывает соседний PR.
+Two different values are being compared. The guard passes only while `master` has
+not moved since the PR was opened — coincidence, not verification. Live acceptance E1
+(spec-runner#512): three consecutive refusals "base moved — verdict issued from
+f770cac, now 95a77a5" with `origin/master == f770cac` everywhere. The
+`update-branch` workaround changes the head and costs a paid review round; each
+parallel merge into `master` penalizes a neighboring PR.
 
-Класс по [[operator-error-classes]]: предикат, верный по формулировке
-(«база уехала») и ложный по аргументу (не та величина).
+Error class per [[operator-error-classes]]: predicate true in wording
+("base moved") and false in argument (wrong value).
 
-## 2. Что видит ревьюер на самом деле
+## 2. What the reviewer actually sees
 
-Инвариант мержа: **смерженный результат равен проверенному**. Для squash в
-`master` результат = `base_now` + патч `merge-base(base_now, head)..head`.
+Merge invariant: **the merged result equals the reviewed one**. For squash into
+`master`, result = `base_now` + patch `merge-base(base_now, head)..head`.
 
-Что видит ревьюер (по коду кита, не по названию флага `--base`):
+What the reviewer sees (from kit code, not from the flag name `--base`):
 
-- диапазон — `mb..head`, где `mb = git merge-base <base> <head>`
-  (`local.sh:426`, `:440`); диф считается от merge-base;
-- контекст — `collect-context.sh --base "$mb"` (`local.sh:494`): callers,
-  callees, тесты читаются **из merge-base**, не с верхушки базы;
-- с верхушки базы читается ровно одно: декларации `linguist-generated`
-  (`check-attr --source="$base"`, `local.sh:578`), как `BASE_SHA` в CI.
+- range — `mb..head`, where `mb = git merge-base <base> <head>`
+  (`local.sh:426`, `:440`); diff computed from merge-base;
+- context — `collect-context.sh --base "$mb"` (`local.sh:494`): callers,
+  callees, tests read **from merge-base**, not from base tip;
+- exactly one thing is read from base tip: `linguist-generated` declarations
+  (`check-attr --source="$base"`, `local.sh:578`), as `BASE_SHA` in CI.
 
-Следствие, которое меняет постановку задачи: **вход ревьюера якорен на
-merge-base**. Движение верхушки `origin/<base>` без движения merge-base (то
-есть без рибейза или update-branch головы) не меняет ни диф, ни контекст —
-меняет только список generated-деклараций, и только если новые коммиты
-базы правили `.gitattributes`. Всё это входит в отпечаток `fp`
-(`local.sh:645+`: `prompt.txt` = канонизированный диф + контекст +
-инструкции; схема, порог, `review_cmd`; framed-поток v1).
+Consequence that changes the problem statement: **reviewer input is anchored to
+merge-base**. Movement of `origin/<base>` tip without movement of merge-base (i.e.,
+without rebasing or update-branch of the head) changes neither the diff nor the
+context — only the list of generated declarations, and only if the new base commits
+edited `.gitattributes`. All of this enters the fingerprint `fp`
+(`local.sh:645+`: `prompt.txt` = canonicalized diff + context +
+instructions; schema, threshold, `review_cmd`; framed-stream v1).
 
-Отсюда два честных вывода о нынешнем гварде «база уехала ⇒ перегоните
-вердикт»:
+Two honest conclusions about the current guard "base moved ⇒ regenerate verdict":
 
-1. Повторное ревью после движения верхушки при неподвижном merge-base
-   строит **тот же `prompt.txt`**, и `review-pr.sh` это уже знает: без
-   `--fresh` (умолчание, `review-pr.sh:89`; `Ops.review` его не передаёт,
-   `ops.py:926`) он освежает базу, считает fp и наследует новейшее ревью
-   `REVIEW_LOGIN` с совпавшими `head + fp` (`review-pr.sh:575–607`) —
-   платного вызова нет. Цена в #223 была не в повторе, а в обходе: гвард
-   отказывал **повторно на том же входе** (baseRefOid не двигается), и
-   единственный выход — `update-branch`. Наследовать на новую голову
-   `review-pr.sh` умеет (`:641–653`: другой head при том же fp — публикует
-   унаследованное с новым head без вызова ревьюера); платным круг делает
-   то, что `update-branch` двигает **merge-base** ⇒ диф и контекст читаются
-   от новой точки ⇒ `prompt.txt`/fp другой ⇒ наследование промахивается.
-2. Взаимодействие патча с новыми коммитами базы (семантический конфликт при
-   `mergeStateStatus: CLEAN`) нынешний контур **не видит ни до, ни после**
-   движения базы: ревьюер его не читает по построению, CI GitHub тоже не
-   перезапускает merge-ref при движении базы. Претендовать на эту гарантию
-   гвардом сравнения sha — изображать проверку.
+1. A repeat review after tip movement with stationary merge-base builds
+   **the same `prompt.txt`**, and `review-pr.sh` already knows this: without
+   `--fresh` (default, `review-pr.sh:89`; `Ops.review` does not pass it,
+   `ops.py:926`) it refreshes the base, computes fp, and inherits the latest review
+   of `REVIEW_LOGIN` with matching `head + fp` (`review-pr.sh:575–607`) —
+   no paid call. The cost in #223 was not in the repeat but in the workaround: the
+   guard refused **again on the same input** (baseRefOid does not move), and the
+   only exit was `update-branch`. Inheriting to a new head `review-pr.sh` can do
+   (`:641–653`: different head with the same fp — publishes the inherited verdict
+   with new head without calling the reviewer); what makes a round paid is that
+   `update-branch` moves **merge-base** ⇒ diff and context are read from a new
+   point ⇒ `prompt.txt`/fp differs ⇒ inheritance misses.
+2. The interaction of the patch with new base commits (semantic conflict when
+   `mergeStateStatus: CLEAN`) the current circuit **sees neither before nor after**
+   base movement: the reviewer does not read it by construction, and GitHub CI also
+   does not re-run the merge ref when the base moves. Claiming this guarantee via
+   a sha comparison guard means pretending to check.
 
-Идентичность входа ревью в экосистеме уже определена как `head + fp`
-(`--use-verdict` переносит вердикт ровно при их совпадении). Дизайн ниже
-опирается на неё и не расширяет обещаний.
+Review input identity in the ecosystem is already defined as `head + fp`
+(`--use-verdict` transfers the verdict exactly on their match). The design below
+relies on it and does not extend the promises.
 
-## 3. Дизайн
+## 3. Design
 
-### D1. Гвард базы сравнивает с живой верхушкой, не с `baseRefOid`
+### D1. Base guard compares with live tip, not `baseRefOid`
 
-`merge-pr.sh` в фазе фактов читает верхушку базы отдельным запросом
-`GET repos/{slug}/git/ref/heads/{baseRefName}` (fail-closed на пустом
-ответе, как остальные факты) и сверяет `--expect-base` с ней. `baseRefOid`
-остаётся фактом только для того, что он означает: снимок базы PR у форджи;
-ретаргет ловится по `baseRefName` как сейчас (`accept_pr.py:~285`).
+`merge-pr.sh` in the facts phase reads the base tip with a separate request
+`GET repos/{slug}/git/ref/heads/{baseRefName}` (fail-closed on empty
+response, like other facts) and compares `--expect-base` with it. `baseRefOid`
+remains a fact only for what it means: the forge's snapshot of the PR base;
+retargeting is caught by `baseRefName` as now (`accept_pr.py:~285`).
 
-Потребители `base_oid` в `merge-pr.sh` и решение по каждому:
+`base_oid` consumers in `merge-pr.sh` and the decision for each:
 
-- сравнение `--expect-base` (`:460`) — переводится на живую верхушку;
-- строка журнала «база пинована (…)» (`:528`) — печатает живую верхушку,
-  то есть то, что сверялось; печатать `baseRefOid` значило бы отчитаться
-  о непроверенной величине;
-- compare гварда authority-root `compare/$base_oid...$head_oid` (`:412`) —
-  **тоже переводится на живую верхушку** (ревью #235, круг 1). Прежнее
-  обоснование «диф от baseRefOid — надмножество» неверно: three-dot compare
-  — диф ДЕРЕВЬЕВ merge-base и head, а не сумма коммитов; откат в head
-  чужого post-fork коммита по authority-root пути от старого снимка
-  невидим, от живой верхушки (после update-branch merge-base = верхушка)
-  виден. merge-base(live tip, head) не старше merge-base(baseRefOid, head),
-  при нерибейзнутой голове они совпадают — ложных отказов перевод не
-  добавляет. Остаток без update-branch тот же, что у любого гварда путей по
-  merge-base, и его закрывает локальный гард `accept-pr` по head0.
-- шапка (`:47`, `:57`) и `usage` (`:109`) `merge-pr.sh` — тексты «сверяется с
-  baseRefOid» переписываются на живую верхушку вместе с кодом;
-- `approve_node._try_agent_merge` (`approve_node.py:1861`) — комментарий
-  «база не пинуется … сверка с baseRefOid ложно отказывает (#223)» теряет
-  основание после D1; остаётся честная причина: у конверта заявки нет
-  вердикта, от базы которого его можно было бы пиновать. `None`
-  сохраняется, текст меняется.
+- `--expect-base` comparison (`:460`) — moved to live tip;
+- log line "base pinned (…)" (`:528`) — prints live tip, i.e., what was
+  compared; printing `baseRefOid` would mean reporting an unchecked value;
+- authority-root guard compare `compare/$base_oid...$head_oid` (`:412`) —
+  **also moved to live tip** (review #235, round 1). The previous rationale
+  "diff from baseRefOid is a superset" is incorrect: three-dot compare
+  — diff of TREES merge-base and head, not the sum of commits; a rollback in head
+  of a foreign post-fork commit on an authority-root path is invisible from an old
+  snapshot, visible from the live tip (after update-branch merge-base = tip).
+  merge-base(live tip, head) is not older than merge-base(baseRefOid, head);
+  for an un-rebased head they coincide — no false refusals are added by the move.
+  The remainder without update-branch is the same as any path guard by merge-base,
+  and it is covered by the local `accept-pr` guard on head0.
+- header (`:47`, `:57`) and `usage` (`:109`) of `merge-pr.sh` — texts "compares
+  with baseRefOid" are rewritten to live tip together with the code;
+- `approve_node._try_agent_merge` (`approve_node.py:1861`) — comment
+  "base not pinned … compare with baseRefOid falsely refuses (#223)" loses
+  its basis after D1; honest reason remains: the approval envelope has no verdict
+  whose base could be pinned. `None` is kept, text changes.
 
-В объём D1 входит и диагностика `accept_pr` на коде 5 (`accept_pr.py:312`):
-сейчас она сравнивает `base0` с `after["baseRefOid"]` и при движении живой
-верхушки напечатала бы «база при этом не двигалась. Стоп.» — тот же снимок
-форджи, что и в дефекте. Сравнение переводится на живую верхушку (факт
-`git/ref/heads/<base>` через `pr_facts`/`remote_branch_head_fact`); тест —
-подсадка `baseRefOid == base0` при уехавшей верхушке
-(`tests/test_governance_accept_pr.py:152` моделирует движение базы через
-`baseRefOid` — под D1 это неверная модель форджи и меняется вместе с кодом).
+D1 scope also includes `accept_pr` diagnostics on code 5 (`accept_pr.py:312`):
+currently it compares `base0` with `after["baseRefOid"]` and on live tip movement
+would print "base did not move in the meantime. Stop." — the same forge snapshot
+as in the defect. The comparison is moved to live tip (fact
+`git/ref/heads/<base>` via `pr_facts`/`remote_branch_head_fact`); test —
+injecting `baseRefOid == base0` with moved tip
+(`tests/test_governance_accept_pr.py:152` models base movement through
+`baseRefOid` — under D1 this is the wrong forge model and changes together with the code).
 
-Окно TOCTOU «сверка → PUT» остаётся и называется вслух, как сейчас; оно не
-расширяется — удаляется лишь ложный отказ. Текст отказа сохраняет смысл, но
-называет обе величины честно: «верхушка base сейчас X, вердикт вынесен от Y».
+The TOCTOU window "check → PUT" remains and is stated explicitly, as now; it is
+not widened — only the false refusal is removed. The refusal text retains its meaning
+but names both values honestly: "current base tip is X, verdict issued from Y".
 
-Симметрия с ADR-ECO-011: обвязка по-прежнему не знает, от какой базы
-вынесен вердикт, и пинует то, что ей передали. Без `--expect-base` база не
-проверяется, и это говорится вслух — без изменений.
+Symmetry with ADR-ECO-011: the wrapper still does not know from which base the
+verdict was issued, and pins what was passed to it. Without `--expect-base` the base
+is not checked, and this is stated explicitly — unchanged.
 
-### D2 (опционально). Автоматический повтор приёмки при движении базы
+### D2 (optional). Automatic acceptance repeat on base movement
 
-После D1 ручной повтор `make accept-pr` при неподвижном merge-base уже
-бесплатен (§2, вывод 1): `Ops.review` наследует вердикт по `head + fp`,
-`Ops.merge` получает свежий `base0`. D2 лишь убирает ручной повтор и гонку
-с соседями, которые мержат быстрее, чем оператор повторяет команду:
+After D1 a manual repeat of `make accept-pr` with stationary merge-base is already
+free (§2, conclusion 1): `Ops.review` inherits the verdict by `head + fp`,
+`Ops.merge` receives fresh `base0`. D2 merely removes the manual repeat and the race
+with neighbors who merge faster than the operator repeats the command:
 
-1. На коде 5 от D1 `accept_pr` повторяет **существующую** пару
-   `ops.review(repo, pr)` → `ops.merge(repo, pr, head, base_new)` в цикле,
-   где `base_new` снимается **после** `ops.review` из того же ref
-   `origin/<base>`, который `review-pr.sh` освежил destination-refspec'ом
-   (`:510`), — иначе пин мержа и база отпечатка расходятся, и инвариант §4
-   «fp(base_now, head) == fp_verdict» никем не сверяется против базы
-   мержа. Новых механизмов нет.
-2. Доверие к унаследованному вердикту — ровно правила `review-pr.sh:559–607`:
-   новейшее ревью `REVIEW_LOGIN`, состояние APPROVED/CHANGES_REQUESTED,
-   ровно один маркер `<!-- codex-terminal-review head=… fp=… -->` в теле.
-   `accept_pr` маркер не читает и не разбирает сам — это канал
-   GitHub-наследования внутри `review-pr.sh`. (`--use-verdict` — другой
-   канал: локальный verdict-файл, `review-pr.sh:443–488`; для D2 он не
-   нужен.)
-3. Наследование не сработало (вход изменился: merge-base двинулся,
-   generated-декларации базы сменились) ⇒ `Ops.review` сам вызывает
-   ревьюера — платный круг ровно тогда, когда `prompt.txt` другой.
-4. Не более трёх кругов на одну приёмку; четвёртый — отказ с перечнем
-   виденных верхушек и процедурой повтора.
+1. On code 5 from D1 `accept_pr` repeats the **existing** pair
+   `ops.review(repo, pr)` → `ops.merge(repo, pr, head, base_new)` in a loop,
+   where `base_new` is taken **after** `ops.review` from the same ref
+   `origin/<base>` that `review-pr.sh` refreshed with the destination refspec
+   (`:510`), — otherwise the merge pin and the fingerprint base diverge, and the
+   invariant §4 "fp(base_now, head) == fp_verdict" is not checked against the merge
+   base by anyone. No new mechanisms.
+2. Trust in the inherited verdict — exactly the rules of `review-pr.sh:559–607`:
+   latest review of `REVIEW_LOGIN`, APPROVED/CHANGES_REQUESTED state,
+   exactly one marker `<!-- codex-terminal-review head=… fp=… -->` in the body.
+   `accept_pr` does not read or parse the marker itself — this is the GitHub
+   inheritance channel inside `review-pr.sh`. (`--use-verdict` — different channel:
+   local verdict file, `review-pr.sh:443–488`; not needed for D2.)
+3. Inheritance did not work (input changed: merge-base moved, generated declarations
+   of base changed) ⇒ `Ops.review` calls the reviewer itself — a paid round exactly
+   when `prompt.txt` differs.
+4. No more than three rounds per one acceptance; the fourth — refusal with the list of
+   seen tips and retry procedure.
 
-Чего D2 не делает: не добавляет проверки взаимодействия патча с новыми
-коммитами базы — её нет и сегодня (§2, вывод 2); кто хочет её, выбирает
-D4. Отдельный режим `--fingerprint-only` у драйвера не нужен: наследование
-уже живёт в `review-pr.sh`, второй вычислитель того же предиката — второе
-место одного правила.
+What D2 does NOT do: does not add verification of patch interaction with new base
+commits — there is none today either (§2, conclusion 2); whoever wants it chooses D4.
+No separate `--fingerprint-only` mode is needed for the driver: inheritance already
+lives in `review-pr.sh`, a second computer of the same predicate would be a second
+home for one rule.
 
-### D3. `update-branch` обвязка не делает
+### D3. `update-branch` — the wrapper does not do it
 
-Авто-`update-branch` меняет голову (новый merge-коммит) ⇒ инвалидирует пин
-головы и чеки CI, и по определению стоит платного ревью. Это ручной
-инструмент оператора для конфликтов (`mergeStateStatus: DIRTY`), обвязка
-его не вызывает. Предложение из #223 «update-branch и ревью только при
-изменённом дифе» D2 покрывает без движения головы.
+Auto-`update-branch` changes the head (new merge commit) ⇒ invalidates the head pin
+and CI checks, and by definition costs a paid review. This is a manual operator tool
+for conflicts (`mergeStateStatus: DIRTY`), the wrapper does not invoke it. The #223
+proposal "update-branch and review only when diff changed" is covered by D2 without
+head movement.
 
-### D4 (альтернатива, отдельное решение). Ревью результата мержа, а не патча
+### D4 (alternative, separate decision). Review the merge result, not the patch
 
-Единственный способ дать гарантию «смерженный результат проверен» —
-ревьюить **merge-результат**: локальный test-merge `base_now` + `head`
-(или `refs/pull/N/merge` форджи) и диапазон `base_now..merge`. Тогда
-движение базы, трогающее контекст патча, меняет `prompt.txt`, и D2
-различает «база двинулась мимо» от «база двинулась в тот же код». Цена —
-изменение кита (`local.sh` считает диапазон от merge-base намеренно:
-декларации, потолки, generated) и ревью каждого PR после каждого мержа
-соседа, который трогает его контекст. Не входит в объём #223; выносится
-владельцу как отдельный вопрос.
+The only way to give the guarantee "merged result was reviewed" is to review the
+**merge result**: a local test-merge `base_now` + `head`
+(or `refs/pull/N/merge` from the forge) and range `base_now..merge`. Then base
+movement that touches the patch context changes `prompt.txt`, and D2 distinguishes
+"base moved past" from "base moved into the same code". Cost — kit change (`local.sh`
+computes range from merge-base intentionally: declarations, thresholds, generated)
+and review of every PR after every neighbor merge that touches its context. Not
+in scope for #223; raised to the owner as a separate question.
 
-## 4. Инварианты после изменения
+## 4. Invariants after change
 
-- Мерж выполняется только при `head == head_verdict` **и** (`base_now ==
-  base_verdict` **или** `fp(base_now, head) == fp_verdict`). Второе условие
-  утверждает ровно то, что доказуемо: вход ревьюера не изменился.
-  Нынешнее условие «`baseRefOid` совпал» не утверждает о базе мержа ничего.
-- Ноль дополнительных платных вызовов на путях D1/D2; платное ревью —
-  только при фактически изменившемся `prompt.txt` (это свойство
-  наследования `review-pr.sh`, D1/D2 его лишь перестают обходить через
-  `update-branch`).
-- Гарантия, которой контур **не даёт** ни сегодня, ни после D1/D2, названа
-  в спеке вслух (§2, вывод 2; D4) — а не подразумевается гвардом.
-- Все отказы называют обе сравниваемые величины и процедуру повтора
-  (правило #183, круг 5).
+- Merge is performed only when `head == head_verdict` **and** (`base_now ==
+  base_verdict` **or** `fp(base_now, head) == fp_verdict`). The second condition
+  asserts exactly what is provable: reviewer input has not changed.
+  Current condition "baseRefOid matched" asserts nothing about the merge base.
+- Zero additional paid calls on D1/D2 paths; paid review — only when `prompt.txt`
+  actually changed (this is a property of `review-pr.sh` inheritance, D1/D2 merely
+  stop circumventing it via `update-branch`).
+- The guarantee the circuit does **not** give — neither today nor after D1/D2 — is
+  stated explicitly in the spec (§2, conclusion 2; D4), not implied by the guard.
+- All refusals name both compared values and the retry procedure
+  (rule #183, round 5).
 
-## 5. Границы и приёмка
+## 5. Boundaries and acceptance
 
-- `merge-pr.sh` — харнесс-путь и authority-root: PR с D1 ревьюится
-  терминально из доверенного дерева и **мержится человеком**. D2 —
-  `accept_pr.py`/`ops.py` — обычный путь.
-- Тесты. D1: подсадка — факты с `baseRefOid ≠ live tip` при `expect-base ==
-  live tip` ⇒ мерж проходит; `expect-base ≠ live tip` ⇒ код 5 с обеими
-  величинами в тексте. D2 (если заводится) — на уровне `Ops`: код 5 ⇒
-  повтор пары `review`/`merge` с новым `base_new`; потолок три круга;
-  четвёртый ⇒ отказ с перечнем верхушек. Наследование по fp остаётся за
-  существующими тестами `review-pr.sh` — `accept_pr` его не вычисляет.
-  Negative control ([[guards-need-a-negative-self-check]]): с вырезанным
-  потолком тест четвёртого круга обязан краснеть.
-- Живая приёмка: воспроизвести сценарий #223 — открыть два PR, влить
-  первый, принять второй одной командой `make accept-pr` без
-  `update-branch` и без второго ревью; в леджере — запись «fp совпал».
+- `merge-pr.sh` — harness-path and authority-root: PR with D1 is reviewed
+  terminally from a trusted tree and **merged by human**. D2 —
+  `accept_pr.py`/`ops.py` — normal path.
+- Tests. D1: injection — facts with `baseRefOid ≠ live tip` and `expect-base ==
+  live tip` ⇒ merge passes; `expect-base ≠ live tip` ⇒ code 5 with both values
+  in text. D2 (if introduced) — at `Ops` level: code 5 ⇒ repeat pair
+  `review`/`merge` with new `base_new`; ceiling three rounds;
+  fourth ⇒ refusal with list of tips. Inheritance by fp remains for existing
+  `review-pr.sh` tests — `accept_pr` does not compute it.
+  Negative control ([[guards-need-a-negative-self-check]]): with the ceiling cut out,
+  the fourth-round test must go red.
+- Live acceptance: reproduce the #223 scenario — open two PRs, merge the first,
+  accept the second with one command `make accept-pr` without
+  `update-branch` and without a second review; in the ledger — entry "fp matched".
 
-## 6. Решения владельца (2026-09-15)
+## 6. Owner decisions (2026-09-15)
 
-1. **D1 — делать сейчас, отдельным PR.** Три уточнения круга 4 ревью #234
-   обязательны (внесены в §3 D1/D2 этой ревизией). `merge-pr.sh` —
-   харнесс-путь: ревью из доверенного дерева, мерж человеком.
-2. **D2 — не делать.** Вернуться только при наблюдаемой повторяющейся
-   гонке после D1. Предварительный потолок — три круга.
-3. **D3 — как есть:** никакого auto-`update-branch`.
-4. **D4 — сейчас не вводить.** В CLAUDE.md devtools зафиксировано: терминальное
-   ревью проверяет патч от merge-base и не гарантирует семантическую
-   корректность результата слияния с более новой базой. Если практика
-   покажет такой класс дефектов — D4 отдельным дизайном и workstream'ом.
+1. **D1 — do now, in a separate PR.** Three round 4 clarifications from review #234
+   are required (incorporated in §3 D1/D2 of this revision). `merge-pr.sh` —
+   harness-path: review from trusted tree, merge by human.
+2. **D2 — do not do.** Return only on observed repeated race after D1. Preliminary
+   ceiling — three rounds.
+3. **D3 — as is:** no auto-`update-branch`.
+4. **D4 — do not introduce now.** Recorded in CLAUDE.md devtools: terminal
+   review checks the patch from merge-base and does not guarantee semantic
+   correctness of the merge result with a newer base. If practice shows such a
+   class of defects — D4 as a separate design and workstream.

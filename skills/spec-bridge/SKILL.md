@@ -1,60 +1,59 @@
 ---
 name: spec-bridge
 description: >
-  Оформить задачу развития экосистемы как tasks.md-спеку для spec-runner:
-  из кластера weekly self-review Robin, находки fleet-отчёта или явного запроса
-  пользователя — в managed-спеку (draft) PR-ом в репо-владелец изменений.
-  Запускать: «оформи спеку», «преврати кластер/находку в задачи», «заведи
-  задачи по этому провалу», «spec bridge».
+  Format an ecosystem improvement task as a tasks.md spec for spec-runner:
+  from a Robin weekly self-review cluster, a fleet report finding, or an explicit user
+  request — into a managed spec (draft) via PR to the owner repo of the changes.
+  Trigger: "format a spec", "turn the cluster/finding into tasks", "file tasks for this
+  failure", "spec bridge".
 allowed-tools: Bash, Read, Grep, Glob, Write
 ---
 
-# spec-bridge — из находки в исполняемую спеку
+# spec-bridge — from finding to executable spec
 
-Мост «наблюдение → действие» fleet-агента. Конституция `devtools/CLAUDE.md`:
-соседние репо read-only, доставка PR-ом; агент предлагает — человек утверждает.
+The bridge "observation → action" for the fleet agent. Constitution in `devtools/CLAUDE.md`:
+sibling repos are read-only, delivery by PR; agent proposes — human approves.
 
-## Шаг 1 — источник и владелец
+## Step 1 — source and owner
 
-Определи вход (один из):
-- кластер из `robin-runtime/var/selfreview/<дата>.md` (у каждого кластера уже
-  указан «Предлагаемый артефакт»);
-- находка из `prograph-vault/derived/fleet/fleet-*.md` («Требует внимания»);
-- прямой запрос пользователя.
+Identify the input (one of):
+- a cluster from `robin-runtime/var/selfreview/<date>.md` (each cluster already has
+  "Proposed artifact");
+- a finding from `prograph-vault/derived/fleet/fleet-*.md` ("Requires attention");
+- a direct user request.
 
-Определи **репо-владелец** изменений (placement-правило экосистемы: спека
-живёт в репо, чей код она меняет). Сомневаешься — спроси пользователя,
-не угадывай.
+Identify the **owner repo** of the changes (ecosystem placement rule: the spec lives in
+the repo whose code it changes). Not sure — ask the user, do not guess.
 
-## Шаг 2 — заполнить шаблон
+## Step 2 — fill the template
 
-Основа: `devtools/templates/tasks-spec-template.md`. Формат-авторитет:
-`spec-runner/spec/FORMAT.md`. Требования сверх шаблона:
+Base: `devtools/templates/tasks-spec-template.md`. Format authority:
+`spec-runner/spec/FORMAT.md`. Requirements beyond the template:
 
-- `generated_at` — сейчас, ISO-8601; `status: draft` НЕ менять (approve —
-  прерогатива человека, при spec_governance strict draft не исполняется).
-- Provenance-строка `Source:` в каждой задаче — путь к кластеру/отчёту/записи.
-- Чеклист: последний пункт каждой задачи — проверка (тест/прогон), не действие.
-- Для изменений Robin добавь в чеклист: «robin_regression suite зелёная»
-  (atp-platform examples/test_suites/robin_regression.yaml — гейт ступени 4).
+- `generated_at` — now, ISO-8601; `status: draft` DO NOT change (approve is
+  the human's prerogative; with spec_governance strict a draft is not executed).
+- Provenance line `Source:` in each task — path to the cluster/report/record.
+- Checklist: the last item of each task — a check (test/run), not an action.
+- For Robin changes add to the checklist: "robin_regression suite green"
+  (atp-platform examples/test_suites/robin_regression.yaml — step 4 gate).
 
-## Шаг 3 — доставка PR-ом
+## Step 3 — delivery by PR
 
 ```bash
-cd ../<репо-владелец>
-git checkout -b spec/<короткое-имя>
+cd ../<owner-repo>
+git checkout -b spec/<short-name>
 mkdir -p spec
-# имя с префиксом, чтобы не столкнуться с основным tasks.md репо:
-cp <заполненный шаблон> spec/<имя>-tasks.md
-git add spec/ && git commit -m "spec: <имя> (draft, fleet-agent)"
-gh pr create --fill 2>/dev/null || echo "gh недоступен — ветка готова, PR вручную"
+# prefixed name to avoid collision with the repo's main tasks.md:
+cp <filled-template> spec/<name>-tasks.md
+git add spec/ && git commit -m "spec: <name> (draft, fleet-agent)"
+gh pr create --fill 2>/dev/null || echo "gh not available — branch ready, PR manually"
 ```
 
-В описании PR: источник (ссылка на кластер/отчёт), и что спека — draft,
-исполнение после approve (`spec-runner run --strict --spec-prefix=<имя>-`).
+In the PR description: source (link to cluster/report), and that the spec is a draft,
+execution after approve (`spec-runner run --strict --spec-prefix=<name>-`).
 
-## Шаг 4 — после approve (делает человек)
+## Step 4 — after approve (done by the human)
 
-Человек переводит frontmatter в `status: approved` (или через
-`spec-runner spec approve`), затем `spec-runner run --strict
---spec-prefix=<имя>-` в репо-владельце. Fleet-агент исполнение не запускает.
+The human sets frontmatter to `status: approved` (or via
+`spec-runner spec approve`), then `spec-runner run --strict
+--spec-prefix=<name>-` in the owner repo. The fleet agent does not launch execution.

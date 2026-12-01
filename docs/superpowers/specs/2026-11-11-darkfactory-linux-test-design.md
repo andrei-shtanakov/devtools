@@ -1,255 +1,252 @@
-# DarkFactory на Linux: режим test — дизайн
+# DarkFactory on Linux: test mode — design
 
-Дата: 2026-11-11. Статус: черновик на одобрение владельца.
-Предыстория: devtools#726 закрыт — `install.sh` пускал Linux, но конвейер там
-отказывал на первом же авторинге. Замер в Linux-контейнере (10.11, master
-40ae440) показал, что блокер ровно один — `governance/safe_io.py`.
+Date: 2026-11-11. Status: draft awaiting owner approval.
+Background: devtools#726 closed — `install.sh` let Linux through, but the pipeline
+failed on the very first authoring step there. A measurement in a Linux container (10.11, master
+40ae440) showed that the blocker is exactly one — `governance/safe_io.py`.
 
-## Зачем
+## Why
 
-Лёгкая установка DarkFactory (режим `test`, `install.sh` + `dfl`) сейчас
-работает только на macOS. Не у всех коллег macOS. Владелец: «только macOS —
-работа наполовину»; Linux **обязателен**.
+The lightweight DarkFactory installation (mode `test`, `install.sh` + `dfl`) currently
+works only on macOS. Not all colleagues have macOS. Owner: "macOS-only —
+work is half done"; Linux **is mandatory**.
 
-Поддержка Linux означает: коллега на Linux без sudo ставит DarkFactory по
-`docs/darkfactory-for-colleagues.md` и проходит тот же путь, что и на Mac —
-`dfl init-repo` → `dfl run` → интервью → бриф → инженерный прогон →
-проверенный PR с кодом.
+Linux support means: a colleague on Linux without sudo installs DarkFactory via
+`docs/darkfactory-for-colleagues.md` and follows the same path as on Mac —
+`dfl init-repo` → `dfl run` → interview → brief → engineering run →
+verified PR with code.
 
-## Цели
+## Goals
 
-1. **Переносимый `safe_io`** с той же гарантией, что `O_NOFOLLOW_ANY` на
-   Darwin: ни одной символической ссылки ни в одном компоненте пути, включая
-   предков корня, без гонки «проверил → подменили».
-2. **Путь режима `test` одинаков на macOS и Linux.** Различия ОС живут только
-   внутри файлового слоя (`safe_io`); в путь `test` не добавляется ни одной
-   новой развилки по ОС.
-3. **Режим `strict` на Linux явно отказывает** до запуска агента, с понятной
-   причиной, и никогда сам не переключается в `test`.
-4. **Проверено на Linux:** тесты, которые сегодня на Linux пропускаются,
-   выполняются в Linux CI; плюс сквозной тест пути пользователя и один
-   настоящий прогон до объявления поддержки.
-5. **Установка и инструкция:** `install.sh` пускает macOS и Linux;
-   инструкция и README говорят «macOS или Linux»; `make` — в требованиях и в
-   проверке программ установщика.
+1. **Portable `safe_io`** with the same guarantee as `O_NOFOLLOW_ANY` on
+   Darwin: no symbolic link in any component of the path, including
+   ancestors of the root, without a "checked → replaced" race condition.
+2. **The `test` mode path is the same on macOS and Linux.** OS differences live only
+   inside the file layer (`safe_io`); no new OS-specific branches are added to the `test` path.
+3. **`strict` mode on Linux explicitly fails** before launching the agent, with a clear
+   reason, and never switches to `test` on its own.
+4. **Verified on Linux:** tests that are currently skipped on Linux
+   run in Linux CI; plus an end-to-end test of the user path and one
+   real run before announcing support.
+5. **Installation and instructions:** `install.sh` accepts macOS and Linux;
+   the instructions and README say "macOS or Linux"; `make` — in requirements and in
+   the installer's program check.
 
-## Не цели
+## Non-goals
 
-- Песочница авторинга на Linux (настоящий `strict`). Это **следующая работа**;
-  этот дизайн только называет её стыки (раздел «Место под strict на Linux»).
-- `df` (root-установщик) на Linux aarch64; к лёгкой установке не относится.
-- `openat2` / `RESOLVE_NO_SYMLINKS`: короче, но требует ядро 5.6+ и вызова
-  через `ctypes`; покомпонентный обход даёт ту же гарантию на macOS и Linux.
-- Другие ОС (BSD, Windows/WSL как отдельная цель).
+- Authoring sandbox on Linux (real `strict`). This is **the next work**;
+  this design only names its interfaces (section "Place for strict on Linux").
+- `df` (root installer) on Linux aarch64; not related to lightweight installation.
+- `openat2` / `RESOLVE_NO_SYMLINKS`: shorter, but requires kernel 5.6+ and a call
+  through `ctypes`; component-by-component traversal gives the same guarantee on macOS and Linux.
+- Other OS (BSD, Windows/WSL as a separate target).
 
-## Анти-цели (провал, даже если «работает»)
+## Anti-goals (failure, even if "it works")
 
-- Ослабление гарантии `safe_io` на Linux (обычный `open`, «в test можно»).
-  Вариант владельцу озвучен и не выбран.
-- Обход, который открывает корень обычным `open`, а безопасно идёт только
-  по относительной части: ссылка в предке корня (`/home → /var/home`)
-  осталась бы лазейкой, которую `O_NOFOLLOW_ANY` закрывает.
-- Изменение поведения на macOS без необходимости: проверенная ветка
-  `O_NOFOLLOW_ANY` остаётся.
-- Объявление поддержки Linux в инструкции до настоящего прогона.
+- Weakening the `safe_io` guarantee on Linux (plain `open`, "in test mode it's fine").
+  This option was presented to the owner and not chosen.
+- A workaround that opens the root with a plain `open`, but traverses the relative part
+  safely: a symlink in an ancestor of the root (`/home → /var/home`)
+  would remain a loophole that `O_NOFOLLOW_ANY` closes.
+- Changing macOS behavior without necessity: the verified
+  `O_NOFOLLOW_ANY` branch remains.
+- Declaring Linux support in the instructions before a real run.
 
-## Ограничения
+## Constraints
 
 - `governance/safe_io.py`, `governance/sandbox.py`, `governance/author_launch.py`,
-  `install.sh` — под authority-root / пути обвязки: PR мержит **владелец**
-  (D10), агент не мержит. Ревью — `review-pr.sh` (2 платных прогона на PR).
-- Каждый `subprocess.run` в `governance/` — с литеральной первой программой
-  из git/gh/tmux/spec-runner/security (инвариант песочницы).
-- Нынешний CI (`.github/workflows/ci.yml`, ubuntu-latest) уже гоняет весь
-  набор тестов на Linux — новых job не нужно, нужно, чтобы пропуски
-  `@darwin_only` перестали быть пропусками там, где это про `test`.
+  `install.sh` — under authority-root / harness paths: PR is merged by **the owner**
+  (D10), not by the agent. Review — `review-pr.sh` (2 paid runs per PR).
+- Every `subprocess.run` in `governance/` — with a literal first program
+  from git/gh/tmux/spec-runner/security (sandbox invariant).
+- The current CI (`.github/workflows/ci.yml`, ubuntu-latest) already runs the full
+  test suite on Linux — no new jobs needed; the `@darwin_only` skips
+  should stop being skips where the reason is about `test`.
 
-## Как устроено сейчас (замер, а не предположение)
+## How it works now (measurement, not assumption)
 
-- Вся зависимость от Darwin в пути `test` — одна функция `safe_io._open`
-  (`safe_io.py:100`): при `any_component=True` добавляет `O_NOFOLLOW_ANY`,
-  на Linux `_flag()` поднимает `SafeIOError("… только macOS …")`.
-- Через `_open` идут: `read_regular` (абсолютный путь `root/rel`), `list_tree`
-  (абсолютный старт, затем имена от `dir_fd`), `_dir_chain` (абсолютный
-  корень, затем имена от `dir_fd`) → `ensure_dirs`, `create_dir`, `publish`.
-  `publish` создаёт временный файл с `any_component=False` + `O_NOFOLLOW` в
-  закреплённом каталоге — уже переносимо.
-- `sandbox.create_call_dir` строит каталог вызова только через `safe_io`;
-  `author_launch.launch_author` зовёт его и `safe_io.ensure_dirs` до развилки
-  test/strict (`author_launch.py:700`) — отсюда отказ на Linux.
-- Linux-замер (podman, debian bookworm aarch64, без `tests/df`): 8918 passed,
-  187 skipped, 5 failed (все 5 — артефакты контейнера: root, нет `ps`, нет
-  `make`). Пропуски из-за Darwin — 111: `test_governance_sandbox.py` 51
-  (каталог вызова), `test_governance_safe_io.py` 26 (`O_NOFOLLOW_ANY`),
-  `test_governance_sandbox_live.py` 32 (проба `sandbox-exec` — только strict),
-  `test_governance_runner.py` 2 (настоящий допуск и каталог вызова).
-- Остальное Darwin-специфичное — только strict: `sandbox-exec`/SBPL-профиль,
-  `security find-generic-password`, проба `sandbox-admit`; плюс безвредное
-  `PRAGMA fullfsync` только на darwin в `act_journal_wire`.
+- The entire Darwin dependency in the `test` path — one function `safe_io._open`
+  (`safe_io.py:100`): with `any_component=True` it adds `O_NOFOLLOW_ANY`,
+  on Linux `_flag()` raises `SafeIOError("… macOS only …")`.
+- Through `_open` go: `read_regular` (absolute path `root/rel`), `list_tree`
+  (absolute start, then names from `dir_fd`), `_dir_chain` (absolute
+  root, then names from `dir_fd`) → `ensure_dirs`, `create_dir`, `publish`.
+  `publish` creates a temporary file with `any_component=False` + `O_NOFOLLOW` in
+  the pinned directory — already portable.
+- `sandbox.create_call_dir` builds the call directory only through `safe_io`;
+  `author_launch.launch_author` calls it and `safe_io.ensure_dirs` before the
+  test/strict branch (`author_launch.py:700`) — hence the failure on Linux.
+- Linux measurement (podman, debian bookworm aarch64, without `tests/df`): 8918 passed,
+  187 skipped, 5 failed (all 5 — container artifacts: root, no `ps`, no
+  `make`). Darwin skips — 111: `test_governance_sandbox.py` 51
+  (call directory), `test_governance_safe_io.py` 26 (`O_NOFOLLOW_ANY`),
+  `test_governance_sandbox_live.py` 32 (`sandbox-exec` probe — strict only),
+  `test_governance_runner.py` 2 (real admission and call directory).
+- Everything else Darwin-specific — strict only: `sandbox-exec`/SBPL profile,
+  `security find-generic-password`, `sandbox-admit` probe; plus harmless
+  `PRAGMA fullfsync` only on darwin in `act_journal_wire`.
 
-## Решения
+## Decisions
 
-### 1. Файловый слой: две реализации одной гарантии
+### 1. File layer: two implementations of one guarantee
 
-`safe_io._open` при `any_component=True`:
+`safe_io._open` with `any_component=True`:
 
-- **Darwin** (есть `os.O_NOFOLLOW_ANY`) — как сейчас, без изменений.
-- **Иначе** — покомпонентный обход:
-  - абсолютный путь — обход **от `/`**: `open("/", O_RDONLY|O_DIRECTORY)`,
-    затем каждый компонент `openat(dir_fd, name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW)`,
-    последний — с запрошенными флагами вызывающего `| O_NOFOLLOW`;
-  - путь от `dir_fd` — тот же обход от `dir_fd`;
-  - компонент-ссылка → отказ. **Замер ядра Linux (6.16, 11.11):**
-    `openat(…, O_DIRECTORY|O_NOFOLLOW)` на ссылке (в т.ч. висячей) даёт
-    `ENOTDIR`, а не `ELOOP`; без `O_DIRECTORY` — `ELOOP`. Поэтому отказ —
-    на любом из двух кодов (безопасность от кода не зависит: открытия не
-    было). Чтобы текст был тот же, что на Darwin («ссылка в пути»), после
-    отказа `ENOTDIR` делается `fstatat(dir_fd, name, follow_symlinks=False)`
-    **только для выбора текста** (ссылка → «ссылка в пути», иначе «не
-    каталог»). Гонка этого `fstatat` влияет лишь на формулировку, не на
-    решение: отказ уже состоялся. *(Решение исполнителя.)*
-  - компоненты `""`, `.`, `..` в любой части пути, включая корень, — отказ
-    (на Darwin неканонический корень и так отказ);
-  - промежуточные дескрипторы закрываются на любом исходе (успех, отказ,
-    исключение).
-- Гонки нет: каждый шаг разрешает одно имя относительно уже удерживаемого
-  дескриптора без следования ссылкам, поэтому подмена компонента после
-  открытия предыдущего ничего не перенаправляет.
-- Выбор реализации — по наличию флага, а не по `sys.platform`.
+- **Darwin** (has `os.O_NOFOLLOW_ANY`) — as now, unchanged.
+- **Otherwise** — component-by-component traversal:
+  - absolute path — traversal **from `/`**: `open("/", O_RDONLY|O_DIRECTORY)`,
+    then each component `openat(dir_fd, name, O_RDONLY|O_DIRECTORY|O_NOFOLLOW)`,
+    the last one — with the caller's requested flags `| O_NOFOLLOW`;
+  - path from `dir_fd` — same traversal from `dir_fd`;
+  - component is a symlink → fail. **Linux kernel measurement (6.16, 11.11):**
+    `openat(…, O_DIRECTORY|O_NOFOLLOW)` on a symlink (including dangling) gives
+    `ENOTDIR`, not `ELOOP`; without `O_DIRECTORY` — `ELOOP`. Therefore fail —
+    on either error code (security doesn't depend on the code: no open occurred).
+    To produce the same text as on Darwin ("symlink in path"), after
+    `ENOTDIR` failure a `fstatat(dir_fd, name, follow_symlinks=False)`
+    is done **only to pick the text** (symlink → "symlink in path", otherwise "not
+    a directory"). This `fstatat` race only affects the wording, not the
+    decision: the failure already happened. *(Implementer's decision.)*
+  - components `""`, `.`, `..` in any part of the path, including root — fail
+    (on Darwin a non-canonical root also fails);
+  - intermediate descriptors are closed on any outcome (success, failure,
+    exception).
+- No race: each step resolves one name relative to an already-held
+  descriptor without following symlinks, so replacing a component after
+  opening the previous one redirects nothing.
+- Implementation selection — by flag presence, not by `sys.platform`.
 
-Весь остальной контракт `safe_io` сохраняется побайтово по смыслу: только
-обычный файл, `st_nlink == 1`, `O_NONBLOCK` (FIFO не вешает открытие), потолок
-и таймаут чтения, публикация через `O_EXCL`-временный файл и `rename` (новый
-inode, висячая ссылка заменяется, а не следуется), режим файла 0644 мимо
-umask, `SafeIOError` — единственный тип отказа. Одинаковыми между ОС
-обещаются **прикладные** тексты отказов модуля; системный `strerror` внутри
-них может отличаться.
+The entire rest of the `safe_io` contract is preserved byte-for-byte in meaning: only
+a regular file, `st_nlink == 1`, `O_NONBLOCK` (FIFO doesn't hang the open), read
+limit and timeout, publishing via `O_EXCL`-temporary file and `rename` (new
+inode, dangling symlink is replaced, not followed), file mode 0644 bypassing
+umask, `SafeIOError` — the only failure type. The **application-level**
+failure texts of the module are promised to be identical across OS; the system `strerror` within
+them may differ.
 
-**Регистр имён** (`_fold`, `paths_overlap`, `validate_bundle_dir`, сверка
-`.git`): проверки, рассчитанные на регистронезависимый APFS, остаются как
-есть. На регистрозависимой ФС Linux они изредка отказывают лишнее — это
-безопасная сторона и не развилка по ОС. *(Решение исполнителя.)*
+**Case folding** (`_fold`, `paths_overlap`, `validate_bundle_dir`, `.git`
+check): checks designed for case-insensitive APFS remain as-is. On
+case-sensitive Linux FS they occasionally reject extra — this is the safe side
+and not an OS branch. *(Implementer's decision.)*
 
-**Следствие для коллеги:** если путь к домашнему каталогу или к целевому репо
-содержит ссылку (Fedora Silverblue/ostree: `/home → /var/home`), вызывающий
-обязан передать канонический корень (`realpath`) — как сейчас с `/var →
-/private/var` на macOS. Иначе — честный отказ, не дыра. Пути, которые сегодня
-канонизируются (`calls_root`, корни цели и бандла), проверить на Linux тем же
-тестом. **В объёме работы — аудит всех мест вызова `safe_io`** (импортёры
-сегодня — только `author_launch` и `sandbox`): каждый корень, переданный в
-`safe_io`, должен быть канонизирован `realpath` один раз у вызывающего;
-где этого нет (например, `run_dir`) — добавить. На macOS такие пути случайно
-каноничны, на Linux с ссылкой в `$HOME` они дали бы отказ на рабочем пути.
-*(Решение исполнителя; файлы под authority-root — мерж владельцем.)*
+**Consequence for the colleague:** if the path to the home directory or to the target repo
+contains a symlink (Fedora Silverblue/ostree: `/home → /var/home`), the caller
+must pass the canonical root (`realpath`) — same as now with `/var →
+/private/var` on macOS. Otherwise — an honest failure, not a hole. Paths that are
+currently canonicalized (`calls_root`, target and bundle roots) — verify on Linux with the same
+test. **In scope of work — an audit of all `safe_io` call sites** (importers
+today — only `author_launch` and `sandbox`): each root passed to
+`safe_io` must be canonicalized with `realpath` once at the caller;
+where it's missing (e.g., `run_dir`) — add it. On macOS such paths are accidentally
+canonical; on Linux with a symlink in `$HOME` they would fail on a valid path.
+*(Implementer's decision; files under authority-root — merged by owner.)*
 
-### 2. Тесты обеих веток на любой машине
+### 2. Tests for both branches on any machine
 
-Покомпонентный обход тестируется **и на macOS** (принудительно, подменой
-флага в тестах), чтобы владелец на своей машине проверял обе ветки. Тесты
-`safe_io` и каталога вызова, помеченные `darwin_only` только из-за
-`O_NOFOLLOW_ANY`, становятся общими (параметризованными по реализации, где
-нужно); `darwin_only` остаётся лишь у того, что действительно про
-`sandbox-exec`/strict. Ожидание по замеру: на Linux начинают выполняться ~77
-тестов (51 + 26) и 2 теста раннера, если они про каталог вызова, а не про
-допуск strict. Пути вида `/private/var/folders` в тестах — заменить на
-вычисляемые (`realpath(tmp_path)`).
+The component-by-component traversal is tested **on macOS too** (forced, by substituting
+the flag in tests), so the owner on their machine verifies both branches. Tests
+for `safe_io` and the call directory marked `darwin_only` only due to
+`O_NOFOLLOW_ANY` become shared (parameterized by implementation where
+needed); `darwin_only` remains only on what is genuinely about
+`sandbox-exec`/strict. Expected from measurement: on Linux ~77 tests start
+running (51 + 26) and 2 runner tests, if they are about the call directory, not about
+strict admission. Paths like `/private/var/folders` in tests — replace with
+computed (`realpath(tmp_path)`).
 
-### 3. Путь пользователя на Linux — сквозной тест
+### 3. User path on Linux — end-to-end test
 
-В Linux CI — тест пути `test`: конфиг `mode = "test"` → `launch_author` с
-**поддельным** `claude` в `PATH` (скрипт, пишущий узел) → каталог вызова
-создан через `safe_io` → результат перенесён в бандл через `publish`.
-Отдельный тест: `strict` на ОС без песочницы отказывает **до** создания
-каталога вызова и запуска агента, текст отказа называет ОС, перехода в `test`
-нет (сегодня это делает `author_launch._sandbox_binary`; закрепить тестом).
+In Linux CI — test of the `test` path: config `mode = "test"` → `launch_author` with
+a **fake** `claude` in `PATH` (a script that writes the node) → call directory
+created through `safe_io` → result transferred to bundle through `publish`.
+Separate test: `strict` on an OS without a sandbox fails **before** creating
+the call directory and launching the agent, the failure text names the OS, no transition to `test`
+(currently this is done by `author_launch._sandbox_binary`; pin with a test).
 
-### 4. Установщик и инструкция (последними коммитами)
+### 4. Installer and instructions (last commits)
 
-- `install.sh`: `uname -s` ∈ {Darwin, Linux}, иначе отказ с названием ОС.
-  `make` — в списке обязательных программ.
-- Тест `install.sh` с подменённым `uname`: `PATH` — **только** каталог
-  стабов (на usrmerge-Linux `/bin` = `/usr/bin` с настоящими `git`/`gh`).
-- Инструкция и README: «macOS или Linux»; «на Linux — только режим `test`,
-  `strict` требует песочницы, которой на Linux пока нет»; `make` в «Что
-  нужно».
-- Строка про Linux в инструкции появляется только вместе с подтверждением
-  настоящим прогоном (п. 5).
+- `install.sh`: `uname -s` ∈ {Darwin, Linux}, otherwise fail with OS name.
+  `make` — in the list of required programs.
+- Test of `install.sh` with substituted `uname`: `PATH` — **only** the stubs directory
+  (on usrmerge-Linux `/bin` = `/usr/bin` with real `git`/`gh`).
+- Instructions and README: "macOS or Linux"; "on Linux — only `test` mode,
+  `strict` requires a sandbox, which isn't available on Linux yet"; `make` in "Requirements".
+- The Linux line in instructions appears only together with confirmation from
+  a real run (item 5).
 
-### Порядок поставки *(решение исполнителя)*
+### Delivery order *(implementer's decision)*
 
-- **PR1** — файловый слой, аудит вызывающих, тесты, сквозной тест `test`,
-  тест отказа `strict`. Не трогает `install.sh` и инструкцию: Linux по-прежнему
-  отказывается установщиком, никакого объявления. Мержит владелец.
-- **PR2** — `install.sh` (Linux + `make`), тест `install.sh`, инструкция и
-  README. Открывается после мержа PR1; **настоящий прогон (п. 5) идёт с
-  ветки PR2** (`git clone -b <ветка PR2>`), мерж PR2 — только после
-  успешного прогона. Так объявление поддержки и разрешение в установщике
-  вливаются одним PR и только после доказательства.
-- План заканчивается PR1 как завершённой частью; PR2 и прогон — отдельный
-  этап, заблокированный на машине владельца.
+- **PR1** — file layer, caller audit, tests, end-to-end `test` test,
+  `strict` failure test. Doesn't touch `install.sh` and instructions: Linux is still
+  rejected by the installer, no announcement. Merged by owner.
+- **PR2** — `install.sh` (Linux + `make`), `install.sh` test, instructions and
+  README. Opens after PR1 merge; **the real run (item 5) goes from
+  the PR2 branch** (`git clone -b <PR2 branch>`), PR2 merge — only after
+  a successful run. This way the Linux support announcement and permission in the installer
+  land in one PR and only after proof.
+- The plan ends at PR1 as the completed part; PR2 and the run — a separate
+  stage, blocked on the owner's machine.
 
-### 5. Настоящий прогон до объявления поддержки
+### 5. Real run before announcing support
 
-Один прогон на реальной Linux-машине по SSH (машину даёт владелец позже):
-обычный пользователь без sudo, **отдельная учётка GitHub** (не
-`andrei-shtanakov`) с собственным тестовым репо; входы `gh auth login` и
-`claude` на машине делает владелец, агент учётных данных не вводит и не
-переносит. Агент: `git clone` → `install.sh` → `dfl init-repo` (мерж — по
-правилам режима test) → `dfl run` с интервью → PR с кодом. Перед стартом —
-подтверждение владельца (расход токенов, PR в тестовом репо). Итог прогона —
-в PR с правкой инструкции.
+One run on a real Linux machine via SSH (the owner provides the machine later):
+regular user without sudo, **separate GitHub account** (not
+`andrei-shtanakov`) with their own test repo; `gh auth login` and
+`claude` inputs on the machine are done by the owner, the agent doesn't enter or
+transfer credentials. Agent: `git clone` → `install.sh` → `dfl init-repo` (merge — by
+test mode rules) → `dfl run` with interview → PR with code. Before start —
+owner confirmation (token cost, PR in test repo). Run result —
+in the PR with the instructions change.
 
-**Прогон пройден, если** на чистой машине без sudo:
-`install.sh` завершился успешно; `dfl init-repo` открыл PR подготовки и после
-его мержа `dfl run` прошёл интервью, открыл и (после мержа владельцем-учёткой)
-принял бриф, инженерный прогон дошёл до **открытого PR с кодом** в тестовом
-репо и ревью-шаг режима test отработал (комментарии на PR). Мерж PR с кодом не
-требуется — он за человеком и в test. **Прервать и чинить**, если любой шаг
-отказывает с ошибкой файлового слоя/ОС или требует sudo; ошибки, не связанные с
-Linux (сеть, лимиты токенов), — повторить шаг, в итог прогона записать.
+**Run passes if** on a clean machine without sudo:
+`install.sh` completed successfully; `dfl init-repo` opened a preparation PR and after
+its merge `dfl run` passed the interview, opened and (after owner-account merge)
+accepted the brief, the engineering run reached an **open PR with code** in the test
+repo and the test mode review step worked (comments on PR). Merging the code PR is not
+required — that's up to the person and in test. **Stop and fix** if any step
+fails with a file layer/OS error or requires sudo; errors unrelated to
+Linux (network, token limits) — retry the step, record in the run result.
 
-## Место под strict на Linux (только стыки, без кода)
+## Place for strict on Linux (interfaces only, no code)
 
-Следующая работа добавит песочницу авторинга на Linux. Сейчас ничего не
-абстрагируется; стыки, которые она затронет:
+The next work will add an authoring sandbox on Linux. Currently nothing is
+abstracted; the interfaces it will touch:
 
-1. **Профиль и обёртка запуска** — `sandbox._wrap` и генерация SBPL. Выбор
-   механизма Linux (bubblewrap, Landlock, их сочетание, иное) — **следствие
-   требуемых гарантий** (запись только в каталог вызова, чтение цели, сеть,
-   процессы), а не заранее заданный вариант: гарантии bubblewrap зависят от
-   его настройки, возможности Landlock — от ABI ядра.
-2. **Проба допуска** — `sandbox-admit` (`sandbox.py:1288`, сейчас «только
-   macOS с sandbox-exec») и наблюдаемые каталоги (`/private/tmp`).
-3. **Формат записи допуска** — `contracts/author-sandbox/v1/admitted.toml`:
-   поля `macos_major`, `profile_sha256`. Linux потребует указать бэкенд,
-   политику и проверенные возможности среды (версия ядра / ABI Landlock и т.п.)
-   — вероятно, новая версия схемы.
-4. **Проверка ОС** — `author_launch._sandbox_binary` (сегодня отказ «только на
-   macOS»).
-5. **Секрет агента** — сегодня токен из связки ключей macOS (`security`).
-   Хранение и передачу секрета на Linux определить отдельно: файл 0600 **не**
-   решение — агент с тем же UID его прочтёт.
+1. **Profile and launch wrapper** — `sandbox._wrap` and SBPL generation. Choosing
+   the Linux mechanism (bubblewrap, Landlock, their combination, other) — **follows from
+   the required guarantees** (write only to call directory, read target, network,
+   processes), not a preset option: bubblewrap guarantees depend on
+   its configuration, Landlock capabilities — on the kernel ABI.
+2. **Admission probe** — `sandbox-admit` (`sandbox.py:1288`, currently "macOS with sandbox-exec only") and
+   observable directories (`/private/tmp`).
+3. **Admission record format** — `contracts/author-sandbox/v1/admitted.toml`:
+   fields `macos_major`, `profile_sha256`. Linux will require specifying the backend,
+   policy and verified environment capabilities (kernel version / Landlock ABI, etc.)
+   — probably a new schema version.
+4. **OS check** — `author_launch._sandbox_binary` (today fails "macOS only").
+5. **Agent secret** — today a token from macOS keychain (`security`).
+   Storage and transfer of the secret on Linux to be defined separately: a 0600 file is **not**
+   a solution — an agent with the same UID can read it.
 
-Переносимый `safe_io` из этой работы нужен и будущему strict.
+The portable `safe_io` from this work is also needed by the future strict.
 
-## Что остаётся исполнителю
+## What remains for the implementer
 
-- Структура кода внутри `safe_io` (отдельная функция обхода, имена), если
-  гарантия и тексты отказов соблюдены.
-- Как именно параметризовать тесты по реализации и подменять флаг.
-- Какие из 32 тестов `test_governance_sandbox_live.py` и 2 раннера про `test`,
-  а какие про strict (по смыслу каждого).
-- Нарезка на PR (ожидаемо: файловый слой + тесты; затем установщик и
-  инструкция после настоящего прогона).
+- Code structure inside `safe_io` (separate traversal function, names), if
+  the guarantee and failure texts are met.
+- How exactly to parameterize tests by implementation and substitute the flag.
+- Which of the 32 `test_governance_sandbox_live.py` tests and 2 runner tests are about `test`,
+  and which are about strict (by the meaning of each).
+- Split into PRs (expected: file layer + tests; then installer and
+  instructions after the real run).
 
-## Приёмка
+## Acceptance
 
-- Linux CI (ubuntu-latest) зелёный; тесты `safe_io` и каталога вызова там
-  **выполняются**, а не пропускаются (число пропусков `darwin_only` падает с
-  111 до ≈32+, остаток — только strict).
-- На macOS полный набор зелёный, обе реализации обхода проверены.
-- Тесты: ссылка в предке корня, в середине, в последнем компоненте;
-  висячая ссылка; `..`; hardlink; FIFO; потолок чтения; публикация поверх
-  ссылки и hardlink — для покомпонентной реализации.
-- Сквозной тест `test` с поддельным `claude` на Linux; тест отказа `strict`.
-- Один настоящий прогон на Linux-машине до PR с объявлением поддержки.
+- Linux CI (ubuntu-latest) is green; `safe_io` and call directory tests
+  **run** there, not skip (the number of `darwin_only` skips drops from
+  111 to ~32+, the remainder — only strict).
+- Full suite is green on macOS, both traversal implementations verified.
+- Tests: symlink in ancestor of root, in middle, in last component;
+  dangling symlink; `..`; hardlink; FIFO; read limit; publishing over
+  symlink and hardlink — for the component-by-component implementation.
+- End-to-end `test` test with fake `claude` on Linux; `strict` failure test.
+- One real run on a Linux machine before the PR announcing support.

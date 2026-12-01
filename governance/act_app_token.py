@@ -304,17 +304,17 @@ def main(argv: list[str] | None = None) -> int:
     # повторяется в stderr (ревью Task 9, nit 6).
     args, extra = p.parse_known_args(argv)
     if extra:
-        p.error("лишние аргументы (токен — только stdin)")
+        p.error("extra arguments (token — stdin only)")
     if args.revoke:
         if (args.app_id, args.key, args.repo) != (None, None, None):
-            p.error("--revoke: токен только из stdin, без --app-id/--key/--repo")
+            p.error("--revoke: token from stdin only, without --app-id/--key/--repo")
         failed = revoke(sys.stdin.read().removesuffix("\n"))
         if failed is not None:
             print(f"act_app_token: {failed.reason}", file=sys.stderr)
             return 2
         return 0
     if args.app_id is None or args.key is None or args.repo is None:
-        p.error("нужны --app-id, --key и --repo")
+        p.error("need --app-id, --key and --repo")
     got = app_identity(args.app_id, args.key, args.repo)
     if isinstance(got, Unavailable):
         print(f"act_app_token: {got.reason}", file=sys.stderr)

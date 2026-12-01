@@ -1092,7 +1092,7 @@ def test_act_barrier_broken_config_is_incomplete(tmp_path, monkeypatch, capsys) 
         act_status, "live_policy", lambda *a, **k: called.append(a) or None
     )
     assert act_barrier.main(["--product", P]) == 3
-    assert "конфиг DarkFactory:" in capsys.readouterr().err
+    assert "DarkFactory config:" in capsys.readouterr().err
     assert called == []
 
 

@@ -77,8 +77,8 @@ LEVEL1_IDS = [
 ]
 SET_AUTHOR = ["models", "set", "author", "--harness", "claude", "--model", "m-a"]
 SET_REVIEWER = ["models", "set", "reviewer", "--harness", "claude", "--model", "m-a"]
-SAME_MODELS = "предупреждение: модели автора и ревьюера совпадают"
-SUDO = "нужен sudo"
+SAME_MODELS = "warning: author and reviewer models are the same"
+SUDO = "sudo required"
 
 #: Paths the audit hook records while a test listens (`audit_opens`).
 _OPENS: list[list[str]] = []
@@ -168,10 +168,10 @@ def test_clean_install_level1_reached(
     assert all(c.status == "ok" for c in checks), checks
     assert all(c.time for c in checks)
     assert level1_reached(checks)
-    assert render_brief(checks) == "уровень 1: достигнут"
+    assert render_brief(checks) == "level 1: reached"
     assert run_doctor(fake_installed, []) == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0] == "уровень 1: достигнут"
+    assert out.splitlines()[0] == "level 1: reached"
     assert SAME_MODELS not in out
 
 
@@ -183,12 +183,12 @@ def test_tampered_file_breaks_digest(fake_installed: World) -> None:
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
     assert c["release.digest"].status == "нарушено"
-    assert c["release.digest"].reason.startswith("релиз повреждён")
+    assert c["release.digest"].reason.startswith("release damaged")
     # R72: the boundary is checked only over a release whose digest holds
     assert c["release.boundary"].status == "не проверено"
     assert c["release.boundary"].reason == "release.digest нарушен"
     assert not level1_reached(checks)
-    assert render_brief(checks).startswith("уровень 1: не достигнут — release.digest")
+    assert render_brief(checks).startswith("level 1: not reached — release.digest")
 
 
 def test_tampered_existing_file_breaks_digest(fake_installed: World) -> None:
@@ -206,7 +206,7 @@ def test_release_json_digest_disagrees(fake_installed: World) -> None:
     path.write_text(json.dumps(data))
     c = checks_of(fake_installed)
     assert c["release.digest"].status == "нарушено"
-    assert c["release.digest"].reason.startswith("релиз повреждён")
+    assert c["release.digest"].reason.startswith("release damaged")
 
 
 def test_registry_digest_disagrees(fake_installed: World) -> None:
@@ -241,7 +241,7 @@ def test_doctor_transitional(
     assert reads.hits == []
     assert doctor_main(Transitional(7), fake_installed.lay, euid=0, as_json=False) == 2
     assert capsys.readouterr().out == (
-        f"уровень 1: не достигнут — install.transitional: {doctor.TRANSITIONAL}\n"
+        f"level 1: not reached — install.transitional: {doctor.TRANSITIONAL}\n"
     )
 
 
@@ -286,7 +286,7 @@ def test_doctor_interrupted_install(
     capsys.readouterr()
     assert run_doctor(w, [], read) == 2
     assert capsys.readouterr().out == (
-        f"уровень 1: не достигнут — install.transitional: {doctor.TRANSITIONAL}\n"
+        f"level 1: not reached — install.transitional: {doctor.TRANSITIONAL}\n"
     )
     assert w.writer(SET_OPENSSL) == 2
     assert "завершите darkfactory install" in capsys.readouterr().err
@@ -307,7 +307,7 @@ def test_doctor_pending_seen_names_install_only(
     capsys.readouterr()
     assert run_doctor(w, [], read) == 2
     assert capsys.readouterr().out == (
-        "уровень 1: не достигнут — install.transitional: "
+        "level 1: not reached — install.transitional: "
         f"{doctor.TRANSITIONAL_PENDING}\n"
     )
 
@@ -325,7 +325,7 @@ def test_doctor_odd_generation_names_both_ways(
     capsys.readouterr()
     assert run_doctor(w, [], read) == 2
     assert capsys.readouterr().out == (
-        f"уровень 1: не достигнут — install.transitional: {doctor.TRANSITIONAL}\n"
+        f"level 1: not reached — install.transitional: {doctor.TRANSITIONAL}\n"
     )
     assert w.writer(SET_OPENSSL) == 0
     assert isinstance(entry_reader(w), Stable)
@@ -336,7 +336,7 @@ def test_doctor_transitional_through_main(
 ) -> None:
     assert run_doctor(fake_installed, [], Transitional(3)) == 2
     out = capsys.readouterr()
-    assert out.out.startswith("уровень 1: не достигнут — install.transitional: ")
+    assert out.out.startswith("level 1: not reached — install.transitional: ")
     assert "Task 12" not in out.err
 
 
@@ -399,7 +399,7 @@ def test_level1_ignores_journal(fake_installed: World) -> None:
     c = by_id(checks)
     assert c["release.active"].status == "нарушено"
     assert not level1_reached(checks)
-    assert render_brief(checks).startswith("уровень 1: не достигнут — release.active")
+    assert render_brief(checks).startswith("level 1: not reached — release.active")
     assert rid  # the release itself is still there
 
 
@@ -439,7 +439,7 @@ def test_pending_blocks_level1(fake_installed: World) -> None:
     )
     assert not level1_reached(checks)
     assert render_brief(checks) == (
-        "уровень 1: не достигнут — install.pending: нарушено: переходное "
+        "level 1: not reached — install.pending: нарушено: переходное "
         "состояние, завершите darkfactory install"
     )
 
@@ -453,7 +453,7 @@ def test_quarantine_warns_without_blocking(
     assert level1_reached(level1_checks(s, lay, euid=os.geteuid()))
     notes = doctor.warnings(s, lay, euid=os.geteuid())
     assert len(notes) == 1 and notes[0].startswith(
-        "предупреждение: staging/.quarantine"
+        "warning: staging/.quarantine"
     )
     assert run_doctor(fake_installed, []) == 0
     assert notes[0] in capsys.readouterr().out
@@ -472,7 +472,7 @@ def test_admin_tamper_breaks_level1(fake_installed: World) -> None:
     c = by_id(checks)
     assert c["release.admin"].status == "нарушено"
     assert c["release.digest"].status == "ok"
-    assert render_brief(checks).startswith("уровень 1: не достигнут — release.admin")
+    assert render_brief(checks).startswith("level 1: not reached — release.admin")
 
 
 def test_admin_ready_gets_the_entry_values(
@@ -591,7 +591,7 @@ def test_non_root_needs_sudo(
     fake_installed: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """R71: a check that cannot read what it needs as the invoking user is
-    «данные недоступны: нужен sudo», never `ok` from a partial read."""
+    «данные недоступны: sudo required», never `ok` from a partial read."""
     other = os.geteuid() + 1
 
     def denied(tree: Path) -> str:
@@ -604,7 +604,7 @@ def test_non_root_needs_sudo(
         assert (c[name].status, c[name].reason) == ("данные недоступны", SUDO)
     assert c["release.boundary"].status == "не проверено"
     assert not level1_reached(checks)
-    assert "данные недоступны: нужен sudo" in render_brief(checks)
+    assert "данные недоступны: sudo required" in render_brief(checks)
 
 
 def test_non_root_root_only_checks(fake_installed: World) -> None:
@@ -627,7 +627,7 @@ def test_non_root_models_section(
     report = json.loads(capsys.readouterr().out)
     assert report["level1"] == "not reached"
     roles = {m["role"]: m["status"] for m in report["models"]}
-    assert roles["author"] == "данные недоступны: нужен sudo"
+    assert roles["author"] == "данные недоступны: sudo required"
     assert roles["judge"] == "модель не задана"
 
 
@@ -682,7 +682,7 @@ def test_later_stage_files_not_checked(fake_installed: World) -> None:
     assert "etc.publisher.toml" not in c
     assert c["etc.schemas"].status == "ok"
     assert level1_reached(checks)
-    assert render_brief(checks) == "уровень 1: достигнут"
+    assert render_brief(checks) == "level 1: reached"
     assert str(etc / "trust.toml") not in set(opens)
 
 
@@ -735,7 +735,7 @@ def test_unknown_etc_file_broken(fake_installed: World) -> None:
     c = by_id(checks)
     assert c["etc.schemas"].status == "нарушено"
     assert "extra.toml" in c["etc.schemas"].reason
-    assert render_brief(checks).startswith("уровень 1: не достигнут — etc.schemas")
+    assert render_brief(checks).startswith("level 1: not reached — etc.schemas")
 
 
 def test_bad_models_text_broken(fake_installed: World) -> None:
@@ -775,7 +775,7 @@ def test_same_model_author_reviewer_warns_only(
     assert level1_reached(level1_checks(s, w.lay, euid=os.geteuid()))
     assert run_doctor(w, []) == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0] == "уровень 1: достигнут"
+    assert out.splitlines()[0] == "level 1: reached"
     assert SAME_MODELS in out
 
 
@@ -857,7 +857,7 @@ def test_doctor_exit_codes(
     capsys.readouterr()
     assert run_doctor(fake_installed, []) == 2
     first = capsys.readouterr().out.splitlines()[0]
-    assert first.startswith("уровень 1: не достигнут — release.digest: нарушено")
+    assert first.startswith("level 1: not reached — release.digest: нарушено")
 
 
 def test_doctor_allowed_with_pending(

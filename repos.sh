@@ -67,8 +67,8 @@ cmd_pull() {
     up=$(git -C "$ROOT/$r" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)
     dirty=$(git -C "$ROOT/$r" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
     if [ "$br" = "HEAD" ]; then printf "%b! %-22s detached HEAD — skip%b\n" "$C_YLW" "$r" "$C_RESET"; continue; fi
-    if [ -z "$up" ]; then printf "%b! %-22s нет upstream (%s) — skip%b\n" "$C_YLW" "$r" "$br" "$C_RESET"; continue; fi
-    if [ "$dirty" -gt 0 ]; then printf "%b! %-22s грязный (%s changed) — skip, разрули вручную%b\n" "$C_RED" "$r" "$dirty" "$C_RESET"; continue; fi
+    if [ -z "$up" ]; then printf "%b! %-22s no upstream (%s) — skip%b\n" "$C_YLW" "$r" "$br" "$C_RESET"; continue; fi
+    if [ "$dirty" -gt 0 ]; then printf "%b! %-22s dirty (%s changed) — skip, resolve manually%b\n" "$C_RED" "$r" "$dirty" "$C_RESET"; continue; fi
     printf "%b== pull %s (%s) ==%b\n" "$C_BLD" "$r" "$br" "$C_RESET"
     git -C "$ROOT/$r" pull --ff-only
   done
@@ -85,7 +85,7 @@ cmd_dirty() {
       echo
     fi
   done
-  [ "$any" -eq 0 ] && printf "%bвсё чисто%b\n" "$C_GRN" "$C_RESET"
+  [ "$any" -eq 0 ] && printf "%ball clean%b\n" "$C_GRN" "$C_RESET"
 }
 
 cmd_evening() {
@@ -95,7 +95,7 @@ cmd_evening() {
     local issues=() br dirty up ahead default
     br=$(git -C "$ROOT/$r" rev-parse --abbrev-ref HEAD 2>/dev/null)
     dirty=$(git -C "$ROOT/$r" status --porcelain 2>/dev/null | wc -l | tr -d ' ')
-    [ "$dirty" -gt 0 ] && issues+=("${C_YLW}незакоммичено: ${dirty} файл(ов)${C_RESET}")
+    [ "$dirty" -gt 0 ] && issues+=("${C_YLW}uncommitted: ${dirty} file(s)${C_RESET}")
 
     # Дефолтная ветка: origin/HEAD, иначе эвристика main/master (локальный или remote-tracking ref).
     default=$(git -C "$ROOT/$r" symbolic-ref --short refs/remotes/origin/HEAD 2>/dev/null | sed 's|^origin/||')
@@ -110,15 +110,15 @@ cmd_evening() {
     if [ "$br" = "HEAD" ]; then
       issues+=("${C_RED}detached HEAD${C_RESET}")
     elif [ -n "$default" ] && [ "$br" != "$default" ]; then
-      issues+=("${C_CYN}фича-ветка: ${br} (дефолт: ${default})${C_RESET}")
+      issues+=("${C_CYN}feature branch: ${br} (default: ${default})${C_RESET}")
     fi
 
     up=$(git -C "$ROOT/$r" rev-parse --abbrev-ref --symbolic-full-name '@{u}' 2>/dev/null || true)
     if [ -n "$up" ]; then
       ahead=$(git -C "$ROOT/$r" rev-list --count "${up}..HEAD" 2>/dev/null || echo 0)
-      [ "$ahead" -gt 0 ] && issues+=("${C_YLW}незапушено: ↑${ahead} коммит(ов) относительно ${up}${C_RESET}")
+      [ "$ahead" -gt 0 ] && issues+=("${C_YLW}unpushed: ↑${ahead} commit(s) ahead of ${up}${C_RESET}")
     elif [ "$br" != "HEAD" ] && [ -n "$(git -C "$ROOT/$r" remote 2>/dev/null)" ]; then
-      issues+=("${C_YLW}нет upstream у ветки ${br} — коммиты не уходят на remote${C_RESET}")
+      issues+=("${C_YLW}no upstream for branch ${br} — commits won't reach remote${C_RESET}")
     fi
 
     if [ "${#issues[@]}" -gt 0 ]; then
@@ -127,7 +127,7 @@ cmd_evening() {
       local i; for i in "${issues[@]}"; do printf "   %b\n" "$i"; done
     fi
   done
-  if [ "$any" -eq 0 ]; then printf "%bвсё чисто — можно закрывать день%b\n" "$C_GRN" "$C_RESET"; fi
+  if [ "$any" -eq 0 ]; then printf "%ball clean — good to wrap up for the day%b\n" "$C_GRN" "$C_RESET"; fi
 }
 
 cmd_branches() {
@@ -166,14 +166,14 @@ cmd_install() {
     case "$1" in
       --manifest)
         manifest="${2:-}"
-        [ -n "$manifest" ] || { echo "нужен путь после --manifest"; return 2; }
+        [ -n "$manifest" ] || { echo "path required after --manifest"; return 2; }
         shift 2 ;;
       *) echo "usage: ./repos.sh install --manifest <path-to-workspace-manifest.toml>"; return 2 ;;
     esac
   done
-  [ -n "$manifest" ] || { echo "нужен --manifest <path>"; return 2; }
-  [ -f "$manifest" ] || { echo "манифест не найден: $manifest"; return 2; }
-  command -v python3 >/dev/null 2>&1 || { echo "нужен python3"; return 1; }
+  [ -n "$manifest" ] || { echo "--manifest <path> required"; return 2; }
+  [ -f "$manifest" ] || { echo "manifest not found: $manifest"; return 2; }
+  command -v python3 >/dev/null 2>&1 || { echo "python3 required"; return 1; }
 
   python3 - "$manifest" <<'PYEOF' | while IFS=$'\t' read -r gd url ref; do
 import sys
@@ -199,18 +199,18 @@ for section in ("cores", "apps", "tools"):
 PYEOF
     [ -n "$gd" ] || continue
     if [ -z "$url" ]; then
-      printf "%b!! %-22s пустой repo_url в манифесте — заполни%b\n" "$C_RED" "$gd" "$C_RESET"
+      printf "%b!! %-22s empty repo_url in manifest — fill it in%b\n" "$C_RED" "$gd" "$C_RESET"
       continue
     fi
     if [ -e "$ROOT/$gd/.git" ]; then    # dir ИЛИ file (.git-file у worktree) — как в автодискавери
-      printf "%b== %-22s есть, пропуск (обновляй через ./repos.sh pull) ==%b\n" "$C_DIM" "$gd" "$C_RESET"
+      printf "%b== %-22s exists, skip (update via ./repos.sh pull) ==%b\n" "$C_DIM" "$gd" "$C_RESET"
       continue
     fi
     printf "%b== clone %s <= %s ==%b\n" "$C_BLD" "$gd" "$url" "$C_RESET"
     if git clone "$url" "$ROOT/$gd"; then
       [ "$ref" != "@HEAD" ] && git -C "$ROOT/$gd" checkout --quiet "$ref"
     else
-      printf "%b!! clone %s не удался%b\n" "$C_RED" "$gd" "$C_RESET"
+      printf "%b!! clone %s failed%b\n" "$C_RED" "$gd" "$C_RESET"
     fi
   done
 }

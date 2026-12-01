@@ -1,225 +1,223 @@
-# `dfl report`: доставка ошибок коллег в devtools — дизайн
+# `dfl report`: delivering colleague errors to devtools — design
 
-Дата: 2026-11-12. Статус: черновик, ждёт одобрения владельца.
+Date: 2026-11-12. Status: draft awaiting owner approval.
 
-## 1. Зачем
+## 1. Why
 
-Коллеги ставят DarkFactory (`install.sh`, `dfl`) на свои машины и пробные репо.
-Когда `dfl` останавливается, всё, что нужно для разбора, лежит только на машине
-коллеги: вывод в терминале, `out/governance-runs/<прогон>/`, версии. Сейчас
-владелец получает это вручную — вставкой в чат или по ssh (живой Linux-прогон
-11–12.11, `dfl init-repo` без `origin/HEAD` → devtools#744).
+Colleagues install DarkFactory (`install.sh`, `dfl`) on their machines and test repos.
+When `dfl` stops, everything needed for investigation lives only on the
+colleague's machine: terminal output, `out/governance-runs/<run>/`, versions. Currently
+the owner receives this manually — by pasting into chat or via ssh (live Linux run
+11–12.11, `dfl init-repo` without `origin/HEAD` → devtools#744).
 
-Цель — одна команда у коллеги, после которой у владельца есть **информация,
-достаточная, чтобы начать разбираться с ошибкой** (формулировка владельца), без
-переписки с коллегой.
+Goal — one command for the colleague, after which the owner has **information
+sufficient to start investigating the error** (owner's wording), without
+communicating with the colleague.
 
-## 2. Решения владельца
+## 2. Owner decisions
 
-- Отчёт — не весь журнал прогона, а достаточный для начала разбора.
-- Коллеги пока гоняют DarkFactory на **пробных** репо.
-- Отчёты уходят **публичными issue в `andrei-shtanakov/devtools`** — публичность
-  принята. Зонтик `atp` приватный, коллегам туда доступа нет.
+- The report — not the full run journal, but sufficient to start investigating.
+- Colleagues are running DarkFactory on **test** repos for now.
+- Reports go as **public issues in `andrei-shtanakov/devtools`** — publicity
+  accepted. The `atp` umbrella is private, colleagues don't have access there.
 
-## 3. Цели, не-цели, анти-цели
+## 3. Goals, non-goals, anti-goals
 
-**Цели**
+**Goals**
 
-1. `dfl report` собирает отчёт о последнем сбое `dfl` в текущем репо,
-   показывает его целиком и после подтверждения открывает issue в devtools
-   от учётки коллеги (тот `gh`, что уже залогинен).
-2. Повтор той же ошибки не плодит issue: отчёт уходит комментарием в уже
-   открытое issue с тем же отпечатком.
-3. Отказ `dfl` и стоп прогона подсказывают команду: «отчёт разработчикам:
-   `dfl report`».
+1. `dfl report` collects a report about the last `dfl` failure in the current repo,
+   shows it in full and after confirmation opens an issue in devtools
+   from the colleague's account (the `gh` that's already logged in).
+2. Repeating the same error doesn't create more issues: the report goes as a comment in an already
+   open issue with the same fingerprint.
+3. `dfl` failure and run stop suggest a command: "report to developers:
+   `dfl report`".
 
-**Не-цели (v1)**
+**Non-goals (v1)**
 
-- Автоматическая отправка без участия коллеги, фоновые отправки, телеметрия.
-- Транскрипты агентов, бандл, код репо коллеги в отчёте.
-- Автоматическое исправление по отчёту. Разбор делает владелец или агент по
-  просьбе владельца (§8).
-- Рабочие (закрытые) репо: для них нужен другой канал (§10).
-- Отчёты не-`dfl` путей (`make behaviour-run`, strict).
+- Automatic submission without the colleague's involvement, background submissions, telemetry.
+- Agent transcripts, bundle, colleague's repo code in the report.
+- Automatic fix from the report. Investigation is done by the owner or agent at
+  the owner's request (§8).
+- Working (private) repos: they need a different channel (§10).
+- Reports for non-`dfl` paths (`make behaviour-run`, strict).
 
-**Анти-цели** (провал, даже если «работает»)
+**Anti-goals** (failure, even if "it works")
 
-- В публичное issue утёк токен, содержимое файлов репо или транскрипт.
-- Коллега отправил отчёт, не увидев его.
-- Отчёт есть, но по нему нельзя понять, на каком шаге и почему остановилось.
-- Каждый повтор одной ошибки — новое issue.
+- A token, file contents from the repo, or transcript leaked into the public issue.
+- The colleague submitted a report without seeing it.
+- The report exists but doesn't explain which step failed and why.
+- Each repeat of the same error creates a new issue.
 
-## 4. Поток коллеги
+## 4. Colleague flow
 
 ```
 $ dfl run
 …
-dfl run: отказ (код 2)
-  причина:     …
-  что сделать: …
-  отчёт разработчикам: dfl report
+dfl run: failure (code 2)
+  reason:     …
+  what to do: …
+  report to developers: dfl report
 
 $ dfl report
-<отчёт целиком, как он уйдёт>
-Отправить в andrei-shtanakov/devtools как публичное issue? [y/N] y
+<full report as it will be sent>
+Send to andrei-shtanakov/devtools as a public issue? [y/N] y
 issue: https://github.com/andrei-shtanakov/devtools/issues/NNN
 ```
 
-- `dfl report` без терминала (stdin не tty) — не спрашивает и **не отправляет**:
-  печатает отчёт и отказ «подтвердите отправку в терминале или используйте
-  `--print`». Флага «отправить без подтверждения» нет (анти-цель 2).
-- `dfl report --print` — только напечатать (например, чтобы вставить в чат).
-- `dfl report` не требует режима test и рабочего конфига: в `main` он
-  обрабатывается до `_require_test_mode` — сломанный конфиг тоже надо уметь
-  отправить.
-- Отправка — от профиля `gh` человека: `accounts.human_gh_config_dir` конфига,
-  если конфиг читается, иначе `gh` по умолчанию. `gh` не залогинен или нет
-  сети — отказ (код 2) с подсказкой `dfl report --print`.
-- Нет записанного сбоя для этого репо — «записанного сбоя нет», код 0, ничего
-  не отправляется.
-- Повтор: если найдено открытое issue с тем же отпечатком (§7), вопрос звучит
-  «Добавить комментарий к …/issues/NNN?», ответ — ссылка на комментарий.
+- `dfl report` without a terminal (stdin not tty) — doesn't ask and **doesn't send**:
+  prints the report and fails "confirm submission in a terminal or use
+  `--print`". No "send without confirmation" flag (anti-goal 2).
+- `dfl report --print` — just print (e.g., to paste into chat).
+- `dfl report` doesn't require test mode or a working config: in `main` it's
+  handled before `_require_test_mode` — a broken config also needs to be
+  reportable.
+- Submission — from the person's `gh` profile: `accounts.human_gh_config_dir` from config,
+  if config is readable, otherwise default `gh`. `gh` not logged in or no
+  network — failure (code 2) with hint `dfl report --print`.
+- No recorded failure for this repo — "no recorded failure", code 0, nothing
+  is submitted.
+- Repeat: if an open issue with the same fingerprint (§7) is found, the question reads
+  "Add comment to …/issues/NNN?", the answer is a link to the comment.
 
-## 5. Что записывается при сбое
+## 5. What is recorded on failure
 
-`dfl` при каждом вызове **любой подкоманды** (кроме самого `report`) с
-ненулевым кодом записывает **запись сбоя** для репо:
-`$XDG_STATE_HOME/darkfactory/failures/<repo-key>/last.json` (по умолчанию
-`~/.local/state/darkfactory/…`). Перезаписывается последним сбоем; успешный
-вызов её не трогает (отчёт о вчерашнем сбое остаётся доступен).
+`dfl` on each invocation of **any subcommand** (except `report` itself) with
+a non-zero code records a **failure record** for the repo:
+`$XDG_STATE_HOME/darkfactory/failures/<repo-key>/last.json` (default
+`~/.local/state/darkfactory/…`). Overwritten by the last failure; a successful
+invocation doesn't touch it (a report about yesterday's failure stays available).
 
-`<repo-key>` — первые 16 hex `sha256` от realpath корня git-репо
-(`git rev-parse --show-toplevel` из `--cwd`), а если `--cwd` не git-репо — от
-realpath самого `--cwd`. Ключ `user_targets` (имя каталога) не годится: его
-регистрирует только `run` (`lite/dfl.py`), и сбой до регистрации (нет
-`origin`, конфиг, `init-repo`) остался бы без записи. Запись делает обёртка
-вокруг всего тела `main`, включая `_require_test_mode`.
+`<repo-key>` — first 16 hex of `sha256` of the realpath of the git repo root
+(`git rev-parse --show-toplevel` from `--cwd`), and if `--cwd` is not a git repo — from
+the realpath of `--cwd` itself. The `user_targets` key (directory name) doesn't work: it's
+registered only by `run` (`lite/dfl.py`), and a failure before registration (no
+`origin`, config, `init-repo`) would remain unrecorded. The record is made by the wrapper
+around the entire `main` body, including `_require_test_mode`.
 
-Поля записи:
+Record fields:
 
-| Поле | Источник |
+| Field | Source |
 |---|---|
-| `command`, `argv` | вызов `dfl` (аргументы как есть; `--file` — только имя файла) |
-| `exit_code`, `time` (UTC) | вызов |
-| `output_tail` | последние 200 строк того, что коллега видел в терминале (stdout+stderr вызова), см. ниже |
-| `run_ids` | прогоны репо, которые вызов создал или изменил: снимок `(run_id, mtime run.json)` прогонов репо до и после вызова; не изменился ни один — самый свежий прогон репо с пометкой «вызов его не менял»; прогонов нет — пусто |
-| `cause` | причина (ниже) |
-| `cwd_repo` | slug `origin` репо |
+| `command`, `argv` | `dfl` invocation (arguments as-is; `--file` — only the filename) |
+| `exit_code`, `time` (UTC) | invocation |
+| `output_tail` | last 200 lines of what the colleague saw in the terminal (stdout+stderr of the invocation), see below |
+| `run_ids` | runs of the repo that the invocation created or modified: snapshot of `(run_id, mtime run.json)` of repo runs before and after the invocation; none changed — the latest run of the repo with a note "invocation didn't change it"; no runs — empty |
+| `cause` | reason (below) |
+| `cwd_repo` | `origin` slug of the repo |
 
-**Причина** (для заголовка и отпечатка), первое найденное:
+**Reason** (for title and fingerprint), first found:
 
-1. отказ `dfl` (`DflError`, `ConfigError`, `TargetsError`, `InitError`) —
-   часть «причина» блока `refusal`;
-2. `stop-reason.txt` прогона из `run_ids`, изменённого вызовом, — первая строка;
-3. неперехваченное исключение — `<Тип>: <первая строка сообщения>`
-   (traceback целиком — в `output_tail`); обёртка его перехватывает, пишет
-   запись и пробрасывает дальше, код и вывод для коллеги прежние;
-4. иначе — последняя непустая строка вывода вызова.
+1. `dfl` failure (`DflError`, `ConfigError`, `TargetsError`, `InitError`) —
+   the "reason" part of the `refusal` block;
+2. `stop-reason.txt` of the run from `run_ids` modified by the invocation — first line;
+3. uncaught exception — `<Type>: <first line of message>`
+   (full traceback — in `output_tail`); the wrapper catches it, writes the
+   record and re-raises; code and output for the colleague remain unchanged;
+4. otherwise — last non-empty line of the invocation output.
 
-**Подсказка.** Строку «отчёт разработчикам: `dfl report`» печатает обёртка
-`main` в stderr последней при любом ненулевом коде (не `refusal`), кроме
-вызова самого `report`.
+**Hint.** The line "report to developers: `dfl report`" is printed by the `main` wrapper
+in stderr last on any non-zero code (not `refusal`), except when
+`report` itself is called.
 
-**Вывод вызова.** Главный источник — то, что коллега видел: отказ `dfl`,
-сообщения раннера, стоп. Не все стопы пишут `stop-reason.txt`
-(`runner.py`, комментарий у записи стопа), поэтому записи раннера недостаточно.
-`dfl` дублирует **свой** вывод (`sys.stdout`/`sys.stderr` процесса — отказы,
-раннер, который исполняется в процессе, перепечатанные ошибки `git`/`gh`) в
-кольцевой буфер; дескрипторы 1 и 2 не трогаются.
+**Invocation output.** Main source — what the colleague saw: `dfl` failure,
+runner messages, stop. Not all stops write `stop-reason.txt`
+(`runner.py`, comment near the stop record), so the runner record alone is insufficient.
+`dfl` duplicates **its own** output (`sys.stdout`/`sys.stderr` of the process — failures,
+runner executing in the process, reprinted `git`/`gh` errors) to
+a ring buffer; descriptors 1 and 2 are not touched.
 
-Вывод дочерних процессов (`spec-runner`, `claude`), пишущих прямо в терминал,
-в буфер **не попадает** — поправка 2026-11-12 по финальному ревью реализации.
-Первый вариант (подмена fd 1/2 на pipe и потоки-читатели) давал: зависание
-`dfl`, когда экран закрыт (`dfl … | head`); запись потомка, пережившего
-`dfl`, в переиспользованный дескриптор; блочную буферизацию и сдвиг порядка
-stdout/stderr у дочерних процессов. Цена поправки: при сбое внутри
-`spec-runner` его собственный текст в отчёт не попадёт — остаются стоп
-раннера, его причина и журналы прогона на машине коллеги. Запись сбоя
-делается после выхода из перехвата.
+Output of child processes (`spec-runner`, `claude`) writing directly to the terminal
+does **not** go into the buffer — a correction from 2026-11-12 based on the final implementation review.
+The first variant (replacing fd 1/2 with a pipe and reader threads) caused: `dfl` hanging
+when the screen is closed (`dfl … | head`); child writing to a reused descriptor after
+`dfl` exits; block buffering and shifted stdout/stderr order in child processes.
+Price of the correction: on a failure inside `spec-runner` its own text won't be in the report — the runner
+stop, its reason, and run journals on the colleague's machine remain. The failure record
+is made after exiting the interception.
 
-## 6. Состав отчёта
+## 6. Report contents
 
-Отчёт собирается в момент `dfl report` из записи сбоя и состояния машины:
+The report is assembled at `dfl report` time from the failure record and machine state:
 
-1. **Заголовок:** команда, код, время, slug репо.
-2. **Где остановилось:** для каждого `run_id` из записи — `status`, `wave`,
-   последняя операция в `ops` (порядок вставки JSON — это порядок записи
-   операций) и её статус, `pr`; текст `stop-reason.txt`, если есть.
-3. **Вывод:** `output_tail` (200 строк, блок кода).
-4. **Версии:** коммит devtools (`git rev-parse HEAD` установленного), пины
-   `lite/components.toml` и фактические HEAD клонов компонентов, `claude --version`,
-   `gh --version`, `uv --version`, `git --version`, ОС и архитектура, Python.
-5. **Конфиг:** `mode` и логины `[accounts]` — без путей профилей и ключей.
-   Конфиг не читается — строка «конфиг не читается: <причина>» (частый сбой
-   сам по себе), отчёт всё равно собирается.
-6. **Отпечаток** (§7) последней строкой.
+1. **Header:** command, code, time, repo slug.
+2. **Where it stopped:** for each `run_id` from the record — `status`, `wave`,
+   last operation in `ops` (JSON insertion order — this is the operation record order)
+   and its status, `pr`; text from `stop-reason.txt`, if any.
+3. **Output:** `output_tail` (200 lines, code block).
+4. **Versions:** devtools commit (`git rev-parse HEAD` of the installed one), pins
+   from `lite/components.toml` and actual HEAD of component clones, `claude --version`,
+   `gh --version`, `uv --version`, `git --version`, OS and architecture, Python.
+5. **Config:** `mode` and `[accounts]` logins — without profile paths and keys.
+   Config not readable — line "config not readable: <reason>" (a frequent failure
+   in itself), the report is assembled anyway.
+6. **Fingerprint** (§7) as the last line.
 
-Не входит: транскрипты (`author-transcripts/`), файлы бандла, `brief`, ответы
-интервью, содержимое `answer.yaml`, переменные окружения.
+Not included: transcripts (`author-transcripts/`), bundle files, `brief`, interview
+answers, `answer.yaml` contents, environment variables.
 
-**Очистка перед показом** (применяется ко всему тексту отчёта):
+**Redaction before showing** (applied to all report text):
 
-- домашний каталог → `~`;
-- токены по образцам (`gh[pousr]_…`, `github_pat_…`, `sk-ant-…`, `Bearer …`,
-  `xox[abp]-…`, строки вида `token = …`/`TOKEN=…`) → `<скрыто>`;
-- обрезка до лимита тела issue GitHub (65 536 символов) с пометкой; хвост
-  вывода режется первым.
+- home directory → `~`;
+- tokens by patterns (`gh[pousr]_…`, `github_pat_…`, `sk-ant-…`, `Bearer …`,
+  `xox[abp]-…`, strings like `token = …`/`TOKEN=…`) → `<redacted>`;
+- truncation to GitHub issue body limit (65 536 characters) with a note; output
+  tail is cut first.
 
-Очистка — страховка, не гарантия; гарантия — показ отчёта коллеге до отправки.
+Redaction is a safety net, not a guarantee; the guarantee is showing the report to the colleague before submission.
 
-## 7. Отпечаток и повторы
+## 7. Fingerprint and deduplication
 
-Отпечаток — `sha256` от (`command`, имя последней операции прогона или
-`"dfl"`, первая строка «причины» отказа/стопа после нормализации: SHA,
-числа, пути, URL, номера PR и кавычки с содержимым заменены плейсхолдерами),
-первые 12 hex.
+Fingerprint — `sha256` of (`command`, last run operation name or
+`"dfl"`, first line of the failure/stop "reason" after normalization: SHA,
+numbers, paths, URLs, PR numbers and quoted content replaced with placeholders),
+first 12 hex.
 
-- Заголовок issue: `[dfl-report] <command>: <причина, до 80 символов> (fp <12hex>)`.
-- Перед созданием `dfl report` ищет открытое issue в devtools с `fp <12hex>` в
-  заголовке (`gh search issues` / `gh issue list --search`). Найдено —
-  комментарий с отчётом; нет — новое issue.
-- Метки: у коллеги нет прав в devtools, метку он поставить не может. Отчёты
-  опознаются по префиксу `[dfl-report]`; метку `dfl-report` при разборе ставит
-  владелец или агент (§8).
+- Issue title: `[dfl-report] <command>: <reason, up to 80 characters> (fp <12hex>)`.
+- Before creating, `dfl report` looks for an open issue in devtools with `fp <12hex>` in the
+  title (`gh search issues` / `gh issue list --search`). Found —
+  comment with the report; not found — new issue.
+- Labels: the colleague doesn't have rights in devtools, can't set labels. Reports
+  are recognized by the `[dfl-report]` prefix; the `dfl-report` label is added when investigating
+  by the owner or agent (§8).
 
-## 8. Обработка у владельца
+## 8. Processing at the owner's side
 
-v1 — без автомата на стороне devtools:
+v1 — without automation on the devtools side:
 
-- Найти новые: `gh issue list --search "[dfl-report] in:title" --state open`.
-- Разбор — владелец или агент по просьбе («разбери отчёты»): прочитать отчёт,
-  воспроизвести, завести исправление обычным путём (issue → PR), закрыть отчёт
-  ссылкой на PR, поставить метку `dfl-report`.
-- Дальнейшее (вне v1, по решению владельца): плановый агент разбора на VPS,
-  связка с conductor. Условие возврата — поток отчётов, который неудобно
-  разбирать руками.
+- Find new ones: `gh issue list --search "[dfl-report] in:title" --state open`.
+- Investigation — owner or agent on request ("investigate the reports"): read the report,
+  reproduce, file a fix via the normal path (issue → PR), close the report
+  with a link to the PR, add label `dfl-report`.
+- Further (outside v1, by owner decision): scheduled investigation agent on VPS,
+  integration with conductor. Trigger — a flow of reports inconvenient to investigate manually.
 
-## 9. Оставлено исполнителю
+## 9. Left for the implementer
 
-- Точный набор образцов токенов и правил нормализации отпечатка — в коде с
-  тестами на каждый образец.
-- Формат тела issue (Markdown), если в нём есть всё из §6.
-- Имена модулей: ожидается `lite/report.py` (сбор, очистка, отправка),
-  `lite/failure_log.py` или часть `report.py` (запись сбоя и дублирование
-  вывода) и правка `lite/dfl.py`, памятки
-  `docs/darkfactory-for-colleagues.md` (раздел «Если что-то сломалось»).
+- Exact set of token patterns and fingerprint normalization rules — in code with
+  tests for each pattern.
+- Issue body format (Markdown), if it contains everything from §6.
+- Module names: expected `lite/report.py` (collection, redaction, submission),
+  `lite/failure_log.py` or part of `report.py` (failure record and output duplication)
+  and edit to `lite/dfl.py`, notes
+  `docs/darkfactory-for-colleagues.md` (section "If something broke").
 
-## 10. Ограничения и что дальше
+## 10. Constraints and future work
 
-- Отчёт публичный. Для рабочих репо этот канал не годится: нужен приватный
-  (приватный репо отчётов с доступом коллег или отправка файлом). Решать, когда
-  появится первый коллега с рабочим репо.
-- Учётка коллеги видна в issue как автор — это и есть обратная связь с ним.
-- Лимиты API GitHub на создание issue у коллеги не учитываются (ручной запуск).
-- Пути `make`/strict отчётов не получают.
+- The report is public. For working repos this channel doesn't work: a private one is needed
+  (a private report repo with colleague access, or file-based delivery). Decide when
+  the first colleague with a working repo appears.
+- The colleague's account is visible in the issue as the author — that's the feedback channel with them.
+- GitHub API limits for issue creation from the colleague aren't considered (manual trigger).
+- `make`/strict paths don't get reports.
 
-## 11. Проверка
+## 11. Verification
 
-- Тесты: запись сбоя на ненулевом коде и её отсутствие на нулевом; дублирование
-  вывода включая дочерний процесс; очистка на каждом образце токена и на
-  домашнем каталоге; отпечаток стабилен при разных SHA/путях/номерах и различен
-  при разной причине; поиск дубля → комментарий вместо issue; без tty — не
-  отправляет; `--print` — не ходит в сеть; нет записи — код 0.
-- Живая проверка: на сервере (`betta-tester`) вызвать известный отказ
-  (`dfl run` без `--subject` в репо без прогонов), `dfl report` → issue в devtools,
-  повтор → комментарий; закрыть оба вручную.
+- Tests: failure record on non-zero code and its absence on zero; output duplication
+  including child process; redaction on each token pattern and on
+  home directory; fingerprint is stable across different SHAs/paths/numbers and differs
+  with different reasons; duplicate search → comment instead of issue; without tty — doesn't
+  submit; `--print` — doesn't go to network; no record — code 0.
+- Live verification: on the server (`betta-tester`) trigger a known failure
+  (`dfl run` without `--subject` in a repo without runs), `dfl report` → issue in devtools,
+  repeat → comment; close both manually.

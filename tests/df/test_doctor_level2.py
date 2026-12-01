@@ -358,19 +358,19 @@ def test_level2_reached_on_a_green_set(
     checks = l2.level2()
     assert list(checks) == LEVEL2_IDS
     assert {k: c.status for k, c in checks.items()} == dict.fromkeys(LEVEL2_IDS, "ok")
-    assert checks["github.app"].reason == "источники доверия: не проверено (этап 3)"
-    assert checks["product.registered"].reason == "профиль write"
+    assert checks["github.app"].reason == "trust sources: not checked (stage 3)"
+    assert checks["product.registered"].reason == "profile write"
     capsys.readouterr()
     assert l2.doctor([]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[:5] == [
-        "уровень 1: достигнут",
-        "уровень 2: достигнут",
-        f"уровень 3: не достигнут — trust.binding: нарушено: {doctor.NO_BINDING}",
-        "уровень 4: не проверено (этап 4)",
-        "профиль: write",
+        "level 1: reached",
+        "level 2: reached",
+        f"level 3: not reached — trust.binding: нарушено: {doctor.NO_BINDING}",
+        "level 4: not checked (stage 4)",
+        "profile: write",
     ]
-    assert any(line.startswith("  perimeter.journal: ok: событий 12") for line in out)
+    assert any(line.startswith("  perimeter.journal: ok: events 12") for line in out)
 
 
 def test_level2_json_carries_everything(
@@ -401,7 +401,7 @@ def test_doctor_without_product_computes_no_level2(
     capsys.readouterr()
     assert run_doctor(l2.w, []) == 0
     out = capsys.readouterr().out
-    assert "уровень 2" not in out.replace("модели (уровень 2", "")
+    assert "level 2" not in out.replace("models (level 2", "")
     assert l2.calls == []
     assert run_doctor(l2.w, ["--json"]) == 0
     data = json.loads(capsys.readouterr().out)
@@ -420,7 +420,7 @@ def test_probe_models_with_product_still_refused(
             fake_installed, ["--probe-models", "--product", "42"], Stable(raw, 2)
         )
     assert code == 2
-    assert "реестр продуктов не поддерживается до этапа 3" in capsys.readouterr().err
+    assert "product registry not supported before stage 3" in capsys.readouterr().err
     assert [p for p in opens if p.startswith(str(fake_installed.lay.root))] == []
 
 
@@ -432,8 +432,8 @@ def test_level2_not_reached_names_first_blocking(
     capsys.readouterr()
     assert l2.doctor([]) == 2
     out = capsys.readouterr().out.splitlines()
-    assert out[1].startswith("уровень 2: не достигнут — github.machine_user: нарушено")
-    assert out[4] == "профиль: fork"
+    assert out[1].startswith("level 2: not reached — github.machine_user: нарушено")
+    assert out[4] == "profile: fork"
 
 
 def test_level1_not_reached_blocks_level2(
@@ -444,7 +444,7 @@ def test_level1_not_reached_blocks_level2(
     capsys.readouterr()
     assert l2.doctor([]) == 2
     out = capsys.readouterr().out.splitlines()
-    assert out[1] == "уровень 2: не достигнут — уровень 1 не достигнут"
+    assert out[1] == "level 2: not reached — level 1 not reached"
 
 
 def test_level1_not_reached_asks_nothing(
@@ -458,11 +458,11 @@ def test_level1_not_reached_asks_nothing(
     target.write_text("changed")
     second = level2_of(l2)
     assert [(c.id, c.status, c.reason) for c in second.checks] == [
-        (i, "не проверено", "уровень 1 не достигнут") for i in LEVEL2_IDS
+        (i, "не проверено", "level 1 not reached") for i in LEVEL2_IDS
     ]
     assert (second.perimeter.status, second.perimeter.reason) == (
         "не проверено",
-        "уровень 1 не достигнут",
+        "level 1 not reached",
     )
     assert l2.calls == []
 
@@ -498,7 +498,7 @@ def test_sudoers_without_operator_unavailable(l2: L2) -> None:
     checks = l2.level2(operator=None)
     assert (checks["roles.sudoers"].status, checks["roles.sudoers"].reason) == (
         "данные недоступны",
-        "оператор неизвестен (нет --operator, SUDO_USER не задан)",
+        "operator unknown (no --operator, SUDO_USER not set)",
     )
     assert checks["roles.isolation"].status == "данные недоступны"
     assert "SUDO_USER" in checks["roles.isolation"].reason
@@ -989,7 +989,7 @@ def test_unregistered_product(l2: L2) -> None:
     for name in ("github.machine_user", "github.app", "models.access"):
         assert (checks[name].status, checks[name].reason) == (
             "не проверено",
-            "продукт не зарегистрирован",
+            "product not registered",
         )
     assert list(checks) == LEVEL2_IDS
     assert ("check-github",) not in l2.calls
@@ -1089,7 +1089,7 @@ def test_models_access_v1_not_confirmed(l2: L2) -> None:
     l2.probe_current = False
     status, reason = status_of(l2, "models.access")
     assert status == "не проверено"
-    assert reason.startswith("доступ к моделям не подтверждён: interview:")
+    assert reason.startswith("model access not confirmed: interview:")
 
 
 def test_models_access_unset_role(l2: L2) -> None:
@@ -1114,11 +1114,11 @@ def test_models_access_unset_role(l2: L2) -> None:
 @pytest.mark.parametrize(
     "stats,status,needle",
     [
-        (PerimeterStats(12, 3 << 20, 1 << 30), "ok", "событий 12, база 3 МиБ"),
-        (PerimeterStats(9000, 1 << 20, 1 << 30), "ok", "приближается к пределу 10 000"),
-        (PerimeterStats(10_000, 1 << 20, 1 << 30), "ok", "приближается"),
-        (PerimeterStats(10_001, 1 << 20, 1 << 30), "нарушено", "отвечают unavailable"),
-        (PerimeterStats(5, 1 << 20, 10 << 20), "ok", "свободно меньше 64 МиБ"),
+        (PerimeterStats(12, 3 << 20, 1 << 30), "ok", "events 12, db 3 MiB"),
+        (PerimeterStats(9000, 1 << 20, 1 << 30), "ok", "approaching limit 10 000"),
+        (PerimeterStats(10_000, 1 << 20, 1 << 30), "ok", "approaching"),
+        (PerimeterStats(10_001, 1 << 20, 1 << 30), "нарушено", "respond unavailable"),
+        (PerimeterStats(5, 1 << 20, 10 << 20), "ok", "free space below 64 MiB"),
         (None, "данные недоступны", "perimeter_unavailable: lost"),
     ],
 )
@@ -1230,7 +1230,7 @@ def test_app_sibling_apps_problem_is_a_note(l2: L2) -> None:
     l2.self_check = self_check_answer(problems=(problem,))
     status, reason = status_of(l2, "github.app")
     assert status == "ok"
-    assert reason == f"источники доверия: не проверено (этап 3); другие App: {problem}"
+    assert reason == f"trust sources: not checked (stage 3); other Apps: {problem}"
 
 
 @pytest.mark.parametrize(
@@ -1265,7 +1265,7 @@ def test_perimeter_problem_only_on_the_perimeter_line(l2: L2) -> None:
     checks = by_id(second.checks)
     assert (checks["github.app"].status, checks["github.app"].reason) == (
         "ok",
-        "источники доверия: не проверено (этап 3)",
+        "trust sources: not checked (stage 3)",
     )
     assert (second.perimeter.status, second.perimeter.reason) == (
         "данные недоступны",
@@ -1390,7 +1390,7 @@ def test_transitional_with_product(
         data = json.loads(out)
         assert (data["product"], data["level2"]) == (PRODUCT, "not reached")
     else:
-        assert out.splitlines()[1] == "уровень 2: не достигнут — уровень 1 не достигнут"
+        assert out.splitlines()[1] == "level 2: not reached — stage 1 not reached"
     assert l2.calls == []
 
 
@@ -1435,7 +1435,7 @@ def test_operator_flag_wins_over_sudo_user(
     monkeypatch.setattr(doctor, "operator_gh", operator_gh)
     capsys.readouterr()
     assert l2.doctor(["--operator", OPERATOR]) == 0
-    assert capsys.readouterr().out.splitlines()[1] == "уровень 2: достигнут"
+    assert capsys.readouterr().out.splitlines()[1] == "level 2: reached"
     assert asked == [OPERATOR]
 
 

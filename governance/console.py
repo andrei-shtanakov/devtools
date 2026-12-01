@@ -75,7 +75,7 @@ def _tmux_launch(session: str, root: Path, make_args: str) -> str:
         return f"exists: tmux attach -t {target}"
     shell_cmd = (
         f"make behaviour-run ARGS={shlex.quote(make_args)}; echo; "
-        "echo '=== завершено; Enter — закрыть (авто через 60с)'; "
+        "echo '=== done; Enter to close (auto in 60s)'; "
         "read -t 60 _"
     )
     done = subprocess.run(
@@ -338,21 +338,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--json",
         action="store_true",
-        help="печать list_runs как JSON, без TUI (без импорта textual)",
+        help="print list_runs as JSON, no TUI (no textual import)",
     )
     parser.add_argument(
         "--run-id",
         default=None,
         help=(
-            "деталь одного прогона (detail_to_json(run_detail(<id>))), "
-            "без TUI; сочетается с --json ради единообразия вызова"
+            "detail for a single run (detail_to_json(run_detail(<id>))), "
+            "no TUI; combines with --json for consistent invocation"
         ),
     )
     parser.add_argument(
         "--root",
         type=Path,
         default=DEVTOOLS_ROOT,
-        help="корень devtools для tmux -c (cwd resume/verify)",
+        help="devtools root for tmux -c (cwd resume/verify)",
     )
     args = parser.parse_args(argv)
 

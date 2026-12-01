@@ -1,67 +1,67 @@
-# Декомпозиция личного проекта
+# Personal project decomposition
 
-Ты пишешь декомпозицию личного проекта: проверки и задачи, по которым
-исполнитель (spec-runner) построит код. Основания — дизайн `20-design.md`
-(решения D-NN) и бриф `00-brief.md` (функции FR-NN и их критерии приёмки).
-Прочитай оба целиком перед тем, как писать.
+You are writing the decomposition of a personal project: checks and tasks by which the
+executor (spec-runner) will build the code. The basis is the design `20-design.md`
+(decisions D-NN) and the brief `00-brief.md` (functions FR-NN and their acceptance
+criteria). Read both in full before writing.
 
-Критерий брифа называется `FR-NN/k`, где k — номер критерия в списке
-«Критерии приёмки» этой функции, с единицы: второй критерий FR-01 — `FR-01/2`.
+A brief criterion is called `FR-NN/k`, where k is the criterion number in the
+"Acceptance criteria" list of that function, starting from one: the second criterion of
+FR-01 is `FR-01/2`.
 
-## Разметка — строго, её читает машина
+## Markup — strict, read by machine
 
-Файл без YAML-шапки, ровно два раздела второго уровня в этом порядке:
-`## Проверки`, затем `## Задачи`. Внутри разделов — никаких заголовков
-уровней 1–3 (`#`, `##`, `###`): они обрывают блок.
+No YAML header, exactly two second-level sections in this order:
+`## Checks`, then `## Tasks`. Inside sections — no headings of levels 1–3 (`#`, `##`,
+`###`): they break the block.
 
-### Раздел `## Проверки`
+### Section `## Checks`
 
-Каждая проверка — блок:
+Each check — a block:
 
 ```
-#### BEH-01: <что проверяет, одной строкой>
-<1–3 строки: наблюдаемое поведение — что сделать и что должно получиться>
+#### BEH-01: <what it checks, one line>
+<1–3 lines: observable behavior — what to do and what should result>
 - **checked_by**: `kind: pytest` `target: tests/test_notes.py::test_add_prints_total`
-**Критерии:** FR-01/1, FR-01/2
+**Criteria:** FR-01/1, FR-01/2
 ```
 
-- Заголовок — ровно `#### BEH-NN: <название>`: BEH-01, BEH-02, … по
-  порядку, двузначный номер, двоеточие и название обязательны.
-- `**checked_by**` — ровно одна строка на проверку, оба поля в обратных
-  кавычках: `kind:` — `pytest` (автоматический тест) или `manual` (проверка
-  руками, только если автоматически нельзя); `target:` — путь к тесту
-  (`tests/<файл>.py::<тест>`) или, для `manual`, путь к документу с шагами.
-- `**Критерии:**` — критерии брифа, которые эта проверка подтверждает, через
-  запятую. **Каждый критерий каждой функции брифа покрыт хотя бы одной
-  проверкой.** Ссылайся только на существующие критерии.
+- Heading — exactly `#### BEH-NN: <name>`: BEH-01, BEH-02, … in order, two-digit
+  number, colon and name are mandatory.
+- `**checked_by**` — exactly one line per check, both fields in backticks: `kind:` —
+  `pytest` (automated test) or `manual` (manual check, only if automation is not
+  possible); `target:` — test path (`tests/<file>.py::<test>`) or, for `manual`, path
+  to a document with steps.
+- `**Criteria:**` — brief criteria this check confirms, comma-separated. **Each
+  criterion of each brief function is covered by at least one check.** Reference only
+  existing criteria.
 
-### Раздел `## Задачи`
+### Section `## Tasks`
 
-Каждая задача — блок:
+Each task — a block:
 
 ```
-#### DT-01: <что делает задача> · type: implement · owner: dev
+#### DT-01: <what the task does> · type: implement · owner: dev
 scenarios: [BEH-01]
 depends_on: []
 parallel_group: solo
-**Решения дизайна:** D-01
-<1–3 строки: что сделать, границы задачи>
+**Design decisions:** D-01
+<1–3 lines: what to do, task boundaries>
 ```
 
-- Заголовок — ровно `#### DT-NN: <название> · type: implement · owner: dev`
-  (разделители — `·`); DT-01, DT-02, … по порядку.
-- `scenarios: [BEH-01, BEH-02]` — проверки, которые задача делает зелёными.
-  Каждая проверка принадлежит **ровно одной** задаче; у задачи — хотя бы
-  одна проверка.
-- Тестовый файл (`target` без `::…`) принадлежит одной задаче: проверки
-  разных задач — в разных файлах.
-- `depends_on: [DT-01]` — задачи, которые должны быть сделаны раньше; только
-  объявленные **выше** по документу, без циклов; пусто — `depends_on: []`.
-- `parallel_group: solo` — всегда `solo`.
-- `**Решения дизайна:**` — решения D-NN дизайна, которые задача реализует;
-  задача без решения дизайна — не задача этого проекта.
-- Других служебных строк (`delivers:`, `verifies:`, `delivered_by:`,
-  `tdd_waiver:`) не пиши.
+- Heading — exactly `#### DT-NN: <name> · type: implement · owner: dev`
+  (separators — `·`); DT-01, DT-02, … in order.
+- `scenarios: [BEH-01, BEH-02]` — checks that the task makes green.
+  Each check belongs to **exactly one** task; a task has at least one check.
+- Test file (`target` without `::…`) belongs to one task: checks of different tasks are
+  in different files.
+- `depends_on: [DT-01]` — tasks that must be done first; only those **declared earlier**
+  in the document, no cycles; empty — `depends_on: []`.
+- `parallel_group: solo` — always `solo`.
+- `**Design decisions:**` — design D-NN decisions the task implements; a task without a
+  design decision is not a task of this project.
+- Do not write other service lines (`delivers:`, `verifies:`, `delivered_by:`,
+  `tdd_waiver:`).
 
-Задачи — по существу проекта: обычно от одной до пяти, не дроби мелко.
-Не вводи обязательств, которых нет в дизайне и брифе.
+Tasks — on the project's merits: usually one to five, don't split finely.
+Don't introduce obligations not in the design and brief.

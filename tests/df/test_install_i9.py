@@ -800,7 +800,7 @@ def test_damaged_refusal_never_advises_doctor() -> None:
 
 # ---------- PR #641: stale role wrappers after an install ----------
 
-STALE = "обёртки ролей устарели: выполните darkfactory roles setup"
+STALE = "role wrappers are stale: run darkfactory roles setup"
 
 
 def release_python(world: World) -> Path:

@@ -25,7 +25,7 @@ kit_dir="${REVIEW_KIT_DIR:-$(dirname "$0")}"
 # утекло бы наружу как есть, вне объявленного §7 набора 0/1/2/3; страж
 # переводит это в код кита с понятным сообщением.
 if ! repo_root=$(git rev-parse --show-toplevel 2>/dev/null); then
-    echo "прогон вне git-репозитория: не удалось определить корень" \
+    echo "run outside a git repository: could not determine root" \
         "(git rev-parse --show-toplevel)." >&2
     exit 2
 fi
@@ -68,7 +68,7 @@ reviewer_exec=""
 # Sidecar-артефакты eval (спека review-eval §7): пути задаются окружением,
 # пустое значение — отказ (прецедент REVIEW_MODEL), в отпечаток не входят.
 if [ -n "${REVIEW_VERDICT_OUT+x}" ] && [ -z "$REVIEW_VERDICT_OUT" ]; then
-    echo "REVIEW_VERDICT_OUT задан пустым — уберите переменную или назовите путь." >&2
+    echo "REVIEW_VERDICT_OUT is set empty — remove the variable or specify a path." >&2
     exit 2
 fi
 # Каталог вместо файла: без этой проверки `mv "$tmp" "$REVIEW_VERDICT_OUT"`
@@ -76,7 +76,7 @@ fi
 # завершается кодом 0 без вердикта по заявленному пути, а внутри каталога
 # остаётся осиротевший `.verdict.*` — находка финального ревью этой ветки.
 [ ! -d "${REVIEW_VERDICT_OUT:-}" ] || {
-    echo "REVIEW_VERDICT_OUT: путь — каталог, а не файл: $REVIEW_VERDICT_OUT" >&2
+    echo "REVIEW_VERDICT_OUT: path is a directory, not a file: $REVIEW_VERDICT_OUT" >&2
     exit 2
 }
 # Наличие файла обязано означать результат ИМЕННО этого прогона (контракт
@@ -97,11 +97,11 @@ fi
 # же условиях, что обещаны в README (пустое значение и каталог — код 2), а не
 # молча уходить в codex-путь, где переменная вообще не проверяется.
 if [ -n "${REVIEW_USAGE_OUT+x}" ] && [ -z "$REVIEW_USAGE_OUT" ]; then
-    echo "REVIEW_USAGE_OUT задан пустым — уберите переменную или назовите путь." >&2
+    echo "REVIEW_USAGE_OUT is set empty — remove the variable or specify a path." >&2
     exit 2
 fi
 [ ! -d "${REVIEW_USAGE_OUT:-}" ] || {
-    echo "REVIEW_USAGE_OUT: путь — каталог, а не файл: $REVIEW_USAGE_OUT" >&2
+    echo "REVIEW_USAGE_OUT: path is a directory, not a file: $REVIEW_USAGE_OUT" >&2
     exit 2
 }
 # Инвалидация — ДО любой операции, способной завершить прогон раньше
@@ -123,8 +123,7 @@ check_safe_word() {
     # $1 — имя переменной (для сообщения), $2 — значение.
     case "$2" in
         *[!A-Za-z0-9._:/@+-]*)
-            echo "$1: недопустимое значение (разрешены буквы, цифры и" \
-                ". _ : / @ + -): $2" >&2
+            echo "$1: invalid value (allowed: letters, digits and . _ : / @ + -): $2" >&2
             exit 2
             ;;
     esac
@@ -133,8 +132,7 @@ if [ -n "${REVIEW_CMD:-}" ]; then
     review_cmd="$REVIEW_CMD"
 else
     if [ -n "${REVIEW_MODEL+x}" ] && [ -z "$REVIEW_MODEL" ]; then
-        echo "REVIEW_MODEL задан пустым — уберите переменную или назовите" \
-            "модель." >&2
+        echo "REVIEW_MODEL is set empty — remove the variable or specify a model." >&2
         exit 2
     fi
     if [ -n "${REVIEW_MODEL:-}" ]; then
@@ -146,8 +144,7 @@ else
     # REVIEW_CMD-оверрайде выше эта ветка не выполняется, и effort вместе с
     # harness/model игнорируется целиком.
     if [ -n "${REVIEW_EFFORT+x}" ] && [ -z "$REVIEW_EFFORT" ]; then
-        echo "REVIEW_EFFORT задан пустым — уберите переменную или назовите" \
-            "уровень." >&2
+        echo "REVIEW_EFFORT is set empty — remove the variable or specify a level." >&2
         exit 2
     fi
     if [ -n "${REVIEW_EFFORT:-}" ]; then
@@ -173,13 +170,13 @@ else
             # checksum.sh сверяет байты, не режим, поэтому потерянный при
             # вендоринге бит исполнения ловится здесь.
             if [ ! -f "$kit_dir/harness-claude" ]; then
-                echo "REVIEW_HARNESS=claude, а $kit_dir/harness-claude нет:" \
-                    "кит обновлён наполовину — ре-вендорьте кит целиком" \
-                    "или уберите переменную (умолчание codex)." >&2
+                echo "REVIEW_HARNESS=claude, but $kit_dir/harness-claude is missing:" \
+                    "kit is partially updated — re-vendor the kit completely" \
+                    "or remove the variable (default: codex)." >&2
                 exit 2
             fi
             if [ ! -x "$kit_dir/harness-claude" ]; then
-                echo "адаптер без бита исполнения:" \
+                echo "adapter missing execute bit:" \
                     "chmod +x $kit_dir/harness-claude" >&2
                 exit 2
             fi
@@ -187,7 +184,7 @@ else
             review_cmd="harness-claude --model ${REVIEW_MODEL:-claude-opus-5}${REVIEW_EFFORT:+ --effort $REVIEW_EFFORT}"
             ;;
         *)
-            echo "неизвестный харнесс REVIEW_HARNESS='${REVIEW_HARNESS}'" \
+            echo "unknown harness REVIEW_HARNESS='${REVIEW_HARNESS}'" \
                 "(claude|codex)." >&2
             exit 2
             ;;
@@ -248,9 +245,9 @@ if [ -n "${REVIEW_INCLUDE_PROSE+x}" ]; then
     case "$REVIEW_INCLUDE_PROSE" in
         1) include_prose=1 ;;
         *)
-            echo "REVIEW_INCLUDE_PROSE='$REVIEW_INCLUDE_PROSE' — ожидается" \
-                "'1' (--include-prose) или переменная не задана вовсе" \
-                "(фильтр включён)." >&2
+            echo "REVIEW_INCLUDE_PROSE='$REVIEW_INCLUDE_PROSE' — expected" \
+                "'1' (--include-prose) or the variable should not be set at all" \
+                "(filter enabled)." >&2
             exit 2
             ;;
     esac
@@ -278,7 +275,7 @@ while [ $# -gt 0 ]; do
         # @id:review-kit-empty-base-ruling).
         --base)
             [ $# -ge 2 ] || { usage; exit 2; }
-            [ -n "$2" ] || { echo "--base передан с пустым значением" >&2; exit 2; }
+            [ -n "$2" ] || { echo "--base passed with empty value" >&2; exit 2; }
             base="$2"; base_explicit=1
             shift 2 ;;
         # Пустое значение — отказ, а не "как будто не передавали": тот же
@@ -287,7 +284,7 @@ while [ $# -gt 0 ]; do
         # который её как раз и пытался вынести наружу.
         --trusted-base)
             [ $# -ge 2 ] || { usage; exit 2; }
-            [ -n "$2" ] || { echo "--trusted-base передан с пустым значением" >&2; exit 2; }
+            [ -n "$2" ] || { echo "--trusted-base passed with empty value" >&2; exit 2; }
             trusted_base="$2"; trusted_base_explicit=1; shift 2 ;;
         --head)   [ $# -ge 2 ] || { usage; exit 2; }; head_ref="$2"; shift 2 ;;
         --remote) [ $# -ge 2 ] || { usage; exit 2; }; remote="$2"; remote_explicit=1; shift 2 ;;
@@ -301,11 +298,11 @@ while [ $# -gt 0 ]; do
         # (minor тринадцатого захода; тот же довод, что у --context "").
         --max-diff-bytes)
             [ $# -ge 2 ] || { usage; exit 2; }
-            [ -n "$2" ] || { echo "--max-diff-bytes передан с пустым значением" >&2; exit 2; }
+            [ -n "$2" ] || { echo "--max-diff-bytes passed with empty value" >&2; exit 2; }
             max_diff_bytes="$2"; shift 2 ;;
         --max-diff-files)
             [ $# -ge 2 ] || { usage; exit 2; }
-            [ -n "$2" ] || { echo "--max-diff-files передан с пустым значением" >&2; exit 2; }
+            [ -n "$2" ] || { echo "--max-diff-files passed with empty value" >&2; exit 2; }
             max_diff_files="$2"; shift 2 ;;
         --fetch)  do_fetch=1; shift ;;
         # Отпечаток входа ревью (@id:review-dedup-diff-hash, steward#126):
@@ -326,8 +323,8 @@ while [ $# -gt 0 ]; do
 done
 
 if [ "${fp_only:-0}" -eq 1 ] && [ "$do_fetch" -eq 1 ]; then
-    echo "--fingerprint-only несовместим с --fetch: отпечаток вычисляется" \
-        "оффлайн, по локальному состоянию." >&2
+    echo "--fingerprint-only is incompatible with --fetch: the fingerprint is computed" \
+        "offline, from local state." >&2
     exit 2
 fi
 fp_only="${fp_only:-0}"
@@ -335,8 +332,8 @@ fp_only="${fp_only:-0}"
 print_cmd="${print_cmd:-0}"
 if [ "$print_cmd" -eq 1 ]; then
     if [ "$do_fetch" -eq 1 ] || [ "$fp_only" -eq 1 ]; then
-        echo "--print-review-cmd несовместим с --fetch и --fingerprint-only:" \
-            "он печатает команду и выходит, не трогая диапазон." >&2
+        echo "--print-review-cmd is incompatible with --fetch and --fingerprint-only:" \
+            "it prints the command and exits without touching the range." >&2
         exit 2
     fi
     printf '%s\n' "$review_cmd"
@@ -376,11 +373,11 @@ info() {
 # и сам делает unlink перед прогоном. Находка приёмочного ревью PR #177.
 if [ "$fp_only" -eq 0 ]; then
     [ -z "${REVIEW_VERDICT_OUT:-}" ] || rm -f "$REVIEW_VERDICT_OUT" || {
-        echo "REVIEW_VERDICT_OUT: не удалить прежний файл $REVIEW_VERDICT_OUT" >&2
+        echo "REVIEW_VERDICT_OUT: failed to delete previous file $REVIEW_VERDICT_OUT" >&2
         exit 2
     }
     [ -z "${REVIEW_USAGE_OUT:-}" ] || rm -f "$REVIEW_USAGE_OUT" || {
-        echo "REVIEW_USAGE_OUT: не удалить прежний файл $REVIEW_USAGE_OUT" >&2
+        echo "REVIEW_USAGE_OUT: failed to delete previous file $REVIEW_USAGE_OUT" >&2
         exit 2
     }
 fi
@@ -397,24 +394,24 @@ if [ "$spec_mode" -eq 1 ]; then
     # через REVIEW_PROMPT доверенный промпт из base, и подмена отдала бы
     # инструкции ревьюеру копии из дерева PR. Промпт спеки — свой канал.
     if [ -n "${REVIEW_PROMPT+x}" ]; then
-        echo "--spec несовместим с REVIEW_PROMPT (промпт режима кода) — уберите" \
-            "REVIEW_PROMPT; промпт режима спецификаций задаётся REVIEW_PROMPT_SPEC" >&2
+        echo "--spec is incompatible with REVIEW_PROMPT (code mode prompt) — remove" \
+            "REVIEW_PROMPT; the spec mode prompt is set via REVIEW_PROMPT_SPEC" >&2
         exit 2
     fi
     if [ -n "${REVIEW_PROMPT_SPEC+x}" ] && [ -z "$REVIEW_PROMPT_SPEC" ]; then
-        echo "REVIEW_PROMPT_SPEC задан пустым — уберите переменную или назовите" \
-            "файл промпта режима спецификаций" >&2
+        echo "REVIEW_PROMPT_SPEC is set empty — remove the variable or specify" \
+            "a spec mode prompt file" >&2
         exit 2
     fi
     if [ ! -f "$prompt_spec" ]; then
-        echo "--spec: нет промпта режима спецификаций: $prompt_spec" \
-            "(файл кита .github/codex/review-prompt-spec.md — сосед" \
-            "review-prompt.md; либо укажите REVIEW_PROMPT_SPEC)" >&2
+        echo "--spec: spec mode prompt not found: $prompt_spec" \
+            "(kit file .github/codex/review-prompt-spec.md — neighbor of" \
+            "review-prompt.md; or set REVIEW_PROMPT_SPEC)" >&2
         exit 2
     fi
     prompt="$prompt_spec"
     include_prose=1
-    info "режим спецификаций (steward#184): промпт $prompt_spec, проза в области ревью"
+    info "spec mode (steward#184): prompt $prompt_spec, prose in review scope"
 fi
 
 # --- нужен ли remote вообще -------------------------------------------------
@@ -478,14 +475,14 @@ if [ "$remote_needed" -eq 1 ] && [ "$remote_explicit" -eq 0 ] \
     if [ "$remote_count" -eq 1 ]; then
         remote="$remote_list"
     else
-        echo "remote '$remote' не настроен." >&2
+        echo "remote '$remote' is not configured." >&2
         if [ "$remote_count" -eq 0 ]; then
-            echo "В этом репозитории нет ни одного remote." >&2
+            echo "This repository has no remotes." >&2
         else
-            echo "Найдены remote'ы:" >&2
+            echo "Found remotes:" >&2
             printf '%s\n' "$remote_list" | sed 's/^/  /' >&2
-            echo "Несколько remote'ов, и среди них нет '$remote' —" \
-                "угадывать нельзя. Укажите --remote <имя>." >&2
+            echo "Multiple remotes found, none named '$remote' —" \
+                "cannot guess. Specify --remote <name>." >&2
         fi
         exit 2
     fi
@@ -497,8 +494,8 @@ fi
 # двум активным.
 if [ -z "$base" ]; then
     if ! ref=$(git symbolic-ref "refs/remotes/$remote/HEAD" 2>/dev/null); then
-        echo "не задан refs/remotes/$remote/HEAD — ветку по умолчанию не угадываем." >&2
-        echo "выполните: git remote set-head $remote -a   (или укажите --base)" >&2
+        echo "refs/remotes/$remote/HEAD is not set — not guessing the default branch." >&2
+        echo "run: git remote set-head $remote -a   (or specify --base)" >&2
         exit 2
     fi
     base="refs/remotes/$remote/${ref#refs/remotes/$remote/}"
@@ -558,8 +555,8 @@ else
 fi
 
 if [ "$do_fetch" -eq 1 ] && [ -z "$track_branch" ]; then
-    echo "--fetch игнорируется: база не является remote-tracking ref'ом" \
-        "$remote (локальная ветка, голый SHA или ref другого remote'а)." >&2
+    echo "--fetch is ignored: base is not a remote-tracking ref of" \
+        "$remote (local branch, bare SHA, or ref of a different remote)." >&2
 fi
 
 # --- свежесть базы -----------------------------------------------------
@@ -595,11 +592,11 @@ if [ -n "$track_branch" ] && [ "$fp_only" -eq 0 ]; then
         # Ветки на remote больше нет — тянуть нечего, и молчать об
         # истинной причине нельзя. --fetch здесь не помог бы, поэтому
         # попытка фетча ниже намеренно пропущена.
-        echo "ВНИМАНИЕ: ветки '$track_branch' нет на $remote —" \
-            "refs/remotes/$remote/$track_branch устарела (например, после" \
-            "переименования или удаления этой ветки)." >&2
-        echo "  диапазон посчитан против несуществующей на $remote ветки." >&2
-        echo "  выполните: git remote set-head $remote -a" >&2
+        echo "WARNING: branch '$track_branch' does not exist on $remote —" \
+            "refs/remotes/$remote/$track_branch is stale (e.g., after" \
+            "renaming or deleting this branch)." >&2
+        echo "  range computed against a branch that no longer exists on $remote." >&2
+        echo "  run: git remote set-head $remote -a" >&2
     elif [ "$do_fetch" -eq 1 ]; then
         # Отсутствие сети, протухшие credential'ы — `git fetch` сам падает
         # сырым кодом git (обычно 128) на команде, которую README же и
@@ -608,7 +605,7 @@ if [ -n "$track_branch" ] && [ "$fp_only" -eq 0 ]; then
         # (repo-root, построение диапазона, схема/промпт). Сбой fetch —
         # ошибка конфигурации/окружения, код 2.
         if ! fetch_err=$(git fetch -q "$remote" "$track_branch" 2>&1); then
-            echo "не удалось обновить $track_branch с $remote:" >&2
+            echo "failed to update $track_branch from $remote:" >&2
             echo "$fetch_err" >&2
             exit 2
         fi
@@ -625,21 +622,20 @@ if [ -n "$track_branch" ] && [ "$fp_only" -eq 0 ]; then
         # плюс `--base refs/remotes/$remote/<ветка>` без --fetch — форма,
         # которую README сам и рекомендует.
         if ! local_sha=$(git rev-parse "$base" 2>/dev/null); then
-            echo "ветка '$track_branch' есть на $remote, но локально ещё не" \
-                "подтянута ($base не резолвится)." >&2
-            echo "  выполните: git fetch $remote $track_branch" \
-                "(или добавьте --fetch)." >&2
+            echo "branch '$track_branch' exists on $remote but is not fetched locally ($base does not resolve)." >&2
+            echo "  run: git fetch $remote $track_branch" \
+                "(or add --fetch)." >&2
             exit 2
         fi
         if [ "$remote_sha" != "$local_sha" ]; then
             behind=$(git rev-list --count "$base..$remote_sha" 2>/dev/null || echo "?")
-            echo "ВНИМАНИЕ: локальная база устарела." >&2
-            echo "  локально:  $local_sha" >&2
-            echo "  на $remote: $remote_sha  (отстаём на $behind коммит(ов))" >&2
-            echo "  диапазон посчитан по устаревшей базе; --fetch обновит." >&2
+            echo "WARNING: local base is stale." >&2
+            echo "  local:     $local_sha" >&2
+            echo "  on $remote: $remote_sha  (behind by $behind commit(s))" >&2
+            echo "  range computed against stale base; --fetch will update." >&2
         fi
     elif [ "$ls_remote_ok" -eq 0 ]; then
-        echo "ВНИМАНИЕ: свежесть базы не проверена (нет связи с $remote)." >&2
+        echo "WARNING: base freshness not verified (no connection to $remote)." >&2
     fi
 fi
 
@@ -650,13 +646,13 @@ fi
 # blocker/major": инвертированный сигнал, диапазон не построился, а хук
 # скажет человеку, что ревью нашло проблемы. Оба вызова обёрнуты кодом 2.
 if ! head_sha=$(git rev-parse "$head_ref" 2>/dev/null); then
-    echo "не удалось разрешить --head $head_ref: неизвестная ссылка." >&2
+    echo "failed to resolve --head $head_ref: unknown ref." >&2
     exit 2
 fi
 if ! mb=$(git merge-base "$base" "$head_sha" 2>/dev/null); then
     base_hint=$(git rev-parse --short "$base" 2>/dev/null || echo "$base")
-    echo "не удалось построить диапазон между $base_hint и $head_sha:" \
-        "нет общего предка либо база не разрешается." >&2
+    echo "failed to build range between $base_hint and $head_sha:" \
+        "no common ancestor or base does not resolve." >&2
     exit 2
 fi
 
@@ -685,21 +681,20 @@ if [ "$trusted_base_explicit" -eq 0 ]; then
     trusted_mb="$mb"
 else
     if ! git rev-parse --verify --quiet "$trusted_base^{commit}" >/dev/null; then
-        echo "не удалось разрешить --trusted-base $trusted_base:" \
-            "неизвестная ссылка (для remote-tracking ref'а сперва" \
-            "git fetch)." >&2
+        echo "failed to resolve --trusted-base $trusted_base:" \
+            "unknown ref (for a remote-tracking ref, run git fetch first)." >&2
         exit 2
     fi
     if ! trusted_mb=$(git merge-base "$trusted_base" "$head_sha" 2>/dev/null); then
-        echo "не удалось найти общего предка --trusted-base $trusted_base" \
-            "и головы $head_sha: граница доверия не определена." >&2
+        echo "could not find common ancestor of --trusted-base $trusted_base" \
+            "and head $head_sha: trust boundary is not defined." >&2
         exit 2
     fi
 fi
 
-info "база:     $(git rev-parse --short "$base")"
-info "голова:   $(git rev-parse --short "$head_sha")"
-info "диапазон: ${mb}..${head_sha}"
+info "base:     $(git rev-parse --short "$base")"
+info "head:     $(git rev-parse --short "$head_sha")"
+info "range:    ${mb}..${head_sha}"
 # РАЗВЕДЁННЫЕ диапазон и граница оператор обязан видеть — иначе "почему этот
 # файл показан целиком" не восстановить по выводу. Симметрично: молчаливое
 # СОВПАДЕНИЕ границы с явно заданной базой — тоже факт, о котором стоит
@@ -720,8 +715,8 @@ info "диапазон: ${mb}..${head_sha}"
 # называет то, что прогон СДЕЛАЛ; путь умолчания (хук, подавляющее
 # большинство прогонов флота) молчит по-прежнему.
 if [ "$trusted_base_explicit" -eq 1 ]; then
-    info "доверенная база: $(git rev-parse --short "$trusted_base")" \
-        "(входы ревью читаются отсюда, а не из диапазона)"
+    info "trusted base: $(git rev-parse --short "$trusted_base")" \
+        "(review inputs are read from here, not from the range)"
     # Свежесть проверяется только для `$base` (блок выше гейтится
     # `track_branch`). Для границы доверия это объявленный край, а не
     # упущение: чем и когда обновлялась доверенная ревизия, знает
@@ -732,11 +727,11 @@ if [ "$trusted_base_explicit" -eq 1 ]; then
     # Активная проверка (ls-remote по границе, как у базы) была написана и
     # ОТКАЧЕНА решением владельца 2026-09-21: заявки steward#181 она не
     # просила, а поверхность добавляла. Край остаётся объявленным.
-    info "  свежесть доверенной базы кит не проверяет — она на вызывающем"
+    info "  the kit does not check the freshness of the trusted base — that is the caller's responsibility"
 elif [ "$base_explicit" -eq 1 ]; then
-    info "граница доверия совпадает с --base: декларация linguist-generated," \
-        "курируемый контекст и review-scope.env читаются из этой же ревизии"
-    info "  для адресного recheck по суженной базе передайте --trusted-base"
+    info "trust boundary matches --base: linguist-generated declaration," \
+        "curated context and review-scope.env are read from this same revision"
+    info "  for a targeted recheck with a narrowed base, pass --trusted-base"
 fi
 
 work=$(mktemp -d)
@@ -767,7 +762,7 @@ if [ ! -s "$work/diff.patch" ]; then
     # Отдельный штатный исход и в fp-режиме: отпечаток пустому входу не
     # выдумывается — stdout остаётся пустым, вызывающий читает «ревьюировать
     # нечего» как «наследовать нечего и ревьюировать нечего».
-    info "ревьюировать нечего: диф пуст"
+    info "nothing to review: diff is empty"
     exit 0
 fi
 
@@ -837,17 +832,17 @@ read_scope_key() {
         || _rsk_count=$(printf '%s\n' "$_rsk_matches" | wc -l | tr -d ' ')
     case "$_rsk_count" in
         0)
-            info "правило области ревью ($3) не называет $_rsk_key —" \
-                "${4:-фильтр не применяется}"
+            info "review scope rule ($3) does not define $_rsk_key —" \
+                "${4:-filter not applied}"
             scope_key_value=""
             scope_key_status="undefined"
             return 1
             ;;
         1) : ;;
         *)
-            info "правило области ревью ($3): ключ $_rsk_key определён" \
-                "$_rsk_count раз — файл битый; какое значение настоящее," \
-                "решает человек, не разбор${5:+ — $5}"
+            info "review scope rule ($3): key $_rsk_key defined" \
+                "$_rsk_count times — file is malformed; which value is correct" \
+                "is for a human to decide, not the parser${5:+ — $5}"
             scope_key_value=""
             scope_key_status="duplicate"
             return 1
@@ -855,7 +850,7 @@ read_scope_key() {
     esac
     scope_key_value="${_rsk_matches#"${_rsk_key}="}"
     if [ -z "$scope_key_value" ]; then
-        info "правило области ревью ($3): пустое значение $_rsk_key${5:+ — $5}"
+        info "review scope rule ($3): empty value for $_rsk_key${5:+ — $5}"
         scope_key_status="empty"
         return 1
     fi
@@ -911,14 +906,14 @@ elif scope_cfg=$(git show "$trusted_mb:$scope_cfg_path" 2>/dev/null); then
     # `review-scope.env` означает штатный `off`, при котором фильтр
     # `prose-paths.env` как раз ПРОДОЛЖАЕТ применяться как обычно.
     if read_scope_key PROSE_REVIEW "$_scope_cfg_lines" "$scope_cfg_path" \
-        "используется умолчание \`off\`" "прогон прерывается, см. отказ ниже"
+        "default \`off\` is used" "run is interrupted, see error below"
     then
         prose_review="$scope_key_value"
     elif [ "$scope_key_status" != "undefined" ]; then
-        echo "review-scope.env ($scope_cfg_path): PROSE_REVIEW не" \
-            "разобран однозначно ($scope_key_status — дубль ключа или" \
-            "пустое значение, см. причину выше) — неразобранный конфиг" \
-            "нельзя читать в пользу МЕНЬШЕГО ревью." >&2
+        echo "review-scope.env ($scope_cfg_path): PROSE_REVIEW could not be" \
+            "parsed unambiguously ($scope_key_status — duplicate key or" \
+            "empty value, see reason above) — an ambiguous config cannot" \
+            "be read in favor of LESS review." >&2
         exit 2
     fi
     case "$prose_review" in
@@ -951,27 +946,27 @@ elif scope_cfg=$(git show "$trusted_mb:$scope_cfg_path" 2>/dev/null); then
             # себе, отказ немедленно, тем же каналом (STDERR), что у
             # PROSE_REVIEW.
             if read_scope_key PROSE_REVIEW_PATHS "$_scope_cfg_lines" \
-                "$scope_cfg_path" "см. отказ ниже" "прогон прерывается, см. отказ ниже"
+                "$scope_cfg_path" "see error below" "run is interrupted, see error below"
             then
                 prose_review_paths="$scope_key_value"
             elif [ "$scope_key_status" = "duplicate" ]; then
                 echo "review-scope.env ($scope_cfg_path):" \
-                    "PROSE_REVIEW_PATHS — дубль ключа (определён больше" \
-                    "одного раза) — какое значение настоящее, решает" \
-                    "человек, не разбор." >&2
+                    "PROSE_REVIEW_PATHS — duplicate key (defined more than" \
+                    "once) — which value is correct is for a human to" \
+                    "decide, not the parser." >&2
                 exit 2
             fi
             [ -n "$prose_review_paths" ] || {
-                echo "PROSE_REVIEW=paths без PROSE_REVIEW_PATHS в" \
-                    "$scope_cfg_path — нечего возвращать ревьюеру." >&2
+                echo "PROSE_REVIEW=paths without PROSE_REVIEW_PATHS in" \
+                    "$scope_cfg_path — nothing to return to the reviewer." >&2
                 exit 2
             } ;;
         *)
             # Неизвестное значение — отказ, а не умолчание: неразобранный
             # конфиг означает «мы не знаем, что репо велел ревьюить», и
             # читать это в пользу МЕНЬШЕГО ревью нельзя.
-            echo "неизвестное PROSE_REVIEW='$prose_review' в" \
-                "$scope_cfg_path (ожидалось off|paths|all)." >&2
+            echo "unknown PROSE_REVIEW='$prose_review' in" \
+                "$scope_cfg_path (expected off|paths|all)." >&2
             exit 2 ;;
     esac
     [ "$prose_review" != "all" ] || include_prose=1
@@ -980,14 +975,14 @@ fi
 prose_globs=""
 code_globs=""
 if [ "$include_prose" -eq 1 ]; then
-    info "--include-prose: фильтр области ревью отключён на этом прогоне"
+    info "--include-prose: review scope filter disabled for this run"
 elif [ ! -f "$scope_rules" ] || [ ! -r "$scope_rules" ]; then
     # `-f`, не только `-r`: каталог с тем же именем читаем, но `grep`/`sed`
     # на нём падает внутри присваивания и валит скрипт кодом вне
     # объявленного набора (находка m-3 ревью этой ветки) — тот же приём,
     # что уже применён к $threshold_script в fp-блоке ниже.
-    info "правило области ревью нечитаемо ($scope_rules) — фильтр не" \
-        "применяется, ревьюер получает полный диф"
+    info "review scope rule is not readable ($scope_rules) — filter not" \
+        "applied, reviewer receives the full diff"
 else
     # Комментарии и пустые строки — прочь ДО разбора ключей, пробелы
     # обрезаются по всей строке (контракт: "ведущие/хвостовые пробелы
@@ -995,14 +990,14 @@ else
     _scope_lines=$(sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//' \
         "$scope_rules" | grep -v '^#' | grep -v '^$') || _scope_lines=""
     if read_scope_key PROSE "$_scope_lines" "$scope_rules" \
-        "фильтр не применяется" "фильтр не применяется"; then
+        "filter not applied" "filter not applied"; then
         prose_globs="$scope_key_value"
         # CODE_OVERRIDE обязателен: отсутствие/дубль/пустота — тот же отказ,
         # что и у PROSE, и он гасит уже принятый PROSE — фильтр либо
         # применяется целиком по годному правилу, либо не применяется
         # вовсе, половины правила не бывает.
         if read_scope_key CODE_OVERRIDE "$_scope_lines" "$scope_rules" \
-            "фильтр не применяется" "фильтр не применяется"; then
+            "filter not applied" "filter not applied"; then
             code_globs="$scope_key_value"
         else
             prose_globs=""
@@ -1044,9 +1039,9 @@ path_is_prose() {
 # урезан, и восстановить его нечем.
 if [ -n "$prose_globs" ] \
     && ! grep -q -- '--withheld-list' "$kit_dir/build-prompt.sh"; then
-    info "build-prompt.sh этой копии кита не знает --withheld-list:" \
-        "объявить удержанное нечем — фильтр области выключен целиком," \
-        "ревьюер получает полный диф; ре-вендорьте кит"
+    info "build-prompt.sh of this kit copy does not know --withheld-list:" \
+        "cannot declare withheld paths — scope filter disabled entirely," \
+        "reviewer receives the full diff; re-vendor the kit"
     prose_globs=""
 fi
 
@@ -1088,8 +1083,8 @@ if [ -n "$prose_globs" ]; then
     # shellcheck disable=SC2086 # diff_form — намеренно список слов
     if ! git $diff_form diff -z --no-renames --name-only "$mb..$head_sha" \
             > "$work/changed-paths.z"; then
-        echo "не удалось перечислить изменённые пути для фильтра области" \
-            "ревью (git diff --name-only, диапазон ${mb}..${head_sha})." >&2
+        echo "failed to list changed paths for the scope filter" \
+            "(git diff --name-only, range ${mb}..${head_sha})." >&2
         exit 3
     fi
     _changed_paths=$(tr '\0' '\n' < "$work/changed-paths.z")
@@ -1152,17 +1147,17 @@ if [ -n "$prose_globs" ]; then
     _nul_count=$(tr -cd '\0' < "$work/changed-paths.z" | wc -c | tr -d ' ')
     _parsed_count=$(($# + _prose_skipped))
     if [ "$_nul_count" -ne "$_parsed_count" ]; then
-        echo "фильтр области ревью: разбор изменённых путей разъехался с" \
-            "исходным списком git (NUL-записей: $_nul_count, разобрано:" \
-            "$_parsed_count) — вероятная причина: перевод строки внутри" \
-            "имени файла ломает разделитель записей после подмены" \
-            "NUL→\\n; такие имена этот кит не поддерживает (диапазон" \
+        echo "review scope filter: parsing of changed paths diverged from" \
+            "the original git list (NUL records: $_nul_count, parsed:" \
+            "$_parsed_count) — likely cause: a newline inside a filename" \
+            "breaks record separators after NUL→\\n substitution;" \
+            "such names are not supported by this kit (range" \
             "${mb}..${head_sha})." >&2
         exit 3
     fi
     if [ "$#" -eq 0 ]; then
-        info "ревьюировать нечего: всё отфильтровано как проза" \
-            "(правило $scope_rules)"
+        info "nothing to review: everything filtered out as prose" \
+            "(rule $scope_rules)"
         exit 5
     fi
     # Частичное усечение обязано быть объявлено (steward#176, прислал
@@ -1174,8 +1169,8 @@ if [ -n "$prose_globs" ]; then
     # больше, чем показано. Оператору — сюда, модели — маркером в промпте
     # (`--withheld-list` ниже).
     if [ "$_prose_skipped" -gt 0 ]; then
-        info "фильтр области: удержано $_prose_skipped путь(ей) как проза," \
-            "ревьюируется остаток (правило $scope_rules)"
+        info "scope filter: $_prose_skipped path(s) withheld as prose," \
+            "reviewing remainder (rule $scope_rules)"
     fi
     # m-1 финального ревью: пересборка дифа была не защищена вовсе, хотя
     # соседний `--name-only` чуть выше обёрнут именно с доводом «сбой git не
@@ -1184,8 +1179,8 @@ if [ -n "$prose_globs" ]; then
     # shellcheck disable=SC2086 # diff_form — намеренно список слов
     if ! git $diff_form diff --no-color --no-ext-diff "$mb..$head_sha" -- "$@" \
         > "$work/diff.patch"; then
-        echo "не удалось собрать диф после фильтра области ревью" \
-            "(git diff -- <pathspec>, диапазон ${mb}..${head_sha})." >&2
+        echo "failed to build diff after scope filter" \
+            "(git diff -- <pathspec>, range ${mb}..${head_sha})." >&2
         exit 3
     fi
     # Fail-closed страж (C-1 финального ревью, вторая обязательная половина
@@ -1202,9 +1197,9 @@ if [ -n "$prose_globs" ]; then
     # рассогласования pathspec/дифа, не сводящиеся к порче самого списка
     # путей.
     if [ ! -s "$work/diff.patch" ]; then
-        echo "фильтр области ревью оставил $# путь(ей) кодом, но диф" \
-            "после пересборки пуст — pathspec не совпал ни с одним" \
-            "реальным путём (git diff -- <pathspec>, диапазон" \
+        echo "scope filter left $# code path(s), but diff after rebuild is empty —" \
+            "pathspec did not match any real path" \
+            "(git diff -- <pathspec>, range" \
             "${mb}..${head_sha})." >&2
         exit 3
     fi
@@ -1219,8 +1214,8 @@ fi
 # же ради симметрии сообщения — `build-prompt.sh` ниже и сам его проверяет, но
 # заставлять вызывающего искать причину в чужом скрипте, когда отказ
 # произошёл здесь, не лучше.
-[ -f "$schema" ] || { echo "нет файла схемы: $schema" >&2; exit 2; }
-[ -f "$prompt" ] || { echo "нет файла инструкций: $prompt" >&2; exit 2; }
+[ -f "$schema" ] || { echo "schema file not found: $schema" >&2; exit 2; }
+[ -f "$prompt" ] || { echo "instructions file not found: $prompt" >&2; exit 2; }
 # `-f` проверяет существование, не читаемость — тот же класс, что уже
 # закрыт в build-prompt.sh для промпта и дифа (находка 21), но остался
 # незакрытым здесь для схемы: нечитаемая (`chmod 000`) схема раньше
@@ -1228,8 +1223,8 @@ fi
 # 3) выдавался вместо честного конфигурационного отказа (код 2). Промпт
 # симметрично проверен и здесь, хотя `build-prompt.sh` его уже проверяет —
 # по той же причине, что и `-f` выше.
-[ -r "$schema" ] || { echo "файл схемы нечитаем: $schema" >&2; exit 2; }
-[ -r "$prompt" ] || { echo "файл инструкций нечитаем: $prompt" >&2; exit 2; }
+[ -r "$schema" ] || { echo "schema file is not readable: $schema" >&2; exit 2; }
+[ -r "$prompt" ] || { echo "instructions file is not readable: $prompt" >&2; exit 2; }
 
 # Курируемый контекст. Локально промпт и схема неизбежно берутся из рабочего
 # дерева автора (см. шапку); для контекста это верно наполовину — СПИСОК и
@@ -1265,11 +1260,11 @@ if [ -f "$kit_dir/collect-context.sh" ]; then
     case "$ctx_code" in
         0)
             use_context=1
-            info "контекст: $(grep -c "^--- ФАЙЛ " "$work/context.txt") файл(ов)" \
-                "из $(git rev-parse --short "$trusted_mb")"
+            info "context: $(grep -c "^--- FILE " "$work/context.txt") file(s)" \
+                "from $(git rev-parse --short "$trusted_mb")"
             ;;
         3)
-            info "контекст: не настроен ($manifest нет в базе) — ревью по одному дифу"
+            info "context: not configured ($manifest not in base) — reviewing diff only"
             ;;
         *)
             # Формулировка НЕЙТРАЛЬНА к причине: сюда приходит и «манифест
@@ -1278,17 +1273,17 @@ if [ -f "$kit_dir/collect-context.sh" ]; then
             # «манифест есть» здесь значило бы заявлять непроверенное.
             # Причина уже напечатана сборщиком строкой выше.
             cat "$work/context.err" >&2
-            echo "сборщик контекста отказал (код $ctx_code) —" \
-                "ревью без контекста не выдаётся за ревью с ним." >&2
+            echo "context collector failed (code $ctx_code) —" \
+                "a review without context is not passed off as a review with it." >&2
             exit 2
             ;;
     esac
 elif git cat-file -e "$trusted_mb:$manifest" 2>/dev/null; then
-    echo "манифест контекста есть в базе, а $kit_dir/collect-context.sh нет:" \
-        "механика потеряна, данные остались." >&2
+    echo "context manifest exists in base, but $kit_dir/collect-context.sh is missing:" \
+        "mechanism lost, data remains." >&2
     exit 2
 else
-    info "контекст: сборщика нет в ките — ревью по одному дифу"
+    info "context: collector not in kit — reviewing diff only"
 fi
 
 # Ветвление, а не сборка аргументов в строку: `ctx_args="--context $work/..."` с
@@ -1341,7 +1336,7 @@ collect_declared() {
     if ! git -C "$repo_root" -c core.quotePath=false check-attr --stdin \
         --source="$1" linguist-generated \
         < "$work/changed-paths.txt" > "$work/generated-attrs.txt"; then
-        echo "не удалось прочитать linguist-generated из дерева $1" \
+        echo "failed to read linguist-generated from tree $1" \
             "(git check-attr --source)." >&2
         exit 2
     fi
@@ -1392,9 +1387,9 @@ if git check-attr --source="$trusted_base" linguist-generated -- probe \
         # shellcheck disable=SC2086 # diff_form — намеренно список слов
         if ! git $diff_form -c core.quotePath=false diff --name-only \
             "$trusted_mb..$head_sha" > "$gitattr_probe"; then
-            echo "не удалось перечислить пути отрезка" \
+            echo "failed to list paths of range" \
                 "$trusted_mb..$head_sha (git diff --name-only) —" \
-                "правит ли PR .gitattributes, установить нечем." >&2
+                "cannot determine whether the PR modifies .gitattributes." >&2
             exit 2
         fi
     fi
@@ -1406,9 +1401,8 @@ if git check-attr --source="$trusted_base" linguist-generated -- probe \
         cp "$work/generated-base.txt" "$work/generated-paths.txt"
     fi
 else
-    echo "предупреждение: git check-attr --source недоступен (git < 2.38) —" \
-        "generated-фильтр выключен, объявленные файлы ревьюируются" \
-        "построчно." >&2
+    echo "warning: git check-attr --source is unavailable (git < 2.38) —" \
+        "generated filter disabled, declared files reviewed line by line." >&2
     : > "$work/generated-paths.txt"
 fi
 set -- --prompt "$prompt" --diff "$work/diff.patch"
@@ -1429,9 +1423,9 @@ set -- --prompt "$prompt" --diff "$work/diff.patch"
 if grep -q -- '--generated-list' "$kit_dir/build-prompt.sh"; then
     set -- "$@" --generated-list "$work/generated-paths.txt"
 else
-    echo "предупреждение: build-prompt.sh кита не знает --generated-list" \
-        "(кит обновлён наполовину) — generated-фильтр выключен, объявленные" \
-        "файлы ревьюируются построчно." >&2
+    echo "warning: kit's build-prompt.sh does not know --generated-list" \
+        "(kit is partially updated) — generated filter disabled," \
+        "declared files reviewed line by line." >&2
 fi
 [ "$use_context" -eq 1 ] && set -- "$@" --context "$work/context.txt"
 # Потолки — та же версионная дисциплина, что --generated-list, но
@@ -1448,9 +1442,8 @@ if [ -n "$max_diff_bytes" ] || [ -n "$max_diff_files" ]; then
             set -- "$@" --max-diff-files "$max_diff_files"
         fi
     else
-        echo "build-prompt.sh кита не знает --max-diff-bytes/--max-diff-files" \
-            "(кит обновлён наполовину) — явный оверрайд потолка выполнить" \
-            "нельзя." >&2
+        echo "kit's build-prompt.sh does not know --max-diff-bytes/--max-diff-files" \
+            "(kit is partially updated) — cannot apply explicit ceiling override." >&2
         exit 2
     fi
 fi
@@ -1473,8 +1466,8 @@ if [ "$fp_only" -eq 1 ]; then
     # `-f` вместе с `-r`: читаемый КАТАЛОГ проходит `-r`, а `cat` на нём падает
     # уже внутри сборки потока (находка гейта этой же ветки).
     if [ ! -f "$threshold_script" ] || [ ! -r "$threshold_script" ]; then
-        echo "порог нечитаем или не файл: $threshold_script — порог есть" \
-            "компонент отпечатка." >&2
+        echo "threshold is not readable or not a file: $threshold_script —" \
+            "the threshold is a fingerprint component." >&2
         exit 2
     fi
     if command -v sha256sum >/dev/null 2>&1; then
@@ -1482,7 +1475,7 @@ if [ "$fp_only" -eq 1 ]; then
     elif command -v shasum >/dev/null 2>&1; then
         sha_cmd="shasum -a 256"
     else
-        echo "нет ни sha256sum, ни shasum — отпечаток не построить." >&2
+        echo "neither sha256sum nor shasum found — cannot compute fingerprint." >&2
         exit 2
     fi
     fp_component() {
@@ -1505,11 +1498,11 @@ if [ "$fp_only" -eq 1 ]; then
     # ПОСЛЕДНЕЙ команды, и упавший производитель молча маскировался бы хешем
     # обрезанного потока.
     if ! assemble_fp_stream > "$work/fp-stream.bin"; then
-        echo "не удалось собрать поток отпечатка (компонент нечитаем)." >&2
+        echo "failed to assemble fingerprint stream (component not readable)." >&2
         exit 2
     fi
     if ! fp_line=$($sha_cmd < "$work/fp-stream.bin"); then
-        echo "хеширование отпечатка не удалось ($sha_cmd)." >&2
+        echo "fingerprint hashing failed ($sha_cmd)." >&2
         exit 2
     fi
     # Дайджест валидируется, а не обрезается: хешер с кодом 0, но битым
@@ -1522,7 +1515,7 @@ if [ "$fp_only" -eq 1 ]; then
         *[!0-9a-f]*) fp_digest="" ;;
     esac
     if [ "${#fp_digest}" -ne 64 ]; then
-        echo "хешер вернул не 64-hex дайджест ($sha_cmd): '$fp_line'" >&2
+        echo "hasher returned a non-64-hex digest ($sha_cmd): '$fp_line'" >&2
         exit 2
     fi
     printf '%s\n' "$fp_digest"
@@ -1560,13 +1553,13 @@ if ! run_reviewer --sandbox read-only \
         --output-schema "$schema" \
         --output-last-message "$work/verdict.json" \
         - < "$work/prompt.txt" >/dev/null 2>"$work/reviewer.err"; then
-    echo "ревьюер не отработал:" >&2
+    echo "reviewer did not complete:" >&2
     cat "$work/reviewer.err" >&2
     exit 3
 fi
 
 if [ ! -s "$work/verdict.json" ]; then
-    echo "ревьюер завершился успешно, но вердикта не оставил" >&2
+    echo "reviewer completed successfully but left no verdict" >&2
     exit 3
 fi
 
@@ -1575,15 +1568,15 @@ fi
 # каталоге цели + mv; потерять запрошенный артефакт молча нельзя — код 2.
 if [ -n "${REVIEW_VERDICT_OUT:-}" ]; then
     verdict_out_dir=$(dirname "$REVIEW_VERDICT_OUT")
-    mkdir -p "$verdict_out_dir" || { echo "REVIEW_VERDICT_OUT: не создать каталог $verdict_out_dir" >&2; exit 2; }
+    mkdir -p "$verdict_out_dir" || { echo "REVIEW_VERDICT_OUT: failed to create directory $verdict_out_dir" >&2; exit 2; }
     verdict_tmp=$(mktemp "$verdict_out_dir/.verdict.XXXXXX") \
-        || { echo "REVIEW_VERDICT_OUT: не создать временный файл в $verdict_out_dir" >&2; exit 2; }
+        || { echo "REVIEW_VERDICT_OUT: failed to create temporary file in $verdict_out_dir" >&2; exit 2; }
     # Trap уже зарегистрирован (см. work=$(mktemp -d) выше) и читает
     # verdict_tmp по имени при срабатывании — присваивание здесь достаточно,
     # повторная регистрация не нужна и не переживает апостроф в пути.
     if ! cp "$work/verdict.json" "$verdict_tmp" || ! mv "$verdict_tmp" "$REVIEW_VERDICT_OUT"; then
         rm -f "$verdict_tmp"
-        echo "REVIEW_VERDICT_OUT: не удалось сохранить вердикт в $REVIEW_VERDICT_OUT" >&2
+        echo "REVIEW_VERDICT_OUT: failed to save verdict to $REVIEW_VERDICT_OUT" >&2
         exit 2
     fi
     if [ ! -f "$REVIEW_VERDICT_OUT" ]; then
@@ -1599,8 +1592,8 @@ if [ -n "${REVIEW_VERDICT_OUT:-}" ]; then
         # адаптера (`[ -f "$verdict" ]`): убрать осиротевший файл и отказать
         # явно, а не молчать кодом 0 без вердикта по заявленному пути.
         rm -f "$REVIEW_VERDICT_OUT/$(basename "$verdict_tmp")"
-        echo "REVIEW_VERDICT_OUT: вердикт не сохранён как файл по заданному" \
-            "пути: $REVIEW_VERDICT_OUT" >&2
+        echo "REVIEW_VERDICT_OUT: verdict was not saved as a file at the specified path:" \
+            "$REVIEW_VERDICT_OUT" >&2
         exit 2
     fi
 fi

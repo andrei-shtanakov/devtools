@@ -194,29 +194,29 @@ def render_toml_patch(diff: Diff) -> str:
 def render_report(diff: Diff, catalog_path: Path, observed_path: Path | None) -> str:
     n_new = sum(len(v) for v in diff.new.values())
     lines = [
-        "# Discovery-отчёт: модели провайдеров vs каталог",
+        "# Discovery report: provider models vs catalog",
         "",
-        f"- Каталог: `{catalog_path}`",
-        f"- Observed: `{observed_path}`" if observed_path else "- Observed: (нет)",
-        f"- Новых моделей: **{n_new}**",
+        f"- Catalog: `{catalog_path}`",
+        f"- Observed: `{observed_path}`" if observed_path else "- Observed: (none)",
+        f"- New models: **{n_new}**",
         "",
         "## TL;DR",
         "",
     ]
     if n_new:
         lines.append(
-            f"1. Найдено новых моделей: {n_new}. Нужен PR на Plane 1 каталога "
-            "(блок ниже)."
+            f"1. Found {n_new} new model(s). A PR to Plane 1 of the catalog is needed "
+            "(block below)."
         )
     else:
-        lines.append("1. Новых моделей нет — Plane 1 каталога актуален.")
+        lines.append("1. No new models — Plane 1 of the catalog is up to date.")
     lines.append(
-        "2. Discovery трогает только существование модели. Промоушн в "
-        "роутинг — отдельный benchmark-gated гейт (не здесь)."
+        "2. Discovery only touches model existence. Promotion to routing — "
+        "a separate benchmark-gated gate (not here)."
     )
     lines.append("")
 
-    lines.append("## Новые модели (кандидаты на добавление в Plane 1)")
+    lines.append("## New models (candidates for addition to Plane 1)")
     lines.append("")
     if diff.new:
         lines += ["| Vendor | Model id |", "|---|---|"]
@@ -224,14 +224,14 @@ def render_report(diff: Diff, catalog_path: Path, observed_path: Path | None) ->
             for mid in diff.new[vendor]:
                 lines.append(f"| {vendor} | `{mid}` |")
     else:
-        lines.append("_нет_")
+        lines.append("_none_")
     lines.append("")
 
-    lines.append("## Кандидаты на deprecation (⚠️ требуют ручной проверки доступности)")
+    lines.append("## Deprecation candidates (⚠️ require manual availability check)")
     lines.append("")
     lines.append(
-        "> «Пропал из меню/листа» ≠ «снят с API». Не ретайрить без проверки "
-        "`--model`/API (ADR-ECO-003a)."
+        "> 'Disappeared from menu/list' ≠ 'removed from API'. Do not retire without "
+        "checking `--model`/API (ADR-ECO-003a)."
     )
     lines.append("")
     if diff.deprecation_candidates:
@@ -240,23 +240,23 @@ def render_report(diff: Diff, catalog_path: Path, observed_path: Path | None) ->
             for mid in diff.deprecation_candidates[vendor]:
                 lines.append(f"| {vendor} | `{mid}` |")
     else:
-        lines.append("_нет_")
+        lines.append("_none_")
     lines.append("")
 
     if diff.unchecked_vendors:
-        lines.append("## Не проверено (нет в observed-манифесте)")
+        lines.append("## Not checked (not in observed manifest)")
         lines.append("")
         lines.append(", ".join(f"`{v}`" for v in diff.unchecked_vendors))
         lines.append("")
 
-    lines.append("## Следующие шаги (ADR-ECO-003a)")
+    lines.append("## Next steps (ADR-ECO-003a)")
     lines.append("")
     lines.append(
-        "1. Ревью TOML-патча ниже → PR на Plane 1 (модель `active`, НЕ routable)."
+        "1. Review the TOML patch below → PR to Plane 1 (model `active`, NOT routable)."
     )
-    lines.append("2. pipe-check нового `agent_id` на пиннованном golden-`suite_id`.")
-    lines.append("3. A/B vs предшественница по `rank_score` → человеческий гейт.")
-    lines.append("4. Отдельный PR: флип в routable (Plane 2).")
+    lines.append("2. pipe-check the new `agent_id` against the pinned golden `suite_id`.")
+    lines.append("3. A/B vs predecessor by `rank_score` → human gate.")
+    lines.append("4. Separate PR: flip to routable (Plane 2).")
     lines.append("")
     lines.append("---")
     lines.append("")
@@ -310,15 +310,15 @@ def _selftest() -> int:
 # --------------------------------------------------------------------------- #
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(
-        description="Discovery-нотификатор моделей (ADR-ECO-003a)"
+        description="Model discovery notifier (ADR-ECO-003a)"
     )
-    ap.add_argument("--catalog", type=Path, help="путь к agents-catalog.toml")
-    ap.add_argument("--observed", type=Path, help="JSON-манифест {vendor: [model_id]}")
+    ap.add_argument("--catalog", type=Path, help="path to agents-catalog.toml")
+    ap.add_argument("--observed", type=Path, help="JSON manifest {vendor: [model_id]}")
     ap.add_argument(
-        "--out", type=Path, help="папка для отчёта и патча (по умолч. рядом)"
+        "--out", type=Path, help="directory for report and patch (default: alongside script)"
     )
     ap.add_argument(
-        "--selftest", action="store_true", help="прогнать встроенные проверки"
+        "--selftest", action="store_true", help="run built-in checks"
     )
     args = ap.parse_args(argv)
 
@@ -328,11 +328,11 @@ def main(argv: list[str] | None = None) -> int:
     here = Path(__file__).resolve().parent
     catalog_path = args.catalog or default_catalog_path(here)
     if not catalog_path.is_file():
-        print(f"ERROR: каталог не найден: {catalog_path}", file=sys.stderr)
+        print(f"ERROR: catalog not found: {catalog_path}", file=sys.stderr)
         return 1
     if not args.observed or not args.observed.is_file():
         print(
-            "ERROR: нужен --observed <manifest.json> (офлайн-источник provider-моделей)",
+            "ERROR: --observed <manifest.json> required (offline source of provider models)",
             file=sys.stderr,
         )
         return 1
@@ -359,7 +359,7 @@ def main(argv: list[str] | None = None) -> int:
         f"[discovery] catalog={catalog_path.name} new_models={n_new} "
         f"deprecation_candidates={sum(len(v) for v in diff.deprecation_candidates.values())}"
     )
-    print(f"[discovery] отчёт: {out_dir / 'discovery-report.md'}")
+    print(f"[discovery] report: {out_dir / 'discovery-report.md'}")
     return 2 if n_new else 0
 
 

@@ -11,56 +11,56 @@ approved_by: ""
 ---
 
 <!--
-  Шаблон tasks.md-спеки для spec-runner — мост fleet-агента к исполнению.
-  Формат: spec-runner/spec/FORMAT.md (авторитет). Скилл: skills/spec-bridge/.
+  tasks.md spec template for spec-runner — the fleet agent's bridge to execution.
+  Format: spec-runner/spec/FORMAT.md (authority). Skill: skills/spec-bridge/.
 
-  Правила заполнения:
-  - Файл кладётся PR-ом в РЕПО-ВЛАДЕЛЕЦ изменений как spec/<prefix->tasks.md
-    (--spec-prefix изолирует от основного tasks.md репо).
-  - Frontmatter выше делает спеку managed: status: draft НЕ исполняется при
-    spec_governance strict, пока человек не переведёт в approved — это и есть
-    гейт «агент предлагает, человек утверждает».
-  - Provenance обязателен: каждая задача трассируется к источнику — кластеру
-    self-review (robin var/selfreview/YYYY-MM-DD.md), находке fleet-отчёта
-    (prograph-vault derived/fleet/...) или записи gaps.jsonl.
-  - Чеклист-пункты с колонки 0 (отступ = пункт молча игнорируется парсером!).
-  - ID задач уникальны в пределах файла; зависимости без циклов.
-  - `generated_at` — с офсетом (`±HH:MM`/`Z`), не naive: сравнивается со
-    tz-aware `approved_at` spec-runner'а (devtools#157) — naive-штамп даёт
-    неопределённое сравнение.
+  Fill rules:
+  - File is placed via PR in the OWNER REPO of the changes as spec/<prefix->tasks.md
+    (--spec-prefix isolates from the repo's main tasks.md).
+  - Frontmatter above makes the spec managed: status: draft is NOT executed with
+    spec_governance strict until a human moves it to approved — this is the gate
+    "agent proposes, human approves".
+  - Provenance is mandatory: each task is traceable to its source — a self-review
+    cluster (robin var/selfreview/YYYY-MM-DD.md), a fleet report finding
+    (prograph-vault derived/fleet/...), or a gaps.jsonl entry.
+  - Checklist items start at column 0 (indent = item is silently ignored by the parser!).
+  - Task IDs are unique within the file; dependencies have no cycles.
+  - `generated_at` — with offset (`±HH:MM`/`Z`), not naive: compared against the
+    tz-aware `approved_at` of spec-runner (devtools#157) — a naive timestamp gives
+    an undefined comparison.
 -->
 
-## Milestone 1: <краткое имя цели>
+## Milestone 1: <brief goal name>
 
-<!-- 1-3 предложения: какую проблему закрывает спека и откуда она пришла.
-     Пример: «Кластер self-review 2026-07-17: zero_retrieval × temporal, 4 провала —
-     сенсор recent_changes не видит <источник>». -->
+<!-- 1-3 sentences: what problem the spec closes and where it came from.
+     Example: "Self-review cluster 2026-07-17: zero_retrieval × temporal, 4 failures —
+     the recent_changes sensor doesn't see <source>". -->
 
-### TASK-001: <императивное имя задачи>
+### TASK-001: <imperative task name>
 P1 | TODO   Est: 1d
 
-<Что сделать и почему — 1-3 предложения. Обязательная строка провенанса:>
-Source: <prograph-vault/derived/fleet/fleet-...md | robin var/selfreview/....md кластер N | gaps.jsonl запись>
+<What to do and why — 1-3 sentences. Mandatory provenance line:>
+Source: <prograph-vault/derived/fleet/fleet-...md | robin var/selfreview/....md cluster N | gaps.jsonl entry>
 
 **Checklist:**
-- [ ] <конкретный проверяемый шаг>
-- [ ] <тесты: какой тест докажет, что готово>
-- [ ] <док/CLAUDE.md обновлён, если поведение видно снаружи>
+- [ ] <specific verifiable step>
+- [ ] <tests: which test proves it is done>
+- [ ] <doc/CLAUDE.md updated if behaviour is externally visible>
 
 **Traces to:** [REQ-001]
 
-### TASK-002: <следующая задача>
+### TASK-002: <next task>
 P2 | TODO   Est: 0.5d
 
-<описание>
-Source: <провенанс>
+<description>
+Source: <provenance>
 
 **Checklist:**
-- [ ] <шаг>
+- [ ] <step>
 
 **Depends on:** [TASK-001]
 
-<!-- verify-first (доставлен WS-spec-runner-367): задача проверки несёт
-     `**Mode:** verify_first` и `**Verifies:** <селектор>[, <селектор>…]`
-     (точные ключи — регексы MODE/VERIFIES в spec-runner task.py;
-     значение через подчёркивание). -->
+<!-- verify-first (delivered WS-spec-runner-367): a verification task carries
+     `**Mode:** verify_first` and `**Verifies:** <selector>[, <selector>…]`
+     (exact keys — regexes MODE/VERIFIES in spec-runner task.py;
+     value with underscore). -->

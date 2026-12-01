@@ -299,8 +299,8 @@ def _warn_if_not_test(path: Path) -> None:
 
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="install.sh")
-    parser.add_argument("--login", help="логин GitHub для конфига")
-    parser.add_argument("--yes", action="store_true", help="без вопросов")
+    parser.add_argument("--login", help="GitHub login for config")
+    parser.add_argument("--yes", action="store_true", help="no prompts")
     return parser.parse_args(argv)
 
 
@@ -335,12 +335,12 @@ def main(
     try:
         return _install(args, run, dt, components, config_path, bin_dir, skills_dir)
     except (InstallError, df_config.ConfigError) as exc:
-        print(f"Ошибка установки: {exc}", file=sys.stderr)
+        print(f"Installation error: {exc}", file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as exc:
         print(
-            f"Ошибка установки: {_cmd_text(exc)} завершилась с кодом "
-            f"{exc.returncode} (вывод выше) — исправьте причину и повторите install.sh",
+            f"Installation error: {_cmd_text(exc)} exited with code "
+            f"{exc.returncode} (output above) — fix the cause and re-run install.sh",
             file=sys.stderr,
         )
         return 1
@@ -366,20 +366,20 @@ def _install(
     comps = load_components(components)
     check_components(root, comps, run)
     for comp in comps:
-        print(f"Компонент {comp.name} @ {comp.sha[:12]}")
+        print(f"Component {comp.name} @ {comp.sha[:12]}")
         sync_component(root, comp, run)
     cfg = df_config.canonical_config_path() if config_path is None else config_path
     if cfg.exists():
         _warn_if_not_test(cfg)
     else:
         write_config(_resolve_login(args, run), root, cfg)
-        print(f"Конфиг записан: {cfg}")
+        print(f"Config written: {cfg}")
     target = Path.home() / ".local" / "bin" if bin_dir is None else bin_dir
     launcher = write_launcher(target, devtools)
-    print(f"Обёртка: {launcher}")
-    print(f"Скил: {write_skill(skills)}")
+    print(f"Launcher: {launcher}")
+    print(f"Skill: {write_skill(skills)}")
     if str(target) not in os.environ.get("PATH", "").split(os.pathsep):
-        print(f'Добавьте в PATH: export PATH="{target}:$PATH"')
+        print(f'Add to PATH: export PATH="{target}:$PATH"')
     return 0
 
 

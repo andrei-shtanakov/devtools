@@ -471,7 +471,7 @@ def main() -> int:
         "--internal",
         action="append",
         default=[],
-        help="internal-логин; повтор флага; заменяет дефолтный набор целиком",
+        help="internal login; flag may be repeated; replaces the default set entirely",
     )
     parser.add_argument(
         "--root", type=Path, default=Path(__file__).resolve().parent.parent
@@ -485,7 +485,7 @@ def main() -> int:
     parser.add_argument(
         "--classify-ai",
         action="store_true",
-        help="доклассифицировать unknown через codex (кэш в out/)",
+        help="re-classify unknown items via codex (cache in out/)",
     )
     args = parser.parse_args()
     internal = resolve_internal(args.internal)

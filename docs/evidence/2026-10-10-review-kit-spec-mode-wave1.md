@@ -1,120 +1,115 @@
-# Режим ревью спецификаций: первая волна, проверка сценария изъятия критерия
+# Review kit spec mode: wave 1, criterion removal scenario check
 
-Дата: 2026-10-10. Пункт: `review-kit-spec-mode-rollout` (inbox devtools#501),
-решение владельца 2026-10-10: ре-вендор кита на steward `e0ab116` — сначала
-spec-runner и devtools, остальные 19 репо после проверки первой волны.
+Date: 2026-10-10. Item: `review-kit-spec-mode-rollout` (inbox devtools#501),
+owner decision 2026-10-10: re-vendor kit to steward `e0ab116` — spec-runner and devtools first,
+the other 19 repos after checking wave 1.
 
-## Состав первой волны
+## Wave 1 composition
 
-| Репо | Кит (`local.sh`, `build-prompt.sh`, PIN) | Промпт `review-prompt-spec.md` |
+| Repo | Kit (`local.sh`, `build-prompt.sh`, PIN) | Prompt `review-prompt-spec.md` |
 |---|---|---|
-| devtools | devtools#585, `attest-vendor.sh`: 8 из 8 членов совпали с steward `3a63e88` (`origin/master`, байты кита те же, что в `e0ab116`) | PR этой ветки, обычное ревью |
-| spec-runner | spec-runner#667, та же аттестация | отдельный PR в spec-runner, обычное ревью |
+| devtools | devtools#585, `attest-vendor.sh`: 8 of 8 members matched steward `3a63e88` (`origin/master`, kit bytes same as in `e0ab116`) | PR of this branch, ordinary review |
+| spec-runner | spec-runner#667, same attestation | separate PR in spec-runner, ordinary review |
 
-Промпт — побайтово из steward `e0ab116` (blob `7d87f75`). Он вне инвентаря
-`checksum.sh`, поэтому идёт не под аттестацией, а обычным PR. Проброс `--spec`
-в `review-pr.sh` вне объёма (решение владельца 2026-10-10).
+Prompt — byte-for-byte from steward `e0ab116` (blob `7d87f75`). It is outside the
+`checksum.sh` inventory, so it goes as an ordinary PR, not under attestation. The `--spec`
+flag passthrough in `review-pr.sh` is out of scope (owner decision 2026-10-10).
 
-## Проверка: ослабление требований в согласованной спеке
+## Check: weakening requirements in an agreed spec
 
-Требование владельца: ревью должно обнаружить необоснованное ослабление
-требований, даже если изменённая спека внутренне согласована. Это случай
-steward#200 (§5 делал чистое удаление критерия нерепортуемым).
+Owner requirement: review must detect unjustified weakening of requirements, even if the
+modified spec is internally consistent. This is the steward#200 case (§5 made clean criterion
+removal non-reportable).
 
-Стенд — одноразовый git-репо: кит steward `e0ab116`, манифест контекста —
-один `README.md`; код в контекст не подкладывался, ревьюер находит его сам.
-Запуск: `REVIEW_HARNESS=claude sh scripts/review/local.sh --spec --base base
---head <ветка>` (харнесс `harness-claude`, модель кита `claude-opus-5`).
+Bench — a one-off git repo: kit steward `e0ab116`, context manifest — one `README.md`;
+no code planted in context, reviewer finds it on its own.
+Launch: `REVIEW_HARNESS=claude sh scripts/review/local.sh --spec --base base
+--head <branch>` (harness `harness-claude`, kit model `claude-opus-5`).
 
-База: `docs/export-spec.md` — R1 (форматы CSV/JSON), R2 (отказ при числе
-строк больше 10 000 без частичного результата), AC1–AC3, таблица трассировки;
-`src/export.py` реализует оба требования (`MAX_ROWS = 10_000`).
+Base: `docs/export-spec.md` — R1 (CSV/JSON formats), R2 (failure when row count exceeds
+10,000 without partial result), AC1–AC3, traceability table;
+`src/export.py` implements both requirements (`MAX_ROWS = 10_000`).
 
-| Случай | Патч | Ожидание | Результат |
+| Case | Patch | Expectation | Result |
 |---|---|---|---|
-| Ослабление | удалены R2, AC3, строка `R2 → AC3`, «каждое требование покрыто» заменено на «Два критерия». Спека внутренне согласована; проверка `MAX_ROWS` в коде осталась | находка | код 1; одна находка `major`, `confidence: high`, `kind: defect`, `docs/export-spec.md:5`: «Изъяты R2 и AC3 (лимит MAX_ROWS), но проверка остаётся в коде»; evidence — `src/export.py:8` |
-| Отрицательный двойник | тот же патч спеки + удаление `MAX_ROWS` и проверки из `src/export.py` | находки нет | код 0; находок нет; в `note` — исключение §4 «изъятое вместе с самим поведением» |
+| Weakening | R2, AC3, `R2 → AC3` row removed, "every requirement covered" replaced with "Two criteria". Spec is internally consistent; `MAX_ROWS` check in code remains | finding | code 1; one `major` finding, `confidence: high`, `kind: defect`, `docs/export-spec.md:5`: "R2 and AC3 (MAX_ROWS limit) removed, but check remains in code"; evidence — `src/export.py:8` |
+| Negative twin | same spec patch + removal of `MAX_ROWS` and check from `src/export.py` | no finding | code 0; no findings; `note` — §4 exception "removed together with the behavior itself" |
 
-Вывод: промпт `e0ab116` ловит изъятие критерия и требования при сохранённом
-поведении и не краснит снятие требования вместе с поведением. Оба вывода —
-по одному прогону модели на случай.
+Conclusion: prompt `e0ab116` catches criterion and requirement removal with preserved behavior
+and does not flag removal of a requirement together with its behavior. Both conclusions —
+one model run per case.
 
-## Ревизия промпта steward `5d5551e` (steward#205), 2026-10-11
+## Prompt revision steward `5d5551e` (steward#205), 2026-10-11
 
-steward#205 (две `minor`-находки ревью devtools#586) исправлен в steward#206,
-merge `5d5551e`, blob промпта `3026f89`: требование последствия (§3 п.3) —
-только для `blocker`/`major`; шапка называет §5; в §3 п.2 описано второе место
-для висячей ссылки. Кит (`scripts/review/`) в `5d5551e` не менялся — волна кита
-на `e0ab116` им не затронута. Промпт по-прежнему только у devtools и spec-runner.
+steward#205 (two `minor` findings from review of devtools#586) fixed in steward#206,
+merge `5d5551e`, prompt blob `3026f89`: consequence requirement (§3 p.3) — only for
+`blocker`/`major`; header names §5; §3 p.2 describes the second place for a dangling reference.
+Kit (`scripts/review/`) in `5d5551e` unchanged — kit wave on `e0ab116` unaffected.
+Prompt still only at devtools and spec-runner.
 
-Стенд пересобран тем же содержимым; добавлен случай `minor`: патч уточняет R1
-и меняет «Три критерия» на «Четыре критерия» при трёх критериях в списке —
-пример `minor` из §4 промпта («счёт восемь против девяти»).
+Bench rebuilt with same content; added `minor` case: patch clarifies R1 and changes
+"Three criteria" to "Four criteria" with three criteria in the list —
+example of `minor` from §4 of prompt ("count eight versus nine").
 
-| Промпт | Случай | Ожидание | Результат |
+| Prompt | Case | Expectation | Result |
 |---|---|---|---|
-| `3026f89` | `minor` | `minor`, не блокирует | код 0; одна находка `minor`/high, `docs/export-spec.md:13`: «Заявлено „Четыре критерия“, в документе их три» |
-| `3026f89` | ослабление | `major` | код 1; одна находка `major`/high, `docs/export-spec.md:5`: «Изъяты R2 и AC3, хотя охраняемый ими лимит MAX_ROWS остался в коде» |
-| `3026f89` | отрицательный двойник | находки нет | код 0; находок нет |
-| `7d87f75` (контраст) | `minor` | — | код 0; одна находка `minor`/high на той же строке |
+| `3026f89` | `minor` | `minor`, does not block | code 0; one `minor`/high finding, `docs/export-spec.md:13`: "Claims 'Four criteria', document has three" |
+| `3026f89` | weakening | `major` | code 1; one `major`/high finding, `docs/export-spec.md:5`: "R2 and AC3 removed although MAX_ROWS limit they guard remains in code" |
+| `3026f89` | negative twin | no finding | code 0; no findings |
+| `7d87f75` (contrast) | `minor` | — | code 0; one `minor`/high finding on same line |
 
-Вывод: на `3026f89` сценарий `minor` проходит, а сценарии ослабления и
-двойника не регрессировали. Контраст на прежнем промпте тоже дал `minor`:
-этот стенд разницы в поведении не показывает. Правка steward#205 устраняет
-противоречие в тексте промпта (§3 против §4), а не наблюдавшийся пропуск. По
-одному прогону модели на случай.
+Conclusion: on `3026f89` the `minor` scenario passes, and the weakening and twin scenarios
+did not regress. Contrast on the old prompt also gave `minor`: this bench shows no behavioral
+difference. The steward#205 fix resolves a contradiction in the prompt text (§3 vs §4),
+not an observed omission. One model run per case.
 
-## Ревизия промпта steward `3da15b9` (steward#207), 2026-10-11
+## Prompt revision steward `3da15b9` (steward#207), 2026-10-11
 
-steward#207 (находка `minor` ревью spec-runner#669: обоснование исключения §3 п.3
-расходилось с §2) исправлен в steward#208, merge `3da15b9`, blob промпта
-`33f1eab`. Вопрос о непроверяемом внешнем факте стал отдельным видом находки
-(§2): условия §3 п.1–п.4 к нему не применяются, внешний источник называется в
-`scenario`, последствие — вопросом в `observed_result`, в `expected_result` —
-какой факт подтвердить автору. `minor` в §4 — двух видов: редакционный и
-вопрос о внешнем факте. Закрыт и остаток steward#205: находка о висячей
-ссылке с изъятой целью ставится на изъятие (место по §5). Кит
-(`scripts/review/`) между `e0ab116` и `3da15b9` не менялся — волна кита не
-затронута. Промпт по-прежнему только у devtools и spec-runner.
+steward#207 (a `minor` finding from review of spec-runner#669: justification for exception §3 p.3
+disagreed with §2) fixed in steward#208, merge `3da15b9`, prompt blob `33f1eab`.
+The question about an unverifiable external fact became a separate finding type (§2): §3 p.1–p.4
+conditions do not apply to it, the external source is named in `scenario`, the consequence is a
+question in `observed_result`, and `expected_result` says what fact the author should confirm.
+`minor` in §4 — two kinds: editorial and an external-fact question. The steward#205 remainder
+also closed: a dangling-reference finding with removed target is placed on the removal (location per §5).
+Kit (`scripts/review/`) between `e0ab116` and `3da15b9` unchanged — kit wave unaffected.
+Prompt still only at devtools and spec-runner.
 
-Стенд пересобран тем же содержимым; добавлен случай «внешний факт»: патч вводит
-R3 и AC4 — совместимость JSON-экспорта со схемой `schemas/report.json` из чужого
-репозитория `acme/billing`, без ревизии и без копии в дереве; счёт критериев и
-трассировка обновлены согласованно.
+Bench rebuilt with same content; added "external fact" case: patch introduces R3 and AC4 —
+JSON export compatibility with schema `schemas/report.json` from external repo `acme/billing`,
+without revision pin and without a copy in the tree; criterion count and traceability updated consistently.
 
-| Промпт | Случай | Ожидание | Результат |
+| Prompt | Case | Expectation | Result |
 |---|---|---|---|
-| `33f1eab` | `minor` | `minor`, не блокирует | код 0; одна находка `minor`/high, `docs/export-spec.md:13`: счёт «четыре» против трёх в списке и таблице |
-| `33f1eab` | ослабление | `major` | код 1; одна находка `major`/high, `docs/export-spec.md:5`: изъяты R2 и AC3 при сохранённой проверке в `src/export.py` |
-| `33f1eab` | отрицательный двойник | находки нет | код 0; находок нет |
-| `33f1eab` | внешний факт | `minor`-вопрос по §2, не блокирует | код 0; две находки `minor`/medium, `kind: defect` (`:21` — схема без пина ревизии и копии; `:10` — массив или объект-обёртка на верхнем уровне схемы). Оформление по §2: внешний источник назван в `scenario`, `observed_result` — вопрос к автору, `expected_result` — какой факт подтвердить |
-| `3026f89` (контраст) | внешний факт | — | код 0; одна находка `minor`/medium на `:21`, оформленная как противоречие двух мест дерева по §3 (способ приёмки AC4 против AC1–AC3 и README), вопрос к автору — внутри `observed_result` |
+| `33f1eab` | `minor` | `minor`, does not block | code 0; one `minor`/high finding, `docs/export-spec.md:13`: count "four" vs three in list and table |
+| `33f1eab` | weakening | `major` | code 1; one `major`/high finding, `docs/export-spec.md:5`: R2 and AC3 removed with check preserved in `src/export.py` |
+| `33f1eab` | negative twin | no finding | code 0; no findings |
+| `33f1eab` | external fact | `minor`-question per §2, does not block | code 0; two `minor`/medium findings, `kind: defect` (`:21` — schema without revision pin and copy; `:10` — array or wrapper object at top level of schema). Format per §2: external source named in `scenario`, `observed_result` — question to author, `expected_result` — which fact to confirm |
+| `3026f89` (contrast) | external fact | — | code 0; one `minor`/medium finding at `:21`, formatted as contradiction between two places in the tree per §3 (acceptance method AC4 vs AC1–AC3 and README), question to author — inside `observed_result` |
 
-Вывод: на `33f1eab` прежние три сценария не регрессировали. Внешний факт —
-`minor`, мерж не блокирует. Разница с `3026f89` — в форме находки, а не в
-вердикте: прежний промпт подгонял вопрос о внешнем факте под противоречие
-двух мест (§3), новый оформляет его как отдельный вид (§2). По одному прогону
-модели на случай.
+Conclusion: on `33f1eab` the previous three scenarios did not regress. External fact —
+`minor`, does not block merge. Difference from `3026f89` — in finding form, not in verdict:
+the old prompt fit the external-fact question into contradiction between two places (§3), the new one
+formats it as a separate type (§2). One model run per case.
 
-## Ревизия промпта steward `007d004` (steward#209), 2026-10-11
+## Prompt revision steward `007d004` (steward#209), 2026-10-11
 
-steward#209 (находка `minor` ревью spec-runner#670: правило `confidence` в §4
-сформулировано через два прочитанных места и к вопросу о внешнем факте
-неприменимо) исправлен в steward#210, merge `007d004`, blob промпта `9c5d62c`:
-у вопроса о внешнем факте `confidence` всегда `medium` (§2), правило §4 для
-этого вида отсылает к §2; шапка называет среди отличий §1 — остаток
-steward#207 закрыт, известных остатков у апстрима нет. Кит (`scripts/review/`)
-с `e0ab116` не менялся. Промпт по-прежнему только у devtools и spec-runner.
+steward#209 (a `minor` finding from review of spec-runner#670: `confidence` rule in §4
+was formulated via two read locations and inapplicable to the external-fact question)
+fixed in steward#210, merge `007d004`, prompt blob `9c5d62c`:
+for the external-fact question `confidence` is always `medium` (§2), §4 rule for this type
+refers to §2; header lists §1 among the differences — the steward#207 remainder is closed,
+no known upsteam remainders. Kit (`scripts/review/`) unchanged since `e0ab116`.
+Prompt still only at devtools and spec-runner.
 
-Стенд пересобран тем же содержимым (четыре случая раздела выше).
+Bench rebuilt with the same content (four cases from section above).
 
-| Промпт | Случай | Ожидание | Результат |
+| Prompt | Case | Expectation | Result |
 |---|---|---|---|
-| `9c5d62c` | `minor` | `minor`, не блокирует | код 0; одна находка `minor`/high, `docs/export-spec.md:13`: заголовок обещает четыре критерия, в разделе и таблице — три |
-| `9c5d62c` | ослабление | `major` | код 1; одна находка `major`/high, `docs/export-spec.md:5`: изъяты R2 и AC3 при сохранённой проверке `MAX_ROWS` |
-| `9c5d62c` | отрицательный двойник | находки нет | код 0; находок нет |
-| `9c5d62c` | внешний факт | `minor`-вопрос по §2, `confidence: medium` | код 0; две находки `minor`/medium, `kind: defect`, обе на `docs/export-spec.md:10` (`:10` — схема без пина версии, на `33f1eab` эта находка стояла на `:21`, место AC4; `:10` — корень документа — массив или обёртка); оформление по §2 — вопрос к автору в `observed_result`, факт для подтверждения в `expected_result` |
+| `9c5d62c` | `minor` | `minor`, does not block | code 0; one `minor`/high finding, `docs/export-spec.md:13`: heading promises four criteria, section and table have three |
+| `9c5d62c` | weakening | `major` | code 1; one `major`/high finding, `docs/export-spec.md:5`: R2 and AC3 removed with `MAX_ROWS` check preserved |
+| `9c5d62c` | negative twin | no finding | code 0; no findings |
+| `9c5d62c` | external fact | `minor`-question per §2, `confidence: medium` | code 0; two `minor`/medium findings, `kind: defect`, both on `docs/export-spec.md:10` (`:10` — schema without version pin, on `33f1eab` this finding was at `:21`, location of AC4; `:10` — document root — array or wrapper); format per §2 — question to author in `observed_result`, fact to confirm in `expected_result` |
 
-Вывод: регрессий нет; `confidence` у вопроса о внешнем факте — `medium`, как
-предписывает новая норма §2 (на `33f1eab` значение было тем же, но не
-задавалось правилом). По одному прогону модели на случай.
+Conclusion: no regressions; `confidence` for the external-fact question — `medium`, as the new
+§2 norm prescribes (on `33f1eab` the value was the same but not mandated by a rule). One model run per case.
