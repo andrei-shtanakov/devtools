@@ -103,11 +103,11 @@ from df.shown import inert_lines
 from df.stage2_config import TrustBinding, load_trust
 from df.state import ReadResult, Snapshot
 
-Status = Literal["ok", "нарушено", "не проверено", "данные недоступны"]
+Status = Literal["ok", "broken", "not checked", "data unavailable"]
 OK: Status = "ok"
-BROKEN: Status = "нарушено"
-NOT_CHECKED: Status = "не проверено"
-UNAVAILABLE: Status = "данные недоступны"
+BROKEN: Status = "broken"
+NOT_CHECKED: Status = "not checked"
+UNAVAILABLE: Status = "data unavailable"
 #: Root for `doctor` (tests substitute their own uid).
 ROOT_UID = 0
 EXIT_REACHED = 0
@@ -133,7 +133,7 @@ def transitional_text(generation: int) -> str:
     return TRANSITIONAL if generation % 2 else TRANSITIONAL_PENDING
 
 
-NEED_SUDO = "нужен sudo"
+NEED_SUDO = "sudo required"
 DAMAGED = "релиз повреждён"
 SAME_MODELS = "предупреждение: модели автора и ревьюера совпадают"
 _REACHED = "уровень 1: достигнут"
@@ -142,6 +142,8 @@ _PENDING = "переходное состояние, завершите darkfact
 _LIVE_WRITE = "идёт административная запись, повторите doctor"
 _NO_ENTRY = "нет записи реестра"
 _NO_INSTALL = "нет install.toml"
+#: The reason of a later-stage file, `stage N`; `_later_stage` reads it back.
+_STAGE = "stage"
 #: `release.json` is root's record, a few KiB; more is not a record.
 _RECORD_CAP = 1 << 20
 _STAGE1_FILES = frozenset(n for n in KNOWN_SCHEMAS if n not in STAGE_OF)
@@ -186,7 +188,7 @@ class _Outcome(Exception):
 
 
 def _broken(problems: Sequence[str]) -> _Outcome:
-    """«нарушено» with the summary as reason and every problem kept."""
+    """«broken» with the summary as reason and every problem kept."""
     return _Outcome(BROKEN, _summary(problems), problems)
 
 
@@ -280,7 +282,7 @@ def level1_checks(snap: Snapshot, layout: Layout, *, euid: int) -> list[Check]:
 
     The configuration, the registry entry and the models text are `snap`'s;
     the journal is not read. Without root a check that cannot read what it
-    needs is «данные недоступны: нужен sudo» (R71), never `ok`.
+    needs is «data unavailable: sudo required» (R71), never `ok`.
     """
     ctx = _Context(snap, layout, euid == ROOT_UID)
     checks = [
@@ -304,7 +306,7 @@ def level1_checks(snap: Snapshot, layout: Layout, *, euid: int) -> list[Check]:
 
 
 def level1_reached(checks: Sequence[Check]) -> bool:
-    """Every check `ok`, but «не проверено (этап N)» of a later-stage file."""
+    """Every check `ok`, but «not checked (stage N)» of a later-stage file."""
     return bool(checks) and all(not _blocks(c) for c in checks)
 
 
@@ -318,14 +320,14 @@ def _later_stage(check: Check) -> bool:
         check.status == NOT_CHECKED
         and check.id.startswith("etc.")
         and len(words) == 2
-        and words[0] == "этап"
+        and words[0] == _STAGE
         and words[1].isdigit()
     )
 
 
 def _run[C: _Context](check_id: str, check: Callable[[C], str], ctx: C) -> Check:
     """`check(ctx)` -> `ok`; its `_Outcome` is the verdict; a read error is
-    «данные недоступны» (without root: «нужен sudo»)."""
+    «data unavailable» (without root: «sudo required»)."""
     problems: tuple[str, ...] = ()
     try:
         reason, status = check(ctx), OK
@@ -449,13 +451,13 @@ def _etc_names(layout: Layout) -> list[str]:
 
 
 def _later_stage_files(layout: Layout) -> list[Check]:
-    """«не проверено (этап N)» for each present file of a later stage."""
+    """«not checked (stage N)» for each present file of a later stage."""
     try:
         names = set(os.listdir(layout.etc))
     except OSError:
         return []  # `etc.schemas` reports the directory itself
     return [
-        Check(f"etc.{name}", NOT_CHECKED, f"этап {STAGE_OF[name]}", _now())
+        Check(f"etc.{name}", NOT_CHECKED, f"{_STAGE} {STAGE_OF[name]}", _now())
         for name in sorted(names & STAGE_OF.keys())
     ]
 
@@ -707,7 +709,7 @@ PRECHECK_REFUSAL = "df-precheck: invalid request"
 _SUDO_REFUSALS = ("sudo:", "Sorry, user")
 #: Seconds `roles.precheck` gives its process listing: generous, unlike the
 #: reap's `precheck_reap.PS_TIMEOUT` (a slow `ps` on a loaded host is not
-#: «нарушено»; doctor has no rung margin to keep).
+#: «broken»; doctor has no rung margin to keep).
 LEFTOVERS_TIMEOUT = 30.0
 #: Seconds root waits for a role's `check`, `test -r` or a nested call.
 ROLE_TIMEOUT = 60.0
@@ -727,7 +729,7 @@ UNREGISTERED = "продукт не зарегистрирован"
 NO_MODEL_ACCESS = "доступ к моделям не подтверждён"
 UNRESOLVED_OWNERS = "владения PR без окончательного результата"
 DAMAGED_OWNERS = "файл владения PR повреждён"
-TRUST_STAGE3 = "источники доверия: не проверено (этап 3)"
+TRUST_STAGE3 = "источники доверия: not checked (этап 3)"
 _APP_RIGHTS = ("contents", "pull_requests")
 _WRITE_LEVELS = frozenset({"write", "admin"})
 _PERIMETER_PROBLEM = "perimeter_"
@@ -776,8 +778,8 @@ def level2(
 ) -> Level2:
     """The checks of level 2 for `product` (spec 2.4), in report order, and
     the perimeter line. Root only (R13-3): otherwise every check is
-    «данные недоступны: нужен sudo». Only over a reached `level1` (R13-11,
-    as R72): otherwise every check is «не проверено: уровень 1 не
+    «data unavailable: sudo required». Only over a reached `level1` (R13-11,
+    as R72): otherwise every check is «not checked: уровень 1 не
     достигнут». In both cases nothing is asked -- no role runs release code
     a broken level 1 may have changed."""
     if euid != ROOT_UID:
@@ -908,7 +910,7 @@ def _operator(ctx: _Level2) -> str:
 def _operator_rights(ctx: _Level2) -> str:
     """The operator's result (i) (spec 4.5, O7): `sudoers.operator_rights`.
     A file installed for another operator (R13-10) is not judged for this
-    one: «данные недоступны» with `roles.sudoers`' hint."""
+    one: «data unavailable» with `roles.sudoers`' hint."""
     operator = _operator(ctx)
     rights = sudoers.operator_rights(ctx.layout, operator)
     if not rights.ours:
@@ -949,7 +951,7 @@ def _precheck_leftovers(ctx: _Level2) -> str:
     """Processes of `df-precheck` older than `precheck_reap.REAP_AFTER`
     (2b Task 10): sudo's `command_timeout` does not end a stopped command,
     the next precheck reaps them. Listed as a note of `ok`; processes that
-    cannot be read are «нарушено»."""
+    cannot be read are «broken»."""
     account = load_accounts(ctx.layout.accounts).get(roles.PRECHECK_USER)
     if account is None:
         raise _Outcome(NOT_CHECKED, f"нет записи {roles.PRECHECK_USER}")
@@ -1163,12 +1165,12 @@ def _precheck_chain(ctx: _Level2) -> str:
     it (`publisher_precheck`). The program's own refusal of `PRECHECK_PROBE`
     (exit `PRECHECK_EXIT`, `PRECHECK_REFUSAL`, nothing on stdout) proves the
     sudoers rule, the wrapper, the entry and its digest, the role's record,
-    the program, its `site/` and imports; anything else is «нарушено» with
+    the program, its `site/` and imports; anything else is «broken» with
     its cause -- also a refusal over a tree an older installer built
     without files of its list (`admin_tree.INCOMPLETE_TREE` on stderr: v1
     served, v2 refused; 3a Task 1), which names the reinstall; with stderr
     truncated that line may be lost, so the refusal proves nothing
-    («данные недоступны»). Like every
+    («data unavailable»). Like every
     `precheck serve`, the probe reaps leftovers first (`roles.precheck` has
     listed them before)."""
     result = publisher_precheck(ctx.layout)
@@ -1235,7 +1237,7 @@ def _owners(ctx: _Level2) -> str:
     has no final result (product, PR, `request_id`, last phase, time). They
     are a property, not a fault (step 5): the check stays `ok` and names
     them. A damaged ownership file of P (or one whose name has no product)
-    is «нарушено»; another product's never touches P's line."""
+    is «broken»; another product's never touches P's line."""
     mine = [
         o
         for o in store.owners(ctx.layout)
@@ -1281,8 +1283,8 @@ def _lookup(ctx: _Level2) -> stage2_config.Product:
 
 def _read_products(path: Path) -> dict[int, stage2_config.Product] | _Outcome:
     """R13-12: a file that cannot be read (open, not a regular file, read)
-    is «данные недоступны»; text that does not parse or decode is
-    «нарушено». Absent is no products."""
+    is «data unavailable»; text that does not parse or decode is
+    «broken». Absent is no products."""
     try:
         text = read_optional(path)
     except ConfigError as exc:
@@ -1296,7 +1298,7 @@ def _read_products(path: Path) -> dict[int, stage2_config.Product] | _Outcome:
 
 
 def _registered(ctx: _Level2) -> stage2_config.Product:
-    """R13-4: the checks that need P are «не проверено» without it; an
+    """R13-4: the checks that need P are «not checked» without it; an
     unreadable `products.toml` says so (unavailable), never «не
     зарегистрирован»."""
     try:
@@ -1565,7 +1567,7 @@ UNNAMED_BLOCK = (
 #: Spec 6.1 L2818: `doctor` lists the known roots; the publisher does not
 #: answer them yet (a field of `trust-status`, follow-up after #706).
 OTHER_ROOTS = (
-    "не проверено: события корней кроме текущего не перечислены (нет данных издателя)"
+    "not checked: события корней кроме текущего не перечислены (нет данных издателя)"
 )
 _UNSUPPORTED = "unsupported_size: "
 _NOT_REACHED3 = "уровень 3: не достигнут"
@@ -1647,7 +1649,7 @@ def _read_binding(ctx: _Level3) -> TrustBinding | _Outcome:
 
 
 def _bound(ctx: _Level3) -> TrustBinding:
-    """The binding for a check that needs it: «не проверено» without it."""
+    """The binding for a check that needs it: «not checked» without it."""
     try:
         return _binding(ctx)
     except _Outcome as exc:
@@ -1733,9 +1735,9 @@ def _trust_status(ctx: _Level3) -> str:
     """Root's `trust-status` (spec 5.2), its schema and root checked by
     `request.parse_trust_status`: `clear` is `ok` with the unverified
     premises listed (the closed set of `trust_routes.UNVERIFIED`); `blocked`
-    is «нарушено» with its findings; an unfinished observation (matched by
+    is «broken» with its findings; an unfinished observation (matched by
     the prefix `trust_observation_unfinished:`) or any other `unavailable`
-    is «данные недоступны»."""
+    is «data unavailable»."""
     status = _status(ctx)
     unknown = sorted(set(status.unverified) - UNVERIFIED)
     if unknown:
@@ -1743,7 +1745,7 @@ def _trust_status(ctx: _Level3) -> str:
     root = _bound(ctx).root_id
     mine, old = _events_of(status, root)
     notes = [
-        *(f"не проверено: {code}" for code in status.unverified),
+        *(f"not checked: {code}" for code in status.unverified),
         *_listing_notes(status, old),
     ]
     if status.state == "clear":
@@ -1783,7 +1785,7 @@ def _listing_notes(status: TrustStatus, old: Sequence[BlockingRow]) -> list[str]
     notes = [_old_root_text(e) for e in old]
     omitted = status.blocking.omitted
     if omitted:
-        notes.append(f"не проверено: ещё {omitted} блокирующих событий не перечислены")
+        notes.append(f"not checked: ещё {omitted} блокирующих событий не перечислены")
     return notes
 
 
@@ -1810,8 +1812,8 @@ def _status(ctx: _Level3) -> TrustStatus:
 
 def _ask_trust_status(ctx: _Level3, binding: TrustBinding) -> TrustStatus:
     """`setup_trust.trust_status_call` (its call timeout; Task 16 sets the v2
-    ones): no answer -- a timeout included -- is «не проверено», never
-    «нарушено»."""
+    ones): no answer -- a timeout included -- is «not checked», never
+    «broken»."""
     ctx.asked = True
     try:
         return setup_trust.read_trust_status(
@@ -1828,8 +1830,8 @@ def _unsupported_size(ctx: _Level3) -> str:
     `clear` root (spec 2.4: an unavailable fact is never green). Root
     derives what it can itself: its own binding's limits (`binding_problem`,
     the publisher's first check). A blocked root does not name its cause
-    (`UNNAMED_BLOCK`): «не проверено», with the exit of `unsupported_size:
-    epochs` as one possibility only; `unavailable` is «данные недоступны»
+    (`UNNAMED_BLOCK`): «not checked», with the exit of `unsupported_size:
+    epochs` as one possibility only; `unavailable` is «data unavailable»
     with `trust.status`'s reason."""
     problem = binding_problem(_bound(ctx))
     if problem is not None:
@@ -1852,16 +1854,16 @@ def _size_of_listing(status: TrustStatus, root: tuple[str, int, str]) -> str:
     """A blocked root with the publisher's listing, by the current root's К
     events:
 
-    - a reason starting `unsupported_size: ` -- «нарушено» with that field
+    - a reason starting `unsupported_size: ` -- «broken» with that field
       (the exit of `epochs` only then, `setup_trust.explained_event`);
     - a reason of `IRREPRODUCIBLE_REASONS` -- a note of `ok`;
     - no reason, or any other reason (a changed context, the restore
       admission; a database written before the restore event had its own
       key may have merged a size К into it, re-review N-2; a verdict bound
       before the publisher refused an empty reason, paid review #708) --
-      «не проверено», the exit of `epochs` as one possibility.
+      «not checked», the exit of `epochs` as one possibility.
 
-    Events not listed are «не проверено». The old roots' events never
+    Events not listed are «not checked». The old roots' events never
     count (labelled in `trust.status`)."""
     assert status.blocking is not None
     mine, _old = _events_of(status, root)
@@ -1894,7 +1896,7 @@ EPOCHS_MAYBE = (
 
 def _perimeter_schema(ctx: _Level3) -> str:
     """The perimeter database's schema (Task 8): schema `"1"` is
-    «нарушено» with `MIGRATION_REQUIRED` (the publisher refuses to open it
+    «broken» with `MIGRATION_REQUIRED` (the publisher refuses to open it
     but for `roles setup`'s migration). Read from level 2's perimeter line
     (the `self-check` answer) and the `trust-status` reason; a database the
     publisher opened is the current schema."""
@@ -2007,7 +2009,7 @@ def _quarantine_note(layout: Layout, *, root: bool) -> list[str]:
         return []
     except OSError as exc:
         why = str(exc) if root else NEED_SUDO
-        return [f"предупреждение: {where}: данные недоступны: {why}"]
+        return [f"предупреждение: {where}: data unavailable: {why}"]
     if not names:
         return []
     return [f"предупреждение: {where} не пуст ({len(names)}): остаток очистки"]
@@ -2099,11 +2101,11 @@ def _dumps(data: dict[str, object]) -> str:
 
 
 _NOT_REACHED2 = "уровень 2: не достигнут"
-_LEVEL4 = "уровень 4: не проверено (этап 4)"
+_LEVEL4 = "уровень 4: not checked (этап 4)"
 #: Stage 3a checks only the trust part of level 3 (spec 2.4): the protection
 #: plan, `ACT_MODE[P]` and the agents' rights are stage 3b's, so level 3 is
 #: never «достигнут» here.
-_LEVEL3_REST = "уровень 3: не проверено (этап 3b); проверки доверия: ok"
+_LEVEL3_REST = "уровень 3: not checked (этап 3b); проверки доверия: ok"
 _LEVEL3_HEADER = "уровень 3 (доверие, этап 3a; на уровни 1 и 2 не влияет):"
 _SIDE_EFFECTS = "побочные эффекты проб (спека §8):"
 
@@ -2133,7 +2135,7 @@ def render_brief_product(
         line = "уровень 2: достигнут"
     profile = second.profile or "неизвестен"
     level3_line = (
-        "уровень 3: не проверено (этап 3)"
+        "уровень 3: not checked (этап 3)"
         if third is None
         else level3_brief(checks, second, third)
     )

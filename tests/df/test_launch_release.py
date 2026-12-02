@@ -32,7 +32,7 @@ REPO = Path(__file__).resolve().parents[2]
 
 REL = "rel-a"
 OK = ProbeStatus("годен", True)
-STALE = ProbeStatus("не поддерживается: x", False)
+STALE = ProbeStatus("not supported: x", False)
 
 
 class World:
@@ -436,10 +436,8 @@ def test_review_checks_only_df_review_roles(
     w.seen.clear()
     assert w.run("df-review", "review", "run-1") == 2
     err = capsys.readouterr().err
-    assert "reviewer: не поддерживается" in err and "этап 3" not in err
-    assert (
-        f"Refused: {launch_release.NO_MODEL_ACCESS}: reviewer: не поддерживается" in err
-    )
+    assert "reviewer: not supported" in err and "этап 3" not in err
+    assert f"Refused: {launch_release.NO_MODEL_ACCESS}: reviewer: not supported" in err
     assert {r for r, _p in w.seen} == {
         "reviewer",
         "executor-review",
@@ -534,7 +532,7 @@ def test_check_github_http_exception_is_exit_2(
     w.transport = broken  # type: ignore[attr-defined]
     assert w.run("df-exec", "check-github") == 2
     err = capsys.readouterr().err
-    assert w.out == "" and "Traceback" not in err and "данные недоступны" in err
+    assert w.out == "" and "Traceback" not in err and "data unavailable" in err
 
 
 def test_stale_pins_one_prefix_roles_joined(
@@ -548,7 +546,7 @@ def test_stale_pins_one_prefix_roles_joined(
     assert w.run("df-exec", "run", "run-1") == 2
     err = capsys.readouterr().err.strip().splitlines()[-1]
     assert err == (
-        f"Refused: {launch_release.NO_MODEL_ACCESS}: interview: не поддерживается: x; "
-        "author: не поддерживается: x"
+        f"Refused: {launch_release.NO_MODEL_ACCESS}: interview: not supported: x; "
+        "author: not supported: x"
     )
     assert launch_release.NO_MODEL_ACCESS == doctor.NO_MODEL_ACCESS

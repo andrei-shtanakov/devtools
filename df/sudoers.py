@@ -51,7 +51,7 @@ _PRECHECK_OFF = (
     "log_ttyout",
 )
 _PUBLISHER = "df-publisher"
-UNVERIFIABLE = "нарушено: конфигурация I/O-журнала не проверяема"
+UNVERIFIABLE = "broken: конфигурация I/O-журнала не проверяема"
 #: v1 supports classic sudo 1.9 only (owner, 27.10): sudo-rs (measured on the
 #: Ubuntu 26.04 CI runner) rejects `log_output` and is refused with this
 #: instruction.

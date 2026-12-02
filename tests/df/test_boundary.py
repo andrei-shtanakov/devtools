@@ -1164,7 +1164,7 @@ def test_trampoline_script_is_run(runner: FakeRunAs, tmp_path: Path) -> None:
     [
         (RunResult(-9, b"", b"", True, timed_out=True), "срок 60 с"),
         (RunResult(-9, b"", b"", True, stdout_truncated=True), "stdout"),
-        (RunResult(127, b"", b"sudo: x", False), "инфраструктура"),
+        (RunResult(127, b"", b"sudo: x", False), "infrastructure"),
     ],
 )
 def test_help_outcomes_are_problems(
@@ -1179,7 +1179,7 @@ def test_launch_failure_is_problem_not_pass(runner: FakeRunAs, tmp_path: Path) -
     runner.probe = {False: failed, True: failed}
     result = run(runner, tmp_path)
     assert len(result.problems) == 2
-    assert all(p.startswith("инфраструктура:") for p in result.problems)
+    assert all(p.startswith("infrastructure:") for p in result.problems)
     assert result.python_declared == {}
 
 
@@ -1290,7 +1290,7 @@ def test_find_failure_is_infrastructure_and_nothing_runs(
 ) -> None:
     runner.find = RunResult(1, b"", b"find: permission denied", True)
     result = run(runner, tmp_path)
-    only(result.problems, "инфраструктура", "код 1")
+    only(result.problems, "infrastructure", "код 1")
     assert len(runner.runs) == 1
 
 

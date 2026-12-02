@@ -321,8 +321,8 @@ def test_start_pins_probe_data_and_marks_missing_ones(
         "9.9.9",
         "opus-4",
     )
-    assert pins["judge"].harness_version == "не проверено"
-    assert pins["judge"].actual_model == "не сообщён"
+    assert pins["judge"].harness_version == "not checked"
+    assert pins["judge"].actual_model == "not reported"
 
 
 def _probe_record(role: str, config_hash: str, **kw: object) -> ProbeRecord:
@@ -356,7 +356,7 @@ def test_a_probe_of_another_config_is_not_pinned(world: FakeLayout, ev: Ev) -> N
     (world.layout.probes_dir / "author.json").write_text(stale.to_json())
     start(world, snap_of(world))
     pins = parse_run(records(world)[0].read_text()).models
-    assert pins["author"].harness_version == "не проверено"
+    assert pins["author"].harness_version == "not checked"
 
 
 def test_product_unknown_registers_nothing(world: FakeLayout, ev: Ev) -> None:
@@ -596,9 +596,9 @@ def _pin_of(choice: ModelChoice):  # noqa: ANN202
 
     return ModelPin(
         choice.harness,
-        "не проверено",
+        "not checked",
         choice.model,
-        "не сообщён",
+        "not reported",
         choice.effort,
         dict(choice.params),
         models.config_hash(choice),
@@ -927,7 +927,7 @@ def test_an_empty_harness_version_in_a_probe_does_not_abort_start(
     (world.layout.probes_dir / "author.json").write_text(odd.to_json())
     start(world, snap_of(world))
     pin = parse_run(records(world)[0].read_text()).models["author"]
-    assert (pin.harness_version, pin.actual_model) == ("не проверено", "не сообщён")
+    assert (pin.harness_version, pin.actual_model) == ("not checked", "not reported")
 
 
 def test_a_record_missing_a_role_is_a_clean_refusal(world: FakeLayout, ev: Ev) -> None:
@@ -1033,7 +1033,7 @@ def test_a_probe_appearing_after_start_is_a_pin_change(
     (world.layout.probes_dir / "author.json").write_text(probed.to_json())
     with pytest.raises(StepFailed) as err:
         resume(world, snap_of(world))
-    assert "author: harness_version не проверено → 9.9.9" in str(err.value)
+    assert "author: harness_version not checked → 9.9.9" in str(err.value)
 
 
 # --- the resume lock is root's alone ----------------------------------------------------
@@ -1169,3 +1169,20 @@ def test_a_bad_lock_file_refuses(world: FakeLayout, ev: Ev, how: str) -> None:
     with pytest.raises(StepFailed):
         resume(world, snap_of(world))
     assert ev.log == []
+
+
+def test_placeholders_of_an_older_record_are_not_a_model_change() -> None:
+    """A run record written before the English vocabulary holds the Russian
+    placeholders; resuming it must not report a change of every role."""
+    from dataclasses import replace
+
+    fresh = {r: _pin_of(CHOICE) for r in models.ROLES}
+    older = {
+        r: replace(p, harness_version="не проверено", actual_model="не сообщён")
+        for r, p in fresh.items()
+    }
+    assert run_start.model_changes("run-1", older, fresh, 2) == []
+    moved = {**older, "author": replace(older["author"], model="other-model")}
+    assert [c.role for c in run_start.model_changes("run-1", moved, fresh, 2)] == [
+        "author"
+    ]

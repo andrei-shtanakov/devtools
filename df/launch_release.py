@@ -269,7 +269,7 @@ def _get(
     try:
         status, body = transport(url, headers)
     except (OSError, http.client.HTTPException) as exc:
-        raise Refused(f"GET {url}: данные недоступны: {exc!r}") from exc
+        raise Refused(f"GET {url}: data unavailable: {exc!r}") from exc
     if status != 200:
         raise Refused(f"GET {url}: HTTP {status}")
     try:

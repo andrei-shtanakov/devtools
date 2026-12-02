@@ -78,7 +78,7 @@ LEVEL1_IDS = [
 SET_AUTHOR = ["models", "set", "author", "--harness", "claude", "--model", "m-a"]
 SET_REVIEWER = ["models", "set", "reviewer", "--harness", "claude", "--model", "m-a"]
 SAME_MODELS = "предупреждение: модели автора и ревьюера совпадают"
-SUDO = "нужен sudo"
+SUDO = "sudo required"
 
 #: Paths the audit hook records while a test listens (`audit_opens`).
 _OPENS: list[list[str]] = []
@@ -176,16 +176,16 @@ def test_clean_install_level1_reached(
 
 
 def test_tampered_file_breaks_digest(fake_installed: World) -> None:
-    """§3.8 «подмена файла в релизе после установки → doctor «нарушено»»."""
+    """§3.8 «подмена файла в релизе после установки → doctor «broken»»."""
     rel = release(fake_installed)
     (rel / "src" / "devtools").mkdir(parents=True)
     (rel / "src" / "devtools" / "README.md").write_text("x")
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["release.digest"].status == "нарушено"
+    assert c["release.digest"].status == "broken"
     assert c["release.digest"].reason.startswith("релиз повреждён")
     # R72: the boundary is checked only over a release whose digest holds
-    assert c["release.boundary"].status == "не проверено"
+    assert c["release.boundary"].status == "not checked"
     assert c["release.boundary"].reason == "release.digest нарушен"
     assert not level1_reached(checks)
     assert render_brief(checks).startswith("уровень 1: не достигнут — release.digest")
@@ -195,7 +195,7 @@ def test_tampered_existing_file_breaks_digest(fake_installed: World) -> None:
     rel = release(fake_installed)
     lock = rel / "python" / ".lock"
     lock.write_bytes(lock.read_bytes() + b"x")
-    assert checks_of(fake_installed)["release.digest"].status == "нарушено"
+    assert checks_of(fake_installed)["release.digest"].status == "broken"
 
 
 def test_release_json_digest_disagrees(fake_installed: World) -> None:
@@ -205,7 +205,7 @@ def test_release_json_digest_disagrees(fake_installed: World) -> None:
     data["digest"] = "sha256:" + "f" * 64
     path.write_text(json.dumps(data))
     c = checks_of(fake_installed)
-    assert c["release.digest"].status == "нарушено"
+    assert c["release.digest"].status == "broken"
     assert c["release.digest"].reason.startswith("релиз повреждён")
 
 
@@ -218,7 +218,7 @@ def test_registry_digest_disagrees(fake_installed: World) -> None:
             dataclasses.replace(s, entry=bad), fake_installed.lay, euid=os.geteuid()
         )
     )
-    assert checks["release.digest"].status == "нарушено"
+    assert checks["release.digest"].status == "broken"
 
 
 # ---------- transitional ----------
@@ -369,7 +369,7 @@ def test_level1_uses_passed_snapshot_only(
     report = json.loads(capsys.readouterr().out)
     assert report["level1"] == "reached"
     roles = {m["role"]: m["status"] for m in report["models"]}
-    assert roles["author"] == "не проверено"  # A's choice, not B's «не задана»
+    assert roles["author"] == "not checked"  # A's choice, not B's «не задана»
     assert roles["judge"] == "модель не задана"
     snapshot_files = {
         str(lay.etc / n) for n in ("install.toml", "releases.toml", "models.toml")
@@ -397,7 +397,7 @@ def test_level1_ignores_journal(fake_installed: World) -> None:
     journal_event(lay.journal, run_id="forged", step="activate", event="done")
     checks = level1_checks(snap(fake_installed), lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["release.active"].status == "нарушено"
+    assert c["release.active"].status == "broken"
     assert not level1_reached(checks)
     assert render_brief(checks).startswith("уровень 1: не достигнут — release.active")
     assert rid  # the release itself is still there
@@ -422,7 +422,7 @@ def test_revoked_release_is_not_active(fake_installed: World) -> None:
             euid=os.geteuid(),
         )
     )
-    assert c["release.active"].status == "нарушено"
+    assert c["release.active"].status == "broken"
     assert "отозван" in c["release.active"].reason
 
 
@@ -433,13 +433,13 @@ def test_pending_blocks_level1(fake_installed: World) -> None:
     s = dataclasses.replace(snap(fake_installed), pending_present=True)
     checks = level1_checks(s, fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["install.pending"].status == "нарушено"
+    assert c["install.pending"].status == "broken"
     assert c["install.pending"].reason == (
         "переходное состояние, завершите darkfactory install"
     )
     assert not level1_reached(checks)
     assert render_brief(checks) == (
-        "уровень 1: не достигнут — install.pending: нарушено: переходное "
+        "уровень 1: не достигнут — install.pending: broken: переходное "
         "состояние, завершите darkfactory install"
     )
 
@@ -470,7 +470,7 @@ def test_admin_tamper_breaks_level1(fake_installed: World) -> None:
     tamper_admin(fake_installed)
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["release.admin"].status == "нарушено"
+    assert c["release.admin"].status == "broken"
     assert c["release.digest"].status == "ok"
     assert render_brief(checks).startswith("уровень 1: не достигнут — release.admin")
 
@@ -505,7 +505,7 @@ def test_inputs_disagree_with_install(fake_installed: World) -> None:
             dataclasses.replace(s, install=other), fake_installed.lay, euid=os.geteuid()
         )
     )
-    assert c["release.inputs"].status == "нарушено"
+    assert c["release.inputs"].status == "broken"
     profile = dataclasses.replace(s.install, profile="q")
     c = by_id(
         level1_checks(
@@ -514,7 +514,7 @@ def test_inputs_disagree_with_install(fake_installed: World) -> None:
             euid=os.geteuid(),
         )
     )
-    assert c["release.inputs"].status == "нарушено"
+    assert c["release.inputs"].status == "broken"
 
 
 # ---------- permissions ----------
@@ -531,7 +531,7 @@ def test_acl_on_release_file_broken(
 
     monkeypatch.setattr(acl, "acl_present_path", present)
     c = checks_of(fake_installed)
-    assert c["release.perms"].status == "нарушено"
+    assert c["release.perms"].status == "broken"
     assert str(target) in c["release.perms"].reason
 
 
@@ -543,7 +543,7 @@ def test_acl_error_is_unavailable(
 
     monkeypatch.setattr(acl, "acl_present_path", broken)
     c = checks_of(fake_installed)
-    assert c["release.perms"].status == "данные недоступны"
+    assert c["release.perms"].status == "data unavailable"
 
 
 @pytest.mark.parametrize("kind", ["group-write", "setuid", "foreign-owner"])
@@ -557,7 +557,7 @@ def test_release_perms_broken(
         target.chmod(0o4644)
     else:
         fake_layout.set_owner(target, fake_layout.build_uid)
-    assert checks_of(fake_installed)["release.perms"].status == "нарушено"
+    assert checks_of(fake_installed)["release.perms"].status == "broken"
 
 
 # ---------- unavailable is never ok ----------
@@ -567,9 +567,9 @@ def test_missing_file_is_unavailable_not_ok(fake_installed: World) -> None:
     (release(fake_installed) / "release.json").unlink()
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["release.digest"].status == "данные недоступны"
-    assert c["release.inputs"].status == "данные недоступны"
-    assert c["release.boundary"].status == "не проверено"
+    assert c["release.digest"].status == "data unavailable"
+    assert c["release.inputs"].status == "data unavailable"
+    assert c["release.boundary"].status == "not checked"
     assert not level1_reached(checks)
 
 
@@ -582,7 +582,7 @@ def test_io_error_is_unavailable_not_ok(
     monkeypatch.setattr(digest, "release_digest", failing)
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["release.digest"].status == "данные недоступны"
+    assert c["release.digest"].status == "data unavailable"
     assert "I/O error" in c["release.digest"].reason
     assert not level1_reached(checks)
 
@@ -591,7 +591,7 @@ def test_non_root_needs_sudo(
     fake_installed: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """R71: a check that cannot read what it needs as the invoking user is
-    «данные недоступны: нужен sudo», never `ok` from a partial read."""
+    «data unavailable: sudo required», never `ok` from a partial read."""
     other = os.geteuid() + 1
 
     def denied(tree: Path) -> str:
@@ -601,22 +601,22 @@ def test_non_root_needs_sudo(
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=other)
     c = by_id(checks)
     for name in ("release.digest", "build.user"):
-        assert (c[name].status, c[name].reason) == ("данные недоступны", SUDO)
-    assert c["release.boundary"].status == "не проверено"
+        assert (c[name].status, c[name].reason) == ("data unavailable", SUDO)
+    assert c["release.boundary"].status == "not checked"
     assert not level1_reached(checks)
-    assert "данные недоступны: нужен sudo" in render_brief(checks)
+    assert "data unavailable: sudo required" in render_brief(checks)
 
 
 def test_non_root_root_only_checks(fake_installed: World) -> None:
     c = checks_of(fake_installed, euid=os.geteuid() + 1)
     for name in ("release.boundary", "build.user"):
-        assert (c[name].status, c[name].reason) == ("данные недоступны", SUDO)
+        assert (c[name].status, c[name].reason) == ("data unavailable", SUDO)
 
 
 def test_non_root_models_section(
     fake_installed: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """R71: without root a role with a record is «данные недоступны: нужен
+    """R71: without root a role with a record is «data unavailable: нужен
     sudo» (Task 11's `current_status`)."""
     w = fake_installed
     assert w.writer(SET_AUTHOR) == 0
@@ -627,7 +627,7 @@ def test_non_root_models_section(
     report = json.loads(capsys.readouterr().out)
     assert report["level1"] == "not reached"
     roles = {m["role"]: m["status"] for m in report["models"]}
-    assert roles["author"] == "данные недоступны: нужен sudo"
+    assert roles["author"] == "data unavailable: sudo required"
     assert roles["judge"] == "модель не задана"
 
 
@@ -635,13 +635,13 @@ def test_build_user_problems_broken(
     fake_installed: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.setattr(build_mod, "verify_build_user", lambda _l: ["uid 0"])
-    assert checks_of(fake_installed)["build.user"].status == "нарушено"
+    assert checks_of(fake_installed)["build.user"].status == "broken"
 
 
 def test_untrusted_path_broken(fake_installed: World) -> None:
     fake_installed.untrusted.add(fake_installed.lay.etc)
     c = checks_of(fake_installed)
-    assert c["trusted.paths"].status == "нарушено"
+    assert c["trusted.paths"].status == "broken"
 
 
 def test_approved_cli_broken(
@@ -650,7 +650,7 @@ def test_approved_cli_broken(
     from df import platform as plat  # noqa: PLC0415
 
     monkeypatch.setattr(plat, "approved_cli_problems", lambda _c, _p: ["git: bad"])
-    assert checks_of(fake_installed)["cli.approved"].status == "нарушено"
+    assert checks_of(fake_installed)["cli.approved"].status == "broken"
 
 
 def test_boundary_problems_broken(
@@ -660,7 +660,7 @@ def test_boundary_problems_broken(
 
     monkeypatch.setattr(boundary, "static_problems", lambda *_a: ["venv: bad"])
     c = checks_of(fake_installed)
-    assert c["release.boundary"].status == "нарушено"
+    assert c["release.boundary"].status == "broken"
     assert "venv: bad" in c["release.boundary"].reason
 
 
@@ -676,8 +676,8 @@ def test_later_stage_files_not_checked(fake_installed: World) -> None:
         checks = level1_checks(s, fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
     assert (c["etc.trust.toml"].status, c["etc.trust.toml"].reason) == (
-        "не проверено",
-        "этап 3",
+        "not checked",
+        "stage 3",
     )
     assert "etc.publisher.toml" not in c
     assert c["etc.schemas"].status == "ok"
@@ -694,7 +694,7 @@ def test_publisher_toml_is_parsed(fake_installed: World) -> None:
     assert ok["etc.schemas"].status == "ok"
     pub.write_text("garbage = [")
     bad = by_id(level1_checks(snap(fake_installed), lay, euid=os.geteuid()))
-    assert bad["etc.schemas"].status == "нарушено"
+    assert bad["etc.schemas"].status == "broken"
     assert "publisher.toml" in bad["etc.schemas"].reason
 
 
@@ -706,7 +706,7 @@ def test_broken_publisher_does_not_hide_other_problems(
     (lay.etc / "extra.toml").write_text("x = 1\n")
     c = by_id(level1_checks(snap(fake_installed), lay, euid=os.geteuid()))
     reason = c["etc.schemas"].reason
-    assert c["etc.schemas"].status == "нарушено"
+    assert c["etc.schemas"].status == "broken"
     assert "publisher.toml" in reason and "extra.toml" in reason
 
 
@@ -714,26 +714,26 @@ def test_publisher_changed_after_snapshot_is_transient(
     fake_installed: World,
 ) -> None:
     """A writer replaced `publisher.toml` after the snapshot (counter moved):
-    no «нарушено» verdict on the half-seen file, «данные недоступны»."""
+    no «broken» verdict on the half-seen file, «data unavailable»."""
     w = fake_installed
     s = snap(w)
     (w.lay.etc / "publisher.toml").write_text("garbage = [")
     w.lay.generation.write_text(f"{s.generation + 2}\n")
     c = by_id(level1_checks(s, w.lay, euid=os.geteuid()))["etc.schemas"]
     assert (c.status, c.reason) == (
-        "данные недоступны",
+        "data unavailable",
         "идёт административная запись, повторите doctor",
     )
     w.lay.generation.write_text(f"{s.generation}\n")  # control: settled
     c = by_id(level1_checks(s, w.lay, euid=os.geteuid()))["etc.schemas"]
-    assert c.status == "нарушено" and "publisher.toml" in c.reason
+    assert c.status == "broken" and "publisher.toml" in c.reason
 
 
 def test_unknown_etc_file_broken(fake_installed: World) -> None:
     (fake_installed.lay.etc / "extra.toml").write_text("x = 1\n")
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["etc.schemas"].status == "нарушено"
+    assert c["etc.schemas"].status == "broken"
     assert "extra.toml" in c["etc.schemas"].reason
     assert render_brief(checks).startswith("уровень 1: не достигнут — etc.schemas")
 
@@ -741,22 +741,22 @@ def test_unknown_etc_file_broken(fake_installed: World) -> None:
 def test_bad_models_text_broken(fake_installed: World) -> None:
     s = dataclasses.replace(snap(fake_installed), models_text="garbage = [")
     c = by_id(level1_checks(s, fake_installed.lay, euid=os.geteuid()))
-    assert c["etc.schemas"].status == "нарушено"
+    assert c["etc.schemas"].status == "broken"
     assert "models.toml" in c["etc.schemas"].reason
 
 
 def test_not_checked_blocks_unless_later_stage() -> None:
-    """Only «не проверено (этап N)» of a later-stage file is not blocking."""
+    """Only «not checked (этап N)» of a later-stage file is not blocking."""
     t = "2026-10-24T00:00:00+00:00"
     ok = Check("etc.schemas", "ok", "", t)
-    assert level1_reached([ok, Check("etc.trust.toml", "не проверено", "этап 3", t)])
+    assert level1_reached([ok, Check("etc.trust.toml", "not checked", "stage 3", t)])
     assert not level1_reached(
-        [ok, Check("release.boundary", "не проверено", "этап 3", t)]
+        [ok, Check("release.boundary", "not checked", "stage 3", t)]
     )
     assert not level1_reached(
-        [ok, Check("release.boundary", "не проверено", "release.digest нарушен", t)]
+        [ok, Check("release.boundary", "not checked", "release.digest нарушен", t)]
     )
-    assert not level1_reached([ok, Check("x", "данные недоступны", SUDO, t)])
+    assert not level1_reached([ok, Check("x", "data unavailable", SUDO, t)])
     assert not level1_reached([])
 
 
@@ -787,7 +787,7 @@ def test_models_section_lists_every_role(
     capsys.readouterr()
     assert run_doctor(w, []) == 0
     out = capsys.readouterr().out
-    assert "author: не проверено" in out
+    assert "author: not checked" in out
     assert "judge: модель не задана" in out
 
 
@@ -808,10 +808,10 @@ def test_json_lists_all_problems(
     statuses = {c["id"]: c["status"] for c in report["checks"]}
     assert [c["id"] for c in report["checks"]] == LEVEL1_IDS
     assert {k: v for k, v in statuses.items() if v != "ok"} == {
-        "etc.schemas": "нарушено",
-        "release.digest": "нарушено",
-        "release.admin": "нарушено",
-        "release.boundary": "не проверено",
+        "etc.schemas": "broken",
+        "release.digest": "broken",
+        "release.admin": "broken",
+        "release.boundary": "not checked",
     }
     keys = {"id", "status", "reason", "time", "problems"}
     assert all(set(c) == keys for c in report["checks"])
@@ -857,7 +857,7 @@ def test_doctor_exit_codes(
     capsys.readouterr()
     assert run_doctor(fake_installed, []) == 2
     first = capsys.readouterr().out.splitlines()[0]
-    assert first.startswith("уровень 1: не достигнут — release.digest: нарушено")
+    assert first.startswith("уровень 1: не достигнут — release.digest: broken")
 
 
 def test_doctor_allowed_with_pending(
@@ -946,7 +946,7 @@ def test_leftover_write_temp_named(
     assert fsutil.WRITE_TEMP.fullmatch(names[0])
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)["etc.schemas"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     assert c.reason == (
         f"осталась временная запись после сбоя: {names[0]}; удалите вручную (sudo rm)"
     )
@@ -1012,7 +1012,7 @@ def test_boundary_src_disagrees_with_release_json(
     c = by_id(level1_checks(s, fake_installed.lay, euid=os.geteuid()))
     assert c["release.digest"].status == "ok"
     assert (c["release.boundary"].status, c["release.boundary"].reason) == (
-        "нарушено",
+        "broken",
         "состав src/ не совпадает с release.json",
     )
     assert static_calls == []
@@ -1022,7 +1022,7 @@ def test_config_error_of_one_check_is_its_verdict(
     fake_installed: World, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """M6: a `ConfigError`/`ValueError` of one helper is that check's
-    «нарушено»; the rest of the report goes on."""
+    «broken»; the rest of the report goes on."""
 
     def bad(*_a: object) -> Path:
         raise ConfigError("invalid python")
@@ -1030,7 +1030,7 @@ def test_config_error_of_one_check_is_its_verdict(
     monkeypatch.setattr(admin, "admin_python_path", bad)
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
-    assert c["trusted.paths"].status == "нарушено"
+    assert c["trusted.paths"].status == "broken"
     assert "invalid python" in c["trusted.paths"].reason
     assert [x.id for x in checks] == LEVEL1_IDS
     assert c["cli.approved"].status == "ok"
@@ -1039,7 +1039,7 @@ def test_config_error_of_one_check_is_its_verdict(
         "verify_build_user",
         lambda _l: (_ for _ in ()).throw(ValueError("v")),
     )
-    assert checks_of(fake_installed)["build.user"].status == "нарушено"
+    assert checks_of(fake_installed)["build.user"].status == "broken"
 
 
 def test_program_error_propagates(
@@ -1061,7 +1061,7 @@ def test_program_error_propagates(
 def test_live_write_temp_is_not_a_leftover(fake_installed: World, bump: int) -> None:
     """A concurrent writer between the snapshot and the check: its temp in
     `/etc/df` and the generation counter moved (odd while its bracket is
-    open, or already closed at another even value) -> «данные недоступны»,
+    open, or already closed at another even value) -> «data unavailable»,
     never the advice to remove it."""
     w = fake_installed
     s = snap(w)
@@ -1071,14 +1071,14 @@ def test_live_write_temp_is_not_a_leftover(fake_installed: World, bump: int) -> 
     checks = level1_checks(s, w.lay, euid=os.geteuid())
     c = by_id(checks)["etc.schemas"]
     assert (c.status, c.reason) == (
-        "данные недоступны",
+        "data unavailable",
         "идёт административная запись, повторите doctor",
     )
     assert "удалите" not in render_brief(checks)
     assert not level1_reached(checks)
     w.lay.generation.write_text(f"{s.generation}\n")  # control: a leftover
     c = checks_of(w)["etc.schemas"]
-    assert c.status == "нарушено" and "удалите вручную" in c.reason
+    assert c.status == "broken" and "удалите вручную" in c.reason
 
 
 def test_generation_read_is_not_a_snapshot_reread(fake_installed: World) -> None:
@@ -1107,7 +1107,7 @@ def test_json_carries_every_problem(
     assert check["reason"] == "; ".join(many[:5]) + "; и ещё 7"
     assert run_doctor(fake_installed, []) == 2
     out = capsys.readouterr().out
-    assert f"  cli.approved: нарушено: {'; '.join(many[:5])}; и ещё 7" in out
+    assert f"  cli.approved: broken: {'; '.join(many[:5])}; и ещё 7" in out
     assert "problem 5" not in out
 
 
@@ -1153,7 +1153,7 @@ def test_non_directory_secrets_is_still_flagged(
     c = by_id(
         level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     )
-    assert c["etc.schemas"].status == "нарушено"
+    assert c["etc.schemas"].status == "broken"
     assert name in c["etc.schemas"].reason
 
 
@@ -1163,7 +1163,7 @@ def test_level1_reached_after_setup_trust_write(
     """Paid review #707 (by class): everything `roles setup` and the real
     `setup-trust write` leave -- `/etc/df/history-gh/`, `trust.toml`,
     `groups.toml` under the install state, `evidence/` under `/var/lib/df`
-    -- keeps level 1 reached (`trust.toml` is «не проверено (этап 3)»)."""
+    -- keeps level 1 reached (`trust.toml` is «not checked (этап 3)»)."""
     from datetime import timedelta
 
     from df import setup_trust
@@ -1208,7 +1208,7 @@ def test_level1_reached_after_setup_trust_write(
     assert lay.history_gh.is_dir() and list(lay.evidence_dir.iterdir())
     checks = checks_of(fake_installed)
     assert checks["etc.schemas"].status == "ok", checks["etc.schemas"].reason
-    assert checks["etc.trust.toml"].status == "не проверено"
+    assert checks["etc.trust.toml"].status == "not checked"
     assert doctor.level1_reached(checks.values())
 
 
@@ -1240,6 +1240,6 @@ def test_publisher_write_is_a_live_write_for_doctor(
     monkeypatch.setattr(fsutil, "write_atomic", write_atomic)
     roles_setup._write_publisher(w.lay)  # noqa: SLF001
     assert seen == [
-        ("данные недоступны", "идёт административная запись, повторите doctor")
+        ("data unavailable", "идёт административная запись, повторите doctor")
     ]
     assert w.lay.generation.read_text() == f"{s.generation + 2}\n"

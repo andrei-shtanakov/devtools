@@ -822,7 +822,7 @@ def test_root_trust_operator_line(
 ) -> None:
     """`sudo darkfactory doctor --product 1 --json` with the root bound:
     the operator's line is two results -- (i) the file and `sudo -l -U
-    runner` give exactly the df rules: `ok`; (ii) «не проверено, принято
+    runner` give exactly the df rules: `ok`; (ii) «not checked, принято
     исключение» (spec 4.5 (ii), O7), never `ok`. Level 3 is shown apart."""
     done = rw.darkfactory(["doctor", "--product", str(PRODUCT_ID), "--json"])
     evidence("trust-doctor.json", done.stdout.decode("utf-8", "replace"))

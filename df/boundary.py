@@ -55,6 +55,8 @@ SYS_PATH_PROBE = (
 PYVENV_CAP = 1 << 16
 PYPROJECT_CAP = 1 << 20
 _FIND = "/usr/bin/find"
+#: Prefix of a failure of the check itself, not of the tree.
+_INFRA = "infrastructure: "
 _SITECUSTOMIZE = "sitecustomize"
 _PYVENV = "pyvenv.cfg"
 _KEY = re.compile(r"cpython-3\.(\d+)\.\d+-[A-Za-z0-9_]+(?:-[A-Za-z0-9_]+)*")
@@ -1086,7 +1088,7 @@ class _Runner:
         result = self.run(argv)
         failed = _outcome(f"поиск остатков в {home}", result)
         if failed is not None:  # any failure of the find is infrastructure
-            return [f"инфраструктура: {failed.removeprefix('инфраструктура: ')}"]
+            return [f"{_INFRA}{failed.removeprefix(_INFRA)}"]
         if result.stdout:
             found = result.stdout.decode("utf-8", "replace").split()
             return [f"остатки build_home: {found}; проверка переноса недоказательна"]
@@ -1165,7 +1167,7 @@ def _outcome(label: str, result: RunResult) -> str | None:
     """One rule for every run: `None` means it ran and exited 0."""
     tail = result.stderr[-2048:].decode("utf-8", "replace").strip()
     if not result.launched:
-        return f"инфраструктура: {label}: запуск не состоялся: {tail}"
+        return f"{_INFRA}{label}: запуск не состоялся: {tail}"
     if result.timed_out:
         return f"{label}: срок {RUN_TIMEOUT:g} с истёк"
     if result.stdout_truncated:

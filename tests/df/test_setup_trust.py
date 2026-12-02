@@ -324,7 +324,7 @@ def test_policy_branch_not_default_stops() -> None:
 
 
 def test_pat_403_is_not_verified() -> None:
-    """A 403/404 (or no answer) of a read is «не проверено», never «ок»:
+    """A 403/404 (or no answer) of a read is «not checked», never «ок»:
     named with its status, its value absent; the codes go to the report."""
     fake = good_github()
     fake.answers[f"repos/{TRUST}/hooks?per_page=100"] = (403, {"message": "x"})
@@ -335,8 +335,8 @@ def test_pat_403_is_not_verified() -> None:
     fake.answers["user"] = (200, {"login": "alice"})
     report = check(fake)
     assert report.ok
-    assert "hooks@df-trust: не проверено (HTTP 403)" in report.unverified
-    assert "collaborators@approval-policy: не проверено (HTTP 404)" in report.unverified
+    assert "hooks@df-trust: not checked (HTTP 403)" in report.unverified
+    assert "collaborators@approval-policy: not checked (HTTP 404)" in report.unverified
     assert any(u.startswith("plan:") for u in report.unverified)
     hooks = report.facts["df-trust"]["hooks"]  # type: ignore[index]
     assert hooks == {"status": 403, "value": None, "truncated": False}
@@ -983,14 +983,14 @@ def test_bypass_actors_integration_deploykey_stop_others_premise() -> None:
     hidden = check(_with(good_github(), TRUST, "ruleset", {"id": 7}))
     assert hidden.ok
     assert any("ruleset 7 — список не прочитан" in u for u in hidden.unverified)
-    assert "не проверено: bypass_actors@df-trust" in setup_trust.report_text(hidden)
+    assert "not checked: bypass_actors@df-trust" in setup_trust.report_text(hidden)
 
 
 def test_full_page_is_truncated_not_verified() -> None:
-    """A full page (or a `Link` to the next) is «не проверено (truncated)»."""
+    """A full page (or a `Link` to the next) is «not checked (truncated)»."""
     readers = [{"login": f"u{i}", "role_name": "read"} for i in range(100)]
     report = check(_with(good_github(), POLICY, "collaborators", readers))
-    assert "collaborators@approval-policy: не проверено (truncated: больше 100)" in (
+    assert "collaborators@approval-policy: not checked (truncated: больше 100)" in (
         report.unverified
     )
     entry = report.facts["approval-policy"]["collaborators"]  # type: ignore[index]
@@ -1006,7 +1006,7 @@ def test_full_page_is_truncated_not_verified() -> None:
     report = setup_trust.check_perimeter(
         linked, POLICY_ID, TRUST_ID, trust_branch="main", now=lambda: NOW
     )
-    assert "hooks@df-trust: не проверено (truncated: больше 100)" in report.unverified
+    assert "hooks@df-trust: not checked (truncated: больше 100)" in report.unverified
 
 
 def test_source_env_parser_agrees_with_the_checker() -> None:
@@ -1142,11 +1142,11 @@ def test_system_mutation_guard() -> None:
 
 
 def test_unexpected_list_shape_is_not_verified() -> None:
-    """N-2: a 200 whose body is not a list is «не проверено», never an empty
+    """N-2: a 200 whose body is not a list is «not checked», never an empty
     list that would pass the allowlist."""
     fake = _with(good_github(), POLICY, "collaborators", {"login": "ai-prosto"})
     report = check(fake)
-    assert "collaborators@approval-policy: не проверено (ответ не список)" in (
+    assert "collaborators@approval-policy: not checked (ответ не список)" in (
         report.unverified
     )
     entry = report.facts["approval-policy"]["collaborators"]  # type: ignore[index]
@@ -1173,7 +1173,7 @@ def test_teams_by_owner_type() -> None:
         _repo(TRUST_ID, TRUST, owner={"login": "Owner", "type": "Organization"}),
     )
     report = check(fake)
-    assert "teams@df-trust: не проверено (HTTP 404)" in report.unverified
+    assert "teams@df-trust: not checked (HTTP 404)" in report.unverified
 
 
 def test_custom_role_is_a_named_premise() -> None:

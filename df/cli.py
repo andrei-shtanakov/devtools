@@ -749,10 +749,10 @@ def _probe_models(args: argparse.Namespace, lay: Layout, read: ReadResult) -> in
     no generation bracket). `--product` is refused until the registry lands
     (R64). Each role's outcome is printed; the exit code is 0 only when at
     least one probe ran and no role ended in an exception — a run where
-    every role was refused («не проверено» / «не поддерживается») probed
+    every role was refused («not checked» / «не поддерживается») probed
     nothing and is a refusal, 2 (M7; PR #630 review)."""
     if os.geteuid() != ROOT_UID:
-        raise Refusal("doctor --probe-models: нужен sudo")
+        raise Refusal("doctor --probe-models: sudo required")
     if isinstance(read, Transitional):
         raise Refusal(doctor.transitional_text(read.generation))
     if args.product is not None:
@@ -830,7 +830,7 @@ def _list_row(
 ) -> dict[str, object]:
     """One role's row; the probe status from its record in `probes_dir`
     (R65: a non-root reader cannot observe the auth, so a record shows
-    «данные недоступны: нужен sudo»)."""
+    «data unavailable: sudo required»)."""
     unset: dict[str, object] = {
         "role": role,
         "harness": None,

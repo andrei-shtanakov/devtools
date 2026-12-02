@@ -430,7 +430,7 @@ def test_self_check_only_root(rw: RolesWorld) -> None:
 def test_doctor_level2(rw: RolesWorld) -> None:
     """R14-5: `sudo darkfactory doctor --product 1 --json`: every check but
     `models.access` `ok` (`github.app` with its stage-3 note), `models.access`
-    «не проверено» (no probe), level 2 not reached — Task 13's real-host
+    «not checked» (no probe), level 2 not reached — Task 13's real-host
     assumptions (nested sudo, `/bin/test`, `sudo -l`) hold. 2b final review
     I1: `publisher.precheck` `ok` with no note — the real chain publisher →
     sudo → `df-precheck` → `precheck serve` refused the probe itself."""
@@ -721,7 +721,7 @@ def test_io_log(rw: RolesWorld, case: str) -> None:
     `stdout`/`stderr`/`ttyout` of any session and `io_log_problems` is
     empty; control (a): the `check_report.nonce` of `df-launch … check` is
     in its session's `stdout`; (d): the request id is in the `stdin` of the
-    `df-publish` session. (b), (c): `io_log_problems` says «нарушено»."""
+    `df-publish` session. (b), (c): `io_log_problems` says «broken»."""
     iolog = rw.work / f"iolog-{case}"
     text = IOLOG_CONFIGS[case].format(dir=iolog, publish=rw.wrapper("df-publish"))
     install_sudoers_file(IOLOG_FILE, text)

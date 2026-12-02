@@ -602,7 +602,7 @@ APPS = tuple(
         ((("repos/o/p", 200),), (), None),
         ((("repos/o/p", 200),), APPS, None),
         ((("repos/o/p/protection", 404),), APPS, None),
-        ((("repos/o/p", 200),), (*APPS, "hooks@df-trust: не проверено (403)"), "hooks"),
+        ((("repos/o/p", 200),), (*APPS, "hooks@df-trust: not checked (403)"), "hooks"),
         ((("repos/o/p", 200),), ("allow_rebase_merge@df-trust",), "rebase"),
         ((("repos/o/p", 200),), ("apps@other: x",), "apps@other"),
     ],

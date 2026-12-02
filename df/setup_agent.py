@@ -516,7 +516,7 @@ def _products(layout: Layout) -> tuple[dict[int, Product], tuple[str, ...]]:
 
 def _unused(app_id: int) -> str:
     return (
-        f"не проверено: нет продукта с App {app_id} в products.toml (self-check "
+        f"not checked: нет продукта с App {app_id} в products.toml (self-check "
         "этот ключ не использовал; регистрация продукта — этап 3)"
     )
 

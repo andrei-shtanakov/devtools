@@ -712,7 +712,7 @@ def test_io_log_unverifiable(
     assert len(problems) == 2, problems
     for name, problem in zip(("df-exec", "df-review"), problems, strict=True):
         assert problem.startswith(
-            f"sudo -l -U {name}: нарушено: конфигурация I/O-журнала не проверяема"
+            f"sudo -l -U {name}: broken: конфигурация I/O-журнала не проверяема"
         )
 
 

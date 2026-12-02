@@ -548,7 +548,7 @@ def test_list_columns_text_and_json(
     assert rows["reviewer"].split()[3] == "—"
     assert rows["judge"].split()[1:4] == ["—", "—", "—"]
     assert "не задано" in rows["judge"]
-    assert all(line.rstrip().endswith("не проверено") for line in lines[1:])
+    assert all(line.rstrip().endswith("not checked") for line in lines[1:])
 
     data = list_json(lay, capsys, P.read_bytes())
     assert [d["role"] for d in data] == list(ROLES)
@@ -559,7 +559,7 @@ def test_list_columns_text_and_json(
         "effort": "high",
         "params": {},
         "source": "общий",
-        "status": "не проверено",
+        "status": "not checked",
         "current": False,
         "auth_tracking": None,
     }
@@ -570,7 +570,7 @@ def test_list_columns_text_and_json(
         "effort": None,
         "params": None,
         "source": None,
-        "status": "не проверено",
+        "status": "not checked",
         "current": False,
         "auth_tracking": None,
     }

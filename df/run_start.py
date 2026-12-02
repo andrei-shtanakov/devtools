@@ -31,7 +31,7 @@ import stat
 import time
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
@@ -56,8 +56,11 @@ from df.state import Snapshot
 
 EXEC_ROLE = "df-exec"
 RECORD_MODE = 0o644
-NO_PROBE = "не проверено"
-NO_ACTUAL = "не сообщён"
+NO_PROBE = "not checked"
+NO_ACTUAL = "not reported"
+#: The same two placeholders as run records written before the English
+#: vocabulary hold them; such a record is not a model change by itself.
+_LEGACY_PLACEHOLDERS = {"не проверено": NO_PROBE, "не сообщён": NO_ACTUAL}
 RESUME_HINT = "повторите с --accept-model-change --from-step N"
 _STEP = "run"
 LOCK_DIR = ".locks"
@@ -345,8 +348,8 @@ def pins_from_data(
 ) -> dict[str, ModelPin]:
     """One pin per role: the choice of `models.toml` and the last probe record
     of the role, both as data (nothing of a role's home is read). No record of
-    the same choice: `harness_version` «не проверено», `actual_model` «не
-    сообщён»."""
+    the same choice: `harness_version` «not checked», `actual_model` «not
+    reported»."""
     pins: dict[str, ModelPin] = {}
     for role in models.ROLES:
         choice, _ = models.resolve(cfg, role, product)
@@ -393,8 +396,19 @@ def model_changes(
     return [
         ModelChange(run_id, role, in_force[role], fresh[role], step)
         for role in models.ROLES
-        if in_force[role] != fresh[role]
+        if _current(in_force[role]) != fresh[role]
     ]
+
+
+def _current(pin: ModelPin) -> ModelPin:
+    """`pin` with the placeholders of an older record in today's words."""
+    return replace(
+        pin,
+        harness_version=_LEGACY_PLACEHOLDERS.get(
+            pin.harness_version, pin.harness_version
+        ),
+        actual_model=_LEGACY_PLACEHOLDERS.get(pin.actual_model, pin.actual_model),
+    )
 
 
 # --- writes -------------------------------------------------------------------------

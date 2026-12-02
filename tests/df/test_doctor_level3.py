@@ -159,8 +159,8 @@ def test_level3_trust_part_green(
     assert out[:4] == [
         "уровень 1: достигнут",
         "уровень 2: достигнут",
-        "уровень 3: не проверено (этап 3b); проверки доверия: ok",
-        "уровень 4: не проверено (этап 4)",
+        "уровень 3: not checked (этап 3b); проверки доверия: ok",
+        "уровень 4: not checked (этап 4)",
     ]
 
 
@@ -178,7 +178,7 @@ def test_level3_shown_separately_from_level(
     assert l3.l2.doctor([]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[1] == "уровень 2: достигнут"
-    assert out[2].startswith("уровень 3: не достигнут — trust.status: нарушено")
+    assert out[2].startswith("уровень 3: не достигнут — trust.status: broken")
     header = out.index(doctor._LEVEL3_HEADER)  # noqa: SLF001
     block = [line.split(":")[0].strip() for line in out[header + 1 :]][:5]
     assert block == LEVEL3_IDS
@@ -212,11 +212,11 @@ def test_level3_not_asked_without_root_or_level1(l3: L3) -> None:
         s, l3.w.lay, euid=other, operator=OPERATOR, level1=level1, second=second
     )
     assert {c.reason for c in third.checks} == {doctor.NEED_SUDO}
-    broken = [dataclasses.replace(level1[0], status="нарушено", reason="x")]
+    broken = [dataclasses.replace(level1[0], status="broken", reason="x")]
     third = doctor.level3(
         s, l3.w.lay, euid=os.geteuid(), operator=OPERATOR, level1=broken, second=second
     )
-    assert {c.status for c in third.checks} == {"не проверено"}
+    assert {c.status for c in third.checks} == {"not checked"}
     assert third.side_effects == () and l3.asked == []
 
 
@@ -259,21 +259,21 @@ def test_side_effects_listed(
 def test_no_binding_is_broken_and_asks_nothing(l3: L3) -> None:
     (l3.w.lay.etc / "trust.toml").unlink()
     checks = l3.checks()
-    assert checks["trust.binding"].status == "нарушено"
+    assert checks["trust.binding"].status == "broken"
     assert checks["trust.binding"].reason == doctor.NO_BINDING
     for cid in ("trust.history", "trust.status", "trust.unsupported_size"):
-        assert checks[cid].status == "не проверено", cid
+        assert checks[cid].status == "not checked", cid
         assert checks[cid].reason.startswith("trust.binding: "), cid
     assert l3.asked == []
 
 
 def test_no_history_key_trust_history_broken(l3: L3) -> None:
     """Spec 6.2 (O14): a binding written by hand without the key --
-    «нарушено» by name; `trust-status` still runs (anonymously)."""
+    «broken» by name; `trust-status` still runs (anonymously)."""
     l3.bind(history=False)
     l3.trust = status_line()
     checks = l3.checks()
-    assert checks["trust.history"].status == "нарушено"
+    assert checks["trust.history"].status == "broken"
     assert checks["trust.history"].reason == doctor.NO_HISTORY_KEY
     assert checks["trust.binding"].status == "ok"
     assert l3.asked == ["trust-status (doctor)"]
@@ -281,10 +281,10 @@ def test_no_history_key_trust_history_broken(l3: L3) -> None:
 
 def test_history_group_extra_member_broken(l3: L3) -> None:
     """Spec 4.1 rev 11: the members are exactly `history_members`; an extra
-    one (here a model role) or a missing one is «нарушено»."""
+    one (here a model role) or a missing one is «broken»."""
     l3.members = frozenset({*history_members(OPERATOR), "df-exec"})
     c = l3.checks()["trust.history"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     assert any("лишние члены ['df-exec']" in p for p in c.problems), c.problems
     l3.members = frozenset({"df-publisher", "df-precheck"})
     c = l3.checks()["trust.history"]
@@ -296,7 +296,7 @@ def test_history_gid_other_than_recorded_broken(l3: L3) -> None:
     `groups.toml` recorded by intent."""
     l3.gid += 1
     c = l3.checks()["trust.history"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     assert c.problems == (
         f"группа {HISTORY_GROUP}: gid {l3.gid}, записан {l3.gid - 1}",
     )
@@ -313,7 +313,7 @@ def test_history_profile_modes(l3: L3) -> None:
     hosts = l3.w.lay.history_gh / "hosts.yml"
     hosts.chmod(0o644)
     c = l3.checks()["trust.history"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     assert c.problems == (f"{hosts}: права 0644, нужны 0640",)
     hosts.unlink()
     c = l3.checks()["trust.history"]
@@ -322,7 +322,7 @@ def test_history_profile_modes(l3: L3) -> None:
 
 def test_history_without_operator_unavailable(l3: L3) -> None:
     c = l3.checks(operator=None)["trust.history"]
-    assert c.status == "данные недоступны"
+    assert c.status == "data unavailable"
     assert doctor.NO_OPERATOR in c.reason
 
 
@@ -332,33 +332,33 @@ def test_history_without_operator_unavailable(l3: L3) -> None:
 def test_trust_status_schema_checked(l3: L3) -> None:
     """Root checks the answer's schema and that `result.root` is the binding
     it read itself (`parse_trust_status`): another root, an extra key or not
-    one line is «нарушено»."""
+    one line is «broken»."""
     l3.trust = status_line(root=("github.com", TRUST_ID + 1, "main"))
     c = l3.checks()["trust.status"]
     assert (c.status, c.reason) == (
-        "нарушено",
+        "broken",
         "trust-status: result.root is not the binding's root",
     )
     line = json.loads(status_line())
     line["result"]["extra"] = 1
     l3.trust = (json.dumps(line) + "\n").encode()
-    assert l3.checks()["trust.status"].status == "нарушено"
+    assert l3.checks()["trust.status"].status == "broken"
     l3.trust = status_line() * 2
     assert l3.checks()["trust.status"].reason == "trust-status: нет ответа (2 строк)"
 
 
 def test_trust_status_timeout_not_checked(l3: L3) -> None:
-    """Carry 10: no answer (a timeout included) is «не проверено»."""
+    """Carry 10: no answer (a timeout included) is «not checked»."""
     l3.trust = OSError("trust-status: the call failed (code -9)")
     c = l3.checks()["trust.status"]
-    assert c.status == "не проверено"
+    assert c.status == "not checked"
     assert c.reason.startswith("trust-status: нет ответа")
 
 
 def test_trust_status_unfinished_matched_by_prefix(l3: L3) -> None:
     l3.trust = status_line("unavailable", UNFINISHED)
     c = l3.checks()["trust.status"]
-    assert c.status == "данные недоступны"
+    assert c.status == "data unavailable"
     assert c.reason == f"наблюдение не завершено ({UNFINISHED}): повторите doctor"
 
 
@@ -368,10 +368,10 @@ def test_trust_status_unverified_listed(l3: L3) -> None:
     l3.trust = (json.dumps(line) + "\n").encode()
     c = l3.checks()["trust.status"]
     assert c.status == "ok"
-    assert "; не проверено: allow_rebase_merge@df-trust; " in c.reason
+    assert "; not checked: allow_rebase_merge@df-trust; " in c.reason
     line["result"]["unverified"] = ["something_else"]
     l3.trust = (json.dumps(line) + "\n").encode()
-    assert l3.checks()["trust.status"].status == "нарушено"
+    assert l3.checks()["trust.status"].status == "broken"
 
 
 def _finding(kind: str, detail: str = "d") -> dict[str, str]:
@@ -381,7 +381,7 @@ def _finding(kind: str, detail: str = "d") -> dict[str, str]:
 def test_trust_status_blocked_lists_findings(l3: L3) -> None:
     l3.trust = status_line("blocked", findings=[_finding("ruleset_missing")])
     c = l3.checks()["trust.status"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     assert "находка ruleset_missing (df-trust): d" in c.problems
 
 
@@ -394,7 +394,7 @@ def test_unsupported_size_named_in_reason_names_exit(l3: L3) -> None:
     verbatim (`setup_trust.EPOCHS_EXIT`)."""
     l3.trust = status_line("unavailable", "unsupported_size: epochs")
     c = l3.checks()["trust.unsupported_size"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     assert c.problems == (f"unsupported_size: epochs — {setup_trust.EPOCHS_EXIT}",)
 
 
@@ -404,10 +404,10 @@ def test_unsupported_size_of_a_blocked_root_not_checked(
 ) -> None:
     """I-2: `blocked` does not name its cause -- an earlier registered
     finding, a record-violation, a pending or a `db_restore` event, or К.
-    «не проверено», neutral text; the epochs exit only as one possibility."""
+    «not checked», neutral text; the epochs exit only as one possibility."""
     l3.trust = status_line("blocked", findings=[_finding(f["kind"]) for f in findings])
     c = l3.checks()["trust.unsupported_size"]
-    assert c.status == "не проверено"
+    assert c.status == "not checked"
     assert c.reason == f"{doctor.UNNAMED_BLOCK}; {doctor.EPOCHS_MAYBE}"
     assert "консервативным событием" not in c.reason
     assert "если причина — unsupported_size: epochs" in c.reason
@@ -418,17 +418,17 @@ def test_unsupported_size_of_a_blocked_root_not_checked(
 @pytest.mark.parametrize("reason", [UNFINISHED, "integrity", "not_accepted"])
 def test_unsupported_size_unavailable_is_never_green(l3: L3, reason: str) -> None:
     """I-1, spec 2.4: an unavailable answer proves nothing about the size;
-    «данные недоступны» with `trust.status`'s own reason."""
+    «data unavailable» with `trust.status`'s own reason."""
     l3.trust = status_line("unavailable", reason)
     checks = l3.checks()
     c = checks["trust.unsupported_size"]
-    assert c.status == "данные недоступны"
+    assert c.status == "data unavailable"
     assert c.reason == checks["trust.status"].reason
 
 
 def test_unsupported_size_no_answer_not_checked(l3: L3) -> None:
     l3.trust = OSError("trust-status: the call failed (code -9)")
-    assert l3.checks()["trust.unsupported_size"].status == "не проверено"
+    assert l3.checks()["trust.unsupported_size"].status == "not checked"
 
 
 def test_other_roots_gap_is_stated(l3: L3) -> None:
@@ -445,7 +445,7 @@ def test_unsupported_size_of_root_binding(l3: L3) -> None:
     l3.bind(branch="b" * 300)
     l3.trust = status_line(root=("github.com", TRUST_ID, "b" * 300))
     c = l3.checks()["trust.unsupported_size"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     assert c.problems == ("unsupported_size: binding.branch",)
 
 
@@ -453,7 +453,7 @@ def test_unsupported_size_of_root_binding(l3: L3) -> None:
 
 
 def test_schema_v1_names_migration(l3: L3) -> None:
-    """Schema `"1"` (Task 8): «нарушено» with `MIGRATION_REQUIRED`, from the
+    """Schema `"1"` (Task 8): «broken» with `MIGRATION_REQUIRED`, from the
     `self-check` answer and from `trust-status` alike."""
     inst = Installation(INSTALLATION, "acme", (PRODUCT,), {"contents": "write"})
     problem = f"perimeter_unavailable: {MIGRATION_REQUIRED}"
@@ -461,11 +461,11 @@ def test_schema_v1_names_migration(l3: L3) -> None:
     l3.l2.self_check = answer("done", None, result)
     l3.trust = status_line("unavailable", MIGRATION_REQUIRED)
     c = l3.checks()["perimeter.schema"]
-    assert (c.status, c.reason) == ("нарушено", MIGRATION_REQUIRED)
+    assert (c.status, c.reason) == ("broken", MIGRATION_REQUIRED)
     assert c.reason.endswith("выполните darkfactory roles setup")
     (l3.w.lay.etc / "trust.toml").unlink()
     c = l3.checks()["perimeter.schema"]
-    assert (c.status, c.reason) == ("нарушено", MIGRATION_REQUIRED)
+    assert (c.status, c.reason) == ("broken", MIGRATION_REQUIRED)
     assert APP_ID  # the product's App is not what this line judges
 
 
@@ -473,13 +473,13 @@ def test_schema_v1_names_migration(l3: L3) -> None:
 
 
 def test_operator_two_results_never_pass_ii(l3: L3) -> None:
-    """(i) `ok` on a green set, «нарушено» with a planted rule on
-    `df-precheck`; (ii) «не проверено, принято исключение» in both."""
+    """(i) `ok` on a green set, «broken» with a planted rule on
+    `df-precheck`; (ii) «not checked, принято исключение» in both."""
     rights = by_id(list(level2_of(l3.l2).rights))
     assert list(rights) == ["operator.rights", "operator.isolation"]
     assert rights["operator.rights"].status == "ok"
     iso = rights["operator.isolation"]
-    assert (iso.status, iso.reason) == ("не проверено", sudoers.OPERATOR_EXCEPTION)
+    assert (iso.status, iso.reason) == ("not checked", sudoers.OPERATOR_EXCEPTION)
     lay = l3.w.lay
     have = sudoers.expected_grants(lay, OPERATOR)[OPERATOR]
     planted = sudoers.Grant(
@@ -489,24 +489,24 @@ def test_operator_two_results_never_pass_ii(l3: L3) -> None:
     listing = sudoers.Listing((), (), grants, grants)
     l3.w.mp.setattr(sudoers, "read_listing", lambda _n: listing)
     rights = by_id(list(level2_of(l3.l2).rights))
-    assert rights["operator.rights"].status == "нарушено"
-    assert rights["operator.isolation"].status == "не проверено"
-    assert level2_of(l3.l2, euid=os.geteuid() + 1).rights[1].status == "не проверено"
+    assert rights["operator.rights"].status == "broken"
+    assert rights["operator.isolation"].status == "not checked"
+    assert level2_of(l3.l2, euid=os.geteuid() + 1).rights[1].status == "not checked"
 
 
 def test_operator_rights_of_another_operators_file_unavailable(l3: L3) -> None:
     """M-4, R13-10: the file was installed for alice, doctor runs for bob --
-    (i) is not judged for bob («данные недоступны», `roles.sudoers`' hint)."""
+    (i) is not judged for bob («data unavailable», `roles.sudoers`' hint)."""
     rights = by_id(list(level2_of(l3.l2, operator="bob").rights))
     c = rights["operator.rights"]
     assert (c.status, c.reason) == (
-        "данные недоступны",
+        "data unavailable",
         (
             f"файл установлен для оператора {OPERATOR}, проверка для bob — "
             f"укажите --operator {OPERATOR}"
         ),
     )
-    assert rights["operator.isolation"].status == "не проверено"
+    assert rights["operator.isolation"].status == "not checked"
 
 
 # --- round 1b: the publisher's listing of blocking events ---
@@ -543,7 +543,7 @@ def listed(line: bytes, rows: list[dict[str, object]], omitted: int = 0) -> byte
 
 
 def test_listing_names_the_k_cause_epochs(l3: L3) -> None:
-    """A К event naming `unsupported_size: epochs`: «нарушено» with the field
+    """A К event naming `unsupported_size: epochs`: «broken» with the field
     and `EPOCHS_EXIT` -- only because the event says so."""
     l3.trust = listed(
         status_line("blocked"),
@@ -551,7 +551,7 @@ def test_listing_names_the_k_cause_epochs(l3: L3) -> None:
     )
     checks = l3.checks()
     c = checks["trust.unsupported_size"]
-    assert c.status == "нарушено"
+    assert c.status == "broken"
     want = (
         "событие 1 (консервативное событие (К), pending): unsupported_size: "
         f"epochs — {setup_trust.EPOCHS_EXIT}"
@@ -596,11 +596,11 @@ def test_listing_other_causes_never_offer_epochs(l3: L3) -> None:
 )
 def test_listing_untyped_k_is_not_checked(l3: L3, reason: str) -> None:
     """Re-review N-2/N-7: a К whose reason is not a typed status of the
-    closed set does not prove the size -- «не проверено», the epochs exit
+    closed set does not prove the size -- «not checked», the epochs exit
     only as a possibility."""
     l3.trust = listed(status_line("blocked"), [_row("conservative", reason)])
     c = l3.checks()["trust.unsupported_size"]
-    assert c.status == "не проверено"
+    assert c.status == "not checked"
     assert c.reason.startswith("К по другой причине: событие 1")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
@@ -611,7 +611,7 @@ def test_listing_unnamed_k_is_not_checked(l3: L3) -> None:
     проверено», the epochs exit only as a possibility, never `ok`."""
     l3.trust = listed(status_line("blocked"), [_row("conservative", None)])
     c = l3.checks()["trust.unsupported_size"]
-    assert c.status == "не проверено"
+    assert c.status == "not checked"
     assert c.reason.startswith("К по другой причине: событие 1")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
@@ -625,7 +625,7 @@ def test_role_reason_never_names_the_epochs_exit(
 ) -> None:
     """Re-review N-5: an event another party wrote with the reason exactly
     `unsupported_size: epochs` never makes doctor print the exit (text or
-    JSON); `trust.unsupported_size` is not «нарушено»."""
+    JSON); `trust.unsupported_size` is not «broken»."""
     l3.trust = listed(status_line("blocked"), [_row(kind, "unsupported_size: epochs")])
     assert l3.checks()["trust.unsupported_size"].status == "ok"
     monkeypatch.setenv("SUDO_USER", OPERATOR)
@@ -695,7 +695,7 @@ def test_listing_labels_old_root_events(l3: L3) -> None:
 def test_listing_omitted_is_not_checked(l3: L3) -> None:
     l3.trust = listed(status_line("blocked"), [_row("finding", "x: y")], omitted=3)
     checks = l3.checks()
-    assert checks["trust.unsupported_size"].status == "не проверено"
+    assert checks["trust.unsupported_size"].status == "not checked"
     assert "ещё 3" in checks["trust.unsupported_size"].reason
     assert any("ещё 3" in p for p in checks["trust.status"].problems)
 

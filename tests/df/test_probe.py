@@ -257,7 +257,7 @@ def test_profiles_pin_the_step3_binaries_unverified() -> None:
 
 def test_pinned_profiles_refuse_before_launch(world: World) -> None:
     # Each real (unverified) profile, put under the fake binary's SHA: the
-    # probe is «не поддерживается» and the runner is never called.
+    # probe is «not supported» and the runner is never called.
     for key, prof in REAL_PROFILES.items():
         world.register(prof, key[0])
         world.cfg = ModelsConfig(
@@ -268,7 +268,7 @@ def test_pinned_profiles_refuse_before_launch(world: World) -> None:
             approved_cli={**world.install.approved_cli, key[0]: world.exe},
         )
         spy = Spy(ok_result())
-        assert world.run(spy) == "не поддерживается: изоляция не подтверждена"
+        assert world.run(spy) == "not supported: изоляция не подтверждена"
         assert spy.calls == []
 
 
@@ -294,7 +294,7 @@ def test_param_without_adapter_flag_refused(
     world.cfg = ModelsConfig({"author": choice}, {})
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert isinstance(result, str) and result.startswith("не поддерживается: ")
+    assert isinstance(result, str) and result.startswith("not supported: ")
     assert spy.calls == []
 
 
@@ -304,7 +304,7 @@ def test_param_without_adapter_flag_refused(
 def test_unverified_version_never_launches(world: World) -> None:
     world.register(make_profile(isolation_verified=False))
     spy = Spy(ok_result())
-    assert world.run(spy) == "не поддерживается: изоляция не подтверждена"
+    assert world.run(spy) == "not supported: изоляция не подтверждена"
     assert spy.calls == []
 
 
@@ -312,7 +312,7 @@ def test_unknown_executable_never_launched(world: World) -> None:
     world.mp.setattr(probe, "HARNESS_PROFILES", {})
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert result == f"не поддерживается: неизвестный исполняемый файл {world.sha}"
+    assert result == f"not supported: неизвестный исполняемый файл {world.sha}"
     assert spy.calls == []
     argv = probe.claude_argv(world.exe, CHOICE)
     got = probe.admit("claude", world.exe, PLATFORM, argv=argv, env={})
@@ -338,14 +338,14 @@ def test_admit_resolves_link_and_needs_target_in_argv(world: World) -> None:
     assert probe.admit("claude", link, PLATFORM, argv=good, env={}) == make_profile()
     bad = probe.claude_argv(link, CHOICE)
     got = probe.admit("claude", link, PLATFORM, argv=bad, env={})
-    assert isinstance(got, str) and got.startswith("не поддерживается: argv[0]")
+    assert isinstance(got, str) and got.startswith("not supported: argv[0]")
 
 
 def test_not_a_binary_unsupported(world: World) -> None:
     world.exe.write_bytes(b"plain text, not an executable\n")
     argv = probe.claude_argv(world.exe, CHOICE)
     got = probe.admit("claude", world.exe, PLATFORM, argv=argv, env={})
-    assert got == "не поддерживается: неизвестный формат исполняемого файла"
+    assert got == "not supported: неизвестный формат исполняемого файла"
 
 
 @pytest.mark.parametrize(
@@ -364,7 +364,7 @@ def test_managed_context_blocks_before_launch(world: World, case: str) -> None:
     world.register(make_profile(managed=(source,)))
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert isinstance(result, str) and result.startswith("не поддерживается: ")
+    assert isinstance(result, str) and result.startswith("not supported: ")
     assert spy.calls == []
     digest, problems = probe.managed_context(make_profile(managed=(source,)))
     assert problems and digest is None
@@ -512,12 +512,12 @@ def test_effort_default_recorded(world: World) -> None:
 def test_network_error_is_not_confirmed_not_forbidden(world: World) -> None:
     rec = world.run(Spy(ok_result("claude-error.json", code=1)))
     assert isinstance(rec, ProbeRecord) and rec.outcome == "not_confirmed"
-    assert rec.reason is not None and rec.reason.startswith("доступ не подтверждён")
+    assert rec.reason is not None and rec.reason.startswith("access not confirmed")
     assert "запрещ" not in rec.reason
     timeout = RunResult(-9, b"", b"", True, timed_out=True)
     rec = world.run(Spy(timeout))
     assert isinstance(rec, ProbeRecord) and rec.outcome == "not_confirmed"
-    assert rec.reason is not None and rec.reason.startswith("доступ не подтверждён")
+    assert rec.reason is not None and rec.reason.startswith("access not confirmed")
 
 
 def test_role_user_missing_is_not_checked(world: World) -> None:
@@ -526,7 +526,7 @@ def test_role_user_missing_is_not_checked(world: World) -> None:
 
     world.mp.setattr(probe, "_getpwnam", missing)
     spy = Spy(ok_result())
-    assert world.run(spy) == "не проверено: роль df-exec не создана (этап 2)"
+    assert world.run(spy) == "not checked: роль df-exec не создана (этап 2)"
     assert spy.calls == []
 
 
@@ -535,7 +535,7 @@ def test_unapproved_harness_not_launched(world: World) -> None:
     spy = Spy(ok_result())
     result = world.run(spy)
     assert isinstance(result, str) and "codex" in result
-    assert result.startswith("не поддерживается: ")
+    assert result.startswith("not supported: ")
     assert spy.calls == []
 
 
@@ -545,7 +545,7 @@ def test_probe_cwd_with_project_file_in_parent_refused(world: World) -> None:
     assert any("CLAUDE.md" in p for p in problems)
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert isinstance(result, str) and result.startswith("не проверено: ")
+    assert isinstance(result, str) and result.startswith("not checked: ")
     assert spy.calls == []
 
 
@@ -633,7 +633,7 @@ def test_unparsable_output_not_confirmed(harness: str, stdout: bytes) -> None:
 
 
 def test_unparsable_output_is_named() -> None:
-    assert probe.parse_output("claude", b"OK").error == "ответ не разобран"
+    assert probe.parse_output("claude", b"OK").error == "answer not parsed"
 
 
 # ---------- authorization ----------
@@ -734,14 +734,14 @@ def status(rec: ProbeRecord | None, **kw: object) -> probe.ProbeStatus:
 
 def test_confirmed_tracked_is_current() -> None:
     got = status(record())
-    assert got == probe.ProbeStatus("подтверждён 2026-10-24T10:00:00+00:00", True)
+    assert got == probe.ProbeStatus("confirmed 2026-10-24T10:00:00+00:00", True)
 
 
 def test_no_record_and_no_sudo() -> None:
-    assert status(None) == probe.ProbeStatus("не проверено", False)
+    assert status(None) == probe.ProbeStatus("not checked", False)
     for kw in ({"auth": None}, {"harness_version": None}):
         assert status(record(), **kw) == probe.ProbeStatus(
-            "данные недоступны: нужен sudo", False
+            "data unavailable: sudo required", False
         )
 
 
@@ -766,7 +766,7 @@ def test_status_stale_on_change(field: str) -> None:
         got = status(record(), auth=other)
     else:
         got = status(record(), **{field: "changed"})
-    assert got == probe.ProbeStatus(f"устарела: {field}", False)
+    assert got == probe.ProbeStatus(f"stale: {field}", False)
 
 
 def test_confirmed_without_auth_file_is_not_current() -> None:
@@ -793,13 +793,13 @@ def test_tracking_transition_makes_stale(before: str, after: str) -> None:
         "unavailable: unreadable": UNREADABLE,
     }
     got = status(record(states[before]), auth=states[after])
-    assert got == probe.ProbeStatus("устарела: auth", False)
+    assert got == probe.ProbeStatus("stale: auth", False)
 
 
 def test_not_confirmed_status() -> None:
-    rec = record(outcome="not_confirmed", reason="доступ не подтверждён: таймаут")
+    rec = record(outcome="not_confirmed", reason="access not confirmed: таймаут")
     assert status(rec) == probe.ProbeStatus(
-        "не подтверждён: доступ не подтверждён: таймаут", False
+        "not confirmed: access not confirmed: таймаут", False
     )
 
 
@@ -853,13 +853,13 @@ def test_doctor_probe_models_needs_root(
 ) -> None:
     world.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     assert doctor(world, ["--probe-models"]) == 2
-    assert "нужен sudo" in capsys.readouterr().err
+    assert "sudo required" in capsys.readouterr().err
 
 
 def test_doctor_probe_models_stage1(
     world: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """Stage 1: no role users, so every chosen role is «не проверено»; the
+    """Stage 1: no role users, so every chosen role is «not checked»; the
     runner is never reached and no record is written. Nothing was probed,
     so the command is a refusal: exit 2 (M7)."""
 
@@ -871,8 +871,8 @@ def test_doctor_probe_models_stage1(
     world.mp.setattr(probe, "run_as", Spy(ok_result()))
     assert doctor(world, ["--probe-models"]) == 2
     out = capsys.readouterr().out
-    assert "author: не проверено: роль df-exec не создана (этап 2)" in out
-    assert "judge: не проверено: роль df-review не создана (этап 2)" in out
+    assert "author: not checked: роль df-exec не создана (этап 2)" in out
+    assert "judge: not checked: роль df-review не создана (этап 2)" in out
     assert "interview: модель не задана" in out
     assert list(world.lay.probes_dir.iterdir()) == []
 
@@ -942,21 +942,21 @@ def models_list(world: World, capsys: pytest.CaptureFixture[str]) -> list[dict]:
 def test_models_list_status_columns(
     world: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """R65: no record → «не проверено»; a record read by a non-root reader →
-    «данные недоступны: нужен sudo»; JSON has status, current, auth_tracking."""
+    """R65: no record → «not checked»; a record read by a non-root reader →
+    «data unavailable: sudo required»; JSON has status, current, auth_tracking."""
     world.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     rows = {r["role"]: r for r in models_list(world, capsys)}
     assert "probe" not in rows["author"]
-    assert rows["author"]["status"] == "не проверено"
+    assert rows["author"]["status"] == "not checked"
     assert rows["author"]["current"] is False
     assert rows["author"]["auth_tracking"] is None
     choice = ModelChoice("claude", "claude-opus-5-5", None, {})
     rec = record(config_hash=models.config_hash(choice))
     (world.lay.probes_dir / "author.json").write_text(rec.to_json())
     rows = {r["role"]: r for r in models_list(world, capsys)}
-    assert rows["author"]["status"] == "данные недоступны: нужен sudo"
+    assert rows["author"]["status"] == "data unavailable: sudo required"
     assert rows["author"]["auth_tracking"] == "tracked"
-    assert rows["judge"]["status"] == "не проверено"
+    assert rows["judge"]["status"] == "not checked"
 
 
 def test_models_list_status_as_root(
@@ -970,11 +970,11 @@ def test_models_list_status_as_root(
     world.cfg = models.parse_models(MODELS)
     assert isinstance(world.run(Spy(ok_result())), ProbeRecord)
     rows = {r["role"]: r for r in models_list(world, capsys)}
-    assert rows["author"]["status"].startswith("подтверждён ")
+    assert rows["author"]["status"].startswith("confirmed ")
     assert rows["author"]["current"] is True
     cred.write_text("other token")
     rows = {r["role"]: r for r in models_list(world, capsys)}
-    assert rows["author"]["status"] == "устарела: auth"
+    assert rows["author"]["status"] == "stale: auth"
 
 
 # ---------- fix round 1 ----------
@@ -1049,7 +1049,7 @@ def test_record_sha_is_the_admitted_one(world: World) -> None:
 )
 def test_record_entries_type_checked(world: World, patch: dict[str, object]) -> None:
     """M7: malformed entries are `ConfigError`; `read_record` then reads the
-    record as absent («не проверено», never current)."""
+    record as absent («not checked», never current)."""
     data = json.loads(record().to_json())
     text = json.dumps({**data, **patch})
     with pytest.raises(ConfigError):
@@ -1064,7 +1064,7 @@ def test_doctor_non_root_checked_before_transitional(
     world.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     assert doctor(world, ["--probe-models"], Transitional(3)) == 2
     err = capsys.readouterr().err
-    assert "нужен sudo" in err and "административная операция" not in err
+    assert "sudo required" in err and "административная операция" not in err
 
 
 TWO_CLAUDE = (
@@ -1252,7 +1252,7 @@ def test_binary_swapped_between_form_and_admission(world: World) -> None:
     world.mp.setattr(probe, "executable_target", two_hashes)
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert result == "не поддерживается: исполняемый файл изменился во время допуска"
+    assert result == "not supported: исполняемый файл изменился во время допуска"
     assert spy.calls == []
 
 
@@ -1433,7 +1433,7 @@ def test_missing_home_unreadable(tmp_path: Path) -> None:
 def test_pin_ready_unsupported_harness(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Decision 9: every pin is «не поддерживается: изоляция не подтверждена»
+    """Decision 9: every pin is «not supported: изоляция не подтверждена»
     and no harness is executed (an executable planted at the approved path
     leaves no mark, and no process creator is called)."""
     from df.stage2_config import ModelPin
@@ -1457,6 +1457,6 @@ def test_pin_ready_unsupported_harness(
     for role in ("interview", "author", "reviewer"):
         status = probe.pin_ready(lay, role, pin)
         assert status == probe.ProbeStatus(
-            "не поддерживается: изоляция не подтверждена", False
+            "not supported: изоляция не подтверждена", False
         )
     assert not mark.exists()

@@ -611,7 +611,7 @@ def test_crash_after_activation_real_fs(
 def test_tamper_after_install_doctor_broken(root_world: RootWorld) -> None:
     """Spec 3.8: a file of the installed release changed afterwards ->
     `doctor` (level 1 of `<R>` in process, and the installed command's own
-    report, D2) reports `release.digest` «нарушено» (the release is
+    report, D2) reports `release.digest` «broken» (the release is
     damaged), level 1 not reached."""
     world = root_world
     assert world.bootstrap(world.init_argv()) == cli.EXIT_OK

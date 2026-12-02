@@ -615,13 +615,13 @@ def test_cli_app_key_done(w: W, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_cli_app_key_unused_app_warns(w: W, capsys: pytest.CaptureFixture[str]) -> None:
     assert w.main(key_argv(w.source(KEY))) == 0
-    want = f"предупреждение: не проверено: нет продукта с App {APP_ID}"
+    want = f"предупреждение: not checked: нет продукта с App {APP_ID}"
     assert want in capsys.readouterr().err
     product = Product(100, "o/p", "fork", APP_ID, 2, "df-bot", "/c")
     (w.lay.etc / "products.toml").write_text(dump_products({100: product}))
     w.self_check = [response([])]
     assert w.main(key_argv(w.source(KEY))) == 0
-    assert "не проверено" not in capsys.readouterr().err
+    assert "not checked" not in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -1125,7 +1125,7 @@ def test_journal_names_an_unchecked_key(
     w.self_check = [response([])]
     assert w.main(key_argv(w.source(KEY))) == 0
     text = w.journal_text()
-    assert "не проверено" in text and "проверка пройдена" not in text
+    assert "not checked" in text and "проверка пройдена" not in text
 
 
 def test_self_check_gets_its_own_timeout(
@@ -1164,7 +1164,7 @@ def test_unused_app_with_another_apps_problem(
     w.self_check = [response(["app_key_unusable: 2"])]
     assert w.main(key_argv(w.source(KEY))) == 0
     err = capsys.readouterr().err
-    assert f"не проверено: нет продукта с App {APP_ID}" in err
+    assert f"not checked: нет продукта с App {APP_ID}" in err
     assert "предупреждение: self-check: app_key_unusable: 2" in err
 
 

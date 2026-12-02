@@ -109,7 +109,7 @@ def test_real_binary_admission_refuses(spec: tuple[Path, str, str]) -> None:
     prof = probe.HARNESS_PROFILES[(name, PLATFORM, spec[1])]
     assert prof.version == spec[2]
     got = probe.admit(name, path, PLATFORM, argv=argv, env=env)
-    assert got == "не поддерживается: изоляция не подтверждена"
+    assert got == "not supported: изоляция не подтверждена"
 
 
 @pytest.mark.parametrize("spec", [hw.CLAUDE, hw.CODEX], ids=["claude", "codex"])

@@ -7,7 +7,7 @@ Two phases, two contexts (spec 6.1 «Операции и их сверка»):
   stdin, never stored or printed). The publishable templates are shown first
   (fixed text, spec 2.3); then the perimeter of both trust sources is read
   over stdlib REST JSON (`check_perimeter`): every answer's status goes to
-  the report, a 403/404 is «не проверено», never «ок». The report -- the
+  the report, a 403/404 is «not checked», never «ок». The report -- the
   draft of the perimeter evidence -- goes to a file of the human's, and its
   digest is printed for the write phase.
 - `write` -- root, under the writer lock (`WRITER_COMMANDS`): the binding is
@@ -102,7 +102,7 @@ STOP_KINDS = frozenset(
         "perimeter_principal",
     }
 )
-#: Answers read per list (one page; a full page is «не проверено»).
+#: Answers read per list (one page; a full page is «not checked»).
 PER_PAGE = 100
 #: Collaborators with these roles (or permissions) and teams with these
 #: permissions can write the source (spec A 6.2 (а)).
@@ -114,7 +114,7 @@ TEAM_WRITE = frozenset({"push", "maintain", "admin"})
 STANDARD_ROLES = frozenset({"admin", "maintain", "write", "triage", "read"})
 #: Bypass actor types that are never a login of `POLICY_ADMINS`.
 LOGINLESS_BYPASS = frozenset({"Integration", "DeployKey"})
-#: Reads whose 200 answer must be a list (another shape: «не проверено»).
+#: Reads whose 200 answer must be a list (another shape: «not checked»).
 LIST_READS = frozenset({"deploy_keys", "collaborators", "teams", "hooks"})
 SOURCE_KEYS = (
     "APPROVAL_POLICY_REPO",
@@ -311,7 +311,7 @@ class _Reader:
             status, headers, raw = self.transport(
                 "GET", f"{github.API}/{path}", {}, None
             )
-        except Exception:  # noqa: BLE001 - not delivered: «не проверено»
+        except Exception:  # noqa: BLE001 - not delivered: «not checked»
             self.calls.append((path, None))
             return None, None
         self.calls.append((path, status))
@@ -325,7 +325,7 @@ class _Reader:
         self.stops.append(Stop(kind, role, detail))
 
     def gap(self, what: str, status: int | None) -> None:
-        self.unverified.append(f"{what}: не проверено ({_status(status)})")
+        self.unverified.append(f"{what}: not checked ({_status(status)})")
 
     def truncated(self, body: object) -> bool:
         """The last answer is one full page or names a next one: the list
@@ -609,7 +609,7 @@ def _settings(r: _Reader, role: str, repo: _Repo, branch: str) -> dict[str, obje
             continue
         status, body = r.get(path)
         if status == 200 and name in LIST_READS and not isinstance(body, list):
-            r.unverified.append(f"{name}@{role}: не проверено (ответ не список)")
+            r.unverified.append(f"{name}@{role}: not checked (ответ не список)")
             found[name] = {"status": status, "value": None, "truncated": False}
             continue
         if name == "protection" and status == 404 and _not_protected(body):
@@ -625,7 +625,7 @@ def _settings(r: _Reader, role: str, repo: _Repo, branch: str) -> dict[str, obje
             r.gap(f"{name}@{role}", status)
         if cut:
             r.unverified.append(
-                f"{name}@{role}: не проверено (truncated: больше {PER_PAGE})"
+                f"{name}@{role}: not checked (truncated: больше {PER_PAGE})"
             )
     return found
 
@@ -674,7 +674,7 @@ def _rulesets(r: _Reader, role: str, base: str) -> object:
         return None
     if r.truncated(body):
         r.unverified.append(
-            f"rulesets@{role}: не проверено (truncated: больше {PER_PAGE})"
+            f"rulesets@{role}: not checked (truncated: больше {PER_PAGE})"
         )
     found: list[object] = []
     for item in body:
@@ -883,7 +883,7 @@ def report_text(report: PerimeterReport) -> str:
         ]
         lines.append(f"{role}: запись/admin/bypass: {', '.join(names) or 'нет'}")
     lines += [f"СТОП {s.kind} ({s.role}): {s.detail}" for s in report.stops]
-    lines += [f"не проверено: {u}" for u in report.unverified]
+    lines += [f"not checked: {u}" for u in report.unverified]
     return inert_lines(lines) + "\n"
 
 
@@ -1254,7 +1254,7 @@ def status_lines(
             status.reason,
         )
     ]
-    lines += [f"не проверено: {code}" for code in status.unverified]
+    lines += [f"not checked: {code}" for code in status.unverified]
     lines += [
         f"находка {f['kind']} ({f['role']}): {f['detail']}" for f in status.findings
     ]

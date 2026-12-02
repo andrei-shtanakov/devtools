@@ -23,7 +23,7 @@ def test_inert_leaves_no_raw_odd_char(char: str) -> None:
 
 
 def test_inert_keeps_ordinary_text() -> None:
-    text = "уровень 3: не достигнут — trust.status: нарушено; «ok» 50 % ✓"
+    text = "уровень 3: не достигнут — trust.status: broken; «ok» 50 % ✓"
     assert inert(text) == text
 
 

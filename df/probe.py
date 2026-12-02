@@ -50,11 +50,11 @@ CLAUDE_SETTING_SOURCES = ""
 #: Harness project files that must not be in the probe cwd or its parents.
 PROJECT_FILES = (".claude", "CLAUDE.md", "AGENTS.md", ".codex", ".git")
 #: A profile's version when no profile is pinned to the current executable.
-UNKNOWN_VERSION = "неизвестна"
-NOT_PARSED = "ответ не разобран"
-NO_ACCESS = "доступ не подтверждён"
-UNSUPPORTED = "не поддерживается"
-NOT_CHECKED = "не проверено"
+UNKNOWN_VERSION = "unknown"
+NOT_PARSED = "answer not parsed"
+NO_ACCESS = "access not confirmed"
+UNSUPPORTED = "not supported"
+NOT_CHECKED = "not checked"
 
 _READ_LIMIT = 1 << 20
 _IS_DARWIN = sys.platform == "darwin"
@@ -838,7 +838,7 @@ def record_path(layout: Layout, role: str, product: int | None) -> Path:
 
 def read_record(layout: Layout, role: str, product: int | None) -> ProbeRecord | None:
     """The role's last record; absent, unreadable or invalid is `None` (the
-    status is then «не проверено», never current)."""
+    status is then «not checked», never current)."""
     try:
         fd = os.open(record_path(layout, role, product), _PEEK_FLAGS | os.O_NOFOLLOW)
     except OSError:
@@ -870,7 +870,7 @@ def run_probe(
     runner: Runner = run_as,
 ) -> ProbeRecord | str:
     """Probe `role`'s choice: the record (written to `probes_dir`), or a
-    string «не проверено: …» / «не поддерживается: …» when the harness was
+    string «not checked: …» / «not supported: …» when the harness was
     not launched at all.
 
     Order: the role's OS user exists; the choice; the harness is approved;
@@ -990,7 +990,7 @@ def _outcome(
     harness: str, result: RunResult
 ) -> tuple[Literal["confirmed", "not_confirmed"], str | None, str | None]:
     """`(outcome, actual model, reason)`: a timeout, a network or any other
-    failure is «доступ не подтверждён», never «модель запрещена»."""
+    failure is «access not confirmed», never «модель запрещена»."""
     if result.timed_out:
         return "not_confirmed", None, f"{NO_ACCESS}: таймаут {PROBE_TIMEOUT} с"
     if not result.launched:
@@ -1029,7 +1029,7 @@ def probe_status(
     if rec is None:
         return ProbeStatus(NOT_CHECKED, False)
     if harness_version is None or auth is None:
-        return ProbeStatus("данные недоступны: нужен sudo", False)
+        return ProbeStatus("data unavailable: sudo required", False)
     now = {
         "config_hash": config_hash(choice),
         "adapter_version": ADAPTER_VERSION,
@@ -1039,19 +1039,19 @@ def probe_status(
     }
     for name, value in now.items():
         if getattr(rec, name) != value:
-            return ProbeStatus(f"устарела: {name}", False)
+            return ProbeStatus(f"stale: {name}", False)
     if rec.auth_tracking != tracking_text(auth):
-        return ProbeStatus("устарела: auth", False)
+        return ProbeStatus("stale: auth", False)
     if auth.tracking == "tracked" and list(rec.auth_files) != list(auth.files):
-        return ProbeStatus("устарела: auth", False)
+        return ProbeStatus("stale: auth", False)
     if rec.outcome == "not_confirmed":
-        return ProbeStatus(f"не подтверждён: {rec.reason}", False)
+        return ProbeStatus(f"not confirmed: {rec.reason}", False)
     if auth.tracking != "tracked":
         return ProbeStatus(
             f"успешная проба {rec.time}; актуальность авторизации не установлена",
             False,
         )
-    return ProbeStatus(f"подтверждён {rec.time}", True)
+    return ProbeStatus(f"confirmed {rec.time}", True)
 
 
 def current_status(
@@ -1066,7 +1066,7 @@ def current_status(
     """The status of `role`'s last record against the facts observable now.
 
     A non-root reader cannot observe the role's auth: with a record, rule 2
-    («нужен sudo»). Root observes the executable, its profile, the managed
+    («sudo required»). Root observes the executable, its profile, the managed
     context and the auth files; nothing is executed. `targets` caches
     `executable_target` per approved path across the roles of one command
     (each binary is hashed once).
@@ -1086,7 +1086,7 @@ def current_status(
     found = UNSUPPORTED if path is None else _target_cached(path, targets)
     sha = None if isinstance(found, str) else found[1]
     profile = profile_for(choice.harness, detect_platform(), sha or "")
-    if isinstance(profile, str):  # the version is unknown: stale, not «нужен sudo»
+    if isinstance(profile, str):  # the version is unknown: stale, not «sudo required»
         return probe_status(
             rec,
             choice,
@@ -1109,7 +1109,7 @@ def pin_ready(layout: Layout, role: str, pin: ModelPin) -> ProbeStatus:
     """Admission of a run's pin for `role`, without running a harness.
 
     Decision 9: no launcher isolation is confirmed in v1, so every pin is
-    «не поддерживается: изоляция не подтверждена». The full admission
+    «not supported: изоляция не подтверждена». The full admission
     (`executable_target`, the profile, `managed_context`, the role's auth
     fingerprint, then `probe_status` of the last record against those facts
     and the pin) arrives with the first profile whose isolation is verified;

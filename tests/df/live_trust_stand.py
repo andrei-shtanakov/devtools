@@ -349,7 +349,7 @@ REQUEST_TABLE: tuple[TableRow, ...] = (
         "все вызовы setup-trust check",
         "human",
         "setup-trust check (человек, временный PAT)",
-        "403/404 — не проверено, не «ок»",
+        "403/404 — not checked, не «ок»",
         live=False,
         why_not_live="вызовы и их коды — в отчёте Т1 (`calls`)",
     ),
@@ -1041,7 +1041,7 @@ def human_gaps(unverified: Sequence[str]) -> list[str]:
 def human_check_problem(
     calls: Sequence[tuple[str, int | None]], unverified: Sequence[str]
 ) -> str | None:
-    """Spec 6.2: what the human's check left unverified is «не проверено»,
+    """Spec 6.2: what the human's check left unverified is «not checked»,
     never «ок». The check's own signal decides (`report.unverified`, filled
     by `setup_trust` -- which also knows that a 404 «Branch not protected»
     under a ruleset is normal); no call at all verified nothing."""
