@@ -1,236 +1,255 @@
-# Sequential bundle node approval — human gate inside authoring
+# Последовательное одобрение узлов бандла — человеческий гейт внутри авторинга
 
-Date: 2026-09-22. Status: **accepted** — spec converged (local Codex cycle, 4 rounds),
-D1 clarification signed by owner 2026-09-22 (§2). Plan —
-`docs/superpowers/plans/2026-09-22-sequential-node-approval.md`. Epic:
-`eco.dark-factory`. Actionable item — `TODO.md` `@id:sequential-node-approval`.
+Дата: 2026-09-22. Статус: **accepted** — spec converged (локальный цикл Codex, 4 круга),
+уточнение D1 подписано владельцем 2026-09-22 (§2). План —
+`docs/superpowers/plans/2026-09-22-sequential-node-approval.md`. Эпик:
+`eco.dark-factory`. Исполняемый пункт — `TODO.md` `@id:sequential-node-approval`.
 
-Foundations:
-- owner decision 2026-09-20, `prograph-vault/authored/notes/2026-09-20-pipeline-and-polygon-decisions.md`,
-  decisions 4 and 5;
-- owner decisions 2026-09-22 (§2 D1–D4);
-- §I12 mechanics — `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md`
-  (incl. "dependent levels in one candidate-PR are forbidden", "two PRs per
-  level", wave = DAG pass with intent-fingerprint of composition);
-- code: `governance/approve_node.py` (`approve_node` → `check_bundle_composition`,
+Основания:
+- решение владельца 2026-09-20, `prograph-vault/authored/notes/2026-09-20-pipeline-and-polygon-decisions.md`,
+  решения 4 и 5;
+- решения владельца 2026-09-22 (§2 D1–D4);
+- механика §I12 — `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md`
+  (в т.ч. «зависимые уровни в одном candidate-PR запрещены», «по два PR на
+  уровень», волна = проход по DAG с intent-отпечатком состава);
+- код: `governance/approve_node.py` (`approve_node` → `check_bundle_composition`,
   `_propose`, `_base_text`, `_carried_text`, `_publish_candidate`,
   `_sync_branch_to_snapshot`, `_cascade_stale`, `_invalidate_downstream`,
   `_require_upstream_ready`, `_reconcile_candidate`, `_finalize`,
   `_verify_nodes_in_base`, `_missing_approving_review`, `read_dag_state`),
   `governance/approval_ledger.py` (`open_wave_record`, `open_wave`,
   `_wave_for`, `live_request_for_step`, `reconcile_wave_after_approved_dag`),
-  `governance/node_approval.py` (`node_debt`, condition 3 — pin by `blob_sha1`
-  of the full upstream file, including the envelope), `governance/bundle_dag.py`
+  `governance/node_approval.py` (`node_debt`, условие 3 — пин по `blob_sha1`
+  всего файла upstream, включая конверт), `governance/bundle_dag.py`
   (`BUNDLE_DAG`, `dag_for`, `check_bundle_composition`), `governance/runner.py`
-  (`advance`, `_step_branch` — branch `spec/<ws>-behaviour` in the same
+  (`advance`, `_step_branch` — ветка `spec/<ws>-behaviour` в том же
   `target_dir`, `_step_authoring`, `_step_gate`, `_step_pr`, `resume`,
-  `_reconcile_pr_merged_out_of_band` via `state.pr`, `_STOPPED_RESET_OPS`),
-  `governance/ops.py` (`gate_check_candidate` — `--profile <path>`; authoring
-  agent pins upstream via `git hash-object` in worktree), `governance/spec_loop.py`
-  (recovery from GitHub facts via MERGED bundle-PR), `governance/edge_check/`
-  (package; CLI — `edge_check.py`), `contracts/review-scope/v1/prose-paths.env`;
-- steward (read only): `cli.py` `_resolve_profile_path` accepts any YAML
-  path, but `roles.yaml`, `gate-catalog.yaml`, `approval-policy.yaml`,
-  `arch-policy.yaml` are anchored to the profile directory; `check_completeness`
-  (REQ-202) — mandatory node without an artifact = error;
+  `_reconcile_pr_merged_out_of_band` по `state.pr`, `_STOPPED_RESET_OPS`),
+  `governance/ops.py` (`gate_check_candidate` — `--profile <путь>`; авторский
+  агент пинует upstream по `git hash-object` в worktree), `governance/spec_loop.py`
+  (восстановление из фактов GitHub по MERGED бандл-PR), `governance/edge_check/`
+  (пакет; CLI — `edge_check.py`), `contracts/review-scope/v1/prose-paths.env`;
+- steward (только чтение): `cli.py` `_resolve_profile_path` принимает любой
+  путь к YAML, но `roles.yaml`, `gate-catalog.yaml`, `approval-policy.yaml`,
+  `arch-policy.yaml` анкорятся к каталогу профиля; `check_completeness`
+  (REQ-202) — обязательный узел без артефакта = ошибка;
 - edge-check — `docs/superpowers/specs/2026-09-21-edge-check-design.md`
-  (D12 trusted process ledger, D14–D16 publication, §8 exit codes);
-- S7 control run — `docs/evidence/2026-09-21-s7-control-run.md`
-  (finding 6: tasks-PR is code-type due to `evidence/*.jsonl`).
+  (D12 леджер доверенного процесса, D14–D16 публикация, §8 коды возврата);
+- контрольный прогон S7 — `docs/evidence/2026-09-21-s7-control-run.md`
+  (находка 6: tasks-PR кодовый из-за `evidence/*.jsonl`).
 
-## 1. Goal and Boundary
+## 1. Цель и граница
 
-### 1.1. What Is Observed Today
+### 1.1. Что наблюдается сегодня
 
-All six nodes are written in one pass before the first approval, then one
-bundle-PR, human merge (`waiting_human_merge`) and six §I12 acts over
-bytes already lying in base. Authoring is sequential by data, the human
-gate is one and at the end. On a bundle of ~6300 lines this cost eight
-review rounds and fourteen for rework: while lower nodes were being written,
-not one upper node was frozen.
+Все шесть узлов пишутся одним заходом до первого одобрения, затем один
+бандл-PR, человеческий мерж (`waiting_human_merge`) и шесть актов §I12 над
+байтами, уже лежащими в base. Авторинг последователен по данным, человеческий
+гейт — один и в конце. На бандле ~6300 строк это стоило восьми кругов ревью
+и четырнадцати на доработку: пока писались нижние узлы, ни один верхний не
+был заморожен.
 
-### 1.2. What Is Introduced
+### 1.2. Что вводится
 
-Authoring is conducted in **waves**: nodes of wave k are written against
-nodes of waves < k already `approved` in base. Wave gate = mechanical steward
-check by profile projection + mandatory edge-check + §I12 request whose
-**candidate-PR carries the authored bytes of the node** together with the
-`approval_pending` envelope; human merge of candidate brings bytes into base
-and is the approval act; finalize — by agent. There is no separate bundle-PR:
-the last candidate closes the bundle.
+Авторинг ведётся **волнами**: узлы волны k пишутся против узлов волн < k,
+уже одобренных (`approved`) в base. Гейт волны = механическая проверка steward
+по проекции профиля + обязательный edge-check + заявка §I12, чей
+**candidate-PR несёт авторские байты узла** вместе с конвертом
+`approval_pending`; мерж candidate человеком вносит байты в base и есть акт
+одобрения; finalize — агентом. Отдельного бандл-PR нет: последний candidate
+закрывает бандл.
 
-Reopening an upper node is an explicit operator act (§3.4): lower nodes remain
-in base, their approvals are marked `stale`, advancement is blocked, re-approval
-— by levels, each after edge-check against the new version.
+Переоткрытие верхнего узла — явный акт оператора (§3.4): нижние узлы
+остаются в base, их одобрения помечаются `stale`, продвижение заблокировано,
+переодобрение — по уровням, каждое после edge-check против новой версии.
 
-### 1.3. What This Work Is Not
+### 1.3. Чем эта работа не является
 
-- Not a partitioning of the run subject (removed by decision 4).
-- Not a new signature: the act — merge of candidate by an account from the policy
-  (§I12; policy source — spec `2026-09-22-approver-policy-trusted-source-design.md`).
-- Not a change to the §I12 pin contract (condition 3 `node_debt`: pin = blob of the full
-  upstream file, including the envelope) — see S1.
-- Not a product oracle (`bundle-docs-as-oracle`, after this spec).
-- Not a saving on paid authoring calls.
+- Не нарезка предмета прогона (снята решением 4).
+- Не новая подпись: акт — мерж candidate учёткой из политики (§I12;
+  источник политики — спека `2026-09-22-approver-policy-trusted-source-design.md`).
+- Не смена контракта пина §I12 (условие 3 `node_debt`: пин = blob всего
+  файла upstream, включая конверт) — см. S1.
+- Не оракул продукта (`bundle-docs-as-oracle`, после этой спеки).
+- Не экономия платных вызовов авторинга.
 
-## 2. Owner Decisions
+## 2. Решения владельца
 
-| # | Decision | Date |
+| # | Решение | Дата |
 |---|---|---|
-| D1 | Three gates inside authoring: after `10-requirements`, after `15-behaviour-spec`, after the pair `20-design` + `25-acceptance`; `30-decomposition` closes together with the bundle | 2026-09-20 / 2026-09-22 |
-| D2 | Reopening an upper node preserves lower artifacts, marks their approvals stale, and blocks advancement; nothing is deleted or automatically rewritten | 2026-09-22 |
-| D3 | Re-approval of lower nodes — after verification against the new approved version of the upper one | 2026-09-22 |
-| D4 | Edge-check — mandatory gate check; result is submitted as evidence; error or impossibility blocks transition; success does not replace human approval | 2026-09-22 |
+| D1 | Три гейта внутри авторинга: после `10-requirements`, после `15-behaviour-spec`, после пары `20-design` + `25-acceptance`; `30-decomposition` закрывается вместе с бандлом | 2026-09-20 / 2026-09-22 |
+| D2 | Переоткрытие верхнего узла сохраняет нижние артефакты, делает их одобрения устаревшими и блокирует продвижение; ничего не удаляется и не переписывается автоматически | 2026-09-22 |
+| D3 | Повторное одобрение нижних — после проверки относительно новой одобренной версии верхнего | 2026-09-22 |
+| D4 | Edge-check — обязательная проверка гейта; результат предъявляется и как evidence; ошибка или невозможность блокирует переход; успех не заменяет человеческое одобрение | 2026-09-22 |
 
-**D1 clarification — signed by owner 2026-09-22:** "I accept six human acts.
-Three logical gates are preserved; charter and requirements go through separate
-candidates sequentially. §I12 pin contract and steward gate are not changed
-to reduce the number of acts". Mapping of acts to gates — table below. The
-argument: gate 1 "after requirements" mechanically consists of **two** human
-acts: charter and requirements cannot ride in one candidate. The requirements
-pin on charter is computed over bytes of the full charter file, including the
-signature envelope, and the envelope only appears after charter finalize —
-a pin computed in a shared candidate would never match base
-(`_verify_nodes_in_base` → `invalidated`; §I12 explicitly forbids dependent
-levels in one candidate). The alternative — change the pin definition to a hash
-without the envelope — changes the §I12 contract (condition 3), GC-STALE steward
-and the lesson from spec-runner#410; not chosen in this spec. The number of acts
-per bundle therefore is **6** (S8), not 5.
+**Уточнение D1 — подписано владельцем 2026-09-22:** «принимаю шесть
+человеческих актов. Три логических гейта сохраняются; charter и requirements
+проходят отдельными candidate последовательно. Контракт пина §I12 и гейт
+steward ради сокращения числа актов не меняем». Соответствие актов гейтам —
+таблица ниже. Довод: гейт 1 «после requirements» механически состоит из
+**двух** человеческих актов: charter и
+requirements не могут ехать одним candidate. Пин requirements на charter
+считается по байтам всего файла charter, включая конверт подписи, а конверт
+charter появляется только после его finalize — пин, посчитанный в общем
+candidate, никогда не совпал бы с base (`_verify_nodes_in_base` →
+`invalidated`; §I12 прямо запрещает зависимые уровни в одном candidate).
+Альтернатива — сменить определение пина на хэш без конверта — меняет
+контракт §I12 (условие 3), GC-STALE steward и урок spec-runner#410; в этой
+спеке не выбрана. Число актов на бандл поэтому **6** (S8), не 5.
 
-**Six acts ↔ three gates D1:**
+**Шесть актов ↔ три гейта D1:**
 
-| Act | What the human merges | Logical gate D1 | What is frozen after the act |
+| Акт | Что мержит человек | Логический гейт D1 | Что заморожено после акта |
 |---|---|---|---|
-| 1 | candidate W1 — `00-charter` | gate 1 "after requirements" (first half: charter — foundation of requirements) | charter `approved`, pinned |
-| 2 | candidate W2 — `10-requirements` | gate 1 "after requirements" (second half, closes the gate) | requirements `approved`; behaviour-spec is authored against it |
-| 3 | candidate W3 — `15-behaviour-spec` | gate 2 "after behaviour-spec" | behaviour-spec `approved`; design and acceptance are authored against it |
-| 4 | candidate W4 — `20-design` + `25-acceptance` (one level request) | gate 3 "after the design + acceptance pair" | pair `approved`; decomposition is authored against it |
-| 5 | candidate W5 — `30-decomposition` | terminal approval: "closes together with the bundle" (D1) | bundle fully `approved`; S8 and tasks delivery |
-| 6 | approve tasks-spec (bridge, as today) | outside the bundle — delivery boundary | tasks-spec `approved`, spec-runner execution |
+| 1 | candidate W1 — `00-charter` | гейт 1 «после requirements» (первая половина: charter — основание requirements) | charter `approved`, запинован |
+| 2 | candidate W2 — `10-requirements` | гейт 1 «после requirements» (вторая половина, закрывает гейт) | requirements `approved`; behaviour-spec пишется против него |
+| 3 | candidate W3 — `15-behaviour-spec` | гейт 2 «после behaviour-spec» | behaviour-spec `approved`; design и acceptance пишутся против него |
+| 4 | candidate W4 — `20-design` + `25-acceptance` (одна заявка уровня) | гейт 3 «после пары design + acceptance» | пара `approved`; decomposition пишется против неё |
+| 5 | candidate W5 — `30-decomposition` | терминальное одобрение: «закрывается вместе с бандлом» (D1) | бандл целиком `approved`; S8 и доставка tasks |
+| 6 | approve tasks-спеки (мост, как сегодня) | вне бандла — граница доставки | tasks-спека `approved`, исполнение spec-runner |
 
-The number of human acts is **one more** than gates plus terminal acts (5), because gate 1 splits into two candidates; compared to today's minimum (7) — one less.
+Человеческих актов **на один больше**, чем гейтов плюс терминальные акты (5), потому что гейт 1 распадается на два candidate; по сравнению с сегодняшним минимумом (7) — на один меньше.
 
-Spec decisions (reviewed by owner together with D1 clarification):
+Решения спеки (вычитаны владельцем вместе с уточнением D1):
 
-| # | Decision |
+| # | Решение |
 |---|---|
-| S1 | **Authoring waves**: W1 = {charter}, W2 = {requirements}, W3 = {behaviour-spec}, W4 = {design, acceptance}, W5 = {decomposition}. Three gates D1 — these are the boundaries after W2, W3, W4; W1 — technical level (charter approved by its candidate before authoring requirements); W5 — terminal approval, closing the bundle. Waves correspond to DAG levels (`_levels`) one to one; no separate partitioning is introduced: levels are 0-based (DAG index), waves are 1-based — `wave_of(node) = level(node) + 1` |
-| S2 | **Wave candidate carries authored bytes.** The source of node bytes for the request — **run branch commit** (SHA recorded in the request as the `source_sha` field), not the working directory and not base. `_propose`/`_carried_text`/`_candidate_text` read the node from this commit (`ops.show_file(target_dir, source_sha, path)`), self-hash is computed from it; `_verify_nodes_in_base` after merge compares base against the recorded one — as today. **W1-candidate also carries the discovery source layer** (`00-discovery/*`, `state.brief.source_paths`): this is the direct input of charter, which `direct_blobs` reads by ref in `_propose`, `_snapshot_is_published`, `_verify_nodes_in_base`, `read_dag_state`; `_sync_branch_to_snapshot` writes it from `source_sha` together with node files, and the D16 surface for W1 includes `00-discovery/*`. The candidate body carries `run-id` (today — only bundle-PR), otherwise S13 recovery won't find the run |
-| S3 | **§I12 ledger is unchanged**: `wave` remains a DAG pass with intent-fingerprint of the **full** composition, `step` — DAG level, `attempt` — attempt number; branch names per `patterns.env` as today. **`approve_node` receives the full DAG; truncation — only in the base composition check** (S4a). The authoring wave number lives in the **run state** (`state.wave`, 1-based) and equals `level + 1` (level K in the request branch name — 0-based, as today); design+acceptance are combined via `live_request_for_step(W, K)`; `--reopen` inside an unfinished pass gives `approve-W-K-(A+1)`, after delivery (`complete_wave`) — new W |
-| S4 | **`approve_node` on incomplete base**. Two independent switches: **node byte source** — request field `source_sha` (present → wave branch commit; absent → base, as today; re-approval of `stale` levels after `--reopen` goes via requests without `source_sha`); **composition rule** — `state.authoring == waves` (not the presence of `source_sha`: otherwise re-approval via base would require the full DAG, and `--reopen requirements` after W4 would wait for composition "≤ 0"). Changes: (a) `check_bundle_composition` in wave mode accepts base whose composition is a **DAG level prefix** (levels ≤ m for some m; empty composition when the directory is absent — today this is a configuration error devtools#168, for W1 the directory doesn't exist by construction), and a request over nodes of level ≤ m+1; one predicate covers W1..W5, `--reopen` and re-approval via base; (b) **only** `_cascade_stale` skips nodes absent from base (`_invalidate_downstream` does not read files — not changed); (c) `read_dag_state` **is unchanged**: an absent node remains `unresolved` — this is the only "entire DAG approved" predicate for the delivery gate, and skipping would make delivery passable on an incomplete bundle; (d) `_require_upstream_ready` unchanged (upstream must be `approved` in base); (e) `_snapshot_is_published`/`_sync_branch_to_snapshot` bring the request branch to bytes from `source_sha` (nodes + source layer) + envelope; source layer is committed via `force_paths` — the target's ignore rule `workstreams/*/spec/*` + `!*.md` doesn't let `00-discovery/` through without `-f`, as in `_commit_bundle`; (f) generation in `_carried_text` in `source_sha` mode — `max(version in base, version in source) + 1`, otherwise a re-authored file with `version: 1` would give candidate `2` with `approved` `2` in base ("one act — one generation" §I12) |
-| S5 | **Steward gate by profile projection**: runner copies the `profiles/` directory of the target repo entirely into the run directory (profile and its siblings `roles.yaml`, `gate-catalog.yaml`, `approval-policy.yaml`, `arch-policy.yaml` — they are anchored to the profile directory), truncates the profile copy to levels ≤ `state.wave` and passes it via `--profile`. Compromise named: gate judges by the copy that the runner writes; therefore runner records sha256 of each copied file into the ledger and verifies them against target before the call — mismatch = `stopped_gate` "projection didn't match the profile". Target state — `--upto <node>` flag for steward (neighbor request via ADR-ECO-006 filed by plan; until then — copy). Truncation by levels gives upstream closure (`_validate_edges` steward) and drops the `tasks` delegate — `check_completeness` skips delegates. Preflight `_step_authoring` (node declared in the profile) reads the **full** target profile; local GC-COMPLETENESS runner — **by levels ≤ `state.wave`**, otherwise it would stop every wave before W4 |
-| S6 | **Edge-check in wave gate** (D4): for each wave node — check against approved foundations in base by pins; `PASS` required; `FAIL`/`PENDING` → `stopped_review` with findings (edge-check exit code 1 §8 — stop name taken from edge-check, no second one introduced), `ERROR`/impossibility (code 3) → `stopped_review` with `error_code`, no bypass. Results `_step_edge` writes to the **run directory** (CLI `--out`) and ledger (D12), not into the target worktree — otherwise `approve_node` would refuse on `is_dirty`; into the request branch evidence `workstreams/<ws-id>/evidence/edge-check/<node>.json` only the publication adapter places it on top of the request head (S7, D14–D16) |
-| S7 | **Review of candidate-PR = edge-check publication** (edge-check D16, slice 3): evidence `.json` — code per `prose-paths.env`, the candidate won't get a scope-attestation (S7-run, finding 6). Approving review on candidate publishes edge-check with its own marker, when the changed paths ⊆ {node files of the request, **cascade `stale` files of the same commit**, **`00-discovery/*` for W1**, `evidence/edge-check/`}; otherwise — refusal before PR. `_missing_approving_review` counts the last review of any login = APPROVED — this also closes the ruleset. **Order for multi-node wave and retries**: runner assembles the request for all wave nodes (`start_request` + `extend_request`) **before** a single push, then one evidence commit by the adapter on top of the request head, `head_sha` of the request is **overwritten** to it (otherwise retry `_publish_candidate` would stop on an ancestor and `push -u` would refuse non-ff), then one review on that head. **Account prerequisite**: candidate/finalize author (`gh pr create` under the default process account) ≠ `ai-prosto`, otherwise neither edge-check nor attestation would give an approving review — forge doesn't approve its own PR. The candidate receives no paid model review; there's no saving on paid calls — edge-check is itself the paid call per node |
-| S8 | **Finalize by agent on resume**: runner after candidate merge itself publishes scope-attestation on finalize-PR (`Ops.review` = `review-pr.sh`, prose-only, without model) and repeats `--approve-node` — there's no fourth pause per wave. Non-zero `Ops.review` code on finalize (6 — stop rule/budget, 2 — device, delivered CHANGES_REQUESTED) = "finalize stays with the human", not `stopped_review`; forge refusal on merge (code 4) — as today, to human |
-| S9 | **Branch per wave** `spec/<ws>-behaviour-w<k>` (on reopen — new name `…-w<k>-r<n>`, S11: the previous branch already pushed, recreation would give non-fast-forward), created from base at wave k entry (`fetch` + `ops.switch_to(branch, base_ref)` — `git switch -C <branch> <start_point>`; not `ensure_branch`, which branches from current HEAD): base holds upstreams with envelopes, authoring agent's pins (`git hash-object` in worktree) will match base (and are still overwritten from the request snapshot via base in `_carried_text`). Separate branch per wave, not recreation of one: `push_branch` — regular `git push -u`, rewritten history of one branch would give non-ff; wave branch is pushed (needed for `source_sha` for S13 recovery on another machine). Source layer (`materialize-brief`) is put in the worktree of **each** wave anew from the ledger (op `materialize-brief` becomes per-wave), otherwise the wave gate would get GC-BRIEF-SOURCE. Dirty tree on entry — `stopped_dirty`, nothing silently overwritten |
-| S10 | **Per-wave ops**: `branch-<w>`, `materialize-brief-<w>`, `author-<node>` (as today), `commit-<w>`, `gate-<w>`, `edge-<w>`, `push-<w>`, `candidate-<w>`, `finalize-<w>`; `_STOPPED_RESET_OPS` extended by range of current wave. `state.pr` (bundle-PR) in wave mode is empty; merge reconciliation outside runner keys on `candidate_pr` of the current wave request from ledger, not on `state.pr`, and leads to wave finalize, not to S8. S8 (authoritative gate) — after finalize W5 |
-| S11 | **Reopen** (D2/D3) — explicit operator command `make behaviour-run ARGS='--run-id … --reopen <node>'`: `state.wave` = node level + 1, wave branch created from base (S9); **node file is deleted from worktree and its `author-<node>` is reset** — otherwise `_step_authoring` would skip the existing (approved) file and candidate would go over old bytes; node is re-authored, or, with `--reopen … --manual`, run stops at `stopped_author` with a prompt, and operator edits the file themselves; then standard wave gate and candidate over it (with `source_sha`); `_publish_candidate` cascades `stale` on lower nodes already in base (D2: their bytes are not touched). Further run proceeds by levels: each `stale` level — edge-check against the new upper version + candidate over **the same bytes** with recalculated pins (rewriting — author's decision, again `--reopen`). **Cost named**: reopening requirements = 4 repeated human merges (W2 itself + W3, W4, W5) |
-| S12 | **Number of human acts** per bundle: 5 candidate merges (W1–W5) + approve tasks-spec = **6**. Today's minimum: 1 bundle-PR merge + 5 candidates (design+acceptance in one request, §I12 allows independent level nodes) + 1 approve = 7; S7-run 21.09 — 9 (six single-node candidates, one lost) |
-| S13 | **Mode**: `authoring: waves` in run.json at start; run.json without field = old path (one bundle-PR, `spec-loop` recovers it from MERGED bundle-PR — in waves there's no bundle-PR, GitHub facts recovery for a wave run goes via candidate-PR of the last wave, branch `spec/<ws>-approve-*`). Default after two live runs — waves; old path removed in a separate item |
+| S1 | **Волны авторинга**: W1 = {charter}, W2 = {requirements}, W3 = {behaviour-spec}, W4 = {design, acceptance}, W5 = {decomposition}. Три гейта D1 — это границы после W2, W3, W4; W1 — технический уровень (charter одобряется своим candidate до авторинга requirements); W5 — терминальное одобрение, закрывающее бандл. Волны соответствуют уровням DAG (`_levels`) один к одному; отдельного разбиения не вводится: уровни 0-based (индекс DAG), волны 1-based — `wave_of(node) = level(node) + 1` |
+| S2 | **Candidate волны несёт авторские байты.** Источник байтов узла для заявки — **коммит ветки прогона** (SHA записывается в заявку полем `source_sha`), не рабочий каталог и не base. `_propose`/`_carried_text`/`_candidate_text` читают узел из этого коммита (`ops.show_file(target_dir, source_sha, path)`), self-hash считается по нему; `_verify_nodes_in_base` после мержа сверяет base с записанным — как сегодня. **W1-candidate несёт и discovery source-слой** (`00-discovery/*`, `state.brief.source_paths`): это прямой вход charter, который `direct_blobs` читает по ref в `_propose`, `_snapshot_is_published`, `_verify_nodes_in_base`, `read_dag_state`; `_sync_branch_to_snapshot` пишет его из `source_sha` вместе с файлами узлов, а поверхность D16 для W1 включает `00-discovery/*`. Тело candidate несёт `run-id` (сегодня — только у бандл-PR), иначе восстановление S13 не найдёт прогон |
+| S3 | **Ледгер §I12 не меняется**: `wave` остаётся проходом по DAG с intent-отпечатком **полного** состава, `step` — уровнем DAG, `attempt` — попыткой; имена веток по `patterns.env` как сегодня. **`approve_node` получает полный DAG; усечение — только в проверке состава base** (S4а). Номер авторской волны живёт в **состоянии прогона** (`state.wave`, 1-based) и равен `уровень + 1` (уровень `K` в имени ветки заявки — 0-based, как сегодня); design+acceptance объединяются через `live_request_for_step(W, K)`; `--reopen` внутри незавершённого прохода даёт `approve-W-K-(A+1)`, после доставки (`complete_wave`) — новый W |
+| S4 | **`approve_node` на неполном base**. Два независимых переключателя: **источник байтов** узла — поле заявки `source_sha` (есть → коммит ветки волны; нет → base, как сегодня; переодобрение `stale` уровней после `--reopen` идёт заявками без `source_sha`); **правило состава** — `state.authoring == waves` (не наличие `source_sha`: иначе переодобрение по base требовало бы полного DAG, а `--reopen requirements` после W4 ждал бы состава «≤ 0»). Правки: (а) `check_bundle_composition` в волновом режиме принимает base, чей состав — **префикс DAG по уровням** (уровни ≤ m для некоторого m; пустой состав при отсутствии каталога — сегодня это конфигурационная ошибка devtools#168, для W1 каталога нет по построению), и заявку над узлами уровня ≤ m+1; один предикат покрывает W1..W5, `--reopen` и переодобрение по base; (б) **только** `_cascade_stale` пропускает узлы, которых в base нет (`_invalidate_downstream` файлов не читает — не правится); (в) `read_dag_state` **не меняется**: отсутствующий узел остаётся `unresolved` — это единственный предикат «весь DAG одобрен» для гейта доставки, и пропуск сделал бы доставку проходимой на неполном бандле; (г) `_require_upstream_ready` без изменений (upstream обязан быть `approved` в base); (д) `_snapshot_is_published`/`_sync_branch_to_snapshot` приводят ветку заявки к байтам из `source_sha` (узлы + source-слой) + конверт; source-слой коммитится через `force_paths` — ignore-правило цели `workstreams/*/spec/*` + `!*.md` не пускает `00-discovery/` без `-f`, как в `_commit_bundle`; (е) поколение в `_carried_text` в режиме `source_sha` — `max(version в base, version в source) + 1`, иначе переавторенный файл с `version: 1` дал бы candidate `2` при `approved` `2` в base («один акт — одно поколение» §I12) |
+| S5 | **Гейт steward по проекции профиля**: раннер копирует в каталог прогона `profiles/` target-репо целиком (профиль и его siblings `roles.yaml`, `gate-catalog.yaml`, `approval-policy.yaml`, `arch-policy.yaml` — они анкорятся к каталогу профиля), усекает копию профиля до уровней ≤ `state.wave` и передаёт её `--profile`. Компромисс назван: гейт судит по копии, которую пишет раннер; поэтому раннер записывает в леджер sha256 каждого скопированного файла и сверяет их с target перед вызовом — расхождение = `stopped_gate` «проекция не совпала с профилем». Целевое состояние — флаг `--upto <node>` у steward (заявка соседу по ADR-ECO-006 заводится планом; до неё — копия). Усечение по уровням даёт замкнутость upstream (`_validate_edges` steward) и выкидывает делегата `tasks` — `check_completeness` делегатов пропускает. Preflight `_step_authoring` (объявлен ли узел профилем) читает **полный** профиль target; локальный GC-COMPLETENESS раннера — **по уровням ≤ `state.wave`**, иначе он останавливал бы каждую волну до W4 |
+| S6 | **Edge-check в гейте волны** (D4): для каждого узла волны — проверка против одобренных оснований в base по пинам; `PASS` обязателен; `FAIL`/`PENDING` → `stopped_review` с находками (код 1 edge-check §8 — имя стопа берётся у edge-check, второго не вводится), `ERROR`/невозможность (код 3) → `stopped_review` с `error_code`, обхода нет. Результаты `_step_edge` пишет в **каталог прогона** (CLI `--out`) и леджер (D12), не в worktree цели — иначе `approve_node` отказал бы на входе по `is_dirty`; в ветку заявки evidence `workstreams/<ws-id>/evidence/edge-check/<node>.json` кладёт только адаптер публикации поверх головы заявки (S7, D14–D16) |
+| S7 | **Ревью candidate-PR = публикация edge-check** (edge-check D16, срез 3): evidence `.json` — код по `prose-paths.env`, scope-аттестации candidate не получит (S7-прогон, находка 6). Одобряющее ревью на candidate публикует edge-check своим маркером, когда изменённые пути ⊆ {файлы узлов заявки, **файлы каскада `stale` того же коммита**, **`00-discovery/*` для W1**, `evidence/edge-check/`}; иначе — отказ до PR. `_missing_approving_review` засчитывает последнее ревью любого логина = APPROVED — это и закрывает ruleset. **Порядок для многоузловой волны и повторов**: раннер собирает заявку по всем узлам волны (`start_request` + `extend_request`) **до** единственного push, затем один evidence-коммит адаптера поверх головы заявки, `head_sha` заявки **перезаписывается** на него (иначе повтор `_publish_candidate` встал бы на предка и `push -u` отказал non-ff), затем одно ревью на эту голову. **Предусловие учёток**: автор candidate/finalize (`gh pr create` под дефолтной учёткой процесса) ≠ `ai-prosto`, иначе ни edge-check, ни аттестация не дадут approving review — форджа не одобряет свой PR. Платного ревью моделью candidate не получает; экономии платных вызовов нет — edge-check и есть платный вызов на узел |
+| S8 | **Finalize агентом на resume**: раннер после мержа candidate сам публикует scope-аттестацию на finalize-PR (`Ops.review` = `review-pr.sh`, prose-only, без модели) и повторяет `--approve-node` — четвёртой паузы на волну нет. Ненулевой код `Ops.review` на finalize (6 — stop rule/бюджет, 2 — прибор, доставленный CHANGES_REQUESTED) = «finalize остаётся человеку», не `stopped_review`; отказ форджи на мерже (код 4) — как сегодня, человеку |
+| S9 | **Ветка на волну** `spec/<ws>-behaviour-w<k>` (при переоткрытии — новое имя `…-w<k>-r<n>`, S11: прежняя ветка уже пушилась, пересоздание дало бы non-fast-forward), создаётся от base на входе в волну k (`fetch` + `ops.switch_to(branch, base_ref)` — `git switch -C <branch> <start_point>`; не `ensure_branch`, который ветвит от текущего HEAD): в base лежат upstream с конвертами, пины авторского агента (`git hash-object` в worktree) совпадут с base (и всё равно перезаписываются из снимка заявки по base в `_carried_text`). Отдельная ветка на волну, а не пересоздание одной: `push_branch` — обычный `git push -u`, переписанная история одной ветки давала бы non-ff; ветка волны пушится (нужна `source_sha` для восстановления S13 на другой машине). Source-слой (`materialize-brief`) кладётся в worktree **каждой** волны заново из леджера (op `materialize-brief` становится per-wave), иначе гейт волны получил бы GC-BRIEF-SOURCE. Грязное дерево на входе — `stopped_dirty`, ничего не затирается молча |
+| S10 | **Per-wave op'ы**: `branch-<w>`, `materialize-brief-<w>`, `author-<node>` (как сегодня), `commit-<w>`, `gate-<w>`, `edge-<w>`, `push-<w>`, `candidate-<w>`, `finalize-<w>`; `_STOPPED_RESET_OPS` расширяется диапазоном текущей волны. `state.pr` (бандл-PR) в волновом режиме пуст; реконсиляция мержа вне раннера ключуется на `candidate_pr` заявки текущей волны из ледгера, а не на `state.pr`, и ведёт к finalize волны, не в S8. S8 (authoritative gate) — после finalize W5 |
+| S11 | **Переоткрытие** (D2/D3) — явная команда оператора `make behaviour-run ARGS='--run-id … --reopen <node>'`: `state.wave` = уровень узла + 1, создаётся ветка волны от base (S9); **файл узла удаляется из worktree и его `author-<node>` сбрасывается** — иначе `_step_authoring` пропустил бы существующий (approved) файл и candidate поехал бы над старыми байтами; узел авторится заново либо, при `--reopen … --manual`, прогон встаёт в `stopped_author` с подсказкой, и оператор правит файл сам; затем штатный гейт волны и candidate над ним (с `source_sha`); `_publish_candidate` каскадом ставит `stale` нижним узлам, уже лежащим в base (D2: их байты не трогаются). Дальше прогон идёт по уровням: каждый `stale` уровень — edge-check против новой версии верхнего + candidate над **теми же байтами** с пересчитанными пинами (переписывать — решение автора, снова `--reopen`). **Цена названа**: переоткрытие requirements = 4 повторных человеческих мержа (W2 сам + W3, W4, W5) |
+| S12 | **Число человеческих актов** на бандл: 5 мержей candidate (W1–W5) + approve tasks-спеки = **6**. Сегодня минимум: 1 мерж бандл-PR + 5 candidate (design+acceptance одной заявкой, §I12 разрешает независимые узлы уровня) + 1 approve = 7; S7-прогон 21.09 — 9 (шесть одноузловых candidate, один потерян) |
+| S13 | **Режим**: `authoring: waves` в run.json при старте; run.json без поля = прежний путь (один бандл-PR, `spec-loop` восстанавливает его по MERGED бандл-PR — в волнах бандл-PR нет, восстановление из фактов GitHub для волнового прогона идёт по candidate-PR последней волны, ветка `spec/<ws>-approve-*`). Дефолт после двух живых прогонов — волны; прежний путь удаляется отдельным пунктом |
 
-## 3. State Machine
+## 3. Машина состояний
 
-### 3.1. Run
+### 3.1. Прогон
 
 ```
-running ─ W1: branch-1 (wave branch from base) ▶ materialize-brief-1 ▶ author(charter) ▶ commit-1 ▶ gate-1 ▶ edge-1 ▶ push-1
-        ▶ candidate-1 (edge-check publishes review) ▶ waiting_human_merge(wave=1)
-        │ human merges candidate
-        ▶ resume: finalize-1 (finalize-PR attestation + approve-node by agent) ▶ approved in base
+running ─ W1: branch-1 (ветка волны от base) ▶ materialize-brief-1 ▶ author(charter) ▶ commit-1 ▶ gate-1 ▶ edge-1 ▶ push-1
+        ▶ candidate-1 (edge-check публикует ревью) ▶ waiting_human_merge(wave=1)
+        │ человек мержит candidate
+        ▶ resume: finalize-1 (аттестация finalize-PR + approve-node агентом) ▶ approved в base
         ─ W2 … ▶ waiting_human_merge(wave=2) ▶ … ─ W5 … ▶ waiting_human_merge(wave=5)
         ▶ resume: finalize-5 ▶ S8 (authoritative gate) ▶ deliver tasks-PR
 ```
 
-Stops inside a wave — existing (`stopped_author`, `stopped_gate`,
-`stopped_review` — incl. edge-check, `stopped_dirty`, `stopped_preflight`)
-plus `stopped_stale` (§3.4). Op reset on resume — by
-`_STOPPED_RESET_OPS`, range `commit-<w>`…`candidate-<w>` of the current wave.
+Стопы внутри волны — существующие (`stopped_author`, `stopped_gate`,
+`stopped_review` — включая edge-check, `stopped_dirty`, `stopped_preflight`)
+плюс `stopped_stale` (§3.4). Сброс op'ов при resume — по
+`_STOPPED_RESET_OPS`, диапазон `commit-<w>`…`candidate-<w>` текущей волны.
 
-`waiting_human_merge` carries `wave`. Merge of candidate from `stopped_*` before
-the candidate step (class #522) is caught by reconciliation via `candidate_pr`
-of the wave request (S10).
+`waiting_human_merge` несёт `wave`. Мерж candidate из `stopped_*` до шага
+candidate (класс #522) ловится реконсиляцией по `candidate_pr` заявки волны
+(S10).
 
-### 3.2. Node
+### 3.2. Узел
 
-Statuses — existing (`draft` → `approval_pending` → `approved`, `stale`
-cascade). New is only the time of entry into base: with its own candidate.
+Статусы — существующие (`draft` → `approval_pending` → `approved`, `stale`
+каскадом). Ново только время попадания в base: со своим candidate.
 
-### 3.3. Invariants
+### 3.3. Инварианты
 
-1. A level k node is authored only when all nodes of levels < k are `approved` in
-   base and no bundle node in base is `stale`; nodes in `approval_pending`
-   (open candidate) — "not yet approved", run stops at
-   `waiting_human_merge`, not at `stopped_stale`.
-2. `upstream_hashes` pins are computed over bytes of `approved` upstream in base
-   (S9 makes worktree equal to base on upstream).
-3. Node edge-check is performed against the same basis bytes that are pinned
-   (edge-check D13).
-4. No step deletes or rewrites nodes **automatically** (D2);
-   `stale` — a marker; rewriting can only be done by the author with explicit `--reopen`.
-5. Candidate is merged only by a human (`merge-pr.sh` refuses on
-   candidate branches by glob `patterns.env`).
+1. Узел уровня k авторится, только когда все узлы уровней < k `approved` в
+   base и ни один узел бандла в base не `stale`; узлы в `approval_pending`
+   (открытый candidate) — «ещё не одобрен», прогон стоит в
+   `waiting_human_merge`, не в `stopped_stale`.
+2. Пины `upstream_hashes` считаются по байтам `approved` upstream в base
+   (S9 делает worktree равным base по upstream).
+3. Edge-check узла выполняется против тех же байтов оснований, что
+   запинованы (edge-check D13).
+4. Ни один шаг не удаляет и не переписывает узлы **автоматически** (D2);
+   `stale` — метка; переписать может автор явным `--reopen`.
+5. Candidate мержит только человек (`merge-pr.sh` отказывает на
+   candidate-ветках по глобу `patterns.env`).
 
-### 3.4. Reopen and `stopped_stale`
+### 3.4. Переоткрытие и `stopped_stale`
 
-`stopped_stale`: there is a `stale` node in base below the top `approved` level.
-Reached only via `--reopen` (S11) or by someone's candidate over the upper
-node (e.g., operator raised it manually via `approve_node`). Exit —
-by levels: for each `stale` level edge-check + candidate + merge +
-finalize; authoring new levels and tasks delivery refuse while there is
-`stale` (delivery already refuses today: `read_dag_state` → `DEBT_STATUS`).
+`stopped_stale`: в base есть `stale` узел ниже верхнего `approved` уровня.
+Достигается только через `--reopen` (S11) либо чужой candidate над верхним
+узлом (например, оператор поднял его руками через `approve_node`). Выход —
+по уровням: для каждого `stale` уровня edge-check + candidate + мерж +
+finalize; авторинг новых уровней и доставка tasks отказывают, пока есть
+`stale` (доставка уже отказывает сегодня: `read_dag_state` → `DEBT_STATUS`).
 
-## 4. Changes by Module
+## 4. Изменения по модулям
 
-| File | Change |
+| Файл | Правка |
 |---|---|
-| `governance/bundle_dag.py` | `levels(dag)` public (today `_levels` in `approve_node`); `dag_upto(dag, level)`; `check_bundle_composition(..., mode="waves")` — level prefix, empty composition when directory absent; test: union of levels = composition |
-| `governance/runner.py` | wave mode: `state.wave`, `state.authoring`; per-wave ops (S10); `_step_branch` — wave branch from base (S9), `materialize-brief` per-wave; `_step_authoring` — only `state.wave` nodes, preflight by full profile; `_step_gate` — projection (S5), local completeness by levels; `_step_edge` (S6); `_step_candidate` instead of `_step_pr` (via API `approve_node` with `source_sha`); `resume` — reconciliation via wave `candidate_pr`, finalize on resume (S8); `--reopen` (S11); `stopped_stale` |
-| `governance/approve_node.py` | `source_sha` in request and S4 mode (a–f); `_candidate_body` carries `run-id`; `head_sha` overwrite after evidence commit (S7); `_missing_approving_review` and `read_dag_state` unchanged; `levels` moves to `bundle_dag` |
-| `governance/approval_ledger.py` | `start_request(..., source_sha=None)`; record form otherwise unchanged |
-| `governance/policy_sources.py` | `wave_profile_dir(target_dir, profile, level, run_dir) -> Path` + sha256 copy verification (S5) |
-| `governance/edge_check/` | slice 2 (coordinator: key D9, attempts D10, freshness §6.3) and slice 3 (publication D14–D16 + candidate review S7) — plan tasks of this spec; `edge_check.py` — CLI as today |
-| `governance/task_bridge.py` | unchanged (refusal on `stale` already exists — `DEBT_STATUS`) |
-| `governance/spec_loop.py` | pause messages name wave and candidate-PR; GitHub facts recovery for wave run (S13); `_APPROVE_NODE_HINT`/docstring about three boundaries — updated |
-| `governance/console_model.py` | wave, edge-check status by nodes |
-| `CLAUDE.md`, `README.md`, `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md` | §I12: wave request over run branch bytes (`source_sha`); table of human acts |
+| `governance/bundle_dag.py` | `levels(dag)` публично (сегодня `_levels` в `approve_node`); `dag_upto(dag, level)`; `check_bundle_composition(..., mode="waves")` — префикс по уровням, пустой состав при отсутствии каталога; тест: объединение уровней = состав |
+| `governance/runner.py` | волновой режим: `state.wave`, `state.authoring`; per-wave op'ы (S10); `_step_branch` — ветка волны от base (S9), `materialize-brief` per-wave; `_step_authoring` — только узлы `state.wave`, преflight по полному профилю; `_step_gate` — проекция (S5), локальная полнота по уровням; `_step_edge` (S6); `_step_candidate` вместо `_step_pr` (через API `approve_node` с `source_sha`); `resume` — реконсиляция по `candidate_pr` волны, finalize на resume (S8); `--reopen` (S11); `stopped_stale` |
+| `governance/approve_node.py` | `source_sha` в заявке и режим S4 (а–е); `_candidate_body` несёт `run-id`; перезапись `head_sha` после evidence-коммита (S7); `_missing_approving_review` и `read_dag_state` без изменений; `levels` переезжает в `bundle_dag` |
+| `governance/approval_ledger.py` | `start_request(..., source_sha=None)`; форма записи иначе не меняется |
+| `governance/policy_sources.py` | `wave_profile_dir(target_dir, profile, level, run_dir) -> Path` + сверка sha256 копий (S5) |
+| `governance/edge_check/` | срез 2 (координатор: ключ D9, попытки D10, актуальность §6.3) и срез 3 (публикация D14–D16 + ревью candidate S7) — задачи плана этой спеки; `edge_check.py` — CLI как сегодня |
+| `governance/task_bridge.py` | без изменений (отказ на `stale` уже есть — `DEBT_STATUS`) |
+| `governance/spec_loop.py` | сообщения паузы называют волну и candidate-PR; восстановление из фактов GitHub для волнового прогона (S13); `_APPROVE_NODE_HINT`/docstring про три границы — правятся |
+| `governance/console_model.py` | волна, статус edge-check по узлам |
+| `CLAUDE.md`, `README.md`, `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md` | §I12: заявка волны над байтами ветки прогона (`source_sha`); таблица человеческих актов |
 
-## 5. Failures and Their Names
+## 5. Отказы и их имена
 
-| Situation | Outcome |
+| Ситуация | Исход |
 |---|---|
-| Level upstream not `approved` in base (candidate open) | `waiting_human_merge` of corresponding wave |
-| `stale` node in base below top approved-level | `stopped_stale` (§3.4); tasks delivery — refusal `DEBT_STATUS` as today |
-| edge-check `FAIL`/`PENDING` | `stopped_review`, findings in `edge-findings.txt` (file is cleared on step entry — class #338) |
-| edge-check `ERROR` / no reviewer / incomplete input | `stopped_review` with `error_code`; no bypass (D4) |
-| profile projection doesn't match target (sha256) | `stopped_gate` "projection didn't match" |
-| steward gate red on projection | `stopped_gate` |
-| run branch dirty on wave entry | `stopped_dirty` |
-| wave candidate merged by agent | `invalidated` §I12 |
-| candidate merged by human before the candidate step | reconciliation via `candidate_pr` (S10) |
-| candidate paths outside the declared surface | refusal before PR (S7) |
-| signing policy unavailable / changed | per approval-policy spec |
+| upstream уровня не `approved` в base (candidate открыт) | `waiting_human_merge` соответствующей волны |
+| `stale` узел в base ниже верхнего approved-уровня | `stopped_stale` (§3.4); доставка tasks — отказ `DEBT_STATUS` как сегодня |
+| edge-check `FAIL`/`PENDING` | `stopped_review`, находки в `edge-findings.txt` (файл снимается на входе в шаг — класс #338) |
+| edge-check `ERROR` / нет ревьюера / неполный вход | `stopped_review` с `error_code`; обхода нет (D4) |
+| проекция профиля не совпала с target (sha256) | `stopped_gate` «проекция не совпала» |
+| гейт steward красный на проекции | `stopped_gate` |
+| ветка прогона грязная на входе в волну | `stopped_dirty` |
+| candidate волны смержен агентом | `invalidated` §I12 |
+| candidate смержен человеком до шага candidate | реконсиляция по `candidate_pr` (S10) |
+| пути candidate вне объявленной поверхности | отказ до PR (S7) |
+| политика подписи недоступна / сменилась | по спеке approval-policy |
 
-## 6. Acceptance
+## 6. Приёмка
 
-1. Unit: levels from DAG; profile projection = truncation of original with bytewise-equal siblings; invariants 1–4 red without fix; request with `source_sha` reads node from branch commit, not from base; `read_dag_state` on incomplete base still returns `unresolved` (regression B1 round 2); retry `_publish_candidate` after evidence commit does not give non-ff; composition rule accepts level-prefix base on `--reopen` and on re-approval without `source_sha`, refuses on "gap" in levels.
-2. §I12 stand (`tests/test_governance_approve_node.py`, real git, base without lower nodes): five waves → five human merges → tasks-PR; `--reopen requirements` after W4 → `stale` on behaviour-spec, design, acceptance → `stopped_stale` → re-approval by levels with edge-check → continuation; reopen did not rewrite any lower file (bytes compared).
-3. Live acceptance: `spec-loop --brief` on a tiny subject in wave mode; evidence — number of human acts (expected 6), edge-check evidence and its review on each candidate, zero paid model reviews on candidates/finalize, zero node file changes after approval without `--reopen`.
+1. Юнит: уровни из DAG; проекция профиля = усечение исходного при
+   побайтово равных siblings; инварианты 1–4 красные без правки; заявка с
+   `source_sha` читает узел из коммита ветки, не из base; `read_dag_state`
+   на неполном base по-прежнему `unresolved` (регрессия B1 круга 2);
+   повтор `_publish_candidate` после evidence-коммита не даёт non-ff;
+   правило состава принимает base-префикс уровней при `--reopen` и при
+   переодобрении без `source_sha`, отказывает на «дыре» в уровнях.
+2. Стенд §I12 (`tests/test_governance_approve_node.py`, настоящий git, base
+   без нижних узлов): пять волн → пять человеческих мержей → tasks-PR;
+   `--reopen requirements` после W4 → `stale` у behaviour-spec, design,
+   acceptance → `stopped_stale` → переодобрение по уровням с edge-check →
+   продолжение; переоткрытие не переписало ни одного нижнего файла (байты
+   сравниваются).
+3. Живая приёмка: `spec-loop --brief` на крошечном предмете в волновом
+   режиме; evidence — число человеческих актов (ожидается 6), edge-check
+   evidence и его ревью на каждом candidate, ноль платных ревью моделью на
+   candidate/finalize, ноль правок узлов после одобрения без `--reopen`.
 
-## 7. Risks and Tradeoffs
+## 7. Риски и компромиссы
 
-- **Profile projection by copy** (S5): gate judges by the copy that the runner writes; sha256 verification keeps the copy equal to target, but the device still reads not target. Target state — steward flag; until then the tradeoff is named and measurable.
-- **Edge-check is paid**: one call per node per wave plus retries on re-approval; PR review is not paid by model (S7).
-- **Five pauses** instead of one; `spec-loop` hides them behind repeating the command.
-- **Reopen is costly** (S11): cascade by levels = up to four repeated merges. This is the price of D2/D3 with the unchanged pin contract.
+- **Проекция профиля копией** (S5): гейт судит по копии, которую пишет
+  раннер; sha256-сверка удерживает копию равной target, но прибор всё же
+  читает не target. Целевое состояние — флаг steward; до него компромисс
+  назван и измерим.
+- **Edge-check платный**: один вызов на узел на волну плюс повторы при
+  переодобрении; ревью PR при этом моделью не оплачивается (S7).
+- **Пять пауз** вместо одной; `spec-loop` их скрывает за повтором команды.
+- **Переоткрытие дорого** (S11): каскад по уровням = до четырёх повторных
+  мержей. Это цена D2/D3 при неизменном контракте пина.
 
-## 8. Out of Scope
+## 8. Вне объёма
 
-- Addressable acceptance criteria (`bundle-docs-as-oracle`).
-- Edge-check integration with disputatio (D18).
-- `--upto` flag for steward — neighbor request via plan; §I12 pin contract change.
-- Old path removal — after two live runs (S13).
+- Адресуемые критерии приёмки (`bundle-docs-as-oracle`).
+- Интеграция edge-check с disputatio (D18).
+- Флаг `--upto` у steward — заявка соседу планом; смена контракта пина §I12.
+- Удаление прежнего пути — после двух живых прогонов (S13).
 
-## 9. Open Questions
+## 9. Открытые вопросы
 
-None. D1 clarification signed 2026-09-22 (six acts, pin contract unchanged);
-S1–S13 — spec decisions.
+Нет. Уточнение D1 подписано 2026-09-22 (шесть актов, контракт пина не
+меняется); S1–S13 — решения спеки.

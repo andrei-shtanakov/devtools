@@ -419,7 +419,7 @@ def test_default_target_missing_dir_refuses_before_git(
     rc = spec_loop.main(["--subject", "s", "--repo", "alpha"])
     out = capsys.readouterr().out
     assert rc == 2 and env.calls == []
-    assert f"DarkFactory config: workspace.root={ws}: нет каталога alpha" in out
+    assert f"конфиг DarkFactory: workspace.root={ws}: нет каталога alpha" in out
 
 
 @pytest.mark.no_df_config
@@ -430,7 +430,7 @@ def test_config_failure_is_rc_2(runs_root, tmp_path, monkeypatch, capsys) -> Non
     monkeypatch.setattr(spec_loop, "workspace_root", df_config.workspace_root)
     rc = spec_loop.main(["--subject", "s", "--repo", "alpha"])
     assert rc == 2
-    assert "spec-loop: DarkFactory config" in capsys.readouterr().out
+    assert "spec-loop: конфиг DarkFactory" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("origin_ok", [True, False])
@@ -576,7 +576,7 @@ def test_broken_config_is_rc_2(runs_root, tmp_path, monkeypatch, capsys) -> None
     df_config.canonical_config_path().write_text("это [не toml", encoding="utf-8")
     rc = spec_loop.main(["--subject", "s", "--repo", "alpha"])
     assert rc == 2 and env.calls == []
-    assert "DarkFactory config: " in capsys.readouterr().out
+    assert "конфиг DarkFactory: " in capsys.readouterr().out
 
 
 def test_broken_user_targets_ignored_when_manifest_resolves(

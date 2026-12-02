@@ -158,11 +158,11 @@ def accept(
     facts0 = ops.pr_facts(repo_slug, pr)
     head0 = facts0.get("headRefOid")
     if not head0:
-        print("accept-pr: could not determine PR head — stop")
+        print("accept-pr: не удалось определить head PR — стоп")
         return 1
     base_branch = facts0.get("baseRefName")
     if not base_branch:
-        print("accept-pr: could not determine PR base branch — stop")
+        print("accept-pr: не удалось определить base-ветку PR — стоп")
         return 1
     # Урок 7 (devtools#110): ревью обязано смотреть на дерево именно этого
     # head — detached switch на пинованный sha, а не на ветку PR, чтобы
@@ -170,7 +170,7 @@ def accept(
     try:
         materialized_head = ops.materialize_pr_head(target_dir, pr, head0)
     except RuntimeError as exc:
-        print(f"accept-pr: could not materialize PR head ({exc}) — stop")
+        print(f"accept-pr: не удалось материализовать head PR ({exc}) — стоп")
         ops.ensure_branch(target_dir, branch0)
         return 1
     # devtools#136: успешный switch — не факт о том, что видит ревьюер.
@@ -179,8 +179,8 @@ def accept(
     # останавливает контур ДО changed_paths и платного вызова review-kit.
     if materialized_head != head0:
         print(
-            "accept-pr: materialized HEAD did not match PR head "
-            f"({materialized_head[:7]} != {head0[:7]}) — stop before review"
+            "accept-pr: материализованный HEAD не совпал с head PR "
+            f"({materialized_head[:7]} != {head0[:7]}) — стоп до ревью"
         )
         ops.ensure_branch(target_dir, branch0)
         return 1
@@ -198,7 +198,7 @@ def accept(
             test,
         )
     except RuntimeError as exc:
-        print(f"accept-pr: {exc} — stop")
+        print(f"accept-pr: {exc} — стоп")
         return 1
     finally:
         ops.ensure_branch(target_dir, branch0)
@@ -227,8 +227,8 @@ def _review_step(
         return True
     if review_exit != 0:
         print(
-            f"accept-pr: terminal review returned {review_exit} — stop; "
-            "address findings (fix commits to PR branch) and retry"
+            f"accept-pr: терминальное ревью вернуло {review_exit} — стоп; "
+            "отработайте находки (фикс-коммиты на ветку PR) и повторите"
         )
         return True
     if test is None:
@@ -242,16 +242,16 @@ def _record_marker_verdict(
     """Вердикт из маркера ревью (test): нужен `approve` на head0."""
     verdict = parse_marker(ops.latest_review_body(repo_slug, pr))
     if verdict is None:
-        print("accept-pr: no verdict marker (verdict=) in review — stop")
+        print("accept-pr: в ревью нет маркера вердикта (verdict=) — стоп")
         return True
     if verdict.head != head0:
         print(
-            f"accept-pr: verdict issued for {verdict.head[:7]}, PR head "
-            f"{head0[:7]} — stop"
+            f"accept-pr: вердикт вынесен по {verdict.head[:7]}, голова PR "
+            f"{head0[:7]} — стоп"
         )
         return True
     if verdict.verdict != "approve":
-        print(f"accept-pr: review verdict {verdict.verdict} (not approve) — stop")
+        print(f"accept-pr: вердикт ревью {verdict.verdict} (не approve) — стоп")
         return True
     test.record_verdict(verdict)
     return False
@@ -332,7 +332,7 @@ def _accept_on_head(
         if test is not None and not no_ci and empty_polls == _NO_CHECKS_GRACE_POLLS:
             no_ci = no_checks(facts, ops.workflow_files(repo_slug, head0))
     if _checks_state(facts) == "red":
-        print("accept-pr: red checks — no merge (lesson kapelle#57)")
+        print("accept-pr: красные чеки — мержа не будет (урок kapelle#57)")
         return 1
 
     if facts.get("mergeable") != "MERGEABLE":
@@ -501,15 +501,15 @@ def main(argv: list[str] | None = None) -> int:
     смержили другой». Origin чекаута обязан совпасть со слагом.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", required=True, help="repo name (kapelle)")
+    parser.add_argument("--repo", required=True, help="имя репо (kapelle)")
     parser.add_argument("--pr", required=True, type=int)
-    parser.add_argument("--owner", default=None, help="owner (else derived from origin)")
+    parser.add_argument("--owner", default=None, help="владелец (иначе из origin)")
     args = parser.parse_args(argv)
     try:
         test_mode = df_config.mode_or_strict() == "test"
         target_dir = _target_dir(args.repo, test_mode)
     except df_config.ConfigError as exc:
-        print(f"accept-pr: DarkFactory config: {exc}")
+        print(f"accept-pr: конфиг DarkFactory: {exc}")
         return 2
     except user_targets.TargetsError as exc:
         print(f"accept-pr: {exc}")

@@ -477,8 +477,8 @@ def check_app_key(layout: Layout, app_id: int) -> Check:
     other = tuple(f"self-check: {p}" for p in texts if p not in app)
     if app:
         return Check((), warnings + other, "self-check: " + "; ".join(app))
-    line = "no App problems" if other else "no problems"
-    return Check((f"publisher self-check: {line}",), warnings + other)
+    line = "проблем App нет" if other else "проблем нет"
+    return Check((f"self-check издателя: {line}",), warnings + other)
 
 
 def installation_apps(products: Iterable[Product]) -> dict[int, int | None]:

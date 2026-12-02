@@ -1,48 +1,48 @@
-# selfcheck S5 — the judge (`--judge`) Implementation Plan
+# selfcheck S5 — судья (`--judge`) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** `make selfcheck ARGS='--all --judge'` renders verdicts `replace|keep|unsure` over `llm-replaceable` and `duplicate` candidates — under the cap, in normative order, with a verdict cache and visible judge status.
+**Goal:** `make selfcheck ARGS='--all --judge'` выносит вердикты `replace|keep|unsure` над кандидатами `llm-replaceable` и `duplicate` — под потолком, в нормативном порядке, с кэшем вердиктов и видимым статусом судьи.
 
-**Architecture:** new module `selfcheck/judge.py` — pure functions (selection and ordering, slice, key and cache file, argv/environment, response parsing) plus `run_judge` with substitutable `which`/`runner`. `run.main` calls it between `final` and the delta snapshot; judge status — another `ProbeResult` in `acc.results` with the comparability key `judge@devtools`, so the exit code, probe findings and their fate in the delta work with almost no new logic (one line in `delta._instrument_status`). The report gets a summary, a "Judge: keep" section and a list of unexamined items.
+**Architecture:** новый модуль `selfcheck/judge.py` — чистые функции (отбор и порядок, срез, ключ и файл кэша, argv/окружение, разбор ответа) плюс `run_judge` с подменяемыми `which`/`runner`. `run.main` зовёт его между `final` и снимком дельты; статус судьи — ещё одна `ProbeResult` в `acc.results` с ключом сопоставимости `judge@devtools`, поэтому код выхода, находки прибора и их судьба в дельте работают почти без новой логики (одна строка в `delta._instrument_status`). Отчёт получает сводку, раздел «Судья: оставить» и перечень не судившихся.
 
-**Tech Stack:** Python 3.12+, pytest, `claude` CLI (in tests — a fake executable in `PATH`), `concurrent.futures`, `probes.base.run_group`.
+**Tech Stack:** Python 3.12+, pytest, `claude` CLI (в тестах — поддельный исполняемый файл в `PATH`), `concurrent.futures`, `probes.base.run_group`.
 
-**Spec:** `docs/superpowers/specs/2026-09-25-selfcheck-design.md` rev 5.10 — §5, §11 (plus §1.3, §8). Measurement — dev-only `../_cowork_output/devtools-selfcheck-s5-measure-2026-09-27.md`. Pair review r1 — `../_cowork_output/devtools-selfcheck-s5-pair-review-r1-2026-09-27.md`.
+**Spec:** `docs/superpowers/specs/2026-09-25-selfcheck-design.md` rev 5.10 — §5, §11 (плюс §1.3, §8). Замер — dev-only `../_cowork_output/devtools-selfcheck-s5-measure-2026-09-27.md`. Ревью пары r1 — `../_cowork_output/devtools-selfcheck-s5-pair-review-r1-2026-09-27.md`.
 
 ## Global Constraints
 
-- Without `--judge` the harness is never called; the `judge` row is not in the probe table (§11.6).
-- argv: `claude -p --output-format json --json-schema <SCHEMA> --model <M> --restricted --strict-mcp-config --no-session-persistence --permission-prompts none --tools "" --max-budget-usd 0.2`; `cwd` — empty temporary directory; input — only stdin (file in that directory) (§5, §11.4).
-- Call — via `run_group` (own process group; timeout and Ctrl-C kill descendants); Ctrl-C cancels not-yet-started calls (§11.4).
-- Environment: `PATH`, `HOME`; `darwin` — also `USER`; `linux` — also `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, if set. Nothing else (§11.4).
-- Schema: fields `rationale`, `verdict` (`replace|keep|unsure`), `replacement` (`regex|rules|decision-tree|embedding-classifier|small-model|merge|none`); `rationale` first; `additionalProperties: false` (§5).
-- Timeout 120 s, output ≤ 64 KiB, up to 4 parallel calls, `--judge-max` 100, `--judge-model` `claude-opus-5-5` (§11.4, §11.2).
-- Order: cross-repo → kind (`llm-replaceable` → `ast-dup` → `cli-overlap` → `jscpd`) → `likely` → `candidate` → jscpd clone length descending → (`owner_repo`, path, line) (§11.2, owner decision r1).
-- Slice: lines by `\n`; file by `raw_path` (#420); > 48 KiB — trim by bytes, `judge.truncated` (§11.5).
-- Cache `out/selfcheck/judge-cache.json`: key `v<JUDGE_VERSION>:<model>:<sha256 of slice>`; errors not cached; entries not matching schema — skipped with warning; saving as ready, unique temp file + `replace`; entries of old version discarded; write failure — warning (§11.3).
-- Status: attempts = new calls + from cache + slice failures; `ok` without errors; `partial` — errors and ≥ 1 valid verdict; `failed` — errors and no valid; `unavailable` — no `claude` (cache applies). Key `judge@devtools` = `judge v<JUDGE_VERSION> / <model>` when `ok`; judge probe finding `resolved` on an `ok` run with `--judge` regardless of `scope` (§11.6).
-- Verdict: only `judge` and confidence; `replace` raises `candidate` to `likely`; nothing gives `confirmed` and nothing changes `id` (§5, §11.6).
+- Без `--judge` харнесс не вызывается ни разу; строки `judge` в таблице проб нет (§11.6).
+- argv: `claude -p --output-format json --json-schema <SCHEMA> --model <M> --restricted --strict-mcp-config --no-session-persistence --permission-prompts none --tools "" --max-budget-usd 0.2`; `cwd` — пустой временный каталог; вход — только stdin (файл в этом каталоге) (§5, §11.4).
+- Вызов — через `run_group` (своя группа процессов; таймаут и Ctrl-C убивают потомков); Ctrl-C отменяет ещё не начатые вызовы (§11.4).
+- Окружение: `PATH`, `HOME`; `darwin` — ещё `USER`; `linux` — ещё `CLAUDE_CODE_OAUTH_TOKEN`, `ANTHROPIC_API_KEY`, если заданы. Ничего больше (§11.4).
+- Схема: поля `rationale`, `verdict` (`replace|keep|unsure`), `replacement` (`regex|rules|decision-tree|embedding-classifier|small-model|merge|none`); `rationale` первым; `additionalProperties: false` (§5).
+- Таймаут 120 с, вывод ≤ 64 КиБ, до 4 вызовов параллельно, `--judge-max` 100, `--judge-model` `claude-opus-5-5` (§11.4, §11.2).
+- Порядок: межрепные → вид (`llm-replaceable` → `ast-dup` → `cli-overlap` → `jscpd`) → `likely` → `candidate` → длина клона jscpd по убыванию → (`owner_repo`, путь, строка) (§11.2, решение владельца r1).
+- Срез: строки по `\n`; файл по `raw_path` (#420); > 48 КиБ — обрезка по байтам, `judge.truncated` (§11.5).
+- Кэш `out/selfcheck/judge-cache.json`: ключ `v<JUDGE_VERSION>:<модель>:<sha256 среза>`; ошибки не кэшируются; записи не по схеме — пропуск с предупреждением; сохранение по мере готовности, уникальный временный файл + `replace`; записи прежней версии отбрасываются; сбой записи — предупреждение (§11.3).
+- Статус: попытки = новые вызовы + из кэша + сбои среза; `ok` без ошибок; `partial` — ошибки и ≥ 1 валидный вердикт; `failed` — ошибки и ни одного валидного; `unavailable` — нет `claude` (кэш применяется). Ключ `judge@devtools` = `judge v<JUDGE_VERSION> / <модель>` при `ok`; находка прибора судьи `resolved` при `ok`-прогоне с `--judge` независимо от `scope` (§11.6).
+- Вердикт: только `judge` и уверенность; `replace` поднимает `candidate` до `likely`; ничто не даёт `confirmed` и не меняет `id` (§5, §11.6).
 - `[corpus] exclude` — `.obsidian/plugins/**` (§11.2).
-- No test calls the real `claude`: fake one first in `PATH` or `PATH` without `claude` at all.
-- `uv run`, not pip; after each task `uv run --frozen --group selfcheck pytest tests/selfcheck -q`, `ruff format`, `ruff check`, `pyrefly check selfcheck tests/selfcheck`; line ≤ 88.
+- Ни один тест не вызывает настоящий `claude`: поддельный первым в `PATH` либо `PATH` без `claude` вовсе.
+- `uv run`, не pip; после каждой задачи `uv run --frozen --group selfcheck pytest tests/selfcheck -q`, `ruff format`, `ruff check`, `pyrefly check selfcheck tests/selfcheck`; строка ≤ 88.
 
 ## Review Focus
 
-1. **Judge called without `--judge`** (Task 6 `test_no_judge_flag_no_harness_call`).
-2. **Executor environment leaks into judge process** (Task 3 `test_env_allowlist_per_platform`).
-3. **Model response changes identity or gives `confirmed`** (Task 5 `test_apply_never_confirmed_nor_new_id`).
-4. **Cache serves stale verdict on changed code** (Task 5 `test_changed_file_or_model_is_a_new_call`).
-5. **Judge error passes silently or is not closed** (Task 5 statuses; Task 6 `test_judge_error_exit_2_then_resolves`).
+1. **Судья вызывается без `--judge`** (Task 6 `test_no_judge_flag_no_harness_call`).
+2. **Окружение исполнителя утекает в процесс судьи** (Task 3 `test_env_allowlist_per_platform`).
+3. **Ответ модели меняет идентичность или даёт `confirmed`** (Task 5 `test_apply_never_confirmed_nor_new_id`).
+4. **Кэш подаёт устаревший вердикт на изменённый код** (Task 5 `test_changed_file_or_model_is_a_new_call`).
+5. **Ошибка судьи проходит молча или не закрывается** (Task 5 статусы; Task 6 `test_judge_error_exit_2_then_resolves`).
 
 ---
 
-### Task 1: build artifacts outside corpus; selection and order
+### Task 1: артефакты сборки вне корпуса; отбор и порядок
 
 **Files:**
 - Modify: `selfcheck.toml`
 - Create: `selfcheck/judge.py`
-- Test: `tests/selfcheck/test_judge.py` (new)
+- Test: `tests/selfcheck/test_judge.py` (новый)
 
 **Interfaces:**
 - Produces: `is_candidate(f) -> bool`; `clone_lines(f) -> int`; `order_key(f) -> tuple`; `JUDGE_RULES`.
@@ -142,11 +142,11 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'selfcheck.judge'`.
 
 - [ ] **Step 3: Implement**
 
-`selfcheck.toml` — after `[[allow]]` entries:
+`selfcheck.toml` — после записей `[[allow]]`:
 
 ```toml
-# Build artifacts and vendor bundles — outside corpus (spec §11.2): otherwise as the
-# largest jscpd clones they would occupy the judge cap first (S5 measurement 2026-09-27).
+# Артефакты сборки и вендор-бандлы — вне корпуса (спека §11.2): иначе как самые
+# крупные клоны jscpd они займут потолок судьи первыми (замер S5 2026-09-27).
 [corpus]
 exclude = [".obsidian/plugins/**"]
 ```
@@ -199,18 +199,18 @@ def order_key(f: Finding) -> tuple[int, int, int, int, str, str, int]:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run --frozen --group selfcheck pytest tests/selfcheck -q`
-Expected: PASS entirely (no test pins the sha1 of a nonempty `selfcheck.toml`; `test_run.py:97` — empty config).
+Expected: PASS целиком (ни один тест не пинует sha1 непустого `selfcheck.toml`; `test_run.py:97` — пустой конфиг).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck.toml selfcheck/judge.py tests/selfcheck/test_judge.py
-git commit -m "feat(selfcheck): judge — candidate selection and order; Obsidian bundles outside corpus (§11.2)"
+git commit -m "feat(selfcheck): судья — отбор и порядок кандидатов; бандлы Obsidian вне корпуса (§11.2)"
 ```
 
 ---
 
-### Task 2: judge slice
+### Task 2: срез для судьи
 
 **Files:**
 - Modify: `selfcheck/judge.py`
@@ -400,30 +400,30 @@ def build_slice(f: Finding, sources: Mapping[str, Path]) -> JudgeSlice | None:
     return JudgeSlice(raw[:MAX_SLICE].decode(errors="ignore") + "\n[truncated]", True)
 ```
 
-(`raw_path` — `selfcheck/corpus.py`, #420/#435: for a name without U+FFFD returns it as-is.)
+(`raw_path` — `selfcheck/corpus.py`, #420/#435: для имени без U+FFFD возвращает его же.)
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run --frozen --group selfcheck pytest tests/selfcheck -q`
-Expected: PASS entirely.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/judge.py tests/selfcheck/test_judge.py
-git commit -m "feat(selfcheck): judge — slice for stdin via raw_path, lines by \\n (§11.5)"
+git commit -m "feat(selfcheck): судья — срез для stdin по raw_path, строки по \\n (§11.5)"
 ```
 
 ---
 
-### Task 3: `claude` adapter — argv, environment, call, parsing
+### Task 3: адаптер `claude` — argv, окружение, вызов, разбор
 
 **Files:**
 - Modify: `selfcheck/judge.py`
 - Test: `tests/selfcheck/test_judge.py`
 
 **Interfaces:**
-- Produces: `SCHEMA`; `DEFAULT_MODEL = "claude-opus-5-5"`; `judge_argv(binary, model) -> list[str]`; `judge_env(platform, environ) -> dict[str, str]`; `call_judge(binary, text, model, *, runner=run_group, platform=sys.platform, environ=os.environ) -> dict[str, str]` — verdict or `{"verdict": "error", "detail": …}`. Runner receives stdin **as a file** (`stdin=<file>`), as `run_group`.
+- Produces: `SCHEMA`; `DEFAULT_MODEL = "claude-opus-5-5"`; `judge_argv(binary, model) -> list[str]`; `judge_env(platform, environ) -> dict[str, str]`; `call_judge(binary, text, model, *, runner=run_group, platform=sys.platform, environ=os.environ) -> dict[str, str]` — вердикт либо `{"verdict": "error", "detail": …}`. Runner получает stdin **файлом** (`stdin=<file>`), как `run_group`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -645,30 +645,30 @@ def call_judge(
     return verdict if verdict is not None else _error("outside-schema")
 ```
 
-(The stdin file lives in the same empty `cwd` that the judge process sees: this is its only input — the §5 boundary is respected.)
+(Файл stdin лежит в том же пустом `cwd`, что видит процесс судьи: это его единственный вход — граница §5 соблюдена.)
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run --frozen --group selfcheck pytest tests/selfcheck -q`
-Expected: PASS entirely.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/judge.py tests/selfcheck/test_judge.py
-git commit -m "feat(selfcheck): judge — claude adapter via run_group, platform-based env (§5, §11.4)"
+git commit -m "feat(selfcheck): судья — адаптер claude через run_group, окружение по платформе (§5, §11.4)"
 ```
 
 ---
 
-### Task 4: verdict cache
+### Task 4: кэш вердиктов
 
 **Files:**
 - Modify: `selfcheck/judge.py`
 - Test: `tests/selfcheck/test_judge.py`
 
 **Interfaces:**
-- Produces: `JUDGE_VERSION = 1`; `cache_key(text, model) -> str`; `load_cache(path) -> tuple[dict[str, dict], list[str]]` (cache, warnings); `save_cache(path, cache) -> str | None` (warning on failure).
+- Produces: `JUDGE_VERSION = 1`; `cache_key(text, model) -> str`; `load_cache(path) -> tuple[dict[str, dict], list[str]]` (кэш, предупреждения); `save_cache(path, cache) -> str | None` (предупреждение при сбое).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -778,18 +778,18 @@ def save_cache(path: Path, cache: Mapping[str, dict]) -> str | None:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run --frozen --group selfcheck pytest tests/selfcheck -q`
-Expected: PASS entirely.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/judge.py tests/selfcheck/test_judge.py
-git commit -m "feat(selfcheck): judge — verdict cache, entry validation, atomic write (§11.3)"
+git commit -m "feat(selfcheck): судья — кэш вердиктов, валидация записей, атомарная запись (§11.3)"
 ```
 
 ---
 
-### Task 5: `run_judge` — cap, cache, parallelism, status; applying verdicts
+### Task 5: `run_judge` — потолок, кэш, параллель, статус; применение
 
 **Files:**
 - Modify: `selfcheck/judge.py`
@@ -949,7 +949,7 @@ def test_apply_never_confirmed_nor_new_id() -> None:
     assert cand.judge and cand.judge["verdict"] == "replace"
 ```
 
-(`order_key` — imported from Task 1 at the top of the file.)
+(`order_key` — импорт из Task 1 в шапке файла.)
 
 - [ ] **Step 2: Run tests to verify they fail**
 
@@ -1083,36 +1083,36 @@ def apply_verdicts(findings: list[Finding], verdicts: Mapping[str, dict]) -> Non
             f.confidence = Confidence.LIKELY
 ```
 
-(`valid` — count of valid verdicts: from cache plus new calls without error; errors from new calls = `errors − source-missing`. `save_cache` after each valid verdict and once more in `finally` with verdicts of already-completed calls — Ctrl-C does not lose them; `cancel_futures=True` — not-started calls do not start; already-started calls complete (SIGINT reaches only the main thread, §11.4).)
+(`valid` — число валидных вердиктов: из кэша плюс новые вызовы без ошибки; ошибки новых вызовов = `errors − source-missing`. `save_cache` после каждого валидного вердикта и ещё раз в `finally` с вердиктами уже завершённых вызовов — Ctrl-C их не теряет; `cancel_futures=True` — не начатые вызовы не запускаются; уже запущенные дорабатывают (SIGINT получает только главный поток, §11.4).)
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run --frozen --group selfcheck pytest tests/selfcheck -q`
-Expected: PASS entirely.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/judge.py tests/selfcheck/test_judge.py
-git commit -m "feat(selfcheck): judge — cap, cache, parallelism, status; applying verdicts (§11.2–11.6)"
+git commit -m "feat(selfcheck): судья — потолок, кэш, параллель, статус; применение вердиктов (§11.2–11.6)"
 ```
 
 ---
 
-### Task 6: `--judge` in run, delta and report
+### Task 6: `--judge` в прогоне, дельте и отчёте
 
 **Files:**
 - Modify: `selfcheck/run.py`, `selfcheck/delta.py:134-141`, `selfcheck/report.py`, `Makefile:60`
-- Modify (test helpers): `tests/selfcheck/test_run.py:73` (`reports`), `tests/selfcheck/test_fleet_run.py:36`, `tests/selfcheck/test_zone_narrow.py:240,269`
-- Test: `tests/selfcheck/test_judge_run.py` (new)
+- Modify (tests helpers): `tests/selfcheck/test_run.py:73` (`reports`), `tests/selfcheck/test_fleet_run.py:36`, `tests/selfcheck/test_zone_narrow.py:240,269`
+- Test: `tests/selfcheck/test_judge_run.py` (новый)
 
 **Interfaces:**
 - Consumes: `run_judge`, `apply_verdicts`, `instrument_findings`, `JUDGE_VERSION`.
-- Produces: flags `--judge`, `--judge-max N`, `--judge-model M`; `acc.keys["judge@devtools"]`; `report.json` `judge: {model, calls, cached, errors, candidates, not_judged}`; `report.md` section "## Judge".
+- Produces: флаги `--judge`, `--judge-max N`, `--judge-model M`; `acc.keys["judge@devtools"]`; `report.json` `judge: {model, calls, cached, errors, candidates, not_judged}`; раздел `report.md` «## Судья».
 
 - [ ] **Step 1: Write the failing tests**
 
-Report helpers stop counting any element in `out/` as a directory (now `judge-cache.json` lives there): in `test_run.py:73` and `test_fleet_run.py:36` — `(p for p in (ws / "out").iterdir() if p.is_dir())`; in `test_zone_narrow.py:240,269` — `(run,) = [p for p in (ws / "out").iterdir() if p.is_dir()]`.
+Хелперы отчётов перестают считать каталогом любой элемент `out/` (там теперь лежит `judge-cache.json`): в `test_run.py:73` и `test_fleet_run.py:36` — `(p for p in (ws / "out").iterdir() if p.is_dir())`; в `test_zone_narrow.py:240,269` — `(run,) = [p for p in (ws / "out").iterdir() if p.is_dir()]`.
 
 `tests/selfcheck/test_judge_run.py`:
 
@@ -1208,7 +1208,7 @@ def test_judge_max_zero_lists_not_judged(ws: Path) -> None:
     doc = reports(ws)[-1]
     assert [x["rule"] for x in doc["judge"]["not_judged"]] == ["llm-sites/replaceable"]
     md = next(p for p in (ws / "out").iterdir() if p.is_dir()) / "report.md"
-    assert "not judged 1 of 1" in md.read_text()
+    assert "не судились 1 из 1" in md.read_text()
 
 
 def test_judge_error_exit_2_then_resolves(
@@ -1280,7 +1280,7 @@ def test_keep_is_shown_under_keep_not_in_its_category() -> None:
                   "not_judged": []},
     }
     text = render_markdown(doc)
-    assert "### Judge: keep" in text and "on purpose" in text
+    assert "### Судья: оставить" in text and "on purpose" in text
     assert "## duplicate" not in text
 
 
@@ -1313,11 +1313,11 @@ def test_broken_cache_is_a_warning_not_exit_4(ws: Path) -> None:
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `uv run --frozen --group selfcheck pytest tests/selfcheck/test_judge_run.py -q`
-Expected: FAIL — `unrecognized arguments: --judge` (`SystemExit: 2`); `test_no_judge_flag_no_harness_call` already passes (double).
+Expected: FAIL — `unrecognized arguments: --judge` (`SystemExit: 2`); `test_no_judge_flag_no_harness_call` проходит уже сейчас (двойник).
 
 - [ ] **Step 3: Implement**
 
-`run.py` — imports `from selfcheck.judge import DEFAULT_MODEL, JUDGE_VERSION, apply_verdicts, run_judge`; `_args`:
+`run.py` — импорты `from selfcheck.judge import DEFAULT_MODEL, JUDGE_VERSION, apply_verdicts, run_judge`; `_args`:
 
 ```python
     parser.add_argument("--judge", action="store_true", help="LLM judge (spec §5, §11)")
@@ -1325,7 +1325,7 @@ Expected: FAIL — `unrecognized arguments: --judge` (`SystemExit: 2`); `test_no
     parser.add_argument("--judge-model", default=DEFAULT_MODEL)
 ```
 
-`_Run` — `judge: dict[str, Any] = field(default_factory=dict)`. In `main` right after `final = aggregate([...])`:
+`_Run` — `judge: dict[str, Any] = field(default_factory=dict)`. В `main` сразу после `final = aggregate([...])`:
 
 ```python
     if args.judge:
@@ -1363,9 +1363,9 @@ def _run_judge_pass(
     return aggregate([*final, *instrument_findings([jr.result])])
 ```
 
-`_document` — key `"judge": acc.judge`.
+`_document` — ключ `"judge": acc.judge`.
 
-`delta.py` `_instrument_status` — judge is run-level (§11.6):
+`delta.py` `_instrument_status` — судья run-level (§11.6):
 
 ```python
     run_level = probe == "judge"  # not about a repo of the scope (§11.6)
@@ -1384,20 +1384,20 @@ def _judge_lines(doc: dict[str, Any]) -> list[str]:
     valid = [f for f in judged if f["judge"].get("verdict") != "error"]
     keep = [f for f in valid if f["judge"]["verdict"] == "keep"]
     lines = [
-        "## Judge",
+        "## Судья",
         "",
         (
-            f"model {j['model']}: verdicts {len(valid)} (from cache {j['cached']}, "
-            f"new calls {j['calls']}, errors {j['errors']}); "
-            f"not judged {len(j['not_judged'])} of {j['candidates']} candidates"
+            f"модель {j['model']}: вердиктов {len(valid)} (из кэша {j['cached']}, "
+            f"новых вызовов {j['calls']}, ошибок {j['errors']}); "
+            f"не судились {len(j['not_judged'])} из {j['candidates']} кандидатов"
         ),
     ]
     if keep:
         lines += [
             "",
-            "### Judge: keep",
+            "### Судья: оставить",
             "",
-            "| rule | anchor | rationale |",
+            "| правило | якорь | обоснование |",
             "|---|---|---|",
         ]
         lines += [
@@ -1408,53 +1408,53 @@ def _judge_lines(doc: dict[str, Any]) -> list[str]:
         ]
     if j["not_judged"]:
         by_rule = dict(Counter(x["rule"] for x in j["not_judged"]))
-        lines += ["", f"not judged by rule: {by_rule}; first 20:"]
+        lines += ["", f"не судились по правилам: {by_rule}; первые 20:"]
         lines += [f"- {x['rule']} `{x['id']}`" for x in j["not_judged"][:20]]
     return [*lines, ""]
 ```
 
-In `render_markdown`: in the category loop `items = [f for f in items if (f.get("judge") or {}).get("verdict") != "keep"]` and `continue` if empty after filtering; `lines += _judge_lines(doc)` before "## Suppressed". `Makefile:60` — `[--judge [--judge-max N] [--judge-model M]]` in help.
+В `render_markdown`: в цикле категорий `items = [f for f in items if (f.get("judge") or {}).get("verdict") != "keep"]` и `continue`, если после фильтра пусто; `lines += _judge_lines(doc)` перед «## Подавлено». `Makefile:60` — `[--judge [--judge-max N] [--judge-model M]]` в help.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run --frozen --group selfcheck pytest tests/selfcheck -q`
-Expected: PASS entirely.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/run.py selfcheck/delta.py selfcheck/report.py Makefile tests/selfcheck/
-git commit -m "feat(selfcheck): --judge in run, delta and report — judge row, cache, not-judged (§11.6)"
+git commit -m "feat(selfcheck): --judge в прогоне, дельте и отчёте — строка judge, кэш, не судившиеся (§11.6)"
 ```
 
 ---
 
-### Task 7: documentation, checks, acceptance after merge
+### Task 7: документация, проверки, приёмка после мержа
 
 **Files:**
-- Modify: `CLAUDE.md` (line `selfcheck/`)
-- Create (dev-only): `../_cowork_output/devtools-selfcheck-s5-acceptance-<date>.md`
+- Modify: `CLAUDE.md` (строка `selfcheck/`)
+- Create (dev-only): `../_cowork_output/devtools-selfcheck-s5-acceptance-<дата>.md`
 
-- [ ] **Step 1: Documentation and commit**
+- [ ] **Step 1: Документация и коммит**
 
-`CLAUDE.md` — in the `selfcheck/` line: "`ARGS=--judge` (S5) — judge without tools over `llm-replaceable`/`duplicate` candidates: cap `--judge-max` (100) in normative order, verdict cache `out/selfcheck/judge-cache.json` (each run goes deeper), status — `judge` row in probe table; model `--judge-model`".
+`CLAUDE.md` — в строку `selfcheck/`: «`ARGS=--judge` (S5) — судья без инструментов над кандидатами `llm-replaceable`/`duplicate`: потолок `--judge-max` (100) в нормативном порядке, кэш вердиктов `out/selfcheck/judge-cache.json` (каждый прогон спускается глубже), статус — строка `judge` в таблице проб; модель `--judge-model`».
 
 ```bash
 git add CLAUDE.md
-git commit -m "docs(selfcheck): S5 --judge in CLAUDE.md"
+git commit -m "docs(selfcheck): S5 --judge в CLAUDE.md"
 ```
 
-- [ ] **Step 2: Full branch check set**
+- [ ] **Step 2: Полный набор проверок ветки**
 
 Run: `uv run --frozen ruff format --check selfcheck tests/selfcheck && uv run --frozen ruff check selfcheck tests/selfcheck && uv run --frozen --group selfcheck pyrefly check selfcheck tests/selfcheck && make selfcheck-dogfood && git status --porcelain`
-Expected: everything green (pyrefly — only known `test_run.py:116`), tree clean.
+Expected: всё зелёное (pyrefly — только известная `test_run.py:116`), дерево чистое.
 
-- [ ] **Step 3: §11.7 acceptance after merge**
+- [ ] **Step 3: Приёмка §11.7 после мержа**
 
-On master devtools: `make selfcheck ARGS='--all --judge'`, then a second identical run. Verification script (scratchpad) against `report.json`:
-1. `judge` row — `ok`; verdicts for all 57 non-jscpd candidates and the largest jscpd clones up to the cap (order §11.2);
-2. `replace` verdicts include specific replacements (not only `none`);
-3. manual sample of 10 verdicts (≥ 3 `replace`, ≥ 3 `keep`): agreement of verdict with rationale and code — table in the acceptance report;
-4. second run: `judge.cached` ≥ count of valid verdicts from the first run, new calls — next jscpd clones in order.
+На master devtools: `make selfcheck ARGS='--all --judge'`, затем второй такой же прогон. Скрипт сверки (scratchpad) по `report.json`:
+1. строка `judge` — `ok`; вердикты у всех 57 кандидатов не-jscpd и у крупнейших клонов jscpd до потолка (порядок §11.2);
+2. у `replace` встречаются конкретные замены (не только `none`);
+3. ручная выборка 10 вердиктов (≥ 3 `replace`, ≥ 3 `keep`): согласие вердикта с обоснованием и с кодом — таблица в отчёте приёмки;
+4. второй прогон: `judge.cached` ≥ числа валидных вердиктов первого, новые вызовы — следующие по порядку клоны jscpd.
 
-Report — `_cowork_output/devtools-selfcheck-s5-acceptance-<date>.md`; then PR: `TODO.md` `selfcheck-s5` [x].
+Отчёт — `_cowork_output/devtools-selfcheck-s5-acceptance-<дата>.md`; затем PR: `TODO.md` `selfcheck-s5` [x].

@@ -212,7 +212,7 @@ def reap(
     this UID (the kernel's permission rule), and the publisher calls the
     precheck one at a time."""
     if uid == ROOT_UID:
-        return [], ["UID 0: cleanup not performed (role with UID 0 is not a role)"]
+        return [], ["UID 0: уборка не выполняется (роль с UID 0 — не роль)"]
     lister = lister or list_processes
     killer = killer or kill
     own = os.getpid() if own is None else own

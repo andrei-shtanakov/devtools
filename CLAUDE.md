@@ -1,266 +1,266 @@
-# CLAUDE.md — devtools (home of the fleet agent)
+# CLAUDE.md — devtools (дом fleet-агента)
 
-## Role
+## Роль
 
-`devtools/` is the home of the **fleet agent**: the single control point of the
-polyrepo workspace (ATP ecosystem). The agent observes repository fleet state and
-**acts only indirectly** — through PRs to other repos and `tasks.md` specs for
-spec-runner.
+`devtools/` — дом **fleet-агента**: единой точки управления polyrepo-workspace
+(экосистема ATP). Агент наблюдает состояние флота репозиториев и **действует
+только косвенно** — PR-ами в другие репо и `tasks.md`-спеками для spec-runner.
 
-Role boundaries (do not duplicate):
+Границы ролей (не дублировать):
 
-- **dispatcher** — read-only dashboard of runtime artifacts; *observes*.
-- **Robin (robin-runtime)** — answers KB questions; *explains*.
-- **steward** — gates specs; *validates*.
-- **fleet agent (here)** — aggregates fleet state and plans actions; *manages*.
+- **dispatcher** — read-only дашборд runtime-артефактов; *смотрит*.
+- **Robin (robin-runtime)** — отвечает на вопросы по KB; *объясняет*.
+- **steward** — гейтит спеки; *проверяет*.
+- **fleet-агент (здесь)** — сводит состояние флота и планирует действия; *управляет*.
 
-## Invariants (constitution)
+## Инварианты (конституция)
 
-1. **READ-ONLY to neighboring repos.** No direct writes/commits to other workspace
-   repositories. Changes go only through PRs (branch → PR → review).
-2. **Two sensors — by design, not duplication.** Current fleet state
-   (branches, ahead/behind, dirty, PRs/issues/alerts) — `github-checker snapshot`
-   (see `../github-checker/README.md`, headless mode). Delta over a period
-   ("what changed since X") — `recent_changes.py` (stdlib-only: usable as a
-   tool for Robin without pydantic dependency). Do not merge or "deduplicate".
-   repos.sh — an interactive wrapper for humans, not a data source for reports.
-3. **Memory — prograph-vault.** Fleet-check reports are intended for
-   `../prograph-vault/derived/fleet/` and delivered via PR. Registration
-   of the writer in the vault's constitution — via a separate ADR (until it is
-   accepted, PRs should be flagged to the maintainer).
-4. **Planning — via specs.** The agent drafts ecosystem development tasks as
-   `tasks.md` specs for spec-runner in the owning repo, not executing them itself.
-   Template — `templates/tasks-spec-template.md`, process — skill
-   `skills/spec-bridge/` (managed-spec, status: draft; approve — human).
-5. Reports always include `host` — whose local clones they describe
-   (ahead/behind/dirty — state of a specific machine).
+1. **READ-ONLY к соседним репо.** Никаких прямых записей/коммитов в другие
+   репозитории workspace. Изменения уходят только через PR (ветка → PR → ревью).
+2. **Сенсоров два — намеренно, не дублирование.** Текущее состояние флота
+   (ветки, ahead/behind, dirty, PRs/issues/alerts) — `github-checker snapshot`
+   (см. `../github-checker/README.md`, headless-режим). Дельта за период
+   («что изменилось с X») — `recent_changes.py` (stdlib-only: пригоден как
+   tool для Robin без pydantic-зависимости). Не сливать и не «дедуплицировать».
+   repos.sh — интерактивная обёртка для человека, не источник данных для отчётов.
+3. **Память — prograph-vault.** Отчёты fleet-check предназначены для
+   `../prograph-vault/derived/fleet/` и доставляются PR-ом. Регистрация
+   писателя в конституции vault — отдельным ADR (до его принятия PR-ы
+   помечать maintainer-у).
+4. **Планирование — спеками.** Задачи развития экосистемы агент оформляет как
+   `tasks.md`-спеки для spec-runner в репо-владельце изменений, не исполняет сам.
+   Шаблон — `templates/tasks-spec-template.md`, процесс — скилл
+   `skills/spec-bridge/` (managed-спека, status: draft; approve — человек).
+5. Отчёт всегда содержит `host` — чьи локальные клоны он описывает
+   (ahead/behind/dirty — состояние конкретной машины).
 
-## Tools
+## Инструменты
 
-| Tool | Purpose |
+| Инструмент | Назначение |
 |---|---|
-| `repos.sh` | interactive: status / fetch / pull / dirty / bootstrap / exec |
-| `Makefile` | aliases, including `make snapshot`, `make fleet-report`, `make morning` |
-| `fleet_report.py` | snapshot-JSON → markdown report for vault `derived/fleet/` |
-| `recent_changes.py` | temporal sensor: commits + uncommitted changes since X (`make today`) |
-| `salvage_scan.py` | fleet salvage scan (`make salvage`): orphan worktrees, branches without PR, unpushed default, stale locks; empty result is silent, deliberate exceptions marked `[waived]` (devtools#67) |
-| `fleet_config_policy.py` | fleet policy sensor for spec-runner config (`make config-policy`): SSOT — `contracts/fleet-config-policy/v1/policy.toml` (first key — `harness_guard: strict`, owner decision 2026-10-04); config is found as spec-runner finds it (root, then legacy `spec/executor.config.yaml`, wrapper `executor:`), read from `origin/<default>` (remote refs only, no fallback to HEAD; unresolvable — `unreadable`); no key — spec-runner default; no config but `spec/*tasks*.md` exists — `unconfigured`; Maestro mode — value from `project.yaml` (`spec_runner.extra_executor_config.executor`); "protected" only when spec-runner version from `uv.lock` ≥ `protected_since` from contract (empty — no fixes released, no one is protected); empty output = all compliant and proven, exit 1 — deviations, 3 — values compliant, protection not confirmed. Read-only: the repo owner fixes it |
-| `r16_runner.py` | weekly freshness check of KB statements (R16, devtools#382): `kb_freshness.py --target published` audit over workspace clones, receipt per contract `contracts/r16-receipt/v1/`, issue `kb-freshness` in prograph-vault from ai-prosto. Runs on VPS (`deploy/r16/`), not locally; roots — `--workspace/--state-dir/--gh-config-dir/--host-label` or `R16_*`, cycle zone `Asia/Tbilisi` fixed |
-| `spec_run_preflight.py` | preflight before spec-runner run in a neighbor (`make preflight ARGS='--repo <r>'`): config-by-reference, insteadOf https, prefix-free state-DB, live-smoke environment as in CI (retrospective 2026-09-02, lessons 4–5 devtools#110) |
-| `check-contract-drift.sh` | drift of vendored contracts |
-| `check-agent-id-conformance.py` | ADR-ECO-003 invariants |
-| `check-catalog-fixtures.py` | owner-QA of SSOT conformance-fixtures set for catalog (`contracts/catalog-conformance-fixtures/v1/`): reference V1–V7 + manifest |
-| `check-plan-fields.py` | cross-repo `@blocked_by` graph — catches an item waiting on something already shipped (failure mode R-03) |
-| `check-arch-evidence-freshness.py` | drift of vendored prograph schemas from steward + freshness of evidence WS-005; `--read` — overdue ⇒ unknown |
-| `merge-pr.sh` | the only permitted path for agent merge (ADR-ECO-011) — as a rule and defense-in-depth, not a security boundary: deliberate bypass via direct merge-API is not prevented, the real boundary is only on the forge side (devtools#184); also used for `accept-pr` and S7 runner via `Ops.merge`; the script itself and its SSOT `contracts/approval-branches/` are harness paths (`_HARNESS_PREFIXES`): a PR that touches them is not reviewed or merged by the agent, otherwise the circuit would run its own guard from the reviewed tree. PR from a fork with `--delete-branch` — refuse before merge (fork branch lives in another repo); fourth categorical refusal — diff touching authority-root paths (list — SSOT `contracts/authority-root/v1/paths.env`, also read by `accept_pr` and runner): verifies `ai-prosto` profile, refuses on candidate-branches of approval request §I12 and on label `human-merge-required` (finalize-form from ADR-ECO-011 D5 is not a refusal: merged by `--approve-node` pinned to its own envelope), merges directly via `PUT /pulls/{n}/merge` with head pin `sha=` (not `gh pr merge` — design decision 2026-08-30 §8: that refuses itself on `BLOCKED`, without checking actor bypass); `--expect-head`/`--expect-base` — caller pins, base without `--expect-base` is NOT verified and this is stated explicitly; strategies — closed allowlist `--squash\|--merge\|--rebase` (+`--delete-branch`), no free passthrough. Approval branch forms are read from `contracts/approval-branches/v1/patterns.env` — the same file from which `governance/approval_branches.py` constructs them |
-| `human-merge.sh` | trigger for HUMAN merge by command (ADR-ECO-011 D6): for `brief/*` branches (brief-PR, spec need-stage §11.3 p.6) first `governance/brief_merge_check.py` checks the approval request by head SHA (request from content, not body/labels; policy pin == current), merge — with pin on same head; the checker runs with human operator privileges, so it, its entire import chain and `pyproject.toml`/`uv.lock` — are under authority-root and harness guard, run as — `uv run --frozen --exact --no-config --no-env-file python -I` in its own environment (review #573; chain verified by `tests/harness_trust.py`, unrecognized run form — test refusal); merge from operator profile (`HUMAN_GH_CONFIG_DIR`, otherwise `[accounts]` from DarkFactory config `$XDG_CONFIG_HOME/darkfactory/config.toml`), agent profile — refusal; login verified against `approval-policy` (strict: coordinates — SSOT `contracts/approval-policy-source/v1/source.env`, `[policy]` config must match it, otherwise refusal; test: no policy repo, `[policy]` is not used or verified, approver = `accounts.human`) against pin from body of candidate-PR. **Does not bypass branch protection** — no `--admin` and there won't be (devtools#277, owner decision 2026-09-23): under a ruleset with required review, merge will only succeed if the PR has a review. In wave mode (the only mode since 2026-09-23) there is always one — the candidate carries an approving edge-check review, and in two live acceptances `--admin` was never needed; the old path where the candidate had no review has been removed from execution by the same decision. The command is not called "the only way to perform an act" — that would be a promise the circuit cannot keep |
-| `review-pr.sh` | terminal review run of a PR via the target repo's review-kit + publishing the verdict as a PR review from the agent account (profile and login — env `REVIEW_GH_CONFIG_DIR`/`REVIEW_LOGIN`, otherwise `[accounts]` from DarkFactory config `$XDG_CONFIG_HOME/darkfactory/config.toml`); reviewer harness is configurable: `--harness claude\|codex` / env / `~/.config/ai-prosto/harness.env` (machine/subscription property, hardcoded default codex); in `mode = "test"` DarkFactory config harness and model — from `[harness]` (flag > env `REVIEW_HARNESS`/`REVIEW_MODEL` > config), `harness.env` is not read, verdict header carries the string "reviewer from [harness] config (test mode)" (unless external `REVIEW_CMD` intercepted the reviewer); in `test` one account — author and reviewer, GitHub does not allow approving your own PR, so verdict and scope-attestation are published with `--comment`, verdict marker gets field ` verdict=approve\|request-changes`, and readers (inheritance, stop rule, prose guard, `--targeted` base) accept such COMMENTED agent review only in `test` — in `strict` the marker is byte-for-byte the old one and COMMENTED is not a verdict; to the fresh kit (`local.sh --print-review-cmd`, steward @ a2d7e71) the harness goes via env `REVIEW_HARNESS`/`REVIEW_MODEL`, reviewer string taken from kit (`harness-claude --model …`); kit copy without harness layer can only do codex (`REVIEW_CMD` as before), claude on it — refusal "re-vendor the kit" (shim `scripts/harness/claude-review` removed with wave devtools#228, step 2 devtools#222); `--dry-run` — show, don't post; opt-in `--dry-run --write-verdict <file>` → `--use-verdict <file>` transfers the same verified result without a second reviewer call only on exact `head + fp`. Kit diff limits (defaults from `build-prompt.sh`: 400000 bytes / 30 files) raised explicitly: `--max-diff-bytes N`/`--max-diff-files N` (flag > env `REVIEW_MAX_DIFF_BYTES`/`REVIEW_MAX_DIFF_FILES`); one set goes to both kit calls (fingerprint and full run), the fact of raising is printed in the verdict header; S6 runner gets limits from env of `make behaviour-run` call (`RealOps.review` without parameters). Literal marker `codex-terminal-review` — name of the protocol, NOT the binary: do not rename |
-| `attest-vendor.sh` | deterministic attestation of vendor-copy integrity of review-kit on a wave PR re-vendor (owner decision 2026-09-19) — publishes `--approve` from `ai-prosto` (same profile as `review-pr.sh`), formally closing the approving review requirement where there is no and should be no substantive review: the subject is a byte-for-byte copy of kit files from upstream. PR head materialization and publication profile — same mechanism as `review-pr.sh` (service ref `refs/attest/pr-<N>`, own, + temporary detached worktree, the target repo's working tree is not touched). No fact that determines the outcome comes from the reviewed PR tree: `# SOURCE: steward @ <sha>` from `scripts/review/PIN` of the head (abbreviated SHA — format actually used in the fleet — resolved to a single commit `git rev-parse --verify` against trusted `../steward`, Git itself will refuse on ambiguous prefix and non-existent commit) — only a sanity check of provenance (must exist and be an ancestor of `origin/master` steward), not a comparison anchor. Both PIN completeness (`checksum.sh`, EXTRACTED from the CURRENT upstream, not from the PR tree — otherwise a PR narrowing its own copy of the checker would pass green), and byte/mode comparison (via git objects `ls-tree`: mode + blob-oid, not via checkout) go against the CURRENT `origin/master` steward, not against the commit named in PIN — so rollback to an old but valid commit is closed on substance (old bytes won't match today's upstream), while a PR that didn't change the kit remains valid regardless of any external movement in steward master; side effect: while the re-vendor wave is in flight, an actual change to the kit in steward makes the open wave PRs invalid until re-run. The PR range (`base`..head) must entirely lie within the kit's composition — a foreign path refuses with code 3. A delivered `CHANGES_REQUESTED` from `ai-prosto` is not silenced by a synthetic approve; repeat on the same head is idempotent (dedup by own marker). The body states an honest count — N present out of M upstream members (M — from `required_kit_default` of the upstream `checksum.sh`), a legally absent transitional member (`?path`, two-step re-vendor of kit composition) is named explicitly, not dissolved in "all matched"; only the agent's own computed text goes into the body (output of foreign, even upstream, code — to stderr only), the guard before publication refuses an extra `<!--` sequence. Marker — own (`ai-prosto-vendor-attestation`), without substring `<!-- codex-terminal-review `. **Only a PR consisting EXACTLY of kit members and its PIN is attested**: a PR carrying something else (e.g., `.github/codex/review-prompt.md` — repo data, intentionally outside the inventory) gets refusal with code 3 and remains subject to normal review. Exit codes: 0 — clean (or `--dry-run`, or dedup), 2 — configuration/arguments/PR state/publication/unestablished fact, 3 — verification failed (upstream not ancestor of trusted branch, PR touches paths outside kit, divergence from current upstream, red `checksum.sh`), 4 — head moved between verification and publication |
-| `governance/criteria_close.py` | closing a DarkFactory workstream by bundle oracle (`make criteria-close ARGS='--run <id> [--product-sha <sha>]'`, spec `docs/superpowers/specs/2026-09-28-bundle-criteria-oracle-design.md`): after task execution — `spec-runner verify --criteria` (contract `criteria-closure/v1` vendored @ spec-runner v4.5.0; oracle applicable with spec-runner ≥ 4.5.0 installed, below — `not-applicable: spec-runner-version`), devtools verifies the response against its own bytes, file `90-acceptance-closure.md` via agent PR from a temporary worktree from `origin/<base>`; bundle read by pin, product — only clean checkout exactly on `product_sha`; no stop bypass flag. Slice 2a (spec §7.2a): closing `traced` — proposal (`status: proposed`, policy snapshot, own commit on `…-proposal` branch); PR with human criteria (`human_criteria` per graph) — label `human-merge-required`, human merges from snapshot (exit 4 — waiting); acceptance is advanced by `_advance` per forge facts: predicate §3.5, stamp-PR `status: accepted`; exits 0/2/4/5/6; incomplete closure from slice 1 migrates to proposal without re-measurement. Gate `[x]` on `traced` checks stamp provenance (`acceptance_provenance`: act linked to closure; policy by SSOT pin; graph by pin) — requires git history and forge reads. `charter_guard` — charter of scheme 2 (`code`, `plan_item`): code registry — the charters themselves (cannot be deleted/moved, collision — later-merged violator). `closure_gate` — `[x]` of a plan item on `traced` requires a stamp proven by `acceptance_provenance` (not just a non-`blocked` closure file, as in slice 1); n/a dictionary is supported for `closed` as well; `plan_item` is immutable — enforced by `charter_guard` |
-| `.claude/skills/fleet-check` | skill for periodic fleet check |
-| `skills/spec-bridge` | skill: finding/cluster → tasks.md spec via PR to owning repo |
-| `edge_check.py` | semantic check of a bundle node against its basis (`make edge-check ARGS='--edge <id> --bundle <dir> --subject <p> --basis <role>=<p>'`): input is declared and passed in the request, reviewer without tools in an empty directory, result carries computed hashes of all input and rule identity. Rules directory — `contracts/edge-check/v1/`. Slice 1 of plan `2026-09-21-edge-check-v1.md`; bundle coordinator and publication — slices 2 and 3 |
-| `governance/author_launch.py` | author agent sandbox (devtools#469 p.2, design `docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md`, acceptance `docs/evidence/2026-10-12-author-sandbox-live-acceptance.md`): **the only boundary** for launching the author agent (`RealOps.author`, `RealOps.author_disp`). **Sandbox with limited guarantees, not full agent isolation** (§17). claude runs under `sandbox-exec`: writes only to a fresh call directory `$XDG_STATE_HOME/devtools/agent-calls/<run>/<call>/` (default `~/.local/state/devtools/agent-calls`), node file is transferred to bundle by the runner; `~/.config/{review,gh,ai-prosto}`, `~/.ssh` and keychain are not readable by the agent; call transcript (stream-json) is written by the runner to `out/governance-runs/<run>/author-transcripts/` — do not publish to evidence. **Machine requirements:** macOS, `/usr/bin/sandbox-exec`, runner not in sandbox, keychain item `devtools-author-claude-oauth`, claude executable admitted by `(realpath, sha256, macOS, profile template)` in `contracts/author-sandbox/v1/admitted.toml` (`make sandbox-admit` — operator; admission record merged by human; auto-update of claude = re-admission required), `AUTHOR_HARNESS=claude` explicitly (hardcoded default — codex). **Refusal — only at the authoring boundary**, before a paid call: not macOS (VPS — no authoring), no `sandbox-exec`, nested sandbox, harness not admitted, probe §15 failed, run with `author_backend=disp` (`--author-backend disp`), harness is not claude — "harness `<name>` not supported by authoring sandbox v1; claude is supported"; no flag to run without sandbox. **The only fixed exception — `mode = "test"`** (accepted only from canonical config `<pw_dir>/.config/darkfactory/config.toml`): the author runs as a normal user `claude` process — without `sandbox-exec`, admission and keychain token, with `--safe-mode` (plugins, hooks, operator CLAUDE.md and skills disabled, devtools#736), — but still via `launch_author` (call directory, transcript, single file transfer). Common pipeline inputs (`start`, `resume`, `reopen`, `advance`) only validate config correctness, operations without agent launch work; codex review and interactive work are not restricted. **Not restricted** (§17): reading other secrets, network, GitHub API via found tokens, the agent's model token, descendants that outlive the call, agents outside the wrapper (disp, discovery, edge-check reviewer, `ops.review`, spec-runner executors). **Guarantee boundary (Q2, §19 p.3):** protection is against the author agent during the call and its descendants; delegation invariant and list of process spawn locations (`contracts/author-sandbox/v1/spawn-sites.toml`) protect against direct and accidental bypass, **not** against a deliberately malicious PR changing unprotected runner code — residual risk of PR review. Protected chain (`governance/{safe_io,sandbox,author_launch}`, their tests, `contracts/author-sandbox/`) — under authority-root, human merge only. Live v1 acceptance passed 2026-10-12/13 (external target and devtools itself); quality comparison with unsandboxed call — one case (n=1), not a general equivalence |
-| `selfcheck/` | self-diagnostics (`make selfcheck`): static probes (ruff, pyrefly, vulture, deptry, radon, shellcheck, actionlint, zizmor, jscpd, semgrep) + own (usage graph, ast-duplicates, cli-overlap, LLM-calls); report `out/selfcheck/<run_id>/report.{json,md}`, advisory only. `ARGS=--fleet` (S2) reads all repos from the manifest and the umbrella workspace as liveness evidence: `fleet` edges, mentions (P5), fleet canary, `confirmed` only when `fleet = complete` (run `./repos.sh pull` first); role `vendored-in` — from `PIN`/`PINNED*`/`# VENDORED:` declarations. `ARGS=--all` (S3) — all manifest repos in one run: format-E vendor declarations ("entire directory"), `llm-sites` by launch-call build location, cross-repo ast-duplicates without vendor groups, cargo-machete for Rust; live acceptance — on master with clean tree. `ARGS=--judge` (S5) — toolless judge over `llm-replaceable`/`duplicate` candidates: cap `--judge-max` (100) in normative order, verdict cache `out/selfcheck/judge-cache.json` (each run goes deeper), status — `judge` row in probes table; model `--judge-model`. Probe `lint-coverage` (§12) — repo language without linter in CI (statically, workflows + one level of `make`/`npm run`/`just`/pre-commit); gap with owner issue suppressed by `[[allow]]` on id; report.md header names the return-to-S4 condition (open rust/elixir/ts gap). Spec `docs/superpowers/specs/2026-09-25-selfcheck-design.md`; probes that execute target code — separate spec S4 (deferred 2026-09-28) |
-| `conductor/` | fleet orchestrator agent (spec `docs/superpowers/specs/2026-09-29-conductor-design.md`). Slice 0 — advisor: `make conductor ARGS=status\|"why <node>"\|"plan --level N"\|run\|"record <dir>"`; reads TODO/roadmap/epics from `origin/<default>` and GitHub, builds graph `depends_on/accepted_as/implements/mentions`, ranks by `roadmap.toml` of umbrella, writes `conductor-snapshot/v1` snapshot to `out/conductor/`. Does not write to fleet; VPS timer — `deploy/conductor/` |
-| `df/` | DarkFactory installer, stage 1 (spec `docs/superpowers/specs/2026-10-13-df-installer-design.md`, plan `docs/superpowers/plans/2026-10-16-df-installer-stage1.md`): command `darkfactory` (not `df` — name taken by the standard OS command) installs a profile release from the umbrella manifest — `df-build` builder account, build under its authority, root-copy acceptance to `/opt/df/releases/<id>`, verification, activation; administrative Python and command code are separate from the release; `models`. First install and restore — `sudo <python ≥ 3.12> -I -B -S <checkout>/df/bootstrap.py init …` (README "DarkFactory Installation: Stage 1"; argv README verifies `tests/df/test_cli.py`); approved CLIs — root paths only (§3.10); do not run release Python as root. Root-acceptance — only in CI `df-stage1` on disposable runners (evidence `docs/evidence/2026-10-26-df-stage1-acceptance.md`), root tests skipped locally. `df/`, `tests/df/` — authority-root, human merge only. Live `core` install per umbrella manifest (`be2c76f`) — in CI `df-stage1`: root-world `<R>` (`tests/df/test_acceptance_root_live.py`) and `/` layout from README command (`tests/df/live_install.py`), both verify that pre-check closure holds in the administrative tree; evidence §9 (`@id:df-installer-stage1-live`) — on the previous `080f15e`, repin to `be2c76f` verified in `df-stage1` runs 41807376276 and 41813353150 (PR #691, record — TODO `df-core-repin-precheck`). Stage 2a (plan `docs/superpowers/plans/2026-10-26-df-installer-stage2a.md`; README "DarkFactory Installation: Stage 2"): roles `df-exec`/`df-review`/`df-publisher` and sudoers (`roles setup`), GitHub credentials (`setup-agent`), human entry points `darkfactory launch`/`run` (direct `sudo …/libexec` is not supported), publisher without merge execution; root-acceptance §4.5 — job `stage2a` in `df-stage1`; GitHub strings — live stand `df-stage2-live.yml` (only `workflow_dispatch` by owner on `master`, environment `df-stage2-live`; scenario `tests/df/live_stand.py`, regular tests do not read `DF_STAND_*` and do not use the network), evidence `docs/evidence/2026-10-30-df-stage2a-acceptance.md` |
+| `repos.sh` | интерактив: status / fetch / pull / dirty / bootstrap / exec |
+| `Makefile` | алиасы, в т.ч. `make snapshot`, `make fleet-report`, `make morning` |
+| `fleet_report.py` | snapshot-JSON → markdown-отчёт для vault `derived/fleet/` |
+| `recent_changes.py` | темпоральный сенсор: коммиты + незакоммиченное с момента X (`make today`) |
+| `salvage_scan.py` | salvage-скан флота (`make salvage`): orphan worktrees, ветки без PR, unpushed default, stale locks; пустой результат молчит, осознанные исключения помечает `[waived]` (devtools#67) |
+| `fleet_config_policy.py` | сенсор политики флота для конфига spec-runner (`make config-policy`): SSOT — `contracts/fleet-config-policy/v1/policy.toml` (первый ключ — `harness_guard: strict`, решение владельца 2026-10-04); конфиг ищется как у spec-runner (корень, затем legacy `spec/executor.config.yaml`, обёртка `executor:`), читается `origin/<default>` (только по remote-ссылкам, без отката на HEAD; не резолвится — `unreadable`); нет ключа — умолчание spec-runner; нет конфига, но есть `spec/*tasks*.md` — `unconfigured`; режим Maestro — значение из `project.yaml` (`spec_runner.extra_executor_config.executor`); «защищено» только при версии spec-runner из `uv.lock` ≥ `protected_since` контракта (пусто — исправления не выпущены, не защищён никто); пустой вывод = всё соблюдено и доказано, exit 1 — отклонения, 3 — значения соблюдены, защита не подтверждена. Только читает: чинит владелец репо |
+| `r16_runner.py` | еженедельная проверка свежести утверждений KB (R16, devtools#382): аудит `kb_freshness.py --target published` над клонами workspace, квитанция по контракту `contracts/r16-receipt/v1/`, issue `kb-freshness` в prograph-vault от ai-prosto. Исполняется на VPS (`deploy/r16/`), не локально; корни — `--workspace/--state-dir/--gh-config-dir/--host-label` или `R16_*`, зона цикла `Asia/Tbilisi` закреплена |
+| `spec_run_preflight.py` | преflight перед прогоном spec-runner в соседе (`make preflight ARGS='--repo <r>'`): конфиг-по-эталону, insteadOf https, беспрефиксная state-DB, live-smoke-среда как в CI (ретроспектива 2026-09-02, уроки 4–5 devtools#110) |
+| `check-contract-drift.sh` | дрейф вендоренных контрактов |
+| `check-agent-id-conformance.py` | инварианты ADR-ECO-003 |
+| `check-catalog-fixtures.py` | owner-QA SSOT-набора conformance-фикстур каталога (`contracts/catalog-conformance-fixtures/v1/`): референс V1–V7 + manifest |
+| `check-plan-fields.py` | кросс-репный граф `@blocked_by` — ловит пункт, ждущий уже отгруженного (режим отказа R-03) |
+| `check-arch-evidence-freshness.py` | drift вендоренных prograph-схем steward + freshness evidence WS-005; `--read` — просрочка ⇒ unknown |
+| `merge-pr.sh` | единственный разрешённый путь агентского мержа (ADR-ECO-011) — как правило и defense-in-depth, не security boundary: намеренный обход прямым merge-API не предотвращается, настоящая граница только на стороне форджи (devtools#184); в т.ч. для `accept-pr` и S7 раннера через `Ops.merge`; сам скрипт и его SSOT `contracts/approval-branches/` — харнесс-пути (`_HARNESS_PREFIXES`): PR, который их трогает, агентом не ревьюится и не мержится, иначе контур исполнил бы гвард из проверяемого дерева. PR из форка с `--delete-branch` — отказ до мержа (ветка форка живёт в чужом репо); четвёртый категорический отказ — дифф, трогающий authority-root пути (перечень — SSOT `contracts/authority-root/v1/paths.env`, его же читают `accept_pr` и раннер): сверяет профиль `ai-prosto`, отказывает на candidate-ветках заявки одобрения §I12 и на лейбле `human-merge-required` (finalize-форма с ADR-ECO-011 D5 не отказ: её мержит `--approve-node` с пином на свой конверт), мержит прямым `PUT /pulls/{n}/merge` с пином головы `sha=` (не `gh pr merge` — решение дизайна 2026-08-30 §8: тот при `BLOCKED` отказывает сам, не проверив bypass актора); `--expect-head`/`--expect-base` — пины вызывающего, база без `--expect-base` НЕ проверяется и об этом говорится вслух; стратегии — закрытый allowlist `--squash\|--merge\|--rebase` (+`--delete-branch`), свободного passthrough нет. Формы веток одобрения читаются из `contracts/approval-branches/v1/patterns.env` — того же файла, из которого их строит `governance/approval_branches.py` |
+| `human-merge.sh` | триггер ЧЕЛОВЕЧЕСКОГО мержа по команде (ADR-ECO-011 D6): для веток `brief/*` (brief-PR, спека need-stage §11.3 п.6) сперва `governance/brief_merge_check.py` проверяет заявку на одобрение по head SHA (заявка из содержимого, не из тела/меток; пин политики == актуальной), мерж — с пином той же головы; проверяльщик исполняется с полномочиями человека, поэтому он, вся цепочка его импортов и `pyproject.toml`/`uv.lock` — под authority-root и харнесс-гвардом, запуск — `uv run --frozen --exact --no-config --no-env-file python -I` в собственном окружении (ревью #573; цепочку сверяет `tests/harness_trust.py`, нераспознанная форма запуска — отказ теста); мерж от профиля оператора (`HUMAN_GH_CONFIG_DIR`, иначе `[accounts]` конфига DarkFactory `$XDG_CONFIG_HOME/darkfactory/config.toml`), профиль агента — отказ; логин сверяется с политикой `approval-policy` (strict: координаты — SSOT `contracts/approval-policy-source/v1/source.env`, `[policy]` конфига обязан с ним совпасть, иначе отказ; test: репо политики нет, `[policy]` не используется и не сверяется, approver = `accounts.human`) по пину из тела candidate-PR. **Защиту ветки не обходит** — `--admin` нет и не будет (devtools#277, решение владельца 2026-09-23): под ruleset'ом с обязательным ревью мерж пройдёт только при наличии ревью на PR. В волновом режиме (с 2026-09-23 единственном) оно есть всегда — candidate несёт одобряющее ревью edge-check, и за две живые приёмки `--admin` не понадобился ни разу; прежний путь, где у candidate ревью не было, удалён из исполнения тем же решением. «Единственным способом совершить акт» команда не называется — это было бы обещанием, которого контур не держит |
+| `review-pr.sh` | терминальный прогон ревью PR через review-kit целевого репо + публикация вердикта как PR review от учётки агента (профиль и логин — env `REVIEW_GH_CONFIG_DIR`/`REVIEW_LOGIN`, иначе `[accounts]` конфига DarkFactory `$XDG_CONFIG_HOME/darkfactory/config.toml`); харнесс ревьюера настраиваем: `--harness claude\|codex` / env / `~/.config/ai-prosto/harness.env` (свойство машины/подписки, вшитый дефолт codex); в режиме `mode = "test"` конфига DarkFactory харнесс и модель — из `[harness]` (флаг > env `REVIEW_HARNESS`/`REVIEW_MODEL` > конфиг), `harness.env` не читается, шапка вердикта несёт строку «ревьюер из [harness] конфига (режим test)» (если внешний `REVIEW_CMD` не перехватил ревьюера); в `test` одна учётка — автор и ревьюер, GitHub не даёт одобрить свой PR, поэтому вердикт и scope-аттестация публикуются `--comment`, маркер вердикта дополняется полем ` verdict=approve\|request-changes`, и читатели (наследование, stop rule, guard прозы, база `--targeted`) принимают такой COMMENTED-обзор агента только в `test` — в `strict` маркер байт в байт прежний и COMMENTED не вердикт; свежему киту (`local.sh --print-review-cmd`, steward @ a2d7e71) харнесс уходит окружением `REVIEW_HARNESS`/`REVIEW_MODEL`, строка ревьюера берётся у кита (`harness-claude --model …`); копия кита без харнесс-слоя умеет только codex (`REVIEW_CMD` как раньше), claude на ней — отказ «ре-вендорьте кит» (переходник `scripts/harness/claude-review` снят волной devtools#228, шаг 2 devtools#222); `--dry-run` — показать, не постить; opt-in `--dry-run --write-verdict <file>` → `--use-verdict <file>` переносит тот же проверенный результат без второго вызова ревьюера только при точных `head + fp`. Потолки дифа кита (умолчания `build-prompt.sh`: 400000 байт / 30 файлов) поднимаются явно: `--max-diff-bytes N`/`--max-diff-files N` (флаг > env `REVIEW_MAX_DIFF_BYTES`/`REVIEW_MAX_DIFF_FILES`); один набор уходит в оба вызова кита (отпечаток и полный прогон), факт поднятия печатается в шапке вердикта; S6 раннера берёт потолки из env вызова `make behaviour-run` (`RealOps.review` без параметров). Литерал маркера `codex-terminal-review` — имя протокола, НЕ бинаря: не переименовывать |
+| `attest-vendor.sh` | детерминированная аттестация целостности вендор-копии review-kit на волновом PR ре-вендора (решение владельца 2026-09-19) — публикует `--approve` от `ai-prosto` (тот же профиль, что у `review-pr.sh`), формально закрывая требование одобряющего ревью там, где содержательного ревью нет и не нужно: предмет — побайтовая копия файлов кита из апстрима. Материализация головы PR и профиль публикации — тем же приёмом, что у `review-pr.sh` (служебный ref `refs/attest/pr-<N>`, свой, + временный detached worktree, рабочее дерево целевого репо не трогается). Ни один факт, определяющий исход, не приходит из дерева проверяемого PR: `# SOURCE: steward @ <sha>` из `scripts/review/PIN` головы (сокращённый SHA — формат, реально принятый во флоте — резолвится в единственный коммит `git rev-parse --verify` против доверенного `../steward`, Git сам откажет на неоднозначном префиксе и несуществующем коммите) — только санитарная проверка провенанса (обязан существовать и быть предком `origin/master` steward), а не якорь сравнения. И полнота PIN (`checksum.sh`, ИЗВЛЕЧЁННЫЙ из ТЕКУЩЕГО апстрима, не из дерева PR — иначе PR, сузивший свою же копию чекера, прошёл бы зелёным), и побайтовая/режимная сверка (по git-объектам `ls-tree`: mode + blob-oid, не по чекауту) идут против ТЕКУЩЕГО `origin/master` steward, а не против названного в PIN коммита — так откат на старый, но валидный коммит закрывается по существу (старые байты не совпадут с сегодняшним апстримом), а PR, не менявший кит, остаётся валиден при любом постороннем движении мастера steward; побочный эффект: пока волна ре-вендора едет, реальное изменение кита в steward делает открытые PR волны недействительными до повторного прогона. Диапазон PR (`base`..head) обязан целиком лежать внутри состава кита — посторонний путь отказывает кодом 3. Доставленный `CHANGES_REQUESTED` от `ai-prosto` не гасится синтетическим approve; повтор на той же голове идемпотентен (дедуп по собственному маркеру). Тело называет честное число — N присутствующих из M членов апстрима (M — из `required_kit_default` апстримного `checksum.sh`), легально отсутствующий переходный член (`?path`, двухшаговый ре-вендор состава кита) называется поимённо, а не растворяется в «все совпали»; в тело идёт ТОЛЬКО собственный вычисленный текст (вывод чужого, даже апстримного, кода — только в stderr), страж перед публикацией отказывает при лишней `<!--`-последовательности. Маркер — собственный (`ai-prosto-vendor-attestation`), без подстроки `<!-- codex-terminal-review `. **Аттестуется только PR, состоящий РОВНО из членов кита и его PIN**: PR, везущий что-то ещё (например `.github/codex/review-prompt.md` — репо-данные, намеренно вне инвентаря), получает отказ кодом 3 и остаётся предметом обычного ревью. Коды выхода: 0 — чисто (или `--dry-run`, или дедуп), 2 — конфигурация/аргументы/состояние PR/публикация/неустановленный факт, 3 — сверка не прошла (апстрим не предок доверенной ветки, PR трогает пути вне кита, расхождение с текущим апстримом, красный `checksum.sh`), 4 — голова уехала между сверкой и публикацией |
+| `governance/criteria_close.py` | закрытие воркстрима DarkFactory по оракулу бандла (`make criteria-close ARGS='--run <id> [--product-sha <sha>]'`, спека `docs/superpowers/specs/2026-09-28-bundle-criteria-oracle-design.md`): после исполнения задач — `spec-runner verify --criteria` (контракт `criteria-closure/v1` вендорен @ spec-runner v4.5.0; оракул применим при установленном spec-runner ≥ 4.5.0, ниже — `not-applicable: spec-runner-version`), сверка ответа devtools'ом по своим байтам, файл `90-acceptance-closure.md` агентским PR из временного worktree от `origin/<base>`; бандл читается по пину, продукт — только чистый чекаут ровно на `product_sha`; флага обхода стопа нет. Срез 2a (спека §7.2a): закрытие `traced` — предложение (`status: proposed`, снимок политики, свой коммит на ветке `…-proposal`); PR с человеческими критериями (`human_criteria` по графу) — метка `human-merge-required`, мержит человек из снимка (выход 4 — ждём); приёмку ведёт `_advance` по фактам форджи: предикат §3.5, stamp-PR `status: accepted`; выходы 0/2/4/5/6; незавершённое закрытие среза 1 мигрирует в предложение без перемера. Гейт `[x]` на `traced` проверяет происхождение штампа (`acceptance_provenance`: акт, связанный с закрытием; политика по пину из SSOT; граф по пину) — нужны история git и чтение форджи. `charter_guard` — charter схемы 2 (`code`, `plan_item`): реестр кодов — сами charter'ы (удалять/переносить нельзя, коллизия — нарушитель позже влитый). `closure_gate` — `[x]` пункта плана на `traced` требует штамп, доказанный `acceptance_provenance` (не просто файл закрытия не `blocked`, как в срезе 1); словарь n/a поддержан и для `closed`; `plan_item` неизменяем — держит `charter_guard` |
+| `.claude/skills/fleet-check` | скилл периодической проверки флота |
+| `skills/spec-bridge` | скилл: находка/кластер → tasks.md-спека PR-ом в репо-владелец |
+| `edge_check.py` | смысловая проверка узла бандла против его оснований (`make edge-check ARGS='--edge <id> --bundle <dir> --subject <p> --basis <role>=<p>'`): вход объявлен и передаётся в запросе, ревьюер без инструментов в пустом каталоге, результат несёт вычисленные хэши всего входа и identity правил. Каталог правил — `contracts/edge-check/v1/`. Срез 1 плана `2026-09-21-edge-check-v1.md`; координатор бандла и публикация — срезы 2 и 3 |
+| `governance/author_launch.py` | песочница авторского вызова (devtools#469 п.2, дизайн `docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md`, приёмка `docs/evidence/2026-10-12-author-sandbox-live-acceptance.md`): **единственная граница запуска** авторского агента (`RealOps.author`, `RealOps.author_disp`). **Песочница с ограниченными гарантиями, не полная изоляция агента** (§17). claude запускается под `sandbox-exec`: запись — только в свежий каталог вызова `$XDG_STATE_HOME/devtools/agent-calls/<run>/<call>/` (по умолчанию `~/.local/state/devtools/agent-calls`), файл узла в бандл переносит раннер; `~/.config/{review,gh,ai-prosto}`, `~/.ssh` и связка ключей агенту не читаются; транскрипт вызова (stream-json) пишет раннер в `out/governance-runs/<run>/author-transcripts/` — в evidence не публиковать. **Требования к машине:** macOS, `/usr/bin/sandbox-exec`, раннер не в песочнице, элемент связки `devtools-author-claude-oauth`, исполняемый файл claude допущен по `(realpath, sha256, macOS, шаблон профиля)` в `contracts/author-sandbox/v1/admitted.toml` (`make sandbox-admit` — оператор; запись допуска мержит человек; автообновление claude = повторный допуск), `AUTHOR_HARNESS=claude` явно (вшитое умолчание — codex). **Отказ — только на границе авторинга**, до платного вызова: не macOS (VPS — авторинга нет), нет `sandbox-exec`, вложенная песочница, харнесс не допущен, проба §15 не прошла, прогон с `author_backend=disp` (`--author-backend disp`), харнесс не claude — «харнесс `<имя>` не поддерживается песочницей авторинга v1; поддерживается claude»; флага запуска без песочницы нет. **Единственное закреплённое исключение — `mode = "test"`** (принимается только из канонического конфига `<pw_dir>/.config/darkfactory/config.toml`): автор идёт обычным пользовательским процессом `claude` — без `sandbox-exec`, допуска и токена связки, с `--safe-mode` (плагины, хуки, CLAUDE.md и скилы оператора отключены, devtools#736), — но всё равно через `launch_author` (каталог вызова, транскрипт, перенос единственного файла). Общие входы конвейера (`start`, `resume`, `reopen`, `advance`) проверяют только корректность конфигурации, операции без запуска агента работают; ревью codex-ом и интерактивная работа не ограничиваются. **Не ограничено** (§17): чтение прочих секретов, сеть, GitHub API по найденным токенам, модельный токен агента, потомки, пережившие вызов, агенты вне обёртки (disp, discovery, ревьюер edge-check, `ops.review`, исполнители spec-runner). **Граница гарантий (Q2, §19 п.3):** защита — против авторского агента во время вызова и его потомков; инвариант делегирования и перечень мест порождения процессов (`contracts/author-sandbox/v1/spawn-sites.toml`) защищают от прямого и случайного обхода, **не** от намеренно вредоносного PR, меняющего незащищённый код раннера, — остаточный риск ревью PR. Защищённая цепочка (`governance/{safe_io,sandbox,author_launch}`, их тесты, `contracts/author-sandbox/`) — под authority-root, мержит только человек. Живая приёмка v1 пройдена 2026-10-12/13 (внешняя цель и сам devtools); сравнение качества с вызовом без песочницы — один случай (n=1), не общее равенство |
+| `selfcheck/` | самодиагностика (`make selfcheck`): статические пробы (ruff, pyrefly, vulture, deptry, radon, shellcheck, actionlint, zizmor, jscpd, semgrep) + собственные (граф использования, ast-дубли, cli-overlap, LLM-вызовы); отчёт `out/selfcheck/<run_id>/report.{json,md}`, только советует. `ARGS=--fleet` (S2) читает все репо манифеста и командный зонтик как свидетельства живости: рёбра `fleet`, упоминания (P5), канарейка флота, `confirmed` только при `fleet = complete` (перед этим `./repos.sh pull`); роль `vendored-in` — из деклараций `PIN`/`PINNED*`/`# VENDORED:`. `ARGS=--all` (S3) — все репо манифеста одним прогоном: вендор-декларации формата E («весь каталог»), `llm-sites` по месту построения запуска, межрепные ast-дубли без вендор-групп, cargo-machete для Rust; живая приёмка — на master с чистым деревом. `ARGS=--judge` (S5) — судья без инструментов над кандидатами `llm-replaceable`/`duplicate`: потолок `--judge-max` (100) в нормативном порядке, кэш вердиктов `out/selfcheck/judge-cache.json` (каждый прогон спускается глубже), статус — строка `judge` в таблице проб; модель `--judge-model`. Проба `lint-coverage` (§12) — язык репо без линтера в CI (статически, workflow'ы + один уровень `make`/`npm run`/`just`/pre-commit); дыра с issue владельцу гасится `[[allow]]` по id; шапка report.md называет условие возврата к S4 (открытая дыра rust/elixir/ts). Спека `docs/superpowers/specs/2026-09-25-selfcheck-design.md`; пробы, исполняющие код цели, — отдельная спека S4 (отложена 2026-09-28) |
+| `conductor/` | агент-оркестратор флота (спека `docs/superpowers/specs/2026-09-29-conductor-design.md`). Срез 0 — советчик: `make conductor ARGS=status\|"why <node>"\|"plan --level N"\|run\|"record <dir>"`; читает TODO/роадмап/эпики с `origin/<default>` и GitHub, строит граф `depends_on/accepted_as/implements/mentions`, ранжирует по `roadmap.toml` зонтика, пишет снимок `conductor-snapshot/v1` в `out/conductor/`. Во флот не пишет; VPS-таймер — `deploy/conductor/` |
+| `df/` | установщик DarkFactory, этап 1 (спека `docs/superpowers/specs/2026-10-13-df-installer-design.md`, план `docs/superpowers/plans/2026-10-16-df-installer-stage1.md`): команда `darkfactory` (не `df` — имя занято стандартной командой ОС) ставит релиз профиля из манифеста зонтика — учётка сборщика `df-build`, сборка от её имени, приём копией root в `/opt/df/releases/<id>`, проверка, активация; административный Python и код команды отдельно от релиза; `models`. Первая установка и восстановление — `sudo <python ≥ 3.12> -I -B -S <чекаут>/df/bootstrap.py init …` (README «Установка DarkFactory: этап 1»; argv README сверяет `tests/df/test_cli.py`); утверждённые CLI — только пути root (§3.10); Python релиза от root не запускать. Root-приёмка — только CI `df-stage1` в одноразовых runner-ах (evidence `docs/evidence/2026-10-26-df-stage1-acceptance.md`), локально root-тесты пропускаются. `df/`, `tests/df/` — authority-root, мержит человек. Живая установка `core` по манифесту зонтика (`be2c76f`) — в CI `df-stage1`: root-мир `<R>` (`tests/df/test_acceptance_root_live.py`) и раскладка `/` командой README (`tests/df/live_install.py`), обе проверяют замыкание предпроверки в административном дереве; evidence §9 (`@id:df-installer-stage1-live`) — о прежнем `080f15e`, перепин на `be2c76f` проверен `df-stage1` 41807376276 и 41813353150 (PR #691, запись — TODO `df-core-repin-precheck`). Этап 2a (план `docs/superpowers/plans/2026-10-26-df-installer-stage2a.md`; README «Установка DarkFactory: этап 2»): роли `df-exec`/`df-review`/`df-publisher` и sudoers (`roles setup`), credentials GitHub (`setup-agent`), входы человека `darkfactory launch`/`run` (прямой `sudo …/libexec` не поддерживается), издатель без исполнения мержа; root-приёмка §4.5 — job `stage2a` в `df-stage1`; строки GitHub — живой стенд `df-stage2-live.yml` (только `workflow_dispatch` владельцем на `master`, environment `df-stage2-live`; сценарий `tests/df/live_stand.py`, обычные тесты не читают `DF_STAND_*` и не ходят в сеть), evidence `docs/evidence/2026-10-30-df-stage2a-acceptance.md` |
 
-## Agent quick start
+## Быстрый старт агента
 
 ```bash
-make snapshot        # full JSON of fleet state (git + GitHub, if gh is ready)
-make fleet-report    # markdown report to stdout
-make morning         # daily ritual: fetch + status
+make snapshot        # полный JSON состояния флота (git + GitHub, если gh готов)
+make fleet-report    # markdown-отчёт в stdout
+make morning         # человеческий ритуал: fetch + status
 ```
 
-## Incoming requests (inbox)
+## Входящие запросы (inbox)
 
-At the start of work, check incoming: `gh issue list --label inbox --state open`.
-An issue with label `inbox` is a request from a neighboring repo, **not yet** a plan item.
-Accept = create an item in `TODO.md` with the specified `slug:`; accepted under a different
-name — update `slug:` in the issue body.
-Decline = `gh issue close --reason "not planned"`.
-If work is needed in a neighboring repo — do not edit it: file an issue there
-(`slug:` + `from:` + prose). Rule: ADR-ECO-006 — canon in `ecosystem-kb`
-(directory `prograph-vault/` in the workspace root),
+В начале работы проверь входящие: `gh issue list --label inbox --state open`.
+Issue с лейблом `inbox` — запрос от соседнего репо, ещё **не** пункт плана.
+Принять = завести пункт в `TODO.md` с указанным `slug:`; принял под другим
+именем — поправь `slug:` в теле issue.
+Отказать = `gh issue close --reason "not planned"`.
+Нужна работа в соседнем репо — не редактируй его: заведи там issue
+(`slug:` + `from:` + проза). Правило: ADR-ECO-006 — канон в `ecosystem-kb`
+(каталог `prograph-vault/` в корне воркспейса),
 `authored/decisions/2026-07-28-adr-eco-006-cross-repo-issue-inbox.md`.
 
-Outgoing wait — the second half of the same ritual: "waiting on a neighbor" exists
-**only** as a `TODO.md` checkbox with `@blocked_by:todo://<repo>/<id>` (transitional —
-`<repo>#<number>`); session memory, notes and handoff-docs — just mirrors. Finding
-PF-BLOCKER-STALE for this repo = "wait delivered — act or update the tag".
-Rule (SSOT): `../prograph-vault/authored/rules/cross-repo-waits.md`.
+Исходящее ожидание — вторая половина того же ритуала: «ждём соседа» существует
+**только** как чекбокс `TODO.md` с `@blocked_by:todo://<repo>/<id>` (переходно —
+`<repo>#<номер>`); память сессий, заметки и handoff-доки — лишь зеркало. Находка
+PF-BLOCKER-STALE по этому репо = «ожидание доставлено — действуй или переставь тег».
+Правило (SSOT): `../prograph-vault/authored/rules/cross-repo-waits.md`.
 
 ## Repo scope & boundaries
 
-- **This repo:** `devtools` — git root `all_ai_orchestrators/devtools/`, remote `git@github.com:andrei-shtanakov/devtools.git`.
-- **Neighbors (READ-ONLY reference):** all other workspace subprojects — do not edit their
-  code. Fleet composition — `ai-orchestrators-workspace/workspace-manifest.toml`
-  (SSOT); do not maintain handwritten neighbor lists in CLAUDE.md — they drift.
-- **Canonical repo name = directory name after a plain `git clone`** (`maestro`, `libretto`).
-- Need to change something at a neighbor → **stop**: record handoff in `../prograph-vault/authored/notes/`
-  (cross-project) or `../_cowork_output/` (draft), do not touch their files.
-- Cross-repo contracts — **vendor a pinned copy inside**, do not reference outward.
-- Full rule (SSOT): `../prograph-vault/authored/rules/repo-boundaries.md`.
+- **Этот репо:** `devtools` — git-корень `all_ai_orchestrators/devtools/`, remote `git@github.com:andrei-shtanakov/devtools.git`.
+- **Соседи (READ-ONLY reference):** все остальные подпроекты воркспейса — их код не
+  редактировать. Состав флота — `ai-orchestrators-workspace/workspace-manifest.toml`
+  (SSOT); рукописные списки соседей в CLAUDE.md не ведём — они дрейфуют.
+- **Канон имени репо = имя каталога после обычного `git clone`** (`maestro`, `libretto`).
+- Нужна правка у соседа → **стоп**: запиши handoff в `../prograph-vault/authored/notes/`
+  (кросс-проектное) или `../_cowork_output/` (черновик), не трогай его файлы.
+- Кросс-репные контракты — **вендорить пиненой копией внутрь**, не ссылаться наружу.
+- Полное правило (SSOT): `../prograph-vault/authored/rules/repo-boundaries.md`.
 
-## Git workflow (repo has a remote)
+## Git workflow (у репо есть remote)
 
-- Branch `<type>/<slug>` → push → `gh pr create`. **Direct commits to `master`
-  are forbidden**, as is local branch merge into `master` bypassing a PR.
-- **PR review — terminal run from ai-prosto** (default since 2026-08-28).
-  Standard flow — **one** paid call per round:
-  `sh review-pr.sh <repo> <pr> --dry-run --write-verdict <file>`, then
-  `sh review-pr.sh <repo> <pr> --use-verdict <file>` — publication transfers
-  the already obtained verdict without calling the model. The old pair "`--dry-run`, then
-  without `--dry-run`" is no longer standard: it pays twice per round and
-  burns the entire budget (below) on the first review. `--use-verdict` transfers
-  the result only on exact `head` + `fp`. Address findings as usual: valid — fix-commit,
-  invalid — respond with rationale, do not apply blindly. CI gate
-  codex-review REMOVED fleet-wide (owner decision 2026-08-31: paid API
-  on top of Actions limit); label `codex-review` no longer used — review
-  only via terminal run. **Do not request Copilot by default** —
-  only on explicit owner request. SSOT: `../prograph-vault/authored/rules/git-workflow.md`.
-  **What terminal review checks** (owner decision 2026-09-15, devtools#223,
-  spec `docs/superpowers/specs/2026-09-15-merge-base-live-tip-design.md` §2):
-  patch from merge-base — diff `merge-base(base, head)..head` and context from merge-base;
-  only `linguist-generated` declarations are read from the base tip. It **does not
-  guarantee** semantic correctness of the merge result with a base that advanced
-  after branching: that class — CI and tests zone, merge-result review
-  (D4) is not introduced until the first observed defect of that class.
-- **Paid run budget: 1 full review + 1 targeted recheck**
-  (owner decision 2026-09-18). A round — an actual model call; fingerprint
-  and `--use-verdict` don't pay and are not budget-limited — hence the standard flow
-  above costs one round, not two. A completed verdict is charged: tool failure
-  (kit 2/3) does not consume budget. A new round is opened
-  ONLY by a blocking finding (`blocker`/`major` + `confidence: high` +
-  evidence) or a deterministic check failure. `minor`, `nit`,
-  `confidence: medium/low` and prose edits **do not open** a new round: fix
-  without a re-review or record as debt. This **is verified mechanically,
-  not on trust**: there is no need to classify findings yourself — the threshold has already
-  been counted by `apply-threshold.sh`, and its decision is delivered to the PR as the state
-  of the last ai-prosto review. A round after a **published** approve
-  from `review-pr.sh` does not open; source — the PR itself, not the local log:
-  the log debits a round even when the verdict never reached the PR (dry-run without
-  publication, "head moved"), and on another machine the log is empty. Consequence to know:
-  a new head after approve does not by itself give a round — limit is per PR, and
-  the decision "whether to review new code again" is made by the owner.
-  Targeted recheck — `review-pr.sh … --targeted` (devtools#260): diff base is not
-  `origin/<base>` but the last reviewed head from the strict marker of the last
-  ai-prosto verdict, i.e. only fix-commits are reviewed.
-  **The trust boundary does NOT narrow**: kit receives
-  `--trusted-base origin/<base>`, because from its base it takes not only the
-  diff, but also the `.gitattributes` `linguist-generated` declaration and curated
-  context — the previous head sits on the PR branch, and generated declared there
-  would hide fix-commits from the model (steward#181). Kit without `--trusted-base` —
-  refusal, not narrowing: the wrapper detects support with a grep-probe, like `--fingerprint-only`.
-  The fingerprint is computed over the same narrowed range, so a targeted verdict
-  will not inherit as a full one, and the verdict body names the narrowing:
-  it does NOT replace a full review of the current head.
-  Fail-closed refusals before kit call: no marker · range empty by
-  CONTENT (heads can differ with identical tree —
-  `--allow-empty`, commit with its own revert) · previous head unavailable
-  locally or not an ancestor of current — the last two have different messages.
-  The review scope is classified by the same narrowed range; if there is no code in it,
-  the run refuses and does NOT publish a scope-attestation: that would claim about the
-  whole PR what is only true about its tail.
-  Budget barrier and stop rule in targeted mode are executed in the prose branch too —
-  it exits zero, and without that `--targeted` after approve would pass without
-  `--budget-override`. But NOT earlier: upstream lie the fingerprint and
-  `--use-verdict`, which don't call the model and are not budget-limited, and the barrier
-  before them would break the standard two-phase flow — verdict is paid for, but publication
-  hits code 6. For a regular run the placement is the same, after the fp-block: the prose
-  branch fires there only when the entire PR is prose.
-  Rule canon (SSOT): `../prograph-vault/authored/rules/git-workflow.md`,
-  section "Stop rule"; execution — here (devtools#256). "A verdict clean of any comments"
-  is not a merge condition — the acceptance condition is green
-  required gates and no blocking findings. Budget exhausted →
-  `review-pr.sh` refuses (fail-closed) with **code 6** — separate from 2
-  (configuration/tool) and shared with stop rule: both barrier refusals are fixed
-  by the same owner decision, and the circuit must call that stop by its proper name,
-  not "tool didn't work" (devtools#258; under code 2 S6
-  posted a false cause in the PR). But the circuit also may not state one of the two causes as fact:
-  stop rule fires BEFORE accessing the log, so code 6 arrives even when the
-  budget is unexhausted, and `Ops.review` returns only the code. Hence the PR comment lists
-  both causes and refers to stderr of a manual run for the precise one. The automated circuit
-  does **not bypass** the budget:
-  `Ops.review` accepts no flags (`review_fresh` removed 2026-09-30, selfcheck TASK-001) — owner
-  decision is made by a human, manually. Override — with a named reason
-  (`--budget-override '<reason>'`), it goes into the log
-  and into the header of the published verdict. The barrier is a rule and defense-in-depth,
-  not a security boundary: a direct kit call it does not prevent, but makes
-  overspend deliberate and visible. Why a barrier rather than prose: on
-  spec-runner#526 the threshold was never violated — each of nine rounds
-  was opened by a real blocking finding — while the same prose rule in that same session
-  was bypassed twice by the agent with a plausible-sounding argument.
-- **Prose is not given to the model reviewer** (owner decision 2026-09-18):
-  a PR whose all paths are classified as prose
-  (`contracts/review-scope/v1/prose-paths.env` — SSOT; code wins over prose for
-  `.github/`, `contracts/`, `eval/`, `fixtures/`, `schemas/`), receives a
-  **scope-attestation** from ai-prosto instead of a verdict: model is not called,
-  budget is not debited. Attestation — a separate governance entity with
-  its own marker `ai-prosto-scope-review`; step 3 it closes **only
-  together with independently green required checks**. A prose PR with
-  a delivered `CHANGES_REQUESTED` remains for the human: attestation is not
-  published. Spec: `docs/superpowers/specs/2026-09-18-review-scope-router-design.md`.
-  The same filter is applied by the kit itself (slice B): diff is non-empty, but after the filter
-  there is nothing to review — kit returns code **5**, the wrapper publishes
-  scope-attestation via shared `publish_scope_attestation()`, budget is not
-  debited — model was not called. Attestation honestly names its origin:
-  `kind=prose-only` — early wrapper classification (kit was not called, all
-  paths are prose per its contract); `kind=kit-filtered` — the wrapper itself considered the PR
-  code, but the kit (its word is final) after ITS own filter found nothing to
-  review; bodies and markers of the two kinds don't match, dedup by head recognizes
-  both kinds — a second run does not add a second attestation, even of a different kind
-  than the first. The operator needs a full run despite the filter (early
-  classification or kit's) — `--include-prose`: bypasses both the early prose branch
-  and the kit filter (flag goes to both its calls, fingerprint and full run).
-  Repo-config of the review scope in the kit (read from base, only extends
-  the list — can add paths to paid review, cannot exclude)
-  arrives together with the kit in a separate re-vendor wave (Task 2) — in this
-  repo at the time of wrapper edit (devtools) it is not yet present; file name and exact
-  contract — per the kit, not canonical here.
-- **Merge — agent by default** (ADR-ECO-011 "DarkFactory", 2026-08-30): with
-  approve from the review circuit, green required checks and green
-  `oracle-gates` (gate `[x]` and `charter_guard`; required ruleset check
-  since 2026-10-02, owner act) the agent merges itself and
-  performs the cleanup tail. Agent merge is performed **only via
-  `sh merge-pr.sh <repo> <pr>`**; any direct merge call (`gh pr merge`,
-  `gh api -X PUT …/merge`) is forbidden for the agent — this is a rule and
-  defense-in-depth, not a security boundary: deliberate bypass via direct API
-  the wrapper does not prevent, rule violation is observable in
-  `merged_by` audit; the real boundary — only branch protection on the forge side
-  (devtools#184). There are exactly three live paths, and all
-  three lead here: operator hands, `make accept-pr` and S7 runner — the last
-  two via `Ops.merge`, which calls this same wrapper. It verifies the agent account
-  login (env `MERGE_GH_CONFIG_DIR`/`REVIEW_GH_CONFIG_DIR` and
-  `AGENT_LOGIN`/`REVIEW_LOGIN`, otherwise `[accounts]` from DarkFactory config
-  `$XDG_CONFIG_HOME/darkfactory/config.toml`), refuses on PRs that
-  must be merged by a human (candidate-branches §I12 — signing act; signing policy is read from the policy repo by SHA pinned in the request (strict: coordinates — SSOT `contracts/approval-policy-source/v1/source.env` under authority-root, `[policy]` config must match it, divergence — refusal; test: no policy repo, `[policy]` is not used or verified, approver = `accounts.human`; variable `AUTHORIZED_APPROVER_ACCOUNTS` is no longer read, if set — refusal); executor independence — to the extent of authority-root, forge boundary remains the real one; label `human-merge-required`; finalize-PR from ADR-ECO-011 D5 is merged by the agent by default — but a fresh finalize-PR has no approving review required by the repo rule, so `--approve-node` first refuses with the named step: publish scope-attestation `review-pr.sh <pr>` (prose-only — without model call) and repeat the call, after which the same agent merges; check is preliminary, forge decides finally; **wave mode — THE ONLY MODE** (S13, owner decision 2026-09-23: old bundle-PR path removed from execution after two live acceptances). `--waves` is accepted and changes nothing, `--legacy` is accepted by the parser and REFUSES with the named reason, `resume` of a previous-mode run refuses silently (exception — verification descendant: inherits parent mode, carries transferred merge fact with `source` reference and plays out ONLY S8; admission — full predicate devtools#384 §2a, and WS-lock holds the CYCLE, not each attempt — a failing sibling does not hold the lock), ledger recovery from bundle-PR refuses instead of reconstructing — but this doesn't touch history: `rs.load`, `status`, console and WS-lock read old ledgers as before. Spec `docs/superpowers/specs/2026-09-22-sequential-node-approval-design.md`: nodes are approved in waves by DAG level (W1 charter, W2 requirements, W3 behaviour-spec, W4 design+acceptance in one request, W5 decomposition), wave request carries the bytes of the wave branch (`source_sha`), edge-check is mandatory at each wave and published to candidate evidence-commit and approving review with marker `ai-prosto-edge-check`, finalize is merged by the agent on resume after scope-attestation, `--reopen <node>` reopens a node and leads `stale` lower levels through re-approval by base; human acts on bundle — 6),
-  merges with pin of verified head (`sha=`) and, if the caller passed
-  `--expect-base`, with verdict base pin. A merge from the main account would record
-  an agent merge as human, zeroing out `merged_by` — the observable agent/human
-  distinguisher (audit `gh pr list --json mergedBy`), and bypass the guards entirely.
-  Request-changes or no-review-arrived = `unknown` ⇒
-  merge is not performed, PR remains for the human. Human merge — opt-in: the line
-  `Мерж: человек` in this section (NOT declared here) or `merge_policy`
-  of the ecosystem config. Run declaration (`merge_authority: human`,
-  ADR-ECO-008 D5) — the third, narrowest level: a run can tighten the policy
-  to human merge, but cannot loosen the repo override.
-  Always to human: authority-root paths (ADR-ECO-004 I2)
-  and PRs without presented evidence.
-- After merge (by anyone): `git switch master && git pull --ff-only`, then delete
-  the merged branch in **both halves**: locally `git branch -d <branch>` (after squash-merge
-  `-d` will refuse — verify that `git diff master <branch>` is empty, and delete with
-  `git branch -D <branch>`) and on origin
-  `git push origin --delete <branch>`, if GitHub didn't delete it automatically; then `git fetch --prune`.
-- Never force-push to shared branches; don't touch other repos (see scope above).
-- Full rule (SSOT): `../prograph-vault/authored/rules/git-workflow.md`.
+- Ветка `<type>/<slug>` → push → `gh pr create`. **Прямые коммиты в `master`
+  запрещены**, как и локальный мерж ветки в `master` в обход PR.
+- **Ревью PR — терминальный прогон от ai-prosto** (дефолт с 2026-08-28).
+  Штатный флоу — **один** платный вызов на круг:
+  `sh review-pr.sh <repo> <pr> --dry-run --write-verdict <file>`, затем
+  `sh review-pr.sh <repo> <pr> --use-verdict <file>` — публикация переносит
+  уже полученный вердикт и модель не зовёт. Прежняя пара «`--dry-run`, затем
+  без `--dry-run`» больше не штатная: она платит дважды за один круг и
+  съедает весь бюджет (ниже) на первом же ревью. `--use-verdict` переносит
+  результат только при точных `head` + `fp`. Находки отрабатывать как обычно: валидное — фикс-коммитом,
+  невалидное — ответить с обоснованием, не применять вслепую. CI-гейт
+  codex-review СНЯТ по флоту (решение владельца 2026-08-31: платный API
+  поверх Actions-лимита); лейбл `codex-review` больше не вешать — ревью
+  только терминальным прогоном. **Copilot по умолчанию не запрашивать** —
+  только по явной просьбе владельца. SSOT: `../prograph-vault/authored/rules/git-workflow.md`.
+  **Что проверяет терминальное ревью** (решение владельца 2026-09-15, devtools#223,
+  спека `docs/superpowers/specs/2026-09-15-merge-base-live-tip-design.md` §2):
+  патч от merge-base — диф `merge-base(base, head)..head` и контекст из merge-base;
+  с верхушки базы читаются только `linguist-generated`-декларации. Оно **не
+  гарантирует** семантическую корректность результата слияния с базой, ушедшей
+  вперёд после ответвления: этот класс — зона CI и тестов, ревью merge-результата
+  (D4) не вводится до первого наблюдённого дефекта такого класса.
+- **Бюджет платных прогонов: 1 полный review + 1 адресный recheck**
+  (решение владельца 2026-09-18). Круг — фактический вызов модели; отпечаток
+  и `--use-verdict` не платят и бюджетом не ограничены — потому штатный флоу
+  выше и стоит один круг, а не два. Списывается состоявшийся вердикт: отказ
+  прибора (кит 2/3) бюджет не тратит. Новый круг открывает
+  ТОЛЬКО блокирующая находка (`blocker`/`major` + `confidence: high` +
+  evidence) или падение детерминированной проверки. `minor`, `nit`,
+  `confidence: medium/low` и редактура нового круга **не открывают**: чинить
+  без повторного ревью либо записывать в debt. Это **проверяется механически,
+  а не доверием**: классифицировать находки самому не нужно — порог уже
+  посчитал `apply-threshold.sh`, и его решение доставлено на PR как состояние
+  последнего ревью ai-prosto. Круг после **опубликованного** approve
+  `review-pr.sh` не открывает; источник — сам PR, а не локальный журнал:
+  журнал списывает круг и там, где вердикт до PR не дошёл (dry-run без
+  публикации, «голова уехала»), и на другой машине он пуст. Следствие, которое
+  надо знать: новая голова после approve сама по себе круга не даёт — лимит
+  на PR, и решение «ревьюить ли новый код ещё раз» принимает владелец.
+  Адресный recheck — `review-pr.sh … --targeted` (devtools#260): база дифа не
+  `origin/<base>`, а прошлая отревьюированная голова из строгого маркера
+  последнего вердикта ai-prosto, то есть ревьюируются только фикс-коммиты.
+  **Граница доверия при этом НЕ сужается**: киту уходит
+  `--trusted-base origin/<base>`, потому что из своей базы он берёт не только
+  диф, но и `.gitattributes`-декларацию `linguist-generated` и курируемый
+  контекст — прошлая голова лежит на ветке PR, и объявленный там generated
+  прятал бы фикс-коммиты от модели (steward#181). Кит без `--trusted-base` —
+  отказ, а не сужение: обвязка определяет поддержку греп-приёмом, как у
+  `--fingerprint-only`.
+  Отпечаток считается по тому же суженному диапазону, поэтому адресный
+  вердикт не унаследуется как полный, а тело вердикта сужение называет:
+  полного ревью текущей головы он НЕ заменяет.
+  Fail-closed отказы до вызова кита: нет маркера · диапазон пуст по
+  СОДЕРЖИМОМУ (головы могут различаться при тождественном дереве —
+  `--allow-empty`, коммит с его же revert) · прошлая голова недоступна
+  локально или не предок текущей — у последних двух разные сообщения.
+  Область ревью классифицируется по тому же суженному диапазону; если в нём
+  нет кода, прогон отказывает, а НЕ публикует scope-аттестацию: та утверждала
+  бы про весь PR то, что верно про его хвост.
+  Барьер бюджета и stop rule в адресном режиме выполняются и в ветке прозы —
+  она выходит нулём, и без этого `--targeted` после approve проходил бы без
+  `--budget-override`. Но НЕ раньше: выше по течению лежат отпечаток и
+  `--use-verdict`, которые модель не зовут и бюджетом не ограничены, и барьер
+  перед ними ломал бы штатный двухфазный флоу — вердикт оплачен, а публикация
+  упирается в код 6. У обычного прогона место прежнее, после fp-блока: ветка
+  прозы срабатывает там, лишь когда прозаический весь PR.
+  Канон правила (SSOT): `../prograph-vault/authored/rules/git-workflow.md`,
+  раздел «Stop rule»; исполнение — здесь (devtools#256). «Чистый от любых замечаний
+  вердикт» условием мержа не является — условие приёмки — зелёные
+  обязательные гейты и отсутствие блокирующих находок. Бюджет исчерпан →
+  `review-pr.sh` отказывает (fail-closed) **кодом 6** — отдельным от 2
+  (конфигурация/прибор) и общим со stop rule: оба барьерных отказа лечатся
+  одним и тем же решением владельца, и контур обязан называть такой стоп
+  своим именем, а не «прибор не отработал» (devtools#258; под кодом 2 S6
+  постил в PR ложную причину). Но и называть одну из двух причин фактом
+  контур не вправе: stop rule срабатывает ДО обращения к журналу, то есть
+  код 6 приходит и при неисчерпанном бюджете, а `Ops.review` возвращает
+  только код. Поэтому комментарий в PR перечисляет обе причины и отсылает
+  за точной к stderr ручного прогона. Автоматический контур бюджет **не обходит**:
+  `Ops.review` флагов не принимает (`review_fresh` удалён 2026-09-30, selfcheck TASK-001) — решение владельца
+  принимает человек, вручную. Превышение — с названной причиной
+  (`--budget-override '<причина>'`), она уходит в журнал
+  и в шапку опубликованного вердикта. Барьер — правило и defense-in-depth,
+  не security boundary: прямой вызов кита он не предотвращает, но делает
+  перерасход осознанным и видимым. Почему барьером, а не прозой: на
+  spec-runner#526 порог не нарушался ни разу — каждый из девяти кругов
+  открывала настоящая блокирующая находка, — а прозаическое правило в той же
+  сессии агент дважды обошёл разумно звучащим доводом.
+- **Проза модельному ревьюеру не отдаётся** (решение владельца 2026-09-18):
+  PR, все пути которого классифицированы как проза
+  (`contracts/review-scope/v1/prose-paths.env` — SSOT; код сильнее прозы для
+  `.github/`, `contracts/`, `eval/`, `fixtures/`, `schemas/`), получает
+  **scope-аттестацию** от ai-prosto вместо вердикта: модель не вызывается,
+  бюджет не списывается. Аттестация — отдельная governance-сущность с
+  собственным маркером `ai-prosto-scope-review`; шаг 3 она закрывает **только
+  вместе с независимо зелёными required checks**. Прозаический PR с
+  доставленным `CHANGES_REQUESTED` остаётся человеку: аттестация не
+  публикуется. Спека: `docs/superpowers/specs/2026-09-18-review-scope-router-design.md`.
+  Тот же фильтр применяет и сам кит (срез B): диф непустой, но после фильтра
+  области ревьюировать нечего — кит возвращает код **5**, обвязка публикует
+  scope-аттестацию через общую `publish_scope_attestation()`, бюджет не
+  списывается — модель не звалась. Аттестация честно называет происхождение:
+  `kind=prose-only` — ранняя классификация обвязки (кит не вызывался, все
+  пути — проза по её контракту); `kind=kit-filtered` — обвязка сама сочла PR
+  кодовым, но кит (его слово последнее) после СВОЕГО фильтра не нашёл, что
+  ревьюировать; тела и маркеры двух kind не совпадают, дедуп по head узнаёт
+  оба вида — второй прогон не кладёт вторую аттестацию, даже другого kind,
+  чем первая. Оператору нужен полный прогон вопреки фильтру (ранней
+  классификации или кита) — `--include-prose`: обходит и раннюю ветку прозы,
+  и фильтр кита (флаг уходит в оба его вызова, отпечаток и полный прогон).
+  Repo-конфиг области ревью у кита (читается из base, только расширяет
+  список — может добавить пути под платное ревью, не может исключить)
+  приезжает вместе с китом отдельной волной ре-вендора (Task 2) — в этом
+  репо на момент правки обвязки (devtools) его ещё нет; имя файла и точный
+  контракт — за китом, здесь не канон.
+- **Мерж — агент по умолчанию** (ADR-ECO-011 «DarkFactory», 2026-08-30): при
+  approve от ревью-контура, зелёных обязательных проверках и зелёной
+  `oracle-gates` (гейт `[x]` и `charter_guard`; обязательная проверка ruleset
+  с 2026-10-02, акт владельца) агент мержит сам и
+  выполняет хвост чистки. Агентский мерж выполняется **только через
+  `sh merge-pr.sh <repo> <pr>`**; любой прямой вызов мержа (`gh pr merge`,
+  `gh api -X PUT …/merge`) для агента запрещён — это правило и
+  defense-in-depth, не security boundary: намеренный обход прямым API
+  обвязка не предотвращает, нарушение правила наблюдаемо в аудите
+  `merged_by`; настоящая граница — только защита ветки на стороне форджи
+  (devtools#184). Живых путей ровно три, и все
+  три ведут сюда: руки оператора, `make accept-pr` и S7 раннера — последние
+  два через `Ops.merge`, который вызывает эту же обвязку. Она сверяет логин
+  профиля агента (env `MERGE_GH_CONFIG_DIR`/`REVIEW_GH_CONFIG_DIR` и
+  `AGENT_LOGIN`/`REVIEW_LOGIN`, иначе `[accounts]` конфига DarkFactory
+  `$XDG_CONFIG_HOME/darkfactory/config.toml`), отказывает на PR, которые обязан
+  мержить человек (candidate-ветки §I12 — акт подписи; политика подписи читается из репозитория политики по SHA, закреплённому в заявке (strict: координаты — SSOT `contracts/approval-policy-source/v1/source.env` под authority-root, `[policy]` конфига обязан с ним совпасть, расхождение — отказ; test: репо политики нет, `[policy]` не используется и не сверяется, approver = `accounts.human`; переменная `AUTHORIZED_APPROVER_ACCOUNTS` больше не читается, выставленная — отказ); независимость от исполнителя — в меру authority-root, граница форджи остаётся настоящей; лейбл `human-merge-required`; finalize-PR с ADR-ECO-011 D5 мержит агент по умолчанию — но у свежего finalize-PR нет одобряющего ревью, которого требует правило репозитория, поэтому `--approve-node` сперва отказывает с названным шагом: опубликовать scope-аттестацию `review-pr.sh <pr>` (prose-only — без вызова модели) и повторить вызов, после чего мержит тот же агент; проверка предварительная, окончательно решает форджа; **волновой режим — ЕДИНСТВЕННЫЙ** (S13, решение владельца 2026-09-23: прежний путь бандл-PR удалён из исполнения после двух живых приёмок). `--waves` принимается и ничего не меняет, `--legacy` принимается парсером и ОТКАЗЫВАЕТ с названной причиной, `resume` прогона прежнего режима отказывает бесследно (исключение — verification-потомок: он наследует режим родителя, несёт перенесённый факт мержа со ссылкой `source` и доигрывает ТОЛЬКО S8; допуск — полный предикат devtools#384 §2a, и WS-lock держит ЦИКЛ, а не каждую попытку — провальный брат лок не удерживает), восстановление леджера по бандл-PR отказывает вместо реконструкции — но историю это не трогает: `rs.load`, `status`, консоль и WS-lock читают прежние леджеры как прежде. Спека `docs/superpowers/specs/2026-09-22-sequential-node-approval-design.md`: узлы одобряются волнами по уровням DAG (W1 charter, W2 requirements, W3 behaviour-spec, W4 design+acceptance одной заявкой, W5 decomposition), заявка волны несёт байты ветки волны (`source_sha`), edge-check обязателен на каждой волне и публикуется в candidate evidence-коммитом и одобряющим ревью с маркером `ai-prosto-edge-check`, finalize мержит агент на resume после scope-аттестации, `--reopen <node>` переоткрывает узел и ведёт `stale` нижние уровни через переодобрение по base; человеческих актов на бандл — 6),
+  мержит с пином проверенной головы (`sha=`) и, если вызывающий передал
+  `--expect-base`, с пином базы вердикта. Мерж от основного аккаунта записал бы
+  агентский мерж человеческим, обнулив `merged_by` — наблюдаемый различитель
+  agent/human (аудит `gh pr list --json mergedBy`), а гварды обошёл бы целиком.
+  Request-changes или неприбывшее ревью = `unknown` ⇒
+  мерж не выполняется, PR остаётся человеку. Человеческий мерж — opt-in: строка
+  `Мерж: человек` в этой секции (здесь НЕ объявлена) либо `merge_policy`
+  экосистемного конфига. Объявление прогона (`merge_authority: human`,
+  ADR-ECO-008 D5) — третий, самый узкий уровень: прогон может ужесточить политику
+  до человеческого мержа, ослабить репо-оверрайд — нет.
+  Всегда человеку: authority-root пути (ADR-ECO-004 I2)
+  и PR без предъявленного evidence.
+- После мержа (кем бы то ни было): `git switch master && git pull --ff-only`, затем удалить
+  влитую ветку в **обеих половинах**: локально `git branch -d <ветка>` (после squash-мержа
+  `-d` откажется — сверить, что `git diff master <ветка>` пуст, и удалить
+  `git branch -D <ветка>`) и на origin
+  `git push origin --delete <ветка>`, если GitHub не удалил сам; затем `git fetch --prune`.
+- Никогда не делать force-push в общие ветки; не трогать другие репо (см. scope выше).
+- Полное правило (SSOT): `../prograph-vault/authored/rules/git-workflow.md`.
 
 ## `../_cowork_output/` — dev-only
 
-Coordination dev-scratch of the workspace; users and repo clones do NOT have it.
-Shipped/runtime code never reads or resolves paths under it; cross-repo
-contracts are vendored as a pinned copy inside, not referenced outward. Only the workspace's
-own dev-tooling and documentation may reference it. Canonical facts live
-in the repo owner (example: SSOT agents-catalog — `atp-platform/method/agents-catalog.toml`,
-ADR-ECO-003). Full rule (SSOT): `../prograph-vault/authored/rules/cowork-output.md`.
+Координационный dev-scratch воркспейса; у пользователей и клонов проекта его НЕТ.
+Shipped/runtime-код никогда не читает и не резолвит пути под ним; кросс-репные
+контракты вендорятся пиненой копией внутрь, не ссылкой наружу. Ссылаться на него
+могут только dev-тулинг самого воркспейса и документация. Канонические факты живут
+в репо-владельце (пример: SSOT agents-catalog — `atp-platform/method/agents-catalog.toml`,
+ADR-ECO-003). Полное правило (SSOT): `../prograph-vault/authored/rules/cowork-output.md`.

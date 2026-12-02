@@ -470,7 +470,7 @@ def _record(
             ),
         )
     except OSError as err:
-        print(f"failure log write failed: {err}", file=sys.stderr)
+        print(f"запись сбоя не удалась: {err}", file=sys.stderr)
 
 
 #: текст ответа `dfl reply` не попадает в запись сбоя и `dfl report`
@@ -653,7 +653,7 @@ def _verbose_parent(dest: str) -> argparse.ArgumentParser:
         "-v",
         dest=dest,
         action="count",
-        help="verbosity: -v hints, -vv state, -vvv everything as before",
+        help="подробнее: -v подсказки, -vv состояние, -vvv всё как раньше",
     )
     return parent
 
@@ -662,108 +662,108 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dfl", parents=[_verbose_parent("verbose_root")], allow_abbrev=False
     )
-    parser.add_argument("--cwd", required=True, help="target repo directory")
+    parser.add_argument("--cwd", required=True, help="каталог репо цели")
     sub = parser.add_subparsers(dest="command", required=True)
     # без сокращений: `--te` вместо `--text` обходил бы скрытие в `_public_argv`
     add = functools.partial(
         sub.add_parser, parents=[_verbose_parent("verbose")], allow_abbrev=False
     )
-    p_run = add("run", help="next pipeline step")
-    p_run.add_argument("--subject", help="subject for a new run")
+    p_run = add("run", help="следующий шаг конвейера")
+    p_run.add_argument("--subject", help="тема нового прогона")
     p_run.add_argument("--stakeholder", default="customer")
     p_run.add_argument(
-        "--track", choices=TRACKS, help="project type (omit to be asked)"
+        "--track", choices=TRACKS, help="тип проекта (без него — вопрос)"
     )
     p_run.add_argument(
         "--review",
-        help="stages with a review pause: comma-separated, all or none "
-        "(omit to use config); new run only",
+        help="этапы с паузой на просмотр: через запятую, all или none "
+        "(без него — из конфига); только для нового прогона",
     )
     p_run.add_argument(
         "--lang",
-        help="output language for a new run: ru or en (omit for DFL_LANG, "
-        "else ru); continuation uses the run's language",
+        help="язык вывода нового прогона: ru или en (без него — DFL_LANG, "
+        "иначе ru); продолжение — на языке прогона",
     )
-    p_ans = add("answer", help="answer an interview question and dfl run")
+    p_ans = add("answer", help="ответ на вопрос интервью и dfl run")
     p_ans.add_argument(
         "--file",
-        help="YAML answer file (text: and entries:); omit to interview interactively",
+        help="YAML-файл ответа (text: и entries:); без него — интервью разговором",
     )
-    p_ans.add_argument("--question", help="question id (default: current)")
+    p_ans.add_argument("--question", help="id вопроса (по умолчанию — текущий)")
     p_ans.add_argument(
         "--supersede",
         action="store_true",
-        help="replace an already-given answer to --question",
+        help="заменить уже данный ответ на вопрос --question",
     )
     p_ans.add_argument(
         "--items",
-        help="JSON skill-answer layout (text and items) for a pending interview "
-        "question; only with --id",
+        help="JSON-раскладка ответа скила (text и items) на ждущий вопрос "
+        "интервью; только с --id",
     )
-    p_ans.add_argument("--id", help="pending question id from dfl pending (with --items)")
-    p_ans.add_argument("--subject", help="pipeline subject when there are several")
+    p_ans.add_argument("--id", help="id ждущего вопроса из dfl pending (с --items)")
+    p_ans.add_argument("--subject", help="тема конвейера, если их несколько")
     p_ans.add_argument("--stakeholder", default="customer")
-    p_ab = add("abandon", help="abandon an unfinished pipeline")
-    p_ab.add_argument("--subject", help="pipeline subject when there are several")
-    p_iv = add("interview", help="what has been gathered in the interview")
-    p_iv.add_argument("--subject", help="pipeline subject when there are several")
-    p_iv.add_argument("--json", action="store_true", help="state as JSON")
-    p_cor = add("correct", help="correct gathered data with text")
-    p_cor.add_argument("text", help="correction, e.g.: not weekly but monthly")
-    p_cor.add_argument("--subject", help="pipeline subject when there are several")
-    p_pen = add("pending", help="question the run is waiting for an answer on")
-    p_pen.add_argument("--json", action="store_true", help="record as JSON")
-    p_pen.add_argument("--subject", help="pipeline subject when there are several")
+    p_ab = add("abandon", help="бросить незаконченный конвейер")
+    p_ab.add_argument("--subject", help="тема конвейера, если их несколько")
+    p_iv = add("interview", help="что собрано в интервью")
+    p_iv.add_argument("--subject", help="тема конвейера, если их несколько")
+    p_iv.add_argument("--json", action="store_true", help="состояние как JSON")
+    p_cor = add("correct", help="поправить собранное текстом")
+    p_cor.add_argument("text", help="поправка, например: не раз в неделю, а в месяц")
+    p_cor.add_argument("--subject", help="тема конвейера, если их несколько")
+    p_pen = add("pending", help="вопрос, на котором прогон ждёт ответа")
+    p_pen.add_argument("--json", action="store_true", help="запись как JSON")
+    p_pen.add_argument("--subject", help="тема конвейера, если их несколько")
     p_rpl = add(
         "reply",
-        help="reply to a pending question: review, remarks-confirm, edge, manual, "
-        "brief-confirm (then dfl run)",
+        help="ответ на ждущий вопрос: review, remarks-confirm, edge, manual, "
+        "brief-confirm (затем dfl run)",
     )
-    p_rpl.add_argument("--id", required=True, help="question id from dfl pending")
+    p_rpl.add_argument("--id", required=True, help="id вопроса из dfl pending")
     src = p_rpl.add_mutually_exclusive_group(required=True)
-    src.add_argument("--text", help="answer text")
-    src.add_argument("--file", help="file with answer text")
-    p_rpl.add_argument("--subject", help="pipeline subject when there are several")
-    p_note = add("note", help="add a conversation turn from a personal run to the interview log")
-    p_note.add_argument("--id", required=True, help="question id from dfl pending")
+    src.add_argument("--text", help="текст ответа")
+    src.add_argument("--file", help="файл с текстом ответа")
+    p_rpl.add_argument("--subject", help="тема конвейера, если их несколько")
+    p_note = add("note", help="реплика разговора личного прогона в журнал интервью")
+    p_note.add_argument("--id", required=True, help="id вопроса из dfl pending")
     p_note.add_argument("--role", required=True, choices=("agent", "human"))
-    p_note.add_argument("--text", required=True, help="turn text")
+    p_note.add_argument("--text", required=True, help="текст реплики")
     p_note.add_argument(
-        "--option", action="append", default=[], help="answer option (for agent)"
+        "--option", action="append", default=[], help="вариант ответа (у agent)"
     )
-    p_note.add_argument("--subject", help="pipeline subject when there are several")
-    p_brief = add("brief", help="submit a brief for a personal run (then dfl reply)")
-    p_brief.add_argument("--id", required=True, help="question id from dfl pending")
-    p_brief.add_argument("--file", required=True, help="JSON file with the brief")
+    p_note.add_argument("--subject", help="тема конвейера, если их несколько")
+    p_brief = add("brief", help="сдать бриф личного прогона (затем dfl reply)")
+    p_brief.add_argument("--id", required=True, help="id вопроса из dfl pending")
+    p_brief.add_argument("--file", required=True, help="JSON-файл с брифом")
     p_brief.add_argument(
         "--accept-uncovered",
         action="store_true",
         help=(
-            "accept brief as-is: features without criteria and all review "
-            "notes will go to 'To clarify'"
+            "принять бриф как есть: функции без критерия и все замечания "
+            "проверки уйдут в «Уточнить»"
         ),
     )
-    p_brief.add_argument("--subject", help="pipeline subject when there are several")
-    add("status", help="repo runs and what comes next")
-    add("init-repo", help="PR with DarkFactory templates in the repo")
+    p_brief.add_argument("--subject", help="тема конвейера, если их несколько")
+    add("status", help="прогоны репо и что дальше")
+    add("init-repo", help="PR с шаблонами DarkFactory в репо")
     p_rep = add(
-        "report", help="report on the last failure — for developers (issue in devtools)"
+        "report", help="отчёт о последнем сбое — разработчикам (issue в devtools)"
     )
     p_rep.add_argument(
         "--print",
         dest="print_only",
         action="store_true",
-        help="show only, do not send",
+        help="только показать, не отправлять",
     )
     p_rep.add_argument(
         "--with-log",
         action="store_true",
-        help="tail of the call log — with git, gh and review output",
+        help="хвост из лога вызова — с выводом git, gh и ревью",
     )
-    p_log = add("log", help="log of the last dfl call")
+    p_log = add("log", help="лог последнего вызова dfl")
     p_log.add_argument("--list", dest="list_only", action="store_true")
     p_log.add_argument(
-        "-n", dest="nth", type=int, default=1, help="Nth log from the end (1 = last)"
+        "-n", dest="nth", type=int, default=1, help="N-й лог с конца (1 — последний)"
     )
     return parser
 
@@ -3108,7 +3108,7 @@ def interview(cwd: Path, subject: str | None, *, as_json: bool = False) -> int:
         data = _interview_data(state, view, reply)
         say(json.dumps(data, ensure_ascii=False, indent=2))
         return 0
-    print(f"Subject: {state.subject}")
+    print(f"Тема: {state.subject}")
     failure = _status_failure(reply)
     print(iview.render_view(view, ic.current_question(reply), failure))
     return 0
@@ -3271,10 +3271,10 @@ def abandon(cwd: Path, subject: str | None) -> int:
         dest.mkdir(parents=True, exist_ok=False)
         for run_id in moved:
             shutil.move(str(rs.run_dir(run_id)), str(dest / run_id))
-            print(f"abandoned: {run_id} → {dest / run_id}")
+            print(f"брошен: {run_id} → {dest / run_id}")
     print(
-        "open pipeline PRs (brief, tasks) are untouched — close them yourself; "
-        f"to restore the run, move the directory back to {rs.RUNS_ROOT}"
+        "открытые PR конвейера (бриф, задачи) не тронуты — закройте их сами; "
+        f"вернуть прогон — перенести каталог обратно в {rs.RUNS_ROOT}"
     )
     return 0
 

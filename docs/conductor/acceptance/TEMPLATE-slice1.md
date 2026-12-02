@@ -1,11 +1,11 @@
-# Conductor acceptance receipt, slice 1 — <date>
+# Квитанция приёмки conductor, срез 1 — <дата>
 
-Host: vmi3423913. Profile: acceptance. devtools commit: <sha>.
+Хост: vmi3423913. Профиль: acceptance. Коммит devtools: <sha>.
 
-| # | Roadmap (autonomy, enabled_actions) | run_id | Before (`dump`) | After (`dump`) | Mutation accounting (`calls.jsonl`) complete and consistent with `attempts.jsonl` | Result |
+| # | Роадмап (autonomy, enabled_actions) | run_id | До (`dump`) | После (`dump`) | Учёт мутаций (`calls.jsonl`) завершён и согласован с `attempts.jsonl` | Итог |
 |---|---|---|---|---|---|---|
 | A1a | 0, [] | | | | | |
-| A1b | 1, all | | | | | |
+| A1b | 1, все | | | | | |
 | A2 | | | | | | |
 | A3a | | | | | | |
 | A3b | | | | | | |
@@ -26,5 +26,6 @@ Host: vmi3423913. Profile: acceptance. devtools commit: <sha>.
 | A12 | | | | | | |
 | A13 | | | | | | |
 
-Negative result ("call was not sent") is accepted only on a completed mutation accounting (`run-end`, each `intent` has a `result`).
-No tokens, JWT or headers. Accepted by: <owner>, <date>.
+Отрицательный результат («вызов не отправлялся») принимается только по
+завершённому учёту мутаций (`run-end`, у каждого `intent` есть `result`).
+Без токенов, JWT и заголовков. Принял: <владелец>, <дата>.

@@ -532,23 +532,23 @@ def main(argv: list[str], env: Mapping[str, str] = os.environ) -> int:
         try:
             print(mode_or_strict(env))
         except ConfigError as exc:
-            print(f"DarkFactory config: {exc}", file=sys.stderr)
+            print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
             return 2
         return 0
     if len(argv) != 2 or argv[0] != "get":
         print(
-            "usage: df_config.py get <key> | mode-or-strict", file=sys.stderr
+            "использование: df_config.py get <ключ> | mode-or-strict", file=sys.stderr
         )
         return 2
     try:
         cfg = load(env)
     except ConfigError as exc:
-        print(f"DarkFactory config: {exc}", file=sys.stderr)
+        print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
         return 2
     try:
         value = get_value(cfg, argv[1])
     except ConfigError as exc:
-        print(f"DarkFactory config: {config_path(env)}: {exc}", file=sys.stderr)
+        print(f"конфиг DarkFactory: {config_path(env)}: {exc}", file=sys.stderr)
         return 2
     print(value)
     return 0

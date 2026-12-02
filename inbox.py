@@ -422,12 +422,12 @@ def main() -> int:
     if issues is None:
         return 0
     if not issues:
-        print("Inbox: empty.")
+        print("Входящие (inbox): пусто.")
         return 0
 
     repos = discover_repos(root)
     lines, pending = render(issues, repos)
-    print(f"Inbox: {len(issues)}, of which not accepted: {pending}")
+    print(f"Входящие (inbox): {len(issues)}, из них не принято {pending}")
     for line in lines:
         print(line)
     return 0

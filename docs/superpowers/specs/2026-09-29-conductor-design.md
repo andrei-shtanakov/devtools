@@ -1,1402 +1,1438 @@
-# conductor — fleet orchestrator agent
+# conductor — агент-оркестратор флота
 
-Date: 2026-09-29. Status: **draft, rev 12** (rev 12 — 2026-09-30, edits under
-slice 1 spec `2026-09-30-conductor-slice-1-design.md`: `enabled_actions` and
-shadow, operational state in I7, wait age and silence for nudges, unified marker
-format, derived question, slice 1 boundaries). Previously: rev 11 — design agreed with owner by
-sections in session 2026-09-29 (brainstorm). Local review (Codex): round 1 —
-2 blockers / 15 majors / 3 minors, round 2 — 1 blocker / 11 majors, round 3 —
-7 majors / 2 minors, round 4 — 4 majors / 1 minor (all — delivery attempt
-identity), round 5 — 3 majors / 3 minors (edges of the same automaton). rev 6:
-generation transition table (§5.9), wait fulfillment by request —
-only for the current revision (§3.4), `claimed` in `accept-pending`, separate
-revision of mechanical check. Round 6 — 2 majors / 1 minor (edges of the same
-automaton); rev 7 closes them without a 7th round — cycle stopped on the
-"repeating class → mechanism, not rounds" rule: delivery automaton completeness
-delegated to slice specs by requirement §11. rev 8 — expert review
-2026-09-29 (direction supported, slice 0 can begin): unified action protocol
-with full permission re-check before each write (§5.0),
-trust in control messages (§5.10), new revision fulfillment
-(§6.3), worker isolation as criterion (§8.3), handoff to DarkFactory and
-deadlines (§11), utility metrics instead of "weeks without false actions"
-(§10). rev 11 — manual triage of queue top and nine questions on a live
-run 2026-09-30 (0 of 9 questions required owner decision, true next step
-toward the milestone in queue was not visible): one canonicalization of edge ends
-(§3.1), recognizing legacy request without label (§3.3), `from:` of a closed
-request — history, not wait (§3.4), `last_line_change_at` instead of
-"wait age" (§3.4), PR rank from the node it implements (§4.2),
-three output blocks and hints without edges (§4.4), positive criterion for
-owner question (§5.7), delegatability — position verdict, not a question
-(§5.2). rev 10 — from slice 0 plan review: grammar of structural `@trigger`
-(§3.4), owner questions only for ranked positions (§5.7), `wait_ci` in
-PR table (§5.2), exit code 4 for all commands (§7.2). rev 9 — owner decisions on §13 (a–h) with amendments b, c, d, h:
-fewer work returns to owner within the same publication boundaries. rev 5 introduces one mechanism instead of patches: **delivery generations**
-(§5.9) — delivery attempt history = conductor PR in any state; `slug` excluded from
-requirement revision. rev 4 narrows authority instead of new rules: conductor does not
-invoke the merge circuit (`pr_handoff` removed — all its writes go only via App
-token, whose revocation is complete), `launch` — only for TODO items; intake,
-delivery, and hygiene automata listed by outcome of each step. rev 3 closes
-loose ends by enumerating forms, not one-by-one: each action protocol (§5.4),
-request state function with priorities (§6.2), write matrix by hosts and
-commands (§5.5), writing host transfer with guaranteed revocation (§5.5),
-requirement revision in acceptance link (§6.3), owner permissions as
-limited grants (§5.8). Code home — `devtools` (fleet role, ADR "Fleet
-agent" 2026-07-10). Plan item: `TODO.md` `@id:conductor` (epic `eco.tooling`).
+Дата: 2026-09-29. Статус: **draft, rev 12** (rev 12 — 2026-09-30, правки под
+спеку среза 1 `2026-09-30-conductor-slice-1-design.md`: `enabled_actions` и
+тень, операционное состояние в I7, возраст и тишина пинка, единый формат
+маркера, производный вопрос, границы среза 1). Прежде: rev 11 — дизайн согласован с владельцем по
+секциям в сессии 2026-09-29 (брейншторм). Локальное ревью (Codex): круг 1 —
+2 blocker / 15 major / 3 minor, круг 2 — 1 blocker / 11 major, круг 3 —
+7 major / 2 minor, круг 4 — 4 major / 1 minor (все — идентичность попытки
+доставки), круг 5 — 3 major / 3 minor (края того же автомата). rev 6:
+таблица переходов поколений (§5.9), выполненность ожидания по запросу —
+только по текущей ревизии (§3.4), `claimed` в `accept-pending`, отдельная
+ревизия механической проверки. Круг 6 — 2 major / 1 minor (края того же
+автомата); rev 7 закрывает их без 7-го круга — цикл остановлен по правилу
+«повторяющийся класс → механизм, не круги»: полнота автомата доставки
+передана спекам срезов требованием §11. rev 8 — экспертное ревью
+2026-09-29 (направление поддержано, срез 0 можно начинать): единый протокол
+действия с перепроверкой всего разрешения перед каждой записью (§5.0),
+доверие к управляющим сообщениям (§5.10), выполненность новой ревизии
+(§6.3), изоляция worker как критерий (§8.3), handoff в DarkFactory и
+дедлайны (§11), показатели полезности вместо «недели без ложных действий»
+(§10). rev 11 — ручной разбор верха очереди и девяти вопросов на живом
+прогоне 2026-09-30 (0 из 9 вопросов требовали решения владельца, настоящий
+следующий шаг к вехе в очереди не был виден): одна канонизация концов рёбер
+(§3.1), распознавание legacy-заявки без метки (§3.3), `from:` закрытой
+заявки — история, а не ожидание (§3.4), `last_line_change_at` вместо
+«возраста ожидания» (§3.4), ранг PR по узлу, который он реализует (§4.2),
+три блока выдачи и подсказки без рёбер (§4.4), положительный критерий
+вопроса владельцу (§5.7), делегируемость — вердикт позиции, а не вопрос
+(§5.2). rev 10 — по ревью плана среза 0: грамматика структурного `@trigger`
+(§3.4), вопросы владельцу только по позициям с рангом (§5.7), `wait_ci` в
+таблице PR (§5.2), код 4 для всех команд (§7.2). rev 9 — решения владельца по §13 (а–з) с поправками б, в, г, з:
+меньше возвратов работы владельцу при прежних границах публикации. rev 5 вводит один механизм вместо заплат: **поколения доставки**
+(§5.9) — история попыток = PR conductor в любом состоянии; `slug` исключён из
+ревизии требования. rev 4 сужает полномочия вместо новых правил: conductor не
+вызывает контур мержа (`pr_handoff` снят — все его записи идут только токеном
+App, отзыв которого полон), `launch` — только для пунктов TODO; автоматы
+intake, доставки и hygiene перечислены по исходам каждого шага. rev 3 закрывает
+хвосты перечислением форм, а не поштучно: протокол каждого действия (§5.4),
+функция состояния запроса с приоритетами (§6.2), матрица записей по хостам и
+командам (§5.5), передача пишущего хоста с гарантированным отзывом (§5.5),
+ревизия требования в связи принятия (§6.3), разрешения владельца как
+ограниченный допуск (§5.8). Дом кода — `devtools` (fleet-роль, ADR «Fleet
+agent» 2026-07-10). Пункт плана: `TODO.md` `@id:conductor` (эпик `eco.tooling`).
 
-## 0. Why
+## 0. Зачем
 
-The owner spends a day figuring out why issue A in project B is not closed:
-B opened an issue in A with a question and won't close its own until A responds; A
-meanwhile is waiting for C. The 2026-09-29 measurement shows the problem is not
-volume (22 open issues, 12 PRs across 16 repos; 915 `@id` items, 130
-`@blocked_by` edges), but three gaps:
+Владелец тратит день на выяснение, почему не закрыт issue A в проекте B:
+B завёл issue в A с вопросом и не закрывает своё, пока A не ответит; A тем
+временем ждёт C. Замер 2026-09-29 показывает, что дело не в объёме
+(22 открытых issue, 12 PR на 16 репо; 915 `@id`-пунктов, 130 рёбер
+`@blocked_by`), а в трёх дырах:
 
-1. **Issue↔issue edges are invisible to anyone.** The dispatcher wait graph
-   (`/api/waits`) is built only from `@blocked_by:todo://`; links between
-   issues live in bodies (`from:`, `repo#N`, `slug:`) — roughly half of open
-   issues carry them. A live ping-pong example: oracle acceptance in devtools waits
-   for `spec-runner#603`, and `spec-runner#603` opened `devtools#491`
-   back (sign-off form) — from both sides it shows "waiting for neighbor."
-2. **Waits are passive.** 74 `@trigger:"…"` conditions across the fleet are
-   written in prose and not evaluated by anyone; a wait fires only when someone
-   "nudges."
-3. **Priority has no carrier.** 0 priority tags in TODO. Epic `status` in
-   `epics.toml` (`active | paused | standing | done`) says whether a stream is
-   alive, but does not order live ones: more than a dozen active, without rank.
-   `prograph-vault/authored/roadmaps/` holds two yamls about contracts.
-   Priority lives in the owner's head and in session memory notes.
+1. **Рёбра issue↔issue не видит никто.** Граф ожиданий dispatcher
+   (`/api/waits`) строится только по `@blocked_by:todo://`; связи между
+   issues живут в телах (`from:`, `repo#N`, `slug:`) — около половины открытых
+   issues их несут. Живой пример пинг-понга: приёмка оракула devtools ждёт
+   `spec-runner#603`, а `spec-runner#603` завёл обратно `devtools#491`
+   (sign-off формы) — из обоих мест видно «ждём соседа».
+2. **Ожидание пассивно.** 74 условия `@trigger:"…"` во флоте написаны прозой
+   и не вычисляются никем; ожидание срабатывает, только когда человек
+   «пнёт».
+3. **У приоритета нет носителя.** 0 тегов приоритета в TODO. `status` эпика в
+   `epics.toml` (`active | paused | standing | done`) говорит, жив ли поток, но
+   не упорядочивает живые: активных — больше десятка, без ранга.
+   `prograph-vault/authored/roadmaps/` держит два yaml про контракты.
+   Приоритет живёт в голове владельца и в заметках памяти сессий.
 
-The "manages" role was established by ADR "Fleet agent" (2026-07-10, `proposed`), but
-degraded into a toolset: sensors (`inbox.py`, `issue_console.py`,
-`check-plan-fields.py`), single-item executors (`todo_worker.py`,
-`issue_worker.py`), review/merge circuit (`review-pr.sh`, `merge-pr.sh`).
-Only one report to `derived/fleet/` has ever been produced (2026-07-10). What is
-missing is a cycle that ties them together and decides "what matters most right now."
+Роль «управляет» заведена ADR «Fleet agent» (2026-07-10, `proposed`), но
+выродилась в набор инструментов: датчики (`inbox.py`, `issue_console.py`,
+`check-plan-fields.py`), исполнители одного пункта (`todo_worker.py`,
+`issue_worker.py`), контур ревью/мержа (`review-pr.sh`, `merge-pr.sh`).
+Отчёт в `derived/fleet/` за всё время один (2026-07-10). Не хватает цикла,
+который их связывает и решает «что сейчас главное».
 
-**conductor** is this cycle: a deterministic core builds a unified fleet
-dependency graph, actively checks waits, distributes work according to
-the owner's roadmap, and acts through existing channels within the
-permitted autonomy level. The model is used only at the edges.
+**conductor** — этот цикл: детерминированное ядро собирает единый граф
+зависимостей флота, активно проверяет ожидания, раскладывает работу по
+роадмапу владельца и действует через существующие каналы в пределах
+разрешённого уровня автономии. Модель — только на краях.
 
-## 1. Boundaries and invariants
+## 1. Границы и инварианты
 
-- **I1. Only existing channels.** PR, issue, `todo://`. No new entities
-  (queues, DBs, trackers); a run snapshot is an artifact, not a source of truth.
-- **I2. Home — devtools**, not a new repo. Role constitution — `devtools/CLAUDE.md`
-  (augmented by §1 of this spec).
-- **I3. Prohibition boundaries apply to the executor, not the choice of location.**
-  The polyrepo rule "work only in your own repo" applies to a session inside
-  a repo. conductor does not reside in any repo. Its executors (worker, intake)
-  are launched **inside the target repo** (isolated working copy, its
-  `CLAUDE.md`), edit only its files, result delivered via PR to it
-  (§5.6). Choosing "ask a neighbor" instead of launching at an executable candidate in
-  the circuit — **a defect** (test §10).
-- **I4. Cross-repo requests go through conductor** (§6). Repos do not address
-  each other's inbox issues directly. Replaces part of ADR-ECO-006
-  (new ADR-ECO-012, §9).
-- **I5. Policy decision — in code.** Levels, action selection, "owner decision"
-  signals are computed by code before the model is called (§5.2–5.3). The model can
-  raise `needs_human`, cannot lower it. Ambiguity → owner.
-- **I6. Source honesty and freshness.** Each source — `read | absent |
-  not_queried | error`. Read sources are read **from the published
-  default branch** (`origin/<default>` after `git fetch`, SHA written to snapshot),
-  not from working copy. A graph with at least one unread source,
-  failed `fetch`, truncated search, or unloaded reference — `partial`;
-  on `partial` — only level 0.
-- **I7. Action = desired state check.** Each action is
-  "ensure X," recomputed each run from the remote GitHub and git state,
-  not "do X once." Markers prevent duplicate writes and do not prevent
-  completing unfinished work (§5.4).
-  Operational state does not grant authority and does not prove action
-  completion. It is used only for protective prohibitions and
-  delays, and for forming questions about operational failures; such
-  questions go through the normal permission protocol (rev 12; state composition —
-  slice 1 spec, §3–4.6).
-- **I8. One controlling writer.** Control writes to the fleet (§5.5) are made
-  only by the host designated by the roadmap and holding a valid App key.
-  Snapshot publication to vault — a separate operation with its own matrix (§5.5).
-- **I9. `_cowork_output/` is not read** (fleet CLAUDE.md).
+- **I1. Только существующие каналы.** PR, issue, `todo://`. Новых сущностей
+  (очередей, БД, трекеров) нет; снимок прогона — артефакт, не источник истины.
+- **I2. Дом — devtools**, не новый репо. Конституция роли — `devtools/CLAUDE.md`
+  (дополняется §1 этой спеки).
+- **I3. Границы запрета применяются к исполнителю, а не к выбору места.**
+  Правило полирепо «работай только в своём репо» относится к сессии внутри
+  репо. conductor ни в каком репо не сидит. Его исполнители (worker, intake)
+  запускаются **внутри целевого репо** (изолированная рабочая копия, его
+  `CLAUDE.md`), правят только его файлы, результат доставляется PR-ом в него
+  (§5.6). Выбор «попросить соседа» вместо запуска при исполнимом кандидате в
+  контуре — **дефект** (тест §10).
+- **I4. Межрепные запросы идут через conductor** (§6). Репо не адресуют
+  друг другу inbox-issues напрямую. Заменяет ряд положений ADR-ECO-006
+  (новый ADR-ECO-012, §9).
+- **I5. Решение политики — в коде.** Уровни, выбор действия, признаки
+  «решение владельца» вычисляет код до вызова модели (§5.2–5.3). Модель может
+  поднять `needs_human`, не может опустить. Неоднозначность → владелец.
+- **I6. Честность и свежесть источников.** Каждый источник — `read | absent |
+  not_queried | error`. Прочитанное читается **с опубликованной
+  default-ветки** (`origin/<default>` после `git fetch`, SHA пишется в снимок),
+  не из рабочей копии. Граф с хотя бы одним непрочитанным источником,
+  упавшим `fetch`, усечённым поиском или недогруженной ссылкой — `partial`;
+  на `partial` — только уровень 0.
+- **I7. Действие = сверка желаемого состояния.** Каждое действие —
+  «обеспечить X», вычисляемое заново каждым прогоном из удалённого состояния
+  GitHub и git, а не «сделать X однажды». Маркеры предотвращают дубли
+  записей и не запрещают довести недоделанное (§5.4).
+  Операционное состояние не предоставляет полномочий и не доказывает
+  выполнение действия. Оно используется только для защитных запретов и
+  задержек, а также для формирования вопросов об операционных сбоях; такие
+  вопросы проходят обычный протокол разрешений (rev 12; состав состояния —
+  спека среза 1, §3–4.6).
+- **I8. Один управляющий писатель.** Управляющие записи во флот (§5.5) делает
+  только хост, назначенный роадмапом и держащий действующий ключ App.
+  Публикация снимка в vault — отдельная операция со своей матрицей (§5.5).
+- **I9. `_cowork_output/` не читается** (CLAUDE.md флота).
 
-Role boundaries (do not duplicate): dispatcher *watches and gives guarded-actions
-to the human*, Robin *explains*, steward *gates*, conductor *plans and
-manages*. Only one planning cycle — conductor; actions from dispatcher UI through
-conductor's queue invoke conductor, not a second managing cycle.
+Границы ролей (не дублировать): dispatcher *смотрит и даёт guarded-действия
+человеку*, Robin *объясняет*, steward *гейтит*, conductor *планирует и
+управляет*. Цикл планирования один — conductor; действия из UI dispatcher по
+очереди conductor вызывают conductor, а не второй управляющий цикл.
 
-## 2. Roadmap
+## 2. Роадмап
 
-### 2.1 File
+### 2.1 Файл
 
-`ai-orchestrators-workspace/roadmap.toml` — alongside `epics.toml`, read from
-`origin/<default>` of the umbrella, modified by PR (priority change history in git).
-For a one-off run — `--roadmap <path>` (local file; such a run
-is always level 0).
+`ai-orchestrators-workspace/roadmap.toml` — рядом с `epics.toml`, читается с
+`origin/<default>` зонтика, правится PR-ом (история смены приоритетов в git).
+Для разового прогона — `--roadmap <path>` (локальный файл; такой прогон
+всегда уровня 0).
 
 ```toml
-# roadmap.toml — work order. Owner: Andrei. [[focus]] order = priority.
+# roadmap.toml — порядок работ. Владелец: Andrei. Порядок [[focus]] = приоритет.
 schema_version = 1
 updated      = "2026-09-29"
-autonomy     = 0                          # ceiling, 0..3
-enabled_actions = []                      # enabled actions (rev 12)
-writer_host  = "vps-conductor"            # controlling writer (I8)
-writer_since = "2026-09-29T12:00:00Z"     # designation moment (§5.5)
+autonomy     = 0                          # потолок, 0..3
+enabled_actions = []                      # включённые действия (rev 12)
+writer_host  = "vps-conductor"            # управляющий писатель (I8)
+writer_since = "2026-09-29T12:00:00Z"     # момент назначения (§5.5)
 
 [[focus]]
 epic = "eco.dark-factory"
-goal = "todo://devtools/bundle-docs-as-oracle"   # optional: milestone
+goal = "todo://devtools/bundle-docs-as-oracle"   # необязательно: веха
 
 [[focus]]
 epic     = "eco.governance-plane"
-autonomy = 1                      # optional; default = file autonomy
-pull_prerequisites = false        # optional; true — background prerequisites
-                                  # of this focus launch without grant (§2.4)
+autonomy = 1                      # необязательно; по умолчанию = autonomy файла
+pull_prerequisites = false        # необязательно; true — фоновые предпосылки
+                                  # этого фокуса запускаются без допуска (§2.4)
 
 [parked]
 epics = ["eco.research-bench"]
 
-[limits]                          # optional
+[limits]                          # необязательно
 max_writes_per_run   = 20         # 1..200
 max_launches_per_run = 2          # 0..10
-max_open_prs_per_repo = 2         # 0..10 — open conductor work per repo
-worker_timeout_min   = 45         # 5..180 — single worker deadline
-run_timeout_min      = 55         # 10..240 — run deadline
+max_open_prs_per_repo = 2         # 0..10 — открытая работа conductor на репо
+worker_timeout_min   = 45         # 5..180 — дедлайн одного worker'а
+run_timeout_min      = 55         # 10..240 — дедлайн прогона
 max_model_calls_per_run = 20      # 0..200
-max_prerequisite_launches_per_run = 1  # 0..10 — pull_prerequisites budget
+max_prerequisite_launches_per_run = 1  # 0..10 — бюджет pull_prerequisites
 stale_after_days     = 3          # 1..60
 renudge_after_days   = 7          # 1..60
 ```
 
-`enabled_actions` (rev 12) — list of action names from §5.1 that are permitted
-to write. Write permission = position level sufficient **and** action in
-the list **and** §5.0 checks pass. Field absent or list empty → no writes.
-`nudge` and `pr_nudge` — different names. Field re-read before each
-step; a removed action is not carried to completion even partially (output "partial").
+`enabled_actions` (rev 12) — список имён действий §5.1, которым разрешено
+писать. Разрешение записи = уровень позиции достаточен **и** действие в
+списке **и** проверки §5.0. Поля нет или список пуст → записей нет.
+`nudge` и `pr_nudge` — разные имена. Поле перечитывается перед каждым
+шагом; убранное действие не доводится даже частично (выдача «частично»).
 
-### 2.2 Validation
+### 2.2 Валидация
 
-Errors (`RM-INVALID`): unknown `schema_version`; `epic` not in
-`epics.toml`; epic appearing twice in `focus` ∪ `parked`; epic with status `done` in
-`focus`; `goal` not in the form `todo://<repo>/<id>`; `autonomy` outside 0..3; limit not
-an integer, out of range, or unknown name (#511); `writer_host` empty; `writer_since` not RFC 3339 UTC
-(string strictly `YYYY-MM-DDTHH:MM:SS[.f]Z` or TOML-datetime with zone — normalized
-to UTC; #511); unknown name or duplicate in `enabled_actions`.
-On `RM-INVALID` the run continues at level 0 **without ranking**, snapshot
-is written, exit code 4 (§7.2).
+Ошибки (`RM-INVALID`): неизвестный `schema_version`; `epic`, которого нет в
+`epics.toml`; эпик дважды в `focus` ∪ `parked`; эпик со статусом `done` в
+`focus`; `goal` не вида `todo://<repo>/<id>`; `autonomy` вне 0..3; лимит не
+целое, вне диапазона или неизвестного имени (#511); `writer_host` пуст; `writer_since` не RFC 3339 UTC
+(строка строго `YYYY-MM-DDTHH:MM:SS[.f]Z` или TOML-datetime с зоной — приводится
+к UTC; #511); неизвестное имя или повтор в `enabled_actions`.
+При `RM-INVALID` прогон продолжается на уровне 0 **без ранжирования**, снимок
+пишется, код выхода 4 (§7.2).
 
-Warnings: `goal` not found in any TODO (`RM-GOAL-MISSING`);
-epic `paused` in `focus` (`RM-FOCUS-PAUSED`).
+Предупреждения: `goal`, которого нет ни в одном TODO (`RM-GOAL-MISSING`);
+эпик `paused` в `focus` (`RM-FOCUS-PAUSED`).
 
-### 2.3 Epic classes
+### 2.3 Классы эпиков
 
-A node's own class — by its epic: **focus** (in `[[focus]]`, rank =
-position), **parked** (in `[parked]`), **background** (all others). Node without `@epic`
-— background. Class does not change from priority propagation (§4.2): rank
-is inherited, class is not.
+Собственный класс узла — по его эпику: **фокус** (в `[[focus]]`, ранг =
+позиция), **отложен** (в `[parked]`), **фоновый** (прочие). Узел без `@epic`
+— фоновый. Класс не меняется от протекания приоритета (§4.2): ранг
+наследуется, класс — нет.
 
-### 2.4 Level per action
+### 2.4 Уровень на действие
 
-- Run ceiling `run_level`: `min(--level, roadmap.autonomy)`, if the host is
-  the active controlling writer (§5.5); otherwise 0. Also 0 for `--roadmap`,
-  `partial`, `RM-INVALID`, `ID-MISMATCH`. Manual invocation without `--level` — 0;
-  timer passes `--level 3`, i.e., only the roadmap limits.
-- Position level:
-  - own class **focus**: `min(run_level, focus.autonomy)`;
-  - **background** with inherited focus F rank (focus prerequisite):
-    `min(run_level, F.autonomy)`, if F has `pull_prerequisites = true` —
-    launch without grant within `max_prerequisite_launches_per_run`;
-    otherwise `min(run_level, F.autonomy, 2)`, `launch` — by grant (§5.8).
-    Strict variant — the default value of the first version; enabling
-    `pull_prerequisites` — owner's roadmap edit;
-  - **parked** with inherited rank: `min(run_level, F.autonomy, 2)`;
-    `launch` — **only** by owner grant (parking is a deliberate
-    decision not to work on it now; `pull_prerequisites` does not apply to it);
-  - **background without rank**: `min(run_level, 1)` — does not launch work;
-  - **parked without rank**: 0;
-  - **`kind: report` request** (§6.1): `min(run_level, 2)` — failure notification
-    goes to addressee intake without rank.
+- Потолок прогона `run_level`: `min(--level, roadmap.autonomy)`, если хост —
+  действующий управляющий писатель (§5.5); иначе 0. Также 0 при `--roadmap`,
+  `partial`, `RM-INVALID`, `ID-MISMATCH`. Ручной вызов без `--level` — 0;
+  таймер передаёт `--level 3`, т.е. ограничивает только роадмап.
+- Уровень позиции:
+  - собственный класс **фокус**: `min(run_level, focus.autonomy)`;
+  - **фоновый** с унаследованным рангом фокуса F (предпосылка фокуса):
+    `min(run_level, F.autonomy)`, если у F `pull_prerequisites = true` —
+    запуск без допуска в пределах `max_prerequisite_launches_per_run`;
+    иначе `min(run_level, F.autonomy, 2)`, `launch` — по допуску (§5.8).
+    Строгий вариант — значение по умолчанию первой версии; включение
+    `pull_prerequisites` — правка роадмапа владельцем;
+  - **отложенный** с унаследованным рангом: `min(run_level, F.autonomy, 2)`;
+    `launch` — **только** по допуску владельца (отложенность — сознательное
+    решение не заниматься работой сейчас; `pull_prerequisites` на него не
+    действует);
+  - **фоновый без ранга**: `min(run_level, 1)` — работу не запускает;
+  - **отложенный без ранга**: 0;
+  - **запрос `kind: report`** (§6.1): `min(run_level, 2)` — сообщение о
+    неисправности идёт в intake адресата без ранга.
 
-## 3. Unified graph
+## 3. Единый граф
 
-### 3.1 Nodes and sources
+### 3.1 Узлы и источники
 
-| Node | Identifier | Source |
+| Узел | Идентификатор | Источник |
 |---|---|---|
-| plan item | `todo://<repo>/<id>` | `TODO.md` from `origin/<default>` of each target repo (§8.2), `plan-fields` package (pin in `pyproject.toml`) |
+| пункт плана | `todo://<repo>/<id>` | `TODO.md` с `origin/<default>` каждого репо-цели (§8.2), пакет `plan-fields` (пин в `pyproject.toml`) |
 | issue | `<repo>#<N>` | `gh` |
 | PR | `<repo>!<N>` | `gh` |
 
-The set of target repos — repos from the umbrella `workspace-manifest.toml` **plus the
-umbrella itself** (not in the manifest). On the writing host, conductor manages
-clones: `clone_fleet.py` for absent ones, then `git fetch` each (fetch error →
+Набор репо-целей — репо `workspace-manifest.toml` зонтика **плюс сам
+зонтик** (его в манифесте нет). На пишущем хосте клоны ведёт conductor:
+`clone_fleet.py` для отсутствующих, затем `git fetch` каждого (ошибка fetch →
 `error` → `partial`).
 
-**GitHub loading in two steps.** (1) Discovery: search by fleet owner —
-all open issues/PRs, paginated to end (closed window not used:
-2026-09-29 measurement — 1310 closed in 30 days, over the 1000 search limit, and
-graph would always be `partial`; closed nodes referenced by anyone come via step 2 regardless
-of age — rev 10). Second search —
-inbox requests closed `not_planned` (devtools#511): nothing references them,
-but without them a declined request would be indistinguishable from "no prerequisite"
-(§3.4; 2026-10-03 measurement — 3 such requests). Response with
-`incomplete_results` or search hitting ceiling → `partial`.
-(2) Back-reading: each node referenced by a **structural** edge
-§3.2 — `@blocked_by:<repo>#<N>` in TODO and `closingIssuesReferences` of PRs —
-is loaded individually **regardless of age and state**; bodies and
-comments — fully, with pagination. Unloaded node → `partial`.
-Mentions in bodies and comments (`mentions`) are not strictly back-read:
-the edge is built from the source text, graph readiness is not affected, and
-transitive back-reading pulled a chain of closed issues without end (live
-implementation run 2026-09-30: "links did not converge in 3 steps," perpetual
-`partial`). Mentions in open PR titles — weak links (below). Absence from search window does not mean
-object is absent.
+**Загрузка GitHub в два шага.** (1) Обнаружение: поиск по владельцу флота —
+все открытые issues/PR, с пагинацией до конца (окно закрытых не используется:
+замер 2026-09-29 — 1310 закрытых за 30 дней, больше потолка поиска в 1000, и
+граф был бы `partial` всегда; закрытые узлы, на которые кто-то ссылается,
+приходят шагом 2 независимо от возраста — rev 10). Вторым поиском —
+inbox-заявки, закрытые `not_planned` (devtools#511): на них не ссылается
+никто, а без них отказ в заявке был бы неотличим от «предпосылки нет»
+(§3.4; замер 2026-10-03 — 3 такие заявки). Ответ с
+`incomplete_results` или упёршийся в потолок поиска → `partial`.
+(2) Дочитывание: каждый узел, на который ссылается **структурное** ребро
+§3.2 — `@blocked_by:<repo>#<N>` в TODO и `closingIssuesReferences` PR, —
+загружается адресно **независимо от возраста и состояния**; тела и
+комментарии — полностью, с пагинацией. Недогруженный узел → `partial`.
+Упоминания в телах и комментариях (`mentions`) строго не дочитываются:
+ребро строится из текста источника, на готовность оно не влияет, а его
+транзитивное дочитывание тянуло цепочку закрытых issue без конца (живой
+прогон реализации 2026-09-30: «ссылки не сошлись за 3 шага», вечный
+`partial`). Упоминания в заголовках открытых PR — слабые ссылки (ниже). Отсутствие в окне поиска не означает
+отсутствия объекта.
 
-**Canonicalization (rev 11).** Each node identifier and each edge end —
-canonical manifest key; GitHub name and former repo name (`prograph-vault`
-→ `ecosystem-kb`) are translated by **one** table for all sources — TODO,
-bodies, comments, `closingIssuesReferences`. The original reference text is
-stored in the edge's `origin` for explanation. `<repo>#<N>`, where N is a
-PR number, points to node `<repo>!<N>` (GitHub uses one number sequence). 2026-09-30 measurement: `@blocked_by:todo://prograph-vault/…` without canonicalization yielded
-`missing` and an owner question for a live item in `ecosystem-kb` (plan-fields
-does not resolve a repo reference on its **own** item under the former name —
-dispatcher#279; conductor canonicalization remains until fix and pin bump).
+**Канонизация (rev 11).** Каждый идентификатор узла и каждый конец ребра —
+канонический ключ манифеста; GitHub-имя и прежнее имя репо (`prograph-vault`
+→ `ecosystem-kb`) переводятся **одной** таблицей для всех источников — TODO,
+тел, комментариев, `closingIssuesReferences`. Исходная запись ссылки
+сохраняется в `origin` ребра для объяснения. `<repo>#<N>`, где N — номер
+PR, указывает на узел `<repo>!<N>` (у GitHub один ряд номеров). Замер
+2026-09-30: `@blocked_by:todo://prograph-vault/…` без канонизации давал
+`missing` и вопрос владельцу при живом пункте в `ecosystem-kb` (plan-fields
+не резолвит ссылку репо на **собственный** пункт прежним именем —
+dispatcher#279; канонизация conductor остаётся до исправления и бампа пина).
 
-**Reverse path for auto-closing** (rev 12, slice 1): for an open ranked issue,
-`closedByPullRequestsReferences(includeClosedPrs:
-true)` is back-read with pagination — so a merged PR closing the issue is found without
-references to it in TODO; not fully read → `partial`.
+**Обратный маршрут для автозакрытия** (rev 12, срез 1): для открытого issue
+с рангом дочитывается `closedByPullRequestsReferences(includeClosedPrs:
+true)` с пагинацией — так влитый PR, закрывающий issue, находится без
+ссылок на него в TODO; недочитано → `partial`.
 
-**Strict and weak links.** One extractor provides edges and back-read targets.
-Strict — `repo#N`, `@blocked_by`, `closingIssuesReferences`: unread → `partial`.
-Weak — `repo#N` and bare `#N` of the same repo **only in titles** of open PRs
-("docs(#603)"): bare number in body is anchors, Markdown reference links,
-and other-repo numbers, enumerating their forms is pointless; URL in title
-does not count as a link. Weak ones are back-read in one pass without chain continuation,
-their failure and incompleteness (truncated PR files) are only noted in
-the source `detail`. **Invariant:** weakly back-read data provides only
-hints — no waits, no work merges, no `implements`, no findings or
-questions; readiness, fulfillment, launch and merge are not confirmed by them
-(their merge by `slug` is stored separately and read only by hints).
-An object with both strict and weak links is read per strict
-requirements: failure — `partial`. Weak links feed only hints §4.4,
-and a bare number often means another repo's number (2026-09-30 measurement: strict
-back-reading of bare numbers gave `partial` from non-existent `#52`).
+**Строгие и слабые ссылки.** Один экстрактор даёт рёбра и цели дочитывания.
+Строгие — `repo#N`, `@blocked_by`, `closingIssuesReferences`: недочитанная →
+`partial`. Слабые — `repo#N` и голые `#N` своего репо **только в заголовках** открытых PR
+(«docs(#603)»): в теле голый номер — это якоря, ссылочные ссылки Markdown
+и номера чужих репо, перечислять их формы бессмысленно; URL в заголовке
+ссылкой не считается. Слабые дочитываются одним проходом без продолжения
+цепочки, их сбой и неполнота (усечённые файлы PR) только отмечаются в
+`detail` источника. **Инвариант:** слабо дочитанные данные дают только
+подсказки — ни ожиданий, ни склейки работы, ни `implements`, ни находок и
+вопросов; готовность, выполненность, запуск и мерж они не подтверждают
+(их склейка по `slug` хранится отдельно и читается только подсказками).
+Объект, на который есть и строгая, и слабая ссылка, читается по строгим
+требованиям: сбой — `partial`. Слабые ссылки питают лишь подсказки §4.4,
+а голый номер часто означает номер другого репо (замер 2026-09-30: строгое
+дочитывание голых номеров дало `partial` из-за несуществующего `#52`).
 
-### 3.2 Edges
+### 3.2 Рёбра
 
-Orientation is uniform: **from dependent to prerequisite** (`A → B` = "A waits for B").
+Ориентация единая: **от зависящего к предпосылке** (`A → B` = «A ждёт B»).
 
-| Type | Source | Participates in |
+| Тип | Из чего | Участвует в |
 |---|---|---|
-| `depends_on` | `@blocked_by:todo://…`; `@blocked_by:<repo>#<N>`; sender's waiting item → request (`from:`, §6; for legacy inbox — only while request is open or declined, §3.4) | readiness, cycles, rank propagation |
-| `accepted_as` | request/inbox-issue → addressee's TODO item under active acceptance link (§6.3) | merge: request and item — one work node |
-| `implements` | PR → issue (`closingIssuesReferences`); PR → item (`@id:<id>` in PR body; generation branch `conductor/work/<repo>/<id>/g<n>`, §5.9) | node work state (§3.5); not a wait |
-| `mentions` | free `repo#N`, `todo://` in prose of titles, bodies and comments | only explanations and hints (§4.4); proposal to formalize — owner question (§5.1) |
+| `depends_on` | `@blocked_by:todo://…`; `@blocked_by:<repo>#<N>`; ждущий пункт отправителя → запрос (`from:`, §6; у наследия inbox — только пока запрос открыт или отклонён, §3.4) | готовность, циклы, протекание ранга |
+| `accepted_as` | запрос/inbox-issue → пункт TODO адресата при действующей связи принятия (§6.3) | склейка: запрос и пункт — один узел работы |
+| `implements` | PR → issue (`closingIssuesReferences`); PR → пункт (`@id:<id>` в теле PR; ветка поколения `conductor/work/<repo>/<id>/g<n>`, §5.9) | состояние работы узла (§3.5); не ожидание |
+| `mentions` | свободные `repo#N`, `todo://` в прозе заголовков, тел и комментариев | только объяснения и подсказки (§4.4); предложение оформить — вопрос владельцу (§5.1) |
 
-Epic — a node attribute (`@epic` of item; for issue/PR — epic of the merged item,
-otherwise none), not an edge. The dispatcher graph (`/api/waits`) is not used as a source.
+Эпик — атрибут узла (`@epic` пункта; для issue/PR — эпик склеенного пункта,
+иначе нет), не ребро. Граф dispatcher (`/api/waits`) как источник не
+используется.
 
-### 3.3 Graph computations
+### 3.3 Вычисления над графом
 
-1. **Readiness.** A node is ready if all its outgoing `depends_on` lead to
-   nodes in state "done" (§3.4). `A → B → C` with open C: only
-   C is ready.
-2. **Cycles** — strongly connected components **only over `depends_on`**
-   (`GR-CYCLE`, error). A ping-pong is detectable when both sides are structured;
-   unstructured side is visible as `GR-WEAK-EDGE` — an honest
-   detection boundary, named explicitly.
-3. **Leaves.** For each milestone and each focus — descent along `depends_on` to
-   ready nodes; `actor` and `need` — per table §5.2.
-4. **Shipped but not closed** (`GR-SHIPPED-OPEN`) — only with an active
-   link: merged item `[x]` on `origin/<default>`, but request is open; PR
-   merged, issue it closes is open. Name match without link — check
-   (`GR-SLUG-MATCH`, owner question) — for umbrella requests (slice 2).
-   For legacy inbox (§6.4) slug is the acceptance link per ADR-ECO-006 D2:
-   `GR-SLUG-MATCH` there — informational finding without question (rev 10: live
-   measurement — 8 "confirm acceptance" questions for each legacy inbox).
-   Legacy request recognized by `inbox` label **or**, without label, by
-   fully recognized protocol: `slug:` per `@id` grammar, `from:`
-   starts with a known target repo (`<repo>` or `<repo>#<id>`, prose allowed after),
-   the addressee repo has an item with `@id = slug`; fields —
-   **header** of body: first two non-empty lines, `slug:` and `from:` in any
-   order, as with all ADR-ECO-006 requests. A protocol example inside text
-   is never a header, so Markdown is not parsed (iteration over forms — code
-   blocks, unclosed and nested fences, comments — closed by
-   mechanism, not list). Any other field combination — not a request;
-   issue with `slug:`/`from:` fields without recognized header remains a visible
-   issue with finding `GR-PROTOCOL-UNRECOGNIZED` (info). Header — strict
-   slice 0 grammar: match with today's requests confirms
-   compatibility with the current set, not all forms. Recognized without label —
-   `GR-INBOX-NO-LABEL` (info). 2026-09-30 measurement: `spec-runner#603` without
-   label was not merged with the accepted item, and queue top summoned the owner
-   to triage an issue whose work was already in progress.
-5. **Dangling:** `kind: need` request without a waiting item (`GR-ORPHAN-REQUEST`);
-   `depends_on` on a missing item without an open request for it
-   (`GR-DANGLING-WAIT`). Strict reference to a repo outside fleet (`@blocked_by`,
-   `Closes`) is not back-read: finding `GR-REF-OUT-OF-FLEET`, wait —
-   unrecognized (condition, not "no prerequisite" question).
+1. **Готовность.** Узел готов, если все его исходящие `depends_on` ведут в
+   узлы в состоянии «выполнено» (§3.4). `A → B → C` при открытом C: готов
+   только C.
+2. **Циклы** — компоненты сильной связности **только по `depends_on`**
+   (`GR-CYCLE`, error). Пинг-понг обнаружим, когда обе стороны оформлены
+   структурно; неоформленная сторона видна как `GR-WEAK-EDGE` — честная
+   граница обнаружения, названная явно.
+3. **Листья.** Для каждой вехи и каждого фокуса — спуск по `depends_on` до
+   готовых узлов; `actor` и `need` — по таблице §5.2.
+4. **Отгружено, но не закрыто** (`GR-SHIPPED-OPEN`) — только при действующей
+   связи: склеенный пункт `[x]` на `origin/<default>`, а запрос открыт; PR
+   влит, закрываемый им issue открыт. Совпадение имени без связи — сверка
+   (`GR-SLUG-MATCH`, вопрос владельцу) — для запросов через зонтик (срез 2).
+   Для наследия inbox (§6.4) slug и есть связь принятия по ADR-ECO-006 D2:
+   `GR-SLUG-MATCH` там — информационная находка без вопроса (rev 10: живой
+   замер — 8 вопросов «подтвердите принятие» на каждый legacy inbox).
+   Legacy-заявка распознаётся по метке `inbox` **или**, без метки, по
+   распознанному протоколу целиком: `slug:` по грамматике `@id`, `from:`
+   начинается с известного репо-цели (`<repo>` или `<repo>#<id>`, дальше
+   допускается проза), в репо адресата есть пункт `@id = slug`; поля —
+   **шапка** тела: первые две непустые строки, `slug:` и `from:` в любом
+   порядке, как у всех заявок ADR-ECO-006. Пример протокола внутри текста
+   шапкой не бывает, поэтому Markdown не разбирается (перебор форм — блоки
+   кода, незакрытые и вложенные ограждения, комментарии — закрыт
+   механизмом, а не списком). Любое другое сочетание полей — не заявка;
+   issue с полями `slug:`/`from:` без распознанной шапки остаётся видимым
+   issue с находкой `GR-PROTOCOL-UNRECOGNIZED` (info). Шапка — строгая
+   грамматика среза 0: совпадение с сегодняшними заявками подтверждает
+   совместимость с текущим набором, не со всеми формами. Распознанная без метки —
+   `GR-INBOX-NO-LABEL` (info). Замер 2026-09-30: `spec-runner#603` без
+   метки не склеивался с принятым пунктом, и верх очереди звал владельца
+   разбирать issue, работа по которому уже шла.
+5. **Висячее:** запрос `kind: need` без ждущего пункта (`GR-ORPHAN-REQUEST`);
+   `depends_on` на пункт, которого нет, без открытого запроса на него
+   (`GR-DANGLING-WAIT`). Строгая ссылка в репо вне флота (`@blocked_by`,
+   `Closes`) не дочитывается: находка `GR-REF-OUT-OF-FLEET`, ожидание —
+   нераспознанное (условие, не вопрос «предпосылки нет»).
 
-### 3.4 Prerequisite state and active check
+### 3.4 Состояние предпосылки и активная проверка
 
-State is computed each run for **all** open waits:
+Состояние вычисляется каждым прогоном для **всех** открытых ожиданий:
 
-| Node | Done | Cancelled |
+| Узел | Выполнено | Отменено |
 |---|---|---|
-| item | `[x]` on `origin/<default>` | removed from TODO after it existed (from file history; stronger than open request on it), or not created, and request on it closed `not_planned` (devtools#511) |
-| issue | closed `state_reason = completed` | closed `not_planned` |
-| issue without reason | — (closed, `state_reason` empty: closed before reasons existed or API without reason) — **unknown** (`closed_unknown`), owner question: empty reason proves neither completion nor cancellation (devtools#511) | — |
-| PR | merged | closed without merge |
+| пункт | `[x]` на `origin/<default>` | удалён из TODO после того, как существовал (по истории файла; сильнее открытой заявки на него), или не заведён, а заявка на него закрыта `not_planned` (devtools#511) |
+| issue | закрыт `state_reason = completed` | закрыт `not_planned` |
+| issue без причины | — (закрыт, `state_reason` пуст: закрыт до появления причин или API без причины) — **неизвестно** (`closed_unknown`), вопрос владельцу: ни выполнения, ни отмены пустая причина не доказывает (devtools#511) | — |
+| PR | влит | закрыт без мержа |
 
-"Cancelled" does not unblock the dependent: owner question ("prerequisite
-cancelled: remove wait or find replacement").
+«Отменено» не разблокирует зависящего: вопрос владельцу («предпосылка
+отменена: снять ожидание или найти замену»).
 
-**Wait belonging to a request** — `@blocked_by:todo://<to>/<slug>` of the
-waiting item named in the request's `from:` (belonging determined by
-request body, **not** by validity of `accepted_as`): done — only
-if request state is `done` (link by **current** revision, §6.2). In any
-other state — `changed`, repeat intake, `accept-pending`,
-`accepting` — `pending` with `reason: request_not_done`, even if item is
-`[x]`. This same fulfillment computation is used by `notify_satisfied` and
-`todo_hygiene_pr` — they have no separate check, so an old `[x]` does not
-remove the wait for a changed request by any write.
+**Ожидание, принадлежащее запросу** — `@blocked_by:todo://<to>/<slug>`
+ждущего пункта, названного в `from:` запроса (принадлежность определяется
+телом запроса, а **не** действительностью `accepted_as`): выполнено — только
+если состояние запроса `done` (связь по **текущей** ревизии, §6.2). В любом
+другом состоянии — `changed`, повторный intake, `accept-pending`,
+`accepting` — `pending` с `reason: request_not_done`, даже если пункт
+`[x]`. Это же вычисление выполненности используют `notify_satisfied` и
+`todo_hygiene_pr` — отдельной проверки у них нет, поэтому старый `[x]` не
+снимает ожидание изменённого запроса ни одной записью.
 
-**Wait from legacy inbox `from:`** (rev 11) — wait of **the request itself**,
-not the merged item: open — `pending`; closed as `completed` — wait cleared,
-edge stays as history (request answered; this does not prove fulfillment of the
-addressee's linked item, which may have its own subsequent work); closed `not_planned` — "cancelled"
-(owner question, as for any cancelled prerequisite). 2026-09-30 measurement:
-`from:` of closed `devtools#491` kept spec-runner waiting for a devtools
-verification item, though spec-runner had already removed its tag; after merging
-`#603` this would have created a false cycle. Active sender wait is its
-own `@blocked_by`.
+**Ожидание по `from:` наследия inbox** (rev 11) — ожидание **самого
+запроса**, а не склеенного с ним пункта: открыт — `pending`; закрыт как
+`completed` — ожидание снято, ребро остаётся историей (запрос ответил;
+это не доказывает выполнения связанного пункта адресата, у которого может
+быть своя последующая работа); закрыт `not_planned` — «отменено» (вопрос
+владельцу, как у любой отменённой предпосылки). Замер 2026-09-30:
+`from:` закрытого `devtools#491` держал spec-runner в ожидании пункта
+сверки devtools, хотя spec-runner свой тег уже снял; после склейки
+`#603` это дало бы ложный цикл. Действующее ожидание отправителя — его
+собственный `@blocked_by`.
 
-**`@trigger:"…"` conditions** — additional prerequisite of an item:
-structural — code; forms (entire `@trigger` value): `date>=YYYY-MM-DD`
-(date has arrived per UTC) and `exists:<repo>:<path>` (path exists on
-`origin/<default>` of repo; path with segment `v<N>` when adjacent
-`v<M>` exists, `M > N`, and `v<N>` is absent — `unknown / version_mismatch`);
-any other text — prose. Prose — `unknown` until slice 2, in slice 2 — model edge: translation to structural
-condition (proposal to owner) or evaluation from code and producer commits with
-citation. Model `satisfied` — advice; writes per it — only level 2.
+**Условия `@trigger:"…"`** — дополнительная предпосылка пункта:
+структурное — код; формы (значение `@trigger` целиком): `date>=YYYY-MM-DD`
+(дата наступила по UTC) и `exists:<repo>:<path>` (путь есть на
+`origin/<default>` репо; путь с сегментом `v<N>` при наличии соседнего
+`v<M>`, `M > N`, и отсутствии `v<N>` — `unknown / version_mismatch`);
+любой другой текст — проза. Проза — `unknown` до среза 2, в срезе 2 — край модели: перевод в структурное
+условие (предложение владельцу) или оценка по коду и коммитам продюсера с
+цитатой. Модельный `satisfied` — совет; записи по нему — только уровень 2.
 
-Wait verdict: `satisfied | pending | unknown` with `reason` and `evidence`
-(SHA / URL / path). Waited for `…/v1`, `…/v2` exists without `v1` — `unknown`,
+Вердикт ожидания: `satisfied | pending | unknown` с `reason` и `evidence`
+(SHA / URL / путь). Ждали `…/v1`, есть `…/v2` без `v1` — `unknown`,
 `reason: version_mismatch`.
 
-**Wait line date** — `last_line_change_at`: date of last edit of the
-`@blocked_by` line per `git blame`. This is an **approximation** of age:
-title or owner edit updates it despite same dependency.
-No data — age unknown and shown as such (not "0 days").
-Wait from `from:` has no line — request creation date; age and
-staleness of such wait is received by the item merged with the request (devtools#511).
-In slice 0 — only for output and ordering. Snapshot history is not used for age:
-this would change I7.
+**Дата строки ожидания** — `last_line_change_at`: дата последней правки
+строки с `@blocked_by` по `git blame`. Это **приближение** возраста:
+правка заголовка или владельца её обновляет при прежней зависимости.
+Нет данных — возраст неизвестен и так и показывается (не «0 дней»).
+У ожидания по `from:` строки нет — дата создания запроса; возраст и
+застой такого ожидания получает склеенный с запросом пункт (devtools#511).
+В срезе 0 — только для выдачи и порядка. История снимков для возраста не
+используется: это меняло бы I7.
 
-**Wait age for nudges** (rev 12, slice 1). Wait identity —
-edge `(consumer repo, consumer @id, prerequisite reference)`; editing title or
-owner of the line does not change it. Period `P` — first commit in
-first-parent history of `origin/<default>` of the consumer repo where the parsed
-TODO contains the edge but the first parent does not (last appearance; deletion
-and re-addition — new period). Incomplete history or ambiguity → age unknown, no nudge. **Age** =
-from date `P`; **silence** = from last movement. Movement resets
-silence, not age.
+**Возраст ожидания для пинков** (rev 12, срез 1). Идентичность ожидания —
+ребро `(репо потребителя, @id потребителя, ссылка предпосылки)`; правка
+заголовка или владельца строки её не меняет. Период `P` — первый коммит
+first-parent истории `origin/<default>` репо потребителя, в разобранной
+версии TODO которого ребро есть, а в первом родителе — нет (последнее
+появление; удаление и повторное добавление — новый период). Неполная
+история или неоднозначность → возраст неизвестен, пинка нет. **Возраст** =
+от даты `P`; **тишина** = от последнего движения. Движение сбрасывает
+тишину, но не возраст.
 
-**Staleness.** Age ≥ `stale_after_days` and silence ≥ `stale_after_days`,
-where movement — commit with `@id` of prerequisite in message, PR with `implements`
-on it, new comment in its thread, all **not** from `conductor[bot]`
-(conductor's own writes are not movement; `updated_at` of issue —
-also not) — event `stale`, action `nudge`. Repeat: no movement since last
-nudge → `renudge_after_days` from it is enough; there was movement →
-also need a full new silence period `stale_after_days`. Nudge does not
-increase rank.
+**Застой.** Возраст ≥ `stale_after_days` и тишина ≥ `stale_after_days`,
+где движение — коммит с `@id` предпосылки в сообщении, PR с `implements`
+на неё, новый комментарий в её треде, всё **не** от `conductor[bot]`
+(собственные записи conductor движением не считаются; `updated_at` issue —
+тоже) — событие `stale`, действие `nudge`. Повтор: движения с прошлого
+пинка не было → достаточно `renudge_after_days` от него; движение было →
+ещё и новый полный период тишины `stale_after_days`. Пинок ранг не
+повышает.
 
-Previous snapshot is used only for "what changed" report; no
-action depends on it (I7).
+Предыдущий снимок используется только для отчёта «что изменилось»; ни одно
+действие от него не зависит (I7).
 
-### 3.5 Node work state
+### 3.5 Состояние работы узла
 
-For an open item — by `implements` edges and generation history of subject
-`work/<repo>/<id>` (§5.9); first match from top:
+Для открытого пункта — по рёбрам `implements` и истории поколений субъекта
+`work/<repo>/<id>` (§5.9); первое совпадение сверху:
 
-| State | Signal | Consequence |
+| Состояние | Признак | Следствие |
 |---|---|---|
-| `in_review` | open PR with `implements` on node (any author) | new launch prohibited; `need` — by PR (§5.2) |
-| `in_flight` | last generation is `claimed`, or `abandoned` with recorded successor that doesn't exist yet | new launch prohibited; §5.6 recovery / §5.9 transition completion |
-| `delivered` | last generation is `merged`, item is open | result check: owner question with options `close-item` (work done, forgot to close — bookkeeping edit `[x]` via `todo_hygiene_pr`, no worker), `more-work` (grant for specific next generation `g<n+1>`), `unknown` (show uncertainty, do nothing) |
-| `rejected` | last generation is `rejected` | `decide`: "retry / leave" (retry — only by grant) |
-| `idle` | no generations, no open PR | candidate per §4.1 |
+| `in_review` | открытый PR с `implements` на узел (любого автора) | новый запуск запрещён; `need` — по PR (§5.2) |
+| `in_flight` | последнее поколение — `claimed`, либо `abandoned` с записанным преемником, которого ещё нет | новый запуск запрещён; §5.6 восстановление / §5.9 доведение перехода |
+| `delivered` | последнее поколение — `merged`, пункт открыт | сверка результата: вопрос владельцу с вариантами `close-item` (работа завершена, забыли закрыть — бухгалтерская правка `[x]` через `todo_hygiene_pr`, без worker), `more-work` (допуск на конкретное следующее поколение `g<n+1>`), `unknown` (показать неопределённость, ничего не делать) |
+| `rejected` | последнее поколение — `rejected` | `decide`: «повторить / оставить» (повтор — только по допуску) |
+| `idle` | поколений нет, открытого PR нет | кандидат по §4.1 |
 
-## 4. Work order
+## 4. Порядок работ
 
-### 4.1 Candidates
+### 4.1 Кандидаты
 
-Ready (§3.3.1) open nodes outside cycles in work state `idle`; PRs —
-candidates by their `need`.
+Готовые (§3.3.1) открытые узлы вне циклов в состоянии работы `idle`; PR —
+кандидаты по своему `need`.
 
-### 4.2 Priority propagation
+### 4.2 Протекание приоритета
 
-Node rank = minimum rank of focus among its own epic and epics of all
-nodes that **transitively depend** on it (reverse traversal of `depends_on`).
-Leaf of a parked epic, on which a focus 1 milestone depends, gets rank 1;
-class remains "parked."
+Ранг узла = минимальный ранг фокуса среди собственного эпика и эпиков всех
+узлов, которые **транзитивно зависят** от него (обратный обход `depends_on`).
+Лист отложенного эпика, от которого зависит веха фокуса 1, получает ранг 1;
+класс остаётся «отложен».
 
-PR gets rank and "on path to milestone" flag from nodes it
-**implements** (`implements`, §3.2). Mention in title or body does not give rank
-(§4.4). PR `unblocks` — union of transitive consumers of all its targets
-(a target on which another target depends also counts).
-`closingIssuesReferences` is sufficient for link and rank, but
-not for statements "PR fully implements item," "work is done" or
-"can be merged" — those are separate checks (§3.4, PR table §5.2).
+PR получает ранг и признак «на пути к вехе» от узлов, которые он
+**реализует** (`implements`, §3.2). Упоминание в заголовке или теле ранга
+не даёт (§4.4). `unblocks` PR — объединение транзитивных потребителей всех
+его целей (цель, от которой зависит другая цель, тоже считается).
+`closingIssuesReferences` достаточно для связи и ранга, но
+не для утверждений «PR полностью реализует пункт», «работа выполнена» или
+«можно мержить» — это отдельные проверки (§3.4, таблица PR §5.2).
 
-### 4.3 Sort key
+### 4.3 Ключ сортировки
 
-1. rank (smaller — higher; no rank — at end);
-2. on path to `goal` of its focus rank;
-3. number of nodes transitively depending on it (more — higher);
-4. age of oldest wait on it (older — higher);
-5. node identifier.
+1. ранг (меньше — выше; без ранга — в конце);
+2. на пути к `goal` своего фокуса ранга;
+3. число узлов, транзитивно зависящих от него (больше — выше);
+4. возраст самого старого ожидания на нём (старше — выше);
+5. идентификатор узла.
 
-Each position has `why`: where the rank comes from and through which chain,
-how many it unblocks, milestone. Example:
+У каждой позиции `why`: откуда ранг и через какую цепочку, сколько
+разблокирует, веха. Пример:
 `rank 1 via devtools/bundle-oracle-slice1 → spec-runner#603; unblocks 3`.
 
-### 4.4 Output blocks (rev 11)
+### 4.4 Блоки выдачи (rev 11)
 
-`status` shows the queue in three blocks; folding — a representation property:
-snapshot stores all positions with `block` field, graph is not truncated.
+`status` показывает очередь тремя блоками; сворачивание — свойство
+представления: снимок хранит все позиции с полем `block`, граф не
+сокращается.
 
-1. **Milestone advancement** — positions on path to `goal` (candidates, decisions,
-   PRs implementing path nodes) and **hints**: open PR in the same repo
-   that mentions a path node (including title, `docs(#603)`) —
-   "possible next step, link not confirmed." Hint is not an edge:
-   gives no rank, not in queue, names how to formalize the link
-   structurally (`Closes`, `@id:` in PR body, `@blocked_by` of item).
-2. **Other focus actions** — positions with rank and confirmed
-   signal: unblocks other nodes, staleness, PR with `need`, owner
-   question per §5.7.
-3. **Rest of backlog** — summary by focus and repo (candidates and
-   condition waits); `status <repo>` expands repo fully.
+1. **Продвижение вехи** — позиции на пути к `goal` (кандидаты, решения,
+   PR, реализующие узлы пути) и **подсказки**: открытый PR того же репо,
+   который упоминает узел пути (включая заголовок, `docs(#603)`), —
+   «возможный следующий шаг, связь не подтверждена». Подсказка не ребро:
+   ранга не даёт, в очередь не входит, называет, как оформить связь
+   структурно (`Closes`, `@id:` в теле PR, `@blocked_by` пункта).
+2. **Другие действия фокуса** — позиции с рангом и подтверждённым
+   сигналом: разблокирует другие узлы, застой, PR с `need`, вопрос
+   владельцу по §5.7.
+3. **Остальной бэклог** — сводка по фокусу и репо (кандидаты и
+   ожидания условий); `status <repo>` раскрывает репо целиком.
 
-A milestone position with hint is stated cautiously: "implementation — next type
-of work; launch readiness not confirmed; possible preliminary
-step — reviewing <PR>." PRs without rank, approved at head SHA with green CI,
-— one compact line "off focus: PRs ready for merge review":
-cheapness of action gives neither priority nor merge permission.
+Позиция вехи с подсказкой называется осторожно: «реализация — следующий вид
+работы; готовность к запуску не подтверждена; возможный предварительный
+шаг — рассмотрение <PR>». PR без ранга, одобренные на head SHA с зелёным CI,
+— одна компактная строка «вне фокуса: PR, готовые к рассмотрению мержа»:
+дешевизна действия не даёт ни приоритета, ни разрешения на мерж.
 
-Inside block — key §4.3; wait line date orders only
-within block: an old background item does not displace a step toward milestone. 2026-09-30 measurement: without blocks 14 of 15 top positions — items of one repo without
-signal in alphabetical order.
+Внутри блока — ключ §4.3; дата строки ожидания упорядочивает только
+внутри блока: старый фоновый пункт не вытесняет шаг к вехе. Замер
+2026-09-30: без блоков 14 из 15 верхних позиций — пункты одного репо без
+сигнала в алфавитном порядке.
 
-## 5. Policy and actions
+## 5. Политика и действия
 
-### 5.0 Unified action protocol
+### 5.0 Единый протокол действия
 
-Each action — a plan record:
+Каждое действие — запись плана:
 `{subject, revision, evidence, permission, preconditions, expected}` —
-subject (node/request/generation), its revision, evidence the decision is based on,
-permission (position level + grant if needed),
-preconditions and expected remote state. Scheduler outputs such
-records; **one executor** runs each through the same steps, and
-recovery (§5.6, §5.9, §6.2) goes through the same path:
+субъект (узел/запрос/поколение), его ревизия, доказательства, на которых
+основано решение, разрешение (уровень позиции + допуск, если нужен),
+предусловия и ожидаемое удалённое состояние. Планировщик выдаёт такие
+записи; **один исполнитель** проводит каждую через одни и те же шаги, и
+восстановление (§5.6, §5.9, §6.2) идёт тем же путём:
 
-1. **authorize/revalidate** — immediately before **every** side
-   effect: re-read roadmap from `origin` (writer §5.5, `autonomy`,
-   focuses, `F.autonomy`, limits, `enabled_actions`) and recompute level;
-   check host profile fence — **before** fence installation coverage (§8.2),
-   host state (initialized, not in quarantine), key (fresh JWT and
-   `GET /app`); re-read subject
-   on GitHub/`origin` and verify revision and evidence; check that
-   grant is still valid (§5.10). Any significant input changed →
-   action is cancelled (rescheduled next run), others continue;
-   writer revoked or `autonomy` dropped below action level →
-   run stops making writes.
-2. **write** — one write with marker (§5.4).
-3. **verify** — re-read target and compare to `expected`; mismatch —
-   outcome "uncertain" (§5.4).
+1. **authorize/revalidate** — непосредственно перед **каждым** побочным
+   эффектом: перечитать роадмап с `origin` (писатель §5.5, `autonomy`,
+   фокусы, `F.autonomy`, лимиты, `enabled_actions`) и пересчитать уровень;
+   проверить забор профиля хоста — **до** покрытия установкой (§8.2),
+   состояние хоста (инициализировано, нет карантина), ключ (свежий JWT и
+   `GET /app`); перечитать субъект
+   на GitHub/`origin` и сверить ревизию и доказательства; проверить, что
+   допуск всё ещё действителен (§5.10). Изменился любой значимый вход →
+   действие снимается (перепланируется следующим прогоном), остальные
+   продолжаются; снят писатель или `autonomy` стал ниже уровня действия →
+   записи прогона прекращаются.
+2. **write** — одна запись с маркером (§5.4).
+3. **verify** — перечитать цель и сверить с `expected`; расхождение —
+   исход «неопределённо» (§5.4).
 
-**Shadow** (rev 12): host config mode `shadow = true` — steps 1 and
-planning execute fully, mutation is not sent. Journal
-distinguishes "allowed when enabled" (with blocking condition) and "permitted by
-current roadmap"; at `autonomy = 0` the second is always false. Shadow proposals
-are not executed and not played as a queue.
+**Тень** (rev 12): режим конфига хоста `shadow = true` — шаги 1 и
+планирование выполняются полностью, мутация не отправляется. Журнал
+различает «допустимо при включении» (с блокирующим условием) и «разрешено
+текущим роадмапом»; при `autonomy = 0` второе всегда ложно. Предложения
+тени не выполнены и не проигрываются как очередь.
 
-Residual race between last read and write where the API does not support
-conditional mutation is acknowledged and not masked: conductor does not promise
-an atomic fleet snapshot.
+Остаточная гонка между последним чтением и записью там, где API не даёт
+условной мутации, признаётся и не маскируется: атомарного снимка всего флота
+conductor не обещает.
 
-### 5.1 Actions
+### 5.1 Действия
 
-| Action | Level | Ensures |
+| Действие | Уровень | Обеспечивает |
 |---|---|---|
-| `close_shipped` | 1 | request/issue with confirmed completed work is closed `completed` with comment "what closed it" (artifact, actual version, SHA) |
-| `notify_satisfied` | 1 | dependent knows prerequisite is fulfilled (addresses — §5.7) |
-| `todo_hygiene_pr` | 1 | consumer plan is not lying: remove `@blocked_by` on **fulfilled** prerequisite; convert `@blocked_by:<repo>#<N>` to `todo://` when this issue's acceptance link to item is active; edit `@blocked_by` on slug rename (§6.3). Only these three transformations — all derived from structural facts |
-| `nudge` / `pr_nudge` | 1 | producer / PR knows about staleness; nudge contains reason (what is waiting and since when) and next step; for red PR — names of failed checks at head SHA, links to them and note "log not read" (App has no `actions` rights; fix not suggested), without editing other's branch; red CI alone does not authorize nudge; repeat — per two branches §3.4 |
-| `owner_queue` | 1 | owner queue is current |
-| `request_triage` | 1 | mechanical request transitions (§6.2); slice 2 |
-| `answer_fact` | 2 | factual question answered with citations path@SHA |
-| `request_intake` | 2 | addressee evaluated the request (§6.3) |
-| `launch` | 3 | ready candidate is executed and delivered as PR (§5.6) |
-| `publish_snapshot` | outside levels | snapshot to vault (§7.4, matrix §5.5) |
+| `close_shipped` | 1 | запрос/issue с подтверждённо выполненной работой закрыт `completed` с комментарием «чем закрыто» (артефакт, фактическая версия, SHA) |
+| `notify_satisfied` | 1 | зависящий знает, что предпосылка выполнена (адреса — §5.7) |
+| `todo_hygiene_pr` | 1 | план потребителя не врёт: снять `@blocked_by` на **выполненную** предпосылку; перевести `@blocked_by:<repo>#<N>` в `todo://`, когда связь принятия этого issue с пунктом действует; правка `@blocked_by` при переименовании slug (§6.3). Только эти три преобразования — все выводятся из структурных фактов |
+| `nudge` / `pr_nudge` | 1 | продюсер / PR знает о застое; пинок содержит причину (что ждёт и с какого момента) и следующий шаг; для красного PR — имена упавших проверок на head SHA, ссылки на них и пометка «лог не прочитан» (прав `actions` у App нет; исправление не предлагается), без правки чужой ветки; красный CI сам пинка не разрешает; повтор — по двум веткам §3.4 |
+| `owner_queue` | 1 | очередь владельца актуальна |
+| `request_triage` | 1 | механические переходы запроса (§6.2); срез 2 |
+| `answer_fact` | 2 | вопрос-факт отвечен с цитатами путь@SHA |
+| `request_intake` | 2 | адресат оценил запрос (§6.3) |
+| `launch` | 3 | готовый кандидат исполняется и доставлен PR-ом (§5.6) |
+| `publish_snapshot` | вне уровней | снимок в vault (§7.4, матрица §5.5) |
 
-Proposal to formalize `mentions` as dependency — **owner question** with
-options (`formalize` / `no`); formalization by answer — `todo_hygiene_pr`
-level 1 by grant (§5.8).
+Предложение оформить `mentions` как зависимость — **вопрос владельцу** с
+вариантами (`оформить` / `нет`); оформление по ответу — `todo_hygiene_pr`
+уровня 1 по допуску (§5.8).
 
-conductor **does not invoke** tools with other credentials
-(`merge-pr.sh`, `review-pr.sh`, `attest-vendor.sh`, `human-merge.sh`): a PR ready
-to merge — output position and, if stale, `pr_nudge`; merge remains with
-the DarkFactory circuit with its own triggers.
+conductor **не вызывает** инструменты с иными учётными данными
+(`merge-pr.sh`, `review-pr.sh`, `attest-vendor.sh`, `human-merge.sh`): готовый
+к мержу PR — позиция выдачи и, при застое, `pr_nudge`; мерж остаётся за
+контуром DarkFactory с его собственными триггерами.
 
-Never, at any level and by any grant: merge; close another's PR without merge;
-close issue as `not_planned` (owner does this manually (§5.1));
-modify
-authority-root paths; create repos.
+Никогда, на любом уровне и ни по какому допуску: мержить; закрыть чужой PR
+без мержа; закрыть issue как `not_planned` (это делает владелец руками);
+менять
+authority-root пути; создавать репо.
 
-### 5.2 `actor / need` table
+### 5.2 Таблица `actor / need`
 
-Computed by code on first match:
+Вычисляется кодом по первому совпадению:
 
-| Leaf | `need` | `actor` |
+| Лист | `need` | `actor` |
 |---|---|---|
-| wait `unknown` only from prose `@trigger` (or unread `exists:` fact) | `wait_condition` | condition — not an owner question until slice 2 (rev 10: otherwise owner queue rewrites backlog — live measurement 30 of 38 questions) |
-| wait `unknown` / prerequisite "cancelled" | `decide` | owner |
-| node in `in_flight` | `recover` | conductor (§5.6) |
-| node in `delivered` / `rejected` | `decide` | owner |
-| request in cycle §6 | per state §6.2 | conductor / owner |
-| legacy inbox-issue without acceptance link | `intake` | conductor |
-| PR: CI red at head SHA | `fix_pr` | PR author |
-| PR: no approving review at head SHA | `review` | review circuit |
-| PR: approved, CI at head SHA still running or unknown | `wait_ci` | CI |
-| PR: approved, CI green at head SHA | `merge` | DarkFactory merge circuit; owner, if repo has `Merge: human` or PR touches authority-root |
-| issue with question (§5.7) | `answer` | question addressee (§5.7) |
-| other issue without item merge | `triage` | owner (issue work only through TODO item: intake or owner) |
-| open TODO item, `idle` | `implement` | item's repo; delegatability — position verdict (below) |
+| ожидание `unknown` только по прозе `@trigger` (или непрочитанному факту `exists:`) | `wait_condition` | условие — не вопрос владельцу до среза 2 (rev 10: иначе очередь владельца переписывает бэклог — живой замер 30 из 38 вопросов) |
+| ожидание `unknown` / предпосылка «отменена» | `decide` | owner |
+| узел в `in_flight` | `recover` | conductor (§5.6) |
+| узел в `delivered` / `rejected` | `decide` | owner |
+| запрос в цикле §6 | по состоянию §6.2 | conductor / owner |
+| inbox-issue наследия без связи принятия | `intake` | conductor |
+| PR: CI красный на head SHA | `fix_pr` | автор PR |
+| PR: нет одобряющего ревью на head SHA | `review` | контур ревью |
+| PR: одобрен, CI на head SHA ещё идёт или неизвестен | `wait_ci` | CI |
+| PR: одобрен, CI зелёный на head SHA | `merge` | контур мержа DarkFactory; owner, если репо `Мерж: человек` или PR трогает authority-root |
+| issue с вопросом (§5.7) | `answer` | адресат вопроса (§5.7) |
+| прочий issue без склейки с пунктом | `triage` | owner (работа по issue идёт только через пункт TODO: intake или владелец) |
+| открытый пункт TODO, `idle` | `implement` | репо пункта; делегируемость — вердикт позиции (ниже) |
 
-**`implement` delegatability** — position verdict `yes | no | unverified`
-with reason (all conditions, otherwise `no`). Verdict `no` does not itself create
-a question: `decide` to owner — only when the answer changes the next step
-(§5.7), i.e., position can already receive `launch` (level 3 and class allows launch). Below — reason visible in output: no `@owner` —
-"delegation candidate, authority not verified"; decision signal —
-"possibly requires decision."
+**Делегируемость `implement`** — вердикт позиции `yes | no | unverified`
+с причиной (все условия, иначе `no`). Вердикт `no` сам вопроса не
+создаёт: `decide` владельцу — только когда ответ меняет следующий шаг
+(§5.7), то есть позиция уже может получить `launch` (уровень 3 и класс
+допускает запуск). Ниже — причина видна в выдаче: нет `@owner` —
+«кандидат на делегирование, полномочия не проверены»; признак решения —
+«возможно, требуется решение».
 
-1. `owner_ref` of item (`plan-fields`): `repository:<repo>` or
-   `github_user` = fleet owner. `github_user` of another person,
-   `github_team`, `TBD`, absence — not delegatable. Absent
-   `@owner` is not a permission: delegation of such item is possible only
-   with an explicitly configured default executor for the repo (not introduced by this spec).
-2. Work class (mechanical, pre-model):
-   - **forbidden to this circuit** — `todo_context` context pack names authority-root
-     path of the target repo: not delegatable at any grant;
-   - **human decision** — accepting or changing policy, signing,
-     approving, new ADR, new contract version: words `sign-off, approval, signing,
-     approve, one-off, approval-policy, confirm, new contract version`
-     in node or merged request title/body, or
-     path under `prograph-vault/authored/decisions/` or `.github/`;
-   - **executing accepted decision** — everything else, including mentions of `ADR`
-     and `contract` without above signals ("fix implementation test of approved contract" —
-     ordinary work);
-   - node epic not `active` → human decision.
-   Words — **signal**, not proof that decision is not yet made
-   (2026-09-30 measurement: 4 of 5 triggers — decision already made or this
-   is its execution); in first version the signal conservatively blocks `launch`,
-   becomes a question only per §5.7, and
-   each block is written to metrics (§10) with reason, to refine the list based on false
-   positives; model pre-classification of signal — candidate for next slice, not this spec.
-3. Repo in circuit: not `sdd-framework`, has `.git`.
+1. `owner_ref` пункта (`plan-fields`): `repository:<repo>` или
+   `github_user` = владелец флота. `github_user` другого человека,
+   `github_team`, `TBD`, отсутствие — не делегируемо. Отсутствие
+   `@owner` не разрешение: делегирование такого пункта возможно только
+   при явно настроенном исполнителе по умолчанию для репо (этой спекой
+   не вводится).
+2. Класс работы (машинно, до модели):
+   - **запрещено этому контуру** — контекст-пак `todo_context` называет путь
+     authority-root целевого репо: не делегируется ни при каком допуске;
+   - **решение человека** — принятие или изменение политики, подпись,
+     одобрение, новое ADR, новая версия контракта: слова `sign-off, подпис,
+     approve, одобр, approval-policy, утверд, новая версия контракта, new
+     contract version` в заголовке/теле узла или склеенного запроса, либо
+     путь под `prograph-vault/authored/decisions/` или `.github/`;
+   - **исполнение принятого решения** — всё прочее, включая упоминания `ADR`
+     и `контракт`/`contract` без признаков выше («исправить тест реализации
+     утверждённого контракта» — обычная работа);
+   - эпик узла не `active` → решение человека.
+   Слова — **сигнал**, не доказательство, что решение ещё не принято
+   (замер 2026-09-30: 4 из 5 срабатываний — решение уже принято или это
+   его исполнение); в первой версии сигнал блокирует `launch`
+   консервативно, вопросом становится только по §5.7, и
+   каждый блок пишется в показатели (§10) с причиной, чтобы по ложным
+   отказам уточнять список; модельная доклассификация сигнала — кандидат
+   следующего среза, не этой спеки.
+3. Репо в контуре: не `sdd-framework`, есть `.git`.
 
-Diff check after worker (§5.6) — **additional**, not replacing point 2.
+Проверка диффа после worker (§5.6) — **дополнительная**, не заменяет п. 2.
 
-### 5.3 Action selection
+### 5.3 Выбор действия
 
-| `need` | position level | action |
+| `need` | уровень позиции | действие |
 |---|---|---|
-| `decide`, `triage` | any | `owner_queue` |
-| `recover` | ≥ 3 | recovery §5.6; < 3 — `owner_queue` |
-| `review` | any | — (review circuit launches by its own trigger) |
-| `merge` | any | — (output position; `pr_nudge` if stale; actor owner — `owner_queue`) |
-| `fix_pr` | ≥ 1 | `pr_nudge` if stale; editing another's PR by agent — outside this spec |
-| `answer` | ≥ 2 | model: `fact | decision` → `answer_fact` / `owner_queue` |
-| `answer` | 1 | `nudge` if stale |
+| `decide`, `triage` | любой | `owner_queue` |
+| `recover` | ≥ 3 | восстановление §5.6; < 3 — `owner_queue` |
+| `review` | любой | — (контур ревью запускается своим триггером) |
+| `merge` | любой | — (позиция выдачи; `pr_nudge` при застое; actor owner — `owner_queue`) |
+| `fix_pr` | ≥ 1 | `pr_nudge` при застое; доработка чужого PR агентом — вне этой спеки |
+| `answer` | ≥ 2 | модель: `fact | decision` → `answer_fact` / `owner_queue` |
+| `answer` | 1 | `nudge` при застое |
 | `intake` | ≥ 2 | `request_intake`; < 2 — `owner_queue` |
-| `implement` | 3, own class focus, delegatable | `launch` |
-| `implement` | class background, focus F rank with `pull_prerequisites = true`, delegatable, level 3, budget `max_prerequisite_launches_per_run` not exhausted | `launch` |
-| `implement` | class background/parked, delegatable, grant (§5.8), `min(run_level, F.autonomy)` = 3 | `launch` |
-| `implement` | otherwise | `nudge` if stale, otherwise output only |
+| `implement` | 3, собственный класс фокус, делегируемо | `launch` |
+| `implement` | класс фоновый, ранг фокуса F с `pull_prerequisites = true`, делегируемо, уровень 3, бюджет `max_prerequisite_launches_per_run` не исчерпан | `launch` |
+| `implement` | класс фоновый/отложенный, делегируемо, допуск (§5.8), `min(run_level, F.autonomy)` = 3 | `launch` |
+| `implement` | иначе | `nudge` при застое, иначе только выдача |
 
-A position with an unconfirmed hint §4.4 receives neither `launch` nor
-delegation question: a weak mention does not authorize launch, the link
-must first be formalized structurally.
+Позиция с неподтверждённой подсказкой §4.4 не получает ни `launch`, ни
+вопроса о делегировании: слабое упоминание не разрешает запуск, связь
+сначала оформляется структурно.
 
-**Model edge** — exactly four places: (a) prose `@trigger`; (b)
-`version_mismatch`; (c) classifying question `fact | decision` and answer draft;
-(d) intake and worker. JSON schemas, as in `issue_worker.py`. Model unavailable →
-`unknown`, no level ≥ 2 actions for the node. Decision signals
-§5.2 point 2 also apply to questions: signal fired → `decision` without model call;
-model can move `fact` to `decision`, not the reverse.
+**Край модели** — ровно четыре места: (а) проза `@trigger`; (б)
+`version_mismatch`; (в) классификация вопроса `fact | decision` и черновик
+ответа; (г) intake и worker. JSON-схемы, как `issue_worker.py`. Недоступная
+модель → `unknown`, действий уровня ≥ 2 по узлу нет. Признаки решения
+§5.2 п. 2 применяются и к вопросам: сработал признак → `decision` без вызова
+модели; модель может перевести `fact` в `decision`, не наоборот.
 
-### 5.4 Action protocol
+### 5.4 Протокол действий
 
-For each write — a remote object with stable identity, a marker,
-result verification. Marker — hidden `<!-- conductor:v1 <kind> k=v … -->`
-(unified format §5.10; identifier values — `h1-<hex>`, hash of
-canonical serialization, alphabet `[a-z0-9-]+` (slice 1 spec, §4.4);
-keys in canonical order; exactly one block —
-last non-empty line; inserted source text is escaped so
-the quote does not become a marker).
+Для каждой записи — удалённый объект с устойчивой идентичностью, маркер,
+проверка результата. Маркер — скрытый `<!-- conductor:v1 <kind> k=v … -->`
+(единый формат §5.10; значения идентификаторов — `h1-<hex>`, хэш
+канонической сериализации, алфавит `[a-z0-9-]+` (спека среза 1, §4.4);
+ключи в каноническом порядке; ровно один блок —
+последней непустой строкой; вставляемый исходный текст экранируется, чтобы
+цитата не стала маркером).
 
-| Action | Remote object | Key / identity | Marker location | Done when |
+| Действие | Удалённый объект | Ключ / идентичность | Где маркер | Завершено, когда |
 |---|---|---|---|---|
-| `close_shipped` | comment + issue state | `close:<node>:<period>:<evidence-sha>`, `period` — last `reopened` | comment | issue closed `completed` and current period marker exists; edges — after table |
-| `notify_satisfied` | comment at address | `sat:<wait-id>:<evidence-sha>` | comment | marker at each address |
-| `nudge` | comment | `nudge:<wait-id>:<P>:<n>`, `P` — period (§3.4), `n` — sequence number from valid markers | comment | marker exists |
-| `pr_nudge` | comment in PR | `prnudge:<pr>:<n>` (new nudge head does not authorize) | comment | marker exists |
-| `todo_hygiene_pr` | subject generation `hygiene/<repo>/<change-sha8>`, `change-sha` — hash of required transformations set (§5.9) | generation branch | PR body | all transformations in set exist on `origin/<default>`; PR open → wait; `rejected` → owner question; new transformation set → new subject (conductor closes old open PR as replaced — this is its own PR) |
-| `owner_queue` | pinned issue body; comment on new question | body — full rewrite; comment — `q:<question-id>`; issue search — among open **and** closed | body; comment | body equals computed, issue is pinned (no slots → "partial," `GR-QUEUE-UNPINNED`); marker for each new question exists; closed by owner → do not reopen (`GR-QUEUE-CLOSED`), more than one → `GR-QUEUE-AMBIGUOUS`, no writes |
-| `request_triage` | labels + comment | `triage:<request>:<check-rev>:<transition>` | comment | label = computed state, marker exists |
-| `answer_fact` | answer comment | `ans:<question-key>` (§5.7) | comment | marker exists |
-| `request_intake` | `intake-start` comment, `intake-verdict` comment (carries verdict, full `todo_line` and generation number `g`), for `accept` — conductor PR in addressee's TODO with subject generation `accept/<request>/<body-rev>` | `intake:<request>:<body-rev>:<n>`, `n` — sequence number of intake for this revision | comments; PR body | state §6.2 exited `intake`/`accept-pending` family |
-| `request_rename` | `slug:` in request body | desired value — `slug` from last `accept` verdict | — (value check) | `slug:` body equals verdict's `slug` |
-| `launch` | subject generation `work/<repo>/<id>` (§5.9) | generation branch | claim commit, PR body | generation PR exists |
+| `close_shipped` | комментарий + состояние issue | `close:<node>:<period>:<evidence-sha>`, `period` — последний `reopened` | комментарий | issue закрыт `completed` и маркер текущего периода есть; края — после таблицы |
+| `notify_satisfied` | комментарий в адресе | `sat:<wait-id>:<evidence-sha>` | комментарий | маркер в каждом адресе |
+| `nudge` | комментарий | `nudge:<wait-id>:<P>:<n>`, `P` — период (§3.4), `n` — порядковый номер из действительных маркеров | комментарий | маркер есть |
+| `pr_nudge` | комментарий в PR | `prnudge:<pr>:<n>` (новая голова пинка не разрешает) | комментарий | маркер есть |
+| `todo_hygiene_pr` | поколение субъекта `hygiene/<repo>/<change-sha8>`, `change-sha` — хэш набора нужных преобразований (§5.9) | ветка поколения | тело PR | все преобразования набора есть на `origin/<default>`; PR открыт → ждать; `rejected` → вопрос владельцу; новый набор преобразований → новый субъект (старый открытый PR conductor закрывает как заменённый — это его собственный PR) |
+| `owner_queue` | тело закреплённого issue; комментарий на новый вопрос | тело — полная перезапись; комментарий — `q:<question-id>`; поиск issue — среди открытых **и** закрытых | тело; комментарий | тело равно вычисленному, issue закреплено (мест нет → «частично», `GR-QUEUE-UNPINNED`); маркер каждого нового вопроса есть; закрыт владельцем → не переоткрывать (`GR-QUEUE-CLOSED`), больше одного → `GR-QUEUE-AMBIGUOUS`, записей нет |
+| `request_triage` | метки + комментарий | `triage:<request>:<check-rev>:<переход>` | комментарий | метка = вычисленному состоянию, маркер есть |
+| `answer_fact` | комментарий-ответ | `ans:<question-key>` (§5.7) | комментарий | маркер есть |
+| `request_intake` | комментарий `intake-start`, комментарий `intake-verdict` (несёт вердикт, `todo_line` целиком и номер поколения `g`), для `accept` — PR поколения субъекта `accept/<request>/<body-rev>` | `intake:<request>:<body-rev>:<n>`, `n` — порядковый номер intake по этой ревизии | комментарии; тело PR | состояние §6.2 вышло из семейства `intake`/`accept-pending` |
+| `request_rename` | `slug:` в теле запроса | желаемое значение — `slug` последнего вердикта `accept` | — (сверка значения) | `slug:` тела равен `slug` вердикта |
+| `launch` | поколение субъекта `work/<repo>/<id>` (§5.9) | ветка поколения | коммит-заявка, тело PR | PR поколения существует |
 
-`evidence-sha` in keys (rev 12) — hash of **fulfillment fact identity**
-(first commit where item became `[x]`; `closed` event id; merge SHA), not
-snapshot SHA: extraneous commit does not change key (slice 1 spec, §7.1).
+`evidence-sha` в ключах (rev 12) — хэш **идентичности факта выполнения**
+(первый коммит, где пункт стал `[x]`; id события `closed`; merge SHA), а не
+SHA снимка: посторонний коммит ключ не меняет (спека среза 1, §7.1).
 
-**`close_shipped` edges** (rev 12): closed `completed` without marker — goal
-achieved externally; closed `not_planned`/without reason — auto-closing
-stopped, not considered fulfilled; marker exists, no verdict —
-"partial." Basis is valid only in its **open period** (from
-last `reopened` by any author after any closure): a PR merged before
-reopening, and an answer to an old period's question do not close —
-`GR-REOPENED` and question for the current period (slice 1 spec, §7.5).
+**Края `close_shipped`** (rev 12): закрыт `completed` без маркера — цель
+достигнута извне; закрыт `not_planned`/без причины — автозакрытие
+прекращено, выполненным не считается; маркер есть, вердикта нет —
+«частично». Основание действует только в своём **периоде открытия** (от
+последнего `reopened` любого автора после любого закрытия): PR, влитый до
+переоткрытия, и ответ на вопрос прежнего периода issue не закрывают —
+`GR-REOPENED` и вопрос текущего периода (спека среза 1, §7.5).
 
-- **Marker search** — in all comments of target and in PR body (with
-  pagination); PR searched by `head=<branch>`.
-- **Complete unfinished work.** Step marker exists, next step not done →
-  next run executes it, if precondition still true.
-- **Uncertain result** (timeout/write interruption): step not
-  repeated in this run. Before sending mutation, its attempt is durably recorded in
-  operational state (`in_flight`); not recorded — no mutation;
-  remaining `in_flight` — uncertainty. Next run searches for marker
-  or object by identity; found — done; not found — retries, but not before
-  one hour from saved attempt time with same effect key
-  (operation, target, event key — without plan revision) (manual run does not bypass delay). State loss — full quarantine on writes for 65 min (protective delay, not guarantee) with full recomputation after it. For objects with identity by content (generation/attempt branch, PR by `head` of that
-  branch, issue state, queue body) retry does not create a second object;
-  for comments residual risk —
-  delayed write arriving after one hour — is accepted and named explicitly.
-- **Step failure** two runs in a row → owner question. "In a row" — by
-  mutation identity key (action, subject, significant revision, operation, target, event key), at most +1 per run; success resets; cancellation, revocation, budget, delay, and uncertainty — not failure;
-  a run that did not send this step breaks the series, except delay of its own
-  uncertain attempt; normative table — slice 1 spec, §5.4
-  (rev 12). Repeated failure — one question per failure episode via
-  `owner_queue` (slice 1 spec, §5.4).
+- **Поиск маркеров** — во всех комментариях цели и в теле PR (с
+  пагинацией); PR ищется по `head=<ветка>`.
+- **Довести недоделанное.** Маркер шага есть, следующий шаг не выполнен →
+  следующий прогон выполняет его, если предусловие ещё истинно.
+- **Неопределённый результат** (таймаут/обрыв записи): в этом прогоне шаг не
+  повторяется. До отправки мутации её попытка устойчиво записывается в
+  операционное состояние (`in_flight`); не записалось — мутации нет;
+  оставшаяся `in_flight` — неопределённость. Следующий прогон ищет маркер
+  или объект по идентичности; нашёл — выполнено; нет — повторяет, но не
+  раньше часа от сохранённого момента попытки с тем же ключом эффекта
+  (операция, цель, ключ события — без ревизии плана) (ручной запуск задержку не
+  обходит). Утрата состояния — общий карантин записей 65 мин (защитная
+  задержка, не гарантия) с полным пересчётом после него. Для объектов с
+  идентичностью по содержимому (ветка поколения/попытки, PR по `head` этой
+  ветки, состояние issue, тело очереди) повтор не создаёт второго объекта;
+  для комментариев остаточный риск —
+  задержанная запись, пришедшая позже часа, — принимается и называется явно.
+- **Сбой** шага два прогона подряд → вопрос владельцу. «Подряд» — по ключу
+  идентичности мутации (действие, субъект, значимая ревизия, операция, цель, ключ события), не больше +1 за прогон; успех
+  сбрасывает; снятие, отзыв, бюджет, задержка и неопределённость — не сбой;
+  прогон без отправки этого шага рвёт серию, кроме задержки собственной
+  неопределённой попытки; нормативная таблица — спека среза 1, §5.4
+  (rev 12). Повторяющийся сбой — один вопрос на эпизод сбоя через
+  `owner_queue` (спека среза 1, §5.4).
 
-### 5.5 Writers and limits
+### 5.5 Писатели и лимиты
 
-All conductor control writes are performed **only via App token** (conductor
-uses no other credentials for fleet writes, §5.1) — therefore
-revoking the App key revokes all its write capability.
+Все управляющие записи conductor выполняются **только токеном App** (иных
+учётных данных для записи во флот conductor не использует, §5.1) — поэтому
+отзыв ключа App отзывает всю его пишущую способность.
 
-**Controlling writer** (all §5.1 writes except `publish_snapshot`) — host
-where simultaneously: (1) host name = roadmap `writer_host` from
-`origin/<default>` of umbrella; (2) `now ≥ writer_since + 65 min`; (3) App
-key is valid: fresh JWT and `GET /app` before each step (a valid installation
-token does not prove key validity). Before **each** write step conditions
-are re-verified together with all permission (§5.0, step 1); violated → run
-stops writes.
+**Управляющий писатель** (все записи §5.1, кроме `publish_snapshot`) — хост,
+на котором одновременно: (1) имя хоста = `writer_host` роадмапа с
+`origin/<default>` зонтика; (2) `now ≥ writer_since + 65 мин`; (3) ключ App
+действует: свежий JWT и `GET /app` перед каждым шагом (действующий токен
+установки ключ не доказывает). Перед **каждым** шагом записи условия
+перепроверяются вместе со всем разрешением (§5.0, шаг 1); нарушено → прогон
+прекращает записи.
 
-**Writer transfer** (with guaranteed revocation):
+**Передача писателя** (с гарантированным отзывом):
 
-1. Owner creates a new key for the new host (GitHub doesn't allow deleting
-   the last App key, so new key — first), then **deletes the private
-   key** of the old host. From the moment of deletion the old host cannot issue
-   a new token — regardless of its availability.
-2. Owner edits `writer_host` and `writer_since = <key deletion moment>`
-   via PR in umbrella and places the new key on the new host.
-3. New host starts writing no earlier than `writer_since + 65 min` — after
-   expiry of any token issued by the old host (installation token lifetime — 1 h,
-   plus 5 min buffer for clock drift).
-   `writer_since` — moment of **confirmed** key deletion in App settings
-   (not PEM file deletion on server).
+1. Владелец создаёт новый ключ для нового хоста (GitHub не даёт удалить
+   последний ключ App, поэтому новый — первым), затем **удаляет приватный
+   ключ** старого хоста. С момента удаления старый хост не может выпустить
+   новый токен — независимо от его доступности.
+2. Владелец правит `writer_host` и `writer_since = <момент удаления ключа>`
+   PR-ом в зонтик и кладёт новый ключ на новый хост.
+3. Новый хост начинает писать не раньше `writer_since + 65 мин` — после
+   истечения любого токена, выпущенного старым хостом (срок жизни токена
+   установки — 1 ч, плюс 5 мин запаса на расхождение часов).
+   `writer_since` — момент **подтверждённого** удаления ключа в настройках
+   App (не удаления PEM-файла на сервере).
 
-Each host has its own App key (App allows multiple keys), so
-revoking one does not affect others. `flock` on host prevents overlap of its
-own runs (busy → exit `skipped`, code 0).
+У каждого хоста — свой ключ App (App допускает несколько ключей), поэтому
+отзыв одного не трогает другие. `flock` на хосте исключает пересечение его
+собственных прогонов (занят → выход `skipped`, код 0).
 
-**Write matrix:**
+**Матрица записей:**
 
-| Command | Control writes to fleet | `publish_snapshot` |
+| Команда | Управляющие записи во флот | `publish_snapshot` |
 |---|---|---|
-| `status`, `why`, `plan` | never | never |
-| `run` on controlling writer | by levels | yes, if `publish = true` in host config |
-| `run` on any other host | never (level 0) | yes, if `publish = true` |
+| `status`, `why`, `plan` | никогда | никогда |
+| `run` на управляющем писателе | по уровням | да, если `publish = true` в конфиге хоста |
+| `run` на любом другом хосте | никогда (уровень 0) | да, если `publish = true` |
 
-`publish_snapshot` does not depend on level, `partial`, `ID-MISMATCH` (snapshot
-carries `graph_state` and findings) and is performed **using the host's own git
-credentials** in vault — like `dispatcher publish-snapshot` today, not App token.
+`publish_snapshot` не зависит от уровня, `partial`, `ID-MISMATCH` (снимок
+несёт `graph_state` и находки) и выполняется **учётными данными git самого
+хоста** в vault — как `dispatcher publish-snapshot` сегодня, не токеном App.
 
-**Limits:** write = each **attempt** at a mutating GitHub/`git push`
-call to fleet, including uncertain ones (`max_writes_per_run`); rate limit rejection durably prohibits installation writes until `Retry-After`/limit reset (completely, without upper bound), including on manual run; prohibition derived from installation call journal; unknown deadline (no headers, interrupted call, state loss) — 1, 2, 4, max 8 h (conductor policy, slice 1 spec, §5.5); launch = each worker run, including intake
-(`max_launches_per_run`), and not more than one launch per repo per run.
-Remainder — to next run, finding `RUN-BUDGET`. `publish_snapshot` not in
-limits.
+**Лимиты:** запись = каждая **попытка** мутирующего вызова GitHub/`git push`
+во флот, включая неопределённые (`max_writes_per_run`); отказ по rate
+limit устойчиво запрещает записи установки до срока `Retry-After`/сброса
+лимита (полностью, без верхней границы), в том числе при ручном запуске;
+запрет выводится из журнала вызовов установки; неизвестный срок (нет
+заголовков, прерванный вызов, утрата журнала) — 1, 2, 4, максимум 8 ч
+(политика conductor, спека среза 1, §5.5); запуск = каждый прогон worker, включая intake
+(`max_launches_per_run`), и не более одного запуска на репо за прогон.
+Остаток — в следующий прогон, находка `RUN-BUDGET`. `publish_snapshot` в
+лимиты не входит.
 
-### 5.6 `launch` delivery stage
+### 5.6 Стадия доставки `launch`
 
-`launch` applies **only to TODO items** and uses only
-`todo_worker.py`; work on issue comes here through the item (intake or
-owner). Worker intentionally does not publish or commit ("publish phases
-absent by construction") and stays that way. Conductor commits and publishes.
+`launch` применяется **только к пунктам TODO** и использует только
+`todo_worker.py`; работа по issue попадает сюда через пункт (intake или
+владелец). Worker намеренно не публикует и не коммитит («publish phases
+absent by construction») и остаётся таким. Коммитит и публикует conductor.
 
-1. **Claim.** New generation `g<n>` of subject `work/<repo>/<id>` authorized
-   by §5.9 rules. Fresh `git worktree` of target repo from `origin/<default>` in
-   `out/conductor/attempts/<repo>/<id>/g<n>/`; empty commit
-   `conductor: claim <id> g<n>` on branch `conductor/work/<repo>/<id>/g<n>`
-   pushed **before** launching worker.
-2. **Worker** `todo_worker.py --mode execute` in this working copy,
-   environment without tokens (§8.3). Gates — `execute_allowed` from
-   `todo_context` (requirement sufficiency; not publication permission).
-   Worker result (its JSON) saved in attempt directory.
-3. **Acceptable outcome.** Published only when: exit code 0,
-   `outcome = done` (schema `todo_worker.py`), non-empty diff. `blocked`,
-   `needs_human`, error, or empty diff → branch and working copy remain,
-   owner question with worker result.
-4. **Diff check** (code): only within working copy; no authority-root paths
-   of target repo, `contracts/`, `.github/`. Failure → as point 3.
-5. **Working commit (conductor) → push → PR** from App; working commit message
-   `conductor: work <id>` (distinguishable from claim); PR body with `@id:<id>`
-   and marker. Then ordinary review/merge circuit.
+1. **Заявка.** Новое поколение `g<n>` субъекта `work/<repo>/<id>` разрешено
+   правилами §5.9. Свежий `git worktree` целевого репо от `origin/<default>` в
+   `out/conductor/attempts/<repo>/<id>/g<n>/`; пустой коммит
+   `conductor: claim <id> g<n>` на ветку `conductor/work/<repo>/<id>/g<n>`
+   пушится **до** запуска worker'а.
+2. **Worker** `todo_worker.py --mode execute` в этой рабочей копии,
+   окружение без токенов (§8.3). Ворота — `execute_allowed` из
+   `todo_context` (достаточность требования; не разрешение на публикацию).
+   Результат worker'а (его JSON) сохраняется в каталоге попытки.
+3. **Допустимый исход.** Публикуется только при: код выхода 0,
+   `outcome = done` (схема `todo_worker.py`), непустом диффе. `blocked`,
+   `needs_human`, ошибка или пустой дифф → ветка и рабочая копия остаются,
+   вопрос владельцу с результатом worker'а.
+4. **Проверка диффа** (код): только внутри рабочей копии; ни одного пути
+   authority-root целевого репо, `contracts/`, `.github/`. Провал → как п. 3.
+5. **Рабочий коммит (conductor) → push → PR** от App; сообщение рабочего
+   коммита `conductor: work <id>` (отличимо от заявки); тело PR с `@id:<id>`
+   и маркером. Дальше обычный контур ревью/мержа.
 
-**Recovery** (`in_flight`, level 3). Checks: remote branch head (claim or
-working commit), local attempt branch, worker result. First match from top:
+**Восстановление** (`in_flight`, уровень 3). Сверяются: голова удалённой
+ветки (заявка или рабочий коммит), локальная ветка попытки, результат
+worker'а. Первое совпадение сверху:
 
-| Attempt state | Action |
+| Состояние попытки | Действие |
 |---|---|
-| Generation PR exists | nothing: open — `in_review`, closed — generation is terminal (§5.9) |
-| remote head — working commit, no PR | point 5, PR only |
-| local working commit exists, remote head — claim | push working commit, then PR |
-| working copy with diff and worker result exist, no working commit | continue from point 3 |
-| worker result exists with outcome other than acceptable | owner question (as point 3), if not already there |
-| attempt directory not on host or worker result absent | owner question "attempt lost: restart?"; no automatic retry |
+| PR поколения есть | ничего: открытый — `in_review`, закрытый — поколение терминально (§5.9) |
+| удалённая голова — рабочий коммит, PR нет | п. 5, только PR |
+| локальный рабочий коммит есть, удалённая голова — заявка | push рабочего коммита, затем PR |
+| рабочая копия с диффом и результат worker'а есть, рабочего коммита нет | продолжить с п. 3 |
+| результат worker'а есть с исходом, отличным от допустимого | вопрос владельцу (как п. 3), если его ещё нет |
+| каталога попытки на хосте нет или результата worker'а нет | вопрос владельцу «попытка потеряна: перезапустить?»; автоматического повтора нет |
 
-Restarting worker on a node — only by owner grant on this
-question (§5.8), per transition table §5.9 (row "`claimed`, attempt lost").
+Повторный запуск worker'а по узлу — только по допуску владельца на этот
+вопрос (§5.8), по таблице переходов §5.9 (строка «`claimed`, попытка
+потеряна»).
 
-### 5.7 Addresses, neighbor questions, owner questions
+### 5.7 Адреса, вопросы соседей, вопросы владельцу
 
-**Delivery address** of a dependent node: for issue — its thread; for item —
-threads of all requests merged with it or originating from it; for TODO-only
-item without requests — `todo_hygiene_pr` in its repo (PR is both notification and
-plan edit).
+**Адрес доставки** зависящего узла: для issue — его тред; для пункта —
+треды всех запросов, склеенных с ним или исходящих от него; для TODO-only
+пункта без запросов — `todo_hygiene_pr` в его репо (PR — и уведомление, и
+правка плана).
 
-**Neighbor question** (input `answer`) — comment or issue body with line
-`ask: <repo>`: addressee is specified structurally, not guessed by author
-(one account may speak for multiple repos); `<repo>` must be among target repos
-(otherwise — owner question). Question without `ask:` — not input
-`answer_fact`: conductor may **suggest** an addressee in owner queue,
-but does not answer on behalf of a guessed repo. Answer references the original
-comment (`question-key`). `ask:` line introduced by `CLAUDE.md` wave (§9).
-Question identity `question-key = (issue, comment-id | body,
-sha256(text))`. Answer — in same thread, with link to comment, with
-context of **addressee repo** (working copy with `origin/<default>`).
-Edited question — new key: old answer remains, new one is published. Multiple questions
-in one comment — one key, one answer to all.
+**Вопрос соседу** (вход `answer`) — комментарий или тело issue со строкой
+`ask: <repo>`: адресат указывается структурно, по автору не угадывается
+(один аккаунт может говорить за несколько репо); `<repo>` обязан быть
+среди репо-целей (иначе — вопрос владельцу). Вопрос без `ask:` — не вход
+`answer_fact`: conductor может **предложить** адресата в очереди владельца,
+но от имени угаданного репо не отвечает. Ответ ссылается на исходный
+комментарий (`question-key`). Строку `ask:` вводит волна `CLAUDE.md` (§9).
+Идентичность вопроса `question-key = (issue, comment-id | body,
+sha256(текста))`. Ответ — в том же треде, ссылкой на комментарий, с
+контекстом **репо-адресата** (рабочая копия с `origin/<default>`).
+Отредактированный вопрос — новый ключ: старый ответ остаётся, новый
+публикуется. Несколько вопросов в одном комментарии — один ключ, один ответ
+на все.
 
-**Owner question** — only on positive criterion (rev 11): there is
-a specific unfinished choice that cannot be resolved from active
-documents, **and** the answer will change the next step. Number of questions is not
-itself a quality measure. In slice 0, criteria met by: prerequisite
-`missing`, "cancelled," `version_mismatch`, closed without reason
-(`closed_unknown`: `treat-done` / `treat-cancelled` / `keep`), `GR-SHIPPED-OPEN`. Not questions:
-decision signal and absent `@owner` at non-launch level (position annotations),
-prose `@trigger` (`wait_condition`), foreign owner. Slices 1–3 add grants (§5.8),
-`delivered`/`rejected` (§3.5), and delegatability at launch level.
+**Вопрос владельцу** — только по положительному критерию (rev 11): есть
+конкретный незавершённый выбор, который нельзя разрешить из действующих
+документов, **и** ответ изменит следующий шаг. Число вопросов само по
+себе не мера качества. В срезе 0 критерию отвечают: предпосылка
+`missing`, «отменена», `version_mismatch`, закрыта без причины
+(`closed_unknown`: `treat-done` / `treat-cancelled` / `keep`), `GR-SHIPPED-OPEN`. Не вопросы:
+признак решения и отсутствие `@owner` на уровне без запуска (пометки
+позиции), проза `@trigger` (`wait_condition`), чужой владелец. Срезы 1–3
+добавляют допуск (§5.8), `delivered`/`rejected` (§3.5) и делегируемость
+на уровне запуска.
 
-Question asked only for position **with rank** (linked to
-focus, §4.2); `decide` without rank is visible in output, but not in owner queue —
-queue must not rewrite the entire backlog into questions (§10,
-metrics). `question-id = sha256(kind, subject, evidence,
-options in order)[:8]` (changing options or their order — new question,
-old "2" does not get new meaning);
-pinned umbrella queue issue (label `owner-queue`, author —
-conductor) lists questions: link, question in one line, options with
-**stable names** (`retry`, `delegate`, `close-item`, `more-work`,
-`keep`, …) and default option, what answering unblocks. Owner mention in comment — GitHub notification mechanism; delivery depends on
-their settings.
+Вопрос задаётся только по позиции **с рангом** (связанной с
+фокусом, §4.2); `decide` без ранга виден в выдаче, но в очередь владельца не
+попадает — очередь не должна переписывать в вопросы весь бэклог (§10,
+показатели). `question-id = sha256(kind, subject, evidence,
+варианты по порядку)[:8]` (изменение вариантов или их порядка — новый вопрос,
+старое «2» не получает нового смысла);
+закреплённое issue очереди в зонтике (метка `owner-queue`, автор —
+conductor) перечисляет вопросы: ссылка, вопрос в одну строку, варианты со
+**стабильными именами** (`retry`, `delegate`, `close-item`, `more-work`,
+`keep`, …) и вариантом по умолчанию, что разблокирует ответ. Упоминание
+владельца в комментарии — механизм уведомления GitHub; доставка зависит от
+его настроек.
 
-### 5.8 Owner response and grant
+### 5.8 Ответ владельца и допуск
 
-Owner responds **via comment in queue**: `Q-<id>: <option-name>`
-(e.g., `Q-a81c2f: retry`); option number is also valid — option set and order
-are part of `question-id`. Author and version check — §5.10. Answer
-valid while `question-id` is the same (evidence changed →
-new question, old answer not applied). Free text **is not a grant**:
-conductor may understand it and respond with a suggestion
-("Understood as grant to retry launch; to execute confirm
-`Q-a81c2f: retry`"), question remains open until a structured answer.
+Владелец отвечает **комментарием в очереди**: `Q-<id>: <имя варианта>`
+(например `Q-a81c2f: retry`); номер варианта тоже допустим — набор и порядок
+вариантов входят в `question-id`. Проверка автора и версии — §5.10. Ответ
+действителен, пока `question-id` тот же (изменились доказательства →
+новый вопрос, старый ответ не применяется). Свободный текст **не является
+разрешением**: conductor может его понять и ответить предложением
+(«Понял как разрешение повторить запуск; для исполнения подтвердите
+`Q-a81c2f: retry`»), вопрос остаётся открытым до структурного ответа.
 
-Grant refers to the **specific** next generation (`g<n+1>`, §5.9).
-Technical completion of an already-granted interrupted attempt (§5.6, row
-"`abandoned` with recorded successor") does not require a new grant.
+Допуск относится к **конкретному** следующему поколению (`g<n+1>`, §5.9).
+Техническое доведение уже разрешённой попытки после обрыва (§5.6, строка
+«`abandoned` с записанным преемником») нового допуска не требует.
 
-A response choosing an action — **grant**: permission for exactly this action
-on this node at this version. Grant removes only the restriction named in
-the question:
+Ответ, выбирающий действие, — **допуск**: разрешение ровно на это действие
+над этим узлом этой версии. Допуск снимает только ограничение, названное в
+вопросе:
 
-- `launch` prohibition for background/parked class (§2.4);
-- absence of automatic restart of lost attempt (§5.6) and new
-  generation after `rejected` / `delivered` (§5.9);
-- semantic formalization of `mentions` (§5.1);
-- delegatability by `owner_ref`/decision signals (§5.2) — option "delegate."
+- запрет `launch` для фонового/отложенного класса (§2.4);
+- отсутствие автоматического повтора потерянной попытки (§5.6) и нового
+  поколения после `rejected` / `delivered` (§5.9);
+- смысловое оформление `mentions` (§5.1);
+- делегируемость по `owner_ref`/признакам решения (§5.2) — вариант «делегировать».
 
-Grant **does not** raise `run_level` above roadmap and does not remove absolute
-prohibitions §5.1. Action requiring level above current remains in queue
-with note "granted, waiting for level."
+Допуск **не** поднимает `run_level` выше роадмапа и не снимает абсолютные
+запреты §5.1. Действие, требующее уровня выше текущего, остаётся в очереди
+с пометкой «разрешено, ждёт уровня».
 
-### 5.9 Delivery generations
+### 5.9 Поколения доставки
 
-Each conductor PR delivers a **subject**: `work/<repo>/<id>` (`launch`),
-`accept/<request>/<body-rev>` (request acceptance), `hygiene/<repo>/<change-sha8>`.
-A subject delivery attempt — **generation** `g<n>` on branch
-`conductor/<subject>/g<n>`.
+Каждый PR conductor доставляет **субъект**: `work/<repo>/<id>` (`launch`),
+`accept/<request>/<body-rev>` (принятие запроса), `hygiene/<repo>/<change-sha8>`.
+Попытка доставки субъекта — **поколение** `g<n>` на ветке
+`conductor/<субъект>/g<n>`.
 
-- **Subject history** — all PRs by author `conductor[bot]` in target repo in
-  any state (`state=all`, paginated) with head under
-  `conductor/<subject>/`, plus remote branches under this prefix without PRs.
-  GitHub retains closed PRs even after branch deletion, so history is not
-  lost from branch cleanup.
-- **Generation state:** `claimed` (branch exists, no PR), `open`, `merged`,
-  `rejected` (closed without merge). Last two — terminal.
-- **Terminal `abandoned`**: generation branch without PR, whose head is
-  commit `conductor: abandon g<n>`. conductor **does not delete** generation branches:
-  without PR, branch is the only generation record in history, and number must not
-  reset.
-- **Transitions.** Subject has at most one non-terminal generation;
-  grant question-id includes last generation number (§5.8):
+- **История** субъекта — все PR автора `conductor[bot]` в целевом репо в
+  любом состоянии (`state=all`, с пагинацией) с головой под
+  `conductor/<субъект>/`, плюс удалённые ветки под этим префиксом без PR.
+  Закрытые PR GitHub хранит и после удаления ветки, поэтому история не
+  теряется от чистки веток.
+- **Состояние поколения:** `claimed` (ветка есть, PR нет), `open`, `merged`,
+  `rejected` (закрыт без мержа). Последние два — терминальные.
+- **Терминальное `abandoned`**: ветка поколения без PR, голова которой —
+  коммит `conductor: abandon g<n>`. conductor ветки поколений **не удаляет**:
+  без PR ветка — единственная запись поколения в истории, и номер не должен
+  сбрасываться.
+- **Переходы.** У субъекта не больше одного нетерминального поколения;
+  question-id допуска включает номер последнего поколения (§5.8):
 
-| Last generation | What is allowed | Condition |
+| Последнее поколение | Что разрешено | Условие |
 |---|---|---|
-| none | create `g1` | action allowed by level and policy |
-| `claimed`, attempt alive (§5.6) | continue the **same** generation | — |
-| `claimed`, attempt lost | push `conductor: abandon g<n> -> g<n+1> permit Q-<id>` → `abandoned` with recorded successor, then create `g<n+1>` | grant "restart" |
-| `abandoned` with recorded successor, no successor (transition interrupted) | create recorded `g<n+1>` by grant from commit | same grant (evidence unchanged: successor recorded before change) |
-| `open` | nothing (wait) | — |
-| `rejected` / `abandoned` | create `g<n+1>` | grant "retry" |
-| `merged`, subject `work/…`, item open (`delivered`) | create `g<n+1>` | grant "more work needed" |
-| `merged`, otherwise | nothing: `work/…` with closed item — done; `accept/…` — acceptance link (§6.3); `hygiene/…` — set delivered | — |
+| нет | создать `g1` | действие разрешено уровнем и политикой |
+| `claimed`, попытка жива (§5.6) | продолжить **то же** поколение | — |
+| `claimed`, попытка потеряна | запушить `conductor: abandon g<n> -> g<n+1> permit Q-<id>` → `abandoned` с записанным преемником, затем создать `g<n+1>` | допуск «перезапустить» |
+| `abandoned` с записанным преемником, преемника нет (переход прерван) | создать записанный `g<n+1>` по допуску из коммита | тот же допуск (доказательства не изменились: преемник записан до изменения) |
+| `open` | ничего (ждать) | — |
+| `rejected` / `abandoned` | создать `g<n+1>` | допуск «повторить» |
+| `merged`, субъект `work/…`, пункт открыт (`delivered`) | создать `g<n+1>` | допуск «нужна ещё работа» |
+| `merged`, иначе | ничего: `work/…` при закрытом пункте — готово; `accept/…` — связь принятия (§6.3); `hygiene/…` — набор доставлен | — |
 
-### 5.10 Control messages and their trust
+### 5.10 Управляющие сообщения и их доверие
 
-Protocol state lives in GitHub (comments, branches, PRs) — this is its
-storage, so it has a contract, not just string markers.
-One control event decoder; event is valid only when all conditions are met:
+Состояние протокола живёт в GitHub (комментарии, ветки, PR) — это его
+хранилище, поэтому у него есть контракт, а не только строковые маркеры.
+Один декодер управляющих событий; событие действительно только при всех
+условиях:
 
-| Event | Format | Allowed author | Additionally |
+| Событие | Формат | Допустимый автор | Дополнительно |
 |---|---|---|---|
-| conductor marker (`intake-start`, `intake-verdict`, `triage`, `sat`, `close`, …) | `<!-- conductor:v1 <kind> <key=value …> -->` | only `conductor[bot]` | comment not edited after creation (`updated_at = created_at`); otherwise event invalid, owner question |
-| owner response | `Q-<id>: <number>` in queue | only fleet owner login | text at time of reading is used; already executed response not read again |
-| two responses to one `Q-<id>` with different options | — | — | neither is executed; derived question `Q-<id'>`, `id' = sha256("confirm", id, canonical set of valid responses (`comment-id:value` by ascending `comment-id`; response edit and deletion change the set; confirmation is tied to set content — set returning to confirmed state restores its effect), protocol version, options in order)[:8]`, options — distinct chosen values in order of original question options, `keep` last if not among them; confirmation chooses a response but does not remove checks; new response to `Q-<id>` changes `id'`, even one repeating the chosen value (old confirmation invalid); conflict on confirmation — no new questions, output "leave one answer" |
-| response to `Q-<id>` not in current queue | — | — | ignored (question is stale) |
-| generation commit (`claim`, `work`, `abandon`) | message `conductor: <kind> …` | committer — App | otherwise generation not recognized (`GR-FOREIGN-GENERATION`, owner question) |
+| маркер conductor (`intake-start`, `intake-verdict`, `triage`, `sat`, `close`, …) | `<!-- conductor:v1 <kind> <key=value …> -->` | только `conductor[bot]` | комментарий не редактировался после создания (`updated_at = created_at`); иначе событие недействительно, вопрос владельцу |
+| ответ владельца | `Q-<id>: <номер>` в очереди | только логин владельца флота | учитывается текст на момент чтения; уже исполненный ответ повторно не читается |
+| два ответа на один `Q-<id>` с разными вариантами | — | — | не исполняется ни один; производный вопрос `Q-<id'>`, `id' = sha256("confirm", id, канонический набор действительных ответов (`comment-id:значение` по возрастанию `comment-id`; правка и удаление ответа меняют набор; подтверждение связано с содержимым набора — возврат набора к подтверждённому восстанавливает его действие), версия протокола, варианты по порядку)[:8]`, варианты — различные выбранные значения в порядке вариантов исходного вопроса, `keep` последним, только если его среди них нет; подтверждение выбирает ответ, но не снимает проверок; новый ответ на `Q-<id>` меняет `id'`, даже повторяющий выбранное значение (старое подтверждение недействительно); конфликт на подтверждении — новых вопросов нет, выдача «оставьте один ответ» |
+| ответ на `Q-<id>`, которого нет в текущей очереди | — | — | игнорируется (вопрос устарел) |
+| коммит поколения (`claim`, `work`, `abandon`) | сообщение `conductor: <kind> …` | коммиттер — App | иначе поколение не признаётся (`GR-FOREIGN-GENERATION`, вопрос владельцу) |
 
-Properly formatted marker from another author, copied marker, deleted
-comment — not events. Authority comes only from author + format + schema
-version, text alone — does not.
+Маркер правильного вида от другого автора, скопированный маркер, удалённый
+комментарий — не события. Полномочия даёт только автор + формат + версия
+схемы, текст сам по себе — нет.
 
-## 6. Cross-repo requests (request node)
+## 6. Запросы между репо (узел запросов)
 
-### 6.1 Channel and authority
+### 6.1 Канал и полномочия
 
-A repo (its session/agent) that needs something from a neighbor opens **an issue in
-the umbrella** with label `request`:
+Репо (его сессия/агент), которому нужно что-то от соседа, заводит **issue в
+зонтике** с меткой `request`:
 
 ```
 kind: need | report
-slug: <proposed @id at addressee>
-from: <repo>#<@id of waiting item>      # required for kind: need
+slug: <предлагаемый @id у адресата>
+from: <repo>#<@id ждущего пункта>      # для kind: need обязательно
 to: <repo>
-<prose: what is needed and why>
+<проза: что нужно и зачем>
 ```
 
-`kind: report` — failure notification without a waiting item (ADR-ECO-006
-capability retained); `GR-ORPHAN-REQUEST` and rank step do not apply to it.
+`kind: report` — сообщение о неисправности без ждущего пункта (сохраняется
+возможность ADR-ECO-006); `GR-ORPHAN-REQUEST` и шаг ранга к нему не
+применяются.
 
-**Trusted authors:** owner, `ai-prosto`, `conductor[bot]`,
-collaborator with `write` on `from` repo (collaborator API). Other author →
-`triage` to owner.
+**Доверенные авторы:** владелец, `ai-prosto`, `conductor[bot]`,
+коллаборатор с `write` на репо `from` (API коллабораторов). Иной автор →
+`triage` владельцу.
 
-Sender's waiting item carries `@blocked_by:todo://<to>/<slug>`; while request
-is open, this edge is not `GR-DANGLING-WAIT` (`check-plan-fields.py` edit, §9).
+Ждущий пункт отправителя несёт `@blocked_by:todo://<to>/<slug>`; пока запрос
+открыт, это ребро не `GR-DANGLING-WAIT` (правка `check-plan-fields.py`, §9).
 
-**Requirement revision** `body-rev = sha256(kind, from, to, prose)` —
-content bytes are saved, only line endings (LF) and trailing whitespace
-are normalized (code blocks and literals are not collapsed); markers store full digest,
-short 8 characters — display only. `slug:` **not included** in
-revision: it is a name, not content, and rename per protocol D4 does not change revision.
-Changes only on content edit, not from labels/comments. **Mechanical check revision** `check-rev` — same
-hash over all fields, including `slug`: fixing one name re-opens
-mechanical check without changing acceptance.
+**Ревизия требования** `body-rev = sha256(kind, from, to, проза)` —
+байты содержания сохраняются, нормализуются только концы строк (LF) и
+хвостовые пробелы строк (кодовые блоки и литералы не схлопываются); в
+маркерах хранится полный digest, короткие 8 символов — только для показа. `slug:` в
+ревизию **не входит**: это имя, а не содержание, и переименование по
+протоколу D4 не меняет ревизию. Меняется только при правке содержания, не от
+меток/комментариев. **Ревизия механической проверки** `check-rev` — тот же
+хэш по всем полям, включая `slug`: исправление одного имени заново открывает
+механическую проверку, не трогая принятие.
 
-### 6.2 State function
+### 6.2 Функция состояния
 
-State computed each run **per first match from top**.
-**Last verdict** — latest `intake-verdict` marker of any revision;
-it replaces all previous. `intake-start` markers counted only for
-current `body-rev`, mechanical rejection markers — only for current `check-rev`. Label — cached result.
+Состояние вычисляется каждым прогоном **по первому совпадению сверху**.
+**Последний вердикт** — самый поздний маркер `intake-verdict` любой ревизии;
+он заменяет все предыдущие. Маркеры `intake-start` учитываются только для
+текущей `body-rev`, маркеры механического отказа — только для текущей
+`check-rev`. Метка — кэш результата.
 
-| # | State | Condition |
+| # | Состояние | Условие |
 |---|---|---|
-| 1 | `intake` | `intake-start` for current revision exists after last verdict |
-| 2 | `changed` | active acceptance link, its revision ≠ current (fulfilled old item **does not** close changed request) |
-| 3 | `done` | active acceptance link **for current revision**, merged item `[x]` |
-| 4 | `accepted` | active acceptance link for current revision, item open |
-| 5 | `accepting` | last verdict — `accept` for current revision with generation `g`, generation `g` PR is open |
-| 6 | `accept-rejected` | same, generation `g` — `rejected` |
-| 7 | `accept-pending` | last verdict — `accept` for current revision with generation `g`, generation `g` absent or `claimed` |
-| 8 | `needs-human` | last verdict — `needs_human` for current revision |
-| 9 | `declined` / `countered` | last verdict for current revision — `decline` / `counter` respectively |
-| 10 | `needs-revision` | mechanical rejection marker for current `check-rev` |
-| 11 | `deferred` | `kind: need`, waiting item has no rank, or its epic is parked |
-| 12 | `new` | otherwise (including last verdict on old revision without active link) |
+| 1 | `intake` | есть `intake-start` текущей ревизии позже последнего вердикта |
+| 2 | `changed` | действующая связь принятия, её ревизия ≠ текущей (выполненный старый пункт **не** закрывает изменённый запрос) |
+| 3 | `done` | действующая связь принятия **по текущей ревизии**, склеенный пункт `[x]` |
+| 4 | `accepted` | действующая связь принятия по текущей ревизии, пункт открыт |
+| 5 | `accepting` | последний вердикт — `accept` текущей ревизии с поколением `g`, PR поколения `g` открыт |
+| 6 | `accept-rejected` | то же, поколение `g` — `rejected` |
+| 7 | `accept-pending` | последний вердикт — `accept` текущей ревизии с поколением `g`, поколения `g` нет или оно `claimed` |
+| 8 | `needs-human` | последний вердикт — `needs_human` текущей ревизии |
+| 9 | `declined` / `countered` | последний вердикт текущей ревизии — `decline` / `counter` соответственно |
+| 10 | `needs-revision` | маркер механического отказа текущей `check-rev` |
+| 11 | `deferred` | `kind: need`, у ждущего пункта нет ранга, или его эпик отложен |
+| 12 | `new` | иначе (в т.ч. последний вердикт — по старой ревизии без действующей связи) |
 
-Actions by state:
+Действия по состоянию:
 
-| State | Action |
+| Состояние | Действие |
 |---|---|
-| `new` | mechanical check (fields, `to` among target repos, waiting item for `need`, no open duplicate `(to, slug)`); failure → rejection marker (`needs-revision`); success → `request_intake` (level 2) or `owner_queue` (< 2). Item `todo://<to>/<slug>` already exists without link — `GR-SLUG-MATCH`, intake decides if that's the same work |
-| `needs-revision` | wait for any field edit (new `check-rev` → `new`) |
-| `countered` | wait for content edit (new `body-rev` → `new`) |
-| `deferred` | wait for rank; epic parked — owner question |
-| `intake` | `intake-start` older than 2 h without verdict → repeat intake (intake is read-only, repeat is safe) |
-| `accept-pending` | `request_rename` if slug mismatch; then complete the **same** generation `g` from `todo_line` saved in verdict comment: branch exists — check it, commit/push if needed; then PR — **without** new intake or model call |
-| `accepting` | wait for merge |
-| `accept-rejected` | owner question: "accept differently (new intake) / leave"; answer "new intake" — grant: new intake, its `accept` verdict gets generation `g+1` (§5.9) |
-| `accepted` | tracking §3.4 |
-| `changed` | owner question: accepted work was for old revision — "re-evaluate (new intake) / leave"; new intake will replace verdict, link for new revision will supersede old |
-| `needs-human` | owner question with intake `reason`; answer "accept / decline" executed as verdict |
-| `declined` | owner question "close?"; closing `not_planned` done by owner manually (§5.1) |
-| `done` | `close_shipped`; `todo_hygiene_pr` at sender removes fulfilled `@blocked_by` |
+| `new` | механическая проверка (поля, `to` среди репо-целей, ждущий пункт для `need`, нет открытого дубля `(to, slug)`); провал → маркер отказа (`needs-revision`); успех → `request_intake` (уровень 2) или `owner_queue` (< 2). Пункт `todo://<to>/<slug>` уже существует без связи — `GR-SLUG-MATCH`, intake решает, та ли это работа |
+| `needs-revision` | ждать правки любого поля (новая `check-rev` → `new`) |
+| `countered` | ждать правки содержания (новая `body-rev` → `new`) |
+| `deferred` | ждать ранга; эпик отложен — вопрос владельцу |
+| `intake` | маркер `intake-start` старше 2 ч без вердикта → повтор intake (intake только читает, повтор безопасен) |
+| `accept-pending` | `request_rename` при несовпадении slug; затем довести **то же** поколение `g` из `todo_line`, сохранённой в комментарии-вердикте: ветка есть — проверить её, при необходимости коммит/push; затем PR — **без** нового intake и вызова модели |
+| `accepting` | ждать мержа |
+| `accept-rejected` | вопрос владельцу: «принять иначе (новый intake) / оставить»; ответ «новый intake» — допуск: новый intake, его вердикт `accept` получает поколение `g+1` (§5.9) |
+| `accepted` | отслеживание §3.4 |
+| `changed` | вопрос владельцу: принятая работа была по старой ревизии — «переоценить (новый intake) / оставить»; новый intake заменит вердикт, связь по новой ревизии вытеснит старую |
+| `needs-human` | вопрос владельцу с `reason` intake; ответ «принять / отказать» исполняется как вердикт |
+| `declined` | вопрос владельцу «закрыть?»; закрытие `not_planned` делает владелец руками (§5.1) |
+| `done` | `close_shipped`; `todo_hygiene_pr` у отправителя снимает выполненный `@blocked_by` |
 
-### 6.3 Intake and acceptance link
+### 6.3 Intake и связь принятия
 
-Intake — worker in `plan` mode (without writes) in fresh working copy of addressee;
-context: its `CLAUDE.md`, `TODO.md`, `epics.toml`, `roadmap.toml`, request
-body. Output per schema:
+Intake — worker в режиме `plan` (без записи) в свежей рабочей копии адресата;
+контекст: его `CLAUDE.md`, `TODO.md`, `epics.toml`, `roadmap.toml`, тело
+запроса. Вывод по схеме:
 
 ```json
 {"verdict": "accept | decline | counter | needs_human",
  "slug": "…", "epic": "…", "reason": "…", "todo_line": "…"}
 ```
 
-- `accept` → code checks `todo_line` with `plan-fields` parser: `@id` = `slug`
-  of output, `@epic` in registry, `@source-ref:ai-orchestrators-workspace#<N>`
-  (existing provenance tag), **checkbox open** `- [ ]`. Failed →
-  `needs_human`. Accepting new revision of a request whose item is already `[x]`,
-  **reopens** item with the same PR edit (same `@id`, line
-  updated). If intake considers v2 already covered by what was done — verdict
-  `needs_human` with coverage evidence, owner decides.
-- **Fulfilled per revision** — item `[x]` on `origin/<default>` **and**
-  commit that set `[x]` is a descendant of the merge commit of the PR accepting this
-  revision. `[x]` set before acceptance does not prove fulfillment of current revision;
-  `done` rows (§6.2) and wait fulfillment (§3.4) read exactly this condition. Passed → conductor PR in addressee's TODO; in PR body and verdict comment — accepted `body-rev`.
-- **Acceptance link is active** when simultaneously: item with
-  `@source-ref:ai-orchestrators-workspace#<N>` exists on `origin/<default>`
-  of addressee, and **last** `accept` verdict in request thread — of that
-  `body-rev` and generation whose PR was merged (subject
+- `accept` → код проверяет `todo_line` парсером `plan-fields`: `@id` = `slug`
+  вывода, `@epic` в реестре, `@source-ref:ai-orchestrators-workspace#<N>`
+  (существующий тег провенанса), **чекбокс открыт** `- [ ]`. Не прошла →
+  `needs_human`. Принятие новой ревизии запроса, чей пункт уже `[x]`,
+  **переоткрывает** пункт той же PR-правкой (тот же `@id`, строка
+  обновлена). Если intake считает, что v2 уже покрыта сделанным, — вердикт
+  `needs_human` с доказательством покрытия, решает владелец.
+- **Выполнено по ревизии** — пункт `[x]` на `origin/<default>` **и**
+  коммит, поставивший `[x]`, — потомок мерж-коммита PR принятия этой
+  ревизии. `[x]`, поставленный до принятия, выполнения текущей ревизии не
+  доказывает; строки `done` (§6.2) и выполненность ожидания (§3.4) читают
+  именно это условие. Прошла → PR
+  conductor в TODO адресата; в теле PR и в комментарии-вердикте — принятая
+  `body-rev`.
+- **Связь принятия действует**, когда одновременно: пункт с
+  `@source-ref:ai-orchestrators-workspace#<N>` есть на `origin/<default>`
+  адресата, и **последний** вердикт `accept` в треде запроса — той
+  `body-rev` и того поколения, PR которого влит (субъект
   `accept/<request>/<body-rev>`).
-  Slug match without `@source-ref` is not an acceptance link. Body edit after
-  acceptance → state `changed`.
-- Accepted under different slug → `request_rename` checks `slug:` of body against
-  `slug` from last `accept` verdict (rename protocol ADR-ECO-006
-  D4; revision does not change from this, so interrupted rename is
-  completed by next run with same check), and `todo_hygiene_pr` at
-  sender updates `@blocked_by` to new name.
-- `decline` → `declined`, `counter` → `countered`: verdict as comment;
-  `needs_human` and decision
-  signals → owner queue.
+  Совпадение slug без `@source-ref` связью не является. Правка тела после
+  принятия → состояние `changed`.
+- Принят под другим slug → `request_rename` сверяет `slug:` тела со
+  `slug` последнего вердикта `accept` (протокол переименования ADR-ECO-006
+  D4; ревизия от этого не меняется, так что прерванное переименование
+  доводится следующим прогоном той же сверкой), и `todo_hygiene_pr` у
+  отправителя переводит `@blocked_by` на новое имя.
+- `decline` → `declined`, `counter` → `countered`: вердикт комментарием;
+  `needs_human` и признаки
+  решения → очередь владельца.
 
-### 6.4 Legacy
+### 6.4 Наследие
 
-Open inbox-issues in repos (ADR-ECO-006, 9 as of 2026-09-29) are handled by the same
-cycle with a shift: acceptance link — per ADR-ECO-006 D2 rule (item with
-request's `slug:`), but `close_shipped` **is not executed** per it without
-`@source-ref` — instead of closing, owner question "looks shipped,
-close?" New requests — only via umbrella after ADR-ECO-012 and `CLAUDE.md` wave.
+Открытые inbox-issues в репо (ADR-ECO-006, 9 на 2026-09-29) ведутся тем же
+циклом со сдвигом: связь принятия — по правилу ADR-ECO-006 D2 (пункт со
+`slug:` запроса), но `close_shipped` по ней **не выполняется** без
+`@source-ref` — вместо закрытия вопрос владельцу «похоже отгружено,
+закрыть?». Новые запросы — только через зонтик после ADR-ECO-012 и волны
+`CLAUDE.md`.
 
-## 7. Output and interfaces
+## 7. Выдача и интерфейсы
 
-### 7.1 Snapshot
+### 7.1 Снимок
 
-Each run writes `out/conductor/<run_id>/snapshot.json` (contract
-`conductor-snapshot/v1`, JSON schema `devtools/contracts/conductor-snapshot/v1/`):
-`host`, `run_id`, `started_at`, `writer` (bool and reason), `roadmap`
-(source, SHA, findings), `run_level`, `sources` (each source's state and SHA),
-`graph_state`, `nodes` (with work state §3.5), `edges` (with type), `waits`
-(verdict, `reason`, `evidence`), `queue` (positions with `why`, `actor`, `need`,
-level and action), `cycles`, `findings`, `actions` (plan; step journal with
-markers and outcomes), `owner_questions` (with `question-id`, options,
-grants), `changes_since_previous` (for report only). `run_id` — moment of
-input collection; for `run --replay` — moment of run itself with suffix
-`-replay`, to avoid overwriting the run whose inputs are replayed (#511).
-Snapshot is verified against schema before writing (code 1, §7.2).
+Каждый прогон пишет `out/conductor/<run_id>/snapshot.json` (контракт
+`conductor-snapshot/v1`, JSON-схема `devtools/contracts/conductor-snapshot/v1/`):
+`host`, `run_id`, `started_at`, `writer` (bool и причина), `roadmap`
+(источник, SHA, находки), `run_level`, `sources` (состояние и SHA каждого),
+`graph_state`, `nodes` (с состоянием работы §3.5), `edges` (с типом), `waits`
+(вердикт, `reason`, `evidence`), `queue` (позиции с `why`, `actor`, `need`,
+уровнем и действием), `cycles`, `findings`, `actions` (план; журнал шагов с
+маркерами и исходами), `owner_questions` (с `question-id`, вариантами,
+допусками), `changes_since_previous` (только для отчёта). `run_id` — момент
+сбора входов; у `run --replay` — момент самого прогона с суффиксом
+`-replay`, чтобы не перезаписать прогон, чьи входы воспроизводятся (#511).
+Снимок сверяется со схемой до записи (код 1, §7.2).
 
-### 7.2 Commands (`conductor.py`, aliases in `Makefile`)
+### 7.2 Команды (`conductor.py`, алиасы в `Makefile`)
 
-- `status [<repo>]` — focuses, three queue blocks (§4.4), cycles,
-  triggered/stale waits, owner questions; with `<repo>` —
-  all positions for that repo;
-- `why <node>` — `depends_on` chain from node to leaves with `actor`/`need`;
-- `plan [--level N] [--roadmap P]` — actions that would be executed;
-- `run [--level N] [--roadmap P]` — run;
-- `init-state --config <path>` — explicit initialization of host operational
-  state (rev 12): normal `run` without it does not write;
-- `--selftest` — built-in checks without network (devtools convention).
+- `status [<repo>]` — фокусы, три блока очереди (§4.4), циклы,
+  сработавшие/застоявшиеся ожидания, вопросы владельцу; с `<repo>` —
+  все позиции этого репо;
+- `why <node>` — цепочка `depends_on` от узла до листьев с `actor`/`need`;
+- `plan [--level N] [--roadmap P]` — действия, которые были бы выполнены;
+- `run [--level N] [--roadmap P]` — прогон;
+- `init-state --config <path>` — явная инициализация операционного
+  состояния хоста (rev 12): обычный `run` без неё не пишет;
+- `--selftest` — встроенные проверки без сети (конвенция devtools).
 
-Exit codes: 0 — run complete (`complete`, `partial`, `skipped`); 1 —
-snapshot violated contract JSON schema: conductor defect, written as
-`snapshot.invalid.json`, not `snapshot.json` (#511); 2 — CLI arguments not
-parsed, including unknown repo at `status <repo>` (usage in stderr, snapshot
-not written); 3 — no source collected (including absent/broken `--replay`,
-broken manifest — one line in stderr); 4 — run complete in degraded mode due to configuration
-(`RM-INVALID`, `ID-MISMATCH`) — for any command; `run` writes snapshot,
-`status`/`why`/`plan` never write snapshots. `plan --level N` —
-controlling writer simulation: ceiling `min(N, roadmap.autonomy)`, `0` for
-`partial`/`RM-INVALID`; host identity not checked, because `plan` does not write
-(rev 10).
+Коды выхода: 0 — прогон выполнен (`complete`, `partial`, `skipped`); 1 —
+снимок нарушил JSON-схему контракта: дефект conductor, он пишется как
+`snapshot.invalid.json`, не `snapshot.json` (#511); 2 — аргументы CLI не
+разобраны, в т.ч. незнакомое репо у `status <repo>` (usage в stderr, снимок
+не пишется); 3 — не собран ни один источник (в т.ч. нет/битый `--replay`,
+битый манифест — одной строкой в stderr); 4 — прогон выполнен деградированно из-за конфигурации
+(`RM-INVALID`, `ID-MISMATCH`) — для любой команды; `run` при этом пишет
+снимок, `status`/`why`/`plan` снимков не пишут никогда. `plan --level N` —
+симуляция управляющего писателя: потолок `min(N, roadmap.autonomy)`, `0` при
+`partial`/`RM-INVALID`; личность хоста не проверяется, потому что `plan` не
+пишет (rev 10).
 
-Skill `skills/conductor/` — conversational mode on top of the same commands.
+Скилл `skills/conductor/` — разговорный режим поверх тех же команд.
 
-### 7.3 Background and schedule
+### 7.3 Фон и расписание
 
-- **Controlling writer (VPS):** systemd timer modeled on R16
-  (`deploy/conductor/`, user `conductor`), once per hour,
-  `run --level 3` (ceiling from roadmap).
-- **Other hosts:** launchd/manual run; no control writes (§5.5).
-- Manual `run` on writer — same path as timer (`flock`), does not bypass
-  operational state delays. Host config sets `profile`
-  (`fleet`/`acceptance`) and `shadow`; profile `acceptance` — separate config
-  with separate state directory and sandbox fence (slice 1, §9).
+- **Управляющий писатель (VPS):** systemd-таймер по образцу R16
+  (`deploy/conductor/`, пользователь `conductor`), раз в час,
+  `run --level 3` (потолок даёт роадмап).
+- **Прочие хосты:** launchd/ручной запуск; управляющих записей нет (§5.5).
+- Ручной `run` на писателе — тот же путь, что таймер (`flock`), и не обходит
+  задержки операционного состояния. Конфиг хоста задаёт `profile`
+  (`fleet`/`acceptance`) и `shadow`; профиль `acceptance` — отдельный конфиг
+  с отдельным каталогом состояния и забором на песочницу (срез 1, §9).
 
-### 7.4 Snapshot publication and dispatcher
+### 7.4 Публикация снимка и dispatcher
 
-`publish_snapshot` (matrix §5.5) writes `derived/conductor/<host>.json` to
-the `derived-snapshots` branch of vault via ephemeral `git worktree` mechanics,
-like `dispatcher publish-snapshot`. Registering `derived/conductor/` as
-new writer path — a vault authority change (§9).
+`publish_snapshot` (матрица §5.5) пишет `derived/conductor/<host>.json` в
+ветку `derived-snapshots` vault механикой эфемерного `git worktree`, как
+`dispatcher publish-snapshot`. Регистрация `derived/conductor/` как пути
+нового писателя — изменение authority vault (§9).
 
-dispatcher vendors `conductor-snapshot/v1` and reads
-`origin/derived-snapshots`; one integration provides:
+dispatcher вендорит `conductor-snapshot/v1` и читает
+`origin/derived-snapshots`; одна интеграция даёт:
 
-- web panel "Orchestrator": queue with `why`, chains, cycles, waits,
-  owner questions;
-- view in existing dispatcher VSCode extension (`vscode-ext`), `why` from
-  context menu;
-- read-only MCP tools `conductor_queue`, `conductor_why`.
+- веб-панель «Оркестратор»: очередь с `why`, цепочки, циклы, ожидания,
+  вопросы владельцу;
+- вид в существующем VSCode-расширении dispatcher (`vscode-ext`), `why` из
+  контекстного меню;
+- read-only MCP-инструменты `conductor_queue`, `conductor_why`.
 
-Action buttons — second integration slice; mutations — human click.
+Кнопки действий — второй срез интеграции; мутации — клик человека.
 
-## 8. Accounts and tokens
+## 8. Учётные записи и токены
 
-### 8.1 Roles
+### 8.1 Роли
 
-| Role | Who |
+| Роль | Кто |
 |---|---|
-| control writes: PRs, comments, closing issues, labels, queue | GitHub App `conductor` (`conductor[bot]`) |
-| reviews | `ai-prosto` via `review-pr.sh` (unchanged; conductor does not invoke) |
-| merges | `ai-prosto`, `merge-pr.sh`, DarkFactory circuit (unchanged; conductor does not invoke) |
-| authority-root, "Merge: human" | owner, `human-merge.sh` (unchanged) |
-| snapshot publication to vault | host git credentials |
+| управляющие записи: PR, комментарии, закрытие issues, метки, очередь | GitHub App `conductor` (`conductor[bot]`) |
+| ревьюит | `ai-prosto` через `review-pr.sh` (без изменений; conductor не вызывает) |
+| мержит | `ai-prosto`, `merge-pr.sh`, контур DarkFactory (без изменений; conductor не вызывает) |
+| authority-root, «Мерж: человек» | владелец, `human-merge.sh` (без изменений) |
+| публикация снимка в vault | git-учётные данные хоста |
 
-Why App (owner decision 2026-09-29): separate actor — agent questions
-arrive to owner as external mentions, not as their own actions
-(GitHub does not notify about own actions by default; delivery in any case — per their
-settings); agent actions distinguishable in history; narrow permissions; token lives
-one hour, no eternal PAT on VPS; revocation — by key deletion; ToS "one free
-machine account" is taken by ai-prosto. Limits not a concern: REST ≥ 5,000
-requests/h, as with PAT; secondary limits shared; run volume — dozens
-of reads, single-digit writes.
+Почему App (решение владельца 2026-09-29): отдельный актор — вопросы агента
+приходят владельцу как чужие упоминания, а не как его собственные действия
+(о своих GitHub по умолчанию не уведомляет; доставка в любом случае — по его
+настройкам); действия агента отличимы в истории; права узкие; токен живёт
+час, вечного PAT на VPS нет; отзыв — удалением ключа; ToS «один бесплатный
+машинный аккаунт» занят ai-prosto. Лимиты не решают: REST ≥ 5 000
+запросов/ч, как у PAT; вторичные лимиты общие; объём прогона — десятки
+чтений, единицы записей.
 
-### 8.2 Permissions and installation check
+### 8.2 Права и проверка установки
 
-App permissions: `contents`, `issues`, `pull_requests` — write; `checks`,
-`statuses`, `metadata` — read. No admin. Installation — on **all target repos**:
-manifest repos + umbrella `ai-orchestrators-workspace`.
+Права App: `contents`, `issues`, `pull_requests` — write; `checks`,
+`statuses`, `metadata` — read. Без admin. Установка — на **все репо-цели**:
+репо манифеста + зонтик `ai-orchestrators-workspace`.
 
-Before first run write (JWT from this host's key):
-`GET /app/installations/{installation_id}` (id — from host config) —
-installation exists, `account.login` = fleet owner; token issued
-for this installation; `GET /installation/repositories` **with this token** (with
-pagination) — umbrella profile must be covered (in `acceptance` profile —
-sandbox); other target repos checked individually. Repos that are only
-read and lie outside the profile fence do not require coverage. Installation check — at run start;
-specific repo coverage — fresh request
-`GET /repos/{owner}/{repo}/installation` before each write to it, **after**
-host profile fence (fence rejection is not masked by coverage
-rejection). Error or mismatch → `ID-MISMATCH`,
-level 0. Uncovered repo → writes to it prohibited (`ID-REPO-UNCOVERED`);
-uncovered umbrella → `ID-MISMATCH` (without it no queue or requests).
+Перед первой записью прогона (JWT из ключа этого хоста):
+`GET /app/installations/{installation_id}` (id — из конфига хоста) —
+установка существует, `account.login` = владелец флота; токен выпускается
+для этой установки; `GET /installation/repositories` **этим токеном** (с
+пагинацией) — обязательно покрыт зонтик профиля (в профиле `acceptance` —
+песочница); прочие репо-цели проверяются по одному. Репо, которые только
+читаются и лежат вне забора профиля, покрытия не требуют. Проверка установки — на старте
+прогона; покрытие конкретного репо — свежим запросом
+`GET /repos/{owner}/{repo}/installation` перед каждой записью в него, **после**
+забора профиля хоста (отказ по забору не маскируется отказом по
+покрытию). Ошибка или несовпадение → `ID-MISMATCH`,
+уровень 0. Непокрытый репо → записи в него запрещены (`ID-REPO-UNCOVERED`);
+непокрытый зонтик → `ID-MISMATCH` (без него нет очереди и запросов).
 
-### 8.3 Environment separation
+### 8.3 Разделение окружений
 
-- App token passed **only** to conductor's child processes for its
-  writes: GitHub API calls via App token — own HTTP adapter, token
-  only in `Authorization` header in process memory, redirects not followed
-  (rev 12, slice 1 spec §4.5; owner decision 2026-10-01 — replaces
-  `gh api`/`GH_TOKEN` for App calls); `git push` —
-  HTTPS remote and credential helper with `x-access-token:<token>` (SSH remotes
-  not used for writes). Token older than 50 min refreshed before step;
-  refresh does not retry uncertain mutation. No token → no write,
-  no fallback to saved `gh` account. Key, JWT, token and authorization headers
-  do not appear in journal, snapshot, error texts or call accounting.
-- conductor does not invoke tools with ai-prosto and owner credentials
-  (§5.1); `checks`/`statuses` permissions needed only for computing PR `need`
-  by head SHA (§5.2).
-- **Worker and intake isolation — criterion, not variable clearing.**
-  Removing `GH_TOKEN`/`GITHUB_TOKEN`/`GH_ENTERPRISE_TOKEN` is insufficient:
-  `gh` reads saved authorization from `GH_CONFIG_DIR`, git — credential
-  helpers, ssh — agent. Criterion: worker/intake process **cannot
-  obtain** App key, installation token, host git and `gh` credentials,
-  ssh-agent and snapshot publication credentials, even if instruction in
-  repo says to publish result. Implementation (separate system
-  user without access to these paths and sockets, or container with explicitly
-  passed working copy) — slice 2 choice; verification — integration
-  environment test: from under worker, `gh auth status`, `git push`, key read and
-  ssh-agent — failure.
+- Токен App передаётся **только** дочерним процессам conductor для его
+  записей: вызовы GitHub API токеном App — собственный HTTP-адаптер, токен
+  только в заголовке `Authorization` в памяти процесса, перенаправления не
+  выполняются (rev 12, спека среза 1 §4.5; решение владельца 2026-10-01 — заменяет
+  `gh api`/`GH_TOKEN` для вызовов App); `git push` —
+  HTTPS-remote и credential helper с `x-access-token:<token>` (SSH-remote'ы
+  для записи не используются). Токен старше 50 мин обновляется перед шагом;
+  обновление не повторяет неопределённую мутацию. Нет токена → записи нет,
+  отката на сохранённую учётку `gh` нет. Ключ, JWT, токен и заголовки
+  авторизации не попадают в журнал, снимок, тексты ошибок и учёт вызовов.
+- conductor не вызывает инструменты с учётками ai-prosto и владельца
+  (§5.1); права `checks`/`statuses` нужны только для вычисления `need` PR
+  по head SHA (§5.2).
+- **Изоляция worker и intake — критерий, а не очистка переменных.**
+  Удаление `GH_TOKEN`/`GITHUB_TOKEN`/`GH_ENTERPRISE_TOKEN` недостаточно:
+  `gh` читает сохранённую авторизацию из `GH_CONFIG_DIR`, git — credential
+  helper'ы, ssh — agent. Критерий: процесс worker/intake **не может
+  получить** ключ App, токен установки, git- и `gh`-учётные данные хоста,
+  ssh-agent и учётные данные публикации снимка, даже если инструкция в
+  репо велит опубликовать результат. Реализация (отдельный системный
+  пользователь без доступа к этим путям и сокетам либо контейнер с явно
+  переданной рабочей копией) — выбор среза 2; проверка — интеграционный
+  тест среды: из-под worker'а `gh auth status`, `git push`, чтение ключа и
+  ssh-agent — отказ.
 
-App creation, host keys and installation — **owner's responsibility**; until then conductor
-runs at level 0.
+Создание App, ключи хостов и установка — **за владельцем**; до неё conductor
+работает на уровне 0.
 
-## 9. Work outside devtools
+## 9. Работа вне devtools
 
-| What | Where | How |
+| Что | Где | Как |
 |---|---|---|
-| `roadmap.toml`; labels `request`, `owner-queue`, `needs-revision`, `deferred`, `intake`, `accepting`, `accept-pending`, `accept-rejected`, `accepted`, `changed`, `needs-human`, `countered`, `declined`, `done`; pinned queue issue | umbrella `ai-orchestrators-workspace` | PR to umbrella |
-| ADR-ECO-012 "conductor as cross-repo request node": replaces D1 (addressing — umbrella), extends D3 (`kind`, `to:`, required `from: <repo>#<id>` for `need`, state labels), clarifies D2 (acceptance link = `@source-ref` + accepted revision; slug rule — legacy only, no auto-closing), preserves D4 (rename), revises D6 (umbrella as routing table); compatibility for open inbox-issues (§6.4) | `prograph-vault/authored/decisions/` | PR to vault |
-| registration of writer `derived/conductor/` on `derived-snapshots` branch | vault | same PR |
-| ADR "Fleet agent": `proposed` → `accepted` with link to this spec | vault | same PR |
-| `CLAUDE.md` fleet wave: "need edit at neighbor → request in umbrella"; neighbor question — with line `ask: <repo>` | all fleet repos | wave PR (like ADR-ECO-011) |
-| `check-plan-fields.py`: wait on slug with open `request` in umbrella — not dangling | devtools | in this arc |
-| panel, VSCode view, MCP, `conductor-snapshot/v1` vendoring | dispatcher | dispatcher inbox-issue (before ADR-ECO-012 — per ADR-ECO-006) |
-| GitHub App: creation, permissions §8.2, installation on target repos, key on each writing host | owner account | manually by owner |
+| `roadmap.toml`; метки `request`, `owner-queue`, `needs-revision`, `deferred`, `intake`, `accepting`, `accept-pending`, `accept-rejected`, `accepted`, `changed`,
+`needs-human`, `countered`, `declined`, `done`; закреплённое issue очереди | зонтик `ai-orchestrators-workspace` | PR в зонтик |
+| ADR-ECO-012 «conductor как узел межрепных запросов»: заменяет D1 (адресация — зонтик), расширяет D3 (`kind`, `to:`, обязательный `from: <repo>#<id>` для `need`, метки состояния), уточняет D2 (связь принятия = `@source-ref` + принятая ревизия; slug-правило — только наследие, без автозакрытия), сохраняет D4 (переименование), пересматривает D6 (зонтик как стол); совместимость для открытых inbox-issues (§6.4) | `prograph-vault/authored/decisions/` | PR в vault |
+| регистрация писателя `derived/conductor/` на ветке `derived-snapshots` | vault | тот же PR |
+| ADR «Fleet agent»: `proposed` → `accepted` со ссылкой на эту спеку | vault | тот же PR |
+| волна `CLAUDE.md` флота: «нужна правка у соседа → запрос в зонтик»; вопрос соседу — со строкой `ask: <repo>` | все репо флота | волна PR (как ADR-ECO-011) |
+| `check-plan-fields.py`: ожидание на slug с открытым `request` в зонтике — не висячее | devtools | в этой арке |
+| панель, VSCode-вид, MCP, вендоринг `conductor-snapshot/v1` | dispatcher | inbox-issue dispatcher (до ADR-ECO-012 — по ADR-ECO-006) |
+| GitHub App: создание, права §8.2, установка на репо-цели, ключ на каждый пишущий хост | аккаунт владельца | вручную владельцем |
 
-## 10. Testing
+## 10. Тестирование
 
-Core is deterministic → fleet fixtures: bare repos with `origin/<default>` and
-differing working copy, `gh` JSON responses, `roadmap.toml`, `epics.toml`.
-GitHub — through `Ops` interface with fake (pattern `governance/ops.py`);
-model — fake harness with schema output; time — by injection
-(managed clocks for age, silence, delays and quarantine). Negative
-results proven by anonymized call accounting of write adapter
-("call not sent" vs. "no write"), without tokens and headers
+Ядро детерминировано → фикстуры флота: bare-репо с `origin/<default>` и
+отличающейся рабочей копией, JSON ответов `gh`, `roadmap.toml`, `epics.toml`.
+GitHub — через интерфейс `Ops` с фейком (паттерн `governance/ops.py`);
+модель — фейковый харнесс со схемным выводом; время — инъекцией
+(управляемые часы для возраста, тишины, задержек и карантина). Отрицательные
+результаты доказываются обезличенным учётом вызовов адаптера записи
+(«вызов не отправлялся» против «записи нет»), без токенов и заголовков
 (rev 12).
 
-Graph and ordering:
+Граф и порядок:
 
-1. `A → B → C`, C open → only C is ready; C `[x]` → B is ready.
-2. Ping-pong formalized on both sides → `GR-CYCLE`; one side
-   as mention → no cycle, `GR-WEAK-EDGE`.
-3. Leaf of parked epic on which focus 1 milestone depends → rank 1;
-   at level 3 — owner question; after grant with `F.autonomy = 3` —
-   `launch`; with `F.autonomy = 2` — "granted, waiting for level."
-4. Delegatable executable focus candidate at level 3 → `launch`, not
+1. `A → B → C`, C открыт → готов только C; C `[x]` → готов B.
+2. Пинг-понг, оформленный с обеих сторон → `GR-CYCLE`; одна сторона
+   упоминанием → цикла нет, `GR-WEAK-EDGE`.
+3. Лист отложенного эпика, от которого зависит веха фокуса 1 → ранг 1;
+   на уровне 3 — вопрос владельцу; после допуска при `F.autonomy = 3` —
+   `launch`; при `F.autonomy = 2` — «разрешено, ждёт уровня».
+4. Делегируемый исполнимый кандидат фокуса на уровне 3 → `launch`, не
    `nudge` (I3).
-5. `owner_ref` = `TBD` / other person / team → verdict `no`, not
-   `launch`; question — only at launch level; title with "sign-off" →
-   note "possibly requires decision," not `yes`, no model call.
-6. Open person's PR with `implements` on node → `in_review`, no `launch`.
-7. `[x]` only in working copy → not done.
-8. Reference to 40-day-old issue → back-read, `complete`; search with
-   `incomplete_results` → `partial`, level 0.
-9. Prerequisite closed `not_planned` → "cancelled," owner question.
-10. Waited for `v1`, `v2` exists → `unknown / version_mismatch`.
+5. `owner_ref` = `TBD` / другой человек / команда → вердикт `no`, не
+   `launch`; вопрос — только на уровне запуска; заголовок с «sign-off» →
+   пометка «возможно, требуется решение», не `yes`, без вызова модели.
+6. Открытый PR человека с `implements` на узел → `in_review`, нет `launch`.
+7. `[x]` только в рабочей копии → не выполнено.
+8. Ссылка на issue 40-дневной давности → дочитан, `complete`; поиск с
+   `incomplete_results` → `partial`, уровень 0.
+9. Предпосылка закрыта `not_planned` → «отменено», вопрос владельцу.
+10. `v1` ждали, есть `v2` → `unknown / version_mismatch`.
 
-Actions and idempotency:
+Действия и идемпотентность:
 
-11. Condition fulfilled, level 0 run, then level 1 → `notify_satisfied`
-    in second.
-12. `close_shipped`: comment exists, closing failed → next run
-    closes, no second comment.
-13. Nudge (rev 12): age and silence ≥ `stale` → `n=1`; same run
-    again → no; no movement and ≥ `renudge` → `n=2`; movement after
-    nudge → need another full silence period `stale`; edge deleted and re-added → new `P`, `n=1`; unread history → no nudge.
-14. Repeat run without changes → zero writes.
-15. `todo_hygiene_pr`: open generation PR → wait; closed without merge →
-    question, generation not recreated; set changed → new generation,
-    old PR closed as replaced; edits on `origin` → done.
-16. Uncertain write result → retry only in next run.
+11. Условие выполнено, прогон уровня 0, затем уровня 1 → `notify_satisfied`
+    во втором.
+12. `close_shipped`: комментарий есть, закрытие упало → следующий прогон
+    закрывает, второго комментария нет.
+13. Пинок (rev 12): возраст и тишина ≥ `stale` → `n=1`; тот же прогон
+    повторно → нет; без движения и ≥ `renudge` → `n=2`; движение после
+    пинка → нужен ещё полный период тишины `stale`; удаление и повторное
+    добавление ребра → новый `P`, `n=1`; недочитанная история → пинка нет.
+14. Повторный прогон без изменений → ноль записей.
+15. `todo_hygiene_pr`: открытый PR поколения → ждать; закрыт без мержа →
+    вопрос, поколение не пересоздаётся; изменился набор → новое поколение,
+    старый PR закрыт как заменённый; правки на `origin` → завершено.
+16. Неопределённый результат записи → повтор только в следующем прогоне.
 
-Requests:
+Запросы:
 
-17. State function: for each of 12 rows §6.2 — fixture giving
-    exactly that state, and negative twin giving adjacent state;
-    re-accepting new revision with open item → `accepted`, not
-    `changed`; `accept` verdict without PR → `accept-pending` → PR from
-    saved `todo_line` without model call; acceptance PR closed without
-    merge → `accept-rejected`; `needs_human` → `needs-human`.
-18. Body edit after acceptance → `changed`, owner question.
-19. Intake: `todo_line` fails parser → `needs_human`; `accept` → PR
-    `accepting`; slug matched without `@source-ref` → `GR-SLUG-MATCH`; accepted under
-    different slug → `slug:` edit + PR at sender, `changed` does not arise.
-20. `intake-start` older than 2 h without verdict → repeat intake.
-21. `kind: report` without waiting item → no `GR-ORPHAN-REQUEST`, not
-    `deferred`, intake at level `min(run_level, 2)`.
+17. Функция состояния: для каждой из 12 строк §6.2 — фикстура, дающая
+    ровно это состояние, и отрицательный двойник, дающий соседнее;
+    повторное принятие новой ревизии при открытом пункте → `accepted`, не
+    `changed`; вердикт `accept` без PR → `accept-pending` → PR из
+    сохранённой `todo_line` без вызова модели; PR принятия закрыт без
+    мержа → `accept-rejected`; `needs_human` → `needs-human`.
+18. Правка тела после принятия → `changed`, вопрос владельцу.
+19. Intake: `todo_line` не проходит парсер → `needs_human`; `accept` → PR
+    `accepting`; slug совпал без `@source-ref` → `GR-SLUG-MATCH`; принят под
+    другим slug → правка `slug:` + PR у отправителя, `changed` не возникает.
+20. `intake-start` старше 2 ч без вердикта → повтор intake.
+21. `kind: report` без ждущего пункта → нет `GR-ORPHAN-REQUEST`, не
+    `deferred`, intake на уровне `min(run_level, 2)`.
 
-Delivery:
+Доставка:
 
-22. Each row of recovery table §5.6 → its own action (including
-    "local working commit, remote head — claim" → push, then PR);
-    lost attempt → question, no auto-retry.
-23. Worker returned `outcome = blocked` / `needs_human` with non-empty diff →
-    no PR, question; `outcome = done` with empty diff → no PR, question.
-24. Diff touches authority-root → no PR, question.
+22. Каждая строка таблицы восстановления §5.6 → своё действие (включая
+    «локальный рабочий коммит, удалённая голова — заявка» → push, затем PR);
+    потерянная попытка → вопрос, без автоповтора.
+23. Worker вернул `outcome = blocked` / `needs_human` с непустым диффом →
+    нет PR, вопрос; `outcome = done` с пустым диффом → нет PR, вопрос.
+24. Дифф трогает authority-root → нет PR, вопрос.
 
-Writers, tokens, owner:
+Писатели, токены, владелец:
 
-25. Host ≠ `writer_host` with `--level 3` → zero control writes;
-    `publish_snapshot` with `publish = true` executes.
-26. `now < writer_since + 60 min` → level 0.
-27. `writer_host` changed mid-run → writes stop from
-    next step.
-28. At no level does conductor invoke `merge-pr.sh`, `review-pr.sh`,
-    `attest-vendor.sh`, `human-merge.sh` (check via `Ops` journal); ready
-    PR → output position.
-29. Token does not cover umbrella → `ID-MISMATCH`.
-30. Response `Q-<id>: 2` with same evidence → grant; with changed evidence →
-    not applied; free text → not executed.
-31. Grant for action at level above `run_level` → "granted, waiting for level."
-32. `RM-INVALID` → unranked queue, snapshot written, code 4.
-33. Neighbor question without `ask:` → not `answer_fact`; with `ask: <repo>` → answer from
-    working copy of that repo.
-34. Generations: launch PR closed without merge, branch deleted → node `rejected`
-    (history by closed PR), not `idle`; retry only by grant → `g2`.
-35. Launch PR merged, item open → `delivered`, question, no `launch`.
-36. v1 accepted, item `[x]`, body edited to v2 → `changed`, not `done`;
-    no closing and no wait removal.
-37. `accept-rejected` → grant → new intake `accept` → generation `g2` →
+25. Хост ≠ `writer_host` с `--level 3` → ноль управляющих записей;
+    `publish_snapshot` при `publish = true` выполняется.
+26. `now < writer_since + 60 мин` → уровень 0.
+27. `writer_host` сменился посреди прогона → записи прекращаются со
+    следующего шага.
+28. Ни на каком уровне conductor не вызывает `merge-pr.sh`, `review-pr.sh`,
+    `attest-vendor.sh`, `human-merge.sh` (проверка по журналу `Ops`); готовый
+    PR → позиция выдачи.
+29. Токен не покрывает зонтик → `ID-MISMATCH`.
+30. Ответ `Q-<id>: 2` при прежних доказательствах → допуск; при изменившихся
+    → не применяется; свободный текст → не исполняется.
+31. Допуск на действие уровня выше `run_level` → «разрешено, ждёт уровня».
+32. `RM-INVALID` → нерангованная очередь, снимок записан, код 4.
+33. Вопрос соседу без `ask:` → не `answer_fact`; с `ask: <repo>` → ответ из
+    рабочей копии этого репо.
+34. Поколения: PR запуска закрыт без мержа, ветка удалена → узел `rejected`
+    (история по закрытому PR), не `idle`; повтор только по допуску → `g2`.
+35. PR запуска влит, пункт открыт → `delivered`, вопрос, нет `launch`.
+36. Принят v1, пункт `[x]`, тело правлено до v2 → `changed`, не `done`;
+    закрытия и снятия ожидания нет.
+37. `accept-rejected` → допуск → новый intake `accept` → поколение `g2` →
     `accepting`.
-38. Slug rename interrupted after verdict → next run
-    completes `request_rename`; `body-rev` unchanged, no repeat intake.
-39. v1 accepted, item `[x]`, body edited to v2 → sender wait
-    `pending / request_changed`; no `notify_satisfied`, no hygiene removal.
-40. `accept` verdict with `g1`, branch pushed, no PR created → `accept-pending`,
-    `g1` completed, intake not called.
-41. Transition table §5.9: each row — fixture; `delivered` + grant
-    → `g2`; lost `claimed` + grant → `abandon` commit, then `g2`;
-    generation number does not reset after merge circuit deletes branches.
-42. Mechanical rejection for duplicate `(to, slug)`, only slug fixed →
-    new `check-rev` → `new`, `body-rev` same.
-43. Worker finished, owner lowered `autonomy` to 0, host same →
-    no publication (§5.0).
-44. Request changed between graph collection and `close_shipped` → action cancelled.
-45. Control messages: foreign author with correct `Q-<id>`; copied
-    conductor marker from another author; edited marker; two
-    contradicting responses; changed option order → none gives authority.
-46. v1 `[x]` → v2 accepted → acceptance PR reopens item; `[x]` before
-    acceptance merge does not give `done`; `[x]` after — gives.
-47. `body-rev` distinguishes requests differing by whitespace inside code
-    block.
+38. Переименование slug прервано после вердикта → следующий прогон
+    доводит `request_rename`; `body-rev` не меняется, повторного intake нет.
+39. Принят v1, пункт `[x]`, тело правлено до v2 → ожидание отправителя
+    `pending / request_changed`; нет `notify_satisfied`, нет hygiene-снятия.
+40. Вердикт `accept` с `g1`, ветка запушена, PR не создан → `accept-pending`,
+    доводится `g1`, intake не вызывается.
+41. Таблица переходов §5.9: каждая строка — фикстура; `delivered` + допуск
+    → `g2`; потерянный `claimed` + допуск → `abandon`-коммит, затем `g2`;
+    номер поколения не сбрасывается после удаления веток контуром мержа.
+42. Механический отказ за дубль `(to, slug)`, исправлен только slug →
+    новая `check-rev` → `new`, `body-rev` прежняя.
+43. Worker закончил, владелец снизил `autonomy` до 0, хост прежний →
+    публикации нет (§5.0).
+44. Запрос изменён между сборкой графа и `close_shipped` → действие снято.
+45. Управляющие сообщения: чужой автор с верным `Q-<id>`; скопированный
+    маркер conductor от другого автора; отредактированный маркер; два
+    противоречащих ответа; изменённый порядок вариантов → ни одно не даёт
+    полномочий.
+46. v1 `[x]` → v2 принята → PR принятия переоткрывает пункт; `[x]` до
+    мержа принятия не даёт `done`; `[x]` после — даёт.
+47. `body-rev` различает запросы, отличающиеся пробелами внутри кодового
+    блока.
 
-Regression parsing 2026-09-30 (slice 0):
+Регрессия разбора 2026-09-30 (срез 0):
 
-48. Request without `inbox` label with recognized protocol (`from:` with prose
-    after repo) → merge and `GR-INBOX-NO-LABEL`; `slug:` without `from:`,
-    `from:` with unknown repo, `slug:` without item → not a request.
-49. Sender waits on `from:` of closed `completed` request, addressee item
-    waits for sender → no wait, no cycle; same request
-    open → cycle; closed `not_planned` → "cancelled."
-50. `@blocked_by:todo://<former-name>/<id>` → edge to canonical
-    item, no `missing` and no question; `@blocked_by:<repo>#<N>` on PR →
-    edge to `<repo>!<N>`.
-51. PR `Closes #N` on path node → rank and "milestone" block; PR with `(#N)` in
-    title → hint without rank; same `(#N)` on node outside path →
-    no hint.
-52. Decision signal and absent `@owner` at level 0 → annotations, no questions;
-    at level 3 for focus candidate → question "delegate / keep."
-53. Blocks: milestone step above old background item; items without signal —
-    summary by repo; `status <repo>` expands; snapshot stores all
-    positions.
-54. No line date → age "unknown," not 0.
-55. Milestone position with hint → "launch readiness not confirmed,"
-    PR named as preliminary step, no separate hint line.
-56. Approved PR without rank → "off focus" line, rank does not grow,
-    block — summary.
-57. Hint at level 3 position → no `launch?` and no question
-    "delegate / keep."
-58. `slug:`/`from:` not in header (code block, unclosed fence,
-    HTML comment, indented code) or repeated → not a request, no
-    false cycle; header `from:`/`slug:` in reverse order → request.
-59. Bare `#N` in open PR title → weak back-read target;
-    non-existent or truncated PR → source `read` with note, graph
-    `complete`; `#N` in body (anchor, reference link) and URL — not links.
-60. Adding second `@id` to PR does not reduce `unblocks`.
-61. Weakly back-read declined request with `from:` → no wait and
-    question; its merge by `slug` gives hint, not work merge.
-62. Link both strict and weak, strict read failed → `partial`.
-63. Protocol fields not in header → issue visible, `GR-PROTOCOL-UNRECOGNIZED`.
+48. Заявка без метки `inbox` с распознанным протоколом (`from:` с прозой
+    после репо) → склейка и `GR-INBOX-NO-LABEL`; `slug:` без `from:`,
+    `from:` с неизвестным репо, `slug:` без пункта → не заявка.
+49. Отправитель ждёт по `from:` закрытого `completed` запроса, пункт
+    адресата ждёт отправителя → ожидания нет, цикла нет; тот же запрос
+    открыт → цикл; закрыт `not_planned` → «отменено».
+50. `@blocked_by:todo://<прежнее-имя>/<id>` → ребро на канонический
+    пункт, нет `missing` и вопроса; `@blocked_by:<repo>#<N>` на PR →
+    ребро на `<repo>!<N>`.
+51. PR `Closes #N` на узел пути → ранг и блок «веха»; PR с `(#N)` в
+    заголовке → подсказка без ранга; тот же `(#N)` на узел вне пути →
+    нет подсказки.
+52. Признак решения и отсутствие `@owner` на уровне 0 → пометки, вопросов
+    нет; на уровне 3 у кандидата фокуса → вопрос «delegate / keep».
+53. Блоки: шаг к вехе выше старого фонового пункта; пункты без сигнала —
+    сводкой по репо; `status <repo>` раскрывает; снимок хранит все
+    позиции.
+54. Нет даты строки → возраст «неизвестен», не 0.
+55. Позиция вехи с подсказкой → «готовность к запуску не подтверждена»,
+    PR назван предварительным шагом, отдельной строки подсказки нет.
+56. Одобренный PR без ранга → строка «вне фокуса», ранг не растёт,
+    блок — сводка.
+57. Подсказка на позиции уровня 3 → нет `launch?` и нет вопроса
+    «delegate / keep».
+58. `slug:`/`from:` не в шапке (блок кода, незакрытое ограждение,
+    HTML-комментарий, код отступом) или повторённые → не заявка, нет
+    ложного цикла; шапка `from:`/`slug:` в обратном порядке → заявка.
+59. Голый `#N` в заголовке открытого PR → слабая цель дочитывания;
+    несуществующий или усечённый PR → источник `read` с отметкой, граф
+    `complete`; `#N` в теле (якорь, ссылочная ссылка) и URL — не ссылки.
+60. Добавление второй `@id` в PR не уменьшает `unblocks`.
+61. Слабо дочитанная отклонённая заявка с `from:` → нет ожидания и
+    вопроса; её склейка по `slug` даёт подсказку, но не склейку работы.
+62. Ссылка и строгая, и слабая, строгое чтение упало → `partial`.
+63. Поля протокола не шапкой → issue видим, `GR-PROTOCOL-UNRECOGNIZED`.
 
-**Utility metrics** (in each run snapshot, §7.1):
-waits cleared (and median time from `satisfied` to removal); available actions
-executed / total available; fraction of `partial` runs; owner questions —
-total and by reason (grant, `unknown`, delegatability at launch level);
-position annotations by reason (decision signal, no `@owner`) — for refining word list;
-launches and their outcomes.
+**Показатели полезности** (в снимке каждого прогона, §7.1):
+ожиданий снято (и медианное время от `satisfied` до снятия); выполнено
+доступных действий / всего доступных; доля прогонов `partial`; вопросов
+владельцу — всего и по причинам (допуск, `unknown`, делегируемость на
+уровне запуска); пометок позиций по причинам (признак решения, нет
+`@owner`) — для уточнения списка слов; запусков и их исходов.
 
-**Live acceptance by slices:** (application to slice 1 — its spec §10.2)
-level is enabled when for a week on
-schedule: (1) no false actions (journal analysis by owner); (2) `partial`
-fraction below threshold named in slice spec; (3) owner questions
-fewer than cleared waits — system removes manual work, not
-rewrites it into queue; (4) for slice 0 — **replay** on saved
-inputs: queue top matches owner priorities and shows previously
-invisible chains; final run — with `fetch` (without it `complete`
-means completeness only relative to local remote-tracking refs);
-"milestone" block names the true next step, questions — only per §5.7,
-verified by manual triage of queue top.
+**Живая приёмка по срезам:** (применение к срезу 1 — его спека §10.2)
+уровень включается, когда за неделю по
+расписанию: (1) нет ложных действий (разбор журнала владельцем); (2) доля
+`partial` ниже порога, названного в спеке среза; (3) вопросов владельцу
+меньше, чем снятых ожиданий, — система снимает ручную работу, а не
+переписывает её в очередь; (4) для среза 0 — **replay** на сохранённых
+входах: верх очереди совпадает с приоритетами владельца и показывает ранее
+невидимые цепочки; финальный прогон — с `fetch` (без него `complete`
+значит полноту лишь относительно локальных remote-tracking refs);
+блок «веха» называет настоящий следующий шаг, вопросы — только по §5.7,
+проверено ручным разбором верха очереди.
 
-## 11. Slices
+## 11. Срезы
 
-- **Slice 0 — advisor.** §2, §3 (without model: prose `@trigger` → `unknown`),
-  §4, §5.2–5.3 (as output), §7.1–7.2, timer at level 0, `roadmap.toml` in
-  umbrella.
-- **Slice 1 — bookkeeping** (spec `2026-09-30-conductor-slice-1-design.md`).
+- **Срез 0 — советчик.** §2, §3 (без модели: проза `@trigger` → `unknown`),
+  §4, §5.2–5.3 (как выдача), §7.1–7.2, таймер на уровне 0, `roadmap.toml` в
+  зонтике.
+- **Срез 1 — бухгалтерия** (спека `2026-09-30-conductor-slice-1-design.md`).
   App (§8), `owner_queue`, `notify_satisfied`, `nudge`, `pr_nudge`,
-  `close_shipped` and protocol §5.4, writers §5.5, queue §5.7; from responses
-  §5.8 only `close` on `GR-SHIPPED-OPEN` is executed. Boundary —
-  comments and issue states. Enabling: shadow, then `enabled_actions` steps
-  by owner roadmap edit; acceptance — in sandbox `conductor-sandbox` with profile `acceptance`.
-- **Slice 1b** — `todo_hygiene_pr` (branches and PRs, §5.9); before it TODO-only
-  consumer has no delivery channel.
-- **Slice 2 — request node and answers.** ADR-ECO-012 + `CLAUDE.md` wave, model
-  edge, intake §6.3, `answer_fact`, `request_triage` and mechanical part
-  §6.2 (depend on ADR-ECO-012 request protocol).
-- **Slice 3 — launch.** `launch`, delivery and recovery §5.6, deadlines
-  `worker_timeout_min` / `run_timeout_min` with process tree stop
-  (bookkeeping check after execution stop continues), model
-  budget, `max_open_prs_per_repo`. **Slice entry** — proven by live
-  run handoff: PR from App → independent review circuit launch →
-  merge / owner decision → conductor sees terminal outcome. Review circuit launch
-  mechanism for App PRs is not established today (`review-pr.sh`
-  is launched by sessions and runner); until handoff is proven, `launch` is not
-  enabled.
-- **Slice D (parallel with 1+)** — `publish_snapshot`, dispatcher: first
-  read-only snapshot with freshness, `partial` and active writer; buttons —
-  after contract stabilization.
+  `close_shipped` и протокол §5.4, писатели §5.5, очередь §5.7; из ответов
+  §5.8 исполняется только `close` на `GR-SHIPPED-OPEN`. Граница —
+  комментарии и состояния issues. Включение: тень, затем ступени
+  `enabled_actions` правкой роадмапа владельцем; приёмка — в песочнице
+  `conductor-sandbox` с профилем `acceptance`.
+- **Срез 1b** — `todo_hygiene_pr` (ветки и PR, §5.9); до него TODO-only
+  потребитель канала доставки не имеет.
+- **Срез 2 — узел запросов и ответы.** ADR-ECO-012 + волна `CLAUDE.md`, край
+  модели, intake §6.3, `answer_fact`, `request_triage` и механическая часть
+  §6.2 (зависят от протокола заявок ADR-ECO-012).
+- **Срез 3 — запуск.** `launch`, доставка и восстановление §5.6, дедлайны
+  `worker_timeout_min` / `run_timeout_min` с остановкой дерева процессов
+  (служебная сверка после остановки исполнения продолжается), модельный
+  бюджет, `max_open_prs_per_repo`. **Вход среза** — доказанный живым
+  прогоном handoff: PR от App → независимый запуск ревью-контура →
+  решение merge / owner → conductor видит терминальный исход. Механизм
+  запуска ревью для PR от App сегодня не установлен (`review-pr.sh`
+  запускают сессии и раннер); пока handoff не доказан, `launch` не
+  включается.
+- **Срез D (параллельно с 1+)** — `publish_snapshot`, dispatcher: сначала
+  read-only снимок со свежестью, `partial` и действующим писателем; кнопки —
+  после стабилизации контракта.
 
-Each slice — its own slice-spec/plan pair per `spec-authoring.md`; this spec —
-general design that they reference.
+Каждый срез — своя пара спека-среза/план по `spec-authoring.md`; эта спека —
+общий дизайн, на который они ссылаются.
 
-Cross-cutting requirement for slice 1–3 specs: **sequence** tests —
-subject revision, roadmap/grant and remote state changes between
-any two §5.0 protocol steps.
+Сквозное требование к спекам срезов 1–3: тесты **последовательностей** —
+изменение ревизии субъекта, роадмапа/допуска и удалённого состояния между
+любыми двумя шагами протокола §5.0.
 
-**Requirement for slice 1–3 specs** (outcome of six rounds of local review
-of general design, finding trend 17 → 12 → 7 → 4 → 3 → 2, all late — edges
-of delivery/request automaton): automata §5.9 and §6.2 specified in slice spec
-as **complete transition table** "state × outcome of each step (success, failure,
-uncertainty, limit exhaustion)" with negative twin for each row
-in tests; no write depending on fulfillment computes it
-itself — only via §3.4.
+**Требование к спекам срезов 1–3** (итог шести кругов локального ревью
+общего дизайна, тренд находок 17 → 12 → 7 → 4 → 3 → 2, все поздние — края
+автомата доставки/запроса): автоматы §5.9 и §6.2 спека среза задаёт
+**полной таблицей переходов** «состояние × исход каждого шага (успех, сбой,
+неопределённость, исчерпание лимита)» с отрицательным двойником на каждую
+строку в тестах; ни одна запись, зависящая от выполненности, не вычисляет её
+сама — только через §3.4.
 
-## 12. Code layout
+## 12. Раскладка кода
 
 ```
 devtools/
@@ -1408,17 +1444,17 @@ devtools/
     waits.py                   # §3.4
     rank.py                    # §4
     policy.py                  # §2.4, §5.2–5.3
-    actions/                   # §5.1, §5.4 — schedulers (slice 1)
-    writer.py                  # §5.0, §5.5 — single executor
-    gh_write.py                # single mutation adapter
+    actions/                   # §5.1, §5.4 — планировщики (срез 1)
+    writer.py                  # §5.0, §5.5 — единственный исполнитель
+    gh_write.py                # единственный адаптер мутаций
     markers.py                 # §5.10
-    opstate.py                 # operational state (I7)
-    journal.py                 # journal and call accounting
-    host_config.py             # host config: App, profile, shadow
+    opstate.py                 # операционное состояние (I7)
+    journal.py                 # журнал и учёт вызовов
+    host_config.py             # конфиг хоста: App, profile, shadow
     deliver.py                 # §5.6
     owner.py                   # §5.7–5.8
     requests.py                # §6
-    llm.py                     # model edge
+    llm.py                     # край модели
     gh_app.py                  # §8
     snapshot.py                # §7.1, §7.4
   contracts/conductor-snapshot/v1/schema.json
@@ -1427,49 +1463,50 @@ devtools/
   tests/conductor/…            # §10
 ```
 
-## 13. Owner decisions (2026-09-29)
+## 13. Решения владельца (2026-09-29)
 
-1. An orchestrator agent is needed; channels — only existing (PR, issue,
-   `todo://`); no new repo; background and schedule, not only manual mode.
-2. Priority — from explicit owner roadmap.
-3. Two modes: on-demand advisor and autonomous with roadmap specification
-   (start/schedule). Three levels designed in, enabled one by one.
-4. Approach A: deterministic core, model at edges.
-5. Roadmap in umbrella; priority propagation down the graph; weak edges
-   do not carry priority; bookkeeping on `partial` prohibited.
-6. Waits checked actively each run.
-7. Writing account — GitHub App; review and merge — ai-prosto unchanged.
-8. "No foreign repo" prohibition — for executor, not for location choice; issue instead of
-   executable launch — a defect.
-9. Cross-repo requests — only through conductor; routing table — umbrella; intake in
-   target repo, "accepted" answer = item in TODO.
-10. Interfaces: CLI + skill, dispatcher panel, view in dispatcher VSCode extension,
-    MCP.
+1. Нужен агент-оркестратор; каналы — только существующие (PR, issue,
+   `todo://`); новый репо не нужен; фон и расписание, не только ручной режим.
+2. Приоритет — из явного роадмапа владельца.
+3. Два режима: советчик по запросу и автономный с указанием роадмапа
+   (старт/расписание). Три уровня закладываются, включаются по одному.
+4. Подход A: детерминированное ядро, модель на краях.
+5. Роадмап в зонтике; протекание приоритета вниз по графу; слабые рёбра
+   приоритет не несут; бухгалтерия на `partial` запрещена.
+6. Ожидания проверяются активно каждым прогоном.
+7. Пишущая учётка — GitHub App; ревью и мерж — ai-prosto без изменений.
+8. Запрет «чужого репо» — для исполнителя, не для выбора места; issue вместо
+   исполнимого запуска — дефект.
+9. Межрепные запросы — только через conductor; стол — зонтик; intake в
+   целевом репо, ответ «принято» = пункт в TODO.
+10. Интерфейсы: CLI + скилл, панель dispatcher, вид в VSCode-расширении
+    dispatcher, MCP.
 
-Decisions rev 2–8, **confirmed by owner 2026-09-29** (with amendments):
+Решения rev 2–8, **подтверждены владельцем 2026-09-29** (с поправками):
 
-- (a) one controlling writer; transfer — by key deletion in App settings,
-  editing `writer_host`/`writer_since` and 65 min pause from
-  confirmed revocation; autonomy level also re-verified before each write (§5.0);
-- (b) **amended:** parked epic — launch only by grant; background
-  prerequisite of active focus — automatically with focus `pull_prerequisites`
-  and within budget; background without focus link — not launched. First
-  version — strict variant (`pull_prerequisites = false` by default);
-- (c) **amended:** response `Q-<id>: <option-name>` (number valid);
-  free text — suggestion, not grant; author and version check;
-- (d) **amended:** `@owner` on owner or repo — first filter;
-  foreign ownership — grant; classes "executing accepted decision" (allowed),
-  "human decision" (to owner), authority-root (forbidden to circuit);
-  words — signal, block reasons collected in metrics;
-- (e) editing another's red PR — outside spec; nudge with reason,
-  diagnostics and fix suggestion, repeat only without movement;
-- (f) conductor does not merge; `launch` — only TODO; end-to-end intake
-  check and handoff to review circuit;
-- (g) `ask: <repo>` with repo check and link to original question; without
-  `ask:` — only addressee suggestion;
-- (h) **amended:** declined PR does not create attempt on its own; after merge
-  with open item — check (`close-item` / `more-work` / `unknown`);
-  grant — for specific next generation; completing interrupted
-  granted attempt does not require grant;
-- (i) accepting changed request reopens item; "already covered" —
-  owner decision.
+- (а) один управляющий писатель; передача — удалением ключа в настройках
+  App, правкой `writer_host`/`writer_since` и паузой 65 мин от
+  подтверждённого отзыва; перед каждой записью перепроверяется и уровень
+  автономии (§5.0);
+- (б) **поправлено:** отложенный эпик — запуск только по допуску; фоновая
+  предпосылка активного фокуса — автоматически при `pull_prerequisites`
+  фокуса и в бюджете; фоновый без связи с фокусом — не запускается. Первая
+  версия — строгий вариант (`pull_prerequisites = false` по умолчанию);
+- (в) **поправлено:** ответ `Q-<id>: <имя варианта>` (номер допустим);
+  свободный текст — предложение, не разрешение; проверка автора и версии;
+- (г) **поправлено:** `@owner` на владельце или репо — первый фильтр;
+  чужое владение — допуск; классы «исполнение принятого решения» (можно),
+  «решение человека» (к владельцу), authority-root (запрещено контуру);
+  слова — сигнал, причины блоков собираются в показатели;
+- (д) доработка чужого красного PR — вне спеки; пинок с причиной,
+  диагностикой и предложением исправления, повтор только без движения;
+- (е) conductor не мержит; `launch` — только TODO; сквозная проверка intake
+  и handoff в ревью-контур;
+- (ж) `ask: <repo>` с проверкой репо и ссылкой на исходный вопрос; без
+  `ask:` — только предложение адресата;
+- (з) **поправлено:** отклонённый PR не порождает попытку сам; после мержа
+  при открытом пункте — сверка (`close-item` / `more-work` / `unknown`);
+  допуск — на конкретное следующее поколение; доведение прерванной
+  разрешённой попытки допуска не требует;
+- (и) принятие изменённого запроса переоткрывает пункт; «уже покрыто» —
+  решение владельца.

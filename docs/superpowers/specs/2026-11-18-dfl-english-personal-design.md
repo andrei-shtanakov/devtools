@@ -1,241 +1,247 @@
-# dfl in English: personal path (#769, slice 1)
+# dfl по-английски: личный путь (#769, срез 1)
 
-Date: 2026-11-18. Issue: devtools#769. Status: design awaiting owner approval; incorporated review
-from `_cowork_output/2026-11-18-dfl-english-personal-design-review.md` (P1×2, P2×2).
+Дата: 2026-11-18. Issue: devtools#769. Статус: дизайн на одобрение владельца; учтено ревью
+`_cowork_output/2026-11-18-dfl-english-personal-design-review.md` (P1×2, P2×2).
 
-## Why
+## Зачем
 
-The owner needs a demo run of `dfl` in English — personal path,
-from the track question to the merged PR. Demo deadline — 2026-11-26; after the code, days are
-needed for a live run, files and videos, so the code must be ready by
-2026-11-23 (live English run on the demo project — that day).
+Владельцу нужен демонстрационный прогон `dfl` на английском — личный путь,
+от вопроса трека до влитого PR. Дедлайн демо — 2026-11-26; после кода нужны
+дни на живой прогон, файлы и ролики, поэтому код должен быть готов к
+2026-11-23 (живой английский прогон на демо-проекте — в этот день).
 
-This is the first slice of #769: the language selection mechanism and the string catalog covering
-**only the personal path**. Enterprise path, documentation and `--help` — next
-slices with the same mechanism.
+Это первый срез #769: механизм выбора языка и каталог строк, покрывающие
+**только личный путь**. Enterprise-путь, документация и `--help` — следующие
+срезы тем же механизмом.
 
-## Goals
+## Цели
 
-- A personal path run with `language=en` shows only
-  English text in the terminal: track question, interview, review pauses,
-  `dfl pending` / `dfl reply` questions, edge-check resolution, manual checks, stops,
-  progress, `dfl status`, rejections.
-- Artifacts written by agents — in English: brief, design,
-  decomposition, edge-check findings, `tasks.md` (human strings),
-  PR description, manual check issues.
-- Russian mode — byte-for-byte unchanged (default).
+- Прогон личного пути с `language=en` показывает в терминале только
+  английский текст: вопрос трека, интервью, паузы просмотра, вопросы
+  `dfl pending` / `dfl reply`, разбор edge-check, ручные проверки, остановки,
+  прогресс, `dfl status`, отказы.
+- Артефакты, которые пишут агенты, — на английском: бриф, дизайн,
+  декомпозиция, замечания edge-check, `tasks.md` (человеческие строки),
+  описание PR, issues ручных проверок.
+- Русский режим — байт в байт прежний (умолчание).
 
-## Non-goals
+## Не цели
 
-- Enterprise path (`governance/*` outside the list below), `dfl answer`,
+- Enterprise-путь (`governance/*` вне перечисленного ниже), `dfl answer`,
   `interview`, `correct`, `init-repo`, `report`.
-- argparse `--help`, README and guide — in Russian until the next slice.
-- Neighbor output (spec-runner, discovery): in a personal run it goes to log
-  (`_QuietOps`), on screen — only at `DFL_VERBOSITY=3`. Not touched.
-- Changing language mid-run.
+- `--help` argparse, README и руководство — по-русски до следующего среза.
+- Вывод соседей (spec-runner, discovery): в личном прогоне он уходит в лог
+  (`_QuietOps`), на экране — только при `DFL_VERBOSITY=3`. Не трогаем.
+- Смена языка посреди прогона.
 
-## Anti-goals
+## Анти-цели
 
-- Russian run changed in even one line.
-- English mode that breaks parsing: answer "next" not accepted,
-  English decomposition doesn't pass structure check, `tasks.md` not
-  read by spec-runner.
-- Two versions of one message diverging without a test.
+- Русский прогон, изменившийся хоть в одной строке.
+- Английский режим, который ломает разбор: ответ «next» не принят,
+  декомпозиция на английском не проходит проверку структуры, `tasks.md` не
+  читается spec-runner.
+- Две версии одного сообщения, разъезжающиеся без теста.
 
-## Approaches (1 chosen)
+## Подходы (выбран 1)
 
-1. **String catalog for the personal path** (chosen by owner on 18.11): messages
-   are wrapped in translation, key — Russian template, English text — in
-   the dictionary; agent prompts — English file variants; completeness test.
-2. Full catalog across all of dfl — correct for all of #769, but won't fit
-   before the demo.
-3. Translating strings on output (in `say`) — breaks on substitutions, tech debt.
+1. **Каталог строк для личного пути** (выбран владельцем 18.11): сообщения
+   оборачиваются в перевод, ключ — русский шаблон, английский текст — в
+   словаре; промпты агентов — английские варианты файлов; тест полноты.
+2. Полный каталог по всему dfl — правильно для #769 целиком, но не успеть
+   к демо.
+3. Перевод строк на выходе (в `say`) — ломается на подстановках, техдолг.
 
-## Design
+## Дизайн
 
-### Language selection
+### Выбор языка
 
-Language is determined **at CLI call start, before the first output** (test banner
-is printed by `_require_test_mode` before any command, `lite/dfl.py:455`):
+Язык определяется **в начале вызова CLI, до первого вывода** (баннер test
+печатает `_require_test_mode` раньше любой команды, `lite/dfl.py:455`):
 
-1. flag `--lang en|ru` (for `run`; other commands have no flag);
-2. env variable `DFL_LANG`;
-3. the language of the run this command will continue — found without side effects
-   (`personal_state.active_for(repo, subject)` / `--run-id`): `PersonalRun.language`;
+1. флаг `--lang en|ru` (у `run`; у остальных команд флага нет);
+2. переменная `DFL_LANG`;
+3. язык прогона, который продолжит команда, — найден без побочных эффектов
+   (`personal_state.active_for(repo, subject)` / `--run-id`): `PersonalRun.
+   language`;
 4. `ru`.
 
-- On a **new** run the chosen language is saved to `PersonalRun.language`.
-  On continuation the saved language overrides the flag and env (mismatch — one
-  warning line in the run's language).
-- Records without a `language` field — `ru`. Value not from `{ru, en}` in the flag or
-  env — rejection (code 2) in Russian; in a saved run — treated as `ru`
-  with a warning.
-- Errors before the run is determined (config not test, target not found) — in the language
-  of steps 1–2, otherwise `ru`.
-- Test banner: `governance/df_config.py` (authority-root) is not touched.
-  English banner is assembled by the dfl layer from the same config facts; Russian —
-  the previous `df_config.test_banner*` call.
-- Each CLI call starts with explicit `set_language(...)`; state doesn't survive the call.
-- `language` key in DarkFactory config — not in this slice (authority-root).
+- На **новом** прогоне выбранный язык записывается в `PersonalRun.language`.
+  На продолжении сохранённый язык сильнее флага и env (расхождение — одна
+  строка-предупреждение на языке прогона).
+- Записи без поля `language` — `ru`. Значение не из `{ru, en}` во флаге или
+  env — отказ (код 2) на русском; в сохранённом прогоне — трактуется как `ru`
+  с предупреждением.
+- Ошибки до определения прогона (конфиг не test, цель не найдена) — на языке
+  шагов 1–2, иначе `ru`.
+- Баннер test: `governance/df_config.py` (authority-root) не трогаем.
+  Английский баннер собирает слой dfl из тех же фактов конфига; русский —
+  прежний вызов `df_config.test_banner*`.
+- Каждый вызов CLI начинается с явного `set_language(...)`; состояние не
+  переживает вызов.
+- Ключ `language` в конфиге DarkFactory — не в этом срезе (authority-root).
 
 ### `dfl status`
 
-One call shows enterprise runs, active and completed personal ones —
-among them there may be Russian and English ones. Common header and banner — in
-the language of steps 1–2 (otherwise `ru`); each personal run block — in its
-saved language (language switching scoped to the block, then
-restored); enterprise blocks — in Russian.
+Один вызов показывает enterprise-прогоны, активный и завершённые личные —
+среди них могут быть русские и английские. Общий заголовок и баннер — на
+языке шагов 1–2 (иначе `ru`); блок каждого личного прогона — на его
+сохранённом языке (переключение языка ограничено блоком, затем
+восстанавливается); enterprise-блоки — по-русски.
 
-### String catalog
+### Каталог строк
 
-- Module `lite/i18n.py`: `t(template: str) -> str` — returns the translation
-  of the template for the current language, otherwise the template itself. Current language — module
-  variable with `set_language(lang)` and context manager `language(lang)`
-  for `status` blocks; set at call start (section above).
-- Dictionary `lite/i18n_en.py`: `EN: dict[str, str]` — Russian template →
-  English. Templates with `{name}` are translated before `.format()`; placeholders
-  in the translation — same set (test verifies this).
-- Constants and literals printed by the personal path are wrapped
-  (survey on 18.11): `lite/personal/*`, personal part of `lite/dfl.py`,
+- Модуль `lite/i18n.py`: `t(template: str) -> str` — возвращает перевод
+  шаблона для текущего языка, иначе сам шаблон. Текущий язык — модульная
+  переменная с `set_language(lang)` и контекст-менеджер `language(lang)`
+  для блоков `status`; выставляется в начале вызова (раздел выше).
+- Словарь `lite/i18n_en.py`: `EN: dict[str, str]` — русский шаблон →
+  английский. Шаблоны с `{name}` переводятся до `.format()`; плейсхолдеры
+  в переводе — тот же набор (проверяет тест).
+- Оборачиваются константы и литералы, которые печатает личный путь
+  (разведка 18.11): `lite/personal/*`, личная часть `lite/dfl.py`,
   `lite/output.py` (`refusal`), `lite/pending.py`, `lite/review_pause.py`,
-  `lite/owner_review.py`, `lite/edge_resolve.py` (personal part),
-  `lite/manual_ask.py`, `lite/interview_chat.py` (input),
-  `governance/manual_checks.py` (questions, issue/comment bodies),
+  `lite/owner_review.py`, `lite/edge_resolve.py` (личная часть),
+  `lite/manual_ask.py`, `lite/interview_chat.py` (ввод),
+  `governance/manual_checks.py` (вопросы, тела issues/комментариев),
   `governance/run_resume.py`, `governance/run_progress.py`,
   `governance/auto_tasks.py` (`notice`, `TUI_HINT`),
-  `governance/review_remarks.py` (stage labels, PR section),
-  `governance/decomposition_guard.py` (`graph_findings` messages visible
-  on the personal path). None of these files are under authority-root —
-  verify before planning against `contracts/authority-root/v1/paths.env`.
-- Constants currently computed at import (`X = "…"`) remain
-  Russian templates; translation — at the point of use (`t(X)`), so the language
-  is set after import.
+  `governance/review_remarks.py` (метки этапов, раздел PR),
+  `governance/decomposition_guard.py` (сообщения `graph_findings`, видимые
+  на личном пути). Ни один из этих файлов не под authority-root —
+  проверить перед планом по `contracts/authority-root/v1/paths.env`.
+- Константы, которые сейчас вычисляются при импорте (`X = "…"`), остаются
+  русскими шаблонами; перевод — в месте использования (`t(X)`), чтобы язык
+  выставлялся после импорта.
 
-### Answer words
+### Слова ответа
 
-- English words are accepted **in both modes** (simpler, and an
-  English answer copy in Russian mode doesn't break it):
-  - Russian-mode "next" / "yes" / "ok" / "1" → plus `next`, `yes`, `ok`, `done`;
-  - Russian-mode: remove / drop / accept / keep → `remove`, `drop`, `accept`, `keep`;
-  - Russian-mode "own:" / "disagree:" → plus `own:`, `disagree:`;
-  - Russian-mode "/stop" → plus `/stop`; Russian-mode "skip" / "don't know" → `skip`, `don't know`;
-  - Russian-mode "fix:" in interview → plus `fix:`;
-  - manual check verdicts → `passed`, `failed`, `passed with caveat`.
-- Answer hints (`accepts`, option texts) show words of the run's language.
-- Question id (`sha256(text)`) depends on text — language is fixed for the run,
-  so ids are stable.
+- Английские слова принимаются **в обоих режимах** (проще, и копия
+  английского ответа в русском прогоне не ломает его):
+  - «дальше» / «да» / «ок» / «1» → плюс `next`, `yes`, `ok`, `done`;
+  - удалить / снять / принять / оставить → `remove`, `drop`, `accept`, `keep`;
+  - «своё:» / «не согласен:» → плюс `own:`, `disagree:`;
+  - `/стоп` → плюс `/stop`; «пропустить» / «не знаю» → `skip`, `don't know`;
+  - «поправить:» в интервью → плюс `fix:`;
+  - вердикты ручных проверок → `passed`, `failed`, `passed with caveat`.
+- Подсказки ответа (`accepts`, тексты вариантов) показывают слова языка
+  прогона.
+- id вопроса (`sha256(text)`) зависит от текста — язык фиксирован на прогон,
+  поэтому id стабильны.
 
-### Prompts and artifacts
+### Промпты и артефакты
 
-- English variants: `lite/personal/prompts/en/{interviewer,design,decomposition}.md`.
-  Loaders (`interviewer.PROMPT_PATH`, `nodes.PROMPTS`) select the directory by run language.
-  Headers added by code (`nodes.build_prompt`, `revise_prompt`, "## Edit mode",
-  "Owner's decision"), — via the catalog.
-- Machine grammar is not translated: ids (G/FR/D/DT/BEH), `#### D-NN:`,
+- Английские варианты: `lite/personal/prompts/en/{interviewer,design,
+  decomposition}.md`. Загрузчики (`interviewer.PROMPT_PATH`,
+  `nodes.PROMPTS`) выбирают каталог по языку прогона. Заголовки, которые
+  добавляет код (`nodes.build_prompt`, `revise_prompt`, «## Режим правки»,
+  «Решение заказчика»), — через каталог.
+- Машинная грамматика не переводится: id (G/FR/D/DT/BEH), `#### D-NN:`,
   `**checked_by**`, `scenarios:`, `depends_on:`, `type: implement`,
-  `owner: dev`. Two Russian labels that code reads back
-  (`**Criteria:**` (English) / `**Criteria:**` (Russian-mode), `## Checks` (English) / `## Checks` (Russian-mode) in `personal/check.py`) get
-  English pairs (`**Criteria:**`, `## Checks`); parser accepts both.
-  English decomposition prompt asks for English ones.
-- Brief: `render_brief` headers — via catalog; language of values is set
-  by the English interviewer prompt.
-- Edge-check: contract directory `contracts/edge-check/v1-en/` —
-  `instruction.md`, `response-schema.json` (copy), rules for personal path only.
-  Directory selection — in three places (`personal/check.py`,
-  `nodes.py`, `edge_resolve.py`). New check identity is expected. Headers in
-  `governance/edge_check/prompt.py` — by language. Triage prompt
-  (`edge_triage.build_prompt`) — English variant.
-- `tasks.md`: **all** human strings generated by
-  `task_bridge.render_tasks_dt` (header, task description "Implement
-  scenarios …", completion condition "verify group …", checklist verb forms,
-  waiver and repeatable obligation texts) get an explicit language parameter
-  (`lang: str = "ru"`) — Russian output and enterprise calls don't change.
-  Not by global replacement over a finished document. Machine grammar
-  (`### TASK-NNN:`, `P2 | TODO   Est:`, `Source:`, `- [ ]`, ids) doesn't
-  change; finished English `tasks.md` is verified whole and by parser
-  (`decomposition_guard`/spec-runner format, like current
-  tests). Header line substitution in `lite/personal/tasks.py` switches to
-  the same parameter.
-- PR description and manual check issues — via catalog.
+  `owner: dev`. Две русские метки, которые читает код
+  (`**Критерии:**`, `## Проверки` в `personal/check.py`), получают
+  английские пары (`**Criteria:**`, `## Checks`); разбор принимает обе.
+  Английский промпт декомпозиции просит английские.
+- Бриф: заголовки `render_brief` — через каталог; язык значений задаёт
+  английский промпт интервьюера.
+- Edge-check: каталог контрактов `contracts/edge-check/v1-en/` —
+  `instruction.md`, `response-schema.json` (копия), правила только личного
+  пути. Выбор каталога — в трёх местах (`personal/check.py`,
+  `nodes.py`, `edge_resolve.py`). Новый identity проверки ожидаем. Заголовки
+  `governance/edge_check/prompt.py` — по языку. Промпт сортировки
+  (`edge_triage.build_prompt`) — английский вариант.
+- `tasks.md`: **все** человеческие строки, которые генерирует
+  `task_bridge.render_tasks_dt` (шапка, описание задачи «Реализовать
+  сценарии …», условие готовности «проверка группы …», глаголы чек-листа,
+  тексты waiver и повторяемых обязательств), получают явный параметр языка
+  (`lang: str = "ru"`) — русский вывод и enterprise-вызовы не меняются.
+  Не глобальной заменой по готовому документу. Машинная грамматика
+  (`### TASK-NNN:`, `P2 | TODO   Est:`, `Source:`, `- [ ]`, id) не
+  меняется; готовый английский `tasks.md` проверяется целиком и разбором
+  потребителем (`decomposition_guard`/spec-runner-формат, как в текущих
+  тестах). Подмена строки шапки в `lite/personal/tasks.py` переходит на
+  тот же параметр.
+- Описание PR и issues ручных проверок — через каталог.
 
-### Acceptance: mandatory demo set (fixed in advance)
+### Приёмка: обязательный демо-набор (закреплён заранее)
 
-English mode scenarios (new test file, English fake agents;
-existing tests don't change):
+Сценарии английского режима (новый файл тестов, англоязычные фейковые
+агенты; существующие тесты не меняются):
 
-1. new run `dfl run --lang en` — track question, interview, brief;
-2. review pause and continuation **in a separate call without flag and
-   `DFL_LANG`** (language from run);
-3. `dfl pending` / `dfl reply` — comments, "Delete …?", edge resolution;
-4. edge-check resolution with English findings;
-5. manual check (question, issue/comment);
-6. `dfl status` with mixed runs (Russian + English);
-7. normal stop and rejection (code 2).
+1. новый запуск `dfl run --lang en` — вопрос трека, интервью, бриф;
+2. пауза просмотра и продолжение **отдельным вызовом без флага и
+   `DFL_LANG`** (язык из прогона);
+3. `dfl pending` / `dfl reply` — замечания, «Удалить …?», edge-решение;
+4. разбор edge-check с английскими находками;
+5. ручная проверка (вопрос, issue/комментарий);
+6. `dfl status` со смешанными прогонами (русский + английский);
+7. штатная остановка и отказ (код 2).
 
-Verified:
+Проверяется:
 
-- stdout/stderr — no Cyrillic except text entered by the user
-  or returned by fake agent;
-- deterministic artifacts — `00-brief.md` (headers), `tasks.md`,
-  PR body, manual check issue/comment bodies, prompts passed to
-  agents — no Cyrillic with English fixtures;
-- catalog: every template that went through `t()` in these scenarios has
-  a translation (test collects `t()` misses), every `EN` key appears in
-  code, placeholders match;
-- `v1-en`: `response-schema.json` byte-for-byte equal to `v1`, structural fields
-  of two rules (id, roles, classes) equal to `v1` — only text differs;
-- Russian mode: previous test suite green without modifications. "Byte-for-byte"
-  means previous output for previous inputs; accepted answer set
-  is intentionally extended with English words.
+- stdout/stderr — нет кириллицы, кроме текста, введённого пользователем
+  или возвращённого фейковым агентом;
+- детерминированные артефакты — `00-brief.md` (заголовки), `tasks.md`,
+  тело PR, тела issues/комментариев ручных проверок, промпты, отданные
+  агентам, — нет кириллицы при английских фикстурах;
+- каталог: каждый шаблон, прошедший через `t()` в этих сценариях, имеет
+  перевод (тест собирает промахи `t()`), каждый ключ `EN` встречается в
+  коде, плейсхолдеры совпадают;
+- `v1-en`: `response-schema.json` байт в байт равна `v1`, структурные поля
+  двух правил (id, роли, классы) равны `v1` — отличается только текст;
+- русский режим: прежний набор тестов зелёный без правок. «Байт в байт»
+  означает прежний вывод для прежних входов; набор принимаемых ответов
+  намеренно расширен английскими словами.
 
-Live run on 23.11 separately confirms the language of real agent answers.
+Живой прогон 23.11 отдельно подтверждает язык реальных ответов агентов.
 
-### Review responses from reader (18.11)
+### Ответы проверки читателем (18.11)
 
-- **What code reads back.** Full list of parsed Russian on the personal path:
-  - answer words (section above);
-  - labels `**Criteria:**` (Russian-mode) / `**Criteria:**` (English), `## Checks` (Russian-mode) / `## Checks` (English) (`personal/check.py`);
-  - wait prefixes `manual_ask.is_wait`: Russian-mode "waiting for answer: " / "waiting for answers",
-    `PAUSED` — `is_wait` accepts both languages;
-  - header line `_DRAFT_SENTENCE` in `lite/personal/tasks.py`.
+- **Что код читает обратно.** Полный список разбираемого русского на личном
+  пути:
+  - слова ответа (раздел выше);
+  - метки `**Критерии:**` / `## Проверки` (`personal/check.py`);
+  - префиксы ожидания `manual_ask.is_wait`: «ждёт ответа: », «ждут ответа»,
+    `PAUSED` — `is_wait` принимает оба языка;
+  - строка шапки `_DRAFT_SENTENCE` в `lite/personal/tasks.py`.
 
-  Manual check comment and issue markers (`comment_marker`,
-  `issue_marker`) and `_WAIVED` — grammar, not translated.
-  `review_remarks` doesn't parse text. Everything else translates freely.
-- **edge-check `v1-en`.** `response-schema.json` without Cyrillic — byte copy.
-  `instruction.md` and two personal path rules
+  Маркеры комментариев и issues ручных проверок (`comment_marker`,
+  `issue_marker`) и `_WAIVED` — грамматика, не переводятся.
+  `review_remarks` текст не разбирает. Остальное переводится свободно.
+- **edge-check `v1-en`.** `response-schema.json` без кириллицы — байтовая
+  копия. `instruction.md` и два правила личного пути
   (`personal-design-vs-brief.yaml`,
-  `personal-decomposition-vs-design-brief.yaml`) — translation; no enterprise
-  rules in `v1-en`. In `lite` check identity is not compared against anything fixed;
-  enterprise and `edge_check.py` stay on `v1`.
-- **Language passing.** Agents (author, check, triage, interviewer) —
-  child processes receiving the finished prompt text. Therefore language of
-  prompts and contract directories is passed explicitly as an argument from
-  `run.language`, not as a global. `t()` with module language — only for
-  messages printed in the `dfl` process.
-- **Tests.** See "Acceptance" above: set is fixed, reducing coverage
-  doesn't make it green.
-- **Fallback.** A smaller pre-named scenario — items 1–4 and 7
-  of the set (without manual checks and mixed `status`); if the full
-  set doesn't fit by 21.11, the owner is notified on 21.11, and the commitment is narrowed
-  explicitly: manual checks and `status` are not shown in the demo.
+  `personal-decomposition-vs-design-brief.yaml`) — перевод; правил
+  enterprise в `v1-en` нет. В `lite` identity проверки ни с чем закреплённым
+  не сверяется; enterprise и `edge_check.py` остаются на `v1`.
+- **Передача языка.** Агенты (автор, проверка, сортировка, интервьюер) —
+  дочерние процессы, получающие готовый текст промпта. Поэтому язык
+  промптов и каталогов контрактов передаётся явно аргументом из
+  `run.language`, а не глобальным. `t()` с модульным языком — только для
+  сообщений, печатаемых в процессе `dfl`.
+- **Тесты.** См. «Приёмка» выше: набор закреплён, сокращением покрытия
+  зелёным не становится.
+- **Запасной вариант.** Заранее названный меньший сценарий — пункты 1–4 и 7
+  набора (без ручных проверок и смешанного `status`); если к 21.11 полный
+  набор не укладывается, владельцу сообщается 21.11, а обещание сужается
+  явно: ручные проверки и `status` в демо не показываются.
 
-## Left for the implementer
+## Что оставлено исполнителю
 
-- Exact list of literals by module (survey gave counts, not the list).
-- English text wording (simple, neutral; owner reads through the demo path during the live run).
-- Exactly how to parameterize existing tests (language fixture).
+- Точный список литералов по модулям (разведка дала счётчики, не список).
+- Формулировки английского текста (простые, нейтральные; владелец
+  вычитает демо-путь при живом прогоне).
+- Как именно параметризовать существующие тесты (фикстура языка).
 
-## Risks
+## Риски
 
-- Volume: ~600–800 lines on the personal path. If by 21.11 it doesn't fit —
-  priority is the demo scenario screen (track → interview → pause → reply →
-  edge → code → manual checks → PR), rest falls back to Russian.
-- The model may write in Russian if the basis (brief) is Russian — for the demo
-  the brief will be in English.
-- Language of the **application being created** is not set by this design: if the demo
-  application should be in English, that requirement is written in its brief.
-- Task headers and spec-runner errors may appear on screen via
-  `run_progress.event_line` (`governance/run_progress.py:134`) — this is task text
-  (English with English decomposition) and spec-runner messages
-  (not translated, only on failure).
+- Объём: ~600–800 строк на личном пути. Если к 21.11 не укладываемся —
+  приоритет экрану демо-сценария (трек → интервью → пауза → reply →
+  edge → код → ручные проверки → PR), остальное фоллбэком по-русски.
+- Модель может писать по-русски, если основание (бриф) русское — для демо
+  бриф будет английским.
+- Язык **создаваемого приложения** этот дизайн не задаёт: если демо-
+  приложение должно быть английским, это требование записывается в его бриф.
+- Заголовки задач и ошибки spec-runner могут появиться на экране через
+  `run_progress.event_line` (`governance/run_progress.py:134`) — это текст
+  задач (английский при английской декомпозиции) и сообщения spec-runner
+  (не переводим, только при сбое).

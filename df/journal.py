@@ -31,8 +31,8 @@ _APPEND_FLAGS = os.O_WRONLY | os.O_APPEND | _NB
 _READ_FLAGS = os.O_RDONLY | _NB
 _GEN_MAX_BYTES = 64
 _GEN_RE = re.compile(r"0|[1-9][0-9]*")
-_BUSY = "another administrative operation is running"
-_CHANGING = "state is changing"
+_BUSY = "идёт другая административная операция"
+_CHANGING = "состояние меняется"
 
 
 class StepFailed(Exception):

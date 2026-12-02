@@ -1,252 +1,253 @@
-# Review scope router: prose-only PRs don't reach the model
+# Роутер области ревью: prose-only PR не доходит до модели
 
-Status: draft, pending owner approval
-Date: 2026-09-18
-Slice: A (wrapper). Slice B (kit) — in the next wave, see §6.
+Статус: draft, на согласовании владельца
+Дата: 2026-09-18
+Срез: A (обвязка). Срез B (кит) — следующей волной, см. §6.
 
-## 1. Measurement that drives the task
+## 1. Замер, из которого растёт задача
 
-Fleet-wide measurement over 14 days, **by the shipped contract**
-(`contracts/review-scope/v1/prose-paths.env`), not an approximate rule:
+Замер по всему флоту за 14 дней, **отгружаемым контрактом**
+(`contracts/review-scope/v1/prose-paths.env`), а не приблизительным правилом:
 
-| repo | PR | prose | code | prose share |
+| репо | PR | проза | код | доля прозы |
 |---|---|---|---|---|
 | spec-runner | 158 | 60 | 98 | 38% |
 | devtools | 58 | 18 | 40 | 31% |
 | kapelle | 41 | 13 | 28 | 32% |
 | discovery | 16 | 13 | 3 | 81% |
 | prograph-vault | 10 | 8 | 2 | 80% |
-| other 11 repos | 28 | 1 | 27 | 4% |
-| **total** | **311** | **113** | **198** | **36%** |
+| остальные 11 репо | 28 | 1 | 27 | 4% |
+| **итого** | **311** | **113** | **198** | **36%** |
 
-About 22 PRs per day fleet-wide; the model reviewer stops being called on
-roughly a third of them. The profile is heterogeneous: spec and notes repos
-(`discovery`, `prograph-vault`) save four-fifths of calls, code repos
-(`devtools`, `kapelle`) — about a third. Average diff 4–7 files, +300…950 lines:
-the cost comes from the volume of calls, not the size of each one.
+Около 22 PR в день по флоту; модельный ревьюер перестаёт вызываться примерно
+на трети из них. Профиль неоднороден: репозитории спек и заметок
+(`discovery`, `prograph-vault`) экономят четыре пятых вызовов, кодовые
+(`devtools`, `kapelle`) — около трети. Средний диф 4–7 файлов, +300…950 строк:
+расход создаёт объём вызовов, а не размер каждого.
 
-**Correction to the first draft of the spec.** The original had "~85% are prose"
-based on `git diff --name-only | grep -qvE '\.(md|txt)$|^TODO'`. The number
-turned out to be inverted: on this machine `grep -qv` doesn't agree with `grep -v` —
-on the same input `grep -v` prints code paths, while `grep -qv` returns 1, meaning
-"no code paths". Verified by direct comparison on `devtools@c9e047e` (files
-`CLAUDE.md`, `TODO.md`, `review-pr.sh`, `tests/test_review_pr.py`). The lesson
-is worth more than the number: a measurement that justifies a change must be
-taken by the same rule that will go into production.
+**Исправление к первой редакции спеки.** Здесь стояло «~85% прозаические»
+по замеру `git diff --name-only | grep -qvE '\.(md|txt)$|^TODO'`. Число
+оказалось перевёрнутым: на этой машине `grep -qv` не согласуется с `grep -v` —
+на одном и том же входе `grep -v` печатает кодовые пути, а `grep -qv`
+возвращает 1, то есть «кодовых путей нет». Проверено прямым сравнением на
+`devtools@c9e047e` (файлы `CLAUDE.md`, `TODO.md`, `review-pr.sh`,
+`tests/test_review_pr.py`). Мораль дороже числа: замер, оправдывающий
+изменение, обязан считаться тем же правилом, которое поедет в бой.
 
-The `review-pr.sh` budget (1 full + 1 targeted) only runs on the published
-channel. Local `scripts/review/local.sh` and pre-push hooks nobody counts:
-on `steward#170` the result was 6 local rounds + 3 acceptance rounds = 9 model
-calls on a single PR with zero blocking findings.
+Бюджет `review-pr.sh` (1 полный + 1 адресный) стоит только на опубликованном
+канале. Локальный `scripts/review/local.sh` и pre-push хук не считает никто: на `steward#170` вышло 6 локальных кругов + 3 приёмочных = 9
+вызовов модели на один PR при нуле блокирующих находок.
 
-Owner decision 2026-09-18: **paid reviewer — code only**. Spec and plan format
-is verified by a script against formal criteria (field presence, structure — like
-an API test), not tokens; prose is not reviewed at all. Critical specs are
-accepted by discussion in DarkFactory, not PR review.
+Решение владельца 2026-09-18: **платный ревьюер — только код**. Формат спек и
+планов проверяется скриптом по формальным критериям (наличие полей, структура —
+как тест API), а не токенами; проза не ревьюится вовсе. Критические спеки
+принимаются обсуждением в DarkFactory, не PR-ревью.
 
-## 2. What this slice does and does not do
+## 2. Что этот срез делает и чего не делает
 
-**Does:** a binary skip in `devtools/review-pr.sh` — a PR where all paths
-are classified as prose doesn't reach the model.
+**Делает:** бинарный пропуск в `devtools/review-pr.sh` — PR, все пути которого
+классифицированы как проза, не доходит до модели.
 
-**Does not — and why.** The kit builds a diff as `git diff "$mb..$head_sha"`
-(`steward/scripts/review/local.sh:528`), it has no pathspec flag. So filtering
-the code subset inside a mixed diff from outside is impossible:
-a PR where prose sits next to code goes to the reviewer in full, as today. That
-is the subject of slice B. The cost of this limitation — the part of the savings
-that only slice B captures: by the §1 measurement, prose PRs are 36%, and the
-binary skip takes exactly all of them; mixed PRs remain fully paid.
+**Не делает — и почему.** Кит строит диф как `git diff "$mb..$head_sha"`
+(`steward/scripts/review/local.sh:528`), pathspec-флага у него нет. Значит
+отфильтровать кодовое подмножество внутри смешанного дифа снаружи невозможно:
+PR, где рядом с кодом лежит проза, уходит ревьюеру целиком, как сегодня. Это
+предмет среза B. Цена этого ограничения — та часть экономии, которую забирает
+только срез B: по замеру §1 прозаических PR 36%, и бинарный пропуск забирает
+именно их целиком; смешанные PR остаются полностью платными.
 
-**Not included:** `review-eval run`. The model comparison tool is broken out into
-separate work with result storage; it doesn't participate in review workflows
-(owner decision 2026-09-18).
+**Не входит:** `review-eval run`. Инструмент сравнения моделей выносится в
+отдельную работу с сохранением результатов; в рабочих процессах ревью он не
+участвует (решение владельца 2026-09-18).
 
-## 3. Design
+## 3. Дизайн
 
-### D1. Path list — as data, in `contracts/review-scope/v1/prose-paths.env`
+### D1. Список путей — данными, в `contracts/review-scope/v1/prose-paths.env`
 
-The rule lives as a contract file, not a literal in a script, for two reasons.
-First: slice B becomes **a transfer of that same file** into the kit by vendoring,
-not a second writing of the rule. Second: a literal path list in this repo has
-already diverged silently once — comment `governance/runner.py:779` records
-the analysis of that case ("the literal here was the second definition of the same
-list, and it could diverge silently").
+Правило живёт файлом-контрактом, а не литералом в скрипте, по двум причинам.
+Первая: срез B становится **переносом того же файла** в кит вендорингом, а не
+вторым написанием правила. Вторая: литерал списка путей в этом репо уже
+однажды разошёлся молча — комментарий `governance/runner.py:779` фиксирует
+разбор того случая («литерал здесь был вторым определением того же списка, и
+разойтись он мог молча»).
 
-Format — like neighboring contracts (`authority-root/v1/paths.env`,
-`approval-branches/v1/patterns.env`): `KEY=VALUE` lines, `#` comments,
-the file is parsed, not executed.
+Формат — как у соседних контрактов (`authority-root/v1/paths.env`,
+`approval-branches/v1/patterns.env`): строки `KEY=VALUE`, комментарии `#`,
+файл парсится, не исполняется.
 
-**Clarification from the final review (2026-09-18).** The canonical format is
-`governance/ssot_env.py`: one key — one line (a list of globs — space-separated
-inside the value, not multiple lines for the same key); a duplicate key — parse
-failure ("which value is real, the human decides, not the parser"), not
-concatenation. `CODE_OVERRIDE` is mandatory: a truncated vendor copy without it
-fails the same way as one without `PROSE`, not silently expanding prose to cover
-the class of paths it protects. `CODE_OVERRIDE` also includes
-`requirements*.txt`/`constraints*.txt` — otherwise a dependency pin bump would
-go past the reviewer as `*.txt` prose.
+**Уточнение по итогам финального ревью (2026-09-18).** Канон формата —
+`governance/ssot_env.py`: один ключ — одна строка (список глобов — через
+пробел внутри значения, а не несколькими строками одного ключа); дубль
+ключа — отказ разбора («какое значение настоящее, решает человек, не
+разбор»), не склейка. `CODE_OVERRIDE` обязателен: усечённая вендор-копия без
+него отказывает тем же путём, что и без `PROSE`, а не молча расширяет прозу
+на защищаемый им класс путей. `CODE_OVERRIDE` также включает
+`requirements*.txt`/`constraints*.txt` — иначе бамп пинов зависимостей
+уходил бы мимо ревьюера как `*.txt`-проза.
 
-### D2. Classification: prose is enumerated, code is everything else
+### D2. Классификация: проза перечислена, код — всё остальное
 
-The fence is set **on prose**. The inverse formulation ("review only
-`.py`/`.sh`/`.ex`") would take `.github/workflows/*.yml`,
-`approval-policy.yaml`, `patterns.env` out of review — a class where we have
-already had a live defect: `merge-broker[bot]` in `approval-policy.yaml`: a line
-that looks working and doesn't work.
+Забор ставится **по прозе**. Обратная формулировка («ревьюить только
+`.py`/`.sh`/`.ex`») вывела бы из-под ревью `.github/workflows/*.yml`,
+`approval-policy.yaml`, `patterns.env` — класс, где у нас уже был живой дефект
+`merge-broker[bot]` в `approval-policy.yaml`: строка, которая выглядит
+работающей и не работает.
 
-Prose: `*.md`, `*.txt`, `TODO.md`, `docs/**`, `workstreams/**/spec/**`.
+Проза: `*.md`, `*.txt`, `TODO.md`, `docs/**`, `workstreams/**/spec/**`.
 
-Back to code, regardless of extension: `.github/**`, `contracts/**`,
-`eval/**`, `fixtures/**`, `schemas/**`. The rationale is not theoretical: on
-`steward#170` both blocking gold-defects were in Markdown — these were data files
-(corpus markup), not prose, and exactly on this boundary an allowlist errs most
-naturally.
+Обратно в код, независимо от расширения: `.github/**`, `contracts/**`,
+`eval/**`, `fixtures/**`, `schemas/**`. Обоснование не теоретическое: на
+`steward#170` оба блокирующих gold-дефекта лежали в Markdown — это были файлы
+данных (разметка корпуса), а не проза, и именно на этой границе allowlist
+ошибается естественнее всего.
 
-The file list source is `git diff --name-only <merge-base>..<head>` from the same
-service worktree that the review sees: classification and verdict must look at
-one state. Renames are checked on **both** paths; if at least one is code, the PR
-is code.
+Источник списка файлов — `git diff --name-only <merge-base>..<head>` из того же
+служебного worktree, что видит ревью: классификация и вердикт обязаны смотреть
+на одно состояние. Переименование проверяется по **обоим** путям; если хотя бы
+один — код, PR код.
 
-**Fail-closed:** file list not retrieved or not parsed → PR is treated as code and
-reviewed as today. Unproven prose is not let through.
+**Fail-closed:** список файлов не получен или не разобран → PR считается
+кодовым и ревьюится как сегодня. Недоказанная проза не пропускается.
 
-### D3. Outcome for prose-only — scope-attestation, a separate governance entity
+### D3. Исход prose-only — scope-attestation, отдельная governance-сущность
 
-An APPROVE is published from ai-prosto. It closes step 3 **only together with
-independently green required checks**: `governance/merge_gate.py:94` and `:102`
-check `review_exit` and `checks_rollup` under separate conditions, so nothing new
-needs to be invented — the circuit already separates these two facts.
+Публикуется APPROVE от ai-prosto. Он закрывает шаг 3 **только вместе с
+независимо зелёными required checks**: `governance/merge_gate.py:94` и `:102`
+проверяют `review_exit` и `checks_rollup` разными условиями, то есть ничего
+нового изобретать не нужно — контур уже разделяет эти два факта.
 
-Body:
+Тело:
 
 ```
 ## Automated scope attestation — prose-only
 
 - PR: owner/repo#N, head `<sha>`
 - classifier: `review-scope/v1`
-- all changed paths classified as prose-only
-- model reviewer was not called; content correctness of prose was not
-  checked
-- required CI checks remain a mandatory independent condition for merge
+- все изменённые пути классифицированы как prose-only
+- модельный ревьюер не вызывался; содержательная корректность прозы не
+  проверялась
+- required CI checks остаются обязательным независимым условием мержа
 
 <!-- ai-prosto-scope-review version=1 kind=prose-only head=<sha> -->
 ```
 
-The wording "verified by formal gates: …" is **forbidden** here: at the time of
-publication `review-pr.sh` hasn't established that checks are green. Correct:
-"verified by required CI before merge".
+Формулировка «проверено формальными гейтами: …» здесь **запрещена**: в момент
+публикации `review-pr.sh` зелёность чеков ещё не установлена. Корректно —
+«проверяется required CI перед мержем».
 
-**The marker `codex-terminal-review` must not be used.** The stop rule reads
-a published APPROVED with this marker as a completed model verdict and refuses
-the next round (branch #259, `review-pr.sh:837`; test
-`test_stop_rule_keys_on_published_approve`). With a shared marker, adding code to
-a prose-only PR would require `--budget-override` — meaning an owner decision
-out of nowhere.
+**Маркер `codex-terminal-review` использовать нельзя.** Stop rule читает
+опубликованный APPROVED с этим маркером как состоявшийся модельный вердикт и
+отказывает в следующем круге (ветка #259, `review-pr.sh:837`; тест
+`test_stop_rule_keys_on_published_approve`). С общим маркером появление кода на
+prose-only PR потребовало бы `--budget-override` — то есть решение владельца на
+ровном месте.
 
-Scope-attestation does not charge the budget: there was no model call, the
-exit happens before `budget_charge`.
+Бюджет scope-attestation не списывает: вызова модели не было, выход происходит
+до `budget_charge`.
 
-**Prose-only PR with a previously delivered `CHANGES_REQUESTED`** — a separate
-outcome, and it's not a "recheck": the model is not called, scope-approve **is not
-published**, the PR stays with the human. Publishing an attestation over a red
-verdict would extinguish it with a synthetic approve; calling the reviewer would
-violate invariant 1. A targeted recheck on such a PR is permissible exactly when
-code has appeared in the current diff, i.e., the PR is no longer prose-only.
+**Prose-only PR с ранее доставленным `CHANGES_REQUESTED`** — отдельный исход, и
+он не «recheck»: модель не вызывается, scope-approve **не публикуется**, PR
+остаётся человеку. Опубликовать аттестацию поверх красного вердикта значило бы
+погасить его синтетическим approve; вызвать ревьюера — нарушить инвариант 1.
+Адресный recheck на таком PR допустим ровно тогда, когда в текущем дифе уже
+появился код, то есть PR перестал быть prose-only.
 
-### D4. Last verdict — last review **with the marker**, not the last one overall
+### D4. Последний вердикт — последнее ревью **с маркером**, а не последнее вообще
 
-Both parsing locations (fingerprint dedup and stop rule) take
-`[ .[][] | select(.user.login == ai-prosto) ] | last` and only then require
-the marker — on branch #259 that's `review-pr.sh:671` and `:783`; on `master`
-only the first exists, the second doesn't at all (§6). A review from ai-prosto
-without a marker gives `"miss"` → `lr_state=""` → the stop rule sees nothing.
+Оба места разбора (дедуп по отпечатку и stop rule) берут
+`[ .[][] | select(.user.login == ai-prosto) ] | last` и лишь затем требуют
+маркер — на ветке #259 это `review-pr.sh:671` и `:783`; на `master` существует
+только первое, второго нет вовсе (§6). Ревью ai-prosto без маркера даёт
+`"miss"` → `lr_state=""` → stop rule не видит ничего.
 
-This is a defect right now, independent of scope-attestations, and it's bilateral:
-both a red verdict (a synthetic approve would have overwritten `CHANGES_REQUESTED`)
-and a green verdict (an extra paid round) become invisible.
+Это дефект уже сейчас, независимо от scope-аттестаций, и он двусторонний:
+невидимым становится и красный вердикт (синтетический approve перетёр бы
+`CHANGES_REQUESTED`), и зелёный (лишний оплаченный круг).
 
-**The fix — candidate selection and validation are separated, and this matters.**
-The last review **that is a protocol candidate** is selected: the body has the
-prefix `<!-- codex-terminal-review `. Only then is the selected candidate
-validated strictly: exactly one full-format marker, `state` ∈
+**Исправление — отбор кандидата и валидация разнесены, и это принципиально.**
+Выбирается последнее ревью, **являющееся кандидатом протокола**: в теле есть
+префикс `<!-- codex-terminal-review `. И только затем выбранный кандидат
+валидируется строго: ровно один маркер полного формата, `state` ∈
 {`APPROVED`, `CHANGES_REQUESTED`}.
 
-The difference is not cosmetic. The rule "last **valid** review" would skip a new
-damaged or duplicated marker and resurrect the old verdict — meaning the stop rule
-would decide by a verdict that has been superseded by a more recent protocol event.
-Correct behavior: a damaged, duplicated or `DISMISSED` terminal-review stays a
-`miss`, **backward search is not done**. Non-candidates (scope-attestations, any
-ai-prosto reviews without the prefix) are skipped during selection and don't
-affect the result.
+Разница не косметическая. Правило «последнее **валидное** ревью» пропускало бы
+новый повреждённый или задублированный маркер и воскрешало старый вердикт — то
+есть stop rule решал бы по вердикту, который перекрыт более свежим событием
+протокола. Правильное поведение: повреждённый, задублированный или
+`DISMISSED` terminal-review остаётся `miss`, **поиск назад не ведётся**. Не-
+кандидаты (scope-аттестации, любые ревью ai-prosto без префикса) пропускаются
+при отборе и на результат не влияют.
 
-Strictness of the validation itself is not weakened by one step: the body contains
-the threshold output, i.e., model text that came from an untrusted diff.
+Строгость самой валидации не ослабляется ни на шаг: тело содержит вывод порога,
+то есть текст модели, пришедший из недоверенного дифа.
 
-### D5. `review-scope/v1` is not connected to `runner.diff_class`
+### D5. `review-scope/v1` не подключается к `runner.diff_class`
 
-In `governance/runner.py:771` a second prose classifier lives:
-`diff_class = "document"`, if all files are under `bundle_dir/` or `docs/`. In
-form it's similar, in power it's not: this is a guard for the automatic run,
-deciding what the run **is authorized to merge by agent**. Connecting it to
-`review-scope/v1` would expand this list, i.e., sneak a governance change in
-under the guise of removing duplication. The two lists stay separate; the connection
-is named here so the next reader doesn't "fix" it silently.
+В `governance/runner.py:771` живёт второй классификатор прозы:
+`diff_class = "document"`, если все файлы под `bundle_dir/` или `docs/`. Формой
+он похож, властью — нет: это предохранитель автоматического прогона, решающий,
+что прогон **вправе мержить агентом**. Подключение его к `review-scope/v1`
+расширило бы этот перечень, то есть протащило бы governance-изменение под видом
+устранения дублирования. Два списка остаются раздельными; связь названа здесь,
+чтобы следующий читатель не «исправил» её молча.
 
-## 4. Invariants after the change
+## 4. Инварианты после изменения
 
-1. The model is not called on any PR where all paths are prose.
-2. No PR with even one code path is let past the reviewer.
-3. Unrecognized state (no file list, parse error) is reviewed.
-4. Scope-attestation is never read as a model verdict: by any consumer of the
-   `codex-terminal-review` marker.
-5. A red model verdict is not overwritten by scope-attestation: a prose-only PR
-   with a delivered `CHANGES_REQUESTED` receives no publication and stays with the
-   human.
-6. A protocol event does not resurrect a superseded verdict: a damaged, duplicated
-   or `DISMISSED` terminal-review reads as `miss`, backward search is not done.
-7. The budget is charged exactly for actual model calls — same as before this slice.
+1. Модель не вызывается ни на одном PR, все пути которого — проза.
+2. Ни один PR с хотя бы одним кодовым путём не пропущен мимо ревьюера.
+3. Нераспознанное состояние (нет списка файлов, ошибка разбора) ревьюится.
+4. Scope-attestation никогда не читается как модельный вердикт: ни одним
+   потребителем маркера `codex-terminal-review`.
+5. Красный модельный вердикт не перетирается scope-аттестацией: prose-only PR
+   с доставленным `CHANGES_REQUESTED` не получает публикации вовсе и остаётся
+   человеку.
+6. Событие протокола не воскрешает перекрытый вердикт: повреждённый,
+   задублированный или `DISMISSED` terminal-review читается как `miss`, поиск
+   назад не ведётся.
+7. Бюджет списывается ровно на фактические вызовы модели — как и до среза.
 
-## 5. Acceptance
+## 5. Приёмка
 
-Tests (`tests/test_review_pr.py`, style of existing — `gh` gateway via stub):
+Тесты (`tests/test_review_pr.py`, стиль существующих — шлюз `gh` через стаб):
 
-1. PR entirely from prose → model not called, scope-attestation published,
-   budget not charged.
-2. Mixed diff → review as today, full round.
-3. Classifier could not get file list → review as today.
-4. `.md` inside `.github/`, `contracts/`, `eval/`, `fixtures/`, `schemas/`
-   counts as code.
-5. prose-only approve → code appears in new head → model runs **without**
-   `--budget-override`: a scope-event does not close a round.
-6. Previous `CHANGES_REQUESTED` + prose-only diff → nothing published,
-   model not called, PR stays with human.
-6a. ai-prosto review without marker (not a protocol candidate) doesn't hide
-   an earlier terminal verdict: that one reads as before.
-6b. New terminal-review with damaged, duplicated marker or in `DISMISSED`
-   state → `miss`; earlier valid verdict does **not** resurrect.
-7. Repeat on the same head is idempotent.
-8. Rename from code-path to prose-path checks both paths and stays code.
-9. Head changed before publication → exit 4, nothing published.
+1. PR целиком из прозы → модель не вызвана, опубликована scope-attestation,
+   бюджет не списан.
+2. Смешанный диф → ревью как сегодня, полный круг.
+3. Классификатор не смог получить список файлов → ревью как сегодня.
+4. `.md` внутри `.github/`, `contracts/`, `eval/`, `fixtures/`, `schemas/`
+   считается кодом.
+5. prose-only approve → в новой голове появился код → модель запускается **без**
+   `--budget-override`: scope-событие круга не закрывает.
+6. Предыдущий `CHANGES_REQUESTED` + prose-only диф → не публикуется ничего,
+   модель не вызвана, PR остаётся человеку.
+6a. Ревью ai-prosto без маркера (не кандидат протокола) не скрывает более
+   ранний terminal-вердикт: тот читается как раньше.
+6b. Новый terminal-review с повреждённым, задублированным маркером или в
+   состоянии `DISMISSED` → `miss`; более ранний валидный вердикт **не**
+   воскресает.
+7. Повтор на том же head идемпотентен.
+8. Rename из code-path в prose-path проверяет оба пути и остаётся кодом.
+9. Голова изменилась перед публикацией → exit 4, не публикуется ничего.
 
-Live acceptance: first prose PR in the fleet after merge — in the review body
-scope-attestation, no budget round in the journal.
+Живая приёмка: первый прозаический PR флота после мержа — в теле ревью
+scope-attestation, в журнале бюджета круга нет.
 
-## 6. Boundaries
+## 6. Границы
 
-**Dependency on devtools#259 — removed.** While #259 was open, D4 against
-`master` was not physically implementable: the `lr_*` parser didn't exist there,
-and a fix-commit inside that PR was planned. #259 was merged 2026-09-18 09:42 UTC
-(`c9e047e`, `merged_by: andrei-shtanakov`), `lr_*` is now in `master` — the
-fork collapsed, the entire slice goes in **one PR** from `master`. Task order is
-preserved: D4 goes first, because the classifier and attestation rely on its parser.
+**Зависимость от devtools#259 — снята.** Пока #259 был открыт, D4 против
+`master` не был реализуем физически: парсера `lr_*` там не существовало, и
+планировался фикс-коммит внутрь того PR. #259 смержен 2026-09-18 09:42 UTC
+(`c9e047e`, `merged_by: andrei-shtanakov`), `lr_*` теперь в `master` — развилка
+схлопнулась, весь срез едет **одним PR** от `master`. Порядок задач сохраняется:
+D4 идёт первым, потому что классификатор и аттестация опираются на его разбор.
 
-**Slice B (next wave).** The same `prose-paths.env` is vendored into
-`scripts/review/`, the rule moves into `local.sh` — covering three channels from
-one point: `local.sh`, pre-push hook and `review-pr.sh`. The filtering of the code
-subset inside a mixed diff also becomes possible there (§2). Cost — a re-vendor
-wave across 24 repos; mechanics proven by the `fp` wave (22 PRs).
+**Срез B (следующая волна).** Тот же `prose-paths.env` вендорится в
+`scripts/review/`, правило переезжает в `local.sh` — одной точкой накрывает три
+канала: `local.sh`, pre-push хук и `review-pr.sh`. Там же становится возможной
+фильтрация кодового подмножества внутри смешанного дифа (§2). Цена — волна
+ре-вендора по 24 репо; механика отработана волной `fp` (22 PR).
 
-**Out of scope.** Formal linters for specs and plans (workstream-spec structure,
-`spec-runner validate` as a mandatory gate, `check-plan-fields.py`) — separate
-work: this slice only stops spending tokens on prose; what to verify it formally
-is decided independently.
+**Вне среза.** Формальные линтеры спек и планов (структура workstream-спеки,
+`spec-runner validate` как обязательный гейт, `check-plan-fields.py`) —
+отдельная работа: этот срез только перестаёт тратить на прозу токены, а чем её
+проверять формально, решается независимо.

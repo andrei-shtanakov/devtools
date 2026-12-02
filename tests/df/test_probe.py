@@ -741,7 +741,7 @@ def test_no_record_and_no_sudo() -> None:
     assert status(None) == probe.ProbeStatus("не проверено", False)
     for kw in ({"auth": None}, {"harness_version": None}):
         assert status(record(), **kw) == probe.ProbeStatus(
-            "данные недоступны: sudo required", False
+            "данные недоступны: нужен sudo", False
         )
 
 
@@ -853,7 +853,7 @@ def test_doctor_probe_models_needs_root(
 ) -> None:
     world.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     assert doctor(world, ["--probe-models"]) == 2
-    assert "sudo required" in capsys.readouterr().err
+    assert "нужен sudo" in capsys.readouterr().err
 
 
 def test_doctor_probe_models_stage1(
@@ -907,9 +907,9 @@ def test_doctor_probe_models_transitional_and_product(
 ) -> None:
     world.mp.setattr(cli, "ROOT_UID", os.geteuid())
     assert doctor(world, ["--probe-models"], Transitional(3)) == 2
-    assert "идёт или прервана administrative operation" in capsys.readouterr().err
+    assert "идёт или прервана административная операция" in capsys.readouterr().err
     assert doctor(world, ["--probe-models", "--product", "42"]) == 2
-    assert "product registry not supported before stage 3" in capsys.readouterr().err
+    assert "реестр продуктов не поддерживается до этапа 3" in capsys.readouterr().err
 
 
 def test_plain_doctor_reports_level1(
@@ -919,11 +919,11 @@ def test_plain_doctor_reports_level1(
     is installed, so the level is not reached."""
     assert doctor(world, []) == 2
     out = capsys.readouterr()
-    assert out.out.startswith("level 1: not reached — ")
+    assert out.out.startswith("уровень 1: не достигнут — ")
     assert "Task 12" not in out.err
     assert doctor(world, [], Transitional(3)) == 2
     out = capsys.readouterr()
-    assert out.out.startswith("level 1: not reached — install.transitional: ")
+    assert out.out.startswith("уровень 1: не достигнут — install.transitional: ")
 
 
 def models_list(world: World, capsys: pytest.CaptureFixture[str]) -> list[dict]:
@@ -943,7 +943,7 @@ def test_models_list_status_columns(
     world: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """R65: no record → «не проверено»; a record read by a non-root reader →
-    «данные недоступны: sudo required»; JSON has status, current, auth_tracking."""
+    «данные недоступны: нужен sudo»; JSON has status, current, auth_tracking."""
     world.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     rows = {r["role"]: r for r in models_list(world, capsys)}
     assert "probe" not in rows["author"]
@@ -954,7 +954,7 @@ def test_models_list_status_columns(
     rec = record(config_hash=models.config_hash(choice))
     (world.lay.probes_dir / "author.json").write_text(rec.to_json())
     rows = {r["role"]: r for r in models_list(world, capsys)}
-    assert rows["author"]["status"] == "данные недоступны: sudo required"
+    assert rows["author"]["status"] == "данные недоступны: нужен sudo"
     assert rows["author"]["auth_tracking"] == "tracked"
     assert rows["judge"]["status"] == "не проверено"
 
@@ -1064,7 +1064,7 @@ def test_doctor_non_root_checked_before_transitional(
     world.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     assert doctor(world, ["--probe-models"], Transitional(3)) == 2
     err = capsys.readouterr().err
-    assert "sudo required" in err and "administrative operation" not in err
+    assert "нужен sudo" in err and "административная операция" not in err
 
 
 TWO_CLAUDE = (
@@ -1092,7 +1092,7 @@ def test_doctor_role_exception_reported_and_loop_continues(
     snap = Stable(raw_with(world.install, TWO_CLAUDE), 0)
     assert doctor(world, ["--probe-models"], snap) == 2
     out = capsys.readouterr().out
-    assert "author: probe error: OSError: boom" in out
+    assert "author: ошибка пробы: OSError: boom" in out
     assert "reviewer: confirmed" in out
     assert calls == ["df-exec", "df-review"]
 

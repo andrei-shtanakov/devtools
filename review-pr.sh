@@ -61,25 +61,25 @@ usage() {
         "[--include-prose] [--targeted] [--harness claude|codex]" \
         "[--model <M>]" \
         "[--max-diff-bytes N] [--max-diff-files N]" >&2
-    echo "  <repo> — repo directory name in the fleet (e.g. dispatcher)" >&2
-    echo "  --fresh — do not inherit verdict even if fingerprint matches" >&2
-    echo "  --write-verdict — atomically save dry-run result for a live run" >&2
-    echo "  --use-verdict — use saved result when head + fp match exactly" >&2
-    echo "  --print-scope — print review scope (prose|code) and exit;" >&2
-    echo "    operator flag, not only a test probe" >&2
-    echo "  --include-prose — bypass both early classification (scope=prose)" >&2
-    echo "    and kit's scope filter (slice B, code 5): full diff goes to model" >&2
-    echo "  --budget-override <reason> — exceed paid-run budget" >&2
-    echo "  --harness/--model — reviewer; order: flag > env REVIEW_HARNESS/" >&2
-    echo "    REVIEW_MODEL > ~/.config/ai-prosto/harness.env > codex (historic)" >&2
-    echo "  in DarkFactory config test mode, [harness] config layer replaces harness.env;" >&2
-    echo "    verdict published as comment with verdict= in marker" >&2
-    echo "  external REVIEW_CMD wins over everything except explicit flags" >&2
-    echo "  --max-diff-bytes/--max-diff-files — explicitly raise kit diff limits" >&2
-    echo "    (flag > env REVIEW_MAX_DIFF_BYTES/REVIEW_MAX_DIFF_FILES); passed to" >&2
-    echo "    both kit calls (fingerprint and full run), recorded in verdict header" >&2
-    echo "  kit with harness layer (local.sh --print-review-cmd) receives REVIEW_HARNESS/" >&2
-    echo "    REVIEW_MODEL via env; kit without it supports only codex" >&2
+    echo "  <repo> — имя каталога репо во флоте (например dispatcher)" >&2
+    echo "  --fresh — не наследовать вердикт даже при совпавшем отпечатке" >&2
+    echo "  --write-verdict — атомарно сохранить результат dry-run для боевого прогона" >&2
+    echo "  --use-verdict — использовать сохранённый результат при точных head + fp" >&2
+    echo "  --print-scope — напечатать область ревью (prose|code) и выйти;" >&2
+    echo "    операторский флаг, не только тестовый зонд" >&2
+    echo "  --include-prose — обойти и раннюю классификацию (scope=prose)," >&2
+    echo "    и фильтр области у кита (срез B, код 5): диф идёт модели целиком" >&2
+    echo "  --budget-override <причина> — превысить бюджет платных прогонов" >&2
+    echo "  --harness/--model — ревьюер; порядок: флаг > env REVIEW_HARNESS/" >&2
+    echo "    REVIEW_MODEL > ~/.config/ai-prosto/harness.env > codex (историч.)" >&2
+    echo "  в режиме test конфига DarkFactory вместо harness.env — слой [harness]" >&2
+    echo "    конфига; вердикт публикуется комментарием с verdict= в маркере" >&2
+    echo "  внешний REVIEW_CMD побеждает всё, кроме явных флагов" >&2
+    echo "  --max-diff-bytes/--max-diff-files — явно поднять потолки дифа кита" >&2
+    echo "    (флаг > env REVIEW_MAX_DIFF_BYTES/REVIEW_MAX_DIFF_FILES); уходят в" >&2
+    echo "    оба вызова кита (отпечаток и полный прогон), факт — в шапке вердикта" >&2
+    echo "  кит с харнесс-слоем (local.sh --print-review-cmd) получает REVIEW_HARNESS/" >&2
+    echo "    REVIEW_MODEL окружением; кит без него умеет только codex" >&2
 }
 
 die() {
@@ -127,30 +127,30 @@ while [ $# -gt 0 ]; do
             # Причина обязательна и не может быть пробелами: перерасход
             # бюджета — решение владельца, и оно обязано быть названным.
             [ $# -ge 2 ] \
-                || die 2 "--budget-override requires a reason (owner decision)"
+                || die 2 "--budget-override требует причину (решение владельца)"
             budget_override=$(printf '%s' "$2" | tr -d '[:space:]')
             [ -n "$budget_override" ] \
-                || die 2 "--budget-override requires a non-empty reason"
+                || die 2 "--budget-override требует непустую причину"
             # Забытая причина съела бы следующий флаг: `--budget-override
             # --dry-run` дало бы боевую публикацию вместо dry-run, то есть
             # необратимый внешний эффект от опечатки. Закрытая форма, как у
             # allowlist стратегий в merge-pr.sh.
             case "$2" in
-                -*) die 2 "--budget-override: reason cannot start" \
-                    "with '-' (looks like a flag: '$2')" ;;
+                -*) die 2 "--budget-override: причина не может начинаться" \
+                    "с '-' (похоже на флаг: '$2')" ;;
             esac
             budget_override="$2"; shift 2 ;;
         --write-verdict)
-            [ $# -ge 2 ] || die 2 "--write-verdict requires a path"
+            [ $# -ge 2 ] || die 2 "--write-verdict требует путь"
             write_verdict="$2"; shift 2 ;;
         --use-verdict)
-            [ $# -ge 2 ] || die 2 "--use-verdict requires a path"
+            [ $# -ge 2 ] || die 2 "--use-verdict требует путь"
             use_verdict="$2"; shift 2 ;;
         --harness)
-            [ $# -ge 2 ] || die 2 "--harness requires a value (claude|codex)"
+            [ $# -ge 2 ] || die 2 "--harness требует значение (claude|codex)"
             opt_harness="$2"; shift 2 ;;
         --model)
-            [ $# -ge 2 ] || die 2 "--model requires a value"
+            [ $# -ge 2 ] || die 2 "--model требует значение"
             opt_model="$2"; shift 2 ;;
         --print-review-cmd) print_review_cmd=1; shift ;;
         --print-scope) print_scope=1; shift ;;
@@ -158,12 +158,12 @@ while [ $# -gt 0 ]; do
         # гейтится [ -n ], и явно запрошенный оверрайд молча ушёл бы в
         # умолчание кита (тот же довод, что у local.sh --max-diff-bytes "").
         --max-diff-bytes)
-            [ $# -ge 2 ] || die 2 "--max-diff-bytes requires an integer byte count"
-            [ -n "$2" ] || die 2 "--max-diff-bytes passed with empty value"
+            [ $# -ge 2 ] || die 2 "--max-diff-bytes требует целое число байт"
+            [ -n "$2" ] || die 2 "--max-diff-bytes передан с пустым значением"
             opt_max_diff_bytes="$2"; shift 2 ;;
         --max-diff-files)
-            [ $# -ge 2 ] || die 2 "--max-diff-files requires an integer"
-            [ -n "$2" ] || die 2 "--max-diff-files passed with empty value"
+            [ $# -ge 2 ] || die 2 "--max-diff-files требует целое число"
+            [ -n "$2" ] || die 2 "--max-diff-files передан с пустым значением"
             opt_max_diff_files="$2"; shift 2 ;;
         -*) usage; exit 2 ;;
         *)
@@ -236,7 +236,7 @@ else
 fi
 case "$harness" in
     claude|codex) ;;
-    *) die 2 "unknown harness: '$harness' (claude|codex)" ;;
+    *) die 2 "неизвестный харнесс: '$harness' (claude|codex)" ;;
 esac
 external_review_cmd=0
 if [ -n "${REVIEW_CMD:-}" ] && [ -z "$opt_harness" ] && [ -z "$opt_model" ]; then
@@ -279,20 +279,20 @@ configure_reviewer() {
                 sh "$kit_dir/local.sh" --print-review-cmd 2>"$kit_err"); then
             cat "$kit_err" >&2
             rm -f "$kit_err"
-            die 2 "kit failed to resolve reviewer (local.sh --print-review-cmd)"
+            die 2 "кит отказал в резолве ревьюера (local.sh --print-review-cmd)"
         fi
         cat "$kit_err" >&2
         rm -f "$kit_err"
         [ -n "$reviewer_label" ] \
-            || die 2 "kit did not name a reviewer command (empty --print-review-cmd)"
+            || die 2 "кит не назвал команду ревьюера (пустой --print-review-cmd)"
         return 0
     fi
     # Копия кита без харнесс-слоя: codex — как раньше; claude — отказ, а не
     # тихий уход на codex (переходник снят волной devtools#228).
     case "$harness" in
         claude)
-            die 2 "kit ${kit_dir:-$repo} has no harness layer (no local.sh --print-review-cmd): \
-claude requires kit steward >= a2d7e71 — re-vendor (wave devtools#228)"
+            die 2 "кит ${kit_dir:-$repo} без харнесс-слоя (нет local.sh --print-review-cmd): \
+claude требует кит steward >= a2d7e71 — ре-вендорьте (волна devtools#228)"
             ;;
         codex)
             # Без модели REVIEW_CMD не выставляется вовсе: дефолт кита
@@ -323,40 +323,40 @@ if [ "$print_review_cmd" -eq 1 ]; then
     exit 0
 fi
 case "$pr" in
-    *[!0-9]*|"") die 2 "PR number must be an integer, got: '$pr'" ;;
+    *[!0-9]*|"") die 2 "номер PR должен быть числом, получено: '$pr'" ;;
 esac
 [ -z "$write_verdict" ] || [ "$dry_run" -eq 1 ] \
-    || die 2 "--write-verdict is only allowed together with --dry-run"
+    || die 2 "--write-verdict разрешён только вместе с --dry-run"
 [ -z "$write_verdict" ] || [ -z "$use_verdict" ] \
-    || die 2 "--write-verdict and --use-verdict are mutually exclusive"
+    || die 2 "--write-verdict и --use-verdict взаимоисключающие"
 [ -z "$use_verdict" ] || [ "$fresh" -eq 0 ] \
-    || die 2 "--use-verdict is incompatible with --fresh"
+    || die 2 "--use-verdict несовместим с --fresh"
 
 repo_dir="$FLEET_ROOT/$repo"
-[ -d "$repo_dir" ] || die 2 "repo '$repo' not found in $FLEET_ROOT"
+[ -d "$repo_dir" ] || die 2 "репо '$repo' не найдено в $FLEET_ROOT"
 # Абсолютный путь нужен после перехода cwd в ephemeral head-worktree: kit
 # остаётся в исходном доверенном чекауте и не должен резолвиться относительно
 # нового дерева (devtools#166).
 repo_dir=$(cd "$repo_dir" && pwd)
 [ -f "$repo_dir/scripts/review/local.sh" ] \
-    || die 2 "'$repo' has no scripts/review/local.sh — review-kit not vendored"
+    || die 2 "в '$repo' нет scripts/review/local.sh — review-kit не завендорен"
 
 # Slug выводится из СЫРОГО remote.origin.url (git config, не `remote
 # get-url`): get-url применяет insteadOf-переписывания, и локальное зеркало
 # подменило бы owner/name. Не-GitHub origin — отказ, а не догадка.
 if ! origin_url=$(git -C "$repo_dir" config --get remote.origin.url); then
-    die 2 "remote origin not configured for '$repo'"
+    die 2 "у '$repo' не настроен remote origin"
 fi
 case "$origin_url" in
     git@github.com:*)        slug="${origin_url#git@github.com:}" ;;
     https://github.com/*)    slug="${origin_url#https://github.com/}" ;;
     ssh://git@github.com/*)  slug="${origin_url#ssh://git@github.com/}" ;;
-    *) die 2 "origin '$origin_url' does not look like GitHub — cannot derive slug" ;;
+    *) die 2 "origin '$origin_url' не похож на GitHub — slug не вывести" ;;
 esac
 slug="${slug%.git}"
 case "$slug" in
     */*) : ;;
-    *) die 2 "could not parse owner/name from origin '$origin_url'" ;;
+    *) die 2 "не удалось разобрать owner/name из origin '$origin_url'" ;;
 esac
 
 # Профиль публикации — env, иначе конфиг DarkFactory (`accounts.agent*`,
@@ -370,25 +370,25 @@ fi
 
 # Preflight профиля — ДО любых обращений к PR: протухший токен должен
 # называться сразу, а не после платного прогона ревьюера.
-[ -d "$REVIEW_GH_CONFIG_DIR" ] || die 2 "reviewer profile not found: \
-$REVIEW_GH_CONFIG_DIR — run:
+[ -d "$REVIEW_GH_CONFIG_DIR" ] || die 2 "профиля ревьюера нет: \
+$REVIEW_GH_CONFIG_DIR — выполните:
   GH_CONFIG_DIR=\"$REVIEW_GH_CONFIG_DIR\" gh auth login --hostname github.com --web"
 if ! login=$(gh_r api user --jq .login 2>&1); then
-    die 2 "reviewer profile not responding: $login"
+    die 2 "профиль ревьюера не отвечает: $login"
 fi
 [ "$login" = "$REVIEW_LOGIN" ] \
-    || die 2 "profile returned login '$login', expected '$REVIEW_LOGIN' — \
-wrong account, cannot publish"
+    || die 2 "профиль отдаёт логин '$login', ожидался '$REVIEW_LOGIN' — \
+не тот аккаунт, публиковать нельзя"
 
 if ! pr_info=$(gh_r pr view "$pr" --repo "$slug" \
     --json baseRefName,headRefOid,state \
     --jq '.baseRefName + " " + .headRefOid + " " + .state' 2>&1); then
-    die 2 "could not read PR ${slug}#${pr}: $pr_info"
+    die 2 "не удалось прочитать PR ${slug}#${pr}: $pr_info"
 fi
 read -r base_ref head_oid state <<EOF
 $pr_info
 EOF
-[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} is not open (state=$state)"
+[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} не открыт (state=$state)"
 
 # Голова PR — в служебный ref, рабочее дерево не трогаем. `+` — форс:
 # перегон того же PR после нового пуша обязан обновить ref.
@@ -396,14 +396,14 @@ review_ref="refs/review/pr-$pr"
 if ! fetch_err=$(git -C "$repo_dir" fetch -q origin \
     "+pull/$pr/head:$review_ref" 2>&1); then
     echo "$fetch_err" >&2
-    die 2 "could not fetch head of PR ${slug}#${pr}"
+    die 2 "не удалось зафетчить голову PR ${slug}#${pr}"
 fi
 head_sha=$(git -C "$repo_dir" rev-parse "$review_ref")
 if [ "$head_sha" != "$head_oid" ]; then
     # Не отказ: фетч свежее ответа API. Сверка перед публикацией ниже
     # решит, совпало ли в итоге.
-    echo "NOTE: API returned head $head_oid, fetched $head_sha —" \
-        "reviewing the fetched version." >&2
+    echo "ЗАМЕТКА: API отдал голову $head_oid, зафетчено $head_sha —" \
+        "ревьюим зафетченное." >&2
 fi
 
 source_repo_dir="$repo_dir"
@@ -440,7 +440,7 @@ trap cleanup EXIT
 if ! worktree_err=$(git -C "$source_repo_dir" worktree add --detach \
     "$review_tree" "$head_sha" 2>&1); then
     echo "$worktree_err" >&2
-    die 2 "could not materialize head $head_sha into a temporary worktree"
+    die 2 "не удалось материализовать head $head_sha во временный worktree"
 fi
 review_tree_added=1
 repo_dir="$review_tree"
@@ -480,10 +480,10 @@ run_kit() {
 check_head_current() {
     if ! cur_oid=$(gh_r pr view "$pr" --repo "$slug" \
         --json headRefOid --jq .headRefOid 2>&1); then
-        die 2 "could not re-check head of PR: $cur_oid"
+        die 2 "не удалось перепроверить голову PR: $cur_oid"
     fi
-    [ "$cur_oid" = "$head_sha" ] || die 4 "PR head moved: reviewed \
-$head_sha, now $cur_oid — re-run the review."
+    [ "$cur_oid" = "$head_sha" ] || die 4 "голова PR уехала: ревьюирован \
+$head_sha, сейчас $cur_oid — перегоните ревью."
 }
 
 # Публикация вердикта. $1 — действие. В test учётка агента — и автор PR, а
@@ -498,13 +498,13 @@ publish() {
     [ "$df_mode" != "test" ] || _pub_flag="comment"
     if ! gh_r pr review "$pr" --repo "$slug" "--$_pub_flag" \
         --body-file "$work/body.md"; then
-        die 2 "run completed (--$_pub_flag), but review publish failed."
+        die 2 "прогон завершён (--$_pub_flag), но публикация ревью не удалась."
     fi
     if [ "$_pub_flag" = "$1" ]; then
-        echo "published: --$1 on ${slug}#${pr} (head $head_sha) by $login"
+        echo "опубликовано: --$1 на ${slug}#${pr} (head $head_sha) от $login"
     else
-        echo "published: --comment (${2:-verdict $1}, test mode) on" \
-            "${slug}#${pr} (head $head_sha) by $login"
+        echo "опубликовано: --comment (${2:-вердикт $1}, режим test) на" \
+            "${slug}#${pr} (head $head_sha) от $login"
     fi
 }
 
@@ -527,13 +527,13 @@ write_verdict_file() {
     [ -n "$write_verdict" ] || return 0
     verdict_dir=$(dirname "$write_verdict")
     [ -d "$verdict_dir" ] \
-        || die 2 "verdict file directory does not exist: $verdict_dir"
+        || die 2 "каталог verdict-файла не существует: $verdict_dir"
     body_oid=$(git hash-object "$work/body.md") \
-        || die 2 "could not compute hash of verdict file body"
+        || die 2 "не удалось вычислить hash тела verdict-файла"
     old_umask=$(umask)
     umask 077
     verdict_tmp=$(mktemp "$write_verdict.tmp.XXXXXX") \
-        || die 2 "could not create temporary verdict file"
+        || die 2 "не удалось создать временный verdict-файл"
     umask "$old_umask"
     {
         echo "codex-terminal-review-verdict/v1"
@@ -549,15 +549,15 @@ write_verdict_file() {
     } > "$verdict_tmp"
     if ! mv -f "$verdict_tmp" "$write_verdict"; then
         rm -f "$verdict_tmp"
-        die 2 "could not atomically write verdict file: $write_verdict"
+        die 2 "не удалось атомарно записать verdict-файл: $write_verdict"
     fi
-    echo "verdict file written: $write_verdict"
+    echo "verdict-файл записан: $write_verdict"
 }
 
 try_use_verdict_file() {
     [ -n "$use_verdict" ] || return 1
     if [ ! -f "$use_verdict" ]; then
-        echo "NOTE: verdict file not found — running full review: $use_verdict" >&2
+        echo "ЗАМЕТКА: verdict-файл не найден — идёт полный прогон: $use_verdict" >&2
         return 1
     fi
     sed -n '10,$p' "$use_verdict" > "$work/imported-body.md"
@@ -591,16 +591,16 @@ try_use_verdict_file() {
             "$work/imported-body.md" || valid=0
     fi
     if [ "$valid" -ne 1 ]; then
-        echo "NOTE: verdict file is corrupted, incompatible or did not match" \
-            "on repo/pr/head/fp — running full review." >&2
+        echo "ЗАМЕТКА: verdict-файл повреждён, несовместим или не совпал" \
+            "по repo/pr/head/fp — идёт полный прогон." >&2
         return 1
     fi
     action="$v_action"
     kit_code="$v_code"
     cp "$work/imported-body.md" "$work/body.md"
-    echo "verdict accepted from file: head + fp matched, codex was not called."
+    echo "вердикт принят из файла: head + fp совпали, codex не вызывался."
     if [ "$dry_run" -eq 1 ]; then
-        echo "=== dry-run: action --$action, nothing published ==="
+        echo "=== dry-run: действие --$action, ничего не публикуется ==="
         cat "$work/body.md"
     else
         publish "$action"
@@ -615,7 +615,7 @@ try_use_verdict_file() {
 if ! fetch_err=$(git -C "$repo_dir" fetch -q origin \
     "+refs/heads/$base_ref:refs/remotes/origin/$base_ref" 2>&1); then
     echo "$fetch_err" >&2
-    die 2 "could not refresh base origin/$base_ref before review"
+    die 2 "не удалось освежить базу origin/$base_ref перед ревью"
 fi
 
 # --- Область ревью (contracts/review-scope/v1) -----------------------------
@@ -636,7 +636,7 @@ esac
 prose_globs=""
 code_globs=""
 [ -f "$prose_paths_file" ] \
-    || die 2 "review scope contract not found: $prose_paths_file"
+    || die 2 "нет контракта области ревью: $prose_paths_file"
 # Формат — канон governance/ssot_env.py (эта половина — shell, python читает
 # тот же формат для других контрактов): один ключ — одна строка, дубль —
 # отказ. Выбирать за человека, какое из двух значений настоящее, нельзя —
@@ -656,15 +656,15 @@ read_scope_key() {
     [ -z "$_rsk_matches" ] \
         || _rsk_count=$(printf '%s\n' "$_rsk_matches" | wc -l | tr -d ' ')
     case "$_rsk_count" in
-        0) die 2 "review scope contract does not name $_rsk_key: \
+        0) die 2 "контракт области ревью не называет $_rsk_key: \
 $prose_paths_file" ;;
         1) : ;;
-        *) die 2 "in $prose_paths_file key $_rsk_key is defined \
-$_rsk_count times — file is corrupt; which value is correct is for a human to decide, \
-not the parser" ;;
+        *) die 2 "в $prose_paths_file ключ $_rsk_key определён \
+$_rsk_count раз — файл битый; какое значение настоящее, решает человек, \
+не разбор" ;;
     esac
     scope_key_value="${_rsk_matches#"${_rsk_key}="}"
-    [ -n "$scope_key_value" ] || die 2 "in $prose_paths_file no non-empty \
+    [ -n "$scope_key_value" ] || die 2 "в $prose_paths_file нет непустого \
 $_rsk_key"
 }
 read_scope_key PROSE
@@ -709,16 +709,16 @@ classify_scope() {
     if ! _mb=$(git -C "$repo_dir" merge-base "$review_base" "$review_ref" \
         2> "$work/scope.err"); then
         cat "$work/scope.err" >&2
-        echo "NOTE: review scope not determined (merge-base) —" \
-            "treating PR as code." >&2
+        echo "ЗАМЕТКА: область ревью не определена (merge-base) —" \
+            "PR ревьюится как кодовый." >&2
         echo code
         return 0
     fi
     if ! _files=$(git -C "$repo_dir" diff --no-renames --name-only \
         "$_mb..$head_sha" 2> "$work/scope.err"); then
         cat "$work/scope.err" >&2
-        echo "NOTE: review scope not determined (diff) —" \
-            "treating PR as code." >&2
+        echo "ЗАМЕТКА: область ревью не определена (diff) —" \
+            "PR ревьюится как кодовый." >&2
         echo code
         return 0
     fi
@@ -746,8 +746,8 @@ classify_scope() {
     set +f
     IFS=$_old_ifs
     [ "$_any" -eq 1 ] || {
-        echo "NOTE: review scope not determined (empty range) —" \
-            "treating PR as code." >&2
+        echo "ЗАМЕТКА: область ревью не определена (пустой диапазон) —" \
+            "PR ревьюится как кодовый." >&2
         _verdict=code
     }
     echo "$_verdict"
@@ -897,9 +897,9 @@ EOF
         cat "$work/lastreview.err" >&2
     fi
 fi
-[ "$lr_known" -eq 1 ] || echo "WARNING: last review by $REVIEW_LOGIN not" \
-    "read (no jq or API refused) — stop rule 'no new round after approve'" \
-    "not verified in this run; budget limit still applies." >&2
+[ "$lr_known" -eq 1 ] || echo "ВНИМАНИЕ: последнее ревью $REVIEW_LOGIN не" \
+    "прочитано (нет jq или отказ API) — stop rule «после approve круга нет»" \
+    "на этом прогоне не проверен; лимит бюджета продолжает действовать." >&2
 
 # --- База ревью: полная или адресная (--targeted, devtools#260) ------------
 # ОДНА переменная на обе точки вызова кита — отпечаток и полный прогон. Пока
@@ -917,35 +917,35 @@ if [ "$targeted" -eq 1 ]; then
     # Факты ревью не получены — неустановленный факт против действия:
     # «маркера нет» неотличимо от «не спросили».
     [ "$lr_known" -eq 1 ] \
-        || die 2 "--targeted: last review not read (no jq or API refused)" \
-            "— cannot establish base for targeted run."
+        || die 2 "--targeted: последнее ревью не прочитано (нет jq или отказ" \
+            "API) — базу адресного прогона установить нечем."
     # Базу даёт ТОЛЬКО строгий разбор выше: ровно один маркер полного
     # формата от $REVIEW_LOGIN. Второй, более слабый разбор здесь означал бы,
     # что подставленный в тело маркер (текст модели приходит из
     # недоверенного дифа) выбирает базу адресного ревью.
     [ -n "$lr_head" ] \
-        || die 2 "--targeted: ${slug}#${pr} has no prior verdict with" \
-            "marker ($REVIEW_LOGIN, exactly one full-format marker) —" \
-            "nothing to narrow from. Run a full review."
+        || die 2 "--targeted: на ${slug}#${pr} нет прошлого вердикта с" \
+            "маркером ($REVIEW_LOGIN, ровно один маркер полного формата) —" \
+            "сужать не от чего. Прогоните полное ревью."
     # Пустой диапазон: фикс ещё не в PR. Кит на пустом дифе штатно выходит
     # нулём, обвязка маппит 0 в approve и публикует — то есть отменила бы
     # доставленный request-changes, не показав модели ни строки. Отказ
     # обязан быть ДО вызова кита.
     [ "$lr_head" != "$head_sha" ] \
-        || die 2 "--targeted: prior reviewed head matches" \
-            "current ($head_sha) — range is empty, nothing to review." \
-            "Push fix commits and retry."
+        || die 2 "--targeted: прошлая отревьюированная голова совпадает с" \
+            "текущей ($head_sha) — диапазон пуст, ревьюировать нечего." \
+            "Запушьте фикс-коммиты и повторите."
     # Предок: после force-push/rebase узкий диф перестаёт быть «что
     # изменилось после ревью» и становится произвольным сравнением веток.
     # Объект обязан быть и локально: голова PR зафетчена выше, и при
     # непрерывной истории прошлая голова приезжает вместе с ней.
     git -C "$repo_dir" cat-file -e "$lr_head^{commit}" 2>/dev/null \
-        || die 2 "--targeted: prior reviewed head $lr_head" \
-            "not available locally (rewritten history?) — cannot narrow."
+        || die 2 "--targeted: прошлая отревьюированная голова $lr_head" \
+            "недоступна локально (перезаписанная история?) — сузить нельзя."
     git -C "$repo_dir" merge-base --is-ancestor "$lr_head" "$head_sha" \
-        || die 2 "--targeted: $lr_head is not an ancestor of current head $head_sha" \
-            "(force-push or rebase) — narrow range would not mean" \
-            "'what changed after review'. Run a full review."
+        || die 2 "--targeted: $lr_head не предок текущей головы $head_sha" \
+            "(force-push или rebase) — узкий диапазон не означал бы" \
+            "«что изменилось после ревью». Прогоните полное ревью."
     # Пустота — свойство СОДЕРЖИМОГО, а не равенства sha (находка ревью
     # devtools#281, blocker). `git commit --allow-empty` — ходовой приём
     # перезапуска чеков — и пара «коммит + revert» дают разные головы при
@@ -954,10 +954,10 @@ if [ "$targeted" -eq 1 ]; then
     # request-changes. Проверка стоит после гварда предка: объект к этому
     # моменту уже гарантированно есть.
     git -C "$repo_dir" diff --quiet "$lr_head" "$head_sha" 2>/dev/null \
-        && die 2 "--targeted: after prior review ($lr_head) the tree has not" \
-            "changed — range is empty, nothing to review." \
-            "Empty commit or commit + revert? Run a full review or push" \
-            "a real fix."
+        && die 2 "--targeted: после прошлого ревью ($lr_head) дерево не" \
+            "изменилось — диапазон пуст, ревьюировать нечего." \
+            "Пустой коммит или коммит с его же revert? Прогоните полное" \
+            "ревью или запушьте настоящий фикс."
     # Кит обязан уметь принимать границу доверия ОТДЕЛЬНО от диапазона
     # (steward#181). Без этого сужение читает generated-декларацию и
     # курируемый контекст из коммита ВЕТКИ PR: автору достаточно объявить
@@ -967,11 +967,11 @@ if [ "$targeted" -eq 1 ]; then
     # греп-приёмом, что у `--fingerprint-only`; отставший кит — отказ, а не
     # «сузим и понадеемся».
     grep -q -- '--trusted-base' "$trusted_kit_dir/local.sh" \
-        || die 2 "--targeted: kit of repo '$repo' does not know --trusted-base," \
-            "meaning it cannot keep the trust boundary separate from the" \
-            "range. Narrowing on such a kit would read the" \
-            "generated declaration and curated context from the PR branch." \
-            "Re-vendor the kit (steward#181) or run a full review."
+        || die 2 "--targeted: кит репо '$repo' не знает --trusted-base," \
+            "то есть не умеет держать границу доверия отдельно от" \
+            "диапазона. Сужение на таком ките читало бы" \
+            "generated-декларацию и курируемый контекст из ветки PR." \
+            "Ре-вендорьте кит (steward#181) или прогоните полное ревью."
     review_base="$lr_head"
     trusted_base_arg="--trusted-base origin/$base_ref"
 fi
@@ -1025,13 +1025,13 @@ enforce_review_barrier() {
         || budget_used=$(wc -l < "$budget_ledger" | tr -d ' ')
     if [ "$lr_state" = "APPROVED" ]; then
         if [ -z "$budget_override" ]; then
-            die 6 "a new review round is only opened by a blocking finding:" \
-                "last review by $REVIEW_LOGIN on ${slug}#${pr} — approve," \
-                "meaning by threshold (blocker/major + confidence: high +" \
-                "evidence) there were no blocking findings. Fix non-blocking" \
-                "without another review or record as debt." \
-                "Need a round anyway (e.g. new code arrived on PR)" \
-                "— this is an owner decision: --budget-override '<reason>'."
+            die 6 "новый круг ревью открывает только блокирующая находка:" \
+                "последнее ревью $REVIEW_LOGIN на ${slug}#${pr} — approve," \
+                "то есть по порогу (blocker/major + confidence: high +" \
+                "evidence) блокирующих находок не было. Не-блокирующее чините" \
+                "без повторного ревью либо записывайте в debt." \
+                "Нужен круг вопреки этому (например, на PR приехал новый код)" \
+                "— это решение владельца: --budget-override '<причина>'."
         fi
         # Обход stop rule — такое же решение владельца, как перерасход бюджета, и
         # так же обязан быть виден в вердикте: иначе он остаётся только в памяти
@@ -1040,14 +1040,14 @@ enforce_review_barrier() {
     fi
     if [ "$budget_used" -ge "$budget_max" ]; then
         if [ -z "$budget_override" ]; then
-            die 6 "paid run budget exhausted:" \
-                "${slug}#${pr} — $budget_used of $budget_max" \
-                "(1 full review + 1 targeted recheck)." \
-                "Non-blocking findings do not open a new round: fix without" \
-                "another review or record as debt." \
-                "Need another round — this is an owner decision:" \
-                "--budget-override '<reason>'." \
-                "Ledger: $budget_ledger"
+            die 6 "бюджет платных прогонов исчерпан:" \
+                "${slug}#${pr} — $budget_used из $budget_max" \
+                "(1 полный review + 1 адресный recheck)." \
+                "Не-блокирующие находки нового круга не открывают: чините без" \
+                "повторного ревью либо записывайте в debt." \
+                "Нужен ещё круг — это решение владельца:" \
+                "--budget-override '<причина>'." \
+                "Журнал: $budget_ledger"
         fi
         budget_exceeded=1
     fi
@@ -1085,41 +1085,41 @@ publish_scope_attestation() {
     _psa_kind="$1"
     case "$_psa_kind" in
         prose-only)
-            _psa_no_kit_note="prose-only PR (kit not called)"
-            _psa_diff_desc="prose-only diff"
-            _psa_no_verdict_reason="reviewer not called (prose is not subject\
- to paid review)"
-            _psa_resolution_hint="When code appears in the diff, the run will\
- proceed normally."
+            _psa_no_kit_note="prose-only PR (кит не вызывается)"
+            _psa_diff_desc="prose-only диф"
+            _psa_no_verdict_reason="ревьюер не вызывается (проза платному\
+ ревью не подлежит)"
+            _psa_resolution_hint="Появится код в дифе — прогон пойдёт\
+ обычным путём."
             ;;
         kit-filtered)
-            _psa_no_kit_note="PR with kit code 5 (kit's review scope is empty\
- after its own filter)"
-            _psa_diff_desc="diff with kit code 5 (kit's review scope is empty)"
-            _psa_no_verdict_reason="kit returned code 5 — no substantive\
- verdict"
-            _psa_resolution_hint="When the kit rule or repo review-scope config\
- changes, the run will proceed normally."
+            _psa_no_kit_note="PR с кодом 5 кита (область ревью у кита пуста\
+ после её собственного фильтра)"
+            _psa_diff_desc="диф с кодом 5 кита (область ревью у кита пуста)"
+            _psa_no_verdict_reason="кит вернул код 5 — содержательного\
+ вердикта нет"
+            _psa_resolution_hint="Изменится правило кита или repo-конфиг\
+ области ревью — прогон пойдёт обычным путём."
             ;;
-        *) die 2 "publish_scope_attestation: unknown kind '$_psa_kind'" ;;
+        *) die 2 "publish_scope_attestation: неизвестный kind '$_psa_kind'" ;;
     esac
     # Находка 8: ветка прозы выходит раньше, чем --write-verdict/--use-
     # verdict успевают что-то значить (оба относятся к содержательному
     # вердикту, которого здесь нет) — как и прочие ветки «делаю не то, что
     # просили», печатаем ЗАМЕТКУ, а не молчим.
-    [ -z "$write_verdict" ] || echo "NOTE: --write-verdict does not apply" \
-        "to $_psa_no_kit_note — verdict file not written." >&2
-    [ -z "$use_verdict" ] || echo "NOTE: --use-verdict does not apply to" \
-        "$_psa_no_kit_note — verdict file not read." >&2
-    [ "$lr_known" -eq 1 ] || die 2 "$_psa_diff_desc, but review list for" \
-        "${slug}#${pr} not read (no jq or API refused): cannot determine whether" \
-        "a request-changes was delivered. Attestation not published —" \
-        "PR goes to a human."
+    [ -z "$write_verdict" ] || echo "ЗАМЕТКА: --write-verdict не применяется" \
+        "на $_psa_no_kit_note — verdict-файл не записан." >&2
+    [ -z "$use_verdict" ] || echo "ЗАМЕТКА: --use-verdict не применяется на" \
+        "$_psa_no_kit_note — verdict-файл не читался." >&2
+    [ "$lr_known" -eq 1 ] || die 2 "$_psa_diff_desc, но список ревью" \
+        "${slug}#${pr} не прочитан (нет jq или отказ API): решить, нет ли" \
+        "доставленного request-changes, не на чем. Аттестация не публикуется —" \
+        "PR остаётся человеку."
     if [ "$lr_delivered_state" = "CHANGES_REQUESTED" ]; then
-        die 2 "$_psa_diff_desc with delivered request-changes from" \
-            "$REVIEW_LOGIN on ${slug}#${pr}: attestation not published" \
-            "(it would dismiss the red verdict), $_psa_no_verdict_reason —" \
-            "PR goes to a human. $_psa_resolution_hint"
+        die 2 "$_psa_diff_desc при доставленном request-changes от" \
+            "$REVIEW_LOGIN на ${slug}#${pr}: аттестация не публикуется" \
+            "(она погасила бы красный вердикт), $_psa_no_verdict_reason —" \
+            "PR остаётся человеку. $_psa_resolution_hint"
     fi
     # Дедуп (находка 4): повторный/resume-прогон на ТОМ ЖЕ head не кладёт в
     # PR ещё одну аттестацию — иначе каждый повтор добавлял бы новый APPROVE.
@@ -1138,8 +1138,8 @@ publish_scope_attestation() {
                + $h + " -->"
              ))
          ] | length) > 0' 2> "$work/att.err") && [ "$_att_seen" = "true" ]; then
-        echo "NOTE: attestation for this head already published — nothing" \
-            "published."
+        echo "ЗАМЕТКА: аттестация на этой голове уже опубликована — ничего" \
+            "не публикуется."
         exit 0
     fi
     # Отказ самого дедупа (не «не нашли», а «проверить не удалось») обязан быть
@@ -1147,8 +1147,8 @@ publish_scope_attestation() {
     # не отменяет — иначе сбой проверки лишал бы PR аттестации вовсе.
     [ ! -s "$work/att.err" ] || {
         cat "$work/att.err" >&2
-        echo "WARNING: 'attestation already published' check did not complete —" \
-            "duplicate APPROVE on ${slug}#${pr} is possible." >&2
+        echo "ВНИМАНИЕ: проверка «аттестация уже опубликована» не отработала —" \
+            "возможен повторный APPROVE на ${slug}#${pr}." >&2
     }
     {
         echo "## Automated scope attestation — $_psa_kind"
@@ -1157,30 +1157,30 @@ publish_scope_attestation() {
         case "$_psa_kind" in
             prose-only)
                 echo "- classifier: \`review-scope/v1\`"
-                echo "- all changed paths classified as prose-only"
+                echo "- все изменённые пути классифицированы как prose-only"
                 ;;
             kit-filtered)
-                echo "- classifier: review-kit of repo \`${repo}\` (kit rule" \
-                    "+ repo review-scope config)"
-                echo "- harness itself considered the diff code; after the" \
-                    "kit's own scope filter nothing to review — kit's decision" \
-                    "is final"
+                echo "- classifier: review-kit репо \`${repo}\` (правило" \
+                    "кита + repo-конфиг области ревью)"
+                echo "- обвязка сама сочла диф кодовым; после фильтра" \
+                    "области у кита ревьюировать нечего — решение вынес" \
+                    "кит, его слово последнее"
                 ;;
         esac
-        echo "- model reviewer not called; substantive correctness" \
-            "of prose was not checked"
-        echo "- required CI checks remain a mandatory independent" \
-            "merge condition"
+        echo "- модельный ревьюер не вызывался; содержательная корректность" \
+            "прозы не проверялась"
+        echo "- required CI checks остаются обязательным независимым" \
+            "условием мержа"
         echo
         echo "<!-- ai-prosto-scope-review version=1 kind=$_psa_kind" \
             "head=$head_sha -->"
     } > "$work/body.md"
     if [ "$dry_run" -eq 1 ]; then
-        echo "=== dry-run: scope-attestation, nothing published ==="
+        echo "=== dry-run: scope-аттестация, ничего не публикуется ==="
         cat "$work/body.md"
         exit 0
     fi
-    publish approve "scope-attestation $_psa_kind"
+    publish approve "scope-аттестация $_psa_kind"
     exit 0
 }
 
@@ -1208,9 +1208,9 @@ if [ "$scope" = "prose" ] && [ "$include_prose" -eq 0 ]; then
         # а PR содержит код: то же тело утверждало бы про весь PR то, что
         # верно про его хвост, и читатель различить не может. Поэтому
         # отказ, а не переписанный текст: у отказа один смысл.
-        die 2 "--targeted: no code in the range after last review ($review_base)" \
-            "— nothing to review, and attesting the whole PR by its tail" \
-            "is not allowed. PR left to human; full review — without" \
+        die 2 "--targeted: в диапазоне после прошлого ревью ($review_base)" \
+            "нет кода — ревьюировать нечего, а аттестовать весь PR по его" \
+            "хвосту нельзя. PR остаётся человеку; полное ревью — без" \
             "--targeted."
     fi
     publish_scope_attestation prose-only
@@ -1241,19 +1241,19 @@ fi
 # Источник значения запоминается отдельно (ревью #250): S6 раннера флагов не
 # передаёт, и отказ «--max-diff-bytes не целое» отправил бы оператора искать
 # флаг, которого в вызове нет; шапка вердикта тоже обязана назвать слой.
-max_diff_bytes="$opt_max_diff_bytes"; src_bytes="flag"
+max_diff_bytes="$opt_max_diff_bytes"; src_bytes="флаг"
 if [ -z "$max_diff_bytes" ]; then
     max_diff_bytes="${REVIEW_MAX_DIFF_BYTES:-}"; src_bytes="env REVIEW_MAX_DIFF_BYTES"
 fi
-max_diff_files="$opt_max_diff_files"; src_files="flag"
+max_diff_files="$opt_max_diff_files"; src_files="флаг"
 if [ -z "$max_diff_files" ]; then
     max_diff_files="${REVIEW_MAX_DIFF_FILES:-}"; src_files="env REVIEW_MAX_DIFF_FILES"
 fi
 check_cap_int() {
     case "$2" in
         '') ;;
-        *[!0-9]*) die 2 "--$1 ceiling must be an integer, got: $2 \
-(source: $3)" ;;
+        *[!0-9]*) die 2 "потолок --$1 обязан быть целым числом, получено: $2 \
+(источник: $3)" ;;
     esac
 }
 check_cap_int max-diff-bytes "$max_diff_bytes" "$src_bytes"
@@ -1262,8 +1262,8 @@ cap_args=""
 cap_note=""
 if [ -n "$max_diff_bytes" ] || [ -n "$max_diff_files" ]; then
     grep -q -- '--max-diff-bytes' "$trusted_kit_dir/local.sh" \
-        || die 2 "kit of ${repo} does not know --max-diff-bytes/--max-diff-files — \
-explicit ceiling cannot be applied: re-vendor the kit (steward) or split the PR."
+        || die 2 "кит ${repo} не знает --max-diff-bytes/--max-diff-files — \
+явный потолок исполнить нельзя: ре-вендорьте кит (steward) или разбейте PR."
     if [ -n "$max_diff_bytes" ]; then
         cap_args="$cap_args --max-diff-bytes $max_diff_bytes"
         cap_note="$cap_note --max-diff-bytes $max_diff_bytes ($src_bytes)"
@@ -1302,15 +1302,15 @@ if [ "$fp_supported" -eq 1 ]; then
                 && printf '%s\n' "$fp_out" | grep -Eqx '[0-9a-f]{64}'; then
                 fp="$fp_out"
             else
-                echo "NOTE: kit fp-mode violated stdout contract" \
-                    "(expected one 64-hex line) — dedup skipped." >&2
+                echo "ЗАМЕТКА: fp-режим кита нарушил stdout-контракт" \
+                    "(ожидалась одна строка 64-hex) — дедуп пропущен." >&2
             fi ;;
         2|3)
-            die "$fp_code" "fingerprint not computed (kit returned $fp_code) —" \
-                "nothing published." ;;
+            die "$fp_code" "отпечаток не вычислен (кит вернул $fp_code) —" \
+                "ничего не опубликовано." ;;
         *)
-            die 3 "unexpected kit fp-mode code: $fp_code —" \
-                "nothing published." ;;
+            die 3 "неожиданный код fp-режима кита: $fp_code —" \
+                "ничего не опубликовано." ;;
     esac
 fi
 
@@ -1319,7 +1319,7 @@ fi
 # явный miss, затем штатный полный прогон.
 if [ -n "$use_verdict" ]; then
     if [ -z "$fp" ]; then
-        echo "NOTE: verdict file cannot be verified without fp — running full review." >&2
+        echo "ЗАМЕТКА: verdict-файл нельзя проверить без fp — идёт полный прогон." >&2
         fresh=1
     else
         # Явный локальный кандидат имеет fail-to-full семантику: после его
@@ -1353,11 +1353,11 @@ inh_state=""
 inh_head=""
 if [ -n "$fp" ] && [ "$fresh" -eq 0 ]; then
     if ! command -v jq >/dev/null 2>&1; then
-        echo "NOTE: jq not found — inherited verdict lookup skipped," \
-            "running full review." >&2
+        echo "ЗАМЕТКА: jq не найден — поиск наследуемого вердикта пропущен," \
+            "идёт полный прогон." >&2
     elif [ "$lr_fetch_ok" -ne 1 ]; then
-        echo "NOTE: past reviews could not be read (gh) — dedup skipped," \
-            "running full review." >&2
+        echo "ЗАМЕТКА: прошлые ревью не прочитались (gh) — дедуп пропущен," \
+            "идёт полный прогон." >&2
     # Отбор кандидата и валидация РАЗНЕСЕНЫ намеренно. Кандидат протокола —
     # ревью, в теле которого есть префикс маркера; выбирается ПОСЛЕДНИЙ такой,
     # и только он валидируется. Правило «последнее ВАЛИДНОЕ ревью» пропускало бы
@@ -1371,8 +1371,8 @@ if [ -n "$fp" ] && [ "$fresh" -eq 0 ]; then
             "$STRICT_MARKER_JQ" \
         2> "$work/reviews.err"); then
         cat "$work/reviews.err" >&2
-        echo "NOTE: past reviews could not be parsed (jq) — dedup skipped," \
-            "running full review." >&2
+        echo "ЗАМЕТКА: прошлые ревью не распарсились (jq) — дедуп пропущен," \
+            "идёт полный прогон." >&2
     else
         read -r c_state c_head c_fp <<EOF
 $candidate
@@ -1397,42 +1397,42 @@ if [ -n "$inh_state" ]; then
         [ "$dry_run" -eq 1 ] || check_head_current
         if [ -n "$write_verdict" ]; then
             {
-                echo "## Codex CLI review — terminal run"
+                echo "## Codex CLI review — терминальный прогон"
                 echo
                 echo "- PR: ${slug}#${pr}, head \`$head_sha\`"
-                echo "- verdict inherited from published review for the same head," \
-                    "input fingerprint matched — codex not called"
-                echo "- publication: $REVIEW_LOGIN"
+                echo "- вердикт унаследован от опубликованного review по тому же head," \
+                    "отпечаток входа совпал — codex не вызывался"
+                echo "- публикация: $REVIEW_LOGIN"
                 echo
                 verdict_marker "$head_sha" "$fp" "$action"
             } > "$work/body.md"
             write_verdict_file
-            echo "=== dry-run: action --$action (inherited)," \
-                "nothing published ==="
+            echo "=== dry-run: действие --$action (унаследовано)," \
+                "ничего не публикуется ==="
             cat "$work/body.md"
             exit "$kit_code"
         fi
-        echo "verdict inherited (--$action): input fingerprint matched," \
-            "same head $head_sha — nothing to publish."
+        echo "вердикт унаследован (--$action): отпечаток входа совпал," \
+            "head тот же $head_sha — публиковать нечего."
         exit "$kit_code"
     fi
     # head другой (update-branch, close/reopen): публикуем ТО ЖЕ действие с
     # телом-наследованием и маркером с новым head и тем же fp — codex не
     # вызывается. Наследуются и зелёные, и красные.
     {
-        echo "## Codex CLI review — terminal run"
+        echo "## Codex CLI review — терминальный прогон"
         echo
         echo "- PR: ${slug}#${pr}, head \`$head_sha\`"
-        echo "- verdict inherited from run on head \`$inh_head\`," \
-            "input fingerprint matched — codex not called"
-        echo "- publication: $REVIEW_LOGIN"
+        echo "- вердикт унаследован от прогона по head \`$inh_head\`," \
+            "отпечаток входа совпал — codex не вызывался"
+        echo "- публикация: $REVIEW_LOGIN"
         echo
         verdict_marker "$head_sha" "$fp" "$action"
     } > "$work/body.md"
     if [ "$dry_run" -eq 1 ]; then
         write_verdict_file
-        echo "=== dry-run: action --$action (inherited)," \
-            "nothing published ==="
+        echo "=== dry-run: действие --$action (унаследовано)," \
+            "ничего не публикуется ==="
         cat "$work/body.md"
         exit "$kit_code"
     fi
@@ -1442,7 +1442,7 @@ fi
 
 
 enforce_review_barrier
-mkdir -p "$budget_dir" || die 2 "could not create budget directory: $budget_dir"
+mkdir -p "$budget_dir" || die 2 "не удалось создать каталог бюджета: $budget_dir"
 budget_round=$((budget_used + 1))
 # Списывается СОСТОЯВШИЙСЯ вердикт, а не попытка: отказ прибора (кит 2/3)
 # вердикта не даёт, и списывать за него значило бы тратить бюджет на прогоны,
@@ -1458,7 +1458,7 @@ budget_charge() {
         || printf ' override=%s' "$budget_override"
         printf '\n'
     } >> "$budget_ledger" \
-        || die 2 "could not write budget ledger: $budget_ledger"
+        || die 2 "не удалось записать журнал бюджета: $budget_ledger"
 }
 
 # --- Полный прогон -------------------------------------------------------
@@ -1496,11 +1496,11 @@ case "$kit_code" in
     5) publish_scope_attestation kit-filtered; exit 0 ;;
     2|3)
         cat "$work/verdict.md" >&2
-        die "$kit_code" "review did not complete (kit returned $kit_code) —" \
-            "nothing published." ;;
+        die "$kit_code" "ревью не состоялось (кит вернул $kit_code) —" \
+            "ничего не опубликовано." ;;
     *)
         cat "$work/verdict.md" >&2
-        die 3 "unexpected kit code: $kit_code — nothing published." ;;
+        die 3 "неожиданный код кита: $kit_code — ничего не опубликовано." ;;
 esac
 
 # Маркер аддитивный: с отпечатком, когда кит его умеет, — из него будущие
@@ -1508,29 +1508,38 @@ esac
 # В test к маркеру добавляется `verdict=` (см. verdict_marker).
 marker=$(verdict_marker "$head_sha" "$fp" "$action")
 {
-    echo "## Codex CLI review — terminal run"
+    echo "## Codex CLI review — терминальный прогон"
     echo
-    echo "- PR: ${slug}#${pr}, reviewed head \`$head_sha\`"
-    echo "- reviewer: \`$reviewer_label\` via review-kit of repo;" \
-        "publication: $REVIEW_LOGIN"
+    echo "- PR: ${slug}#${pr}, проревьюирован head \`$head_sha\`"
+    echo "- ревьюер: \`$reviewer_label\` через review-kit репо;" \
+        "публикация: $REVIEW_LOGIN"
     if [ "$reviewer_from_config" -eq 1 ] && [ "$external_review_cmd" -eq 0 ]; then
-        echo "- reviewer from [harness] config (test mode)"
+        echo "- ревьюер из [harness] конфига (режим test)"
     fi
     if [ "$targeted" -eq 1 ]; then
-        echo "- **targeted recheck**: base — last reviewed" \
-            "head \`$review_base\`, only changes after it were checked." \
-            "This verdict does NOT replace a full review of the current head."
+        # Дефект 4 вырезанной реализации: approve из адресного прогона
+        # выглядит как полное ревью головы — так его читает и человек, и
+        # всякий, кто вернётся к PR позже. Сужение обязано быть в теле, а
+        # не только в argv, которого в PR никто не увидит.
+        echo "- **адресный recheck**: база — прошлая отревьюированная" \
+            "голова \`$review_base\`, проверены только изменения после" \
+            "неё. Полного ревью текущей головы этот вердикт НЕ заменяет."
     fi
     if [ "$budget_exceeded" -eq 1 ]; then
-        echo "- paid review run budget exceeded: round $budget_round at" \
-            "limit $budget_max, by owner decision — $budget_override"
+        # Перерасход — факт о прогоне, который читатель вердикта обязан
+        # видеть: иначе он остаётся только в прозе агента и в локальном
+        # журнале, то есть невидим тому, кто принимает остаточный риск.
+        echo "- бюджет платных прогонов превышен: круг $budget_round при" \
+            "лимите $budget_max, по решению владельца — $budget_override"
     elif [ "$budget_override_used" -eq 1 ]; then
-        echo "- round opened despite stop rule (last review was approve)," \
-            "by owner decision — $budget_override"
+        echo "- круг открыт вопреки stop rule (прошлое ревью — approve)," \
+            "по решению владельца — $budget_override"
     fi
     if [ -n "$cap_args" ]; then
-        echo "- diff ceilings explicitly raised:$cap_note" \
-            "— kit defaults were not in effect"
+        # Поднятый потолок — факт о прогоне, который читатель вердикта обязан
+        # видеть: умолчания кита на этот диф не действовали.
+        echo "- потолки дифа подняты явно:$cap_note" \
+            "— умолчания кита не действовали"
     fi
     echo
     cat "$work/verdict.md"
@@ -1540,7 +1549,7 @@ marker=$(verdict_marker "$head_sha" "$fp" "$action")
 
 if [ "$dry_run" -eq 1 ]; then
     write_verdict_file
-    echo "=== dry-run: action --$action, nothing published ==="
+    echo "=== dry-run: действие --$action, ничего не публикуется ==="
     cat "$work/body.md"
     exit "$kit_code"
 fi

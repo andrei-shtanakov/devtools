@@ -1,41 +1,63 @@
-# selfcheck zone-narrow — Implementation Plan (spec rev 5.8)
+# selfcheck zone-narrow — план реализации (spec rev 5.8)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** an unresolved-launch zone without a literal suffix stops exempting from dead and gives a P7 cap. Manual tools are declared in `[[operator]]` and become roots. TODO item — `selfcheck-zone-narrow`.
+**Goal:** зона неразрешённого запуска без литерального суффикса перестаёт
+освобождать от dead и даёт потолок P7. Ручные инструменты объявляются в
+`[[operator]]` и становятся корнями. Пункт TODO — `selfcheck-zone-narrow`.
 
-**Architecture:** targeted changes to S1 and S2:
+**Architecture:** точечные правки S1 и S2:
 - `Zone.suffix`;
-- `NodeFacts.dir_zone` and P7 cap in `classify`;
+- `NodeFacts.dir_zone` и потолок P7 в `classify`;
 - `Config.operator`;
 - `RepoTarget.operator`;
-- `usage-graph` — roots from `operator`, finding `selfcheck/operator-missing`, hint in `suggestion` for `doc-only`.
+- `usage-graph` — корни из `operator`, находка `selfcheck/operator-missing`,
+  подсказка в `suggestion` для `doc-only`.
 
-**Tech Stack:** Python ≥3.12, pytest. No new dependencies.
+**Tech Stack:** Python ≥3.12, pytest. Новых зависимостей нет.
 
 **Spec:** `docs/superpowers/specs/2026-09-25-selfcheck-design.md`, **rev 5.8**:
-§2.3 (step 2, P7, D10/D10b/D17), §3.2.2, §3.2.3, §3.2.5, §4.3 (config hash).
+§2.3 (шаг 2, P7, D10/D10b/D17), §3.2.2, §3.2.3, §3.2.5, §4.3 (конфиг-хэш).
 
-## Genre
+## Жанр
 
-Like the S1 and S2 plans:
-- **Normative:** test (full code below), "Interfaces", Global Constraints, traceability table.
-- **Non-normative:** sketches.
-- **Red phase run** 2026-09-27 (after pair review round 1): build fails on `NodeFacts.__init__() got an unexpected keyword argument 'dir_zone'`; ruff clean. The reviewer assembled the implementation from the sketch in a scratch copy: test passes, and in the S1/S2 suite only `logic_version == 2` fails (named above).
+Как у планов S1 и S2:
+- **Нормативны:** тест (полный код ниже), «Интерфейсы», Global Constraints,
+  таблица трассировки.
+- **Ненормативны:** эскизы.
+- **Red-фаза прогнана** 2026-09-27 (после раунда 1 ревью пары): сборка
+  падает на `NodeFacts.__init__() got an unexpected keyword argument
+  'dir_zone'`; ruff чистый. Ревьюер собрал реализацию по эскизу в
+  scratch-копии: тест проходит, а в наборе S1/S2 падает только
+  `logic_version == 2` (названо выше).
 
 ## Global Constraints
 
-- `USAGE_GRAPH.logic_version` = 3: dead logic changes, the comparability key must see this (§4.3).
-- Behavior that does not change:
-  - zones with literal suffix — still an exemption (D10);
-  - `usage-graph/unresolved-exec` finding on the caller is preserved for both zone kinds;
-  - zone composition (graph) does not change, so S1 graph-level tests (`test_graph_resolver`, `test_graph_final_review`) remain valid.
-- In `tests/selfcheck/test_graph_final_review.py` the `protected()` helper docstring "inside an unresolved-launch zone" no longer means "not a dead candidate". Fix to "in a zone (a suffix zone exempts, a caller-dir zone caps at P7 — never confirmed)"; do not change assertions. Read `test_form_is_never_a_false_dead` as "never a false `confirmed`": C1 a and f forms in rev 5.8 give dead `likely` with P7 — pinning this is deferred together with #410, not in this task.
-- **Normative test change for S2:** `tests/selfcheck/test_fleet_run.py::test_usage_graph_logic_version_bumped` expects `2` → `3` (logic changes again, §4.3). This is the only S1/S2 test that changes.
-- `[[operator]]` applies only to its own repo (field `repo`): an entry for another repo does not make a same-name file a root and does not give `operator-missing` (pair review r1, M1).
-- Everything else — same as S1 and S2: absolute paths, `ruff`/`pyrefly` green, no `_cowork_output`.
+- `USAGE_GRAPH.logic_version` = 3: логика dead меняется, ключ сопоставимости
+  обязан это видеть (§4.3).
+- Поведение, которое не меняется:
+  - зоны с литеральным суффиксом — по-прежнему освобождение (D10);
+  - находка `usage-graph/unresolved-exec` на вызывающем сохраняется для
+    обоих видов зон;
+  - состав зон (граф) не меняется, поэтому тесты S1 на уровне графа
+    (`test_graph_resolver`, `test_graph_final_review`) остаются в силе.
+- В `tests/selfcheck/test_graph_final_review.py` у хелпера `protected()`
+  docstring «inside an unresolved-launch zone» больше не означает «не
+  кандидат в dead». Поправить на «in a zone (a suffix zone exempts, a
+  caller-dir zone caps at P7 — never confirmed)»; утверждения не менять.
+  Имя `test_form_is_never_a_false_dead` читать как «никогда не ложный
+  `confirmed`»: формы C1 a и f с rev 5.8 дают dead `likely` с P7 —
+  закрепление этого — в долг вместе с #410, не в этой задаче.
+- **Нормативная правка теста S2:** `tests/selfcheck/test_fleet_run.py::
+  test_usage_graph_logic_version_bumped` ждёт `2` → `3` (логика снова
+  меняется, §4.3). Это единственный S1/S2-тест, который меняется.
+- `[[operator]]` действует только на своё репо (поле `repo`): запись чужого
+  репо не делает корнем одноимённый файл и не даёт `operator-missing`
+  (ревью пары r1, M1).
+- Всё прочее — как в S1 и S2: абсолютные пути, `ruff`/`pyrefly` зелёные,
+  без `_cowork_output`.
 
-## Interfaces (normative)
+## Интерфейсы (нормативно)
 
 ```python
 # selfcheck/graph/model.py
@@ -82,7 +104,7 @@ def _analyzer_config_hash(target) -> str   # material gains "operator": sorted(t
 #     Finding(rule="selfcheck/operator-missing", category="selfcheck", severity="medium",
 #             confidence=CONFIRMED, owner_repo=repo, anchor=f"probe:{repo}#usage-graph",
 #             locations=[Location(path, 1)], text_key=path,
-#             suggestion="remove the [[operator]] entry or restore the file")
+#             suggestion="уберите запись [[operator]] или верните файл")
 #   (a probe: anchor — its fate follows usage-graph@repo, independent of the --config path)
 
 # selfcheck/run.py — after load_manifest: an [[operator]] repo not in the manifest's
@@ -90,35 +112,35 @@ def _analyzer_config_hash(target) -> str   # material gains "operator": sorted(t
 #   RepoTarget(..., operator=tuple(o.path for o in config.operator if o.repo == repo.name))
 ```
 
-## Traceability table
+## Таблица трассировки
 
-| Spec | Requirement | Test |
+| Спека | Требование | Тест |
 |---|---|---|
-| §2.3 step 2, D10 | suffix zone exempts | `test_p7_matrix[D10]`, `test_caller_dir_zone_caps_instead_of_exempting` (`kit/local.sh`) |
-| §2.3 P7, D10b | dir zone → dead `likely`, cap P7; P7 combines with P5 | `test_p7_matrix[D10b]`, `[P7+P5]`, `test_caller_dir_zone_caps_instead_of_exempting` |
-| §3.2.3 | zone kind is recorded; P7 does not depend on `fleet` (`complete` in test, but still `likely`); `unresolved-exec` preserved | `test_zone_kind_is_recorded`, `test_caller_dir_zone_caps_instead_of_exempting` |
-| §3.2.5, D17 | `[[operator]]` — root (and in payload) | `test_operator_entry_is_a_root`, `test_run_reads_operator_from_config` |
-| §3.2.5 | applies only to its own `repo` | `test_operator_entries_apply_to_their_repo_only` |
-| §3.2.5 | entry without `repo`/`path`/`reason` or with `repo` outside manifest → code 4 | `test_operator_config_parsing`, `test_run_reads_operator_from_config` |
-| §3.2.5 | entry pointing to missing path → `selfcheck/operator-missing` | `test_operator_on_a_missing_path_is_a_finding` |
-| §3.2.5 | README does not replace the role: `doc-only` stays `candidate`, hint only on `doc-only` | `test_doc_only_dead_hints_at_operator` |
-| §4.3 | `[[operator]]` in config hash; `logic_version` 3 | `test_operator_enters_the_analyzer_config_hash`, `test_usage_graph_logic_version_is_3` |
-| acceptance | on devtools | Task 2 |
+| §2.3 шаг 2, D10 | суффикс-зона освобождает | `test_p7_matrix[D10]`, `test_caller_dir_zone_caps_instead_of_exempting` (`kit/local.sh`) |
+| §2.3 P7, D10b | зона каталога → dead `likely`, cap P7; P7 сочетается с P5 | `test_p7_matrix[D10b]`, `[P7+P5]`, `test_caller_dir_zone_caps_instead_of_exempting` |
+| §3.2.3 | вид зоны записан; P7 не зависит от `fleet` (`complete` в тесте, но всё равно `likely`); `unresolved-exec` сохраняется | `test_zone_kind_is_recorded`, `test_caller_dir_zone_caps_instead_of_exempting` |
+| §3.2.5, D17 | `[[operator]]` — корень (и в payload) | `test_operator_entry_is_a_root`, `test_run_reads_operator_from_config` |
+| §3.2.5 | действует только на своё `repo` | `test_operator_entries_apply_to_their_repo_only` |
+| §3.2.5 | запись без `repo`/`path`/`reason` или с `repo` вне манифеста → код 4 | `test_operator_config_parsing`, `test_run_reads_operator_from_config` |
+| §3.2.5 | запись на несуществующий путь → `selfcheck/operator-missing` | `test_operator_on_a_missing_path_is_a_finding` |
+| §3.2.5 | README не заменяет роль: `doc-only` остаётся `candidate`, подсказка только у `doc-only` | `test_doc_only_dead_hints_at_operator` |
+| §4.3 | `[[operator]]` в конфиг-хэше; `logic_version` 3 | `test_operator_enters_the_analyzer_config_hash`, `test_usage_graph_logic_version_is_3` |
+| приёмка | на devtools | Task 2 |
 
 ---
 
-### Task 1: P7, zone kind, `[[operator]]`
+### Task 1: P7, вид зоны, `[[operator]]`
 
 **Files:**
 - Modify: `selfcheck/graph/model.py`, `selfcheck/graph/resolver.py` (`_zone`
-  gets `suffix=bool(pattern)`), `selfcheck/graph/classify.py`,
+  получает `suffix=bool(pattern)`), `selfcheck/graph/classify.py`,
   `selfcheck/config.py`, `selfcheck/probes/base.py`,
   `selfcheck/graph/probe.py`, `selfcheck/run.py`,
-  `tests/selfcheck/test_graph_final_review.py` (docstring only),
+  `tests/selfcheck/test_graph_final_review.py` (только docstring),
   `tests/selfcheck/test_fleet_run.py` (`logic_version` 2 → 3);
 - Test: `tests/selfcheck/test_zone_narrow.py`.
 
-- [ ] **Step 1: test:**
+- [ ] **Step 1: тест:**
 
 ```python
 """zone-narrow (spec rev 5.8): caller-dir zone → cap P7; [[operator]] roots (§2.3, §3.2.3, §3.2.5)."""
@@ -282,7 +304,7 @@ def test_doc_only_dead_hints_at_operator(tmp_path: Path) -> None:
     res = usage(
         tmp_path,
         {
-            "README.md": "| `tool.sh` | generator |\n",
+            "README.md": "| `tool.sh` | генератор |\n",
             "tool.sh": "#!/bin/sh\n",
             "orphan.sh": "#!/bin/sh\n",
         },
@@ -298,11 +320,11 @@ def test_doc_only_dead_hints_at_operator(tmp_path: Path) -> None:
 def test_operator_config_parsing(tmp_path: Path) -> None:
     good = tmp_path / "good.toml"
     good.write_text(
-        '[[operator]]\nrepo = "devtools"\npath = "a.sh"\nreason = "manual gate"\n'
+        '[[operator]]\nrepo = "devtools"\npath = "a.sh"\nreason = "ручной гейт"\n'
     )
     config = load_config(good)
     assert [(o.repo, o.path, o.reason) for o in config.operator] == [
-        ("devtools", "a.sh", "manual gate")
+        ("devtools", "a.sh", "ручной гейт")
     ]
     for body in (
         '[[operator]]\nrepo = "devtools"\npath = "a.sh"\n',  # no reason
@@ -337,7 +359,7 @@ def test_run_reads_operator_from_config(tmp_path: Path) -> None:
     ws = workspace(tmp_path)
     (ws / "sc.toml").write_text(
         '[[operator]]\nrepo = "devtools"\npath = "orphan.py"\n'
-        'reason = "run by operator"\n'
+        'reason = "запускает человек"\n'
     )
     argv = [
         "--workspace", str(ws), "--manifest", str(ws / "m.toml"),
@@ -389,68 +411,68 @@ def test_operator_entries_apply_to_their_repo_only(tmp_path: Path) -> None:
 ```
 
 - [ ] **Step 2:** `uv run --frozen pytest tests/selfcheck/test_zone_narrow.py -q`.
-  Expected: build fails on `dir_zone`.
-- [ ] **Step 3:** Implement per sketch; then full
+  Expected: сборка падает на `dir_zone`.
+- [ ] **Step 3:** реализовать по эскизу; затем весь
   `SELFCHECK_REQUIRE_TOOLS=1 uv run --frozen --group selfcheck pytest tests/selfcheck -q`,
   `ruff`, `pyrefly`.
-- [ ] **Step 4:** Expected: everything green. Commit
+- [ ] **Step 4:** Expected: всё зелёное. Коммит
   `feat(selfcheck): caller-dir zone caps at P7; [[operator]] roots (rev 5.8)`.
 
-**Sketch.**
-- **`classify`.** `suffix_members` — members of zones with `suffix=True`,
-  `dir_members` — members of zones with `suffix=False`. Node `in_zone = anchor in
+**Эскиз.**
+- **`classify`.** `suffix_members` — члены зон с `suffix=True`,
+  `dir_members` — члены зон с `suffix=False`. У узла `in_zone = anchor in
   suffix_members`, `dir_zone = anchor in dir_members and not in_zone`.
-- **`graph/probe.py`.** Before `classify`: for each path from
-  `target.operator` that is in the graph, `g.nodes[a] =
+- **`graph/probe.py`.** Перед `classify`: для каждого пути из
+  `target.operator`, который есть в графе, `g.nodes[a] =
   dataclasses.replace(node, root=True)`.
-- **`dead_confidence`.** If `dir_zone` — add `"P7"` after `P5`/`P6`.
-- **`suggestion`.** For `doc-only`: "mentioned in documentation — if this is
-  a manual tool, add it to `[[operator]]` in selfcheck.toml". Otherwise previous.
-- **`load_config`.** `data.get("operator", [])`: each entry needs `repo`,
-  `path` and `reason` (otherwise `ConfigError(f"[[operator]] #{i}: missing …")`).
+- **`dead_confidence`.** Если `dir_zone` — добавить `"P7"` после `P5`/`P6`.
+- **`suggestion`.** Для `doc-only`: «упомянут в документации — если это
+  ручной инструмент, внесите в `[[operator]]` selfcheck.toml». Иначе прежняя.
+- **`load_config`.** `data.get("operator", [])`: каждой записи нужны `repo`,
+  `path` и `reason` (иначе `ConfigError(f"[[operator]] #{i}: missing …")`).
 
-### Task 2: devtools `selfcheck.toml` and acceptance
+### Task 2: devtools `selfcheck.toml` и приёмка
 
 **Files:** `selfcheck.toml`, `TODO.md` (`selfcheck-zone-narrow` → `[x]`).
 
-- [ ] **Step 1:** add to `selfcheck.toml`:
+- [ ] **Step 1:** в `selfcheck.toml` добавить:
 
 ```toml
 [[operator]]
 repo = "devtools"
 path = "attest-vendor.sh"
-reason = "re-vendor wave gate; run by operator (authority-root, #263)"
+reason = "гейт волн ре-вендора; запускает оператор (authority-root, #263)"
 
 [[operator]]
 repo = "devtools"
 path = "discover_models.py"
-reason = "model discovery per ADR-ECO-003a; run by operator, README"
+reason = "discovery моделей по ADR-ECO-003a; запускает оператор, README"
 ```
 
-  `gen_agents_toml.py` **is not** added (decision 2026-09-27: last substantive work
-  — 10.07, output replaced by ADR-ECO-003 catalog). If it is abandoned,
-  that is the first real selfcheck finding, and hiding it with a role is not needed.
+  `gen_agents_toml.py` **не** вносится (решение 2026-09-27: последняя работа
+  по существу — 10.07, выход заменён каталогом ADR-ECO-003). Если он заброшен,
+  это первая настоящая находка selfcheck, и прятать её ролью не надо.
 
-  > **Revised by owner 2026-09-27 after investigating the finding (PR #416):**
-  > the script is not abandoned, and the premise "output replaced by catalog" is wrong.
-  > arbiter reads `config/agents.toml` at runtime (`arbiter-mcp/src/config.rs`),
-  > routing policy per ADR-ECO-003 stays in it. The catalog replaced only the
-  > key scaffold (`arbiter/scripts/gen_agents_scaffold.py`, ADR-ECO-003 #5),
-  > which leaves `# TODO(policy)` instead of numbers. Only this script seeds
-  > `cost_per_hour` and `avg_duration_min` from `benchmark_runs`, and it is
-  > named by `prograph-vault/derived/contracts/add-new-agent-runbook.md`.
-  > The finding worked as intended — it was investigated rather than hidden — and
-  > the script was added to `[[operator]]`. Acceptance Step 2 below was performed
-  > before the revision (#414) and describes the state at that moment.
-- [ ] **Step 2: acceptance** — `make selfcheck ARGS="--fleet --sched-dir ~/Library/LaunchAgents"`.
+  > **Пересмотрено владельцем 2026-09-27 после разбора находки (PR #416):**
+  > скрипт не заброшен, и посылка «выход заменён каталогом» неверна.
+  > arbiter читает `config/agents.toml` в рантайме (`arbiter-mcp/src/config.rs`),
+  > политика роутинга по ADR-ECO-003 остаётся в нём. Каталог заменил только
+  > scaffold ключей (`arbiter/scripts/gen_agents_scaffold.py`, ADR-ECO-003 #5),
+  > который оставляет `# TODO(policy)` вместо чисел. Засев `cost_per_hour` и
+  > `avg_duration_min` из `benchmark_runs` делает только этот скрипт, и его
+  > называет `prograph-vault/derived/contracts/add-new-agent-runbook.md`.
+  > Находка отработала как задумано — её разобрали, а не спрятали, — и
+  > скрипт внесён в `[[operator]]`. Приёмка Step 2 ниже выполнена до
+  > пересмотра (#414) и описывает состояние на тот момент.
+- [ ] **Step 2: приёмка** — `make selfcheck ARGS="--fleet --sched-dir ~/Library/LaunchAgents"`.
   Expected:
-  - `attest-vendor.sh` and `discover_models.py` without dead;
-  - `gen_agents_toml.py` — dead class `doc-only`, confidence `candidate`
-    (base `doc-only`; caps P5 from runbook in fleet and P7 only
-    recorded in evidence), with `[[operator]]` hint in `suggestion`;
-  - `unresolved-exec` findings on wide callers preserved;
+  - `attest-vendor.sh` и `discover_models.py` без dead;
+  - `gen_agents_toml.py` — dead класса `doc-only`, уверенность `candidate`
+    (база `doc-only`; потолки P5 от runbook во флоте и P7 только
+    записываются в evidence), с подсказкой `[[operator]]` в `suggestion`;
+  - находки `unresolved-exec` на широких вызывающих сохранены;
   - `selfcheck/operator-missing` = 0;
-  - exit code 0.
+  - код выхода 0.
 
-  Record the result in the acceptance note.
-- [ ] **Step 3:** commit `chore(selfcheck): operator entries for devtools; zone-narrow done`.
+  Результат записать в заметку приёмки.
+- [ ] **Step 3:** коммит `chore(selfcheck): operator entries for devtools; zone-narrow done`.

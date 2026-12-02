@@ -1,112 +1,112 @@
-# Engineer route for Need stage — implementation plan, part B (integration)
+# Engineer-маршрут стадии Need — план реализации, часть B (интеграция)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** on top of part A (`2026-10-08-need-stage-engineer-route-plan-a.md`) — customer
-`--brief-only`, engineer-preflight, engineer-stage of the runner, E1 check, wrappers
-`brief-propose`/`brief-approve`, brief-PR verification in `human-merge.sh`, smoke and TODO.
+**Goal:** поверх части A (`2026-10-08-need-stage-engineer-route-plan-a.md`) — customer
+`--brief-only`, engineer-preflight, engineer-стадия раннера, E1-сверка, обёртки
+`brief-propose`/`brief-approve`, проверка brief-PR в `human-merge.sh`, smoke и TODO.
 
-**Architecture:** spec-loop receives flags and preflight (before run-id); runner — engineer-
-branch of Need stage (write-ahead id, re-check before each neighbor call and before
-publication, recovery only via `status`); E1 verifies the source layer against
-`upstream_blob`; wrappers `governance/brief_tools.py` hold no ledger —
-recovered by reading the forge.
+**Architecture:** spec-loop получает флаги и preflight (до run-id); раннер — engineer-
+ветку стадии Need (write-ahead id, перепроверка перед каждым вызовом соседа и перед
+публикацией, восстановление только через `status`); E1 сверяет source-слой с
+`upstream_blob`; обёртки `governance/brief_tools.py` не держат леджера —
+восстанавливаются чтением форджа.
 
-**Tech Stack:** same as in part A.
+**Tech Stack:** как в части A.
 
-**Spec:** `docs/superpowers/specs/2026-09-15-need-stage-design.md`, revision 7, **§11**.
+**Spec:** `docs/superpowers/specs/2026-09-15-need-stage-design.md`, ревизия 7, **§11**.
 
-**Verified by execution.** Tasks 7–14 were executed in a disposable worktree on top of
-verified part A (tip `724ea12`); the code and tests below were inserted by a generator from
-verified commits (`c4e97a3` … `8654c34`), already including review fixes for part B
-(rounds 1–3: B1–B5 and B5 finalization). Each task was run with its own tests
-and mutation verification of key conditions; full set — see execution log
-(`_cowork_output/2026-10-08-e2-engineer-route/plan-exec/LOG.md`, dev-only), patches there too.
-Run the full set with group `governance` (`GOVERNANCE_REQUIRED=1`).
+**Проверено исполнением.** Задачи 7–14 исполнены в одноразовом worktree поверх
+проверенной части A (вершина `724ea12`); код и тесты ниже вставлены генератором из
+проверенных коммитов (`c4e97a3` … `8654c34`), уже включающих исправления ревью части B
+(круги 1–3: B1–B5 и доводка B5). Каждая задача прогнана своими тестами
+и мутационной проверкой ключевых условий; полный набор — см. журнал исполнения
+(`_cowork_output/2026-10-08-e2-engineer-route/plan-exec/LOG.md`, dev-only), там же
+патчи. Полный набор гонять с группой `governance` (`GOVERNANCE_REQUIRED=1`).
 
 ## Global Constraints
 
-All constraints from part A apply, plus:
+Действуют все ограничения части A, плюс:
 
-- Engineer evidence — forge facts only; from `run.json` only `approval_pr` (act address)
-  and `upstream_blob` (reference bytes of the copy) participate in the decision (§11.1.2).
-- Engineer re-check (`_engineer_guard`) — before EACH neighbor call and before
-  irreversible brief publication; after `completed_at` the policy is not re-checked
-  (§11.10 Q2), source-layer bytes are (E1).
-- "Orphan" rule (`session_id is None`) — customer only: engineer stopped by re-check
-  before the first `start` — continue.
-- `brief_tools` CLI codes: 0 — result available; 1 — refused; 2 — fact not established
-  (retry); 3 — request check failed (`check-merge`).
-- `create_pr` accepts optional keyword `base` (backward compatible).
+- Engineer-доказательства — только факты форджа; из `run.json` в решении участвуют
+  лишь `approval_pr` (адрес акта) и `upstream_blob` (эталон байтов копии) (§11.1.2).
+- Перепроверка engineer (`_engineer_guard`) — перед КАЖДЫМ вызовом соседа и перед
+  необратимой публикацией брифа; после `completed_at` политика не перепроверяется
+  (§11.10 Q2), байты source-слоя — да (E1).
+- Правило «сирота» (`session_id is None`) — только customer: engineer, остановленный
+  перепроверкой до первого `start`, продолжаем.
+- Коды CLI `brief_tools`: 0 — результат есть; 1 — отказ; 2 — факт не установлен
+  (повторите); 3 — отказ проверки заявки (`check-merge`).
+- `create_pr` принимает необязательный keyword `base` (обратно совместимо).
 
 ## Review Focus
 
-- **Policy changed DURING brief render** (between `brief` and `os.replace`):
-  no publication — Task 9, `test_policy_change_during_render_blocks_publication`.
-- **Consistent local tampering** (`upstream.md`, `upstream_blob` and `approval` report
-  rewritten together): stop on copy verification against forge act — Task 9,
+- **Политика сменилась ВО ВРЕМЯ рендера брифа** (между `brief` и `os.replace`):
+  публикации нет — Task 9, `test_policy_change_during_render_blocks_publication`.
+- **Согласованная локальная подмена** (`upstream.md`, `upstream_blob` и отчёт
+  `approval` переписаны вместе): стоп по сверке копии с актом из форджа — Task 9,
   `test_consistent_local_tamper_cannot_pass`.
-- **During `approve` a new policy version and its confirmation appeared**: both
-  "before" and "after" pass, versions differ — refused — Task 12,
+- **Во время `approve` появились новая версия политики и подтверждение к ней**: и
+  «до», и «после» проходят, версии разные — отказ — Task 12,
   `test_policy_switch_to_reconfirmed_version_during_approve`.
-- **Found brief-PR with same form but about a different run** (`run_id`, `ws_id`,
-  pin — not a version): refused, not "result already exists" — Task 11,
+- **Найденный brief-PR той же формы, но про другой прогон** (`run_id`, `ws_id`,
+  пин — не версия): отказ, не «результат уже есть» — Task 11,
   `test_found_pr_with_foreign_content_refuses`.
-- **Two concurrent `start` calls with the same id at the neighbor** without our lock: live measurement
-  (`discovery@94c88cc`) — same upstream: `[20, 20]`, `[1, 20]`, `[20, 20]`; different
-  upstream (each signed with its own `stamp`): `[20, 20]`, `[1, 20]`, `[1, 20]` — both sessions
-  "created" in some runs; recorded as xfail-smoke T52, awaiting discovery#63 p.3 —
-  Task 14. Our run lock (part A) excludes this case within devtools.
-- **brief-PR branch moved between check and PR creation** (same set of paths, different
-  commit): not "success" — Task 11, `test_branch_moved_between_check_and_pr_is_not_success`;
-  merge script merges only the verified SHA — Task 13.
+- **Две одновременные `start` с одним id у соседа** без нашей блокировки: живой замер
+  (`discovery@94c88cc`) — одинаковые upstream: `[20, 20]`, `[1, 20]`, `[20, 20]`; разные
+  upstream (каждый подписан своим `stamp`): `[20, 20]`, `[1, 20]`, `[1, 20]` — обе сессии
+  «созданы» в части прогонов; зафиксировано xfail-smoke T52, ждёт discovery#63 п.3 —
+  Task 14. Наша блокировка прогона (часть A) этот случай исключает внутри devtools.
+- **Ветку brief-PR сдвинули между проверкой и созданием PR** (тот же набор путей, другой
+  коммит): не «успех» — Task 11, `test_branch_moved_between_check_and_pr_is_not_success`;
+  мерж-скрипт мержит только проверенный SHA — Task 13.
 
 ---
 
-## File Structure (part B)
+## File Structure (часть B)
 
-| File | Responsibility |
+| Файл | Ответственность |
 |---|---|
 | `governance/interview.py` | `brief_only`, `UPSTREAM_NAME`/`UPSTREAM_REL`, `engineer_session_id`, `EngineerIntake` |
-| `governance/brief_input.py` | `check_customer_upstream(path, data)` — single implementation for E1 and preflight |
-| `governance/spec_loop.py` | `--brief-only`, `--approval-pr`, `engineer_preflight`, `brief_ready` in output |
-| `governance/runner.py` | `brief_ready`, durable copy, engineer stage, `_LOCK_FD`, E1 check |
+| `governance/brief_input.py` | `check_customer_upstream(path, data)` — одна реализация для E1 и preflight |
+| `governance/spec_loop.py` | `--brief-only`, `--approval-pr`, `engineer_preflight`, `brief_ready` в выдаче |
+| `governance/runner.py` | `brief_ready`, durable-копия, engineer-стадия, `_LOCK_FD`, E1-сверка |
 | `governance/ops.py` | `create_pr(..., base=None)` |
 | `governance/brief_tools.py` | `propose`, `approve`, `check_merge`, CLI |
-| `human-merge.sh` | branch `brief/*` → `brief_tools check-merge` |
+| `human-merge.sh` | ветка `brief/*` → `brief_tools check-merge` |
 | `Makefile` | `brief-propose`, `brief-approve` |
-| `TODO.md`, `CLAUDE.md` | items Q3–Q5, discovery#63; `human-merge.sh` line |
-| `tests/test_brief_tools.py`, `tests/test_engineer_route_smoke.py` | new |
-| `tests/fixtures/discovery_approval/engineer-brief.md` | engineer brief passing E1 alongside signed upstream |
+| `TODO.md`, `CLAUDE.md` | пункты Q3–Q5, discovery#63; строка `human-merge.sh` |
+| `tests/test_brief_tools.py`, `tests/test_engineer_route_smoke.py` | новые |
+| `tests/fixtures/discovery_approval/engineer-brief.md` | engineer-бриф, проходящий E1 рядом с подписанным upstream |
 
 ---
 
-### Task 7: Customer `--brief-only` → terminal `brief_ready`
+### Task 7: Customer `--brief-only` → терминальный `brief_ready`
 
 **Files:**
 - Modify: `governance/interview.py`, `governance/spec_loop.py`, `governance/runner.py`
 - Test: `tests/test_governance_runner.py`, `tests/test_governance_spec_loop.py`
 
 **Interfaces:**
-- Produces: `InterviewSpec.brief_only: bool = False`; status `"brief_ready"`;
+- Produces: `InterviewSpec.brief_only: bool = False`; статус `"brief_ready"`;
   `interview.brief_blob`; `runner._interview_complete(state, spec, final, source, **result)`;
-  `spec_loop._brief_ready(state) -> int` (prints `make brief-propose RUN=…`, code 0).
+  `spec_loop._brief_ready(state) -> int` (печать `make brief-propose RUN=…`, код 0).
 
-- [ ] **Step 1: Tests** (T5–T11; first transition to `brief_ready` after resume; repeat without
-effects across the entire `run_dir` tree; failure — in `run_state.save` when writing status):
+- [ ] **Step 1: Тесты** (T5–T11; первый переход в `brief_ready` после resume; повтор без
+эффектов по всему дереву `run_dir`; сбой — в `run_state.save` при записи статуса):
 
 ```diff
 diff --git a/tests/test_governance_runner.py b/tests/test_governance_runner.py
 index 12a8caa..a7c0c76 100644
 --- a/tests/test_governance_runner.py
 +++ b/tests/test_governance_runner.py
-@@ -9401,3 +9401,95 @@ def test_verify_holds_child_lock_through_s8(  # review of part A, A2
+@@ -9401,3 +9401,95 @@ def test_verify_holds_child_lock_through_s8(  # ревью части A, A2
      child = locked_runner.verify(parent_id, ops, "r-s8-lockc")
-     assert seen == ["tried", "busy"]  # concurrent process did not enter S8 of the child
+     assert seen == ["tried", "busy"]  # конкурент не вошёл в S8 потомка
      assert child.status == "completed"
 +
 +
-+# --- §11.2: customer --brief-only → terminal brief_ready (Task 7, part B) ---
++# --- §11.2: customer --brief-only → терминальный brief_ready (Task 7, часть B) ---
 +
 +
 +def _brief_only_ops(extra: list | None = None) -> FakeOps:
@@ -205,11 +205,11 @@ index 3bac3cc..1b9ab4f 100644
 +++ b/tests/test_governance_spec_loop.py
 @@ -1629,3 +1629,95 @@ def test_wave_recovery_locks_before_reading_or_writing_ledger(
          assert spec_loop.main(["--subject", "Fleet Inbox", "--repo", "alpha"]) == 1
-     assert rs.all_run_ids() == []  # ledger not written outside the lock
-     assert "another process" in capsys.readouterr().out
+     assert rs.all_run_ids() == []  # леджер не записан мимо блокировки
+     assert "другим процессом" in capsys.readouterr().out
 +
 +
-+# --- §11.2: --brief-only (Task 7, part B) ---
++# --- §11.2: --brief-only (Task 7, часть B) ---
 +
 +
 +@pytest.mark.parametrize(
@@ -245,7 +245,7 @@ index 3bac3cc..1b9ab4f 100644
 +    assert needle in capsys.readouterr().out
 +
 +
-+def test_brief_only_customer_starts_with_flag(  # T5 twin
++def test_brief_only_customer_starts_with_flag(  # T5 двойник
 +    runs_root, tmp_path, monkeypatch
 +) -> None:
 +    env = _LoopEnv(monkeypatch, tmp_path)
@@ -257,7 +257,7 @@ index 3bac3cc..1b9ab4f 100644
 +    runs_root, tmp_path, monkeypatch, capsys
 +) -> None:
 +    env = _LoopEnv(monkeypatch, tmp_path)
-+    _make_need_run(env)  # run started without --brief-only
++    _make_need_run(env)  # прогон стартовал без --brief-only
 +    before = (rs.run_dir("r-a") / "run.json").read_bytes()
 +    assert spec_loop.main(_need("--brief-only")) == 1
 +    assert "brief_only" in capsys.readouterr().out
@@ -303,7 +303,7 @@ index 3bac3cc..1b9ab4f 100644
 
 - [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```diff
 diff --git a/governance/interview.py b/governance/interview.py
@@ -314,7 +314,7 @@ index e8bf452..66ee931 100644
      target: str
      traces_to: str | None
      upstream_blob: str | None
-+    #: customer `--brief-only` (§11.2): after brief — terminal `brief_ready`.
++    #: customer `--brief-only` (§11.2): после брифа — терминальный `brief_ready`.
 +    brief_only: bool = False
  
      def as_state(self) -> dict:
@@ -347,20 +347,20 @@ index 05ade23..3e59c82 100644
 -NEED_ONLY = ("frame", "stakeholder", "traces_to", "session", "new_run")
 +NEED_ONLY = ("frame", "stakeholder", "traces_to", "session", "new_run", "brief_only")
  STAKEHOLDER_RULE = (
-     "Need stage is launched only with a real stakeholder — "
-     "specify --stakeholder <role> (declaration, not a check); without "
+     "стадия Need запускается только при наличии реального стейкхолдера — "
+     "укажите --stakeholder <role> (декларация, не проверка); без "
 @@ -300,10 +300,22 @@ def build_interview_spec(args, repo_slug: str) -> iv.InterviewSpec | None:
-         raise SpecLoopError("--new-run is mutually exclusive with --run-id and --session")
+         raise SpecLoopError("--new-run взаимоисключающ с --run-id и --session")
      if args.new_run and not args.ws_id:
-         raise SpecLoopError("--new-run requires --ws-id <fresh-id>")
+         raise SpecLoopError("--new-run требует --ws-id <fresh-id>")
 +    if args.brief_only and (args.frame != "customer" or args.session):
 +        raise SpecLoopError(
-+            "--brief-only is only valid with --need --frame customer and without "
++            "--brief-only допустим только с --need --frame customer и без "
 +            "--session (§11.2)"
 +        )
      if args.frame == "customer":
          if args.traces_to:
-             raise SpecLoopError("customer frame does not accept --traces-to")
+             raise SpecLoopError("customer-фрейм не принимает --traces-to")
 -        return iv.InterviewSpec("customer", args.stakeholder, repo_slug, None, None)
 +        return iv.InterviewSpec(
 +            "customer",
@@ -372,29 +372,29 @@ index 05ade23..3e59c82 100644
 +        )
      if not args.traces_to:
          raise SpecLoopError(
-             "engineer frame requires --traces-to <approved customer-brief>"
+             "engineer-фрейм требует --traces-to <approved customer-brief>"
 @@ -809,8 +821,19 @@ def _report_state(state: rs.RunState) -> int:
      return 1
  
  
 +def _brief_ready(state: rs.RunState) -> int:
-+    """`brief_ready` (§11.2): terminal; print next step, exit code 0."""
++    """`brief_ready` (§11.2): терминальный; печать следующего шага, код 0."""
 +    print(
-+        "spec-loop: brief ready (brief_ready) — next step: "
++        "spec-loop: бриф готов (brief_ready) — следующий шаг: "
 +        f"make brief-propose RUN={state.run_id}"
 +    )
 +    return 0
 +
 +
  def _dispatch(state: rs.RunState, ops, lock: run_lock.RunLock) -> int:
-     """Action based on the actual status of the found run."""
+     """Действие по фактическому статусу найденного прогона."""
 +    if state.status == "brief_ready":
 +        return _brief_ready(state)
      if state.status == "waiting_human_merge":
          after = runner.resume(state.run_id, ops, lock=lock)
          if after.status == "waiting_human_merge":
 @@ -828,6 +851,8 @@ def _dispatch(state: rs.RunState, ops, lock: run_lock.RunLock) -> int:
-             # whether the call reached runner.
+             # дошёл ли вызов до runner.
              return _report_interview_stop(state)
          after = runner.resume(state.run_id, ops, lock=lock)
 +        if after.status == "brief_ready":
@@ -404,12 +404,12 @@ index 05ade23..3e59c82 100644
          if after.status == "stopped_interview":
 @@ -865,6 +890,11 @@ def main(argv: list[str] | None = None) -> int:
      )
-     parser.add_argument("--traces-to", help="approved customer-brief for engineer")
-     parser.add_argument("--session", help="recovery: attach discovery session")
+     parser.add_argument("--traces-to", help="approved customer-brief для engineer")
+     parser.add_argument("--session", help="recovery: присоединить сессию discovery")
 +    parser.add_argument(
 +        "--brief-only",
 +        action="store_true",
-+        help="customer: after brief — terminal brief_ready, without S1 (§11.2)",
++        help="customer: после брифа — терминальный brief_ready, без S1 (§11.2)",
 +    )
      parser.add_argument(
          "--new-run",
@@ -441,12 +441,12 @@ index 05ade23..3e59c82 100644
 +                interview_spec.brief_only,
              ):
                  raise SpecLoopError(
-                     "interview coordinates are fixed by start "
+                     "координаты интервью зафиксированы стартом "
                      f"(frame={recorded.frame}, "
                      f"stakeholder={recorded.stakeholder_role!r}, "
--                    f"traces_to={recorded.traces_to!r}) — to change: "
+-                    f"traces_to={recorded.traces_to!r}) — сменить их: "
 +                    f"traces_to={recorded.traces_to!r}, "
-+                    f"brief_only={recorded.brief_only}) — to change: "
++                    f"brief_only={recorded.brief_only}) — сменить их: "
                      "--new-run --ws-id"
                  )
  
@@ -480,11 +480,11 @@ index 93e423c..0b4c0bd 100644
      rl.require(lock, run_id)
      state = load(run_id)
 +    if state.status == "brief_ready":
-+        # Terminal (§11.2): no steps, no neighbor, no records.
++        # Терминальный (§11.2): ни шагов, ни соседа, ни записей.
 +        return state
      if state.status == "merged_unverified":
          raise ValueError(
-             f"run {run_id!r} — merged_unverified permanently; create "
+             f"run {run_id!r} — merged_unverified навсегда; создайте "
 @@ -1784,9 +1787,7 @@ def _interview_publish(
      _interview_of(state)["completed_at"] = datetime.now(UTC).isoformat(
          timespec="seconds"
@@ -515,11 +515,11 @@ index 93e423c..0b4c0bd 100644
 +    source: brief_input.BriefSource,
 +    **result: object,
 +) -> bool:
-+    """Brief publication complete: S1 or terminal `brief_ready` (§11.2).
++    """Публикация брифа завершена: S1 либо терминальный `brief_ready` (§11.2).
 +
-+    Status and `op_complete` are written in ONE `run.json` record: death before it
-+    leaves `interview-brief` in `started` with durable `brief.md` — repeat
-+    goes via §5.5 reconciliation and arrives here again.
++    Статус и `op_complete` пишутся ОДНОЙ записью `run.json`: гибель до неё
++    оставляет `interview-brief` в `started` при durable `brief.md` — повтор
++    идёт реконсиляцией §5.5 и снова приходит сюда.
 +    """
 +    if spec.brief_only:
 +        _interview_of(state)["brief_blob"] = blob_sha1_bytes(final.read_bytes())
@@ -542,13 +542,13 @@ index 93e423c..0b4c0bd 100644
          op = state.ops[key]
 ```
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_runner.py tests/test_governance_spec_loop.py -q -k "brief_only or brief_ready or need_preflight"`; mutations: transition on publication, preflight combinations, `--new-run` alongside `brief_ready` — caught; explicit terminal in `resume` — equivalent mutant (without it `advance` still executes no steps outside `running`), left as a guard (verified).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_runner.py tests/test_governance_spec_loop.py -q -k "brief_only or brief_ready or need_preflight"`; мутации: переход при публикации, preflight-сочетания, `--new-run` рядом с `brief_ready` — пойманы; явная терминальность в `resume` — эквивалентный мутант (без неё `advance` всё равно не исполняет шагов вне `running`), оставлена защитой (проверено).
 
-- [ ] **Step 5: Commit** — `feat(need): customer --brief-only → terminal brief_ready (§11.2)`.
+- [ ] **Step 5: Commit** — `feat(need): customer --brief-only → терминальный brief_ready (§11.2)`.
 
 ---
 
-### Task 8: Engineer-preflight in spec-loop
+### Task 8: Engineer-preflight в spec-loop
 
 **Files:**
 - Modify: `governance/interview.py`, `governance/brief_input.py`, `governance/spec_loop.py`,
@@ -556,7 +556,7 @@ index 93e423c..0b4c0bd 100644
 - Test: `tests/test_governance_spec_loop.py`, `tests/test_governance_runner.py`
 
 **Interfaces:**
-- Consumes: part A — `brief_provenance.read_act/check_operator_brief/check_policy`,
+- Consumes: часть A — `brief_provenance.read_act/check_operator_brief/check_policy`,
   `Act.as_record()`, `tests/forge_fake.consistent_world`.
 - Produces: `iv.UPSTREAM_NAME = "upstream.md"`, `iv.UPSTREAM_REL`,
   `iv.engineer_session_id(run_id)`, `iv.EngineerIntake(buffer, blob, approval,
@@ -564,15 +564,15 @@ index 93e423c..0b4c0bd 100644
   `spec_loop.engineer_preflight(path, approval_pr, repo_slug, ops) -> EngineerIntake`;
   `runner.start(..., engineer_intake: iv.EngineerIntake | None = None, …)`.
 
-- [ ] **Step 1: Tests** (T12, T13; T14–T22, T25–T27, T31 — via FULL input `spec_loop.main`
-over all sets from `tests/provenance_cases.py` of part A (Task 4): a new defect form there
-is automatically checked here too; each case — refusal with code 1 before run-id, no calls,
-reason in output; counterpart — consistent world, code 0 (T17 — exact mirror of merge);
-T21a/T21b — common `DEFECTS` set; T23 — PR fact and forge query carry no body/labels;
-T24 — target is a real git checkout with correct origin and FORGED local history
-("merged" brief and request, branch `brief/WS-1`); real `_origin_url` reads origin, any
-other git call fails; decision — by forge (genuine act accepted, tampered — not); T32,
-T33; repeat with different `--approval-pr`; `--session` with engineer):
+- [ ] **Step 1: Тесты** (T12, T13; T14–T22, T25–T27, T31 — через ПОЛНЫЙ вход `spec_loop.main`
+по всем наборам `tests/provenance_cases.py` части A (Task 4): новая форма дефекта там
+автоматически проверяется и здесь; каждый случай — отказ кодом 1 до run-id, без вызовов,
+с причиной в выводе; двойник — согласованный мир, код 0 (T17 — точное зеркало мержа);
+T21a/T21b — общий набор `DEFECTS`; T23 — факт PR и запрос форджа не несут тела/меток;
+T24 — цель — настоящий git-чекаут с верным origin и ПОДДЕЛЬНОЙ локальной историей
+(«смерженные» бриф и заявка, ветка `brief/WS-1`); настоящий `_origin_url` читает origin, любой
+другой вызов git падает; решение — по форджу (подлинный акт принят, испорченный — нет); T32,
+T33; повтор с иным `--approval-pr`; `--session` с engineer):
 
 ```diff
 diff --git a/tests/test_governance_spec_loop.py b/tests/test_governance_spec_loop.py
@@ -596,7 +596,7 @@ index 1b9ab4f..34628bf 100644
      assert "make brief-propose RUN=r-a" in capsys.readouterr().out
 +
 +
-+# --- §11.4.1–§11.4.2: engineer-preflight (Task 8, part B) ---
++# --- §11.4.1–§11.4.2: engineer-preflight (Task 8, часть B) ---
 +
 +from tests.forge_fake import (  # noqa: E402
 +    DRAFT,
@@ -610,7 +610,7 @@ index 1b9ab4f..34628bf 100644
 +
 +
 +def _engineer_ops(monkeypatch):
-+    """Forge world + empty candidate-PR search (main recovery path)."""
++    """Мир форджа + пустой поиск candidate-PR (путь восстановления main)."""
 +    forge = consistent_world(monkeypatch)
 +    forge.prs_by_head_prefix = lambda repo_slug, prefix: []  # type: ignore[attr-defined]
 +    monkeypatch.setattr(spec_loop, "_real_ops", lambda: forge)
@@ -647,7 +647,7 @@ index 1b9ab4f..34628bf 100644
 +
 +    monkeypatch.setattr(Path, "read_bytes", spy)
 +    intake = spec_loop.engineer_preflight(str(link), 7, ENGINEER_REPO, forge)
-+    real.write_text("substitution after read", encoding="utf-8")
++    real.write_text("подмена после чтения", encoding="utf-8")
 +    assert reads == [str(link)] and intake.buffer == SIGNED.encode()
 +
 +
@@ -658,10 +658,10 @@ index 1b9ab4f..34628bf 100644
 +        ("no-hash", "migration"),
 +        ("edited", "self_hash"),
 +        ("crlf", "CR"),
-+        ("frame-engineer", "upstream not valid"),
++        ("frame-engineer", "upstream не годится"),
 +        ("merger-out", "merger_not_in_act_policy"),
 +        ("bundle-pr", "pr_files"),
-+        ("forge-down", "retry"),
++        ("forge-down", "повторите"),
 +    ],
 +)
 +def test_engineer_preflight_refusals(tmp_path, monkeypatch, case, needle) -> None:
@@ -672,7 +672,7 @@ index 1b9ab4f..34628bf 100644
 +    elif case == "no-hash":
 +        text = SIGNED.replace("approved_content_hash: ", "x_hash: ")
 +    elif case == "edited":
-+        text = SIGNED.replace("## Goals", "## Goals\n\nedit after signing\n", 1)
++        text = SIGNED.replace("## Goals", "## Goals\n\nправка после подписи\n", 1)
 +    elif case == "crlf":
 +        text = SIGNED.replace("\n", "\r\n")
 +    elif case == "frame-engineer":
@@ -687,12 +687,12 @@ index 1b9ab4f..34628bf 100644
 +        spec_loop.engineer_preflight(_operator(tmp_path, text), 7, ENGINEER_REPO, forge)
 +    assert needle in str(exc.value)
 +    if case == "forge-down":
-+        assert "not approved" not in str(exc.value)
++        assert "не одобрено" not in str(exc.value)
 +
 +
 +def test_engineer_preflight_reads_no_local_git(tmp_path, monkeypatch) -> None:  # T24
-+    # FakeForge does not implement any git methods of Ops: any local git read
-+    # would raise AttributeError — decision is made only from the forge.
++    # FakeForge не реализует ни одного git-метода Ops: любое чтение локального
++    # git упало бы AttributeError — решение принимается только по форджу.
 +    forge = consistent_world(monkeypatch)
 +    spec_loop.engineer_preflight(_operator(tmp_path), 7, ENGINEER_REPO, forge)
 +
@@ -809,7 +809,7 @@ index 1b9ab4f..34628bf 100644
 +    assert (rs.run_dir("r-eng") / "run.json").read_bytes() == before
 +
 +
-+# --- review of part B, round 1 (B5): preflight matrix at spec-loop level ---
++# --- ревью части B, круг 1 (B5): матрица preflight на уровне spec-loop ---
 +
 +from tests.approval_request_cases import DEFECTS  # noqa: E402
 +from tests.forge_fake import C1, DIR, MERGE  # noqa: E402
@@ -824,19 +824,19 @@ index 1b9ab4f..34628bf 100644
 +
 +_REQ = f"{DIR}/approval-request.yaml"
 +
-+#: Full set of predicate defects (Task 4) — through full spec-loop entry:
-+#: a new form in `tests/provenance_cases.py` is checked here automatically.
++#: Весь набор дефектов предикатов (Task 4) — через полный вход spec-loop:
++#: новая форма в `tests/provenance_cases.py` проверяется здесь автоматически.
 +_PREFLIGHT_DEFECTS = (
 +    [(f"act-{i}", spoil, SIGNED, reason) for i, spoil, reason in ACT_DEFECTS]
 +    + [(f"operator-{i}", spoil, text, r) for i, spoil, text, r in OPERATOR_DEFECTS]
 +    + [(f"policy-{i}", spoil, SIGNED, reason) for i, spoil, reason in POLICY_DEFECTS]
 +)
-+#: Upstream gate (§11.4.2 p.1) fires before reading the act.
++#: Гейт upstream (§11.4.2 п.1) срабатывает раньше чтения акта.
 +_GATE_FIRST = {"operator-draft", "operator-crlf"}
 +
 +
 +def _main_engineer(tmp_path, monkeypatch, spoil=None, text: str = SIGNED):
-+    """Full entry of `spec_loop.main` engineer run over the forge world."""
++    """Полный вход `spec_loop.main` engineer-прогона над миром форджа."""
 +    env = _LoopEnv(monkeypatch, tmp_path)
 +    forge = _engineer_ops(monkeypatch)
 +    if spoil is not None:
@@ -857,13 +857,13 @@ index 1b9ab4f..34628bf 100644
 +    env, rc = _main_engineer(tmp_path, monkeypatch, spoil, text)
 +    out = capsys.readouterr().out
 +    assert rc == 1 and env.calls == [] and rs.all_run_ids() == []
-+    assert ("upstream not valid" if case in _GATE_FIRST else f"{reason}:") in out
++    assert ("upstream не годится" if case in _GATE_FIRST else f"{reason}:") in out
 +
 +
-+def test_engineer_main_accepts_consistent_world(  # matrix twin; T17
++def test_engineer_main_accepts_consistent_world(  # двойник матрицы; T17
 +    runs_root, tmp_path, monkeypatch
 +) -> None:
-+    # Fixture envelope is an exact mirror of the merge; who wrote it is not checked.
++    # Конверт фикстуры — точное зеркало мержа; кем он вписан, не проверяется.
 +    env, rc = _main_engineer(tmp_path, monkeypatch)
 +    assert rc == 0 and [c[0] for c in env.calls] == ["start"]
 +
@@ -877,17 +877,17 @@ index 1b9ab4f..34628bf 100644
 +    )
 +    out = capsys.readouterr().out
 +    assert rc == 1 and env.calls == [] and rs.all_run_ids() == []
-+    assert "retry" in out and "not approved" not in out
++    assert "повторите" in out and "не одобрено" not in out
 +
 +
 +@pytest.mark.parametrize("spoiled", [False, True], ids=["authentic", "merger-out"])
 +def test_engineer_main_decides_by_forge_not_local_git(  # T24
 +    runs_root, tmp_path, monkeypatch, spoiled
 +) -> None:
-+    """Goal — a real git checkout with correct origin, but with FORGED local
-+    history: "merged" brief and request, branch brief/WS-1. Real
-+    `_origin_url` reads origin; any other git call fails. Decision —
-+    exactly by forge: genuine act accepted, forged one — not."""
++    """Цель — настоящий git-чекаут с верным origin, но с ПОДДЕЛЬНОЙ локальной
++    историей: «смерженные» бриф и заявка, ветка brief/WS-1. Настоящий
++    `_origin_url` читает origin; любой другой вызов git падает. Решение —
++    ровно по форджу: подлинный акт принят, испорченный — нет."""
 +    import subprocess
 +
 +    from governance import approval_request as _ar
@@ -928,13 +928,13 @@ index 1b9ab4f..34628bf 100644
 +    rc = spec_loop.main(
 +        _engineer_args("--traces-to", _operator(tmp_path), "--approval-pr", "7")
 +    )
-+    assert origin_reads  # real origin read path was taken
++    assert origin_reads  # настоящий путь чтения origin пройден
 +    assert rc == (1 if spoiled else 0)
 +
 +
 +def test_preflight_facts_carry_no_pr_body_or_labels() -> None:  # T23
-+    """PR labels/body changed after merge do not change the decision: the PR fact
-+    does not carry them and the forge query does not read them — proof is only in the commit."""
++    """Метки/тело PR, изменённые после мержа, не меняют решения: факт PR их не
++    несёт и запрос форджа их не читает — доказательство только в коммите."""
 +    import dataclasses
 +
 +    from governance import brief_facts
@@ -974,12 +974,12 @@ index 1b9ab4f..34628bf 100644
 +    forge = consistent_world(monkeypatch)
 +    text = spoil[1](SIGNED)
 +    assert text != SIGNED
-+    with pytest.raises(spec_loop.SpecLoopError, match="upstream not valid"):
++    with pytest.raises(spec_loop.SpecLoopError, match="upstream не годится"):
 +        spec_loop.engineer_preflight(_operator(tmp_path, text), 7, ENGINEER_REPO, forge)
 +
 +
 +@pytest.mark.parametrize(("case", "mutate", "_m"), DEFECTS, ids=[d[0] for d in DEFECTS])
-+def test_engineer_preflight_ambiguous_merged_request(  # T21a/T21b through preflight
++def test_engineer_preflight_ambiguous_merged_request(  # T21a/T21b через preflight
 +    tmp_path, monkeypatch, case, mutate, _m
 +) -> None:
 +    from governance import approval_request as _ar
@@ -1002,7 +1002,7 @@ index a7c0c76..92ff7da 100644
      assert any(c[0] in _GIT_CALLS for c in ops.calls)
 +
 +
-+# --- §11.4.4: durable upstream.md from preflight buffer (Task 8, part B) ---
++# --- §11.4.4: durable upstream.md из буфера preflight (Task 8, часть B) ---
 +
 +
 +def _engineer_intake(buffer: bytes = b"---\nupstream\n") -> iv.EngineerIntake:
@@ -1046,7 +1046,7 @@ index a7c0c76..92ff7da 100644
 
 - [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```diff
 diff --git a/governance/interview.py b/governance/interview.py
@@ -1057,23 +1057,23 @@ index 66ee931..71a8066 100644
  
  
  BRIEF_REL = "brief-input/00-discovery/brief.md"
-+#: Name of the accepted upstream copy at the neighbor and ours (§11.4.4): fixed.
++#: Имя принятой копии upstream у соседа и у нас (§11.4.4): фиксированное.
 +UPSTREAM_NAME = "upstream.md"
 +UPSTREAM_REL = "brief-input/00-discovery/upstream.md"
 +
 +
 +def engineer_session_id(run_id: str) -> str:
-+    """Caller-assigned engineer session id (§11.4.5): determined from the run."""
++    """Caller-assigned id сессии engineer'а (§11.4.5): детерминирован от прогона."""
 +    return f"s-{run_id}-e"
 +
 +
 +@dataclass(frozen=True)
 +class EngineerIntake:
-+    """Result of engineer-preflight (§11.4.2): verified buffer and act report.
++    """Итог engineer-preflight (§11.4.2): проверенный буфер и отчёт об акте.
 +
-+    `buffer` — operator file bytes, read ONCE; the durable copy
-+    is written only from them. `approval` — `Act.as_record()` (report, not trust
-+    source: on re-checks the act is derived from the forge by `approval_pr`).
++    `buffer` — байты файла оператора, прочитанные ОДИН раз; durable-копия
++    пишется только из них. `approval` — `Act.as_record()` (отчёт, не источник
++    доверия: при перепроверках акт выводится из форджа по `approval_pr`).
 +    """
 +
 +    buffer: bytes
@@ -1096,30 +1096,30 @@ index 66a31f5..8785e5d 100644
  
  
 +def check_customer_upstream(path: Path, data: bytes) -> None:
-+    """Customer brief is valid as engineer upstream (E1 and engineer-preflight §11.4.2 p.1).
++    """Customer-бриф годится в upstream engineer'а (E1 и engineer-preflight §11.4.2 п.1).
 +
-+    Bytes already read by the caller (preflight reads the operator file ONCE):
-+    UTF-8 without CR, gate pass/`gate_passed`/blockers (`_gate`), `frame: customer`,
-+    without path-based `traces_to`, `status: approved`. Signature provenance is NOT
-+    checked here — that is `brief_provenance` (§11.4.2 p.2–7).
++    Байты уже прочитаны вызывающим (preflight читает файл оператора ОДИН раз):
++    UTF-8 без CR, gate pass/`gate_passed`/блокеры (`_gate`), `frame: customer`,
++    без путевых `traces_to`, `status: approved`. Происхождение подписи здесь НЕ
++    проверяется — это `brief_provenance` (§11.4.2 п.2–7).
 +    """
 +    if b"\r" in data:
-+        raise BriefInputError(f"upstream {path} uses CR/CRLF; LF required")
++        raise BriefInputError(f"upstream {path} использует CR/CRLF; нужен LF")
 +    try:
 +        text = data.decode("utf-8")
 +    except UnicodeError as exc:
-+        raise BriefInputError(f"upstream {path} is not UTF-8: {exc}") from exc
++        raise BriefInputError(f"upstream {path} не UTF-8: {exc}") from exc
 +    customer = _gate(path, text)
 +    interview = customer.meta.get("interview") or {}
 +    frame = interview.get("frame") if isinstance(interview, dict) else None
 +    if frame != "customer":
 +        raise BriefInputError(
-+            f"engineer upstream {path.name!r} has frame={frame!r}, expected customer"
++            f"engineer upstream {path.name!r} имеет frame={frame!r}, ожидался customer"
 +        )
 +    _reject_customer_path_traces(customer.meta)
 +    if customer.meta.get("status") != "approved":
 +        raise BriefInputError(
-+            f"engineer upstream {path.name!r} is not approved: "
++            f"engineer upstream {path.name!r} не approved: "
 +            f"status={customer.meta.get('status')!r}"
 +        )
 +
@@ -1129,7 +1129,7 @@ index 66a31f5..8785e5d 100644
      path = path.resolve()
 @@ -210,25 +239,7 @@ def inspect_brief(path: Path) -> BriefSource:
      if customer_path is None:
-         raise BriefInputError(f"customer upstream {ref!r} is not resolvable")
+         raise BriefInputError(f"customer upstream {ref!r} не разрешается")
      customer_data = _read_bytes(customer_path)
 -    customer_text = _decode(customer_data)
 -    customer = _gate(customer_path, customer_text)
@@ -1141,13 +1141,13 @@ index 66a31f5..8785e5d 100644
 -    )
 -    if customer_frame != "customer":
 -        raise BriefInputError(
--            f"engineer upstream {ref!r} has frame={customer_frame!r}, "
--            "expected customer"
+-            f"engineer upstream {ref!r} имеет frame={customer_frame!r}, "
+-            "ожидался customer"
 -        )
 -    _reject_customer_path_traces(customer.meta)
 -    if customer.meta.get("status") != "approved":
 -        raise BriefInputError(
--            f"engineer upstream {ref!r} is not approved: "
+-            f"engineer upstream {ref!r} не approved: "
 -            f"status={customer.meta.get('status')!r}"
 -        )
 +    check_customer_upstream(customer_path, customer_data)
@@ -1203,17 +1203,17 @@ index 3e59c82..bc01db2 100644
 +    "approval_pr",
 +)
  STAKEHOLDER_RULE = (
-     "Need stage is launched only with a real stakeholder — "
-     "specify --stakeholder <role> (declaration, not a check); without "
+     "стадия Need запускается только при наличии реального стейкхолдера — "
+     "укажите --stakeholder <role> (декларация, не проверка); без "
 @@ -306,8 +315,10 @@ def build_interview_spec(args, repo_slug: str) -> iv.InterviewSpec | None:
              "--session (§11.2)"
          )
      if args.frame == "customer":
 -        if args.traces_to:
--            raise SpecLoopError("customer frame does not accept --traces-to")
+-            raise SpecLoopError("customer-фрейм не принимает --traces-to")
 +        if args.traces_to or args.approval_pr is not None:
 +            raise SpecLoopError(
-+                "customer frame does not accept --traces-to and --approval-pr"
++                "customer-фрейм не принимает --traces-to и --approval-pr"
 +            )
          return iv.InterviewSpec(
              "customer",
@@ -1225,17 +1225,17 @@ index 3e59c82..bc01db2 100644
 -    if not args.traces_to:
 +    if not args.traces_to or args.approval_pr is None:
          raise SpecLoopError(
--            "engineer frame requires --traces-to <approved customer-brief>"
-+            "engineer frame requires --traces-to <signed customer-brief> and "
-+            "--approval-pr <brief-PR number> (§11.4.1)"
+-            "engineer-фрейм требует --traces-to <approved customer-brief>"
++            "engineer-фрейм требует --traces-to <подписанный customer-бриф> и "
++            "--approval-pr <номер brief-PR> (§11.4.1)"
          )
--    raise SpecLoopError(ops_mod.ENGINEER_BLOCKED)  # D6, before discovery#49
+-    raise SpecLoopError(ops_mod.ENGINEER_BLOCKED)  # D6, до discovery#49
 +    if args.session:
 +        raise SpecLoopError(
-+            "--session for engineer is forbidden: session id is written before the call (§11.4.5)"
++            "--session для engineer запрещён: id сессии записан до вызова (§11.4.5)"
 +        )
-+    # Neighbor receives `--upstream <durable upstream.md>`; portable reference
-+    # of the final brief — `upstream.md`. `upstream_blob` is set by preflight.
++    # Соседу уходит `--upstream <durable upstream.md>`; переносимая ссылка
++    # итогового брифа — `upstream.md`. `upstream_blob` ставит preflight.
 +    return iv.InterviewSpec(
 +        "engineer", args.stakeholder, repo_slug, iv.UPSTREAM_NAME, None
 +    )
@@ -1248,19 +1248,19 @@ index 3e59c82..bc01db2 100644
 +def engineer_preflight(
 +    path: str, approval_pr: int, repo_slug: str, ops
 +) -> iv.EngineerIntake:
-+    """§11.4.2: operator file is read ONCE; everything — over the buffer and forge facts.
++    """§11.4.2: файл оператора читается ОДИН раз; всё — над буфером и фактами форджа.
 +
-+    Before run-id, before ledger, before neighbor call. Failure — `SpecLoopError`; when
-+    a forge fact is unavailable, the message says "retry", not "not approved".
++    До run-id, до леджера, до вызова соседа. Отказ — `SpecLoopError`; при
++    неустановленном факте форджа текст говорит «повторите», не «не одобрено».
 +    """
 +    try:
 +        buffer = Path(path).read_bytes()
 +    except OSError as exc:
-+        raise SpecLoopError(f"{path}: not readable ({exc})") from exc
++        raise SpecLoopError(f"{path}: не читается ({exc})") from exc
 +    try:
 +        brief_input.check_customer_upstream(Path(path), buffer)
 +    except brief_input.BriefInputError as exc:
-+        raise SpecLoopError(f"upstream not valid: {exc}") from exc
++        raise SpecLoopError(f"upstream не годится: {exc}") from exc
 +    act = brief_provenance.read_act(ops, repo_slug, approval_pr)
 +    if isinstance(act, brief_provenance.Refusal):
 +        raise SpecLoopError(_refusal_text(act))
@@ -1283,41 +1283,41 @@ index 3e59c82..bc01db2 100644
  def find_runs(repo: str, subject: str) -> list[rs.RunState]:
 @@ -888,7 +947,15 @@ def main(argv: list[str] | None = None) -> int:
      parser.add_argument(
-         "--stakeholder", help="real stakeholder role (declaration)"
+         "--stakeholder", help="роль реального стейкхолдера (декларация)"
      )
--    parser.add_argument("--traces-to", help="approved customer-brief for engineer")
+-    parser.add_argument("--traces-to", help="approved customer-brief для engineer")
 +    parser.add_argument(
-+        "--traces-to", help="engineer: signed customer-brief (operator file)"
++        "--traces-to", help="engineer: подписанный customer-бриф (файл оператора)"
 +    )
 +    parser.add_argument(
 +        "--approval-pr",
 +        type=int,
 +        default=None,
-+        help="engineer: brief-PR number — upstream approval act (§11.4.1)",
++        help="engineer: номер brief-PR — акта одобрения upstream (§11.4.1)",
 +    )
-     parser.add_argument("--session", help="recovery: attach discovery session")
+     parser.add_argument("--session", help="recovery: присоединить сессию discovery")
      parser.add_argument(
          "--brief-only",
 @@ -1131,6 +1198,12 @@ def main(argv: list[str] | None = None) -> int:
-                     f"brief_only={recorded.brief_only}) — to change: "
+                     f"brief_only={recorded.brief_only}) — сменить их: "
                      "--new-run --ws-id"
                  )
 +            if state.interview.get("approval_pr") != args.approval_pr:
 +                raise SpecLoopError(
-+                    "brief-PR of the act is fixed by start (--approval-pr "
-+                    f"{state.interview.get('approval_pr')}) — to change: "
++                    "brief-PR акта зафиксирован стартом (--approval-pr "
++                    f"{state.interview.get('approval_pr')}) — сменить: "
 +                    "--new-run --ws-id"
 +                )
  
          if args.session:
-             # Intentional position (ruling 3, controller Task 10): AFTER
+             # Позиция намеренная (ruling 3, controller Task 10): ПОСЛЕ
 @@ -1175,6 +1248,13 @@ def main(argv: list[str] | None = None) -> int:
              }
              _print_values(values)
              return _dispatch(state, ops, held[state.run_id])
 +        engineer_intake = None
 +        if interview_spec is not None and interview_spec.frame == "engineer":
-+            # §11.4.2: before run-id, before ledger, before neighbor call.
++            # §11.4.2: до run-id, до леджера, до вызова соседа.
 +            engineer_intake = engineer_preflight(
 +                args.traces_to, args.approval_pr, entry.repo_slug, ops
 +            )
@@ -1359,16 +1359,16 @@ index 0b4c0bd..d2eadba 100644
  
  
 +def _write_engineer_upstream(state: RunState, intake: iv.EngineerIntake) -> None:
-+    """§11.4.4: durable `upstream.md` — from preflight buffer, atomically, before `start`.
++    """§11.4.4: durable `upstream.md` — из буфера preflight, атомарно, до `start`.
 +
-+    `upstream_blob` is already set in interview coordinates (from the same buffer);
-+    `approval` — report; `approval_pr` — address from which the act is re-read
-+    from the forge on every re-check (§11.1.2).
++    `upstream_blob` уже стоит в координатах интервью (из того же буфера);
++    `approval` — отчёт; `approval_pr` — адрес, по которому акт перечитывается
++    из форджа при каждой перепроверке (§11.1.2).
 +    """
 +    if state.interview is None or state.interview.get("frame") != "engineer":
-+        raise ValueError("engineer_intake without engineer interview coordinates")
++        raise ValueError("engineer_intake без engineer-координат интервью")
 +    if blob_sha1_bytes(intake.buffer) != state.interview.get("upstream_blob"):
-+        raise ValueError("upstream_blob of coordinates ≠ preflight buffer")
++        raise ValueError("upstream_blob координат ≠ буферу preflight")
 +    target = run_dir(state.run_id) / iv.UPSTREAM_REL
 +    target.parent.mkdir(parents=True, exist_ok=True)
 +    tmp = target.with_name(".upstream.tmp")
@@ -1380,41 +1380,41 @@ index 0b4c0bd..d2eadba 100644
 +
 +
  def advance(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState:
-     """Executes steps S1..S8 until stop (non-``running`` status) or end.
+     """Выполняет шаги S1..S8 до стопа (не-``running`` статус) либо конца.
 ```
 
-Intermediate state (verified): after task 8 the engineer run starts, but the stage
-stops at the port (both `traces_to` and `upstream_path` passed) — resolved in
-task 9; suite is green.
+Промежуточное состояние (проверено): после задачи 8 engineer-прогон стартует, но стадия
+останавливается на порте (переданы и `traces_to`, и `upstream_path`) — снимается в
+задаче 9; набор зелёный.
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_spec_loop.py -q` → 171 passed; matrix mutations via `main`: removing `check_operator_brief` (6 cases fail; draft and CRLF are cut earlier by upstream gate), removing `check_policy` (12), reading local git in preflight (T24) — caught; prior mutations: `approval_pr` check on repeat, preflight call in `main`, `check_operator_brief`, blob check in `start` — 4/4 caught (verified).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_spec_loop.py -q` → 171 passed; мутации матрицы через `main`: снятие `check_operator_brief` (6 случаев падают; черновик и CRLF раньше отсекает гейт upstream), снятие `check_policy` (12), чтение локального git в preflight (T24) — пойманы; прежние мутации: сверка `approval_pr` на повторе, вызов preflight в `main`, `check_operator_brief`, сверка blob в `start` — 4/4 пойманы (проверено).
 
-- [ ] **Step 5: Commit** — `feat(need): engineer-preflight by forge facts (§11.4.1–§11.4.2)`.
+- [ ] **Step 5: Commit** — `feat(need): engineer-preflight по фактам форджа (§11.4.1–§11.4.2)`.
 
 ---
 
-### Task 9: Engineer stage — write-ahead id, re-checks, recovery
+### Task 9: Engineer-стадия — write-ahead id, перепроверки, восстановление
 
 **Files:**
-- Modify: `governance/runner.py` (`_LOCK_FD`, `advance`, `_interview_stop` writes
+- Modify: `governance/runner.py` (`_LOCK_FD`, `advance`, `_interview_stop` пишет
   `interview.stop_reason`, `_step_interview` → `_step_interview_engineer`,
-  `_engineer_recover`, `_engineer_guard`, `_engineer_source_mismatch`, re-checks in
-  `_interview_poll`/`_interview_publish`/`_interview_reconcile_published`, "orphan"
-  rule in `resume`, `attach_session` refusal for engineer; removed `_upstream_path` and
-  `ENGINEER_BLOCKED`), `governance/ops.py` (`ENGINEER_BLOCKED` constant removed),
-  `governance/spec_loop.py` ("orphan" rule — customer only)
+  `_engineer_recover`, `_engineer_guard`, `_engineer_source_mismatch`, перепроверки в
+  `_interview_poll`/`_interview_publish`/`_interview_reconcile_published`, правило
+  «сирота» в `resume`, отказ `attach_session` для engineer; удалены `_upstream_path` и
+  `ENGINEER_BLOCKED`), `governance/ops.py` (константа `ENGINEER_BLOCKED` удалена),
+  `governance/spec_loop.py` (правило «сирота» — только customer)
 - Create: `tests/fixtures/discovery_approval/engineer-brief.md`
 - Test: `tests/test_governance_runner.py`, `tests/test_governance_spec_loop.py`
 
 **Interfaces:**
-- Produces: `stopped_interview` reasons in `interview.stop_reason` with machine prefix
+- Produces: причины `stopped_interview` в `interview.stop_reason` с машинным префиксом
   (`upstream_blob_mismatch`, `session_id_mismatch`, `session_unverifiable`,
-  `session_state_unknown`, `upstream_policy_drift` and `Refusal` act reasons).
-- Runner `FakeOps`: `forge` (forge fact delegation), `lock_fds`,
+  `session_state_unknown`, `upstream_policy_drift` и причины `Refusal` акта).
+- `FakeOps` раннера: `forge` (делегирование фактов форджа), `lock_fds`,
   `discovery_hook(kind, session_id)`.
 
-Fixture engineer brief (passes E1 alongside signed `upstream.md`: GC-05 —
-all Must-FR upstream mentioned; GC-12 — date after upstream approval):
+Engineer-бриф фикстуры (проходит E1 рядом с подписанным `upstream.md`: GC-05 —
+упомянуты все Must-FR upstream; GC-12 — дата после одобрения upstream):
 
 ```markdown
 ---
@@ -1446,7 +1446,7 @@ conflicts: 0
 traces_to: [upstream.md]
 ---
 
-# Discovery Brief — owner/alpha (engineer frame)
+# Discovery Brief — owner/alpha (engineer-фрейм)
 
 - **S-01** System
 - **IF-01** `traces: [S-01]` Interface
@@ -1456,19 +1456,19 @@ traces_to: [upstream.md]
 
 ## Feasibility
 
-- FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07, and FR-08 are feasible.
+- FR-01, FR-02, FR-03, FR-04, FR-05, FR-06, FR-07 и FR-08 выполнимы.
 ```
 
-- [ ] **Step 1: Tests** (write-ahead before call; `upstream.md`/`--session-id`/`lock_fd` in
-`start`; T28–T30, T34, T36, T39, T41, T42; policy change during render;
-consistent local tampering; stop before `start` — continue; `--session` for engineer —
-refused; B2 — `session_id` deleted/nulled after write-ahead — stop `session_id_mismatch`
-(empty id allowed only while `interview-start` operation is in `new` status); B4 — `lock_fd`
-passed to EVERY neighbor call, including `attach_session`; T38 for git/gh children —
-class, not instance: across all `governance/` `pass_fds` exists only at the discovery port and
-`close_fds=False` is nowhere; real `RealOps` paths (git, gh) under lock — probe stub on
-`PATH` does not see the lock file among its descriptors, positive probe control —
-explicitly passed descriptor is visible):
+- [ ] **Step 1: Тесты** (write-ahead до вызова; `upstream.md`/`--session-id`/`lock_fd` в
+`start`; T28–T30, T34, T36, T39, T41, T42; смена политики во время рендера;
+согласованная локальная подмена; стоп до `start` продолжаем; `--session` для engineer —
+отказ; B2 — `session_id` удалён/обнулён после write-ahead — стоп `session_id_mismatch`
+(пустой id допустим только пока операция `interview-start` в статусе `new`); B4 — `lock_fd`
+передаётся КАЖДОМУ вызову соседа, включая `attach_session`; T38 для git/gh-потомков —
+класс, а не экземпляр: во всём `governance/` `pass_fds` есть только у порта discovery и нигде
+нет `close_fds=False`; настоящие пути `RealOps` (git, gh) под блокировкой — зонд-заглушка на
+`PATH` не видит файла блокировки среди своих дескрипторов, положительный контроль зонда —
+явно переданный дескриптор он видит):
 
 ```diff
 diff --git a/tests/test_governance_runner.py b/tests/test_governance_runner.py
@@ -1485,16 +1485,16 @@ index 92ff7da..5e6a95d 100644
  GREEN_PR_FACTS: dict[str, Any] = {
 @@ -175,6 +176,12 @@ class FakeOps:
      calls: list[tuple] = field(default_factory=list)
-     # Discovery response queue: ("start"|"status"|"brief", DiscoveryReply).
+     # Очередь ответов discovery: ("start"|"status"|"brief", DiscoveryReply).
      discovery: list[tuple[str, Any]] = field(default_factory=list)
-+    #: Forge stand for engineer route (§11.4.2–§11.4.3); facts are delegated.
++    #: Стенд форджа engineer-маршрута (§11.4.2–§11.4.3); факты делегируются.
 +    forge: Any = None
-+    #: `lock_fd` passed to neighbor calls (§11.4.5).
++    #: `lock_fd`, с которыми звали соседа (§11.4.5).
 +    lock_fds: list[int | None] = field(default_factory=list)
-+    #: Called AT THE MOMENT of neighbor access: (kind, kwargs) → None.
++    #: Вызывается В МОМЕНТ обращения к соседу: (kind, kwargs) → None.
 +    discovery_hook: Any = None
      discovery_calls: list[tuple] = field(default_factory=list)
-     # Text that `discovery_brief` writes to `out_path` at codes 0/10/11/20.
+     # Текст, который `discovery_brief` пишет в `out_path` при кодах 0/10/11/20.
      brief_text: str = ""
 @@ -575,15 +582,48 @@ class FakeOps:
          session_id=None,
@@ -1515,9 +1515,9 @@ index 92ff7da..5e6a95d 100644
 +            self.discovery_hook("status", session_id)
          return self._discovery_reply("status")
  
-+    # Forge facts of engineer route — delegation to `FakeForge`.
++    # Факты форджа engineer-маршрута — делегирование в `FakeForge`.
 +    def _forge(self) -> Any:
-+        assert self.forge is not None, "forge fact without forge stand"
++        assert self.forge is not None, "факт форджа без стенда forge"
 +        return self.forge
 +
 +    def brief_pr_fact(self, repo_slug, pr):
@@ -1544,7 +1544,7 @@ index 92ff7da..5e6a95d 100644
 +        if self.discovery_hook is not None:
 +            self.discovery_hook("brief", session_id)
          reply = self._discovery_reply("brief")
-         # Stand writes artifact at codes 0/10/11/20, like the neighbor.
+         # Стенд пишет артефакт при кодах 0/10/11/20, как сосед.
          if reply.code in (0, 10, 11, 20):
 @@ -9342,34 +9382,6 @@ def test_interview_of_without_coordinates_is_an_explicit_error() -> None:
          runner._interview_of(state)
@@ -1563,8 +1563,8 @@ index 92ff7da..5e6a95d 100644
 -    [{}, {"source_paths": []}, {"source_blobs": {}}],
 -)
 -def test_source_layer_guard_stops_on_incomplete_descriptor(monkeypatch, brief) -> None:
--    """Review #530 (major): a descriptor without source_paths/source_blobs must not
--    produce green S3 — the guard stops the step without checking anything."""
+-    """Ревью #530 (major): дескриптор без source_paths/source_blobs не должен
+-    давать зелёный S3 — гвард останавливает шаг, ничего не сверив."""
 -    from types import SimpleNamespace
 -
 -    stops: list[str] = []
@@ -1575,10 +1575,10 @@ index 92ff7da..5e6a95d 100644
 -    ops = SimpleNamespace(rev_parse=lambda *a: "h", blob_in_commit=lambda *a: None)
 -
 -    assert runner._source_layer_committed(state, ops) is False
--    assert stops and "absent" in stops[0]
+-    assert stops and "отсутствует" in stops[0]
 -
 -
- def test_verify_holds_child_lock_through_s8(  # review of part A, A2
+ def test_verify_holds_child_lock_through_s8(  # ревью части A, A2
      tmp_path: Path, runs_root, monkeypatch
  ) -> None:
 @@ -9510,7 +9522,9 @@ def _engineer_intake(buffer: bytes = b"---\nupstream\n") -> iv.EngineerIntake:
@@ -1586,8 +1586,8 @@ index 92ff7da..5e6a95d 100644
  def test_start_writes_upstream_copy_from_intake_buffer(tmp_path, runs_root) -> None:
      intake = _engineer_intake()
 -    ops = FakeOps(discovery=[("start", _reply(1))])
-+    # Buffer is not a brief: stage re-check will stop the run before the neighbor;
-+    # the subject of the test is the durable copy and interview fields written BEFORE the first step.
++    # Буфер — не бриф: перепроверка стадии остановит прогон до соседа; предмет
++    # теста — durable-копия и поля интервью, записанные ДО первого шага.
 +    ops = FakeOps(forge=consistent_world())
      state = locked_runner.start(
          **_start_kwargs(tmp_path, "r-eng-copy", ops),
@@ -1598,7 +1598,7 @@ index 92ff7da..5e6a95d 100644
          )
 +
 +
-+# --- §11.4.3–§11.4.5: engineer stage (Task 9, part B) ---
++# --- §11.4.3–§11.4.5: engineer-стадия (Task 9, часть B) ---
 +
 +ENGINEER_BRIEF = (
 +    Path(__file__).parent / "fixtures" / "discovery_approval" / "engineer-brief.md"
@@ -1647,7 +1647,7 @@ index 92ff7da..5e6a95d 100644
 +    )
 +    assert state.status == "waiting_interview"
 +    call = ops.discovery_calls[0]
-+    assert call[0] == "start" and call[3] is None  # traces_to is not sent to neighbor
++    assert call[0] == "start" and call[3] is None  # traces_to соседу не уходит
 +    assert call[4].endswith("brief-input/00-discovery/upstream.md")
 +    assert call[5] == "s-r-e1-e"
 +    assert ops.lock_fds == [ops.lock_fds[0]] and isinstance(ops.lock_fds[0], int)
@@ -1692,7 +1692,7 @@ index 92ff7da..5e6a95d 100644
 +    ops, _ = _engineer_run(
 +        tmp_path, monkeypatch, "r-e3", [("start", _eng_reply(20, "r-e3"))]
 +    )
-+    (rs.run_dir("r-e3") / iv.UPSTREAM_REL).write_text("tampered", encoding="utf-8")
++    (rs.run_dir("r-e3") / iv.UPSTREAM_REL).write_text("подмена", encoding="utf-8")
 +    calls = len(ops.discovery_calls)
 +    state = locked_runner.resume("r-e3", ops)
 +    assert state.status == "stopped_interview"
@@ -1700,15 +1700,15 @@ index 92ff7da..5e6a95d 100644
 +    assert _stop_reason("r-e3").startswith("upstream_blob_mismatch")
 +
 +
-+def test_consistent_local_tamper_cannot_pass(  # T30 + P1 review r1
++def test_consistent_local_tamper_cannot_pass(  # T30 + P1 ревью r1
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
-+    """Substitution of upstream.md, upstream_blob and approval IN AGREEMENT with each other
-+    does not pass: the durable copy is verified against the act re-derived from the forge."""
++    """Подмена upstream.md, upstream_blob и approval В СОГЛАСИИ между собой не
++    проходит: durable-копия сверяется с актом, перевыведенным из форджа."""
 +    ops, _ = _engineer_run(
 +        tmp_path, monkeypatch, "r-e4", [("start", _eng_reply(20, "r-e4"))]
 +    )
-+    forged = SIGNED.replace("## Goals", "## Goals\n\nforeign goal\n", 1).encode()
++    forged = SIGNED.replace("## Goals", "## Goals\n\nчужая цель\n", 1).encode()
 +    (rs.run_dir("r-e4") / iv.UPSTREAM_REL).write_bytes(forged)
 +    st = rs.load("r-e4")
 +    st.interview["upstream_blob"] = blob_sha1_bytes(forged)
@@ -1721,7 +1721,7 @@ index 92ff7da..5e6a95d 100644
 +    assert _stop_reason("r-e4").startswith("operator_brief")
 +
 +
-+def test_policy_drift_between_visits_stops(  # T29-scenario
++def test_policy_drift_between_visits_stops(  # T29-сценарий
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
 +    ops, _ = _engineer_run(
@@ -1753,7 +1753,7 @@ index 92ff7da..5e6a95d 100644
 +    assert _stop_reason("r-e6").startswith("upstream_policy_drift")
 +
 +
-+def test_policy_change_during_render_blocks_publication(  # P4 review r1
++def test_policy_change_during_render_blocks_publication(  # P4 ревью r1
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
 +    ops, _ = _engineer_run(
@@ -1780,7 +1780,7 @@ index 92ff7da..5e6a95d 100644
 +
 +def test_engineer_publication_reaches_s1_with_upstream_source(
 +    tmp_path, runs_root, monkeypatch
-+) -> None:  # T43 (publication)
++) -> None:  # T43 (публикация)
 +    ops, _ = _engineer_run(
 +        tmp_path,
 +        monkeypatch,
@@ -1868,7 +1868,7 @@ index 92ff7da..5e6a95d 100644
 +    assert not (rs.run_dir(run_id) / "brief-input/00-discovery/brief.md").exists()
 +
 +
-+def test_guard_stop_before_start_is_resumable(  # not an "orphan"
++def test_guard_stop_before_start_is_resumable(  # не «сирота»
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
 +    forge = consistent_world(monkeypatch)
@@ -1889,7 +1889,7 @@ index 92ff7da..5e6a95d 100644
 +        locked_runner.attach_session("r-ee", "s-x", ops)
 +
 +
-+# --- review of part B, round 1: B2, B4 ---
++# --- ревью части B, круг 1: B2, B4 ---
 +
 +
 +@pytest.mark.parametrize("value", ["s-other", None, "", "removed"])
@@ -1941,10 +1941,10 @@ index 92ff7da..5e6a95d 100644
 +    assert len(ops.lock_fds) == 3 and all(isinstance(fd, int) for fd in ops.lock_fds)
 +
 +
-+def test_only_the_discovery_port_passes_descriptors() -> None:  # T38 (git/gh-children)
-+    """Class, not instance: in all of `governance/` descriptors are passed to children
-+    only by the discovery port (`RealOps._discovery`); `close_fds=False` is nowhere —
-+    git/gh-children do not inherit the run lock (`O_CLOEXEC` + close_fds)."""
++def test_only_the_discovery_port_passes_descriptors() -> None:  # T38 (git/gh-потомки)
++    """Класс, а не экземпляр: во всём `governance/` дескрипторы потомку передаёт
++    только порт discovery (`RealOps._discovery`); `close_fds=False` нет нигде —
++    git/gh-потомки блокировку прогона не наследуют (`O_CLOEXEC` + close_fds)."""
 +    import ast
 +
 +    passing: set[str] = set()
@@ -1961,7 +1961,7 @@ index 92ff7da..5e6a95d 100644
 +                    if kw.arg == "pass_fds":
 +                        passing.add(f"{path.name}:{func.name}")
 +                    if kw.arg == "close_fds":
-+                        raise AssertionError(f"close_fds in {path.name}:{func.name}")
++                        raise AssertionError(f"close_fds в {path.name}:{func.name}")
 +    assert passing == {"ops.py:_discovery"}
 +
 +
@@ -1981,11 +1981,11 @@ index 92ff7da..5e6a95d 100644
 +"""
 +
 +
-+def test_git_and_gh_children_do_not_hold_the_lock(  # T38 (git/gh-children)
++def test_git_and_gh_children_do_not_hold_the_lock(  # T38 (git/gh-потомки)
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
-+    """Real RealOps paths (`is_dirty` → git, `_graphql_repository` → gh) under
-+    acquired lock: child does not see the open lock file."""
++    """Настоящие пути RealOps (`is_dirty` → git, `_graphql_repository` → gh) под
++    взятой блокировкой: потомок не видит открытого файла блокировки."""
 +    import subprocess
 +    import sys
 +
@@ -2004,7 +2004,7 @@ index 92ff7da..5e6a95d 100644
 +        monkeypatch.setenv("PROBE_LOCK", str(run_lock.lock_path("r-fd")))
 +        RealOps().is_dirty(str(tmp_path))
 +        RealOps()._graphql_repository("query{viewer{login}}")
-+        # Positive probe control: an explicitly passed descriptor is visible to it.
++        # Положительный контроль зонда: явно переданный дескриптор он видит.
 +        subprocess.run([str(bin_dir / "git")], pass_fds=(lock.fd,), check=True)
 +    lines = out.read_text(encoding="utf-8").splitlines()
 +    assert lines == ["git:", "gh:", f"git:{lock.fd}"]
@@ -2015,7 +2015,7 @@ diff --git a/tests/test_governance_spec_loop.py b/tests/test_governance_spec_loo
 index 34628bf..17ca7e4 100644
 --- a/tests/test_governance_spec_loop.py
 +++ b/tests/test_governance_spec_loop.py
-@@ -2117,3 +2117,36 @@ def test_engineer_preflight_ambiguous_merged_request(  # T21a/T21b through pr
+@@ -2117,3 +2117,36 @@ def test_engineer_preflight_ambiguous_merged_request(  # T21a/T21b через pr
      forge.files[(MERGE, _REQ)] = mutate(_ar.render(_request()))
      with pytest.raises(spec_loop.SpecLoopError, match="request_invalid"):
          spec_loop.engineer_preflight(_operator(tmp_path), 7, ENGINEER_REPO, forge)
@@ -2024,8 +2024,8 @@ index 34628bf..17ca7e4 100644
 +def test_engineer_stop_without_session_is_not_an_orphan(  # Task 9
 +    runs_root, tmp_path, monkeypatch
 +) -> None:
-+    """Re-check stop BEFORE first `start` (e.g., forge unavailable):
-+    engineer `session_id` is still empty, but this is not an orphan — repeat goes via resume."""
++    """Стоп перепроверки ДО первого `start` (например, фордж недоступен):
++    у engineer `session_id` ещё пуст, но это не сирота — повтор идёт в resume."""
 +    env = _LoopEnv(monkeypatch, tmp_path)
 +    st = rs.new_run(
 +        subject="Fleet Inbox",
@@ -2056,14 +2056,14 @@ index 34628bf..17ca7e4 100644
 
 - [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```diff
 diff --git a/governance/runner.py b/governance/runner.py
 index d2eadba..42ee704 100644
 --- a/governance/runner.py
 +++ b/governance/runner.py
-@@ -18,6 +18,7 @@ PR to human (`waiting_human_merge`), S8 does not start by
+@@ -18,6 +18,7 @@ PR человеку (`waiting_human_merge`), S8 не запускается са
  from __future__ import annotations
  
  import argparse
@@ -2108,14 +2108,14 @@ index d2eadba..42ee704 100644
      return state
  
  
-+#: Lock file descriptor of the current `advance` (§11.4.5): steps calling
-+#: the neighbor pass it in `pass_fds`, without changing step signatures.
++#: Дескриптор блокировки текущего `advance` (§11.4.5): шаги, вызывающие
++#: соседа, передают его в `pass_fds`, не меняя сигнатур шагов.
 +_LOCK_FD: contextvars.ContextVar[int | None] = contextvars.ContextVar(
 +    "_LOCK_FD", default=None
 +)
 +
 +
- # --- Wave mode (spec sequential-node-approval, S9/S10/S13) ----------
+ # --- Волновой режим (спека sequential-node-approval, S9/S10/S13) ----------
  
  
 @@ -942,7 +954,11 @@ def resume(run_id: str, ops: Ops, *, lock: rl.RunLock) -> RunState:
@@ -2128,18 +2128,18 @@ index d2eadba..42ee704 100644
 +            and state.interview.get("frame") != "engineer"
 +            and state.interview.get("session_id") is None
 +        ):
-             # Orphan — Need stage coordinates without a session: we do not
-             # call discovery, operator attaches manually (spec §5.2).
+             # Сирота — координаты стадии Need без сессии: discovery не
+             # зовём, оператор присоединяется вручную (спека §5.2).
              print(
 @@ -1648,9 +1664,14 @@ def _interview_of(state: RunState) -> dict:
  
  
  def _interview_stop(state: RunState, reason: str) -> bool:
--    """Persistent stop of Need stage; coordinates and session_id are not modified."""
-+    """Persistent stop of Need stage; coordinates and session_id are not modified.
+-    """Персистентный стоп стадии Need; координаты и session_id не трогаются."""
++    """Персистентный стоп стадии Need; координаты и session_id не трогаются.
 +
-+    Reason is written to `interview.stop_reason` in the same record: for engineer
-+    it is machine-generated (`upstream_blob_mismatch: …`, `session_unverifiable: …`).
++    Причина пишется в `interview.stop_reason` той же записью: у engineer
++    она машинная (`upstream_blob_mismatch: …`, `session_unverifiable: …`).
 +    """
      print(f"_step_interview: {reason}")
      state.status = "stopped_interview"
@@ -2152,11 +2152,11 @@ index d2eadba..42ee704 100644
  
  
 -def _upstream_path(state: RunState, spec: iv.InterviewSpec) -> str | None:
--    """Path of upstream-blob for engineer frame; `None` for others."""
+-    """Путь upstream-blob'а для engineer-фрейма; `None` для остальных."""
 -    if spec.frame != "engineer":
 -        return None
 -    if spec.traces_to is None:
--        raise ValueError("engineer-frame without traces_to: upstream-blob not found")
+-        raise ValueError("engineer-фрейм без traces_to: upstream-blob не найти")
 -    return str(run_dir(state.run_id) / "brief-input" / "00-discovery" / spec.traces_to)
 -
 -
@@ -2190,15 +2190,15 @@ index d2eadba..42ee704 100644
 @@ -1805,8 +1823,17 @@ def _interview_publish(
          brief_input.inspect_brief(tmp)
      except brief_input.BriefInputError as exc:
-         return _interview_stop(state, f"brief does not pass inspect_brief: {exc}")
-+    # §11.4.3/P4: policy and upstream could have changed DURING render —
-+    # re-check immediately before irreversible publication.
+         return _interview_stop(state, f"бриф не проходит inspect_brief: {exc}")
++    # §11.4.3/P4: политика и upstream могли смениться ВО ВРЕМЯ рендера —
++    # перепроверка непосредственно перед необратимой публикацией.
 +    guard = _engineer_guard(state, ops, spec)
 +    if guard is not None:
 +        tmp.unlink(missing_ok=True)
 +        return _interview_stop(state, guard)
      os.replace(tmp, final)
-     source = brief_input.inspect_brief(final)  # descriptor — by durable path
+     source = brief_input.inspect_brief(final)  # дескриптор — по durable-пути
 +    mismatch = _engineer_source_mismatch(spec, source)
 +    if mismatch is not None:
 +        return _interview_stop(state, mismatch)
@@ -2232,13 +2232,13 @@ index d2eadba..42ee704 100644
 @@ -1910,6 +1945,10 @@ def attach_session(
      state = load(run_id)
      if state.interview is None:
-         raise ValueError("run has no Need stage")
+         raise ValueError("у прогона нет стадии Need")
 +    if state.interview.get("frame") == "engineer":
 +        raise ValueError(
-+            "--session for engineer is forbidden: session id is written before the call (§11.4.5)"
++            "--session для engineer запрещён: id записан до вызова (§11.4.5)"
 +        )
      if state.interview.get("session_id") is not None:
-         raise ValueError("session_id already recorded — session replacement is forbidden")
+         raise ValueError("session_id уже записан — замена сессии запрещена")
      if op_status(state, INTERVIEW_START) != "started":
 @@ -1919,7 +1958,9 @@ def attach_session(
      spec = iv.InterviewSpec.from_state(state.interview)
@@ -2248,12 +2248,12 @@ index d2eadba..42ee704 100644
 +    reply = ops.discovery_brief(
 +        session_id, str(probe), str(run_dir(run_id)), lock_fd=lock.fd
 +    )
-     # `cmd_brief` of the neighbor writes artifact (`write_artifact`) BEFORE `_emit` at
-     # any code except session load failure (discovery `cli.py:267-283`);
-     # 1/2 — attach failure, missing file — also failure, not
+     # `cmd_brief` соседа пишет артефакт (`write_artifact`) ДО `_emit` при
+     # любом коде, кроме отказа загрузки сессии (discovery `cli.py:267-283`);
+     # 1/2 — отказ присоединения, отсутствующий файл — тоже отказ, не
 @@ -1966,6 +2007,8 @@ def _step_interview(state: RunState, ops: Ops) -> bool:
-     # Stage entry — single point through which all
-     # routes pass.
+     # Заход в стадию — единственная точка, через которую проходят все
+     # маршруты.
      (run_dir(state.run_id) / INTERVIEW_FINDINGS).unlink(missing_ok=True)
 +    if spec.frame == "engineer":
 +        return _step_interview_engineer(state, ops, spec, cwd)
@@ -2283,7 +2283,7 @@ index d2eadba..42ee704 100644
 +def _step_interview_engineer(
 +    state: RunState, ops: Ops, spec: iv.InterviewSpec, cwd: str
 +) -> bool:
-+    """§11.4.5: engineer — write-ahead id, re-check, `start`/recovery."""
++    """§11.4.5: engineer — write-ahead id, перепроверка, `start`/восстановление."""
 +    guard = _engineer_guard(state, ops, spec)
 +    if guard is not None:
 +        return _interview_stop(state, guard)
@@ -2292,7 +2292,7 @@ index d2eadba..42ee704 100644
 +    sid = iv.engineer_session_id(state.run_id)
 +    if op_status(state, INTERVIEW_START) == "started":
 +        return _engineer_recover(state, ops, cwd, sid)
-+    # Write-ahead: id and `interview-start: started` — in one record BEFORE the call.
++    # Write-ahead: id и `interview-start: started` — одной записью ДО вызова.
 +    _interview_of(state)["session_id"] = sid
 +    op_start(state, INTERVIEW_START, session_id=sid)
 +    reply = ops.discovery_start(
@@ -2306,7 +2306,7 @@ index d2eadba..42ee704 100644
 +    )
 +    if reply.code != 20 or reply.envelope["next_action"].get("session_id") != sid:
 +        reason = reply.envelope.get("operation", {}).get("reason", "")
-+        return _interview_stop(state, f"start returned {reply.code}: {reason}")
++        return _interview_stop(state, f"start вернул {reply.code}: {reason}")
 +    state.status = "waiting_interview"
 +    op_complete(state, INTERVIEW_START, session_id=sid)
 +    _print_answer_hint(state, reply)
@@ -2314,22 +2314,22 @@ index d2eadba..42ee704 100644
 +
 +
 +def _engineer_recover(state: RunState, ops: Ops, cwd: str, sid: str) -> bool:
-+    """§11.4.5 recovery: `status` only; no second `start`.
++    """§11.4.5 восстановление: только `status`; повторного `start` нет.
 +
-+    20/0/10/11 — session with our id exists, but its upstream cannot be verified
-+    via public interface (discovery#63): stop. Other — unknown: stop.
++    20/0/10/11 — сессия с нашим id есть, но её upstream через публичный
++    интерфейс не проверить (discovery#63): стоп. Иное — unknown: стоп.
 +    """
 +    reply = ops.discovery_status(sid, cwd, lock_fd=_LOCK_FD.get())
 +    if reply.code in (20, 0, 10, 11):
 +        print(
-+            "_step_interview: session with run id exists, but its upstream cannot "
-+            "be verified via public interface (discovery#63) — to continue: "
++            "_step_interview: сессия с id прогона существует, но её upstream не "
++            "проверить через публичный интерфейс (discovery#63) — продолжение: "
 +            "--new-run --ws-id <fresh-id>"
 +        )
 +        return _interview_stop(state, f"session_unverifiable: status {reply.code}")
 +    print(
-+        "_step_interview: session state unknown — check discovery launch "
-+        "and $DISCOVERY_HOME and retry the command, or --new-run "
++        "_step_interview: состояние сессии неизвестно — проверьте запуск "
++        "discovery и $DISCOVERY_HOME и повторите команду, либо --new-run "
 +        "--ws-id <fresh-id>"
 +    )
 +    reason = reply.envelope.get("operation", {}).get("reason", "")
@@ -2337,28 +2337,28 @@ index d2eadba..42ee704 100644
 +
 +
 +def _engineer_guard(state: RunState, ops: Ops, spec: iv.InterviewSpec) -> str | None:
-+    """§11.4.3–§11.4.5: before EVERY neighbor access and before publication.
++    """§11.4.3–§11.4.5: перед КАЖДЫМ обращением к соседу и перед публикацией.
 +
-+    Nothing from `run.json`, except the act address (`approval_pr`) and reference
-+    `upstream_blob`, participates in the decision: the durable copy is re-read and
-+    verified against the act re-derived from the forge (§11.1.2). Customer — `None`.
++    Ничего из `run.json`, кроме адреса акта (`approval_pr`) и эталона
++    `upstream_blob`, в решении не участвует: durable-копия читается заново и
++    сверяется с актом, перевыведенным из форджа (§11.1.2). Customer — `None`.
 +    """
 +    if spec.frame != "engineer":
 +        return None
 +    interview = _interview_of(state)
 +    expected = iv.engineer_session_id(state.run_id)
 +    recorded = interview.get("session_id")
-+    # Empty id is allowed only BEFORE write-ahead of first `start`; after — exactly
-+    # `s-<run_id>-e` (deleted/reset id does not redirect the run).
++    # Пустой id допустим только ДО write-ahead первого `start`; после — точно
++    # `s-<run_id>-e` (удалённый/обнулённый id не переадресует прогон).
 +    if recorded is None and op_status(state, INTERVIEW_START) != "new":
-+        return "session_id_mismatch: id deleted after write-ahead"
++        return "session_id_mismatch: id удалён после write-ahead"
 +    if recorded is not None and recorded != expected:
 +        return f"session_id_mismatch: {recorded!r} ≠ {expected!r}"
 +    copy = run_dir(state.run_id) / iv.UPSTREAM_REL
 +    try:
 +        data = copy.read_bytes()
 +    except OSError as exc:
-+        return f"upstream_blob_mismatch: upstream.md not readable ({exc})"
++        return f"upstream_blob_mismatch: upstream.md не читается ({exc})"
 +    if blob_sha1_bytes(data) != spec.upstream_blob:
 +        return "upstream_blob_mismatch: durable upstream.md ≠ upstream_blob"
 +    act = brief_provenance.read_act(ops, state.repo_slug, int(interview["approval_pr"]))
@@ -2376,16 +2376,16 @@ index d2eadba..42ee704 100644
 +def _engineer_source_mismatch(
 +    spec: iv.InterviewSpec, source: brief_input.BriefSource
 +) -> str | None:
-+    """Published source layer carries exactly the pinned upstream (T43)."""
++    """Опубликованный source-слой несёт ровно закреплённый upstream (T43)."""
 +    if spec.frame != "engineer":
 +        return None
 +    if dict(source.source_blobs).get("discovery-customer") != spec.upstream_blob:
-+        return "upstream_blob_mismatch: source layer of brief ≠ upstream_blob"
++        return "upstream_blob_mismatch: source-слой брифа ≠ upstream_blob"
 +    return None
 +
 +
  def _step_branch(state: RunState, ops: Ops) -> bool:
-     """S1: branch `spec/<ws_id>-behaviour`; `ensure_branch` is idempotent.
+     """S1: ветка `spec/<ws_id>-behaviour`; `ensure_branch` идемпотентен.
 ```
 
 ```diff
@@ -2397,7 +2397,7 @@ index 5a4a69e..280c13f 100644
  from governance.facts import Fact, Outcome, unavailable
  
  DEVTOOLS_ROOT = Path(__file__).resolve().parent.parent
--ENGINEER_BLOCKED = "engineer route awaits discovery#49 (upstream intake at start)"
+-ENGINEER_BLOCKED = "engineer-маршрут ждёт discovery#49 (приём upstream при start)"
  REVIEW_GH_CONFIG_DIR = Path.home() / ".config" / "review"
  
  _PR_URL_RE = re.compile(r"/pull/(\d+)")
@@ -2418,43 +2418,43 @@ index bc01db2..281fd22 100644
 +            and state.interview.get("frame") != "engineer"
 +            and state.interview.get("session_id") is None
 +        ):
-             # Orphan — Need stage coordinates without a recorded session.
-             # `runner.resume` would also refuse to call discovery, but the button
-             # checks this ITSELF and does not make the call at all (ruling 2, Task 10):
+             # Сирота — координаты стадии Need без записанной сессии.
+             # `runner.resume` тоже отказался бы звать discovery, но кнопка
+             # проверяет это САМА и не делает вызов вовсе (ruling 2, Task 10):
 ```
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_runner.py tests/test_governance_spec_loop.py -q` → 449 passed (verified on task revision); mutations: `close_fds=False` in gh call + inherited descriptor — caught by both T38 tests; `check_operator_brief` in re-check, re-check before publication, copy blob check, id check, write-ahead, recovery-without-start, `lock_fd` in `start`, "orphan" rule (runner and spec-loop) — caught (verified; for the "orphan" rule the test is selected explicitly — narrow `-k` did not catch it).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_runner.py tests/test_governance_spec_loop.py -q` → 449 passed (проверено на ревизии задачи); мутации: `close_fds=False` в gh-вызове + наследуемый дескриптор — пойманы обоими тестами T38; `check_operator_brief` в перепроверке, перепроверка перед публикацией, сверка blob копии, сверка id, write-ahead, восстановление-без-start, `lock_fd` в `start`, правило «сирота» (раннер и spec-loop) — пойманы (проверено; для правила «сирота» тест выбирается явно — узкий `-k` его не цеплял).
 
-- [ ] **Step 5: Commit** — `feat(need): engineer stage — write-ahead id, re-checks, recovery (§11.4.3–§11.4.5)`.
+- [ ] **Step 5: Commit** — `feat(need): engineer-стадия — write-ahead id, перепроверки, восстановление (§11.4.3–§11.4.5)`.
 
 ---
 
-### Task 10: E1 verifies `upstream.md` source layer against `upstream_blob`
+### Task 10: E1 сверяет `upstream.md` source-слоя с `upstream_blob`
 
 **Files:**
 - Modify: `governance/runner.py` (`_step_materialize_brief`)
 - Test: `tests/test_governance_runner.py`
 
-- [ ] **Step 1: Tests** (T43: intact upstream — passes; tampering after publication —
-`stopped_author`; descriptor ≠ `upstream_blob` — `upstream_blob_mismatch`; plus the
-engineer-stage matrix from part B review (B5): T28 — confirmation chain after the second one, T29 —
-forged local confirmation does not mask drift, T30 — act address in ledger is re-read
-from forge, confirmation deleted OR edited after resume —
-drift stop (mutation "edit not counted" caught), T35 — policy change
-after `completed_at` does not stop (Q2), T41 — `status` without envelope — hard stop):
+- [ ] **Step 1: Тесты** (T43: целый upstream — проходит; подмена после публикации —
+`stopped_author`; дескриптор ≠ `upstream_blob` — `upstream_blob_mismatch`; плюс матрица
+engineer-стадии из ревью части B (B5): T28 — цепочка подтверждений после второго, T29 —
+подделанное локальное подтверждение не маскирует дрейф, T30 — адрес акта в леджере
+перечитывается из форджа, подтверждение удалено ИЛИ отредактировано после продолжения —
+стоп дрейфа (мутация «правка не учитывается» поймана), T35 — смена политики
+после `completed_at` не стопит (Q2), T41 — `status` без конверта — жёсткий стоп):
 
 ```diff
 diff --git a/tests/test_governance_runner.py b/tests/test_governance_runner.py
 index 5e6a95d..7ab0d3f 100644
 --- a/tests/test_governance_runner.py
 +++ b/tests/test_governance_runner.py
-@@ -9961,3 +9961,177 @@ def test_git_and_gh_children_do_not_hold_the_lock(  # T38 (git/gh-children
+@@ -9961,3 +9961,177 @@ def test_git_and_gh_children_do_not_hold_the_lock(  # T38 (git/gh-потомки
          subprocess.run([str(bin_dir / "git")], pass_fds=(lock.fd,), check=True)
      lines = out.read_text(encoding="utf-8").splitlines()
      assert lines == ["git:", "gh:", f"git:{lock.fd}"]
 +
 +
-+# --- §11.4.4 in E1: source layer carries the pinned upstream (Task 10, part B) ---
++# --- §11.4.4 в E1: source-слой несёт закреплённый upstream (Task 10, часть B) ---
 +
 +
 +def _published_engineer(tmp_path, monkeypatch, run_id):
@@ -2494,11 +2494,11 @@ index 5e6a95d..7ab0d3f 100644
 +    assert "upstream_blob_mismatch" not in _findings("r-f1")
 +
 +
-+def test_e1_refuses_tampered_upstream_after_publication(  # T43 twin
++def test_e1_refuses_tampered_upstream_after_publication(  # T43 двойник
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
 +    ops, _ = _published_engineer(tmp_path, monkeypatch, "r-f2")
-+    (rs.run_dir("r-f2") / iv.UPSTREAM_REL).write_text("tampered", encoding="utf-8")
++    (rs.run_dir("r-f2") / iv.UPSTREAM_REL).write_text("подмена", encoding="utf-8")
 +    after = _rerun_e1("r-f2", ops)
 +    assert after.status == "stopped_author"
 +    assert "GC-BRIEF-SOURCE" in _findings("r-f2")
@@ -2516,10 +2516,10 @@ index 5e6a95d..7ab0d3f 100644
 +    assert "upstream_blob_mismatch" in _findings("r-f3")
 +
 +
-+# --- review of part B, round 1 (B5): engineer stage matrix ---
++# --- ревью части B, круг 1 (B5): матрица engineer-стадии ---
 +
 +
-+def test_reconfirm_sequence_continues_after_second_reconfirm(  # T28 fully
++def test_reconfirm_sequence_continues_after_second_reconfirm(  # T28 полностью
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
 +    ops, _ = _engineer_run(
@@ -2567,7 +2567,7 @@ index 5e6a95d..7ab0d3f 100644
 +        tmp_path, monkeypatch, "r-g3", [("start", _eng_reply(20, "r-g3"))]
 +    )
 +    st = rs.load("r-g3")
-+    st.interview["approval_pr"] = 99  # no such brief-PR exists
++    st.interview["approval_pr"] = 99  # такого brief-PR нет
 +    rs.save(st)
 +    calls = len(ops.discovery_calls)
 +    assert locked_runner.resume("r-g3", ops).status == "stopped_interview"
@@ -2591,7 +2591,7 @@ index 5e6a95d..7ab0d3f 100644
 +    assert locked_runner.resume("r-g4", ops).status == "waiting_interview"
 +    if how == "deleted":
 +        ops.forge.comments[7] = []
-+    else:  # edited after resume — no longer counts
++    else:  # отредактирован после продолжения — больше не считается
 +        ops.forge.comments[7] = [
 +            dataclasses.replace(c, last_edited_at="2026-10-09T02:00:00Z")
 +            for c in ops.forge.comments[7]
@@ -2614,7 +2614,7 @@ index 5e6a95d..7ab0d3f 100644
 +def test_recovery_status_without_envelope_is_hard_stop(  # T41
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
-+    no_envelope = iv.parse_reply(2, "", "")  # neighbor argparse error without stdout
++    no_envelope = iv.parse_reply(2, "", "")  # argparse-ошибка соседа без stdout
 +    assert no_envelope.code == 1
 +    ops, _ = _engineer_run(
 +        tmp_path,
@@ -2630,7 +2630,7 @@ index 5e6a95d..7ab0d3f 100644
 
 - [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```diff
 diff --git a/governance/runner.py b/governance/runner.py
@@ -2639,25 +2639,25 @@ index 42ee704..1fb5639 100644
 +++ b/governance/runner.py
 @@ -2229,6 +2229,15 @@ def _step_materialize_brief(state: RunState, ops: Ops) -> bool:
              state,
-             "durable intake bytes do not match descriptor in run.json",
+             "durable intake bytes не совпадают с descriptor в run.json",
          )
 +    interview = state.interview or {}
 +    if interview.get("frame") == "engineer" and dict(source.source_blobs).get(
 +        "discovery-customer"
 +    ) != interview.get("upstream_blob"):
-+        # §11.4.4: source layer carries exactly the pinned upstream, also after
-+        # publication (Q2: policy is no longer re-checked, bytes — yes).
++        # §11.4.4: source-слой несёт ровно закреплённый upstream, и после
++        # публикации тоже (Q2: политика больше не перепроверяется, байты — да).
 +        return _brief_stop(
-+            state, "upstream_blob_mismatch: upstream.md of source layer ≠ upstream_blob"
++            state, "upstream_blob_mismatch: upstream.md source-слоя ≠ upstream_blob"
 +        )
  
      if op_status(state, key) == "completed":
          try:
 ```
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_runner.py -q -k "e1_ or upstream or reconfirm or policy or recovery or forged or act_address"` → 28 passed; check mutation — caught (verified).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_runner.py -q -k "e1_ or upstream or reconfirm or policy or recovery or forged or act_address"` → 28 passed; мутация сверки — поймана (проверено).
 
-- [ ] **Step 5: Commit** — `feat(need): E1 verifies upstream.md source layer against upstream_blob (§11.4.4)`.
+- [ ] **Step 5: Commit** — `feat(need): E1 сверяет upstream.md source-слоя с upstream_blob (§11.4.4)`.
 
 ---
 
@@ -2671,17 +2671,17 @@ index 42ee704..1fb5639 100644
 - Produces: `brief_branch(ws_id)`, `proposal_dir(state)`, `expected_request(state,
   brief_text, policy_sha)`, `propose(run_id, ops) -> int`, `BriefToolError(retry)`.
 
-- [ ] **Step 1: Tests** (T47 — each window of §11.3 p.4, incl. open PR without drift (no
-warning) and with drift (pin kept, drift reported); T48 — one table of foreign content forms
-(`run_id`, `ws_id`, `policy.repo|ref|path`, `purpose`, brief bytes, no request,
-pin — not a version, extra file) run over ALL three recovery paths — merged
-PR, open PR, branch without PR — with refusal reason check and absence of commit/push/PR;
-counterpart — untouched content on each path; T49 — preconditions; unavailability —
-retry; dirty tree — refused before git; T21b — common request defect set for found PR;
-B3: set of changed paths verified BEFORE push (extra path, e.g. from pre-commit, —
-refused without push); compare and recovery — by SHA of verified head, not branch name;
-head of created/found PR must match the verified one; push or PR creation failure —
-retry, repeat creates only PR without new commit):
+- [ ] **Step 1: Тесты** (T47 — каждое окно §11.3 п.4, в т.ч. открытый PR без дрейфа (без
+предупреждения) и с дрейфом (пин сохранён, дрейф сообщён); T48 — одна таблица форм чужого
+содержимого (`run_id`, `ws_id`, `policy.repo|ref|path`, `purpose`, байты брифа, нет заявки,
+пин — не версия, лишний файл) прогоняется по ВСЕМ трём путям восстановления — смерженный
+PR, открытый PR, ветка без PR — с проверкой причины отказа и отсутствием commit/push/PR;
+двойник — нетронутое содержимое на каждом пути; T49 — предусловия; недоступность —
+retry; грязное дерево — отказ до git; T21b — общий набор дефектов заявки у найденного PR;
+B3: состав изменённых путей сверяется ДО push (лишний путь, например от pre-commit, —
+отказ без push); compare и восстановление — по SHA проверенной головы, не по имени ветки;
+голова созданного/найденного PR обязана совпасть с проверенной; сбой push или создания PR —
+retry, повтор досоздаёт только PR без нового коммита):
 
 ```diff
 diff --git a/tests/test_brief_tools.py b/tests/test_brief_tools.py
@@ -2690,7 +2690,7 @@ index 0000000..6463f5c
 --- /dev/null
 +++ b/tests/test_brief_tools.py
 @@ -0,0 +1,493 @@
-+"""Brief-route wrappers (§11.3, §11.5, §11.3 p.6) on the forge stand."""
++"""Обёртки brief-маршрута (§11.3, §11.5, §11.3 п.6) на стенде форджа."""
 +
 +from __future__ import annotations
 +
@@ -2727,7 +2727,7 @@ index 0000000..6463f5c
 +
 +@dataclass
 +class ToolOps(FakeForge):
-+    """Forge stand + git effects of wrappers (log `calls`)."""
++    """Стенд форджа + git-эффекты обёрток (журнал `calls`)."""
 +
 +    calls: list[tuple] = field(default_factory=list)
 +    remote_heads: dict[str, str] = field(default_factory=dict)
@@ -2740,8 +2740,8 @@ index 0000000..6463f5c
 +            return unavailable("remote")
 +        sha = self.remote_heads.get(branch)
 +        if sha is None:
-+            return Fact(Outcome.ABSENT, None, "no branch")
-+        return Fact(Outcome.FOUND, sha, "branch")
++            return Fact(Outcome.ABSENT, None, "нет ветки")
++        return Fact(Outcome.FOUND, sha, "ветка")
 +
 +    def is_dirty(self, target_dir: str) -> bool:
 +        return self.dirty
@@ -2760,10 +2760,10 @@ index 0000000..6463f5c
 +            self.files[(HEAD, path)] = (root / path).read_text(encoding="utf-8")
 +
 +    create_error: str | None = None
-+    #: Head with which the forge will open the PR (branch shift between check and PR).
++    #: Голова, с которой форджа откроет PR (сдвиг ветки между проверкой и PR).
 +    pr_head: str | None = None
 +
-+    #: Paths that the local commit changes beyond the proposal (hook, etc.).
++    #: Пути, которые локальный коммит меняет сверх предложения (хук и т.п.).
 +    extra_changed: tuple[str, ...] = ()
 +
 +    def changed_paths(self, target_dir: str, base_branch: str):
@@ -2858,7 +2858,7 @@ index 0000000..6463f5c
 +    _brief_ready_run(tmp_path)
 +    ops = _ops(monkeypatch)
 +    assert bt.propose(RUN_ID, ops) == 42
-+    assert ("switch_to", BRANCH, BASE) in ops.calls  # from immutable forge base SHA
++    assert ("switch_to", BRANCH, BASE) in ops.calls  # от immutable SHA базы форджа
 +    commit = next(c for c in ops.calls if c[0] == "commit_paths")
 +    assert sorted(commit[1]) == sorted(p for p, _ in FILES)
 +    pr = next(c for c in ops.calls if c[0] == "create_pr")
@@ -2875,7 +2875,7 @@ index 0000000..6463f5c
 +    ops = _ops(monkeypatch, with_pr=True)
 +    assert bt.propose(RUN_ID, ops) == 7
 +    assert not any(c[0] in ("create_pr", "push_branch") for c in ops.calls)
-+    assert "already merged" in capsys.readouterr().out
++    assert "уже смержен" in capsys.readouterr().out
 +
 +
 +def test_open_pr_with_drifted_pin_keeps_pin_and_warns(
@@ -2886,10 +2886,10 @@ index 0000000..6463f5c
 +    ops.prs[7] = replace(
 +        ops.prs[7], state="OPEN", merged_by=None, merged_at=None, merge_commit=None
 +    )
-+    ops.add_policy(C1)  # current version moved ahead
++    ops.add_policy(C1)  # актуальная версия ушла вперёд
 +    assert bt.propose(RUN_ID, ops) == 7
 +    out = capsys.readouterr().out
-+    assert "open" in out and "--repropose" in out
++    assert "открыт" in out and "--repropose" in out
 +    assert not any(c[0] == "create_pr" for c in ops.calls)
 +
 +
@@ -2903,7 +2903,7 @@ index 0000000..6463f5c
 +    )
 +    assert bt.propose(RUN_ID, ops) == 7
 +    out = capsys.readouterr().out
-+    assert "open" in out and "WARNING" not in out
++    assert "открыт" in out and "ВНИМАНИЕ" not in out
 +    assert not any(c[0] in ("create_pr", "push_branch") for c in ops.calls)
 +
 +
@@ -2933,9 +2933,9 @@ index 0000000..6463f5c
 +) -> None:
 +    _brief_ready_run(tmp_path)
 +    ops = _ops(monkeypatch)
-+    ops.default_branch = replace(ops.default_branch, sha="f2" * 20)  # base moved ahead
++    ops.default_branch = replace(ops.default_branch, sha="f2" * 20)  # база ушла вперёд
 +    ops.remote_heads[BRANCH] = HEAD
-+    ops.compare[("f2" * 20, HEAD)] = FILES  # compare judges from merge-base
++    ops.compare[("f2" * 20, HEAD)] = FILES  # compare судит от merge-base
 +    assert bt.propose(RUN_ID, ops) == 42
 +
 +
@@ -2944,15 +2944,15 @@ index 0000000..6463f5c
 +    ops = _ops(monkeypatch)
 +    ops.remote_heads[BRANCH] = HEAD
 +    ops.compare[(BASE, HEAD)] = FILES + (("x.txt", "added"),)
-+    with pytest.raises(bt.BriefToolError, match="foreign"):
++    with pytest.raises(bt.BriefToolError, match="чужое"):
 +        bt.propose(RUN_ID, ops)
 +
 +
 +def test_foreign_file_in_base_refuses(tmp_path, runs_root, monkeypatch) -> None:
 +    _brief_ready_run(tmp_path)
 +    ops = _ops(monkeypatch)
-+    ops.files[(BASE, f"{DIR}/brief.md")] = "foreign brief"
-+    with pytest.raises(bt.BriefToolError, match="foreign"):
++    ops.files[(BASE, f"{DIR}/brief.md")] = "чужой бриф"
++    with pytest.raises(bt.BriefToolError, match="чужой"):
 +        bt.propose(RUN_ID, ops)
 +    assert not any(c[0] == "switch_to" for c in ops.calls)
 +
@@ -2961,7 +2961,7 @@ index 0000000..6463f5c
 +    _brief_ready_run(tmp_path)
 +    ops = _ops(monkeypatch, with_pr=True)
 +    ops.prs[8] = ops.prs[7]
-+    with pytest.raises(bt.BriefToolError, match="ambiguous"):
++    with pytest.raises(bt.BriefToolError, match="неоднозначно"):
 +        bt.propose(RUN_ID, ops)
 +
 +
@@ -2982,35 +2982,35 @@ index 0000000..6463f5c
 +        ops.compare[(BASE, HEAD)] = FILES + (("x.txt", "added"),)
 +
 +
-+#: (id, corruption of proposal content by its SHA, refusal phrase) — T48.
++#: (id, порча содержимого предложения по его SHA, фраза отказа) — T48.
 +_FOREIGN = [
-+    ("run_id", _request_at(run_id="WS-1-other"), "not about this run"),
-+    ("ws_id", _request_at(ws_id="WS-2"), "not about this run"),
-+    ("policy_repo", _request_at(policy_repo="o/other"), "not about this run"),
-+    ("policy_ref", _request_at(policy_ref="dev"), "not about this run"),
-+    ("policy_path", _request_at(policy_path="x.env"), "not about this run"),
++    ("run_id", _request_at(run_id="WS-1-other"), "не про этот прогон"),
++    ("ws_id", _request_at(ws_id="WS-2"), "не про этот прогон"),
++    ("policy_repo", _request_at(policy_repo="o/other"), "не про этот прогон"),
++    ("policy_ref", _request_at(policy_ref="dev"), "не про этот прогон"),
++    ("policy_path", _request_at(policy_path="x.env"), "не про этот прогон"),
 +    (
 +        "purpose",
 +        lambda ops, sha: ops.files.__setitem__(
 +            (sha, _REQ),
 +            ops.files[(sha, _REQ)].replace("discovery-brief-approval\n", "x\n", 1),
 +        ),
-+        "request of found proposal",
++        "заявка найденного предложения",
 +    ),
 +    (
 +        "brief_bytes",
 +        lambda ops, sha: ops.files.__setitem__((sha, _BRIEF), DRAFT + "\n"),
-+        "≠ run's brief",
++        "≠ брифу прогона",
 +    ),
-+    ("no_request", lambda ops, sha: ops.files.pop((sha, _REQ)), "without brief or request"),
++    ("no_request", lambda ops, sha: ops.files.pop((sha, _REQ)), "без брифа или заявки"),
 +    (
 +        "not_a_version",
 +        lambda ops, sha: ops.policy_versions.__setitem__(P, False),
-+        "not a version",
++        "не версия",
 +    ),
-+    ("extra_file", _extra_file, "foreign"),
++    ("extra_file", _extra_file, "чужое"),
 +]
-+#: Recovery paths §11.3 p.4: (id, SHA, where the proposal lies).
++#: Пути восстановления §11.3 п.4: (id, SHA, где лежит предложение).
 +_PATHS = ["merged-pr", "open-pr", "branch-without-pr"]
 +
 +
@@ -3030,7 +3030,7 @@ index 0000000..6463f5c
 +
 +
 +@pytest.mark.parametrize("path", _PATHS)
-+def test_found_proposal_with_our_content_is_ours(  # T48 twin
++def test_found_proposal_with_our_content_is_ours(  # T48 двойник
 +    tmp_path, runs_root, monkeypatch, path
 +) -> None:
 +    _brief_ready_run(tmp_path)
@@ -3045,7 +3045,7 @@ index 0000000..6463f5c
 +    [(f, p) for _, f, p in _FOREIGN],
 +    ids=[i for i, _, _ in _FOREIGN],
 +)
-+def test_found_proposal_with_foreign_content_refuses(  # T48 (each field — a pair)
++def test_found_proposal_with_foreign_content_refuses(  # T48 (каждое поле — пара)
 +    tmp_path, runs_root, monkeypatch, path, spoil, phrase
 +) -> None:
 +    _brief_ready_run(tmp_path)
@@ -3085,12 +3085,12 @@ index 0000000..6463f5c
 +    _brief_ready_run(tmp_path)
 +    ops = _ops(monkeypatch)
 +    ops.dirty = True
-+    with pytest.raises(bt.BriefToolError, match="dirty"):
++    with pytest.raises(bt.BriefToolError, match="грязный"):
 +        bt.propose(RUN_ID, ops)
 +    assert not any(c[0] == "switch_to" for c in ops.calls)
 +
 +
-+# --- review of part B, round 1: B3 and failure windows (T47/T48) ---
++# --- ревью части B, круг 1: B3 и окна сбоев (T47/T48) ---
 +
 +from tests.approval_request_cases import DEFECTS  # noqa: E402
 +
@@ -3102,8 +3102,8 @@ index 0000000..6463f5c
 +    ops = _ops(monkeypatch)
 +    ops.remote_heads[BRANCH] = HEAD
 +    ops.compare[(BASE, HEAD)] = FILES
-+    ops.pr_head = "f0" * 20  # branch shifted to the same set of paths
-+    with pytest.raises(bt.BriefToolError, match="NOT valid"):
++    ops.pr_head = "f0" * 20  # ветку сдвинули на тот же набор путей
++    with pytest.raises(bt.BriefToolError, match="НЕ годно"):
 +        bt.propose(RUN_ID, ops)
 +
 +
@@ -3113,8 +3113,8 @@ index 0000000..6463f5c
 +    _brief_ready_run(tmp_path)
 +    ops = _ops(monkeypatch)
 +    ops.remote_heads[BRANCH] = HEAD
-+    ops.compare[(BASE, BRANCH)] = FILES  # by branch name — not valid
-+    with pytest.raises(bt.BriefToolError):  # compare by HEAD SHA not set → retry
++    ops.compare[(BASE, BRANCH)] = FILES  # по имени ветки — не годится
++    with pytest.raises(bt.BriefToolError):  # compare по SHA HEAD не задан → retry
 +        bt.propose(RUN_ID, ops)
 +    ops.compare[(BASE, HEAD)] = FILES
 +    assert bt.propose(RUN_ID, ops) == 42
@@ -3148,11 +3148,11 @@ index 0000000..6463f5c
 +    assert bt.propose(RUN_ID, ops) == 42
 +    assert (
 +        sum(1 for c in ops.calls if c[0] == "commit_paths") == commits
-+    )  # without new commit
++    )  # без нового коммита
 +
 +
 +@pytest.mark.parametrize("field", ["policy_ref", "policy_path"])
-+def test_found_pr_with_foreign_policy_coordinates_refuses(  # T48 (fields ref/path)
++def test_found_pr_with_foreign_policy_coordinates_refuses(  # T48 (поля ref/path)
 +    tmp_path, runs_root, monkeypatch, field
 +) -> None:
 +    _brief_ready_run(tmp_path)
@@ -3164,7 +3164,7 @@ index 0000000..6463f5c
 +
 +
 +@pytest.mark.parametrize(("case", "mutate", "_m"), DEFECTS, ids=[d[0] for d in DEFECTS])
-+def test_found_pr_with_ambiguous_request_refuses(  # T21b through propose
++def test_found_pr_with_ambiguous_request_refuses(  # T21b через propose
 +    tmp_path, runs_root, monkeypatch, case, mutate, _m
 +) -> None:
 +    _brief_ready_run(tmp_path)
@@ -3174,20 +3174,20 @@ index 0000000..6463f5c
 +        bt.propose(RUN_ID, ops)
 +
 +
-+def test_local_commit_with_extra_path_refuses_before_push(  # B3 (before push)
++def test_local_commit_with_extra_path_refuses_before_push(  # B3 (до push)
 +    tmp_path, runs_root, monkeypatch
 +) -> None:
 +    _brief_ready_run(tmp_path)
 +    ops = _ops(monkeypatch)
 +    ops.extra_changed = (".pre-commit-generated",)
-+    with pytest.raises(bt.BriefToolError, match="not a proposal"):
++    with pytest.raises(bt.BriefToolError, match="не предложение"):
 +        bt.propose(RUN_ID, ops)
 +    assert not any(c[0] == "push_branch" for c in ops.calls)
 ```
 
 - [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```diff
 diff --git a/governance/brief_tools.py b/governance/brief_tools.py
@@ -3196,17 +3196,17 @@ index 0000000..18e73a8
 --- /dev/null
 +++ b/governance/brief_tools.py
 @@ -0,0 +1,316 @@
-+"""Brief-route wrappers (need-stage spec §11.3, §11.5, §11.3 p.6).
++"""Обёртки brief-маршрута (спека need-stage §11.3, §11.5, §11.3 п.6).
 +
-+`propose` — brief-PR (brief + approval request) from customer run in
-+`brief_ready`; `approve` — mirror of human merge via
-+`discovery approve`; `check-merge` — brief-PR request check before
-+human merge (`human-merge.sh`). No wrapper has a ledger:
-+proposal state is in the forge, repeat recovers by reading it.
++`propose` — brief-PR (бриф + заявка на одобрение) из customer-прогона в
++`brief_ready`; `approve` — зеркало человеческого мержа через
++`discovery approve`; `check-merge` — проверка заявки brief-PR перед
++человеческим мержем (`human-merge.sh`). Ни у одной обёртки нет леджера:
++состояние предложения — в фордже, повтор восстанавливается его чтением.
 +
 +CLI: `python -m governance.brief_tools {propose,approve,check-merge} …`;
-+Exit codes: 0 — result available; 1 — refusal; 2 — fact not established (retry);
-+3 — request check refusal (`check-merge`).
++коды: 0 — результат есть; 1 — отказ; 2 — факт не установлен (повторите);
++3 — отказ проверки заявки (`check-merge`).
 +"""
 +
 +from __future__ import annotations
@@ -3235,7 +3235,7 @@ index 0000000..18e73a8
 +
 +
 +class BriefToolError(RuntimeError):
-+    """Wrapper refusal; `retry` — forge fact not established."""
++    """Отказ обёртки; `retry` — факт форджа не установлен."""
 +
 +    def __init__(self, message: str, *, retry: bool = False) -> None:
 +        super().__init__(message)
@@ -3243,19 +3243,19 @@ index 0000000..18e73a8
 +
 +
 +def brief_branch(ws_id: str) -> str:
-+    """Branch of brief-PR (§11.3 p.2)."""
++    """Ветка brief-PR (§11.3 п.2)."""
 +    return f"brief/{ws_id}"
 +
 +
 +def proposal_dir(state: rs.RunState) -> str:
-+    """Proposal directory in target repo: `<bundle_dir>/00-discovery`."""
++    """Каталог предложения в репо цели: `<bundle_dir>/00-discovery`."""
 +    return f"{state.bundle_dir}/00-discovery"
 +
 +
 +def expected_request(
 +    state: rs.RunState, brief_text: str, policy_sha: str
 +) -> ApprovalRequest:
-+    """Request of this run with pin `policy_sha` (§11.3 p.3)."""
++    """Заявка этого прогона с пином `policy_sha` (§11.3 п.3)."""
 +    repo, ref, path = policy_rule.policy_source()
 +    return ApprovalRequest(
 +        brief_self_hash=discovery_approval.self_hash(brief_text),
@@ -3270,75 +3270,75 @@ index 0000000..18e73a8
 +
 +def _fact(fact, what: str):
 +    if fact.outcome is Outcome.UNAVAILABLE:
-+        raise BriefToolError(f"{what}: {fact.detail} — retry", retry=True)
++        raise BriefToolError(f"{what}: {fact.detail} — повторите", retry=True)
 +    return fact
 +
 +
 +def _current_policy(ops) -> str:
 +    snapshot = approval_facts.policy_snapshot(ops, pinned_sha=None)
-+    _fact(snapshot, "signing policy")
++    _fact(snapshot, "политика подписи")
 +    if snapshot.outcome is not Outcome.FOUND:
-+        raise BriefToolError(f"signing policy not established: {snapshot.detail}")
++        raise BriefToolError(f"политика подписи не установлена: {snapshot.detail}")
 +    return snapshot.value.sha
 +
 +
 +def _ready_brief(state: rs.RunState) -> tuple[bytes, str]:
-+    """§11.3 p.1: `brief_ready`, blob matches, brief passes E1, `status: draft`."""
++    """§11.3 п.1: `brief_ready`, blob совпадает, бриф проходит E1, `status: draft`."""
 +    if state.status != "brief_ready":
 +        raise BriefToolError(
-+            f"run {state.run_id} has status {state.status}, brief_ready required "
++            f"прогон {state.run_id} в статусе {state.status}, нужен brief_ready "
 +            "(customer --brief-only)"
 +        )
 +    path = rs.run_dir(state.run_id) / iv.BRIEF_REL
 +    data = path.read_bytes()
 +    if blob_sha1_bytes(data) != (state.interview or {}).get("brief_blob"):
 +        raise BriefToolError(
-+            "brief.md of run ≠ brief_blob — brief modified after publication"
++            "brief.md прогона ≠ brief_blob — бриф изменён после публикации"
 +        )
 +    try:
 +        brief_input.inspect_brief(path)
 +    except brief_input.BriefInputError as exc:
-+        raise BriefToolError(f"brief does not pass inspect_brief: {exc}") from exc
++        raise BriefToolError(f"бриф не проходит inspect_brief: {exc}") from exc
 +    text = data.decode("utf-8")
 +    if discovery_approval.verify(text) != discovery_approval.DEBT_STATUS:
-+        raise BriefToolError("brief already carries signature — nothing to propose")
++        raise BriefToolError("бриф уже несёт подпись — предлагать нечего")
 +    return data, text
 +
 +
 +def _matches(
 +    ops, state: rs.RunState, sha: str, files, brief_text: str, dir_: str
 +) -> str:
-+    """Found proposal is OURS (§11.3 p.4); return its original policy pin.
++    """Найденное предложение — НАШЕ (§11.3 п.4); вернуть его исходный пин политики.
 +
-+    File list, brief bytes and ALL request fields except `policy.sha`
-+    are compared with expected; `policy.sha` — policy source version.
++    Список файлов, байты брифа и ВСЕ поля заявки, кроме `policy.sha`,
++    сравниваются с ожидаемыми; `policy.sha` — версия источника политики.
 +    """
 +    if set(files) != _expected_files(dir_) or len(files) != 2:
-+        raise BriefToolError(f"found proposal changes {list(files)} — foreign")
++        raise BriefToolError(f"найденное предложение меняет {list(files)} — чужое")
 +    brief = _fact(
 +        ops.repo_file_fact(state.repo_slug, sha, f"{dir_}/{approval_request.BRIEF}"),
-+        "proposal brief",
++        "бриф предложения",
 +    )
 +    req_text = _fact(
 +        ops.repo_file_fact(
 +            state.repo_slug, sha, f"{dir_}/{approval_request.FILE_NAME}"
 +        ),
-+        "proposal request",
++        "заявка предложения",
 +    )
 +    if brief.outcome is not Outcome.FOUND or req_text.outcome is not Outcome.FOUND:
-+        raise BriefToolError(f"proposal @{sha} without brief or request — foreign")
++        raise BriefToolError(f"предложение @{sha} без брифа или заявки — чужое")
 +    if brief.value != brief_text:
-+        raise BriefToolError("brief of found proposal ≠ run brief — foreign")
++        raise BriefToolError("бриф найденного предложения ≠ брифу прогона — чужое")
 +    try:
 +        req = approval_request.parse(req_text.value)
 +    except approval_request.RequestError as exc:
-+        raise BriefToolError(f"request of found proposal: {exc}") from exc
++        raise BriefToolError(f"заявка найденного предложения: {exc}") from exc
 +    if req != expected_request(state, brief_text, req.policy_sha):
-+        raise BriefToolError("request of found proposal is not about this run — foreign")
++        raise BriefToolError("заявка найденного предложения не про этот прогон — чужое")
 +    repo, ref, path = policy_rule.policy_source()
-+    version = _fact(ops.policy_version_fact_at(repo, ref, path, req.policy_sha), "pin")
++    version = _fact(ops.policy_version_fact_at(repo, ref, path, req.policy_sha), "пин")
 +    if version.value is not True:
-+        raise BriefToolError(f"proposal pin {req.policy_sha} — not a policy version")
++        raise BriefToolError(f"пин предложения {req.policy_sha} — не версия политики")
 +    return req.policy_sha
 +
 +
@@ -3348,20 +3348,20 @@ index 0000000..18e73a8
 +    pin = _matches(ops, state, sha, facts.files, brief_text, dir_)
 +    if facts.state == "CLOSED":
 +        raise BriefToolError(
-+            f"brief-PR #{number} closed without merge — new proposal: --repropose "
-+            "(outside E2)"
++            f"brief-PR #{number} закрыт без мержа — новое предложение: --repropose "
++            "(вне E2)"
 +        )
 +    if facts.state == "MERGED":
 +        print(
-+            f"brief-PR #{number} already merged — next step: "
++            f"brief-PR #{number} уже смержен — следующий шаг: "
 +            f"make brief-approve RUN={state.run_id} PR={number}"
 +        )
 +        return number
-+    print(f"brief-PR #{number} open")
++    print(f"brief-PR #{number} открыт")
 +    if pin != _current_policy(ops):
 +        print(
-+            f"WARNING: request policy pin {pin} ≠ current version — "
-+            "human-merge will refuse before merge; --repropose required (outside E2)"
++            f"ВНИМАНИЕ: пин политики заявки {pin} ≠ актуальной версии — "
++            "human-merge откажет до мержа; нужен --repropose (вне E2)"
 +        )
 +    return number
 +
@@ -3375,18 +3375,18 @@ index 0000000..18e73a8
 +
 +def _create(ops, state, branch: str, data: bytes, brief_text: str, dir_: str) -> int:
 +    default = _fact(
-+        ops.default_branch_fact(state.repo_slug), "default branch"
++        ops.default_branch_fact(state.repo_slug), "ветка по умолчанию"
 +    ).value
 +    for name in (approval_request.BRIEF, approval_request.FILE_NAME):
 +        present = _fact(
 +            ops.repo_file_fact(state.repo_slug, default.sha, f"{dir_}/{name}"),
-+            f"{dir_}/{name} in base",
++            f"{dir_}/{name} в базе",
 +        )
 +        if present.outcome is Outcome.FOUND:
-+            raise BriefToolError(f"base already has {dir_}/{name} — foreign brief")
++            raise BriefToolError(f"в базе уже есть {dir_}/{name} — чужой бриф")
 +    target = Path(state.target_dir)
 +    if ops.is_dirty(state.target_dir):
-+        raise BriefToolError(f"{target} is dirty — proposal not created")
++        raise BriefToolError(f"{target} грязный — предложение не создаётся")
 +    request = expected_request(state, brief_text, _current_policy(ops))
 +    ops.fetch_branch(state.target_dir, default.name)
 +    ops.switch_to(state.target_dir, branch, default.sha)
@@ -3397,19 +3397,19 @@ index 0000000..18e73a8
 +    ops.commit_paths(
 +        state.target_dir,
 +        paths,
-+        f"brief: approval request for discovery-brief {state.ws_id}",
++        f"brief: заявка на одобрение discovery-брифа {state.ws_id}",
 +    )
-+    # Before push (review of part B, B3): local commit over base changes exactly
-+    # two proposal paths; its SHA — what the future PR must carry.
++    # До push (ревью части B, B3): локальный коммит над базой меняет ровно
++    # два пути предложения; его SHA — то, что обязан нести будущий PR.
 +    _, changed = ops.changed_paths(state.target_dir, default.name)
 +    if sorted(changed) != sorted(paths):
-+        raise BriefToolError(f"proposal commit changes {changed} — not a proposal")
++        raise BriefToolError(f"коммит предложения меняет {changed} — не предложение")
 +    head = ops.head_sha(state.target_dir, branch)
 +    try:
 +        ops.push_branch(state.target_dir, branch)
 +    except RuntimeError as exc:
 +        raise BriefToolError(
-+            f"push {branch} failed ({exc}) — retry: make brief-propose "
++            f"push {branch} не прошёл ({exc}) — повторите: make brief-propose "
 +            f"RUN={state.run_id}",
 +            retry=True,
 +        ) from exc
@@ -3417,66 +3417,66 @@ index 0000000..18e73a8
 +
 +
 +def _open_pr(ops, state, branch: str, default, policy_sha: str, head: str) -> int:
-+    """PR on branch verified by SHA `head`; head of created PR must be it.
++    """PR на ветку, проверенную по SHA `head`; голова созданного PR обязана быть им.
 +
-+    Branch is mutable: between check and creation it could have been shifted. PR with
-+    a different head is not declared a result — this is a failure with the PR number.
++    Ветка изменяема: между проверкой и созданием её могли сдвинуть. PR с
++    другой головой не объявляется результатом — это отказ с номером PR.
 +    """
 +    repo = policy_rule.policy_source()[0]
 +    body = (
-+        "Discovery-brief approval act (D5): merging this PR with human account from "
-+        "signing policy — this is the brief signature, not governance-node approval.\n\n"
++        "Акт одобрения discovery-брифа (D5): мерж этого PR учёткой человека из "
++        "политики подписи — это подпись брифа, а не одобрение governance-узлов.\n\n"
 +        f"policy: {repo}@{policy_sha}\n\n"
-+        "If target ruleset requires approving review — before merge: "
-+        f"`sh review-pr.sh {state.repo} <this PR>`.\n"
-+        "Merge: `make human-merge ARGS='<repo> <this PR>'`; then "
-+        f"`make brief-approve RUN={state.run_id} PR=<this PR>`.\n"
++        "Если ruleset цели требует одобряющего ревью — перед мержем: "
++        f"`sh review-pr.sh {state.repo} <этот PR>`.\n"
++        "Мерж: `make human-merge ARGS='<repo> <этот PR>'`; затем "
++        f"`make brief-approve RUN={state.run_id} PR=<этот PR>`.\n"
 +    )
 +    try:
 +        number = ops.create_pr(
 +            state.target_dir,
 +            state.repo_slug,
 +            branch,
-+            f"brief: approval of discovery-brief {state.ws_id}",
++            f"brief: одобрение discovery-брифа {state.ws_id}",
 +            body,
 +            LABEL,
 +            base=default.name,
 +        )
 +    except (RuntimeError, OSError, subprocess.CalledProcessError) as exc:
 +        raise BriefToolError(
-+            f"PR not created ({exc}) — retry: make brief-propose RUN={state.run_id} "
-+            "(branch already on forge, retry will only create PR)",
++            f"PR не создан ({exc}) — повторите: make brief-propose RUN={state.run_id} "
++            "(ветка уже на форджe, повтор создаст только PR)",
 +            retry=True,
 +        ) from exc
 +    created = _fact(ops.brief_pr_fact(state.repo_slug, number), f"PR #{number}").value
 +    if created.head_sha != head:
 +        raise BriefToolError(
-+            f"brief-PR #{number} created with head {created.head_sha}, checked "
-+            f"{head} — branch was shifted; proposal is NOT valid, resolve manually"
++            f"brief-PR #{number} создан с головой {created.head_sha}, проверялась "
++            f"{head} — ветку сдвинули; предложение НЕ годно, разберитесь вручную"
 +        )
-+    print(f"brief-PR #{number} created")
++    print(f"brief-PR #{number} создан")
 +    return number
 +
 +
 +def propose(run_id: str, ops) -> int:
-+    """§11.3: brief-PR from `brief_ready`; repeat recovers via the forge."""
++    """§11.3: brief-PR из `brief_ready`; повтор восстанавливается по форджу."""
 +    with rl.run_lock(run_id):
 +        state = rs.load(run_id)
 +        data, brief_text = _ready_brief(state)
 +        dir_ = proposal_dir(state)
 +        branch = brief_branch(state.ws_id)
-+        found = _fact(ops.find_brief_pr_fact(state.repo_slug, branch), "branch PR").value
++        found = _fact(ops.find_brief_pr_fact(state.repo_slug, branch), "PR ветки").value
 +        if len(found) > 1:
-+            raise BriefToolError(f"ambiguous: branch {branch} has multiple PRs {found}")
++            raise BriefToolError(f"неоднозначно: у {branch} несколько PR {found}")
 +        if found:
 +            return _existing_pr(ops, state, found[0], brief_text, dir_)
 +        head = ops.remote_branch_head_fact(state.repo_slug, branch)
-+        _fact(head, f"branch {branch}")
++        _fact(head, f"ветка {branch}")
 +        if head.outcome is Outcome.FOUND:
-+            # Window "push exists, no PR": file list and content — both by
-+            # ONE immutable head SHA (review of part B, B3).
++            # Окно «push есть, PR нет»: и список файлов, и содержимое — по
++            # ОДНОМУ неизменяемому SHA головы (ревью части B, B3).
 +            default = _fact(
-+                ops.default_branch_fact(state.repo_slug), "default branch"
++                ops.default_branch_fact(state.repo_slug), "ветка по умолчанию"
 +            ).value
 +            files = _fact(
 +                ops.compare_files_fact(state.repo_slug, default.sha, head.value),
@@ -3488,10 +3488,10 @@ index 0000000..18e73a8
 +
 +
 +def main(argv: list[str] | None = None) -> int:
-+    """CLI for brief-route wrappers."""
++    """CLI обёрток brief-маршрута."""
 +    parser = argparse.ArgumentParser(prog="brief_tools")
 +    sub = parser.add_subparsers(dest="command", required=True)
-+    p_propose = sub.add_parser("propose", help="brief-PR from customer run")
++    p_propose = sub.add_parser("propose", help="brief-PR из customer-прогона")
 +    p_propose.add_argument("--run", required=True)
 +    args = parser.parse_args(argv)
 +    from governance.ops import RealOps
@@ -3533,14 +3533,14 @@ index 280c13f..415ccab 100644
          draft: bool = False,
 +        base: str | None = None,
      ) -> int:
--        """gh pr create [--draft] [--label <label>] -R <slug>; number from URL.
-+        """gh pr create [--draft] [--label <label>] [--base <base>] -R <slug>; number from URL.
+-        """gh pr create [--draft] [--label <label>] -R <slug>; номер из URL.
++        """gh pr create [--draft] [--label <label>] [--base <base>] -R <slug>; номер из URL.
 +
-+        `base` — explicit base (brief-PR, §11.3): without it gh takes the default branch
-+        at call time, and the caller already read it from the forge.
++        `base` — явная база (brief-PR, §11.3): без неё gh берёт ветку по
++        умолчанию на момент вызова, а вызывающий уже прочитал её из форджа.
  
-         Empty ``label`` is not passed at all (owner decision 2026-08-31:
-         label `codex-review` is no longer applied — it triggered a paid
+         Пустой ``label`` не передаётся вовсе (решение владельца 2026-08-31:
+         лейбл `codex-review` больше не вешается — он триггерил платный
 @@ -1572,6 +1577,7 @@ class RealOps(BriefFactsMixin):
          """
          draft_args = ["--draft"] if draft else []
@@ -3572,15 +3572,15 @@ index e82c967..c6af73f 100644
 +.PHONY: help status fetch pull dirty branches bootstrap drift conformance catalog-fixtures graph-drift plan-check plan-check-selftest todo-context todo-work plan-check-fixture inbox issues morning evening snapshot fleet-report today salvage config-policy install arch-freshness arch-freshness-read behaviour-run spec-loop behaviour-console behaviour-tasks brief-propose brief-approve accept-pr preflight edge-check selfcheck selfcheck-dogfood criteria-close conductor
  
  help:
- 	@echo "Targets:"
+ 	@echo "Цели:"
 @@ -51,6 +51,7 @@ help:
- 	@echo "  make behaviour-run ARGS=… — governance runner CLI: start|resume|verify|status (uv + governance group)"
- 	@echo "  make criteria-close ARGS='--run <id> [--product-sha <sha>]' — workstream closure by bundle oracle (slice 2a: proposal → merge (human for manual criteria) → stamp accepted; exits 0/2/4/5/6; no bypass flag)"
- 	@echo "  make spec-loop SUBJECT='…' REPO=… — operator button: start → bundle merge (human) → node approval (human, --approve-node) → repeat same command → deliver tasks-spec → approve (human); merge-authority strictly human, ambiguities — fail-closed (--run-id/--ws-id via ARGS)"
-+	@echo "  make brief-propose RUN=<customer-run> — brief-PR (brief + approval request) from a run in brief_ready; merge — human (make human-merge), then make brief-approve (need-stage spec §11.3)"
- 	@echo "  make spec-loop … ARGS='--legacy' — REFUSED with named reason (S13, 2026-09-23): old bundle-PR path removed from execution; --waves accepted and changes nothing; historical ledgers read as before (make behaviour-console)"
- 	@echo "  make spec-loop ARGS='--need --frame customer --stakeholder <role>' — Need stage instead of ready --brief: launches discovery interview, run parks in waiting_interview and prints stakeholder reply command; reply outside spec-loop and repeat same command with --run-id <id> (engineer frame refused until discovery#49)"
- 	@echo "  make behaviour-console ARGS=… — governance console TUI (uv + governance group)"
+ 	@echo "  make behaviour-run ARGS=… — governance runner CLI: start|resume|verify|status (uv + группа governance)"
+ 	@echo "  make criteria-close ARGS='--run <id> [--product-sha <sha>]' — закрытие воркстрима по оракулу бандла (срез 2a: предложение → мерж (человеком при ручных критериях) → штамп accepted; выходы 0/2/4/5/6; флага обхода нет)"
+ 	@echo "  make spec-loop SUBJECT='…' REPO=… — операторская кнопка: start → мерж бандла (человек) → одобрение узлов (человек, --approve-node) → повтор той же команды → deliver tasks-спеки → approve (человек); merge-authority жёстко human, неоднозначности — fail-closed (--run-id/--ws-id через ARGS)"
++	@echo "  make brief-propose RUN=<customer-run> — brief-PR (бриф + заявка на одобрение) из прогона в brief_ready; мерж — человек (make human-merge), затем make brief-approve (спека need-stage §11.3)"
+ 	@echo "  make spec-loop … ARGS='--legacy' — ОТКАЗ с названной причиной (S13, 2026-09-23): прежний путь бандл-PR удалён из исполнения; --waves принимается и ничего не меняет; исторические леджеры читаются как прежде (make behaviour-console)"
+ 	@echo "  make spec-loop ARGS='--need --frame customer --stakeholder <role>' — стадия Need вместо готового --brief: запускает discovery-интервью, прогон паркуется в waiting_interview и печатает команду ответа стейкхолдеру; ответьте вне spec-loop и повторите ту же команду с --run-id <id> (engineer-фрейм отказан до discovery#49)"
+ 	@echo "  make behaviour-console ARGS=… — governance console TUI (uv + группа governance)"
 @@ -105,6 +106,7 @@ behaviour-console: ; @uv run --frozen --group governance python -m governance.co
  behaviour-tasks: ; @uv run --frozen --group governance python -m governance.task_bridge $(ARGS)
  accept-pr: ; @uv run --frozen python -m governance.accept_pr $(ARGS)
@@ -3591,9 +3591,9 @@ index e82c967..c6af73f 100644
  conductor: ; @uv run --frozen python -m conductor $(ARGS) --root $(WORKSPACE)
 ```
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_brief_tools.py -q` → 69 passed; mutations (request fields, brief bytes, foreign file in base, dirty tree, `base`, `brief_ready`, pin — not a version, ambiguity; after B3 — path check before push, PR head check) — caught (verified).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_brief_tools.py -q` → 69 passed; мутации (поля заявки, байты брифа, чужой файл в базе, грязное дерево, `base`, `brief_ready`, пин — не версия, неоднозначность; после B3 — проверка путей до push, сверка головы PR) — пойманы (проверено).
 
-- [ ] **Step 5: Commit** — `feat(need): brief-propose — brief-PR with request, recovery by forge (§11.3)`.
+- [ ] **Step 5: Commit** — `feat(need): brief-propose — brief-PR с заявкой, восстановление по форджу (§11.3)`.
 
 ---
 
@@ -3604,14 +3604,14 @@ index e82c967..c6af73f 100644
 - Test: `tests/test_brief_tools.py`
 
 **Interfaces:**
-- Produces: `approve(run_id, pr, ops) -> Path` (signed file
+- Produces: `approve(run_id, pr, ops) -> Path` (подписанный файл
   `run_dir/brief-approval/customer-brief.md`); `APPROVED_REL`.
 
-- [ ] **Step 1: Tests** (T44, T44a, T44b, T45 for each code, T46 — policy change during
-call and unavailability after; idempotent repeat; foreign file in place; PR from another run;
-T45 — code 0, but written envelope does not mirror merge — refused; T21b — common
-request defect set; T37 — `brief-propose`/`brief-approve`
-with busy lock: code 1, `run.json` not read, run tree byte-for-byte unchanged):
+- [ ] **Step 1: Тесты** (T44, T44a, T44b, T45 по каждому коду, T46 — смена политики во
+время вызова и недоступность после; идемпотентный повтор; чужой файл на месте; PR
+другого прогона; T45 — код 0, но записанный конверт не зеркалит мерж — отказ; T21b — общий
+набор дефектов заявки; T37 — `brief-propose`/`brief-approve`
+при занятой блокировке: код 1, `run.json` не читался, дерево прогона байт в байт):
 
 ```diff
 diff --git a/tests/test_brief_tools.py b/tests/test_brief_tools.py
@@ -3622,7 +3622,7 @@ index 6463f5c..38ffe3e 100644
      dirty: bool = False
      next_pr: int = 42
      push_error: str | None = None
-+    #: (code, what to write to file or None, reason) — `discovery approve` reply.
++    #: (код, что записать в файл или None, reason) — ответ `discovery approve`.
 +    approve_reply: tuple[int, str | None, str] = (0, None, "")
 +    approve_calls: int = 0
 +    after_approve: object = None
@@ -3649,8 +3649,8 @@ index 6463f5c..38ffe3e 100644
  
      def remote_branch_head_fact(self, repo_slug: str, branch: str) -> Fact[str]:
          if "remote" in self.unavailable_facts:
-@@ -491,3 +515,195 @@ def test_local_commit_with_extra_path_refuses_before_push(  # B3 (before push)
-     with pytest.raises(bt.BriefToolError, match="not a proposal"):
+@@ -491,3 +515,195 @@ def test_local_commit_with_extra_path_refuses_before_push(  # B3 (до push)
+     with pytest.raises(bt.BriefToolError, match="не предложение"):
          bt.propose(RUN_ID, ops)
      assert not any(c[0] == "push_branch" for c in ops.calls)
 +
@@ -3682,15 +3682,15 @@ index 6463f5c..38ffe3e 100644
 +@pytest.mark.parametrize(
 +    ("reply", "phrase"),
 +    [
-+        ((1, None, "boom"), "unknown"),
++        ((1, None, "boom"), "неизвестен"),
 +        ((2, DRAFT, "brief_bytes_diverged"), "draft"),
-+        ((2, None, "approver_not_authorized"), "not modified"),
-+        ((10, SIGNED, ""), "signature written"),
-+        ((11, SIGNED, ""), "signature written"),
-+        ((0, None, ""), "does not mirror"),
++        ((2, None, "approver_not_authorized"), "не тронут"),
++        ((10, SIGNED, ""), "подпись записана"),
++        ((11, SIGNED, ""), "подпись записана"),
++        ((0, None, ""), "не зеркалит"),
 +        (
 +            (0, SIGNED.replace("approver: andrei-shtanakov", "approver: someone"), ""),
-+            "does not mirror",
++            "не зеркалит",
 +        ),
 +    ],
 +    ids=[
@@ -3715,14 +3715,14 @@ index 6463f5c..38ffe3e 100644
 +def test_policy_moved_during_approve(approve_env) -> None:  # T46
 +    approve_env.approve_reply = (0, SIGNED, "")
 +    approve_env.after_approve = lambda: approve_env.add_policy(C1)
-+    with pytest.raises(bt.BriefToolError, match="not confirmed"):
++    with pytest.raises(bt.BriefToolError, match="не подтверждён"):
 +        bt.approve(RUN_ID, 7, approve_env)
 +
 +
 +def test_policy_unavailable_after_approve(approve_env) -> None:  # T46
 +    approve_env.approve_reply = (0, SIGNED, "")
 +    approve_env.after_approve = lambda: approve_env.unavailable_facts.add("policy")
-+    with pytest.raises(bt.BriefToolError, match="not confirmed"):
++    with pytest.raises(bt.BriefToolError, match="не подтверждён"):
 +        bt.approve(RUN_ID, 7, approve_env)
 +
 +
@@ -3768,7 +3768,7 @@ index 6463f5c..38ffe3e 100644
 +    before = {p: p.read_bytes() for p in rs.run_dir(RUN_ID).rglob("*") if p.is_file()}
 +
 +    def no_load(run_id):
-+        raise AssertionError("run.json read while lock was held")
++        raise AssertionError("run.json прочитан при занятой блокировке")
 +
 +    monkeypatch.setattr(rs, "load", no_load)
 +    argv = [command, "--run", RUN_ID] + (["--pr", "7"] if command == "approve" else [])
@@ -3780,8 +3780,8 @@ index 6463f5c..38ffe3e 100644
 +
 +def test_foreign_file_in_place_refuses(approve_env) -> None:
 +    _signed_path().parent.mkdir(parents=True, exist_ok=True)
-+    _signed_path().write_text(DRAFT + "\nforeign content\n", encoding="utf-8")
-+    with pytest.raises(bt.BriefToolError, match="foreign"):
++    _signed_path().write_text(DRAFT + "\nчужое\n", encoding="utf-8")
++    with pytest.raises(bt.BriefToolError, match="чужой"):
 +        bt.approve(RUN_ID, 7, approve_env)
 +    assert approve_env.approve_calls == 0
 +
@@ -3797,7 +3797,7 @@ index 6463f5c..38ffe3e 100644
 +        approve_env.files[(MERGE, f"workstreams/WS-9/spec/00-discovery/{name}")] = (
 +            approve_env.files[(MERGE, f"{DIR}/{name}")]
 +        )
-+    with pytest.raises(bt.BriefToolError, match="not this run's brief"):
++    with pytest.raises(bt.BriefToolError, match="не бриф этого прогона"):
 +        bt.approve(RUN_ID, 7, approve_env)
 +
 +
@@ -3815,9 +3815,9 @@ index 6463f5c..38ffe3e 100644
 +def test_policy_switch_to_reconfirmed_version_during_approve(
 +    approve_env,
 +) -> None:  # T46
-+    """During the call a new version C1 AND its confirmation appeared: check
-+    "before" (P) and "after" (C1) both pass, but versions differ — signature could have been
-+    written under either. Caught only by "before/after" comparison."""
++    """Во время вызова появились новая версия C1 И подтверждение к ней: проверка
++    «до» (P) и «после» (C1) обе проходят, но версии разные — подпись могла быть
++    записана под любой из них. Ловит только сравнение «до/после»."""
 +    approve_env.approve_reply = (0, SIGNED, "")
 +
 +    def switch() -> None:
@@ -3825,16 +3825,16 @@ index 6463f5c..38ffe3e 100644
 +        approve_env.reconfirm(C1)
 +
 +    approve_env.after_approve = switch
-+    with pytest.raises(bt.BriefToolError, match="changed during approve"):
++    with pytest.raises(bt.BriefToolError, match="сменилась во время approve"):
 +        bt.approve(RUN_ID, 7, approve_env)
 +
 +
 +@pytest.mark.parametrize(
 +    ("reason", "writes", "phrase"),
 +    [
-+        ("pr_not_merged", None, "not modified"),
-+        ("approver_not_authorized", None, "not modified"),
-+        ("brief_not_in_pr", None, "not modified"),
++        ("pr_not_merged", None, "не тронут"),
++        ("approver_not_authorized", None, "не тронут"),
++        ("brief_not_in_pr", None, "не тронут"),
 +        ("brief_bytes_diverged", DRAFT, "draft"),
 +    ],
 +)
@@ -3849,7 +3849,7 @@ index 6463f5c..38ffe3e 100644
 
 - [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```diff
 diff --git a/governance/brief_tools.py b/governance/brief_tools.py
@@ -3892,11 +3892,11 @@ index 18e73a8..d6b88df 100644
 +
 +
 +def approve(run_id: str, pr: int, ops) -> Path:
-+    """§11.5: mirror of human brief-PR merge via `discovery approve`.
++    """§11.5: зеркало человеческого мержа brief-PR через `discovery approve`.
 +
-+    Success requires ALL together: forge act, policy before and after call
-+    of the same version, code 0 and re-read file, honestly mirroring the merge.
-+    Returns path of the signed file (engineer run input).
++    Успех требует ВСЕГО вместе: акт по форджу, политика до и после вызова
++    той же версии, код 0 и перечитанный файл, честно зеркалящий мерж.
++    Возвращает путь подписанного файла (вход engineer-прогона).
 +    """
 +    with rl.run_lock(run_id) as lock:
 +        state = rs.load(run_id)
@@ -3904,24 +3904,24 @@ index 18e73a8..d6b88df 100644
 +        if isinstance(act, brief_provenance.Refusal):
 +            raise BriefToolError(act.detail, retry=act.retry)
 +        if act.dir != proposal_dir(state):
-+            raise BriefToolError(f"PR #{pr} approves {act.dir}, not this run's brief")
++            raise BriefToolError(f"PR #{pr} одобряет {act.dir}, не бриф этого прогона")
 +        own = (rs.run_dir(run_id) / iv.BRIEF_REL).read_text(encoding="utf-8")
 +        if discovery_approval.self_hash(own) != act.brief_self_hash:
-+            raise BriefToolError(f"request PR #{pr} — not about this run's brief")
++            raise BriefToolError(f"заявка PR #{pr} — не про бриф этого прогона")
 +        before = _policy_or_fail(ops, act)
 +        target = rs.run_dir(run_id) / APPROVED_REL
 +        merged = _fact(
 +            ops.repo_file_fact(
 +                state.repo_slug, act.merge_commit, f"{act.dir}/{approval_request.BRIEF}"
 +            ),
-+            "brief of merge commit",
++            "бриф merge-коммита",
 +        )
 +        if merged.outcome is not Outcome.FOUND:
-+            raise BriefToolError(f"brief not found in merge commit: {merged.detail}")
++            raise BriefToolError(f"бриф в merge-коммите не найден: {merged.detail}")
 +        if target.exists():
 +            current = target.read_text(encoding="utf-8")
 +            if discovery_approval.self_hash(current) != act.brief_self_hash:
-+                raise BriefToolError(f"{target}: foreign file is in place")
++                raise BriefToolError(f"{target}: на месте чужой файл")
 +        else:
 +            target.parent.mkdir(parents=True, exist_ok=True)
 +            tmp = target.with_name(".customer-brief.tmp")
@@ -3939,57 +3939,57 @@ index 18e73a8..d6b88df 100644
 +            after = _policy_or_fail(ops, act)
 +        except BriefToolError as exc:
 +            raise BriefToolError(
-+                f"result not confirmed: signature could have been written under "
-+                f"undetermined policy ({exc})",
++                f"итог не подтверждён: подпись могла быть записана под "
++                f"неустановленной политикой ({exc})",
 +                retry=exc.retry,
 +            ) from exc
 +        if after != before:
 +            raise BriefToolError(
-+                f"result not confirmed: policy changed during approve "
-+                f"({before} → {after}); signature could have been written — retry"
++                f"итог не подтверждён: политика сменилась во время approve "
++                f"({before} → {after}); подпись могла быть записана — повторите"
 +            )
 +        _judge_approve(reply, target, act)
-+        print("signed; next step:")
++        print("подписано; следующий шаг:")
 +        print("  " + _engineer_command(state, pr, target))
 +        return target
 +
 +
 +def _judge_approve(reply, target: Path, act: brief_provenance.Act) -> None:
-+    """Call code — hint for the message; truth — the re-read file (§11.5 p.5)."""
++    """Код вызова — подсказка для текста; истина — перечитанный файл (§11.5 п.5)."""
 +    reason = reply.envelope.get("operation", {}).get("reason", "")
 +    if reply.code == 1:
-+        raise BriefToolError(f"approve result unknown: {reason}", retry=True)
++        raise BriefToolError(f"итог approve неизвестен: {reason}", retry=True)
 +    if reply.code == 2:
 +        if reason == "brief_bytes_diverged":
 +            raise BriefToolError(
-+                "approve: bytes diverged from merged — file rolled back to draft"
++                "approve: байты разошлись со смерженными — файл откатан в draft"
 +            )
-+        raise BriefToolError(f"approve refused ({reason}) — file not modified")
++        raise BriefToolError(f"approve отказал ({reason}) — файл не тронут")
 +    if reply.code in (10, 11):
-+        axis = "linter rejects brief" if reply.code == 10 else "readiness=incomplete"
++        axis = "линтер отклоняет бриф" if reply.code == 10 else "readiness=incomplete"
 +        raise BriefToolError(
-+            f"approve returned {reply.code}: signature written, but {axis} — engineer "
-+            "will not accept such upstream"
++            f"approve вернул {reply.code}: подпись записана, но {axis} — engineer "
++            "такой upstream не примет"
 +        )
 +    data = target.read_bytes()
 +    refusal = brief_provenance.check_operator_brief(act, data.decode("utf-8"))
 +    if refusal is not None:
 +        raise BriefToolError(
-+            f"approve returned 0, but envelope does not mirror merge: {refusal.detail}"
++            f"approve вернул 0, но конверт не зеркалит мерж: {refusal.detail}"
 +        )
 +    try:
 +        brief_input.check_customer_upstream(target, data)
 +    except brief_input.BriefInputError as exc:
-+        raise BriefToolError(f"signed brief is not valid as upstream: {exc}") from exc
++        raise BriefToolError(f"подписанный бриф не годится в upstream: {exc}") from exc
 +
 +
  def main(argv: list[str] | None = None) -> int:
-     """CLI for brief-route wrappers."""
+     """CLI обёрток brief-маршрута."""
      parser = argparse.ArgumentParser(prog="brief_tools")
      sub = parser.add_subparsers(dest="command", required=True)
-     p_propose = sub.add_parser("propose", help="brief-PR from customer run")
+     p_propose = sub.add_parser("propose", help="brief-PR из customer-прогона")
      p_propose.add_argument("--run", required=True)
-+    p_approve = sub.add_parser("approve", help="mirror of brief-PR merge")
++    p_approve = sub.add_parser("approve", help="зеркало мержа brief-PR")
 +    p_approve.add_argument("--run", required=True)
 +    p_approve.add_argument("--pr", required=True, type=int)
      args = parser.parse_args(argv)
@@ -4013,13 +4013,13 @@ index c6af73f..da7c5a3 100644
 --- a/Makefile
 +++ b/Makefile
 @@ -52,6 +52,7 @@ help:
- 	@echo "  make criteria-close ARGS='--run <id> [--product-sha <sha>]' — workstream closure by bundle oracle (slice 2a: proposal → merge (human for manual criteria) → stamp accepted; exits 0/2/4/5/6; no bypass flag)"
- 	@echo "  make spec-loop SUBJECT='…' REPO=… — operator button: start → bundle merge (human) → node approval (human, --approve-node) → repeat same command → deliver tasks-spec → approve (human); merge-authority strictly human, ambiguities — fail-closed (--run-id/--ws-id via ARGS)"
- 	@echo "  make brief-propose RUN=<customer-run> — brief-PR (brief + approval request) from a run in brief_ready; merge — human (make human-merge), then make brief-approve (need-stage spec §11.3)"
-+	@echo "  make brief-approve RUN=<customer-run> PR=<brief-PR> — after human brief-PR merge: discovery approve, policy check before and after, print engineer run command (§11.5)"
- 	@echo "  make spec-loop … ARGS='--legacy' — REFUSED with named reason (S13, 2026-09-23): old bundle-PR path removed from execution; --waves accepted and changes nothing; historical ledgers read as before (make behaviour-console)"
- 	@echo "  make spec-loop ARGS='--need --frame customer --stakeholder <role>' — Need stage instead of ready --brief: launches discovery interview, run parks in waiting_interview and prints stakeholder reply command; reply outside spec-loop and repeat same command with --run-id <id> (engineer frame refused until discovery#49)"
- 	@echo "  make behaviour-console ARGS=… — governance console TUI (uv + governance group)"
+ 	@echo "  make criteria-close ARGS='--run <id> [--product-sha <sha>]' — закрытие воркстрима по оракулу бандла (срез 2a: предложение → мерж (человеком при ручных критериях) → штамп accepted; выходы 0/2/4/5/6; флага обхода нет)"
+ 	@echo "  make spec-loop SUBJECT='…' REPO=… — операторская кнопка: start → мерж бандла (человек) → одобрение узлов (человек, --approve-node) → повтор той же команды → deliver tasks-спеки → approve (человек); merge-authority жёстко human, неоднозначности — fail-closed (--run-id/--ws-id через ARGS)"
+ 	@echo "  make brief-propose RUN=<customer-run> — brief-PR (бриф + заявка на одобрение) из прогона в brief_ready; мерж — человек (make human-merge), затем make brief-approve (спека need-stage §11.3)"
++	@echo "  make brief-approve RUN=<customer-run> PR=<brief-PR> — после человеческого мержа brief-PR: discovery approve, проверка политики до и после, печать команды engineer-прогона (§11.5)"
+ 	@echo "  make spec-loop … ARGS='--legacy' — ОТКАЗ с названной причиной (S13, 2026-09-23): прежний путь бандл-PR удалён из исполнения; --waves принимается и ничего не меняет; исторические леджеры читаются как прежде (make behaviour-console)"
+ 	@echo "  make spec-loop ARGS='--need --frame customer --stakeholder <role>' — стадия Need вместо готового --brief: запускает discovery-интервью, прогон паркуется в waiting_interview и печатает команду ответа стейкхолдеру; ответьте вне spec-loop и повторите ту же команду с --run-id <id> (engineer-фрейм отказан до discovery#49)"
+ 	@echo "  make behaviour-console ARGS=… — governance console TUI (uv + группа governance)"
 @@ -107,6 +108,7 @@ behaviour-tasks: ; @uv run --frozen --group governance python -m governance.task
  accept-pr: ; @uv run --frozen python -m governance.accept_pr $(ARGS)
  human-merge: ; @sh ./human-merge.sh $(ARGS)
@@ -4030,26 +4030,26 @@ index c6af73f..da7c5a3 100644
  conductor: ; @uv run --frozen python -m conductor $(ARGS) --root $(WORKSPACE)
 ```
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_brief_tools.py -q` → 105 passed (T45 — each neighbor refusal reason separately; T37 — "read before lock" mutation caught); mutations (policy after, policy before, file judgment at code 0, code 11, run directory, foreign file) — caught (verified; "policy after" caught only by the test for new version AND confirmation appearing during call).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_brief_tools.py -q` → 105 passed (T45 — по каждой причине отказа соседа отдельно; T37 — мутация «чтение до блокировки» поймана); мутации (политика после, политика до, суд по файлу при коде 0, код 11, каталог прогона, чужой файл) — пойманы (проверено; «политика после» ловится только тестом появления новой версии И подтверждения во время вызова).
 
-- [ ] **Step 5: Commit** — `feat(need): brief-approve — act mirror with policy check before and after (§11.5)`.
+- [ ] **Step 5: Commit** — `feat(need): brief-approve — зеркало акта с проверкой политики до и после (§11.5)`.
 
 ---
 
-### Task 13: `human-merge.sh` verifies brief-PR request by head SHA
+### Task 13: `human-merge.sh` проверяет заявку brief-PR по head SHA
 
 **Files:**
 - Modify: `governance/brief_tools.py` (`check_merge`, `MergeRefused`, CLI `check-merge`),
   `human-merge.sh`
-- Test: `tests/test_brief_tools.py`, `tests/test_human_merge.py` (`uv` stub)
+- Test: `tests/test_brief_tools.py`, `tests/test_human_merge.py` (стаб `uv`)
 
-- [ ] **Step 1: Tests** (T50 — each refusal before merge, incl. extra file and policy
-coordinates `repo`/`ref`/`path` individually; head change — retry; unavailability —
-retry; T21b; body/labels not involved; CLI codes; shell: check by head and merge with same
-SHA, checker code 2/3 — no merge, human profile, T50a — candidate and other PRs
-do not call checker; B1 — CLI `check-merge` prints to stdout ONLY the policy pin, script
-takes it into `brief_pin`, checks 40 hex and for `brief/*` requires `current == brief_pin`,
-uses `brief_pin` as merge version; garbage in stdout — no merge):
+- [ ] **Step 1: Тесты** (T50 — каждый отказ до мержа, в т.ч. лишний файл и координаты
+политики `repo`/`ref`/`path` по отдельности; смена головы — retry; недоступность —
+retry; T21b; тело/метки не участвуют; коды CLI; shell: проверка по голове и мерж с тем же
+SHA, код проверяльщика 2/3 — без мержа, профиль человека, T50a — candidate и прочие PR
+проверяльщика не зовут; B1 — CLI `check-merge` печатает в stdout ТОЛЬКО пин политики, скрипт
+забирает его в `brief_pin`, проверяет 40 hex и для `brief/*` требует `current == brief_pin`,
+версией мержа берёт `brief_pin`; мусор в stdout — без мержа):
 
 ```diff
 diff --git a/tests/test_brief_tools.py b/tests/test_brief_tools.py
@@ -4062,7 +4062,7 @@ index 38ffe3e..9a18751 100644
      assert "--frame engineer" not in capsys.readouterr().out
 +
 +
-+# --- §11.3 p.6: check-merge before human merge (Task 13) ---
++# --- §11.3 п.6: check-merge перед человеческим мержем (Task 13) ---
 +
 +
 +@pytest.fixture()
@@ -4096,7 +4096,7 @@ index 38ffe3e..9a18751 100644
 +        "wrong-base",
 +    ],
 +)
-+def test_check_merge_refusals(open_pr, spoil) -> None:  # T50 (each — a pair with accepts)
++def test_check_merge_refusals(open_pr, spoil) -> None:  # T50 (каждый — пара с accepts)
 +    req_key, brief_key = (HEAD, f"{DIR}/{ar.FILE_NAME}"), (HEAD, f"{DIR}/brief.md")
 +    if spoil == "no-request":
 +        del open_pr.files[req_key]
@@ -4115,7 +4115,7 @@ index 38ffe3e..9a18751 100644
 +    elif spoil == "extra-file":
 +        open_pr.set_pr(files=FILES + (("x.txt", "added"),))
 +    elif spoil == "self-hash":
-+        open_pr.files[brief_key] = DRAFT + "\nedit\n"
++        open_pr.files[brief_key] = DRAFT + "\nправка\n"
 +    elif spoil == "pin-drift":
 +        open_pr.add_policy(C1)
 +    elif spoil == "not-open":
@@ -4150,19 +4150,19 @@ index 38ffe3e..9a18751 100644
 +
 +
 +def test_check_merge_ignores_body_and_labels(open_pr) -> None:  # T50, T23
-+    # The brief-PR fact contract carries neither body nor labels: proof is only in
-+    # the head content; a "correct" body does not save an invalid request.
++    # Контракт факта brief-PR не несёт ни тела, ни меток: доказательство —
++    # только содержимое головы; «правильное» тело неверную заявку не спасает.
 +    open_pr.files[(HEAD, f"{DIR}/{ar.FILE_NAME}")] = ar.render(request(ws_id="WS-2"))
 +    assert "body" not in BriefPrFacts.__dataclass_fields__
-+    assert bt.check_merge(REPO, 7, HEAD, open_pr) == P  # ws_id does not link to the run
++    assert bt.check_merge(REPO, 7, HEAD, open_pr) == P  # ws_id не связывает с прогоном
 +
 +
 +@pytest.mark.parametrize(("exc", "code"), [("MergeRefused", 3), ("retry", 2)])
 +def test_check_merge_cli_exit_codes(monkeypatch, capsys, exc, code) -> None:
 +    def fake(repo, pr, head, ops):
 +        if exc == "MergeRefused":
-+            raise bt.MergeRefused("no")
-+        raise bt.BriefToolError("network", retry=True)
++            raise bt.MergeRefused("нет")
++        raise bt.BriefToolError("сеть", retry=True)
 +
 +    monkeypatch.setattr(bt, "check_merge", fake)
 +    assert bt.main(["check-merge", "--repo", REPO, "--pr", "7", "--head", HEAD]) == code
@@ -4177,7 +4177,7 @@ index 002f8d6..056669a 100644
  """
  
  
-+#: `uv` stub: call log (with cwd and profile) and brief-PR checker exit code.
++#: Стаб `uv`: журнал вызова (с cwd и профилем) и код проверяльщика brief-PR.
 +UV_STUB = """#!/usr/bin/env bash
 +echo "cwd=$(pwd) GH_CONFIG_DIR=${GH_CONFIG_DIR:-} uv $*" >> "$GH_STUB_LOG"
 +[ "${UV_STUB_EXIT:-0}" = 0 ] && echo "${UV_STUB_PIN:-aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa}"
@@ -4204,7 +4204,7 @@ index 002f8d6..056669a 100644
      assert res.returncode == 2
 +
 +
-+# --- brief-PR (need-stage spec §11.3 p.6) ---
++# --- brief-PR (спека need-stage §11.3 п.6) ---
 +
 +
 +def _uv_calls(fleet: Fleet) -> list[str]:
@@ -4228,7 +4228,7 @@ index 002f8d6..056669a 100644
 +    res = fleet.run(GH_STUB_HEADREF="brief/WS-1", UV_STUB_EXIT=str(code))
 +    assert res.returncode == code
 +    assert fleet.merge_calls() == []
-+    assert "request did not pass verification" in res.stderr
++    assert "заявка не прошла проверку" in res.stderr
 +
 +
 +def test_brief_pr_check_runs_under_human_profile(fleet: Fleet, tmp_path: Path) -> None:
@@ -4243,19 +4243,19 @@ index 002f8d6..056669a 100644
 +def test_candidate_and_other_prs_do_not_call_the_brief_check(
 +    fleet: Fleet,
 +) -> None:  # T50a
-+    assert fleet.run().returncode == 0  # candidate (stub default)
++    assert fleet.run().returncode == 0  # candidate (умолчание стаба)
 +    res = fleet.run(GH_STUB_HEADREF="feature/x", GH_STUB_BODY="")
 +    assert res.returncode == 0, res.stderr
 +    assert _uv_calls(fleet) == []
 +
 +
 +def test_brief_pr_policy_moved_after_check_refuses(fleet: Fleet) -> None:  # B1
-+    """Pin verified together with the request (UV_STUB_PIN) ≠ current version
-+    read by shell later: merge is not performed."""
++    """Пин, проверенный вместе с заявкой (UV_STUB_PIN), ≠ актуальной версии,
++    прочитанной shell позже: мерж не выполняется."""
 +    res = fleet.run(GH_STUB_HEADREF="brief/WS-1", GH_STUB_POLICY_SHA="b" * 40)
 +    assert res.returncode == 3
 +    assert fleet.merge_calls() == []
-+    assert "after brief-PR check" in res.stderr
++    assert "после проверки brief-PR" in res.stderr
 +
 +
 +def test_brief_pr_merger_is_authorized_by_the_checked_pin(fleet: Fleet) -> None:  # B1
@@ -4272,7 +4272,7 @@ index 002f8d6..056669a 100644
 +
 +def test_brief_pr_head_race_then_recheck_of_new_head(fleet: Fleet) -> None:  # T50
 +    first = fleet.run(GH_STUB_HEADREF="brief/WS-1", GH_STUB_MERGE_FAIL="1")
-+    assert first.returncode == 4  # forge refused: head changed after check
++    assert first.returncode == 4  # форджа отклонила: голова сменилась после проверки
 +    new_head = "1" * 40
 +    second = fleet.run(GH_STUB_HEADREF="brief/WS-1", GH_STUB_HEADOID=new_head)
 +    assert second.returncode == 0, second.stderr
@@ -4282,7 +4282,7 @@ index 002f8d6..056669a 100644
 
 - [ ] **Step 2: Run — FAIL.**
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```diff
 diff --git a/governance/brief_tools.py b/governance/brief_tools.py
@@ -4290,32 +4290,32 @@ index d6b88df..084c16b 100644
 --- a/governance/brief_tools.py
 +++ b/governance/brief_tools.py
 @@ -398,6 +398,63 @@ def _judge_approve(reply, target: Path, act: brief_provenance.Act) -> None:
-         raise BriefToolError(f"signed brief is not valid as upstream: {exc}") from exc
+         raise BriefToolError(f"подписанный бриф не годится в upstream: {exc}") from exc
  
  
 +class MergeRefused(BriefToolError):
-+    """brief-PR request did not pass verification before human merge (code 3)."""
++    """Заявка brief-PR не прошла проверку перед человеческим мержем (код 3)."""
 +
 +
 +def check_merge(repo: str, pr: int, head: str, ops) -> str:
-+    """§11.3 p.6: brief-PR check before merge by VERIFIED head `head`.
++    """§11.3 п.6: проверка brief-PR перед мержем по ПРОВЕРЕННОЙ голове `head`.
 +
-+    Request and brief are read by forge by `head`; caller pins merge with the same
-+    SHA. PR body and labels are not involved in the decision. Returns policy pin.
++    Заявка и бриф читаются форджем по `head`; мерж вызывающий пинует тем же
++    SHA. Тело и метки PR в решении не участвуют. Возвращает пин политики.
 +    """
 +    facts = _fact(ops.brief_pr_fact(repo, pr), f"PR #{pr}").value
 +    if facts.state != "OPEN":
-+        raise MergeRefused(f"brief-PR #{pr} is not open ({facts.state})")
++        raise MergeRefused(f"brief-PR #{pr} не открыт ({facts.state})")
 +    if facts.head_sha != head:
 +        raise BriefToolError(
-+            f"head of PR #{pr} — {facts.head_sha}, checked {head}: recheck",
++            f"голова PR #{pr} — {facts.head_sha}, проверялась {head}: перепроверьте",
 +            retry=True,
 +        )
 +    if not facts.head_ref.startswith("brief/"):
-+        raise MergeRefused(f"PR #{pr} — not a brief-PR ({facts.head_ref})")
-+    default = _fact(ops.default_branch_fact(repo), "default branch").value
++        raise MergeRefused(f"PR #{pr} — не brief-PR ({facts.head_ref})")
++    default = _fact(ops.default_branch_fact(repo), "ветка по умолчанию").value
 +    if facts.base_ref != default.name:
-+        raise MergeRefused(f"base of PR #{pr} — {facts.base_ref}, not {default.name}")
++        raise MergeRefused(f"база PR #{pr} — {facts.base_ref}, не {default.name}")
 +    dir_ = brief_provenance.files_dir(facts)
 +    if isinstance(dir_, brief_provenance.Refusal):
 +        raise MergeRefused(dir_.detail)
@@ -4323,41 +4323,41 @@ index d6b88df..084c16b 100644
 +    for name in (approval_request.FILE_NAME, approval_request.BRIEF):
 +        fact = _fact(ops.repo_file_fact(repo, head, f"{dir_}/{name}"), name)
 +        if fact.outcome is not Outcome.FOUND:
-+            raise MergeRefused(f"head of PR has no {dir_}/{name}")
++            raise MergeRefused(f"в голове PR нет {dir_}/{name}")
 +        texts[name] = fact.value
 +    try:
 +        req = approval_request.parse(texts[approval_request.FILE_NAME])
 +    except approval_request.RequestError as exc:
-+        raise MergeRefused(f"request: {exc}") from exc
++        raise MergeRefused(f"заявка: {exc}") from exc
 +    if (
 +        req.policy_repo,
 +        req.policy_ref,
 +        req.policy_path,
 +    ) != policy_rule.policy_source():
-+        raise MergeRefused("policy coordinates of request ≠ SSOT")
++        raise MergeRefused("координаты политики заявки ≠ SSOT")
 +    try:
 +        own = discovery_approval.self_hash(texts[approval_request.BRIEF])
 +    except discovery_approval.NotABrief as exc:
-+        raise MergeRefused(f"PR brief: {exc}") from exc
++        raise MergeRefused(f"бриф PR: {exc}") from exc
 +    if own != req.brief_self_hash:
-+        raise MergeRefused("brief_self_hash of request ≠ brief of the same head")
++        raise MergeRefused("brief_self_hash заявки ≠ брифу той же головы")
 +    current = _current_policy(ops)
 +    if req.policy_sha != current:
 +        raise MergeRefused(
-+            f"policy changed after proposal (pin {req.policy_sha}, "
-+            f"current {current}) — merge would not create a valid act; --repropose"
++            f"политика сменилась после предложения (пин {req.policy_sha}, "
++            f"актуальная {current}) — мерж не создал бы годного акта; --repropose"
 +        )
 +    return req.policy_sha
 +
 +
  def main(argv: list[str] | None = None) -> int:
-     """CLI for brief-route wrappers."""
+     """CLI обёрток brief-маршрута."""
      parser = argparse.ArgumentParser(prog="brief_tools")
 @@ -407,6 +464,10 @@ def main(argv: list[str] | None = None) -> int:
-     p_approve = sub.add_parser("approve", help="mirror of brief-PR merge")
+     p_approve = sub.add_parser("approve", help="зеркало мержа brief-PR")
      p_approve.add_argument("--run", required=True)
      p_approve.add_argument("--pr", required=True, type=int)
-+    p_check = sub.add_parser("check-merge", help="brief-PR request before merge")
++    p_check = sub.add_parser("check-merge", help="заявка brief-PR перед мержем")
 +    p_check.add_argument("--repo", required=True)
 +    p_check.add_argument("--pr", required=True, type=int)
 +    p_check.add_argument("--head", required=True)
@@ -4370,9 +4370,9 @@ index d6b88df..084c16b 100644
              return 0
 +        if args.command == "check-merge":
 +            pin = check_merge(args.repo, args.pr, args.head, ops)
-+            # stdout — ONLY the verified pin: human-merge.sh takes it and
-+            # uses it to authorize the merger (review of part B, B1).
-+            print(f"brief-PR #{args.pr}: request valid", file=sys.stderr)
++            # stdout — ТОЛЬКО проверенный пин: его забирает human-merge.sh и
++            # по нему же авторизует мержера (ревью части B, B1).
++            print(f"brief-PR #{args.pr}: заявка годна", file=sys.stderr)
 +            print(pin)
 +            return 0
      except rl.LockBusy as exc:
@@ -4393,13 +4393,13 @@ index 72c5264..6bdc5e2 100755
 +++ b/human-merge.sh
 @@ -139,6 +139,32 @@ head_ref=$(printf '%s\n' "$facts" | sed -n '5p')
  [ -n "$head_ref" ] && [ "$head_ref" != "null" ] \
-     || die 2 "PR ${slug}#${pr}: head branch name not set — PR type unknown, merge is not performed"
+     || die 2 "PR ${slug}#${pr}: имя head-ветки не установлено — тип PR неизвестен, мерж не выполняется"
  
-+# brief-PR (need-stage spec §11.3 p.6): request is read by forge from the
-+# VERIFIED head `head_oid`; merge below is pinned with the same sha= — a change
-+# of head between check and merge fails on the forge side. PR body and
-+# labels are not involved in the decision. The checker is run from the
-+# devtools directory (where the governance package is) under the human profile.
++# brief-PR (спека need-stage §11.3 п.6): заявка читается форджем по
++# ПРОВЕРЕННОЙ голове `head_oid`; мерж ниже пинуется тем же sha= — смена
++# головы между проверкой и мержем отказывает на стороне форджи. Тело и
++# метки PR в решении не участвуют. Проверяльщик исполняется из каталога
++# devtools (там пакет governance) профилем человека.
 +brief_pin=""
 +case "$head_ref" in
 +    brief/*)
@@ -4407,45 +4407,45 @@ index 72c5264..6bdc5e2 100755
 +            brief_pin=$(cd "$script_dir" && GH_CONFIG_DIR="$human_profile" uv run --frozen \
 +                python -m governance.brief_tools check-merge \
 +                --repo "$slug" --pr "$pr" --head "$head_oid") \
-+                || die $? "brief-PR ${slug}#${pr}: request did not pass verification — merge is not performed"
++                || die $? "brief-PR ${slug}#${pr}: заявка не прошла проверку — мерж не выполняется"
 +        else
 +            brief_pin=$(cd "$script_dir" && uv run --frozen \
 +                python -m governance.brief_tools check-merge \
 +                --repo "$slug" --pr "$pr" --head "$head_oid") \
-+                || die $? "brief-PR ${slug}#${pr}: request did not pass verification — merge is not performed"
++                || die $? "brief-PR ${slug}#${pr}: заявка не прошла проверку — мерж не выполняется"
 +        fi
 +        brief_pin=$(printf '%s\n' "$brief_pin" | tail -n 1)
 +        case "$brief_pin" in
-+            *[!0-9a-f]*|"") die 2 "brief-PR ${slug}#${pr}: checker did not return a policy pin" ;;
++            *[!0-9a-f]*|"") die 2 "brief-PR ${slug}#${pr}: проверяльщик не вернул пин политики" ;;
 +        esac
-+        [ "${#brief_pin}" -eq 40 ] || die 2 "brief-PR ${slug}#${pr}: policy pin is not 40 hex"
++        [ "${#brief_pin}" -eq 40 ] || die 2 "brief-PR ${slug}#${pr}: пин политики не 40 hex"
 +        ;;
 +esac
- # Login is verified against this policy version. For candidate-PR (branch form —
- # from the same SSOT as merge-pr.sh) version is FIXED by the request and written
- # in the body (`policy: <repo>@<sha>`, written by approve_node): current must
+ # Версия политики, по которой судится логин. У candidate-PR (форма ветки —
+ # из того же SSOT, что у merge-pr.sh) версия ЗАКРЕПЛЕНА заявкой и написана
+ # в теле (`policy: <repo>@<sha>`, пишет approve_node): актуальная обязана
 @@ -154,6 +180,12 @@ current=$(gh_h api graphql -f 'query=query($o:String!,$n:String!,$q:String!,$p:S
      --jq '.data.repository.ref.target.history.nodes[0].oid' 2>&1) \
-     || die 2 "policy version $p_repo not read: $current"
+     || die 2 "версия политики $p_repo не прочитана: $current"
  case "$head_ref" in
 +    brief/*)
-+        # Merger is authorized by the pin VERIFIED together with the request; if
-+        # the current version moved after check — merge would not create a valid
-+        # act (review of part B, B1).
-+        [ "$current" = "$brief_pin" ] || die 3 "policy changed after brief-PR check (pin $brief_pin, current $current) — merge will not create a valid act"
++        # Мержер авторизуется по пину, ПРОВЕРЕННОМУ вместе с заявкой; если
++        # актуальная версия ушла после проверки — мерж не создал бы годного
++        # акта (ревью части B, B1).
++        [ "$current" = "$brief_pin" ] || die 3 "политика сменилась после проверки brief-PR (пин $brief_pin, актуальная $current) — мерж не создаст годного акта"
 +        version="$brief_pin" ;;
      $finalize_glob)
-         # finalize — candidate form suffix, checked FIRST: otherwise
-         # the candidate-glob would cover it too (same order as in merge-pr.sh).
+         # finalize — суффикс candidate-формы, проверяется ПЕРВЫМ: иначе
+         # candidate-глоб накрыл бы и его (тот же порядок, что у merge-pr.sh).
 ```
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_brief_tools.py tests/test_human_merge.py -q` → 170 passed; mutations (branch `brief/*` in script, policy pin, head, self-hash, base) — 5/5 caught (verified).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_brief_tools.py tests/test_human_merge.py -q` → 170 passed; мутации (ветка `brief/*` в скрипте, пин политики, голова, self-hash, база) — 5/5 пойманы (проверено).
 
-- [ ] **Step 5: Commit** — `feat(need): human-merge.sh verifies brief-PR request by head SHA (§11.3 p.6)`.
+- [ ] **Step 5: Commit** — `feat(need): human-merge.sh проверяет заявку brief-PR по head SHA (§11.3 п.6)`.
 
 ---
 
-### Task 14: Smoke with real discovery, TODO, CLAUDE.md
+### Task 14: Smoke с настоящим discovery, TODO, CLAUDE.md
 
 **Files:**
 - Create: `tests/test_engineer_route_smoke.py` (opt-in `DEVTOOLS_DISCOVERY_SMOKE=1`)
@@ -4458,19 +4458,19 @@ index 0000000..d41bc13
 --- /dev/null
 +++ b/tests/test_engineer_route_smoke.py
 @@ -0,0 +1,231 @@
-+"""Opt-in smoke test for engineer route with REAL discovery (need-stage spec §11.7).
++"""Opt-in smoke engineer-маршрута с НАСТОЯЩИМ discovery (спека need-stage §11.7).
 +
-+Run: DEVTOOLS_DISCOVERY_SMOKE=1 uv run --frozen --group governance pytest -q
++Запуск: DEVTOOLS_DISCOVERY_SMOKE=1 uv run --frozen --group governance pytest -q
 +tests/test_engineer_route_smoke.py
-+Without the variable — skip: normal pytest does not depend on the neighbor. Neighbor is taken
-+from the same place as `RealOps` takes it (`<devtools>/../discovery`).
++Без переменной — skip: обычный pytest от соседа не зависит. Сосед берётся
++там же, где его берёт `RealOps` (`<devtools>/../discovery`).
 +
-+- T51: signed brief → `start --upstream --session-id` → question bank →
-+  `brief`: final brief references exactly `upstream.md`.
-+- T38: run lock lives as long as real `uv → discovery` lives,
-+  even when the process that acquired it is killed.
-+- T52: two concurrent `start` calls with the same id and different upstreams without our
-+  lock — records neighbor behavior for discovery#63 p.3 (not a gate).
++- T51: подписанный бриф → `start --upstream --session-id` → банк вопросов →
++  `brief`: итоговый бриф ссылается ровно на `upstream.md`.
++- T38: блокировка прогона живёт, пока жив настоящий `uv → discovery`,
++  даже когда процесс, взявший её, убит.
++- T52: два одновременных `start` с одним id и разными upstream без нашей
++  блокировки — фиксирует поведение соседа для discovery#63 п.3 (не гейт).
 +"""
 +
 +from __future__ import annotations
@@ -4499,26 +4499,26 @@ index 0000000..d41bc13
 +SIGNED = (FIX / "signed-brief.md").read_text(encoding="utf-8")
 +MUST_FR = ", ".join(f"FR-0{i}" for i in range(1, 9))
 +_ANSWERS = {
-+    # GC-05 looks for Must-FR upstream id in the brief BODY; feasibility
-+    # response text is not rendered into the body — verdict is carried by the system record.
++    # GC-05 ищет id Must-FR upstream'а в ТЕЛЕ брифа; текст ответа о
++    # feasibility в тело не рендерится — вердикт несёт запись системы.
 +    "systems": {
-+        "text": "system — runner",
-+        "entries": [{"id": "S-01", "body": f"runner; feasible {MUST_FR}"}],
++        "text": "система — раннер",
++        "entries": [{"id": "S-01", "body": f"раннер; выполнимы {MUST_FR}"}],
 +    },
 +    "interfaces": {
 +        "text": "CLI",
-+        "entries": [{"id": "IF-01", "body": "runner CLI", "traces": ["S-01"]}],
++        "entries": [{"id": "IF-01", "body": "CLI раннера", "traces": ["S-01"]}],
 +    },
 +    "constraints": {
-+        "text": "no new dependencies",
-+        "entries": [{"id": "CON-01", "body": "no new dependencies"}],
++        "text": "без новых зависимостей",
++        "entries": [{"id": "CON-01", "body": "без новых зависимостей"}],
 +    },
 +    "arch_preferences": {
 +        "text": "stdlib",
 +        "entries": [{"id": "AP-01", "body": "stdlib", "traces": ["S-01", "CON-01"]}],
 +    },
-+    "risks": {"text": "races", "entries": [{"id": "RK-01", "body": "races"}]},
-+    "feasibility_review": {"text": f"{MUST_FR} feasible"},
++    "risks": {"text": "гонки", "entries": [{"id": "RK-01", "body": "гонки"}]},
++    "feasibility_review": {"text": f"{MUST_FR} выполнимы"},
 +}
 +
 +
@@ -4543,7 +4543,7 @@ index 0000000..d41bc13
 +        action = reply.envelope["next_action"]
 +        answer = tmp_path / "answer.yaml"
 +        payload = _ANSWERS.get(
-+            action.get("coverage_key", ""), {"text": f"answer {MUST_FR}"}
++            action.get("coverage_key", ""), {"text": f"ответ {MUST_FR}"}
 +        )
 +        answer.write_text(yaml.safe_dump(payload, allow_unicode=True), "utf-8")
 +        got = ops._discovery(
@@ -4561,7 +4561,7 @@ index 0000000..d41bc13
 +    assert meta["traces_to"] == [iv.UPSTREAM_NAME]
 +    spec = iv.InterviewSpec("engineer", "po", "owner/smoke", iv.UPSTREAM_NAME, None)
 +    assert iv.brief_coordinate_findings(out.read_text(encoding="utf-8"), spec) == []
-+    # E1 passes: brief alongside durable upstream.md — source layer of two files.
++    # E1 проходит: бриф рядом с durable upstream.md — source-слой из двух файлов.
 +    source = brief_input.inspect_brief(out)
 +    assert source.source_paths == (
 +        "00-discovery/brief.md",
@@ -4616,27 +4616,27 @@ index 0000000..d41bc13
 +    )
 +    os.close(read_fd)
 +    assert holder.stdout is not None
-+    holder.stdout.readline()  # uv → discovery started and waiting for stdin
++    holder.stdout.readline()  # uv → discovery запущен и ждёт stdin
 +    time.sleep(1.0)
-+    holder.send_signal(signal.SIGKILL)  # parent that acquired the lock is killed
++    holder.send_signal(signal.SIGKILL)  # родитель, взявший блокировку, убит
 +    holder.wait()
-+    with pytest.raises(run_lock.LockBusy):  # discovery alive — lock is held
++    with pytest.raises(run_lock.LockBusy):  # discovery жив — блокировка держится
 +        with run_lock.run_lock("r-smoke"):
 +            pass
-+    os.close(write_fd)  # EOF: discovery reads stdin to end and exits
++    os.close(write_fd)  # EOF: discovery дочитывает stdin и выходит
 +    deadline = time.monotonic() + 30
 +    while True:
 +        try:
 +            with run_lock.run_lock("r-smoke"):
 +                break
 +        except run_lock.LockBusy:
-+            assert time.monotonic() < deadline, "lock not released after exit"
++            assert time.monotonic() < deadline, "блокировка не отпущена после выхода"
 +            time.sleep(0.2)
 +
 +
 +def _signed_variant(name: str) -> str:
-+    """Separate correctly signed upstream (neighbor's own `stamp` signature
-+    over its own bytes): T52 requires DIFFERENT upstreams for two calls."""
++    """Отдельный корректно подписанный upstream (своя подпись `stamp` соседа
++    над своими байтами): T52 требует РАЗНЫЕ upstream у двух вызовов."""
 +    from governance import discovery_approval as da
 +
 +    draft = (FIX / "draft-brief.md").read_text(encoding="utf-8") + "\n" * (
@@ -4649,7 +4649,7 @@ index 0000000..d41bc13
 +
 +
 +@pytest.mark.xfail(
-+    strict=False, reason="discovery#63 p.3: reservation completion is not exclusive"
++    strict=False, reason="discovery#63 п.3: достройка резервации не эксклюзивна"
 +)
 +def test_concurrent_start_same_id_is_exclusive(
 +    tmp_path: Path, monkeypatch
@@ -4687,8 +4687,8 @@ index 0000000..d41bc13
 +            )
 +        )
 +    codes = sorted(p.wait() for p in procs)
-+    print(f"codes of two concurrent start calls: {codes}")
-+    assert codes.count(20) == 1  # exclusivity — what discovery#63 asks for
++    print(f"коды двух одновременных start: {codes}")
++    assert codes.count(20) == 1  # эксклюзивность — то, о чём просит discovery#63
 ```
 
 ```diff
@@ -4696,46 +4696,46 @@ diff --git a/TODO.md b/TODO.md
 index 7ab21b4..e40982e 100644
 --- a/TODO.md
 +++ b/TODO.md
-@@ -1836,6 +1836,13 @@ spec-runner#334/#335/#336/#337; neighbors — dispatcher#251 (lint-hook).
-       Need-stage spec aligned: file deletion is no longer
-       tied to transition 20 in either table §5.1 or §5.3.
- - [ ] E2 Engineer route of Need stage: `--frame engineer --traces-to <approved customer-brief>` — preflight with explicit `status: approved` check, durable upstream copy in `brief-input/00-discovery/` with `upstream_blob`, `discovery_start(..., upstream_path)` to the copy; route refuses before run-id while not implemented @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:spec-loop-need-engineer-route
-+      **Spec revision 7 (2026-10-08):** route — per §11 of need-stage spec
-+      (option A: engineer as a separate run, `--approval-pr`, proofs
-+      only via forge, write-ahead id, run lock); plan —
+@@ -1836,6 +1836,13 @@ spec-runner#334/#335/#336/#337; соседям — dispatcher#251 (lint-хук).
+       Спека need-stage приведена в соответствие: удаление файла больше не
+       привязано к переходу 20 ни в таблице §5.1, ни в §5.3.
+ - [ ] E2 Engineer-маршрут стадии Need: `--frame engineer --traces-to <approved customer-brief>` — preflight с явной проверкой `status: approved`, durable-копия upstream в `brief-input/00-discovery/` с `upstream_blob`, `discovery_start(..., upstream_path)` на копию; маршрут отказывает до run-id, пока не реализован @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:spec-loop-need-engineer-route
++      **Ревизия 7 спеки (2026-10-08):** маршрут — по §11 спеки need-stage
++      (вариант А: engineer отдельным прогоном, `--approval-pr`, доказательства
++      только по форджу, write-ahead id, блокировка прогона); план —
 +      `docs/superpowers/plans/2026-10-08-need-stage-engineer-route-plan-{a,b}.md`.
-+      Checkbox — after live acceptance §11.8 (provenance guarantee — only
-+      engineer `--need`; non-recoverability after losing `start` response before
-+      discovery#63 — accepted limitation).
-       **Unblocked 2026-09-18.** Waited for p.1 of discovery#49 (upstream intake at
-       `start --frame engineer`); neighbor delivered it via PR discovery#50
-       (`49dbc2a`, master) together with p.2 — producer item
-@@ -1867,6 +1874,10 @@ spec-runner#334/#335/#336/#337; neighbors — dispatcher#251 (lint-hook).
-       of the route, same PR.
++      Чекбокс — после живой приёмки §11.8 (гарантия происхождения — только
++      engineer `--need`; невосстановимость после потери ответа `start` до
++      discovery#63 — принятое ограничение).
+       **Разблокирован 2026-09-18.** Ждал п.1 discovery#49 (приём upstream при
+       `start --frame engineer`); сосед доставил его PR-ом discovery#50
+       (`49dbc2a`, master) вместе с п.2 — пункт продюсера
+@@ -1867,6 +1874,10 @@ spec-runner#334/#335/#336/#337; соседям — dispatcher#251 (lint-хук).
+       маршрута, тем же PR.
  
- - [ ] Discovery-brief approval circuit: name the act by which the brief gets `status: approved`, and where it is signed @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:discovery-brief-approval-act
-+      **2026-10-08:** "neighbor has no approve subcommand" is outdated — discovery#57
-+      delivered `discovery approve`. Remaining on our side — brief-PR with
-+      request (`make brief-propose`), `make brief-approve`, request verification in
-+      `human-merge.sh` (§11.3, §11.5 of spec); closes together with engineer-route.
-       Today the customer → engineer chain within one run relies on
-       manual frontmatter edit: `--need` releases brief with `status: draft`
-       (D5 of need-stage design — it does not become `approved` automatically),
-@@ -1895,6 +1906,14 @@ spec-runner#334/#335/#336/#337; neighbors — dispatcher#251 (lint-hook).
-       Does not block code — makes engineer route unreachable without manual
-       file edit.
+ - [ ] Контур approval discovery-брифа: назвать акт, которым бриф получает `status: approved`, и место его подписи @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:discovery-brief-approval-act
++      **2026-10-08:** «подкоманды approve у соседа нет» устарело — discovery#57
++      доставил `discovery approve`. Остаток на нашей стороне — brief-PR с
++      заявкой (`make brief-propose`), `make brief-approve`, проверка заявки в
++      `human-merge.sh` (§11.3, §11.5 спеки); закрывается вместе с engineer-route.
+       Сегодня цепочка customer → engineer внутри одного прогона держится на
+       ручной правке frontmatter: `--need` выпускает бриф со `status: draft`
+       (D5 дизайна need-stage — автоматически в `approved` он не превращается),
+@@ -1895,6 +1906,14 @@ spec-runner#334/#335/#336/#337; соседям — dispatcher#251 (lint-хук).
+       Кода не блокирует — делает engineer-маршрут недостижимым без ручной
+       правки файла.
  
-+- [ ] Write-ahead session id for customer route too (currently — engineer only, §11.4.5; customer stays on `--session`, §5.3) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-customer-write-ahead-id
-+- [ ] `--repropose` brief-PR: new proposal when previous was closed without merge or its policy pin is stale (§11.10 Q4, outside E2) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:brief-repropose
-+- [ ] Known gap: E1 `--brief` with ready engineer-brief checks only `status: approved` in upstream, not signature provenance (§11 guarantee — only engineer `--need`, §11.10 Q5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:e1-brief-engineer-provenance
-+- [ ] Attaching an existing engineer session by accepted upstream fingerprint instead of `session_unverifiable` stop (§11.4.5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-engineer-session-attach @blocked_by:discovery#63
-+      Live measurement 2026-10-08 (smoke T52): two concurrent `start` calls with one id
-+      gave `[20, 20]` in two of three runs — reservation completion race at
-+      neighbor is real (discovery#63 p.3); our run lock closes it
-+      only for own processes.
- - [x] S7 tail control run: a cheap `spec-loop --brief` on a tiny subject proves §9.2 of need-stage spec — the runner ITSELF reached `waiting_human_merge`, bundle-PR merged via `make human-merge` (human account from `AUTHORIZED_APPROVER_ACCOUNTS`, login check), `resume` confirmed the fact and transitioned to S8, S8 `exit=0` (not `merged_unverified`), draft tasks-PR created, approved tasks-spec received; negative control — merge bypassing runner is reconciled by `_reconcile_pr_merged_out_of_band`, not lost @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:s7-control-run — run `review-pr-unreachable-base-coverage-20260921-3f8af3`, this branch's PR
-       **Standard path proven live.** Subject — a real open tail
-       `@id:review-scope-unreachable-base-coverage`, input `--brief`, target —
++- [ ] Write-ahead id сессии и для customer-маршрута (сейчас — только engineer, §11.4.5; customer остаётся на `--session`, §5.3) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-customer-write-ahead-id
++- [ ] `--repropose` brief-PR: новое предложение, когда прежний закрыт без мержа или его пин политики устарел (§11.10 Q4, вне E2) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:brief-repropose
++- [ ] Известная дыра: E1 `--brief` с готовым engineer-брифом проверяет у upstream только `status: approved`, не происхождение подписи (гарантия §11 — только engineer `--need`, §11.10 Q5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:e1-brief-engineer-provenance
++- [ ] Присоединение существующей engineer-сессии по отпечатку принятого upstream вместо стопа `session_unverifiable` (§11.4.5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-engineer-session-attach @blocked_by:discovery#63
++      Живой замер 2026-10-08 (smoke T52): два одновременных `start` с одним id
++      дали `[20, 20]` в двух прогонах из трёх — гонка достройки резервации у
++      соседа реальна (discovery#63 п.3); наша блокировка прогона закрывает её
++      только для собственных процессов.
+ - [x] Контрольный прогон хвоста S7: дешёвый `spec-loop --brief` на крошечном предмете доказывает §9.2 спеки need-stage — раннер САМ дошёл до `waiting_human_merge`, мерж бандл-PR сделан через `make human-merge` (учётка человека из `AUTHORIZED_APPROVER_ACCOUNTS`, сверка логина), `resume` подтвердил факт и перевёл на S8, S8 `exit=0` (не `merged_unverified`), заведён draft tasks-PR, получена approved tasks-спека; негативный контроль — мерж в обход раннера реконсилируется `_reconcile_pr_merged_out_of_band`, а не теряется @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:s7-control-run — прогон `review-pr-unreachable-base-coverage-20260921-3f8af3`, PR этой ветки
+       **Штатный путь доказан живьём.** Предмет — реальный открытый хвост
+       `@id:review-scope-unreachable-base-coverage`, вход `--brief`, цель —
 ```
 
 ```diff
@@ -4744,34 +4744,34 @@ index 223fd57..65f5f83 100644
 --- a/CLAUDE.md
 +++ b/CLAUDE.md
 @@ -52,7 +52,7 @@
- | `check-plan-fields.py` | cross-repo `@blocked_by` graph — catches an item waiting for one already shipped (failure mode R-03) |
- | `check-arch-evidence-freshness.py` | drift of vendored steward prograph-schemas + freshness evidence WS-005; `--read` — overdue ⇒ unknown |
- | `merge-pr.sh` | the only permitted path for agent merge (ADR-ECO-011) — a rule and defense-in-depth, not a security boundary: intentional bypass via direct merge-API is not prevented, the real boundary is only on the forge side (devtools#184); also for `accept-pr` and S7 runner via `Ops.merge`; the script itself and its SSOT `contracts/approval-branches/` are harness-paths (`_HARNESS_PREFIXES`): a PR that touches them is neither reviewed nor merged by the agent, otherwise the circuit would execute the guard from the tested tree. PR from a fork with `--delete-branch` — refusal before merge (fork branch lives in another repo); fourth categorical refusal — diff touching authority-root paths (list — SSOT `contracts/authority-root/v1/paths.env`, also read by `accept_pr` and runner): checks `ai-prosto` profile, refuses on candidate-branch approval requests §I12 and on label `human-merge-required` (finalize-form with ADR-ECO-011 D5 is not a refusal: merged by `--approve-node` pinned to its own envelope), merges directly via `PUT /pulls/{n}/merge` with head pin `sha=` (not `gh pr merge` — design decision 2026-08-30 §8: that one refuses on `BLOCKED` without checking bypass actor); `--expect-head`/`--expect-base` — caller pins, base without `--expect-base` is NOT checked and this is stated aloud; strategies — closed allowlist `--squash\|--merge\|--rebase` (+`--delete-branch`), no free passthrough. Approval branch forms are read from `contracts/approval-branches/v1/patterns.env` — the same file from which `governance/approval_branches.py` builds them |
--| `human-merge.sh` | HUMAN merge trigger on command (ADR-ECO-011 D6): merge from operator profile, `~/.config/review` — refusal; login verified against `approval-policy` by pin from candidate-PR body. **Does not bypass branch protection** — `--admin` absent and will not be added (devtools#277, owner decision 2026-09-23): under ruleset with required review, merge will only pass if PR has a review. In wave mode (the only one since 2026-09-23) it is always present — candidate carries approving edge-check review, and in two live acceptances `--admin` was never needed; the previous path where candidate had no review was removed from execution by the same decision. The command is not called "the only way to perform an act" — that would be a promise the circuit cannot keep |
-+| `human-merge.sh` | HUMAN merge trigger on command (ADR-ECO-011 D6): for `brief/*` branches (brief-PR, need-stage spec §11.3 p.6) first `governance.brief_tools check-merge` verifies the approval request by head SHA (request from content, not from body/labels; policy pin == current), merge — pinned to the same head; merge from operator profile, `~/.config/review` — refusal; login verified against `approval-policy` by pin from candidate-PR body. **Does not bypass branch protection** — `--admin` absent and will not be added (devtools#277, owner decision 2026-09-23): under ruleset with required review, merge will only pass if PR has a review. In wave mode (the only one since 2026-09-23) it is always present — candidate carries approving edge-check review, and in two live acceptances `--admin` was never needed; the previous path where candidate had no review was removed from execution by the same decision. The command is not called "the only way to perform an act" — that would be a promise the circuit cannot keep |
- | `review-pr.sh` | terminal PR review run via review-kit of target repo + verdict publication as PR review from ai-prosto (profile `~/.config/review`); reviewer harness is configurable: `--harness claude\|codex` / env / `~/.config/ai-prosto/harness.env` (machine/subscription property, hardcoded default codex); to fresh kit (`local.sh --print-review-cmd`, steward @ a2d7e71) harness is passed via env `REVIEW_HARNESS`/`REVIEW_MODEL`, reviewer string taken from kit (`harness-claude --model …`); kit copy without harness layer only does codex (`REVIEW_CMD` as before), claude on it — refusal "re-vendor the kit" (shim `scripts/harness/claude-review` removed with wave devtools#228, step 2 devtools#222); `--dry-run` — show, do not post; opt-in `--dry-run --write-verdict <file>` → `--use-verdict <file>` transfers the same verified result without a second reviewer call only at exact `head + fp`. Kit diff limits (defaults `build-prompt.sh`: 400000 bytes / 30 files) are raised explicitly: `--max-diff-bytes N`/`--max-diff-files N` (flag > env `REVIEW_MAX_DIFF_BYTES`/`REVIEW_MAX_DIFF_FILES`); one set goes to both kit calls (fingerprint and full run), the fact of raising is printed in the verdict header; S6 runner takes limits from env of `make behaviour-run` call (`RealOps.review` without parameters). Marker literal `codex-terminal-review` — protocol name, NOT a binary: do not rename |
- | `attest-vendor.sh` | deterministic integrity attestation of review-kit vendor copy on wave re-vendor PR (owner decision 2026-09-19) — publishes `--approve` from `ai-prosto` (same profile as `review-pr.sh`), formally closing the approving-review requirement where there is no substantive review needed: subject — byte-for-byte copy of kit files from upstream. PR head materialization and publish profile — same technique as `review-pr.sh` (service ref `refs/attest/pr-<N>`, own, + temporary detached worktree, target repo working tree untouched). No fact determining the outcome comes from the checked PR tree: `# SOURCE: steward @ <sha>` from `scripts/review/PIN` of head (short SHA — format actually accepted in the fleet — resolves to a single commit via `git rev-parse --verify` against trusted `../steward`, Git itself refuses on ambiguous prefix and non-existent commit) — only a sanity provenance check (must exist and be an ancestor of `origin/master` steward), not a comparison anchor. Both PIN completeness (`checksum.sh`, EXTRACTED from CURRENT upstream, not from PR tree — otherwise a PR that narrowed its own checker copy would pass green), and byte/mode comparison (via git objects `ls-tree`: mode + blob-oid, not by checkout) run against CURRENT `origin/master` steward, not against the commit named in PIN — so rollback to an old but valid commit is substantively closed (old bytes won't match today's upstream), and a PR that didn't change the kit stays valid under any external movement of steward master; side effect: while a re-vendor wave is in flight, a real kit change in steward invalidates open wave PRs until re-run. PR range (`base`..head) must lie entirely within kit membership — a foreign path fails with code 3. Delivered `CHANGES_REQUESTED` from `ai-prosto` is not silenced by a synthetic approve; repeat on the same head is idempotent (dedup by own marker). Body names the honest count — N present of M upstream members (M — from `required_kit_default` of upstream `checksum.sh`), legitimately absent transitional member (`?path`, two-step kit membership re-vendor) is named explicitly, not dissolved into "all matched"; body contains ONLY own computed text (output of foreign, even upstream, code — only to stderr), guard before publish refuses on an extra `<!--` sequence. Marker — own (`ai-prosto-vendor-attestation`), without substring `<!-- codex-terminal-review `. **Only a PR consisting EXACTLY of kit members and its PIN is attested**: PR carrying anything else (e.g. `.github/codex/review-prompt.md` — repo data, intentionally outside inventory) fails with code 3 and remains subject to regular review. Exit codes: 0 — clean (or `--dry-run`, or dedup), 2 — configuration/arguments/PR state/publication/unestablished fact, 3 — verification failed (upstream not ancestor of trusted branch, PR touches paths outside kit, divergence from current upstream, red `checksum.sh`), 4 — head moved between check and publication |
- | `governance/criteria_close.py` | DarkFactory workstream closure by bundle oracle (`make criteria-close ARGS='--run <id> [--product-sha <sha>]'`, spec `docs/superpowers/specs/2026-09-28-bundle-criteria-oracle-design.md`): after task execution — `spec-runner verify --criteria` (contract `criteria-closure/v1` vendored @ spec-runner v4.5.0; oracle applicable when spec-runner ≥ 4.5.0 is installed, below — `not-applicable: spec-runner-version`), devtools verifies response by its own bytes, file `90-acceptance-closure.md` via agent PR from temporary worktree off `origin/<base>`; bundle read by pin, product — only clean checkout exactly at `product_sha`; no stop bypass flag. Slice 2a (spec §7.2a): `traced` closure — proposal (`status: proposed`, policy snapshot, own commit on branch `…-proposal`); PR with human criteria (`human_criteria` by graph) — label `human-merge-required`, human merges from snapshot (exit 4 — waiting); acceptance driven by `_advance` from forge facts: predicate §3.5, stamp-PR `status: accepted`; exits 0/2/4/5/6; unfinished slice 1 closure migrates to proposal without re-measurement. Gate `[x]` on `traced` checks stamp provenance (`acceptance_provenance`: act linked to closure; policy by pin from SSOT; graph by pin) — requires git history and forge reading. `charter_guard` — charter of scheme 2 (`code`, `plan_item`): code registry — the charters themselves (cannot delete/move, collision — later merged violator). `closure_gate` — `[x]` of plan item on `traced` requires stamp proven by `acceptance_provenance` (not just closure file not `blocked`, as in slice 1); n/a dict supported for `closed` too; `plan_item` is immutable — enforced by `charter_guard` |
+ | `check-plan-fields.py` | кросс-репный граф `@blocked_by` — ловит пункт, ждущий уже отгруженного (режим отказа R-03) |
+ | `check-arch-evidence-freshness.py` | drift вендоренных prograph-схем steward + freshness evidence WS-005; `--read` — просрочка ⇒ unknown |
+ | `merge-pr.sh` | единственный разрешённый путь агентского мержа (ADR-ECO-011) — как правило и defense-in-depth, не security boundary: намеренный обход прямым merge-API не предотвращается, настоящая граница только на стороне форджи (devtools#184); в т.ч. для `accept-pr` и S7 раннера через `Ops.merge`; сам скрипт и его SSOT `contracts/approval-branches/` — харнесс-пути (`_HARNESS_PREFIXES`): PR, который их трогает, агентом не ревьюится и не мержится, иначе контур исполнил бы гвард из проверяемого дерева. PR из форка с `--delete-branch` — отказ до мержа (ветка форка живёт в чужом репо); четвёртый категорический отказ — дифф, трогающий authority-root пути (перечень — SSOT `contracts/authority-root/v1/paths.env`, его же читают `accept_pr` и раннер): сверяет профиль `ai-prosto`, отказывает на candidate-ветках заявки одобрения §I12 и на лейбле `human-merge-required` (finalize-форма с ADR-ECO-011 D5 не отказ: её мержит `--approve-node` с пином на свой конверт), мержит прямым `PUT /pulls/{n}/merge` с пином головы `sha=` (не `gh pr merge` — решение дизайна 2026-08-30 §8: тот при `BLOCKED` отказывает сам, не проверив bypass актора); `--expect-head`/`--expect-base` — пины вызывающего, база без `--expect-base` НЕ проверяется и об этом говорится вслух; стратегии — закрытый allowlist `--squash\|--merge\|--rebase` (+`--delete-branch`), свободного passthrough нет. Формы веток одобрения читаются из `contracts/approval-branches/v1/patterns.env` — того же файла, из которого их строит `governance/approval_branches.py` |
+-| `human-merge.sh` | триггер ЧЕЛОВЕЧЕСКОГО мержа по команде (ADR-ECO-011 D6): мерж от профиля оператора, `~/.config/review` — отказ; логин сверяется с политикой `approval-policy` по пину из тела candidate-PR. **Защиту ветки не обходит** — `--admin` нет и не будет (devtools#277, решение владельца 2026-09-23): под ruleset'ом с обязательным ревью мерж пройдёт только при наличии ревью на PR. В волновом режиме (с 2026-09-23 единственном) оно есть всегда — candidate несёт одобряющее ревью edge-check, и за две живые приёмки `--admin` не понадобился ни разу; прежний путь, где у candidate ревью не было, удалён из исполнения тем же решением. «Единственным способом совершить акт» команда не называется — это было бы обещанием, которого контур не держит |
++| `human-merge.sh` | триггер ЧЕЛОВЕЧЕСКОГО мержа по команде (ADR-ECO-011 D6): для веток `brief/*` (brief-PR, спека need-stage §11.3 п.6) сперва `governance.brief_tools check-merge` проверяет заявку на одобрение по head SHA (заявка из содержимого, не из тела/меток; пин политики == актуальной), мерж — с пином той же головы; мерж от профиля оператора, `~/.config/review` — отказ; логин сверяется с политикой `approval-policy` по пину из тела candidate-PR. **Защиту ветки не обходит** — `--admin` нет и не будет (devtools#277, решение владельца 2026-09-23): под ruleset'ом с обязательным ревью мерж пройдёт только при наличии ревью на PR. В волновом режиме (с 2026-09-23 единственном) оно есть всегда — candidate несёт одобряющее ревью edge-check, и за две живые приёмки `--admin` не понадобился ни разу; прежний путь, где у candidate ревью не было, удалён из исполнения тем же решением. «Единственным способом совершить акт» команда не называется — это было бы обещанием, которого контур не держит |
+ | `review-pr.sh` | терминальный прогон ревью PR через review-kit целевого репо + публикация вердикта как PR review от ai-prosto (профиль `~/.config/review`); харнесс ревьюера настраиваем: `--harness claude\|codex` / env / `~/.config/ai-prosto/harness.env` (свойство машины/подписки, вшитый дефолт codex); свежему киту (`local.sh --print-review-cmd`, steward @ a2d7e71) харнесс уходит окружением `REVIEW_HARNESS`/`REVIEW_MODEL`, строка ревьюера берётся у кита (`harness-claude --model …`); копия кита без харнесс-слоя умеет только codex (`REVIEW_CMD` как раньше), claude на ней — отказ «ре-вендорьте кит» (переходник `scripts/harness/claude-review` снят волной devtools#228, шаг 2 devtools#222); `--dry-run` — показать, не постить; opt-in `--dry-run --write-verdict <file>` → `--use-verdict <file>` переносит тот же проверенный результат без второго вызова ревьюера только при точных `head + fp`. Потолки дифа кита (умолчания `build-prompt.sh`: 400000 байт / 30 файлов) поднимаются явно: `--max-diff-bytes N`/`--max-diff-files N` (флаг > env `REVIEW_MAX_DIFF_BYTES`/`REVIEW_MAX_DIFF_FILES`); один набор уходит в оба вызова кита (отпечаток и полный прогон), факт поднятия печатается в шапке вердикта; S6 раннера берёт потолки из env вызова `make behaviour-run` (`RealOps.review` без параметров). Литерал маркера `codex-terminal-review` — имя протокола, НЕ бинаря: не переименовывать |
+ | `attest-vendor.sh` | детерминированная аттестация целостности вендор-копии review-kit на волновом PR ре-вендора (решение владельца 2026-09-19) — публикует `--approve` от `ai-prosto` (тот же профиль, что у `review-pr.sh`), формально закрывая требование одобряющего ревью там, где содержательного ревью нет и не нужно: предмет — побайтовая копия файлов кита из апстрима. Материализация головы PR и профиль публикации — тем же приёмом, что у `review-pr.sh` (служебный ref `refs/attest/pr-<N>`, свой, + временный detached worktree, рабочее дерево целевого репо не трогается). Ни один факт, определяющий исход, не приходит из дерева проверяемого PR: `# SOURCE: steward @ <sha>` из `scripts/review/PIN` головы (сокращённый SHA — формат, реально принятый во флоте — резолвится в единственный коммит `git rev-parse --verify` против доверенного `../steward`, Git сам откажет на неоднозначном префиксе и несуществующем коммите) — только санитарная проверка провенанса (обязан существовать и быть предком `origin/master` steward), а не якорь сравнения. И полнота PIN (`checksum.sh`, ИЗВЛЕЧЁННЫЙ из ТЕКУЩЕГО апстрима, не из дерева PR — иначе PR, сузивший свою же копию чекера, прошёл бы зелёным), и побайтовая/режимная сверка (по git-объектам `ls-tree`: mode + blob-oid, не по чекауту) идут против ТЕКУЩЕГО `origin/master` steward, а не против названного в PIN коммита — так откат на старый, но валидный коммит закрывается по существу (старые байты не совпадут с сегодняшним апстримом), а PR, не менявший кит, остаётся валиден при любом постороннем движении мастера steward; побочный эффект: пока волна ре-вендора едет, реальное изменение кита в steward делает открытые PR волны недействительными до повторного прогона. Диапазон PR (`base`..head) обязан целиком лежать внутри состава кита — посторонний путь отказывает кодом 3. Доставленный `CHANGES_REQUESTED` от `ai-prosto` не гасится синтетическим approve; повтор на той же голове идемпотентен (дедуп по собственному маркеру). Тело называет честное число — N присутствующих из M членов апстрима (M — из `required_kit_default` апстримного `checksum.sh`), легально отсутствующий переходный член (`?path`, двухшаговый ре-вендор состава кита) называется поимённо, а не растворяется в «все совпали»; в тело идёт ТОЛЬКО собственный вычисленный текст (вывод чужого, даже апстримного, кода — только в stderr), страж перед публикацией отказывает при лишней `<!--`-последовательности. Маркер — собственный (`ai-prosto-vendor-attestation`), без подстроки `<!-- codex-terminal-review `. **Аттестуется только PR, состоящий РОВНО из членов кита и его PIN**: PR, везущий что-то ещё (например `.github/codex/review-prompt.md` — репо-данные, намеренно вне инвентаря), получает отказ кодом 3 и остаётся предметом обычного ревью. Коды выхода: 0 — чисто (или `--dry-run`, или дедуп), 2 — конфигурация/аргументы/состояние PR/публикация/неустановленный факт, 3 — сверка не прошла (апстрим не предок доверенной ветки, PR трогает пути вне кита, расхождение с текущим апстримом, красный `checksum.sh`), 4 — голова уехала между сверкой и публикацией |
+ | `governance/criteria_close.py` | закрытие воркстрима DarkFactory по оракулу бандла (`make criteria-close ARGS='--run <id> [--product-sha <sha>]'`, спека `docs/superpowers/specs/2026-09-28-bundle-criteria-oracle-design.md`): после исполнения задач — `spec-runner verify --criteria` (контракт `criteria-closure/v1` вендорен @ spec-runner v4.5.0; оракул применим при установленном spec-runner ≥ 4.5.0, ниже — `not-applicable: spec-runner-version`), сверка ответа devtools'ом по своим байтам, файл `90-acceptance-closure.md` агентским PR из временного worktree от `origin/<base>`; бандл читается по пину, продукт — только чистый чекаут ровно на `product_sha`; флага обхода стопа нет. Срез 2a (спека §7.2a): закрытие `traced` — предложение (`status: proposed`, снимок политики, свой коммит на ветке `…-proposal`); PR с человеческими критериями (`human_criteria` по графу) — метка `human-merge-required`, мержит человек из снимка (выход 4 — ждём); приёмку ведёт `_advance` по фактам форджи: предикат §3.5, stamp-PR `status: accepted`; выходы 0/2/4/5/6; незавершённое закрытие среза 1 мигрирует в предложение без перемера. Гейт `[x]` на `traced` проверяет происхождение штампа (`acceptance_provenance`: акт, связанный с закрытием; политика по пину из SSOT; граф по пину) — нужны история git и чтение форджи. `charter_guard` — charter схемы 2 (`code`, `plan_item`): реестр кодов — сами charter'ы (удалять/переносить нельзя, коллизия — нарушитель позже влитый). `closure_gate` — `[x]` пункта плана на `traced` требует штамп, доказанный `acceptance_provenance` (не просто файл закрытия не `blocked`, как в срезе 1); словарь n/a поддержан и для `closed`; `plan_item` неизменяем — держит `charter_guard` |
 ```
 
-- [ ] **Run** — `DEVTOOLS_DISCOVERY_SMOKE=1 uv run --frozen --group governance pytest tests/test_engineer_route_smoke.py -q -rxX` (neighbor — `<devtools>/../discovery`): T51 and T38 — PASS on `discovery@94c88cc` (T51 requires code 0 from `brief` and passing E1 alongside
-`upstream.md`; T38 holds real `discovery answer --file -` on open stdin); T52 —
-xfail on two DIFFERENT correctly signed upstreams: measurement `[20, 20]`, `[1, 20]`, `[1, 20]`
-(verified). Without `DEVTOOLS_DISCOVERY_SMOKE=1` all three are skipped.
+- [ ] **Run** — `DEVTOOLS_DISCOVERY_SMOKE=1 uv run --frozen --group governance pytest tests/test_engineer_route_smoke.py -q -rxX` (сосед — `<devtools>/../discovery`): T51 и T38 — PASS на `discovery@94c88cc` (T51 требует код 0 у `brief` и проходящий E1 рядом с
+`upstream.md`; T38 держит настоящий `discovery answer --file -` на открытом stdin); T52 —
+xfail на двух РАЗНЫХ корректно подписанных upstream: замер `[20, 20]`, `[1, 20]`, `[1, 20]`
+(проверено). Без `DEVTOOLS_DISCOVERY_SMOKE=1` все три — skip.
 
-- [ ] **Commit** — `docs(need): engineer-route smoke, TODO Q3–Q5 and discovery#63`.
+- [ ] **Commit** — `docs(need): smoke engineer-маршрута, TODO Q3–Q5 и discovery#63`.
 
 ---
 
-## Matrix §11.7 → test → task (both parts)
+## Матрица §11.7 → тест → задача (обе части)
 
-Explicit mapping (`plan-exec/tmap.py` in the execution log): for each T all functions
-are listed whose checks close it; the script verifies that each function is at the
-tip, and states the task in which it appeared, or "base" — the test existed before
-E2 (regression). `[act-*]`/`[operator-*]`/`[policy-*]` — matrix parametrizations via
-`spec_loop.main`. T38 (live smoke), T51, T52 — opt-in.
+Явное отображение (`plan-exec/tmap.py` в журнале исполнения): для каждого T перечислены
+ВСЕ функции, чьи проверки его закрывают; скрипт проверяет, что каждая функция есть на
+вершине, и указывает задачу, в которой она появилась, или «база» — тест существовал до
+E2 (регрессия). `[act-*]`/`[operator-*]`/`[policy-*]` — параметризации матрицы через
+`spec_loop.main`. T38 (живой smoke), T51, T52 — opt-in.
 
-| T | Task | Test (`tests/…`) |
+| T | Задача | Тест (`tests/…`) |
 |---|---|---|
 | T1 | 6 | `test_governance_ops.py::test_discovery_start_engineer_upstream_and_session_id` (6) |
 | T2 | 6 | `test_governance_ops.py::test_discovery_start_upstream_with_traces_to_is_synthetic_1` (6) |
@@ -4783,9 +4783,9 @@ E2 (regression). `[act-*]`/`[operator-*]`/`[policy-*]` — matrix parametrizatio
 | T8 | 7 | `test_governance_runner.py::test_brief_ready_resume_has_no_effects` (7)<br>`test_governance_spec_loop.py::test_brief_ready_on_entry_prints_next_step_without_resume` (7) |
 | T9 | 7 | `test_governance_runner.py::test_crash_before_brief_ready_write_recovers_to_brief_ready` (7) |
 | T10 | 7 | `test_governance_runner.py::test_customer_without_brief_only_still_goes_to_s1` (7) |
-| T11 | base, 7 | `test_governance_spec_loop.py::test_new_run_allowed_next_to_brief_ready` (7)<br>`test_governance_spec_loop.py::test_new_run_refused_when_a_match_reached_s1` (base) |
+| T11 | база, 7 | `test_governance_spec_loop.py::test_new_run_allowed_next_to_brief_ready` (7)<br>`test_governance_spec_loop.py::test_new_run_refused_when_a_match_reached_s1` (база) |
 | T12 | 8 | `test_governance_spec_loop.py::test_engineer_next_to_customer_run_needs_new_run` (8) |
-| T13 | base | `test_governance_spec_loop.py::test_need_preflight_refuses_before_run_id` (base) |
+| T13 | база | `test_governance_spec_loop.py::test_need_preflight_refuses_before_run_id` (база) |
 | T14–T16, T18 | 4, 8 | `test_governance_spec_loop.py::test_engineer_main_refuses_every_provenance_defect[operator-*]` (8)<br>`test_governance_spec_loop.py::test_engineer_preflight_refusals` (8)<br>`test_brief_provenance.py::test_operator_brief_defects` (4) |
 | T17 | 4, 8 | `test_governance_spec_loop.py::test_engineer_main_accepts_consistent_world` (8)<br>`test_brief_provenance.py::test_manual_envelope_mirroring_the_merge_is_accepted` (4) |
 | T19, T20, T25 | 4, 8 | `test_governance_spec_loop.py::test_engineer_main_refuses_every_provenance_defect[act-*]` (8)<br>`test_brief_provenance.py::test_each_act_defect_refuses` (4) |
@@ -4826,29 +4826,29 @@ E2 (regression). `[act-*]`/`[operator-*]`/`[policy-*]` — matrix parametrizatio
 | T48a | 3 | `test_governance_ops_brief_facts.py::test_impossible_shapes_unavailable` (3)<br>`test_governance_ops_brief_facts.py::test_incomplete_pages_unavailable[head-moved]` (3) |
 | T49 | 11 | `test_brief_tools.py::test_run_preconditions` (11) |
 | T50 | 13 | `test_brief_tools.py::test_check_merge_accepts_consistent_head` (13)<br>`test_brief_tools.py::test_check_merge_refusals` (13)<br>`test_brief_tools.py::test_check_merge_ambiguous_request` (13)<br>`test_brief_tools.py::test_check_merge_head_changed_is_retry` (13)<br>`test_brief_tools.py::test_check_merge_unavailable_is_retry` (13)<br>`test_brief_tools.py::test_check_merge_ignores_body_and_labels` (13)<br>`test_brief_tools.py::test_check_merge_cli_exit_codes` (13)<br>`test_human_merge.py::test_brief_pr_is_checked_by_head_then_merged_with_same_sha` (13)<br>`test_human_merge.py::test_brief_pr_refusal_stops_before_merge` (13)<br>`test_human_merge.py::test_brief_pr_check_runs_under_human_profile` (13)<br>`test_human_merge.py::test_brief_pr_policy_moved_after_check_refuses` (13)<br>`test_human_merge.py::test_brief_pr_merger_is_authorized_by_the_checked_pin` (13)<br>`test_human_merge.py::test_brief_pr_without_pin_from_checker_refuses` (13)<br>`test_human_merge.py::test_brief_pr_head_race_then_recheck_of_new_head` (13) |
-| T50a | base, 13 | `test_human_merge.py::test_candidate_and_other_prs_do_not_call_the_brief_check` (13)<br>`test_human_merge.py::test_merges_from_operator_profile_with_head_pin` (base)<br>`test_human_merge.py::test_policy_changed_after_candidate_is_refused_before_merge` (base)<br>`test_human_merge.py::test_body_without_policy_line_is_refused` (base)<br>`test_human_merge.py::test_head_pin_mismatch_refuses` (base)<br>`test_human_merge.py::test_non_approval_branch_needs_no_pin` (base)<br>`test_human_merge.py::test_env_variable_is_refused` (base) |
+| T50a | база, 13 | `test_human_merge.py::test_candidate_and_other_prs_do_not_call_the_brief_check` (13)<br>`test_human_merge.py::test_merges_from_operator_profile_with_head_pin` (база)<br>`test_human_merge.py::test_policy_changed_after_candidate_is_refused_before_merge` (база)<br>`test_human_merge.py::test_body_without_policy_line_is_refused` (база)<br>`test_human_merge.py::test_head_pin_mismatch_refuses` (база)<br>`test_human_merge.py::test_non_approval_branch_needs_no_pin` (база)<br>`test_human_merge.py::test_env_variable_is_refused` (база) |
 | T51 | 14 | `test_engineer_route_smoke.py::test_real_discovery_engineer_loop` (14) |
 | T52 | 14 | `test_engineer_route_smoke.py::test_concurrent_start_same_id_is_exclusive` (14) |
 
-## Self-Review of part B
+## Self-Review части B
 
-- **§11 coverage:** §11.2 → Task 7; §11.3 → Task 11, 13; §11.4.1–§11.4.2 → Task 8;
-  §11.4.3 → Task 9–10 (+ part A); §11.4.4 → Task 8–10; §11.4.5 → Task 9 (+ part A);
-  §11.4.6 → part A + `create_pr(base)`; §11.5 → Task 12; §11.9 — discovery#63 (filed,
-  live measurement T52 — as comment in issue and in TODO); §11.10 Q3–Q5 → TODO.
-- **Tests §11.7:** every T1–T52 (with sub-items) has a test — table above; no T
-  without a test.
-- **Verified by execution:** each task on its own revision — ruff and its own tests (numbers in
-  steps), mutations of key conditions; full set `GOVERNANCE_REQUIRED=1 uv run --frozen
-  --group governance --group selfcheck pytest -q` on final tip A+B `8654c34` →
-  **4784 passed, 9 skipped** (skips — opt-in neighbor probes, incl. three smokes of this plan);
-  separate full run of part A — on `d952b16` (4502 passed, 6 skipped), before the test
-  refactoring of Task 4 (`tests/provenance_cases.py`) which went into the A+B run; pyrefly — no new errors except
-  `missing-import` for the vendored neighbor copy and dev tools `tools/`. Execution was on
-  Python 3.13; CI devtools — 3.12: all new and affected test modules run on
-  3.12 too → 1156 passed, 3 skipped (opt-in smoke).
-- **NOT verified by execution (remains for implementation acceptance):** live acceptance §11.8 (after
-  merging the implementation); `make brief-propose`/`brief-approve` and `human-merge.sh` against
-  real GitHub — wrappers verified on forge stand and recorded `gh` responses;
-  T38/T51/T52 executed manually in opt-in mode on `discovery@94c88cc`, in normal run
-  — skip; T52 — xfail until discovery#63 p.3.
+- **Покрытие §11:** §11.2 → Task 7; §11.3 → Task 11, 13; §11.4.1–§11.4.2 → Task 8;
+  §11.4.3 → Task 9–10 (+ часть A); §11.4.4 → Task 8–10; §11.4.5 → Task 9 (+ часть A);
+  §11.4.6 → часть A + `create_pr(base)`; §11.5 → Task 12; §11.9 — discovery#63 (заведена,
+  живой замер T52 — комментарием в issue и в TODO); §11.10 Q3–Q5 → TODO.
+- **Тесты §11.7:** каждый T1–T52 (с подпунктами) имеет тест — таблица выше; ни одного
+  T без теста.
+- **Проверено исполнением:** каждая задача на своей ревизии — ruff и свои тесты (числа в
+  шагах), мутации ключевых условий; полный набор `GOVERNANCE_REQUIRED=1 uv run --frozen
+  --group governance --group selfcheck pytest -q` на итоговой вершине A+B `8654c34` →
+  **4784 passed, 9 skipped** (пропуски — opt-in пробы соседей, в т.ч. три smoke этого плана);
+  отдельный полный прогон части A — на `d952b16` (4502 passed, 6 skipped), до тестового
+  рефакторинга Task 4 (`tests/provenance_cases.py`), который вошёл в прогон A+B; pyrefly — новых ошибок нет, кроме
+  `missing-import` вендоренной копии соседа и dev-инструментов `tools/`. Исполнение шло на
+  Python 3.13; CI devtools — 3.12: все новые и затронутые тестовые модули прогнаны и на
+  3.12 → 1156 passed, 3 skipped (opt-in smoke).
+- **НЕ проверено исполнением (остаётся приёмкой реализации):** живая приёмка §11.8 (после
+  мержа реализации); `make brief-propose`/`brief-approve` и `human-merge.sh` против
+  настоящего GitHub — обёртки проверены на стенде форджа и записанных ответах `gh`;
+  T38/T51/T52 исполнены вручную в opt-in-режиме на `discovery@94c88cc`, в обычном прогоне
+  — skip; T52 — xfail до discovery#63 п.3.

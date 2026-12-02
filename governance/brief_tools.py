@@ -167,7 +167,7 @@ def _existing_pr(ops, state, number: int, brief_text: str, dir_: str) -> int:
             f"make brief-approve RUN={state.run_id} PR={number}"
         )
         return number
-    print(f"brief-PR #{number} opened")
+    print(f"brief-PR #{number} открыт")
     if pin != _current_policy(ops):
         print(
             f"ВНИМАНИЕ: пин политики заявки {pin} ≠ актуальной версии — "
@@ -291,7 +291,7 @@ def _open_pr(ops, state, branch: str, default, policy_sha: str, head: str) -> in
             f"brief-PR #{number} создан с головой {created.head_sha}, проверялась "
             f"{head} — ветку сдвинули; предложение НЕ годно, разберитесь вручную"
         )
-    print(f"brief-PR #{number} created")
+    print(f"brief-PR #{number} создан")
     return number
 
 
@@ -407,7 +407,7 @@ def approve(run_id: str, pr: int, ops) -> Path:
                 f"({before} → {after}); подпись могла быть записана — повторите"
             )
         _judge_approve(reply, target, act)
-        print("signed; next step:")
+        print("подписано; следующий шаг:")
         print("  " + _engineer_command(state, pr))
         return target
 
@@ -457,9 +457,9 @@ def main(argv: list[str] | None = None) -> int:
     """CLI обёрток brief-маршрута."""
     parser = argparse.ArgumentParser(prog="brief_tools")
     sub = parser.add_subparsers(dest="command", required=True)
-    p_propose = sub.add_parser("propose", help="brief PR from a customer run")
+    p_propose = sub.add_parser("propose", help="brief-PR из customer-прогона")
     p_propose.add_argument("--run", required=True)
-    p_approve = sub.add_parser("approve", help="mirror of a brief-PR merge")
+    p_approve = sub.add_parser("approve", help="зеркало мержа brief-PR")
     p_approve.add_argument("--run", required=True)
     p_approve.add_argument("--pr", required=True, type=int)
     args = parser.parse_args(argv)
@@ -482,7 +482,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"brief-tools: {exc}", file=sys.stderr)
         return 2 if exc.retry else 1
     except df_config.ConfigError as exc:
-        print(f"brief-tools: DarkFactory config: {exc}", file=sys.stderr)
+        print(f"brief-tools: конфиг DarkFactory: {exc}", file=sys.stderr)
         return 2
     except rs.ModeMismatchError as exc:
         print(f"brief-tools: {exc}", file=sys.stderr)

@@ -1,32 +1,33 @@
-# Acceptance node in the behaviour conveyor (spec 4 of the "full team-exp" series)
+# Acceptance-узел в behaviour-конвейере (спека 4 серии «полный team-exp»)
 
-Date: 2026-09-07. Status: draft, pending owner review.
-Series: spec 4; builds on specs 1 (design, merged devtools#142,
-implementation #145) and 3 (decomposition, merged #144, implementation #147).
-Completes the main circuit of the team-exp profile: after this spec the conveyor
-carries all nodes of the steward pin, except the deliberately unimplemented compile.
+Дата: 2026-09-07. Статус: draft, на ревью владельца.
+Серия: спека 4; строится на спеках 1 (design, влита devtools#142,
+реализация #145) и 3 (decomposition, влита #144, реализация #147).
+Завершает основной контур профиля team-exp: после неё конвейер несёт все
+узлы steward-пина, кроме сознательно не реализуемого compile.
 
-## 1. Motivation
+## 1. Мотивация
 
-Today acceptance lives in two places and neither is an artifact under a gate:
+Сегодня приёмка живёт в двух местах и ни одно не является артефактом под
+гейтом:
 
-- acceptance criteria are spread across requirements (`*Acceptance criterion*:` —
-  prose inside FR, not machine-extractable) and the charter (AC numbering exists
-  only there, and even there only as a list);
-- the decision "what counts as delivered" is made by the task implementer at the
-  moment of a green test — the QA role is not represented in the conveyor at all,
-  the distinction between "test passed" and "acceptance criterion met" is not
-  formalized.
+- критерии приёмки размазаны по requirements (`*Критерий приёмки*:` —
+  проза внутри FR, машинно не извлекается) и чартеру (AC-нумерация есть
+  только там, и то как список);
+- решение «что считать доставленным» принимает исполнитель задачи в
+  момент зелёного теста — QA-роль в конвейере не представлена вовсе,
+  различие «тест прошёл» и «критерий приёмки выполнен» не оформлено.
 
-Battle evidence from WS-367: AC-11 of the charter diverged from NFR-01 of
-requirements on the baseline ($10.26 vs $5.80) and was caught only by the
-terminal reviewer on round 3 of the tasks-spec — there is no gate cross-checking
-acceptance assertions between nodes. The acceptance node makes acceptance a
-separate QA artifact with machine grammar and a coverage gate.
+Боевые доказательства из WS-367: AC-11 чартера разошёлся с NFR-01
+requirements на базовой точке ($10.26 против $5.80) и был пойман только
+терминальным ревьюером на круге 3 tasks-спеки — гейта, сверяющего
+приёмочные утверждения между узлами, не существует. Acceptance-узел
+делает приёмку отдельным QA-артефактом с машинной грамматикой и
+гейтом покрытия.
 
-## 2. Node form (steward pin)
+## 2. Форма узла (пин steward)
 
-From `steward/profiles/team-exp.yaml` (same pin as specs 1/3):
+Из `steward/profiles/team-exp.yaml` (тот же пин, что спеки 1/3):
 
 ```yaml
 - {id: acceptance,    template: acceptance.md,    owner_role: qa,
@@ -35,161 +36,163 @@ From `steward/profiles/team-exp.yaml` (same pin as specs 1/3):
    upstream: [design, acceptance]}
 ```
 
-No deviations from steward form for the node itself — acceptance upstreams
-are taken in full (both edges, like design). The only change to a neighbor:
-`decomposition.upstream` is extended `[design]` →
-`[design, acceptance]` — this is the one-line change that §7 of spec 3
-pre-assigned to "the second of specs 3/4".
+Отступлений от steward-формы для самого узла НЕТ — upstream'ы acceptance
+берутся полными (оба ребра, как у design). Единственное изменение
+соседа: `decomposition.upstream` расширяется `[design]` →
+`[design, acceptance]` — это та самая однострочная правка, которую §7
+спеки 3 заранее отдал «второй из спек 3/4».
 
-Bundle file — `25-acceptance.md` (numeric convention: between 20-design and
-30-decomposition; file ORDER does not dictate authoring order — acceptance
-does not depend on design, see §4 on topology).
+Файл бандла — `25-acceptance.md` (номерная конвенция: между 20-design и
+30-decomposition; порядок ФАЙЛОВ не диктует порядок авторинга — acceptance
+не зависит от design, см. §4 про топологию).
 
-## 3. Content contract `25-acceptance.md`
+## 3. Контракт содержимого `25-acceptance.md`
 
 Frontmatter: `spec_stage: acceptance`, `status: draft`,
 `owner_role: qa`, `traces_to: [requirements, behaviour-spec]`,
 `upstream_hashes: {requirements: "<blob 10-requirements.md>",
 behaviour-spec: "<blob 15-behaviour-spec.md>"}`.
 
-Mandatory sections (machine grammar — source for the gate and the reference
-section of the tasks-spec):
+Обязательные секции (машинная грамматика — источник гейта и справочной
+секции tasks-спеки):
 
-1. **Acceptance criteria** — each:
+1. **Критерии приёмки** — каждый:
 
    ```
-   #### AC-NN: <title> · verification: test|manual|metric
-   traces: [FR-…|NFR-…]          # covered requirements (both ID classes
-                                 # from requirements), ≥1
-   scenarios: [BEH-…]            # reference scenarios; REQUIRED when
-                                 # verification: test, otherwise optional
-   <prose: observable indicator of fulfillment, boundaries>
+   #### AC-NN: <название> · verification: test|manual|metric
+   traces: [FR-…|NFR-…]          # покрываемые требования (оба класса
+                                 # id requirements), ≥1
+   scenarios: [BEH-…]            # опорные сценарии; ОБЯЗАТЕЛЕН при
+                                 # verification: test, иначе опционален
+   <проза: наблюдаемый признак выполнения, границы>
    ```
 
-   - `verification: test` — criterion is proven by green scenarios from
-     `scenarios` (which already carry checked_by bindings in behaviour-spec);
-   - `verification: manual` — criterion is verified by a human according to the
-     named observable indicator (prose must name WHAT to observe);
-   - `verification: metric` — criterion compares a measured value against a
-     declared baseline; prose must name the number source
-     (artifact/constant), not embed the number in the criterion.
+   - `verification: test` — критерий доказывается зелёными сценариями из
+     `scenarios` (те уже несут checked_by-биндинги в behaviour-spec);
+   - `verification: manual` — критерий проверяет человек по названному
+     наблюдаемому признаку (проза обязана называть, ЧТО наблюдать);
+   - `verification: metric` — критерий сравнивает измеренную величину с
+     объявленной базой; проза обязана называть источник числа
+     (артефакт/константу), а не зашивать число в критерий.
 
-2. **Coverage invariants** (checked by gate):
-   - every `Must` requirement in requirements of BOTH classes (FR and NFR)
-     is covered by at least one AC (`Should` and below — at qa's discretion,
-     non-coverage is not a finding); NFR is a first-class object of acceptance:
-     the motivation of the node (§1) is exactly the NFR-01 divergence, and
-     `verification: metric` gets a legal upstream (major of round 2);
-   - each AC traces only to existing FR/NFR; `scenarios` — only to existing BEH;
-     IDs in references and headings carry a suffix of at most one lowercase letter
-     (`[a-z]?` — class BEH-18a, PR #148):
-     reference grammar `FR-\d+[a-z]?`/`NFR-\d+[a-z]?`/`BEH-\d+[a-z]?`;
-   - input set authenticity (major of round 2, canon design_guard):
-     near-miss on the requirements side — heading `#### FR-NN`/
-     `#### NFR-NN` without a recognized `**Priority**: …` line — finding
-     ("input set unreliable"); EMPTY set of Must requirements — finding,
-     if 25-acceptance.md has no explicit declaration line
-     `No Must requirements in input set` (silent "nothing to check" is
-     indistinguishable from a grammar miss);
-   - AC-ids are unique; near-miss heading — finding (lessons from PR #145/#148:
-     block boundaries — next section of level 1–3; id suffix — at most
-     one lowercase letter, `[a-z]?`);
-   - `verification: test` without a non-empty `scenarios` — finding (a test
-     criterion must name its scenarios).
-3. **Acceptance threshold** — which ACs must be fulfilled before declaring the
-   workstream delivered (default: all with `verification: test`;
-   manual/metric — by enumeration). Prose section, not machine-judged —
-   the consumer is a human at the final acceptance.
-4. **Out of scope** — what is deliberately not an acceptance criterion.
+2. **Инварианты покрытия** (проверяются гейтом):
+   - каждое `Must`-требование requirements ОБОИХ классов (FR и NFR)
+     покрыто хотя бы одним AC (`Should` и ниже — по решению qa,
+     непокрытость — не находка); NFR — полноправный объект приёмки:
+     мотивация узла (§1) — ровно расхождение по NFR-01, и
+     `verification: metric` получает легальный upstream (major круга 2);
+   - каждый AC трассируется только к существующим FR/NFR; `scenarios` —
+     только к существующим BEH; id в ссылках и заголовках несут суффикс
+     не более одной строчной буквы (`[a-z]?` — класс BEH-18a, PR #148):
+     грамматика ссылок `FR-\d+[a-z]?`/`NFR-\d+[a-z]?`/`BEH-\d+[a-z]?`;
+   - достоверность входного набора (major круга 2, канон design_guard):
+     near-miss на стороне requirements — заголовок `#### FR-NN`/
+     `#### NFR-NN` без распознанной строки `**Priority**: …` — находка
+     («входное множество недостоверно»); ПУСТОЕ множество
+     Must-требований — находка, если в 25-acceptance.md нет явной
+     строки-декларации `Must-требований во входном наборе нет` (тихое
+     «нечего проверять» неотличимо от промаха грамматики);
+   - AC-id уникальны; near-miss заголовок — находка (уроки PR #145/#148:
+     границы блока — следующая секция уровня 1–3; суффикс id — не более
+     одной строчной буквы, `[a-z]?`);
+   - `verification: test` без непустого `scenarios` — находка (тестовый
+     критерий обязан называть свои сценарии).
+3. **Порог приёмки** — какие AC обязаны быть выполнены до объявления
+   workstream'а доставленным (по умолчанию: все с `verification: test`;
+   manual/metric — перечислением). Секция прозы, машинно не судится —
+   потребитель человек на финальной приёмке.
+4. **Вне объёма** — что сознательно не является критерием приёмки.
 
-The charter AC numbering does NOT migrate automatically: the acceptance node
-is authored fresh from requirements/behaviour (charter is not in upstream —
-outdated charter numbers are not pulled into acceptance, the class of divergence
-AC-11/NFR-01 from §1 is closed by making this node the sole source of acceptance).
+Чартерная AC-нумерация НЕ мигрирует автоматически: acceptance-узел
+авторится заново от requirements/behaviour (чартера в upstream нет —
+устаревшие чартерные цифры не тянутся в приёмку, класс расхождения
+AC-11/NFR-01 из §1 закрывается тем, что единственный источник приёмки —
+этот узел).
 
-## 4. Changes (devtools, by seams of specs 1/3 — all data-driven)
+## 4. Изменения (devtools, по швам спек 1/3 — все data-driven)
 
-Topology: acceptance does NOT depend on design (upstream — requirements and
-behaviour-spec, like design), so in the authoring/stamp order it can come before
-or after design; fixed AFTER design (file order = authoring order, fewer
-surprises to the operator), and edges tell the truth about independence.
+Топология: acceptance НЕ зависит от design (upstream — requirements и
+behaviour-spec, как у design), поэтому в порядке авторинга/штампа он
+может стоять до или после design; фиксируем ПОСЛЕ design (порядок файлов
+= порядок авторинга, меньше сюрпризов оператору), а рёбра говорят правду
+о независимости.
 
-| File | Change |
+| Файл | Правка |
 |---|---|
-| `profiles/team-exp.yaml` | +acceptance node (form §2, FULL upstreams `[requirements, behaviour-spec]`); `decomposition.upstream: [design, acceptance]`; deviation comment narrows to "compile not implemented" |
-| `governance/runner.py` | `_AUTHOR_STEPS` += `("author-acceptance", "acceptance", "25-acceptance.md")` BETWEEN author-design and author-decomposition; preflight cycle `("design", "decomposition")` += `"acceptance"` (IN BOTH runner._step_authoring AND THE SECOND tuple in task_bridge.deliver — minor of round 2: deliver-preflight keeps its own list of active DAG nodes); `_GATE_EDGES` += THREE required edges: `("25-acceptance.md", "requirements", …, True)`, `("25-acceptance.md", "behaviour-spec", …, True)` AND `("30-decomposition.md", "acceptance", "25-acceptance.md", True)` — test-derivation from `_BUNDLE_DAG` builds expectation for ALL (file, upstream) pairs, including the new upstream of decomposition (major of review round 1); GC-COMPLETENESS cycle node_paths += `("acceptance", "25-acceptance.md")`; DSL-EMPTY tuple += (pattern `^####\s+AC-\d+` OR declaration string `No Must requirements in input set` — like design with its empty Q-set declaration; form for message `#### AC-NN: <title> · verification: …`); new local guard `GC-AC-COVERAGE` — invariants §3 via `acceptance_guard.coverage_findings(requirements_text, behaviour_text, acceptance_text)` |
-| `governance/ops.py` | `_AUTHOR_FILENAMES["acceptance"]`, `_AUTHOR_DSL["acceptance"]` — contract §3 with AC grammar (canon from design/decomposition records; prompt language style — English); `_AUTHOR_DSL["decomposition"]` IS UPDATED for the second upstream: `traces_to: [design, acceptance]`, `upstream_hashes: {design: "<hash20>", acceptance: "<hash25>"}` (canon of the two-pin design) — otherwise authored 30-decomposition.md would stop at S4 on GC-UNPINNED for the new required edge after all paid calls (minor of round 1) |
-| `governance/console_model.py` | `PIPELINE_KEYS` += `author-acceptance` between author-design and the commit chain of decomposition; the two-way order test already catches insertions |
-| `governance/acceptance_guard.py` (new) | clean module (canon design_guard/decomposition_guard): `parse_ac_criteria(text) -> tuple[list[AcCriterion], list[str]]` (frozen dataclass: ac_id, title, verification, traces, scenarios) + `coverage_findings(req_text, beh_text, acc_text) -> list[str]`; Must-parser — by grammar `#### FR-NN:`/`#### NFR-NN:` + `**Priority**: Must` requirements, near-miss heading without recognized Priority — finding, empty Must set — finding without explicit declaration; near-miss/duplicates/block boundaries from day one (lessons from PR #145/#148) |
-| `governance/task_bridge.py` | `_BUNDLE_DAG`: += `("25-acceptance.md", ("requirements", "behaviour-spec"))` BEFORE decomposition; decomposition node — `("30-decomposition.md", ("design", "acceptance"))` (second pin; two-pin stamp mechanism already exists for design). `--legacy-bundle` extends to `3|4|5` (3 = before design; 4 = +design; 5 = +decomposition WITHOUT acceptance — current era, all existing 5-node bundles; full DAG = 6 nodes) — same exact-composition check; NOTE: legacy=5 — composition `00/10/15/20/30` (without 25), NOT a DAG prefix by file order — `_dag_for` for 5 must return the current 5-node DAG (decomposition with upstream `("design",)`), not a slice of the new one. BOTH DT-specific branches of `deliver` (validation of `graph_findings` + choice of `render_tasks_dt` vs `render_tasks`) are translated from literal `legacy_bundle is None` to the criterion "decomposition node is in the active DAG" (canon already in file — that's how design_text branches): legacy=5 carries a resolved decomposition and MUST go the DT-path with graph validation — otherwise silent regression: invalid graph is delivered silently, and tasks is rendered with BEH-grouping with _merge_featureless instead of 1 DT = 1 task and without Mode: verify_first (major of review round 1); reference section of tasks-spec: after "Resolutions of open questions" renders "Acceptance criteria (acceptance level)" from 25-acceptance.md (id, verification, titles; full text lives in the bundle) — on legacy paths the section is absent |
-| transitional mode | bundle without 25-acceptance.md ⇒ same fail-closed RuntimeError with procedure (re-author or `--legacy-bundle=5`); dictionary `3|4` hardcoded in SIX operator texts — update all (minors of rounds 2–3): RuntimeError text `_check_bundle_composition`, `ValueError` in `_dag_for`, help `--legacy-bundle` CLI, `make help` line in Makefile, PR body `deliver_conform`, README table |
+| `profiles/team-exp.yaml` | +узел acceptance (форма §2, ПОЛНЫЕ upstream'ы `[requirements, behaviour-spec]`); `decomposition.upstream: [design, acceptance]`; комментарий-отступление сужается до «compile не реализуется» |
+| `governance/runner.py` | `_AUTHOR_STEPS` += `("author-acceptance", "acceptance", "25-acceptance.md")` МЕЖДУ author-design и author-decomposition; preflight-цикл `("design", "decomposition")` += `"acceptance"` (И В runner._step_authoring, И ВТОРОЙ кортеж в task_bridge.deliver — minor круга 2: deliver-preflight держит свой список узлов активного DAG); `_GATE_EDGES` += ТРИ required-ребра: `("25-acceptance.md", "requirements", …, True)`, `("25-acceptance.md", "behaviour-spec", …, True)` И `("30-decomposition.md", "acceptance", "25-acceptance.md", True)` — тест-деривация из `_BUNDLE_DAG` строит ожидание по ВСЕМ парам (файл, upstream), включая новый upstream decomposition (major круга 1 ревью спеки); GC-COMPLETENESS-цикл node_paths += `("acceptance", "25-acceptance.md")`; DSL-EMPTY-кортеж += (паттерн `^####\s+AC-\d+` ЛИБО строка-декларация `Must-требований во входном наборе нет` — как у design с его декларацией пустого набора Q; форма для сообщения `#### AC-NN: <название> · verification: …`); новый локальный гард `GC-AC-COVERAGE` — инварианты §3 через `acceptance_guard.coverage_findings(requirements_text, behaviour_text, acceptance_text)` |
+| `governance/ops.py` | `_AUTHOR_FILENAMES["acceptance"]`, `_AUTHOR_DSL["acceptance"]` — контракт §3 с грамматикой AC (канон записей design/decomposition; языковой стиль промпта — англ.); `_AUTHOR_DSL["decomposition"]` ОБНОВЛЯЕТСЯ под второй upstream: `traces_to: [design, acceptance]`, `upstream_hashes: {design: "<hash20>", acceptance: "<hash25>"}` (канон двухпинового design) — иначе авторенный 30-decomposition.md стопил бы S4 на GC-UNPINNED по новому required-ребру после всех оплаченных вызовов (minor круга 1) |
+| `governance/console_model.py` | `PIPELINE_KEYS` += `author-acceptance` между author-design и commit-цепочкой decomposition; двусторонний тест порядка уже держит вставку |
+| `governance/acceptance_guard.py` (новый) | чистый модуль (канон design_guard/decomposition_guard): `parse_ac_criteria(text) -> tuple[list[AcCriterion], list[str]]` (frozen dataclass: ac_id, title, verification, traces, scenarios) + `coverage_findings(req_text, beh_text, acc_text) -> list[str]`; Must-парсер — по грамматике `#### FR-NN:`/`#### NFR-NN:` + `**Priority**: Must` requirements, near-miss заголовок без распознанного Priority — находка, пустое множество Must — находка без явной декларации; near-miss/дубли/границы блока AC — с первого дня (уроки PR #145/#148) |
+| `governance/task_bridge.py` | `_BUNDLE_DAG`: += `("25-acceptance.md", ("requirements", "behaviour-spec"))` ПЕРЕД decomposition; узел decomposition — `("30-decomposition.md", ("design", "acceptance"))` (второй пин; штамп-механика двух пинов уже есть у design). `--legacy-bundle` расширяется до `3|4|5` (3 = до design; 4 = +design; 5 = +decomposition БЕЗ acceptance — текущая эра, все существующие 5-узловые бандлы; полный DAG = 6 узлов) — проверка ТОЧНОГО состава та же; ВНИМАНИЕ: legacy=5 — состав `00/10/15/20/30` (без 25), НЕ префикс DAG по порядку файлов — `_dag_for` для 5 обязан вернуть текущий 5-узловой DAG (decomposition c upstream `("design",)`), а не срез нового. ОБА DT-специфичных ветвления `deliver` (валидация `graph_findings` + выбор `render_tasks_dt` vs `render_tasks`) переводятся с литерала `legacy_bundle is None` на признак «узел decomposition входит в активный DAG» (канон уже в файле — так ветвится design_text): legacy=5 несёт решённую декомпозицию и ОБЯЗАН идти DT-путём с валидацией графа — иначе тихая регрессия: невалидный граф доставляется молча, а tasks рендерится BEH-группировкой с _merge_featureless вместо 1 DT = 1 задача и без Mode: verify_first (major круга 1 ревью спеки); справочная секция tasks-спеки: после «Решений открытых вопросов» рендерится «Критерии приёмки (уровень acceptance)» из 25-acceptance.md (id, verification, названия; полный текст живёт в бандле) — на legacy-путях секции нет |
+| переходный режим | бандл без 25-acceptance.md ⇒ тот же fail-closed RuntimeError с процедурой (доавторить либо `--legacy-bundle=5`); словарь `3|4` зашит в ШЕСТИ операторских текстах — обновить все (миноры кругов 2–3): текст RuntimeError `_check_bundle_composition`, `ValueError` в `_dag_for`, help `--legacy-bundle` CLI, строка `make help` в Makefile, тело PR `deliver_conform`, таблица README |
 
-Rollout of target profiles — decision from Task 8 of spec 1: fail-closed preflight;
-neighbor profiles are updated to 6-node ones in separate PRs (authority-root,
-human merge) before the first run with acceptance.
+Rollout target-профилей — решение Task 8 спеки 1: preflight fail-closed;
+профили соседей обновляются до 6-узловых отдельными PR (authority-root,
+человеческий мерж) до первого прогона с acceptance.
 
-Impact on decomposition gate: GC-DT-GRAPH is unchanged (DT grammar of scenarios
-is the BEH axis); the DT↔AC link is not introduced by this spec (see §8).
+Влияние на decomposition-гейт: GC-DT-GRAPH не меняется (DT-грамматика
+сценариев — BEH-ось); связь DT↔AC не вводится этой спекой (см. §8).
 
-## 5. Tests
+## 5. Тесты
 
-- Profile: acceptance node, both upstreams; `decomposition.upstream ==
-  [design, acceptance]`; real-steward topo_order from 7 nodes.
-- AC grammar: parse all three verification types; near-miss/duplicate/block
-  boundaries; test without scenarios ⇒ form finding.
-- Coverage: uncovered Must-FR ⇒ finding; uncovered Must-NFR ⇒
-  finding; AC with `traces: [NFR-…]` is legal; covered Should not required;
-  reference to non-existent FR/NFR/BEH ⇒ finding; near-miss FR/NFR without
-  recognized Priority ⇒ finding; empty Must set without
-  declaration line ⇒ finding, with declaration ⇒ clean.
-- S4: edges acceptance→requirements and →behaviour-spec — UNPINNED/STALE/
-  undeclared separately (local guard, canon of spec 1); missing
-  node ⇒ GC-COMPLETENESS(acceptance); DSL-EMPTY; GC-AC-COVERAGE
-  integration.
-- Bridge: decomposition with two pins (design + acceptance) is stamped
-  topologically; tasks-spec carries reference AC section; `--legacy-bundle=5`
-  accepts exactly composition `00/10/15/20/30` and does NOT accept 6-node;
-  `--legacy-bundle=5` goes DT-path: invalid DT graph ⇒ RuntimeError
-  from graph_findings, valid ⇒ render_tasks_dt (DT provenance in tasks,
-  Mode: verify_first for verify-DT) — not legacy render;
-  `=4`/`=3` do not regress (without 30 — previous render_tasks); full DAG
-  without 25-acceptance.md ⇒ RuntimeError with procedure.
-- S4: edge decomposition→acceptance — UNPINNED/STALE/undeclared on par
-  with edges acceptance→requirements/behaviour-spec.
-- Consistency of PIPELINE_KEYS ↔ _AUTHOR_STEPS and `_GATE_EDGES` ↔ `_BUNDLE_DAG`
-  are green after editing all sides (derived required: `_node_id in
-  {"design", "decomposition", "acceptance"}` — acceptance edges are required).
-- Preflight acceptance: target profile without node ⇒ stopped_preflight before
-  first paid call; deliver-preflight — nodes of active DAG.
-- End-to-end smoke: 6-node run start→completed→deliver, tasks-spec
-  with AC section; negative half-round — uncovered Must-FR ⇒ stopped_gate
-  with GC-AC-COVERAGE.
+- Профиль: узел acceptance, оба upstream'а; `decomposition.upstream ==
+  [design, acceptance]`; real-steward topo_order из 7 узлов.
+- Грамматика AC: парс всех трёх verification; near-miss/дубль/границы
+  блока; test без scenarios ⇒ находка формы.
+- Покрытие: непокрытый Must-FR ⇒ находка; непокрытый Must-NFR ⇒
+  находка; AC c `traces: [NFR-…]` легален; покрытый Should не требуется;
+  ссылка на несуществующий FR/NFR/BEH ⇒ находка; near-miss FR/NFR без
+  распознанного Priority ⇒ находка; пустое множество Must без
+  строки-декларации ⇒ находка, с декларацией ⇒ чисто.
+- S4: рёбра acceptance→requirements и →behaviour-spec — UNPINNED/STALE/
+  undeclared по отдельности (локальный гард, канон спеки 1); отсутствие
+  узла ⇒ GC-COMPLETENESS(acceptance); DSL-EMPTY; GC-AC-COVERAGE
+  интеграционно.
+- Мост: decomposition с двумя пинами (design + acceptance) штампуется
+  топологически; tasks-спека несёт справочную секцию AC; `--legacy-bundle=5`
+  принимает ровно состав `00/10/15/20/30` и НЕ принимает 6-узловой;
+  `--legacy-bundle=5` идёт DT-путём: невалидный граф DT ⇒ RuntimeError
+  из graph_findings, валидный ⇒ render_tasks_dt (DT-провенанс в задачах,
+  Mode: verify_first у verify-DT) — не легаси-рендер;
+  `=4`/`=3` не регрессируют (без 30 — прежний render_tasks); полный DAG
+  без 25-acceptance.md ⇒ RuntimeError с процедурой.
+- S4: ребро decomposition→acceptance — UNPINNED/STALE/undeclared наравне
+  с рёбрами acceptance→requirements/behaviour-spec.
+- Сверка PIPELINE_KEYS ↔ _AUTHOR_STEPS и `_GATE_EDGES` ↔ `_BUNDLE_DAG`
+  зелёные после правки всех сторон (производная required: `_node_id in
+  {"design", "decomposition", "acceptance"}` — рёбра acceptance обязательные).
+- Preflight acceptance: профиль target без узла ⇒ stopped_preflight до
+  первого оплаченного вызова; deliver-preflight — узлы активного DAG.
+- Сквозной смоук: 6-узловой прогон start→completed→deliver, tasks-спека
+  с секцией AC; негативный полукруг — непокрытый Must-FR ⇒ stopped_gate
+  с GC-AC-COVERAGE.
 
-## 6. Artifact map — delta to §6 of specs 1/3
+## 6. Карта артефактов — дельта к §6 спек 1/3
 
-| Stage | Owner | Artifact | Status |
+| Этап | Владелец | Артефакт | Статус |
 |---|---|---|---|
-| acceptance | qa | `25-acceptance.md` (AC criteria, verification, threshold) | this spec |
-| decomposition | tech-lead | receives second upstream pin (acceptance) | change by this spec |
-| tasks | stream-owner | + reference section "Acceptance criteria" | bridge change by this spec |
+| acceptance | qa | `25-acceptance.md` (AC-критерии, verification, порог) | эта спека |
+| decomposition | tech-lead | получает второй upstream-пин (acceptance) | правка этой спекой |
+| tasks | stream-owner | + справочная секция «Критерии приёмки» | правка моста этой спекой |
 
-## 7. Dependencies and parallelism
+## 7. Зависимости и параллельность
 
-- **Spec 4 ← specs 1+3 (implementation):** hard — same data-driven
-  lists (`_AUTHOR_STEPS`/`_GATE_EDGES`/`_BUNDLE_DAG`/preflight cycles),
-  which they created; all reduces to adding lines to existing structures
-  + new guard module.
-- **Spec 4 ⊥ spec 2 (interview/proposal, disputatio):** full; spec 2 is
-  authored/reviewed in parallel, integration into the operator button —
-  after the main circuit is finalized (owner decision 2026-09-07).
-- **After spec 4:** full smoke of chain charter→requirements→behaviour→
-  design→acceptance→decomposition→tasks, then `make spec-loop` + launch
-  via button as a thin operator wrapper (owner order).
+- **Спека 4 ← спеки 1+3 (реализация):** жёсткая — те же data-driven
+  списки (`_AUTHOR_STEPS`/`_GATE_EDGES`/`_BUNDLE_DAG`/preflight-циклы),
+  которые они создали; всё сводится к добавлению строк в существующие
+  структуры + новый guard-модуль.
+- **Спека 4 ⊥ спека 2 (interview/proposal, disputatio):** полная; спека 2
+  авторится/ревьюится параллельно, интеграция в операторскую кнопку —
+  после фиксации основного контура (решение владельца 2026-09-07).
+- **После спеки 4:** полный смоук цепочки charter→requirements→behaviour→
+  design→acceptance→decomposition→tasks, затем `make spec-loop` + запуск
+  по кнопке как тонкая операторская обвязка (порядок владельца).
 
-## 8. Out of scope
+## 8. Вне объёма
 
-Steward-compile; migration of charter AC lists from old bundles; DT↔AC link
-in the decomposition grammar (possible future edge "DT delivers AC-NN" —
-separate decision after the first live run); final machine acceptance of
-the workstream against the §3.3 threshold (today threshold is a document
-for humans); steward changes; spec 2.
+Steward-compile; миграция чартерных AC-списков старых бандлов; связь
+DT↔AC в decomposition-грамматике (возможное будущее ребро «DT доставляет
+AC-NN» — отдельным решением после первого боевого прогона); финальная
+машинная приёмка workstream'а по порогу §3.3 (сегодня порог — документ
+для человека); правки steward; спека 2.

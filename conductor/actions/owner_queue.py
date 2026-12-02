@@ -62,8 +62,8 @@ def op_failure_questions(episodes: list[Episode]) -> list[dict[str, Any]]:
                 "reason": "op-failure",
                 "evidence": ep.mutation_id,
                 "question": (
-                    f"{target}: operation failure {ep.detail.get('op', '?')} "
-                    f"in runs {', '.join(ep.runs)} ({ep.error})"
+                    f"{target}: операционный сбой {ep.detail.get('op', '?')} "
+                    f"в прогонах {', '.join(ep.runs)} ({ep.error})"
                 ),
                 "options": ["retry", "keep"],
                 "default": "keep",

@@ -667,16 +667,16 @@ def test_restore_is_root_writer_only(
         RESTORE, mode="writer", read=Stable(raw_snap, 0), lock_fd=99, layout=lay
     )
     assert code == 2
-    assert "requires root" in capsys.readouterr().err
+    assert "требует root" in capsys.readouterr().err
     monkeypatch.setattr(cli, "ROOT_UID", os.geteuid())
     code = cli.main(
         RESTORE, mode="reader", read=Stable(raw_snap, 0), lock_fd=None, layout=lay
     )
     assert code == 2
-    assert "without lock" in capsys.readouterr().err
+    assert "без блокировки" in capsys.readouterr().err
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     assert launcher_entry.run(RESTORE, root=str(tmp_path)) == 2
-    assert "requires root" in capsys.readouterr().err
+    assert "требует root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -985,4 +985,4 @@ def test_lost_text_names_the_command() -> None:
 def test_resumed_text_does_not_demand_a_repeat() -> None:
     """The finished copy may be the very one asked for: no blind repeat."""
     text = cli._RESTORE_DONE["resumed"]  # noqa: SLF001
-    assert "was not applied" in text and "no retry needed" in text
+    assert "не применялся" in text and "повторять не нужно" in text

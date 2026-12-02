@@ -1,81 +1,83 @@
-# Live runs of the darkfactory skill — 2026-11-19
+# Живые прогоны скила darkfactory — 2026-11-19
 
-Owner checklist for #766 slice 5 (skill `skills/darkfactory/`, installation
-`install.sh` to `~/.claude/skills/darkfactory`).
+Чек-лист владельца к #766 срез 5 (скил `skills/darkfactory/`, установка
+`install.sh` в `~/.claude/skills/darkfactory`).
 
-**Status: awaiting owner run.** The fields below are empty until the run is completed.
+**Статус: ожидает прогона владельцем.** Поля ниже пусты, пока прогон не сделан.
 
-Common fields (fill in once):
+Общие поля (заполнить один раз):
 
-- Claude Code Desktop version (About): ________
-- CLI version (`claude --version`): ________
-- devtools commit (`git -C ~/darkfactory/devtools rev-parse --short HEAD`): ________
-- OS: ________
+- Версия приложения Claude Code Desktop (About): ________
+- Версия CLI (`claude --version`): ________
+- Коммит devtools (`git -C ~/darkfactory/devtools rev-parse --short HEAD`): ________
+- ОС: ________
 
-## Step 0. Desktop sees the skill
+## Шаг 0. Desktop видит скил
 
-1. `sh ~/darkfactory/devtools/install.sh`; the output contains a line `Skill: <path>`,
-   the directory has `.installed-by-darkfactory`, `SKILL.md`, `reference.md`.
-2. Fully restart Claude Code Desktop.
-3. In the target repo, ask Claude: "what skills do you have?" (or open the list
-   `/`). Look for `darkfactory` with the description "Leads DarkFactory as a conversation…".
-4. Record: visible / not visible (if not visible — directory, Desktop version, response text): ________
-5. Bash permission requests (frontmatter `allowed-tools: Bash(dfl:*)`):
-   total count during step 0 and runs A–B, which commands (`dfl …`, full
-   path `~/.local/bin/dfl`, other): ________
+1. `sh ~/darkfactory/devtools/install.sh`; в выводе есть строка `Скил: <путь>`,
+   в каталоге есть `.installed-by-darkfactory`, `SKILL.md`, `reference.md`.
+2. Полностью перезапустить Claude Code Desktop.
+3. В репо цели спросить Claude: «какие у тебя есть скилы?» (или открыть список
+   `/`). Искать `darkfactory` с описанием «Ведёт DarkFactory разговором…».
+4. Записать: виден / не виден (если не виден — каталог, версия Desktop, текст
+   ответа): ________
+5. Запросы разрешения на Bash (frontmatter `allowed-tools: Bash(dfl:*)`):
+   сколько всего за шаг 0 и прогоны A–B, на какие команды (`dfl …`, полный
+   путь `~/.local/bin/dfl`, прочее): ________
 
-## Run A. Personal path in Desktop up to integration-PR
+## Прогон A. Личный путь в Desktop до integration-PR
 
-Topic: ________ . Start phrase: "new topic for DarkFactory: …" in a repo where
-`dfl run` has not been run yet (first `dfl status` — "not registered").
+Тема: ________ . Фраза старта: «новая тема для DarkFactory: …» в репо, где
+`dfl run` ещё не запускали (первый `dfl status` — «не зарегистрирован»).
 
-- run_id / run directory: ________
-- First `dfl status` in a fresh repo: skill proceeded to new topic without
-  `dfl report` (yes/no, what it said): ________
-- Before `dfl run` after "Correct?" → "yes" skill warned about long startup
-  (yes/no): ________
-- `dfl run` / `dfl answer --items` went to background (yes/no; was there a timeout break): ________
-- How the skill learned of completion and what it told the user: ________
-- spec-PR merged by `dfl` itself (link): ________
-- Reached an open integration-PR (link; merge — human): ________
-- Bash permission requests in this run (count): ________
-- Where manual assistance was needed (what, why): ________
-- Cost (tokens / time / paid calls): ________
-- Conclusion (what works, what doesn't): ________
+- run_id / каталог прогона: ________
+- Первый `dfl status` в свежем репо: скил пошёл к новой теме без
+  `dfl report` (да/нет, что сказал): ________
+- Перед `dfl run` после «Верно?» → «да» скил предупредил о долгом запуске
+  (да/нет): ________
+- `dfl run` / `dfl answer --items` ушли в фон (да/нет; был ли обрыв по
+  таймауту): ________
+- Как скил узнал о завершении и что сказал человеку: ________
+- spec-PR вмержен самим `dfl` (ссылка): ________
+- Дошло до открытого integration-PR (ссылка; мерж — человек): ________
+- Запросы разрешения на Bash в этом прогоне (сколько): ________
+- Где пришлось помогать руками (что, почему): ________
+- Расход (токены / время / платные вызовы): ________
+- Вывод (что работает, что нет): ________
 
-## Run B. Enterprise in Desktop up to approved W5
+## Прогон B. Enterprise в Desktop до одобренной W5
 
-Topic: ________ .
+Тема: ________ .
 
-- run_id / run directory: ________
-- Reached approved W5 (link/traces): ________
-- `dfl answer --items` and `dfl run` ran in background (yes/no): ________
-- Which PRs were merged by the user per the "merge …" instruction (links): ________
-- Bash permission requests in this run (count): ________
-- Where manual assistance was needed: ________
-- Cost: ________
-- Conclusion: ________
+- run_id / каталог прогона: ________
+- Дошло до одобренной W5 (ссылка/следы): ________
+- `dfl answer --items` и `dfl run` шли в фоне (да/нет): ________
+- Какие PR мержил человек по строке «смержите …» (ссылки): ________
+- Запросы разрешения на Bash в этом прогоне (сколько): ________
+- Где пришлось помогать руками: ________
+- Расход: ________
+- Вывод: ________
 
-## Run C. Terminal regression
+## Прогон C. Терминальная регрессия
 
-Personal path, short topic, `dfl run` in terminal, without skill.
+Личный путь, короткая тема, `dfl run` в терминале, без скила.
 
 - run_id: ________
-- Reached: ________
-- Differences from behavior before slice 5 (should be "none"): ________
-- Cost: ________
-- Conclusion: ________
+- Дошло до: ________
+- Отличия от поведения до среза 5 (должно быть «нет»): ________
+- Расход: ________
+- Вывод: ________
 
-## Anti-goal check (across all runs)
+## Проверка анти-целей (по всем прогонам)
 
-Mark [x] if satisfied; violation — describe.
+Отметить [x] если соблюдено; нарушение — описать.
 
-- [ ] Skill did not manually write bundle files, nodes, run logs.
-- [ ] Skill did not merge or close PRs, did not approve reviews.
-- [ ] Skill did not call `make behaviour-run`, `spec-runner`, `discovery`, modules
-  `governance.*` / `lite.*` directly.
-- [ ] `dfl` failures were shown to the user, not bypassed via another path.
-- [ ] Claude suggestions were stated as suggestions; accepted ones recorded as
-  `accepted suggestion: …`.
+- [ ] Скил не писал руками файлы бандла, узлов, журналов прогона.
+- [ ] Скил не мержил и не закрывал PR, не одобрял ревью.
+- [ ] Скил не звал `make behaviour-run`, `spec-runner`, `discovery`, модули
+  `governance.*` / `lite.*` напрямую.
+- [ ] Отказы `dfl` показаны человеку, а не обойдены другим путём.
+- [ ] Предложения Claude названы предложениями; принятые записаны как
+  `принято предложение: …`.
 
-Violations / remarks: ________
+Нарушения / замечания: ________

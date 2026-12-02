@@ -235,14 +235,14 @@ def main() -> int:
     ap.add_argument("--workspace", default="..")
     ap.add_argument("--manifest", default=str(default_manifest))
     ap.add_argument("--json", action="store_true")
-    ap.add_argument("--strict", action="store_true", help="warn also fails the gate")
+    ap.add_argument("--strict", action="store_true", help="warn тоже валит gate")
     args = ap.parse_args()
 
     ws = Path(args.workspace).resolve()
     try:
         manifest = tomllib.loads(Path(args.manifest).read_text(encoding="utf-8"))
     except (OSError, ValueError) as e:
-        print(f"FATAL: manifest not read: {e}", file=sys.stderr)
+        print(f"FATAL: манифест не прочитан: {e}", file=sys.stderr)
         return 2
 
     comps: dict[str, dict] = {}
@@ -259,7 +259,7 @@ def main() -> int:
         for cid in manifest.get(sect, {})
     }
     if not comps:
-        print("FATAL: manifest has no [cores.*]/[apps.*]/[tools.*]", file=sys.stderr)
+        print("FATAL: в манифесте нет [cores.*]/[apps.*]/[tools.*]", file=sys.stderr)
         return 2
 
     findings: list[dict] = []
@@ -289,7 +289,7 @@ def main() -> int:
         )
     else:
         if not findings:
-            print("release-drift: OK — no drift found")
+            print("release-drift: OK — расхождений нет")
         else:
             print(
                 f"release-drift: error={n_err} warn={n_warn} "

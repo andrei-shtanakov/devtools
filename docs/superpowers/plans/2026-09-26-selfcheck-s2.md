@@ -1,148 +1,153 @@
-# selfcheck S2 — implementation plan (`--fleet`)
+# selfcheck S2 — план реализации (`--fleet`)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** S2 stage of selfcheck — `--fleet`. The run reads all manifest repos and
-the command umbrella through two channels:
-- precise (edges `fleet`);
-- textual (ceiling P5 by node keys).
+**Goal:** этап S2 selfcheck — `--fleet`. Прогон читает все репо манифеста и
+командный зонтик двумя каналами:
+- точным (рёбра `fleet`);
+- текстовым (потолок P5 по ключам узла).
 
-Additionally, this stage introduces:
-- fleet canary on every run;
-- strict `fleet = complete`, under which `confirmed` dead becomes
-  reachable;
-- role `vendored-in` from vendor declarations with fail-closed.
+Кроме того, этап вводит:
+- канарейку флота на каждом прогоне;
+- строгое `fleet = complete`, при котором `confirmed` dead становится
+  достижим;
+- роль `vendored-in` из вендор-деклараций с fail-closed.
 
-**Architecture:** new subpackage `selfcheck/fleet/`:
-- `reader` — reading fleet repos and their state;
-- `match` — precise and textual channels;
-- `assemble` — fleet composition, completeness, canary, `fleet-partial` findings.
+**Architecture:** новый подпакет `selfcheck/fleet/`:
+- `reader` — чтение репо флота и его состояния;
+- `match` — точный и текстовый каналы;
+- `assemble` — состав флота, полнота, канарейка, находки `fleet-partial`.
 
-Other changes:
-- module `selfcheck/vendor.py` — declarations;
-- targeted S1 fixes: `commands.Scan.external`, `model.Graph.external`,
-  parameter `texts` in `build_graph`, new fields `NodeFacts`, `fleet_only`,
-  parameter `fleet_view` in `RepoTarget`, flag `--fleet`, report.
+Остальные изменения:
+- модуль `selfcheck/vendor.py` — декларации;
+- точечные правки S1: `commands.Scan.external`, `model.Graph.external`,
+  параметр `texts` у `build_graph`, новые поля `NodeFacts`, `fleet_only`,
+  параметр `fleet_view` у `RepoTarget`, флаг `--fleet`, отчёт.
 
-The fleet is read once per run; probes are not run against fleet repos.
+Флот читается один раз на прогон, пробы по флоту не запускаются.
 
-**Tech Stack:** Python ≥3.12 (stdlib + `pyyaml`), pytest, git. No new
-dependencies.
+**Tech Stack:** Python ≥3.12 (stdlib + `pyyaml`), pytest, git. Новых
+зависимостей нет.
 
 **Spec:** `docs/superpowers/specs/2026-09-25-selfcheck-design.md`, **rev 5.7**:
-§9 plus references in §1.4, §2.3, §3.2.1, §3.2.4, §4.3, §7, §8. This plan covers only
-the S2 stage. Item `selfcheck-zone-narrow` (narrowing the "caller's directory" zone)
-is separate.
+§9 плюс отсылки в §1.4, §2.3, §3.2.1, §3.2.4, §4.3, §7, §8. План — только
+этап S2. Пункт `selfcheck-zone-narrow` (сужение зоны «каталог вызывающего»)
+— отдельный.
 
-## Plan type — what is normative
+## Жанр плана — что нормативно
 
-The genre is the same as the S1 plan.
-- **Normative:** tests (full code in tasks), the "Interfaces" section, task order,
-  Global Constraints, traceability table. When sketch, prose, and test disagree, the test wins.
-  When test and spec disagree, the spec wins: the test is fixed in a separate commit with an explanation.
-- **Non-normative:** sketches. The implementer completes bodies via TDD.
-- **Red phase already completed** (2026-09-26, on the files of this plan, after
-  review round 1 of the pair):
-  - Task 0 fixtures are green (3 passed);
+Жанр тот же, что у плана S1.
+- **Нормативны:** тесты (полный код в задачах), раздел «Интерфейсы», порядок
+  задач, Global Constraints, таблица трассировки. При расхождении эскиза,
+  прозы и теста прав тест. При расхождении теста и спеки права спека: тест
+  чинится отдельным коммитом с объяснением.
+- **Ненормативны:** эскизы. Исполнитель доводит тела по TDD.
+- **Red-фаза уже прогнана** (2026-09-26, на файлах этого плана, после
+  раунда 1 ревью пары):
+  - фикстуры Task 0 зелёные (3 passed);
   - `test_fleet_reader`, `test_fleet_match`, `test_fleet_assemble`,
-    `test_fleet_run` fail at collection with `ModuleNotFoundError:
+    `test_fleet_run` падают при сборке на `ModuleNotFoundError:
     selfcheck.fleet`;
-  - `test_vendor` and `test_fleet_classify` — on `ModuleNotFoundError:
-    selfcheck.vendor`; `fleet_only` in `classify` is also missing;
-  - `ruff check` and `ruff format --check` over tests are clean.
+  - `test_vendor` и `test_fleet_classify` — на `ModuleNotFoundError:
+    selfcheck.vendor`; `fleet_only` в `classify` тоже отсутствует;
+  - `ruff check` и `ruff format --check` по тестам чистые.
 
-  Verified after review round 2 of the pair.
+  Проверено после раунда 2 ревью пары.
 
-  The first step of each task repeats the red-check for its module.
+  Первый шаг каждой задачи повторяет red-проверку своего модуля.
 
 ## Global Constraints
 
-- Shipped code does not read or resolve `_cowork_output/` (root CLAUDE.md).
-  The root umbrella is not part of the fleet (§9.2).
-- Probes are not run against fleet repos. Fleet repos are not materialized. selfcheck
-  writes nothing to fleet repos.
-- Git over the fleet — read-only with `GIT_OPTIONAL_LOCKS=0`: `ls-files`,
-  `rev-parse`, `symbolic-ref`, `rev-list`, `status --porcelain -z`. Network is
-  not touched: no `fetch`.
-- **Forbidden:** `diff-index` (false dirty on stat-only change),
-  `git diff` and `update-index --refresh` — both write the index even with
-  `GIT_OPTIONAL_LOCKS=0` (review pair measurement r1, M2).
-- `dirty` is exactly `git status --porcelain -z` being non-empty (§9.6 point 5).
-  S1's own `corpus.repo_state` suffers the same false dirty. Task 6
-  marks it with a `TODO:` comment but does not fix it: it is an S1 report field, outside
+- Shipped-код не читает и не резолвит `_cowork_output/` (корневой CLAUDE.md).
+  Корневой зонтик во флот не входит (§9.2).
+- Пробы по флоту не запускаются. Репо флота не материализуются. selfcheck
+  ничего не пишет в репо флота.
+- Git по флоту — только чтение с `GIT_OPTIONAL_LOCKS=0`: `ls-files`,
+  `rev-parse`, `symbolic-ref`, `rev-list`, `status --porcelain -z`. Сеть не
+  трогается: никаких `fetch`.
+- **Запрещены** `diff-index` (ложный dirty на stat-only изменении),
+  `git diff` и `update-index --refresh` — обе последние пишут индекс даже при
+  `GIT_OPTIONAL_LOCKS=0` (замер ревью пары r1, M2).
+- `dirty` — это ровно `git status --porcelain -z` непуст (§9.6 п.5).
+  Собственный `corpus.repo_state` S1 страдает тем же ложным dirty. Задача 6
+  помечает его комментарием `TODO:`, но не чинит: это поле отчёта S1, вне
   S2.
-- Environment for each git call over the fleet and for the canary: all `GIT_*` are
-  removed from `os.environ` except `GIT_OPTIONAL_LOCKS=0`. Inherited
-  `GIT_DIR`, `GIT_WORK_TREE` and `GIT_INDEX_FILE` would otherwise redirect all reads.
-- The canary commit adds `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
-  `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL` = selfcheck and
+- Окружение каждого вызова git по флоту и для канарейки: из `os.environ`
+  убираются все `GIT_*`, кроме `GIT_OPTIONAL_LOCKS=0`. Унаследованные
+  `GIT_DIR`, `GIT_WORK_TREE` и `GIT_INDEX_FILE` иначе перенаправили бы все
+  чтения.
+- Коммит канарейки добавляет `GIT_AUTHOR_NAME`, `GIT_AUTHOR_EMAIL`,
+  `GIT_COMMITTER_NAME`, `GIT_COMMITTER_EMAIL` = selfcheck и
   `-c commit.gpgsign=false -c core.hooksPath=/dev/null`.
-- Path `FETCH_HEAD` — `git rev-parse --git-path FETCH_HEAD`: this is correct for
-  worktree and gitfile. "Inside repo" for a symlink — comparison of
-  `os.path.realpath` of the target with `os.path.realpath` of the repo (on macOS `/var` is
-  a link to `/private/var`).
-- `USAGE_GRAPH.logic_version` = 2: logic changes even without `--fleet` (role
-  `vendored-in`, P6, `partial`), and the comparability key must reflect this
+- Путь `FETCH_HEAD` — `git rev-parse --git-path FETCH_HEAD`: так корректно для
+  worktree и gitfile. «Внутри репо» для symlink'а — сравнение
+  `os.path.realpath` цели с `os.path.realpath` репо (на macOS `/var` —
+  ссылка на `/private/var`).
+- `USAGE_GRAPH.logic_version` = 2: логика меняется и без `--fleet` (роль
+  `vendored-in`, P6, `partial`), а ключ сопоставимости обязан это видеть
   (§4.3).
-- The fleet is read once per run and cached by repo name. Fleet R is
-  U − {R} (§9.2), where U = unique `git_dir` from manifest ∪ {manifest repo}.
-- Fleet channels are called through module attributes: `match.match_external`,
-  `match.find_mentions`, `reader.stale_reasons`, not through `from … import`
-  inside `assemble`. Canary tests patch them on the module.
-- Everything else — same as in S1:
-  - absolute paths;
-  - probe exception is its status;
-  - exit codes 0/2/3/4;
-  - `ruff format`, `ruff check` and `pyrefly check` green after each task.
-- Textual channel — one pass per file, no "nodes × files" iteration (≈150 nodes × 3 keys × 9000 files).
-  Overlapping keys must all be found (`test_overlapping_keys_are_all_found`), so
-  a single alternation expression with `finditer` is not suitable — algorithm in the
-  Task 2 sketch.
+- Флот читается один раз на прогон и кэшируется по имени репо. Флот R — это
+  U − {R} (§9.2), где U = уникальные `git_dir` манифеста ∪ {репо
+  манифеста}.
+- Каналы флота вызываются через атрибуты модулей: `match.match_external`,
+  `match.find_mentions`, `reader.stale_reasons`, а не через `from … import`
+  внутри `assemble`. Тесты канарейки подменяют их на модуле.
+- Всё прочее — как в S1:
+  - абсолютные пути;
+  - исключение пробы — это её статус;
+  - коды выхода 0/2/3/4;
+  - `ruff format`, `ruff check` и `pyrefly check` зелёные после каждой
+    задачи.
+- Текстовый канал — один проход по каждому файлу, без перебора «узлы ×
+  файлы» (≈150 узлов × 3 ключа × 9000 файлов). Перекрывающиеся ключи
+  обязаны находиться все (`test_overlapping_keys_are_all_found`), поэтому
+  одно выражение-альтернатива с `finditer` не годится — алгоритм в эскизе
+  Task 2.
 
 ## Review Focus
 
-1. Names with spaces and non-ASCII in a neighbor's corpus —
+1. Имена с пробелами и не-ASCII в корпусе соседа —
    `test_fleet_reader::test_texts_binary_utf16_utf32_and_clean_state`
-   (`with-space/u.md`).
-2. Neighbor files in UTF-16 and latin-1 — same test.
-3. Manifest outside a git repo (as in S1 fixtures) — no manifest repo and no
-   "+1" — `test_fleet_assemble::test_composition_includes_manifest_repo`
+   (`с пробелом/ю.md`).
+2. Файлы соседа в UTF-16 и latin-1 — тот же тест.
+3. Манифест вне git-репо (как в фикстурах S1) — нет репо манифеста и нет
+   «+1» — `test_fleet_assemble::test_composition_includes_manifest_repo`
    (`fleet_names(info, None, …)`).
-4. Two repos in `scope` referencing each other —
+4. Два репо в `scope` вызывают друг друга —
    `test_fleet_run::test_other_scope_repos_are_fleet_for_each_other`,
    `test_surface_fleet_is_the_worst_over_scope`.
-5. Textual channel time on a real fleet (≈9000 files) — Task 6 acceptance step:
-   `--fleet` overhead per run on devtools (fleet read and textual channel) fits within
-   120 s; time is written to the acceptance note.
-   Full `make selfcheck` is longer by S1 probe time — the budget does not cover it
-   (measurement #412: overhead ≈26 s, full run ≈156 s, of which S1 probes ≈120 s).
+5. Время текстового канала на реальном флоте (≈9000 файлов) — шаг приёмки
+   Task 6: надбавка `--fleet` к прогону на devtools (чтение флота и
+   текстовый канал) укладывается в 120 с; время пишется в заметку приёмки.
+   Весь `make selfcheck` дольше на время проб S1 — бюджет его не покрывает
+   (замер #412: надбавка ≈26 с, весь прогон ≈156 с, из них пробы S1 ≈120 с).
 
-## Traceability table: spec requirement → test
+## Таблица трассировки: требование спеки → тест
 
-| Spec | Requirement | Test(s) |
+| Спека | Требование | Тест(ы) |
 |---|---|---|
-| §9.2 | composition: U − {R}, manifest repo, other `scope` repos; root umbrella excluded | `test_fleet_assemble::test_composition_includes_manifest_repo`, `test_root_umbrella_is_never_a_fleet_repo`; `test_fleet_run::test_other_scope_repos_are_fleet_for_each_other` |
-| §9.2 | reading: bytes, NUL → binary, UTF-16/32 BOM, names with spaces, symlink not read (realpath), `GIT_*` cleaned | `test_fleet_reader::test_texts_binary_utf16_utf32_and_clean_state`, `test_unreadable_symlink_out_and_submodule`, `test_inherited_git_environment_is_ignored` |
-| §9.2 | fleet does not depend on `[corpus] exclude` and `[roles]` `scope` | `test_fleet_run::test_fleet_ignores_scope_corpus_exclude_and_roles` |
-| §9.3 | external target → `fleet`: `run:`, recipe, `working-directory`, each path segment occurrence, case, `chrome/` compromise; `$`-token and prose — not edges | `test_fleet_match::test_match_external`, `test_fleet_edges_from_neighbour_sources`, `test_apply_fleet_wires_edges_and_mentions` |
-| §9.3 | `fleet-only`; "fleet-only: N" with `--fleet`, "—" without it | `test_fleet_classify::test_fleet_only_class_and_payload`; `test_fleet_run::test_fleet_end_to_end`, `test_without_fleet_nothing_else_changes` |
-| §9.4 | keys; word boundary; case; overlapping keys; keys with non-ASCII and space | `test_fleet_match::test_node_keys`, `test_mention_boundaries`, `test_module_key_boundaries`, `test_overlapping_keys_are_all_found`, `test_keys_outside_the_token_class_are_found` |
-| §9.4, §9.8 | any role and any extension: neighbor test, `.ex`, `zsh`, `"$WS/…"` in `run:`, `python -m` in `justfile`, `TODO.md` → P5 | `test_fleet_run::test_every_text_form_of_a_neighbour_caps_dead`, `test_fleet_end_to_end` |
-| §9.4 | `mentioned-in` ≤ 5 places plus counter | `test_fleet_classify::test_mentions_capped_at_five_with_a_count` |
-| §9.5 | canary: git repo, directory at R, its own git identity; passes probe wiring; each channel and `stale` are caught; source — only canary files; isolation | `test_fleet_match::test_canary_passes_through_apply_fleet`, `test_canary_counts_only_its_own_files`; `test_fleet_assemble::test_canary_per_scope_repo`, `test_canary_commit_ignores_the_callers_git_identity`, `test_canary_commit_survives_gpgsign_and_hooks`, `test_broken_stale_check_is_a_canary_miss`, `test_complete_fleet`; `test_fleet_run::test_broken_channel_fails_the_probe`, `test_fleet_end_to_end` (canary not in graph and not in `surface.history`) |
-| §9.6 | reasons `missing`, `ls-files`, `empty`, `unreadable`, `symlink-out`, `submodule`, `stale`, `fleet:count` (with evidence); one finding per (repo, reason) | `test_fleet_reader::*`; `test_fleet_assemble::test_partial_causes_are_findings`, `test_one_finding_per_repo_and_cause`, `test_count_mismatch_is_partial_with_evidence` |
-| §9.6 | `stale`: no `origin/HEAD`, behind, ahead, wrong branch, detached, dirty; stat-only change — not dirty; `fetched_at` | `test_fleet_reader::test_stale_forms`, `test_stat_only_change_is_not_dirty`, `test_stale_is_a_problem_and_fetched_at` |
-| §9.6 | exit code unchanged, P1 stays, `surface.fleet` — worst over `scope`, `resolved` fate only with `usage-graph ok` and `--fleet` | `test_fleet_run::test_partial_fleet_keeps_p1_exit_code_and_fates`, `test_surface_fleet_is_the_worst_over_scope`, `test_fleet_fate_without_fleet_is_not_rechecked`, `test_fleet_fate_needs_an_ok_probe` |
-| §9.6 | completeness phrase and refs age (both branches); `fleet_repos`, `manifest_sha1`; key includes composition | `test_fleet_run::test_fleet_end_to_end`, `test_refs_age_phrase`, `test_fleet_composition_enters_the_key`; `test_fleet_assemble::test_complete_fleet` |
-| §9.7 | candidates; formats A–D; grammar; unparsed forms | `test_vendor::test_candidates`, `test_four_formats`, `test_unparsed` |
-| §9.7 | role, double declaration (two table rows), dangling row, `tests/` not a candidate | `test_vendor::test_vendor_roles_members_and_double_declaration`; `test_fleet_run::test_fleet_end_to_end` |
-| §9.7 | fail-closed: named paths from root and from directory, the candidate itself, P6, `partial` → exit code 2 (and without `--fleet`) | `test_vendor::test_unparsed_candidate_fails_closed`; `test_fleet_classify::test_classify_protected_and_decl_cap`; `test_fleet_run::test_broken_declaration_is_partial_exit_2_and_p6`, `test_broken_declaration_without_fleet_is_exit_2` |
-| §2.3 | D1 via `--fleet`, D13–D16, P6 | `test_fleet_classify::test_s2_matrix`; `test_fleet_run::test_fleet_end_to_end` |
+| §9.2 | состав: U − {R}, репо манифеста, другие репо `scope`; корневой зонтик исключён | `test_fleet_assemble::test_composition_includes_manifest_repo`, `test_root_umbrella_is_never_a_fleet_repo`; `test_fleet_run::test_other_scope_repos_are_fleet_for_each_other` |
+| §9.2 | чтение: байты, NUL → двоичный, BOM UTF-16/32, имена с пробелами, symlink не читается (realpath), `GIT_*` вычищены | `test_fleet_reader::test_texts_binary_utf16_utf32_and_clean_state`, `test_unreadable_symlink_out_and_submodule`, `test_inherited_git_environment_is_ignored` |
+| §9.2 | флот не зависит от `[corpus] exclude` и `[roles]` `scope` | `test_fleet_run::test_fleet_ignores_scope_corpus_exclude_and_roles` |
+| §9.3 | внешняя цель → `fleet`: `run:`, рецепт, `working-directory`, каждое вхождение сегмента, регистр, компромисс `chrome/`; `$`-токен и проза — не рёбра | `test_fleet_match::test_match_external`, `test_fleet_edges_from_neighbour_sources`, `test_apply_fleet_wires_edges_and_mentions` |
+| §9.3 | `fleet-only`; «fleet-only: N» при `--fleet`, «—» без него | `test_fleet_classify::test_fleet_only_class_and_payload`; `test_fleet_run::test_fleet_end_to_end`, `test_without_fleet_nothing_else_changes` |
+| §9.4 | ключи; граница слова; регистр; перекрывающиеся ключи; ключи с не-ASCII и пробелом | `test_fleet_match::test_node_keys`, `test_mention_boundaries`, `test_module_key_boundaries`, `test_overlapping_keys_are_all_found`, `test_keys_outside_the_token_class_are_found` |
+| §9.4, §9.8 | любая роль и любое расширение: тест соседа, `.ex`, `zsh`, `"$WS/…"` в `run:`, `python -m` в `justfile`, `TODO.md` → P5 | `test_fleet_run::test_every_text_form_of_a_neighbour_caps_dead`, `test_fleet_end_to_end` |
+| §9.4 | `mentioned-in` ≤ 5 мест плюс счётчик | `test_fleet_classify::test_mentions_capped_at_five_with_a_count` |
+| §9.5 | канарейка: git-репо, каталог на R, своя git-личность; проходит проводку пробы; каждый канал и `stale` ловятся; источник — только файлы канарейки; изоляция | `test_fleet_match::test_canary_passes_through_apply_fleet`, `test_canary_counts_only_its_own_files`; `test_fleet_assemble::test_canary_per_scope_repo`, `test_canary_commit_ignores_the_callers_git_identity`, `test_canary_commit_survives_gpgsign_and_hooks`, `test_broken_stale_check_is_a_canary_miss`, `test_complete_fleet`; `test_fleet_run::test_broken_channel_fails_the_probe`, `test_fleet_end_to_end` (канарейка не в графе и не в `surface.history`) |
+| §9.6 | причины `missing`, `ls-files`, `empty`, `unreadable`, `symlink-out`, `submodule`, `stale`, `fleet:count` (с evidence); одна находка на (репо, причина) | `test_fleet_reader::*`; `test_fleet_assemble::test_partial_causes_are_findings`, `test_one_finding_per_repo_and_cause`, `test_count_mismatch_is_partial_with_evidence` |
+| §9.6 | `stale`: нет `origin/HEAD`, behind, ahead, не та ветка, detached, dirty; stat-only изменение — не dirty; `fetched_at` | `test_fleet_reader::test_stale_forms`, `test_stat_only_change_is_not_dirty`, `test_stale_is_a_problem_and_fetched_at` |
+| §9.6 | код выхода не меняется, P1 остаётся, `surface.fleet` — худшее по `scope`, судьба `resolved` только при `usage-graph ok` и `--fleet` | `test_fleet_run::test_partial_fleet_keeps_p1_exit_code_and_fates`, `test_surface_fleet_is_the_worst_over_scope`, `test_fleet_fate_without_fleet_is_not_rechecked`, `test_fleet_fate_needs_an_ok_probe` |
+| §9.6 | фраза полноты и давность refs (обе ветки); `fleet_repos`, `manifest_sha1`; ключ включает состав | `test_fleet_run::test_fleet_end_to_end`, `test_refs_age_phrase`, `test_fleet_composition_enters_the_key`; `test_fleet_assemble::test_complete_fleet` |
+| §9.7 | кандидаты; форматы A–D; грамматика; неразобранные формы | `test_vendor::test_candidates`, `test_four_formats`, `test_unparsed` |
+| §9.7 | роль, двойная декларация (две строки таблицы), висячая строка, `tests/` не кандидат | `test_vendor::test_vendor_roles_members_and_double_declaration`; `test_fleet_run::test_fleet_end_to_end` |
+| §9.7 | fail-closed: названные пути от корня и от каталога, сам кандидат, P6, `partial` → код 2 (и без `--fleet`) | `test_vendor::test_unparsed_candidate_fails_closed`; `test_fleet_classify::test_classify_protected_and_decl_cap`; `test_fleet_run::test_broken_declaration_is_partial_exit_2_and_p6`, `test_broken_declaration_without_fleet_is_exit_2` |
+| §2.3 | D1 через `--fleet`, D13–D16, P6 | `test_fleet_classify::test_s2_matrix`; `test_fleet_run::test_fleet_end_to_end` |
 | §4.3 | `logic_version` 2 | `test_fleet_run::test_usage_graph_logic_version_bumped` |
-| without `--fleet` | only changes: role `vendored-in`, P6 and `partial` from declarations, fields `vendored`/`fleet_only` in payload, "fleet-only: —", ≤5 `mentioned-in` places, `logic_version`; everything else — same as S1 | `test_fleet_run::test_without_fleet_nothing_else_changes`, `test_broken_declaration_without_fleet_is_exit_2`; full S1 suite green (fix of one S1 test — Task 4) |
-| §9.8 | acceptance on devtools | Task 6, steps 5–6 |
+| без `--fleet` | меняется только: роль `vendored-in`, P6 и `partial` по деклараций, поле `vendored`/`fleet_only` в payload, «fleet-only: —», ≤5 мест `mentioned-in`, `logic_version`; остальное — как в S1 | `test_fleet_run::test_without_fleet_nothing_else_changes`, `test_broken_declaration_without_fleet_is_exit_2`; весь набор S1 зелёный (правка одного S1-теста — Task 4) |
+| §9.8 | приёмка на devtools | Task 6, шаги 5–6 |
 
-## Interfaces (normative)
+## Интерфейсы (нормативно)
 
 ```python
 # selfcheck/graph/commands.py — addition
@@ -297,32 +302,32 @@ def classify(g, *, repo, surface, ages, now,
 #   the prefix base._internal gives to an analyzer exception; tests check only "fleet-canary")
 ```
 
-`report.md` formats (checked by tests):
-- `fleet-only: N` with `--fleet`; `fleet-only: — (without --fleet)` without it;
-- completeness phrase contains `complete relative to the manifest`,
-  `not covered: root umbrella, \`~/.claude\`` and one of:
-  - `relative to local refs no older than <date>`;
-  - `refs age unknown for: <repo, …>` in `fleet_repos` order;
-- "vendor copies" table: rows `| <path> | <owner> | <ref> | <declaration> |`,
-  one row per (member, declaration) pair.
+Форматы `report.md` (их проверяют тесты):
+- `fleet-only: N` при `--fleet`; `fleet-only: — (без --fleet)` без него;
+- фраза полноты содержит `complete относительно манифеста`,
+  `не покрыто: корневой зонтик, \`~/.claude\`` и одну из форм:
+  - `относительно локальных refs не старше <дата>`;
+  - `давность refs неизвестна для: <репо, …>` в порядке `fleet_repos`;
+- таблица «вендор-копии»: строки `| <путь> | <владелец> | <ref> | <декларация> |`,
+  по строке на пару (член, декларация).
 
-S2 findings (rule → severity, category, anchor, text_key):
+Находки S2 (правило → severity, category, anchor, text_key):
 - `selfcheck/fleet-partial` → medium, `selfcheck`, `probe:<scope>#fleet`,
-  `<repo>:<cause>` or `fleet:count`;
-- `selfcheck/vendor-pin-unparsed` → high, `selfcheck`, `file:<declaration>`,
+  `<repo>:<cause>` или `fleet:count`;
+- `selfcheck/vendor-pin-unparsed` → high, `selfcheck`, `file:<декларация>`,
   `None`;
-- `selfcheck/vendor-pin-dangling` → medium, `selfcheck`, `file:<declaration>`,
-  member path.
+- `selfcheck/vendor-pin-dangling` → medium, `selfcheck`, `file:<декларация>`,
+  путь члена.
 
 ---
 
-### Task 0: fleet fixtures and red phase
+### Task 0: фикстуры флота и red-фаза
 
 **Files:**
-- Modify: `tests/selfcheck/helpers.py` — append the block below at the end;
+- Modify: `tests/selfcheck/helpers.py` — дописать в конец блок ниже;
 - Create: `tests/selfcheck/test_fleet_fixtures.py`.
 
-- [ ] **Step 1: add fixtures** to `tests/selfcheck/helpers.py`:
+- [ ] **Step 1: дописать фикстуры** в `tests/selfcheck/helpers.py`:
 
 ```python
 # ---- S2 fleet fixtures (plan S2, Task 0) ----------------------------------------
@@ -401,7 +406,7 @@ def fleet_ws(
     return tmp
 ```
 
-- [ ] **Step 2: fixture test:**
+- [ ] **Step 2: тест фикстур:**
 
 ```python
 """S2 Task 0 — the fleet fixtures themselves (red phase: green before any code)."""
@@ -442,23 +447,23 @@ def test_fleet_ws_layout(tmp_path: Path) -> None:
 
 - [ ] **Step 3:** `uv run --frozen pytest tests/selfcheck/test_fleet_fixtures.py -q`.
   Expected: 3 passed.
-- [ ] **Step 4:** place the test files for Tasks 1–6 from this plan and
-  run `uv run --frozen pytest tests/selfcheck -q -k "fleet or vendor"`.
-  Expected: collection errors only `ModuleNotFoundError` on `selfcheck.fleet`
-  (4 files) and `selfcheck.vendor` (2 files). Files for Tasks 1–6
-  must **not** be committed in Task 0: each task commits its own test.
-- [ ] **Step 5:** commit `test(selfcheck): S2 fleet fixtures`.
+- [ ] **Step 4:** положить тестовые файлы Task 1–6 из этого плана и
+  выполнить `uv run --frozen pytest tests/selfcheck -q -k "fleet or vendor"`.
+  Expected: ошибки сборки только `ModuleNotFoundError` на `selfcheck.fleet`
+  (4 файла) и `selfcheck.vendor` (2 файла). Файлы Task 1–6
+  **не** коммитить в Task 0: каждая задача коммитит свой тест.
+- [ ] **Step 5:** коммит `test(selfcheck): S2 fleet fixtures`.
 
-### Task 1: reading a fleet repo
+### Task 1: чтение репо флота
 
 **Files:**
-- Create: `selfcheck/fleet/__init__.py` (empty), `selfcheck/fleet/reader.py`;
+- Create: `selfcheck/fleet/__init__.py` (пустой), `selfcheck/fleet/reader.py`;
 - Test: `tests/selfcheck/test_fleet_reader.py`.
 
 **Interfaces:** Produces `RepoState`, `FleetRepo`, `stale_reasons`,
-`read_repo` (see "Interfaces").
+`read_repo` (см. «Интерфейсы»).
 
-- [ ] **Step 1: test:**
+- [ ] **Step 1: тест:**
 
 ```python
 """S2 Task 1 — reading one fleet repo: texts, binaries, problems, state (§9.2, §9.6)."""
@@ -480,7 +485,7 @@ def causes(repo) -> set[str]:
 
 def test_texts_binary_utf16_utf32_and_clean_state(tmp_path: Path) -> None:
     repo = synced(
-        make_repo(tmp_path / "nb", {"a.md": "run x.sh\n", "with-space/u.md": "y\n"})
+        make_repo(tmp_path / "nb", {"a.md": "run x.sh\n", "с пробелом/ю.md": "y\n"})
     )
     commit_bytes(
         repo,
@@ -495,7 +500,7 @@ def test_texts_binary_utf16_utf32_and_clean_state(tmp_path: Path) -> None:
     got = read_repo(repo, "nb")
     assert got.name == "nb" and got.problems == []
     assert set(got.texts) == {
-        "a.md", "with-space/u.md", "u16.txt", "u32.txt", "latin.txt",
+        "a.md", "с пробелом/ю.md", "u16.txt", "u32.txt", "latin.txt",
     }  # fmt: skip
     assert "call x.sh" in got.texts["u16.txt"]
     assert "call y.sh" in got.texts["u32.txt"]
@@ -615,59 +620,59 @@ def test_inherited_git_environment_is_ignored(tmp_path: Path, monkeypatch) -> No
 ```
 
 - [ ] **Step 2:** `uv run --frozen pytest tests/selfcheck/test_fleet_reader.py -q`.
-  Expected: collection fails with `ModuleNotFoundError: selfcheck.fleet`.
-- [ ] **Step 3:** implement following the sketch.
-- [ ] **Step 4:** same run. Expected: 8 passed (from root —
+  Expected: сборка падает на `ModuleNotFoundError: selfcheck.fleet`.
+- [ ] **Step 3:** реализовать по эскизу.
+- [ ] **Step 4:** тот же прогон. Expected: 8 passed (от root —
   `test_unreadable…` skipped).
-- [ ] **Step 5:** commit `feat(selfcheck): fleet repo reader (S2 §9.2, §9.6)`.
+- [ ] **Step 5:** коммит `feat(selfcheck): fleet repo reader (S2 §9.2, §9.6)`.
 
-**Sketch.**
-- All git calls go through one function `_git(path, *args)`:
-  - `env` = `os.environ` without `GIT_*` keys, plus `GIT_OPTIONAL_LOCKS=0`;
+**Эскиз.**
+- Все вызовы git идут через одну функцию `_git(path, *args)`:
+  - `env` = `os.environ` без ключей `GIT_*`, плюс `GIT_OPTIONAL_LOCKS=0`;
   - `check=False`;
   - `capture_output`.
-- Path does not exist or no `.git` → `problems=[("missing", "")]`,
+- Путь не существует или нет `.git` → `problems=[("missing", "")]`,
   `state=None`.
-- Enumeration — `ls-files -z --stage` (write mode) plus
-  `ls-files -z --others --exclude-standard`. Non-zero exit from either →
-  `("ls-files", stderr[:200])`, do not read further.
-- Mode `160000` → `("submodule", rel)`.
-- Symlink (`os.path.islink`): `os.path.realpath(target)` not inside
-  `os.path.realpath(path)` → `("symlink-out", rel)`; inside — skip.
-- File is read as `read_bytes()`, `OSError` → `("unreadable", rel)`.
-- Decoding. BOM checked in this order: UTF-32 first
-  (`\xff\xfe\x00\x00`, `\x00\x00\xfe\xff`) — its prefix matches UTF-16LE;
-  then UTF-16 (`\xff\xfe`, `\xfe\xff`); then UTF-8-BOM.
-  File without BOM with NUL in the first 8192 bytes → `binary += 1`. Rest —
+- Перечисление — `ls-files -z --stage` (режим записи) плюс
+  `ls-files -z --others --exclude-standard`. Ненулевой код любого из них →
+  `("ls-files", stderr[:200])`, дальше не читать.
+- Режим `160000` → `("submodule", rel)`.
+- Symlink (`os.path.islink`): `os.path.realpath(цель)` не внутри
+  `os.path.realpath(path)` → `("symlink-out", rel)`; внутри — пропуск.
+- Файл читается как `read_bytes()`, `OSError` → `("unreadable", rel)`.
+- Декодирование. BOM проверяются в таком порядке: сначала UTF-32
+  (`\xff\xfe\x00\x00`, `\x00\x00\xfe\xff`) — его префикс совпадает с
+  UTF-16LE; затем UTF-16 (`\xff\xfe`, `\xfe\xff`); затем UTF-8-BOM.
+  Файл без BOM с NUL в первых 8192 байтах → `binary += 1`. Остальное —
   `decode("utf-8", errors="replace")`.
-- No textual files at all → `("empty", "")`.
+- Ни одного текстового файла → `("empty", "")`.
 - `stale_reasons(path) -> RepoState`:
   - `head = rev-parse HEAD`;
-  - `branch = symbolic-ref -q --short HEAD` (empty → detached);
-  - `default = symbolic-ref -q refs/remotes/origin/HEAD` → branch name;
+  - `branch = symbolic-ref -q --short HEAD` (пусто → detached);
+  - `default = symbolic-ref -q refs/remotes/origin/HEAD` → имя ветки;
   - `rev-list --left-right --count HEAD...origin/<default>` → ahead/behind;
   - `dirty = bool(status --porcelain -z)`;
-  - `fetched_at` — mtime of `rev-parse --git-path FETCH_HEAD` file
-    (relative path — from `path`).
+  - `fetched_at` — mtime файла `rev-parse --git-path FETCH_HEAD`
+    (относительный путь — от `path`).
 
-  Reasons in `STALE` order:
-  - `no-origin-head`, if no default;
-  - otherwise `detached` or `not-default-branch`;
-  - `behind` / `ahead` for non-zero counters;
+  Причины в порядке `STALE`:
+  - `no-origin-head`, если нет default;
+  - иначе `detached` или `not-default-branch`;
+  - `behind` / `ahead` при ненулевых счётчиках;
   - `dirty`.
-- `read_repo` calls `stale_reasons` through the module's global name and
-  adds `("stale", r)` for each reason in `state.stale`.
+- `read_repo` вызывает `stale_reasons` через глобальное имя модуля и
+  добавляет `("stale", r)` для каждой причины `state.stale`.
 
-### Task 2: precise and textual channels
+### Task 2: точный и текстовый каналы
 
 **Files:**
 - Modify:
-  - `selfcheck/graph/commands.py` — `Scan.external`, population in
+  - `selfcheck/graph/commands.py` — `Scan.external`, заполнение в
     `_command_position`;
   - `selfcheck/graph/model.py` — `Graph.external`;
-  - `selfcheck/graph/build.py` — `_record` transfers `scan.external`,
+  - `selfcheck/graph/build.py` — `_record` переносит `scan.external`,
     `build_graph(texts=…)`;
-  - `selfcheck/graph/resolver.py` — `_apply` transfers `scan.external`;
+  - `selfcheck/graph/resolver.py` — `_apply` переносит `scan.external`;
 - Create: `selfcheck/fleet/match.py`;
 - Test: `tests/selfcheck/test_fleet_match.py`.
 
@@ -676,11 +681,11 @@ def test_inherited_git_environment_is_ignored(tmp_path: Path, monkeypatch) -> No
 - Produces: `match_external`, `fleet_edges`, `node_keys`, `find_mentions`,
   `apply_fleet`.
 
-This task's test imports `CANARY_NODE`, `CANARY_REPO`, `build_canary` and
-`canary_misses` from `selfcheck/fleet/assemble.py`. Task 2 creates this
-module with these four names (sketch — in Task 5), and Task 5 extends it.
+Тест этой задачи импортирует `CANARY_NODE`, `CANARY_REPO`, `build_canary` и
+`canary_misses` из `selfcheck/fleet/assemble.py`. Задача 2 создаёт этот
+модуль с этими четырьмя именами (эскиз — в Task 5), а Task 5 его дополняет.
 
-- [ ] **Step 1: test:**
+- [ ] **Step 1: тест:**
 
 ```python
 """S2 Task 2 — precise channel (§9.3) and text channel keys (§9.4)."""
@@ -868,67 +873,67 @@ def test_canary_counts_only_its_own_files(tmp_path: Path) -> None:
 def test_keys_outside_the_token_class_are_found() -> None:
     """Non-ASCII and spaces in a node name: a separate search, same boundaries."""
     keys = {
-        "file:launch.sh": node_keys("launch.sh"),
+        "file:запуск.sh": node_keys("запуск.sh"),
         "file:a b.sh": node_keys("a b.sh"),
     }
     texts = {
-        "a.md": "run ./launch.sh now",
+        "a.md": "run ./запуск.sh now",
         "b.md": 'run "a b.sh"',
-        "c.md": "xlaunch.sh",
+        "c.md": "xзапуск.sh",
     }
     assert find_mentions(keys, texts, "nb") == {
         "file:a b.sh": ["nb:b.md"],
-        "file:launch.sh": ["nb:a.md"],
+        "file:запуск.sh": ["nb:a.md"],
     }
 ```
 
-- [ ] **Step 2:** run. Expected: `ModuleNotFoundError` on
-  `selfcheck.fleet.assemble` (imported first) or
+- [ ] **Step 2:** прогон. Expected: `ModuleNotFoundError` на
+  `selfcheck.fleet.assemble` (импортируется первым) или
   `selfcheck.fleet.match`.
-- [ ] **Step 3:** implement. Then `uv run --frozen pytest tests/selfcheck -q`
-  — the S1 suite must remain green: `external` is only added.
-- [ ] **Step 4:** Expected: test_fleet_match — all passed; S1 without regressions.
-- [ ] **Step 5:** commit `feat(selfcheck): fleet precise and text channels (S2 §9.3–9.4)`.
+- [ ] **Step 3:** реализовать. Затем `uv run --frozen pytest tests/selfcheck -q`
+  — набор S1 обязан остаться зелёным: `external` только добавляется.
+- [ ] **Step 4:** Expected: test_fleet_match — all passed; S1 без регрессий.
+- [ ] **Step 5:** коммит `feat(selfcheck): fleet precise and text channels (S2 §9.3–9.4)`.
 
-**Sketch.**
-- **`_command_position`.** In the "not CLI, not resolved" branch: if
-  `st.base_known` and the token contains no `$`, then `scan.external.append(clean` for
-  an absolute path, otherwise `posixpath.normpath(posixpath.join(st.base, clean)))`.
-  Do not touch existing `missing` and `unresolved` branches.
-- **`match_external`.** Normalize the path, split into segments. For
-  **every** `i` where `seg[i].lower() == scope_name.lower()`, the remainder
-  `"/".join(seg[i+1:])` from `scope_files` → into result. Result is
-  sorted and unique.
+**Эскиз.**
+- **`_command_position`.** В ветке «не CLI, не разрешилось»: если
+  `st.base_known` и в токене нет `$`, то `scan.external.append(clean` для
+  абсолютного пути, иначе `posixpath.normpath(posixpath.join(st.base, clean)))`.
+  Существующие ветки `missing` и `unresolved` не трогать.
+- **`match_external`.** Нормализовать путь, разбить на сегменты. Для
+  **каждого** `i`, где `seg[i].lower() == scope_name.lower()`, остаток
+  `"/".join(seg[i+1:])` из `scope_files` → в результат. Результат
+  отсортирован и уникален.
 - **`fleet_edges`.**
   - `build_graph(list(repo.texts), repo.path, role_of, repo_name=repo.name,
     sched_dir=None, texts=repo.texts)`;
-  - for each `(target, kind, where)` from `g.external` with `kind not in
+  - по каждому `(target, kind, where)` из `g.external` с `kind not in
     NON_EXEC` → `match_external` → `(path, Location(f"{repo.name}:{where.path}",
     where.line))`.
-- **`node_keys`.** `(basename, path, module_name(path))` without `None` and without
-  duplicates, order preserved.
-- **`find_mentions`.** One pass per file:
-  - dict `key.lower() → anchors`, `maxlen` — the longest key;
-  - for each token `re.finditer(r"[A-Za-z0-9_./-]+", text)` iterate all
-    substrings `token[a:b]`, where `a` — start of token or position after `.`/`/`,
-    `b` — end of token or position before `.`, `/` or `-`, and `b - a <=
+- **`node_keys`.** `(basename, path, module_name(path))` без `None` и без
+  повторов, порядок сохраняется.
+- **`find_mentions`.** Один проход по файлу:
+  - словарь `key.lower() → anchors`, `maxlen` — самый длинный ключ;
+  - по каждому токену `re.finditer(r"[A-Za-z0-9_./-]+", text)` перебрать все
+    подстроки `token[a:b]`, где `a` — начало токена или позиция после `.`/`/`,
+    `b` — конец токена или позиция перед `.`, `/` или `-`, и `b - a <=
     maxlen`;
-  - those found in the dict yield a mention.
+  - найденные в словаре дают упоминание.
 
-  This is exactly the boundary from §9.4: not `[A-Za-z0-9_-]` on the left, not `[A-Za-z0-9_]` on the right.
-  Keys with characters outside the token class (non-ASCII, space: `unicode.py`,
-  `with space.sh`) are searched separately with `re.search` with the same boundaries and
-  `re.IGNORECASE`. There are very few such keys, and losing them is not acceptable: a lost
-  P5 yields a false `confirmed`.
-  Overlapping keys are all found. Complexity — O(text length ×
-  possible cut positions).
-- **`apply_fleet`.** Keys are built once from the file nodes of `g`, then for
-  each repo:
+  Это ровно граница §9.4: слева не `[A-Za-z0-9_-]`, справа не `[A-Za-z0-9_]`.
+  Ключ с символами вне класса токена (не-ASCII, пробел: `юникод.py`,
+  `with space.sh`) ищется отдельным `re.search` с теми же границами и
+  `re.IGNORECASE`. Таких ключей единицы, и потерять их нельзя: потерянный
+  P5 даёт ложный `confirmed`.
+  Перекрывающиеся ключи находятся все. Сложность — O(длина текста ×
+  возможные позиции разреза).
+- **`apply_fleet`.** Ключи строятся один раз по файловым узлам `g`, затем для
+  каждого репо:
   - `fleet_edges(repo, scope_name, files)` → `g.add(path, EdgeKind.FLEET,
     where)`;
   - `find_mentions(keys, repo.texts, repo.name)` → `g.mention(anchor, src)`.
 
-### Task 3: vendor declarations
+### Task 3: вендор-декларации
 
 **Files:**
 - Create: `selfcheck/vendor.py`;
@@ -937,7 +942,7 @@ def test_keys_outside_the_token_class_are_found() -> None:
 **Interfaces:** Produces `DeclarationError`, `Declaration`, `VendorResult`,
 `is_candidate`, `parse_declaration`, `vendor_roles`.
 
-- [ ] **Step 1: test:**
+- [ ] **Step 1: тест:**
 
 ```python
 """S2 Task 3 — vendored-in role from declarations, fail-closed (§9.7)."""
@@ -1121,42 +1126,43 @@ def test_unparsed_candidate_fails_closed() -> None:
     assert res.members == {} and res.broken is True
 ```
 
-- [ ] **Step 2:** run. Expected: `ModuleNotFoundError: selfcheck.vendor`.
-- [ ] **Step 3:** implement.
+- [ ] **Step 2:** прогон. Expected: `ModuleNotFoundError: selfcheck.vendor`.
+- [ ] **Step 3:** реализовать.
 - [ ] **Step 4:** Expected: all passed.
-- [ ] **Step 5:** commit `feat(selfcheck): vendored-in declarations, fail-closed (S2 §9.7)`.
+- [ ] **Step 5:** коммит `feat(selfcheck): vendored-in declarations, fail-closed (S2 §9.7)`.
 
-**Sketch.**
-- **Candidate.** One of two:
-  - basename (`lower`) ∈ {`pin`} or starts with `pinned` / `vendor`, **and
-    not** `is_node`;
-  - or the first 5 lines contain:
-    - `# VENDORED:` (any tail);
-    - `# SOURCE:` with `@` in the line;
-    - `upstream:` with any `commit:` line in the file.
-- **Parsing.** `HEX = [0-9a-f]{7,40}`; member line A — `^([0-9a-f]{64})\s+(\S+)$`;
+**Эскиз.**
+- **Кандидат.** Одно из двух:
+  - basename (`lower`) ∈ {`pin`} или начинается с `pinned` / `vendor`, **и
+    не** `is_node`;
+  - или в первых 5 строках есть:
+    - `# VENDORED:` (любой хвост);
+    - `# SOURCE:` с `@` в строке;
+    - `upstream:` при любой строке `commit:` в файле.
+- **Разбор.** `HEX = [0-9a-f]{7,40}`; строка члена A — `^([0-9a-f]{64})\s+(\S+)$`;
   B — `^([0-9a-f]{64})\s+(\S+)\s+([\w.-]+)@([0-9a-f]{7,40})$`; C —
-  `^(\S+)\s+([0-9a-f]{64})$`. Order:
-  - D: header `^# VENDORED:\s*(\S+)\s+@\s+(HEX)\b` in first 5 lines → member —
-    the file itself;
-  - A: exactly one header `^# SOURCE:\s*(\S+)\s+@\s+(HEX)\b`, remaining
-    lines — comments, blank or members A;
-  - C: `upstream:` and `commit: HEX`, rest — members C;
-  - B: all non-empty non-`#` lines — members B.
+  `^(\S+)\s+([0-9a-f]{64})$`. Порядок:
+  - D: шапка `^# VENDORED:\s*(\S+)\s+@\s+(HEX)\b` в первых 5 строках → член —
+    сам файл;
+  - A: ровно одна шапка `^# SOURCE:\s*(\S+)\s+@\s+(HEX)\b`, остальные
+    строки — комментарии, пустые или члены A;
+  - C: `upstream:` и `commit: HEX`, остальные — члены C;
+  - B: все непустые не-`#` строки — члены B.
 
-  Any deviation → `DeclarationError`. Path with `..` segment or
-  absolute → `DeclarationError`. Paths A — from root; B and C — from declaration directory.
+  Любое отклонение → `DeclarationError`. Путь с `..`-сегментом или
+  абсолютный → `DeclarationError`. Пути A — от корня; B и C — от каталога
+  декларации.
 - **`vendor_roles`.**
-  - Candidates — only where `role(rel) is Role.SOURCE`.
-  - Each candidate goes into `protected`.
-  - Unparsed candidate → finding `vendor-pin-unparsed`; each `\S+` token
-    of each line that matches a corpus path from root or from the declaration's
-    directory → into `protected`.
-  - Parsed: for each member — present in corpus → `members[m].append(decl)`,
-    absent → `vendor-pin-dangling` (`text_key` = path).
+  - Кандидаты — только `role(rel) is Role.SOURCE`.
+  - Каждый кандидат попадает в `protected`.
+  - Неразобранный кандидат → находка `vendor-pin-unparsed`; каждый токен
+    `\S+` каждой строки, совпавший с путём корпуса от корня или от каталога
+    декларации, → в `protected`.
+  - Разобранный: для каждого члена — есть в корпусе → `members[m].append(decl)`,
+    нет → `vendor-pin-dangling` (`text_key` = путь).
   - `broken = bool(findings)`.
 
-### Task 4: classification — D13–D16, P6, fleet-only
+### Task 4: классификация — D13–D16, P6, fleet-only
 
 **Files:**
 - Modify: `selfcheck/graph/classify.py`;
@@ -1164,10 +1170,10 @@ def test_unparsed_candidate_fails_closed() -> None:
 
 **Interfaces:**
 - Consumes: `Declaration` (Task 3).
-- Produces: `NodeFacts.vendored`, `NodeFacts.decl_cap`, `fleet_only`, new
-  `classify` parameters, `graph_payload` fields.
+- Produces: `NodeFacts.vendored`, `NodeFacts.decl_cap`, `fleet_only`, новые
+  параметры `classify`, поля `graph_payload`.
 
-- [ ] **Step 1: test:**
+- [ ] **Step 1: тест:**
 
 ```python
 """S2 Task 4 — matrix D13–D16, cap P6, class fleet-only (§2.3, §9.3, §9.7)."""
@@ -1295,30 +1301,30 @@ def test_mentions_capped_at_five_with_a_count(tmp_path: Path) -> None:
     assert {"kind": "mentioned-in-total", "detail": "7"} in dead.evidence
 ```
 
-- [ ] **Step 2:** run. Expected: after Task 3 module `selfcheck.vendor`
-  exists, and collection fails on `ImportError: fleet_only`.
-- [ ] **Step 3:** implement and **fix one S1 test**:
+- [ ] **Step 2:** прогон. Expected: после Task 3 модуль `selfcheck.vendor`
+  есть, и сборка падает на `ImportError: fleet_only`.
+- [ ] **Step 3:** реализовать и **поправить один тест S1**:
   `tests/selfcheck/test_graph_classify.py::test_report_graph_payload`
-  compares `graph["file:live.py"]` with exact equality. Add
-  `"fleet_only": False, "vendored": []` to the expected dict — this is a new
-  payload contract field, not a weakening. All `tests/selfcheck` green:
-  the D1–D12 matrix does not change, new `NodeFacts` fields have defaults.
+  сравнивает `graph["file:live.py"]` точным равенством. К ожидаемому
+  словарю добавить `"fleet_only": False, "vendored": []` — это новое поле
+  контракта payload, а не ослабление. Весь `tests/selfcheck` зелёный:
+  матрица D1–D12 не меняется, новые поля `NodeFacts` идут с умолчаниями.
 - [ ] **Step 4:** Expected: all passed.
-- [ ] **Step 5:** commit `feat(selfcheck): D13–D16, P6, fleet-only (S2 §2.3, §9.3)`.
+- [ ] **Step 5:** коммит `feat(selfcheck): D13–D16, P6, fleet-only (S2 §2.3, §9.3)`.
 
-**Sketch.**
-- **`dead_confidence`.** `vendored` → `(None, [])`, same as root. `decl_cap`
-  → cap `P6`, appended after `P5`.
+**Эскиз.**
+- **`dead_confidence`.** `vendored` → `(None, [])`, как у корня. `decl_cap`
+  → потолок `P6`, добавляется после `P5`.
 - **`classify`.** `vendored = path in protected or path in (vendored or {})`.
-- **`fleet_only(g)`.** File nodes whose set of executable incoming
-  edges is non-empty and all of them are `FLEET`.
-- **`graph_payload(g, vendored=None)`.** Add `fleet_only` and `vendored`
-  (list of dicts from `Declaration`). Nodes with role `canary` (path under
-  `.selfcheck-canary/`) are excluded from payload, `fleet_only` and `classify`.
-- **Mention evidence.** First 5 places in `g.mentions` order; if there are more
-  than 5 places — add `{"kind": "mentioned-in-total", "detail": str(N)}`.
+- **`fleet_only(g)`.** Файловые узлы, у которых множество исполняемых
+  входящих рёбер непусто и все они `FLEET`.
+- **`graph_payload(g, vendored=None)`.** Добавить `fleet_only` и `vendored`
+  (список словарей из `Declaration`). Узлы роли `canary` (путь под
+  `.selfcheck-canary/`) исключаются из payload, `fleet_only` и `classify`.
+- **Evidence упоминаний.** Первые 5 мест в порядке `g.mentions`; если мест
+  больше 5 — добавить `{"kind": "mentioned-in-total", "detail": str(N)}`.
 
-### Task 5: fleet composition, completeness, canary, findings
+### Task 5: состав флота, полнота, канарейка, находки
 
 **Files:**
 - Create: `selfcheck/fleet/assemble.py`;
@@ -1326,9 +1332,9 @@ def test_mentions_capped_at_five_with_a_count(tmp_path: Path) -> None:
 
 **Interfaces:**
 - Consumes: Task 1, Task 2; `ManifestInfo`, `RepoEntry`, `load_manifest`.
-- Produces: everything from `assemble` in "Interfaces".
+- Produces: всё из `assemble` в «Интерфейсах».
 
-- [ ] **Step 1: test:**
+- [ ] **Step 1: тест:**
 
 ```python
 """S2 Task 5 — fleet composition, completeness, fleet-partial, canary repo (§9.2, §9.5, §9.6)."""
@@ -1478,59 +1484,61 @@ def test_canary_commit_survives_gpgsign_and_hooks(tmp_path: Path, monkeypatch) -
     assert git(root, "log", "--format=%an").strip() == "selfcheck"
 ```
 
-- [ ] **Step 2:** run. Expected: `ModuleNotFoundError: selfcheck.fleet.assemble`.
-- [ ] **Step 3:** implement.
+- [ ] **Step 2:** прогон. Expected: `ModuleNotFoundError: selfcheck.fleet.assemble`.
+- [ ] **Step 3:** реализовать.
 - [ ] **Step 4:** Expected: all passed.
-- [ ] **Step 5:** commit `feat(selfcheck): fleet composition, completeness, canary (S2 §9.5–9.6)`.
+- [ ] **Step 5:** коммит `feat(selfcheck): fleet composition, completeness, canary (S2 §9.5–9.6)`.
 
-**Sketch.**
-- **`manifest_repo`.** `rev-parse --show-toplevel` from the manifest directory (with
-  the same cleaned environment as `reader._git`). On error, **or**
-  if the root contains `_cowork_output/` (root umbrella, §9.2), — `None`.
-  Otherwise `RepoEntry(basename, path, detect_languages(path))`.
-- **`fleet_names`.** Unique `git_dir` values in manifest order — these are
-  `info.repos` and `info.missing` in reading order. If there is not enough order metadata,
-  add a `order` tuple to `ManifestInfo`: this is an implementer's ruling, in the ledger.
-  Then `mrepo.name`, if not already there; minus `scope`.
+**Эскиз.**
+- **`manifest_repo`.** `rev-parse --show-toplevel` от каталога манифеста (с
+  тем же очищенным окружением, что у `reader._git`). При ошибке, **или**
+  если в корне есть `_cowork_output/` (корневой зонтик, §9.2), — `None`.
+  Иначе `RepoEntry(basename, path, detect_languages(path))`.
+- **`fleet_names`.** Уникальные `git_dir` в порядке манифеста — это
+  `info.repos` и `info.missing` в порядке чтения. Если метаданных порядка не
+  хватает, добавить в `ManifestInfo` кортеж `order`: это ruling
+  исполнителя, в ledger. Затем `mrepo.name`, если его ещё нет; минус
+  `scope`.
 - **`load_fleet`.**
-  - Repo path: `paths.get(name)`, otherwise `workspace / name`.
-  - Reading via `reader.read_repo` with cache.
+  - Путь репо: `paths.get(name)`, иначе `workspace / name`.
+  - Чтение через `reader.read_repo` с кэшем.
   - `root = build_canary(run_dir / CANARY_REPO / scope_name, scope_name)`,
     `canary = reader.read_repo(root, CANARY_REPO)`.
-  - `canary_misses = ["stale"]`, if `canary.state.stale !=
-    ("no-origin-head",)`, otherwise `[]`.
+  - `canary_misses = ["stale"]`, если `canary.state.stale !=
+    ("no-origin-head",)`, иначе `[]`.
   - `expected = tuple(names)`.
 
-  Ruling (plan): `expected` is taken from the same `fleet_names`. Condition 2 of §9.6
-  catches a repo being lost between composition and reading, while errors in composition itself
-  are covered by separate tests (`missing`, manifest repo, root umbrella).
-  Cost of error: an incorrectly composed but fully read fleet
-  will go unnoticed by condition 2.
-- **`status()`.** `complete`, only if:
-  - `canary_misses` is empty;
+  Ruling (план): `expected` берётся из того же `fleet_names`. Условие 2 §9.6
+  ловит потерю репо между составом и чтением, а ошибки самого состава
+  закрыты отдельными тестами (`missing`, репо манифеста, корневой зонтик).
+  Цена ошибки: неверно составленный, но полностью прочитанный флот
+  останется незамеченным условием 2.
+- **`status()`.** `complete`, только если:
+  - `canary_misses` пуст;
   - `sorted(r.name for r in repos) == sorted(expected)`;
-  - no repo has any `problems`.
+  - ни у одного репо нет `problems`.
 
-  Channel misses for the canary are determined by the probe, not `status()` (Task 6).
+  Промахи каналов канарейки определяет проба, а не `status()` (Task 6).
 - **`build_canary(root, scope, forms)`.**
   - `git init -b main`.
-  - If `"precise" in forms` — file `CANARY_WORKFLOW`: job with step
+  - Если `"precise" in forms` — файл `CANARY_WORKFLOW`: job со step
     `run: python3 <scope>/.selfcheck-canary/usage-graph/fleet_canary.py`.
-  - If `"text" in forms` — file `CANARY_NOTES`: a ```` ```zsh ```` block and
-    line `fleet_canary.py`.
-  - Always file `README.md` ("canary").
-  - Commit with environment from Global Constraints.
-- **`canary_misses(g)`.** Per interface: looks only at incoming `FLEET` edges
-  and `g.mentions` of node `file:` + `CANARY_NODE`, filtered by source.
-- **`fleet_findings`.** One finding per `(repo, cause)`:
-  - `locations` — `Location(f"{repo}:{detail}", 1)` per each detail if
-    details exist, otherwise `Location("workspace-manifest.toml", 1)`;
-  - for count mismatch — a separate `fleet:count` finding with evidence
-    `expected` / `actual` (sorted names joined with `", "`).
-- **`surface_repos`.** Fields from "Interfaces"; `files = len(texts)`; order —
-  order of `repos`.
+  - Если `"text" in forms` — файл `CANARY_NOTES`: блок ```` ```zsh ```` и
+    строка `fleet_canary.py`.
+  - Всегда файл `README.md` («canary»).
+  - Коммит с окружением из Global Constraints.
+- **`canary_misses(g)`.** По интерфейсу: смотрит только входящие рёбра
+  `FLEET` и `g.mentions` узла `file:` + `CANARY_NODE`, с фильтром по
+  источнику.
+- **`fleet_findings`.** По одной находке на `(repo, cause)`:
+  - `locations` — `Location(f"{repo}:{detail}", 1)` по каждой детали, если
+    детали есть, иначе `Location("workspace-manifest.toml", 1)`;
+  - при несошедшемся счёте — отдельная находка `fleet:count` с evidence
+    `expected` / `actual` (отсортированные имена через `", "`).
+- **`surface_repos`.** Поля из «Интерфейсов»; `files = len(texts)`; порядок
+  — порядок `repos`.
 
-### Task 6: `--fleet` in the orchestrator, report and probe; acceptance
+### Task 6: `--fleet` в оркестраторе, отчёте и пробе; приёмка
 
 **Files:**
 - Modify:
@@ -1538,15 +1546,15 @@ def test_canary_commit_survives_gpgsign_and_hooks(tmp_path: Path, monkeypatch) -
   - `selfcheck/probes/base.py` (`RepoTarget.fleet_view`);
   - `selfcheck/graph/probe.py`;
   - `selfcheck/report.py`;
-  - `selfcheck/manifest.py` (if `order` is needed);
-  - `selfcheck/corpus.py` (`TODO:` comment only);
-  - `CLAUDE.md` (`selfcheck/` line — `--fleet`);
-  - `TODO.md` (`selfcheck-s2` → `[x]`, `selfcheck-s3` unblocked);
+  - `selfcheck/manifest.py` (если понадобится `order`);
+  - `selfcheck/corpus.py` (только комментарий `TODO:`);
+  - `CLAUDE.md` (строка `selfcheck/` — `--fleet`);
+  - `TODO.md` (`selfcheck-s2` → `[x]`, `selfcheck-s3` разблокирован);
 - Test: `tests/selfcheck/test_fleet_run.py`.
 
-**Interfaces:** Consumes everything from Tasks 1–5.
+**Interfaces:** Consumes всё из Task 1–5.
 
-- [ ] **Step 1: test:**
+- [ ] **Step 1: тест:**
 
 ```python
 """S2 Task 6 — `--fleet` end to end: report, exit codes, key, delta (§9, §4.3)."""
@@ -1635,9 +1643,9 @@ def test_fleet_end_to_end(tmp_path: Path) -> None:
     ]
     assert not [f for f in doc["findings"] if f["rule"].startswith("selfcheck/")]
     md = markdown(ws, doc)
-    assert "complete relative to the manifest" in md
-    assert "not covered: root umbrella, `~/.claude`" in md
-    assert "refs age unknown for: nb, docs-nb, umbrella" in md
+    assert "complete относительно манифеста" in md
+    assert "не покрыто: корневой зонтик, `~/.claude`" in md
+    assert "давность refs неизвестна для: nb, docs-nb, umbrella" in md
     assert "fleet-only: 1" in md and "check.py" in md
     vendored_rows = [
         line
@@ -1654,7 +1662,7 @@ def test_refs_age_phrase(tmp_path: Path) -> None:
         (ws / name / path).write_text("")
     assert main(args(ws, sched(tmp_path), "--fleet")) == 0
     (doc,) = reports(ws)
-    assert "relative to local refs no older than" in markdown(ws, doc)
+    assert "относительно локальных refs не старше" in markdown(ws, doc)
 
 
 def test_without_fleet_nothing_else_changes(tmp_path: Path) -> None:
@@ -1664,7 +1672,7 @@ def test_without_fleet_nothing_else_changes(tmp_path: Path) -> None:
     assert doc["run"]["surface"]["fleet"] == "absent"
     assert "fleet_repos" not in doc["run"]["surface"]
     assert dead(doc)["file:orphan.py"]["confidence"] == "likely"  # P1
-    assert "fleet-only: — (without --fleet)" in markdown(ws, doc)  # no meaningless 0
+    assert "fleet-only: — (без --fleet)" in markdown(ws, doc)  # no meaningless 0
 
 
 def test_usage_graph_logic_version_bumped() -> None:
@@ -1840,89 +1848,89 @@ def test_surface_fleet_is_the_worst_over_scope(tmp_path: Path) -> None:
     assert (partial["owner_repo"], partial["text_key"]) == ("nb", "devtools:stale")
 ```
 
-- [ ] **Step 2:** run. Expected: after Tasks 1–5 all modules exist, so tests
-  fail on `SystemExit: 2` (unknown `--fleet`), and
-  `test_without_fleet…` — on the line `fleet-only: — (without --fleet)`.
-- [ ] **Step 3:** implement following the sketch. Then full suite:
+- [ ] **Step 2:** прогон. Expected: после Task 1–5 модули есть, поэтому тесты
+  падают на `SystemExit: 2` (неизвестный `--fleet`), а
+  `test_without_fleet…` — на строке `fleet-only: — (без --fleet)`.
+- [ ] **Step 3:** реализовать по эскизу. Затем полный набор:
   `SELFCHECK_REQUIRE_TOOLS=1 uv run --frozen --group selfcheck pytest tests/selfcheck -q`,
-  `ruff`, `pyrefly`. Expected: everything green.
-- [ ] **Step 4:** commit `feat(selfcheck): --fleet end to end (S2 §9)`.
-- [ ] **Step 5: acceptance on real data (§9.8).**
-  - `cd .. && ./devtools/repos.sh pull`, then verify that all 22 repos
-    are clean and on the default branch.
+  `ruff`, `pyrefly`. Expected: всё зелёное.
+- [ ] **Step 4:** коммит `feat(selfcheck): --fleet end to end (S2 §9)`.
+- [ ] **Step 5: приёмка на реальных данных (§9.8).**
+  - `cd .. && ./devtools/repos.sh pull`, затем проверить, что все 22 репо
+    чисты и на ветке по умолчанию.
   - `time make selfcheck ARGS="--fleet --sched-dir ~/Library/LaunchAgents"`.
 
   Expected:
-  1. `surface.fleet = complete`, canary fired;
-  2. `report.json` has a `fleet` edge from
-     `steward:.github/workflows/arch-evidence-freshness.yml` to
+  1. `surface.fleet = complete`, канарейка сработала;
+  2. в `report.json` есть ребро `fleet` из
+     `steward:.github/workflows/arch-evidence-freshness.yml` к
      `file:check-arch-evidence-freshness.py`;
-  3. `fleet-only: 0` printed;
-  4. members of the four declarations §9.1 that are nodes have
-     `vendored` ≠ [] and do not produce dead; `vendor-pin-*` = 0; exit code 0;
-  5. `--fleet` overhead ≤ 120 s — not the full run (Review Focus 5).
+  3. `fleet-only: 0` напечатано;
+  4. члены четырёх деклараций §9.1, являющиеся узлами, имеют
+     `vendored` ≠ [] и не дают dead; `vendor-pin-*` = 0; код выхода 0;
+  5. надбавка `--fleet` ≤ 120 с — не весь прогон (Review Focus 5).
 
-  If any condition is not met, the finding is investigated before merge. Do not
-  weaken the condition.
-- [ ] **Step 6:** acceptance note `_cowork_output/devtools-selfcheck-s2-acceptance-<date>.md`
-  (dev-only): time, number of repos and files, list of `confirmed` dead with manual
-  verification of each. Commit changes to `CLAUDE.md` and `TODO.md`.
+  Если какое-то условие не выполнено, находка разбирается до мержа. Условие
+  не ослаблять.
+- [ ] **Step 6:** заметка приёмки `_cowork_output/devtools-selfcheck-s2-acceptance-<дата>.md`
+  (dev-only): время, число репо и файлов, список dead `confirmed` с ручной
+  проверкой каждого. Коммит правок `CLAUDE.md` и `TODO.md`.
 
-**Sketch.**
+**Эскиз.**
 - **`run.py`.**
   - `--fleet` → `mrepo = manifest_repo(args.manifest)`,
     `manifest_sha1 = sha1(bytes)`.
-  - One `cache: dict[str, FleetRepo]`.
-  - For each R from `scope`: `view_R = load_fleet(workspace, fleet_names(info,
+  - Один `cache: dict[str, FleetRepo]`.
+  - Для каждого R из `scope`: `view_R = load_fleet(workspace, fleet_names(info,
     mrepo, [R]), run_dir, scope_name=R, cache=cache, paths={mrepo.name:
     mrepo.path} if mrepo else {})`.
-  - If `--fleet`, materialization of R also gets `CANARY_NODE` (as
-    `extra_files`) and `RepoTarget(..., fleet=view_R.status(),
+  - Если `--fleet`, материализация R получает ещё `CANARY_NODE` (как
+    `extra_files`) и `RepoTarget(..., fleet=view_R.status(),
     fleet_view=view_R)`.
-  - After probes: `fleet_R = "partial"`, if `usage-graph` R is not `ok` and not
-    `partial` (canary miss → `failed`), otherwise `view_R.status()`.
-    `surface.fleet` — worst over R.
-  - `fleet_repos = surface_repos` over U − `scope` (U order).
-  - Findings `fleet_findings(view_R, R)` are added before allowlist.
-  - Key `usage-graph` R: `key_surface` plus `fleet_repos`, sorted
+  - После проб: `fleet_R = "partial"`, если `usage-graph` R не `ok` и не
+    `partial` (промах канарейки → `failed`), иначе `view_R.status()`.
+    `surface.fleet` — худшее по R.
+  - `fleet_repos = surface_repos` по U − `scope` (порядок U).
+  - Находки `fleet_findings(view_R, R)` добавляются до allowlist.
+  - Ключ `usage-graph` R: `key_surface` плюс `fleet_repos`, отсортированные
     `view_R.expected`.
-  - `acc.keys[f"fleet@{R}"] = "ok"` — only with `--fleet` and `usage-graph`
+  - `acc.keys[f"fleet@{R}"] = "ok"` — только при `--fleet` и `usage-graph`
     `ok`.
 - **`graph/probe.py`** (`logic_version=2`).
-  1. `vendor_roles` over `target.corpus` with texts from copy → `VendorResult`.
-     Works without `--fleet` too.
-  2. Graph R. With `fleet_view` in file list add `CANARY_NODE`.
-  3. If `fleet_view` is present:
-     - `view.canary_misses` non-empty → `raise FleetCanaryMissed("fleet-canary:
+  1. `vendor_roles` по `target.corpus` с текстами из копии → `VendorResult`.
+     Работает и без `--fleet`.
+  2. Граф R. При `fleet_view` в список файлов добавляется `CANARY_NODE`.
+  3. Если есть `fleet_view`:
+     - `view.canary_misses` непуст → `raise FleetCanaryMissed("fleet-canary:
        stale")`;
      - `match.apply_fleet(g, [*view.repos, view.canary], target.name)` —
-       **one** call;
-     - `misses = canary_misses(g)` → non-empty → `raise FleetCanaryMissed(
+       **один** вызов;
+     - `misses = canary_misses(g)` → непуст → `raise FleetCanaryMissed(
        "fleet-canary: " + ",".join(misses))`;
-     - then remove from `g` edges and mentions with source `fleet-canary:` from
-       all nodes except the canary node (isolation §9.5).
+     - затем убрать из `g` рёбра и упоминания с источником `fleet-canary:` у
+       всех узлов, кроме канареечного (изоляция §9.5).
   4. `classify(..., protected=frozenset(vendor.protected),
-     decl_cap=vendor.broken, vendored=vendor.members)` plus
-     `vendor.findings`. Canary nodes excluded (Task 4).
-  5. `ParseResult.skipped` receives declaration paths with findings, so that
-     the status is `partial` (§9.7 point 3).
-  6. `extra["graph"] = graph_payload(g, vendor.members)`. The `history`
-     loop (S1 surface) skips canary nodes.
-- **`report.py`.** Section "## fleet" — formats from "Interfaces":
-  - completeness phrase;
-  - `fleet-only` line and table (node, source) per `scope` repo;
-  - "vendor copies" table.
-- **`corpus.repo_state`** (S1). Add comment `# TODO: diff-index
+     decl_cap=vendor.broken, vendored=vendor.members)` плюс
+     `vendor.findings`. Канареечные узлы исключены (Task 4).
+  5. `ParseResult.skipped` получает пути деклараций с находками, чтобы
+     статус был `partial` (§9.7 п.3).
+  6. `extra["graph"] = graph_payload(g, vendor.members)`. Цикл `history`
+     (поверхность S1) пропускает канареечные узлы.
+- **`report.py`.** Раздел «## флот» — форматы из «Интерфейсов»:
+  - фраза полноты;
+  - строка `fleet-only` и таблица (узел, источник) по каждому репо `scope`;
+  - таблица «вендор-копии».
+- **`corpus.repo_state`** (S1). Добавить комментарий `# TODO: diff-index
   reports stat-only changes as dirty; use status --porcelain (see S2 plan)`.
-  Do not change behavior.
+  Поведение не менять.
 
-## Self-review (completed while writing)
+## Self-review (выполнен при написании)
 
-- **Spec coverage.** §9.2–9.8 and references §2.3/§4.3 are traced in the
-  traceability table. No gaps.
-- **Stubs.** None. Sketches are non-normative by genre, and all names in them are in
-  "Interfaces".
-- **Types.** `FleetRepo`, `FleetView`, `Declaration` and signatures in tests
-  match "Interfaces". This was verified by the red phase: failures — only on
-  missing modules or names.
-- **Review Focus.** 5 items, each has a test or acceptance step.
+- **Покрытие спеки.** §9.2–9.8 и отсылки §2.3/§4.3 прослежены в таблице
+  трассировки. Пробелов нет.
+- **Заглушки.** Нет. Эскизы ненормативны по жанру, и все имена в них есть в
+  «Интерфейсах».
+- **Типы.** `FleetRepo`, `FleetView`, `Declaration` и сигнатуры в тестах
+  совпадают с «Интерфейсами». Это проверено red-фазой: падения — только на
+  отсутствующих модулях или именах.
+- **Review Focus.** 5 пунктов, у каждого есть тест или шаг приёмки.

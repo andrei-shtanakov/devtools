@@ -1286,17 +1286,17 @@ def admit(
     from governance import author_launch
 
     if sys.platform != "darwin" or not os.path.exists(SANDBOX_EXEC):
-        print("sandbox-admit: requires macOS with /usr/bin/sandbox-exec", file=sys.stderr)
+        print("sandbox-admit: только macOS с /usr/bin/sandbox-exec", file=sys.stderr)
         return 2
     found = harness_path or shutil.which("claude")
     if not found:
-        print("sandbox-admit: claude not found in PATH", file=sys.stderr)
+        print("sandbox-admit: claude не найден в PATH", file=sys.stderr)
         return 2
     real = os.path.realpath(found)
     try:
         sha256, major = _file_sha256(real), _macos_major()
     except SandboxError as exc:
-        print(f"sandbox-admit: candidate not committed: {exc}", file=sys.stderr)
+        print(f"sandbox-admit: кандидат не зафиксирован: {exc}", file=sys.stderr)
         return 2
     base = Path(os.path.realpath(tempfile.mkdtemp(prefix="devtools-admit-")))
     call: CallDir | None = None
@@ -1325,11 +1325,11 @@ def admit(
                 Path.home(),
             ),
         )
-        failures = [f"probe §15: {f} — harness did not start" for f in probe.failures]
+        failures = [f"проба §15: {f} — харнесс не запускался" for f in probe.failures]
         if probe.ok:
             version, failures, notes, calls = _admit_run(call, target, real, model, env)
     except (SandboxError, safe_io.SafeIOError, OSError) as exc:
-        print(f"sandbox-admit: procedure not executed: {exc}", file=sys.stderr)
+        print(f"sandbox-admit: процедура не исполнена: {exc}", file=sys.stderr)
         return 2
     except author_launch.AgentIsolationError as exc:
         print(f"sandbox-admit: {exc}", file=sys.stderr)
@@ -1364,9 +1364,9 @@ def admit(
         ),
         encoding="utf-8",
     )
-    print(f"evidence: {evidence_dir / name}", file=sys.stderr)
+    print(f"протокол: {evidence_dir / name}", file=sys.stderr)
     if failures:
-        print("sandbox-admit: FAILED — recording is not offered:", file=sys.stderr)
+        print("sandbox-admit: НЕ ПРОШЛО — запись не предлагается:", file=sys.stderr)
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         return 1
@@ -1437,7 +1437,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="governance.sandbox")
     sub = parser.add_subparsers(dest="command", required=True)
-    cmd = sub.add_parser("admit", help="harness admission procedure (§14)")
+    cmd = sub.add_parser("admit", help="процедура допуска харнесса (§14)")
     cmd.add_argument("--harness-path", default=None)
     cmd.add_argument("--model", default="claude-opus-5")
     cmd.add_argument(

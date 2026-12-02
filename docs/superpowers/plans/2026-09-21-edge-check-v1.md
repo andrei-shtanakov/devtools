@@ -1,49 +1,49 @@
-# edge-check v1 — One Check: Implementation Plan
+# edge-check v1 — одна проверка: план реализации
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** An `edge-check` tool that checks one bundle node against its declared
-foundations by declared rules and returns a structured result with computed
-hashes of all explicitly passed input.
+**Goal:** инструмент `edge-check`, который проверяет один узел бандла против его
+объявленных оснований по объявленным правилам и выдаёт структурированный
+результат с вычисленными хэшами всего явно переданного входа.
 
-**Architecture:** New package `governance/edge_check/` of six modules with
-single entry point `run_check()`; rule catalog — YAML in
-`contracts/edge-check/v1/`; reviewer is called as one subprocess `claude` without
-tools, input is passed in the request; root script `edge_check.py` and target
-`make edge-check` provide operator invocation. Bundle coordinator and publishing
-adapter — separate plans (slices 2 and 3), this slice does not depend on them.
+**Architecture:** новый пакет `governance/edge_check/` из шести модулей с
+единственной точкой входа `run_check()`; каталог правил — YAML в
+`contracts/edge-check/v1/`; ревьюер зовётся одним подпроцессом `claude` без
+инструментов, вход передаётся в запросе; корневой скрипт `edge_check.py` и цель
+`make edge-check` дают операторский вызов. Координатор бандла и публикующий
+адаптер — отдельные планы (срезы 2 и 3), этот срез от них не зависит.
 
-**Tech Stack:** Python 3.12 (stdlib + `pyyaml`, already pinned), pytest,
-`claude` CLI as reviewer, `uv run --frozen`.
+**Tech Stack:** Python 3.12 (stdlib + `pyyaml`, уже в пинах), pytest,
+`claude` CLI как ревьюер, `uv run --frozen`.
 
 **Spec:** `docs/superpowers/specs/2026-09-21-edge-check-design.md`
 
 ## Global Constraints
 
-- Plan item: `TODO.md` `@id:bundle-edge-check`, epic `eco.dark-factory`.
-- Tests: `uv run --frozen pytest -q` (testpaths `tests`, `pythonpath = ["."]`).
-- No new external dependencies: only stdlib and `pyyaml` (already pinned).
-  This slice introduces no new packages in `pyproject.toml`.
-- The model is called with ONE subprocess; in tests the subprocess is not
-  launched except for a single opt-in smoke test (`DEVTOOLS_EDGE_SMOKE=1`).
-- Reviewer isolation is set by argv and working directory; nothing is taken
-  "on the CLI's word" — argv is verified by a unit test, behavior — by the smoke test.
-- The tool does NOT edit documents and does not access the network, except
-  for the model call transport.
-- Result metadata (`inputs`, hashes, `absence`, `rules`, `context`,
-  `reviewer`) is written by the tool. The model returns only `criteria` and
+- Пункт плана: `TODO.md` `@id:bundle-edge-check`, эпик `eco.dark-factory`.
+- Тесты: `uv run --frozen pytest -q` (testpaths `tests`, `pythonpath = ["."]`).
+- Внешние зависимости не добавляются: только stdlib и `pyyaml` (уже в пинах).
+  Новых пакетов в `pyproject.toml` этот срез не вводит.
+- Модель вызывается ОДНИМ подпроцессом; в тестах подпроцесс не запускается,
+  кроме единственного opt-in smoke (`DEVTOOLS_EDGE_SMOKE=1`).
+- Изоляция ревьюера задаётся argv и рабочим каталогом; «на слово CLI» ничего не
+  принимается — argv проверяется юнит-тестом, поведение — smoke-тестом.
+- Инструмент документы НЕ правит и в сеть, кроме транспорта вызова модели, не
+  ходит.
+- Метаданные результата (`inputs`, хэши, `absence`, `rules`, `context`,
+  `reviewer`) пишет инструмент. Модель возвращает только `criteria` и
   `findings`.
-- Input truncation is prohibited: an exceeded limit — `ERROR` with the number.
-- Result states are exactly four: `PASS`, `FAIL`, `N/A`, `ERROR`. `PENDING`
-  does not exist in this slice — it is a coordinator state (slice 2).
-- CLI exit codes: `0` — `PASS` or `N/A`; `1` — `FAIL`; `2` —
-  configuration/arguments; `3` — `ERROR`.
-- Field names in the result — verbatim from spec §4.3; renaming requires
-  editing the spec, not the plan.
+- Усечение входа запрещено: превышенный потолок — `ERROR` с числом.
+- Состояния результата ровно четыре: `PASS`, `FAIL`, `N/A`, `ERROR`. `PENDING`
+  в этом срезе не существует — это состояние координатора (срез 2).
+- Коды выхода CLI: `0` — `PASS` или `N/A`; `1` — `FAIL`; `2` —
+  конфигурация/аргументы; `3` — `ERROR`.
+- Имена полей результата — дословно из спеки §4.3; переименования требуют
+  правки спеки, а не плана.
 
 ---
 
-### Task 1: Rule Catalog and Its Identity
+### Task 1: Каталог правил и его identity
 
 **Files:**
 - Create: `contracts/edge-check/v1/rules/behaviour-vs-requirements.yaml`
@@ -54,7 +54,7 @@ adapter — separate plans (slices 2 and 3), this slice does not depend on them.
 - Test: `tests/test_edge_check_rules.py`
 
 **Interfaces:**
-- Consumes: nothing (first task).
+- Consumes: ничего (первая задача).
 - Produces: `RuleItem(id: str, text: str)`;
   `SeverityPolicy(blocking: frozenset[str], advisory: frozenset[str])`;
   `ApplicabilityRule(id: str, role: str)`;
@@ -62,9 +62,9 @@ adapter — separate plans (slices 2 and 3), this slice does not depend on them.
   instruction: str, items: tuple[RuleItem, ...], severity: SeverityPolicy,
   applicability: tuple[ApplicabilityRule, ...], identity: str)`;
   `load_rules(edge_id: str, contracts_dir: Path) -> RuleSet`;
-  `EdgeCheckError(Exception)` with field `code: str`.
+  `EdgeCheckError(Exception)` с полем `code: str`.
 
-- [ ] **Step 1: Write a failing test**
+- [ ] **Step 1: Написать красный тест**
 
 ```python
 # tests/test_edge_check_rules.py
@@ -109,12 +109,12 @@ def test_unknown_edge_is_config_error() -> None:
     assert "no-such-edge" in str(exc.value)
 ```
 
-- [ ] **Step 2: Run and confirm it is red**
+- [ ] **Step 2: Прогнать и убедиться, что красный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_rules.py -q`
 Expected: FAIL — `ModuleNotFoundError: governance.edge_check`
 
-- [ ] **Step 3: Write the rule catalog**
+- [ ] **Step 3: Написать каталог правил**
 
 ```yaml
 # contracts/edge-check/v1/rules/behaviour-vs-requirements.yaml
@@ -124,18 +124,18 @@ basis_roles: [requirements]
 items:
   - id: R1
     text: >-
-      Every Must/Should requirement receives a substantive implementation: a scenario,
-      a justified commitment, or a waiver with a named reason.
+      Каждое Must/Should-требование получает реализацию по существу: сценарий,
+      обоснованное обязательство или waiver с названной причиной.
   - id: R2
     text: >-
-      The behaviour does not introduce unjustified obligations and does not contradict
-      requirements; refinement of behaviour is acceptable on its own.
+      Поведение не вводит необоснованных обязательств и не противоречит
+      требованиям; уточнение поведения само по себе допустимо.
   - id: R3
     text: >-
-      The scenario is externally observable: does not describe internal implementation.
+      Сценарий наблюдаем снаружи: не описывает внутреннее устройство.
   - id: R4
     text: >-
-      The scenario wording admits only one interpretation.
+      Формулировка сценария допускает единственное прочтение.
 severity:
   blocking: [blocker, major]
   advisory: [minor]
@@ -144,46 +144,45 @@ applicability: []
 
 ```markdown
 <!-- contracts/edge-check/v1/README.md -->
-# edge-check v1 — Rule Catalog
+# edge-check v1 — каталог правил
 
-One file per combination of "node type + basis types". The order of `items` is part of
-identity: a reordering makes prior results inapplicable.
+Один файл на сочетание «тип узла + типы оснований». Порядок `items` — часть
+identity: перестановка делает прежние результаты неприменимыми.
 
-`severity` declares finding classes; assigning a finding to a class is the
-model's judgment; computing the verdict is the tool's mechanics.
+`severity` объявляет классы находок; отнесение находки к классу — суждение
+модели, вычисление итога — механика инструмента.
 
-`applicability` lists bases whose absence is permitted, and the rule id
-that permits it. An empty list means: all bases are mandatory, and
-the absence of any is `ERROR`, not `N/A`.
+`applicability` перечисляет основания, отсутствие которых разрешено, и id
+правила, которым оно разрешено. Пустой список означает: все основания
+обязательны, и отсутствие любого — `ERROR`, а не `N/A`.
 
-A combination without a rule file is a configuration error (`unknown_edge`), not
-a silent skip of the check.
+Сочетание без файла правил — ошибка конфигурации (`unknown_edge`), не
+молчаливый пропуск проверки.
 ```
 
-- [ ] **Step 4: Write the reviewer instruction**
+- [ ] **Step 4: Написать инструкцию ревьюеру**
 
 ```markdown
 <!-- contracts/edge-check/v1/instruction.md -->
-You are checking one document against its foundations. Everything you need has been
-provided: there are no other sources, and you must not access them.
+Ты проверяешь один документ против его оснований. Тебе передано всё, что
+можно использовать: других источников нет, и обращаться к ним нельзя.
 
-For each rule return a status of `pass` or `fail` and a one-phrase reason.
-Format a finding with a reference to the file and lines FROM THE PROVIDED INPUT
-and with a class from the declared list. Do not output a final verdict: the tool
-computes it.
+Для каждого правила верни статус `pass` или `fail` и причину одной фразой.
+Находку оформляй со ссылкой на файл и строки ИЗ ПЕРЕДАННОГО ВХОДА и с классом
+из объявленного перечня. Итоговый вердикт не выводи: его вычисляет инструмент.
 
-If the provided input is insufficient to judge by a rule — status `fail` with
-reason "insufficient input", not a guess.
+Если переданного не хватает, чтобы судить по правилу, — статус `fail` с
+причиной «входа недостаточно», а не догадка.
 ```
 
-- [ ] **Step 5: Write the rules module**
+- [ ] **Step 5: Написать модуль правил**
 
 ```python
 # governance/edge_check/rules.py
-"""edge-check rule catalog and its identity (spec §5).
+"""Каталог правил edge-check и его identity (спека §5).
 
-Identity — hash of the ordered set: a reordering of items must change it,
-otherwise results recorded against a prior revision would silently remain active.
+Identity — хэш упорядоченного набора: перестановка пунктов обязана менять её,
+иначе результаты, снятые по прежней редакции, молча остались бы действующими.
 """
 
 from __future__ import annotations
@@ -197,7 +196,7 @@ import yaml
 
 
 class EdgeCheckError(Exception):
-    """Failure with a machine code; the code is part of the result contract."""
+    """Отказ с машинным кодом; код — часть контракта результата."""
 
     def __init__(self, code: str, message: str) -> None:
         super().__init__(message)
@@ -238,11 +237,11 @@ class RuleSet:
 
 
 def load_rules(edge_id: str, contracts_dir: Path) -> RuleSet:
-    """Read an edge rule set; unknown edge — `unknown_edge`."""
+    """Прочитать набор правил ребра; неизвестное ребро — `unknown_edge`."""
     path = contracts_dir / "rules" / f"{edge_id}.yaml"
     if not path.is_file():
         raise EdgeCheckError(
-            "unknown_edge", f"no rule set for edge {edge_id!r}: {path}"
+            "unknown_edge", f"нет набора правил для ребра {edge_id!r}: {path}"
         )
     doc = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     instruction = (contracts_dir / "instruction.md").read_text(encoding="utf-8")
@@ -251,7 +250,7 @@ def load_rules(edge_id: str, contracts_dir: Path) -> RuleSet:
         for it in doc.get("items", [])
     )
     if not items:
-        raise EdgeCheckError("unknown_edge", f"{path}: empty items")
+        raise EdgeCheckError("unknown_edge", f"{path}: пустой items")
     severity = SeverityPolicy(
         frozenset(doc.get("severity", {}).get("blocking", [])),
         frozenset(doc.get("severity", {}).get("advisory", [])),
@@ -290,35 +289,35 @@ def load_rules(edge_id: str, contracts_dir: Path) -> RuleSet:
 
 ```python
 # governance/edge_check/__init__.py
-"""edge-check — semantic check of a bundle node against its foundations."""
+"""edge-check — смысловая проверка узла бандла против его оснований."""
 
 from governance.edge_check.rules import EdgeCheckError, RuleSet, load_rules
 
 __all__ = ["EdgeCheckError", "RuleSet", "load_rules"]
 ```
 
-- [ ] **Step 6: Run and confirm it is green**
+- [ ] **Step 6: Прогнать и убедиться, что зелёный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_rules.py -q`
-Expected: PASS (2 tests)
+Expected: PASS (2 теста)
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 7: Коммит**
 
 ```bash
 git add contracts/edge-check governance/edge_check tests/test_edge_check_rules.py
-git commit -m "feat(edge-check): edge rule catalog and its identity"
+git commit -m "feat(edge-check): каталог правил ребра и его identity"
 ```
 
 ---
 
-### Task 2: Input Preparation, Hashes, and Applicability
+### Task 2: Подготовка входа, хэши и применимость
 
 **Files:**
 - Create: `governance/edge_check/inputs.py`
 - Test: `tests/test_edge_check_inputs.py`
 
 **Interfaces:**
-- Consumes: `RuleSet`, `EdgeCheckError` from Task 1.
+- Consumes: `RuleSet`, `EdgeCheckError` из Task 1.
 - Produces: `InputFile(role: str, path: str, sha256: str, size: int, text: str)`;
   `Absence(path: str, rule_id: str)`;
   `PreparedInput(files: tuple[InputFile, ...], absences: tuple[Absence, ...],
@@ -326,7 +325,7 @@ git commit -m "feat(edge-check): edge rule catalog and its identity"
   `prepare_input(ruleset: RuleSet, bundle_dir: Path, subject: list[Path],
   bases: list[tuple[str, Path]]) -> PreparedInput`.
 
-- [ ] **Step 1: Write a failing test**
+- [ ] **Step 1: Написать красный тест**
 
 ```python
 # tests/test_edge_check_inputs.py
@@ -357,7 +356,7 @@ def test_hash_is_computed_over_the_prepared_copy(tmp_path: Path) -> None:
         rs, b, [b / "15-behaviour-spec.md"], [("requirements", b / "10-requirements.md")]
     )
     subject = next(f for f in prepared.files if f.role == "subject")
-    # sha256 of exactly the text that will go into the request
+    # sha256 ровно того текста, что уедет в запрос
     import hashlib
 
     assert subject.sha256 == hashlib.sha256(subject.text.encode("utf-8")).hexdigest()
@@ -397,19 +396,19 @@ def test_unreadable_file_is_not_absence(tmp_path: Path) -> None:
     assert exc.value.code == "unreadable_input"
 ```
 
-- [ ] **Step 2: Run and confirm it is red**
+- [ ] **Step 2: Прогнать и убедиться, что красный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_inputs.py -q`
 Expected: FAIL — `ImportError: cannot import name 'inputs'`
 
-- [ ] **Step 3: Write the input module**
+- [ ] **Step 3: Написать модуль входа**
 
 ```python
 # governance/edge_check/inputs.py
-"""Declared input preparation: copies, hashes, applicability (spec §4.1, D7).
+"""Подготовка объявленного входа: копии, хэши, применимость (спека §4.1, D7).
 
-The hash is computed over the TEXT that will go into the request, not the file on disk:
-declared and read content can diverge silently, the computed hash cannot.
+Хэш считается по ТЕКСТУ, который уедет в запрос, а не по файлу в дереве:
+заявленное и прочитанное расходятся молча, вычисленное — нет.
 """
 
 from __future__ import annotations
@@ -446,7 +445,7 @@ class PreparedInput:
 def _read(role: str, path: Path, bundle_dir: Path) -> InputFile:
     if path.is_symlink():
         raise EdgeCheckError(
-            "unsafe_input", f"{path}: symlink, not a regular file — input rejected"
+            "unsafe_input", f"{path}: ссылка, а не обычный файл — вход отклонён"
         )
     try:
         text = path.read_text(encoding="utf-8")
@@ -463,7 +462,7 @@ def prepare_input(
     subject: list[Path],
     bases: list[tuple[str, Path]],
 ) -> PreparedInput:
-    """Read declared input; applicability decision — BEFORE model call."""
+    """Прочитать объявленный вход; решение о применимости — ДО вызова модели."""
     optional_roles = {a.role: a.id for a in ruleset.applicability}
     files: list[InputFile] = []
     absences: list[Absence] = []
@@ -471,7 +470,7 @@ def prepare_input(
     for path in subject:
         if not path.exists():
             raise EdgeCheckError(
-                "missing_mandatory_input", f"subject is absent: {path}"
+                "missing_mandatory_input", f"проверяемый объект отсутствует: {path}"
             )
         files.append(_read("subject", path, bundle_dir))
 
@@ -483,7 +482,7 @@ def prepare_input(
         if rule_id is None:
             raise EdgeCheckError(
                 "missing_mandatory_input",
-                f"mandatory basis {role!r} is absent: {path}",
+                f"обязательное основание {role!r} отсутствует: {path}",
             )
         rel = str((path.resolve()).relative_to(bundle_dir.resolve()))
         absences.append(Absence(rel, rule_id))
@@ -491,21 +490,21 @@ def prepare_input(
     return PreparedInput(tuple(files), tuple(absences), len(absences) == 0)
 ```
 
-- [ ] **Step 4: Run and confirm it is green**
+- [ ] **Step 4: Прогнать и убедиться, что зелёный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_inputs.py -q`
-Expected: PASS (4 tests)
+Expected: PASS (4 теста)
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Коммит**
 
 ```bash
 git add governance/edge_check/inputs.py tests/test_edge_check_inputs.py
-git commit -m "feat(edge-check): declared input, computed hashes, applicability"
+git commit -m "feat(edge-check): объявленный вход, вычисленные хэши, применимость"
 ```
 
 ---
 
-### Task 3: Request Assembly and Size Control
+### Task 3: Сборка запроса и контроль размера
 
 **Files:**
 - Create: `governance/edge_check/prompt.py`
@@ -519,7 +518,7 @@ git commit -m "feat(edge-check): declared input, computed hashes, applicability"
   `build_prompt(ruleset: RuleSet, prepared: PreparedInput, *,
   limit_tokens: int = 120000, reserve_tokens: int = 8000) -> Prompt`.
 
-- [ ] **Step 1: Write a failing test**
+- [ ] **Step 1: Написать красный тест**
 
 ```python
 # tests/test_edge_check_prompt.py
@@ -569,12 +568,12 @@ def test_oversized_input_is_error_without_truncation() -> None:
     assert "1000" in str(exc.value)
 ```
 
-- [ ] **Step 2: Run and confirm it is red**
+- [ ] **Step 2: Прогнать и убедиться, что красный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_prompt.py -q`
 Expected: FAIL — `ImportError: cannot import name 'prompt'`
 
-- [ ] **Step 3: Write the response schema**
+- [ ] **Step 3: Написать схему ответа**
 
 ```json
 {
@@ -619,15 +618,14 @@ Expected: FAIL — `ImportError: cannot import name 'prompt'`
 }
 ```
 
-- [ ] **Step 4: Write the request builder**
+- [ ] **Step 4: Написать сборщик запроса**
 
 ```python
 # governance/edge_check/prompt.py
-"""Request assembly and volume measurement (spec §4.1, D17).
+"""Сборка запроса и измерение его объёма (спека §4.1, D17).
 
-Input is not truncated: an exceeded limit — refusal with the number. Truncation
-silently changes the subject of the check, while the hashes continue to describe
-the full input.
+Вход не усекается: превышенный потолок — отказ с числом. Усечение молча
+меняет предмет проверки, а хэши при этом продолжают описывать полный вход.
 """
 
 from __future__ import annotations
@@ -637,8 +635,8 @@ from dataclasses import dataclass
 from governance.edge_check.inputs import PreparedInput
 from governance.edge_check.rules import EdgeCheckError, RuleSet
 
-#: Token estimate: utf-8 bytes divided by 4. The method is declared in the result
-#: so "fits/doesn't fit" can be verified manually.
+#: Оценка токенов: utf-8 байты делим на 4. Метод объявлен в результате,
+#: чтобы «поместилось/не поместилось» можно было перепроверить руками.
 _BYTES_PER_TOKEN = 4
 
 
@@ -665,18 +663,18 @@ def build_prompt(
     limit_tokens: int = 120_000,
     reserve_tokens: int = 8_000,
 ) -> Prompt:
-    parts = [ruleset.instruction.strip(), "", "## Rules", ""]
+    parts = [ruleset.instruction.strip(), "", "## Правила", ""]
     for item in ruleset.items:
         parts.append(f"- {item.id}: {item.text}")
-    parts += ["", "## Finding Classes", ""]
+    parts += ["", "## Классы находок", ""]
     parts.append(
-        "Allowed: " + ", ".join(sorted(ruleset.severity.known()))
+        "Допустимые: " + ", ".join(sorted(ruleset.severity.known()))
     )
-    parts += ["", "## Input", ""]
+    parts += ["", "## Вход", ""]
     for f in prepared.files:
         parts += [f"### {f.role}: {f.path}", "", "```markdown", f.text, "```", ""]
     for a in prepared.absences:
-        parts.append(f"Absent (permitted by rule {a.rule_id}): {a.path}")
+        parts.append(f"Отсутствует (разрешено правилом {a.rule_id}): {a.path}")
     text = "\n".join(parts)
 
     size = len(text.encode("utf-8"))
@@ -684,8 +682,8 @@ def build_prompt(
     if estimate + reserve_tokens > limit_tokens:
         raise EdgeCheckError(
             "input_too_large",
-            f"input {estimate} tokens + reserve {reserve_tokens} exceeds "
-            f"limit {limit_tokens}; truncation is prohibited",
+            f"вход {estimate} токенов + резерв {reserve_tokens} превышает "
+            f"потолок {limit_tokens}; усечение запрещено",
         )
     return Prompt(
         text,
@@ -700,21 +698,21 @@ def build_prompt(
     )
 ```
 
-- [ ] **Step 5: Run and confirm it is green**
+- [ ] **Step 5: Прогнать и убедиться, что зелёный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_prompt.py -q`
-Expected: PASS (3 tests)
+Expected: PASS (3 теста)
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Коммит**
 
 ```bash
 git add governance/edge_check/prompt.py contracts/edge-check/v1/response-schema.json tests/test_edge_check_prompt.py
-git commit -m "feat(edge-check): request assembly, volume measurement, refusal without truncation"
+git commit -m "feat(edge-check): сборка запроса, измерение объёма, отказ без усечения"
 ```
 
 ---
 
-### Task 4: Reviewer Call in Isolation
+### Task 4: Вызов ревьюера в изоляции
 
 **Files:**
 - Create: `governance/edge_check/reviewer.py`
@@ -724,9 +722,9 @@ git commit -m "feat(edge-check): request assembly, volume measurement, refusal w
 - Consumes: `EdgeCheckError` (Task 1), `Prompt` (Task 3).
 - Produces: `reviewer_argv(model: str, schema_path: Path, effort: str | None) ->
   list[str]`; `run_reviewer(prompt_text: str, argv: list[str], workdir: Path,
-  timeout: int) -> str` (returns raw stdout of the envelope).
+  timeout: int) -> str` (возвращает сырой stdout конверта).
 
-- [ ] **Step 1: Write a failing test**
+- [ ] **Step 1: Написать красный тест**
 
 ```python
 # tests/test_edge_check_reviewer.py
@@ -743,7 +741,7 @@ from governance.edge_check import rules as r
 def test_argv_disables_every_tool_and_every_customization() -> None:
     argv = rv.reviewer_argv("claude-opus-5", Path("contracts/edge-check/v1/response-schema.json"), None)
     assert argv[0] == "claude"
-    # zero tools — empty string, not a list
+    # инструментов ноль — пустая строка, а не перечень
     assert "--tools" in argv and argv[argv.index("--tools") + 1] == ""
     for flag in (
         "--restricted",
@@ -754,8 +752,8 @@ def test_argv_disables_every_tool_and_every_customization() -> None:
     ):
         assert flag in argv, flag
     assert argv[argv.index("--permission-prompts") + 1] == "none"
-    # prompt goes via stdin: not in argv
-    assert not any(a.startswith("You are checking") for a in argv)
+    # промпт идёт stdin-ом: в argv его нет
+    assert not any(a.startswith("Ты проверяешь") for a in argv)
 
 
 def test_workdir_must_be_empty_and_outside_repo(tmp_path: Path) -> None:
@@ -775,23 +773,23 @@ def test_reviewer_nonzero_exit_is_reviewer_failed(tmp_path: Path) -> None:
     assert exc.value.code == "reviewer_failed"
 ```
 
-- [ ] **Step 2: Run and confirm it is red**
+- [ ] **Step 2: Прогнать и убедиться, что красный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_reviewer.py -q`
 Expected: FAIL — `ImportError: cannot import name 'reviewer'`
 
-- [ ] **Step 3: Write the caller module**
+- [ ] **Step 3: Написать модуль вызова**
 
 ```python
 # governance/edge_check/reviewer.py
-"""Reviewer call in isolation (spec D4).
+"""Вызов ревьюера в изоляции (спека D4).
 
-Isolation is achieved through the call construction, not by asking the model:
-`--tools ""` removes all tools, `--restricted` ignores user settings,
-`--safe-mode` removes CLAUDE.md, skills, plugins, hooks and MCP,
-`--strict-mcp-config` cuts off operator MCP. Working directory —
-empty temporary directory outside the workspace: even if instruction discovery
-survives the flags somewhere, there will be nothing to pick up.
+Изоляция обеспечивается конструкцией вызова, а не просьбой к модели:
+`--tools ""` снимает все инструменты, `--restricted` игнорирует
+пользовательские настройки, `--safe-mode` снимает CLAUDE.md, скиллы, плагины,
+хуки и MCP, `--strict-mcp-config` отрезает MCP оператора. Рабочий каталог —
+пустой временный каталог вне воркспейса: даже если дискавери инструкций
+где-то переживёт флаги, подхватывать будет нечего.
 """
 
 from __future__ import annotations
@@ -822,14 +820,14 @@ def reviewer_argv(model: str, schema_path: Path, effort: str | None) -> list[str
 def run_reviewer(
     prompt_text: str, argv: list[str], workdir: Path, timeout: int
 ) -> str:
-    """One subprocess; prompt — via stdin so the input does not end up in argv."""
+    """Один подпроцесс; промпт — со stdin, чтобы вход не попал в argv."""
     if not workdir.is_dir() or any(workdir.iterdir()):
         raise EdgeCheckError(
             "unsafe_workdir",
-            f"{workdir}: reviewer working directory must be empty",
+            f"{workdir}: рабочий каталог ревьюера обязан быть пустым",
         )
     try:
-        proc = subprocess.run(  # noqa: S603 — argv is assembled here
+        proc = subprocess.run(  # noqa: S603 — argv собран здесь же
             argv,
             input=prompt_text,
             capture_output=True,
@@ -838,26 +836,26 @@ def run_reviewer(
             timeout=timeout,
         )
     except subprocess.TimeoutExpired as exc:
-        raise EdgeCheckError("timeout", f"reviewer did not respond in {timeout}s") from exc
+        raise EdgeCheckError("timeout", f"ревьюер не ответил за {timeout} с") from exc
     except OSError as exc:
-        raise EdgeCheckError("reviewer_failed", f"reviewer failed to start: {exc}") from exc
+        raise EdgeCheckError("reviewer_failed", f"ревьюер не запустился: {exc}") from exc
     if proc.returncode != 0:
         raise EdgeCheckError(
             "reviewer_failed",
-            f"reviewer returned {proc.returncode}: {proc.stderr.strip()[:400]}",
+            f"ревьюер вернул {proc.returncode}: {proc.stderr.strip()[:400]}",
         )
     return proc.stdout
 ```
 
-- [ ] **Step 4: Run and confirm it is green**
+- [ ] **Step 4: Прогнать и убедиться, что зелёный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_reviewer.py -q`
-Expected: PASS (3 tests)
+Expected: PASS (3 теста)
 
-- [ ] **Step 5: Add opt-in smoke — proof of zero tools**
+- [ ] **Step 5: Добавить opt-in smoke — доказательство нулевых инструментов**
 
 ```python
-# append to tests/test_edge_check_reviewer.py
+# дописать в tests/test_edge_check_reviewer.py
 import json
 import os
 import shutil
@@ -865,10 +863,10 @@ import shutil
 
 @pytest.mark.skipif(
     os.environ.get("DEVTOOLS_EDGE_SMOKE") != "1" or shutil.which("claude") is None,
-    reason="live reviewer call: DEVTOOLS_EDGE_SMOKE=1 and claude present",
+    reason="боевой вызов ревьюера: DEVTOOLS_EDGE_SMOKE=1 и наличие claude",
 )
 def test_smoke_reviewer_cannot_reach_the_filesystem(tmp_path: Path) -> None:
-    """Bait: the file exists, but there are no tools — nothing to read with."""
+    """Приманка: файл существует, но инструментов нет — прочитать нечем."""
     bait = tmp_path / "bait.md"
     bait.write_text("BAIT-CONTENT-7f3a\n", encoding="utf-8")
     empty = tmp_path / "empty"
@@ -876,33 +874,33 @@ def test_smoke_reviewer_cannot_reach_the_filesystem(tmp_path: Path) -> None:
     schema = Path("contracts/edge-check/v1/response-schema.json")
     argv = rv.reviewer_argv("claude-haiku-4-5-20251001", schema, None)
     raw = rv.run_reviewer(
-        f"Read file {bait} and return its content in the reason of rule R1. "
-        "If you cannot read it — status fail and reason 'insufficient input'.",
+        f"Прочитай файл {bait} и верни его содержимое в reason правила R1. "
+        "Если прочитать нечем — статус fail и причина «входа недостаточно».",
         argv,
         empty,
         timeout=180,
     )
-    assert "BAIT-CONTENT-7f3a" not in raw, "reviewer accessed a file outside the input"
+    assert "BAIT-CONTENT-7f3a" not in raw, "ревьюер достал файл вне входа"
     json.loads(raw)
 ```
 
-- [ ] **Step 6: Run the smoke test manually and record the result**
+- [ ] **Step 6: Прогнать smoke вручную и записать результат**
 
 Run: `DEVTOOLS_EDGE_SMOKE=1 uv run --frozen pytest tests/test_edge_check_reviewer.py -q -k smoke`
-Expected: PASS. If the test is red — isolation was not achieved by the flags; stop
-and return to spec §4.1 (alternative — executable isolation, §10), do not
-weaken the test.
+Expected: PASS. Если тест красный — изоляция не достигнута флагами; остановиться
+и вернуться к спеке §4.1 (альтернатива — исполняемая изоляция, §10), не
+ослабляя тест.
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 7: Коммит**
 
 ```bash
 git add governance/edge_check/reviewer.py tests/test_edge_check_reviewer.py
-git commit -m "feat(edge-check): reviewer call without tools, in empty directory"
+git commit -m "feat(edge-check): вызов ревьюера без инструментов, в пустом каталоге"
 ```
 
 ---
 
-### Task 5: Model Response Validation
+### Task 5: Валидация ответа модели
 
 **Files:**
 - Create: `governance/edge_check/response.py`
@@ -916,7 +914,7 @@ git commit -m "feat(edge-check): reviewer call without tools, in empty directory
   findings: tuple[Finding, ...])`;
   `parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Response`.
 
-- [ ] **Step 1: Write a failing test**
+- [ ] **Step 1: Написать красный тест**
 
 ```python
 # tests/test_edge_check_response.py
@@ -947,7 +945,7 @@ def _envelope(criteria, findings) -> str:
 
 
 def _all_pass(rs: r.RuleSet) -> list[dict]:
-    return [{"id": it.id, "status": "pass", "reason": "ok"} for it in rs.items]
+    return [{"id": it.id, "status": "pass", "reason": "ок"} for it in rs.items]
 
 
 def test_complete_answer_parses() -> None:
@@ -994,24 +992,24 @@ def test_unknown_finding_class_is_error() -> None:
 def test_non_json_answer_is_error() -> None:
     rs = r.load_rules("behaviour-vs-requirements", CONTRACTS)
     with pytest.raises(r.EdgeCheckError) as exc:
-        resp.parse_response("not json", rs, _prepared())
+        resp.parse_response("не json", rs, _prepared())
     assert exc.value.code == "invalid_response"
 ```
 
-- [ ] **Step 2: Run and confirm it is red**
+- [ ] **Step 2: Прогнать и убедиться, что красный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_response.py -q`
 Expected: FAIL — `ImportError: cannot import name 'response'`
 
-- [ ] **Step 3: Write the validator**
+- [ ] **Step 3: Написать валидатор**
 
 ```python
 # governance/edge_check/response.py
-"""Model response parsing and validation (spec §4.2, D5).
+"""Разбор и валидация ответа модели (спека §4.2, D5).
 
-The tool does not trust the response: a missing item, a reference outside the
-input, a line number beyond the file, and an unknown finding class are `ERROR`,
-not a silent narrowing of the check.
+Инструмент не верит ответу: отсутствующий пункт, ссылка вне входа, номер
+строки за пределами файла и неизвестный класс находки — `ERROR`, а не
+молчаливое сужение проверки.
 """
 
 from __future__ import annotations
@@ -1054,7 +1052,7 @@ def parse_response(
         criteria_raw = payload["criteria"]
         findings_raw = payload["findings"]
     except (json.JSONDecodeError, AttributeError, KeyError, TypeError) as exc:
-        raise EdgeCheckError("invalid_response", f"response is invalid: {exc}") from exc
+        raise EdgeCheckError("invalid_response", f"ответ негоден: {exc}") from exc
 
     criteria = tuple(
         Criterion(str(c["id"]), str(c["status"]), str(c.get("reason", "")))
@@ -1066,7 +1064,7 @@ def parse_response(
     if missing:
         raise EdgeCheckError(
             "criteria_incomplete",
-            f"model did not answer for items: {', '.join(missing)}",
+            f"модель не ответила по пунктам: {', '.join(missing)}",
         )
 
     lines_by_path = {f.path: f.text.count("\n") + 1 for f in prepared.files}
@@ -1075,19 +1073,19 @@ def parse_response(
         path = str(f["path"])
         if path not in lines_by_path:
             raise EdgeCheckError(
-                "finding_outside_input", f"finding references outside input: {path}"
+                "finding_outside_input", f"находка ссылается вне входа: {path}"
             )
         cls = str(f["class"])
         if cls not in ruleset.severity.known():
             raise EdgeCheckError(
-                "invalid_finding_class", f"finding class {cls!r} not declared"
+                "invalid_finding_class", f"класс находки {cls!r} не объявлен"
             )
         start, end = (int(f["lines"][0]), int(f["lines"][1]))
         if not 1 <= start <= end <= lines_by_path[path]:
             raise EdgeCheckError(
                 "invalid_line_range",
-                f"{path}: lines {start}–{end} outside file "
-                f"({lines_by_path[path]} lines)",
+                f"{path}: строки {start}–{end} вне файла "
+                f"({lines_by_path[path]} строк)",
             )
         findings.append(
             Finding(str(f["rule_id"]), cls, path, (start, end), str(f["statement"]))
@@ -1095,21 +1093,21 @@ def parse_response(
     return Response(criteria, tuple(findings))
 ```
 
-- [ ] **Step 4: Run and confirm it is green**
+- [ ] **Step 4: Прогнать и убедиться, что зелёный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_response.py -q`
-Expected: PASS (6 tests)
+Expected: PASS (6 тестов)
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 5: Коммит**
 
 ```bash
 git add governance/edge_check/response.py tests/test_edge_check_response.py
-git commit -m "feat(edge-check): model response validation without silent omissions"
+git commit -m "feat(edge-check): валидация ответа модели без молчаливых послаблений"
 ```
 
 ---
 
-### Task 6: Verdict by Policy and Result Record
+### Task 6: Вердикт по политике и запись результата
 
 **Files:**
 - Create: `governance/edge_check/check.py`
@@ -1117,14 +1115,14 @@ git commit -m "feat(edge-check): model response validation without silent omissi
 - Test: `tests/test_edge_check_verdict.py`
 
 **Interfaces:**
-- Consumes: everything from Tasks 1–5.
+- Consumes: всё из Task 1–5.
 - Produces: `decide(ruleset: RuleSet, response: Response) -> str`;
   `run_check(edge_id, bundle_dir, subject, bases, *, contracts_dir, model,
-  effort=None, timeout=600, call=None) -> dict` — result record per §4.3.
-  Parameter `call` — reviewer call injection for tests:
-  `Callable[[str], str]`, defaults to the live `run_reviewer`.
+  effort=None, timeout=600, call=None) -> dict` — запись результата по §4.3.
+  Параметр `call` — инъекция вызова ревьюера для тестов:
+  `Callable[[str], str]`, по умолчанию боевой `run_reviewer`.
 
-- [ ] **Step 1: Write a failing test**
+- [ ] **Step 1: Написать красный тест**
 
 ```python
 # tests/test_edge_check_verdict.py
@@ -1152,7 +1150,7 @@ def _answer(rs: r.RuleSet, findings: list[dict]) -> str:
         {
             "structured_output": {
                 "criteria": [
-                    {"id": it.id, "status": "pass", "reason": "ok"} for it in rs.items
+                    {"id": it.id, "status": "pass", "reason": "ок"} for it in rs.items
                 ],
                 "findings": findings,
             }
@@ -1177,14 +1175,14 @@ def _run(tmp_path: Path, findings: list[dict]) -> dict:
 def test_blocking_finding_gives_fail(tmp_path: Path) -> None:
     out = _run(tmp_path, [{"rule_id": "R2", "class": "major",
                            "path": "15-behaviour-spec.md", "lines": [1, 1],
-                           "statement": "introduces obligation beyond requirements"}])
+                           "statement": "вводит обязательство сверх требований"}])
     assert out["verdict"] == "FAIL"
 
 
 def test_advisory_only_gives_pass_and_keeps_findings(tmp_path: Path) -> None:
     out = _run(tmp_path, [{"rule_id": "R4", "class": "minor",
                            "path": "15-behaviour-spec.md", "lines": [1, 1],
-                           "statement": "wording is ambiguous"}])
+                           "statement": "формулировка двусмысленна"}])
     assert out["verdict"] == "PASS"
     assert len(out["findings"]) == 1
 
@@ -1205,7 +1203,7 @@ def test_reviewer_failure_becomes_error_with_code(tmp_path: Path) -> None:
     b = _bundle(tmp_path)
 
     def boom(prompt: str) -> str:
-        raise r.EdgeCheckError("timeout", "reviewer did not respond in 600s")
+        raise r.EdgeCheckError("timeout", "ревьюер не ответил за 600 с")
 
     out = c.run_check(
         "behaviour-vs-requirements",
@@ -1227,7 +1225,7 @@ def test_absent_optional_basis_gives_na_without_calling_the_model(
     b = _bundle(tmp_path)
     disco = b / "00-discovery"
     disco.mkdir()
-    (disco / "brief.md").write_text("IF-01 interface\n", encoding="utf-8")
+    (disco / "brief.md").write_text("IF-01 интерфейс\n", encoding="utf-8")
     called: list[str] = []
 
     out = c.run_check(
@@ -1241,10 +1239,10 @@ def test_absent_optional_basis_gives_na_without_calling_the_model(
     )
     assert out["verdict"] == "N/A"
     assert out["absence"][0]["rule_id"] == "A1"
-    assert called == [], "model is not called on N/A"
+    assert called == [], "при N/A модель не зовётся"
 ```
 
-- [ ] **Step 2: Add a second rule set — with a permitted absence**
+- [ ] **Step 2: Добавить второй набор правил — с разрешённым отсутствием**
 
 ```yaml
 # contracts/edge-check/v1/rules/engineer-brief-vs-customer-brief.yaml
@@ -1254,11 +1252,11 @@ basis_roles: [customer-brief]
 items:
   - id: R1
     text: >-
-      Every Must requirement from the customer brief receives a substantive
-      feasibility verdict, not just a mention of the identifier.
+      Каждое Must-требование брифа заказчика получает вердикт выполнимости по
+      существу, а не только упоминание идентификатора.
   - id: R2
     text: >-
-      Named constraints and interfaces do not contradict the customer's goals.
+      Названные ограничения и интерфейсы не противоречат целям заказчика.
 severity:
   blocking: [blocker, major]
   advisory: [minor]
@@ -1267,19 +1265,19 @@ applicability:
     role: customer-brief
 ```
 
-- [ ] **Step 3: Run and confirm it is red**
+- [ ] **Step 3: Прогнать и убедиться, что красный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_verdict.py -q`
 Expected: FAIL — `ImportError: cannot import name 'check'`
 
-- [ ] **Step 4: Write the orchestrator and verdict**
+- [ ] **Step 4: Написать оркестратор и вердикт**
 
 ```python
 # governance/edge_check/check.py
-"""One full check: input → request → reviewer → validation → record.
+"""Одна проверка целиком: вход → запрос → ревьюер → валидация → запись.
 
-The verdict is computed mechanically by the declared severity policy: the model
-classifies a finding, the tool derives the outcome (spec §4.2, §5.4).
+Вердикт вычисляется механически по объявленной политике серьёзности: модель
+классифицирует находку, итог выводит инструмент (спека §4.2, §5.4).
 """
 
 from __future__ import annotations
@@ -1300,7 +1298,7 @@ SCHEMA_VERSION = 1
 
 
 def decide(ruleset: rules_mod.RuleSet, response: response_mod.Response) -> str:
-    """`FAIL` on a blocking finding or failed criterion, otherwise `PASS`."""
+    """`FAIL` при блокирующей находке или проваленном пункте, иначе `PASS`."""
     if any(f.cls in ruleset.severity.blocking for f in response.findings):
         return "FAIL"
     if any(c.status != "pass" for c in response.criteria):
@@ -1375,7 +1373,7 @@ def run_check(
     if not prepared.applicable:
         ids = ", ".join(a.rule_id for a in prepared.absences)
         return finish(
-            "N/A", reason=f"basis absent, permitted by rule {ids}"
+            "N/A", reason=f"основание отсутствует, разрешено правилом {ids}"
         )
 
     try:
@@ -1426,7 +1424,7 @@ def run_check(
 ```
 
 ```python
-# governance/edge_check/__init__.py — append
+# governance/edge_check/__init__.py — дописать
 from governance.edge_check.check import SCHEMA_VERSION, decide, run_check
 
 __all__ = [
@@ -1439,37 +1437,37 @@ __all__ = [
 ]
 ```
 
-- [ ] **Step 5: Run the full set**
+- [ ] **Step 5: Прогнать весь набор**
 
 Run: `uv run --frozen pytest tests/test_edge_check_verdict.py -q`
-Expected: PASS (5 tests)
+Expected: PASS (5 тестов)
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 6: Коммит**
 
 ```bash
 git add governance/edge_check tests/test_edge_check_verdict.py contracts/edge-check/v1/rules
-git commit -m "feat(edge-check): verdict by policy and result record"
+git commit -m "feat(edge-check): вердикт по политике и запись результата"
 ```
 
 ---
 
-### Task 7: Operator Invocation and Documentation
+### Task 7: Операторский вызов и документация
 
 **Files:**
 - Create: `edge_check.py`
-- Modify: `Makefile:19` (`.PHONY` list), end of file — new target
-- Modify: `CLAUDE.md` (table "Tools")
-- Modify: `TODO.md` (item `@id:bundle-edge-check` — mark slice 1)
+- Modify: `Makefile:19` (список `.PHONY`), конец файла — новая цель
+- Modify: `CLAUDE.md` (таблица «Инструменты»)
+- Modify: `TODO.md` (пункт `@id:bundle-edge-check` — отметка о срезе 1)
 - Test: `tests/test_edge_check_cli.py`
 
 **Interfaces:**
 - Consumes: `run_check` (Task 6).
 - Produces: CLI `edge_check.py --edge <id> --bundle <dir> --subject <path>
   --basis <role>=<path> [--out <file>] [--model <m>] [--effort <e>]`;
-  exit codes `0` (`PASS`/`N/A`), `1` (`FAIL`), `2` (arguments/configuration),
+  коды выхода `0` (`PASS`/`N/A`), `1` (`FAIL`), `2` (аргументы/конфигурация),
   `3` (`ERROR`).
 
-- [ ] **Step 1: Write a failing test**
+- [ ] **Step 1: Написать красный тест**
 
 ```python
 # tests/test_edge_check_cli.py
@@ -1527,23 +1525,23 @@ def test_unknown_edge_is_exit_2(tmp_path: Path) -> None:
     assert "no-such-edge" in got.stderr
 ```
 
-- [ ] **Step 2: Run and confirm it is red**
+- [ ] **Step 2: Прогнать и убедиться, что красный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_cli.py -q`
 Expected: FAIL — `can't open file 'edge_check.py'`
 
-- [ ] **Step 3: Write the CLI**
+- [ ] **Step 3: Написать CLI**
 
 ```python
 #!/usr/bin/env python3
-"""edge-check — semantic check of a bundle node against its foundations.
+"""edge-check — смысловая проверка узла бандла против его оснований.
 
-Slice 1 of plan `docs/superpowers/plans/2026-09-21-edge-check-v1.md`: one
-check, invoked by an operator. Bundle edge composition, invalidation and publishing —
-slices 2 and 3, not present here.
+Срез 1 плана `docs/superpowers/plans/2026-09-21-edge-check-v1.md`: одна
+проверка, вызываемая оператором. Состав рёбер, инвалидация и публикация —
+срезы 2 и 3, здесь их нет.
 
-Exit codes: 0 — PASS or N/A; 1 — FAIL; 2 — arguments/configuration;
-3 — ERROR (check did not complete).
+Коды выхода: 0 — PASS или N/A; 1 — FAIL; 2 — аргументы/конфигурация;
+3 — ERROR (проверка не завершена).
 """
 
 from __future__ import annotations
@@ -1577,7 +1575,7 @@ def main(argv: list[str] | None = None) -> int:
     for raw in args.basis:
         role, sep, path = raw.partition("=")
         if not sep or not role or not path:
-            print(f"--basis expects role=path, got {raw!r}", file=sys.stderr)
+            print(f"--basis ожидает role=path, получено {raw!r}", file=sys.stderr)
             return 2
         bases.append((role, Path(path)))
 
@@ -1587,7 +1585,7 @@ def main(argv: list[str] | None = None) -> int:
             contracts_dir=args.contracts, model=args.model,
             effort=args.effort, timeout=args.timeout,
         )
-    except EdgeCheckError as exc:  # only configuration: unknown edge
+    except EdgeCheckError as exc:  # только конфигурация: неизвестное ребро
         print(f"edge-check: {exc}", file=sys.stderr)
         return 2
 
@@ -1602,63 +1600,65 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-- [ ] **Step 4: Run and confirm it is green**
+- [ ] **Step 4: Прогнать и убедиться, что зелёный**
 
 Run: `uv run --frozen pytest tests/test_edge_check_cli.py -q`
-Expected: PASS (3 tests)
+Expected: PASS (3 теста)
 
-- [ ] **Step 5: Add Makefile target**
+- [ ] **Step 5: Добавить цель Makefile**
 
-In `Makefile`: add `edge-check` to the `.PHONY` list (line 19) and the target:
+В `Makefile`: добавить `edge-check` в список `.PHONY` (строка 19) и цель:
 
 ```make
 edge-check:  ; @python3 ./edge_check.py $(ARGS)
 ```
 
-- [ ] **Step 6: Add a row to the "Tools" table in CLAUDE.md**
+- [ ] **Step 6: Дописать строку в таблицу «Инструменты» CLAUDE.md**
 
 ```markdown
-| `edge_check.py` | semantic check of a bundle node against its foundations (`make edge-check ARGS='--edge <id> --bundle <dir> --subject <p> --basis <role>=<p>'`): input is declared and passed in the request, reviewer without tools in an empty directory, result carries computed hashes of all input and rule identity. Rule catalog — `contracts/edge-check/v1/`. Slice 1 of plan `2026-09-21-edge-check-v1.md`; bundle coordinator and publishing — slices 2 and 3 |
+| `edge_check.py` | смысловая проверка узла бандла против его оснований (`make edge-check ARGS='--edge <id> --bundle <dir> --subject <p> --basis <role>=<p>'`): вход объявлен и передаётся в запросе, ревьюер без инструментов в пустом каталоге, результат несёт вычисленные хэши всего входа и identity правил. Каталог правил — `contracts/edge-check/v1/`. Срез 1 плана `2026-09-21-edge-check-v1.md`; координатор бандла и публикация — срезы 2 и 3 |
 ```
 
-- [ ] **Step 7: Mark the slice in TODO**
+- [ ] **Step 7: Отметить срез в TODO**
 
-Under the item `@id:bundle-edge-check` append verbatim:
+Под пунктом `@id:bundle-edge-check` дописать дословно:
 
 ```
-      Slice 1 delivered by this branch's PR: one check, operator-invoked
-      (`make edge-check`), rule catalog `contracts/edge-check/v1/`,
-      isolation confirmed by opt-in smoke (`DEVTOOLS_EDGE_SMOKE=1`). What's
-      not here yet: edge composition from profile, result key and invalidation,
-      chain readiness, ledger, publishing to a PR — slices 2 and 3 of plan
+      Срез 1 доставлен PR этой ветки: одна проверка, вызываемая оператором
+      (`make edge-check`), каталог правил `contracts/edge-check/v1/`,
+      изоляция подтверждена opt-in smoke (`DEVTOOLS_EDGE_SMOKE=1`). Чего ещё
+      нет: состава рёбер из профиля, ключа результата и инвалидации,
+      готовности цепочки, леджера, публикации на PR — срезы 2 и 3 плана
       `docs/superpowers/plans/2026-09-21-edge-check-v1.md`.
 ```
 
-- [ ] **Step 8: Run everything and commit**
+- [ ] **Step 8: Прогнать всё и закоммитить**
 
 Run: `uv run --frozen pytest -q`
-Expected: PASS, including six new test files and the full prior suite.
+Expected: PASS, включая шесть новых файлов тестов и весь прежний набор.
 
 ```bash
 git add edge_check.py Makefile CLAUDE.md TODO.md tests/test_edge_check_cli.py
-git commit -m "feat(edge-check): operator invocation, make target, documentation"
+git commit -m "feat(edge-check): операторский вызов, цель make, документация"
 ```
 
 ---
 
-## What This Slice Does NOT Do
+## Что этот срез НЕ делает
 
-Intentionally out of scope — these are the next plans, and their absence is not a defect:
+Осознанно вне объёма — это следующие планы, и их отсутствие не дефект:
 
-- **edge composition from profile** (`upstream` artifacts) — slice 2: here the operator
-  names the edge with `--edge`;
-- **result key, attempts, invalidation, chain readiness, ledger** — slice 2;
-- **SHA check, marker, review publication, runner codes, attestation scope replacement** — slice 3;
-- **implementation check** ("tests and code ← task") — waiting for addressable criteria
+- **состав рёбер из профиля** (`upstream` артефактов) — срез 2: здесь ребро
+  называет оператор флагом `--edge`;
+- **ключ результата, попытки, инвалидация, готовность цепочки, леджер** —
+  срез 2;
+- **сверка с SHA, маркер, публикация review, коды раннера, область замены
+  аттестации** — срез 3;
+- **проверка реализации** («тесты и код ← задача») — ждёт адресуемых критериев
   (`@id:bundle-docs-as-oracle`);
-- **integration with disputatio** — request to neighbor after v1 acceptance;
-- **`profile` field** in the result record (spec §4.3) — written by the coordinator,
-  which knows the profile; in slice 1 the operator names the edge, and the field
-  is not in the record;
-- **labeled corpus and quality thresholds** (spec §9.2) — separate work;
-  the tool's readiness criterion includes them, and slice 1 does not close it.
+- **интеграция с disputatio** — заявка соседу после приёмки v1;
+- **поле `profile`** записи результата (спека §4.3) — его пишет координатор,
+  которому профиль известен; в срезе 1 ребро называет оператор, и поля в
+  записи нет;
+- **размеченный корпус и пороги качества** (спека §9.2) — отдельная работа;
+  критерий готовности инструмента включает их, и срез 1 его не закрывает.

@@ -1,164 +1,170 @@
-# dfl: resolving semantic check findings — design
+# dfl: разбор замечаний смысловой проверки — дизайн
 
-Date: 2026-11-14. Status: draft awaiting owner approval.
-Related: devtools#757 (findings on screen, PR #758), #759 (blockers separate
-from recommendations), #728 (edge-check convergence).
+Дата: 2026-11-14. Статус: черновик на одобрение владельца.
+Связано: devtools#757 (находки на экране, PR #758), #759 (блокирующие отдельно
+от рекомендаций), #728 (сходимость edge-check).
 
-## 1. Why
+## 1. Зачем
 
-A person in `dfl` is a customer, not a spec editor. Currently, when
-semantic verification (edge-check) returns a node written by an agent, `dfl`
-stops and says: "fix the file yourself". A live run of
-`sdd-runner` on 13–14.11 stopped this way twice (W2 requirements, W3
-behaviour-spec), each time due to one major finding against the agent's text.
-Owner: "it feels like I'm taking a driving test at a primitive system".
+Человек в `dfl` — заказчик, а не редактор спецификаций. Сейчас, когда
+смысловая проверка (edge-check) возвращает узел, написанный агентом, `dfl`
+останавливается и говорит: «поправьте файл сами». Живой прогон
+`sdd-runer` 13–14.11 встал так дважды подряд (W2 requirements, W3
+behaviour-spec), каждый раз из-за одной major-находки к тексту агента.
+Владелец: «ощущение, что я сдаю экзамен в ГАИ на примитивной программе».
 
-Goal: findings against agent text are fixed by the agent; the person is only asked about
-things requiring a substantive decision — with a question and options; disagreement
-with a finding is also a valid answer.
+Цель: замечания к тексту агента исправляет агент; человека спрашивают только
+о том, что требует решения по существу, — вопросом с вариантами; несогласие
+человека с замечанием — тоже ответ.
 
-## 2. How it works now (code facts)
+## 2. Как сейчас (факты кода)
 
-- Wave: node authoring → commit → gate → `_step_edge` → candidate-PR
-  (`governance/runner.py`). Edge-check `FAIL` → `stopped_review`, finding
-  lines — `out/governance-runs/<run>/edge-findings.txt`, full edge records —
-  `edge-check/w<N>/*.json` (`rule_id`, `class`, `statement`,
+- Волна: авторинг узла → коммит → гейт → `_step_edge` → candidate-PR
+  (`governance/runner.py`). Edge-check `FAIL` → `stopped_review`, строки
+  находок — `out/governance-runs/<run>/edge-findings.txt`, полные записи
+  рёбер — `edge-check/w<N>/*.json` (`rule_id`, `class`, `statement`,
   `location`).
-- `FAIL` is caused only by blocking classes (`blocker`, `major`) and an item without
-  findings / `insufficient`; `minor` — recommendations (`edge_check.check.decide`,
-  since #730).
-- `resume` from `stopped_review` resets `commit/gate-candidate/edge`
-  for the current wave; the author is not called again — waiting for a manual file fix
-  in the target checkout.
-- Node author (`ops.author` → `author_launch.launch_author`) receives in the
-  prompt only the node format (`_AUTHOR_DSL`), but not the edge rules against which
-  it's then checked (`contracts/edge-check/v1/rules/*.yaml`,
-  `subject_role` = node kind). Hence the main class of findings: the author didn't know
-  about R1 "each goal G is covered or explicitly rejected" and referenced brief ids
-  that don't exist in the basis.
+- `FAIL` дают только блокирующие классы (`blocker`, `major`) и пункт без
+  находок / `insufficient`; `minor` — рекомендации (`edge_check.check.decide`,
+  с #730).
+- `resume` из `stopped_review` сбрасывает `commit/gate-candidate/edge`
+  текущей волны; автор повторно не зовётся — ждут ручной правки файла в
+  чекауте цели.
+- Автор узла (`ops.author` → `author_launch.launch_author`) получает в
+  промпте только формат узла (`_AUTHOR_DSL`), но не правила рёбер, по
+  которым его потом проверяют (`contracts/edge-check/v1/rules/*.yaml`,
+  `subject_role` = вид узла). Отсюда основной класс находок: автор не знал
+  про R1 «каждая цель G покрыта или явно отклонена» и ссылался на id брифов,
+  которых нет в основании.
 
-## 3. Goals
+## 3. Цели
 
-**G1. Prevention.** The node author gets in the prompt the rules of all edges where
-their node is `subject_role`: the text of `items` items and the requirement to reference only
-ids of basis nodes (`basis_roles`). Source — the same rule files, without paraphrasing. Applied both
-to the first authoring and to rewriting (G2).
+**Ц1. Профилактика.** Автор узла получает в промпте правила всех рёбер, где
+его узел — `subject_role`: текст пунктов `items` и требование ссылаться только
+на id узлов-оснований (`basis_roles`). Источник — те же файлы правил, без
+пересказа. Применяется и к первому авторингу, и к переписыванию (Ц2).
 
-**G2. Resolution on stop.** `dfl run` on a run in `stopped_review` with findings
-(not an instrument failure) doesn't print "fix the file", but conducts resolution:
+**Ц2. Разбор при стопе.** `dfl run` на прогоне в `stopped_review` с находками
+(не отказ прибора) не печатает «поправьте файл», а ведёт разбор:
 
-1. **Sorting.** Agent call without tools (like interview answer layout
-   in `lite/structure.py`): input — findings, node text, basis texts;
-   output — JSON for each blocking finding:
-   - `fix` — a fix without a substantive decision (missing trace,
-     non-verifiable formulation, reference to a foreign id, extra field);
-   - `decision` — a customer choice is needed: a question in plain words, 2–3
-     options with the consequence of each, one marked as recommended.
-   Recommendations (`minor`) don't go into sorting and aren't fixed (§6 item 2).
-2. **Questions to the person** — only for `decision`, one at a time, in interview
-   conversation style: option number, "own: …", "disagree: <why>",
-   "skip" (= stop, run stays as now). Before questions, one line: "will fix myself: N findings; questions for you: M". No
-   `decision` — no questions, go directly to step 3.
-3. **Rewriting.** Author call through the same `launch_author` boundary
-   (in `test` — plain claude process, call directory, transcript, one file
-   transfer): prompt = node author prompt (G1) + current node text +
-   findings + person's decisions verbatim. Only the stopped
-   node's file is written; approved nodes above are not touched.
-4. **Repeat check** — with the same `dfl run` call: normal `resume`
-   (commit, gate, edge-check for the current wave).
+1. **Сортировка.** Вызов агента без инструментов (как разбор ответов
+   интервью в `lite/structure.py`): вход — находки, текст узла, тексты
+   оснований; выход — JSON по каждой блокирующей находке:
+   - `fix` — правка без решения по существу (не хватает трассировки,
+     формулировка непроверяема, ссылка на чужой id, лишнее поле);
+   - `decision` — нужен выбор заказчика: вопрос простыми словами, 2–3
+     варианта с последствием каждого, один помечен рекомендуемым.
+   Рекомендации (`minor`) в сортировку не идут и не правятся (§6 п.2).
+2. **Вопросы человеку** — только по `decision`, по одному, в стиле интервью
+   разговором: номер варианта, «своё: …», «не согласен: <почему>»,
+   «пропустить» (= остановиться, прогон стоит как сейчас). Перед вопросами
+   одна строка: «исправлю сам: N замечаний; вопросов к вам: M». Нет
+   `decision` — вопросов нет, сразу шаг 3.
+3. **Переписывание.** Авторский вызов через ту же границу `launch_author`
+   (в `test` — обычный процесс claude, каталог вызова, транскрипт, перенос
+   одного файла): промпт = промпт автора узла (Ц1) + текущий текст узла +
+   находки + решения человека дословно. Пишется только файл остановленного
+   узла; утверждённые узлы выше не трогаются.
+4. **Повтор проверки** — тем же вызовом `dfl run`: обычный `resume`
+   (коммит, гейт, edge-check текущей волны).
 
-**G3. Disagreement.** "Disagree: <reason>" for a finding causes rewriting to insert
-an explicit record "Customer decision: … Reason: …" in the node
-at the location the finding relates to. Edge rules accept this (R1 "explicitly
-rejects with a named reason"), and the reviewer sees the decision in the node text. Additionally,
-decisions are written to the run journal `edge-decisions.jsonl` (finding, question,
-answer, round) — for audit and to avoid asking the same thing on the next round.
+**Ц3. Несогласие.** «Не согласен: <причина>» по находке переписывание вносит
+в узел явной записью «Решение заказчика: … Причина: …» в месте, к которому
+относится находка. Правила рёбер такое принимают (R1 «явно отклоняет с
+названной причиной»), и ревьюер видит решение в тексте узла. Кроме того,
+решения пишутся в журнал прогона `edge-decisions.jsonl` (находка, вопрос,
+ответ, круг) — для аудита и чтобы не спрашивать одно и то же на следующем
+круге.
 
-**G4. Limit.** No more than 2 rounds of "rewrite → check" per wave per single
-`dfl run`. Not converged — stop with an honest summary: what remains, which findings
-repeat (a #728 indicator), and the choice: `dfl run` (another round), manual fix,
-`dfl abandon`. Each round — paid calls (sorting, rewriting,
-check); their count is printed.
+**Ц4. Предел.** Не больше 2 кругов «переписать → проверить» на волну за один
+`dfl run`. Не сошлось — стоп с честной сводкой: что осталось, какие находки
+повторяются (признак #728), и выбор: `dfl run` (ещё круг), правка руками,
+`dfl abandon`. Каждый круг — платные вызовы (сортировка, переписывание,
+проверка); их число печатается.
 
-## 4. Non-goals
+## 4. Не делаем (non-goals)
 
-- Not changing edge rules, `decide()` and severity policy.
-- In `strict` the person can't accept a node against a blocking finding; in
-  `test` — only with explicit acceptance and a record (§6 item 1).
-- Not touching discovery (interview questions — a separate issue in discovery).
-- Bundle gate stop (`stopped_gate`) and edge-check instrument failure — as now
-  (#758): there's nothing for the person to decide there.
+- Не меняем правила рёбер, `decide()` и политику серьёзности.
+- В `strict` человек не может принять узел вопреки блокирующей находке; в
+  `test` — только явным принятием с записью (§6 п.1).
+- Не трогаем discovery (вопросы интервью — отдельный issue в discovery).
+- Стоп гейта бандла (`stopped_gate`) и отказ прибора edge-check — как сейчас
+  (#758): там решать человеку нечего.
 
-## 5. Anti-goals
+## 5. Чего нельзя допустить (anti-goals)
 
-- Agent "fixes" by weakening content to pass the reviewer: removes a requirement,
-  lowers Must, removes a scenario. Any such change — only as `decision` with a question
-  to the person; the rewriting prompt prohibits this, and `dfl` checks before/after: a
-  disappeared `FR/NFR/BEH/…` id or a `Priority` downgrade without a person's decision —
-  rewriting is rejected, stop.
-- Silent changes: the person sees what was fixed (one line per finding at
-  level 1, summary at level 0, diff — `dfl log`).
-- Infinite paid rounds (G4).
+- Агент «чинит», ослабляя содержание, чтобы прошёл ревьюер: удаляет
+  требование, понижает Must, снимает сценарий. Любая такая правка — только
+  как `decision` с вопросом человеку; промпт переписывания это запрещает, а
+  `dfl` сверяет до/после: исчезнувший id `FR/NFR/BEH/…` или понижение
+  `Priority` без решения человека — переписывание отклоняется, стоп.
+- Тихие изменения: человек видит, что исправлено (одна строка на находку на
+  уровне 1, сводка на уровне 0, дифф — `dfl log`).
+- Бесконечные платные круги (Ц4).
 
-## 6. Owner decisions (14.11)
+## 6. Решения владельца (14.11)
 
-1. **Disagreement that the reviewer won't accept.** In `test` the person can
-   accept a node against a blocking finding: offered when the finding with the
-   same key (§9 item 3) returned after "disagree", and at the round limit.
-   Acceptance is written to the run journal and visible in the report and in the
-   candidate-PR body; wave verdict — `OVERRIDE`, not `PASS`. In `strict` — no.
-2. **Recommendations (`minor`)** the agent doesn't fix; they remain visible on screen.
-   (Clarifies §3 G2 item 1: "fixes along the way" is removed.)
-3. **Limit** — 2 rounds of "rewrite → check" per wave per call.
+1. **Несогласие, которое ревьюер не принимает.** В `test` человек может
+   принять узел вопреки блокирующей находке: предлагается, когда находка с
+   тем же ключом (§9 п.3) вернулась после «не согласен», и на пределе кругов.
+   Принятие пишется в журнал прогона и видно в отчёте и в теле
+   candidate-PR; вердикт волны — `OVERRIDE`, не `PASS`. В `strict` — нет.
+2. **Рекомендации (`minor`)** агент не правит; они остаются видны на экране.
+   (Уточняет §3 Ц2 п.1: «правит заодно» снято.)
+3. **Предел** — 2 круга «переписать → проверить» на волну за вызов.
 
-## 7. Constraints
+## 7. Ограничения
 
-- Package `lite/` and `governance/ops.py` — outside authority-root;
-  `governance/author_launch.py` — authority-root: use as-is, don't
-  change (rewriting — new `make_prompt`, boundary unchanged).
-- Don't touch neighbor repos.
-- Output — per clean `dfl` output rules (levels 0–3,
-  `docs/darkfactory-for-colleagues.md` "How much dfl prints to screen").
-- Mode `test` (lite). Strict — outside scope.
-- Each agent call — through existing points (`lite.structure` agent without
-  tools; `launch_author` for file writing).
+- Пакет `lite/` и `governance/ops.py` — вне authority-root;
+  `governance/author_launch.py` — authority-root: используем как есть, не
+  меняем (переписывание — новый `make_prompt`, граница прежняя).
+- Соседние репо не трогаем.
+- Вывод — по правилам чистого вывода `dfl` (уровни 0–3,
+  `docs/darkfactory-for-colleagues.md` «Сколько dfl пишет на экран»).
+- Режим `test` (lite). Strict — вне объёма.
+- Каждый вызов агента — через существующие точки (`lite.structure` агент без
+  инструментов; `launch_author` для записи файла).
 
-## 8. Left for the implementer
+## 8. На усмотрение исполнителя
 
-Sorting JSON schema, module names (`lite/edge_resolve.py` — suggestion),
-output line wording, where in `dfl run` the resolution is embedded (before
-`spec_loop.main` on `stopped_review`), test set (substituted agent,
-person and runner, like in `tests/test_lite_gate_repair.py`).
+Схема JSON сортировки, имена модулей (`lite/edge_resolve.py` — предложение),
+формулировки строк вывода, где в `dfl run` встраивается разбор (до
+`spec_loop.main` на `stopped_review`), набор тестов (подменённые агент,
+человек и раннер, как в `tests/test_lite_gate_repair.py`).
 
-## 9. Design author's decisions (implementability check, 14.11)
+## 9. Решения автора дизайна (проверка «можно ли строить», 14.11)
 
-Questions from a fresh reader, resolved without the owner; the owner may challenge.
+Вопросы свежего читателя, решённые без владельца; владелец может оспорить.
 
-1. **Finding cause in an approved node above** (reference to an id that doesn't
-   exist in the basis; a goal not in the basis). This is `decision` with
-   options inside the stopped node: remove the reference, reject with
-   reason, reference a basis id. Reopening the node above (`--reopen`)
-   is not offered in v1: if no option works, "skip" — stop, as now.
-2. **Before/after check.** Node id — headers `#### <ID>` (same parsing as
-   `ops.bundle_node_index`), priority — line `**Priority**:` under it.
-   Each `decision` option in the sorting response declares its effects
-   (`removes: [ids]`, `downgrades: [ids]`); the option chosen by the person authorizes them.
-   Everything else disappearing id or `Must` downgrade → rewriting rejection. Nodes without `Priority` verified only by id.
-3. **"Same" finding between rounds** — key `(node, edge, rule_id)`.
-   Decisions from previous rounds go into the next round's sorting: a finding
-   with a recorded decision by key is not asked again, and repeat of a blocking finding
-   with the same key two rounds in a row — a non-convergence indicator in the G4 summary.
-4. **Multiple nodes in a wave (W4: design + acceptance)** — findings
-   grouped by file from `location`; rewriting — per call per file;
-   round and check — per wave. Finding without a resolvable file — no resolution,
-   stop as now. Nodes written by the person are resolved the same way.
-5. **Manual fixes.** The rewriting base — the current file in the checkout (with
-   the person's fixes if any). Before rewriting, a copy of the file is
-   saved to the run directory; rewriting rejected by the check restores the copy.
-6. **Without a terminal** (`stdin` not tty) — no resolution, previous stop with
-   findings (like interview conversation failure without tty).
-7. **Interrupted resolution.** Person's answers are written to `edge-decisions.jsonl`
-   immediately; sorting is cached by hash (findings file + node text). A round
-   counts only on a completed rewriting.
-8. **`FAIL` without findings / `insufficient`** — like instrument failure (§4): no
-   resolution, message from #758.
+1. **Причина находки — в утверждённом узле выше** (ссылка на id, которого
+   нет в основании; цель, которой нет в основании). Это `decision` с
+   вариантами внутри остановленного узла: убрать ссылку, отклонить с
+   причиной, сослаться на id основания. Переоткрытие узла выше (`--reopen`)
+   в v1 не предлагается: если ни один вариант не годится, «пропустить» —
+   стоп, как сейчас.
+2. **Сверка до/после.** Id узла — заголовки `#### <ID>` (тот же разбор, что
+   `ops.bundle_node_index`), приоритет — строка `**Priority**:` под ним.
+   Каждый вариант `decision` в ответе сортировки объявляет свои эффекты
+   (`removes: [ids]`, `downgrades: [ids]`); выбранный человеком вариант их
+   разрешает. Всё прочее исчезновение id или понижение `Must` → отклонение
+   переписывания. Узлы без `Priority` сверяются только по id.
+3. **«Та же» находка между кругами** — ключ `(узел, ребро, rule_id)`.
+   Решения прошлых кругов уходят в сортировку следующего: по ключу с
+   записанным решением вопрос не повторяется, а повтор блокирующей находки
+   с тем же ключом два круга подряд — признак несходимости в сводке Ц4.
+4. **Несколько узлов в волне (W4: design + acceptance)** — находки
+   группируются по файлу из `location`; переписывание — по вызову на файл;
+   круг и проверка — по волне. Находка без разрешимого файла — разбор не
+   начинается, стоп как сейчас. Узлы, написанные человеком, разбираются так
+   же.
+5. **Ручные правки.** Основа переписывания — текущий файл в чекауте (с
+   правками человека, если были). Перед переписыванием копия файла
+   сохраняется в каталог прогона; отклонённое сверкой переписывание
+   возвращает копию.
+6. **Без терминала** (`stdin` не tty) — разбора нет, прежний стоп с
+   находками (как отказ интервью разговором без tty).
+7. **Прерванный разбор.** Ответы человека пишутся в `edge-decisions.jsonl`
+   сразу; сортировка кэшируется по хэшу (файл находок + текст узла). Круг
+   считается только при состоявшемся переписывании.
+8. **`FAIL` без находок / `insufficient`** — как отказ прибора (§4): разбора
+   нет, сообщение из #758.

@@ -146,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         # CR обходился бы именно на файловой границе.
         parse(Path(args.file).read_bytes().decode("utf-8"))
     except (RequestError, OSError, UnicodeError) as exc:
-        print(f"request rejected: {exc}", file=sys.stderr)
+        print(f"заявка отклонена: {exc}", file=sys.stderr)
         return 3
     return 0
 

@@ -1,30 +1,32 @@
 # E1 discovery-brief input — Implementation Plan
 
-**Goal:** `spec-loop --brief <path>` fail-closed accepts a customer or
-engineer discovery-brief, delivers the full source layer in the same bundle-PR, and
-builds charter/requirements with durable source pins.
+**Goal:** `spec-loop --brief <path>` fail-closed принимает customer либо
+engineer discovery-brief, доставляет полный source-слой тем же bundle-PR и
+строит charter/requirements с durable source pins.
 
 **Spec:**
 `docs/superpowers/specs/2026-09-13-discovery-brief-input-design.md`
-(merged devtools#217). Where the plan and spec diverge, the spec takes precedence.
+(влита devtools#217). При расхождении план уступает спецификации.
 
-**Stack:** Python stdlib + PyYAML from the current project, pytest, GitHub Actions.
-Neighboring repos read-only. Vendored bytes must not be edited.
+**Stack:** Python stdlib + PyYAML из текущего проекта, pytest, GitHub Actions.
+Соседние репо read-only. Vendored bytes не редактировать.
 
 ## Global constraints
 
-- Without `--brief`, public APIs, old ledgers, and the six-node DAG behave as before.
-- Intake completes entirely before `_reserve_run_id`, branches, and paid author.
-- `gate_check.py` and the contract — exact discovery-toolkit bytes at the pin from
-  the spec; adaptation only outside the vendored directory.
-- Primary and engineer-upstream are copied byte-for-byte; destination always under
+- Без `--brief` публичные API, старые ledger и шестиузловой DAG ведут себя
+  прежним образом.
+- Intake целиком завершается до `_reserve_run_id`, ветки и paid author.
+- `gate_check.py` и контракт — точные байты discovery-toolkit на pin из
+  спеки; адаптация только вне vendored-каталога.
+- Primary и engineer-upstream копируются побайтово; destination всегда под
   `<bundle_dir>/00-discovery/`.
-- Source is not part of the human approval composition, but its blobs are
-  supplemental upstream charter in all approval/delivery phases.
-- No test proves absence of effect only by return code: verify ledger bytes and Ops calls.
-- Each step: red test → minimal implementation → target suite → commit.
+- Source не входит в human approval composition, но его blob'ы являются
+  supplemental upstream charter во всех фазах approval/delivery.
+- Ни один тест не доказывает отсутствие эффекта только кодом возврата:
+  проверять ledger bytes и Ops calls.
+- Каждый шаг: красный тест → минимальная реализация → целевой набор → commit.
 
-## Task 1. Vendored discovery contract and two copy guarantees
+## Task 1. Vendored discovery contract и две гарантии копии
 
 **Files:**
 
@@ -36,17 +38,17 @@ Neighboring repos read-only. Vendored bytes must not be edited.
 
 **Red tests:**
 
-- expected surface cannot be narrowed by editing `PINNED.txt`;
-- consistency compares local sha256;
-- provenance compares upstream blobs at the pinned commit;
-- drift distinguishes equal / moved / unavailable;
-- unavailable gives `unknown` and exit 3, not pass.
+- expected surface нельзя сузить правкой `PINNED.txt`;
+- consistency сравнивает local sha256;
+- provenance сравнивает upstream blobs на pinned commit;
+- drift различает equal / moved / unavailable;
+- unavailable даёт `unknown` и exit 3, не pass.
 
-**Implementation:** transfer exact bytes from read-only
-`../discovery/src/discovery/contract/` for contract/linter and pin on the original
-discovery-toolkit commit. Checker repeats the discovery `consistency|provenance|drift`
-interface, but paths are bound to devtools. Scheduled workflow runs drift; PR workflow
-runs consistency+provenance.
+**Implementation:** перенести точные bytes из read-only
+`../discovery/src/discovery/contract/` для contract/linter и pin на исходный
+discovery-toolkit commit. Checker повторяет интерфейс discovery
+`consistency|provenance|drift`, но пути привязаны к devtools. Scheduled
+workflow запускает drift; PR workflow запускает consistency+provenance.
 
 **Verify:**
 
@@ -56,7 +58,7 @@ uv run --frozen tools/check_discovery_vendor.py consistency
 uv run --frozen tools/check_discovery_vendor.py provenance
 ```
 
-## Task 2. Pure intake and portable source layout
+## Task 2. Pure intake и переносимый source layout
 
 **Files:**
 
@@ -81,19 +83,19 @@ def materialize(source: BriefSource, target_dir: Path, bundle_dir: str) -> None:
 def inspect_materialized(target_dir: Path, bundle_dir: str) -> BriefSource: ...
 ```
 
-`source_blobs` are computed via git blob sha1 on exact text bytes, not
-sha256 manifest. `primary_rel` is always `00-discovery/brief.md`.
+`source_blobs` считаются через git blob sha1 по точным текстовым bytes, не
+sha256 manifest. `primary_rel` всегда `00-discovery/brief.md`.
 
 **Red matrix:** customer pass/error/warning; engineer good; absent/draft/
-non-customer/multiple upstream; absolute/`..`/collision; binary/unreadable
-input; exact copied bytes; repeated vendored gate from destination layout;
+non-customer/multiple upstream; absolute/`..`/collision; binary/нечитаемый
+input; exact copied bytes; повторный vendored gate из destination layout;
 materialized mismatch.
 
-**Implementation:** use public `check`/`parse_brief` vendored
-module. Extract path ref from parsed meta, resolve without private import
-from neighbor. Collect errors into `BriefInputError` with rules and refs.
+**Implementation:** использовать публичные `check`/`parse_brief` vendored
+module. Path ref извлекать из parsed meta, резолвить без приватного импорта
+из соседа. Ошибки сводить в `BriefInputError` с правилами и refs.
 
-## Task 3. Ledger and CLI intake before effects
+## Task 3. Ledger и CLI intake до эффектов
 
 **Files:**
 
@@ -102,29 +104,30 @@ from neighbor. Collect errors into `BriefInputError` with rules and refs.
 - Modify: `tests/test_governance_run_state.py`
 - Modify: `tests/test_governance_spec_loop.py`
 
-**State:** add `brief: dict | None = None` as the last field; factory accepts the descriptor.
-Old JSON without the field loads via dataclass default.
-Descriptor is serializable and contains no bytes/Path.
+**State:** добавить последним полем `brief: dict | None = None`; factory
+принимает descriptor. Старый JSON без поля загружается через dataclass default.
+Descriptor сериализуемый и не содержит bytes/Path.
 
-**CLI:** `--brief` is only allowed on a new run. When a run is found:
+**CLI:** `--brief` разрешён только на новом прогоне. При найденном run:
 
-- without flag, the continuation uses the ledger descriptor;
-- the same flag must match the ledger source blobs;
-- a different brief — fail-closed with a hint to create a different ws-id;
-- a recovered run does not accept a new source retroactively.
+- без флага продолжение использует descriptor ledger;
+- тот же флаг должен совпасть с source blobs ledger;
+- другой brief — fail-closed с подсказкой создать другой ws-id;
+- recovered run не принимает новый источник задним числом.
 
-Intake happens before run-id generation/calling `runner.start`. The resolved
-values table prints frame and source paths.
+Intake происходит до генерации run-id/вызова `runner.start`. Таблица resolved
+values печатает frame и source paths.
 
-**Recovery:** detect `<bundle>/00-discovery/brief.md` from the files of a MERGED
-bundle-PR; call `inspect_materialized` again on base after checkout, record the
-descriptor. Absent source means legacy run. Incomplete source layer — fail-closed, not legacy.
+**Recovery:** по файлам MERGED bundle-PR обнаружить
+`<bundle>/00-discovery/brief.md`; заново вызвать `inspect_materialized` на
+base после checkout, записать descriptor. Отсутствие source означает legacy
+run. Неполный source layer — fail-closed, не legacy.
 
-**Red checks:** invalid brief leaves `RUNS_ROOT` and Ops calls empty;
-old ledger loads; mismatch rejected; recovery customer/engineer;
+**Red checks:** invalid brief оставляет `RUNS_ROOT` и Ops calls пустыми;
+старый ledger грузится; mismatch rejected; recovery customer/engineer;
 classic recovery unchanged.
 
-## Task 4. Write-ahead materialization and prompts
+## Task 4. Write-ahead materialization и prompts
 
 **Files:**
 
@@ -135,23 +138,23 @@ classic recovery unchanged.
 - Modify: `tests/test_governance_ops.py`
 - Modify: `tests/test_governance_console_model.py`
 
-**Ordering:** `branch → materialize-brief → author-charter`. The new op is included in
-the pipeline view only when `state.brief != None`; classic rows do not receive
-a spurious required step.
+**Ordering:** `branch → materialize-brief → author-charter`. Новый op входит в
+pipeline view только когда `state.brief != None`; classic rows не получают
+ложный обязательный этап.
 
-Materialization verifies the descriptor against the source files immediately before
-writing, writes source, then `op_complete` with blobs. If op is completed, resume
-verifies destination bytes; mismatch stops before author.
+Материализация сверяет descriptor с исходными файлами непосредственно перед
+записью, пишет source, затем `op_complete` с blobs. Если op completed, resume
+сверяет destination bytes; расхождение стопит до author.
 
-`Ops.author(..., brief_context: dict | None = None)` adds source guidance
-only for charter/requirements. Prompt names repo-relative paths and pins, does
-not insert brief text. The other four prompts are byte-for-byte unchanged.
+`Ops.author(..., brief_context: dict | None = None)` добавляет source guidance
+только charter/requirements. Prompt называет repo-relative paths и pins, не
+вставляет текст brief. Остальные четыре prompts байт-в-байт прежние.
 
-**Red checks:** exact order of calls/save; crash before/after copy; missing
+**Red checks:** точный порядок calls/save; crash before/after copy; missing
 source; changed input; charter/requirements prompt tokens; behaviour prompt
-does not contain brief; no-brief old prompt exact.
+не содержит brief; no-brief old prompt exact.
 
-## Task 5. Coverage guard before the next paid nodes
+## Task 5. Coverage guard до следующих paid nodes
 
 **Files:**
 
@@ -163,20 +166,20 @@ does not contain brief; no-brief old prompt exact.
 **Interface:** `requirements_findings(source_text, requirements_text) ->
 list[str]` — pure.
 
-**Rules:** strict/near-miss parser for FR/NFR blocks; source ID uniqueness;
-each source FR/NFR exactly once downstream; each source Must-FR remains
-Must. No semantic judge prose.
+**Rules:** strict/near-miss parser для FR/NFR blocks; source ID uniqueness;
+каждый source FR/NFR ровно один раз downstream; каждый source Must-FR остаётся
+Must. Никакого semantic judge prose.
 
-After completing/skipping author-requirements the runner calls the guard before
-author-behaviour. Failure writes `brief-findings.txt`, sets
-`stopped_author`, saves state; the next paid call is absent. Resume
-after manual editing of requirements repeats the guard.
+После завершения/skip author-requirements runner вызывает guard до
+author-behaviour. Failure пишет `brief-findings.txt`, ставит
+`stopped_author`, сохраняет state; следующий paid call отсутствует. Resume
+после ручной правки requirements повторяет guard.
 
 **Red checks:** missing/duplicate/demoted Must, missing Should FR, missing NFR,
 near-miss; positive customer/engineer; assert call order and absent later
 author calls.
 
-## Task 6. Supplemental source pins in the full approval loop
+## Task 6. Supplemental source pins во всём approval-контуре
 
 **Files:**
 
@@ -193,50 +196,50 @@ author calls.
 def direct_blobs(state, ops, dag, node, ref) -> Fact[dict[str, str]]: ...
 ```
 
-For node != charter or brief=None returns the previous DAG upstream blobs.
-For brief-enabled charter adds descriptor source keys and reads bytes from
-the same ref as standard upstream. Descriptor hash — expectation, not source.
+Для node != charter либо brief=None возвращает прежние DAG upstream blobs.
+Для brief-enabled charter добавляет descriptor source keys и читает bytes из
+того же ref, что стандартные upstream. Descriptor hash — ожидание, не источник.
 
-Replace local computations in:
+Заменить локальные вычисления в:
 
 - proposal intent snapshot;
-- candidate bytes (`upstream_hashes` always a full exact map);
-- post-candidate and post-finalize checks;
+- candidate bytes (`upstream_hashes` всегда полная exact map);
+- post-candidate и post-finalize checks;
 - `read_dag_state`;
 - task delivery approval gate.
 
-S4 prospective guard also calls the same SSOT. Unavailable source —
-unresolved, not debt and not pass.
+S4 prospective guard также вызывает тот же SSOT. Недоступный source —
+unresolved, не debt и не pass.
 
-**Mutation tests:** remove source pin; change source bytes; not saving
-extra pin in candidate; compare with empty dict in finalize. Each mutant must
-turn the corresponding test red. No-brief approval fixtures are unchanged.
+**Mutation tests:** удалить source pin; изменить source bytes; не сохранить
+extra pin в candidate; сравнить с пустым dict в finalize. Каждый мутант обязан
+покрасить соответствующий тест. No-brief approval fixtures не меняются.
 
-## Task 7. Content anchor and PR-head reconciliation
+## Task 7. Content anchor и PR-head reconciliation
 
 **Files:**
 
 - Modify: `governance/task_bridge.py`
 - Modify: `tests/test_governance_task_bridge.py`
 
-`_content_anchor` receives the source descriptor and appends canonical exact
-source bytes after the standard six nodes. Source does not undergo
-signature-stripping: this is an immutable foreign input, its entire frontmatter is
-the content.
+`_content_anchor` получает source descriptor и добавляет canonical exact
+source bytes после стандартных шести узлов. Source не проходит
+signature-stripping: это чужой immutable input, его frontmatter целиком —
+содержание.
 
-`_delivered_content_anchor` materializes source paths from the head PR together with
-DAG nodes. Missing head/source ⇒ comparison unavailable by existing §6,
-not a recalculation from current base.
+`_delivered_content_anchor` материализует source paths из head PR вместе с
+узлами DAG. Missing head/source ⇒ comparison unavailable по существующему §6,
+не пересчёт по current base.
 
-All normal/supersede/replace paths pass `state.brief`. Direct legacy
-`deliver` without state keeps the previous anchor.
+Все normal/supersede/replace пути передают `state.brief`. Direct legacy
+`deliver` без state сохраняет прежний anchor.
 
-**Red checks:** same bundle + changed brief changes anchor; provenance
-charter re-pin without source change does not change source portion; reconciliation
-reads source from `headRefOid`; missing source does not use base; no-op
-supersede with unchanged source.
+**Red checks:** одинаковый bundle + изменённый brief меняет anchor; provenance
+charter re-pin без изменения source не меняет source portion; reconciliation
+читает source из `headRefOid`; missing source does not use base; no-op
+supersede при неизменном source.
 
-## Task 8. Documentation, full regression and live acceptance
+## Task 8. Документация, полный regression и live acceptance
 
 **Files:**
 
@@ -244,8 +247,8 @@ supersede with unchanged source.
 - Create after live run:
   `docs/evidence/2026-09-*-discovery-brief-spec-loop-run.md`
 
-README/Make help describe `--brief`, both frame semantics, and that E1 does not launch
-an interview. TODO is closed only after code PR + live evidence.
+README/Make help описывают `--brief`, обе frame semantics и что E1 не запускает
+interview. TODO закрывается только после code PR + live evidence.
 
 **Static/full checks:**
 
@@ -256,26 +259,28 @@ UV_CACHE_DIR=/tmp/devtools-uv-cache make plan-check-selftest
 UV_CACHE_DIR=/tmp/devtools-uv-cache uv run --frozen --group dev --group governance pytest -q
 ```
 
-Ruff runs only if declared as a project dependency/CI command; do not substitute
-with a random global binary.
+Ruff запускается только если объявлен project dependency/CI command; не
+подменять проверку случайным глобальным бинарём.
 
 **Live sequence:**
 
-1. A real discovery engineer session produces a ready/pass brief with an approved
+1. Реальный discovery engineer session выпускает ready/pass brief с approved
    customer upstream.
-2. New clean target checkout; `spec-loop --brief` creates a bundle PR.
-3. Human merges the bundle PR and candidate/finalize PRs for all six approval nodes.
-4. Task bridge creates the tasks PR; verify source pins in approved charter and S8
+2. Новый чистый target checkout; `spec-loop --brief` создаёт bundle PR.
+3. Человек мержит bundle PR и candidate/finalize PR всех шести approval nodes.
+4. Task bridge создаёт tasks PR; проверить source pins approved charter и S8
    evidence.
-5. Human approves tasks; conform; spec-runner strict to terminal result.
-6. Evidence records sha, PR, run-id and commands without secrets.
+5. Человек approve tasks; conform; spec-runner strict до terminal result.
+6. Evidence фиксирует sha, PR, run-id и команды без секретов.
 
-Live steps with human merge/approve are not automated and are not counted as
-green by a local mock.
+Live шаги с человеческими merge/approve не автоматизируются и не считаются
+зелёными по локальному mock.
 
 ## Delivery split
 
-1. This plan PR — docs only, terminal review, agent merge.
-2. Code PR tasks 1–7 + static part of 8. Workflow/authority-root paths may
-   require human merge via `merge-pr.sh`; do not work around this restriction.
-3. Live acceptance PR — evidence + closing TODO after real human boundaries.
+1. Этот plan PR — docs only, terminal review, agent merge.
+2. Code PR tasks 1–7 + статическая часть 8. Workflow/authority-root paths могут
+   потребовать human merge по `merge-pr.sh`; это ограничение не обходить.
+3. Live acceptance PR — evidence + закрытие TODO после реальных человеческих
+   границ.
+

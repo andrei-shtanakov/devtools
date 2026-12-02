@@ -133,7 +133,7 @@ def _merge_spec_pr(state: RunState, ops: Ops, key: str, pr: int, kind: str) -> b
     if not _pull(state, ops):
         return False
     _complete(state, key)
-    print(f"{kind} #{pr} merged — {TASKS_SKIP_TEST}")
+    print(f"{kind} #{pr} вмержен — {TASKS_SKIP_TEST}")
     return True
 
 
@@ -407,7 +407,7 @@ def _accept_code(state: RunState, ops: Ops, pr: int) -> int:
                 if result.get("reviewed") is False
                 else f"проверена; {accept_pr.ACCEPT_NO_MERGE_TEST}"
             )
-            print(f"spec-loop (test): {result.get('url')} — head {head[:7]} {done}")
+            print(f"spec-loop (test): {result.get('url')} — голова {head[:7]} {done}")
             return 0
         if facts.get("state") == "MERGED":
             return _finish_merged(state, key, pr, head, prev=result)
@@ -458,11 +458,11 @@ def _finish_merged(
         },
     )
     how = (
-        "after approving review of this head, acceptance not completed"
+        "после одобряющего ревью этой головы, приёмка не завершена"
         if reviewed
-        else "without automatic acceptance of this head"
+        else "без автоматической приёмки этой головы"
     )
-    print(f"spec-loop (test): {url} merged by human {how} — pipeline finished")
+    print(f"spec-loop (test): {url} вмержен человеком {how} — конвейер закончен")
     return 0
 
 

@@ -101,7 +101,7 @@ def _inputs(args: argparse.Namespace, umbrella_dir: str) -> Inputs | None:
     errors: list[str] = []
     if args.manifest is not None:
         if not args.manifest.is_file():
-            print(f"manifest not found: {args.manifest}", file=sys.stderr)
+            print(f"нет манифеста {args.manifest}", file=sys.stderr)
             return None
         text: str | None = args.manifest.read_text(encoding="utf-8")
         origin: tuple[str, str | None] = (f"file:{args.manifest}", None)
@@ -178,7 +178,7 @@ def _init_state(args: argparse.Namespace) -> int:
         return EXIT_CONFIG
     with host_lock(cfg.lock) as held:
         if not held:
-            print(f"init-state: locked ({cfg.lock})", file=sys.stderr)
+            print(f"init-state: занято ({cfg.lock})", file=sys.stderr)
             return EXIT_CONFIG
         now = datetime.now(UTC)
         try:
@@ -187,7 +187,7 @@ def _init_state(args: argparse.Namespace) -> int:
         except (StateError, OSError) as exc:
             print(f"init-state: {exc}", file=sys.stderr)
             return EXIT_CONFIG
-    print(f"state {cfg.state_dir} ready; record quarantine 65 min")
+    print(f"состояние {cfg.state_dir} готово; карантин записей 65 мин")
     return EXIT_OK
 
 
@@ -434,7 +434,7 @@ def _config(args: argparse.Namespace) -> tuple[HostConfig | None, str | None]:
 def _usage_error(parser: argparse.ArgumentParser, message: str) -> int:
     """Код 2 (§7.2) не молча: usage и причина в stderr, как у parser.error."""
     sys.stderr.write(parser.format_usage())
-    print(f"conductor: error: {message}", file=sys.stderr)
+    print(f"conductor: ошибка: {message}", file=sys.stderr)
     return EXIT_ARGS
 
 
@@ -454,21 +454,21 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "stage-report":
         since, until = _cli_ts(args.since), _cli_ts(args.until)
         if since is None or until is None:
-            print("stage-report: --since and --until (ISO 8601) are required", file=sys.stderr)
+            print("stage-report: нужны --since и --until (ISO 8601)", file=sys.stderr)
             return EXIT_ARGS
         report = stage_report(args.out, since, until)
         print(json.dumps(report, ensure_ascii=False, indent=1))
         return EXIT_OK
     if args.command not in COMMANDS:
-        return _usage_error(parser, f"unknown command {args.command!r}")
+        return _usage_error(parser, f"неизвестная команда {args.command!r}")
     if args.command in ("why", "record") and not args.target:
-        return _usage_error(parser, f"{args.command}: argument required")
+        return _usage_error(parser, f"{args.command}: нужен аргумент")
     cfg, cfg_error = _config(args)
     if cfg is None:
         return _command(args, cfg, cfg_error)
     with host_lock(cfg.lock) as held:  # §8: один писатель на хосте за раз
         if not held:
-            print(f"run: locked ({cfg.lock}) — run skipped", file=sys.stderr)
+            print(f"run: занято ({cfg.lock}) — прогон пропущен", file=sys.stderr)
             return EXIT_OK
         return _command(args, cfg, cfg_error)
 
@@ -480,12 +480,12 @@ def _command(
         inputs = _inputs(args, umbrella_name(cfg))
     except (OSError, ValueError, TypeError) as exc:  # TOMLDecodeError — ValueError
         # нет/битый replay, битый манифест или без владельца: источник не собран
-        print(f"inputs not read: {type(exc).__name__}: {exc}", file=sys.stderr)
+        print(f"входы не прочитаны: {type(exc).__name__}: {exc}", file=sys.stderr)
         return EXIT_NO_SOURCE
     if inputs is None:
         return EXIT_NO_SOURCE
     if all(t.state == "error" for t in inputs.todos) and inputs.gh_state != "read":
-        print("no source was read", file=sys.stderr)
+        print("ни один источник не прочитан", file=sys.stderr)
         return EXIT_NO_SOURCE
     if args.command == "record":
         save_inputs(inputs, Path(args.target) / "inputs.json")
@@ -499,13 +499,13 @@ def _command(
         if repo is not None:  # GitHub-имя → канонический ключ, как у why
             repo = normalizer(inputs).get(repo)
             if repo is None:
-                print(f"repo not found: {args.target}", file=sys.stderr)
+                print(f"репо не найдено: {args.target}", file=sys.stderr)
                 return EXIT_ARGS
         print(render_status(result, repo=repo))
     elif args.command == "why":
         node = canonical_id(args.target, normalizer(inputs))
         if result.graph.resolve(node) not in result.graph.nodes:
-            print(f"node not found: {args.target}", file=sys.stderr)
+            print(f"узел не найден: {args.target}", file=sys.stderr)
             return EXIT_ARGS
         print(render_why(result, node))
     else:

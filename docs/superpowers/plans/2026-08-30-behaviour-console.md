@@ -1,85 +1,85 @@
-# Behaviour Console (stage B2) Implementation Plan
+# Behaviour Console (этап B2) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Textual console on top of the stage B1 runner (run overview, run detail,
-candidate bundle slice, launch resume/verify in tmux), disp authoring backend opt-in
-and B1 acceptance follow-ups.
+**Goal:** Textual-консоль поверх runner'а этапа B1 (обзор прогонов, деталь run'а,
+candidate-срез бандла, запуск resume/verify в tmux), disp-бэкенд авторинга opt-in
+и follow-ups приёмки B1.
 
-**Architecture:** `governance/console_model.py` — pure view-model functions
-(read-only reads of RUNS_ROOT + bundle_state); `governance/console.py` — textual TUI
-as a thin layer + non-TTY plain/JSON degradation (rule `tui.md`); actions are not
-executed in the TUI process — a tmux session with `make behaviour-run` (pattern
-issue_console). Authoring gets a switchable backend `codex|disp`.
+**Architecture:** `governance/console_model.py` — чистые view-model функции
+(read-only чтение RUNS_ROOT + bundle_state); `governance/console.py` — textual-TUI
+тонким слоем + non-TTY plain/JSON деградация (правило `tui.md`); действия не
+исполняются в процессе TUI — tmux-сессия с `make behaviour-run` (паттерн
+issue_console). Авторинг получает переключаемый бэкенд `codex|disp`.
 
-**Tech Stack:** Python ≥3.12; uv group `governance` + new dependency
-`textual` (in the group only); disp — called via `uv run --project ../disputatio`.
+**Tech Stack:** Python ≥3.12; uv-группа `governance` + новая зависимость
+`textual` (только в группе); disp — вызовом `uv run --project ../disputatio`.
 
 **Spec:** `docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md`
-(v4 GO, §4 console.py, §5 S3-disp, OQ-1). Fact vs spec: disp does NOT have
-`--mode document` (has `run --mode {develop,analyze}`, `pipeline`) — B2 uses
-`run --mode develop`, the discrepancy goes as an inbox-issue to disputatio (OQ-1).
+(v4 GO, §4 console.py, §5 S3-disp, OQ-1). Факт против спеки: у disp НЕТ
+`--mode document` (есть `run --mode {develop,analyze}`, `pipeline`) — B2 использует
+`run --mode develop`, расхождение уходит inbox-issue в disputatio (OQ-1).
 
 ## Global Constraints
 
-- Branch `feat/behaviour-console`; trailer `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
-- Console is read-only to runs and repos: NO mutations from the TUI process;
-  the only effects are tmux sessions (issue_console pattern).
-- textual — only in the `governance` group; test the model, not pixels;
-  non-TTY → plain output, `NO_COLOR` respected, `--json` for machines (tui.md).
-- Fail-closed is preserved: a corrupt run.json shows as `corrupt` in the list,
-  not hidden and not crashing the console.
-- Tests: `uv run --frozen --group governance pytest tests/test_governance_*.py -q`;
-  line length ≤ 88 (len() by characters).
+- Ветка `feat/behaviour-console`; трейлер `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
+- Консоль — read-only к прогонам и репо: НИКАКИХ мутаций из процесса TUI;
+  единственные эффекты — tmux-сессии (паттерн issue_console).
+- textual — только в группе `governance`; тестируется модель, не пиксели;
+  non-TTY → plain-вывод, `NO_COLOR` уважается, `--json` для машин (tui.md).
+- Fail-closed сохраняется: битый run.json в списке показывается как
+  `corrupt`, не скрывается и не роняет консоль.
+- Тесты: `uv run --frozen --group governance pytest tests/test_governance_*.py -q`;
+  line length ≤ 88 (len() по символам).
 
 ---
 
-### Task 1: B1 acceptance follow-ups
+### Task 1: Follow-ups приёмки B1
 
 **Files:**
 - Modify: `governance/runner.py`
 - Test: `tests/test_governance_runner.py`
 
 **Interfaces:**
-- Produces: fixed `start()` (validation BEFORE reservation); evidence hint
-  in the S6 exit 1 stop comment.
+- Produces: исправленный `start()` (валидация ДО резервации); evidence-подсказка
+  в стоп-комментарии S6 exit 1.
 
-- [ ] Validate `merge_authority` BEFORE `_reserve_run_id` in `start()` (currently
-  an invalid value permanently reserves a run_id with an empty file — minor from
-  acceptance #88). Test: `start(..., merge_authority="agent")` → ValueError AND
-  run.json NOT created.
-- [ ] The S6 stop comment at exit 1 is extended with an evidence hint of the
-  "no files" class (spec §7): "Known false class 'no files' is refuted by
-  `git cat-file -e <head>:<path>`; auto-rerun will appear after the machine-type
-  finding in the steward kit". The head is substituted with the real one. Test: comment body
-  contains `git cat-file -e <head>`.
-- [ ] TDD, run, commit `fix(governance): B1 acceptance follow-ups — validation before reservation, evidence hint` (+trailer).
+- [ ] Валидация `merge_authority` ПЕРЕД `_reserve_run_id` в `start()` (сейчас
+  невалидное значение навсегда резервирует run_id пустым файлом — minor из
+  приёмки #88). Тест: `start(..., merge_authority="agent")` → ValueError И
+  run.json НЕ создан.
+- [ ] Стоп-комментарий S6 при exit 1 дополняется evidence-подсказкой класса
+  «файлов нет» (спека §7): «Известный ложный класс „файлов нет“ опровергается
+  `git cat-file -e <head>:<путь>`; авто-перегон появится после машинного типа
+  находки в ките steward». Head подставляется реальный. Тест: тело комментария
+  содержит `git cat-file -e <head>`.
+- [ ] TDD, прогон, коммит `fix(governance): follow-ups приёмки B1 — валидация до резервации, evidence-подсказка` (+трейлер).
 
 ---
 
-### Task 2: Authoring backend `codex|disp`
+### Task 2: Авторинг-бэкенд `codex|disp`
 
 **Files:**
-- Modify: `governance/ops.py` (new method), `governance/runner.py`,
-  `governance/run_state.py` (field `author_backend: str = "codex"`)
+- Modify: `governance/ops.py` (новый метод), `governance/runner.py`,
+  `governance/run_state.py` (поле `author_backend: str = "codex"`)
 - Test: `tests/test_governance_ops.py`, `tests/test_governance_runner.py`
 
 **Interfaces:**
 - Produces: `Ops.author_disp(target_dir: str, task: str) -> int` — RealOps:
   `["uv", "run", "--project", str(DEVTOOLS_ROOT.parent / "disputatio"), "disp",
-  "run", "--mode", "develop", "--root", target_dir, task]`, return rc as-is;
-  `RunState.author_backend` (`"codex"|"disp"`, validation in new_run); CLI
-  `start --author-backend`; `_step_authoring` for the behaviour-spec node with
-  `disp` backend calls `author_disp` with task text (subject + bundle path +
-  DSL requirement: `#### BEH-NN`, `traces:`, `- **checked_by**:`), charter/
-  requirements always codex (disp cycle makes sense for a polished document).
-- [ ] Comment in `_step_authoring`: "spec §5 names `disp --mode document`
-  — this mode does not exist in disp (fact 2026-08-30), using `run --mode develop`;
-  alignment — inbox-issue disputatio (OQ-1)".
-- [ ] Tests: argv author_disp (including --project path); runner with backend=disp —
-  author_disp called only for the behaviour node; default codex unchanged;
-  new_run rejects an unknown backend.
-- [ ] TDD, run, commit `feat(governance): authoring backend codex|disp (disp run --mode develop, opt-in)` (+trailer).
+  "run", "--mode", "develop", "--root", target_dir, task]`, возврат rc as-is;
+  `RunState.author_backend` (`"codex"|"disp"`, валидация в new_run); CLI
+  `start --author-backend`; `_step_authoring` для behaviour-spec узла при
+  `disp`-бэкенде зовёт `author_disp` с task-текстом (subject + путь бандла +
+  требование DSL: `#### BEH-NN`, `traces:`, `- **checked_by**:`), charter/
+  requirements всегда codex (disp-цикл осмыслен для полируемого документа).
+- [ ] Комментарий в `_step_authoring`: «спека §5 называет `disp --mode document`
+  — такого режима у disp нет (факт 2026-08-30), используем `run --mode develop`;
+  выравнивание — inbox-issue disputatio (OQ-1)».
+- [ ] Тесты: argv author_disp (включая --project путь); runner с backend=disp —
+  author_disp вызван только для behaviour-узла; default codex не изменился;
+  new_run отвергает неизвестный backend.
+- [ ] TDD, прогон, коммит `feat(governance): авторинг-бэкенд codex|disp (disp run --mode develop, opt-in)` (+трейлер).
 
 ---
 
@@ -90,78 +90,78 @@ issue_console). Authoring gets a switchable backend `codex|disp`.
 - Test: `tests/test_governance_console_model.py`
 
 **Interfaces:**
-- Produces (console and B2 tests rely on exactly):
+- Produces (console и тесты B2 полагаются дословно):
 
 ```python
 @dataclass(frozen=True)
 class RunRow:
     run_id: str; ws_id: str; repo: str; status: str
-    step: str          # first non-completed op-key or "—"
+    step: str          # первый не-completed op-ключ либо "—"
     pr: int | None; remediated_by: str | None
 
 @dataclass(frozen=True)
 class RunDetail:
     row: RunRow
-    ops: tuple[tuple[str, str], ...]     # (key, status) in pipeline order
-    findings: str                        # gate-findings.txt + s8-findings.txt (if present)
-    verdict_reason: str | None           # from op verdict, if any
+    ops: tuple[tuple[str, str], ...]     # (key, status) в порядке пайплайна
+    findings: str                        # gate-findings.txt + s8-findings.txt (что есть)
+    verdict_reason: str | None           # из op verdict, если был
 
-def list_runs() -> tuple[RunRow, ...]        # RUNS_ROOT; broken run.json -> status="corrupt"
+def list_runs() -> tuple[RunRow, ...]        # RUNS_ROOT; битый run.json -> status="corrupt"
 def run_detail(run_id: str) -> RunDetail
 def bundle_summary(target_dir: str, profile: str, bundle_dir: str) -> tuple[tuple[str, str], ...]
-    # (node_id, status) from candidate_state; read errors -> [("error", <msg>)], not exception
+    # (node_id, status) из candidate_state; ошибки чтения -> [("error", <msg>)], не exception
 def rows_to_json(rows) -> str; detail_to_json(detail) -> str
 ```
 
-- [ ] Tests: list from 2 live + 1 corrupt run.json (corrupt is visible, doesn't crash);
-  detail with and without findings files; bundle_summary on governance_fixtures
-  fixtures (importorskip steward) and on a non-existent path (error line); step calculation.
-- [ ] Read-only implementation (no ops/subprocess). TDD, run, commit
-  `feat(governance): console_model — read-only view-model of runs and bundle` (+trailer).
+- [ ] Тесты: список из 2 живых + 1 битого run.json (corrupt виден, не падает);
+  detail с findings-файлами и без; bundle_summary на фикстурах governance_fixtures
+  (importorskip steward) и на несуществующем пути (error-строка); step-вычисление.
+- [ ] Реализация read-only (никаких ops/subprocess). TDD, прогон, коммит
+  `feat(governance): console_model — read-only view-model прогонов и бандла` (+трейлер).
 
 ---
 
 ### Task 4: `console.py` — textual TUI + non-TTY
 
 **Files:**
-- Modify: `pyproject.toml` (textual into governance group), `uv.lock`
+- Modify: `pyproject.toml` (textual в группу governance), `uv.lock`
 - Create: `governance/console.py`
 - Test: `tests/test_governance_console.py`
 
 **Interfaces:**
-- Produces: `python -m governance.console` — TUI: run table
-  (RunRow columns), Enter → detail (ops log, findings, verdict reason,
-  bundle_summary), keys: `r` resume, `v` verify (parent prompt), `q` quit;
-  actions — `tmux new-session -d -s beh-<run_id> -c <devtools> "make behaviour-run ARGS='resume --run-id <id>'; exec $SHELL"`,
-  repeat session → hint `tmux attach -t =beh-<run_id>` (exact target,
-  issue_console lesson); non-TTY or `--json` → plain/JSON output of list_runs without
-  textual import (lazy import textual inside the TUI branch — plain path
-  works without textual installed).
+- Produces: `python -m governance.console` — TUI: таблица прогонов
+  (RunRow-колонки), Enter → деталь (ops-журнал, findings, verdict reason,
+  bundle_summary), клавиши: `r` resume, `v` verify (запрос parent), `q` выход;
+  действия — `tmux new-session -d -s beh-<run_id> -c <devtools> "make behaviour-run ARGS='resume --run-id <id>'; exec $SHELL"`,
+  повторная сессия → подсказка `tmux attach -t =beh-<run_id>` (точный таргет,
+  урок issue_console); non-TTY или `--json` → plain/JSON вывод list_runs без
+  textual-импорта (ленивый import textual внутри TUI-ветки — plain-путь
+  работает и без установленного textual).
 - [ ] pyproject: `governance = ["steward", "textual>=1"]`; `uv lock`.
-- [ ] Tests (model, not pixels): `--json` path (capsys, no TTY, textual not
-  imported — monkeypatch sys.modules guard); tmux command built with
-  `=`-target and make-ARGS (subprocess intercept); lazy textual loading
-  (plain path with textual removed from sys.modules).
-- [ ] TDD, run, commit `feat(governance): behaviour-console — textual TUI on top of view-model` (+trailer).
+- [ ] Тесты (модель, не пиксели): `--json` путь (capsys, без TTY, textual не
+  импортируется — monkeypatch sys.modules гардом); tmux-команда строится с
+  `=`-таргетом и make-ARGS (перехват subprocess); ленивая загрузка textual
+  (plain-путь при удалённом textual из sys.modules).
+- [ ] TDD, прогон, коммит `feat(governance): behaviour-console — textual TUI поверх view-model` (+трейлер).
 
 ---
 
-### Task 5: Wiring and final
+### Task 5: Обвязка и финал
 
 **Files:**
 - Modify: `Makefile` (`behaviour-console`), `README.md`, `TODO.md`
 
 - [ ] `make behaviour-console: ; @uv run --frozen --group governance python -m governance.console $(ARGS)` + help.
-- [ ] README: section on the console (keys, non-TTY, tmux actions).
-- [ ] TODO: `@id:behaviour-runner` → `[x]` (B1 PR #88 + B2 PR #<this>);
-  sub-item for the disputatio inbox-issue (`disp --mode document` vs fact) — new
-  line `- [ ] inbox-issue to disputatio: mode for polishing a single document
-  (OQ-1; spec named --mode document) @owner:github:andrei-shtanakov @id:disp-document-mode-issue`.
-- [ ] Final checks: py_compile all governance/*.py; full
-  `uv run --frozen --group governance pytest -q`; skip hygiene
-  (`uv sync --frozen` without group → plain console path and tests live:
+- [ ] README: блок про консоль (клавиши, non-TTY, tmux-действия).
+- [ ] TODO: `@id:behaviour-runner` → `[x]` (B1 PR #88 + B2 PR #<этот>);
+  подпункт про inbox-issue disputatio (`disp --mode document` vs факт) — новой
+  строкой `- [ ] inbox-issue в disputatio: режим полировки одиночного документа
+  (OQ-1; спека называла --mode document) @owner:github:andrei-shtanakov @id:disp-document-mode-issue`.
+- [ ] Финальные проверки: py_compile всех governance/*.py; полный
+  `uv run --frozen --group governance pytest -q`; skip-гигиена
+  (`uv sync --frozen` без группы → plain-путь консоли и тесты живы:
   `uv run --frozen pytest tests/test_governance_console_model.py tests/test_governance_console.py -q`
-  → skip/pass without error; then `uv sync --frozen --group governance`);
+  → skip/pass без error; затем `uv sync --frozen --group governance`);
   line length len().
-- [ ] Commit `docs(governance): behaviour-console wiring + closing @id:behaviour-runner` (+trailer).
-  Push/PR/acceptance/merge — controller (DarkFactory).
+- [ ] Коммит `docs(governance): обвязка behaviour-console + закрытие @id:behaviour-runner` (+трейлер).
+  Push/PR/приёмка/мерж — контролёр (DarkFactory).

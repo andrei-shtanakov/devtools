@@ -1,83 +1,83 @@
-# conductor, slice 0 — advisor: Implementation Plan
+# conductor, срез 0 — советчик: Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Read-only advisor: collect a unified fleet dependency graph from published branches and GitHub, actively check waits, lay out work according to `roadmap.toml` and explain the order (`status`, `why`, `plan`, `run` → snapshot), writing nothing to the fleet.
+**Goal:** Read-only советчик: собрать единый граф зависимостей флота с опубликованных веток и GitHub, активно проверить ожидания, разложить работу по `roadmap.toml` и объяснить порядок (`status`, `why`, `plan`, `run` → снимок), ничего не записывая во флот.
 
-**Architecture:** Package `conductor/` in devtools (`python -m conductor`). Collection (`sources_git`, `sources_gh`, `collect`) → serializable `Inputs` (also the replay format, including the manifest text) → clean deterministic core (`graph` → `waits` → `analysis` → `rank` → `policy`) → `snapshot` (contract `conductor-snapshot/v1`) and text render. The core does no I/O: everything it knows lives in `Inputs`, so replay on saved inputs gives the same result as a live run.
+**Architecture:** Пакет `conductor/` в devtools (`python -m conductor`). Сбор (`sources_git`, `sources_gh`, `collect`) → сериализуемый `Inputs` (он же формат replay, включая текст манифеста) → чистое детерминированное ядро (`graph` → `waits` → `analysis` → `rank` → `policy`) → `snapshot` (контракт `conductor-snapshot/v1`) и текстовый рендер. Ядро не делает ввода-вывода: всё, что оно знает, лежит в `Inputs`, поэтому replay на сохранённых входах даёт тот же результат, что живой прогон.
 
-**Tech Stack:** Python ≥ 3.12 (uv environment devtools), package `plan-fields` (pinned in `pyproject.toml`), stdlib, `gh` and `git` as external processes, pytest, jsonschema (dev group).
+**Tech Stack:** Python ≥ 3.12 (uv-окружение devtools), пакет `plan-fields` (пин в `pyproject.toml`), stdlib, `gh` и `git` как внешние процессы, pytest, jsonschema (dev-группа).
 
-**Spec:** `docs/superpowers/specs/2026-09-29-conductor-design.md` (rev 11). Slice 0 — §11: §2, §3 (without model), §4, §5.2–5.3 as output, §7.1–7.2, timer at level 0, `roadmap.toml` in the umbrella.
+**Spec:** `docs/superpowers/specs/2026-09-29-conductor-design.md` (rev 11). Срез 0 — §11: §2, §3 (без модели), §4, §5.2–5.3 как выдача, §7.1–7.2, таймер на уровне 0, `roadmap.toml` в зонтике.
 
-**Plan rev 7** — based on manual analysis of the top of the queue and nine questions in a live run with `fetch` 2026-09-30 (spec rev 11): 0 of 9 questions required an owner decision, and the real next step toward the milestone (plan draft `spec-runner!620`) was not visible in the queue. Fixed via mechanisms, not case-by-case: a single canonicalization of edge endpoints, including a repo referencing its own item by an old name (plan-fields does not resolve it) and `repo#N` for a PR number; a legacy inbox-less request is only recognized via the full protocol; `from:` of a closed `completed` request is history, waiting via `from:` is on the request itself; PR rank is by `implements`, title mention is a hint without rank; three `status` blocks (milestone / signal / backlog summary, `status <repo>` expands); owner question only by positive criterion, decision signal and absence of `@owner` are position flags; `last_line_change_at` instead of "wait start", unknown age → `None`. Regression — step 3b Task 12. Final reviewer invariant: weakly-fetched data is hints only (no waits, no work merging, no questions; a strict reference is stronger than a weak one); an issue with protocol fields but no header is visible as `GR-PROTOCOL-UNRECOGNIZED`; `roadmap.toml` — one focus; VPS acceptance — separate step Task 16 (scenarios 61–63). After rebase on `origin/master` (2026-09-30, +11 commits: `pyproject.toml`, ruff in CI, shared `tests/conftest.py`) listings re-verified in a fresh devtools tree; per the final reviewer feedback added a cautious milestone-position wording with hint and the line "out of focus: PRs ready for merge review" (scenarios 55–56). Codex targeted round on the delta (3 major, 2 minor — all confirmed by counter-examples) closed via mechanisms: a hint blocks launch and delegation question; an unlabelled request uses only unambiguous fields outside code, quotes, and comments; one reference extractor, strict and weak (bare `#N` of open PRs — one pass without completeness requirement: strict fetching of bare numbers in a live run gave `partial`); anchors and URLs are not references; `unblocks` of a PR — union of consumers (scenarios 57–60). Codex re-check closed 3 of 5 and found one more major; two unclosed turned out to be an over-fit to Markdown forms — the mechanism was replaced: an unlabelled request uses only the body header (first two non-empty lines), bare `#N` only from PR titles; weak records do not participate in completeness checking (`truncated_prs`). **Plan rev 6 — pair converged** (round 5: no new blocker/major; the only minor — the `make conductor` alias bypassed `read_manifest` — fixed). **Rev 5** — from round 4 pair review (1 major, 2 minor): the manifest is read **after** `fetch` of the umbrella (`read_manifest`; fetch failure → degradation in `history`, not abort), otherwise a fresh fleet composition is not verified; the `GR-SHIPPED-OPEN` finding question uses inherited rank (`rank_of`); `GR-SLUG-MATCH` for legacy inbox — an informational finding without a question: slug is the acceptance link per ADR-ECO-006 D2 (spec §6.4), and a live run showed 8 noisy "confirm acceptance" questions — deviation from the round-4 minor is stated in spec §3.3.4. **Rev 4** — from round 3 pair review (3 major, 2 minor), fail-closed class closed by mechanism: every mandatory read and every truncation (adjacent version paths, unknown repo in `exists:`, file list and PR review) is registered in the `history` source; CI and PR approval are about the same head SHA, otherwise PR read is a failure; the manifest is read from the umbrella `origin` and included in sources with SHA; `GR-ORPHAN-REQUEST` for inbox without `from:` and with unknown repo, `GR-SLUG-MATCH` for merging without `@source-ref`; `GR-SHIPPED-OPEN` question only in focus; `status` prints the same questions as the snapshot. **Rev 3** — from round 2 pair review (7 major, 1 minor): PR approval at head SHA via GraphQL and merge actor selection via `Merge: human`/authority-root; auxiliary read errors make the graph `partial`; wait start — `git blame` of the item line; `focus.epic` validated for type; owner questions by wait reason; `plan` bounded by `roadmap.autonomy`; `record` returns 4 on `RM-INVALID`. **Rev 2** — from round 1 pair review (1 blocker, 13 major, 1 minor). Code listings before review were extracted into a temporary directory, run through tests, ruff and pyrefly in the devtools environment and a live fleet run (read-only) — see "Plan validation by execution" at the end. The live run changed two decisions: GitHub discovery — open only (the closed window hit the search ceiling), prose `@trigger` wait — `wait_condition`, not an owner question.
+**План rev 7** — по ручному разбору верха очереди и девяти вопросов на живом прогоне с `fetch` 2026-09-30 (спека rev 11): 0 из 9 вопросов требовали решения владельца, а настоящий следующий шаг к вехе (драфт планов `spec-runner!620`) в очереди не был виден. Исправлено механизмами, не поштучно: одна канонизация концов рёбер, включая ссылку репо на собственный пункт прежним именем (plan-fields её не резолвит) и `repo#N` на номер PR; legacy-заявка без метки `inbox` распознаётся только по протоколу целиком; `from:` закрытого `completed` запроса — история, ожидание по `from:` — на самом запросе; ранг PR — по `implements`, упоминание в заголовке — подсказка без ранга; три блока `status` (веха / сигнал / сводка бэклога, `status <repo>` раскрывает); вопрос владельцу — по положительному критерию, признак решения и отсутствие `@owner` — пометки позиции; `last_line_change_at` вместо «начала ожидания», неизвестный возраст — `None`. Регрессия — шаг 3b Task 12. Инвариант итогового отзыва: слабо дочитанные данные — только подсказки (ни ожиданий, ни склейки работы, ни вопросов; строгая ссылка сильнее слабой), issue с полями протокола без шапки виден с `GR-PROTOCOL-UNRECOGNIZED`, `roadmap.toml` — один фокус, приёмка на VPS — отдельный шаг Task 16 (сценарии 61–63). После ребейза на `origin/master` (2026-09-30, +11 коммитов: `pyproject.toml`, ruff в CI, общий `tests/conftest.py`) листинги перепроверены в свежем дереве devtools; по итоговому отзыву рецензента добавлены осторожная формулировка позиции вехи с подсказкой и строка «вне фокуса: PR, готовые к рассмотрению мержа» (сценарии 55–56). Адресный круг Codex по дельте (3 major, 2 minor — все подтверждены контрпримерами) закрыт механизмами: подсказка запрещает запуск и вопрос о делегировании; заявка без метки — только однозначные поля вне кода, цитат и комментариев; один экстрактор ссылок, строгие и слабые (голые `#N` открытых PR — один проход без требования полноты: строгое дочитывание голых номеров на живом прогоне дало `partial`); якоря и URL — не ссылки; `unblocks` PR — объединение потребителей (сценарии 57–60). Перепроверка Codex закрыла 3 из 5 и нашла ещё один major; два незакрытых оказались перебором форм Markdown — механизм заменён: заявка без метки — только шапка тела (первые две непустые строки), голые `#N` — только из заголовков PR; слабые записи не участвуют в проверке полноты (`truncated_prs`). **План rev 6 — pair converged** (круг 5: новых blocker/major нет; единственный minor — алиас `make conductor` обходил `read_manifest` — исправлен). **Rev 5** — по кругу 4 ревью пары (1 major, 2 minor): манифест читается **после** `fetch` зонтика (`read_manifest`; сбой fetch — деградация в `history`, не отказ), иначе свежий состав флота не проверен; вопрос по находке `GR-SHIPPED-OPEN` задаётся по унаследованному рангу (`rank_of`); `GR-SLUG-MATCH` для наследия inbox — информационная находка без вопроса: slug и есть связь принятия по ADR-ECO-006 D2 (спека §6.4), а живой прогон показал 8 вопросов-шумов «подтвердите принятие» — отступление от minor-замечания круга 4 названо в спеке §3.3.4. **Rev 4** — по кругу 3 ревью пары (3 major, 2 minor), класс fail-closed закрыт механизмом: каждое обязательное чтение и каждое усечение (соседние версии пути, неизвестный репо в `exists:`, список файлов и ревью PR) регистрируется в источнике `history`; CI и одобрение PR — об одном head SHA, иначе чтение PR — сбой; манифест читается с `origin` зонтика и входит в источники с SHA; `GR-ORPHAN-REQUEST` для inbox без `from:` и с неизвестным репо, `GR-SLUG-MATCH` для склейки без `@source-ref`; вопрос `GR-SHIPPED-OPEN` — только в фокусе; `status` печатает те же вопросы, что снимок. **Rev 3** — по кругу 2 ревью пары (7 major, 1 minor): одобрение PR на head SHA через GraphQL и выбор actor мержа по `Мерж: человек`/authority-root; ошибки вспомогательных чтений делают граф `partial`; начало ожидания — `git blame` строки пункта; `focus.epic` проверяется на тип; вопросы владельцу — по причине ожидания; `plan` ограничен `roadmap.autonomy`; `record` возвращает 4 при `RM-INVALID`. **Rev 2** — по кругу 1 ревью пары (1 blocker, 13 major, 1 minor). Листинги кода перед отдачей на ревью извлечены во временный каталог, прогнаны тестами, ruff и pyrefly на окружении devtools и живым прогоном на флоте (только чтение) — см. «Проверка плана исполнением» в конце. Живой прогон изменил два решения: обнаружение GitHub — только открытые (окно закрытых упиралось в потолок поиска), ожидание прозаического `@trigger` — `wait_condition`, не вопрос владельцу.
 
 ## Global Constraints
 
-- No writes to the fleet or GitHub: no module in this slice calls mutating `gh`/`git push`; `git fetch` is the only git network operation (§11, slice 0).
-- `run_level` of slice 0 is effectively 0; `plan --level N` computes hypothetical actions and also writes nothing (§2.4, §7.2).
-- TODO, roadmap, epics registry, `exists:` facts — only from `origin/<default>` (umbrella too), SHA into the snapshot (I6).
-- `partial` on any unread source (TODO, GitHub, roadmap, epics registry), incomplete search, or unloaded reference (I6).
-- `_cowork_output/` is never read (I9).
-- The model is not called: prose `@trigger` → `unknown`; structural forms — `date>=YYYY-MM-DD`, `exists:<repo>:<path>` (§3.4 rev 10).
-- Level ceiling: `0` when `partial` or `RM-INVALID`, otherwise `min(--level, roadmap.autonomy)`; `plan` is a simulation of the managing writer (the host identity is not checked because `plan` does not write), `run` in slice 0 is always 0.
-- Exit codes: 0 — done; 2 — CLI arguments; 3 — no source collected or no manifest; 4 — `RM-INVALID` for any command, `run` still writes a snapshot (§7.2 rev 10).
-- Owner question only for a ranked position (§5.7 rev 10) and only by a positive criterion: an unresolved choice that cannot be settled from documents and whose answer changes the next step (§5.7 rev 11). Delegability verdict `no` is a position reason; it becomes a question only at the launch level.
-- `status` output — three blocks (§4.4 rev 11); collapsing is presentation only, the snapshot stores all positions with the `block` field.
-- Delegability in slice 0 is never `yes`: the authority-root path is not checked until slice 3, so the best outcome is `unverified`, action `launch?` (§5.2, I5).
-- Python ≥ 3.12, run via `uv run --frozen`; lines ≤ 88; type hints; ruff and pyrefly clean.
-- Repo names — canonical manifest keys plus umbrella `ai-orchestrators-workspace`; GitHub names and former names (`prograph-vault`) are normalized to keys (`ecosystem-kb`) in a single table for all edge endpoints, including `todo://` in TODO and repo references to their own items (§3.1 rev 11).
+- Никаких записей во флот и GitHub: ни один модуль среза не вызывает мутирующих `gh`/`git push`; `git fetch` — единственная сетевая операция git (§11, срез 0).
+- `run_level` среза 0 фактически 0; `plan --level N` вычисляет гипотетические действия и тоже ничего не пишет (§2.4, §7.2).
+- TODO, роадмап, реестр эпиков, факты `exists:` — только с `origin/<default>` (зонтик — тоже), SHA в снимок (I6).
+- `partial` при любом непрочитанном источнике (TODO, GitHub, роадмап, реестр эпиков), неполном поиске или недогруженной ссылке (I6).
+- `_cowork_output/` не читается никогда (I9).
+- Модель не вызывается: проза `@trigger` → `unknown`; структурные формы — `date>=YYYY-MM-DD`, `exists:<repo>:<path>` (§3.4 rev 10).
+- Потолок уровня: `0` при `partial` или `RM-INVALID`, иначе `min(--level, roadmap.autonomy)`; `plan` — симуляция управляющего писателя (личность хоста не проверяется, потому что `plan` не пишет), `run` в срезе 0 всегда 0.
+- Коды выхода: 0 — выполнено; 2 — аргументы CLI; 3 — не собран ни один источник или нет манифеста; 4 — `RM-INVALID` для любой команды, `run` при этом пишет снимок (§7.2 rev 10).
+- Вопрос владельцу — только по позиции с рангом (§5.7 rev 10) и только по положительному критерию: незавершённый выбор, который нельзя разрешить из документов, и ответ меняет следующий шаг (§5.7 rev 11). Вердикт делегируемости `no` — причина позиции, вопросом становится только на уровне запуска.
+- Выдача `status` — три блока (§4.4 rev 11); сворачивание — только представление, снимок хранит все позиции с полем `block`.
+- Делегируемость в срезе 0 никогда не `yes`: путь authority-root не проверяется до среза 3, поэтому лучший исход — `unverified`, действие `launch?` (§5.2, I5).
+- Python ≥ 3.12, запуск через `uv run --frozen`; строки ≤ 88; type hints; ruff и pyrefly чистые.
+- Имена репо — канонические ключи манифеста плюс зонтик `ai-orchestrators-workspace`; GitHub-имена и прежние имена (`prograph-vault`) нормализуются к ключам (`ecosystem-kb`) одной таблицей на всех концах рёбер, включая `todo://` в TODO и ссылки репо на собственные пункты (§3.1 rev 11).
 
-**Explicit deviation from spec §12:** CLI — `conductor/__main__.py` (`python -m conductor`): a file `conductor.py` and a package `conductor/` at the devtools root conflict on import. The pattern is the same as `selfcheck/`.
+**Отступление от §12 спеки, названное явно:** CLI — `conductor/__main__.py` (`python -m conductor`): файл `conductor.py` и пакет `conductor/` в корне devtools конфликтуют при импорте. Паттерн тот же, что у `selfcheck/`.
 
 ## Review Focus
 
-1. Clone without `origin/HEAD` or with `origin/HEAD` pointing to a non-existent branch — fall back to `origin/master`/`origin/main`, otherwise `error`, no crash. Test — Task 4.
-2. `TODO.md` absent on the default branch — `absent`, graph `complete`; corrupted object or git timeout — `error`, not `absent`. Test — Task 4.
-3. `gh` not authorised, offline, or open-items search incomplete (`incomplete_results`, `total_count` greater than received) — GitHub source `error`, graph `partial`, TODO plane still ranks, code 0. Tests — Task 5, Task 6, Task 12.
-4. Inbox-issue body with values in backticks and CRLF (live `arbiter#104`: ``from: `deployer` ``), GitHub repo name in a reference (`prograph-vault#3`) — fields are parsed, edge endpoint is normalised. Test — Task 6.
-5. Item waiting on itself and long chains — cycle found, without recursion. Test — Task 8.
+1. Клон без `origin/HEAD` или с `origin/HEAD` на несуществующую ветку — откат на `origin/master`/`origin/main`, иначе `error`, без падения. Тест — Task 4.
+2. `TODO.md` нет на default-ветке — `absent`, граф `complete`; повреждённый объект или таймаут git — `error`, не `absent`. Тест — Task 4.
+3. `gh` не авторизован, офлайн или поиск открытых неполон (`incomplete_results`, `total_count` больше полученного) — GitHub-источник `error`, граф `partial`, TODO-плоскость всё равно ранжируется, код 0. Тесты — Task 5, Task 6, Task 12.
+4. Тело inbox-issue со значениями в бэктиках и CRLF (живой `arbiter#104`: ``from: `deployer` ``), GitHub-имя репо в ссылке (`prograph-vault#3`) — поля разбираются, конец ребра нормализуется. Тест — Task 6.
+5. Пункт ждёт сам себя и длинные цепочки — цикл найден, без рекурсии. Тест — Task 8.
 
 ---
 
-## Files
+## Файлы
 
-| File | Responsibility |
+| Файл | Ответственность |
 |---|---|
-| `conductor/__init__.py` | package version |
-| `conductor/model.py` | immutable types: `Source`, `Node`, `Edge`, `Finding` |
-| `conductor/roadmap.py` | parsing and validation of `roadmap.toml` (§2) |
-| `conductor/inputs.py` | `Inputs` — everything the core knows about the world; JSON for replay |
-| `conductor/manifest.py` | repo targets, owner, manifest index from text |
-| `conductor/sources_git.py` | reading from `origin/<default>`, history, path facts |
-| `conductor/sources_gh.py` | GitHub: search with completeness check, follow-up fetching, CI/PR review |
-| `conductor/collect.py` | assembling `Inputs` |
-| `conductor/graph.py` | nodes, edges, merging, name normalisation (§3.1–3.2) |
-| `conductor/waits.py` | prerequisites, `@trigger`, stale (§3.4) |
-| `conductor/analysis.py` | readiness, cycles, findings, work state, attention (§3.3, §3.5) |
-| `conductor/rank.py` | rank propagation, sort key, `why` (§4) |
-| `conductor/policy.py` | position level, `actor/need`, delegability, action (§2.4, §5.2–5.3) |
-| `conductor/snapshot.py` | core pipeline, snapshot v1, metrics (§7.1, §10) |
-| `conductor/render.py` | text for `status`, `why`, `plan` |
-| `conductor/__main__.py` | CLI and exit codes (§7.2) |
-| `contracts/conductor-snapshot/v1/schema.json` | JSON schema for the snapshot |
-| `tests/conductor/…` | per-module tests + `fixtures.py` |
-| `deploy/conductor/…` | systemd timer at level 0 |
-| `skills/conductor/SKILL.md` | conversational mode |
-| `Makefile`, `CLAUDE.md`, `TODO.md` | alias, tooling entry, plan item |
+| `conductor/__init__.py` | версия пакета |
+| `conductor/model.py` | неизменяемые типы: `Source`, `Node`, `Edge`, `Finding` |
+| `conductor/roadmap.py` | разбор и валидация `roadmap.toml` (§2) |
+| `conductor/inputs.py` | `Inputs` — всё, что ядро знает о мире; JSON для replay |
+| `conductor/manifest.py` | репо-цели, владелец, индекс манифеста из текста |
+| `conductor/sources_git.py` | чтение с `origin/<default>`, история, факты путей |
+| `conductor/sources_gh.py` | GitHub: поиск с проверкой полноты, дочитывание, CI/ревью PR |
+| `conductor/collect.py` | сборка `Inputs` |
+| `conductor/graph.py` | узлы, рёбра, склейка, нормализация имён (§3.1–3.2) |
+| `conductor/waits.py` | предпосылки, `@trigger`, застой (§3.4) |
+| `conductor/analysis.py` | готовность, циклы, находки, состояние работы, внимание (§3.3, §3.5) |
+| `conductor/rank.py` | протекание ранга, ключ сортировки, `why` (§4) |
+| `conductor/policy.py` | уровень позиции, `actor/need`, делегируемость, действие (§2.4, §5.2–5.3) |
+| `conductor/snapshot.py` | конвейер ядра, снимок v1, показатели (§7.1, §10) |
+| `conductor/render.py` | текст `status`, `why`, `plan` |
+| `conductor/__main__.py` | CLI и коды выхода (§7.2) |
+| `contracts/conductor-snapshot/v1/schema.json` | JSON-схема снимка |
+| `tests/conductor/…` | тесты по модулям + `fixtures.py` |
+| `deploy/conductor/…` | systemd-таймер уровня 0 |
+| `skills/conductor/SKILL.md` | разговорный режим |
+| `Makefile`, `CLAUDE.md`, `TODO.md` | алиас, строка инструментов, пункт плана |
 
-All commands are run from the devtools root.
+Все команды — из корня devtools.
 
 ---
 
-### Task 1: Package skeleton and types
+### Task 1: Каркас пакета и типы
 
 **Files:**
-- Create: `conductor/__init__.py`, `conductor/model.py`, `conductor/__main__.py` (stub), `tests/conductor/__init__.py`, `tests/conductor/test_model.py`
+- Create: `conductor/__init__.py`, `conductor/model.py`, `conductor/__main__.py` (заглушка), `tests/conductor/__init__.py`, `tests/conductor/test_model.py`
 - Modify: `Makefile`
 
 **Interfaces:**
-- Produces: `SourceState`, `Source(name, state, detail="", sha=None)`; `NodeKind`; `Node(node_id, kind, repo, title, is_open, closed_as=None, epic=None, owner_ref=None, trigger=None, author=None, updated_at=None, body="", labels=(), url="")` with method `owner() -> dict | None`; `closed_as ∈ {"completed","not_planned","merged","unmerged",None}`; `EdgeType`; `Edge(src, dst, type, origin)`; `Finding(code, severity, subject, detail="")`; `item_id`, `issue_id`, `pr_id`.
+- Produces: `SourceState`, `Source(name, state, detail="", sha=None)`; `NodeKind`; `Node(node_id, kind, repo, title, is_open, closed_as=None, epic=None, owner_ref=None, trigger=None, author=None, updated_at=None, body="", labels=(), url="")` с методом `owner() -> dict | None`; `closed_as ∈ {"completed","not_planned","merged","unmerged",None}`; `EdgeType`; `Edge(src, dst, type, origin)`; `Finding(code, severity, subject, detail="")`; `item_id`, `issue_id`, `pr_id`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -118,14 +118,14 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor'`
 
 `conductor/__init__.py`:
 ```python
-"""conductor — fleet orchestrator agent (spec 2026-09-29-conductor-design.md)."""
+"""conductor — агент-оркестратор флота (спека 2026-09-29-conductor-design.md)."""
 
 __version__ = "0.1.0"
 ```
 
 `conductor/model.py`:
 ```python
-"""Immutable core types of conductor (spec §3)."""
+"""Неизменяемые типы ядра conductor (спека §3)."""
 
 from __future__ import annotations
 
@@ -140,7 +140,7 @@ Severity = Literal["error", "warning", "info"]
 
 @dataclass(frozen=True)
 class Source:
-    """One source and its honest read state (I6)."""
+    """Один источник и честное состояние его чтения (I6)."""
 
     name: str
     state: SourceState
@@ -150,7 +150,7 @@ class Source:
 
 @dataclass(frozen=True)
 class Node:
-    """A TODO item, issue, or PR."""
+    """Пункт TODO, issue или PR."""
 
     node_id: str
     kind: NodeKind
@@ -169,13 +169,13 @@ class Node:
     source_ref: str | None = None
 
     def owner(self) -> dict[str, Any] | None:
-        """owner_ref as a dict (stored as a tuple for hashability)."""
+        """owner_ref как словарь (хранится кортежем ради хэшируемости)."""
         return dict(self.owner_ref) if self.owner_ref is not None else None
 
 
 @dataclass(frozen=True)
 class Edge:
-    """Typed edge: src depends_on / accepted_as / implements / mentions dst."""
+    """Типизированное ребро: src ждёт / принят как / реализует / упоминает dst."""
 
     src: str
     dst: str
@@ -185,7 +185,7 @@ class Edge:
 
 @dataclass(frozen=True)
 class Finding:
-    """Finding with a spec code (GR-*, RM-*, …)."""
+    """Находка с кодом из спеки (GR-*, RM-*, …)."""
 
     code: str
     severity: Severity
@@ -208,9 +208,9 @@ def pr_id(repo: str, number: int) -> str:
     return f"{repo}!{number}"
 ```
 
-`conductor/__main__.py` (stub, replaced in Task 12):
+`conductor/__main__.py` (заглушка, заменяется в Task 12):
 ```python
-"""CLI conductor (replaced in Task 12)."""
+"""CLI conductor (заменяется в Task 12)."""
 
 import sys
 
@@ -218,13 +218,13 @@ if __name__ == "__main__":
     sys.exit(0)
 ```
 
-`tests/conductor/__init__.py`: empty file.
+`tests/conductor/__init__.py`: пустой файл.
 
-`Makefile`: after the `edge-check:` line, add
+`Makefile`: после строки `edge-check:` добавить
 ```make
 conductor: ; @uv run --frozen python -m conductor $(ARGS) --root $(WORKSPACE)
 ```
-and append `conductor` to the end of the `.PHONY` list. `--manifest` is **not** substituted into the alias: by default the manifest is read from the umbrella `origin` after `fetch` (`read_manifest`, Task 12); a working file is used only via explicit `ARGS="… --manifest <path>"` (round-5 pair-review note).
+и дописать `conductor` в конец списка `.PHONY`. `--manifest` в алиас **не** подставляется: по умолчанию манифест читается с `origin` зонтика после `fetch` (`read_manifest`, Task 12); рабочий файл — только явным `ARGS="… --manifest <path>"` (замечание круга 5 ревью пары).
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -235,19 +235,19 @@ Expected: PASS (2 passed)
 
 ```bash
 git add conductor tests/conductor Makefile
-git commit -m "feat(conductor): package scaffold and core types (slice 0)"
+git commit -m "feat(conductor): каркас пакета и типы ядра (срез 0)"
 ```
 
 ---
 
-### Task 2: Roadmap — parsing, validation, classes
+### Task 2: Роадмап — разбор, валидация, классы
 
 **Files:**
 - Create: `conductor/roadmap.py`, `tests/conductor/test_roadmap.py`
 
 **Interfaces:**
 - Consumes: `Finding`
-- Produces: `Focus(epic, rank, goal, autonomy, pull_prerequisites)`; `Roadmap(autonomy, writer_host, writer_since, focus, parked, limits, valid, findings)` with `focus_of(epic) -> Focus | None`, `klass(epic) -> "focus"|"parked"|"background"`; `parse_roadmap(text: str | None, epics: dict[str, dict]) -> Roadmap`; `LIMIT_DEFAULTS`.
+- Produces: `Focus(epic, rank, goal, autonomy, pull_prerequisites)`; `Roadmap(autonomy, writer_host, writer_since, focus, parked, limits, valid, findings)` с `focus_of(epic) -> Focus | None`, `klass(epic) -> "focus"|"parked"|"background"`; `parse_roadmap(text: str | None, epics: dict[str, dict]) -> Roadmap`; `LIMIT_DEFAULTS`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -312,7 +312,7 @@ def test_invalid_cases() -> None:
         GOOD.replace("todo://devtools/bundle-docs-as-oracle", "devtools#1"),
         GOOD.replace("autonomy = 0", "autonomy = 7"),
         GOOD + "\n[limits]\nmax_writes_per_run = 0\n",
-        GOOD.replace('"2026-09-29T12:00:00Z"', '"yesterday"'),
+        GOOD.replace('"2026-09-29T12:00:00Z"', '"вчера"'),
         GOOD.replace('[parked]\nepics = ["eco.research-bench"]', "").replace(
             'writer_since = "2026-09-29T12:00:00Z"',
             'writer_since = "2026-09-29T12:00:00Z"\nparked = 5',
@@ -343,7 +343,7 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.roadmap'`
 
 `conductor/roadmap.py`:
 ```python
-"""roadmap.toml: parsing, validation, epic classes (spec §2)."""
+"""roadmap.toml: разбор, валидация, классы эпиков (спека §2)."""
 
 from __future__ import annotations
 
@@ -372,7 +372,7 @@ Klass = Literal["focus", "parked", "background"]
 
 @dataclass(frozen=True)
 class Focus:
-    """Roadmap focus; rank — position starting from 1."""
+    """Фокус роадмапа; rank — позиция, начиная с 1."""
 
     epic: str
     rank: int
@@ -383,7 +383,7 @@ class Focus:
 
 @dataclass(frozen=True)
 class Roadmap:
-    """Parsed roadmap; valid=False — RM-INVALID (§2.2)."""
+    """Разобранный роадмап; valid=False — RM-INVALID (§2.2)."""
 
     autonomy: int = 0
     writer_host: str = ""
@@ -397,11 +397,11 @@ class Roadmap:
     findings: tuple[Finding, ...] = ()
 
     def focus_of(self, epic: str | None) -> Focus | None:
-        """Epic focus or None."""
+        """Фокус эпика или None."""
         return next((f for f in self.focus if f.epic == epic), None)
 
     def klass(self, epic: str | None) -> Klass:
-        """Node's own class based on its epic (§2.3)."""
+        """Собственный класс узла по его эпику (§2.3)."""
         if self.focus_of(epic) is not None:
             return "focus"
         if epic is not None and epic in self.parked:
@@ -431,13 +431,13 @@ def _is_utc_instant(value: Any) -> bool:
 
 def _limits(raw: Any, errors: list[Finding]) -> dict[str, int]:
     if raw is not None and not isinstance(raw, dict):
-        errors.append(_invalid("limits must be a table"))
+        errors.append(_invalid("limits должен быть таблицей"))
     table = raw if isinstance(raw, dict) else {}
     limits: dict[str, int] = {}
     for name, (default, low, high) in LIMIT_DEFAULTS.items():
         value = table.get(name, default)
         if not _int_in(value, low, high):
-            errors.append(_invalid(f"limits.{name}={value!r} outside {low}..{high}"))
+            errors.append(_invalid(f"limits.{name}={value!r} вне {low}..{high}"))
             value = default
         limits[name] = value
     return limits
@@ -453,7 +453,7 @@ def _focus(
     if raw is None:
         return ()
     if not isinstance(raw, list):
-        errors.append(_invalid("focus must be an array of tables [[focus]]"))
+        errors.append(_invalid("focus должен быть массивом таблиц [[focus]]"))
         return ()
     result: list[Focus] = []
     for rank, entry in enumerate(raw, start=1):
@@ -463,16 +463,16 @@ def _focus(
             or not isinstance(epic, str)
             or epic not in epics
         ):
-            errors.append(_invalid(f"focus #{rank}: unknown epic {epic!r}"))
+            errors.append(_invalid(f"focus #{rank}: неизвестный эпик {epic!r}"))
             continue
         status = epics[epic].get("status")
         if status == "done":
-            errors.append(_invalid(f"focus #{rank}: epic {epic} is in done status"))
+            errors.append(_invalid(f"focus #{rank}: эпик {epic} в статусе done"))
         if status == "paused":
             warnings.append(Finding("RM-FOCUS-PAUSED", "warning", epic))
         goal = entry.get("goal")
         if goal is not None and not (isinstance(goal, str) and GOAL_RE.match(goal)):
-            errors.append(_invalid(f"focus #{rank}: goal {goal!r} is not todo://"))
+            errors.append(_invalid(f"focus #{rank}: goal {goal!r} не todo://"))
             goal = None
         autonomy = entry.get("autonomy", top)
         if not _int_in(autonomy, 0, 3):
@@ -491,17 +491,17 @@ def _parked(raw: Any, epics: dict[str, dict], errors: list[Finding]) -> list[str
         return []
     items = raw.get("epics", []) if isinstance(raw, dict) else None
     if not isinstance(items, list) or not all(isinstance(e, str) for e in items):
-        errors.append(_invalid("parked must be a table with epics = [strings]"))
+        errors.append(_invalid("parked должен быть таблицей с epics = [строки]"))
         return []
     for epic in sorted(set(items) - set(epics)):
-        errors.append(_invalid(f"parked: unknown epic {epic!r}"))
+        errors.append(_invalid(f"parked: неизвестный эпик {epic!r}"))
     return items
 
 
 def parse_roadmap(text: str | None, epics: dict[str, dict]) -> Roadmap:
-    """Parsing and validation (§2.1–2.2); errors become RM-INVALID."""
+    """Разбор и валидация (§2.1–2.2); ошибки становятся RM-INVALID."""
     if text is None:
-        return Roadmap(findings=(_invalid("roadmap.toml could not be read"),))
+        return Roadmap(findings=(_invalid("roadmap.toml не прочитан"),))
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
@@ -516,16 +516,16 @@ def parse_roadmap(text: str | None, epics: dict[str, dict]) -> Roadmap:
         top = 0
     writer = data.get("writer_host", "")
     if not isinstance(writer, str) or not writer:
-        errors.append(_invalid("writer_host is empty"))
+        errors.append(_invalid("writer_host пуст"))
         writer = ""
     since = data.get("writer_since", "")
     if not _is_utc_instant(since):
-        errors.append(_invalid(f"writer_since={since!r} is not RFC 3339 UTC"))
+        errors.append(_invalid(f"writer_since={since!r} не RFC 3339 UTC"))
     focus = _focus(data.get("focus"), top, epics, errors, warnings)
     parked = _parked(data.get("parked"), epics, errors)
     seen = [f.epic for f in focus] + parked
     for epic in sorted({e for e in seen if seen.count(e) > 1}):
-        errors.append(_invalid(f"epic {epic} appears twice"))
+        errors.append(_invalid(f"эпик {epic} встречается дважды"))
     limits = _limits(data.get("limits"), errors)
     return Roadmap(
         autonomy=top,
@@ -548,12 +548,12 @@ Expected: PASS (3 passed)
 
 ```bash
 git add conductor/roadmap.py tests/conductor/test_roadmap.py
-git commit -m "feat(conductor): parsing and validation of roadmap.toml (§2)"
+git commit -m "feat(conductor): разбор и валидация roadmap.toml (§2)"
 ```
 
 ---
 
-### Task 3: `Inputs`, manifest and replay
+### Task 3: `Inputs`, манифест и replay
 
 **Files:**
 - Create: `conductor/inputs.py`, `conductor/manifest.py`, `tests/conductor/test_inputs.py`
@@ -562,11 +562,11 @@ git commit -m "feat(conductor): parsing and validation of roadmap.toml (§2)"
 - Consumes: `SourceState`
 - Produces:
   - `RepoTodo(repo, text, sha, state, detail="")`
-  - `Inputs` (fields below), `save_inputs(inputs, path)`, `load_inputs(path) -> Inputs`, `INPUTS_VERSION = 1`
-  - GhRecord (dict): `repo` (canonical key), `number`, `is_pr`, `title`, `body`, `state` (`open|closed`), `state_reason` (`completed|not_planned|None`), `merged`, `author`, `labels`, `updated_at`, `url`, `comments: [{author, body, created_at}]`, `closing_refs: ["<github-name>#N"]`, for PRs — `head_sha`, `review_decision`, `ci` (`green|red|pending|unknown`), `approved_at_head`, `files`, `complete`
+  - `Inputs` (поля ниже), `save_inputs(inputs, path)`, `load_inputs(path) -> Inputs`, `INPUTS_VERSION = 1`
+  - GhRecord (dict): `repo` (канонический ключ), `number`, `is_pr`, `title`, `body`, `state` (`open|closed`), `state_reason` (`completed|not_planned|None`), `merged`, `author`, `labels`, `updated_at`, `url`, `comments: [{author, body, created_at}]`, `closing_refs: ["<github-name>#N"]`, для PR — `head_sha`, `review_decision`, `ci` (`green|red|pending|unknown`), `approved_at_head`, `files`, `complete`
   - `UMBRELLA`, `FleetRepo(key, git_dir, github_name)`, `fleet_repos(manifest_text) -> list[FleetRepo]`, `github_owner(manifest_text) -> str`, `manifest_index(manifest_text) -> plan_fields.ManifestIndex`
 
-`Inputs` fields: `captured_at, host, owner, manifest_text, todos, gh_records, gh_state, gh_detail, roadmap_text, roadmap_state, roadmap_source, roadmap_sha, epics, epics_state, epics_detail, repo_names` (GitHub name → key), `movement` (node_id → ISO of the last commit with `@id`), `wait_since` (`"<src>|<raw_ref>"` → ISO of the first commit that added `@blocked_by:<raw_ref>`), `history` (`todo://r/id` → SHA of the commit where `@id` existed, for absent prerequisites), `trigger_facts` (`exists:…` text → `{"exists": bool|None, "sha": str|None, "siblings": [names]}`), `epics_sha`, `aux_state`/`aux_detail` (auxiliary read errors: history, facts, repo policies), `human_merge_repos` (repos with the `Merge: human` line in CLAUDE.md on origin), `authority_prefixes` (from devtools' own `contracts/authority-root/v1/paths.env`), `manifest_source` (`origin` | `file:<path>`), `manifest_sha`.
+Поля `Inputs`: `captured_at, host, owner, manifest_text, todos, gh_records, gh_state, gh_detail, roadmap_text, roadmap_state, roadmap_source, roadmap_sha, epics, epics_state, epics_detail, repo_names` (GitHub-имя → ключ), `movement` (node_id → ISO последнего коммита с `@id`), `wait_since` (`"<src>|<raw_ref>"` → ISO первого коммита, добавившего `@blocked_by:<raw_ref>`), `history` (`todo://r/id` → SHA коммита, где `@id` был, для отсутствующих предпосылок), `trigger_facts` (текст `exists:…` → `{"exists": bool|None, "sha": str|None, "siblings": [имена]}`), `epics_sha`, `aux_state`/`aux_detail` (ошибки вспомогательных чтений: история, факты, политики репо), `human_merge_repos` (репо со строкой `Мерж: человек` в CLAUDE.md на origin), `authority_prefixes` (из собственного `contracts/authority-root/v1/paths.env` devtools), `manifest_source` (`origin` | `file:<path>`), `manifest_sha`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -643,7 +643,7 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.inputs'`
 
 `conductor/inputs.py`:
 ```python
-"""Inputs — everything the core knows about the world; the same JSON serves as replay (§10, §11)."""
+"""Inputs — всё, что ядро знает о мире; тот же JSON служит replay (§10, §11)."""
 
 from __future__ import annotations
 
@@ -659,7 +659,7 @@ INPUTS_VERSION = 1
 
 @dataclass
 class RepoTodo:
-    """TODO.md of one repo from origin/<default>."""
+    """TODO.md одного репо с origin/<default>."""
 
     repo: str
     text: str | None
@@ -670,7 +670,7 @@ class RepoTodo:
 
 @dataclass
 class Inputs:
-    """Run inputs; the core does no I/O beyond this."""
+    """Входы прогона; ядро не делает ввода-вывода сверх этого."""
 
     captured_at: str
     host: str
@@ -702,7 +702,7 @@ class Inputs:
 
 
 def save_inputs(inputs: Inputs, path: Path) -> None:
-    """Write inputs (UTF-8, stable key order)."""
+    """Записать входы (UTF-8, стабильный порядок ключей)."""
     payload = {"version": INPUTS_VERSION, **asdict(inputs)}
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
@@ -712,7 +712,7 @@ def save_inputs(inputs: Inputs, path: Path) -> None:
 
 
 def load_inputs(path: Path) -> Inputs:
-    """Read inputs; foreign format version — ValueError."""
+    """Прочитать входы; чужая версия формата — ValueError."""
     data = json.loads(path.read_text(encoding="utf-8"))
     if data.pop("version", None) != INPUTS_VERSION:
         raise ValueError(f"inputs version != {INPUTS_VERSION}: {path}")
@@ -722,10 +722,10 @@ def load_inputs(path: Path) -> Inputs:
 
 `conductor/manifest.py`:
 ```python
-"""Fleet repo targets from workspace-manifest.toml text plus umbrella (§3.1).
+"""Репо-цели флота из текста workspace-manifest.toml плюс зонтик (§3.1).
 
-Works with the TEXT of the manifest: it is saved in Inputs, and replay does not depend on
-the file on disk.
+Работает с ТЕКСТОМ манифеста: он сохраняется в Inputs, и replay не зависит от
+файла на диске.
 """
 
 from __future__ import annotations
@@ -745,7 +745,7 @@ _URL_RE = re.compile(r"github\.com[:/]([^/]+)/([^/]+?)(?:\.git)?$")
 
 @dataclass(frozen=True)
 class FleetRepo:
-    """Canonical key, clone directory, and GitHub repo name."""
+    """Канонический ключ, каталог клона и имя репо на GitHub."""
 
     key: str
     git_dir: str
@@ -764,7 +764,7 @@ def _entries(text: str) -> list[tuple[str, dict[str, Any]]]:
 
 
 def fleet_repos(text: str) -> list[FleetRepo]:
-    """Non-member entries with repo_url, unique by git_dir, + umbrella."""
+    """Не-member записи с repo_url, уникальные по git_dir, + зонтик."""
     repos: dict[str, FleetRepo] = {}
     for key, entry in _entries(text):
         url, git_dir = entry.get("repo_url"), entry.get("git_dir")
@@ -777,15 +777,15 @@ def fleet_repos(text: str) -> list[FleetRepo]:
 
 
 def github_owner(text: str) -> str:
-    """Fleet owner on GitHub — from repo_url of the first entry."""
+    """Владелец флота на GitHub — из repo_url первой записи."""
     for _, entry in _entries(text):
         if match := _URL_RE.search(entry.get("repo_url", "")):
             return match.group(1)
-    raise ValueError("manifest has no github repo_url")
+    raise ValueError("в манифесте нет github repo_url")
 
 
 def manifest_index(text: str) -> Any:
-    """plan_fields.ManifestIndex from manifest text."""
+    """plan_fields.ManifestIndex из текста манифеста."""
     with tempfile.TemporaryDirectory() as tmp:
         path = Path(tmp) / "workspace-manifest.toml"
         path.write_text(text, encoding="utf-8")
@@ -801,19 +801,19 @@ Expected: PASS (3 passed)
 
 ```bash
 git add conductor/inputs.py conductor/manifest.py tests/conductor/test_inputs.py
-git commit -m "feat(conductor): input format, manifest from text, replay"
+git commit -m "feat(conductor): формат входов, манифест из текста, replay"
 ```
 
 ---
 
-### Task 4: git source — reading from `origin/<default>`, history, path facts
+### Task 4: git-источник — чтение с `origin/<default>`, история, факты путей
 
 **Files:**
 - Create: `conductor/sources_git.py`, `tests/conductor/test_sources_git.py`
 
 **Interfaces:**
 - Consumes: `RepoTodo`, `FleetRepo`
-- Produces: `git(repo_dir, *args) -> tuple[int, str, str]` (timeout → 124, OSError → 127); `GitError`; `default_ref(repo_dir) -> str | None`; `fetch(repo_dir) -> str | None`; `read_file_at_origin(repo_dir, path) -> (text, sha, state, detail)`; `read_todo(repo, root, do_fetch) -> RepoTodo`; `last_commit_mentioning(repo_dir, ref, token) -> str | None` (failure — `GitError`); `line_since(repo_dir, ref, line, path="TODO.md") -> str` (`git blame` of line; failure — `GitError`); `ever_had(repo_dir, ref, text, path="TODO.md") -> str | None` (SHA; failure — `GitError`); `path_fact(repo_dir, path) -> {"exists", "sha", "siblings"}` (`exists=None` — read error).
+- Produces: `git(repo_dir, *args) -> tuple[int, str, str]` (таймаут → 124, OSError → 127); `GitError`; `default_ref(repo_dir) -> str | None`; `fetch(repo_dir) -> str | None`; `read_file_at_origin(repo_dir, path) -> (text, sha, state, detail)`; `read_todo(repo, root, do_fetch) -> RepoTodo`; `last_commit_mentioning(repo_dir, ref, token) -> str | None` (сбой — `GitError`); `line_since(repo_dir, ref, line, path="TODO.md") -> str` (`git blame` строки; сбой — `GitError`); `ever_had(repo_dir, ref, text, path="TODO.md") -> str | None` (SHA; сбой — `GitError`); `path_fact(repo_dir, path) -> {"exists", "sha", "siblings"}` (`exists=None` — ошибка чтения).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -925,10 +925,10 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.sources_git'
 
 `conductor/sources_git.py`:
 ```python
-"""git source: files from origin/<default>, history, path facts (I6).
+"""git-источник: файлы с origin/<default>, история, факты путей (I6).
 
-Any git failure (non-zero exit, timeout, missing binary) — state error, not
-absent: absent means only "path not on the published branch".
+Любой сбой git (ненулевой код, таймаут, нет бинаря) — состояние error, не
+absent: absent означает только «пути на опубликованной ветке нет».
 """
 
 from __future__ import annotations
@@ -947,7 +947,7 @@ GIT_TIMEOUT = 120
 
 
 def git(repo_dir: Path, *args: str) -> tuple[int, str, str]:
-    """(code, stdout, stderr); timeout → 124, missing binary → 127."""
+    """(код, stdout, stderr); таймаут → 124, нет бинаря → 127."""
     try:
         done = subprocess.run(
             ["git", "-C", str(repo_dir), *args],
@@ -968,7 +968,7 @@ def _verifies(repo_dir: Path, ref: str) -> bool:
 
 
 def default_ref(repo_dir: Path) -> str | None:
-    """origin/HEAD, if it points to a commit; otherwise origin/master, origin/main."""
+    """origin/HEAD, если указывает на коммит; иначе origin/master, origin/main."""
     code, out, _ = git(
         repo_dir, "symbolic-ref", "-q", "--short", "refs/remotes/origin/HEAD"
     )
@@ -980,7 +980,7 @@ def default_ref(repo_dir: Path) -> str | None:
 
 
 def fetch(repo_dir: Path) -> str | None:
-    """git fetch origin; None — success, otherwise error text."""
+    """git fetch origin; None — успех, иначе текст ошибки."""
     code, _, err = git(repo_dir, "fetch", "-q", "origin")
     return None if code == 0 else (err.strip() or f"fetch exit {code}")
 
@@ -988,10 +988,10 @@ def fetch(repo_dir: Path) -> str | None:
 def read_file_at_origin(
     repo_dir: Path, path: str
 ) -> tuple[str | None, str | None, SourceState, str]:
-    """(text, sha, state, detail) of file at origin/<default>."""
+    """(text, sha, state, detail) файла на origin/<default>."""
     ref = default_ref(repo_dir)
     if ref is None:
-        return None, None, "error", "no origin/<default>"
+        return None, None, "error", "нет origin/<default>"
     code, out, err = git(repo_dir, "rev-parse", ref)
     if code != 0:
         return None, None, "error", err.strip()
@@ -1000,7 +1000,7 @@ def read_file_at_origin(
     if code != 0:
         return None, sha, "error", err.strip() or "ls-tree failed"
     if not listed.strip():
-        return None, sha, "absent", f"{path} not found on {ref}"
+        return None, sha, "absent", f"{path} нет на {ref}"
     code, text, err = git(repo_dir, "show", f"{ref}:{path}")
     if code != 0:
         return None, sha, "error", err.strip() or f"show exit {code}"
@@ -1008,10 +1008,10 @@ def read_file_at_origin(
 
 
 def read_todo(repo: FleetRepo, root: Path, do_fetch: bool) -> RepoTodo:
-    """TODO.md of repo from origin; no clone / fetch failure — error."""
+    """TODO.md репо с origin; нет клона / сбой fetch — error."""
     repo_dir = root / repo.git_dir
     if not (repo_dir / ".git").exists():
-        return RepoTodo(repo.key, None, None, "error", f"no clone at {repo_dir}")
+        return RepoTodo(repo.key, None, None, "error", f"нет клона {repo_dir}")
     if do_fetch and (problem := fetch(repo_dir)) is not None:
         return RepoTodo(repo.key, None, None, "error", problem)
     text, sha, state, detail = read_file_at_origin(repo_dir, "TODO.md")
@@ -1019,7 +1019,7 @@ def read_todo(repo: FleetRepo, root: Path, do_fetch: bool) -> RepoTodo:
 
 
 class GitError(Exception):
-    """git did not respond: result unknown, not 'event did not happen' (I6)."""
+    """git не ответил: результат неизвестен, а не «события не было» (I6)."""
 
 
 def _checked(repo_dir: Path, *args: str) -> str:
@@ -1030,16 +1030,16 @@ def _checked(repo_dir: Path, *args: str) -> str:
 
 
 def last_commit_mentioning(repo_dir: Path, ref: str, token: str) -> str | None:
-    """ISO date of last commit on ref with token in message; failure — GitError."""
+    """ISO-дата последнего коммита на ref с token в сообщении; сбой — GitError."""
     out = _checked(repo_dir, "log", "-1", "--format=%cI", "-F", f"--grep={token}", ref)
     return out.strip() or None
 
 
 def line_since(repo_dir: Path, ref: str, line: int, path: str = "TODO.md") -> str:
-    """ISO date of the commit that last changed line (git blame).
+    """ISO-дата коммита, последним менявшего строку line (git blame).
 
-    Lower bound of when the current wait for a specific item started: editing the line
-    makes the wait look newer — this is the safe side (fewer false pings).
+    Нижняя граница начала текущего ожидания конкретного пункта: правка строки
+    «молодит» ожидание — это безопасная сторона (меньше ложных пинков).
     """
     out = _checked(
         repo_dir, "blame", "--porcelain", "-L", f"{line},{line}", ref, "--", path
@@ -1048,17 +1048,17 @@ def line_since(repo_dir: Path, ref: str, line: int, path: str = "TODO.md") -> st
         if row.startswith("committer-time "):
             stamp = datetime.fromtimestamp(int(row.split()[1]), UTC)
             return stamp.strftime("%Y-%m-%dT%H:%M:%SZ")
-    raise GitError(f"{repo_dir.name}: blame without committer-time")
+    raise GitError(f"{repo_dir.name}: blame без committer-time")
 
 
 def ever_had(repo_dir: Path, ref: str, text: str, path: str = "TODO.md") -> str | None:
-    """SHA of the last commit that changed occurrences of text in path; failure — GitError."""
+    """SHA последнего коммита, менявшего вхождения text в path; сбой — GitError."""
     out = _checked(repo_dir, "log", "-1", "--format=%H", "-S", text, ref, "--", path)
     return out.strip() or None
 
 
 def path_fact(repo_dir: Path, path: str) -> dict[str, Any]:
-    """{exists, sha, siblings} of path on origin/<default>; exists=None — error."""
+    """{exists, sha, siblings} пути на origin/<default>; exists=None — ошибка."""
     ref = default_ref(repo_dir)
     if ref is None:
         return {"exists": None, "sha": None, "siblings": []}
@@ -1090,18 +1090,18 @@ Expected: PASS (7 passed)
 
 ```bash
 git add conductor/sources_git.py tests/conductor/test_sources_git.py
-git commit -m "feat(conductor): git source with origin/<default>, history, paths"
+git commit -m "feat(conductor): git-источник с origin/<default>, история, пути"
 ```
 
 ---
 
-### Task 5: GitHub source — search with completeness check, follow-up fetching, CI and PR review
+### Task 5: GitHub-источник — поиск с проверкой полноты, дочитывание, CI и ревью PR
 
 **Files:**
 - Create: `conductor/sources_gh.py`, `tests/conductor/test_sources_gh.py`
 
 **Interfaces:**
-- Produces: `Runner = Callable[[list[str]], tuple[int, str, str]]`; `run_gh(args)`; `ci_state(rollup) -> "green"|"red"|"pending"|"unknown"`; `discover(owner, fleet_names: set[str], runner) -> (hits: list[(name, number, is_pr)], state, detail)` — open only; `fetch_record(owner, name, number, is_pr, runner) -> dict | None` (without `repo` field; for PRs — additional GraphQL request: `approved_at_head` — there is an `APPROVED` review at the commit equal to `headRefOid` and no `CHANGES_REQUESTED`; `files`; `complete` — file lists and reviews are not truncated; `headRefOid` GraphQL ≠ `headRefOid` from `pr view` → `None`, i.e. read failure); `GhResult(records, state, detail)`; `collect_gh(owner, names_to_keys, extra_refs, runner, max_hops=3) -> GhResult`, where `extra_refs(records) -> set[(key, number)]`.
+- Produces: `Runner = Callable[[list[str]], tuple[int, str, str]]`; `run_gh(args)`; `ci_state(rollup) -> "green"|"red"|"pending"|"unknown"`; `discover(owner, fleet_names: set[str], runner) -> (hits: list[(name, number, is_pr)], state, detail)` — только открытые; `fetch_record(owner, name, number, is_pr, runner) -> dict | None` (без поля `repo`; для PR — дополнительный GraphQL-запрос: `approved_at_head` — есть `APPROVED` на коммит, равный `headRefOid`, и нет `CHANGES_REQUESTED`; `files`; `complete` — списки файлов и ревью не усечены; `headRefOid` GraphQL ≠ `headRefOid` из `pr view` → `None`, т.е. сбой чтения); `GhResult(records, state, detail)`; `collect_gh(owner, names_to_keys, extra_refs, runner, max_hops=3) -> GhResult`, где `extra_refs(records) -> set[(key, number)]`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1234,7 +1234,7 @@ def test_collects_pr_ci_and_follows_refs() -> None:
     assert result.state == "read"
     by_number = {r["number"]: r for r in result.records}
     assert by_number[2]["ci"] == "green" and by_number[2]["head_sha"] == "abc"
-    assert by_number[2]["approved_at_head"] is False  # approved at old SHA
+    assert by_number[2]["approved_at_head"] is False  # одобрен старый SHA
     assert by_number[2]["files"] == [".github/x.yml"] and by_number[2]["complete"]
     assert by_number[2]["closing_refs"] == ["a#1"]
     assert by_number[1]["labels"] == ["inbox"] and by_number[1]["repo"] == "a"
@@ -1282,8 +1282,8 @@ def test_weak_refs_are_best_effort_and_never_chained() -> None:
         fake(responses),
         weak_refs=lambda _: {("a", 9)},
     )
-    # bare #9, which is absent, — not a source failure (feeds hints only)
-    assert lost.state == "read" and "weak refs not fetched: 1" in lost.detail
+    # голый #9, которого нет, — не сбой источника (питает только подсказки)
+    assert lost.state == "read" and "слабых ссылок не дочитано: 1" in lost.detail
     responses.update(
         {
             "issue view 1 -R own/a": (0, ISSUE, ""),
@@ -1312,8 +1312,8 @@ def test_strong_requirement_wins_when_ref_is_also_weak() -> None:
     both = collect_gh(
         "own", {"a": "a"}, lambda _: {("a", 1)}, run, weak_refs=lambda _: {("a", 1)}
     )
-    # unread strong ref — source failure, weak ref does not cover it
-    assert both.state == "error" and "not fetched a#1" in both.detail
+    # недочитанная строгая ссылка — сбой источника, слабая её не прикрывает
+    assert both.state == "error" and "не дочитан a#1" in both.detail
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -1325,13 +1325,14 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.sources_gh'`
 
 `conductor/sources_gh.py`:
 ```python
-"""GitHub in two steps: search with completeness check, targeted follow-up fetch (§3.1).
+"""GitHub в два шага: поиск с проверкой полноты, адресное дочитывание (§3.1).
 
-Read-only: no command here mutates GitHub (slice 0). Search goes through REST `search/issues`
-because only it returns `incomplete_results` and `total_count` — `gh search --json` loses them.
-Only open nodes are discovered: closed ones referenced by someone come via targeted fetch
-regardless of age (a closed-window would hit the search ceiling of 1000 —
-measured 2026-09-29: 1310 closed in 30 days).
+Только чтение: ни одна команда здесь не мутирует GitHub (срез 0). Поиск идёт
+через REST `search/issues`, потому что только он отдаёт `incomplete_results`
+и `total_count` — `gh search --json` их теряет. Обнаруживаются только
+открытые узлы: закрытые, на которые кто-то ссылается, приходят адресным
+дочитыванием независимо от возраста (окно закрытых упиралось бы в потолок
+поиска в 1000 — замер 2026-09-29: 1310 закрытых за 30 дней).
 """
 
 from __future__ import annotations
@@ -1369,7 +1370,7 @@ GREEN = {"SUCCESS", "NEUTRAL", "SKIPPED"}
 
 
 def run_gh(args: list[str]) -> tuple[int, str, str]:
-    """Real gh call; missing binary/timeout — code 127."""
+    """Настоящий вызов gh; нет бинаря/таймаут — код 127."""
     try:
         done = subprocess.run(
             ["gh", *args],
@@ -1385,7 +1386,7 @@ def run_gh(args: list[str]) -> tuple[int, str, str]:
 
 @dataclass
 class GhResult:
-    """GitHub records and the honest source state."""
+    """Записи GitHub и честное состояние источника."""
 
     records: list[dict[str, Any]]
     state: SourceState
@@ -1393,7 +1394,7 @@ class GhResult:
 
 
 def ci_state(rollup: list[dict[str, Any]] | None) -> str:
-    """Summary of checks for head SHA: red > pending > green; empty — unknown."""
+    """Сводка проверок head SHA: red > pending > green; пусто — unknown."""
     if not rollup:
         return "unknown"
     states = [
@@ -1435,16 +1436,16 @@ def _search(
     items = [item for page in pages for item in page.get("items", [])]
     total = pages[0].get("total_count", 0) if pages else 0
     if any(page.get("incomplete_results") for page in pages):
-        return None, f"search «{qualifier}»: incomplete_results"
+        return None, f"поиск «{qualifier}»: incomplete_results"
     if total > len(items):
-        return None, f"search «{qualifier}»: received {len(items)} of {total}"
+        return None, f"поиск «{qualifier}»: получено {len(items)} из {total}"
     return items, ""
 
 
 def discover(
     owner: str, fleet_names: set[str], runner: Runner
 ) -> tuple[list[tuple[str, int, bool]], SourceState, str]:
-    """Open issues/PRs of fleet repos (closed ones — via targeted fetch)."""
+    """Открытые issues/PR репо флота (закрытые — адресным дочитыванием)."""
     items, problem = _search(owner, "is:open", runner)
     if items is None:
         return [], "error", problem
@@ -1483,7 +1484,7 @@ def _comments(
 def _pr_extra(
     owner: str, name: str, number: int, runner: Runner
 ) -> dict[str, Any] | None:
-    """Approval of exactly the head SHA and changed files (gh pr view does not return them)."""
+    """Одобрение именно head SHA и изменённые файлы (gh pr view их не отдаёт)."""
     code, out, _ = runner(
         [
             "api",
@@ -1520,7 +1521,7 @@ def _pr_extra(
 def fetch_record(
     owner: str, name: str, number: int, is_pr: bool, runner: Runner
 ) -> dict[str, Any] | None:
-    """One record (without repo field) or None on any read failure."""
+    """Одна запись (без поля repo) или None при любом сбое чтения."""
     kind, fields = ("pr", PR_FIELDS) if is_pr else ("issue", ISSUE_FIELDS)
     code, out, _ = runner(
         [kind, "view", str(number), "-R", f"{owner}/{name}", "--json", fields]
@@ -1549,8 +1550,8 @@ def fetch_record(
     }
     if is_pr:
         extra = _pr_extra(owner, name, number, runner)
-        # CI (from pr view) and approval (from GraphQL) — about the same SHA,
-        # otherwise merge-readiness is not proven: read is treated as failure.
+        # CI (из pr view) и одобрение (из GraphQL) — об одном и том же SHA,
+        # иначе готовность к мержу не доказана: чтение считается сбоем.
         if extra is None or extra.pop("extra_head") != raw.get("headRefOid"):
             return None
         record.update(
@@ -1569,7 +1570,7 @@ def _weak_pass(
     weak_refs: Callable[[list[dict[str, Any]]], set[tuple[str, int]]] | None,
     runner: Runner,
 ) -> int:
-    """Fetch weak refs without continuing the chain; return number of failures."""
+    """Дочитать слабые ссылки без продолжения цепочки; вернуть число сбоев."""
     if weak_refs is None:
         return 0
     key_to_name = {key: name for name, key in names_to_keys.items()}
@@ -1585,7 +1586,7 @@ def _weak_pass(
         if record is None:
             missed += 1
             continue
-        # weak record: its completeness (files/PR reviews) is not required
+        # слабая запись: её полнота (файлы/ревью PR) не требуется
         record.update(repo=names_to_keys.get(name, name), weak=True)
         records[(name, number)] = record
     return missed
@@ -1599,8 +1600,8 @@ def collect_gh(
     max_hops: int = 3,
     weak_refs: Callable[[list[dict[str, Any]]], set[tuple[str, int]]] | None = None,
 ) -> GhResult:
-    """Discover + follow refs to fixed point (≤ max_hops);
-    then one pass of weak refs — their read failure does not affect completeness."""
+    """Обнаружение + дочитывание ссылок до неподвижной точки (≤ max_hops);
+    затем один проход слабых ссылок — сбой их чтения полноту не портит."""
     hits, state, detail = discover(owner, set(names_to_keys), runner)
     if state != "read":
         return GhResult([], state, detail)
@@ -1614,7 +1615,7 @@ def collect_gh(
                 record = fetch_record(owner, name, number, True, runner)
             if record is None:
                 return GhResult(
-                    list(records.values()), "error", f"not fetched {name}#{number}"
+                    list(records.values()), "error", f"не дочитан {name}#{number}"
                 )
             record["repo"] = names_to_keys.get(name, name)
             records[(name, number)] = record
@@ -1625,10 +1626,10 @@ def collect_gh(
         queue = {ref: False for ref in wanted - set(records) if ref[0] in names_to_keys}
         if not queue:
             missed = _weak_pass(owner, names_to_keys, records, weak_refs, runner)
-            detail = f"weak refs not fetched: {missed}" if missed else ""
+            detail = f"слабых ссылок не дочитано: {missed}" if missed else ""
             return GhResult(list(records.values()), "read", detail)
     return GhResult(
-        list(records.values()), "error", f"refs did not converge in {max_hops} hops"
+        list(records.values()), "error", f"ссылки не сошлись за {max_hops} шага"
     )
 ```
 
@@ -1641,12 +1642,12 @@ Expected: PASS (7 passed)
 
 ```bash
 git add conductor/sources_gh.py tests/conductor/test_sources_gh.py
-git commit -m "feat(conductor): GitHub source with completeness check and CI PR"
+git commit -m "feat(conductor): GitHub-источник с проверкой полноты и CI PR"
 ```
 
 ---
 
-### Task 6: Graph — nodes, edges, merging, name normalisation
+### Task 6: Граф — узлы, рёбра, склейка, нормализация имён
 
 **Files:**
 - Create: `conductor/graph.py`, `tests/conductor/fixtures.py`, `tests/conductor/test_graph.py`
@@ -1654,18 +1655,18 @@ git commit -m "feat(conductor): GitHub source with completeness check and CI PR"
 **Interfaces:**
 - Consumes: Tasks 1, 3; `plan_fields.parse_fleet`, `plan_fields.RepoInput`
 - Produces:
-  - `Graph(nodes, edges, canon, records, todo_sha, sources, findings, partial)`; methods `resolve(node_id) -> str`, `members(node_id) -> set[str]`, `target(edge) -> str` (edge endpoint in the work graph: a closed `from:` request — the request itself), `out(node_id, type)`, `into(node_id, type)`, `epic_of(node_id) -> str | None`; `FROM_ORIGIN`
-  - `build_graph(inputs: Inputs) -> Graph` (index — from `inputs.manifest_text`)
+  - `Graph(nodes, edges, canon, records, todo_sha, sources, findings, partial)`; методы `resolve(node_id) -> str`, `members(node_id) -> set[str]`, `target(edge) -> str` (конец ребра в графе работ: закрытый запрос по `from:` — сам запрос), `out(node_id, type)`, `into(node_id, type)`, `epic_of(node_id) -> str | None`; `FROM_ORIGIN`
+  - `build_graph(inputs: Inputs) -> Graph` (индекс — из `inputs.manifest_text`)
   - `field_value(body, name) -> str | None`
-  - `normalizer(inputs) -> dict[str, str]` — GitHub name and key → key
-  - `referenced_issues(records, todos, norm) -> set[(key, number)]` — strict fetch targets; `local_refs(records, norm)` — weak (bare `#N` in open PR titles, §3.1 rev 11)
+  - `normalizer(inputs) -> dict[str, str]` — GitHub-имя и ключ → ключ
+  - `referenced_issues(records, todos, norm) -> set[(key, number)]` — строгие цели дочитывания; `local_refs(records, norm)` — слабые (голые `#N` в заголовках открытых PR, §3.1 rev 11)
 - Test fixtures (`tests/conductor/fixtures.py`): `REPOS`, `EPICS`, `ROADMAP`, `MANIFEST_TEXT`, `record(repo, number, **fields)`, `inputs(todos, records=(), roadmap=ROADMAP, epics=None, movement=None, gh_state="read", **extra)`.
 
 - [ ] **Step 1: Write the failing test**
 
 `tests/conductor/fixtures.py`:
 ```python
-"""Common fleet fixtures for conductor tests."""
+"""Общие фикстуры флота для тестов conductor."""
 
 from __future__ import annotations
 
@@ -1713,7 +1714,7 @@ MANIFEST_TEXT = "".join(
 
 
 def record(repo: str, number: int, **fields: Any) -> dict[str, Any]:
-    """GhRecord with sensible defaults (PR — review/ci unknown)."""
+    """GhRecord с разумными умолчаниями (PR — review/ci неизвестны)."""
     base: dict[str, Any] = {
         "repo": repo,
         "number": number,
@@ -1752,7 +1753,7 @@ def inputs(
     gh_state: str = "read",
     **extra: Any,
 ) -> Inputs:
-    """Inputs from TODO texts (other repos — absent)."""
+    """Inputs из текстов TODO (прочие репо — absent)."""
     base = Inputs(
         captured_at="2026-09-29T12:00:00Z",
         host="test",
@@ -1855,8 +1856,8 @@ def test_orphan_forms_and_source_ref_link() -> None:
     by = {(f.code, f.subject) for f in g.findings}
     assert ("GR-ORPHAN-REQUEST", "arbiter#2") in by
     assert ("GR-ORPHAN-REQUEST", "arbiter#3") in by
-    assert ("GR-ORPHAN-REQUEST", "arbiter#1") not in by  # report without a TODO item
-    assert ("GR-SLUG-MATCH", "arbiter#1") not in by  # connected via @source-ref
+    assert ("GR-ORPHAN-REQUEST", "arbiter#1") not in by  # report без пункта
+    assert ("GR-SLUG-MATCH", "arbiter#1") not in by  # связь через @source-ref
 
 
 def test_pr_implements_mentions_and_github_name_normalization() -> None:
@@ -1868,7 +1869,7 @@ def test_pr_implements_mentions_and_github_name_normalization() -> None:
                     "a",
                     5,
                     is_pr=True,
-                    body="implements @id:x",
+                    body="делает @id:x",
                     closing_refs=["prograph-vault#3"],
                 ),
                 record(
@@ -1877,7 +1878,7 @@ def test_pr_implements_mentions_and_github_name_normalization() -> None:
                     comments=[
                         {
                             "author": "u",
-                            "body": "see prograph-vault#3",
+                            "body": "см. prograph-vault#3",
                             "created_at": "",
                         }
                     ],
@@ -1921,13 +1922,13 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.graph'`
 
 `conductor/graph.py`:
 ```python
-"""Unified graph: TODO/issue/PR nodes, typed edges, merging (§3.1–3.2).
+"""Единый граф: узлы TODO/issue/PR, типизированные рёбра, склейка (§3.1–3.2).
 
-All edge endpoints are canonical manifest keys: GitHub name and old name
-(`prograph-vault`) are normalized to key (`ecosystem-kb`) by one table for
-all sources; `repo#N` on PR number — node `repo!N` (§3.1 rev 11). Merging via
-accepted_as makes issue and TODO item one work node: resolve() returns
-the representative (item), members() — the entire set.
+Все концы рёбер — канонические ключи манифеста: GitHub-имя и прежнее имя
+(`prograph-vault`) нормализуются к ключу (`ecosystem-kb`) одной таблицей для
+всех источников; `repo#N` на номер PR — узел `repo!N` (§3.1 rev 11). Склейка
+accepted_as делает issue и пункт одним узлом работы: resolve() даёт
+представителя (пункт), members() — всё множество.
 """
 
 from __future__ import annotations
@@ -1960,18 +1961,18 @@ PR_ITEM_RE = re.compile(r"@id:([a-z0-9][a-z0-9._-]{0,63})")
 ID_RE = re.compile(r"[a-z0-9][a-z0-9._-]{0,63}")
 FROM_RE = re.compile(r"^([a-z0-9][a-z0-9-]*)(?:#([a-z0-9][a-z0-9._-]{0,63}))?(?:\s|$)")
 FROM_ORIGIN = "inbox:from"
-# link targets and anchors: `](#3)`, URLs — not issue refs
+# адреса ссылок и якоря: `](#3)`, URL — не ссылки на issue
 LINK_RE = re.compile(r"\]\([^)]*\)|https?://\S+")
 
 
 @dataclass
 class Graph:
-    """Run graph; partial — at least one source was not read (I6)."""
+    """Граф прогона; partial — хотя бы один источник не прочитан (I6)."""
 
     nodes: dict[str, Node]
     edges: list[Edge]
     canon: dict[str, str] = field(default_factory=dict)
-    # merging of weakly-fetched records — for hints §4.4 only, not for work
+    # склейка слабо дочитанных записей — только для подсказок §4.4, не для работы
     hint_canon: dict[str, str] = field(default_factory=dict)
     records: dict[str, dict[str, Any]] = field(default_factory=dict)
     todo_sha: dict[str, str | None] = field(default_factory=dict)
@@ -1980,44 +1981,44 @@ class Graph:
     partial: bool = False
 
     def resolve(self, node_id: str) -> str:
-        """Representative of the work node (item for an accepted issue)."""
+        """Представитель узла работы (пункт для принятого issue)."""
         return self.canon.get(node_id, node_id)
 
     def members(self, node_id: str) -> set[str]:
-        """All nodes merged with node_id into one work node."""
+        """Все узлы, склеенные с node_id в один узел работы."""
         rep = self.resolve(node_id)
         return {rep} | {k for k, v in self.canon.items() if v == rep}
 
     def out(self, node_id: str, kind: EdgeType) -> list[Edge]:
-        """Outgoing edges of type kind."""
+        """Исходящие рёбра типа kind."""
         return [e for e in self.edges if e.src == node_id and e.type == kind]
 
     def into(self, node_id: str, kind: EdgeType) -> list[Edge]:
-        """Incoming edges of type kind."""
+        """Входящие рёбра типа kind."""
         return [e for e in self.edges if e.dst == node_id and e.type == kind]
 
     def target(self, edge: Edge) -> str:
-        """Edge endpoint in the work graph: open request — its merged item
-        (cycle and rank flow through work), closed via from: — the request itself."""
+        """Конец ребра в графе работ: открытый запрос — его склеенный пункт
+        (цикл и ранг идут через работу), закрытый по from: — сам запрос."""
         node = self.nodes.get(edge.dst)
         if edge.origin == FROM_ORIGIN and node is not None and not node.is_open:
             return edge.dst
         return self.resolve(edge.dst)
 
     def epic_of(self, node_id: str) -> str | None:
-        """Epic of the work node (for an accepted issue — epic of the item)."""
+        """Эпик узла работы (у принятого issue — эпик пункта)."""
         node = self.nodes.get(self.resolve(node_id))
         return node.epic if node is not None else None
 
 
 def field_value(body: str, name: str) -> str | None:
-    """Value of `name:` in body; backticks, quotes and \\r are stripped."""
+    """Значение `name:` в теле; бэктики, кавычки и \\r снимаются."""
     match = re.search(rf"(?im)^\s*{name}:\s*(.+?)\s*$", body.replace("\r", ""))
     return match.group(1).strip("`'\" ") if match else None
 
 
 def normalizer(inputs: Inputs) -> dict[str, str]:
-    """GitHub name and canonical key → canonical key."""
+    """GitHub-имя и канонический ключ → канонический ключ."""
     norm = {todo.repo: todo.repo for todo in inputs.todos}
     norm.update(inputs.repo_names)
     return norm
@@ -2031,14 +2032,14 @@ def _norm_ref(ref: str, norm: dict[str, str]) -> str | None:
 
 
 def _canon_uri(uri: str, norm: dict[str, str]) -> str:
-    """todo://<name>/<id> → todo://<key>/<id>; unknown name — as-is."""
+    """todo://<имя>/<id> → todo://<ключ>/<id>; незнакомое имя — как есть."""
     if match := TODO_REF_RE.fullmatch(uri):
         return item_id(norm.get(match.group(1), match.group(1)), match.group(2))
     return uri
 
 
 def _pr_aware(node_id: str, nodes: dict[str, Node]) -> str:
-    """repo#N that is actually a PR — node repo!N (one GitHub number series)."""
+    """repo#N, который на деле PR, — узел repo!N (один ряд номеров GitHub)."""
     repo, sep, number = node_id.partition("#")
     if sep and node_id not in nodes and (pr := f"{repo}!{number}") in nodes:
         return pr
@@ -2066,9 +2067,9 @@ def _item_nodes(snapshot: dict[str, Any]) -> dict[str, Node]:
 
 
 def _todo_edges(snapshot: dict[str, Any], norm: dict[str, str]) -> list[Edge]:
-    """depends_on from references: plan-fields does not build edges to a nonexistent
-    item (resolved_target = None), but a dangling wait should remain visible.
-    Endpoints are canonicalized; original record — in origin."""
+    """depends_on из references: plan-fields не строит edges на несуществующий
+    пункт (resolved_target = None), а висячее ожидание должно остаться видимым.
+    Концы канонизируются; исходная запись — в origin."""
     edges: list[Edge] = []
     for ref in snapshot["references"]:
         if ref["kind"] != "blocked_by":
@@ -2137,22 +2138,22 @@ def _gh_edges(
     if "inbox" in rec.get("labels", []):
         edges += _inbox_edges(rec, me, nodes, norm, findings)
     elif (header := _legacy_protocol(rec, nodes, norm)) is not None:
-        findings.append(Finding("GR-INBOX-NO-LABEL", "info", me, "no inbox label"))
+        findings.append(Finding("GR-INBOX-NO-LABEL", "info", me, "нет метки inbox"))
         edges += _inbox_edges(rec, me, nodes, norm, findings, header)
     elif field_value(rec.get("body", ""), "slug") and field_value(
         rec.get("body", ""), "from"
     ):
-        # protocol fields present, no request: issue remains visible, reason too
+        # поля протокола есть, заявки нет: issue остаётся видимым, причина — тоже
         findings.append(
-            Finding("GR-PROTOCOL-UNRECOGNIZED", "info", me, "no slug:/from: header")
+            Finding("GR-PROTOCOL-UNRECOGNIZED", "info", me, "нет шапки slug:/from:")
         )
     return edges
 
 
 def _protocol_header(body: str) -> tuple[str, str] | None:
-    """ADR-ECO-006 request header: first two non-empty lines — `slug:` and
-    `from:` (in any order). An example protocol inside text is never a header —
-    no need to parse Markdown."""
+    """Шапка заявки ADR-ECO-006: первые две непустые строки — `slug:` и
+    `from:` (в любом порядке). Пример протокола внутри текста шапкой не
+    бывает — разбирать Markdown не нужно."""
     lines = [ln.strip() for ln in body.replace("\r", "").splitlines() if ln.strip()]
     fields = dict(
         m.groups()
@@ -2167,8 +2168,8 @@ def _protocol_header(body: str) -> tuple[str, str] | None:
 def _legacy_protocol(
     rec: dict[str, Any], nodes: dict[str, Node], norm: dict[str, str]
 ) -> tuple[str, str] | None:
-    """Request without label — full protocol header only (§3.3 rev 11): slug matching
-    @id grammar, from: from a known repo, item @id = slug exists."""
+    """Заявка без метки — только шапка протокола целиком (§3.3 rev 11): slug по
+    грамматике @id, from: с известного репо, пункт @id = slug есть."""
     header = None if rec["is_pr"] else _protocol_header(rec.get("body", ""))
     if header is None:
         return None
@@ -2191,8 +2192,8 @@ def _inbox_edges(
     findings: list[Finding],
     header: tuple[str, str] | None = None,
 ) -> list[Edge]:
-    """ADR-ECO-006 inbox: merge by slug (D2), sender wait by from.
-    header — fields of a recognized label-less request header (otherwise — from body)."""
+    """Наследие ADR-ECO-006: склейка по slug (D2), ожидание отправителя по from.
+    header — поля распознанной шапки заявки без метки (иначе — из тела)."""
     edges: list[Edge] = []
     slug = header[0] if header else field_value(rec["body"], "slug")
     target = item_id(rec["repo"], slug) if slug else None
@@ -2209,7 +2210,7 @@ def _inbox_edges(
                     "GR-SLUG-MATCH",
                     "info",
                     me,
-                    f"{target}: accepted by slug without @source-ref",
+                    f"{target}: принят по slug без @source-ref",
                 )
             )
     sender = header[1] if header else field_value(rec["body"], "from") or ""
@@ -2217,13 +2218,13 @@ def _inbox_edges(
     repo, waiting = (match.group(1), match.group(2)) if match else ("", None)
     orphan = None
     if not sender:
-        orphan = "no from:"
+        orphan = "нет from:"
     elif repo not in norm:
-        orphan = f"from: {sender} — unknown repo"
+        orphan = f"from: {sender} — неизвестный репо"
     elif waiting and item_id(norm[repo], waiting) not in nodes:
-        orphan = f"from: {sender} — waiting item not found"
+        orphan = f"from: {sender} — ждущего пункта нет"
     elif waiting and nodes[me].closed_as != "completed":
-        # request closed as completed has replied: edge — history, not a wait
+        # закрытый как completed запрос ответил: ребро — история, не ожидание
         edges.append(Edge(item_id(norm[repo], waiting), me, "depends_on", FROM_ORIGIN))
     if orphan is not None:
         findings.append(Finding("GR-ORPHAN-REQUEST", "warning", me, orphan))
@@ -2238,9 +2239,9 @@ def _text_of(rec: dict[str, Any]) -> str:
 def _issue_refs(
     rec: dict[str, Any], norm: dict[str, str]
 ) -> tuple[set[tuple[str, int]], set[tuple[str, int]]]:
-    """One extractor for edges and fetching: (repo#N, bare #N of own repo).
-    Bare numbers — from title only ("docs(#603): …"): in body these are anchors,
-    Markdown reference links and other repos' numbers; title does not contain them."""
+    """Один экстрактор для рёбер и дочитывания: (repo#N, голые #N своего репо).
+    Голые номера — только из заголовка («docs(#603): …»): в теле это якоря,
+    ссылочные ссылки Markdown и номера чужих репо; заголовок их не содержит."""
     text = _text_of(rec)
     qualified = {(norm[r], int(n)) for r, n in REF_RE.findall(text) if r in norm}
     title = LINK_RE.sub("", rec.get("title", ""))
@@ -2265,7 +2266,7 @@ def _mentions(
 def referenced_issues(
     records: list[dict[str, Any]], todos: list[RepoTodo], norm: dict[str, str]
 ) -> set[tuple[str, int]]:
-    """All repo#N from TODOs, bodies, comments and closing_refs — in keys."""
+    """Все repo#N из TODO, тел, комментариев и closing_refs — в ключах."""
     refs: set[tuple[str, int]] = set()
     for todo in todos:
         refs |= {
@@ -2286,8 +2287,8 @@ def referenced_issues(
 def local_refs(
     records: list[dict[str, Any]], norm: dict[str, str]
 ) -> set[tuple[str, int]]:
-    """Weak refs: bare #N of own repo in open PR titles — feed hints §4.4 only,
-    so fetched without completeness requirement (§3.1)."""
+    """Слабые ссылки: голые #N своего репо в заголовках открытых PR — питают только
+    подсказки §4.4, поэтому дочитываются без требования полноты (§3.1)."""
     return {
         ref
         for rec in records
@@ -2311,7 +2312,7 @@ def _sources(inputs: Inputs) -> list[Source]:
 
 
 def build_graph(inputs: Inputs) -> Graph:
-    """Graph from inputs; core without I/O (index — from manifest text)."""
+    """Граф из входов; ядро без ввода-вывода (индекс — из текста манифеста)."""
     repo_inputs = [
         pf.RepoInput(
             t.repo,
@@ -2328,8 +2329,8 @@ def build_graph(inputs: Inputs) -> Graph:
     findings: list[Finding] = []
     records = {_gh_id(rec): rec for rec in inputs.gh_records}
     nodes.update({node_id: _gh_node(rec) for node_id, rec in records.items()})
-    # weakly-fetched records (§3.1) — nodes and merge for hints only:
-    # no waits, no implements, no findings — they do not confirm readiness
+    # слабо дочитанные записи (§3.1) — только узлы и склейка для подсказок:
+    # ни ожиданий, ни implements, ни находок — готовность они не подтверждают
     solid = [rec for rec in inputs.gh_records if not rec.get("weak")]
     for rec in solid:
         edges += _gh_edges(rec, nodes, norm, findings)
@@ -2368,12 +2369,12 @@ Expected: PASS (7 passed)
 
 ```bash
 git add conductor/graph.py tests/conductor/fixtures.py tests/conductor/test_graph.py
-git commit -m "feat(conductor): unified graph — edges, merging, normalization (§3.1–3.2)"
+git commit -m "feat(conductor): единый граф — рёбра, склейка, нормализация (§3.1–3.2)"
 ```
 
 ---
 
-### Task 7: Waits — prerequisites, `@trigger`, stale
+### Task 7: Ожидания — предпосылки, `@trigger`, застой
 
 **Files:**
 - Create: `conductor/waits.py`, `tests/conductor/test_waits.py`
@@ -2382,7 +2383,7 @@ git commit -m "feat(conductor): unified graph — edges, merging, normalization 
 - Consumes: `Graph` (6), `Inputs` (3)
 - Produces: `prereq_state(graph, inputs, prereq_id) -> "done"|"cancelled"|"open"|"missing"`; `Wait(consumer, prereq, verdict, reason, evidence, last_line_change_at, moved)`; `evaluate_waits(graph, inputs, now, stale_after_days) -> list[Wait]`; `waits_of(waits, consumer)`; `last_movement(graph, inputs, node_id) -> str | None`; `DATE_RE`, `EXISTS_RE`.
 
-Semantics (§3.4): consumer and prerequisite resolved via `graph.resolve`; `cancelled` — a missing item whose `@id` is in TODO history (`inputs.history`), issue `not_planned`, PR without merge; `stale` — `pending`, last movement of the prerequisite (commit with `@id`, `updated_at` and comments in its threads, `updated_at` of open PRs implementing any of its members) older than the threshold **and** the wait itself not younger than the threshold; unknown movement date — not stale (a false nudge is worse than a missed one).
+Семантика (§3.4): потребитель и предпосылка — через `graph.resolve`; `cancelled` — отсутствующий пункт с `@id` в истории TODO (`inputs.history`), issue `not_planned`, PR без мержа; `stale` — `pending`, последнее движение предпосылки (коммит с `@id`, `updated_at` и комментарии её тредов, `updated_at` открытых PR, реализующих любой её член) старше порога **и** само ожидание не моложе порога; неизвестная дата движения — не застой (ложный пинок хуже пропущенного).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2506,7 +2507,7 @@ def test_triggers() -> None:
     }
     w = _w(
         {
-            "a": '- [ ] p @owner:TBD @id:p @trigger:"someday"\n'
+            "a": '- [ ] p @owner:TBD @id:p @trigger:"когда-нибудь"\n'
             '- [ ] d @owner:TBD @id:d @trigger:"date>=2026-09-01"\n'
             '- [ ] f @owner:TBD @id:f @trigger:"date>=2027-01-01"\n'
             "- [ ] v @owner:TBD @id:v "
@@ -2547,7 +2548,7 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.waits'`
 
 `conductor/waits.py`:
 ```python
-"""Prerequisites, @trigger conditions and stale state (spec §3.4, slice 0 without model)."""
+"""Предпосылки, условия @trigger и застой (спека §3.4, срез 0 без модели)."""
 
 from __future__ import annotations
 
@@ -2569,10 +2570,10 @@ VERSION_RE = re.compile(r"^v(\d+)$")
 
 @dataclass(frozen=True)
 class Wait:
-    """Wait consumer → prereq (prereq=None — @trigger condition).
+    """Ожидание consumer → prereq (prereq=None — условие @trigger).
 
-    last_line_change_at — date of last change to the wait line (git blame):
-    an approximation of age, not the start of the wait (§3.4 rev 11).
+    last_line_change_at — дата последней правки строки ожидания (git blame):
+    приближение возраста, не момент начала ожидания (§3.4 rev 11).
     """
 
     consumer: str
@@ -2593,7 +2594,7 @@ def _days(now: str, then: str) -> int:
 
 
 def prereq_state(graph: Graph, inputs: Inputs, prereq_id: str) -> PrereqState:
-    """§3.4 table for the work node representative."""
+    """Таблица §3.4 для представителя узла работы."""
     node = graph.nodes.get(prereq_id)
     if node is None:
         return "cancelled" if inputs.history.get(prereq_id) else "missing"
@@ -2603,7 +2604,7 @@ def prereq_state(graph: Graph, inputs: Inputs, prereq_id: str) -> PrereqState:
 
 
 def last_movement(graph: Graph, inputs: Inputs, node_id: str) -> str | None:
-    """Last movement on the work node: commit with @id, threads, open PRs."""
+    """Последнее движение по узлу работы: коммит с @id, треды, открытые PR."""
     stamps: list[str] = []
     for member in graph.members(node_id):
         stamps.append(inputs.movement.get(member) or "")
@@ -2634,7 +2635,7 @@ def _dependency_wait(
     now: str,
     stale_days: int,
 ) -> Wait:
-    # wait via from: — wait for the request itself, not the merged item (§3.4)
+    # ожидание по from: — ожидание самого запроса, не склеенного пункта (§3.4)
     consumer = graph.resolve(edge.src)
     prereq = edge.dst if edge.origin == FROM_ORIGIN else graph.resolve(edge.dst)
     state = prereq_state(graph, inputs, prereq)
@@ -2709,7 +2710,7 @@ def _trigger_wait(consumer: str, text: str, inputs: Inputs, now: str) -> Wait:
 def evaluate_waits(
     graph: Graph, inputs: Inputs, now: str, stale_after_days: int
 ) -> list[Wait]:
-    """All waits of open work nodes; recomputed on each run."""
+    """Все ожидания открытых узлов работы; вычисляются заново каждым прогоном."""
     waits: dict[tuple[str, str | None], Wait] = {}
     for edge in graph.edges:
         consumer = graph.nodes.get(graph.resolve(edge.src))
@@ -2731,7 +2732,7 @@ def evaluate_waits(
 
 
 def waits_of(waits: list[Wait], consumer: str) -> list[Wait]:
-    """Waits for one consumer."""
+    """Ожидания одного потребителя."""
     return [w for w in waits if w.consumer == consumer]
 ```
 
@@ -2744,19 +2745,19 @@ Expected: PASS (6 passed)
 
 ```bash
 git add conductor/waits.py tests/conductor/test_waits.py
-git commit -m "feat(conductor): prerequisites, @trigger and stale state (§3.4)"
+git commit -m "feat(conductor): предпосылки, @trigger и застой (§3.4)"
 ```
 
 ---
 
-### Task 8: Analysis — readiness, cycles, findings, work state, attention
+### Task 8: Анализ — готовность, циклы, находки, состояние работы, внимание
 
 **Files:**
 - Create: `conductor/analysis.py`, `tests/conductor/test_analysis.py`
 
 **Interfaces:**
 - Consumes: `Graph` (6), `Wait`, `waits_of` (7), `Roadmap` (2)
-- Produces: `dependency_adjacency(graph) -> dict[str, set[str]]` (endpoints via `resolve`); `find_cycles(adj) -> list[list[str]]`; `is_ready(node_id, graph, waits) -> bool`; `work_state(node_id, graph) -> "in_review"|"idle"`; `attention_nodes(graph, waits) -> list[str]`; `findings(graph, waits, cycles, roadmap) -> list[Finding]`.
+- Produces: `dependency_adjacency(graph) -> dict[str, set[str]]` (концы через `resolve`); `find_cycles(adj) -> list[list[str]]`; `is_ready(node_id, graph, waits) -> bool`; `work_state(node_id, graph) -> "in_review"|"idle"`; `attention_nodes(graph, waits) -> list[str]`; `findings(graph, waits, cycles, roadmap) -> list[Finding]`.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -2842,7 +2843,7 @@ def test_findings_catalogue() -> None:
         },
         [
             record("a", 1, body="slug: shipped\n", labels=["inbox"]),
-            record("a", 2, body="mentioning b#3"),
+            record("a", 2, body="упоминаю b#3"),
             record("b", 3),
         ],
     )
@@ -2871,7 +2872,7 @@ def test_attention_lists_unknown_waits() -> None:
     g, w = _setup(
         {
             "a": "- [ ] x @owner:TBD @id:x @blocked_by:todo://b/nope\n"
-            '- [ ] t @owner:TBD @id:t @trigger:"someday"\n',
+            '- [ ] t @owner:TBD @id:t @trigger:"когда-нибудь"\n',
             "b": "- [ ] y @owner:TBD @id:y\n",
         }
     )
@@ -2887,10 +2888,10 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.analysis'`
 
 `conductor/analysis.py`:
 ```python
-"""Readiness, cycles, findings, work state, attention (spec §3.3, §3.5).
+"""Готовность, циклы, находки, состояние работы, внимание (спека §3.3, §3.5).
 
-In slice 0 there are no delivery generations (conductor branches are not created),
-so work state is only in_review / idle.
+В срезе 0 поколений доставки нет (ветки conductor не создаются), поэтому
+состояние работы — только in_review / idle.
 """
 
 from __future__ import annotations
@@ -2904,7 +2905,7 @@ from conductor.waits import Wait, waits_of
 
 
 def dependency_adjacency(graph: Graph) -> dict[str, set[str]]:
-    """depends_on by work node representatives: node → prerequisites."""
+    """depends_on по представителям узлов работы: узел → предпосылки."""
     adj: dict[str, set[str]] = {}
     for e in graph.edges:
         if e.type == "depends_on":
@@ -2915,7 +2916,7 @@ def dependency_adjacency(graph: Graph) -> dict[str, set[str]]:
 
 
 def find_cycles(adj: dict[str, set[str]]) -> list[list[str]]:
-    """SCCs of size > 1 and self-loops; iterative Tarjan (no recursion)."""
+    """SCC размера > 1 и петли; итеративный Tarjan (без рекурсии)."""
     index: dict[str, int] = {}
     low: dict[str, int] = {}
     on_stack: set[str] = set()
@@ -2963,7 +2964,7 @@ def find_cycles(adj: dict[str, set[str]]) -> list[list[str]]:
 
 
 def is_ready(node_id: str, graph: Graph, waits: list[Wait]) -> bool:
-    """Open and all waits of the work node are satisfied (§3.3.1)."""
+    """Открыт и все ожидания узла работы satisfied (§3.3.1)."""
     rep = graph.resolve(node_id)
     node = graph.nodes.get(rep)
     if node is None or not node.is_open:
@@ -2972,7 +2973,7 @@ def is_ready(node_id: str, graph: Graph, waits: list[Wait]) -> bool:
 
 
 def work_state(node_id: str, graph: Graph) -> Literal["in_review", "idle"]:
-    """in_review — an open PR implements any member of the work node (§3.5)."""
+    """in_review — открытый PR реализует любой член узла работы (§3.5)."""
     for member in graph.members(node_id):
         for e in graph.into(member, "implements"):
             pr = graph.nodes.get(e.src)
@@ -2982,7 +2983,7 @@ def work_state(node_id: str, graph: Graph) -> Literal["in_review", "idle"]:
 
 
 def attention_nodes(graph: Graph, waits: list[Wait]) -> list[str]:
-    """Open work nodes whose wait is unknown — decisions needed (§5.2)."""
+    """Открытые узлы работы, чьё ожидание unknown — нужны решения (§5.2)."""
     return sorted(
         {
             w.consumer
@@ -2997,7 +2998,7 @@ def attention_nodes(graph: Graph, waits: list[Wait]) -> list[str]:
 def findings(
     graph: Graph, waits: list[Wait], cycles: list[list[str]], roadmap: Roadmap | None
 ) -> list[Finding]:
-    """Graph findings (§3.3.2–3.3.5) and RM-GOAL-MISSING (§2.2)."""
+    """Находки графа (§3.3.2–3.3.5) и RM-GOAL-MISSING (§2.2)."""
     found = list(graph.findings)
     found += [Finding("GR-CYCLE", "error", c[0], " → ".join(c)) for c in cycles]
     for e in graph.edges:
@@ -3006,7 +3007,7 @@ def findings(
             continue
         if e.type == "accepted_as" and src.is_open and dst.closed_as == "completed":
             found.append(
-                Finding("GR-SHIPPED-OPEN", "warning", e.src, f"{e.dst} completed")
+                Finding("GR-SHIPPED-OPEN", "warning", e.src, f"{e.dst} выполнен")
             )
         if (
             e.type == "implements"
@@ -3014,7 +3015,7 @@ def findings(
             and dst.kind == "issue"
             and dst.is_open
         ):
-            found.append(Finding("GR-SHIPPED-OPEN", "warning", e.dst, f"{e.src} merged"))
+            found.append(Finding("GR-SHIPPED-OPEN", "warning", e.dst, f"{e.src} влит"))
         if e.type == "mentions":
             found.append(Finding("GR-WEAK-EDGE", "info", e.src, e.dst))
     for w in waits:
@@ -3040,19 +3041,19 @@ Expected: PASS (6 passed)
 
 ```bash
 git add conductor/analysis.py tests/conductor/test_analysis.py
-git commit -m "feat(conductor): readiness, cycles, findings, attention (§3.3, §3.5)"
+git commit -m "feat(conductor): готовность, циклы, находки, внимание (§3.3, §3.5)"
 ```
 
 ---
 
-### Task 9: Work ordering — rank propagation and `why`
+### Task 9: Порядок работ — протекание ранга и `why`
 
 **Files:**
 - Create: `conductor/rank.py`, `tests/conductor/test_rank.py`
 
 **Interfaces:**
 - Consumes: Tasks 2, 6, 7, 8
-- Produces: `QueueEntry(node_id, rank, via_focus, own_focus, klass, on_goal_path, unblocks, line_age_days: int | None, why)`; `Hint(pr, target, goal)`; `goal_paths(graph, roadmap)`, `build_hints(graph, roadmap)` (§4.4); `build_queue(graph, waits, roadmap, now)` (candidates §4.1, order §4.3); `build_attention(graph, waits, roadmap, now)` (`attention_nodes` nodes, same key); `rank_of(graph, roadmap, node_id) -> int | None` (rank with inheritance — for finding questions).
+- Produces: `QueueEntry(node_id, rank, via_focus, own_focus, klass, on_goal_path, unblocks, line_age_days: int | None, why)`; `Hint(pr, target, goal)`; `goal_paths(graph, roadmap)`, `build_hints(graph, roadmap)` (§4.4); `build_queue(graph, waits, roadmap, now)` (кандидаты §4.1, порядок §4.3); `build_attention(graph, waits, roadmap, now)` (узлы `attention_nodes`, тот же ключ); `rank_of(graph, roadmap, node_id) -> int | None` (ранг с наследованием — для вопросов по находкам).
 
 - [ ] **Step 1: Write the failing test**
 
@@ -3153,7 +3154,7 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.rank'`
 
 `conductor/rank.py`:
 ```python
-"""Priority propagation, sort key, explanation, hints (spec §4)."""
+"""Протекание приоритета, ключ сортировки, объяснение, подсказки (спека §4)."""
 
 from __future__ import annotations
 
@@ -3175,10 +3176,10 @@ from conductor.waits import Wait
 
 @dataclass(frozen=True)
 class QueueEntry:
-    """Queue position: via_focus — rank source, own_focus — own focus.
+    """Позиция очереди: via_focus — источник ранга, own_focus — свой фокус.
 
-    line_age_days — based on wait line date (approximation, §3.4 rev 11);
-    None — age unknown.
+    line_age_days — по дате строки ожидания (приближение, §3.4 rev 11);
+    None — возраст неизвестен.
     """
 
     node_id: str
@@ -3194,7 +3195,7 @@ class QueueEntry:
 
 @dataclass(frozen=True)
 class Hint:
-    """Hint §4.4: PR mentions a node on the path to a milestone — link unconfirmed."""
+    """Подсказка §4.4: PR упоминает узел пути к вехе — связь не подтверждена."""
 
     pr: str
     target: str
@@ -3210,7 +3211,7 @@ def _reverse(adj: dict[str, set[str]]) -> dict[str, set[str]]:
 
 
 def _walk(starts: list[str], rev: dict[str, set[str]]) -> dict[str, str | None]:
-    """BFS over dependents: node → parent on path from one of starts."""
+    """BFS по зависящим: узел → родитель на пути от одного из starts."""
     parent: dict[str, str | None] = dict.fromkeys(starts)
     queue = deque(starts)
     while queue:
@@ -3235,7 +3236,7 @@ def _days(now: str, since: str) -> int:
 
 
 def _starts(node_id: str, graph: Graph) -> list[str]:
-    """Where rank flows from: the node itself; for a PR — also nodes it implements."""
+    """Откуда течёт ранг: сам узел; у PR — ещё узлы, которые он реализует."""
     if graph.nodes[node_id].kind != "pr":
         return [node_id]
     return [
@@ -3269,8 +3270,8 @@ def _entry(
         if w.prereq == node_id and w.last_line_change_at is not None
     ]
     age = max(dated) if dated else None
-    # union of consumers of each start point: PR goal that another goal depends on
-    # is also unblocked
+    # объединение потребителей каждой точки старта: цель PR, от которой зависит
+    # другая его цель, тоже разблокируется
     unblocks = len(
         set().union(*(set(_walk([s], rev)) - {s} for s in starts)) - {node_id}
     )
@@ -3284,7 +3285,7 @@ def _entry(
             False,
             unblocks,
             age,
-            "no rank: not connected to focus",
+            "без ранга: не связан с фокусом",
         )
     rank, source = best
     focus = roadmap.focus[rank - 1]
@@ -3306,7 +3307,7 @@ def _entry(
 
 
 def rank_of(graph: Graph, roadmap: Roadmap, node_id: str) -> int | None:
-    """Work node rank with inheritance (§4.2); None — not connected to focus."""
+    """Ранг узла работы с наследованием (§4.2); None — не связан с фокусом."""
     if not roadmap.valid:
         return None
     rev = _reverse(dependency_adjacency(graph))
@@ -3330,7 +3331,7 @@ def _key(e: QueueEntry) -> tuple[bool, int, bool, int, int, str]:
 
 
 def goal_paths(graph: Graph, roadmap: Roadmap) -> dict[str, set[str]]:
-    """Milestone → itself and all its transitive prerequisites (work nodes)."""
+    """Веха → она сама и все её транзитивные предпосылки (узлы работы)."""
     if not roadmap.valid:
         return {}
     adj = dependency_adjacency(graph)
@@ -3349,7 +3350,7 @@ def goal_paths(graph: Graph, roadmap: Roadmap) -> dict[str, set[str]]:
 
 
 def build_hints(graph: Graph, roadmap: Roadmap) -> list[Hint]:
-    """Open PR of the same repo mentions a path node — hint, not an edge."""
+    """Открытый PR того же репо упоминает узел пути — подсказка, не ребро."""
     hints = set()
     for goal, path in goal_paths(graph, roadmap).items():
         for e in graph.edges:
@@ -3374,7 +3375,7 @@ def build_hints(graph: Graph, roadmap: Roadmap) -> list[Hint]:
 def build_queue(
     graph: Graph, waits: list[Wait], roadmap: Roadmap, now: str
 ) -> list[QueueEntry]:
-    """Candidates §4.1 (ready, out of cycles, idle; open PRs) in order §4.3."""
+    """Кандидаты §4.1 (готовые, вне циклов, idle; открытые PR) в порядке §4.3."""
     adj = dependency_adjacency(graph)
     in_cycle = {n for c in find_cycles(adj) for n in c}
     rev = _reverse(adj)
@@ -3393,7 +3394,7 @@ def build_queue(
 def build_attention(
     graph: Graph, waits: list[Wait], roadmap: Roadmap, now: str
 ) -> list[QueueEntry]:
-    """Nodes that need a decision (unknown wait), in the same order."""
+    """Узлы, которым нужно решение (unknown-ожидание), в том же порядке."""
     rev = _reverse(dependency_adjacency(graph))
     return sorted(
         (
@@ -3413,12 +3414,12 @@ Expected: PASS (5 passed)
 
 ```bash
 git add conductor/rank.py tests/conductor/test_rank.py
-git commit -m "feat(conductor): priority propagation, attention and why (§4)"
+git commit -m "feat(conductor): протекание приоритета, внимание и why (§4)"
 ```
 
 ---
 
-### Task 10: Policy as output — level, `actor/need`, delegability, action
+### Task 10: Политика как выдача — уровень, `actor/need`, делегируемость, действие
 
 **Files:**
 - Create: `conductor/policy.py`, `tests/conductor/test_policy.py`
@@ -3428,9 +3429,9 @@ git commit -m "feat(conductor): priority propagation, attention and why (§4)"
 - Produces:
   - `DECISION_WORDS`, `DECISION_PATH_PREFIXES`, `OUT_OF_LOOP_REPOS`
   - `Assessment(node_id, level, actor, need, delegable: "yes"|"no"|"unverified", block_reason, action, ask_owner)`
-  - `position_level(entry, roadmap, run_level) -> int` — §2.4; own class uses the ceiling of **its own** focus
-  - `delegable(node_id, graph, inputs) -> (verdict, reason)` — owner, decision signals in text of all merged members, epic status (unknown — `no`), clone (TODO `error` — `no`), out of loop; all passed → `unverified` (authority-root — slice 3)
-  - `assess(entry, graph, waits, roadmap, run_level, inputs) -> Assessment` — §5.2–5.3; `action` — action name §5.1, `launch?` for `unverified`, `"—"` if none; executes nothing
+  - `position_level(entry, roadmap, run_level) -> int` — §2.4; собственный класс берёт потолок **своего** фокуса
+  - `delegable(node_id, graph, inputs) -> (verdict, reason)` — владелец, признаки решения в тексте всех членов склейки, статус эпика (неизвестный — `no`), клон (TODO `error` — `no`), вне контура; всё пройдено → `unverified` (authority-root — срез 3)
+  - `assess(entry, graph, waits, roadmap, run_level, inputs) -> Assessment` — §5.2–5.3; `action` — имя действия §5.1, `launch?` для `unverified`, `"—"` если нет; ничего не исполняет
 
 - [ ] **Step 1: Write the failing test**
 
@@ -3491,7 +3492,7 @@ def test_own_focus_autonomy_caps_inherited_rank() -> None:
 
 SIGNALS = {
     "a": "- [ ] x @owner:TBD @id:x @epic:eco.focus1\n"
-    "- [ ] sign form @owner:github:own @id:y "
+    "- [ ] подпись формы @owner:github:own @id:y "
     "@epic:eco.focus1\n"
     "- [ ] z @owner:github:someone @id:z @epic:eco.focus1\n"
     "- [ ] n @owner:github:own @id:n @epic:eco.unknown\n"
@@ -3504,7 +3505,7 @@ def test_owner_and_decision_signals() -> None:
     assert a["todo://a/y"].block_reason == "decision-signal"
     assert a["todo://a/z"].block_reason == "foreign-owner"
     assert a["todo://a/n"].block_reason == "epic-unknown"
-    # question — only where the answer changes the step: focus candidate at launch level
+    # вопрос — только где ответ меняет шаг: кандидат фокуса на уровне запуска
     assert {n for n in a if a[n].need == "decide"} == {
         "todo://a/x",
         "todo://a/y",
@@ -3522,7 +3523,7 @@ def test_signals_below_launch_level_are_flags_not_questions() -> None:
 def test_decision_signal_in_glued_request_text() -> None:
     a = _assess(
         {"a": "- [ ] x @owner:github:own @id:x @epic:eco.focus1\n"},
-        [record("a", 1, body="slug: x\nowner sign-off needed\n", labels=["inbox"])],
+        [record("a", 1, body="slug: x\nнужен sign-off владельца\n", labels=["inbox"])],
     )
     assert a["todo://a/x"].block_reason == "decision-signal"
 
@@ -3530,7 +3531,7 @@ def test_decision_signal_in_glued_request_text() -> None:
 def test_adr_mention_is_not_a_decision() -> None:
     inp = inputs(
         {
-            "a": "- [ ] fix test per ADR-ECO-006 @owner:github:own "
+            "a": "- [ ] исправить тест по ADR-ECO-006 @owner:github:own "
             "@id:x @epic:eco.focus1\n"
         }
     )
@@ -3544,7 +3545,7 @@ def test_no_checkout_is_not_delegable() -> None:
     inp = inputs({"a": "- [ ] x @owner:github:own @id:x @epic:eco.focus1\n"})
     graph = build_graph(inp)
     inp.todos = [
-        RepoTodo("a", None, None, "error", "no clone") if t.repo == "a" else t
+        RepoTodo("a", None, None, "error", "нет клона") if t.repo == "a" else t
         for t in inp.todos
     ]
     assert delegable("todo://a/x", graph, inp)[0] == "no"
@@ -3598,12 +3599,12 @@ def test_pr_table() -> None:
     got = {n: (a[n].need, a[n].actor) for n in a}
     assert got == {
         "a!1": ("fix_pr", "own"),
-        "a!2": ("review", "review-loop"),  # not approved at head SHA
+        "a!2": ("review", "review-loop"),  # одобрен не head SHA
         "a!3": ("wait_ci", "ci"),
         "a!4": ("merge", "merge-contour"),
         "a!5": ("merge", "owner"),  # authority-root
-        "b!6": ("merge", "owner"),  # "Merge: human"
-        "a!7": ("merge", "merge-contour?"),  # file list incomplete
+        "b!6": ("merge", "owner"),  # «Мерж: человек»
+        "a!7": ("merge", "merge-contour?"),  # список файлов неполон
     }
     assert all(x.action in ("—", "pr_nudge") for x in a.values())
 
@@ -3622,7 +3623,7 @@ def test_prose_trigger_waits_without_question() -> None:
     a = _assess(
         {
             "a": "- [ ] t @owner:github:own @id:t @epic:eco.focus1 "
-            '@trigger:"after X appears"\n'
+            '@trigger:"после появления X"\n'
             "- [ ] m @owner:github:own @id:m @epic:eco.focus1 "
             "@blocked_by:todo://b/nope\n",
             "b": "- [ ] y @owner:TBD @id:y\n",
@@ -3650,13 +3651,13 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.policy'`
 
 `conductor/policy.py`:
 ```python
-"""Position level, actor/need, delegability, action selection (§2.4, §5.2–5.3).
+"""Уровень позиции, actor/need, делегируемость, выбор действия (§2.4, §5.2–5.3).
 
-In slice 0 the result is only shown. The authority-root path from the context pack
-(§5.2) is wired in slice 3, so the best delegability verdict here is
-unverified and the action is `launch?`, not `launch`. Verdict `no` — reason
-of position; becomes a question (`decide`) only where the answer changes
-the next step: the position can already receive launch (§5.7 rev 11).
+В срезе 0 результат только показывается. Путь authority-root из контекст-пака
+(§5.2) подключается в срезе 3, поэтому лучший вердикт делегируемости здесь —
+unverified, а действие — `launch?`, не `launch`. Вердикт `no` — причина
+позиции; вопросом (`decide`) он становится только там, где ответ меняет
+следующий шаг: позиция уже может получить запуск (§5.7 rev 11).
 """
 
 from __future__ import annotations
@@ -3673,25 +3674,25 @@ from conductor.waits import Wait, waits_of
 
 DECISION_WORDS = (
     "sign-off",
-    "sign",
+    "подпис",
     "approve",
-    "approv",
+    "одобр",
     "approval-policy",
-    "ratif",
-    "new contract version",
+    "утверд",
+    "новая версия контракта",
     "new contract version",
 )
 DECISION_PATH_PREFIXES = ("prograph-vault/authored/decisions/", ".github/")
 OUT_OF_LOOP_REPOS = frozenset({"sdd-framework"})
-# Only a condition that slice 0 cannot compute is unknown: this is a wait,
-# not an owner decision (§5.2 rev 10) — no question.
+# Неизвестно лишь условие, которое срез 0 не умеет вычислить: это ожидание,
+# а не решение владельца (§5.2 rev 10) — вопроса нет.
 CONDITION_REASONS = frozenset({"prose_trigger", "fact_unread"})
 Delegable = Literal["yes", "no", "unverified"]
 
 
 @dataclass(frozen=True)
 class Assessment:
-    """What conductor would do with the position at level."""
+    """Что conductor сделал бы с позицией на уровне level."""
 
     node_id: str
     level: int
@@ -3704,7 +3705,7 @@ class Assessment:
 
 
 def position_level(entry: QueueEntry, roadmap: Roadmap, run_level: int) -> int:
-    """§2.4: own class sets the ceiling; rank is inherited, authority is not."""
+    """§2.4: свой класс задаёт потолок; ранг наследуется, полномочия — нет."""
     own = roadmap.focus_of(entry.own_focus)
     via = roadmap.focus_of(entry.via_focus)
     if entry.klass == "focus" and own is not None:
@@ -3719,7 +3720,7 @@ def position_level(entry: QueueEntry, roadmap: Roadmap, run_level: int) -> int:
 def delegable(
     node_id: str, graph: Graph, inputs: Inputs
 ) -> tuple[Delegable, str | None]:
-    """§5.2 (rev 9): owner, decision signal, epic, clone, contour."""
+    """§5.2 (rev 9): владелец, признак решения, эпик, клон, контур."""
     node = graph.nodes[graph.resolve(node_id)]
     owner = node.owner()
     if owner is None or owner.get("kind") == "tbd":
@@ -3736,7 +3737,7 @@ def delegable(
     if any(w in text for w in DECISION_WORDS) or any(
         p in text for p in DECISION_PATH_PREFIXES
     ):
-        # signal, not proof: blocks launch, does not become a question
+        # сигнал, не доказательство: блокирует запуск, вопросом не становится
         return "no", "decision-signal"
     status = inputs.epics.get(node.epic or "", {}).get("status")
     if status is None:
@@ -3750,7 +3751,7 @@ def delegable(
 
 
 def _pr_need(graph: Graph, node_id: str, inputs: Inputs) -> tuple[str, str]:
-    """§5.2: CI and approval of exactly the head SHA; merge to human — per policy."""
+    """§5.2: CI и одобрение именно head SHA; мерж человеку — по политике."""
     rec = graph.records.get(node_id, {})
     if rec.get("ci") == "red":
         return "fix_pr", rec.get("author") or "author"
@@ -3803,8 +3804,8 @@ def _stale(
 def _may_launch(
     entry: QueueEntry, roadmap: Roadmap, level: int, hinted: frozenset[str]
 ) -> bool:
-    """Position can receive launch: level 3, class allows it, no
-    unconfirmed hint §4.4 (weak mention does not authorize launch)."""
+    """Позиция может получить запуск: уровень 3, класс допускает, нет
+    неподтверждённой подсказки §4.4 (слабое упоминание запуск не разрешает)."""
     via = roadmap.focus_of(entry.via_focus)
     return (
         level >= 3
@@ -3855,7 +3856,7 @@ def assess(
     inputs: Inputs,
     hinted: frozenset[str] = frozenset(),
 ) -> Assessment:
-    """Position → level, actor/need, delegability, action (not executed)."""
+    """Позиция → уровень, actor/need, делегируемость, действие (не исполняется)."""
     level = position_level(entry, roadmap, run_level)
     need, actor = _need(entry, graph, waits, inputs)
     verdict: Delegable = "unverified"
@@ -3887,18 +3888,18 @@ Expected: PASS (12 passed)
 
 ```bash
 git add conductor/policy.py tests/conductor/test_policy.py
-git commit -m "feat(conductor): policy as output — level, actor/need, action"
+git commit -m "feat(conductor): политика как выдача — уровень, actor/need, действие"
 ```
 
 ---
 
-### Task 11: Pipeline, snapshot, schema, metrics
+### Task 11: Конвейер, снимок, схема, показатели
 
 **Files:**
 - Create: `conductor/snapshot.py`, `contracts/conductor-snapshot/v1/schema.json`, `tests/conductor/test_snapshot.py`
 
 **Interfaces:**
-- Consumes: entire core, `Inputs`
+- Consumes: всё ядро, `Inputs`
 - Produces: `Result(graph, waits, queue, attention, assessments: dict[str, Assessment], findings, roadmap, cycles, run_level, graph_state, blocks: dict[str, str], hints)`; `block_of(entry, assessment, stale) -> "goal"|"signal"|"backlog"`; `evaluate(inputs, run_level) -> Result`; `question_id(kind, subject, evidence, options) -> str`; `to_snapshot(result, inputs, run_id, previous) -> dict`; `SCHEMA_PATH`.
 
 - [ ] **Step 1: Write the failing test**
@@ -3932,7 +3933,7 @@ def test_snapshot_matches_schema_and_carries_work_state() -> None:
     assert snap["graph_state"] == "complete" and snap["run_level"] == 0
     node = next(n for n in snap["nodes"] if n["node_id"] == "todo://a/x")
     assert node["work_state"] == "idle"
-    # no @owner at level 0 — position flag, not a question (§5.7 rev 11)
+    # нет @owner на уровне 0 — пометка позиции, не вопрос (§5.7 rev 11)
     assert snap["metrics"]["owner_questions"] == 0
     assert snap["metrics"]["position_flags"] == {"owner-tbd": 2}
 
@@ -3985,7 +3986,7 @@ def test_questions_by_reason() -> None:
     assert cancelled["options"] == ["drop-wait", "replace", "keep"]
     assert "todo://b/gone" in cancelled["evidence"]
     assert got[("a#1", "GR-SHIPPED-OPEN")]["options"] == ["close", "keep"]
-    assert ("a#2", "GR-SHIPPED-OPEN") not in got  # background: finding exists, no question
+    assert ("a#2", "GR-SHIPPED-OPEN") not in got  # фон: находка есть, вопроса нет
 
 
 def test_finding_questions_follow_inherited_rank() -> None:
@@ -4002,8 +4003,8 @@ def test_finding_questions_follow_inherited_rank() -> None:
         ],
     )
     got = {(q["subject"], q["reason"]) for q in snap["owner_questions"]}
-    assert ("b#1", "GR-SHIPPED-OPEN") in got  # background, but rank 1 via milestone
-    assert ("b#2", "GR-SLUG-MATCH") not in got  # legacy: slug — connection via D2
+    assert ("b#1", "GR-SHIPPED-OPEN") in got  # фон, но ранг 1 через веху
+    assert ("b#2", "GR-SLUG-MATCH") not in got  # наследие: slug — связь по D2
     assert "GR-SLUG-MATCH" in {f["code"] for f in snap["findings"]}
     assert "GR-SHIPPED-OPEN" in {f["code"] for f in snap["findings"]}
 
@@ -4099,7 +4100,7 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.snapshot'`
 
 `conductor/snapshot.py`:
 ```python
-"""Core pipeline and conductor-snapshot/v1 snapshot (spec §7.1, §10)."""
+"""Конвейер ядра и снимок conductor-snapshot/v1 (спека §7.1, §10)."""
 
 from __future__ import annotations
 
@@ -4133,34 +4134,34 @@ SCHEMA_PATH = (
     / "v1"
     / "schema.json"
 )
-DELEGATE = ("delegate to agent?", ("delegate", "keep"))
+DELEGATE = ("делегировать агенту?", ("delegate", "keep"))
 WAIT_QUESTIONS = {
     "cancelled": (
-        "prerequisite cancelled: drop the wait or find a replacement?",
+        "предпосылка отменена: снять ожидание или найти замену?",
         ("drop-wait", "replace", "keep"),
     ),
     "missing": (
-        "prerequisite not in any TODO: drop the wait or file a request?",
+        "предпосылки нет ни в одном TODO: снять ожидание или завести запрос?",
         ("drop-wait", "request", "keep"),
     ),
     "version_mismatch": (
-        "a different version than expected was released: accept it?",
+        "вышла другая версия, чем ждали: принять её?",
         ("accept-version", "keep"),
     ),
 }
-# Question on a finding — only where only the owner can decide. For legacy
-# inbox a slug match IS the acceptance link (ADR-ECO-006 D2, spec
-# §6.4): GR-SLUG-MATCH remains an informational finding — a live measure
-# 2026-09-29 would have produced 8 "confirm acceptance" questions per legacy inbox.
+# Вопрос по находке — только там, где решать нечего кроме владельца. Для
+# наследия inbox совпадение slug И ЕСТЬ связь принятия (ADR-ECO-006 D2, спека
+# §6.4): GR-SLUG-MATCH остаётся информационной находкой — живой замер
+# 2026-09-29 дал бы 8 вопросов «подтвердите принятие» на каждый legacy inbox.
 FINDING_QUESTIONS = {
-    "GR-SHIPPED-OPEN": ("appears shipped: close the issue?", ("close", "keep")),
+    "GR-SHIPPED-OPEN": ("похоже отгружено: закрыть issue?", ("close", "keep")),
 }
 PR_NEEDS = frozenset({"review", "wait_ci", "merge", "fix_pr"})
 
 
 @dataclass
 class Result:
-    """Everything the core computed in a run."""
+    """Всё, что вычислило ядро за прогон."""
 
     graph: Graph
     waits: list[Wait]
@@ -4177,7 +4178,7 @@ class Result:
 
 
 def block_of(entry: QueueEntry, a: Assessment, stale: set[str]) -> str:
-    """§4.4: goal — path to milestone; signal — rank and confirmed signal."""
+    """§4.4: goal — путь к вехе; signal — ранг и подтверждённый сигнал."""
     if entry.rank is None:
         return "backlog"
     if entry.on_goal_path:
@@ -4192,15 +4193,15 @@ def block_of(entry: QueueEntry, a: Assessment, stale: set[str]) -> str:
 
 
 def evaluate(inputs: Inputs, run_level: int) -> Result:
-    """Deterministic pipeline: graph → waits → queue → policy."""
+    """Детерминированный конвейер: граф → ожидания → очередь → политика."""
     roadmap = parse_roadmap(inputs.roadmap_text, inputs.epics)
     graph = build_graph(inputs)
     waits = evaluate_waits(
         graph, inputs, inputs.captured_at, roadmap.limits["stale_after_days"]
     )
     cycles = find_cycles(dependency_adjacency(graph))
-    # §2.4: run ceiling. plan — simulation of the controlling writer: host
-    # identity is not verified (plan does not write), but roadmap always limits.
+    # §2.4: потолок прогона. plan — симуляция управляющего писателя: личность
+    # хоста не проверяется (plan не пишет), но роадмап ограничивает всегда.
     level = (
         0 if graph.partial or not roadmap.valid else min(run_level, roadmap.autonomy)
     )
@@ -4236,7 +4237,7 @@ def evaluate(inputs: Inputs, run_level: int) -> Result:
 def question_id(
     kind: str, subject: str, evidence: str, options: tuple[str, ...]
 ) -> str:
-    """§5.7: sha256(kind, subject, evidence, options in order)[:8]."""
+    """§5.7: sha256(kind, subject, evidence, варианты по порядку)[:8]."""
     raw = "\x1f".join((kind, subject, evidence, *options)).encode("utf-8")
     return hashlib.sha256(raw).hexdigest()[:8]
 
@@ -4256,7 +4257,7 @@ def _question(
 
 
 def owner_questions(result: Result) -> list[dict[str, Any]]:
-    """Question by reason: waits have their own, delegability has its own (§5.7)."""
+    """Вопрос по причине: у ожидания — своя, у делегируемости — своя (§5.7)."""
     out = []
     for a in result.assessments.values():
         if not a.ask_owner:
@@ -4276,7 +4277,7 @@ def owner_questions(result: Result) -> list[dict[str, Any]]:
     for f in result.findings:
         if f.code not in FINDING_QUESTIONS:
             continue
-        # same rank rule as for positions (§5.7 rev 10), with inheritance
+        # то же правило ранга, что у позиций (§5.7 rev 10), с наследованием
         if rank_of(result.graph, result.roadmap, f.subject) is not None:
             out.append(
                 _question(f.subject, f.code, f.detail, *FINDING_QUESTIONS[f.code])
@@ -4299,7 +4300,7 @@ def _metrics(result: Result, questions: list[dict[str, Any]]) -> dict[str, Any]:
         "decide_unranked": sum(
             a.need == "decide" and not a.ask_owner for a in assessed
         ),
-        # position flags (decision signal, no @owner, …) — not questions (§5.7)
+        # пометки позиций (признак решения, нет @owner, …) — не вопросы (§5.7)
         "position_flags": dict(
             Counter(
                 a.block_reason
@@ -4347,7 +4348,7 @@ def _positions(entries: list[QueueEntry], result: Result) -> list[dict[str, Any]
 def to_snapshot(
     result: Result, inputs: Inputs, run_id: str, previous: dict[str, Any] | None
 ) -> dict[str, Any]:
-    """Snapshot per contract conductor-snapshot/v1."""
+    """Снимок по контракту conductor-snapshot/v1."""
     questions = owner_questions(result)
     graph = result.graph
     return {
@@ -4355,7 +4356,7 @@ def to_snapshot(
         "host": inputs.host,
         "run_id": run_id,
         "started_at": inputs.captured_at,
-        "writer": {"is_writer": False, "reason": "slice 0: no writes"},
+        "writer": {"is_writer": False, "reason": "срез 0: записей нет"},
         "roadmap": {
             "source": inputs.roadmap_source,
             "sha": inputs.roadmap_sha,
@@ -4398,20 +4399,20 @@ Expected: PASS (8 passed)
 
 ```bash
 git add conductor/snapshot.py contracts/conductor-snapshot tests/conductor/test_snapshot.py
-git commit -m "feat(conductor): pipeline, conductor-snapshot/v1 snapshot, metrics"
+git commit -m "feat(conductor): конвейер, снимок conductor-snapshot/v1, показатели"
 ```
 
 ---
 
-### Task 12: Input collection, render and CLI
+### Task 12: Сбор входов, рендер и CLI
 
 **Files:**
 - Create: `conductor/collect.py`, `conductor/render.py`, `tests/conductor/test_collect.py`, `tests/conductor/test_cli.py`
-- Modify: `conductor/__main__.py` (replace stub entirely)
+- Modify: `conductor/__main__.py` (заменить заглушку целиком)
 
 **Interfaces:**
 - Consumes: Tasks 2–11
-- Produces: `read_epics(root) -> (dict, state, detail, sha)`; `read_manifest(root, do_fetch) -> (text | None, origin, errors)` — umbrella fetch before read; `read_authority_prefixes() -> list[str] | None`; `collect(root, manifest_text, manifest_origin, roadmap_path, do_fetch, runner, host, now, prior_errors=None)`; CLI reads manifest via `read_manifest`, file only via explicit `--manifest`; `collect(root, manifest_text, roadmap_path, do_fetch, runner, host, now) -> Inputs`; `render_status(result, top=15)`, `render_why(result, node_id)`, `render_plan(result)`; `main(argv=None) -> int`.
+- Produces: `read_epics(root) -> (dict, state, detail, sha)`; `read_manifest(root, do_fetch) -> (text | None, origin, errors)` — fetch зонтика до чтения; `read_authority_prefixes() -> list[str] | None`; `collect(root, manifest_text, manifest_origin, roadmap_path, do_fetch, runner, host, now, prior_errors=None)`; CLI читает манифест через `read_manifest`, файл — только по явному `--manifest`; `collect(root, manifest_text, roadmap_path, do_fetch, runner, host, now) -> Inputs`; `render_status(result, top=15)`, `render_why(result, node_id)`, `render_plan(result)`; `main(argv=None) -> int`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -4506,7 +4507,7 @@ def test_collect_history_reversed_tags_and_human_merge(tmp_path: Path) -> None:
         tmp_path / "a",
         {
             "TODO.md": "- [ ] x @blocked_by:todo://b/gone @owner:TBD @id:x\n",
-            "CLAUDE.md": "## Git\n- Merge: human\n",
+            "CLAUDE.md": "## Git\n- Мерж: человек\n",
         },
     )
     up = tmp_path / "b-up"
@@ -4570,7 +4571,7 @@ def test_manifest_is_read_after_umbrella_fetch(tmp_path: Path) -> None:
     assert (text, origin[0], errors) == (new, "origin", [])
     subprocess.run(["rm", "-rf", str(up)], check=True)
     text, _, errors = read_manifest(tmp_path, do_fetch=True)
-    assert text == new and errors and "fetch" in errors[0]  # degradation, not failure
+    assert text == new and errors and "fetch" in errors[0]  # деградация, не отказ
 ```
 
 `tests/conductor/test_cli.py`:
@@ -4600,15 +4601,15 @@ def test_status_why_plan_from_replay_without_manifest_file(
     rep = _replay(tmp_path)
     assert main(["status", "--replay", str(rep)]) == 0
     out = capsys.readouterr().out
-    assert "todo://b/b" in out and "owner questions" in out
+    assert "todo://b/b" in out and "вопросы владельцу" in out
     assert main(["why", "todo://b/b", "--replay", str(rep)]) == 0
     out = capsys.readouterr().out
     assert "todo://a/goal" in out and "need=implement" in out
     assert main(["plan", "--level", "3", "--replay", str(rep)]) == 0
-    assert "plan at level 0" in capsys.readouterr().out  # autonomy = 0
+    assert "план на уровне 0" in capsys.readouterr().out  # autonomy = 0
     rep3 = _replay(tmp_path, roadmap=ROADMAP.replace("autonomy = 0", "autonomy = 3"))
     assert main(["plan", "--level", "3", "--replay", str(rep3)]) == 0
-    assert "plan at level 3" in capsys.readouterr().out
+    assert "план на уровне 3" in capsys.readouterr().out
 
 
 def test_run_writes_snapshot_and_inputs(tmp_path: Path) -> None:
@@ -4651,7 +4652,7 @@ def test_status_prints_reason_specific_questions(tmp_path: Path, capsys) -> None
     rep = _replay(tmp_path, todos, history={"todo://b/gone": "deadbeef"})
     assert main(["status", "--replay", str(rep)]) == 0
     out = capsys.readouterr().out
-    assert "owner questions: 1" in out and "cancelled — drop-wait" in out
+    assert "вопросы владельцу: 1" in out and "cancelled — drop-wait" in out
 
 
 def test_gh_error_still_exit_0(tmp_path: Path, capsys) -> None:
@@ -4681,11 +4682,11 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.collect'`
 
 `conductor/collect.py`:
 ```python
-"""Input collection from git and GitHub — the only place of read I/O.
+"""Сбор Inputs из git и GitHub — единственное место ввода-вывода чтения.
 
-Any source failure becomes its state, not an exception (I6):
-auxiliary read errors (history, path facts, repo policies) accumulate in
-the `history` source, and the graph with them is partial.
+Сбой любого источника становится его состоянием, а не исключением (I6):
+ошибки вспомогательных чтений (история, факты путей, политики репо) копятся в
+источнике `history`, и граф с ними — partial.
 """
 
 from __future__ import annotations
@@ -4722,7 +4723,7 @@ from conductor.sources_git import (
 from conductor.waits import EXISTS_RE
 
 TRIGGER_RE = re.compile(r'@trigger:"([^"]*)"')
-HUMAN_MERGE_RE = re.compile(r"(?m)^\s*(?:[-*]\s*)?Merge:\s*human\s*$")
+HUMAN_MERGE_RE = re.compile(r"(?m)^\s*(?:[-*]\s*)?Мерж:\s*человек\s*$")
 AUTHORITY_ROOT_ENV = (
     Path(__file__).resolve().parents[1]
     / "contracts"
@@ -4735,10 +4736,10 @@ AUTHORITY_ROOT_ENV = (
 def read_epics(
     root: Path,
 ) -> tuple[dict[str, dict[str, Any]], SourceState, str, str | None]:
-    """Umbrella epics.toml from origin/<default>; registry errors → error."""
+    """epics.toml зонтика с origin/<default>; ошибки реестра → error."""
     umbrella = root / UMBRELLA
     if not (umbrella / ".git").exists():
-        return {}, "error", f"no clone {umbrella}", None
+        return {}, "error", f"нет клона {umbrella}", None
     text, sha, state, detail = read_file_at_origin(umbrella, "epics.toml")
     if state != "read" or text is None:
         return {}, "error", detail, sha
@@ -4757,10 +4758,10 @@ def read_epics(
 def read_manifest(
     root: Path, do_fetch: bool
 ) -> tuple[str | None, tuple[str, str | None], list[str]]:
-    """Manifest from umbrella origin; fetch — BEFORE reading, otherwise fleet composition is stale.
+    """Манифест с origin зонтика; fetch — ДО чтения, иначе состав флота устарел.
 
-    Fetch failure — degradation (error in history source), not abort: the last known
-    origin is read, and the graph will be partial.
+    Сбой fetch — деградация (ошибка в источнике history), а не отказ: читается
+    последний известный origin, и граф будет partial.
     """
     umbrella = root / UMBRELLA
     errors: list[str] = []
@@ -4772,12 +4773,12 @@ def read_manifest(
         errors.append(f"{UMBRELLA}: fetch: {problem}")
     text, sha, state, detail = read_file_at_origin(umbrella, "workspace-manifest.toml")
     if state != "read":
-        return None, ("origin", sha), [f"manifest not read: {detail}"]
+        return None, ("origin", sha), [f"манифест не прочитан: {detail}"]
     return text, ("origin", sha), errors
 
 
 def read_authority_prefixes() -> list[str] | None:
-    """authority-root prefixes from devtools' own contract."""
+    """Префиксы authority-root из собственного контракта devtools."""
     if not AUTHORITY_ROOT_ENV.is_file():
         return None
     for line in AUTHORITY_ROOT_ENV.read_text(encoding="utf-8").splitlines():
@@ -4788,7 +4789,7 @@ def read_authority_prefixes() -> list[str] | None:
 
 
 class _History:
-    """movement, wait_since, history and auxiliary read errors."""
+    """movement, wait_since, history и ошибки вспомогательных чтений."""
 
     def __init__(self, root: Path, repos: dict[str, FleetRepo]) -> None:
         self.root, self.repos = root, repos
@@ -4859,11 +4860,11 @@ def _trigger_facts(
             if not (m := EXISTS_RE.match(text)):
                 continue
             if m.group(1) not in repos:
-                errors.append(f"exists: unknown repo in {text}")
+                errors.append(f"exists: неизвестный репо в {text}")
                 continue
             fact = path_fact(root / repos[m.group(1)].git_dir, m.group(2))
             if fact["exists"] is None:
-                errors.append(f"fact not read: {text}")
+                errors.append(f"факт не прочитан: {text}")
             facts[text] = fact
     return facts
 
@@ -4871,7 +4872,7 @@ def _trigger_facts(
 def _human_merge(
     root: Path, repos: dict[str, FleetRepo], errors: list[str]
 ) -> list[str]:
-    """Repos with the `Merge: human` line declared in CLAUDE.md on origin."""
+    """Репо с объявленной строкой `Мерж: человек` в CLAUDE.md на origin."""
     found = []
     for repo in repos.values():
         repo_dir = root / repo.git_dir
@@ -4898,9 +4899,9 @@ def _roadmap(
 
 
 def truncated_prs(records: list[dict[str, Any]]) -> list[str]:
-    """Truncated PRs — completeness failure; weak records (§3.1) not counted."""
+    """Усечённые PR — сбой полноты; слабые записи (§3.1) не в счёт."""
     return [
-        f"{r['repo']}!{r['number']}: file list or review truncated"
+        f"{r['repo']}!{r['number']}: список файлов или ревью усечён"
         for r in records
         if r["is_pr"] and not r.get("complete") and not r.get("weak")
     ]
@@ -4917,7 +4918,7 @@ def collect(
     now: str,
     prior_errors: list[str] | None = None,
 ) -> Inputs:
-    """Read the fleet; failures — source states, not exceptions."""
+    """Прочитать флот; сбои — состояния источников, не исключения."""
     repos = {r.key: r for r in fleet_repos(manifest_text)}
     todos = [read_todo(r, root, do_fetch) for r in repos.values()]
     names = {r.github_name: r.key for r in repos.values()}
@@ -4951,7 +4952,7 @@ def collect(
     human = _human_merge(root, repos, hist.errors)
     prefixes = read_authority_prefixes()
     if prefixes is None:
-        hist.errors.append(f"not found: {AUTHORITY_ROOT_ENV}")
+        hist.errors.append(f"нет {AUTHORITY_ROOT_ENV}")
     hist.errors += truncated_prs(gh.records)
     return Inputs(
         captured_at=now,
@@ -4986,7 +4987,7 @@ def collect(
 
 `conductor/render.py`:
 ```python
-"""Text for status / why / plan."""
+"""Текст для status / why / plan."""
 
 from __future__ import annotations
 
@@ -4996,28 +4997,28 @@ from conductor.rank import QueueEntry
 from conductor.snapshot import Result, owner_questions
 
 FLAGS = {
-    "owner-tbd": "delegation candidate: no @owner, authority not verified",
-    "decision-signal": "decision may be required",
-    "foreign-owner": "foreign owner",
-    "epic-unknown": "epic unknown",
-    "epic-not-active": "epic not active",
-    "out-of-loop": "repo outside the loop",
+    "owner-tbd": "кандидат на делегирование: нет @owner, полномочия не проверены",
+    "decision-signal": "возможно, требуется решение",
+    "foreign-owner": "чужой владелец",
+    "epic-unknown": "эпик неизвестен",
+    "epic-not-active": "эпик не active",
+    "out-of-loop": "репо вне контура",
 }
 
 
 def _header(result: Result) -> list[str]:
     bad = [s for s in result.graph.sources if s.state in ("error", "not_queried")]
-    lines = [f"graph: {result.graph_state}; run level: {result.run_level}"]
-    lines += [f"  source {s.name}: {s.state} {s.detail}" for s in bad]
+    lines = [f"граф: {result.graph_state}; уровень прогона: {result.run_level}"]
+    lines += [f"  источник {s.name}: {s.state} {s.detail}" for s in bad]
     if not result.roadmap.valid:
-        lines.append("  roadmap: RM-INVALID — queue without ranks")
+        lines.append("  роадмап: RM-INVALID — очередь без рангов")
     return lines
 
 
 def _position(result: Result, e: QueueEntry) -> list[str]:
     a = result.assessments[e.node_id]
     flag = FLAGS.get(a.block_reason or "")
-    age = "" if e.line_age_days is None else f"; wait line ≈{e.line_age_days} d."
+    age = "" if e.line_age_days is None else f"; строка ожидания ≈{e.line_age_days} дн."
     head = f"  {e.rank or '-'}  {e.node_id}  [{a.need} → {a.actor}]"
     return [head + (f"  ({flag})" if flag else ""), f"       {e.why}{age}"]
 
@@ -5027,32 +5028,32 @@ def _repo(node_id: str) -> str:
 
 
 def _backlog(result: Result, entries: list[QueueEntry]) -> list[str]:
-    """Block 3 summary: by focus and repo; conditions counted separately."""
+    """Сводка блока 3: по фокусу и репо; условия — отдельным счётом."""
     groups: dict[str, Counter[str]] = {}
     for e in entries:
-        label = f"focus {e.rank} ({e.via_focus})" if e.rank else "unranked"
+        label = f"фокус {e.rank} ({e.via_focus})" if e.rank else "без ранга"
         need = result.assessments[e.node_id].need
-        repo = _repo(e.node_id) + (" [condition]" if need == "wait_condition" else "")
+        repo = _repo(e.node_id) + (" [условие]" if need == "wait_condition" else "")
         groups.setdefault(label, Counter())[repo] += 1
     return [
         f"  {label}: " + ", ".join(f"{r} {n}" for r, n in sorted(c.items()))
-        for label, c in sorted(groups.items(), key=lambda kv: kv[0] == "unranked")
+        for label, c in sorted(groups.items(), key=lambda kv: kv[0] == "без ранга")
     ]
 
 
 def render_status(result: Result, top: int = 15, repo: str | None = None) -> str:
-    """Three blocks §4.4, cycles, waits, questions; repo — expand one repo."""
+    """Три блока §4.4, циклы, ожидания, вопросы; repo — раскрыть одно репо."""
     lines = _header(result)
-    lines.append("focuses: " + ", ".join(f.epic for f in result.roadmap.focus))
+    lines.append("фокусы: " + ", ".join(f.epic for f in result.roadmap.focus))
     entries = result.queue + result.attention
     if repo is not None:
-        lines.append(f"all positions {repo}:")
+        lines.append(f"все позиции {repo}:")
         for e in (e for e in entries if _repo(e.node_id) == repo):
             lines += _position(result, e)
-            lines.append(f"       block: {result.blocks[e.node_id]}")
+            lines.append(f"       блок: {result.blocks[e.node_id]}")
         return "\n".join(lines)
     goals = [f.goal for f in result.roadmap.focus if f.goal]
-    lines.append("milestone progress (" + ", ".join(goals) + "):")
+    lines.append("продвижение вехи (" + ", ".join(goals) + "):")
     shown: set[str] = set()
     for e in (e for e in entries if result.blocks[e.node_id] == "goal"):
         lines += _position(result, e)
@@ -5060,24 +5061,24 @@ def render_status(result: Result, top: int = 15, repo: str | None = None) -> str
         if prs and result.assessments[e.node_id].need == "implement":
             shown.add(e.node_id)
             lines.append(
-                "       implementation — the next type of work; launch readiness not "
-                "confirmed; possible preliminary step — review of "
+                "       реализация — следующий вид работы; готовность к запуску не "
+                "подтверждена; возможный предварительный шаг — рассмотрение "
                 + ", ".join(prs)
             )
     lines += [
-        f"  possible next step: {h.pr} mentions {h.target} — link "
-        "unconfirmed (formalize: Closes / @id: in PR body / @blocked_by item)"
+        f"  возможный следующий шаг: {h.pr} упоминает {h.target} — связь не "
+        "подтверждена (оформить: Closes / @id: в теле PR / @blocked_by пункта)"
         for h in result.hints
         if h.target not in shown
     ]
-    lines.append("other focus actions:")
+    lines.append("другие действия фокуса:")
     for e in [e for e in entries if result.blocks[e.node_id] == "signal"][:top]:
         lines += _position(result, e)
-    lines.append("remaining backlog (status <repo> — expand):")
+    lines.append("остальной бэклог (status <repo> — раскрыть):")
     lines += _backlog(
         result, [e for e in entries if result.blocks[e.node_id] == "backlog"]
     )
-    # cheap action — not a priority and not merge authorization: rank does not grow
+    # дешёвое действие — не приоритет и не разрешение на мерж: ранг не растёт
     ready = [
         e.node_id
         for e in result.queue
@@ -5085,14 +5086,14 @@ def render_status(result: Result, top: int = 15, repo: str | None = None) -> str
     ]
     if ready:
         lines.append(
-            "out of focus: PRs ready for merge review: " + ", ".join(ready)
+            "вне фокуса: PR, готовые к рассмотрению мержа: " + ", ".join(ready)
         )
-    lines += ["cycle: " + " → ".join(c) for c in result.cycles]
+    lines += ["цикл: " + " → ".join(c) for c in result.cycles]
     stale = sum(w.reason == "stale" for w in result.waits)
     done = sum(w.verdict == "satisfied" for w in result.waits)
-    lines.append(f"waits: satisfied {done}, stale {stale}")
+    lines.append(f"ожидания: выполнено {done}, застой {stale}")
     questions = owner_questions(result)
-    lines.append(f"owner questions: {len(questions)}")
+    lines.append(f"вопросы владельцу: {len(questions)}")
     lines += [
         f"  Q-{q['question_id']} {q['subject']}: {q['reason']} — "
         f"{' / '.join(q['options'])}"
@@ -5102,7 +5103,7 @@ def render_status(result: Result, top: int = 15, repo: str | None = None) -> str
 
 
 def render_why(result: Result, node_id: str) -> str:
-    """Wait chain from node to leaves with actor/need."""
+    """Цепочка ожиданий от узла до листьев с actor/need."""
     root = result.graph.resolve(node_id)
     lines, frontier, seen = [root], [(root, 0)], {root}
     while frontier:
@@ -5111,7 +5112,7 @@ def render_why(result: Result, node_id: str) -> str:
             if w.consumer != node:
                 continue
             label = w.prereq or f"@trigger {w.evidence}"
-            lines.append("  " * (depth + 1) + f"waits {label} [{w.verdict}/{w.reason}]")
+            lines.append("  " * (depth + 1) + f"ждёт {label} [{w.verdict}/{w.reason}]")
             if w.prereq and w.prereq not in seen:
                 seen.add(w.prereq)
                 frontier.append((w.prereq, depth + 1))
@@ -5121,23 +5122,23 @@ def render_why(result: Result, node_id: str) -> str:
     entry = next(
         (e for e in result.queue + result.attention if e.node_id == root), None
     )
-    lines.append(entry.why if entry else "not a candidate (blocked or closed)")
+    lines.append(entry.why if entry else "не кандидат (заблокирован или закрыт)")
     return "\n".join(lines)
 
 
 def render_plan(result: Result) -> str:
-    """Actions that would be executed (nothing is executed)."""
+    """Действия, которые были бы выполнены (ничего не исполняется)."""
     lines = _header(result)
-    lines.append(f"plan at level {result.run_level} (nothing is executed):")
+    lines.append(f"план на уровне {result.run_level} (ничего не исполняется):")
     for a in result.assessments.values():
         if a.action != "—":
             lines.append(f"  {a.action:<16} {a.node_id}  ({a.need})")
     return "\n".join(lines)
 ```
 
-`conductor/__main__.py` (replace entirely):
+`conductor/__main__.py` (заменить целиком):
 ```python
-"""CLI conductor: status | why | plan | run | record (spec §7.2, slice 0)."""
+"""CLI conductor: status | why | plan | run | record (спека §7.2, срез 0)."""
 
 from __future__ import annotations
 
@@ -5185,7 +5186,7 @@ def _inputs(args: argparse.Namespace) -> Inputs | None:
     errors: list[str] = []
     if args.manifest is not None:
         if not args.manifest.is_file():
-            print(f"no manifest {args.manifest}", file=sys.stderr)
+            print(f"нет манифеста {args.manifest}", file=sys.stderr)
             return None
         text: str | None = args.manifest.read_text(encoding="utf-8")
         origin: tuple[str, str | None] = (f"file:{args.manifest}", None)
@@ -5257,7 +5258,7 @@ def _selftest() -> int:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """Entry point; exit codes — §7.2 (rev 10)."""
+    """Точка входа; коды выхода — §7.2 (rev 10)."""
     try:
         args = _parser().parse_args(argv)
     except (argparse.ArgumentError, SystemExit):
@@ -5272,7 +5273,7 @@ def main(argv: list[str] | None = None) -> int:
     if inputs is None:
         return EXIT_NO_SOURCE
     if all(t.state == "error" for t in inputs.todos) and inputs.gh_state != "read":
-        print("no source was read", file=sys.stderr)
+        print("ни один источник не прочитан", file=sys.stderr)
         return EXIT_NO_SOURCE
     if args.command == "record":
         save_inputs(inputs, Path(args.target) / "inputs.json")
@@ -5294,13 +5295,13 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-- [ ] **Step 3b: Regression for manual analysis 2026-09-30 (spec §10, scenarios 48–54)**
+- [ ] **Step 3b: Регрессия ручного разбора 2026-09-30 (спека §10, сценарии 48–54)**
 
-Each test catches a regression of its own fix (verified by mutations: 12 of 12 killed). Live forms: `spec-runner#603` without the `inbox` label and with prose in `from:`; closed `devtools#491` whose `from:` held a false wait; `ecosystem-kb` reference to its own item by an old name; draft `spec-runner!620` with `(#603)` in the title.
+Каждый тест ловит откат своей правки (проверено мутациями: 12 из 12 убиты). Живые формы: `spec-runner#603` без метки `inbox` и с прозой в `from:`; закрытый `devtools#491`, чей `from:` держал ложное ожидание; ссылка `ecosystem-kb` на собственный пункт прежним именем; драфт `spec-runner!620` с `(#603)` в заголовке.
 
 `tests/conductor/test_regression_r11.py`:
 ```python
-"""Regression of manual queue analysis 2026-09-30 (spec §10, scenarios 48–54)."""
+"""Регрессия ручного разбора очереди 2026-09-30 (спека §10, сценарии 48–54)."""
 
 from conductor.analysis import dependency_adjacency, find_cycles
 from conductor.graph import build_graph
@@ -5321,11 +5322,11 @@ def _codes(graph):
     return {f.code for f in graph.findings}
 
 
-# 48 — unlabelled request: only fully recognized protocol
+# 48 — заявка без метки: только распознанный протокол целиком
 
 
 def test_unlabelled_request_with_prose_after_sender_repo_is_glued() -> None:
-    body = "slug: y\nfrom: a (DarkFactory E, «oracle»)\n"
+    body = "slug: y\nfrom: a (DarkFactory E, «оракул»)\n"
     g = _graph(PRODUCER, [record("b", 5, body=body)])
     assert g.resolve("b#5") == "todo://b/y"
     assert "GR-INBOX-NO-LABEL" in _codes(g)
@@ -5351,7 +5352,7 @@ def test_partial_protocol_is_not_a_request() -> None:
         assert "GR-INBOX-NO-LABEL" not in _codes(g), body
 
 
-# 49 — from: of a closed request — history, not a wait
+# 49 — from: закрытого запроса — история, а не ожидание
 
 PING = {
     "a": "- [ ] x @owner:github:own @id:x\n",
@@ -5395,12 +5396,12 @@ def test_declined_request_is_a_cancelled_prerequisite() -> None:
     ]
 
 
-# 50 — single canonicalization of edge endpoints
+# 50 — одна канонизация концов рёбер
 
 
 def test_old_repo_name_in_own_blocked_by_resolves_to_canonical_item() -> None:
-    # live form: repo references its own item by an old name —
-    # plan-fields does not resolve such a reference (resolved_target = None)
+    # живая форма: репо ссылается на свой же пункт прежним именем —
+    # plan-fields такую ссылку не резолвит (resolved_target = None)
     todos = {
         "ecosystem-kb": "- [ ] g @owner:github:own @id:g @epic:eco.focus1 "
         "@blocked_by:todo://prograph-vault/z\n"
@@ -5419,11 +5420,11 @@ def test_blocked_by_issue_number_that_is_a_pr_points_to_the_pr() -> None:
 
 
 def test_mention_of_issue_number_that_is_a_pr_points_to_the_pr() -> None:
-    g = _graph({}, [record("b", 7, is_pr=True), record("a", 1, body="see b#7")])
+    g = _graph({}, [record("b", 7, is_pr=True), record("a", 1, body="см. b#7")])
     assert any(e.dst == "b!7" and e.type == "mentions" for e in g.edges)
 
 
-# 51 — PR rank by implements only; mention is a hint
+# 51 — ранг PR только по implements; упоминание — подсказка
 
 GOAL = {"a": "- [ ] g @owner:github:own @id:goal @epic:eco.focus1 @blocked_by:b#3\n"}
 
@@ -5450,7 +5451,7 @@ def test_mentioning_pr_is_a_hint_without_rank() -> None:
     result = evaluate(inputs(GOAL, records), 0)
     assert [(h.pr, h.target) for h in result.hints] == [("b!5", "b#3")]
     assert next(e for e in result.queue if e.node_id == "b!5").rank is None
-    assert "possible next step: b!5 mentions b#3" in render_status(result)
+    assert "возможный следующий шаг: b!5 упоминает b#3" in render_status(result)
 
 
 def test_goal_item_with_hint_is_not_called_ready_to_launch() -> None:
@@ -5461,9 +5462,9 @@ def test_goal_item_with_hint_is_not_called_ready_to_launch() -> None:
     }
     plan_pr = record("b", 5, is_pr=True, title="docs: plan for todo://b/work")
     text = render_status(evaluate(inputs(goal, [plan_pr]), 0))
-    assert "launch readiness not confirmed" in text
-    assert "review of b!5" in text
-    assert "possible next step: b!5" not in text
+    assert "готовность к запуску не подтверждена" in text
+    assert "рассмотрение b!5" in text
+    assert "возможный следующий шаг: b!5" not in text
 
 
 def test_approved_pr_outside_focus_is_one_compact_line() -> None:
@@ -5473,10 +5474,10 @@ def test_approved_pr_outside_focus_is_one_compact_line() -> None:
     result = evaluate(inputs({}, [ready]), 0)
     entry = next(e for e in result.queue if e.node_id == "c!8")
     assert entry.rank is None and result.blocks["c!8"] == "backlog"
-    assert "out of focus: PRs ready for merge review: c!8" in render_status(result)
+    assert "вне фокуса: PR, готовые к рассмотрению мержа: c!8" in render_status(result)
 
 
-# 53 — output blocks: collapsing does not discard positions
+# 53 — блоки выдачи: сворачивание не выбрасывает позиции
 
 
 def test_goal_step_outranks_old_unsignalled_focus_item() -> None:
@@ -5492,14 +5493,14 @@ def test_goal_step_outranks_old_unsignalled_focus_item() -> None:
     assert result.blocks["todo://b/step"] == "goal"
     assert result.blocks["todo://c/old"] == "backlog"
     text = render_status(result)
-    assert text.index("todo://b/step") < text.index("remaining backlog")
-    assert "focus 1 (eco.focus1): c 2" in text
+    assert text.index("todo://b/step") < text.index("остальной бэклог")
+    assert "фокус 1 (eco.focus1): c 2" in text
     assert "todo://c/old" in render_status(result, repo="c")
     snap = to_snapshot(result, inp, "run-1", None)
     assert {p["node_id"] for p in snap["queue"]} >= {"todo://c/old", "todo://c/other"}
 
 
-# 54 — no line date → age unknown, not 0
+# 54 — нет даты строки → возраст неизвестен, а не 0
 
 
 def test_unknown_line_age_is_not_zero() -> None:
@@ -5513,7 +5514,7 @@ def test_unknown_line_age_is_not_zero() -> None:
     assert "≈" not in render_status(result)
 
 
-# targeted review round of delta (2026-09-30): Codex counter-examples
+# адресный круг ревью дельты (2026-09-30): контрпримеры Codex
 
 
 def test_hint_blocks_launch_and_delegation_question() -> None:
@@ -5537,9 +5538,9 @@ def test_protocol_inside_code_comment_or_conflict_is_not_a_request() -> None:
         "b": "- [ ] y @owner:github:own @id:y @blocked_by:todo://a/goal\n",
     }
     for body in (
-        f"Example:\n{FENCE}yaml\nslug: y\nfrom: a#goal\n{FENCE}\n",
+        f"Пример:\n{FENCE}yaml\nslug: y\nfrom: a#goal\n{FENCE}\n",
         "<!--\nslug: y\nfrom: a#goal\n-->\n",
-        "example:\n\n    slug: y\n    from: a#goal\n",
+        "пример:\n\n    slug: y\n    from: a#goal\n",
         "slug: y\nslug: other\nfrom: a#goal\n",
     ):
         result = evaluate(inputs(todos, [record("b", 5, body=body)]), 0)
@@ -5566,7 +5567,7 @@ def test_truncated_weak_pr_does_not_break_completeness() -> None:
 
     weak = record("b", 3, is_pr=True, complete=False, weak=True)
     strong = record("b", 4, is_pr=True, complete=False)
-    assert truncated_prs([weak, strong]) == ["b!4: file list or review truncated"]
+    assert truncated_prs([weak, strong]) == ["b!4: список файлов или ревью усечён"]
 
 
 def test_local_refs_of_open_prs_are_weak_fetch_targets() -> None:
@@ -5579,10 +5580,10 @@ def test_local_refs_of_open_prs_are_weak_fetch_targets() -> None:
 
 
 def test_link_targets_and_urls_are_not_local_refs() -> None:
-    for body in ("[section](#3)", "see https://example.org/?#3", "[s][x]\n\n[x]: #3"):
+    for body in ("[section](#3)", "см. https://example.org/?#3", "[s][x]\n\n[x]: #3"):
         g = _graph({}, [record("b", 5, is_pr=True, body=body)])
         assert not [e for e in g.edges if e.dst == "b#3"], body
-    title = _graph({}, [record("b", 5, is_pr=True, title="see https://x.org/?#3")])
+    title = _graph({}, [record("b", 5, is_pr=True, title="см. https://x.org/?#3")])
     assert not [e for e in title.edges if e.dst == "b#3"]
 
 
@@ -5602,8 +5603,8 @@ def test_adding_implements_never_lowers_unblocks() -> None:
     assert unblocks == [1, 1]
 
 
-# review invariant 2026-09-30: weak data gives hints but not readiness,
-# completeness, launch or question
+# инвариант ревью 2026-09-30: слабые данные дают подсказки, но не готовность,
+# выполненность, запуск или вопрос
 
 
 def test_weak_request_creates_no_wait_and_no_question() -> None:
@@ -5648,7 +5649,7 @@ def test_weak_glue_still_feeds_the_hint() -> None:
 
 
 def test_unrecognized_protocol_stays_a_visible_issue() -> None:
-    body = "Context.\nslug: y\nfrom: a\n"
+    body = "Контекст.\nslug: y\nfrom: a\n"
     g = _graph(PRODUCER, [record("b", 5, body=body)])
     assert g.resolve("b#5") == "b#5" and "b#5" in g.nodes
     assert "GR-PROTOCOL-UNRECOGNIZED" in _codes(g)
@@ -5660,21 +5661,21 @@ Expected: PASS
 - [ ] **Step 4: Run tests and linters**
 
 Run: `uv run --frozen pytest tests/conductor -q`
-Expected: PASS (all package tests)
+Expected: PASS (все тесты пакета)
 
 Run: `uv run --frozen --group selfcheck ruff check conductor tests/conductor && uv run --frozen --group selfcheck ruff format --check conductor tests/conductor && uv run --frozen --group selfcheck pyrefly check conductor`
-Expected: no errors; fix anything found in this same step (`ruff format`, `ruff check --fix`) without changing behaviour.
+Expected: без ошибок; найденное исправить в этом же шаге (`ruff format`, `ruff check --fix`), не меняя поведения.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add conductor tests/conductor
-git commit -m "feat(conductor): input collection, render, CLI status/why/plan/run/record"
+git commit -m "feat(conductor): сбор входов, рендер, CLI status/why/plan/run/record"
 ```
 
 ---
 
-### Task 13: VPS timer (level 0)
+### Task 13: Таймер на VPS (уровень 0)
 
 **Files:**
 - Create: `deploy/conductor/conductor.service`, `deploy/conductor/conductor.timer`, `deploy/conductor/setup.sh`, `deploy/conductor/README.md`, `tests/conductor/test_deploy.py`
@@ -5705,7 +5706,7 @@ def test_timer_hourly_and_setup_does_not_enable() -> None:
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `uv run --frozen pytest tests/conductor/test_deploy.py -q`
-Expected: FAIL — `FileNotFoundError` on `conductor.service`
+Expected: FAIL — `FileNotFoundError` на `conductor.service`
 
 - [ ] **Step 3: Write minimal implementation**
 
@@ -5721,7 +5722,7 @@ Type=oneshot
 User=conductor
 Group=conductor
 UMask=0027
-# run_timeout_min (spec §2.1): a stuck git/gh does not hold the lock forever.
+# run_timeout_min (спека §2.1): зависший git/gh не держит замок вечно.
 TimeoutStartSec=55min
 Environment=GH_CONFIG_DIR=/srv/conductor/gh
 WorkingDirectory=/srv/conductor/devtools
@@ -5780,43 +5781,43 @@ echo ">>> next: sudo -u conductor env GH_CONFIG_DIR=$HOME_DIR/gh gh auth login (
 
 `deploy/conductor/README.md`:
 ```markdown
-# conductor on VPS — slice 0 (advisor, level 0)
+# conductor на VPS — срез 0 (советчик, уровень 0)
 
-Slice 0 **writes nothing** to the fleet: a run reads clones and GitHub and writes a snapshot
-to `/srv/conductor/state/runs/<run_id>/`. No GitHub App required.
+Срез 0 **ничего не пишет** во флот: прогон читает клоны и GitHub и пишет снимок
+в `/srv/conductor/state/runs/<run_id>/`. GitHub App не нужен.
 
 1. `sudo GIT_BASE=git@github.com:andrei-shtanakov deploy/conductor/setup.sh`
-2. Authorize `gh` **read-only** (fine-grained owner token:
+2. Авторизация `gh` **только на чтение** (fine-grained токен владельца:
    `contents`, `issues`, `pull_requests`, `metadata`, `checks`, `statuses` —
-   read) into `GH_CONFIG_DIR=/srv/conductor/gh` for user `conductor`.
-3. Test run: `sudo systemctl start conductor.service`,
-   `journalctl -u conductor -n 50`, snapshot — in `state/runs/`.
-4. Enable the timer: `sudo systemctl enable --now conductor.timer`.
-5. `hostname` of the VPS — the value of `writer_host` in `roadmap.toml` of the umbrella (in slice 0
-   used only for reporting; writing begins in slice 1).
+   read) в `GH_CONFIG_DIR=/srv/conductor/gh` пользователя `conductor`.
+3. Пробный прогон: `sudo systemctl start conductor.service`,
+   `journalctl -u conductor -n 50`, снимок — в `state/runs/`.
+4. Включить таймер: `sudo systemctl enable --now conductor.timer`.
+5. `hostname` VPS — значение `writer_host` в `roadmap.toml` зонтика (в срезе 0
+   используется только для отчёта; писать начнёт срез 1).
 
-Code update: `sudo -u conductor git -C /srv/conductor/devtools pull --ff-only`.
+Обновление кода: `sudo -u conductor git -C /srv/conductor/devtools pull --ff-only`.
 ```
 
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `uv run --frozen pytest tests/conductor/test_deploy.py -q && uv run --frozen --group selfcheck shellcheck deploy/conductor/setup.sh`
-Expected: PASS (2 passed); shellcheck with no warnings
+Expected: PASS (2 passed); shellcheck без замечаний
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add deploy/conductor tests/conductor/test_deploy.py
-git commit -m "feat(conductor): VPS timer for advisor (level 0)"
+git commit -m "feat(conductor): таймер на VPS для советчика (уровень 0)"
 ```
 
 ---
 
-### Task 14: Skill, documentation, plan item
+### Task 14: Скилл, документация, пункт плана
 
 **Files:**
 - Create: `skills/conductor/SKILL.md`
-- Modify: `CLAUDE.md` (Tools table), `TODO.md` (conductor section)
+- Modify: `CLAUDE.md` (таблица «Инструменты»), `TODO.md` (раздел «conductor»)
 
 - [ ] **Step 1: Write the skill**
 
@@ -5824,68 +5825,68 @@ git commit -m "feat(conductor): VPS timer for advisor (level 0)"
 ```markdown
 ---
 name: conductor
-description: Fleet advisor — what matters most right now, why an issue/item is not closed, who is waiting for whom. Use when asked "why is X not closed", "what's next", "who is waiting for whom".
+description: Советчик флота — что сейчас главное, почему issue/пункт не закрыт, кто кого ждёт. Использовать при вопросах «почему не закрыт X», «что дальше», «кто чего ждёт».
 ---
 
-# conductor — advisor (slice 0)
+# conductor — советчик (срез 0)
 
-Writes nothing to the fleet. Commands — from devtools:
+Ничего не пишет во флот. Команды — из devtools:
 
-- `make conductor ARGS=status` — focuses, queue with `why`, "decisions needed",
-  cycles, waits, owner questions.
-- `make conductor ARGS="why <node>"` — wait chain from node to leaves with
-  `need/actor`; `<node>` is `todo://<repo>/<id>`, `<repo>#<N>` or `<repo>!<N>`.
-- `make conductor ARGS="plan --level 3"` — what conductor would do at level 3
-  (`launch?` — authority-root not yet verified).
-- `make conductor ARGS="record out/conductor/replays/<date>"` — save inputs;
-  `python -m conductor status --replay <dir>/inputs.json` — analyze without network.
+- `make conductor ARGS=status` — фокусы, очередь с `why`, «нужны решения»,
+  циклы, ожидания, вопросы владельцу.
+- `make conductor ARGS="why <node>"` — цепочка от узла до листьев с
+  `need/actor`; `<node>` — `todo://<repo>/<id>`, `<repo>#<N>` или `<repo>!<N>`.
+- `make conductor ARGS="plan --level 3"` — что conductor сделал бы на уровне 3
+  (`launch?` — authority-root ещё не проверяется).
+- `make conductor ARGS="record out/conductor/replays/<дата>"` — сохранить входы;
+  `python -m conductor status --replay <dir>/inputs.json` — разбор без сети.
 
-When answering the user, quote the `why` line and say `partial` if the graph
-is incomplete: "no blockers" is not asserted on an incomplete graph.
+Отвечая пользователю, цитируй строку `why` и называй `partial`, если граф
+неполон: «блокеров нет» на неполном графе не утверждается.
 ```
 
 - [ ] **Step 2: Update CLAUDE.md**
 
-In the Tools table, after the `selfcheck/` row, add:
+В таблицу «Инструменты» после строки `selfcheck/` добавить:
 ```markdown
-| `conductor/` | fleet orchestrator agent (spec `docs/superpowers/specs/2026-09-29-conductor-design.md`). Slice 0 — advisor: `make conductor ARGS=status\|"why <node>"\|"plan --level N"\|run\|"record <dir>"`; reads TODO/roadmap/epics from `origin/<default>` and GitHub, builds graph `depends_on/accepted_as/implements/mentions`, ranks by `roadmap.toml` of umbrella, writes snapshot `conductor-snapshot/v1` to `out/conductor/`. Writes nothing to the fleet; VPS timer — `deploy/conductor/` |
+| `conductor/` | агент-оркестратор флота (спека `docs/superpowers/specs/2026-09-29-conductor-design.md`). Срез 0 — советчик: `make conductor ARGS=status\|"why <node>"\|"plan --level N"\|run\|"record <dir>"`; читает TODO/роадмап/эпики с `origin/<default>` и GitHub, строит граф `depends_on/accepted_as/implements/mentions`, ранжирует по `roadmap.toml` зонтика, пишет снимок `conductor-snapshot/v1` в `out/conductor/`. Во флот не пишет; VPS-таймер — `deploy/conductor/` |
 ```
 
 - [ ] **Step 3: Update TODO.md**
 
-In the "conductor — fleet orchestrator agent" section, add:
+В разделе «conductor — агент-оркестратор флота» добавить:
 ```markdown
-- [ ] conductor slice 0 — advisor: graph, waits, order, `status/why/plan/run`, snapshot, level 0 timer; acceptance — replay on saved inputs, top of queue matches owner priorities @owner:github:andrei-shtanakov @id:conductor-slice-0 @epic:eco.tooling
+- [ ] conductor срез 0 — советчик: граф, ожидания, порядок, `status/why/plan/run`, снимок, таймер уровня 0; приёмка — replay на сохранённых входах, верх очереди совпадает с приоритетами владельца @owner:github:andrei-shtanakov @id:conductor-slice-0 @epic:eco.tooling
 ```
 
 - [ ] **Step 4: Verify**
 
 Run: `make plan-check-selftest && uv run --frozen pytest tests/conductor -q`
-Expected: selftest ok; all package tests PASS
+Expected: selftest ok; все тесты пакета PASS
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add skills/conductor CLAUDE.md TODO.md
-git commit -m "docs(conductor): skill, tools table row, slice 0 item"
+git commit -m "docs(conductor): скилл, строка инструментов, пункт среза 0"
 ```
 
 ---
 
-### Task 15: `roadmap.toml` in the umbrella (separate repo, its own PR)
+### Task 15: `roadmap.toml` в зонтике (отдельный репо, свой PR)
 
-**Files (in repo `ai-orchestrators-workspace`):**
+**Files (в репо `ai-orchestrators-workspace`):**
 - Create: `roadmap.toml`
-- Modify: `.gitignore` (allowlist: add `!/roadmap.toml`)
+- Modify: `.gitignore` (белый список: добавить `!/roadmap.toml`)
 
-The umbrella lives by its own rules (branch → PR → ai-prosto review → merge). Gotcha: the umbrella's `.gitignore` is an allowlist; without `!/roadmap.toml` the file is silently ignored.
+Зонтик живёт по своим правилам (ветка → PR → ревью ai-prosto → мерж). Ловушка: `.gitignore` зонтика — белый список; без `!/roadmap.toml` файл игнорируется молча.
 
-- [ ] **Step 1: Draft from current priorities**
+- [ ] **Step 1: Черновик от текущих приоритетов**
 
 `roadmap.toml`:
 ```toml
-# roadmap.toml — work order. Owner: Andrei. Order of [[focus]] = priority.
-# Schema and semantics: devtools/docs/superpowers/specs/2026-09-29-conductor-design.md §2.
+# roadmap.toml — порядок работ. Владелец: Andrei. Порядок [[focus]] = приоритет.
+# Схема и семантика: devtools/docs/superpowers/specs/2026-09-29-conductor-design.md §2.
 schema_version = 1
 updated      = "2026-09-30"
 autonomy     = 0
@@ -5896,75 +5897,75 @@ writer_since = "2026-09-29T00:00:00Z"
 epic = "eco.dark-factory"
 goal = "todo://devtools/bundle-oracle-slice1"
 ```
-Minimal start: one confirmed focus. `eco.tooling` and `eco.governance-plane` from the draft are not carried over as confirmed priorities — the owner adds focuses once the advisor's value on one is verified.
-`writer_host` is the actual `hostname` of the VPS from Task 13 (README, step 5); fill it in before committing. Milestone — an open item at commit time: verify with `grep -n '@id:bundle-oracle-slice1' ../devtools/TODO.md` (line `- [ ]`); if closed — the owner picks the next one (the old draft `bundle-docs-as-oracle` was already closed by 2026-09-29).
+Минимальный старт: один подтверждённый фокус. `eco.tooling` и `eco.governance-plane` из черновика как утверждённые приоритеты не переносятся — владелец добавляет фокусы, когда польза советчика на одном проверена.
+`writer_host` — фактический `hostname` VPS из Task 13 (README, шаг 5); впишите его до коммита. Веха — открытый пункт на момент коммита: проверить `grep -n '@id:bundle-oracle-slice1' ../devtools/TODO.md` (строка `- [ ]`); закрыт — владелец выбирает следующую (прежний черновик `bundle-docs-as-oracle` к 2026-09-29 был уже закрыт).
 
-- [ ] **Step 2: Verify by parsing with conductor**
+- [ ] **Step 2: Проверить разбором conductor**
 
-Run (from devtools): `uv run --frozen python -m conductor status --roadmap ../ai-orchestrators-workspace/roadmap.toml --no-fetch | head -6`
-Expected: no `RM-INVALID` line; `focus: eco.dark-factory`
+Run (из devtools): `uv run --frozen python -m conductor status --roadmap ../ai-orchestrators-workspace/roadmap.toml --no-fetch | head -6`
+Expected: нет строки `RM-INVALID`; `фокусы: eco.dark-factory`
 
-- [ ] **Step 3: PR to umbrella**
+- [ ] **Step 3: PR в зонтик**
 
 ```bash
 git -C ../ai-orchestrators-workspace switch -c feat/roadmap-toml
 git -C ../ai-orchestrators-workspace add roadmap.toml .gitignore
-git -C ../ai-orchestrators-workspace commit -m "feat: roadmap.toml — focus order for conductor (slice 0)"
+git -C ../ai-orchestrators-workspace commit -m "feat: roadmap.toml — порядок фокусов для conductor (срез 0)"
 git -C ../ai-orchestrators-workspace push -u origin feat/roadmap-toml
 gh pr create -R andrei-shtanakov/ai-orchestrators-workspace --fill
 ```
-Focus order is an owner decision: the PR asks to confirm or reorder.
+Порядок фокусов — решение владельца: PR просит подтвердить или переставить.
 
 ---
 
-### Task 16: Live acceptance — replay on saved inputs
+### Task 16: Живая приёмка — replay на сохранённых входах
 
-Slice 0 acceptance per spec §10: the top of the queue matches the owner's priorities and reveals previously invisible chains. The final recording must be **with `fetch`** (as the timer does): without it `complete` only means completeness relative to local remote-tracking refs and does not verify the "umbrella fetch → manifest" order.
+Приёмка среза 0 по спеке §10: верх очереди совпадает с приоритетами владельца и показывает ранее невидимые цепочки. Финальная запись — **с `fetch`** (как у таймера): без него `complete` значит полноту лишь относительно локальных remote-tracking refs и не проверяет порядок «fetch зонтика → манифест».
 
-- [ ] **Step 1: Record fleet inputs**
+- [ ] **Step 1: Записать входы флота**
 
-Run: `make conductor ARGS="record out/conductor/replays/$(date +%F)"` (without `--no-fetch`; on Mac — about 5 min)
-Expected: `out/conductor/replays/<date>/inputs.json`; exit code 0; `manifest` source — `origin`. Record the duration and number of GitHub records (`gh_records`) alongside the acceptance result — baseline for comparisons (Mac 2026-09-30: 5–7 min, 83–86 records); do not optimise before implementation.
+Run: `make conductor ARGS="record out/conductor/replays/$(date +%F)"` (без `--no-fetch`; на Mac — около 5 мин)
+Expected: `out/conductor/replays/<дата>/inputs.json`; код 0; источник `manifest` — `origin`. Записать длительность и число записей GitHub (`gh_records`) рядом с итогом приёмки — база для сравнений (Mac 2026-09-30: 5–7 мин, 83–86 записей); оптимизацию до реализации не делать.
 
-- [ ] **Step 1b: Acceptance of the installed service on VPS**
+- [ ] **Step 1b: Приёмка установленного сервиса на VPS**
 
-A run from extracted listings on Mac does not substitute for this. On VPS (Task 13): `systemctl start conductor.service`, then `journalctl -u conductor.service -n 50` — exit code 0, snapshot `out/conductor/<run_id>/snapshot.json` with `graph_state: complete`, duration and record count recorded the same way as in step 1.
+Прогон извлечённых листингов на Mac её не заменяет. На VPS (Task 13): `systemctl start conductor.service`, затем `journalctl -u conductor.service -n 50` — код 0, снимок `out/conductor/<run_id>/snapshot.json` с `graph_state: complete`, длительность и число записей записаны так же, как в шаге 1.
 
-- [ ] **Step 2: Analysis without network**
+- [ ] **Step 2: Разбор без сети**
 
 Run: `uv run --frozen python -m conductor status --replay out/conductor/replays/$(date +%F)/inputs.json`
-Expected: `graph: complete` (otherwise — list of unread sources; fix before acceptance); "milestone progress", "other focus actions", backlog summary blocks; number of owner questions
+Expected: `граф: complete` (иначе — перечень непрочитанных источников, починить до приёмки); блоки «продвижение вехи», «другие действия фокуса», сводка бэклога; число вопросов владельцу
 
-- [ ] **Step 3: Verify a known chain**
+- [ ] **Step 3: Проверить известную цепочку**
 
 Run: `uv run --frozen python -m conductor why todo://devtools/bundle-oracle-slice1 --replay out/conductor/replays/$(date +%F)/inputs.json`
-Expected: the milestone wait leads to the producer's item (`spec-runner#603` merged with `todo://spec-runner/criteria-closure-verify`), `todo://steward/bundle-oracle-parsers` — `satisfied`; closed `devtools#491` creates no wait, no cycle. On 2026-09-30 the "milestone progress" block named `criteria-closure-verify` and hint `spec-runner!620` — state at acceptance day may differ; check that the block names the **real** next step (manual verification against the producer's TODO).
+Expected: ожидание вехи ведёт к пункту производителя (`spec-runner#603` склеен с `todo://spec-runner/criteria-closure-verify`), `todo://steward/bundle-oracle-parsers` — `satisfied`; закрытый `devtools#491` ожидания не создаёт, цикла нет. На 2026-09-30 блок «продвижение вехи» называл `criteria-closure-verify` и подсказку `spec-runner!620` — состояние на день приёмки может быть другим; проверяется, что блок называет **настоящий** следующий шаг (сверка вручную по TODO производителя).
 
-- [ ] **Step 4: Review with owner**
+- [ ] **Step 4: Разбор с владельцем**
 
-Show the owner the `status` blocks, questions and `metrics` of the `run` snapshot. Manual review: for each position in blocks 1–2 and each question — does it require an owner decision, is evidence sufficient, which action would unblock it; for each flag (`position_flags`) — should it instead be a question. Record the result in TODO.md (item `conductor-slice-0`): does the top match priorities, which chains are new, questions and flags by reason. A mismatch is a finding for the roadmap or ranking, not a reason to close the item.
+Показать владельцу блоки `status`, вопросы и `metrics` снимка `run`. Ручной разбор: для каждой позиции блоков 1–2 и каждого вопроса — требуется ли решение владельца, достаточно ли доказательств, какое действие разблокирует ответ; для каждой пометки (`position_flags`) — не должна ли она быть вопросом. Записать итог в TODO.md (пункт `conductor-slice-0`): совпадает ли верх с приоритетами, какие цепочки новые, вопросы и пометки по причинам. Несовпадение — находка для роадмапа или ранжирования, а не повод закрывать пункт.
 
 ---
 
-## Self-Review (completed)
+## Self-Review (выполнен)
 
-1. **Spec coverage (slice 0, §11):** §2 — Task 2 (+`RM-GOAL-MISSING` in Task 8); §3.1 — Tasks 3–6, 12; §3.2 — Task 6; §3.3 — Task 8; §3.4 (structural `date>=`/`exists:`, `version_mismatch`, `cancelled` by history, stale by wait start and movement) — Tasks 4, 7, 12; §3.5 (`in_review`/`idle` by merged members) — Task 8; §4 — Task 9; §5.2–5.3 as output, PR table with `wait_ci`, questions only with rank — Task 10; §7.1 and metrics §10 — Task 11; §7.2 — Task 12; timer — Task 13; roadmap in umbrella — Task 15; replay acceptance — Task 16. Outside slice 0: requests §6 (except legacy inbox), writes §5.1/§5.4–5.10, App §8, publication §7.4, authority-root (Task 10 outputs `unverified`/`launch?`).
-2. **Placeholders:** none; `clone_fleet.py` flags verified via `--help`; edge to a non-existent item — from `references` (verified against `plan-fields`); search completeness — REST `search/issues` (`gh search --json` loses `incomplete_results`).
-3. **Type consistency:** `Graph.resolve/members/target/epic_of`, `Wait(…, last_line_change_at, moved)`, `QueueEntry(…, line_age_days, why)`, `Result(…, blocks, hints)`, `QueueEntry(… via_focus, own_focus …)`, `Assessment(… delegable, …, ask_owner)`, `Result(… attention, assessments: dict …)` — same names across all tasks.
-4. **Review Focus:** items 1–2 — Task 4; item 3 — Tasks 5, 6, 12; item 4 — Task 6; item 5 — Task 8.
+1. **Покрытие спеки (срез 0, §11):** §2 — Task 2 (+`RM-GOAL-MISSING` в Task 8); §3.1 — Tasks 3–6, 12; §3.2 — Task 6; §3.3 — Task 8; §3.4 (структурные `date>=`/`exists:`, `version_mismatch`, `cancelled` по истории, застой по началу ожидания и движению) — Tasks 4, 7, 12; §3.5 (`in_review`/`idle` по членам склейки) — Task 8; §4 — Task 9; §5.2–5.3 как выдача, PR-таблица с `wait_ci`, вопросы только с рангом — Task 10; §7.1 и показатели §10 — Task 11; §7.2 — Task 12; таймер — Task 13; роадмап в зонтике — Task 15; replay-приёмка — Task 16. Вне среза 0: запросы §6 (кроме наследия inbox), записи §5.1/§5.4–5.10, App §8, публикация §7.4, authority-root (Task 10 выдаёт `unverified`/`launch?`).
+2. **Плейсхолдеры:** нет; флаги `clone_fleet.py` сверены по `--help`; ребро на несуществующий пункт — из `references` (сверено на `plan-fields`); полнота поиска — REST `search/issues` (`gh search --json` теряет `incomplete_results`).
+3. **Согласованность типов:** `Graph.resolve/members/target/epic_of`, `Wait(…, last_line_change_at, moved)`, `QueueEntry(…, line_age_days, why)`, `Result(…, blocks, hints)`, `QueueEntry(… via_focus, own_focus …)`, `Assessment(… delegable, …, ask_owner)`, `Result(… attention, assessments: dict …)` — одни имена во всех задачах.
+4. **Review Focus:** п.1–2 — Task 4; п.3 — Tasks 5, 6, 12; п.4 — Task 6; п.5 — Task 8.
 
-## Plan validation by execution
+## Проверка плана исполнением
 
-Before review, code listings were extracted from this file by a script (blocks after a line of the form `` `path`: ``; for `conductor/__main__.py` — the last, final one) into a temporary directory outside the repo, in devtools layout. Result on 2026-09-29:
+Перед ревью листинги кода извлечены из этого файла скриптом (блоки после строки вида `` `путь`: ``; для `conductor/__main__.py` — последний, итоговый) во временный каталог вне репо, в раскладке devtools. Результат на 2026-09-29:
 
-- `pytest tests/conductor` — **109 passed** (after the targeted round and re-check; 97 before them) in a fresh devtools tree after rebasing on `origin/master` 2026-09-30 (`git archive HEAD` + listings, `uv sync --frozen`, shared `tests/conftest.py` in effect; ruff check/format per master settings and pyrefly — clean; 95 — rev 7 before rebase; 81 — rev 5); mutation check of rev 7 fixes — 12 of 12 regressions caught by tests (first pass gave 3 survivors: fixture masked a canonicalisation defect — plan-fields resolves a former name from another repo but not a repo's own item reference; test rewritten against the live form);
-- `ruff check` and `ruff format --check` with devtools `pyproject.toml` — clean (listings in the plan are already ruff-formatted output);
-- `pyrefly check conductor` — 0 errors; `shellcheck deploy/conductor/setup.sh` — clean; `python -m conductor --selftest` — ok.
+- `pytest tests/conductor` — **109 passed** (после адресного круга и перепроверки; до них 97) в свежем дереве devtools после ребейза на `origin/master` 2026-09-30 (`git archive HEAD` + листинги, `uv sync --frozen`, общий `tests/conftest.py` в силе; ruff check/format по настройкам master и pyrefly — чисто; 95 — rev 7 до ребейза; 81 — rev 5); мутационная проверка правок rev 7 — 12 из 12 откатов ловятся тестами (первый заход дал 3 живучих: фикстура маскировала дефект канонизации — plan-fields резолвит прежнее имя из чужого репо, но не ссылку репо на собственный пункт; тест переписан под живую форму);
+- `ruff check` и `ruff format --check` с `pyproject.toml` devtools — чисто (листинги в плане — уже отформатированный вывод ruff);
+- `pyrefly check conductor` — 0 errors; `shellcheck deploy/conductor/setup.sh` — чисто; `python -m conductor --selftest` — ok.
 
-**Live fleet run** (`record --no-fetch --roadmap <Task 15 draft>`, read-only): graph `complete`, 875 nodes, 133 edges; first queue position — `spec-runner#603` with `why` = `rank 1 (eco.dark-factory) via todo://devtools/bundle-oracle-slice1 → spec-runner#603; unblocks 3`; no cycles; `GR-WEAK-EDGE` 64, `GR-ORPHAN-REQUEST` 6, `GR-DANGLING-WAIT` 2; owner questions 9 (`decision-signal` 5, `owner-tbd` 3, `unknown-wait` 1). The run changed the plan in two places: (1) search of closed items in the last 30 days returned 1310 > 1000 — the graph would always be `partial`, so discovery is open-only, closed items come via follow-up fetching; (2) 30 of 38 owner questions were prose `@trigger` waits — now `wait_condition` without a question. Second live run after rev 3 (2 min 37 s on Mac, without `fetch`): graph `complete`, auxiliary reads without errors, `wait_since` for 46 waits (via `git blame`); of 12 open PRs, one (`atp-platform!322`) approved at head SHA with green CI → `merge`/`merge-contour`, the rest — `review`; owner questions 9 (`decision-signal` 5, `owner-tbd` 3, `missing` 1 — with options "drop wait / open request"). Run after rev 4: manifest and epics registry from umbrella `origin` (SHA `34d96ee`), all sources `read`, graph `complete`; `GR-ORPHAN-REQUEST` 20, `GR-SLUG-MATCH` 18 (legacy inbox), owner questions 9, in `status` — with `Q-<id>` and options by reason. Note for Task 15: draft milestone `todo://devtools/bundle-docs-as-oracle` was already closed by the time of the run — the owner should choose a live milestone.
+**Живой прогон на флоте** (`record --no-fetch --roadmap <черновик Task 15>`, только чтение): граф `complete`, 875 узлов, 133 ребра; первая позиция очереди — `spec-runner#603` с `why` = `rank 1 (eco.dark-factory) via todo://devtools/bundle-oracle-slice1 → spec-runner#603; unblocks 3`; циклов нет; `GR-WEAK-EDGE` 64, `GR-ORPHAN-REQUEST` 6, `GR-DANGLING-WAIT` 2; вопросов владельцу 9 (`decision-signal` 5, `owner-tbd` 3, `unknown-wait` 1). Прогон изменил план в двух местах: (1) поиск закрытых за 30 дней вернул 1310 > 1000 — граф был бы `partial` всегда, поэтому обнаружение — только открытые, закрытые приходят дочитыванием; (2) 30 из 38 вопросов владельцу были ожиданиями прозаического `@trigger` — теперь это `wait_condition` без вопроса. Повторный живой прогон после rev 3 (2 мин 37 с на Mac, без `fetch`): граф `complete`, вспомогательные чтения без ошибок, `wait_since` у 46 ожиданий (по `git blame`); из 12 открытых PR один (`atp-platform!322`) одобрен на head SHA с зелёным CI → `merge`/`merge-contour`, остальные — `review`; вопросы владельцу 9 (`decision-signal` 5, `owner-tbd` 3, `missing` 1 — с вариантами «снять ожидание / завести запрос»). Прогон после rev 4: манифест и реестр эпиков — с `origin` зонтика (SHA `34d96ee`), все источники `read`, граф `complete`; `GR-ORPHAN-REQUEST` 20, `GR-SLUG-MATCH` 18 (наследие inbox), вопросов владельцу 9, в `status` — с `Q-<id>` и вариантами по причине. Замечание для Task 15: веха-черновик `todo://devtools/bundle-docs-as-oracle` на момент прогона уже закрыта — владельцу стоит выбрать живую веху.
 
-**Analysis 2026-09-30 (rev 7).** Run with `fetch` (5 min 3 s on Mac, graph `complete`, manifest from `origin`), milestone `bundle-oracle-slice1`. Before fixes: top of queue — `spec-runner#603 [triage → owner]` (request already accepted and in progress) and 14 deployer items without a signal in alphabetical order; 9 questions — 0 owner decisions. After fixes (second run with `fetch`): "milestone progress" block — `todo://spec-runner/criteria-closure-verify [implement → spec-runner]` and hint `spec-runner!620 mentions …` (plan B2 approval — the real next step per the producer's TODO); "other focus actions" — 4 rank-3 positions with a signal (unblocking 1–3 nodes); backlog — summary; no cycles; questions 0 — the previous 9 became flags (`decision-signal`, `owner-tbd`), wait conditions, or disappeared after canonicalisation (`missing` was a reference by an old name). Note for plan-fields owner: a repo's own item referenced by the old name is not resolved (`resolved_target = None`); conductor compensates with canonicalisation.
+**Разбор 2026-09-30 (rev 7).** Прогон с `fetch` (5 мин 3 с на Mac, граф `complete`, манифест с `origin`), веха `bundle-oracle-slice1`. До правок: верх очереди — `spec-runner#603 [triage → owner]` (заявка уже принята и в работе) и 14 пунктов deployer без сигнала по алфавиту; 9 вопросов — 0 решений владельца. После правок (повторный прогон с `fetch`): блок «продвижение вехи» — `todo://spec-runner/criteria-closure-verify [implement → spec-runner]` и подсказка `spec-runner!620 упоминает …` (одобрение планов B2 — настоящий следующий шаг по TODO производителя); «другие действия фокуса» — 4 позиции ранга 3 с сигналом (разблокируют 1–3 узла); бэклог — сводкой; циклов нет; вопросов 0 — прежние 9 стали пометками (`decision-signal`, `owner-tbd`), ожиданием условия или исчезли после канонизации (`missing` был ссылкой прежним именем). Наблюдение для владельца plan-fields: ссылку репо на собственный пункт прежним именем он не резолвит (`resolved_target = None`), conductor это компенсирует канонизацией.
 
-**Targeted round on the delta (2026-09-30).** Codex, task — counter-examples to the new rules without redesign: 3 major (hint did not block `launch?` and delegation question; a protocol example in a code block gave merging and a false `GR-CYCLE`; bare `#N` did not participate in follow-up fetching), 2 minor (`](#3)` and URLs as references; `unblocks` decreased when `@id` was added). All reproduced and fixed; regressions of six fixes caught by tests. The first fix for item 3 (bare `#N` in strict fetching) was refuted by a live run: `partial` due to non-existent `ai-orchestrators-workspace#52` and 37 records instead of 77 — hence the split into strict and weak references. Final run with `fetch`: 7 min 17 s, graph `complete`, 83 records (6 — weak), milestone block — `criteria-closure-verify` with cautious wording and preliminary step `spec-runner!620`, "out of focus" — `atp-platform!322`, questions 0, no cycles.
+**Адресный круг по дельте (2026-09-30).** Codex, задание — контрпримеры к новым правилам без пересмотра дизайна: 3 major (подсказка не запрещала `launch?` и вопрос о делегировании; пример протокола в блоке кода давал склейку и ложный `GR-CYCLE`; голые `#N` не участвовали в дочитывании), 2 minor (`](#3)` и URL как ссылки; `unblocks` уменьшался от добавления `@id`). Все воспроизведены и закрыты; откаты шести правок ловятся тестами. Первое исправление п.3 (голые `#N` в строгом дочитывании) живой прогон опроверг: `partial` из-за несуществующего `ai-orchestrators-workspace#52` и 37 записей вместо 77 — отсюда деление на строгие и слабые ссылки. Итоговый прогон с `fetch`: 7 мин 17 с, граф `complete`, 83 записи (6 — слабые), блок вехи — `criteria-closure-verify` с осторожной формулировкой и предварительным шагом `spec-runner!620`, «вне фокуса» — `atp-platform!322`, вопросов 0, циклов нет.
 
-**Re-check of fixes (2026-09-30).** Codex: hint/launch, local `#N` fetching, `unblocks` closed; not closed: protocol example in body text (unclosed and nested fence, re-reading the raw body) and Markdown reference links `[x]: #3`; new major — a truncated weakly-fetched PR made the graph `partial`. Two unclosed were over-fitting to Markdown forms, so the mechanism was replaced rather than extended: an unlabelled request uses only the body header; bare `#N` only from PR titles; weak records outside completeness checking. 105 passed, fix regressions caught by tests (except the equivalent one: header fields and the first body occurrence match by construction). Final run with `fetch`: 6 min 4 s, graph `complete`, 86 records, auxiliary reads without errors; milestone block — `criteria-closure-verify` with preliminary step `spec-runner!620`; "out of focus" — `atp-platform!322`; questions 0, no cycles.
+**Перепроверка исправлений (2026-09-30).** Codex: закрыты подсказка/запуск, дочитывание локальных `#N`, `unblocks`; не закрыты пример протокола в тексте (незакрытое и вложенное ограждение, перечитывание сырого тела) и ссылочные ссылки Markdown `[x]: #3`; новый major — усечённый слабо дочитанный PR делал граф `partial`. Два незакрытых — перебор форм Markdown, поэтому механизм заменён, а не расширен: заявка без метки — только шапка тела; голые `#N` — только из заголовков PR; слабые записи вне проверки полноты. 105 passed, откаты правок ловятся тестами (кроме эквивалентного: поля шапки и первое вхождение в теле совпадают по построению). Финальный прогон с `fetch`: 6 мин 4 с, граф `complete`, 86 записей, вспомогательные чтения без ошибок; блок вехи — `criteria-closure-verify` с предварительным шагом `spec-runner!620`; «вне фокуса» — `atp-platform!322`; вопросов 0, циклов нет.

@@ -1,16 +1,16 @@
-# Conductor sandbox, slice 1 (slice 1 spec, §9)
+# Песочница conductor, срез 1 (спека среза 1, §9)
 
-## What the owner creates
+## Что создаёт владелец
 
-1. Repo `<owner>/conductor-sandbox` (private) and `<owner>/conductor-sandbox-outside`.
-2. GitHub App `conductor` (step by step — `github-app.md`): permissions `issues: write`,
-   `pull_requests: write`, `metadata: read` — minimum per code (narrowed 2026-10-03:
-   App does not use `contents`/`checks`/`statuses`); installation **only** on
-   `conductor-sandbox`. App key — on VPS at `/srv/conductor/keys/conductor.pem`
-   (owner `conductor`, `0600`).
-3. Host read credentials (`/srv/conductor/gh/hosts.yml`) can see both repos.
+1. Репо `<owner>/conductor-sandbox` (приватное) и `<owner>/conductor-sandbox-outside`.
+2. GitHub App `conductor` (пошагово — `github-app.md`): права `issues: write`,
+   `pull_requests: write`, `metadata: read` — минимум по коду (сужено 2026-10-03:
+   `contents`/`checks`/`statuses` App не использует); установка **только** на
+   `conductor-sandbox`. Ключ App — на VPS в `/srv/conductor/keys/conductor.pem`
+   (владелец `conductor`, `0600`).
+3. Учётные данные чтения хоста (`/srv/conductor/gh/hosts.yml`) видят оба репо.
 
-## Contents of `conductor-sandbox` (also the umbrella and sole target repo)
+## Содержимое `conductor-sandbox` (он же зонтик и единственный репо-цель)
 
 - `workspace-manifest.toml`:
 
@@ -23,51 +23,51 @@
   git_dir = "conductor-sandbox-outside"
   ```
 
-- `epics.toml`: epics `acc.focus` (active) and `acc.bg` (active).
+- `epics.toml`: эпики `acc.focus` (active) и `acc.bg` (active).
 - `roadmap.toml`: `schema_version = 1`, `autonomy = 0`, `writer_host = "vmi3423913"`,
-  `writer_since` — moment of key installation, `[[focus]] epic = "acc.focus"`,
+  `writer_since` — момент установки ключа, `[[focus]] epic = "acc.focus"`,
   `[limits] stale_after_days = 1`, `renudge_after_days = 1`.
-- `TODO.md` (each line — for its own scenario):
+- `TODO.md` (каждая строка — под свой сценарий):
 
   ```
-  - [ ] Goal A4 @owner:github:<owner> @id:goal-a4 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a4
-  - [ ] Prerequisite A4 @owner:TBD @id:pre-a4 @epic:acc.bg
-  - [ ] Goal A5 @owner:github:<owner> @id:goal-a5 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a5
-  - [ ] Prerequisite A5 @owner:TBD @id:pre-a5 @epic:acc.bg
-  - [ ] Goal A10 @owner:github:<owner> @id:goal-a10 @epic:acc.focus @blocked_by:conductor-sandbox-outside#1
-  - [ ] Goal A3a/A3e (rank issue X) @owner:github:<owner> @id:goal-a3x @epic:acc.focus @blocked_by:conductor-sandbox#<X>
-  - [ ] Goal A3b/A3c (rank issue Y) @owner:github:<owner> @id:goal-a3y @epic:acc.focus @blocked_by:conductor-sandbox#<Y>
-  - [ ] Goal A3d (rank issue Z) @owner:github:<owner> @id:goal-a3z @epic:acc.focus @blocked_by:conductor-sandbox#<Z>
+  - [ ] Цель A4 @owner:github:<owner> @id:goal-a4 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a4
+  - [ ] Предпосылка A4 @owner:TBD @id:pre-a4 @epic:acc.bg
+  - [ ] Цель A5 @owner:github:<owner> @id:goal-a5 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a5
+  - [ ] Предпосылка A5 @owner:TBD @id:pre-a5 @epic:acc.bg
+  - [ ] Цель A10 @owner:github:<owner> @id:goal-a10 @epic:acc.focus @blocked_by:conductor-sandbox-outside#1
+  - [ ] Цель A3a/A3e (ранг issue X) @owner:github:<owner> @id:goal-a3x @epic:acc.focus @blocked_by:conductor-sandbox#<X>
+  - [ ] Цель A3b/A3c (ранг issue Y) @owner:github:<owner> @id:goal-a3y @epic:acc.focus @blocked_by:conductor-sandbox#<Y>
+  - [ ] Цель A3d (ранг issue Z) @owner:github:<owner> @id:goal-a3z @epic:acc.focus @blocked_by:conductor-sandbox#<Z>
   ```
 
-  The last three lines are required: `close_shipped` considers only open issues **with a rank**
-  (slice 1 spec, §7.5) — without them X/Y/Z will not enter the queue
-  (acceptance 2026-10-04).
+  Последние три строки обязательны: `close_shipped` рассматривает только открытые
+  issues **с рангом** (спека среза 1, §7.5) — без них X/Y/Z в очередь не попадут
+  (приёмка 2026-10-04).
 
-- Issues (label `inbox`, body starts with header `slug:`/`from:`):
-  - `#1 slug: goal-a4` and `#2 slug: goal-a4` — two addresses for goal A4 (A4);
-  - `#3 slug: pre-a5` — producer address for A5 (A5);
-  - `#4`, `#5`, `#6` — issues for A3a/A3b/A3d, each has a PR merged into `master` in advance
-    with `Fixes #N`, after which the issue was **reopened** by the owner (basis — reply only);
-- PR `#7` with an intentionally failing check (workflow `exit 1`), implements `@id:goal-a4`,
-  opened 24 hours before the run (A6).
-- `conductor-sandbox-outside#1` — open issue (A10: address outside the fence). The `-outside`
-  repo must have at least one commit (e.g. README): an empty repo causes a TODO read error and
-  `partial` graph (acceptance 2026-10-04).
-- A6 twin (failing PR without stall) — a separate PR on **its own** commit: GitHub checks
-  are tied to SHA, a PR on the same commit would mix in another run's links in the nudge.
+- Issues (метка `inbox`, тело начинается шапкой `slug:`/`from:`):
+  - `#1 slug: goal-a4` и `#2 slug: goal-a4` — два адреса цели A4 (A4);
+  - `#3 slug: pre-a5` — адрес продюсера A5 (A5);
+  - `#4`, `#5`, `#6` — issues для A3a/A3b/A3d, к каждому заранее влит PR в `master`
+    с `Fixes #N`, после чего issue **переоткрыт** владельцем (основание — только ответ);
+- PR `#7` с нарочно красной проверкой (workflow `exit 1`), реализует `@id:goal-a4`,
+  открыт за сутки до прогона (A6).
+- `conductor-sandbox-outside#1` — открытый issue (A10: адрес вне забора). Репо `-outside`
+  должно иметь хотя бы один коммит (например, README): пустое репо даёт ошибку чтения
+  TODO и граф `partial` (приёмка 2026-10-04).
+- Двойник A6 (красный PR без застоя) — отдельный PR на **своём** коммите: проверки GitHub
+  привязаны к SHA, PR на том же коммите подмешает чужие прогоны в ссылки пинка.
 
-Isolation (review P2-4): in the `acceptance` profile the umbrella is the sandbox itself (`umbrella_name(cfg)`):
-manifest, roadmap, epics, queue and fleet composition are read only from it, the owner's real umbrella
-is not added to the graph and not read (`test_collect_slice1.py`). External reads in acceptance —
-only `conductor-sandbox` and the declared `conductor-sandbox-outside`.
+Изоляция (ревью P2-4): в профиле `acceptance` зонтик — сама песочница (`umbrella_name(cfg)`):
+манифест, роадмап, эпики, очередь и состав флота читаются только из неё, настоящий зонтик
+владельца в граф не добавляется и не читается (`test_collect_slice1.py`). Внешние чтения
+приёмки — только `conductor-sandbox` и объявленный `conductor-sandbox-outside`.
 
-## Waiting period
+## Выдержка времени
 
-24 hours before the run: commit of edges `goal-a5 → pre-a5` and the last activity on `#3`
-(owner comment); opening of PR `#7`. By run time — full 24 hours.
+За сутки до прогона: коммит рёбер `goal-a5 → pre-a5` и последнее движение по `#3`
+(комментарий владельца); открытие PR `#7`. К моменту прогона — полные 24 часа.
 
-## Clone on VPS
+## Клон на VPS
 
 ```bash
 sudo -u conductor git clone https://github.com/<owner>/conductor-sandbox.git /srv/conductor/acceptance/workspace/conductor-sandbox
@@ -75,22 +75,22 @@ sudo -u conductor git clone https://github.com/<owner>/conductor-sandbox-outside
 sudo -u conductor env GH_CONFIG_DIR=/srv/conductor/gh uv run --frozen python -m conductor init-state --config /srv/conductor/acceptance.toml
 ```
 
-Running a scenario (after 65-minute quarantine; without `--level` the run ceiling is 0 and no records are written):
+Прогон сценария (после 65 минут карантина; без `--level` потолок прогона — 0 и записей нет):
 
 ```bash
 sudo -u conductor env GH_CONFIG_DIR=/srv/conductor/gh uv run --frozen python -m conductor run --root /srv/conductor/acceptance/workspace --out /srv/conductor/acceptance/runs --level 3 --config /srv/conductor/acceptance.toml
 ```
 
-`init-state` and `run --config` take the host lock `/srv/conductor/state/conductor.lock` —
-the same one as the fleet run: acceptance and the timer do not run simultaneously (busy — run skipped,
-retry later).
+`init-state` и `run --config` берут lock хоста `/srv/conductor/state/conductor.lock` — тот
+же, что у прогона флота: приёмка и таймер не идут одновременно (занят — прогон пропущен,
+повторить позже).
 
-## Scenarios
+## Сценарии
 
-Table A1–A13 — slice 1 spec, §9.3. For each: `acceptance_dump.py` before,
-`acceptance.sh` (if the scenario changes the roadmap), run, `acceptance_dump.py` after,
-excerpt from `runs/<id>/calls.jsonl` and `journal.jsonl`; everything — into the receipt.
+Таблица A1–A13 — спека среза 1, §9.3. Для каждого: `acceptance_dump.py` до,
+`acceptance.sh` (если сценарий меняет роадмап), прогон, `acceptance_dump.py` после,
+выдержка `runs/<id>/calls.jsonl` и `journal.jsonl`; всё — в квитанцию.
 
-Manual runs take the same lock as the fleet service (`conductor.timer`, at :00, ~1.5 min):
-busy — retry. Without `GH_CONFIG_DIR=/srv/conductor/gh` the `github` source errors.
-Completed acceptance — `2026-10-04-slice1.md`.
+Ручные прогоны берут тот же lock, что служба флота (`conductor.timer`, в :00, ~1,5 мин):
+занято — повторить. Без `GH_CONFIG_DIR=/srv/conductor/gh` источник `github` в ошибке.
+Пройденная приёмка — `2026-10-04-slice1.md`.

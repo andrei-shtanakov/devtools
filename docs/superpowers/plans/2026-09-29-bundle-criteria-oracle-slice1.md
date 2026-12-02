@@ -1,52 +1,52 @@
-# Bundle oracle, slice 1 — Implementation Plan
+# Оракул бандла, срез 1 — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Slice 1 §7.1 of the spec: schema 2 charter with code and `plan_item`, code registry, priority dictionary and orphans, qualified token, `**Scenarios:**` line in the bridge, `criteria-close` command (measurement via spec-runner, verification, closure file via agent PR) and `[x]` gate in devtools CI.
+**Goal:** Срез 1 §7.1 спеки: charter схемы 2 с кодом и `plan_item`, реестр кодов, словарь приоритетов и сироты, квалифицированный токен, строка `**Scenarios:**` в мосте, команда `criteria-close` (измерение через spec-runner, сверка, файл закрытия агентским PR) и гейт `[x]` в CI devtools.
 
-**Architecture:** Clean modules in `governance/`: `charter_guard` (charter grammar + registry), `criteria_tokens` (token ownership via AST), `criteria_graph` (BEH/AC graph, priorities, orphans, AC derivation), `criteria_check` (spec-runner response verification per §5.3), `closure_gate` (`[x]` rule). Orchestration — `criteria_close.py` on top of existing `Ops` (create_pr/review/merge). Everything that depends on spec-runner is opened only when **the oracle is available**: the contract is vendored (there is a `PIN`, the manifest converges — no separate flag) and `spec-runner --version` on the machine is ≥ `min-spec-runner.env`; otherwise honestly `not-applicable: spec-runner-version`, until spec-runner#603 is released.
+**Architecture:** Чистые модули в `governance/`: `charter_guard` (грамматика charter + реестр), `criteria_tokens` (владение токеном по AST), `criteria_graph` (граф BEH/AC, приоритеты, сироты, вывод AC), `criteria_check` (сверка ответа spec-runner по §5.3), `closure_gate` (правило `[x]`). Оркестрация — `criteria_close.py` поверх существующего `Ops` (create_pr/review/merge). Всё, что зависит от spec-runner, открывается только при **доступном оракуле**: контракт вендорен (есть `PIN`, манифест сходится — отдельного флага нет) и `spec-runner --version` на машине ≥ `min-spec-runner.env`; иначе честно `not-applicable: spec-runner-version`, пока spec-runner#603 не выпущен.
 
-**Tech Stack:** Python 3.12+, stdlib `ast`/`re`/`tomllib`/`json`, `jsonschema` (already a dependency), pytest; uv.
+**Tech Stack:** Python 3.12+, stdlib `ast`/`re`/`tomllib`/`json`, `jsonschema` (уже в зависимостях), pytest; uv.
 
-**Spec:** `docs/superpowers/specs/2026-09-28-bundle-criteria-oracle-design.md` (rev 9) + appendix `…-spec-runner-annex.md`.
+**Spec:** `docs/superpowers/specs/2026-09-28-bundle-criteria-oracle-design.md` (rev 9) + приложение `…-spec-runner-annex.md`.
 
 ## Global Constraints
 
-- Token: `(?<![A-Za-z0-9_])<CODE>:<ID>(?![A-Za-z0-9_])`, `CODE` = `^[A-Z]{2,6}$`.
-- Schema 2 charter: frontmatter `schema: 2`, `code: <CODE>`, `plan_item: todo://<repo>/<id>` — both fields are required; `code` is immutable.
-- Code registry — the schema 2 charters themselves (spec §1.2 rev 10): deletion/moving of a schema 2 charter is forbidden; collision — the later-merged violator by first-parent; code change — only by the violator.
-- Priority dictionary is one: `Must | Should | Could | Won't`; priority — maximum over `traces`; empty/unresolvable trace — error.
-- Orphan: BEH (except Won't) is not in `scenarios` of any non-Won't AC.
-- test-BEH statuses: `traced` · `unconfirmed` (`no-test`, `no-product-execution`, `subprocess-only`, `not-passed`, `nondeterministic`) · `error` (`io`, `runner`); outcome §3.3: Must `unconfirmed`/`error` — stop; Should/Could `unconfirmed` — report row, `error` — stop.
-- `closure` of a file: `traced | blocked | not-applicable`; n/a reasons: `schema-1 · language · spec-runner-version`.
-- Closure file: `workstreams/<ws>/spec/90-acceptance-closure.md`.
-- No bypass flag and do not add one (`--skip-criteria` and similar are forbidden by the spec).
-- Neighboring repos are read-only; do not read `_cowork_output` from code; uv, not pip; do not invoke real `claude`/`codex` in tests.
-- PR that modifies `.github/` is merged by a human (Task 9 is a separate PR).
+- Токен: `(?<![A-Za-z0-9_])<CODE>:<ID>(?![A-Za-z0-9_])`, `CODE` = `^[A-Z]{2,6}$`.
+- Charter схемы 2: frontmatter `schema: 2`, `code: <CODE>`, `plan_item: todo://<repo>/<id>` — оба поля обязательны; `code` неизменяем.
+- Реестр кодов — сами charter'ы схемы 2 (спека §1.2 rev 10): удаление/перенос charter'а схемы 2 запрещены; коллизия — нарушитель позже влитый по first-parent; смена кода — только нарушителем.
+- Словарь приоритетов один: `Must | Should | Could | Won't`; приоритет — максимум по `traces`; пустая/неразрешимая трасса — ошибка.
+- Сирота: BEH (кроме Won't) не входит в `scenarios` ни одного не-Won't AC.
+- Статусы test-BEH: `traced` · `unconfirmed` (`no-test`, `no-product-execution`, `subprocess-only`, `not-passed`, `nondeterministic`) · `error` (`io`, `runner`); исход §3.3: Must `unconfirmed`/`error` — стоп; Should/Could `unconfirmed` — строка отчёта, `error` — стоп.
+- `closure` файла: `traced | blocked | not-applicable`; причины n/a: `schema-1 · language · spec-runner-version`.
+- Файл закрытия: `workstreams/<ws>/spec/90-acceptance-closure.md`.
+- Флага обхода стопа нет и не добавлять (`--skip-criteria` и аналоги запрещены спекой).
+- Соседние репо read-only; `_cowork_output` не читать из кода; uv, не pip; реальный `claude`/`codex` в тестах не вызывать.
+- PR, меняющий `.github/`, мержит человек (Task 9 выделен отдельным PR).
 
 ## Review Focus
 
-1. Schema 1 bundle (all current ones) — `criteria-close` and the `[x]` gate must pass with a visible `not-applicable: schema-1`, not fail and not be silent → test in Task 8 and Task 9.
-2. spec-runner response valid in form, but with extra/missing BEH or `traced` without executed lines of function body → step failure, not green → tests in the negative table in Task 6.
-3. Token in the body of a nested helper function inside a test or in the docstring of a non-test class → not counted for the test → test in Task 3.
-4. `TODO.md` with an `[x]` item referenced by a schema 2 charter from a **different** workstream with the same `@id` twice (two charters for one item) → gate checks both closure files → test in Task 9.
-5. Repeated `criteria-close` on the same content after `blocked` → refusal "key measured", without a new spec-runner call → test in Task 8.
+1. Бандл схемы 1 (все сегодняшние) — `criteria-close` и гейт `[x]` обязаны пропускать с видимым `not-applicable: schema-1`, не падать и не молчать → тест в Task 8 и Task 9.
+2. Ответ spec-runner валидный по форме, но с лишним/пропущенным BEH или `traced` без исполненных строк тела функции → отказ шага, не зелёный → тесты отрицательной таблицы в Task 6.
+3. Токен в теле вложенной функции-хелпера внутри теста или в docstring класса-не-теста → не засчитывается тесту → тест в Task 3.
+4. `TODO.md` с `[x]`-пунктом, на который ссылается charter схемы 2 из **другого** воркстрима с тем же `@id` дважды (два charter на один пункт) → гейт проверяет оба файла закрытия → тест в Task 9.
+5. Повторный `criteria-close` на том же содержимом после `blocked` → отказ «ключ измерен», без нового вызова spec-runner → тест в Task 8.
 
-## Execution (owner decision 2026-09-29)
+## Исполнение (решение владельца 2026-09-29)
 
-- Separate worktree: `git -C /Users/Andrei_Shtanakov/labs/all_ai_orchestrators/devtools worktree add ../devtools-oracle-slice1 -b feat/bundle-oracle-slice1 spec/bundle-criteria-oracle` — not the main `devtools/` checkout (trap of a shared checkout with parallel sessions).
-- Tasks 1–6 — natively, TDD. After Tasks 7–8 — **a separate fresh reviewer (opus) on the diff 7–8** before Task 9: `runner.py` — the most heavily loaded file (S13, waves, #445). Then a full branch check at the end.
-- Dependencies: 2 after 1 (shared fixture bundle); 5 after 1 and 4; 6 after 2 and 3; 7 after 1 and 2 (both modify `runner.py` and `tests/test_governance_runner.py`); 8 after 4, 5, 6, 7; 9 after 1, 4 and 8 (gate test reads the real file from `render_closure`); 10 last.
+- Отдельный worktree: `git -C /Users/Andrei_Shtanakov/labs/all_ai_orchestrators/devtools worktree add ../devtools-oracle-slice1 -b feat/bundle-oracle-slice1 spec/bundle-criteria-oracle` — не основной чекаут `devtools/` (ловушка общего чекаута с параллельными сессиями).
+- Tasks 1–6 — нативно, TDD. После Tasks 7–8 — **отдельный свежий ревьюер (opus) на дифф 7–8** до Task 9: `runner.py` — самый нагруженный файл (S13, волны, #445). Затем сквозная проверка ветки в конце.
+- Зависимости: 2 после 1 (общий фикстурный бандл); 5 после 1 и 4; 6 после 2 и 3; 7 после 1 и 2 (оба правят `runner.py` и `tests/test_governance_runner.py`); 8 после 4, 5, 6, 7; 9 после 1, 4 и 8 (тест гейта читает настоящий файл из `render_closure`); 10 последним.
 
 ---
 
-### Task 1: `charter_guard` — schema 2 charter as code registry
+### Task 1: `charter_guard` — charter схемы 2 как реестр кодов
 
-> **Revision after review of tasks 7–8 (rev 10 of the spec, owner decision 2026-09-29).**
-> The original task revision introduced the file `workstreams/codes.toml`; it did not
-> reach the default branch (candidate only carries nodes) — removed. Module
-> code — `governance/charter_guard.py` (commit `1a8db90`), tests —
-> `tests/test_governance_charter_guard.py`. Below — the current contract.
+> **Редакция после ревью задач 7–8 (rev 10 спеки, решение владельца 2026-09-29).**
+> Исходная редакция задачи вводила файл `workstreams/codes.toml`; он не
+> доезжал до default-ветки (candidate переносит только узлы) — снят. Код
+> модуля — `governance/charter_guard.py` (коммит `1a8db90`), тесты —
+> `tests/test_governance_charter_guard.py`. Ниже — действующий контракт.
 
 **Files:**
 - Create: `governance/charter_guard.py`
@@ -55,26 +55,26 @@
 **Interfaces (Produces):**
 - `CODE_RE`, `PLAN_ITEM_RE`, `CHARTER_GLOB = "workstreams/*/spec/00-charter.md"`
 - `@dataclass(frozen=True) class Charter: schema: int; code: str | None; plan_item: str | None; malformed: bool = False`
-- `read_charter(text) -> Charter` — no frontmatter → schema 1; frontmatter not parseable → `malformed` (finding, not schema 1)
-- `charter_findings(charter, *, ws_id, todo_ids, repo) -> list[str]` — grammar §1.1, `plan_item` in TODO.md of its own repo
-- `collision_findings(charters: dict[ws, Charter], *, order: dict[ws, int]) -> list[str]` — violator = later-merged (not merged — always)
-- `deletion_findings(base: dict[path, Charter], head: dict[path, Charter]) -> list[str]` — deletion/moving of schema 2 is forbidden
-- `code_change_findings(base, head, *, violator_in_base: bool) -> list[str]` — code change only by violator
-- `stamp_charter(text, *, code, plan_item) -> str` — idempotent; malformed frontmatter → `ValueError`
-- `charters_at(repo, ref) -> dict[path, Charter]` (git objects), `merge_order(repo, ref, paths) -> dict[path, int]` (`rev-list --first-parent`)
-- `repo_findings(repo, base_ref) -> list[str]`, CLI `python -m governance.charter_guard --repo . --base <ref>` → exit 1 on findings
+- `read_charter(text) -> Charter` — нет frontmatter → схема 1; frontmatter не разбирается → `malformed` (находка, не схема 1)
+- `charter_findings(charter, *, ws_id, todo_ids, repo) -> list[str]` — грамматика §1.1, `plan_item` в TODO.md своего репо
+- `collision_findings(charters: dict[ws, Charter], *, order: dict[ws, int]) -> list[str]` — нарушитель = позже влитый (не влитый — всегда)
+- `deletion_findings(base: dict[path, Charter], head: dict[path, Charter]) -> list[str]` — удаление/перенос схемы 2 запрещены
+- `code_change_findings(base, head, *, violator_in_base: bool) -> list[str]` — смена кода только нарушителем
+- `stamp_charter(text, *, code, plan_item) -> str` — идемпотентно; битый frontmatter → `ValueError`
+- `charters_at(repo, ref) -> dict[path, Charter]` (git-объекты), `merge_order(repo, ref, paths) -> dict[path, int]` (`rev-list --first-parent`)
+- `repo_findings(repo, base_ref) -> list[str]`, CLI `python -m governance.charter_guard --repo . --base <ref>` → exit 1 при находках
 
-**Tests (all in `tests/test_governance_charter_guard.py`):** schema 1 without findings; no frontmatter — schema 1, malformed — finding; schema 2 requires code and plan_item; CODE form; plan_item in its own TODO.md; collision — violator is later-merged; collision with not-merged — it is the violator; deletion and moving of schema 2 — refusal, schema 1 — no; code is immutable except for the violator; stamp is idempotent and refuses on malformed; `repo_findings` on real git: order by first-parent and refusal on deleted charter.
+**Тесты (все в `tests/test_governance_charter_guard.py`):** схема 1 без находок; без frontmatter — схема 1, битый — находка; схема 2 требует code и plan_item; форма CODE; plan_item в своём TODO.md; коллизия — нарушитель позже влитый; коллизия с не влитым — нарушитель он; удаление и перенос схемы 2 — отказ, схема 1 — нет; код неизменяем, кроме нарушителя; штамп идемпотентен и отказывает на битом; `repo_findings` на настоящем git: порядок по first-parent и отказ на удалённом charter.
 
 ---
 
-### Task 2: priority dictionary and criteria graph with orphans
+### Task 2: словарь приоритетов и граф критериев с сиротами
 
 **Files:**
-- Modify: `governance/acceptance_guard.py:98-150` (`_parse_requirements`: dictionary)
+- Modify: `governance/acceptance_guard.py:98-150` (`_parse_requirements`: словарь)
 - Create: `governance/criteria_graph.py`
-- Modify: `governance/runner.py` around line 2982 (orphan call next to `acceptance_guard.coverage_findings`)
-- Test: `tests/test_governance_criteria_graph.py`, extend `tests/test_governance_acceptance_guard.py`
+- Modify: `governance/runner.py` около строки 2982 (вызов сирот рядом с `acceptance_guard.coverage_findings`)
+- Test: `tests/test_governance_criteria_graph.py`, дополнить `tests/test_governance_acceptance_guard.py`
 
 **Interfaces:**
 - Consumes: `acceptance_guard.parse_ac_criteria(text) -> (list[AcCriterion], list[str])`, `acceptance_guard._parse_requirements(text) -> (dict[str,str], list[str])`.
@@ -85,13 +85,13 @@
   - `@dataclass class Graph: behs: dict[str, Beh]; acs: dict[str, Ac]; errors: list[str]`
   - `build_graph(req_text: str, beh_text: str, acc_text: str) -> Graph`
   - `orphan_findings(graph: Graph) -> list[str]`
-  - `test_behs(graph: Graph) -> list[Beh]` (executable `kind`, not `waived`)
+  - `test_behs(graph: Graph) -> list[Beh]` (исполняемый `kind`, не `waived`)
   - `derive_ac(ac: Ac, graph: Graph, beh_status: dict[str, str]) -> str`
 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-"""criteria_graph: priority dictionary, priority by traces, orphans, AC derivation."""
+"""criteria_graph: словарь приоритетов, приоритет по трассам, сироты, вывод AC."""
 from __future__ import annotations
 
 from governance import acceptance_guard as ag
@@ -163,12 +163,12 @@ def test_waived_wins_over_executable_kind():
 def test_orphans_both_forms():
     g = cgr.build_graph(REQ, BEH, ACC)
     orphans = cgr.orphan_findings(g)
-    # form 1: Must-BEH-04 only in Won't-AC (AC-02 traces FR-03) → orphan
+    # форма 1: Must-BEH-04 только в Won't-AC (AC-02 трассирует FR-03) → сирота
     assert g.behs["BEH-04"].priority == "Must"
     assert any("BEH-04" in f for f in orphans)
-    # form 2: BEH-06 outside all ACs → orphan
+    # форма 2: BEH-06 вне всех AC → сирота
     assert any("BEH-06" in f for f in orphans)
-    # BEH-03 is Won't itself → not an orphan
+    # BEH-03 сам Won't → не сирота
     assert not any("BEH-03" in f for f in orphans)
     assert not any("BEH-01" in f for f in orphans)
 
@@ -189,29 +189,29 @@ def test_derive_ac_table():
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_criteria_graph.py -q`
-Expected: FAIL — `Could` produces a finding "outside the Must|Should dictionary", module `criteria_graph` is missing.
+Expected: FAIL — `Could` даёт находку «вне словаря Must|Should», модуль `criteria_graph` отсутствует.
 
 - [ ] **Step 3: Implement**
 
-In `governance/acceptance_guard.py` replace the dictionary check:
+В `governance/acceptance_guard.py` заменить проверку словаря:
 
 ```python
         if pr.group(1) not in ("Must", "Should", "Could", "Won't"):
             findings.append(
-                f"{rid}: **Priority** value: {pr.group(1)} outside "
-                "dictionary Must|Should|Could|Won't — input set is unreliable"
+                f"{rid}: значение **Priority**: {pr.group(1)} вне "
+                "словаря Must|Should|Could|Won't — входное множество недостоверно"
             )
             continue
 ```
 
-Create `governance/criteria_graph.py`:
+Создать `governance/criteria_graph.py`:
 
 ```python
-"""criteria_graph — typed BEH/AC graph of a bundle (spec §1.5–1.7, §5.2).
+"""criteria_graph — типизированный граф BEH/AC бандла (спека §1.5–1.7, §5.2).
 
-Priority is derived from traces (maximum), empty/unresolvable trace —
-error. Orphan — BEH (except Won't) outside scenarios of all non-Won't ACs.
-AC statuses are derived only here (§5.2).
+Приоритет выводится по трассам (максимум), пустая/неразрешимая трасса —
+ошибка. Сирота — BEH (кроме Won't) вне scenarios всех не-Won't AC.
+Статусы AC выводятся только здесь (§5.2).
 """
 from __future__ import annotations
 
@@ -273,9 +273,9 @@ def _parse_behs(beh_text: str, prio: dict[str, str], errors: list[str]) -> dict[
         kind = fields.get("kind", "").strip()
         priority = _max_priority(traces, prio)
         if priority is None:
-            errors.append(f"{m.group(1)}: empty or unresolvable trace {list(traces)}")
+            errors.append(f"{m.group(1)}: пустая или неразрешимая трасса {list(traces)}")
         if kind not in EXEC_KINDS | {"manual"}:
-            errors.append(f"{m.group(1)}: unknown kind {kind!r}")
+            errors.append(f"{m.group(1)}: неизвестный kind {kind!r}")
         out[m.group(1)] = Beh(
             id=m.group(1), kind=kind, waived=fields.get("status", "").strip() == "waived",
             traces=traces, priority=priority,
@@ -284,7 +284,7 @@ def _parse_behs(beh_text: str, prio: dict[str, str], errors: list[str]) -> dict[
 
 
 def build_graph(req_text: str, beh_text: str, acc_text: str) -> Graph:
-    """Graph from bytes of three nodes (read by pin by the caller)."""
+    """Граф из байтов трёх узлов (читаются по пину вызывающим)."""
     prio, errors = ag._parse_requirements(req_text)
     behs = _parse_behs(beh_text, prio, errors)
     crits, ac_findings = ag.parse_ac_criteria(acc_text)
@@ -293,28 +293,28 @@ def build_graph(req_text: str, beh_text: str, acc_text: str) -> Graph:
     for c in crits:
         priority = _max_priority(tuple(c.traces), prio)
         if priority is None:
-            errors.append(f"{c.ac_id}: empty or unresolvable trace {list(c.traces)}")
+            errors.append(f"{c.ac_id}: пустая или неразрешимая трасса {list(c.traces)}")
         acs[c.ac_id] = Ac(c.ac_id, c.verification, tuple(c.traces), tuple(c.scenarios), priority)
     return Graph(behs, acs, errors)
 
 
 def orphan_findings(graph: Graph) -> list[str]:
-    """§1.7: every non-Won't BEH is in scenarios of at least one non-Won't AC."""
+    """§1.7: каждый не-Won't BEH входит в scenarios хотя бы одного не-Won't AC."""
     live = {s for a in graph.acs.values() if a.priority not in (None, "Won't") for s in a.scenarios}
     return [
-        f"{b.id}: orphan — not in scenarios of any non-Won't AC"
+        f"{b.id}: сирота — не входит в scenarios ни одного не-Won't AC"
         for b in graph.behs.values()
         if b.priority != "Won't" and b.id not in live
     ]
 
 
 def test_behs(graph: Graph) -> list[Beh]:
-    """Test criteria: executable kind and not waived (waived takes precedence)."""
+    """Test-критерии: исполняемый kind и не waived (waived приоритетнее)."""
     return [b for b in graph.behs.values() if b.kind in EXEC_KINDS and not b.waived]
 
 
 def derive_ac(ac: Ac, graph: Graph, beh_status: dict[str, str]) -> str:
-    """Table §5.2."""
+    """Таблица §5.2."""
     if ac.verification != "test":
         return "human"
     statuses = []
@@ -335,9 +335,9 @@ def derive_ac(ac: Ac, graph: Graph, beh_status: dict[str, str]) -> str:
     return "traced"
 ```
 
-Ruling note: `test_behs` name starts with `test_` — pytest may treat it as a test on import in a test module. In tests import the full module (`from governance import criteria_graph as cgr`), as above, not the function name.
+Ruling-заметка: `test_behs` имя начинается с `test_` — pytest может принять его за тест при импорте в тестовый модуль. В тестах импортировать модуль целиком (`from governance import criteria_graph as cgr`), как выше, а не имя функции.
 
-In `governance/runner.py` (block "Must-coverage guard of acceptance", around lines 2978–2995) texts are currently read inline inside the call, and findings accumulate in `ac_cov`. Read the texts once and add orphans to the same list, before `if ac_cov:`:
+В `governance/runner.py` (блок «Гард Must-покрытия acceptance», около строк 2978–2995) тексты сейчас читаются инлайн внутри вызова, а находки копятся в `ac_cov`. Прочитать тексты один раз и добавить сирот в тот же список, до `if ac_cov:`:
 
 ```python
     acc_path = node_paths["acceptance"]
@@ -356,28 +356,28 @@ In `governance/runner.py` (block "Must-coverage guard of acceptance", around lin
             )
         ]
         if ac_cov:
-            ...  # unchanged: gate-findings.txt, stopped_gate
+            ...  # без изменений: gate-findings.txt, stopped_gate
 ```
 
-Import `from governance import criteria_graph` at the top of runner.py. The gate runs on every pass through wave W4 and later — including after `--reopen` 15: reopen drives lower levels through re-approval, and this block executes again over the new 15 and the former 25.
+Импорт `from governance import criteria_graph` в шапке runner.py. Гейт выполняется при каждом прохождении волны W4 и далее — в том числе после `--reopen` 15: reopen ведёт нижестоящие уровни через переодобрение, и этот блок исполняется заново над новым 15 и прежним 25.
 
-Runner test (in `tests/test_governance_runner.py`, following the nearest test with `GC-AC-COVERAGE` — grep `GC-AC-COVERAGE`): same stand, but 15-behaviour-spec adds `BEH-99` with a trace to Must-FR and without an AC → `state.status == "stopped_gate"` and `gate-findings.txt` contains the line `error GC-ORPHAN: BEH-99`. Second test — reopen scenario: 25 is unchanged, 15 is rewritten with a new BEH → same stop.
+Тест раннера (в `tests/test_governance_runner.py`, по образцу ближайшего теста с `GC-AC-COVERAGE` — grep `GC-AC-COVERAGE`): тот же стенд, но 15-behaviour-spec добавляет `BEH-99` с трассой на Must-FR и без AC → `state.status == "stopped_gate"` и в `gate-findings.txt` строка `error GC-ORPHAN: BEH-99`. Второй тест — сценарий reopen: 25 не меняется, 15 переписан с новым BEH → тот же стоп.
 
 - [ ] **Step 4: Run the tests**
 
-Run: `uv run pytest tests/test_governance_criteria_graph.py tests/test_governance_acceptance_guard.py tests/test_governance_runner.py -q -k "graph or acceptance or ORPHAN or orphan"` then without `-k`
-Expected: PASS. If the `acceptance_guard` test expected a finding on `Could` — update its expectation to the new dictionary (this is an intentional spec §1.5 change).
+Run: `uv run pytest tests/test_governance_criteria_graph.py tests/test_governance_acceptance_guard.py tests/test_governance_runner.py -q -k "graph or acceptance or ORPHAN or orphan"` затем без `-k`
+Expected: PASS. Если тест `acceptance_guard` ожидал находку на `Could` — обновить его ожидание на новый словарь (это намеренное изменение спеки §1.5).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/acceptance_guard.py governance/criteria_graph.py governance/runner.py tests/test_governance_criteria_graph.py tests/test_governance_acceptance_guard.py
-git commit -m "feat(governance): criteria_graph — Must|Should|Could|Won't dictionary, priority by traces, orphans"
+git commit -m "feat(governance): criteria_graph — словарь Must|Should|Could|Won't, приоритет по трассам, сироты"
 ```
 
 ---
 
-### Task 3: `criteria_tokens` — qualified token and AST ownership
+### Task 3: `criteria_tokens` — квалифицированный токен и владение по AST
 
 **Files:**
 - Create: `governance/criteria_tokens.py`
@@ -386,13 +386,13 @@ git commit -m "feat(governance): criteria_graph — Must|Should|Could|Won't dict
 **Interfaces:**
 - Produces:
   - `token_re(code: str, cid: str) -> re.Pattern`
-  - `ANY_TOKEN: re.Pattern` (groups: code, ID)
-  - `definition_tokens(source: str) -> dict[str, frozenset[str]]` — qualname of test function/method → set of tokens `CODE:ID` it owns.
+  - `ANY_TOKEN: re.Pattern` (группы: код, ID)
+  - `definition_tokens(source: str) -> dict[str, frozenset[str]]` — qualname тест-функции/метода → множество токенов `CODE:ID`, которыми она владеет.
 
-- [ ] **Step 1: Write the failing tests (form table)**
+- [ ] **Step 1: Write the failing tests (таблица форм)**
 
 ```python
-"""criteria_tokens: token boundary and AST ownership (spec §1.3–1.4)."""
+"""criteria_tokens: граница токена и владение по AST (спека §1.3–1.4)."""
 from __future__ import annotations
 
 from governance import criteria_tokens as ct
@@ -458,17 +458,17 @@ def test_ownership_table():
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_criteria_tokens.py -q`
-Expected: FAIL — module is missing.
+Expected: FAIL — модуль отсутствует.
 
 - [ ] **Step 3: Implement**
 
 ```python
-"""criteria_tokens — qualified token CODE:ID and its owner.
+"""criteria_tokens — квалифицированный токен CODE:ID и его владелец.
 
-Spec §1.3–1.4: a token belongs to the most deeply nested definition; the
-definition scope — lines from the first decorator to end_lineno minus nested
-def/class (comments are not visible in AST — count by lines). A class-scope
-token goes to all its test methods; a method token does not propagate to the class.
+Спека §1.3–1.4: токен принадлежит наиболее вложенному определению; область
+определения — строки от первого декоратора до end_lineno минус вложенные
+def/class (комментарии в AST не видны — считаем по строкам). Токен области
+класса достаётся всем его тест-методам; токен метода в класс не поднимается.
 """
 from __future__ import annotations
 
@@ -482,7 +482,7 @@ _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 
 
 def token_re(code: str, cid: str) -> re.Pattern[str]:
-    """Regex for a single qualified token with boundaries."""
+    """Регэксп одного квалифицированного токена с границами."""
     return re.compile(rf"(?<![A-Za-z0-9_]){re.escape(code)}:{re.escape(cid)}(?![A-Za-z0-9_])")
 
 
@@ -501,13 +501,13 @@ def _walk(body: list[ast.stmt], prefix: str, out: list[tuple[str, ast.AST]]) -> 
 
 
 def definition_tokens(source: str) -> dict[str, frozenset[str]]:
-    """qualname of test function/method → tokens it owns."""
+    """qualname тест-функции/метода → токены, которыми она владеет."""
     tree = ast.parse(source)
     defs: list[tuple[str, ast.AST]] = []
     _walk(tree.body, "", defs)
     lines = source.splitlines()
     owner: dict[int, str] = {}
-    # most deeply nested owner: later (nested) ones overwrite lines
+    # наиболее вложенный владелец: более поздние (вложенные) перезаписывают строки
     for qn, node in defs:
         start, end = _span(node)
         for ln in range(start, end + 1):
@@ -532,7 +532,7 @@ def definition_tokens(source: str) -> dict[str, frozenset[str]]:
     return result
 ```
 
-Correctness check for "most deeply nested": `_walk` adds the parent before children, so when filling `owner` the lines of the nested definition overwrite the parent's lines — the most deeply nested one remains the owner. Lines of the class header (`class TestGroup:` and docstring) belong to the class; lines of methods — to the methods.
+Проверка корректности «наиболее вложенного»: `_walk` добавляет родителя раньше детей, поэтому при заполнении `owner` строки вложенного определения перезаписывают строки родителя — владельцем остаётся самое вложенное. Строки заголовка класса (`class TestGroup:` и docstring) принадлежат классу; строки методов — методам.
 
 - [ ] **Step 4: Run the tests**
 
@@ -543,12 +543,12 @@ Expected: PASS.
 
 ```bash
 git add governance/criteria_tokens.py tests/test_governance_criteria_tokens.py
-git commit -m "feat(governance): criteria_tokens — qualified token and AST ownership"
+git commit -m "feat(governance): criteria_tokens — квалифицированный токен и владение по AST"
 ```
 
 ---
 
-### Task 4: vendored `criteria-closure/v1` (minimum version and integrity)
+### Task 4: вендоренный `criteria-closure/v1` (минимальная версия и целостность)
 
 **Files:**
 - Create: `contracts/criteria-closure/v1/min-spec-runner.env`
@@ -561,15 +561,15 @@ git commit -m "feat(governance): criteria_tokens — qualified token and AST own
   - `CONTRACT_DIR = Path(__file__).resolve().parent.parent / "contracts/criteria-closure/v1"`
   - `@dataclass(frozen=True) class MinVersion: version: str`
   - `read_min_version(path: Path = CONTRACT_DIR / "min-spec-runner.env") -> MinVersion`
-  - `vendored(contract_dir: Path = CONTRACT_DIR) -> bool` — "released" is derived: there is a `PIN` and `integrity_findings` is empty (no separate flag — nothing can get out of sync)
+  - `vendored(contract_dir: Path = CONTRACT_DIR) -> bool` — «выпущено» выводится: есть `PIN` и `integrity_findings` пуст (отдельного флага нет — рассогласоваться нечему)
   - `oracle_available(installed: str | None, minimum: MinVersion, *, is_vendored: bool) -> bool`
-  - `integrity_findings(contract_dir: Path = CONTRACT_DIR) -> list[str]` — no `PIN` → empty (contract not yet vendored — expected state); `PIN` present → requires `manifest.json` and matching sha256 for each of its files.
-  - `drift_findings(contract_dir: Path, upstream: Path | None, *, ci: bool) -> tuple[list[str], list[str]]` → (errors, notes): not vendored → empty; `PIN` = `SOURCE: spec-runner @ <sha>`; each manifest file is compared against `git -C <upstream> show <sha>:contracts/criteria-closure/v1/<name>`; `upstream` absent/not git → on `ci` error, locally note `not-checked`.
+  - `integrity_findings(contract_dir: Path = CONTRACT_DIR) -> list[str]` — нет `PIN` → пусто (контракт ещё не вендорен — ожидаемое состояние); `PIN` есть → требуется `manifest.json` и совпадение sha256 каждого его файла.
+  - `drift_findings(contract_dir: Path, upstream: Path | None, *, ci: bool) -> tuple[list[str], list[str]]` → (ошибки, заметки): не вендорен → пусто; `PIN` = `SOURCE: spec-runner @ <sha>`; каждый файл манифеста сверяется с `git -C <upstream> show <sha>:contracts/criteria-closure/v1/<name>`; `upstream` нет/не git → при `ci` ошибка, локально заметка `not-checked`.
 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-"""criteria_contract: min-spec-runner.env and integrity of the vendored copy."""
+"""criteria_contract: min-spec-runner.env и целостность вендоренной копии."""
 from __future__ import annotations
 
 import hashlib
@@ -596,7 +596,7 @@ def test_vendored_requires_matching_manifest(tmp_path):
     schema = tmp_path / "response.schema.json"
     schema.write_text("{}")
     (tmp_path / "PIN").write_text("SOURCE: spec-runner @ abc1234\n")
-    assert cc.integrity_findings(tmp_path) != [] and not cc.vendored(tmp_path)  # no manifest
+    assert cc.integrity_findings(tmp_path) != [] and not cc.vendored(tmp_path)  # нет manifest
     (tmp_path / "manifest.json").write_text(json.dumps(
         {"response.schema.json": hashlib.sha256(b"{}").hexdigest()}))
     assert cc.integrity_findings(tmp_path) == [] and cc.vendored(tmp_path)
@@ -661,29 +661,29 @@ def test_shipped_contract_is_not_vendored_yet():
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_criteria_contract.py -q`
-Expected: FAIL — module is missing.
+Expected: FAIL — модуль отсутствует.
 
 - [ ] **Step 3: Implement**
 
 `contracts/criteria-closure/v1/min-spec-runner.env`:
 
 ```
-# Minimum spec-runner version with `verify --criteria` (spec-runner#603).
-# "Released" is not a flag: the oracle is available when PIN and a converging
-# manifest.json are present here (schema vendoring — separate PR); until then devtools responds
-# not-applicable: spec-runner-version. The value below is updated by the same PR.
+# Минимальная версия spec-runner с `verify --criteria` (spec-runner#603).
+# «Выпущено» не флаг: оракул доступен, когда здесь лежат PIN и сходящийся
+# manifest.json (вендоринг схем — отдельный PR); до того devtools отвечает
+# not-applicable: spec-runner-version. Значение ниже уточняется тем же PR.
 MIN_SPEC_RUNNER_VERSION=0.0.0
 ```
 
-`contracts/criteria-closure/v1/README.md`: three paragraphs — schema owner (spec-runner, ticket #603), what lives here before and after release, two guarantees (integrity — `integrity_findings` in CI; drift — separate check by ref from `PIN`, in CI the absence of input is an error, locally — `not-checked`).
+`contracts/criteria-closure/v1/README.md`: три абзаца — владелец схемы (spec-runner, заявка #603), что лежит здесь до и после выпуска, две гарантии (целостность — `integrity_findings` в CI; дрейф — отдельная проверка по ref из `PIN`, в CI отсутствие входа — ошибка, локально — `not-checked`).
 
 `governance/criteria_contract.py`:
 
 ```python
-"""criteria_contract — vendored copy of criteria-closure/v1 (spec §5.4).
+"""criteria_contract — вендоренная копия criteria-closure/v1 (спека §5.4).
 
-"Released" is derived from data: PIN is present and the manifest converges. No separate
-flag — nothing can get out of sync.
+«Выпущено» выводится из данных: есть PIN и манифест сходится. Отдельного
+флага нет — рассогласоваться нечему.
 """
 from __future__ import annotations
 
@@ -705,23 +705,23 @@ def read_min_version(path: Path = CONTRACT_DIR / "min-spec-runner.env") -> MinVe
         key, _, value = line.strip().partition("=")
         if key == "MIN_SPEC_RUNNER_VERSION":
             return MinVersion(value.strip())
-    raise ValueError(f"{path}: no MIN_SPEC_RUNNER_VERSION")
+    raise ValueError(f"{path}: нет MIN_SPEC_RUNNER_VERSION")
 
 
 def integrity_findings(contract_dir: Path = CONTRACT_DIR) -> list[str]:
-    """No PIN — not vendored (empty); present — manifest.json and sha256 match."""
+    """Нет PIN — не вендорен (пусто); есть — manifest.json и sha256 сходятся."""
     if not (contract_dir / "PIN").exists():
         return []
     manifest_path = contract_dir / "manifest.json"
     if not manifest_path.exists():
-        return ["criteria-closure/v1: PIN present but no manifest.json"]
+        return ["criteria-closure/v1: есть PIN, но нет manifest.json"]
     out: list[str] = []
     for name, digest in sorted(json.loads(manifest_path.read_text()).items()):
         path = contract_dir / name
         if not path.exists():
-            out.append(f"criteria-closure/v1: {name} from manifest is missing")
+            out.append(f"criteria-closure/v1: {name} из manifest отсутствует")
         elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            out.append(f"criteria-closure/v1: {name} did not match manifest")
+            out.append(f"criteria-closure/v1: {name} не совпал с manifest")
     return out
 
 
@@ -734,14 +734,14 @@ def _parts(version: str) -> tuple[int, ...]:
 
 
 def drift_findings(contract_dir: Path, upstream: Path | None, *, ci: bool) -> tuple[list[str], list[str]]:
-    """Drift of the copy from upstream by ref from PIN (second vendoring guarantee)."""
+    """Дрейф копии от апстрима по ref из PIN (вторая гарантия вендоринга)."""
     import subprocess
 
     if not (contract_dir / "PIN").exists():
         return [], []
     sha = (contract_dir / "PIN").read_text().split("@")[-1].strip()
     if upstream is None or not (upstream / ".git").exists():
-        msg = "criteria-closure/v1: upstream spec-runner unavailable"
+        msg = "criteria-closure/v1: апстрим spec-runner недоступен"
         return ([msg], []) if ci else ([], [f"{msg} — not-checked"])
     errors: list[str] = []
     manifest = json.loads((contract_dir / "manifest.json").read_text())
@@ -751,14 +751,14 @@ def drift_findings(contract_dir: Path, upstream: Path | None, *, ci: bool) -> tu
             capture_output=True,
         )
         if proc.returncode != 0:
-            errors.append(f"criteria-closure/v1: {name} not in upstream @ {sha[:7]}")
+            errors.append(f"criteria-closure/v1: {name} нет в апстриме @ {sha[:7]}")
         elif proc.stdout != (contract_dir / name).read_bytes():
-            errors.append(f"criteria-closure/v1: {name} diverged from upstream @ {sha[:7]}")
+            errors.append(f"criteria-closure/v1: {name} разошёлся с апстримом @ {sha[:7]}")
     return errors, []
 
 
 def oracle_available(installed: str | None, minimum: MinVersion, *, is_vendored: bool) -> bool:
-    """Oracle is available: contract is vendored and machine's spec-runner is at least minimum."""
+    """Оракул доступен: контракт вендорен и spec-runner машины не ниже."""
     if not is_vendored or installed is None:
         return False
     return _parts(installed) >= _parts(minimum.version)
@@ -773,25 +773,25 @@ Expected: PASS.
 
 ```bash
 git add contracts/criteria-closure governance/criteria_contract.py tests/test_governance_criteria_contract.py
-git commit -m "feat(contracts): criteria-closure/v1 — minimum spec-runner version, vendoring derived from PIN"
+git commit -m "feat(contracts): criteria-closure/v1 — минимальная версия spec-runner, вендоринг выводится из PIN"
 ```
 
 ---
 
-### Task 5: bridge — `**Scenarios:**` line under version pin
+### Task 5: мост — строка `**Scenarios:**` под пином версии
 
 **Files:**
-- Modify: `governance/task_bridge.py` — function `render_tasks_dt` (line ~709; task render block at lines ~1010–1030)
-- Test: `tests/test_governance_task_bridge.py` (new tests at the end)
+- Modify: `governance/task_bridge.py` — функция `render_tasks_dt` (строка ~709; блок рендера задачи у строк ~1010–1030)
+- Test: `tests/test_governance_task_bridge.py` (новые тесты в конец)
 
 **Interfaces:**
 - Consumes: `charter_guard.read_charter(text) -> Charter`, `criteria_contract.read_min_version() -> MinVersion`, `criteria_contract.oracle_available(installed, minimum, *, is_vendored) -> bool`, `criteria_contract.vendored() -> bool`.
-- Produces: keyword-only parameter `render_tasks_dt(..., scenarios_code: str | None = None)`; with `scenarios_code` a task gets the line `**Scenarios:** ENC:BEH-01, ENC:BEH-02` immediately before `**Traces to:**`. The caller (the `deliver` path of the bridge) passes `scenarios_code=charter.code` only if it is a schema 2 charter **and** `oracle_available(spec_runner_version(), read_min_version(), is_vendored=vendored())`; otherwise `None` (today always `None` — contract is not vendored).
-- Produces: `spec_runner_version() -> str | None` in `task_bridge.py` — `spec-runner --version` (subprocess, 30 s timeout), first line matching `\d+\.\d+\.\d+`; no binary/error — `None`.
+- Produces: keyword-only параметр `render_tasks_dt(..., scenarios_code: str | None = None)`; при `scenarios_code` задача получает строку `**Scenarios:** ENC:BEH-01, ENC:BEH-02` сразу перед `**Traces to:**`. Вызывающий (`deliver`-путь моста) передаёт `scenarios_code=charter.code`, только если charter схемы 2 **и** `oracle_available(spec_runner_version(), read_min_version(), is_vendored=vendored())`; иначе `None` (сегодня всегда `None` — контракт не вендорен).
+- Produces: `spec_runner_version() -> str | None` в `task_bridge.py` — `spec-runner --version` (subprocess, таймаут 30 с), первая строка вида `\d+\.\d+\.\d+`; нет бинаря/ошибка — `None`.
 
 - [ ] **Step 1: Write the failing tests**
 
-Find in `tests/test_governance_task_bridge.py` an existing test calling `render_tasks_dt` on a minimal bundle (grep `render_tasks_dt(`), copy its input and add:
+Найти в `tests/test_governance_task_bridge.py` существующий тест, вызывающий `render_tasks_dt` на минимальном бандле (grep `render_tasks_dt(`), скопировать его вход и добавить:
 
 ```python
 def test_scenarios_line_rendered_only_with_code(<existing fixtures>):
@@ -807,16 +807,16 @@ def test_spec_runner_version_absent_binary(monkeypatch):
     assert task_bridge.spec_runner_version() is None
 ```
 
-(`<existing fixtures>`/`<same args>` — literally the same as the found existing test; no new fixture bundles.)
+(`<existing fixtures>`/`<same args>` — буквально те же, что у найденного существующего теста; ни одного нового фикстурного бандла.)
 
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_task_bridge.py -q -k "scenarios_line or spec_runner_version"`
-Expected: FAIL — unknown keyword `scenarios_code`, no `spec_runner_version`.
+Expected: FAIL — неизвестный keyword `scenarios_code`, нет `spec_runner_version`.
 
 - [ ] **Step 3: Implement**
 
-Add `*, scenarios_code: str | None = None` to the `render_tasks_dt` signature (if the keyword-only marker is already present — just the parameter). In the task render block where `lines += [f"- [ ] {check}", "", ("**Traces to:** " ...)]` is assembled, insert before `**Traces to:**`:
+В сигнатуру `render_tasks_dt` добавить `*, scenarios_code: str | None = None` (если keyword-only маркер уже есть — просто параметр). В блоке рендера задачи, где собирается `lines += [f"- [ ] {check}", "", ("**Traces to:** " ...)]`, перед строкой `**Traces to:**` вставить:
 
 ```python
             (
@@ -827,14 +827,14 @@ Add `*, scenarios_code: str | None = None` to the `render_tasks_dt` signature (i
             ),
 ```
 
-(`None` filtering is already in place: `"\n".join(line for line in lines if line is not None)`). And the function:
+(отфильтровка `None` уже есть: `"\n".join(line for line in lines if line is not None)`). И функцию:
 
 ```python
 _VERSION_RE = re.compile(r"(\d+\.\d+\.\d+)")
 
 
 def spec_runner_version() -> str | None:
-    """Version of the installed spec-runner or None (no binary/error)."""
+    """Версия установленного spec-runner или None (нет бинаря/ошибка)."""
     try:
         proc = subprocess.run(
             ["spec-runner", "--version"], capture_output=True, text=True, timeout=30
@@ -845,7 +845,7 @@ def spec_runner_version() -> str | None:
     return m.group(1) if proc.returncode == 0 and m else None
 ```
 
-At the `render_tasks_dt` call site in the bridge's delivery path (grep `render_tasks_dt(` in `task_bridge.py`) read the bundle charter (`<bundle_dir>/00-charter.md`) and pass:
+В точке вызова `render_tasks_dt` из пути доставки моста (grep `render_tasks_dt(` в `task_bridge.py`) прочитать charter бандла (`<bundle_dir>/00-charter.md`) и передать:
 
 ```python
     charter = charter_guard.read_charter(charter_text)
@@ -863,37 +863,37 @@ At the `render_tasks_dt` call site in the bridge's delivery path (grep `render_t
 - [ ] **Step 4: Run the tests**
 
 Run: `uv run pytest tests/test_governance_task_bridge.py -q`
-Expected: PASS (including all previous bridge tests — today `scenarios_code` is always `None`, output does not change).
+Expected: PASS (включая все прежние тесты моста — сегодня `scenarios_code` всегда `None`, вывод не меняется).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/task_bridge.py tests/test_governance_task_bridge.py
-git commit -m "feat(task_bridge): **Scenarios:** line with qualified IDs under spec-runner version pin"
+git commit -m "feat(task_bridge): строка **Scenarios:** с квалифицированными ID под пином версии spec-runner"
 ```
 
 ---
 
-### Task 6: `criteria_check` — spec-runner response verification and outcome
+### Task 6: `criteria_check` — сверка ответа spec-runner и исход
 
 **Files:**
 - Create: `governance/criteria_check.py`
 - Test: `tests/test_governance_criteria_check.py`
 
 **Interfaces:**
-- Consumes: `criteria_graph.Graph/build_graph/test_behs/derive_ac/orphan_findings`, `criteria_tokens.definition_tokens`, `jsonschema` (already a dependency).
+- Consumes: `criteria_graph.Graph/build_graph/test_behs/derive_ac/orphan_findings`, `criteria_tokens.definition_tokens`, `jsonschema` (уже зависимость).
 - Produces:
   - `REASONS = {"unconfirmed": {"no-test","no-product-execution","subprocess-only","not-passed","nondeterministic"}, "error": {"io","runner"}}`
-  - `expected_definitions(test_files: dict[str, str], code: str, beh_ids: list[str]) -> dict[str, set[tuple[str, str]]]` — BEH → {(file, qualname)} by devtools bytes
-  - `validate_response(request: dict, response: dict, *, expected: dict[str, set[tuple[str, str]]], function_lines: dict[str, set[int]], lock_sha: str, content_sha: str) -> list[str]` — empty = valid; otherwise step failure reasons (§5.3)
+  - `expected_definitions(test_files: dict[str, str], code: str, beh_ids: list[str]) -> dict[str, set[tuple[str, str]]]` — BEH → {(файл, qualname)} по байтам devtools
+  - `validate_response(request: dict, response: dict, *, expected: dict[str, set[tuple[str, str]]], function_lines: dict[str, set[int]], lock_sha: str, content_sha: str) -> list[str]` — пусто = валиден; иначе причины отказа шага (§5.3)
   - `@dataclass(frozen=True) class Outcome: closure: str; beh_status: dict[str, str]; ac_status: dict[str, str]; stop_reasons: list[str]; report_rows: list[str]`
-  - `outcome(graph: Graph, beh_status: dict[str, str]) -> Outcome` — table §3.3 + stop on Must-AC with derived `unconfirmed`/`error` (a Must-AC may reference a Should-BEH — without this it would pass without a stop)
-  - `parse_response(code: int, stdout: str, schema: dict | None) -> tuple[dict | None, str | None]` → (response, failure reason): code ∉ {0, 3} → failure; empty stdout/not JSON → failure; with vendored schema — `jsonschema.validate`, violation → failure
+  - `outcome(graph: Graph, beh_status: dict[str, str]) -> Outcome` — таблица §3.3 + стоп по Must-AC с производным `unconfirmed`/`error` (Must-AC может ссылаться на Should-BEH — без этого он прошёл бы без стопа)
+  - `parse_response(code: int, stdout: str, schema: dict | None) -> tuple[dict | None, str | None]` → (ответ, причина отказа): код ∉ {0, 3} → отказ; пустой stdout/не JSON → отказ; при вендоренной схеме — `jsonschema.validate`, нарушение → отказ
 
-- [ ] **Step 1: Write the failing tests (negative table §5.3 + outcome)**
+- [ ] **Step 1: Write the failing tests (отрицательная таблица §5.3 + исход)**
 
 ```python
-"""criteria_check: response verification (§5.3) and outcome (§3.3)."""
+"""criteria_check: сверка ответа (§5.3) и исход (§3.3)."""
 from __future__ import annotations
 
 import copy
@@ -983,10 +983,10 @@ def test_parametrized_selectors_share_one_definition():
 
 
 @pytest.mark.parametrize("code,stdout,why", [
-    (0, "", "empty"),
+    (0, "", "пуст"),
     (0, "not json", "JSON"),
-    (2, "{}", "code"),
-    (99, "{}", "code"),
+    (2, "{}", "код"),
+    (99, "{}", "код"),
 ])
 def test_parse_response_refusals(code, stdout, why):
     resp, reason = ck.parse_response(code, stdout, None)
@@ -996,7 +996,7 @@ def test_parse_response_refusals(code, stdout, why):
 def test_parse_response_schema_violation():
     schema = {"type": "object", "required": ["beh"]}
     resp, reason = ck.parse_response(0, "{}", schema)
-    assert resp is None and "schema" in reason
+    assert resp is None and "схем" in reason
     resp, reason = ck.parse_response(0, '{"beh": []}', schema)
     assert resp == {"beh": []} and reason is None
 
@@ -1035,15 +1035,15 @@ def test_graph_errors_block():
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_criteria_check.py -q`
-Expected: FAIL — module is missing.
+Expected: FAIL — модуль отсутствует.
 
 - [ ] **Step 3: Implement**
 
 ```python
-"""criteria_check — verification of criteria-closure/v1 response (spec §5.3) and outcome (§3.3).
+"""criteria_check — сверка ответа criteria-closure/v1 (спека §5.3) и исход (§3.3).
 
-Producer totals and AC statuses are not accepted: devtools recalculates from
-its own bytes (definition completeness, function bodies, lock, content).
+Итоги производителя и статусы AC не принимаются: devtools пересчитывает по
+своим байтам (полнота определений, тела функций, lock, content).
 """
 from __future__ import annotations
 
@@ -1063,7 +1063,7 @@ _LEVEL = ("product_roots", "environment", "content_sha256")
 def expected_definitions(
     test_files: dict[str, str], code: str, beh_ids: list[str]
 ) -> dict[str, set[tuple[str, str]]]:
-    """BEH → test definitions carrying its token (by devtools bytes)."""
+    """BEH → определения тестов, несущие его токен (по байтам devtools)."""
     out: dict[str, set[tuple[str, str]]] = {b: set() for b in beh_ids}
     for path, src in test_files.items():
         for qn, tokens in ct.definition_tokens(src).items():
@@ -1077,12 +1077,12 @@ def _traced_selector_findings(bid: str, s: dict, function_lines: dict[str, set[i
     out: list[str] = []
     runs = [r for r in s.get("runs", []) if r.get("phase") == "call"]
     if len(runs) < 2 or any(r.get("outcome") != "passed" for r in runs):
-        out.append(f"{bid}: traced without two passed in call phase ({s.get('node_id')})")
+        out.append(f"{bid}: traced без двух passed в фазе call ({s.get('node_id')})")
     body = [p for p in s.get("product_lines", []) if p.get("line") in function_lines.get(p.get("file"), set())]
     if not body:
-        out.append(f"{bid}: traced without executed product function body lines ({s.get('node_id')})")
+        out.append(f"{bid}: traced без исполненных строк тел функций продукта ({s.get('node_id')})")
     if s.get("subprocess") and not body:
-        out.append(f"{bid}: traced with execution only in subprocess ({s.get('node_id')})")
+        out.append(f"{bid}: traced при исполнении только в подпроцессе ({s.get('node_id')})")
     return out
 
 
@@ -1090,45 +1090,45 @@ def validate_response(
     request: dict, response: dict, *, expected: dict[str, set[tuple[str, str]]],
     function_lines: dict[str, set[int]], lock_sha: str, content_sha: str,
 ) -> list[str]:
-    """Empty — response is valid; otherwise step failure reasons."""
+    """Пусто — ответ валиден; иначе причины отказа шага."""
     out: list[str] = []
     for key in _ECHO:
         if response.get(key) != request.get(key):
-            out.append(f"echo {key} did not match request")
+            out.append(f"эхо {key} не совпало с запросом")
     if response.get("error") is not None or response.get("not_applicable") is not None:
         if response.get("beh"):
-            out.append("error/not_applicable at response level together with beh")
+            out.append("error/not_applicable уровня ответа вместе с beh")
         return out
     for key in _LEVEL:
         if key not in response:
-            out.append(f"missing field {key}")
+            out.append(f"нет поля {key}")
     env = response.get("environment") or {}
     if env.get("lock_sha256") != lock_sha:
-        out.append("sha256 lock did not match")
+        out.append("sha256 lock не совпал")
     if response.get("content_sha256") != content_sha:
-        out.append("content_sha256 did not match")
+        out.append("content_sha256 не совпал")
     code = request["code"]
     want = [c["id"] for c in request["test_criteria"]]
     got = [b.get("id") for b in response.get("beh", [])]
     if sorted(got) != sorted(want) or len(set(got)) != len(got):
-        out.append(f"BEH set in response {got} ≠ request {want}")
+        out.append(f"множество BEH ответа {got} ≠ запросу {want}")
         return out
     for b in response["beh"]:
         bid = b["id"].split(":", 1)[1]
         status, reason = b.get("status"), b.get("reason")
         if status == "traced":
             if reason is not None:
-                out.append(f"{bid}: traced with reason")
+                out.append(f"{bid}: traced с reason")
         elif status in REASONS:
             if reason not in REASONS[status]:
-                out.append(f"{bid}: {status} without valid reason")
+                out.append(f"{bid}: {status} без допустимой reason")
             continue
         else:
-            out.append(f"{bid}: status {status!r} outside dictionary")
+            out.append(f"{bid}: статус {status!r} вне словаря")
             continue
         defs = {(s["definition"]["file"], s["definition"]["qualname"]) for s in b.get("selectors", [])}
         if defs != expected.get(bid, set()):
-            out.append(f"{bid}: selector definitions {sorted(defs)} ≠ definitions with token {code}:{bid}")
+            out.append(f"{bid}: определения селекторов {sorted(defs)} ≠ определениям с токеном {code}:{bid}")
         for s in b.get("selectors", []):
             out += _traced_selector_findings(bid, s, function_lines)
     return out
@@ -1144,8 +1144,8 @@ class Outcome:
 
 
 def outcome(graph: cgr.Graph, beh_status: dict[str, str]) -> Outcome:
-    """Table §3.3: Must unconfirmed/error and any error — stop."""
-    stops = [f"graph: {e}" for e in graph.errors] + [f"orphan: {o}" for o in cgr.orphan_findings(graph)]
+    """Таблица §3.3: Must unconfirmed/error и любой error — стоп."""
+    stops = [f"граф: {e}" for e in graph.errors] + [f"сирота: {o}" for o in cgr.orphan_findings(graph)]
     rows: list[str] = []
     for beh in cgr.test_behs(graph):
         st = beh_status.get(beh.id, "error")
@@ -1164,58 +1164,58 @@ def outcome(graph: cgr.Graph, beh_status: dict[str, str]) -> Outcome:
 
 
 def parse_response(code: int, stdout: str, schema: dict | None) -> tuple[dict | None, str | None]:
-    """First failure line §5.3: code, emptiness, JSON, schema (if vendored)."""
+    """Первая линия отказа §5.3: код, пустота, JSON, схема (если вендорена)."""
     import json
 
     import jsonschema
 
     if code not in (0, 3):
-        return None, f"exit code {code} outside agreed 0/3"
+        return None, f"код выхода {code} вне договорённых 0/3"
     if not stdout.strip():
-        return None, "response is empty"
+        return None, "ответ пуст"
     try:
         resp = json.loads(stdout)
     except json.JSONDecodeError as exc:
-        return None, f"response not JSON: {exc}"
+        return None, f"ответ не JSON: {exc}"
     if schema is not None:
         try:
             jsonschema.validate(resp, schema)
         except jsonschema.ValidationError as exc:
-            return None, f"response does not match schema: {exc.message}"
+            return None, f"ответ не по схеме: {exc.message}"
     return resp, None
 ```
 
-`function_lines` is built by the caller (Task 8) from its own bytes at `product_sha`: for each file in product roots — set of line numbers inside bodies of `FunctionDef`/`AsyncFunctionDef` (from `body[0].lineno` to `end_lineno`), not at module level and not in class bodies outside methods (G0 rev 8).
+`function_lines` строит вызывающий (Task 8) по своим байтам на `product_sha`: для каждого файла продуктовых корней — множество номеров строк, лежащих внутри тел `FunctionDef`/`AsyncFunctionDef` (от `body[0].lineno` до `end_lineno`), не на модульном уровне и не в телах классов вне методов (G0 rev 8).
 
 - [ ] **Step 4: Run the tests**
 
 Run: `uv run pytest tests/test_governance_criteria_check.py -q`
-Expected: PASS (17 negative rows + positive + outcome).
+Expected: PASS (17 отрицательных строк + позитив + исход).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/criteria_check.py tests/test_governance_criteria_check.py
-git commit -m "feat(governance): criteria_check — response verification §5.3 and outcome §3.3"
+git commit -m "feat(governance): criteria_check — сверка ответа §5.3 и исход §3.3"
 ```
 
 ---
 
-### Task 7: runner — schema 2 charter during authoring
+### Task 7: раннер — charter схемы 2 при авторинге
 
 **Files:**
-- Modify: `governance/run_state.py` (class `RunState`: fields `code: str | None = None`, `plan_item: str | None = None`)
-- Modify: `governance/spec_loop.py` (arguments `--code`, `--plan-item` for a new run)
-- Modify: `governance/runner.py` — `_step_authoring` (after authoring the charter node) and commit path list
+- Modify: `governance/run_state.py` (класс `RunState`: поля `code: str | None = None`, `plan_item: str | None = None`)
+- Modify: `governance/spec_loop.py` (аргументы `--code`, `--plan-item` для нового прогона)
+- Modify: `governance/runner.py` — `_step_authoring` (после авторинга узла charter) и список путей коммита
 - Test: `tests/test_governance_runner.py`, `tests/test_governance_spec_loop.py`
 
 **Interfaces:**
-- Consumes: `charter_guard.stamp_charter`; `Ops.charter_codes_elsewhere(target_dir, repo_slug, base_ref, own_ws) -> dict[code, ws]` (collision prevention: live default tip + open candidate W1).
-- Produces: a new run with `code`+`plan_item` produces a schema 2 charter (stamp also on resume path, idempotent); a code already taken on the live tip or in an open W1 — `stopped_preflight` before the stamp; unavailability of the fact — also a stop. **Revision after review 7–8** — code in commit `1a8db90`; regression on real git — `tests/test_governance_waves_realgit.py`. Run without them — previous behavior (schema 1), so live and historical runs do not break.
+- Consumes: `charter_guard.stamp_charter`; `Ops.charter_codes_elsewhere(target_dir, repo_slug, base_ref, own_ws) -> dict[code, ws]` (профилактика коллизии: живая верхушка default + открытые candidate W1).
+- Produces: новый прогон с `code`+`plan_item` рождает charter схемы 2 (штамп и на пути resume, идемпотентно); код, занятый на живой верхушке или в открытом W1, — `stopped_preflight` до штампа; недоступность факта — тоже стоп. Реестра-файла нет, коммитится только бандл. **Редакция после ревью 7–8** — код в коммите `1a8db90`; регрессия на настоящем git — `tests/test_governance_waves_realgit.py`. Прогон без них — прежнее поведение (схема 1), чтобы живые и исторические прогоны не ломались.
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/test_governance_runner.py` next to existing `_step_authoring` tests (grep `_step_authoring`) — following the nearest test using `FakeOps` and a temporary target:
+В `tests/test_governance_runner.py` рядом с существующими тестами `_step_authoring` (grep `_step_authoring`) — по образцу ближайшего теста, использующего `FakeOps` и временный target:
 
 ```python
 def test_authoring_stamps_schema2_charter_and_registers_code(tmp_path):
@@ -1235,20 +1235,20 @@ def test_authoring_without_code_keeps_schema1(tmp_path):
     assert charter_guard.read_charter(charter).schema == 1
 ```
 
-In `tests/test_governance_spec_loop.py`: `--code ENC --plan-item todo://devtools/oracle` end up in `RunState` of the new run; `--code enc` → `SpecLoopError` with "CODE".
+В `tests/test_governance_spec_loop.py`: `--code ENC --plan-item todo://devtools/oracle` попадают в `RunState` нового прогона; `--code enc` → `SpecLoopError` с «CODE».
 
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_runner.py tests/test_governance_spec_loop.py -q -k "schema2 or schema1 or plan_item or code"`
-Expected: FAIL — fields/arguments missing.
+Expected: FAIL — нет полей/аргументов.
 
 - [ ] **Step 3: Implement**
 
-`RunState`: two fields with default value `None` (`run_state.save/load` serialization already works via `dataclasses.asdict`/constructor — verify that if loading is strict about keys, missing ones are accepted as `None`).
+`RunState`: два поля со значением по умолчанию `None` (сериализация `run_state.save/load` уже работает через `dataclasses.asdict`/конструктор — сверить и, если загрузка строгая к ключам, принимать отсутствующие как `None`).
 
-`spec_loop.py`: `parser.add_argument("--code")`, `parser.add_argument("--plan-item")`; when creating a new run validate `charter_guard.CODE_RE`/`PLAN_ITEM_RE` (error — `SpecLoopError` with text "CODE ^[A-Z]{2,6}$" / "plan_item todo://<repo>/<id>") and pass to `RunState`.
+`spec_loop.py`: `parser.add_argument("--code")`, `parser.add_argument("--plan-item")`; при создании нового прогона валидировать `charter_guard.CODE_RE`/`PLAN_ITEM_RE` (ошибка — `SpecLoopError` с текстом «CODE ^[A-Z]{2,6}$» / «plan_item todo://<repo>/<id>») и передавать в `RunState`.
 
-`runner._step_authoring`: immediately after the `charter` node is written by authoring (branch where `00-charter.md` is written), when `state.code and state.plan_item`:
+`runner._step_authoring`: сразу после того, как узел `charter` записан авторингом (ветка, где пишется `00-charter.md`), при `state.code and state.plan_item`:
 
 ```python
         charter_path = Path(state.target_dir) / state.bundle_dir / "00-charter.md"
@@ -1269,44 +1269,44 @@ Expected: FAIL — fields/arguments missing.
             ))
 ```
 
-and add `charter_guard.REGISTRY_PATH` to the list of paths that `_step_commit` passes to `ops.commit_paths` for the charter wave (grep `commit_paths(` in runner.py; registry path — only when `state.code`). Taken code (`ValueError` from `register_code`) — `_stop_with_comment(state, ops, "stopped_preflight", f"code {state.code} taken: …")`.
+и добавить `charter_guard.REGISTRY_PATH` в список путей, которые `_step_commit` передаёт `ops.commit_paths` для волны charter (grep `commit_paths(` в runner.py; путь реестра — только когда `state.code`). Занятый код (`ValueError` из `register_code`) — `_stop_with_comment(state, ops, "stopped_preflight", f"code {state.code} занят: …")`.
 
-Ruling note: `approved` = authoring stamp date, not the approval merge date — the registry records code reservation; immutability is checked by `charter_guard` on every PR.
+Ruling-заметка: `approved` = дата штампа при авторинге, а не дата мержа одобрения — реестр фиксирует резервирование кода; неизменность проверяет `charter_guard` на каждом PR.
 
 - [ ] **Step 4: Run the tests**
 
 Run: `uv run pytest tests/test_governance_runner.py tests/test_governance_spec_loop.py -q`
-Expected: PASS, including all previous tests (runs without `--code` are unchanged).
+Expected: PASS, включая все прежние тесты (прогоны без `--code` не меняются).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/run_state.py governance/spec_loop.py governance/runner.py tests/test_governance_runner.py tests/test_governance_spec_loop.py
-git commit -m "feat(runner): schema 2 charter — code and plan_item during authoring, code registry entry"
+git commit -m "feat(runner): charter схемы 2 — code и plan_item при авторинге, запись в реестр кодов"
 ```
 
 ---
 
-### Task 8: `criteria_close` — closure command (slice 1)
+### Task 8: `criteria_close` — команда закрытия (срез 1)
 
 **Files:**
 - Create: `governance/criteria_close.py`
 - Modify: `governance/ops.py` (Protocol + `RealOps`: `criteria_verify(target_dir: str, request_path: str) -> tuple[int, str]`)
-- Modify: `Makefile` (target `criteria-close`, help line)
+- Modify: `Makefile` (цель `criteria-close`, строка help)
 - Test: `tests/test_governance_criteria_close.py`
 
 **Interfaces:**
 - Consumes: `run_state.load(run_id) -> RunState`, `runner._verified_result_sha(state) -> str | None`, `charter_guard.read_charter`, `criteria_graph.build_graph/test_behs`, `criteria_check.expected_definitions/validate_response/outcome/parse_response`, `criteria_contract.read_min_version/oracle_available/vendored`, `governance.frontmatter.join_frontmatter`, `task_bridge.spec_runner_version`, `spec_runner_contract.target_selector_policy`, `Ops.create_pr/review/merge/find_pr/push_branch/commit_paths/ensure_branch/head_sha`.
 - Produces:
   - `decide_not_applicable(charter: Charter, selector_policy, installed: str | None, minimum: MinVersion, *, is_vendored: bool) -> str | None` (`schema-1` · `language` · `spec-runner-version` · `None`)
-  - `render_closure(outcome_or_na, *, ws_id, code, bundle_pin, product_sha, response_sha: str | None, spec_runner_version: str | None, host: str) -> str` — text of `90-acceptance-closure.md` with frontmatter `closure`, `not_applicable_reason`, `human_pending`, `spec_runner_version`, `host`, `bundle_pin`, `product_sha`, counters and table
-  - `run(run_id: str, ops: Ops, *, product_sha: str | None = None) -> int` — 0 = closure file published (any `closure`), 2 = step failure (invalid response, no pin), 6 = key already measured
-  - State: `out/criteria-close/<run_id>/state.json` — `{"measured": {"<bundle_pin>:<content_sha>": "<closure>"}, "pending": {...write-ahead...}}`
+  - `render_closure(outcome_or_na, *, ws_id, code, bundle_pin, product_sha, response_sha: str | None, spec_runner_version: str | None, host: str) -> str` — текст `90-acceptance-closure.md` с frontmatter `closure`, `not_applicable_reason`, `human_pending`, `spec_runner_version`, `host`, `bundle_pin`, `product_sha`, счётчики и таблица
+  - `run(run_id: str, ops: Ops, *, product_sha: str | None = None) -> int` — 0 = файл закрытия опубликован (любой `closure`), 2 = отказ шага (невалидный ответ, нет пина), 6 = ключ уже измерен
+  - Состояние: `out/criteria-close/<run_id>/state.json` — `{"measured": {"<bundle_pin>:<content_sha>": "<closure>"}, "pending": {...write-ahead...}}`
 
 - [ ] **Step 1: Write the failing tests**
 
 ```python
-"""criteria_close: slice 1 — not-applicable, duplicate key, closure file, publication."""
+"""criteria_close: срез 1 — not-applicable, повтор ключа, файл закрытия, публикация."""
 from __future__ import annotations
 
 from governance import charter_guard as cg
@@ -1332,10 +1332,10 @@ def test_closure_file_frontmatter_records_version_and_host():
                              product_sha="s" * 40, response_sha=None,
                              spec_runner_version="4.2.0", host="pr0sto.net")
     assert "closure: not-applicable" in text and "not_applicable_reason: spec-runner-version" in text
-    meta, _ = split_frontmatter(text)  # parseable — no bare "-"
+    meta, _ = split_frontmatter(text)  # разбирается — нет голых «-»
     assert meta["spec_runner_version"] == "4.2.0" and meta["host"] == "pr0sto.net"
     assert meta["code"] is None and meta["response_sha256"] is None
-    assert "Oracle not applicable" in text
+    assert "Оракул не применим" in text
 
 
 def test_remeasure_same_key_is_refused(tmp_path, monkeypatch):
@@ -1348,28 +1348,29 @@ def test_remeasure_same_key_is_refused(tmp_path, monkeypatch):
 def test_run_publishes_not_applicable_closure_for_schema1(<FakeOps-based fixture: completed run state with schema-1 bundle>):
     rc = cc.run("run-1", ops)
     assert rc == 0
-    assert ops.existing_prs  # PR created (FakeOps.create_pr writes existing_prs)
+    assert ops.existing_prs  # PR создан (FakeOps.create_pr пишет existing_prs)
     assert any("90-acceptance-closure.md" in p for p in ops.committed[-1][1])
-    assert any(c[0] == "review" for c in ops.calls)  # scope attestation
-    assert ops.merged  # agent merge
+    assert any(c[0] == "review" for c in ops.calls)  # scope-аттестация
+    assert ops.merged  # агентский мерж
 ```
 
-(Fixture for the last test — `FakeOps` from `tests/test_governance_runner.py` as-is: it already writes `existing_prs` (create_pr), `committed` (commit_paths), `calls` with `("review", pr)` and `merged`; its `reviews` field — different (returns `pr_reviews`), do not use; `run_state` is replaced via `monkeypatch.setattr(cc.run_state, "load", lambda rid: state)`, `runner._verified_result_sha` — `lambda s: "p"*40`.)
+(Фикстура для последнего теста — `FakeOps` из `tests/test_governance_runner.py` как есть: он уже пишет `existing_prs` (create_pr), `committed` (commit_paths), `calls` с `("review", pr)` и `merged`; поле `reviews` у него — другое (возврат `pr_reviews`), не использовать; `run_state` подменяется `monkeypatch.setattr(cc.run_state, "load", lambda rid: state)`, `runner._verified_result_sha` — `lambda s: "p"*40`.)
 
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_criteria_close.py -q`
-Expected: FAIL — module is missing.
+Expected: FAIL — модуль отсутствует.
 
 - [ ] **Step 3: Implement**
 
 ```python
-"""criteria_close — workstream closure by bundle oracle, slice 1 (spec §7.1).
+"""criteria_close — закрытие воркстрима по оракулу бандла, срез 1 (спека §7.1).
 
-Measurement (spec-runner verify --criteria) → verification (§5.3) → outcome (§3.3) →
-closure file `workstreams/<ws>/spec/90-acceptance-closure.md` via agent PR
-(created by operator account, scope attestation by ai-prosto, merge via merge-pr.sh).
-No revisions, signature or stamp — that is slice 2. No bypass flag and there must not be one (spec §3.3).
+Измерение (spec-runner verify --criteria) → сверка (§5.3) → исход (§3.3) →
+файл закрытия `workstreams/<ws>/spec/90-acceptance-closure.md` агентским PR
+(создаёт учётка оператора, scope-аттестация ai-prosto, мерж merge-pr.sh).
+Ревизий, подписи и штампа нет — это срез 2. Флага обхода стопа нет и быть
+не должно (спека §3.3).
 """
 from __future__ import annotations
 
@@ -1390,7 +1391,7 @@ CLOSURE_NAME = "90-acceptance-closure.md"
 
 
 def decide_not_applicable(charter, selector_policy, installed, minimum, *, is_vendored) -> str | None:
-    """Order: schema 1 → language → oracle availability (vendoring and machine version)."""
+    """Порядок: схема 1 → язык → доступность оракула (вендоринг и версия машины)."""
     if charter.schema != 2:
         return "schema-1"
     if selector_policy is not None and selector_policy.name != "pytest":
@@ -1429,33 +1430,33 @@ def _record_measured(run_id: str, key: str, closure: str) -> None:
 
 def render_closure(result, *, ws_id, code, bundle_pin, product_sha, response_sha,
                    spec_runner_version, host) -> str:
-    """Text of the closure file; result — Outcome or string not-applicable reason.
+    """Текст файла закрытия; result — Outcome или строка причины not-applicable.
 
-    Frontmatter is written by `join_frontmatter` (yaml.safe_dump): missing
-    value — YAML null, not bare `-` (which split_frontmatter cannot parse).
+    Frontmatter пишется `join_frontmatter` (yaml.safe_dump): отсутствующее
+    значение — YAML null, не голый `-` (его не разберёт split_frontmatter).
     """
     meta: dict = {"workstream": ws_id, "code": code, "bundle_pin": bundle_pin,
                   "product_sha": product_sha, "response_sha256": response_sha,
                   "spec_runner_version": spec_runner_version, "host": host}
     if isinstance(result, str):
         meta.update(closure="not-applicable", not_applicable_reason=result, human_pending=0)
-        body = [f"Oracle not applicable: `{result}` (spec §3.6). No criteria acceptance."]
+        body = [f"Оракул не применим: `{result}` (спека §3.6). Приёмки по критериям нет."]
     else:
         human = sum(1 for s in result.ac_status.values() if s == "human")
         traced = sum(1 for s in result.beh_status.values() if s == "traced")
         meta.update(closure=result.closure, human_pending=human)
         body = [
-            f"Traced {traced} of {len(result.beh_status)} test criteria; awaiting human: {human}.",
-            "`traced` does not assert that the test can fail (spec §4.1).",
-            "", "## Stop", *([f"- {r}" for r in result.stop_reasons] or ["- none"]),
-            "", "## Report", *([f"- {r}" for r in result.report_rows] or ["- none"]),
+            f"Прослежено {traced} из {len(result.beh_status)} test-критериев; ждут человека {human}.",
+            "`traced` не утверждает способность теста упасть (спека §4.1).",
+            "", "## Стоп", *([f"- {r}" for r in result.stop_reasons] or ["- нет"]),
+            "", "## Отчёт", *([f"- {r}" for r in result.report_rows] or ["- нет"]),
             "", "## AC", *[f"- {k}: {v}" for k, v in sorted(result.ac_status.items())],
         ]
-    return join_frontmatter(meta, "# Workstream Closure\n\n" + "\n".join(body) + "\n")
+    return join_frontmatter(meta, "# Закрытие воркстрима\n\n" + "\n".join(body) + "\n")
 
 
 def _publish(state, ops: Ops, text: str, closure: str) -> int:
-    """Agent PR of the closure file: write-ahead branch, attestation, merge."""
+    """Агентский PR файла закрытия: write-ahead ветки, аттестация, мерж."""
     rel = f"{state.bundle_dir}/{CLOSURE_NAME}"
     branch = f"criteria-close/{state.ws_id}"
     existing = ops.find_pr(state.repo_slug, branch)
@@ -1466,7 +1467,7 @@ def _publish(state, ops: Ops, text: str, closure: str) -> int:
         ops.push_branch(state.target_dir, branch)
         pr = ops.create_pr(state.target_dir, state.repo_slug, branch,
                            f"criteria-close: {state.ws_id} — {closure}",
-                           f"Workstream closure file (oracle slice 1). closure: {closure}.",
+                           f"Файл закрытия воркстрима (срез 1 оракула). closure: {closure}.",
                            "criteria-close")
     else:
         pr = existing
@@ -1476,17 +1477,17 @@ def _publish(state, ops: Ops, text: str, closure: str) -> int:
     return 0 if ops.merge(state.repo, pr, head) == 0 else 2
 ```
 
-Remainder of `run(...)` (in the same file):
+Остаток `run(...)` (в том же файле):
 
 ```python
 def run(run_id: str, ops: Ops, *, product_sha: str | None = None) -> int:
     state = run_state.load(run_id)
     if state.status != "completed":
-        print(f"criteria-close: run {run_id} has status {state.status!r}, need completed")
+        print(f"criteria-close: прогон {run_id} в статусе {state.status!r}, нужен completed")
         return 2
     bundle_pin = runner._verified_result_sha(state)
     if bundle_pin is None:
-        print("criteria-close: run has no result identity (finalize) — pin unknown")
+        print("criteria-close: у прогона нет идентичности результата (finalize) — пин неизвестен")
         return 2
     bundle = Path(state.target_dir) / state.bundle_dir
     charter = charter_guard.read_charter((bundle / "00-charter.md").read_text(encoding="utf-8"))
@@ -1506,54 +1507,54 @@ def run(run_id: str, ops: Ops, *, product_sha: str | None = None) -> int:
     return _measure_and_publish(state, ops, charter, bundle, bundle_pin, product_sha)
 ```
 
-`_measure_and_publish` (same file) — unreachable before spec-runner release, but implemented in full and covered by a test with a substituted `ops.criteria_verify`:
-1. `graph = criteria_graph.build_graph(<10>, <15>, <25>)` from bundle node texts;
-2. `content_sha` = sha256 over sorted (path, bytes) of all `*.py` under `tests/` and product roots (product roots — unavailable from the response before the call, so key first by `tests/` + all tracked `*.py` outside `tests/`; ruling: this is a superset of product roots — stricter, not weaker); `key = f"{bundle_pin}:{content_sha}"`; `_already_measured` → return 6 with message "key measured (§3.1 G6): update the product";
-3. request §5.1 → file in `STATE_ROOT/run_id/request.json`; `code, out = ops.criteria_verify(state.target_dir, request_path)`;
-4. `response, why = criteria_check.parse_response(code, out, schema)` (`schema` — `response.schema.json` of vendored contract or `None`); `why` → print and 2 (repeat); response with `error` at response level (code 3) → `closure: blocked`; `expected` via `criteria_check.expected_definitions` over `tests/**/*.py`; `function_lines` — by AST of product roots from the response; `lock_sha` — sha256 of `uv.lock`; `problems = criteria_check.validate_response(...)` → non-empty: print and 2;
+`_measure_and_publish` (тот же файл) — до выпуска spec-runner недостижим, но реализуется целиком и покрывается тестом с подменённым `ops.criteria_verify`:
+1. `graph = criteria_graph.build_graph(<10>, <15>, <25>)` по текстам узлов бандла;
+2. `content_sha` = sha256 по отсортированным (путь, байты) всех `*.py` под `tests/` и продуктовыми корнями (продуктовые корни — из ответа недоступны до вызова, поэтому ключ сначала по `tests/` + всем отслеживаемым `*.py` вне `tests/`; ruling: это надмножество продуктовых корней — строже, не слабее); `key = f"{bundle_pin}:{content_sha}"`; `_already_measured` → вернуть 6 с сообщением «ключ измерен (§3.1 G6): доработайте продукт»;
+3. запрос §5.1 → файл в `STATE_ROOT/run_id/request.json`; `code, out = ops.criteria_verify(state.target_dir, request_path)`;
+4. `response, why = criteria_check.parse_response(code, out, schema)` (`schema` — `response.schema.json` вендоренного контракта или `None`); `why` → печать и 2 (повтор); ответ с `error` уровня ответа (код 3) → `closure: blocked`; `expected` через `criteria_check.expected_definitions` по `tests/**/*.py`; `function_lines` — по AST продуктовых корней из ответа; `lock_sha` — sha256 `uv.lock`; `problems = criteria_check.validate_response(...)` → непусто: печать и 2;
 5. `beh_status = {b["id"].split(":")[1]: b["status"] for b in response["beh"]}`; `result = criteria_check.outcome(graph, beh_status)`; `_record_measured(run_id, key, result.closure)`; `render_closure(result, …, spec_runner_version=installed, host=host)`; `_publish(...)`.
 
 `RealOps.criteria_verify`: `subprocess.run(["spec-runner", "verify", "--criteria", "--request", request_path, "--json"], cwd=target_dir, capture_output=True, text=True)` → `(returncode, stdout)`.
 
-`main()`: `--run` (required), `--product-sha`; `return run(args.run, RealOps(), product_sha=args.product_sha)`. Makefile:
+`main()`: `--run` (обязателен), `--product-sha`; `return run(args.run, RealOps(), product_sha=args.product_sha)`. Makefile:
 
 ```make
 criteria-close: ; @uv run --frozen python -m governance.criteria_close $(ARGS)
 ```
 
-and help line: `make criteria-close ARGS='--run <id> [--product-sha <sha>]' — workstream closure by bundle oracle (slice 1: closure file via agent PR; no bypass flag)`.
+и строка help: `make criteria-close ARGS='--run <id> [--product-sha <sha>]' — закрытие воркстрима по оракулу бандла (срез 1: файл закрытия агентским PR; флага обхода нет)`.
 
 - [ ] **Step 4: Run the tests**
 
 Run: `uv run pytest tests/test_governance_criteria_close.py -q`
-Expected: PASS. Add a `_measure_and_publish` test with `ops.criteria_verify` returning `(0, json.dumps(GOOD-like response))` — `closure: traced`, and with a response where Must-BEH is `unconfirmed` — `closure: blocked` (file is published in both cases), and a repeat of the same key → 6 without calling `criteria_verify`.
+Expected: PASS. Добавить тест `_measure_and_publish` с `ops.criteria_verify`, возвращающим `(0, json.dumps(GOOD-like response))` — `closure: traced`, и с ответом, где Must-BEH `unconfirmed` — `closure: blocked` (файл публикуется в обоих случаях), и повтор того же ключа → 6 без вызова `criteria_verify`.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/criteria_close.py governance/ops.py Makefile tests/test_governance_criteria_close.py
-git commit -m "feat(governance): criteria-close — workstream closure, slice 1"
+git commit -m "feat(governance): criteria-close — закрытие воркстрима, срез 1"
 ```
 
 ---
 
-### Task 9: `[x]` gate — `closure_gate` and CI steps (separate PR, merged by human)
+### Task 9: гейт `[x]` — `closure_gate` и шаги CI (отдельный PR, мерж человеком)
 
 **Files:**
 - Create: `governance/closure_gate.py`
 - Test: `tests/test_governance_closure_gate.py`
-- Modify: `.github/workflows/ci.yml` (steps `charter_guard` and `closure_gate`) — **in a separate PR after merging Tasks 1–8**: touches `.github/`, merged by human
+- Modify: `.github/workflows/ci.yml` (шаги `charter_guard` и `closure_gate`) — **в отдельном PR после мержа Tasks 1–8**: трогает `.github/`, мержит человек
 
 **Interfaces:**
 - Consumes: `charter_guard.read_charter/PLAN_ITEM_RE`, `criteria_contract.vendored`, `governance.frontmatter.split_frontmatter`.
 - Produces:
-  - `gate_findings(repo: Path, *, is_vendored: bool) -> tuple[list[str], list[str]]` → (errors, warnings). The CI gate does not depend on the machine's spec-runner: blocking `not-applicable: spec-runner-version` — based on repo data (contract is vendored), version and `host` from the closure file are printed in the warning/error.
-  - CLI `python -m governance.closure_gate --repo .` → exit 1 on errors; warnings are printed with a count.
+  - `gate_findings(repo: Path, *, is_vendored: bool) -> tuple[list[str], list[str]]` → (ошибки, предупреждения). Гейт CI не зависит от spec-runner машины: блокировка `not-applicable: spec-runner-version` — по данным репо (контракт вендорен), версия и `host` из файла закрытия печатаются в предупреждении/ошибке.
+  - CLI `python -m governance.closure_gate --repo .` → exit 1 при ошибках; предупреждения печатаются со счётчиком.
 
-- [ ] **Step 1: Write the failing tests (table §7.1)**
+- [ ] **Step 1: Write the failing tests (таблица §7.1)**
 
 ```python
-"""closure_gate: [x] plan item requires a closure file (spec §7.1)."""
+"""closure_gate: [x] пункта плана требует файл закрытия (спека §7.1)."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -1570,7 +1571,7 @@ def make(tmp_path: Path, *, done: bool, closure: str | None, item="oracle", ws="
     (repo / f"workstreams/{ws}/spec").mkdir(parents=True, exist_ok=True)
     (repo / f"workstreams/{ws}/spec/00-charter.md").write_text(CH2.format(code=code, item=item))
     mark = "x" if done else " "
-    (repo / "TODO.md").write_text(f"- [{mark}] item @id:{item}\n")
+    (repo / "TODO.md").write_text(f"- [{mark}] пункт @id:{item}\n")
     if closure is not None:
         (repo / f"workstreams/{ws}/spec/90-acceptance-closure.md").write_text(f"---\n{closure}\n---\n")
     return repo
@@ -1637,17 +1638,17 @@ def test_two_charters_same_item_both_checked(tmp_path):
 - [ ] **Step 2: Run to verify failure**
 
 Run: `uv run pytest tests/test_governance_closure_gate.py -q`
-Expected: FAIL — module is missing.
+Expected: FAIL — модуль отсутствует.
 
 - [ ] **Step 3: Implement**
 
 ```python
-"""closure_gate — slice 1 stop consumer: [x] plan item requires closure.
+"""closure_gate — потребитель стопа среза 1: [x] пункта плана требует закрытия.
 
-Spec §7.1: item @id:X is checked [x], and repo has a schema 2 charter with
-plan_item todo://<repo>/X → 90-acceptance-closure.md must exist alongside it
-and not be in state blocked. Gate lives in CI of the owner repo; check-plan-fields.py
-(sensor without CI) may show the same only as a warning.
+Спека §7.1: пункт @id:X отмечен [x], и в репо есть charter схемы 2 с
+plan_item todo://<repo>/X → рядом обязан лежать 90-acceptance-closure.md не
+в состоянии blocked. Гейт живёт в CI репо-владельца; check-plan-fields.py
+(сенсор без CI) может показывать то же только как предупреждение.
 """
 from __future__ import annotations
 
@@ -1677,26 +1678,26 @@ def gate_findings(repo: Path, *, is_vendored: bool) -> tuple[list[str], list[str
         ws = charter_path.parent.parent.name
         closure_path = charter_path.parent / "90-acceptance-closure.md"
         if not closure_path.exists():
-            errors.append(f"@id:{m.group(2)} [x], but {ws} has no closure file")
+            errors.append(f"@id:{m.group(2)} [x], но у {ws} нет файла закрытия")
             continue
         meta, _ = split_frontmatter(closure_path.read_text())
         state = meta.get("closure")
         if state == "blocked":
-            errors.append(f"@id:{m.group(2)} [x], but closure of {ws} is blocked")
+            errors.append(f"@id:{m.group(2)} [x], но закрытие {ws} — blocked")
         elif state == "traced":
             if int(meta.get("human_pending", 0)) > 0:
-                warns.append(f"{ws}: human_pending={meta['human_pending']} — signature in slice 2")
+                warns.append(f"{ws}: human_pending={meta['human_pending']} — подпись в срезе 2")
         elif state == "not-applicable":
             reason = meta.get("not_applicable_reason")
-            where = f"spec-runner {meta.get('spec_runner_version')} on {meta.get('host')}"
+            where = f"spec-runner {meta.get('spec_runner_version')} на {meta.get('host')}"
             if reason == "spec-runner-version" and is_vendored:
-                errors.append(f"{ws}: not-applicable spec-runner-version ({where}) with vendored contract — re-run closure on machine with spec-runner ≥ min")
+                errors.append(f"{ws}: not-applicable spec-runner-version ({where}) при вендоренном контракте — перегнать закрытие на машине с spec-runner ≥ min")
             elif reason == "spec-runner-version":
-                warns.append(f"{ws}: oracle not applicable (spec-runner-version, {where})")
+                warns.append(f"{ws}: оракул не применим (spec-runner-version, {where})")
             else:
-                warns.append(f"{ws}: oracle not applicable ({reason})")
+                warns.append(f"{ws}: оракул не применим ({reason})")
         else:
-            errors.append(f"{ws}: closure {state!r} outside dictionary traced|blocked|not-applicable")
+            errors.append(f"{ws}: closure {state!r} вне словаря traced|blocked|not-applicable")
     return errors, warns
 
 
@@ -1708,7 +1709,7 @@ def main(argv: list[str] | None = None) -> int:
     for w in warns:
         print(f"closure_gate: warning: {w}")
     if warns:
-        print(f"closure_gate: {len(warns)} warnings")
+        print(f"closure_gate: предупреждений {len(warns)}")
     for e in errors:
         print(f"closure_gate: error: {e}")
     return 1 if errors else 0
@@ -1723,48 +1724,48 @@ if __name__ == "__main__":
 Run: `uv run pytest tests/test_governance_closure_gate.py -q`
 Expected: PASS.
 
-- [ ] **Step 5: Commit (in the code branch), then CI in a separate PR**
+- [ ] **Step 5: Commit (в ветке кода), затем CI отдельным PR**
 
 ```bash
 git add governance/closure_gate.py tests/test_governance_closure_gate.py
-git commit -m "feat(governance): closure_gate — [x] plan item requires closure file"
+git commit -m "feat(governance): closure_gate — [x] пункта плана требует файл закрытия"
 ```
 
-Separate branch after code merge, `.github/workflows/ci.yml`, after the `make plan-check-selftest` step:
+Отдельная ветка после мержа кода, `.github/workflows/ci.yml`, после шага `make plan-check-selftest`:
 
 ```yaml
       - run: uv run --frozen python -m governance.charter_guard --repo . --base "origin/${{ github.base_ref || 'master' }}"
       - run: uv run --frozen python -m governance.closure_gate --repo .
       - run: uv run --frozen python -c "import sys; from governance.criteria_contract import integrity_findings as f; r=f(); print(*r, sep='\n'); sys.exit(1 if r else 0)"
-      - uses: actions/checkout@<same SHA as the first checkout in ci.yml>
+      - uses: actions/checkout@<тот же SHA, что у первого checkout в ci.yml>
         with: { repository: andrei-shtanakov/spec-runner, path: spec-runner-upstream, fetch-depth: 0 }
       - run: uv run --frozen python -c "import sys; from pathlib import Path; from governance.criteria_contract import CONTRACT_DIR, drift_findings as f; e,n=f(CONTRACT_DIR, Path('spec-runner-upstream'), ci=True); print(*e, *n, sep='\n'); sys.exit(1 if e else 0)"
 ```
 
-(checkout of spec-runner upstream — second vendoring guarantee, drift; while the contract is not vendored, the step is a no-op. `actions/checkout` for `--base` needs `fetch-depth: 0` or an explicit `git fetch origin <base>` — add a step `git fetch --depth=1 origin "${{ github.base_ref || 'master' }}"` before `charter_guard`). PR is marked for human merge (touches `.github/`).
+(checkout апстрима spec-runner — вторая гарантия вендоринга, дрейф; пока контракт не вендорен, шаг пуст. У `actions/checkout` для `--base` нужен `fetch-depth: 0` или явный `git fetch origin <base>` — добавить шаг `git fetch --depth=1 origin "${{ github.base_ref || 'master' }}"` перед `charter_guard`). PR помечается к человеческому мержу (трогает `.github/`).
 
 ---
 
-### Task 10: documentation, plan, steward ticket
+### Task 10: документация, план, заявка steward
 
 **Files:**
-- Modify: `CLAUDE.md` (row in the tools table: `criteria-close`, `charter_guard`, `closure_gate`)
-- Modify: `TODO.md` (DarkFactory section: item `@id:bundle-docs-as-oracle` — link to spec and plan; new items `@id:bundle-oracle-slice1` and `@id:bundle-oracle-slice2`; waiting for spec-runner — `@blocked_by:spec-runner#603` on the live acceptance item of slice 1)
-- External action: inbox issue in steward (spec §6: BEH parser `kind: unit` and suffix `[a-z]`, gate `schema: 2`/`code:`/`plan_item`/registry or vendoring `charter_guard`, orphans §1.7, note "product text property → `kind: manual`" in the 15-behaviour-spec template)
+- Modify: `CLAUDE.md` (строка в таблицу инструментов: `criteria-close`, `charter_guard`, `closure_gate`)
+- Modify: `TODO.md` (раздел DarkFactory: пункт `@id:bundle-docs-as-oracle` — ссылка на спеку и план; новые пункты `@id:bundle-oracle-slice1` и `@id:bundle-oracle-slice2`; ожидание spec-runner — `@blocked_by:spec-runner#603` на пункте живой приёмки среза 1)
+- Внешнее действие: inbox-issue в steward (спека §6: парсер BEH `kind: unit` и суффикс `[a-z]`, гейт `schema: 2`/`code:`/`plan_item`/реестра или вендоринг `charter_guard`, сироты §1.7, указание «свойство текста продукта → `kind: manual`» в шаблоне 15-behaviour-spec)
 
-- [ ] **Step 1:** Edits to `CLAUDE.md` and `TODO.md` per the list above (item format — same as neighboring `TODO.md` items, tags on the same line as the checkbox).
-- [ ] **Step 2:** `uv run --frozen python ./check-plan-fields.py --selftest` and `make plan-check` — no new errors for devtools.
+- [ ] **Step 1:** Правки `CLAUDE.md` и `TODO.md` по списку выше (формат пунктов — как у соседних пунктов `TODO.md`, теги в одной строке с чекбоксом).
+- [ ] **Step 2:** `uv run --frozen python ./check-plan-fields.py --selftest` и `make plan-check` — без новых ошибок по devtools.
 - [ ] **Step 3:** Commit:
 
 ```bash
 git add CLAUDE.md TODO.md
-git commit -m "docs: bundle oracle — slice 1 in CLAUDE.md and TODO.md"
+git commit -m "docs: оракул бандла — срез 1 в CLAUDE.md и TODO.md"
 ```
 
-- [ ] **Step 4:** Steward ticket — `gh issue create -R andrei-shtanakov/steward --label inbox` with `slug: bundle-oracle-parsers`, `from: devtools`, §6 items and a link to the spec by commit; record the number in the `TODO.md` item (`@blocked_by:steward#N` where we are waiting).
+- [ ] **Step 4:** Заявка steward — `gh issue create -R andrei-shtanakov/steward --label inbox` с `slug: bundle-oracle-parsers`, `from: devtools`, пунктами §6 и ссылкой на спеку по коммиту; номер записать в пункт `TODO.md` (`@blocked_by:steward#N` там, где ждём).
 
 ---
 
-## Slice 1 acceptance (not part of plan execution)
+## Приёмка среза 1 (не часть исполнения плана)
 
-Slice 1 is closed only by a live run on spec-runner ≥ X (after spec-runner#603 and the PR vendoring schemas, `PIN` and `manifest.json`): items 1–4 of spec §8.4 and a red `[x]` gate with `closure: blocked`. Until then the code may be merged, but the item `@id:bundle-oracle-slice1` is not closed.
+Срез 1 закрыт только живым прогоном на spec-runner ≥ X (после spec-runner#603 и PR, вендорящего схемы, `PIN` и `manifest.json`): пункты 1–4 спеки §8.4 и красный гейт `[x]` при `closure: blocked`. До этого код может быть влит, но пункт `@id:bundle-oracle-slice1` не закрывается.

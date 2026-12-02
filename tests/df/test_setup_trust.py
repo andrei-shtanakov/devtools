@@ -842,13 +842,13 @@ def test_setup_trust_write_requires_root_and_writer_lock(
     lay = Layout(Path(os.path.realpath(tmp_path)))
     monkeypatch.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     code = cli.main(WRITE, mode="writer", read=Stable(RAW, 0), lock_fd=99, layout=lay)
-    assert code == 2 and "requires root" in capsys.readouterr().err
+    assert code == 2 and "требует root" in capsys.readouterr().err
     monkeypatch.setattr(cli, "ROOT_UID", os.geteuid())
     code = cli.main(WRITE, mode="reader", read=Stable(RAW, 0), lock_fd=None, layout=lay)
-    assert code == 2 and "without lock" in capsys.readouterr().err
+    assert code == 2 and "без блокировки" in capsys.readouterr().err
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     assert launcher_entry.run(WRITE, root=str(tmp_path)) == 2
-    assert "requires root" in capsys.readouterr().err
+    assert "требует root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -1281,7 +1281,7 @@ def test_status_lines_list_blocking_inert() -> None:
         f"прежний корень github.com {TRUST_ID + 1} main: событие 1 "
         "(восстановление базы, pending) — не блокирует текущий корень"
     )
-    assert lines[4] == "2 more blocking events not listed"
+    assert lines[4] == "ещё 2 блокирующих событий не перечислены"
     record = setup_trust._status_record(status)  # noqa: SLF001
     assert record["blocking"] == {
         "events": [dataclasses.asdict(r) for r in rows],

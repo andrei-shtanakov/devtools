@@ -1,152 +1,153 @@
-# Signing policy §I12 from a trusted source — `approval-policy`
+# Политика подписи §I12 из доверенного источника — `approval-policy`
 
-Date: 2026-09-22. Status: **accepted** — spec and pair converged (local Codex
-cycle), D3 clarification signed by owner 2026-09-22 (§2). PR devtools#341. Epic:
-`eco.dark-factory`. Actionable item — `TODO.md`
+Дата: 2026-09-22. Статус: **accepted** — spec и pair converged (локальный цикл Codex),
+уточнение D3 подписано владельцем 2026-09-22 (§2). PR devtools#341. Эпик:
+`eco.dark-factory`. Исполняемый пункт — `TODO.md`
 `@id:approver-policy-trusted-source`.
 
-Foundations:
-- owner decision 2026-09-21 (in TODO item): trusted source, write-inaccessible
-  to the party whose work it authorizes; three boundaries;
-- owner decisions 2026-09-22 (§2 D1–D5): separate policy repository,
-  commit SHA pin at candidate, re-read at finalize, refusal with preserved
-  request and explicit reason on unavailability/empty/version change,
-  transition to new version requires re-establishing authorization,
-  CLI and environment do not override the list;
-- rule `prograph-vault/authored/rules/approver-policy.md` (policy value;
-  after this work the rule changes delivery method — request
-  prograph-vault#147 is expanded, see §8);
-- §I12 mechanics — `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md`;
-- code: `governance/approval_facts.py` (`approver_allowlist`,
+Основания:
+- решение владельца 2026-09-21 (в пункте TODO): доверенный источник,
+  недоступный на запись стороне, чью работу санкционируют; три границы;
+- решение владельца 2026-09-22 (§2 D1–D5): отдельный репозиторий политики,
+  пин по commit SHA у candidate, повторное чтение у finalize, отказ с
+  сохранением заявки и явной причиной на недоступность/пустоту/смену
+  версии, переход на новую версию — повторное установление авторизации,
+  CLI и окружение список не переопределяют;
+- правило `prograph-vault/authored/rules/approver-policy.md` (значение
+  политики; после этой работы правило меняет способ доставки — заявка
+  prograph-vault#147 расширяется, см. §8);
+- механика §I12 — `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md`;
+- код: `governance/approval_facts.py` (`approver_allowlist`,
   `policy_fingerprint`, `authorized_signature`, `Authorization`),
-  `governance/approve_node.py` (`_propose` — phase 1, including joining
-  a live request via `extend_request`; `_reconcile_candidate` — phase 2;
-  `_finalize` — phase 3), `governance/approval_ledger.py` (`start_request`,
+  `governance/approve_node.py` (`_propose` — фаза 1, включая присоединение к
+  живой заявке через `extend_request`; `_reconcile_candidate` — фаза 2;
+  `_finalize` — фаза 3), `governance/approval_ledger.py` (`start_request`,
   `extend_request`, `record_merge`, `next_step`, `TERMINAL_STATUSES`),
   `governance/ops.py` (`remote_branch_head_fact` — GraphQL, FOUND/ABSENT/
   UNAVAILABLE; `show_repo_file_bytes` — REST contents), `governance/ssot_env.py`
   (`read_key`), `governance/authority_root.py` +
   `contracts/authority-root/v1/paths.env`, `human-merge.sh`.
 
-## 1. Goal and Boundary
+## 1. Цель и граница
 
-### 1.1. What is observed today
+### 1.1. Что наблюдается сегодня
 
-The allowlist of accounts whose merge creates a node signature is read from the
-environment variable `AUTHORIZED_APPROVER_ACCOUNTS` of the process that establishes
-the merge fact (`approval_facts.approver_allowlist`). This is the same side whose
-work the signature authorizes: if the agent runs finalization, it supplies the
-policy itself. `Authorization.source` records the variable name, not a location
-that someone else controls. An empty policy already refuses before candidate (#332)
-and doesn't bury the request at phase 2 (#338) — both fixes are about passing the
-value, not about its source. `human-merge.sh` checks the login against the same
-variable.
+Allowlist учёток, чей мерж создаёт подпись узла, читается из переменной
+окружения `AUTHORIZED_APPROVER_ACCOUNTS` того процесса, который устанавливает
+факт мержа (`approval_facts.approver_allowlist`). Это та же сторона, чью
+работу подпись санкционирует: запусти финализацию агент — политику подаёт он
+сам. `Authorization.source` записывает имя переменной, а не место, которое
+кто-то контролирует. Пустая политика уже отказывает до candidate (#332) и не
+хоронит заявку на фазе 2 (#338) — обе правки про передачу значения, не про
+его источник. `human-merge.sh` сверяет логин против той же переменной.
 
-### 1.2. What is introduced
+### 1.2. Что вводится
 
-The canonical list lives in a **separate policy repository** where the executor
-(`ai-prosto` and any agent) cannot write, and changes are made by the owner.
-The §I12 mechanics read the list from this repository by a **pinned commit SHA**:
-candidate pins the version, finalize reads the same version and verifies the
-current one hasn't changed. Environment and launch arguments don't set or
-override the list.
+Канонический список живёт в **отдельном репозитории политики**, куда
+исполнитель (`ai-prosto` и любой агент) писать не может, а изменения вносит
+владелец. Механика §I12 читает список из этого репозитория по
+**закреплённому commit SHA**: candidate закрепляет версию, finalize читает ту
+же версию и сверяет, что актуальная не сменилась. Окружение и аргументы
+запуска список не задают и не переопределяют.
 
-The independence this provides — **from the executor's environment and CLI and
-from the list itself**. From the checked devtools tree it is exactly as much as
-authority-root: the source coordinates live in an SSOT file under authority-root
-(§3.3), and a PR touching them is not reviewed or merged by the agent (`accept_pr`,
-`merge-pr.sh`). No guard in devtools has full independence from the tree, and this
-spec doesn't promise it.
+Независимость, которую это даёт, — **от окружения и CLI исполнителя и от
+самого списка**. От проверяемого дерева devtools она ровно в меру
+authority-root: координаты источника лежат в SSOT-файле под authority-root
+(§3.3), и PR, который их меняет, агент не ревьюит и не мержит (`accept_pr`,
+`merge-pr.sh`). Полной независимости от дерева у devtools нет ни у одного
+гварда, и эта спека её не обещает.
 
-### 1.3. What this work is not
+### 1.3. Чем эта работа не является
 
-- Not a change to the policy value: the list stays `andrei-shtanakov`.
-- Not a security boundary on the forge side: the real boundary is repository rules.
-- Not a change to phase 3 (`_finalize`): it verifies the integrity of the recorded
-  decision and doesn't re-apply the allowlist.
+- Не смена значения политики: список остаётся `andrei-shtanakov`.
+- Не security boundary на стороне форджи: настоящая граница — правила
+  репозиториев.
+- Не изменение фазы 3 (`_finalize`): она сверяет целостность записанного
+  решения и allowlist заново не применяет.
 
-## 2. Owner Decisions
+## 2. Решения владельца
 
-| # | Decision | Date |
+| # | Решение | Дата |
 |---|---|---|
-| D1 | Source is a separate policy repository; executor has no write access; changes are approved by the owner. An authority-root path inside devtools doesn't provide independence | 2026-09-22 |
-| D2 | Candidate pins the policy version by commit SHA; finalize re-reads it from the trusted source | 2026-09-22 |
-| D3 | Unavailability, empty content, or change in current version relative to the pinned one — refusal with preserved request and explicit reason | 2026-09-22 |
-| D4 | Transition to a new version requires re-establishing authorization | 2026-09-22 |
-| D5 | CLI and executor environment do not override the list | 2026-09-22 |
-| D6 | Three implementation boundaries: source outside the checked tree with independent access control; environment and arguments don't override it; candidate and finalize use one pinned version, unavailable or changed — refusal with explicit reason | 2026-09-21 |
+| D1 | Источник — отдельный репозиторий политики; исполнитель без права записи; изменения утверждает владелец. Путь authority-root внутри devtools независимости не обеспечивает | 2026-09-22 |
+| D2 | Candidate закрепляет версию политики по commit SHA; finalize повторно получает её из доверенного источника | 2026-09-22 |
+| D3 | Недоступность, пустота или изменение актуальной версии относительно закреплённой — отказ с сохранением заявки и явной причиной | 2026-09-22 |
+| D4 | Переход на новую версию требует повторного установления авторизации | 2026-09-22 |
+| D5 | CLI и окружение исполнителя список не переопределяют | 2026-09-22 |
+| D6 | Три границы реализации: источник вне проверяемого дерева с независимым управлением доступом; окружение и аргументы его не переопределяют; candidate и finalize берут одну закреплённую версию, недоступная или изменившаяся — отказ с явной причиной | 2026-09-21 |
 
-**D3 clarification — signed by owner 2026-09-22:** "confirmed change of the
-trusted policy version terminates the request with a separate reason
-`policy_changed`, preserving its history and evidence. After this, a new candidate
-with the new policy version and re-authorization is allowed. Network issues,
-source unavailability, and content mismatch with the pin keep the request
-alive and block progression." The argument that grew into the clarification:
-the literal "refusal with preserved request" on a version change locks the node
-forever: a request with `candidate_pr` and without `merged_by` stays live
-(`next_step` = `AWAIT_CANDIDATE_MERGE`), every invocation on the node goes to
-`_reconcile_candidate` and gets the same refusal, and a new candidate (`_propose`)
-can't be started while a live request exists, and an already-merged candidate-PR
-can't be closed. So the spec distinguishes two cases: **unestablished** fact
-(network, unavailable source, substitution on the read path) — refusal with
-preservation, as D3 requires; **established** fact of version change (both versions
-read) — request termination with reason, after which a new candidate is normally
-available, which is exactly "re-establishing authorization" D4.
+**Уточнение D3 — подписано владельцем 2026-09-22:** «подтверждённая смена
+версии доверенной политики терминализирует заявку с отдельной причиной
+`policy_changed`, сохраняя её историю и evidence. После этого разрешён
+новый candidate с новой версией политики и повторной авторизацией. Сеть,
+недоступность источника и несоответствие содержимого пину оставляют заявку
+живой и блокируют продвижение». Довод, из которого выросло уточнение:
+буквальное
+«отказ с сохранением заявки» на смену версии запирает узел навсегда: заявка с
+`candidate_pr` и без `merged_by` остаётся живой (`next_step` =
+`AWAIT_CANDIDATE_MERGE`), каждый вызов по узлу идёт в `_reconcile_candidate`
+и получает тот же отказ, а новый candidate (`_propose`) при живой заявке не
+заводится и закрыть уже вмерженный candidate-PR нельзя. Поэтому спека
+разводит два случая: **неустановленный** факт (сеть, недоступный источник,
+подмена на пути чтения) — отказ с сохранением, как велит D3; **установленный**
+факт смены версии (обе версии прочитаны) — терминализация заявки с причиной,
+после которой новый candidate штатно доступен, — что и есть «повторное
+установление авторизации» D4.
 
-Spec decisions (added per instruction "add repository name and access
-configuration to the design section"):
+Решения этой спеки (внесены по поручению «имя репозитория и настройку
+доступа внеси в секцию дизайна»):
 
-| # | Decision |
+| # | Решение |
 |---|---|
-| S1 | Repository `andrei-shtanakov/approval-policy`, **public**. The list is not a secret — it's published in the vault rule; trust comes from write restriction, not secrecy. Making it private would add a second access dependency (`pull` for `ai-prosto`) — in personal repositories there are three permission tiers (`pull`/`push`/`admin`, measured 2026-09-19), and extra grants mean extra surface |
-| S2 | No co-authors: `ai-prosto` is not added in any role; only the owner can write by virtue of ownership |
-| S3 | Ruleset on `main`: deletion and force-push prohibition, linear history, changes only via PR, no bypass actors, no required reviews (sole writer is the owner; forge doesn't allow approving your own PR; requiring review would make the branch unmodifiable — the class "green for admin ≠ passable for non-admin") |
-| S4 | Layout: `policy/approvers.env` with single key `AUTHORIZED_APPROVER_ACCOUNTS=<login>[,<login>…]` and `README.md`. `.env` format — because devtools has a fail-closed reader of this format (`ssot_env.read_key`: refuses on absent key, duplicate, empty value), and the same key is read by the vault rule |
-| S5 | **Version = last commit of `main` that touched `policy/approvers.env`** (commit SHA; D2 satisfied). Not HEAD of `main`: a README edit would bury all live requests (review, finding 5). The file is read at this SHA |
-| S6 | Version change with a live request: at phase 2 — established fact about the version pair → request `invalidated` with reason of the form `policy_changed: pinned X, current Y` (machine prefix `INVALIDATION_POLICY_CHANGED = "policy_changed"` — distinguishable from other reasons; request record including `policy`, `candidate_pr`, `head_sha` is preserved in full — history and evidence are not erased). Then — new candidate with new version and re-authorization. No re-pin command for a live request: it would turn an act under one policy into an act under another |
-| S7 | `AUTHORIZED_APPROVER_ACCOUNTS` in the executor's environment **is not read**; a set variable — named refusal before any effect on any phase ("variable is no longer the policy source; source is approval-policy@…"), with request preservation: an operator who set it by the old rule must hear that the intent is not being executed |
-| S8 | Source coordinates — SSOT file `contracts/approval-policy-source/v1/source.env` (`APPROVAL_POLICY_REPO`, `APPROVAL_POLICY_REF`, `APPROVAL_POLICY_PATH`), prefix added to `AUTHORITY_ROOT_PREFIXES`; read by `ssot_env.read_key` (python) and `ssot_key` — a function today only in `merge-pr.sh`; in `human-merge.sh` it is **moved to a shared file** `ssot_env.sh`, read by both scripts (a third copy of the format would drift, which is why `ssot_env` was created). Constants in `governance/` could be redirected by the agent via their own PR under agent merge (review, finding 2) |
-| S9 | Policy reading goes under the **default operator profile** `gh` — the same one used to establish forge facts (`pr_facts`, `find_pr`, `remote_branch_head_fact`); profile `~/.config/review` (`ai-prosto`) remains only for publication acts (`merge`, `close_pr`, review). The repository is public, so any authenticated profile reads it; default chosen — because policy is a forge fact, not an act |
+| S1 | Репозиторий `andrei-shtanakov/approval-policy`, **публичный**. Список не секрет — он опубликован в правиле волта; доверие даёт ограничение записи, не скрытность. Приватный добавил бы вторую зависимость доступа (`pull` для `ai-prosto`) — в личных репозиториях ступеней прав три (`pull`/`push`/`admin`, замер 2026-09-19), и лишняя выдача есть лишняя поверхность |
+| S2 | Соавторов нет: `ai-prosto` не добавляется ни в какой роли; писать может только владелец по факту владения |
+| S3 | Ruleset на `main`: запрет удаления и force-push, линейная история, изменения только через PR, bypass-акторов нет, обязательных ревью нет (единственный пишущий — владелец, форджа не даёт одобрить свой PR; требование ревью сделало бы ветку неизменяемой — класс «зелёное для админа ≠ проходимое для не-админа») |
+| S4 | Раскладка: `policy/approvers.env` с единственным ключом `AUTHORIZED_APPROVER_ACCOUNTS=<login>[,<login>…]` и `README.md`. Формат `.env` — потому что у devtools есть fail-closed читатель этой формы (`ssot_env.read_key`: отказ на отсутствии ключа, дубле, пустом значении), и тот же ключ читает правило волта |
+| S5 | **Версия = последний коммит `main`, тронувший `policy/approvers.env`** (commit SHA; D2 соблюдено). Не HEAD `main`: правка README хоронила бы все живые заявки (ревью, находка 5). Файл читается по этому SHA |
+| S6 | Смена версии при живой заявке: на фазе 2 — установленный факт о паре версий → заявка `invalidated` с причиной вида `policy_changed: закреплена X, актуальная Y` (машинный префикс `INVALIDATION_POLICY_CHANGED = "policy_changed"` — отличим от прочих причин; запись заявки, включая `policy`, `candidate_pr`, `head_sha`, сохраняется целиком — история и evidence не стираются). Дальше — новый candidate с новой версией и повторной авторизацией. Команды перепиновки живой заявки нет: она превращала бы акт под одной политикой в акт под другой |
+| S7 | `AUTHORIZED_APPROVER_ACCOUNTS` в окружении исполнителя **не читается**; выставленная переменная — именованный отказ до любого эффекта и на любой фазе («переменная больше не источник политики; источник — approval-policy@…»), с сохранением заявки: оператор, выставивший её по старому правилу, обязан услышать, что намерение не исполняется |
+| S8 | Координаты источника — SSOT-файл `contracts/approval-policy-source/v1/source.env` (`APPROVAL_POLICY_REPO`, `APPROVAL_POLICY_REF`, `APPROVAL_POLICY_PATH`), префикс добавляется в `AUTHORITY_ROOT_PREFIXES`; читают `ssot_env.read_key` (python) и `ssot_key` — функция сегодня живёт только в `merge-pr.sh`; в `human-merge.sh` она **выносится в подключаемый файл** `ssot_env.sh`, который читают оба скрипта (третья копия формата дала бы дрейф, ради которого `ssot_env` заводился). Константы в `governance/` агент мог бы перенаправить своим PR под агентским мержем (ревью, находка 2) |
+| S9 | Чтение политики идёт под **дефолтным профилем оператора** `gh` — тем же, под которым устанавливаются факты форджи (`pr_facts`, `find_pr`, `remote_branch_head_fact`); профиль `~/.config/review` (`ai-prosto`) остаётся только для актов публикации (`merge`, `close_pr`, ревью). Репозиторий публичный, поэтому любой аутентифицированный профиль читает его; выбор дефолтного — потому что политика есть факт форджи, а не акт |
 
-## 3. Source
+## 3. Источник
 
-### 3.1. Repository `andrei-shtanakov/approval-policy`
+### 3.1. Репозиторий `andrei-shtanakov/approval-policy`
 
 ```
 README.md
 policy/approvers.env      # AUTHORIZED_APPROVER_ACCOUNTS=andrei-shtanakov
 ```
 
-Bootstrap — a plan step with explicit owner confirmation (creating the
-repository is an external effect):
+Bootstrap — шаг плана с явным подтверждением владельца (создание
+репозитория есть внешний эффект):
 
-1. `gh repo create andrei-shtanakov/approval-policy --public` with an initial
-   commit of two files;
-2. ruleset `main` per S3 (`deletion`, `non_fast_forward`,
-   `required_linear_history`, `pull_request` without required reviews;
+1. `gh repo create andrei-shtanakov/approval-policy --public` с начальным
+   коммитом двух файлов;
+2. ruleset `main` по S3 (`deletion`, `non_fast_forward`,
+   `required_linear_history`, `pull_request` без обязательных ревью;
    `bypass_actors: []`);
-3. no co-authors (S2); verification —
-   `gh api repos/andrei-shtanakov/approval-policy/collaborators` returns
-   only the owner;
-4. read verification under the default operator profile:
-   `gh api graphql` with queries from §4.1 returns SHA and content.
+3. соавторов не добавлять (S2); проверка —
+   `gh api repos/andrei-shtanakov/approval-policy/collaborators` даёт
+   только владельца;
+4. проверка чтения под дефолтным профилем оператора:
+   `gh api graphql` с запросами §4.1 возвращает SHA и содержимое.
 
-The repository did not exist on 2026-09-22 (`gh repo view` — 404); bootstrap
-is the first plan step, before code.
+Репозитория на 2026-09-22 не существует (`gh repo view` — 404); bootstrap
+идёт первым шагом плана, до кода.
 
-### 3.2. What constitutes a version
+### 3.2. Что считается версией
 
-Policy version — SHA of the last commit to `main` that changed
-`policy/approvers.env` (S5). Content is read **at this SHA**: two reads of
-the same version must return identical bytes.
+Версия политики — SHA последнего коммита `main`, изменившего
+`policy/approvers.env` (S5). Содержимое читается **по этому SHA**: два чтения
+одной версии обязаны дать одни байты.
 
-The fingerprint (`policy_fingerprint`) continues to be calculated from the list
-composition (`v1:` + sha1 of sorted list; for `andrei-shtanakov` —
-`v1:31bf1658…`, recalculated) — it answers "is this the same policy by content"
-and is compatible with past ledgers. SHA answers "is this the same source version"
-and is written alongside.
+Отпечаток (`policy_fingerprint`) продолжает считаться по составу списка
+(`v1:` + sha1 отсортированного перечня; для `andrei-shtanakov` —
+`v1:31bf1658…`, пересчитан) — он отвечает «та же ли политика по содержанию» и
+совместим с прошлыми ледгерами. SHA отвечает «та ли версия источника» и
+пишется рядом.
 
-### 3.3. Source coordinates (S8)
+### 3.3. Координаты источника (S8)
 
 `contracts/approval-policy-source/v1/source.env`:
 
@@ -156,42 +157,43 @@ APPROVAL_POLICY_REF=main
 APPROVAL_POLICY_PATH=policy/approvers.env
 ```
 
-`contracts/approval-policy-source/` is included in `AUTHORITY_ROOT_PREFIXES`
-(`contracts/authority-root/v1/paths.env`). It doesn't need to be in
-`_HARNESS_PREFIXES` (`accept_pr`) — `accept_pr` doesn't read it; test
-`test_every_harness_input_is_authority_root_but_the_kit` checks the
-`harness − authority` difference and doesn't change from adding only the
-authority prefix — no test change, a separate test for prefix presence is added.
-A PR touching this file is not merged by the agent (`merge-pr.sh` — fourth
-categorical refusal; `accept_pr` — stop before review).
+`contracts/approval-policy-source/` входит в `AUTHORITY_ROOT_PREFIXES`
+(`contracts/authority-root/v1/paths.env`). В `_HARNESS_PREFIXES` (`accept_pr`)
+файл не нужен — `accept_pr` его не читает; тест
+`test_every_harness_input_is_authority_root_but_the_kit` проверяет разность
+`harness − authority` и от добавления префикса только в authority не
+меняется — правки теста нет, добавляется отдельный тест на присутствие
+префикса. PR,
+трогающий этот файл, агент не мержит (`merge-pr.sh` — четвёртый
+категорический отказ; `accept_pr` — стоп до ревью).
 
-## 4. Mechanics Contract
+## 4. Контракт механики
 
-### 4.1. Forge facts
+### 4.1. Факты форджи
 
-Two GraphQL requests (following `remote_branch_head_fact`: positive absence
-distinguishable from unavailability, which REST-404 doesn't provide):
+Два запроса GraphQL (по образцу `remote_branch_head_fact`: положительное
+отсутствие отличимо от недоступности, чего REST-404 не даёт):
 
-- **version**: `repository(owner,name){ ref(qualifiedName){ target { ...
+- **версия**: `repository(owner,name){ ref(qualifiedName){ target { ...
   history(first:1, path:$path){ nodes { oid } } } } }` → `FOUND(sha)`;
-  `repository` exists, `ref: null` — `ABSENT` (no branch); empty history
-  (file never existed) — `ABSENT`; other — `UNAVAILABLE`;
-- **content**: `repository{ object(oid:$sha){ ... on Commit { file(path:$path){
+  `repository` есть, `ref: null` — `ABSENT` (ветки нет); история пуста
+  (файла никогда не было) — `ABSENT`; иное — `UNAVAILABLE`;
+- **содержимое**: `repository{ object(oid:$sha){ ... on Commit { file(path:$path){
   object { ... on Blob { text isBinary isTruncated } } } } } }` → `FOUND(text)`;
-  `object: null` — commit doesn't exist (`ABSENT` about version); `file: null` —
-  path doesn't exist in this commit (`ABSENT` about file); `text: null`,
-  `isBinary` or `isTruncated` — `UNAVAILABLE` (couldn't read, not "absent").
-  Form `object(expression:"<sha>:<path>")` is not used: it returns `null` for
-  both a nonexistent commit and an absent path, merging two cases.
+  `object: null` — коммита нет (`ABSENT` о версии); `file: null` — пути нет
+  в этом коммите (`ABSENT` о файле); `text: null`, `isBinary` или
+  `isTruncated` — `UNAVAILABLE` (прочитать не удалось, не «нет»). Форма
+  `object(expression:"<sha>:<path>")` не используется: она отдаёт `null` и
+  на несуществующий коммит, и на отсутствующий путь, сливая два случая.
 
-`Ops` gets `policy_version_fact(repo, ref, path) -> Fact[str]` and
+`Ops` получает `policy_version_fact(repo, ref, path) -> Fact[str]` и
 `repo_file_fact(repo, sha, path) -> Fact[str]`. `show_repo_file_bytes`
-(REST, `None` on any failure) is not used for policy: it collapses
-absence and unavailability into one. `remote_branch_head_fact` is not
-reused directly because we need not the branch HEAD but the last commit by
-path (S5); form and outcome boundaries are the same.
+(REST, `None` на любой сбой) для политики не используется: он сворачивает
+отсутствие и недоступность в одно. `remote_branch_head_fact` не
+переиспользуется напрямую, потому что нужен не HEAD ветки, а последний
+коммит по пути (S5); форма и граница исходов — те же.
 
-### 4.2. Policy snapshot
+### 4.2. Снимок политики
 
 ```
 PolicySnapshot(repo, ref, path, sha, accounts: frozenset[str], fingerprint)
@@ -199,97 +201,97 @@ PolicySnapshot(repo, ref, path, sha, accounts: frozenset[str], fingerprint)
 
 `policy_snapshot(ops, *, pinned_sha: str | None) -> Fact[PolicySnapshot]`:
 
-| Step | Outcome |
+| Шаг | Исход |
 |---|---|
-| `AUTHORIZED_APPROVER_ACCOUNTS` set in environment | `FORBIDDEN(kind=env)` — S7, before accessing forge |
-| coordinates (`source.env`) unreadable | `FORBIDDEN(kind=source)` — devtools configuration, not forge |
-| version `UNAVAILABLE` | `UNAVAILABLE` |
-| version `ABSENT` (no branch / file never existed; deletion commit `history(path:)` includes — then version exists, absence caught by content step) | `FORBIDDEN(kind=absent)` — established fact about source |
-| `pinned_sha` given and version ≠ `pinned_sha` | `FORBIDDEN(kind=superseded, pinned, current)` |
-| content `UNAVAILABLE` | `UNAVAILABLE` |
-| content `ABSENT` with known SHA | `FORBIDDEN(kind=absent)` |
-| `read_key` refuses (no key, duplicate, empty) **or value after parsing contains no logins** (`= , ,` passes `read_key` but gives empty set) | `FORBIDDEN(kind=empty, detail)` — "no one can sign"; `FOUND` with empty `accounts` impossible by construction |
-| everything read | `FOUND(snapshot)` |
+| `AUTHORIZED_APPROVER_ACCOUNTS` выставлена в окружении | `FORBIDDEN(kind=env)` — S7, до обращения к фордже |
+| координаты (`source.env`) не читаются | `FORBIDDEN(kind=source)` — конфигурация devtools, не форджа |
+| версия `UNAVAILABLE` | `UNAVAILABLE` |
+| версия `ABSENT` (нет ветки / файла никогда не было; коммит удаления файла `history(path:)` включает — тогда версия есть, отсутствие ловится шагом содержимого) | `FORBIDDEN(kind=absent)` — установленный факт об источнике |
+| `pinned_sha` задан и версия ≠ `pinned_sha` | `FORBIDDEN(kind=superseded, pinned, current)` |
+| содержимое `UNAVAILABLE` | `UNAVAILABLE` |
+| содержимое `ABSENT` при известном SHA | `FORBIDDEN(kind=absent)` |
+| `read_key` отказывает (нет ключа, дубль, пусто) **или значение после разбора не содержит ни одного логина** (`= , ,` проходит `read_key`, но даёт пустое множество) | `FORBIDDEN(kind=empty, detail)` — «подписать не может никто»; `FOUND` с пустым `accounts` невозможен по построению |
+| всё прочитано | `FOUND(snapshot)` |
 
-`kind` — machine distinguisher by which phases decide to preserve or
-terminate the request (§4.4). No message mentions the merger's account.
+`kind` — машинный различитель, по которому фазы решают, сохранять заявку
+или терминализировать (§4.4). Ни одно сообщение не упоминает учётку мержера.
 
-### 4.3. Phase 1 — proposal
+### 4.3. Фаза 1 — предложение
 
-`_propose` reads the snapshot **before** the first record, and the path
-depends on whether a new request is being created or the node is joining a
-live one (`live_request_for_step` + `_still_accumulating`):
+`_propose` читает снимок **до** первой записи, и путь зависит от того,
+заводится ли новая заявка или узел присоединяется к живой
+(`live_request_for_step` + `_still_accumulating`):
 
-- **new request**: `policy_snapshot(ops, pinned_sha=None)`;
-  `UNAVAILABLE` → `_unresolved`; any `FORBIDDEN` → `RuntimeError` with reason,
-  nothing created; `FOUND` → `start_request(..., policy=…)` writes
-  `policy: {repo, ref, path, sha, fingerprint}` by the same write-ahead;
-- **joining** (`extend_request`): `policy_snapshot(ops,
-  pinned_sha=op["policy"]["sha"])` — node joins only under the request's pin;
-  `superseded` → refusal **without records** with text: "request K pinned to X,
-  current is Y; complete or await termination of K, then new candidate"; request
-  without `policy` (old format, §4.6) — same refusal; `FOUND` — fingerprint of
-  the read pinned version is verified against `op["policy"]["fingerprint"]` (same
-  check "read something different" as at phase 2), mismatch — refusal without
-  records.
+- **новая заявка**: `policy_snapshot(ops, pinned_sha=None)`;
+  `UNAVAILABLE` → `_unresolved`; любой `FORBIDDEN` → `RuntimeError` с
+  причиной, ничего не создано; `FOUND` → `start_request(..., policy=…)` пишет
+  `policy: {repo, ref, path, sha, fingerprint}` тем же write-ahead;
+- **присоединение** (`extend_request`): `policy_snapshot(ops,
+  pinned_sha=op["policy"]["sha"])` — узел присоединяется только под пином
+  заявки; `superseded` → отказ **без записей** с текстом: «заявка K закреплена
+  на X, актуальная Y; завершите или дождитесь терминализации K, затем новый
+  candidate»; заявка без `policy` (старый формат, §4.6) — тот же отказ;
+  `FOUND` — отпечаток прочитанной закреплённой версии сверяется с
+  `op["policy"]["fingerprint"]` (та же проверка «прочитано не то», что на
+  фазе 2), расхождение — отказ без записей.
 
-No-op and pin debt branches stay above the read (as in #332).
+Ветки no-op и долга по пинам остаются выше чтения (как у #332).
 
-### 4.4. Phase 2 — establishing the merge fact
+### 4.4. Фаза 2 — установление факта мержа
 
-`_reconcile_candidate` after `merge_event` and before `authorized_signature`
-reads `policy_snapshot(ops, pinned_sha=op["policy"]["sha"])`:
+`_reconcile_candidate` после `merge_event` и до `authorized_signature`
+читает `policy_snapshot(ops, pinned_sha=op["policy"]["sha"])`:
 
-| Outcome | Action |
+| Исход | Действие |
 |---|---|
-| `UNAVAILABLE` | `_unresolved` — request alive, nothing recorded |
-| `FORBIDDEN(env)` | `RuntimeError` S7, request alive (phases 1 and 2 — different processes, lesson #338) |
-| `FORBIDDEN(source)` | `RuntimeError` "source configuration unreadable", request alive — tool issue, not work |
-| `FORBIDDEN(superseded)` | **`invalidate_request`** with reason `policy_changed: pinned X, current Y` (S6) and `RuntimeError` naming the transition: new candidate over same nodes with new version and re-authorization |
-| `FORBIDDEN(absent)` / `FORBIDDEN(empty)` for pinned SHA | impossible for version read by phase 1 (SHA immutable); if it happened — `RuntimeError` with reason, request alive: this is substitution or read path failure, not a version fact |
-| `FOUND` | check `snapshot.fingerprint == op["policy"]["fingerprint"]`; mismatch with same SHA — `RuntimeError` "read something different from what was pinned", request alive; matched — `authorized_signature(merged, snapshot)` |
+| `UNAVAILABLE` | `_unresolved` — заявка жива, ничего не записано |
+| `FORBIDDEN(env)` | `RuntimeError` S7, заявка жива (фазы 1 и 2 — разные процессы, урок #338) |
+| `FORBIDDEN(source)` | `RuntimeError` «конфигурация источника не читается», заявка жива — инструмент, не работа |
+| `FORBIDDEN(superseded)` | **`invalidate_request`** с причиной `policy_changed: закреплена X, актуальная Y` (S6) и `RuntimeError`, называющий переход: новый candidate над теми же узлами с новой версией и повторной авторизацией |
+| `FORBIDDEN(absent)` / `FORBIDDEN(empty)` для закреплённого SHA | невозможно для версии, прочитанной фазой 1 (SHA неизменяем); если случилось — `RuntimeError` с причиной, заявка жива: это подмена или сбой пути чтения, не факт о версии |
+| `FOUND` | сверка `snapshot.fingerprint == op["policy"]["fingerprint"]`; расхождение при том же SHA — `RuntimeError` «прочитано не то, что закреплялось», заявка жива; совпало — `authorized_signature(merged, snapshot)` |
 
-`authorized_signature(event, snapshot)` — `FOUND(Authorization)` when login
-is in `snapshot.accounts`, `FORBIDDEN` otherwise (as today, `invalidated`);
-`UNAVAILABLE` branch with empty list (#338) goes away: empty list in
-pinned version is not reachable (phase 1 refused it).
+`authorized_signature(event, snapshot)` — `FOUND(Authorization)` при логине
+в `snapshot.accounts`, `FORBIDDEN` иначе (как сегодня, `invalidated`);
+ветка `UNAVAILABLE` при пустом списке (#338) уходит: пустой список в
+закреплённой версии не достижим (фаза 1 его отказала).
 
 `Authorization.source` =
 `github:andrei-shtanakov/approval-policy@<sha>:policy/approvers.env`;
-`Authorization.policy` — snapshot fingerprint. Phase 3 is unchanged.
+`Authorization.policy` — отпечаток снимка. Фаза 3 не меняется.
 
-Operator messages (`_candidate_body`, texts in `_propose`,
-`_reconcile_candidate`, `ApprovalOutcome`) name
-`approval-policy@<sha>` instead of variable; candidate-PR body carries
-string `policy: andrei-shtanakov/approval-policy@<sha>` — `human-merge.sh`
-uses it to verify the version **before** merge (§4.5), so a policy change
-doesn't burn a human act.
+Сообщения оператору (`_candidate_body`, тексты `_propose`,
+`_reconcile_candidate`, `ApprovalOutcome`) называют
+`approval-policy@<sha>` вместо переменной; тело candidate-PR несёт строку
+`policy: andrei-shtanakov/approval-policy@<sha>` — по ней `human-merge.sh`
+сверяет версию **до** мержа (§4.5), чтобы смена политики не сжигала
+человеческий акт.
 
 ### 4.5. `human-merge.sh`
 
-Script is authority-root. Verifies login against `policy/approvers.env`
-from the policy repository, read via `gh api graphql` under the default profile
-by SHA from the PR body (`policy: <repo>@<sha>`); before merge the script reads
-the current version (S5) and refuses with code 3 if it ≠ pin: "policy changed
-after candidate — merge won't create a signature; new candidate". Set
-`AUTHORIZED_APPROVER_ACCOUNTS` — refusal S7 (code 3) before everything. Body
-without `policy:` line — code 2: this is PR state (old-format candidate), not
-actor authorization.
+Скрипт — authority-root. Сверка логина против `policy/approvers.env`
+репозитория политики, прочитанного `gh api graphql` под дефолтным профилем
+по SHA из тела PR (`policy: <repo>@<sha>`); до мержа скрипт читает
+актуальную версию (S5) и отказывает кодом 3, если она ≠ пину: «политика
+сменилась после candidate — мерж не создаст подписи; новый candidate».
+Выставленная `AUTHORIZED_APPROVER_ACCOUNTS` — отказ S7 (код 3) до всего.
+Тело без строки `policy:` — код 2: это состояние PR (candidate старого
+формата), не авторизация актора.
 
-### 4.6. Old-format requests
+### 4.6. Заявки старого формата
 
-A request without `policy` field at phase 2 — `invalidated` with reason "request
-didn't pin policy version" and transition "new candidate": treating it as pinned
-to the current version would re-authorize by the configuration at the time of
-replay. No live requests of this format exist on 2026-09-22.
+Заявка без поля `policy` на фазе 2 — `invalidated` с причиной «заявка не
+закрепила версию политики» и переходом «новый candidate»: считать её
+закреплённой на текущую версию значило бы переавторизовать по конфигурации
+момента повтора. Живых заявок такого формата на 2026-09-22 нет.
 
-### 4.7. What no longer exists
+### 4.7. Что больше не существует
 
-`approver_allowlist()` and reading the variable from environment are deleted;
-the constant name remains for the S7 refusal and the `approvers.env` key.
-No local or vendored policy copy in devtools.
+`approver_allowlist()` и чтение переменной из окружения удаляются;
+константа имени остаётся ради отказа S7 и ключа в `approvers.env`.
+Локальной или вендоренной копии политики в devtools нет.
 
-### 4.8. Ledger
+### 4.8. Ледгер
 
 ```
 "policy": {"repo": "...", "ref": "main", "path": "policy/approvers.env",
@@ -298,68 +300,68 @@ No local or vendored policy copy in devtools.
                   "source": "github:<repo>@<sha>:policy/approvers.env"}
 ```
 
-## 5. Changes by Module
+## 5. Изменения по модулям
 
-| File | Change |
+| Файл | Правка |
 |---|---|
-| `contracts/approval-policy-source/v1/source.env` (new), `contracts/authority-root/v1/paths.env` | source coordinates; prefix under authority-root; `test_every_harness_input_is_authority_root_but_the_kit` |
-| `governance/ops.py` | `policy_version_fact`, `repo_file_fact` (GraphQL, §4.1) in protocol and `RealOps`; fakes in tests |
-| `governance/approval_facts.py` | `PolicySnapshot`, `policy_snapshot`, `authorized_signature(event, snapshot)`, `policy_fingerprint(accounts)`; remove `approver_allowlist`; read coordinates via `ssot_env` |
-| `governance/approval_ledger.py` | `start_request(..., policy)`; `extend_request` unchanged in form, but called only under pin (§4.3) |
-| `governance/approve_node.py` | phase 1 (new/join), phase 2 (§4.4), §4.6; message texts and `_candidate_body` |
-| `human-merge.sh`, `ssot_env.sh` (new, shared with `merge-pr.sh`), `tests/test_human_merge.py` | §4.5; stand already substitutes `gh` with stub in PATH — only env removed, stub gets GraphQL policy responses |
-| `tests/test_governance_approve_node.py` | `world` fixture without `setenv`; `Forge` gets fake policy source (version, content, `mute` for `UNAVAILABLE`, content substitution for "read something different"); tests 2433–2510 rewritten under §4 |
-| `tests/test_governance_approval_facts.py`, `tests/test_governance_approval_ledger.py` | `source`/env literals → snapshot |
-| `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md` | outcome table: rows about empty default, policy change; rows 2069 and 2130–2131 ("retry classifies by allowlist current at retry time") → "by pinned version" |
-| `docs/superpowers/specs/2026-09-15-need-stage-design.md` | D6 mentions env — footnote to this spec |
-| `CLAUDE.md`, `README.md` | merge section: source is repository; defense-in-depth caveat refined to "as much as authority-root" |
-| `TODO.md` | item closed by pair PR; **PR merged by human** — `human-merge.sh` and `contracts/authority-root/` in diff |
+| `contracts/approval-policy-source/v1/source.env` (новый), `contracts/authority-root/v1/paths.env` | координаты источника; префикс под authority-root; `test_every_harness_input_is_authority_root_but_the_kit` |
+| `governance/ops.py` | `policy_version_fact`, `repo_file_fact` (GraphQL, §4.1) в протоколе и `RealOps`; фейки в тестах |
+| `governance/approval_facts.py` | `PolicySnapshot`, `policy_snapshot`, `authorized_signature(event, snapshot)`, `policy_fingerprint(accounts)`; удаление `approver_allowlist`; чтение координат через `ssot_env` |
+| `governance/approval_ledger.py` | `start_request(..., policy)`; `extend_request` без изменений формы, но вызывается только под пином (§4.3) |
+| `governance/approve_node.py` | фаза 1 (новая/присоединение), фаза 2 (§4.4), §4.6; тексты сообщений и `_candidate_body` |
+| `human-merge.sh`, `ssot_env.sh` (новый, общий с `merge-pr.sh`), `tests/test_human_merge.py` | §4.5; стенд уже подменяет `gh` стабом в PATH — уходит только env, стаб получает ответы GraphQL политики |
+| `tests/test_governance_approve_node.py` | фикстура `world` без `setenv`; `Forge` получает фейк источника политики (версия, содержимое, `mute` для `UNAVAILABLE`, подмена содержимого для «прочитано не то»); тесты 2433–2510 переписываются под §4 |
+| `tests/test_governance_approval_facts.py`, `tests/test_governance_approval_ledger.py` | литералы `source`/env → снимок |
+| `docs/superpowers/specs/2026-09-09-tasks-supersede-contract-design.md` | таблица исходов: строки про пустой дефолт, смену политики; строки 2069 и 2130–2131 («повтор классифицирует по allowlist, актуальному на момент повтора») → «по закреплённой версии» |
+| `docs/superpowers/specs/2026-09-15-need-stage-design.md` | D6 упоминает env — сноска на эту спеку |
+| `CLAUDE.md`, `README.md` | секция мержа: источник — репозиторий; оговорка defense-in-depth уточняется до «в меру authority-root» |
+| `TODO.md` | пункт закрывается PR пары; **PR мержит человек** — `human-merge.sh` и `contracts/authority-root/` в дифе |
 
-## 6. Tests (red without fix)
+## 6. Тесты (красные без правки)
 
-- phase 1 no network — `_unresolved`, request not created; with set variable —
-  refusal before accessing `ops`; with unreadable `source.env` —
-  refusal naming the file;
-- phase 1 writes `policy.sha` = version read in that same call; README edit
-  in policy repository doesn't change version (S5);
-- joining under a foreign pin with changed version — refusal without records;
-- phase 2 with version change — `invalidated` with both versions; new
-  candidate created and completed under new pin;
-- phase 2 with same SHA and matching fingerprint — merge of account from list
-  completes request, `authorization.source` contains `@<sha>:`;
-- phase 2 with substituted content under same SHA — refusal, request alive;
-- phase 2 with set variable — refusal S7, request alive;
-- request without `policy` — `invalidated` §4.6;
-- empty/broken `approvers.env` in current version — phase 1 refuses before
-  candidate, text names the key and repository, not the account;
-- `human-merge.sh`: login not in list — code 3; version changed — code 3
-  before merge; body without `policy:` — code 2; set variable — code 3;
-- AST guard: `os.environ.get(APPROVER_ALLOWLIST_ENV` in `governance/` — only
-  in the S7 check;
-- authority-root: `contracts/approval-policy-source/` in the list (separate
-  prefix presence test);
-- `approvers.env` with value `, ,` — `FORBIDDEN(empty)`, not `FOUND`.
+- фаза 1 без сети — `_unresolved`, заявка не создана; с выставленной
+  переменной — отказ до обращения к `ops`; с нечитаемым `source.env` —
+  отказ с именем файла;
+- фаза 1 пишет `policy.sha` = версия, прочитанная тем же вызовом; правка
+  README в репозитории политики версию не меняет (S5);
+- присоединение под чужим пином при сменившейся версии — отказ без записей;
+- фаза 2 при смене версии — `invalidated` с обеими версиями; новый
+  candidate заводится и завершается под новым пином;
+- фаза 2 при том же SHA и совпавшем отпечатке — мерж учётки из списка
+  завершает заявку, `authorization.source` содержит `@<sha>:`;
+- фаза 2 при подменённом содержимом под тем же SHA — отказ, заявка жива;
+- фаза 2 с выставленной переменной — отказ S7, заявка жива;
+- заявка без `policy` — `invalidated` §4.6;
+- пустой/битый `approvers.env` в актуальной версии — фаза 1 отказывает до
+  candidate, текст называет ключ и репозиторий, не учётку;
+- `human-merge.sh`: логин вне списка — код 3; версия сменилась — код 3 до
+  мержа; тело без `policy:` — код 2; выставленная переменная — код 3;
+- AST-страж: `os.environ.get(APPROVER_ALLOWLIST_ENV` в `governance/` — только
+  в проверке S7;
+- authority-root: `contracts/approval-policy-source/` в перечне (отдельный
+  тест присутствия префикса);
+- `approvers.env` со значением `, ,` — `FORBIDDEN(empty)`, не `FOUND`.
 
-## 7. Out of Scope
+## 7. Вне объёма
 
-- Automation of policy repository bootstrap.
-- Moving other policies (steward actor-policy, `merge_policy`) to the same
-  repository.
-- Snapshot cache between calls: two reads per request.
+- Автоматизация bootstrap репозитория политики.
+- Перенос других политик (steward actor-policy, `merge_policy`) в тот же
+  репозиторий.
+- Кэш снимка между вызовами: два чтения на заявку.
 
-## 8. Rollout Order
+## 8. Порядок раскатки
 
-1. Pair PR (spec + plan) — devtools#341, prose, agent merge after
-   scope-attestation.
-2. Policy repository bootstrap — separate owner authorization
-   (Task 1 of plan).
-3. Code PR per plan — merged by human (`human-merge.sh` and authority-root in diff).
-4. **No later than** code merge — vault rule update (prograph-vault#147 expanded):
-   command `AUTHORIZED_APPROVER_ACCOUNTS=… make human-merge` after S7 is a
-   command to refuse; rule names the repository and `make human-merge` without
-   the variable.
+1. PR пары (спека + план) — devtools#341, проза, агентский мерж после
+   scope-аттестации.
+2. Bootstrap репозитория политики — отдельное разрешение владельца
+   (Task 1 плана).
+3. PR кода по плану — мержит человек (`human-merge.sh` и authority-root в дифе).
+4. **Не позже** мержа кода — правка правила волта (prograph-vault#147 расширяется):
+   команда `AUTHORIZED_APPROVER_ACCOUNTS=… make human-merge` после S7 есть
+   команда на отказ; правило называет репозиторий и `make human-merge` без
+   переменной.
 
-## 9. Open Questions
+## 9. Открытые вопросы
 
-None. D3 clarification signed 2026-09-22; S1–S9 — spec decisions, reviewed
-together with it in PR #341.
+Нет. Уточнение D3 подписано 2026-09-22; S1–S9 — решения спеки, вычитаны
+вместе с ней в PR #341.

@@ -606,8 +606,8 @@ def assert_no_secret(w: W, captured: pytest.CaptureFixture[str]) -> None:
 def test_cli_app_key_done(w: W, capsys: pytest.CaptureFixture[str]) -> None:
     assert w.main(key_argv(w.source(KEY))) == 0
     out = capsys.readouterr()
-    assert f"written app-key {w.lay.app_key(APP_ID)}" in out.out
-    assert "publisher self-check: no problems" in out.out
+    assert f"записан app-key {w.lay.app_key(APP_ID)}" in out.out
+    assert "self-check издателя: проблем нет" in out.out
     assert w.rows() == [("setup-agent", "done")]
     assert w.self_check == [] and w.github == [github()]  # self-check only
     assert KEY_MARK.decode() not in out.out + out.err + w.journal_text()
@@ -615,7 +615,7 @@ def test_cli_app_key_done(w: W, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_cli_app_key_unused_app_warns(w: W, capsys: pytest.CaptureFixture[str]) -> None:
     assert w.main(key_argv(w.source(KEY))) == 0
-    want = f"warning: не проверено: нет продукта с App {APP_ID}"
+    want = f"предупреждение: не проверено: нет продукта с App {APP_ID}"
     assert want in capsys.readouterr().err
     product = Product(100, "o/p", "fork", APP_ID, 2, "df-bot", "/c")
     (w.lay.etc / "products.toml").write_text(dump_products({100: product}))
@@ -646,7 +646,7 @@ def test_cli_app_key_failed_check_needs_human(
     w.self_check = [answer]
     assert w.main(key_argv(w.source(KEY))) == 3
     err = capsys.readouterr().err
-    assert "secret written, check failed: self-check" in err
+    assert "секрет записан, проверка не прошла: self-check" in err
     assert w.rows() == [("setup-agent", "needs-human")]
     assert w.lay.app_key(APP_ID).read_bytes() == KEY  # the secret stays
 
@@ -662,7 +662,7 @@ def test_cli_app_key_non_app_problem_is_a_warning(
     assert w.main(key_argv(w.source(KEY))) == 0
     out = capsys.readouterr()
     for problem in problems:
-        assert f"warning: self-check: {problem}" in out.err
+        assert f"предупреждение: self-check: {problem}" in out.err
     assert "self-check издателя: проблем App нет" in out.out
     assert "проверка не прошла" not in out.err
     assert w.rows() == [("setup-agent", "done")]
@@ -684,7 +684,7 @@ def test_cli_token_login_mismatch_is_a_warning(
     assert w.main(token_argv(w.source(TOKEN))) == 0
     out = capsys.readouterr()
     assert "machine user: someone" in out.out
-    assert "warning: логин someone не совпадает" in out.err
+    assert "предупреждение: логин someone не совпадает" in out.err
     assert "o/p" in out.err
     assert w.rows() == [("setup-agent", "done")]
 
@@ -707,7 +707,7 @@ def test_cli_token_failed_check_needs_human(
     w.github = [result]
     assert w.main(token_argv(w.source(TOKEN))) == 3
     out = capsys.readouterr()
-    assert "secret written, check failed: check-github" in out.err
+    assert "секрет записан, проверка не прошла: check-github" in out.err
     assert TOKEN.decode() not in out.out + out.err + w.journal_text()
     assert w.rows() == [("setup-agent", "needs-human")]
     assert w.token_file.read_bytes() == TOKEN + b"\n"
@@ -754,7 +754,7 @@ def test_cli_failed_write_is_journalled(
 def test_cli_without_root_refused(w: W, capsys: pytest.CaptureFixture[str]) -> None:
     w.mp.setattr(cli, "ROOT_UID", ME + 1)
     assert w.main(token_argv(w.source(TOKEN))) == 2
-    assert "requires root" in capsys.readouterr().err
+    assert "требует root" in capsys.readouterr().err
     assert os.listdir(w.home) == []
 
 
@@ -1017,7 +1017,7 @@ def test_not_durable_after_rename_needs_human(
     argv = key_argv(w.source(KEY)) if kind == "key" else token_argv(w.source(TOKEN))
     assert w.main(argv) == 3
     err = capsys.readouterr().err
-    assert "written but not durable: repeat the command" in err
+    assert "записан, но не закреплён: повторите команду" in err
     assert w.rows() == [("setup-agent", "needs-human")]
     assert target.exists()
     assert w.self_check and w.github  # no check after an unsettled write
@@ -1061,7 +1061,7 @@ def test_only_this_apps_problems_fail(
     assert w.main(argv) == code
     err = capsys.readouterr().err
     if code == 0:
-        assert f"warning: self-check: {problem}" in err
+        assert f"предупреждение: self-check: {problem}" in err
         assert w.rows() == [("setup-agent", "done")]
     else:
         assert f"проверка не прошла: self-check: {problem}" in err
@@ -1105,7 +1105,7 @@ def test_generation_close_failure_is_needs_human(
 
     w.mp.setattr(journal, "generation_end", broken)
     assert odd_main(w, token_argv(w.source(TOKEN))) == 3
-    assert "secret written; odd generation not closed" in capsys.readouterr().err
+    assert "секрет записан; нечётное поколение не закрыто" in capsys.readouterr().err
     assert w.rows()[-1] == ("setup-agent", "needs-human")
     assert w.token_file.read_bytes() == TOKEN + b"\n"
 
@@ -1165,7 +1165,7 @@ def test_unused_app_with_another_apps_problem(
     assert w.main(key_argv(w.source(KEY))) == 0
     err = capsys.readouterr().err
     assert f"не проверено: нет продукта с App {APP_ID}" in err
-    assert "warning: self-check: app_key_unusable: 2" in err
+    assert "предупреждение: self-check: app_key_unusable: 2" in err
 
 
 def test_home_parent_judged_by_trusted_path(w: W) -> None:
@@ -1212,7 +1212,7 @@ def test_found_writable_dir_warns(
     (w.home / which).chmod(0o777)
     assert w.main(token_argv(w.source(TOKEN))) == 0
     err = capsys.readouterr().err
-    assert f"warning: {w.home / which}: права 0777" in err
+    assert f"предупреждение: {w.home / which}: права 0777" in err
     assert mode(w.home / which) == 0o777
 
 

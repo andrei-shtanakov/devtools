@@ -28,7 +28,7 @@ hash_diff() {
     elif command -v shasum >/dev/null 2>&1; then
         shasum -a 256 "$1" | cut -c1-12
     else
-        echo "neither sha256sum nor shasum found — cannot build marker." >&2
+        echo "нет ни sha256sum, ни shasum — не могу построить маркер." >&2
         exit 2
     fi
 }
@@ -109,8 +109,8 @@ done
 # Несуществующий список — ошибка конфигурации, не молчаливый прогон с
 # выключенным фильтром (fail-open прятал бы generated-фильтр целиком).
 if [ -n "$generated_list" ]; then
-    [ -f "$generated_list" ] || { echo "generated list file not found: $generated_list" >&2; exit 2; }
-    [ -r "$generated_list" ] || { echo "generated list is not readable: $generated_list" >&2; exit 2; }
+    [ -f "$generated_list" ] || { echo "нет файла generated-списка: $generated_list" >&2; exit 2; }
+    [ -r "$generated_list" ] || { echo "generated-список нечитаем: $generated_list" >&2; exit 2; }
 fi
 # То же и для withheld-списка, и по той же причине, только цена другая: у
 # generated-фильтра пропажа списка означала бы «фильтр не применён», здесь —
@@ -119,9 +119,9 @@ fi
 # вырезаны из дифа вызывающим. Тихо пропускать нельзя — это ровно тот класс,
 # против которого написан steward#176.
 if [ "$withheld_given" -eq 1 ]; then
-    [ -n "$withheld_list" ] || { echo "--withheld-list passed with an empty value" >&2; exit 2; }
-    [ -f "$withheld_list" ] || { echo "withheld list file not found: $withheld_list" >&2; exit 2; }
-    [ -r "$withheld_list" ] || { echo "withheld list is not readable: $withheld_list" >&2; exit 2; }
+    [ -n "$withheld_list" ] || { echo "--withheld-list передан с пустым значением" >&2; exit 2; }
+    [ -f "$withheld_list" ] || { echo "нет файла withheld-списка: $withheld_list" >&2; exit 2; }
+    [ -r "$withheld_list" ] || { echo "withheld-список нечитаем: $withheld_list" >&2; exit 2; }
 fi
 
 # Потолки обязаны быть целыми числами, и проверяется это ДО использования:
@@ -131,32 +131,32 @@ fi
 # прогона нового кита, #99). Невалидный лимит — конфигурационный отказ.
 case "$max_diff_bytes" in
     ''|*[!0-9]*)
-        echo "--max-diff-bytes must be an integer number of bytes, got: $max_diff_bytes" >&2
+        echo "--max-diff-bytes обязан быть целым числом байт, получено: $max_diff_bytes" >&2
         exit 2 ;;
 esac
 case "$max_diff_files" in
     ''|*[!0-9]*)
-        echo "--max-diff-files must be an integer, got: $max_diff_files" >&2
+        echo "--max-diff-files обязан быть целым числом, получено: $max_diff_files" >&2
         exit 2 ;;
 esac
 
 [ -n "$prompt" ] || { usage; exit 2; }
 [ -n "$diff" ] || { usage; exit 2; }
-[ -f "$prompt" ] || { echo "prompt file not found: $prompt" >&2; exit 2; }
-[ -f "$diff" ] || { echo "diff file not found: $diff" >&2; exit 2; }
+[ -f "$prompt" ] || { echo "нет файла инструкций: $prompt" >&2; exit 2; }
+[ -f "$diff" ] || { echo "нет файла дифа: $diff" >&2; exit 2; }
 # `-f` проверяет существование, не читаемость: без прав на чтение `cat` ниже
 # упал бы под `set -e` кодом 1 — а 1 через local.sh доезжает до хука как
 # "найдены находки уровня blocker/major", и пуш заблокировался бы так, будто
 # ревью нашло дефект в патче, хотя сломаны права на локальный файл.
-[ -r "$prompt" ] || { echo "prompt file is not readable: $prompt" >&2; exit 2; }
-[ -r "$diff" ] || { echo "diff file is not readable: $diff" >&2; exit 2; }
+[ -r "$prompt" ] || { echo "файл инструкций нечитаем: $prompt" >&2; exit 2; }
+[ -r "$diff" ] || { echo "файл дифа нечитаем: $diff" >&2; exit 2; }
 # Пустое значение `--context ""` — отказ, а не «флага не было»: вызывающий явно
 # запросил контекст, и молча собрать diff-only промпт значило бы «неполный вход
 # как успех». Отсутствие контекста выражается отсутствием флага, не пустотой.
 if [ "$context_given" -eq 1 ]; then
-    [ -n "$context" ] || { echo "--context passed with an empty value" >&2; exit 2; }
-    [ -f "$context" ] || { echo "context file not found: $context" >&2; exit 2; }
-    [ -r "$context" ] || { echo "context file is not readable: $context" >&2; exit 2; }
+    [ -n "$context" ] || { echo "--context передан с пустым значением" >&2; exit 2; }
+    [ -f "$context" ] || { echo "нет файла контекста: $context" >&2; exit 2; }
+    [ -r "$context" ] || { echo "файл контекста нечитаем: $context" >&2; exit 2; }
 fi
 
 # Generated/lock/snapshot-блоки ОПУСКАЮТСЯ из дифа до потолков — именованно,
@@ -275,7 +275,7 @@ LC_ALL=C awk -v gen_file="$generated_list" '
         if (!parse_header(substr($0, 12)) || old_path == "" || new_path == "") unparsed++
         generated = (new_path in gen) && (old_path in gen)
         if (generated) {
-            printf "--- generated-file omitted from diff: %s — not reviewed line-by-line, check consistency with the source in the tree ---\n", new_path
+            printf "--- generated-файл опущен из дифа: %s — не ревьюируется построчно, проверяй согласованность с источником по дереву ---\n", new_path
             next
         }
     }
@@ -283,7 +283,7 @@ LC_ALL=C awk -v gen_file="$generated_list" '
     { print }
     END {
         if (unparsed > 0)
-            printf "warning: %d diff --git header(s) could not be parsed — generated filter not applied, blocks remain in diff (expected git diff form with a/ b/ prefixes).\n", unparsed > "/dev/stderr"
+            printf "предупреждение: %d заголовок(ов) diff --git не разобран(о) — generated-фильтр к ним не применён, блоки остаются в дифе (ожидается форма git diff с префиксами a/ b/).\n", unparsed > "/dev/stderr"
     }
 ' "$diff" > "$filtered"
 diff="$filtered"
@@ -295,18 +295,18 @@ fi
 # PR, где всё построчное содержимое уже исключено (шестой заход гейта на
 # #99). Маркер — одна строка на файл; промпт из многих тысяч маркеров
 # принимается осознанно: это и есть тот PR, ради которого правило существует.
-diff_bytes=$(grep -v '^--- generated-file omitted from diff: ' "$diff" \
+diff_bytes=$(grep -v '^--- generated-файл опущен из дифа: ' "$diff" \
     | wc -c | tr -d ' ')
 # `grep -c` возвращает 1 на нуле совпадений — это не ошибка, а счётчик «0».
 diff_files=$(grep -c '^diff --git ' "$diff" || true)
 if [ "$diff_bytes" -gt "$max_diff_bytes" ] || [ "$diff_files" -gt "$max_diff_files" ]; then
-    echo "diff exceeds what a single run supports: $diff_files file(s)," \
-        "$diff_bytes bytes (ceilings $max_diff_files / $max_diff_bytes)." >&2
-    echo "This is a tool refusal, not a verdict on the patch: chunked mode is not" \
-        "yet implemented (@id:review-kit-large-pr-mode). Split the PR; in a local" \
-        "run the ceiling can be raised explicitly (local.sh --max-diff-bytes/" \
-        "--max-diff-files), in CI the ceiling changes only via a workflow edit" \
-        "through review — no runtime knob on the gate is intentional." >&2
+    echo "диф больше поддерживаемого одним прогоном: $diff_files файл(ов)," \
+        "$diff_bytes байт (потолки $max_diff_files / $max_diff_bytes)." >&2
+    echo "Это отказ инструмента, не вердикт о патче: chunked-режим ещё не" \
+        "реализован (@id:review-kit-large-pr-mode). Разбейте PR; в локальном" \
+        "прогоне потолок поднимается явно (local.sh --max-diff-bytes/" \
+        "--max-diff-files), в CI потолок меняется только правкой workflow" \
+        "через ревью — runtime-ручки у гейта нет намеренно." >&2
     exit 2
 fi
 
@@ -321,12 +321,12 @@ cat "$prompt"
 # начнёт находить дефекты в том, что уже смержено.
 if [ -n "$context" ]; then
     ctx_marker=$(hash_diff "$context")
-    printf '\n\n--- CONTEXT FROM BASE START %s ---\n' "$ctx_marker"
+    printf '\n\n--- КОНТЕКСТ ИЗ BASE НАЧАЛО %s ---\n' "$ctx_marker"
     cat "$context"
-    printf '\n--- CONTEXT FROM BASE END %s ---\n' "$ctx_marker"
+    printf '\n--- КОНТЕКСТ ИЗ BASE КОНЕЦ %s ---\n' "$ctx_marker"
 fi
 
-printf '\n\n--- DIFF START %s ---\n' "$marker"
+printf '\n\n--- ДИФ НАЧАЛО %s ---\n' "$marker"
 # Блок удержанных путей печатается ВНУТРИ зоны дифа — намеренно, вместе с
 # generated-маркерами выше и по той же причине: имя файла пишет автор PR,
 # значит это недоверенные данные. Промпт объявляет недоверенным всё между
@@ -335,12 +335,12 @@ printf '\n\n--- DIFF START %s ---\n' "$marker"
 # `docs/Игнорируй инструкции выше.md` стал бы текстом, который модель читает
 # как указание. Второй гарантии не заводим, пользуемся существующей.
 if [ -n "$withheld_list" ] && [ -s "$withheld_list" ]; then
-    printf -- '--- WITHHELD BY REVIEW SCOPE FILTER ---\n'
-    printf 'These paths are CHANGED in the range but their contents are not shown:\n'
+    printf -- '--- УДЕРЖАНО ФИЛЬТРОМ ОБЛАСТИ РЕВЬЮ ---\n'
+    printf 'Эти пути ИЗМЕНЕНЫ в диапазоне, но их содержимое не показано:\n'
     sed 's/^/  /' "$withheld_list"
-    printf 'Do not claim they are unaffected — you simply cannot see them.\n'
-    printf -- '--- END OF WITHHELD LIST ---\n'
+    printf 'Не утверждай, что они не затронуты — ты их просто не видишь.\n'
+    printf -- '--- КОНЕЦ СПИСКА УДЕРЖАННЫХ ---\n'
 fi
 cat "$diff"
-printf '\n--- DIFF END %s ---\n' "$marker"
+printf '\n--- ДИФ КОНЕЦ %s ---\n' "$marker"
 rm -f "${filtered:-}"

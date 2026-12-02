@@ -1,61 +1,61 @@
-# Behaviour Governance Core (stage A) Implementation Plan
+# Behaviour Governance Core (этап A) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** The core of the behaviour-spec pipeline in devtools: a steward package pin with
-characterization tests for three public symbols, a clean `merge_gate`, prospective
-stale adapter and `bundle_state` read model (candidate slice) — everything that the
-stage B runner depends on.
+**Goal:** Ядро конвейера behaviour-spec в devtools: пин steward-пакета с
+characterization-тестами трёх публичных символов, чистый `merge_gate`, prospective
+stale-адаптер и read-модель `bundle_state` (candidate-срез) — всё, от чего зависит
+runner этапа B.
 
-**Architecture:** Package `devtools/governance/` (new, py modules + tests). The S4 gate
-is implemented via direct calls to the pinned steward package (three symbols, no git-facts);
-merge authority — a pure conjunction function of ADR-ECO-011 axes × steward safety gate ×
-review verdict × PR facts. Runner/console/smoke — stage B, a separate plan after merging
-the core (characterization may shift their design — hence this ordering).
+**Architecture:** Пакет `devtools/governance/` (новый, py-модули + тесты). S4-гейт
+реализуется прямыми вызовами пинованного steward-пакета (три символа, без git-facts);
+merge-право — чистая функция-конъюнкция осей ADR-ECO-011 × safety-гейт steward ×
+вердикт ревью × факты PR. Runner/console/smoke — этап B, отдельный план после мержа
+ядра (characterization может сдвинуть их дизайн — потому и порядок такой).
 
-**Tech Stack:** Python ≥3.12; uv dependency-group `governance` (pin
-`steward @ git+…@4a1c7c4…`); pytest; standard devtools checks
+**Tech Stack:** Python ≥3.12; uv dependency-group `governance` (пин
+`steward @ git+…@4a1c7c4…`); pytest; стандартные для devtools проверки
 (py_compile, line length 88, `uv run --frozen pytest`).
 
 **Spec:** `docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md`
-(copied to repo in Task 1 from
+(копируется в репо Task 1 из
 `../.claude/worktrees/token-consumption-monitoring-27eb23/_cowork_output/plans/2026-08-30-behaviour-spec-pipeline-design.md`,
-revision v4, verdict GO; the plan argues from it).
+ревизия v4, вердикт GO; план аргументирует от неё).
 
 ## Global Constraints
 
-- Branch: `feat/behaviour-governance-core`; direct commits to master are forbidden;
-  commits — with trailer `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
-- steward pin: `4a1c7c44a85accf609b40cb14115eccefb26f6c2` (master on 2026-08-30);
-  dependency ONLY in the `governance` group — regular devtools commands do not get
-  typer/pyyaml/jsonschema (spec §3).
-- S4 surface — exactly three symbols: `steward.gatecheck.checks.collect_bundle`,
+- Ветка: `feat/behaviour-governance-core`; прямые коммиты в master запрещены;
+  коммиты — с трейлером `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
+- steward-пин: `4a1c7c44a85accf609b40cb14115eccefb26f6c2` (master на 2026-08-30);
+  зависимость ТОЛЬКО в группе `governance` — обычные devtools-команды не получают
+  typer/pyyaml/jsonschema (спека §3).
+- S4-поверхность — ровно три символа: `steward.gatecheck.checks.collect_bundle`,
   `steward.gatecheck.behaviour.check_behaviour_spec`,
-  `steward.gatecheck.trace_matrix.build_trace_matrix`; internal
-  `check_stale_cascade` is NOT imported (spec §3).
-- Prospective stale — devtools adapter by local blob hashes; no injected
-  git-facts, no substitution of `default_branch_files` (spec §3).
-- `merge_gate` — a pure function, verdict `agent | human | refuse` with a mandatory
-  reason; requested authority can only tighten; everything fail-closed (spec §6, §8).
-- Tests: `uv run --frozen --group governance pytest tests/test_governance_*.py -q`,
-  final — full `uv run --frozen --group governance pytest -q`.
-- Line length ≤ 88 (measure by `len()` in characters, awk lies on Cyrillic).
+  `steward.gatecheck.trace_matrix.build_trace_matrix`; внутренний
+  `check_stale_cascade` НЕ импортируется (спека §3).
+- Prospective stale — адаптер devtools по локальным blob-хешам; никаких injected
+  git-facts, никакой подмены `default_branch_files` (спека §3).
+- `merge_gate` — чистая функция, вердикт `agent | human | refuse` с обязательной
+  причиной; requested authority может только ужесточать; всё fail-closed (спека §6, §8).
+- Тесты: `uv run --frozen --group governance pytest tests/test_governance_*.py -q`,
+  финально — полный `uv run --frozen --group governance pytest -q`.
+- Line length ≤ 88 (мерить `len()` по символам, awk на кириллице врёт).
 
 ---
 
-### Task 1: Branch, spec in repo, uv group `governance`, steward pin
+### Task 1: Ветка, спека в репо, uv-группа `governance`, пин steward
 
 **Files:**
-- Create: `docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md` (copy)
-- Create: `docs/superpowers/plans/2026-08-30-behaviour-governance-core.md` (this plan)
+- Create: `docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md` (копия)
+- Create: `docs/superpowers/plans/2026-08-30-behaviour-governance-core.md` (этот план)
 - Modify: `pyproject.toml`
-- Create: `governance/__init__.py` (empty, with a one-line package docstring)
+- Create: `governance/__init__.py` (пустой, с однострочным докстрингом пакета)
 
 **Interfaces:**
-- Produces: working environment `uv run --frozen --group governance` with importable
-  `steward.gatecheck`; branch and spec in repo for all subsequent tasks.
+- Produces: рабочее окружение `uv run --frozen --group governance` с импортируемым
+  `steward.gatecheck`; ветка и спека в репо для всех следующих задач.
 
-- [ ] **Step 1: Branch and spec**
+- [ ] **Step 1: Ветка и спека**
 
 ```bash
 cd ~/labs/all_ai_orchestrators/devtools
@@ -64,24 +64,24 @@ cp ../.claude/worktrees/token-consumption-monitoring-27eb23/_cowork_output/plans
    docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md
 ```
 
-(This plan is placed in `docs/superpowers/plans/` with the same commit — the file has already
-been created by the controller, verify its presence.)
+(Этот план кладётся в `docs/superpowers/plans/` тем же коммитом — файл уже создан
+контролёром, проверить его наличие.)
 
-- [ ] **Step 2: pyproject — governance group**
+- [ ] **Step 2: pyproject — группа governance**
 
-In `pyproject.toml` bring the `[dependency-groups]` section to:
+В `pyproject.toml` секцию `[dependency-groups]` привести к виду:
 
 ```toml
 [dependency-groups]
 dev = ["pytest>=8"]
-# Only for the governance circuit (spec §3/§4): steward — content-check API S4,
-# textual will be needed by console.py stage B. Normal devtools commands do not pull the group.
+# Только для governance-контура (спека §3/§4): steward — content-check API S4,
+# textual понадобится console.py этапа B. Обычные devtools-команды группу не тянут.
 governance = [
     "steward @ git+https://github.com/andrei-shtanakov/steward@4a1c7c44a85accf609b40cb14115eccefb26f6c2",
 ]
 ```
 
-- [ ] **Step 3: Lock and smoke import**
+- [ ] **Step 3: Лок и smoke-импорт**
 
 ```bash
 uv lock
@@ -91,13 +91,13 @@ uv run --frozen --group governance python -c \
    from steward.gatecheck.trace_matrix import build_trace_matrix; print('ok')"
 ```
 
-Expected: `ok`. If the import fails — record the actual traceback in the report and
-STOP (BLOCKED): the pin or package layout differs from the spec, this is a question for the controller.
+Expected: `ok`. Если импорт падает — зафиксировать фактический traceback в отчёте и
+СТОП (BLOCKED): пин или layout пакета отличаются от спеки, это вопрос контролёру.
 
 - [ ] **Step 4: governance/__init__.py**
 
 ```python
-"""Governance core of the behaviour-spec pipeline (spec in docs/superpowers/specs/)."""
+"""Governance-ядро конвейера behaviour-spec (спека в docs/superpowers/specs/)."""
 ```
 
 - [ ] **Step 5: Commit**
@@ -106,43 +106,43 @@ STOP (BLOCKED): the pin or package layout differs from the spec, this is a quest
 git add docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md \
         docs/superpowers/plans/2026-08-30-behaviour-governance-core.md \
         pyproject.toml uv.lock governance/__init__.py
-git commit -m "feat(governance): uv-group governance + steward pin 4a1c7c4 + spec v4
+git commit -m "feat(governance): uv-группа governance + пин steward 4a1c7c4 + спека v4
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 2: steward surface characterization tests
+### Task 2: Characterization-тесты поверхности steward
 
-We prove the public surface and the `gate_id` set BEFORE the state machine (GO verdict,
-final review instruction). Tests are written against the pin, not the neighboring checkout.
+Доказываем публичную поверхность и набор `gate_id` ДО state machine (вердикт GO,
+финальное указание ревью). Тесты пишутся против пина, не против соседнего чекаута.
 
 **Files:**
 - Create: `tests/test_governance_steward_surface.py`
-- Create: `tests/governance_fixtures/__init__.py` (empty)
-- Create: `tests/governance_fixtures/bundles.py` (fixture bundle factories)
+- Create: `tests/governance_fixtures/__init__.py` (пустой)
+- Create: `tests/governance_fixtures/bundles.py` (фабрики фикстурных бандлов)
 
 **Interfaces:**
-- Consumes: pin from Task 1.
-- Produces: `make_profile(tmp_path) -> Path` and
-  `make_bundle(tmp_path, *, behaviour_ok: bool) -> Path` in
-  `tests/governance_fixtures/bundles.py` — reused by Tasks 4 and 5;
-  proven signatures: `collect_bundle(graph, spec_dir) -> (list[Artifact],
+- Consumes: пин Task 1.
+- Produces: `make_profile(tmp_path) -> Path` и
+  `make_bundle(tmp_path, *, behaviour_ok: bool) -> Path` в
+  `tests/governance_fixtures/bundles.py` — их переиспользуют Task 4 и 5;
+  доказанные сигнатуры: `collect_bundle(graph, spec_dir) -> (list[Artifact],
   list[Finding])`, `check_behaviour_spec(graph, artifacts) -> list[Finding]`,
   `build_trace_matrix(graph, artifacts) -> dict | None`; `Finding(severity,
   rule_id, artifact, message)`; `Artifact.meta.upstream_hashes:
   tuple[tuple[str, str], ...]`.
 
-- [ ] **Step 1: Fixture factories**
+- [ ] **Step 1: Фабрики фикстур**
 
 `tests/governance_fixtures/bundles.py`:
 
 ```python
-"""Factories for minimal profile and bundle for steward characterization tests.
+"""Фабрики минимального профиля и бандла для characterization-тестов steward.
 
-Profile — trimmed team-exp: requirements -> behaviour-spec. Bundle files carry
-frontmatter with spec_stage (node is determined by it, not by filename — spec §3).
+Профиль — урезанный team-exp: requirements -> behaviour-spec. Файлы бандла несут
+frontmatter с spec_stage (узел определяется по нему, не по имени файла — спека §3).
 """
 
 from __future__ import annotations
@@ -172,7 +172,7 @@ owner_role: analysts
 ---
 # Requirements
 
-## FR-1 (Must) User sees the list
+## FR-1 (Must) Пользователь видит список
 """
 
 BEHAVIOUR_OK_MD = """\
@@ -200,12 +200,12 @@ owner_role: analysts
 # Behaviour
 
 ## BEH-01
-Scenario without Trace and without checked_by.
+Сценарий без Trace и без checked_by.
 """
 
 
 def blob_hash(text: str) -> str:
-    """git hash-object of content — pure stdlib, no git needed."""
+    """git hash-object содержимого — чистым stdlib, git не нужен."""
     data = text.encode("utf-8")
     return hashlib.sha1(b"blob %d\x00%s" % (len(data), data)).hexdigest()
 
@@ -228,25 +228,25 @@ def make_bundle(tmp_path: Path, *, behaviour_ok: bool) -> Path:
     else:
         text = BEHAVIOUR_BAD_MD
     (bundle / "15-behaviour-spec.md").write_text(text)
-    (bundle / "notes.md").write_text("no frontmatter — should pass through\n")
+    (bundle / "notes.md").write_text("без frontmatter — должен пройти насквозь\n")
     return bundle
 ```
 
-IMPORTANT: the exact frontmatter/Checked-by/Trace format may differ from what steward
-accepts — this is exactly the subject of characterization. If `collect_bundle`/`check_…`
-return unexpected findings, do NOT blindly adjust asserts: bring fixtures to the
-format that steward accepts (see `steward/profiles/team-exp.yaml` and
-steward's own tests at the pin), and record the actual format in the factory docstring.
+ВАЖНО: точный формат фронтматтера/Checked-by/Trace может отличаться от принятого
+steward — это и есть предмет characterization. Если `collect_bundle`/`check_…`
+возвращают неожиданные findings, НЕ подгонять assert'ы вслепую: привести фикстуры к
+формату, который принимает steward (смотреть `steward/profiles/team-exp.yaml` и
+тесты самого steward в пине), и зафиксировать фактический формат в докстринге фабрики.
 
-- [ ] **Step 2: Characterization tests**
+- [ ] **Step 2: Characterization-тесты**
 
 `tests/test_governance_steward_surface.py`:
 
 ```python
-"""Characterization of the pinned steward: surface of three symbols and their gate_id.
+"""Characterization пинованного steward: поверхность трёх символов и их gate_id.
 
-Breaks on pin bump if steward changed its contract — this is intentional: stage B plan
-is built on the proven surface (spec §12 p.0).
+Ломается при bump'е пина, если steward изменил контракт, — это фича: план этапа B
+строится на доказанной поверхности (спека §12 п.0).
 """
 
 from __future__ import annotations
@@ -280,7 +280,7 @@ def test_collect_bundle_surface(tmp_path: Path) -> None:
     assert all(isinstance(f, Finding) for f in findings)
     node_ids = {a.node_id for a in artifacts}
     assert {"requirements", "behaviour-spec"} <= node_ids
-    # a file without frontmatter does not become a managed artifact
+    # файл без frontmatter не становится managed-артефактом
     assert not any(a.path == "notes.md" for a in artifacts)
 
 
@@ -289,7 +289,7 @@ def test_finding_shape_is_pinned(tmp_path: Path) -> None:
     bundle = make_bundle(tmp_path, behaviour_ok=False)
     artifacts, _ = collect_bundle(graph, bundle)
     findings = check_behaviour_spec(graph, artifacts)
-    assert findings, "a bad behaviour-spec must produce findings"
+    assert findings, "плохой behaviour-spec обязан дать findings"
     f = findings[0]
     assert f.severity in ("error", "warn")
     assert isinstance(f.rule_id, str) and f.rule_id
@@ -298,14 +298,14 @@ def test_finding_shape_is_pinned(tmp_path: Path) -> None:
 
 
 def test_behaviour_gate_ids(tmp_path: Path) -> None:
-    """Full set of gate_id that check_behaviour_spec yields on a bad bundle."""
+    """Полный набор gate_id, который выдаёт check_behaviour_spec на плохом бандле."""
     graph = _graph(tmp_path)
     bundle = make_bundle(tmp_path, behaviour_ok=False)
     artifacts, _ = collect_bundle(graph, bundle)
     ids = {f.rule_id for f in check_behaviour_spec(graph, artifacts)}
-    # Expected set — from spec §7; record the actual set here as well.
+    # Ожидаемое множество — из спеки §7; фактическое зафиксировать здесь же.
     assert ids <= {"GC-BEH-TRACE", "GC-BEH-COVERAGE", "GC-CHECK-PLANNED"}, ids
-    assert ids, "at least one GC-BEH-* must fire"
+    assert ids, "хотя бы один GC-BEH-* обязан сработать"
 
 
 def test_good_bundle_is_clean(tmp_path: Path) -> None:
@@ -338,49 +338,49 @@ def test_upstream_hashes_shape(tmp_path: Path) -> None:
     assert len(pinned["requirements"]) == 40  # git blob sha1 hex
 ```
 
-- [ ] **Step 3: Run; iterate fixtures until an honest green**
+- [ ] **Step 3: Прогнать; итерировать фикстуры до честного зелёного**
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_steward_surface.py -v`
-Expected: initially likely FAIL due to fixture format — bring FIXTURES to
-steward's contract (do NOT relax asserts), until it becomes PASS. Each discovery
-about the format — into the `bundles.py` docstring. If the surface is actually different
-(different symbol/field names) — STOP (BLOCKED), this changes the spec.
+Expected: сначала, вероятно, FAIL из-за формата фикстур — приводить ФИКСТУРЫ к
+контракту steward (не ослаблять assert'ы), пока не станет PASS. Каждое открытие о
+формате — в докстринг `bundles.py`. Если поверхность фактически иная (другие имена
+символов/полей) — СТОП (BLOCKED), это меняет спеку.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add tests/governance_fixtures/ tests/test_governance_steward_surface.py
-git commit -m "test(governance): pinned steward characterization — 3 symbols + GC-BEH gate_id
+git commit -m "test(governance): characterization пинованного steward — 3 символа + GC-BEH gate_id
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 3: `merge_gate.py` — pure conjunction function
+### Task 3: `merge_gate.py` — чистая функция-конъюнкция
 
 **Files:**
 - Create: `governance/merge_gate.py`
 - Test: `tests/test_governance_merge_gate.py`
 
 **Interfaces:**
-- Consumes: nothing from previous tasks (stdlib only).
-- Produces (stage B relies on this verbatim):
+- Consumes: ничего из предыдущих задач (только stdlib).
+- Produces (этап B полагается на это дословно):
 
 ```python
 @dataclass(frozen=True)
-class Authority:      # axis 1, ADR-ECO-011: each level only tightens
-    ecosystem: str = "agent"          # "agent" | "human"; no config = "agent"
-    repo: str | None = None            # None | "human" (the "Merge: human" line)
-    run: str | None = None             # None | "human" (S0 declaration)
+class Authority:      # ось 1, ADR-ECO-011: каждый уровень только ужесточает
+    ecosystem: str = "agent"          # "agent" | "human"; конфига нет = "agent"
+    repo: str | None = None            # None | "human" (строка «Мерж: человек»)
+    run: str | None = None             # None | "human" (объявление S0)
 
 @dataclass(frozen=True)
-class Safety:         # axis 2, steward policy slice (vendored copy)
-    agent_merge_allowed: bool | None   # None = copy unavailable/drift -> unknown
+class Safety:         # ось 2, срез steward-политики (вендоренная копия)
+    agent_merge_allowed: bool | None   # None = копия недоступна/дрейф -> unknown
     actor_class: str                   # "agent" | "human" | "unknown"
 
 @dataclass(frozen=True)
-class PrFacts:        # spec §8
+class PrFacts:        # §8 спеки
     checks_rollup: str        # "green" | "red" | "empty" | "unknown"
     mergeable: str            # "mergeable" | "conflicting" | "unknown"
     behind_base: bool
@@ -391,18 +391,18 @@ class PrFacts:        # spec §8
 @dataclass(frozen=True)
 class MergeVerdict:
     decision: str             # "agent" | "human" | "refuse"
-    reason: str               # always non-empty
+    reason: str               # всегда непустая
 
 def decide(authority: Authority, safety: Safety,
            review_exit: int | None, facts: PrFacts) -> MergeVerdict: ...
 ```
 
-- [ ] **Step 1: Table-driven tests (failing)**
+- [ ] **Step 1: Табличные тесты (падающие)**
 
 `tests/test_governance_merge_gate.py`:
 
 ```python
-"""Table-driven tests for merge_gate — "agent can" becomes "agent is allowed" (spec §9)."""
+"""Табличные тесты merge_gate — «агент может» превращается в «агенту можно» (спека §9)."""
 
 from __future__ import annotations
 
@@ -426,7 +426,7 @@ def test_happy_path_agent() -> None:
 
 
 def test_today_state_is_human_by_data() -> None:
-    """Spec §6 regression: while agent_merge_allowed=false — autonomous branch is unreachable."""
+    """Регрессия спеки §6: пока agent_merge_allowed=false — автономная ветка недостижима."""
     v = decide(Authority(), UNSAFE_TODAY, 0, GOOD_FACTS)
     assert v.decision == "human"
     assert "agent_merge_allowed" in v.reason
@@ -442,11 +442,11 @@ def test_any_level_tightens_to_human(auth: Authority) -> None:
 
 
 @pytest.mark.parametrize("exit_code,expected", [
-    (1, "human"),   # request-changes: findings -> human
-    (2, "human"),   # tool did not complete
+    (1, "human"),   # request-changes: находки -> человеку
+    (2, "human"),   # прибор не отработал
     (3, "human"),
-    (4, "human"),   # head moved
-    (None, "human"),  # review never arrived = unknown
+    (4, "human"),   # голова уехала
+    (None, "human"),  # ревью не приходило вовсе = unknown
 ])
 def test_review_gate(exit_code: int | None, expected: str) -> None:
     assert decide(Authority(), SAFE, exit_code, GOOD_FACTS).decision == expected
@@ -459,12 +459,12 @@ def test_refuse_on_red_gate() -> None:
 
 
 @pytest.mark.parametrize("field,value", [
-    ("checks_rollup", "empty"),      # empty rollup != passed (spec §8)
+    ("checks_rollup", "empty"),      # пустой rollup != прошли (спека §8)
     ("checks_rollup", "unknown"),
     ("mergeable", "unknown"),
     ("mergeable", "conflicting"),
     ("behind_base", True),
-    ("unresolved_threads", True),    # seventh precondition
+    ("unresolved_threads", True),    # седьмое предусловие
 ])
 def test_fact_degradations_block_agent(field: str, value) -> None:
     facts = GOOD_FACTS.__class__(**{**GOOD_FACTS.__dict__, field: value})
@@ -473,7 +473,7 @@ def test_fact_degradations_block_agent(field: str, value) -> None:
 
 @pytest.mark.parametrize("diff_class", ["code", "research"])
 def test_non_document_diff_forces_human(diff_class: str) -> None:
-    """Runner safety guard (spec §6): merges only document-class diffs autonomously."""
+    """Предохранитель runner'а (спека §6): сам мержит только document-диффы."""
     facts = GOOD_FACTS.__class__(**{**GOOD_FACTS.__dict__, "diff_class": diff_class})
     assert decide(Authority(), SAFE, 0, facts).decision == "human"
 
@@ -487,8 +487,8 @@ def test_authority_root_always_human() -> None:
 
 
 @pytest.mark.parametrize("safety", [
-    Safety(agent_merge_allowed=None, actor_class="agent"),   # copy unavailable
-    Safety(agent_merge_allowed=True, actor_class="unknown"),  # actor not in lists
+    Safety(agent_merge_allowed=None, actor_class="agent"),   # копия недоступна
+    Safety(agent_merge_allowed=True, actor_class="unknown"),  # актор не в списках
 ])
 def test_safety_unknown_is_fail_closed(safety: Safety) -> None:
     assert decide(Authority(), safety, 0, GOOD_FACTS).decision == "human"
@@ -503,19 +503,19 @@ def test_reason_is_always_present() -> None:
         assert v.reason.strip()
 ```
 
-- [ ] **Step 2: Confirm red**
+- [ ] **Step 2: Убедиться в красном**
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_merge_gate.py -q`
-Expected: FAIL (module missing).
+Expected: FAIL (модуля нет).
 
-- [ ] **Step 3: Implementation `governance/merge_gate.py`**
+- [ ] **Step 3: Реализация `governance/merge_gate.py`**
 
 ```python
-"""Merge right: pure conjunction of axes (spec §6) and degradations (§8).
+"""Право мержа: чистая конъюнкция осей (спека §6) и деградаций (§8).
 
-Order of checks = order of reasons in verdict: first what "no one can do"
-(refuse), then what leaves the PR to human (human), and only on a fully
-green set — agent. Function does not access the network and does not read disk.
+Порядок проверок = порядок причин в вердикте: сначала то, что «нельзя никому»
+(refuse), затем то, что оставляет PR человеку (human), и только при полностью
+зелёном наборе — agent. Функция не ходит в сеть и не читает диск.
 """
 
 from __future__ import annotations
@@ -525,7 +525,7 @@ from dataclasses import dataclass
 
 @dataclass(frozen=True)
 class Authority:
-    """Axis 1 (ADR-ECO-011): each level can only tighten to human."""
+    """Ось 1 (ADR-ECO-011): каждый уровень может только ужесточить до human."""
 
     ecosystem: str = "agent"
     repo: str | None = None
@@ -539,7 +539,7 @@ class Authority:
 
 @dataclass(frozen=True)
 class Safety:
-    """Axis 2: steward policy slice from the vendored copy; None = unknown."""
+    """Ось 2: срез steward-политики из вендоренной копии; None = unknown."""
 
     agent_merge_allowed: bool | None
     actor_class: str
@@ -567,47 +567,47 @@ def decide(
     review_exit: int | None,
     facts: PrFacts,
 ) -> MergeVerdict:
-    """Verdict agent | human | refuse; reason is mandatory (spec §4)."""
+    """Вердикт agent | human | refuse; причина обязательна (спека §4)."""
     if facts.checks_rollup == "red":
-        return MergeVerdict("refuse", "red rollup of required checks")
+        return MergeVerdict("refuse", "красный rollup обязательных проверок")
 
     if facts.touches_authority_root:
         return MergeVerdict(
-            "human", "diff touches authority-root paths (ADR-ECO-004 I2)"
+            "human", "дифф затрагивает authority-root пути (ADR-ECO-004 I2)"
         )
     if authority.effective() == "human":
-        return MergeVerdict("human", "requested authority tightened to human")
+        return MergeVerdict("human", "requested authority ужесточена до human")
     if safety.agent_merge_allowed is not True:
         return MergeVerdict(
             "human",
-            "safety gate: agent_merge_allowed not raised or copy unavailable",
+            "safety-гейт: agent_merge_allowed не поднят или копия недоступна",
         )
     if safety.actor_class != "agent":
         return MergeVerdict(
-            "human", f"actor of class {safety.actor_class!r} — fail-closed"
+            "human", f"актор класса {safety.actor_class!r} — fail-closed"
         )
     if review_exit != 0:
         return MergeVerdict(
-            "human", f"review did not give an explicit approve (exit={review_exit!r})"
+            "human", f"ревью не дало явного approve (exit={review_exit!r})"
         )
     if facts.diff_class != "document":
         return MergeVerdict(
-            "human", f"diff of class {facts.diff_class!r} — runner safety guard"
+            "human", f"дифф класса {facts.diff_class!r} — предохранитель runner'а"
         )
     if facts.checks_rollup != "green":
         return MergeVerdict(
-            "human", f"rollup {facts.checks_rollup!r} does not read as green"
+            "human", f"rollup {facts.checks_rollup!r} не читается как зелёный"
         )
     if facts.mergeable != "mergeable":
         return MergeVerdict("human", f"mergeable={facts.mergeable!r}")
     if facts.behind_base:
-        return MergeVerdict("human", "PR is behind base — update-branch needed")
+        return MergeVerdict("human", "PR отстал от base — нужен update-branch")
     if facts.unresolved_threads:
-        return MergeVerdict("human", "there are unresolved review threads")
-    return MergeVerdict("agent", "all axes green: authority+safety+review+facts")
+        return MergeVerdict("human", "есть неразрешённые review threads")
+    return MergeVerdict("agent", "все оси зелёные: authority+safety+review+facts")
 ```
 
-- [ ] **Step 4: Green run**
+- [ ] **Step 4: Зелёный прогон**
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_merge_gate.py -q`
 Expected: PASS.
@@ -616,39 +616,39 @@ Expected: PASS.
 
 ```bash
 git add governance/merge_gate.py tests/test_governance_merge_gate.py
-git commit -m "feat(governance): merge_gate — ECO-011 authority x safety x review x facts conjunction
+git commit -m "feat(governance): merge_gate — конъюнкция ECO-011 authority x safety x review x facts
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 4: Prospective stale adapter
+### Task 4: Prospective stale-адаптер
 
-A small devtools adapter (spec §3): `upstream_hashes` against local worktree blob hashes.
-Removed when transitioning to the candidate-contract steward — semantics pinned by tests.
-Internal `check_stale_cascade` is not imported.
+Маленький адаптер devtools (спека §3): `upstream_hashes` против локальных blob-хешей
+worktree. Удаляется при переходе на candidate-контракт steward — семантика пинуется
+тестами. Внутренний `check_stale_cascade` не импортируется.
 
 **Files:**
 - Create: `governance/stale_adapter.py`
 - Test: `tests/test_governance_stale_adapter.py`
 
 **Interfaces:**
-- Consumes: `Artifact` (steward, proven from Task 2: `.path`, `.node_id`, `.text`,
-  `.meta.upstream_hashes`), `blob_hash` from `tests/governance_fixtures/bundles.py`
-  (implementation duplicated in adapter — test helper is not imported in prod code).
+- Consumes: `Artifact` (steward, из Task 2 доказан: `.path`, `.node_id`, `.text`,
+  `.meta.upstream_hashes`), `blob_hash` из `tests/governance_fixtures/bundles.py`
+  (реализация дублируется в адаптере — тестовый хелпер не импортируется в прод-код).
 - Produces: `check_stale(artifacts: list[Artifact]) -> list[StaleFinding]`;
   `StaleFinding(artifact: str, upstream: str, pinned: str, actual: str | None)`;
   `blob_sha1(text: str) -> str`.
 
-- [ ] **Step 1: Failing tests**
+- [ ] **Step 1: Падающие тесты**
 
 `tests/test_governance_stale_adapter.py`:
 
 ```python
-"""Semantics of the prospective stale adapter (spec §3): pins against local content.
+"""Семантика prospective stale-адаптера (спека §3): пины против локального контента.
 
-The adapter is temporary (until candidate-contract steward) — tests are its contract.
+Адаптер временный (до candidate-контракта steward) — тесты и есть его контракт.
 """
 
 from __future__ import annotations
@@ -693,8 +693,8 @@ def test_fresh_pins_give_no_findings(tmp_path: Path) -> None:
 def test_stale_pin_is_reported(tmp_path: Path) -> None:
     bundle, _ = _artifacts(tmp_path)
     req = bundle / "10-requirements.md"
-    req.write_text(REQUIREMENTS_MD + "\n## FR-2 (Must) New requirement\n")
-    # re-read bundle after edit
+    req.write_text(REQUIREMENTS_MD + "\n## FR-2 (Must) Новое требование\n")
+    # перечитать бандл после правки
     profile = make_profile(tmp_path)
     roles = load_roles_catalog(profile.parent / "roles.yaml")
     graph = load_profile(profile, roles)
@@ -716,23 +716,23 @@ def test_pin_to_absent_upstream_is_reported(tmp_path: Path) -> None:
     artifacts, _ = collect_bundle(graph, bundle)
     findings = check_stale(artifacts)
     assert [f.upstream for f in findings] == ["requirements"]
-    assert findings[0].actual is None  # "fact unavailable", not "matched"
+    assert findings[0].actual is None  # «факт недоступен», не «совпало»
 ```
 
-- [ ] **Step 2: Red run**
+- [ ] **Step 2: Красный прогон**
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_stale_adapter.py -q`
-Expected: FAIL (module missing).
+Expected: FAIL (модуля нет).
 
-- [ ] **Step 3: Implementation `governance/stale_adapter.py`**
+- [ ] **Step 3: Реализация `governance/stale_adapter.py`**
 
 ```python
-"""Prospective stale check against local worktree content (spec §3).
+"""Prospective stale-проверка по локальному контенту worktree (спека §3).
 
-TEMPORARY adapter: steward has no public prospective-API, and its internal
-stale cascade requires git-facts. We compare upstream_hashes pins of bundle artifacts
-with blob-hashes of the actual content of those same artifacts. Remove when S4
-switches to the steward candidate contract (`ref_kind: candidate`).
+ВРЕМЕННЫЙ адаптер: публичного prospective-API у steward нет, а его внутренний
+stale-каскад требует git-facts. Сверяем пины upstream_hashes артефактов бандла с
+blob-хешами фактического содержимого тех же артефактов. Удалить при переходе S4
+на candidate-контракт steward (`ref_kind: candidate`).
 """
 
 from __future__ import annotations
@@ -744,22 +744,22 @@ from typing import Any
 
 @dataclass(frozen=True)
 class StaleFinding:
-    """One stale (or unverifiable) pin: artifact -> upstream."""
+    """Один протухший (или непроверяемый) пин: artifact -> upstream."""
 
     artifact: str
     upstream: str
     pinned: str
-    actual: str | None  # None = upstream artifact not in bundle (fail-closed)
+    actual: str | None  # None = upstream-артефакта нет в бандле (fail-closed)
 
 
 def blob_sha1(text: str) -> str:
-    """`git hash-object` of content — pure stdlib, no git needed."""
+    """`git hash-object` содержимого — чистым stdlib, git не нужен."""
     data = text.encode("utf-8")
     return hashlib.sha1(b"blob %d\x00%s" % (len(data), data)).hexdigest()
 
 
 def check_stale(artifacts: list[Any]) -> list[StaleFinding]:
-    """Pins of each artifact against blob-hashes of upstream nodes in the same bundle."""
+    """Пины каждого артефакта против blob-хешей upstream-узлов того же бандла."""
     by_node = {a.node_id: a for a in artifacts if a.node_id is not None}
     findings: list[StaleFinding] = []
     for artifact in artifacts:
@@ -778,39 +778,39 @@ def check_stale(artifacts: list[Any]) -> list[StaleFinding]:
     return findings
 ```
 
-- [ ] **Step 4: Green run**
+- [ ] **Step 4: Зелёный прогон**
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_stale_adapter.py -q`
-Expected: PASS. If `test_blob_sha1_matches_git_hash_object` fails — fixture `blob_hash`
-and the adapter diverged; fix the adapter (git hash-object semantics are primary).
+Expected: PASS. Если `test_blob_sha1_matches_git_hash_object` падает — фикстурный
+`blob_hash` и адаптер разошлись, чинить адаптер (семантика git hash-object первична).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/stale_adapter.py tests/test_governance_stale_adapter.py
-git commit -m "feat(governance): prospective stale adapter based on local blob hashes
+git commit -m "feat(governance): prospective stale-адаптер по локальным blob-хешам
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 5: `bundle_state.py` — candidate-slice read model
+### Task 5: `bundle_state.py` — candidate-срез read-модели
 
 **Files:**
 - Create: `governance/bundle_state.py`
 - Test: `tests/test_governance_bundle_state.py`
 
 **Interfaces:**
-- Consumes: three steward symbols (Task 2), `check_stale` (Task 4).
-- Produces (stage B runner reads only this):
+- Consumes: три символа steward (Task 2), `check_stale` (Task 4).
+- Produces (runner этапа B читает только это):
 
 ```python
 @dataclass(frozen=True)
 class NodeState:
     node_id: str
     status: str            # "absent" | "draft" | "candidate_valid" | "stale"
-    findings: tuple[str, ...]   # human-readable "SEV rule_id: message"
+    findings: tuple[str, ...]   # человекочитаемые "SEV rule_id: message"
 
 @dataclass(frozen=True)
 class BundleState:
@@ -821,15 +821,15 @@ class BundleState:
 def candidate_state(profile_path: Path, bundle_dir: Path) -> BundleState: ...
 ```
 
-Authoritative slice (`on_default/approved`) — stage B (needs git/default branch);
-`merged_unverified`/`waiting_human_merge` — run states, also stage B.
+Authoritative-срез (`on_default/approved`) — этап B (ему нужен git/default branch);
+`merged_unverified`/`waiting_human_merge` — состояния run'а, тоже этап B.
 
-- [ ] **Step 1: Failing tests**
+- [ ] **Step 1: Падающие тесты**
 
 `tests/test_governance_bundle_state.py`:
 
 ```python
-"""Candidate-slice bundle read model (spec §4): pure read, no git-facts."""
+"""Candidate-срез read-модели бандла (спека §4): чистое чтение, никаких git-facts."""
 
 from __future__ import annotations
 
@@ -865,7 +865,7 @@ def test_bad_bundle_is_draft_with_findings(tmp_path: Path) -> None:
     assert state.error_count > 0
     beh = next(n for n in state.nodes if n.node_id == "behaviour-spec")
     assert beh.status == "draft"
-    assert beh.findings  # every line carries a rule_id
+    assert beh.findings  # каждая строка несёт rule_id
     assert any("GC-" in f for f in beh.findings)
 
 
@@ -882,20 +882,20 @@ def test_stale_pin_marks_node_stale(tmp_path: Path) -> None:
     profile = make_profile(tmp_path)
     bundle = make_bundle(tmp_path, behaviour_ok=True)
     (bundle / "10-requirements.md").write_text(
-        REQUIREMENTS_MD + "\n## FR-2 (Must) New\n"
+        REQUIREMENTS_MD + "\n## FR-2 (Must) Новое\n"
     )
     state = candidate_state(profile, bundle)
     beh = next(n for n in state.nodes if n.node_id == "behaviour-spec")
     assert beh.status == "stale"
-    assert state.error_count > 0  # stale blocks (spec §7: GC-STALE — zero allowed)
+    assert state.error_count > 0  # stale блокирует (спека §7: GC-STALE — ноль)
 
 
 def test_no_git_facts_are_used(tmp_path: Path, monkeypatch) -> None:
-    """Spec §3/§9 regression: candidate slice does not build GitFacts at all."""
+    """Регрессия спеки §3/§9: candidate-срез не строит GitFacts вовсе."""
     import steward.gatecheck.git_facts as gf
 
     def boom(*a, **k):  # noqa: ANN002, ANN003
-        raise AssertionError("candidate_state must not touch git_facts")
+        raise AssertionError("candidate_state не должен трогать git_facts")
 
     monkeypatch.setattr(gf, "GitFacts", boom)
     profile = make_profile(tmp_path)
@@ -903,20 +903,20 @@ def test_no_git_facts_are_used(tmp_path: Path, monkeypatch) -> None:
     assert candidate_state(profile, bundle).error_count == 0
 ```
 
-- [ ] **Step 2: Red run**
+- [ ] **Step 2: Красный прогон**
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_bundle_state.py -q`
-Expected: FAIL (module missing).
+Expected: FAIL (модуля нет).
 
-- [ ] **Step 3: Implementation `governance/bundle_state.py`**
+- [ ] **Step 3: Реализация `governance/bundle_state.py`**
 
 ```python
-"""Bundle read model, candidate slice (spec §3/§4).
+"""Read-модель бандла, candidate-срез (спека §3/§4).
 
-Single place that knows the bundle layout. Content checks only:
-three public symbols of the pinned steward + local stale adapter. No
-git-facts — regression locked by test. Authoritative slice (default branch,
---emit-verdicts) — stage B.
+Единственное место, знающее раскладку бандла. Только контентные проверки:
+три публичных символа пинованного steward + локальный stale-адаптер. Никаких
+git-facts — регрессия закреплена тестом. Authoritative-срез (default branch,
+--emit-verdicts) — этап B.
 """
 
 from __future__ import annotations
@@ -948,7 +948,7 @@ class BundleState:
 
 
 def candidate_state(profile_path: Path, bundle_dir: Path) -> BundleState:
-    """Bundle state by its content (branch head; PR may not exist yet)."""
+    """Состояние бандла по его содержимому (голова ветки, PR ещё может не быть)."""
     roles = load_roles_catalog(Path(profile_path).parent / "roles.yaml")
     graph = load_profile(profile_path, roles)
     artifacts, findings = collect_bundle(graph, bundle_dir)
@@ -966,7 +966,7 @@ def candidate_state(profile_path: Path, bundle_dir: Path) -> BundleState:
         node = _node_of(artifacts, s.artifact)
         stale_nodes.add(node)
         per_node.setdefault(node, []).append(
-            f"error GC-STALE(prospective): {s.artifact} pin {s.upstream} "
+            f"error GC-STALE(prospective): {s.artifact} пин {s.upstream} "
             f"{s.pinned[:8]} != {(s.actual or 'absent')[:8]}"
         )
 
@@ -998,64 +998,64 @@ def _node_of(artifacts: list, path: str) -> str:
     for a in artifacts:
         if a.path == path and a.node_id is not None:
             return a.node_id
-    return path  # finding for unknown file is grouped by path
+    return path  # finding о неизвестном файле группируется по пути
 
 
 def _profile_node_ids(graph) -> list[str]:
-    """Node order of the profile; exact SpecGraph attribute is fixed in Task 2."""
+    """Порядок узлов профиля; точный атрибут SpecGraph фиксируется Task 2."""
     return [node.id for node in graph.nodes]
 ```
 
-NOTE for the implementer: `graph.nodes` / `node.id` — assumption about the
-`SpecGraph` surface; if characterization Task 2 showed a different attribute — use it and
-add a locking assert to Task 2 (this is the only permitted extension of Task 2).
+ЗАМЕЧАНИЕ для исполнителя: `graph.nodes` / `node.id` — предположение о поверхности
+`SpecGraph`; если characterization Task 2 показал иной атрибут — использовать его и
+добавить в Task 2 закрепляющий assert (это единственное разрешённое расширение Task 2).
 
-- [ ] **Step 4: Green run + regression**
+- [ ] **Step 4: Зелёный прогон + регресс**
 
 Run: `uv run --frozen --group governance pytest tests/test_governance_bundle_state.py tests/test_governance_steward_surface.py tests/test_governance_stale_adapter.py tests/test_governance_merge_gate.py -q`
-Expected: PASS all.
+Expected: PASS все.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add governance/bundle_state.py tests/test_governance_bundle_state.py
-git commit -m "feat(governance): bundle_state — candidate-slice read model without git-facts
+git commit -m "feat(governance): bundle_state — candidate-срез read-модели без git-facts
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 6: Wiring, final checks, PR
+### Task 6: Обвязка, финальные проверки, PR
 
 **Files:**
-- Modify: `README.md` (short section "Governance core (stage A)" in the table/section)
-- Modify: `TODO.md` (item `@id:behaviour-governance-core` + waiting item for stage B)
-- Checks: py_compile, full pytest, line length.
+- Modify: `README.md` (короткая секция «Governance-ядро (этап A)» в таблицу/раздел)
+- Modify: `TODO.md` (пункт `@id:behaviour-governance-core` + пункт-ожидание этапа B)
+- Проверки: py_compile, полный pytest, line length.
 
 **Interfaces:**
-- Consumes: all of the above.
+- Consumes: всё выше.
 
 - [ ] **Step 1: README**
 
-Add a row to the README tools table:
+В таблицу инструментов README добавить строку:
 
 ```markdown
-| `governance/` | behaviour-spec pipeline core (stage A): steward pin + characterization, merge_gate (axes ADR-ECO-011 × safety steward), prospective stale adapter, bundle_state; runner/TUI — stage B. Spec: docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md. Tests: `uv run --frozen --group governance pytest tests/test_governance_*.py` |
+| `governance/` | ядро конвейера behaviour-spec (этап A): пин steward + characterization, merge_gate (оси ADR-ECO-011 × safety steward), prospective stale-адаптер, bundle_state; runner/TUI — этап B. Спека: docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md. Тесты: `uv run --frozen --group governance pytest tests/test_governance_*.py` |
 ```
 
 - [ ] **Step 2: TODO.md**
 
-Add to the Fleet issue console section (or new `## Behaviour-spec pipeline`):
+В секцию Fleet issue console (или новую `## Behaviour-spec pipeline`) добавить:
 
 ```markdown
 ## Behaviour-spec pipeline
 
-- [ ] Governance core (stage A): steward pin + characterization, merge_gate, stale-adapter, bundle_state @owner:github:andrei-shtanakov @id:behaviour-governance-core — spec docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md (v4, GO)
-- [ ] Runner + console (stage B): S0–S8, waiting_human_merge/merged_unverified, textual-TUI @owner:github:andrei-shtanakov @id:behaviour-runner @blocked_by:todo://devtools/behaviour-governance-core — plan is written after merging stage A (characterization may shift the design)
+- [ ] Governance-ядро (этап A): пин steward + characterization, merge_gate, stale-адаптер, bundle_state @owner:github:andrei-shtanakov @id:behaviour-governance-core — спека docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md (v4, GO)
+- [ ] Runner + console (этап B): S0–S8, waiting_human_merge/merged_unverified, textual-TUI @owner:github:andrei-shtanakov @id:behaviour-runner @blocked_by:todo://devtools/behaviour-governance-core — план пишется после мержа этапа A (characterization может сдвинуть дизайн)
 ```
 
-- [ ] **Step 3: Final checks**
+- [ ] **Step 3: Финальные проверки**
 
 ```bash
 python3 -m py_compile governance/__init__.py governance/merge_gate.py \
@@ -1076,34 +1076,34 @@ print("88 ok")
 EOF
 ```
 
-Expected: compilation clean; ALL repo tests green (including existing — the governance
-group must not break the normal `uv run --frozen pytest`, which has no steward installed:
-that's why all governance tests have `pytest.importorskip("steward")`
-— verify that without the group they skip: `uv run --frozen pytest tests/test_governance_merge_gate.py -q`
-gives PASS, others — SKIP); no lines >88.
+Expected: компиляция чистая; ВСЕ тесты репо зелёные (в т.ч. существующие — группа
+governance не должна ломать обычный `uv run --frozen pytest`, у которого steward не
+установлен: поэтому во всех governance-тестах стоит `pytest.importorskip("steward")`
+— проверить, что без группы они скипаются: `uv run --frozen pytest tests/test_governance_merge_gate.py -q`
+даст PASS, остальные — SKIP); строк >88 нет.
 
-- [ ] **Step 4: Commit + push + PR (commit messages translated to English)**
+- [ ] **Step 4: Commit + push + PR**
 
 ```bash
 git add README.md TODO.md
-git commit -m "docs(governance): stage A wiring + plan items in TODO
+git commit -m "docs(governance): обвязка этапа A + пункты плана в TODO
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 git push -u origin feat/behaviour-governance-core
-gh pr create --title "feat: behaviour governance core (stage A) — steward pin + merge_gate + bundle_state" --body "$(cat <<'EOF'
-Spec: docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md (v4, GO, in this same PR); plan — docs/superpowers/plans/2026-08-30-behaviour-governance-core.md.
+gh pr create --title "feat: behaviour governance core (этап A) — пин steward + merge_gate + bundle_state" --body "$(cat <<'EOF'
+Спека: docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md (v4, GO, в этом же PR); план — docs/superpowers/plans/2026-08-30-behaviour-governance-core.md.
 
-- uv governance group: steward@4a1c7c4 pin; characterization tests for three public symbols and GC-BEH gate_id set (spec §12 p.0).
-- governance/merge_gate.py: pure conjunction of requested authority (ADR-ECO-011, tighten-only) × steward safety gate × review verdict × PR facts; tabular tests per spec §8 rows, including regression "today human by data".
-- governance/stale_adapter.py: prospective stale by local blob hashes (temporary, until candidate-contract steward; semantics locked by tests).
-- governance/bundle_state.py: candidate-slice read model without git-facts (regression — test with monkeypatch on GitFacts).
-- Runner/console (S0–S8, TUI) — stage B, separate plan after merge: @id:behaviour-runner, @blocked_by stage A.
+- uv-группа governance: пин steward@4a1c7c4; characterization-тесты трёх публичных символов и набора GC-BEH gate_id (спека §12 п.0).
+- governance/merge_gate.py: чистая конъюнкция requested authority (ADR-ECO-011, только ужесточение) × safety-гейт steward × вердикт ревью × факты PR; табличные тесты по строкам спеки §8, включая регрессию «сегодня human по данным».
+- governance/stale_adapter.py: prospective stale по локальным blob-хешам (временный, до candidate-контракта steward; семантика закреплена тестами).
+- governance/bundle_state.py: candidate-срез read-модели без git-facts (регрессия — тестом с monkeypatch на GitFacts).
+- Runner/console (S0–S8, TUI) — этап B, отдельный план после мержа: @id:behaviour-runner, @blocked_by этап A.
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
 )"
 ```
 
-Review — per the process: `sh review-pr.sh devtools <pr> --dry-run --write-verdict <f>`,
-then `--use-verdict`. Merge — per ADR-ECO-011 (agent from ai-prosto on approve; if
-ai-prosto does not yet have write access — hand to owner with a comment).
+Ревью — по регламенту: `sh review-pr.sh devtools <pr> --dry-run --write-verdict <f>`,
+затем `--use-verdict`. Мерж — по ADR-ECO-011 (агент от ai-prosto при approve; если у
+ai-prosto ещё нет write-прав — передать владельцу с комментарием).

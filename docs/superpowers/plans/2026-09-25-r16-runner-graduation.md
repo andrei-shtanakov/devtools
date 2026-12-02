@@ -1,101 +1,101 @@
-# R16 runner graduation — implementation plan
+# R16 runner graduation — план реализации
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** release the weekly R16 runner from `_cowork_output/cadence/r16/run.py`
-into devtools (`r16_runner.py`) with a v1 receipt contract and VPS deployment
-artifacts.
+**Goal:** выпустить еженедельный раннер R16 из `_cowork_output/cadence/r16/run.py`
+в devtools (`r16_runner.py`) с контрактом квитанции v1 и артефактами
+развёртывания на VPS.
 
-**Architecture:** near-verbatim transfer (spec approach A). Stdlib script at the
-repo root; roots from CLI/environment (`Config`); cycle zone fixed
-(`Asia/Tbilisi`); before the audit the vault clone is brought to the published
-branch and verified; `flock` is held for the full run. Contract —
-`contracts/r16-receipt/v1/` (JSON Schema + README + examples). Deployment —
-`deploy/r16/` following the pattern of `robin-runtime/deploy/`.
+**Architecture:** перенос почти дословно (подход A спеки). Stdlib-скрипт в корне
+репо; корни — из CLI/окружения (`Config`); зона цикла закреплена
+(`Asia/Tbilisi`); перед аудитом клон vault приводится к опубликованной ветке и
+это проверяется; `flock` держится весь запуск. Контракт —
+`contracts/r16-receipt/v1/` (JSON Schema + README + примеры). Развёртывание —
+`deploy/r16/` по образцу `robin-runtime/deploy/`.
 
-**Tech Stack:** Python ≥3.11 stdlib (`zoneinfo`, `fcntl`, `tomllib` in
-`setup.sh`), git CLI, gh CLI, systemd, bash; tests — pytest, `jsonschema`
-(dev group only).
+**Tech Stack:** Python ≥3.11 stdlib (`zoneinfo`, `fcntl`, `tomllib` в
+`setup.sh`), git CLI, gh CLI, systemd, bash; тесты — pytest, `jsonschema`
+(только dev-группа).
 
 **Spec:** `docs/superpowers/specs/2026-09-25-r16-runner-graduation-design.md`
-(merged #397, `89b87c9`).
+(влит #397, `89b87c9`).
 
 ## Global Constraints
 
-- runtime code does not read or import `_cowork_output/` (spec §0 p.1).
-- `r16_runner.py` — stdlib-only; `jsonschema` — dev group only
-  (spec §4.2).
-- Cycle zone — constant `CYCLE_TZ = "Asia/Tbilisi"`, not an environment setting
-  (spec §1.2 p.2).
-- Required values: `--workspace`/`R16_WORKSPACE`,
+- runtime-код не читает и не импортирует `_cowork_output/` (спека §0 п.1).
+- `r16_runner.py` — stdlib-only; `jsonschema` — только в группе `dev`
+  (спека §4.2).
+- Зона цикла — константа `CYCLE_TZ = "Asia/Tbilisi"`, не настройка окружения
+  (спека §1.2 п.2).
+- Обязательные значения: `--workspace`/`R16_WORKSPACE`,
   `--state-dir`/`R16_STATE_DIR`, `--gh-config-dir`/`R16_GH_CONFIG_DIR`,
-  `--host-label`/`R16_HOST_LABEL`; CLI wins over environment; checked before any
-  action, failure — exit 2 without a receipt (spec §1.2 p.1, §3.3).
-- Receipts — `<state-dir>/receipts/`, lock — `<state-dir>/r16.lock`
-  (spec §1.2 p.1).
-- Schema is closed (`additionalProperties: false`); any shape change is a v2
-  (spec §3.2).
-- CI gate commands: `uv run --frozen pytest -q`,
+  `--host-label`/`R16_HOST_LABEL`; CLI побеждает окружение; проверка до любого
+  действия, отказ — exit 2 без квитанции (спека §1.2 п.1, §3.3).
+- Квитанции — `<state-dir>/receipts/`, блокировка — `<state-dir>/r16.lock`
+  (спека §1.2 п.1).
+- Схема закрыта (`additionalProperties: false`); любое изменение формы — v2
+  (спека §3.2).
+- Команды гейта CI: `uv run --frozen pytest -q`,
   `uv run --frozen --group governance pytest tests/test_governance_steward_surface.py tests/test_governance_stale_adapter.py tests/test_governance_bundle_state.py -q`,
   `make plan-check-selftest`.
-- Mutations — in a worktree, `PYTHONDONTWRITEBYTECODE=1`.
+- Мутации — в worktree, `PYTHONDONTWRITEBYTECODE=1`.
 
 ## Review Focus
 
-1. **VPS system zone is UTC.** `datetime.now(zone)` in `main` and
-   `cycle_start` must yield the same cycle regardless of the process `TZ`;
-   a naive `datetime` passed to `cycle_start` must not silently be treated as
-   the system time. Test: Task 3, `test_cycle_is_tbilisi_under_utc_system_zone`
-   and `test_naive_now_is_refused`.
-2. **Mac receipts transferred without offset.** `load_receipt`, `latest_cycle`,
-   `last_issue` read them as before; a new receipt for the same cycle is written
-   over with `attempt+1`. Test: Task 3,
+1. **Системная зона VPS — UTC.** `datetime.now(zone)` в `main` и
+   `cycle_start` обязаны давать один и тот же цикл при любой `TZ` процесса;
+   наивная `datetime` на входе `cycle_start` не должна молча трактоваться как
+   системное время. Тест: Task 3, `test_cycle_is_tbilisi_under_utc_system_zone`
+   и `test_naive_now_is_refused`.
+2. **Перенесённые квитанции Mac без смещения.** `load_receipt`, `latest_cycle`,
+   `last_issue` читают их как раньше; новая квитанция того же цикла пишется
+   поверх с `attempt+1`. Тест: Task 3,
    `test_legacy_naive_receipt_carries_attempt`.
-3. **Vault clone on wrong branch / with local commit / with untracked file** —
-   the pull succeeds but the audit must not run. Test: Task 4,
-   parametrized `test_sync_vault_refuses`.
-4. **Second run during delivery** — writes nothing and does not touch the issue.
-   Test: Task 2, `test_lock_is_held_through_delivery` and
+3. **Клон vault на не той ветке / с локальным коммитом / с неотслеживаемым
+   файлом** — pull проходит, но аудит запускаться не должен. Тест: Task 4,
+   параметризованный `test_sync_vault_refuses`.
+4. **Второй запуск во время доставки** — не пишет ничего и не трогает issue.
+   Тест: Task 2, `test_lock_is_held_through_delivery` и
    `test_concurrent_run_writes_nothing`.
-5. **`--dry-run` with no receipts directory / no gh profile** — this is a
-   configuration error, exit 2 before the lock, not a traceback. Test: Task 2,
-   `test_missing_setting_exits_2_before_lock` (parametrized over all four
-   values and `hosts.yml`).
+5. **`--dry-run` без каталога квитанций / без профиля gh** — это конфигурация,
+   exit 2 и до блокировки, а не traceback. Тест: Task 2,
+   `test_missing_setting_exits_2_before_lock` (параметризован по всем четырём
+   значениям и `hosts.yml`).
 
 ---
 
-## File structure
+## Файловая структура
 
-| file | responsibility |
+| файл | ответственность |
 |---|---|
-| `r16_runner.py` (create) | runner: configuration, cycle, vault, audit, delivery, receipt |
-| `tests/test_r16_runner.py` (create) | runner tests |
-| `tests/test_r16_receipt_contract.py` (create) | schema against runner receipts and examples |
-| `contracts/r16-receipt/v1/schema.json`, `README.md`, `examples/*.json` (create) | contract |
-| `deploy/r16/setup.sh`, `r16-kb-freshness.service`, `.timer`, `env.example`, `README.md` (create) | deployment |
-| `tests/test_r16_deploy.py` (create) | static properties of units and setup.sh |
-| `pyproject.toml`, `uv.lock` (modify) | `jsonschema` in dev group |
-| `CLAUDE.md` (modify) | tools table row |
-| `TODO.md` (modify) | `r16-runner-graduation` item: code merged, awaiting acceptance §4.4 |
+| `r16_runner.py` (create) | раннер: конфигурация, цикл, vault, аудит, доставка, квитанция |
+| `tests/test_r16_runner.py` (create) | тесты раннера |
+| `tests/test_r16_receipt_contract.py` (create) | схема против квитанций раннера и примеров |
+| `contracts/r16-receipt/v1/schema.json`, `README.md`, `examples/*.json` (create) | контракт |
+| `deploy/r16/setup.sh`, `r16-kb-freshness.service`, `.timer`, `env.example`, `README.md` (create) | развёртывание |
+| `tests/test_r16_deploy.py` (create) | статические свойства юнитов и setup.sh |
+| `pyproject.toml`, `uv.lock` (modify) | `jsonschema` в группе dev |
+| `CLAUDE.md` (modify) | строка таблицы инструментов |
+| `TODO.md` (modify) | пункт `r16-runner-graduation`: код влит, ждёт приёмки §4.4 |
 
-Working location: worktree `../.wt-dt-382c` on branch `feat/r16-runner-graduation`
-from `master`; after `git worktree add` — `uv sync --frozen`.
+Рабочее место: worktree `../.wt-dt-382c` на ветке `feat/r16-runner-graduation`
+от `master`; после `git worktree add` — `uv sync --frozen`.
 
 ---
 
-### Task 1: Verbatim transfer
+### Task 1: Перенос без ослабления
 
-Verbatim copy of `run.py` and its 27 tests, adapted only at the import.
-Proves that subsequent changes are measured from the same behavior.
+Дословная копия `run.py` и его 27 тестов, адаптированных только по импорту.
+Доказывает, что последующие правки меряются от того же поведения.
 
 **Files:**
-- Create: `r16_runner.py` (copy of `../_cowork_output/cadence/r16/run.py`)
-- Create: `tests/test_r16_runner.py` (copy of `../_cowork_output/cadence/r16/test_run.py`)
+- Create: `r16_runner.py` (копия `../_cowork_output/cadence/r16/run.py`)
+- Create: `tests/test_r16_runner.py` (копия `../_cowork_output/cadence/r16/test_run.py`)
 
 **Interfaces:**
-- Produces: module `r16_runner` with the same names as `run`.
+- Produces: модуль `r16_runner` с теми же именами, что `run`.
 
-- [ ] **Step 1: Copy files**
+- [ ] **Step 1: Скопировать файлы**
 
 ```bash
 cp ../_cowork_output/cadence/r16/run.py r16_runner.py
@@ -103,9 +103,9 @@ cp ../_cowork_output/cadence/r16/test_run.py tests/test_r16_runner.py
 chmod +x r16_runner.py
 ```
 
-- [ ] **Step 2: Adapt the import in the test**
+- [ ] **Step 2: Адаптировать импорт в тесте**
 
-In `tests/test_r16_runner.py` replace the header:
+В `tests/test_r16_runner.py` заменить шапку:
 
 ```python
 """Tests for the R16 weekly runner (pure parts; gh and git stay at the edges).
@@ -122,10 +122,10 @@ import pytest
 import r16_runner as run
 ```
 
-(remove `import sys`, `sys.path.insert(...)` and `import run  # noqa: E402`;
-the alias `run` keeps test bodies byte-for-byte).
+(удалить `import sys`, `sys.path.insert(...)` и `import run  # noqa: E402`;
+алиас `run` сохраняет тела тестов байт-в-байт).
 
-- [ ] **Step 3: Run — expected 27 passed**
+- [ ] **Step 3: Прогнать — ожидается 27 passed**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q`
 Expected: `27 passed`
@@ -134,17 +134,17 @@ Expected: `27 passed`
 
 ```bash
 git add r16_runner.py tests/test_r16_runner.py
-git commit -m "feat(r16): verbatim transfer of run.py and 27 tests (#382, base)"
+git commit -m "feat(r16): дословный перенос run.py и 27 тестов (#382, база)"
 ```
 
 ---
 
-### Task 2: Configuration, lock, roots from `Config`
+### Task 2: Конфигурация, блокировка, корни из `Config`
 
-Removes root calculation from `__file__` (`WORKSPACE`, `AUDIT`, `RECEIPTS`,
-`REVIEW_PROFILE`) and introduces `Config`, `ConfigError`, `resolve_config`,
-`open_lock`. Functions that read globals receive `cfg`/`receipts` as a
-parameter.
+Убирает вычисление корней от `__file__` (`WORKSPACE`, `AUDIT`, `RECEIPTS`,
+`REVIEW_PROFILE`) и вводит `Config`, `ConfigError`, `resolve_config`,
+`open_lock`. Функции, которые читали глобалы, получают `cfg`/`receipts`
+параметром.
 
 **Files:**
 - Modify: `r16_runner.py`
@@ -153,7 +153,7 @@ parameter.
 **Interfaces:**
 - Produces:
   - `class ConfigError(Exception)`
-  - `@dataclass(frozen=True) class Config(workspace: Path, state_dir: Path, gh_config_dir: Path, host_label: str)` with properties `vault`, `audit`, `receipts`, `lock` (all `Path`)
+  - `@dataclass(frozen=True) class Config(workspace: Path, state_dir: Path, gh_config_dir: Path, host_label: str)` со свойствами `vault`, `audit`, `receipts`, `lock` (все `Path`)
   - `SETTINGS: tuple[tuple[str, str], ...]` — `(attr, env_name)`
   - `resolve_config(cli: Mapping[str, object], env: Mapping[str, str]) -> Config`
   - `open_lock(path: Path) -> IO[str]`
@@ -167,9 +167,9 @@ parameter.
   - `open_issue(cfg: Config, known: int | None = None) -> dict | None`
   - `ensure_label(cfg: Config) -> None`, `gh(cfg: Config, *args: str) -> str`, `gh_env(cfg: Config) -> dict[str, str]`
 
-- [ ] **Step 1: Test helper and failing tests**
+- [ ] **Step 1: Тестовый помощник и падающие тесты**
 
-Add to `tests/test_r16_runner.py` after imports:
+Добавить в `tests/test_r16_runner.py` после импортов:
 
 ```python
 import fcntl
@@ -276,22 +276,22 @@ def test_lock_is_created_owner_only(tmp_path: Path) -> None:
     assert path.stat().st_mode & 0o777 == 0o600
 ```
 
-Tests that already have `monkeypatch.setattr(run, "RECEIPTS", tmp_path)` and
-`run.last_issue(tmp_path)` are rewritten for the new signatures in Step 3.
+Тесты, где уже стоит `monkeypatch.setattr(run, "RECEIPTS", tmp_path)` и
+`run.last_issue(tmp_path)`, переписываются под новые сигнатуры в Step 3.
 
-- [ ] **Step 2: Run — expected failure**
+- [ ] **Step 2: Запустить — ожидается падение**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q`
 Expected: FAIL — `AttributeError: module 'r16_runner' has no attribute 'resolve_config'`
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
-In `r16_runner.py`:
+В `r16_runner.py`:
 
-1. Remove constants `WORKSPACE`, `AUDIT`, `RECEIPTS`, `REVIEW_PROFILE`.
-   Keep `HERE` (the producer uses it to name its own repo). Add imports
-   `from collections.abc import Mapping` and `from typing import IO`.
-2. Add after constants:
+1. Удалить константы `WORKSPACE`, `AUDIT`, `RECEIPTS`, `REVIEW_PROFILE`.
+   `HERE` оставить (им продюсер называет собственный репо). Добавить импорты
+   `from collections.abc import Mapping` и `from typing import IO`.
+2. Добавить после констант:
 
 ```python
 VAULT_DIR = "prograph-vault"
@@ -344,7 +344,7 @@ def resolve_config(cli: Mapping[str, object], env: Mapping[str, str]) -> Config:
     for attr, name in SETTINGS:
         value = cli.get(attr) or env.get(name)
         if not value:
-            raise ConfigError(f"--{attr.replace('_', '-')} / ${name} not set")
+            raise ConfigError(f"--{attr.replace('_', '-')} / ${name} не задан")
         values[attr] = str(value)
     cfg = Config(
         Path(values["workspace"]),
@@ -353,14 +353,14 @@ def resolve_config(cli: Mapping[str, object], env: Mapping[str, str]) -> Config:
         values["host_label"],
     )
     if not cfg.workspace.is_dir():
-        raise ConfigError(f"no workspace directory {cfg.workspace}")
+        raise ConfigError(f"нет каталога workspace {cfg.workspace}")
     if not cfg.receipts.is_dir():
-        raise ConfigError(f"no receipts directory {cfg.receipts}")
+        raise ConfigError(f"нет каталога квитанций {cfg.receipts}")
     if not cfg.audit.is_file():
-        raise ConfigError(f"no auditor {cfg.audit}")
+        raise ConfigError(f"нет аудитора {cfg.audit}")
     hosts = cfg.gh_config_dir / "hosts.yml"
     if not (hosts.is_file() and os.access(hosts, os.R_OK)):
-        raise ConfigError(f"gh profile: no readable {hosts}")
+        raise ConfigError(f"профиль gh: нет читаемого {hosts}")
     return cfg
 
 
@@ -369,7 +369,7 @@ def open_lock(path: Path) -> IO[str]:
     return os.fdopen(os.open(path, os.O_RDWR | os.O_CREAT, 0o600), "r+")
 ```
 
-3. Replace `main`:
+3. Заменить `main`:
 
 ```python
 def main(argv: list[str] | None = None) -> int:
@@ -397,7 +397,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_cycle(cfg, datetime.now().replace(microsecond=0), args.dry_run)
 ```
 
-4. Thread `cfg`/`receipts` through (bodies unchanged except for the source of paths):
+4. Протянуть `cfg`/`receipts` (тела не меняются, кроме источника путей):
 
 ```python
 def run_cycle(cfg: Config, now: datetime, dry_run: bool) -> int:
@@ -467,8 +467,8 @@ def run_audit(cfg: Config) -> Audit:
     return parse_audit(out.stdout, out.stderr)
 ```
 
-`deliver`, `open_issue`, `ensure_label`, `gh`, `gh_env` receive `cfg: Config`
-as the first parameter and pass it on; `gh_env`:
+`deliver`, `open_issue`, `ensure_label`, `gh`, `gh_env` получают первым
+параметром `cfg: Config` и передают его дальше; `gh_env`:
 
 ```python
 def gh_env(cfg: Config) -> dict[str, str]:
@@ -476,9 +476,9 @@ def gh_env(cfg: Config) -> dict[str, str]:
     return os.environ | {"GH_CONFIG_DIR": str(cfg.gh_config_dir)}
 ```
 
-- [ ] **Step 4: Migrate the end-to-end test and add lock tests**
+- [ ] **Step 4: Перевести сквозной тест и добавить тесты блокировки**
 
-Replace `test_run_cycle_marks_missed_cycles_and_caps_attempts` in full:
+Заменить `test_run_cycle_marks_missed_cycles_and_caps_attempts` целиком:
 
 ```python
 def test_run_cycle_marks_missed_cycles_and_caps_attempts(
@@ -507,7 +507,7 @@ def test_run_cycle_marks_missed_cycles_and_caps_attempts(
         assert (missed["execution"], missed["ok"]) == ("missed", False)
 ```
 
-And add:
+И добавить:
 
 ```python
 def test_lock_is_held_through_delivery(
@@ -551,25 +551,25 @@ def test_concurrent_run_writes_nothing(
     assert {p.name: p.stat().st_mtime_ns for p in receipts.iterdir()} == before
 ```
 
-Tests `test_last_issue_*` are unchanged (`last_issue(receipts)` already accepts
-a directory).
+Тесты `test_last_issue_*` не меняются (`last_issue(receipts)` уже принимает
+каталог).
 
-- [ ] **Step 5: Run**
+- [ ] **Step 5: Прогнать**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q`
-Expected: all passed; record the count from the output in the commit message
-(rule "numbers name their tree").
+Expected: all passed; число сверить с выводом и записать в сообщение
+коммита (правило «числа называют своё дерево»).
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add r16_runner.py tests/test_r16_runner.py
-git commit -m "feat(r16): roots from Config (CLI > env), exit 2 rejection before lock, lock for the whole run"
+git commit -m "feat(r16): корни из Config (CLI > env), отказ exit 2 до блокировки, lock на весь запуск"
 ```
 
 ---
 
-### Task 3: Cycle zone `Asia/Tbilisi`
+### Task 3: Зона цикла `Asia/Tbilisi`
 
 **Files:**
 - Modify: `r16_runner.py`
@@ -580,12 +580,12 @@ git commit -m "feat(r16): roots from Config (CLI > env), exit 2 rejection before
 - Produces:
   - `CYCLE_TZ: str = "Asia/Tbilisi"`
   - `cycle_zone() -> ZoneInfo` (raises `ConfigError`)
-  - `cycle_start(now: datetime) -> datetime` — accepts only an aware `now`
+  - `cycle_start(now: datetime) -> datetime` — принимает только aware `now`
   - `receipt(audit, found, delivery, run_at: str, finished_at: str) -> dict`
 
-- [ ] **Step 1: Failing tests**
+- [ ] **Step 1: Падающие тесты**
 
-Add to the test:
+Добавить в тест:
 
 ```python
 import time
@@ -664,18 +664,18 @@ def test_legacy_naive_receipt_carries_attempt(
     assert record["attempt"] == 3
 ```
 
-The existing `test_cycle_starts_on_tuesday_morning` and end-to-end tests
-switch to aware time: add `tzinfo=TBILISI` to parameters and to
-`now = datetime(2026, 9, 23, 17, 0)`; in `test_cycle_starts_on_tuesday_morning`
-expected values also carry `tzinfo=TBILISI`. Tests of `run.receipt(...)` receive
-a fifth argument `"2026-09-29T09:31:00+04:00"`.
+Существующие `test_cycle_starts_on_tuesday_morning` и сквозные тесты
+переводятся на aware-время: в параметрах и в `now = datetime(2026, 9, 23, 17, 0)`
+добавить `tzinfo=TBILISI`; в `test_cycle_starts_on_tuesday_morning` ожидаемые
+значения — тоже с `tzinfo=TBILISI`. Тесты `run.receipt(...)` получают пятый
+аргумент `"2026-09-29T09:31:00+04:00"`.
 
-- [ ] **Step 2: Run — expected failure**
+- [ ] **Step 2: Запустить — ожидается падение**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q`
-Expected: FAIL (`AttributeError: ... cycle_zone`, naive time not refused).
+Expected: FAIL (`AttributeError: ... cycle_zone`, наивное время не отвергается).
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```python
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
@@ -689,7 +689,7 @@ def cycle_zone() -> ZoneInfo:
         return ZoneInfo(CYCLE_TZ)
     except (ZoneInfoNotFoundError, ValueError) as exc:
         raise ConfigError(
-            f"cycle zone {CYCLE_TZ} not found — install tzdata"
+            f"зона цикла {CYCLE_TZ} не найдена — поставьте tzdata"
         ) from exc
 
 
@@ -708,20 +708,20 @@ def cycle_start(now: datetime) -> datetime:
     return start if start <= now else start - timedelta(days=7)
 ```
 
-In `main` inside `try` after `resolve_config`: `zone = cycle_zone()`; cycle
-call — `run_cycle(cfg, datetime.now(zone).replace(microsecond=0), args.dry_run)`.
+В `main` внутри `try` после `resolve_config`: `zone = cycle_zone()`; вызов
+цикла — `run_cycle(cfg, datetime.now(zone).replace(microsecond=0), args.dry_run)`.
 
-In `run_cycle` before `record = receipt(...)`:
+В `run_cycle` перед `record = receipt(...)`:
 
 ```python
     finished = datetime.now(now.tzinfo).replace(microsecond=0)
     record = receipt(audit, found, delivery, now.isoformat(), finished.isoformat())
 ```
 
-`receipt` receives a `finished_at: str` parameter and writes it instead of
-`datetime.now()...`. Module docstring: "cycle — Tuesday 09:30 Asia/Tbilisi".
+`receipt` получает параметр `finished_at: str` и пишет его вместо
+`datetime.now()...`. Докстринг модуля: «цикл — вторник 09:30 Asia/Tbilisi».
 
-- [ ] **Step 4: Run**
+- [ ] **Step 4: Прогнать**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q`
 Expected: all passed.
@@ -730,12 +730,12 @@ Expected: all passed.
 
 ```bash
 git add r16_runner.py tests/test_r16_runner.py
-git commit -m "feat(r16): cycle in Asia/Tbilisi regardless of host zone; timestamps with offset"
+git commit -m "feat(r16): цикл по Asia/Tbilisi при любой зоне хоста; метки со смещением"
 ```
 
 ---
 
-### Task 4: Vault clone brought to published branch
+### Task 4: Клон vault приводится к опубликованной ветке
 
 **Files:**
 - Modify: `r16_runner.py`
@@ -744,10 +744,10 @@ git commit -m "feat(r16): cycle in Asia/Tbilisi regardless of host zone; timesta
 **Interfaces:**
 - Consumes: `Config.vault`, `run_cycle` (Task 2–3).
 - Produces: `git_out(repo: Path, *args: str) -> str | None`,
-  `sync_vault(vault: Path) -> str | None` (None — published and clean, otherwise
-  the reason).
+  `sync_vault(vault: Path) -> str | None` (None — опубликовано и чисто, иначе
+  причина).
 
-- [ ] **Step 1: Failing tests on real git repos**
+- [ ] **Step 1: Падающие тесты на настоящих git-репо**
 
 ```python
 import subprocess as sp
@@ -837,17 +837,17 @@ def test_unpublished_vault_fails_the_attempt_without_audit(
     assert "HEAD ahead of origin/main" in record["audit_tail"]
 ```
 
-In all prior end-to-end tests (`test_run_cycle_marks_missed_…`,
+Во все прежние сквозные тесты (`test_run_cycle_marks_missed_…`,
 `test_lock_is_held_through_delivery`, `test_receipt_timestamps_…`,
-`test_legacy_naive_receipt_…`) add
+`test_legacy_naive_receipt_…`) добавить
 `monkeypatch.setattr(run, "sync_vault", lambda _v: None)`.
 
-- [ ] **Step 2: Run — expected failure**
+- [ ] **Step 2: Запустить — ожидается падение**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q -k vault`
 Expected: FAIL — `AttributeError: ... sync_vault`.
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```python
 DEFAULT_BRANCH = re.compile(r"^ref: refs/heads/(\S+)\tHEAD$", re.MULTILINE)
@@ -892,7 +892,7 @@ def sync_vault(vault: Path) -> str | None:
     return None
 ```
 
-In `run_cycle` replace `audit = run_audit(cfg)` with:
+В `run_cycle` заменить `audit = run_audit(cfg)` на:
 
 ```python
     unpublished = sync_vault(cfg.vault)
@@ -903,9 +903,9 @@ In `run_cycle` replace `audit = run_audit(cfg)` with:
     )
 ```
 
-(`--dry-run` follows the same path — spec §1.2 p.3.)
+(`--dry-run` проходит тот же путь — спека §1.2 п.3.)
 
-- [ ] **Step 4: Run**
+- [ ] **Step 4: Прогнать**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q`
 Expected: all passed.
@@ -914,12 +914,12 @@ Expected: all passed.
 
 ```bash
 git add r16_runner.py tests/test_r16_runner.py
-git commit -m "feat(r16): vault is brought to the published branch and that is checked before audit"
+git commit -m "feat(r16): vault приводится к опубликованной ветке и это проверяется до аудита"
 ```
 
 ---
 
-### Task 5: `producer.host` and receipt pointer in issue
+### Task 5: `producer.host` и указатель в issue
 
 **Files:**
 - Modify: `r16_runner.py`
@@ -933,7 +933,7 @@ git commit -m "feat(r16): vault is brought to the published branch and that is c
   - `deliver(cfg, found, today, known, pointer: str) -> Delivery`
   - `issue_body(found, first, today, pointer: str) -> str`
 
-- [ ] **Step 1: Failing tests**
+- [ ] **Step 1: Падающие тесты**
 
 ```python
 def test_producer_names_the_host(tmp_path: Path) -> None:
@@ -949,15 +949,15 @@ def test_issue_points_at_the_receipt_on_the_host(tmp_path: Path) -> None:
     assert "_cowork_output" not in body
 ```
 
-The three existing calls to `run.issue_body(...)` receive a fourth argument
+Три существующих вызова `run.issue_body(...)` получают четвёртый аргумент
 `"host:/p.json"`.
 
-- [ ] **Step 2: Run — expected failure**
+- [ ] **Step 2: Запустить — ожидается падение**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q -k "host or points"`
 Expected: FAIL.
 
-- [ ] **Step 3: Implementation**
+- [ ] **Step 3: Реализация**
 
 ```python
 def receipt_pointer(cfg: Config, cid: str) -> str:
@@ -965,30 +965,30 @@ def receipt_pointer(cfg: Config, cid: str) -> str:
     return f"{cfg.host_label}:{cfg.receipts / f'{cid}.json'}"
 ```
 
-`producer` adds `"host": cfg.host_label`. `issue_body(found, first, today,
-pointer)`: last line —
-`parts += ["", f"Run receipts: `{pointer}`."]` instead of the
-`_cowork_output` line. `deliver(cfg, found, today, known, pointer)` passes
-`pointer` to `issue_body`; in `run_cycle` the call is —
+`producer` добавляет `"host": cfg.host_label`. `issue_body(found, first, today,
+pointer)`: последняя строка —
+`parts += ["", f"Квитанции прогонов: `{pointer}`."]` вместо строки про
+`_cowork_output`. `deliver(cfg, found, today, known, pointer)` передаёт
+`pointer` в `issue_body`; в `run_cycle` вызов —
 `deliver(cfg, found, now.date(), last_issue(cfg.receipts), receipt_pointer(cfg, cid))`.
-Module docstring — without mentions of `_cowork_output` and launchd, with a
-reference to the spec.
+Докстринг модуля — без упоминаний `_cowork_output` и launchd, со ссылкой на
+спеку.
 
-- [ ] **Step 4: Run and verify absence of `_cowork_output` in runtime code**
+- [ ] **Step 4: Прогнать и проверить отсутствие `_cowork_output` в runtime-коде**
 
 Run: `uv run --frozen pytest tests/test_r16_runner.py -q && ! grep -n "_cowork_output" r16_runner.py`
-Expected: all passed; grep finds nothing.
+Expected: all passed; grep ничего не находит.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add r16_runner.py tests/test_r16_runner.py
-git commit -m "feat(r16): producer.host and <host>:<path> pointer to receipt in issue"
+git commit -m "feat(r16): producer.host и указатель <host>:<путь> на квитанцию в issue"
 ```
 
 ---
 
-### Task 6: Receipt contract v1
+### Task 6: Контракт квитанции v1
 
 **Files:**
 - Create: `contracts/r16-receipt/v1/schema.json`, `README.md`,
@@ -998,15 +998,15 @@ git commit -m "feat(r16): producer.host and <host>:<path> pointer to receipt in 
 
 **Interfaces:**
 - Consumes: `run_cycle`, `missed_receipt` (Task 2–5).
-- Produces: `contracts/r16-receipt/v1/schema.json` — what Robin vendors.
+- Produces: `contracts/r16-receipt/v1/schema.json` — то, что вендорит Robin.
 
-- [ ] **Step 1: Dependency**
+- [ ] **Step 1: Зависимость**
 
 ```bash
 uv add --dev "jsonschema>=4"
 ```
 
-- [ ] **Step 2: Failing contract test**
+- [ ] **Step 2: Падающий тест контракта**
 
 ```python
 """The receipt contract (contracts/r16-receipt/v1) against what the runner writes."""
@@ -1078,7 +1078,7 @@ def test_producer_host_is_required() -> None:
 ```
 
 Run: `uv run --frozen pytest tests/test_r16_receipt_contract.py -q`
-Expected: FAIL — no `schema.json`.
+Expected: FAIL — нет `schema.json`.
 
 - [ ] **Step 3: `schema.json`**
 
@@ -1182,7 +1182,7 @@ Expected: FAIL — no `schema.json`.
 }
 ```
 
-- [ ] **Step 4: Examples**
+- [ ] **Step 4: Примеры**
 
 `examples/completed-ok.json`:
 
@@ -1259,51 +1259,51 @@ Expected: FAIL — no `schema.json`.
 }
 ```
 
-- [ ] **Step 5: Contract `README.md`**
+- [ ] **Step 5: `README.md` контракта**
 
 ````markdown
-# R16 Receipt, v1
+# Квитанция R16, v1
 
-Each attempt by `r16_runner.py` leaves a file
-`<state-dir>/receipts/<cycle_id>.json`, where `cycle_id` is the Tuesday date
-that starts the cycle (Tuesday 09:30 → next Tuesday 09:30,
-`Asia/Tbilisi`). Format — `schema.json` (JSON Schema 2020-12, closed);
-examples — `examples/`. Design: `docs/superpowers/specs/2026-09-25-r16-runner-graduation-design.md`.
+Каждая попытка раннера `r16_runner.py` оставляет файл
+`<state-dir>/receipts/<cycle_id>.json`, где `cycle_id` — дата вторника, с
+которого начинается цикл (вторник 09:30 → следующий вторник 09:30,
+`Asia/Tbilisi`). Форма — `schema.json` (JSON Schema 2020-12, закрытая);
+примеры — `examples/`. Дизайн: `docs/superpowers/specs/2026-09-25-r16-runner-graduation-design.md`.
 
-Two forms:
-- **completed attempt** (`execution: completed | failed`) — with `producer`,
+Две формы:
+- **выполненная попытка** (`execution: completed | failed`) — с `producer`,
   `revisions`, `coverage`, `statuses`, `problems`, `audit_tail`;
-- **skipped** (`execution: missed`, `attempt: 0`) — a cycle that nobody
-  ran; there is no data about it.
+- **пропуск** (`execution: missed`, `attempt: 0`) — цикл, который никто не
+  запускал; данных о нём нет.
 
-## Reading Rules
+## Правила чтения
 
-- Cycle closed = file `<cycle_id>.json` with `ok: true`.
-- `missed` means "nobody ran the cycle", not "passed with no findings".
-- `ok: false` with `attempt < 3` — the cycle may still close; with
-  `attempt = 3` — the runner gave up until next cycle.
-- `problems` > 0 with `ok: true` — normal outcome: findings delivered to
-  issue `kb-freshness` in prograph-vault.
-- `producer.host` — executor label, not a SHA; it shows the receipts
-  were written by one executor.
-- A timestamp without offset (receipts transferred from Mac before handover)
-  means `Asia/Tbilisi`. The devtools runner only writes timestamps with offset.
-- `delivery.action: dry-run` does not appear in files: a dry run does
-  not write a receipt.
+- Цикл закрыт = файл `<cycle_id>.json` с `ok: true`.
+- `missed` означает «цикл никто не запускал», а не «прошёл без находок».
+- `ok: false` при `attempt < 3` — цикл ещё может закрыться; при
+  `attempt = 3` — раннер сдался до следующего цикла.
+- `problems` > 0 при `ok: true` — нормальный исход: находки доставлены в
+  issue `kb-freshness` в prograph-vault.
+- `producer.host` — метка исполнителя, не SHA; по ней видно, что квитанции
+  писал один исполнитель.
+- Метка времени без смещения (квитанции, перенесённые с Mac до передачи)
+  означает `Asia/Tbilisi`. Раннер devtools пишет только метки со смещением.
+- `delivery.action: dry-run` в файлах не встречается: пробный прогон
+  квитанцию не записывает.
 
-## Evolution
+## Эволюция
 
-The schema is closed, and consumers hold a pinned copy. Therefore **any**
-change to the format, even a new optional field, is a new version:
-1. `v2/` appears next to `v1/`; `v1/` does not change;
-2. the consumer vendors `v2/` and accepts both versions;
-3. only after the consumer confirms does the runner write `schema_version: 2`.
+Схема закрыта, и потребители держат закреплённую копию. Поэтому **любое**
+изменение формы, даже новое необязательное поле, — новая версия:
+1. рядом с `v1/` появляется `v2/`; `v1/` не меняется;
+2. потребитель вендорит `v2/` и принимает обе версии;
+3. только после подтверждения потребителя раннер пишет `schema_version: 2`.
 
-`schema_version` in the receipt always equals the catalog number against which it
-is valid.
+`schema_version` в квитанции всегда равен номеру каталога, по которому она
+валидна.
 ````
 
-- [ ] **Step 6: Run**
+- [ ] **Step 6: Прогнать**
 
 Run: `uv run --frozen pytest tests/test_r16_receipt_contract.py tests/test_r16_runner.py -q`
 Expected: all passed.
@@ -1312,12 +1312,12 @@ Expected: all passed.
 
 ```bash
 git add contracts/r16-receipt pyproject.toml uv.lock tests/test_r16_receipt_contract.py
-git commit -m "feat(r16): receipt contract v1 — schema, reading rules, examples"
+git commit -m "feat(r16): контракт квитанции v1 — схема, правила чтения, примеры"
 ```
 
 ---
 
-### Task 7: Deployment artifacts `deploy/r16/`
+### Task 7: Артефакты развёртывания `deploy/r16/`
 
 **Files:**
 - Create: `deploy/r16/setup.sh`, `deploy/r16/r16-kb-freshness.service`,
@@ -1326,9 +1326,9 @@ git commit -m "feat(r16): receipt contract v1 — schema, reading rules, example
 - Create: `tests/test_r16_deploy.py`
 
 **Interfaces:**
-- Consumes: CLI and variables of `r16_runner.py` (Task 2), permissions table in spec §1.3.
+- Consumes: CLI и переменные `r16_runner.py` (Task 2), таблица прав спеки §1.3.
 
-- [ ] **Step 1: Failing static test**
+- [ ] **Step 1: Падающий статический тест**
 
 ```python
 """Static properties of deploy/r16 that the spec relies on (§1.3, §2.2)."""
@@ -1382,7 +1382,7 @@ def test_env_example_names_every_setting() -> None:
 ```
 
 Run: `uv run --frozen pytest tests/test_r16_deploy.py -q`
-Expected: FAIL — files not found.
+Expected: FAIL — файлов нет.
 
 - [ ] **Step 2: `r16-kb-freshness.service`**
 
@@ -1497,35 +1497,35 @@ echo ">>> gh profile: put ai-prosto's hosts.yml into $R16_HOME/gh (0600, r16:r16
 echo ">>> then follow deploy/r16/README.md: dry-run, handover steps 2-4"
 ```
 
-The test `test_setup_installs_but_does_not_enable_the_timer` looks only at
-commands (not comments and `echo`): no `systemctl` command contains
+Тест `test_setup_installs_but_does_not_enable_the_timer` смотрит только на
+команды (не на комментарии и `echo`): ни одна `systemctl`-команда не содержит
 `enable`.
 
-- [ ] **Step 6: Deployment `README.md`**
+- [ ] **Step 6: `README.md` развёртывания**
 
 ````markdown
-# R16 runner on VPS
+# R16 runner на VPS
 
-Spec: `docs/superpowers/specs/2026-09-25-r16-runner-graduation-design.md`.
-Layout and permissions — §1.3; handover — §2.2; rollback — §2.3.
+Спека: `docs/superpowers/specs/2026-09-25-r16-runner-graduation-design.md`.
+Раскладка и права — §1.3; передача — §2.2; откат — §2.3.
 
-## 1. Installation
+## 1. Установка
 
 ```bash
 sudo GIT_BASE=git@github.com:andrei-shtanakov deploy/r16/setup.sh
-sudo -e /srv/r16/r16.env            # R16_HOST_LABEL=<VPS name>
+sudo -e /srv/r16/r16.env            # R16_HOST_LABEL=<имя VPS>
 ```
 
-User `r16` needs ssh read access to `GIT_BASE` (deploy key or
-machine key). The ai-prosto gh profile:
+Пользователю `r16` нужен ssh-доступ на чтение к `GIT_BASE` (deploy key или
+ключ машины). Профиль gh ai-prosto:
 
 ```bash
 sudo install -o r16 -g r16 -m 0600 <hosts.yml ai-prosto> /srv/r16/gh/hosts.yml
 ```
 
-`setup.sh` does **not enable** the timer: executor change happens only via handover (§3).
+`setup.sh` таймер **не включает**: смена исполнителя — только передачей (§3).
 
-## 2. Pre-handover check (§2.2 step 1)
+## 2. Проверка до передачи (§2.2 шаг 1)
 
 ```bash
 sudo -u r16 bash -c 'set -a; . /srv/r16/r16.env; set +a;
@@ -1534,145 +1534,146 @@ sudo -u r16 GH_CONFIG_DIR=/srv/r16/gh gh auth status
 sudo -u r16 GH_CONFIG_DIR=/srv/r16/gh gh issue list -R andrei-shtanakov/prograph-vault --label kb-freshness
 ```
 
-Expected: dry run prints a receipt with `"execution": "completed"` and
-writes nothing to `/srv/r16/state/receipts/`; `gh auth status` names
-ai-prosto. Dry run does not call gh — the last two commands check authorization.
+Ожидается: пробный прогон печатает квитанцию с `"execution": "completed"` и
+ничего не записывает в `/srv/r16/state/receipts/`; `gh auth status` называет
+ai-prosto. Пробный прогон gh не вызывает — авторизацию проверяют две
+последние команды.
 
-## 3. Handover Mac → VPS (§2.2 steps 2–5)
+## 3. Передача Mac → VPS (§2.2 шаги 2–5)
 
-At most one executor is active at any moment.
+В каждый момент активен не больше чем один исполнитель.
 
-On Mac (step 2):
+На Mac (шаг 2):
 
 ```bash
 launchctl bootout gui/$UID/dev.atp.r16-kb-freshness
 rm ~/Library/LaunchAgents/dev.atp.r16-kb-freshness.plist
-flock -n ~/labs/all_ai_orchestrators/_cowork_output/cadence/r16/receipts/.lock true && echo "run is not running"
+flock -n ~/labs/all_ai_orchestrators/_cowork_output/cadence/r16/receipts/.lock true && echo "прогон не идёт"
 ```
 
-In the same step, disable the R16 block in `_cowork_output/ops/r2-liveness-check.sh`
+Тем же шагом в `_cowork_output/ops/r2-liveness-check.sh` выключить блок R16
 (§2.4).
 
-Snapshot (step 3) — without Mac permissions, then set permissions explicitly:
+Снимок (шаг 3) — без прав Mac, затем права явно:
 
 ```bash
 rsync -rt --no-perms --no-owner --no-group   ~/labs/all_ai_orchestrators/_cowork_output/cadence/r16/receipts/   <vps>:/tmp/r16-receipts/
-# on VPS:
+# на VPS:
 sudo rsync -rt /tmp/r16-receipts/ /srv/r16/state/receipts/
 sudo chown -R r16:r16-readers /srv/r16/state/receipts
 sudo find /srv/r16/state/receipts -type d -exec chmod 2750 {} +
 sudo find /srv/r16/state/receipts -type f -exec chmod 0640 {} +
 ```
 
-Verification: `cd <receipts> && find . -type f -name '*.json' | sort | xargs shasum -a 256`
-on Mac and `sha256sum` of the same list on VPS — outputs match. Then:
+Сверка: `cd <receipts> && find . -type f -name '*.json' | sort | xargs shasum -a 256`
+на Mac и `sha256sum` того же списка на VPS — выводы совпадают. Затем:
 
 ```bash
-sudo -u robin cat /srv/r16/state/receipts/<latest>.json >/dev/null && echo ok
-sudo -u robin cat /srv/r16/state/receipts/legacy/<file>.json >/dev/null && echo ok
+sudo -u robin cat /srv/r16/state/receipts/<последний>.json >/dev/null && echo ok
+sudo -u robin cat /srv/r16/state/receipts/legacy/<файл>.json >/dev/null && echo ok
 ```
 
-Activation (step 4) — the right to issue passes to VPS exactly here:
+Включение (шаг 4) — право на issue переходит к VPS ровно здесь:
 
 ```bash
 sudo systemctl enable --now r16-kb-freshness.timer
 ```
 
-## 4. Rollback (§2.3)
+## 4. Откат (§2.3)
 
 ```bash
 sudo systemctl disable --now r16-kb-freshness.timer
 until [ "$(systemctl is-active r16-kb-freshness.service)" = inactive ]; do sleep 5; done
-sudo -u r16 flock -n /srv/r16/state/r16.lock true && echo "lock is free"
+sudo -u r16 flock -n /srv/r16/state/r16.lock true && echo "блокировка свободна"
 ```
 
-Only after both conditions: receipts back to Mac the same way (without
-permissions, with sha256 verification), then restore the plist and
+Только после обоих условий: квитанции обратно на Mac тем же способом (без
+прав, со сверкой sha256), затем вернуть plist и
 `launchctl bootstrap gui/$UID ~/Library/LaunchAgents/dev.atp.r16-kb-freshness.plist`.
 
-## 5. Acceptance (§4.4)
+## 5. Приёмка (§4.4)
 
-1. Dry run and `gh auth status` — section 2.
-2. Permissions per table §1.3 — `stat -c '%U:%G %a %n'` for each row. As `robin`,
-   `cat` of top-level receipts and from `legacy/` succeed; fail:
+1. Пробный прогон и `gh auth status` — раздел 2.
+2. Права по таблице §1.3 — `stat -c '%U:%G %a %n'` каждой строки. От `robin`
+   проходят `cat` квитанции верхнего уровня и из `legacy/`; отказывают
    `ls /srv/r16`, `ls /srv/r16/gh`, `cat /srv/r16/r16.env`,
    `cat /srv/r16/state/r16.lock`, `ls /srv/r16/workspace`.
-3. Handover — section 3, with sha256 verification.
-4. First receipt written on VPS: `"host": "<R16_HOST_LABEL>"` in
-   `producer`, group `r16-readers`, mode 640.
+3. Передача — раздел 3, со сверкой sha256.
+4. Первая квитанция, записанная на VPS: `"host": "<R16_HOST_LABEL>"` в
+   `producer`, группа `r16-readers`, режим 640.
 
-## 6. Code update
+## 6. Обновление кода
 
 ```bash
 sudo -u r16 git -C /srv/r16/devtools pull --ff-only
 ```
 
-The runner does not update itself.
+Раннер сам себя не обновляет.
 
-## 7. Named gap (§2.4)
+## 7. Названная дыра (§2.4)
 
-Until the expected cycle check in Robin (request in robin-runtime), nobody
-automatically monitors R16 liveness. A missed cycle becomes visible as a
-`missed` receipt on the next run.
+До проверки ожидаемого цикла в Robin (заявка в robin-runtime) живость R16
+автоматически не проверяет никто. Пропущенный цикл станет виден квитанцией
+`missed` при следующем прогоне.
 ````
 
-- [ ] **Step 7: Run and check shell**
+- [ ] **Step 7: Прогнать и проверить shell**
 
-Run: `uv run --frozen pytest tests/test_r16_deploy.py -q && bash -n deploy/r16/setup.sh && (command -v shellcheck >/dev/null && shellcheck deploy/r16/setup.sh || echo "shellcheck not installed — name in report")`
-Expected: passed; `bash -n` is silent.
+Run: `uv run --frozen pytest tests/test_r16_deploy.py -q && bash -n deploy/r16/setup.sh && (command -v shellcheck >/dev/null && shellcheck deploy/r16/setup.sh || echo "shellcheck не установлен — назвать в отчёте")`
+Expected: passed; `bash -n` молчит.
 
 - [ ] **Step 8: Commit**
 
 ```bash
 chmod +x deploy/r16/setup.sh
 git add deploy/r16 tests/test_r16_deploy.py
-git commit -m "feat(r16): deploy/r16 — setup, systemd, env, handover and acceptance runbook"
+git commit -m "feat(r16): deploy/r16 — setup, systemd, env, runbook передачи и приёмки"
 ```
 
 ---
 
-### Task 8: Mutations, documentation, delivery
+### Task 8: Мутации, документация, поставка
 
 **Files:**
-- Modify: `CLAUDE.md` (tools table), `TODO.md` (`r16-runner-graduation` item)
+- Modify: `CLAUDE.md` (таблица «Инструменты»), `TODO.md` (пункт `r16-runner-graduation`)
 
-- [ ] **Step 1: Mutations (in worktree, `PYTHONDONTWRITEBYTECODE=1`)**
+- [ ] **Step 1: Мутации (в worktree, `PYTHONDONTWRITEBYTECODE=1`)**
 
-Each mutation is applied to `r16_runner.py`, run through
+Каждая мутация применяется к `r16_runner.py`, прогоняется
 `uv run --frozen pytest tests/test_r16_runner.py tests/test_r16_receipt_contract.py -q`,
-then the file is restored from a copy; expected outcome — at least one FAIL:
+файл восстанавливается из копии; ожидаемый исход — хотя бы один FAIL:
 
-| # | mutation | caught by |
+| # | мутация | ловит |
 |---|---|---|
-| M1 | in `cycle_start` `now.astimezone(cycle_zone())` → `now.astimezone()` | `test_cycle_is_tbilisi_under_utc_system_zone` |
-| M2 | `run_cycle`: `sync_vault` called after `run_audit` (audit always runs) | `test_unpublished_vault_fails_the_attempt_without_audit` |
-| M3 | `sync_vault`: `head != remote` check removed | `test_sync_vault_refuses[ahead]` |
+| M1 | в `cycle_start` `now.astimezone(cycle_zone())` → `now.astimezone()` | `test_cycle_is_tbilisi_under_utc_system_zone` |
+| M2 | `run_cycle`: `sync_vault` вызывается после `run_audit` (аудит всегда) | `test_unpublished_vault_fails_the_attempt_without_audit` |
+| M3 | `sync_vault`: снята проверка `head != remote` | `test_sync_vault_refuses[ahead]` |
 | M4 | `sync_vault`: `--untracked-files=all` → `--untracked-files=no` | `test_sync_vault_refuses[untracked]` |
-| M5 | `sync_vault`: `dirty` check removed entirely | `[tracked-edit]` and `[untracked]` |
-| M6 | `main`: `return run_cycle(...)` moved outside the `with open_lock` (lock released) | `test_lock_is_held_through_delivery` |
-| M7 | `run_cycle`: `attempt = 1` instead of carrying it over | `test_run_cycle_marks_missed_…`, `test_legacy_naive_receipt_…` |
-| M8 | `producer`: without `"host"` | `test_producer_names_the_host`, contract |
+| M5 | `sync_vault`: снята проверка `dirty` целиком | `[tracked-edit]` и `[untracked]` |
+| M6 | `main`: `return run_cycle(...)` вынесен из-под `with open_lock` (lock отпущен) | `test_lock_is_held_through_delivery` |
+| M7 | `run_cycle`: `attempt = 1` вместо переноса | `test_run_cycle_marks_missed_…`, `test_legacy_naive_receipt_…` |
+| M8 | `producer`: без `"host"` | `test_producer_names_the_host`, контракт |
 | M9 | `resolve_config`: `cli.get(attr) or env.get(name)` → `env.get(name) or cli.get(attr)` | `test_cli_wins_over_environment` |
-| M10 | `cycle_zone`: `except` returns `ZoneInfo("UTC")` | `test_missing_zone_exits_2_before_lock` |
+| M10 | `cycle_zone`: `except` возвращает `ZoneInfo("UTC")` | `test_missing_zone_exits_2_before_lock` |
 
-Result — table "mutation → number of failed tests" in the PR description.
+Результат — таблица «мутация → число упавших тестов» в описание PR.
 
-- [ ] **Step 2: `CLAUDE.md` — row in the tools table**
+- [ ] **Step 2: `CLAUDE.md` — строка в таблицу инструментов**
 
-After the `salvage_scan.py` row:
+После строки `salvage_scan.py`:
 
 ```markdown
-| `r16_runner.py` | weekly freshness check of KB assertions (R16, devtools#382): audit `kb_freshness.py --target published` over workspace clones, receipt per contract `contracts/r16-receipt/v1/`, issue `kb-freshness` in prograph-vault from ai-prosto. Runs on VPS (`deploy/r16/`), not locally; roots — `--workspace/--state-dir/--gh-config-dir/--host-label` or `R16_*`, cycle zone `Asia/Tbilisi` is pinned |
+| `r16_runner.py` | еженедельная проверка свежести утверждений KB (R16, devtools#382): аудит `kb_freshness.py --target published` над клонами workspace, квитанция по контракту `contracts/r16-receipt/v1/`, issue `kb-freshness` в prograph-vault от ai-prosto. Исполняется на VPS (`deploy/r16/`), не локально; корни — `--workspace/--state-dir/--gh-config-dir/--host-label` или `R16_*`, зона цикла `Asia/Tbilisi` закреплена |
 ```
 
 - [ ] **Step 3: `TODO.md`**
 
-In the body of the `r16-runner-graduation` item append the line
-`**Code merged:** PR <n> (<sha>); item closes after acceptance §4.4 by the owner`
-(number and SHA — after merging, no separate commit needed: written in this same
-branch as "this branch's PR", by the file's convention). The checkbox remains `[ ]`.
+В теле пункта `r16-runner-graduation` дописать строку
+`**Код влит:** PR <n> (<sha>); пункт закрывается после приёмки §4.4 владельцем`
+(номер и SHA — после мержа, отдельным коммитом не нужен: пишется в этой же
+ветке как «PR этой ветки», по конвенции файла). Чекбокс остаётся `[ ]`.
 
-- [ ] **Step 4: Gate**
+- [ ] **Step 4: Гейт**
 
 Run:
 ```bash
@@ -1680,19 +1681,19 @@ uv run --frozen pytest -q
 uv run --frozen --group governance pytest tests/test_governance_steward_surface.py tests/test_governance_stale_adapter.py tests/test_governance_bundle_state.py -q
 make plan-check-selftest
 ```
-Expected: all green; record the numbers in the PR with the HEAD SHA.
+Expected: всё зелёное; числа записать в PR с SHA головы.
 
-- [ ] **Step 5: Commit, push, PR, review**
+- [ ] **Step 5: Commit, push, PR, ревью**
 
 ```bash
 git add CLAUDE.md TODO.md
-git commit -m "docs(r16): tool row, TODO item — code merged, awaiting acceptance"
+git commit -m "docs(r16): строка инструмента, пункт TODO — код влит, ждёт приёмки"
 git push -u origin feat/r16-runner-graduation
 ```
 
-PR — `feat(r16): R16 runner in devtools + receipt contract v1 + deploy/r16 (#382)`;
-review — standard flow (`--dry-run --write-verdict`, then `--use-verdict`),
-merge — `merge-pr.sh` with `--expect-head`/`--expect-base` after green CI.
-The `TODO.md` item does not close until acceptance §4.4. After merging — inbox
-issue in robin-runtime (spec §5 p.5): reading receipts via
-`contracts/r16-receipt/v1/`, checking the expected cycle, Telegram.
+PR — `feat(r16): раннер R16 в devtools + контракт квитанции v1 + deploy/r16 (#382)`;
+ревью — штатный флоу (`--dry-run --write-verdict`, затем `--use-verdict`),
+мерж — `merge-pr.sh` с `--expect-head`/`--expect-base` после зелёного CI.
+Пункт `TODO.md` не закрывается до приёмки §4.4. После мержа — inbox-issue в
+robin-runtime (спека §5 п.5): чтение квитанций по
+`contracts/r16-receipt/v1/`, проверка ожидаемого цикла, Telegram.

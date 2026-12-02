@@ -779,7 +779,7 @@ def _drop_wave_branches(state: RunState, ops: Ops) -> None:
                     "ветка без PR ничего не держит"
                 )
         except Exception as exc:  # noqa: BLE001 — best-effort, но вслух
-            print(f"_drop_wave_branches: {branch} not deleted: {exc}")
+            print(f"_drop_wave_branches: {branch} не удалена: {exc}")
 
 
 def reset_ops_for(state: RunState) -> tuple[str, ...]:
@@ -1280,7 +1280,7 @@ def _deliver_review_candidate(
             f"доставлен — {outcome.message}",
         )
         return state
-    print(f"resume: wave {state.wave} — {outcome.message}")
+    print(f"resume: волна {state.wave} — {outcome.message}")
     if state.status != waiting:
         state.status = waiting
         save(state)
@@ -1398,7 +1398,7 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             "волны либо разбор PR вручную",
         )
         return False
-    print(f"wave {state.wave}: candidate-PR #{pr} merged by runner — {ACT_SKIP_TEST}")
+    print(f"волна {state.wave}: candidate-PR #{pr} вмержен раннером — {ACT_SKIP_TEST}")
     return True
 
 
@@ -1482,7 +1482,7 @@ def _actor_skip(state: RunState) -> dict[str, str]:
         an.ACTOR_SKIP_TEST
     ):
         return {}
-    print(f"wave {state.wave}: finalize — {an.ACTOR_SKIP_TEST}")
+    print(f"волна {state.wave}: finalize — {an.ACTOR_SKIP_TEST}")
     return {"actor_skip": an.ACTOR_SKIP_TEST}
 
 
@@ -1613,7 +1613,7 @@ def reopen(
         )
     _refuse_if_halted(state.repo_slug)  # D2: после локальных отказов
     if ops.is_dirty(state.target_dir):
-        print(f"reopen: target_dir {state.target_dir!r} dirty — not started")
+        print(f"reopen: target_dir {state.target_dir!r} грязный — не начато")
         state.status = "stopped_dirty"
         save(state)
         return state
@@ -2150,7 +2150,7 @@ def _print_answer_hint(state: RunState, reply: iv.DiscoveryReply) -> None:
         f"_step_interview: вопрос {action.get('question_id')}: "
         f"{action.get('question_text', '')}"
     )
-    print("answer outside spec-loop and repeat the command:")
+    print("ответьте вне spec-loop и повторите команду:")
     interview = _interview_of(state)
     print(
         "  " + iv.answer_command(interview["session_id"], interview["stakeholder_role"])
@@ -2227,7 +2227,7 @@ def _interview_after_reply(
             encoding="utf-8",
         )
         if not _QUIET_HINTS.get():
-            print("re-answer on findings (substitute question_id yourself):")
+            print("повторный ответ по findings (question_id подставьте сами):")
             print("  " + iv.supersede_template(session_id, spec.stakeholder_role))
         return _interview_stop(
             state, f"{call} вернул {reply.code}: findings в {findings_file}"
@@ -3146,7 +3146,7 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
             except ValueError as exc:
                 # Харнесс-слой не даёт adapter/model для disp (например codex
                 # без модели) — стоп с причиной до вызова соседа.
-                print(f"_step_authoring: cannot build disp config: {exc}")
+                print(f"_step_authoring: конфиг disp не собрать: {exc}")
                 state.status = "stopped_author"
                 save(state)
                 return False
@@ -4499,7 +4499,7 @@ def _wave_pause(
     try:
         ops.comment(state.repo_slug, pr, body)
     except Exception as exc:  # noqa: BLE001 — best-effort
-        print(f"_wave_pause: comment on PR #{pr} failed: {exc}")
+        print(f"_wave_pause: comment на PR #{pr} не удался: {exc}")
 
 
 def _step_candidate(state: RunState, ops: Ops) -> bool:
@@ -4791,7 +4791,7 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
         try:
             ops.checkout_and_pull(state.target_dir, base_ref)
         except RuntimeError as exc:
-            print(f"_step_s8: checkout_and_pull({base_ref!r}) failed: {exc}")
+            print(f"_step_s8: checkout_and_pull({base_ref!r}) не удался: {exc}")
             return False
         op_complete(state, sync_key)
         # Дерево, на котором S8 ФАКТИЧЕСКИ исполняется (#392, D2). Это НЕ
@@ -4807,12 +4807,12 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
             # дальше с `tree_sha=None` — прогон мог стать `completed` без
             # ответа на вопрос «на чём проверяли». Теперь стоп ДО гейта,
             # статус не меняется: шаг resumable, повтор штатный.
-            print(f"_step_s8: head_sha({base_ref!r}) failed: {exc}")
+            print(f"_step_s8: head_sha({base_ref!r}) не удался: {exc}")
             return False
         if not tree_sha:
             print(
-                f"_step_s8: head_sha({base_ref!r}) returned empty — run tree "
-                "not established, gate will not start"
+                f"_step_s8: head_sha({base_ref!r}) вернул пусто — дерево "
+                "прогона не установлено, гейт не запускается"
             )
             return False
         _ensure_started(state, key)
@@ -4892,7 +4892,7 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
         try:
             existing = ops.find_issue(state.repo_slug, body_prefix)
         except RuntimeError as exc:
-            print(f"_step_s8: reconciliation find_issue failed: {exc}")
+            print(f"_step_s8: реконсиляция find_issue не удалась: {exc}")
             return False
         if existing is not None:
             op_complete(state, issue_key, number=existing)
@@ -4974,7 +4974,7 @@ def main(argv: list[str] | None = None) -> int:
         print(err, file=sys.stderr)
         return err.exit_code
     except df_config.ConfigError as exc:
-        print(f"runner: DarkFactory config: {exc}", file=sys.stderr)
+        print(f"runner: конфиг DarkFactory: {exc}", file=sys.stderr)
         return 2
     except ModeMismatchError as exc:
         print(f"runner: {exc}", file=sys.stderr)
@@ -4990,14 +4990,14 @@ def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    start_p = sub.add_parser("start", help="new run, advance() immediately (S0..)")
+    start_p = sub.add_parser("start", help="новый прогон, сразу advance() (S0..)")
     start_p.add_argument("--subject", required=True)
     start_p.add_argument("--repo", required=True)
     start_p.add_argument("--repo-slug", required=True)
     start_p.add_argument("--ws-id", required=True)
     start_p.add_argument("--target-dir", required=True)
     start_p.add_argument(
-        "--bundle-dir", default=None, help="default workstreams/<ws-id>/spec"
+        "--bundle-dir", default=None, help="дефолт workstreams/<ws-id>/spec"
     )
     start_p.add_argument("--profile", default="profiles/team-exp.yaml")
     start_p.add_argument("--merge-authority", default=None, choices=["human"])
@@ -5013,50 +5013,50 @@ def _main(argv: list[str] | None = None) -> int:
         "--allow-legacy-dt",
         action=argparse.BooleanOptionalAction,
         default=False,
-        help="accept decomposition without dt_contract_version (off by "
-        "default: authoring produces version 2, and its absence means "
-        "a foreign or old bundle)",
+        help="принимать decomposition без dt_contract_version (по "
+        "умолчанию выключено: авторинг выпускает версию 2, и её "
+        "отсутствие значит чужой или старый бандл)",
     )
     start_p.add_argument(
-        "--run-id", default=None, help="default <ws-id>-<3 random bytes hex>"
+        "--run-id", default=None, help="дефолт <ws-id>-<3 случайных байта hex>"
     )
     start_p.add_argument(
         "--authoring",
         default="waves",
         choices=["waves"],
-        help="waves — the only mode (S13, 2026-09-23): bundle nodes are "
-        "approved in waves by DAG level, each wave with its own "
-        "candidate PR. Flag stays accepted — it appears in scripts and "
-        "docs; `legacy` will be rejected by argparse via the allowed-values list, "
-        "not silently",
+        help="waves — единственный режим (S13, 2026-09-23): узлы бандла "
+        "одобряются волнами по уровням DAG, каждая волна своим "
+        "candidate-PR. Флаг оставлен принимаемым — он в скриптах и "
+        "доках; `legacy` argparse отвергнет перечнем допустимых значений, "
+        "а не молчанием",
     )
 
-    resume_p = sub.add_parser("resume", help="resume a saved run")
+    resume_p = sub.add_parser("resume", help="подхватить сохранённый прогон")
     resume_p.add_argument("--run-id", required=True)
 
     reopen_p = sub.add_parser(
-        "reopen", help="reopen an approved node of a wave run (S11)"
+        "reopen", help="переоткрыть одобренный узел волнового прогона (S11)"
     )
     reopen_p.add_argument("--run-id", required=True)
     reopen_p.add_argument("--node", required=True, metavar="NODE-ID")
     reopen_p.add_argument(
         "--manual",
         action="store_true",
-        help="do not re-author: stopped_author, operator places the node file",
+        help="не авторить заново: stopped_author, файл узла кладёт оператор",
     )
 
     verify_p = sub.add_parser(
-        "verify", help="verification run for a merged_unverified parent"
+        "verify", help="verification-run для merged_unverified родителя"
     )
-    verify_p.add_argument("--parent", required=True, help="parent run_id")
+    verify_p.add_argument("--parent", required=True, help="run_id родителя")
     verify_p.add_argument(
         "--run-id",
         default=None,
-        help="child run_id; default is deterministic "
-        "<parent>-v<N> (round 5) — serialises concurrent verify runs",
+        help="run_id потомка; по умолчанию детерминированный "
+        "<parent>-v<N> (round 5) — сериализует конкурентные verify",
     )
 
-    status_p = sub.add_parser("status", help="human-readable dump of run.json")
+    status_p = sub.add_parser("status", help="человекочитаемый дамп run.json")
     status_p.add_argument("--run-id", required=True)
 
     args = parser.parse_args(argv)

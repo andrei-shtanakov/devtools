@@ -974,7 +974,7 @@ def _deliver_phase(state: rs.RunState, ops) -> int:
     try:
         pr = task_bridge.deliver_for_run(state, ops)
     except RuntimeError as exc:
-        print(f"spec-loop: tasks-spec delivery failed: {exc}")
+        print(f"spec-loop: доставка tasks-спеки отказала: {exc}")
         # Подсказка про одобрение узлов — ТОЛЬКО на отказе гейта §I12.
         # Отказов у доставки много (грязное дерево, отклонённый PR,
         # уехавшая база), и общая подсказка уводила бы оператора
@@ -983,7 +983,7 @@ def _deliver_phase(state: rs.RunState, ops) -> int:
         if "§I12" in str(exc):
             print(_APPROVE_NODE_HINT.format(run_id=state.run_id))
         return 1
-    print(f"tasks-spec delivered: PR #{pr} ({state.repo_slug})")
+    print(f"tasks-спека доставлена: PR #{pr} ({state.repo_slug})")
     if state.mode == "test":
         return auto_tasks.run_chain(state, ops, pr)
     print(
@@ -1039,7 +1039,7 @@ def _report_interview_stop(state: rs.RunState) -> int:
         return 1
     findings_path = rs.run_dir(state.run_id) / runner.INTERVIEW_FINDINGS
     if findings_path.exists():
-        print(f"spec-loop: findings: {findings_path} — answer and repeat the command")
+        print(f"spec-loop: findings: {findings_path} — ответьте и повторите команду")
         return 1
     print(
         "spec-loop: стоп стадии Need: см. причину выше; "
@@ -1169,7 +1169,7 @@ def _dispatch(state: rs.RunState, ops, lock: run_lock.RunLock) -> int:
             f"{state.status!r} (оборван или остановлен) — продолжаю"
         )
         if reason:
-            print(f"reason for previous stop: {reason}")
+            print(f"причина прошлой остановки: {reason}")
         return _after_resume(runner.resume(state.run_id, ops, lock=lock), ops)
     if state.status == "completed":
         return _deliver_phase(state, ops)
@@ -1224,72 +1224,72 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--subject", required=True)
     parser.add_argument("--repo", required=True)
-    parser.add_argument("--ws-id", help="override slug+date derivation")
-    parser.add_argument("--run-id", help="explicit selection on ambiguity")
-    parser.add_argument("--bundle-dir", help="default workstreams/<ws-id>/spec")
+    parser.add_argument("--ws-id", help="override деривации slug+дата")
+    parser.add_argument("--run-id", help="явный выбор при неоднозначности")
+    parser.add_argument("--bundle-dir", help="дефолт workstreams/<ws-id>/spec")
     parser.add_argument(
-        "--brief", help="gate-passed discovery brief for a new run"
+        "--brief", help="gate-passed discovery-brief для нового прогона"
     )
     parser.add_argument(
         "--need",
         action="store_true",
-        help="Need stage: discovery interview from the run (E2)",
+        help="стадия Need: интервью discovery из прогона (E2)",
     )
     parser.add_argument("--frame", choices=["customer", "engineer"])
     parser.add_argument(
-        "--stakeholder", help="real stakeholder role (declaration)"
+        "--stakeholder", help="роль реального стейкхолдера (декларация)"
     )
     parser.add_argument(
-        "--traces-to", help="engineer: signed customer brief (operator file)"
+        "--traces-to", help="engineer: подписанный customer-бриф (файл оператора)"
     )
     parser.add_argument(
         "--approval-pr",
         type=int,
         default=None,
-        help="engineer: brief-PR number — upstream approval act (§11.4.1)",
+        help="engineer: номер brief-PR — акта одобрения upstream (§11.4.1)",
     )
-    parser.add_argument("--session", help="recovery: join a discovery session")
+    parser.add_argument("--session", help="recovery: присоединить сессию discovery")
     parser.add_argument(
         "--brief-only",
         action="store_true",
-        help="customer: after brief — terminal brief_ready, no S1 (§11.2)",
+        help="customer: после брифа — терминальный brief_ready, без S1 (§11.2)",
     )
     parser.add_argument(
         "--new-run",
         action="store_true",
-        help="new run when one exists (up to S1 only), requires --ws-id",
+        help="новый прогон при существующем (только до S1), требует --ws-id",
     )
     parser.add_argument("--profile", default="profiles/team-exp.yaml")
     parser.add_argument("--author-backend", choices=["codex", "disp"], default="codex")
-    parser.add_argument("--target-dir", help="override derivation from manifest")
+    parser.add_argument("--target-dir", help="override деривации из манифеста")
     parser.add_argument(
         "--waves",
         action="store_true",
-        help="wave authoring — DEFAULT since 2026-09-23 (S13, two live "
-        "acceptances). Flag is still accepted: it appears in docs, Makefile and "
-        "operator scripts, and refusing it would cost more than a no-op",
+        help="волновой авторинг — ДЕФОЛТ с 2026-09-23 (S13, две живых "
+        "приёмки). Флаг принимается и дальше: он в доках, Makefile и "
+        "операторских скриптах, и отказ по нему стоил бы больше, чем no-op",
     )
     parser.add_argument(
         "--legacy",
         action="store_true",
-        help="REMOVED (S13, owner decision 2026-09-23). Flag is accepted by the "
-        "parser and fails with a reason: the operator must read "
-        "'path removed', not `unrecognized arguments`",
+        help="УДАЛЁН (S13, решение владельца 2026-09-23). Флаг принимается "
+        "парсером и отказывает с причиной: оператор обязан прочитать "
+        "«путь удалён», а не `unrecognized arguments`",
     )
     parser.add_argument(
         "--code",
-        help="workstream code ^[A-Z]{2,6}$ — charter schema 2 (oracle spec "
-        "§1.1); set together with --plan-item",
+        help="код воркстрима ^[A-Z]{2,6}$ — charter схемы 2 (спека оракула "
+        "§1.1); задаётся вместе с --plan-item",
     )
     parser.add_argument(
         "--plan-item",
-        help="plan item todo://<repo>/<id> — charter schema 2; together with --code",
+        help="пункт плана todo://<repo>/<id> — charter схемы 2; вместе с --code",
     )
     parser.add_argument(
         "--review-pause",
         default="",
-        help="stages with an owner review pause, comma-separated (#768) — "
-        "new run only; sets dfl run --review",
+        help="этапы с паузой на просмотр владельцем через запятую (#768) — "
+        "только для нового прогона; ставит dfl run --review",
     )
     # --merge-authority НАМЕРЕННО отсутствует: кнопка всегда передаёт
     # "human" (решение владельца 2026-09-07) — argparse отвергнет попытку.
@@ -1354,9 +1354,9 @@ def main(argv: list[str] | None = None) -> int:
             user=lambda: _user_target(args.repo),
         )
         if entry.source == "acceptance":
-            print(f"spec-loop: target {entry.repo_slug} — from acceptance target list")
+            print(f"spec-loop: цель {entry.repo_slug} — из списка целей приёмки")
         if entry.source == "user":
-            print(f"spec-loop: target {entry.repo_slug} — from user target list")
+            print(f"spec-loop: цель {entry.repo_slug} — из списка целей пользователя")
         interview_spec = build_interview_spec(args, entry.repo_slug)
         supplied_brief = (
             brief_input.inspect_brief(Path(args.brief)) if args.brief else None
@@ -1638,12 +1638,12 @@ def main(argv: list[str] | None = None) -> int:
             lock=held[run_id],
             review_pause=_review_pause(args.review_pause),
         )
-        print(f"run status: {started.status}")
+        print(f"статус прогона: {started.status}")
         if started.status == "waiting_interview":
             if not runner.interview_hints_quiet():
                 print(
-                    "interview started — answer the stakeholder outside spec-loop and "
-                    f"repeat: make spec-loop … ARGS='--need … --run-id "
+                    "интервью начато — ответьте стейкхолдеру вне spec-loop и "
+                    f"повторите: make spec-loop … ARGS='--need … --run-id "
                     f"{started.run_id}'"
                 )
             return 0
@@ -1663,7 +1663,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"spec-loop: {exc}")
         return 1
     except df_config.ConfigError as exc:
-        print(f"spec-loop: DarkFactory config: {exc}")
+        print(f"spec-loop: конфиг DarkFactory: {exc}")
         return 2
     except rs.ModeMismatchError as exc:
         print(f"spec-loop: {exc}")

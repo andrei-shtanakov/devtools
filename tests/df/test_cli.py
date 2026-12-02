@@ -23,7 +23,7 @@ from df.config import REQUIRED_CLI, ConfigError, InstallConfig
 from df.journal import Stable
 from df.paths import Layout
 
-README = Path(__file__).resolve().parents[2] / "ADDITIONAL_INFO_RU.md"
+README = Path(__file__).resolve().parents[2] / "README.md"
 SECTION = "## Установка DarkFactory: этап 1"
 #: The one placeholder of the documented argv: the human's manifest commit.
 SHA_PLACEHOLDER = "<sha-манифеста>"
@@ -146,7 +146,7 @@ def test_cli_roles_setup_without_root_refused_by_main(
         layout=lay,
     )
     assert code == 2
-    assert "requires root" in capsys.readouterr().err
+    assert "требует root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -273,7 +273,7 @@ def test_cli_perimeter_init_only_as_the_publisher(
 ) -> None:
     lay = _perimeter_layout(tmp_path, os.geteuid() + 1)
     assert _perimeter_init(lay) == 2
-    assert "only from df-publisher account" in capsys.readouterr().err
+    assert "только от учётки df-publisher" in capsys.readouterr().err
     assert os.listdir(lay.perimeter_dir) == []
 
 
@@ -356,7 +356,7 @@ def test_roles_setup_needs_an_operator(
         layout=lay,
     )
     assert code == 2
-    assert "specify --operator" in capsys.readouterr().err
+    assert "укажите --operator" in capsys.readouterr().err
 
 
 def test_roles_setup_operator_defaults_to_sudo_user(
@@ -390,7 +390,7 @@ def test_entry_refuses_roles_setup_before_any_lock(
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     code = launcher_entry.run(["roles", "setup", "--operator", "a"], root=str(tmp_path))
     assert code == 2
-    assert "requires root" in capsys.readouterr().err
+    assert "требует root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -531,7 +531,7 @@ def test_precheck_serve_refuses_other_uid(
     os.environ["DF_TEST_SENTINEL"] = "kept"
     path = list(sys.path)
     assert _precheck(lay, read) == 2
-    assert "only from df-precheck account" in capsys.readouterr().err
+    assert "только от учётки df-precheck" in capsys.readouterr().err
     assert os.environ["DF_TEST_SENTINEL"] == "kept"
     assert sys.path == path
 
@@ -825,7 +825,7 @@ def test_precheck_serve_refuses_without_install_toml(
     )
     monkeypatch.setattr(cli, "_load_serve", _no_serve)
     assert _precheck(lay, read) == 2
-    assert "no /etc/df/install.toml" in capsys.readouterr().err
+    assert "нет /etc/df/install.toml" in capsys.readouterr().err
 
 
 @pytest.fixture()

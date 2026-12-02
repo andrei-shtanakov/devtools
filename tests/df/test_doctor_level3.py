@@ -157,10 +157,10 @@ def test_level3_trust_part_green(
     assert l3.l2.doctor([]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[:4] == [
-        "level 1: reached",
-        "level 2: reached",
-        "level 3: not checked (stage 3b); trust checks: ok",
-        "level 4: not checked (stage 4)",
+        "уровень 1: достигнут",
+        "уровень 2: достигнут",
+        "уровень 3: не проверено (этап 3b); проверки доверия: ok",
+        "уровень 4: не проверено (этап 4)",
     ]
 
 
@@ -177,8 +177,8 @@ def test_level3_shown_separately_from_level(
     capsys.readouterr()
     assert l3.l2.doctor([]) == 0
     out = capsys.readouterr().out.splitlines()
-    assert out[1] == "level 2: reached"
-    assert out[2].startswith("level 3: not reached — trust.status: нарушено")
+    assert out[1] == "уровень 2: достигнут"
+    assert out[2].startswith("уровень 3: не достигнут — trust.status: нарушено")
     header = out.index(doctor._LEVEL3_HEADER)  # noqa: SLF001
     block = [line.split(":")[0].strip() for line in out[header + 1 :]][:5]
     assert block == LEVEL3_IDS
@@ -199,7 +199,7 @@ def test_level3_below_level2_names_it(l3: L3) -> None:
     third = l3.level3()
     assert (
         doctor.level3_brief(level1, second, third)
-        == "level 3: not reached — level 2 not reached"
+        == "уровень 3: не достигнут — уровень 2 не достигнут"
     )
 
 
@@ -233,12 +233,12 @@ def test_side_effects_listed(
         doctor.SIDE_EFFECT_PRECHECK,
         doctor.SIDE_EFFECT_TRUST,
     )
-    assert "older than 230s" in doctor.SIDE_EFFECT_TRUST
+    assert "старше 230 с" in doctor.SIDE_EFFECT_TRUST
     monkeypatch.setenv("SUDO_USER", OPERATOR)
     capsys.readouterr()
     l3.l2.doctor([])
     out = capsys.readouterr().out.splitlines()
-    i = out.index("probe side effects (spec §8):")
+    i = out.index("побочные эффекты проб (спека §8):")
     assert out[i + 1 : i + 3] == [
         f"  {doctor.SIDE_EFFECT_PRECHECK}",
         f"  {doctor.SIDE_EFFECT_TRUST}",
@@ -576,7 +576,7 @@ def test_listing_other_causes_never_offer_epochs(l3: L3) -> None:
     checks = l3.checks()
     size = checks["trust.unsupported_size"]
     assert size.status == "ok"
-    assert size.reason.startswith("К for another reason: событие 3")
+    assert size.reason.startswith("К по другой причине: событие 3")
     assert setup_trust.EPOCHS_EXIT not in size.reason
     problems = checks["trust.status"].problems
     assert problems[1:4] == (
@@ -601,7 +601,7 @@ def test_listing_untyped_k_is_not_checked(l3: L3, reason: str) -> None:
     l3.trust = listed(status_line("blocked"), [_row("conservative", reason)])
     c = l3.checks()["trust.unsupported_size"]
     assert c.status == "не проверено"
-    assert c.reason.startswith("К for another reason: событие 1")
+    assert c.reason.startswith("К по другой причине: событие 1")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
 
@@ -612,7 +612,7 @@ def test_listing_unnamed_k_is_not_checked(l3: L3) -> None:
     l3.trust = listed(status_line("blocked"), [_row("conservative", None)])
     c = l3.checks()["trust.unsupported_size"]
     assert c.status == "не проверено"
-    assert c.reason.startswith("К for another reason: событие 1")
+    assert c.reason.startswith("К по другой причине: событие 1")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
 

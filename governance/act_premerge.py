@@ -137,7 +137,7 @@ def main(argv: Sequence[str] | None = None, deps: PremergeDeps | None = None) ->
     try:
         args = parser.parse_args(argv)
         if (args.app_id is None) != (args.app_key is None):
-            parser.error("App mode: need both --app-id and --app-key")
+            parser.error("App-режим: нужны оба --app-id и --app-key")
     except SystemExit:
         # argparse (и `--help`): предпроверки не было — отказ 3, «не мержить и не
         # повторять»; 2 `merge-pr.sh` читает как «повтор уместен», а расхождение

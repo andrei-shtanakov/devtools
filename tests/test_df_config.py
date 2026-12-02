@@ -607,7 +607,7 @@ def test_cli_mode_or_strict_broken_file(tmp_path: Path) -> None:
     cfg.write_text("mode = [", encoding="utf-8")
     done = _cli({"XDG_CONFIG_HOME": str(tmp_path)}, "mode-or-strict")
     assert done.returncode == 2 and done.stdout == ""
-    assert "DarkFactory config:" in done.stderr
+    assert "конфиг DarkFactory:" in done.stderr
 
 
 def test_cli_mode_or_strict_reads_mode(tmp_path: Path) -> None:

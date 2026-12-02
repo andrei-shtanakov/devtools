@@ -1,138 +1,138 @@
-# Replacement of a rejected first delivery (§I10 for v1) — implementation plan
+# Замена отклонённой первой доставки (§I10 для v1) — план имплементации
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A workstream whose first-delivery tasks-PR was closed by a human without merging
-is re-issued via the move `--supersede --replace-revision 1 --reason …`; delivery from
-a ledger state of "no successful delivery" (NSD) works on any chain of
-replacements and rejections, not just one attempt.
+**Goal:** воркстрим, чей tasks-PR первой доставки закрыт человеком без мержа,
+переиздаётся ходом `--supersede --replace-revision 1 --reason …`; доставка из
+состояния леджера «успешной доставки нет» (NSD) работает на любой цепочке
+замен и отказов, а не на один заход.
 
 **Spec:** `docs/superpowers/specs/2026-09-28-v1-closed-pr-redelivery-design.md`
-(rev 3.2) — agreed by owner 2026-09-28, Q-1 = (a) with `--owner-confirm`.
+(rev 3.2) — согласована владельцем 2026-09-28, Q-1 = (а) с `--owner-confirm`.
 
 **Tech Stack:** Python 3.12, `uv run --frozen --group governance pytest -q`
-(without group, bridge tests silently skip), branch → PR → terminal review.
+(без группы тесты моста молча skip), ветка → PR → терминальное ревью.
 
 ## Global Constraints
 
-- Bridge files on master are not ruff-formatted — **do not reformat**; `ruff
-  check` compare against the master set (zero new warnings); pyrefly — on
-  modified files only.
-- "No effect" — by `ops.calls` (no `close_pr`, `ensure_branch`,
-  `commit_paths`, `push_branch`, `create_draft_pr`) and byte-by-byte by
-  `run.json`; `ops.touched` is unsuitable for this.
-- The twin, red and before the fix, checks the **text** of the new rule's
-  diagnostics.
-- For N ≥ 2 behavior is unchanged: existing §I10 tests — regression.
-- `_reconcile_v1`, `_replacement_close`, `_replacement_cleanup` **are not
-  modified** (spec §7): with a forward reference they are unreachable / already exit early.
-- Each task leaves the full test suite green.
+- Файлы моста на master не в ruff-формате — **не переформатировать**; `ruff
+  check` сверять с master множеством (новых замечаний — ноль); pyrefly — по
+  изменённым файлам.
+- «Нет эффекта» — по `ops.calls` (нет `close_pr`, `ensure_branch`,
+  `commit_paths`, `push_branch`, `create_draft_pr`) и побайтово по
+  `run.json`; `ops.touched` для этого непригоден.
+- Двойник, красный и до правки, проверяет **текст** диагностики нового
+  правила.
+- Для N ≥ 2 поведение не меняется: существующие тесты §I10 — регрессия.
+- `_reconcile_v1`, `_replacement_close`, `_replacement_cleanup` **не
+  правятся** (спека §7): при forward-ссылке недостижимы / уже выходят рано.
+- Каждая задача оставляет полный набор зелёным.
 
 ---
 
-### Task 0: Agreement (owner decision)
+### Task 0: Согласование (решение владельца)
 
-- [x] Q-1 resolved 2026-09-28: variant (a) + exit `--owner-confirm` (call not
-  from under agent account, record `replacement_confirmed_by`); agent account —
-  from profile (`REVIEW_GH_CONFIG_DIR`), not from code; #373 verified — passes.
-  Go signal for implementation received.
+- [x] Q-1 решён 2026-09-28: вариант (а) + выход `--owner-confirm` (вызов не
+  из-под учётки агента, запись `replacement_confirmed_by`); учётка агента —
+  из профиля (`REVIEW_GH_CONFIG_DIR`), не из кода; #373 проверен — проходит.
+  Отмашка на реализацию получена.
 
-### Task 1: Forge facts — closure and `pr_facts` errors
+### Task 1: Факты форджи — закрытие и ошибки `pr_facts`
 
-**Files:** `governance/ops.py` (protocol `Ops`, `RealOps`); fakes in all
-test modules implementing `Ops` (task_bridge, runner, spec_loop,
-approval_facts, accept_pr, approve_node — verify pyrefly on each).
+**Files:** `governance/ops.py` (протокол `Ops`, `RealOps`); фейки во всех
+тестовых модулях, реализующих `Ops` (task_bridge, runner, spec_loop,
+approval_facts, accept_pr, approve_node — проверить pyrefly по каждому).
 
-- [x] **Step 1 (red):** `RealOps.pr_closure(repo_slug, pr)` — one GraphQL
-  query `timelineItems(itemTypes:[CLOSED_EVENT, REOPENED_EVENT,
-  HEAD_REF_DELETED_EVENT], last: 3)` + `state`; last of
-  Closed/Reopened — `ClosedEvent` → `{"closed_by", "closed_at"}` (for Q-1(a)
-  — sign of `HeadRefDeletedEvent` by same actor earlier or in the same
-  second; fixture with #373 order — gate passes); `ReopenedEvent` /
-  empty / call error → `None`. `subprocess.run` replacement, as in neighboring
-  `RealOps` tests.
-- [x] **Step 2 (red):** `pr_facts` error on the move path → `RuntimeError` with
-  diagnostics; wrapper **in `_validate_replacement`**, not in `RealOps`
-  (26 `pr_facts` calls in `governance/` behavior unchanged).
-- [x] **Step 3 (green):** implementation; fakes get configurable
+- [x] **Step 1 (red):** `RealOps.pr_closure(repo_slug, pr)` — один GraphQL-
+  запрос `timelineItems(itemTypes:[CLOSED_EVENT, REOPENED_EVENT,
+  HEAD_REF_DELETED_EVENT], last: 3)` + `state`; последний из
+  Closed/Reopened — `ClosedEvent` → `{"closed_by", "closed_at"}` (для Q-1(а)
+  — признак `HeadRefDeletedEvent` того же актора раньше или в ту же
+  секунду; фикстура с порядком #373 — гейт пропускает); `ReopenedEvent` /
+  пусто / ошибка вызова → `None`. Подмена `subprocess.run`, как у соседних
+  `RealOps`-тестов.
+- [x] **Step 2 (red):** ошибка `pr_facts` на пути хода → `RuntimeError` с
+  диагностикой; обёртка **в `_validate_replacement`**, не в `RealOps`
+  (26 вызовов `pr_facts` в `governance/` поведения не меняют).
+- [x] **Step 3 (green):** реализация; фейки получают настраиваемый
   `pr_closure`.
 
-### Task 2: NSD predicate and delivery from it
+### Task 2: Предикат NSD и доставка из него
 
-**Files:** `governance/task_bridge.py` (`deliver_superseded`, new
-`_no_successful_delivery`, S8-read in shared helper with `deliver_for_run`).
+**Files:** `governance/task_bridge.py` (`deliver_superseded`, новые
+`_no_successful_delivery`, S8-чтение в общем помощнике с `deliver_for_run`).
 
-- [x] **Step 1 (red):** fixture **without spec in base and in tree**; ledger where
-  the only delivery was revoked (`replaces_revision: 1`, not discharged).
-  Expected: delivery in NSD — `supersedes: null`, `version: 1`, §I8 word with
-  prefix `(comparison: unavailable)`, `dag_source: "none"`, S8 verdicts
-  passed to `deliver`.
-- [x] **Step 2 (red):** spec in base exists with NSD → reject "ledger and base
-  diverge"; reading base failed → reject (strict `show_file_for_carry`, not
-  `show_file`); no effect.
-- [x] **Step 2a (red):** exact item 1 of predicate — `tasks-deliver: started` +
-  `--supersede` and empty ledger → previous rejections, NSD not activated.
-- [x] **Step 3 (red):** no `s8-gate-verdicts.jsonl` → reject before effect.
-- [x] **Step 4 (red):** chains — abandoned replacement revision (inherited
-  obligation) and closed PR of replacement revision (`--replace-revision M`) → both
-  delivered in NSD.
-- [x] **Step 4a (red):** repeat with `started` NSD revision (path `continue`)
-  → S8 passed to `deliver`.
-- [x] **Step 5 (green):** predicate §3 of spec in place of today's
-  `prev is None`; sign `nsd: true` in intent; S8-read — shared helper
-  for `deliver_for_run`, NSD and `continue` path;
-  `_pending_replacement` carries `replaces_closed_by/at` (test).
+- [x] **Step 1 (red):** фикстура **без спеки в base и в дереве**; леджер, где
+  единственная доставка отозвана (`replaces_revision: 1`, неразряжена).
+  Ожидание: доставка в NSD — `supersedes: null`, `version: 1`, слово §I8 с
+  префиксом `(comparison: unavailable)`, `dag_source: "none"`, S8 verdicts
+  переданы в `deliver`.
+- [x] **Step 2 (red):** спека в base есть при NSD → отказ «леджер и base
+  расходятся»; чтение base упало → отказ (строгий `show_file_for_carry`, не
+  `show_file`); без эффекта.
+- [x] **Step 2a (red):** точный п.1 предиката — `tasks-deliver: started` +
+  `--supersede` и пустой леджер → прежние отказы, NSD не включается.
+- [x] **Step 3 (red):** нет `s8-gate-verdicts.jsonl` → отказ до эффекта.
+- [x] **Step 4 (red):** цепочки — брошенная ревизия-замена (перенятое
+  обязательство) и закрытый PR ревизии-замены (`--replace-revision M`) → обе
+  доставляются в NSD.
+- [x] **Step 4a (red):** повтор при `started` NSD-ревизии (путь `continue`)
+  → S8 передан в `deliver`.
+- [x] **Step 5 (green):** предикат §3 спеки на месте сегодняшнего
+  `prev is None`; признак `nsd: true` в намерении; S8-чтение — помощник,
+  общий для `deliver_for_run`, NSD и пути `continue`;
+  `_pending_replacement` переносит `replaces_closed_by/at` (тест).
 
-### Task 3: Move N = 1
+### Task 3: Ход N = 1
 
 **Files:** `governance/task_bridge.py` (`_validate_replacement`,
 `_check_replacement_target`, CLI help).
 
-- [x] **Step 1 (red):** main scenario **#373-like** — v1
-  `completed`, PR closed by owner for queue trimming (`pr_closure` →
-  owner), reason given → replacement revision with §4.2 spec fields, delivery in
-  NSD (Task 2), v1 byte-identical.
-- [x] **Step 2 (red):** §9 twins for the move — merged, open (manual exit text),
-  `pr_facts` fails, no `pr`, no `--reason` (text),
-  last timeline — `ReopenedEvent`, Q-1(a) agent actor / branch deletion
-  (hint `--owner-confirm`); `--owner-confirm` from non-agent →
-  passes with `replacement_confirmed_by`, from under agent → refuse; agent account
-  cannot be determined → refuse; #373 order → passes without flag; repeat with
-  `started` replacement; `--replace-revision 1` responses with
-  live / abandoned replacement and with closed PR M (spec §4.4).
-- [x] **Step 3 (green):** `n == 1` branch in `_validate_replacement`; Q-1
-  gate with agent account from profile (`gh api user` under
-  `REVIEW_GH_CONFIG_DIR`) and CLI flag `--owner-confirm`;
-  `_check_replacement_target` message for N = 1 with OPEN; docstring without
-  "regular delivery" promise; help `--replace-revision`.
+- [x] **Step 1 (red):** основной сценарий **#373-подобный** — v1
+  `completed`, PR закрыт владельцем ради подрезки очереди (`pr_closure` →
+  владелец), причина задана → ревизия-замена с полями §4.2 спеки, доставка в
+  NSD (Task 2), v1 побайтово прежняя.
+- [x] **Step 2 (red):** двойники §9 для хода — вмержен, открыт (текст
+  ручного выхода), `pr_facts` падает, нет `pr`, нет `--reason` (текст),
+  последний timeline — `ReopenedEvent`, Q-1(а) агентский актор / удаление
+  ветки (подсказка `--owner-confirm`); `--owner-confirm` из-под не-агента →
+  проходит с `replacement_confirmed_by`, из-под агента → отказ; учётку агента
+  не определить → отказ; порядок #373 → проходит без флага; повтор при
+  `started` замене; ответы `--replace-revision 1` при
+  живой / брошенной замене и при закрытом PR M (спека §4.4).
+- [x] **Step 3 (green):** ветка `n == 1` в `_validate_replacement`; гейт
+  Q-1 с учёткой агента из профиля (`gh api user` под
+  `REVIEW_GH_CONFIG_DIR`) и CLI-флаг `--owner-confirm`;
+  сообщение `_check_replacement_target` для N = 1 при OPEN; докстринг без
+  обещания «обычной доставки»; help `--replace-revision`.
 
-### Task 4: Race with reopening
+### Task 4: Гонка с переоткрытием
 
 **Files:** `governance/task_bridge.py` (`deliver_for_run`,
 `deliver_superseded`).
 
-- [x] **Step 1 (red):** M `completed` with open PR, v1 reopened →
-  reject on `--supersede`, not `returned M`; v1 merged after replacement with
-  live M → reject with procedure, **and after executing the procedure next move
-  passes** (abandoned M / M with closed PR do not hold the check); no effect.
-- [x] **Step 2 (red):** `deliver_for_run` after v1 replacement: M `completed`
-  (PR open/merged) → PR M with replacement string, RC 0; M `started` → reject
-  "play out"; PR M closed → hint `--replace-revision M`; never
-  "delivered: PR #373".
-- [x] **Step 3 (green):** in `deliver_superseded` — **before reconciliation
-  cycle**, after `_validate_replacement`; in `deliver_for_run` —
-  inside `completed` branch before early return.
+- [x] **Step 1 (red):** M `completed` с открытым PR, v1 переоткрыт →
+  отказ на `--supersede`, а не `returned M`; v1 вмержен после замены при
+  живой M → отказ с процедурой, **а после выполнения процедуры следующий ход
+  проходит** (брошенная M / M с закрытым PR проверку не держат); без эффекта.
+- [x] **Step 2 (red):** `deliver_for_run` после замены v1: M `completed`
+  (PR открыт/вмержен) → PR M со строкой о замене, RC 0; M `started` → отказ
+  «доиграйте»; PR M закрыт → подсказка `--replace-revision M`; никогда не
+  «доставлена: PR #373».
+- [x] **Step 3 (green):** в `deliver_superseded` — **до цикла
+  реконсиляции**, после `_validate_replacement`; в `deliver_for_run` —
+  внутри ветки `completed` до раннего возврата.
 
-### Task 5: Mutations and contract
+### Task 5: Мутации и контракт
 
-- [x] Mutations: each NSD predicate item, each §4.1 condition, S8, spec
-  check in base, both §5 checks — killed by their own test.
-- [x] Contract `2026-09-09-tasks-supersede-contract-design.md`: §I10 (v1 and
-  NSD subsection), §I6 (`version = 1` in NSD) — per spec §7.
+- [x] Мутации: каждый пункт предиката NSD, каждое условие §4.1, S8, проверка
+  спеки в base, обе проверки §5 — убиваются своим тестом.
+- [x] Контракт `2026-09-09-tasks-supersede-contract-design.md`: §I10 (v1 и
+  подраздел NSD), §I6 (`version = 1` в NSD) — по §7 спеки.
 
-### Task 6: Live acceptance on devtools#171 (operator + owner)
+### Task 6: Живая приёмка на devtools#171 (оператор + владелец)
 
-- [x] Move on run `i5-traceless-noop-after-abandon-20260923-3e0ea3`
-  (PR #373) → tasks-PR → terminal review → owner approve → spec-runner run
-  per #173 schema (clone `.worktrees/devtools-run`; #171 bundle path
-  in `harness_files` — via PR) → integration-PR → acceptance.
+- [x] Ход на прогоне `i5-traceless-noop-after-abandon-20260923-3e0ea3`
+  (PR #373) → tasks-PR → терминальное ревью → approve владельца → прогон
+  spec-runner по схеме #173 (клон `.worktrees/devtools-run`; путь бандла #171
+  в `harness_files` — PR-ом) → integration-PR → приёмка.

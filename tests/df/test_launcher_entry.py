@@ -1168,7 +1168,7 @@ def test_entry_writer_requires_root(
     lay = world(tmp_path)
     monkeypatch.setattr(entry, "ROOT_UID", os.geteuid() + 1)
     assert run_in(lay, "install") == entry.EXIT_REFUSED
-    assert "requires root" in capsys.readouterr().err
+    assert "требует root" in capsys.readouterr().err
     assert rec.calls == [] and not lay.lock.exists()
 
 

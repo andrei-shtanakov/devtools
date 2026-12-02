@@ -23,17 +23,17 @@ fail=0
 # --- $1 reference, $2 copy, $3 строгость(hard|soft), $4 ярлык ---
 compare() {
   local ref="$1" copy="$2" mode="$3" label="$4"
-  if [ ! -f "$ROOT/$ref" ]; then printf "%b? %s: reference missing (%s)%b\n" "$Y" "$label" "$ref" "$Z"; return; fi
-  if [ ! -f "$ROOT/$copy" ]; then printf "%b? %s: copy missing (%s)%b\n" "$Y" "$label" "$copy" "$Z"; return; fi
+  if [ ! -f "$ROOT/$ref" ]; then printf "%b? %s: reference нет (%s)%b\n" "$Y" "$label" "$ref" "$Z"; return; fi
+  if [ ! -f "$ROOT/$copy" ]; then printf "%b? %s: копии нет (%s)%b\n" "$Y" "$label" "$copy" "$Z"; return; fi
   if cmp -s "$ROOT/$ref" "$ROOT/$copy"; then
-    printf "%b✓ %s — identical%b\n" "$G" "$label" "$Z"
+    printf "%b✓ %s — идентично%b\n" "$G" "$label" "$Z"
   else
     local n; n=$(diff "$ROOT/$ref" "$ROOT/$copy" | grep -cE '^[<>]')
     if [ "$mode" = "hard" ]; then
-      printf "%b✗ %s — DRIFT (%s lines), byte-for-byte invariant violated%b\n" "$R" "$label" "$n" "$Z"
+      printf "%b✗ %s — РАСХОЖДЕНИЕ (%s строк), инвариант byte-for-byte нарушен%b\n" "$R" "$label" "$n" "$Z"
       fail=1
     else
-      printf "%b⚠ %s — differs (%s lines) — check whether this is logic drift%b\n" "$Y" "$label" "$n" "$Z"
+      printf "%b⚠ %s — отличается (%s строк) — проверь, не дрейф ли логики%b\n" "$Y" "$label" "$n" "$Z"
     fi
     printf "    %sref:%s  %s\n    %scopy:%s %s\n" "$B" "$Z" "$ref" "$B" "$Z" "$copy"
   fi
@@ -51,8 +51,8 @@ compare "arbiter/arbiter-mcp/tests/contract/report_benchmark-v1.schema.json" \
 
 echo
 if [ "$fail" -eq 0 ]; then
-  printf "%bResult: hard contracts in sync.%b\n" "$G" "$Z"
+  printf "%bРезультат: жёсткие контракты в синхроне.%b\n" "$G" "$Z"
 else
-  printf "%bResult: byte-for-byte contract violation — synchronize before merging.%b\n" "$R" "$Z"
+  printf "%bРезультат: есть нарушение byte-for-byte контракта — синхронизируй прежде чем мержить.%b\n" "$R" "$Z"
 fi
 exit "$fail"

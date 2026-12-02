@@ -1,53 +1,53 @@
-# selfcheck S3 — all manifest repos (`--all`) Implementation Plan
+# selfcheck S3 — все репо манифеста (`--all`) Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** a single run of `make selfcheck ARGS='--all --fleet'` over all manifest repos with accurate statuses: vendor declaration format E, `llm-sites` by launch construction site, editable paths for pyrefly, cross-repo ast duplicates without vendor groups, ruff without `PLR2004`/`PLC0415`, cargo-machete, per-repo allowlist.
+**Goal:** один прогон `make selfcheck ARGS='--all --fleet'` по всем репо манифеста с честными статусами: формат вендор-деклараций E, `llm-sites` по месту построения запуска, editable-пути для pyrefly, межрепные ast-дубли без вендор-групп, ruff без `PLR2004`/`PLC0415`, cargo-machete, allowlist по репо.
 
-**Architecture:** changes within existing `selfcheck/` modules (vendor, roles, env, python_tools, llm + semgrep rules, dups, config, run, report) and one new probe `cargo-machete` in `other_tools.py`. The cross-repo duplicate stage is the `group_dups` function in `dups.py`, called by `run.main` after the per-repo loop. No new packages or dependencies.
+**Architecture:** правки внутри существующих модулей `selfcheck/` (vendor, roles, env, python_tools, llm + правила semgrep, dups, config, run, report) и одна новая проба `cargo-machete` в `other_tools.py`. Межрепная стадия дублей — функция `group_dups` в `dups.py`, её зовёт `run.main` после цикла по репо. Новых пакетов и зависимостей нет.
 
-**Tech Stack:** Python 3.12+, pytest, semgrep 1.178.0 (`uvx`), pyrefly, ruff 0.16, cargo-machete (system binary, installed by the owner).
+**Tech Stack:** Python 3.12+, pytest, semgrep 1.178.0 (`uvx`), pyrefly, ruff 0.16, cargo-machete (системный бинарь, ставит владелец).
 
-**Spec:** `docs/superpowers/specs/2026-09-25-selfcheck-design.md` rev 5.9, §10 (plus changes §1.1, §1.4, §2.4, §3.1, §3.4, §7, §9.7). Measurement — dev-only `../_cowork_output/devtools-selfcheck-s3-measure-2026-09-27.md`. Pair review r1–r3 — `../_cowork_output/devtools-selfcheck-s3-pair-review-r{1,2,3}-2026-09-27.md` (r3: converged).
+**Spec:** `docs/superpowers/specs/2026-09-25-selfcheck-design.md` rev 5.9, §10 (плюс правки §1.1, §1.4, §2.4, §3.1, §3.4, §7, §9.7). Замер — dev-only `../_cowork_output/devtools-selfcheck-s3-measure-2026-09-27.md`. Ревью пары r1–r3 — `../_cowork_output/devtools-selfcheck-s3-pair-review-r{1,2,3}-2026-09-27.md` (r3: converged).
 
 ## Global Constraints
 
-- Probes S1–S3 do not execute the target code; `executes_target_code = false` for all, including cargo-machete (§1.2).
-- Target environment — data only: `.pth` files are read as text, `import …` lines are not executed and not passed anywhere (§1.5, §10.4).
-- Probes receive only the path to a read-only copy (§1.3); a path from `.pth` outside the checkout or absent in the copy is not passed.
-- `logic_version` is bumped (§4.3): `llm-sites` 1 → 2, `ast-dup` 1 → 2, `usage-graph` 3 → 4.
-- Format E (§10.5): exactly one `source:`/`repo:` line; ref `[0-9a-f]{7,40}`; E in the repo root — unparsed; a member line (with sha256) naming a corpus path outside the E folder — unparsed, prose paths do not count; members are corpus files in the folder and below, **not graph nodes**, except the declaration itself; a node is a member only if named by a member line; no members — `vendor-pin-dangling`, `text_key` = folder.
-- Files under `.github/` are not declaration candidates; `test` role is extended with `test/**`, `**/*_test.exs` (§10.5).
-- Vendor group of duplicates (§10.6): has a `vendored-in` participant, at most 1 participant outside the role, and that participant is in the repo that owns the group's copy declarations.
-- With a single repo, the `id`, `owner_repo`, `anchor`, `locations`, `related` of duplicates match the S1 golden reference (Task 6).
-- `llm-sites` (§10.7): a point is a candidate only if every row of it is a candidate; `argv-literal` treats prompt invisibility the same as `py-launch`; `$SECOND` in `argv-literal` is a flag `-x`/`--x…` or `exec`/`run`; `endpoint` has no whitespace before the path; Python — the full code string (not a docstring, not a piece of an f-string); TS — anchor `llm:<path>`, inventory only; files > 1,000,000 bytes are not passed.
-- `PLR2004`, `PLC0415` do not come from the ruff extra set if the repo's root config does not include them (§10.3).
-- `[[allow]] repo` — exact match against `git_dir`, unknown — exit code 4 (§10.8); `--all` with `--repo` — exit code 4 (§10.2).
-- Live acceptance §10.9 — after merge, on master devtools with a clean tree.
-- `uv run`, not pip; after each task `uv run pytest tests/selfcheck -q`, `uv run ruff format`/`check`, `uv run pyrefly check`; line ≤ 88.
+- Пробы S1–S3 не исполняют код цели; `executes_target_code = false` у всех, включая cargo-machete (§1.2).
+- Окружение цели — только данные: `.pth` читаются как текст, строки `import …` не исполняются и никуда не передаются (§1.5, §10.4).
+- Пробы получают только путь к read-only копии (§1.3); путь из `.pth` вне checkout или отсутствующий в копии не передаётся.
+- `logic_version` повышается (§4.3): `llm-sites` 1 → 2, `ast-dup` 1 → 2, `usage-graph` 3 → 4.
+- Формат E (§10.5): ровно одна строка `source:`/`repo:`; ref `[0-9a-f]{7,40}`; E в корне репо — неразобран; строка-член (с sha256) с путём корпуса вне каталога E — неразобран, пути в прозе не считаются; члены — файлы корпуса каталога и ниже, **не узлы графа**, кроме самой декларации; узел — член, только если назван строкой-членом; нет членов — `vendor-pin-dangling`, `text_key` = каталог.
+- Файлы под `.github/` — не кандидаты в декларации; роль `test` дополняется `test/**`, `**/*_test.exs` (§10.5).
+- Вендор-группа дублей (§10.6): есть участник `vendored-in`, вне роли ≤ 1 участника, и он в репо — владельце из деклараций копий группы.
+- При одном репо `id`, `owner_repo`, `anchor`, `locations`, `related` дублей совпадают с эталоном S1 (Task 6).
+- `llm-sites` (§10.7): точка — кандидат, только если кандидат каждая её строка; `argv-literal` считает невидимость промпта как `py-launch`; `$SECOND` у `argv-literal` — флаг `-x`/`--x…` или `exec`/`run`; `endpoint` без пробела до пути; Python — строка кода целиком (не docstring, не кусок f-строки); TS — якорь `llm:<path>`, только инвентарь; файлы > 1 000 000 байт не передаются.
+- `PLR2004`, `PLC0415` не приходят из добавочного набора ruff, если корневой конфиг репо их не включает (§10.3).
+- `[[allow]] repo` — точное совпадение с `git_dir`, неизвестный — код 4 (§10.8); `--all` с `--repo` — код 4 (§10.2).
+- Живая приёмка §10.9 — после мержа, на master devtools с чистым деревом.
+- `uv run`, не pip; после каждой задачи `uv run pytest tests/selfcheck -q`, `uv run ruff format`/`check`, `uv run pyrefly check`; строка ≤ 88.
 
 ## Review Focus
 
-1. **Format E removes dead findings.** Code next to E without being named must remain a node without a role (Task 1 `test_e_members_are_folder_non_code`, `test_e_code_member_only_when_named`).
-2. **E loses copies outside the folder.** A member line with a path outside the folder — unparsed; prose with a path — not (Task 1 `test_e_member_line_outside_folder_is_unparsed`, `test_e_prose_path_outside_folder_still_parses`).
-3. **Cross-repo group breaks S1 identity.** Golden reference values are captured from the current code before refactoring (Task 6 `test_single_repo_matches_s1_golden`).
-4. **`.pth` with no directory in the copy drops pyrefly.** Such a path is not passed (Task 3 `test_pyrefly_skips_search_path_missing_in_copy`).
-5. **`endpoint` catches prose.** Text with a path, docstring, comment, piece of f-string — not a point (Task 5 negative twins; S1 `test_inventory_mechanisms` with `e.py`).
+1. **Формат E снимает dead.** Код рядом с E без упоминания обязан остаться узлом без роли (Task 1 `test_e_members_are_folder_non_code`, `test_e_code_member_only_when_named`).
+2. **E теряет копии вне каталога.** Строка-член с путём вне каталога — неразобрана; проза с путём — нет (Task 1 `test_e_member_line_outside_folder_is_unparsed`, `test_e_prose_path_outside_folder_still_parses`).
+3. **Межрепная группа ломает идентичность S1.** Эталонные значения сняты текущим кодом до рефакторинга (Task 6 `test_single_repo_matches_s1_golden`).
+4. **`.pth` без каталога в копии роняет pyrefly.** Такой путь не передаётся (Task 3 `test_pyrefly_skips_search_path_missing_in_copy`).
+5. **`endpoint` ловит прозу.** Текст с путём, docstring, комментарий, кусок f-строки — не точка (Task 5 двойники; S1 `test_inventory_mechanisms` с `e.py`).
 
 ---
 
-### Task 1: format E, candidates outside `.github/`, `test` role for Elixir
+### Task 1: формат E, кандидаты вне `.github/`, роль `test` для Elixir
 
 **Files:**
 - Modify: `selfcheck/vendor.py`, `selfcheck/roles.py:40`, `selfcheck/graph/probe.py` (`logic_version=4`)
 - Test: `tests/selfcheck/test_vendor.py`, `tests/selfcheck/test_config_manifest.py`, `tests/selfcheck/test_zone_narrow.py:209-210`, `tests/selfcheck/test_fleet_run.py:119-122`
 
 **Interfaces:**
-- Produces: `Declaration(path, fmt, owner, ref, members, folder: str | None = None)`; for E `members=()` and `folder` — the folder. `vendor_roles(repo, corpus, texts, role, node_paths)` expands E members from the corpus. `is_candidate` — `False` for `.github/**`.
+- Produces: `Declaration(path, fmt, owner, ref, members, folder: str | None = None)`; для E `members=()` и `folder` — каталог. `vendor_roles(repo, corpus, texts, role, node_paths)` раскрывает членов E по корпусу. `is_candidate` — `False` для `.github/**`.
 
 - [ ] **Step 1: Write the failing tests**
 
-In `tests/selfcheck/test_vendor.py` (imports `vendor_roles`, `role_of` already exist):
+В `tests/selfcheck/test_vendor.py` (импорты `vendor_roles`, `role_of` уже есть):
 
 ```python
 FORMAT_E_AT = (
@@ -218,7 +218,7 @@ def test_github_files_are_not_candidates(rel: str) -> None:
     assert is_candidate(rel, "name: x\n", is_node=False) is False
 ```
 
-In `tests/selfcheck/test_config_manifest.py` — in the parametrization of `test_default_roles`:
+В `tests/selfcheck/test_config_manifest.py` — в параметризацию `test_default_roles`:
 
 ```python
         ("test/contracts/vendored_test.exs", Role.TEST),
@@ -227,12 +227,12 @@ In `tests/selfcheck/test_config_manifest.py` — in the parametrization of `test
         ("lib/kapelle/test_helper.ex", Role.SOURCE),
 ```
 
-`tests/selfcheck/test_zone_narrow.py:209` — rename to `test_usage_graph_logic_version_is_4`, `== 4`; `tests/selfcheck/test_fleet_run.py:122` — `== 4  # format E and Elixir test role (rev 5.9)`.
+`tests/selfcheck/test_zone_narrow.py:209` — переименовать в `test_usage_graph_logic_version_is_4`, `== 4`; `tests/selfcheck/test_fleet_run.py:122` — `== 4  # format E and Elixir test role (rev 5.9)`.
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `uv run pytest tests/selfcheck/test_vendor.py tests/selfcheck/test_config_manifest.py tests/selfcheck/test_zone_narrow.py tests/selfcheck/test_fleet_run.py -q`
-Expected: FAIL — `test_format_e` (`DeclarationError`), `test_e_members_are_folder_non_code`, `test_e_code_member_only_when_named`, `test_e_prose_path_outside_folder_still_parses`, both `…_dangling`, `test_github_files_are_not_candidates`, new rows `test_default_roles`, two `logic_version` tests (`3 != 4`). `test_e_member_line_outside_folder_is_unparsed[sha256 ../../../tools/check.py: …]` also FAIL (protection of a named path does not remove the trailing `:`). Already passing now (twins): `test_e_unparsed`, `test_uppercase_source_stays_format_a`, `test_e_in_repo_root_is_unparsed_finding`, `test_e_member_line_outside_folder_is_unparsed[<sha256>  tools/check.py]` (text does not parse as B), `test_e_prose_does_not_name_code`.
+Expected: FAIL — `test_format_e` (`DeclarationError`), `test_e_members_are_folder_non_code`, `test_e_code_member_only_when_named`, `test_e_prose_path_outside_folder_still_parses`, оба `…_dangling`, `test_github_files_are_not_candidates`, новые строки `test_default_roles`, два теста `logic_version` (`3 != 4`). `test_e_member_line_outside_folder_is_unparsed[sha256 ../../../tools/check.py: …]` тоже FAIL (защита названного пути не снимает хвостовой `:`). Проходят уже сейчас (двойники): `test_e_unparsed`, `test_uppercase_source_stays_format_a`, `test_e_in_repo_root_is_unparsed_finding`, `test_e_member_line_outside_folder_is_unparsed[<sha256>  tools/check.py]` (текст не разбирается как B), `test_e_prose_does_not_name_code`.
 
 - [ ] **Step 3: Implement**
 
@@ -248,7 +248,7 @@ Expected: FAIL — `test_format_e` (`DeclarationError`), `test_e_members_are_fol
     ),
 ```
 
-`selfcheck/vendor.py` — in the module docstring the line «- E ``key: value`` prose with ``source:``/``repo:`` + a hex ref; members are the declaration's folder (spec §10.5).»; constants:
+`selfcheck/vendor.py` — в docstring модуля строка «- E ``key: value`` prose with ``source:``/``repo:`` + a hex ref; members are the declaration's folder (spec §10.5).»; константы:
 
 ```python
 _E_LINE = re.compile(r"^(?:#\s*)?([A-Za-z_]+):\s*(.*)$")
@@ -257,14 +257,14 @@ _E_REF = re.compile(rf"^({_HEX})\b")
 _E_HEADS = ("source", "repo")
 ```
 
-`Declaration` — field `folder: str | None = None`. `is_candidate` — first lines:
+`Declaration` — поле `folder: str | None = None`. `is_candidate` — первые строки:
 
 ```python
     if rel.startswith(".github/"):
         return False
 ```
 
-Format E parsing:
+Разбор E:
 
 ```python
 def _e_keys(text: str) -> dict[str, list[str]]:
@@ -312,7 +312,7 @@ def _parse_e(rel: str, text: str) -> Declaration | None:
 
 `parse_declaration`: `return _parse_a(rel, lines) or _parse_c(rel, lines) or _parse_e(rel, text) or _parse_b(rel, lines)`.
 
-E members:
+Члены E:
 
 ```python
 _SHA_ANY = re.compile(_SHA256)
@@ -353,7 +353,7 @@ def _e_members(
     )
 ```
 
-In the `vendor_roles` loop, parsing and expansion of E — in one `try` block:
+В цикле `vendor_roles` разбор и раскрытие E — в одном `try`:
 
 ```python
         try:
@@ -377,28 +377,28 @@ In the `vendor_roles` loop, parsing and expansion of E — in one `try` block:
             )
             continue
         for member in members:
-            ...  # previous loop body over members (was `for member in decl.members`)
+            ...  # прежнее тело цикла по членам (было `for member in decl.members`)
 ```
 
-`_named_paths` (protection for an unparsed declaration, §9.7) — token without trailing `:` and `,`: in the loop `for token in text.split():` with first line `token = token.rstrip(":,")` (form `sha256 <path>: <sha>`, review r3 R3-1).
+`_named_paths` (защита при неразобранной декларации, §9.7) — токен без хвостовых `:` и `,`: в цикле `for token in text.split():` первой строкой `token = token.rstrip(":,")` (форма `sha256 <путь>: <sha>`, ревью r3 R3-1).
 
-`_finding` — `suggestion="fix the vendoring declaration (format A–E, §9.7, §10.5)"`. `graph/probe.py` — `USAGE_GRAPH` `logic_version=4`.
+`_finding` — `suggestion="почините декларацию вендоринга (формат A–E, §9.7, §10.5)"`. `graph/probe.py` — `USAGE_GRAPH` `logic_version=4`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/selfcheck -q`
-Expected: PASS in full (previous `test_four_formats`, `test_unparsed`, `test_candidates` green: none of their inputs contain `source:`/`repo:` in lowercase).
+Expected: PASS целиком (прежние `test_four_formats`, `test_unparsed`, `test_candidates` зелёные: ни один их вход не содержит `source:`/`repo:` в нижнем регистре).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/vendor.py selfcheck/roles.py selfcheck/graph/probe.py tests/selfcheck/test_vendor.py tests/selfcheck/test_config_manifest.py tests/selfcheck/test_zone_narrow.py tests/selfcheck/test_fleet_run.py
-git commit -m "feat(selfcheck): vendor declarations format E, .github outside candidates, test role for Elixir (§10.5)"
+git commit -m "feat(selfcheck): вендор-декларации формата E, .github вне кандидатов, роль test для Elixir (§10.5)"
 ```
 
 ---
 
-### Task 2: ruff without `PLR2004`/`PLC0415`
+### Task 2: ruff без `PLR2004`/`PLC0415`
 
 **Files:**
 - Modify: `selfcheck/probes/python_tools.py:20-56`
@@ -453,7 +453,7 @@ def test_ruff_rules_name_the_ignores() -> None:
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `uv run pytest tests/selfcheck/test_python_tools.py -q -k "magic or selects_them or name_the_ignores"`
-Expected: FAIL — `ruff/PLR2004` in the first test's findings and `_ignored(...) == []`; `rules` without `-PLR2004`. `test_repo_that_selects_them_keeps_them` already passes now (twin: without the flag the rule comes through anyway).
+Expected: FAIL — `ruff/PLR2004` в находках первого теста и `_ignored(...) == []`; `rules` без `-PLR2004`. `test_repo_that_selects_them_keeps_them` проходит уже сейчас (двойник: без флага правило и так приходит).
 
 - [ ] **Step 3: Implement**
 
@@ -504,25 +504,25 @@ def _ruff_argv(ctx: ProbeCtx) -> list[str]:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/selfcheck -q`
-Expected: PASS in full.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/probes/python_tools.py tests/selfcheck/test_python_tools.py
-git commit -m "feat(selfcheck): ruff without PLR2004/PLC0415 in the extra set (§10.3, owner decision)"
+git commit -m "feat(selfcheck): ruff без PLR2004/PLC0415 в добавочном наборе (§10.3, решение владельца)"
 ```
 
 ---
 
-### Task 3: editable `.pth` paths → pyrefly `--search-path`
+### Task 3: editable-пути `.pth` → pyrefly `--search-path`
 
 **Files:**
 - Modify: `selfcheck/env.py`, `selfcheck/probes/python_tools.py:131-180`, `selfcheck/run.py:254`
 - Test: `tests/selfcheck/test_env.py`, `tests/selfcheck/test_python_tools.py`
 
 **Interfaces:**
-- Produces: `EnvInfo.search_paths: tuple[str, ...] = ()` — paths relative to the checkout root (`"."` — the root itself); `editable_paths(repo: Path, site: Path) -> tuple[str, ...]`; `_pyrefly_search(ctx) -> tuple[list[str], list[str]]` — (arguments, skipped paths).
+- Produces: `EnvInfo.search_paths: tuple[str, ...] = ()` — пути относительно корня checkout (`"."` — сам корень); `editable_paths(repo: Path, site: Path) -> tuple[str, ...]`; `_pyrefly_search(ctx) -> tuple[list[str], list[str]]` — (аргументы, пропущенные пути).
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -580,12 +580,12 @@ def test_pyrefly_skips_search_path_missing_in_copy(build, tmp_path: Path) -> Non
     assert _search_paths(res.argv) == []
 ```
 
-(In this test `build` does not create `.venv` without `venv_marker` — pass `venv_marker=tmp_path / "m"`; the passed `.gitignore` overrides the fixture one.)
+(у `build` в этом тесте `.venv` не создаётся без `venv_marker` — передать `venv_marker=tmp_path / "m"`; переданный `.gitignore` перекрывает фикстурный.)
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `uv run pytest tests/selfcheck/test_env.py tests/selfcheck/test_python_tools.py -q -k "editable or missing_in_copy"`
-Expected: FAIL — `test_editable_paths_are_data` (`AttributeError: … 'search_paths'`), `test_pyrefly_resolves_editable_workspace_member` (on the `missing-import` assertion); the third already passes now (twin: paths are not passed at all).
+Expected: FAIL — `test_editable_paths_are_data` (`AttributeError: … 'search_paths'`), `test_pyrefly_resolves_editable_workspace_member` (на утверждении `missing-import`); третий проходит уже сейчас (двойник: пути не передаются вовсе).
 
 - [ ] **Step 3: Implement**
 
@@ -625,7 +625,7 @@ def editable_paths(repo: Path, site: Path) -> tuple[str, ...]:
     return tuple(sorted(found))
 ```
 
-`detect_env` — last line:
+`detect_env` — последняя строка:
 
 ```python
     return EnvInfo(
@@ -649,7 +649,7 @@ def _pyrefly_search(ctx: ProbeCtx) -> tuple[list[str], list[str]]:
     return args, dropped
 ```
 
-`_pyrefly_argv` — in the `checkout-venv` branch after `--python-version`: `args += _pyrefly_search(ctx)[0]`. `_pyrefly_parse` — before `return result`:
+`_pyrefly_argv` — в ветке `checkout-venv` после `--python-version`: `args += _pyrefly_search(ctx)[0]`. `_pyrefly_parse` — перед `return result`:
 
 ```python
     dropped = _pyrefly_search(ctx)[1]
@@ -670,13 +670,13 @@ def _pyrefly_search(ctx: ProbeCtx) -> tuple[list[str], list[str]]:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/selfcheck -q`
-Expected: PASS in full; `test_deptry_env_as_data` green (the evil `.pth` fixture is an `import` line, skipped).
+Expected: PASS целиком; `test_deptry_env_as_data` зелёный (evil `.pth` фикстуры — строка `import`, пропущена).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/env.py selfcheck/probes/python_tools.py selfcheck/run.py tests/selfcheck/test_env.py tests/selfcheck/test_python_tools.py
-git commit -m "feat(selfcheck): editable .pth paths as data → pyrefly --search-path in copy (§10.4)"
+git commit -m "feat(selfcheck): editable-пути .pth как данные → pyrefly --search-path в копии (§10.4)"
 ```
 
 ---
@@ -684,15 +684,15 @@ git commit -m "feat(selfcheck): editable .pth paths as data → pyrefly --search
 ### Task 4: `[[allow]] repo`
 
 **Files:**
-- Modify: `selfcheck/config.py`, `selfcheck/run.py` (check near `[[operator]]`), `selfcheck.toml`
+- Modify: `selfcheck/config.py`, `selfcheck/run.py` (проверка рядом с `[[operator]]`), `selfcheck.toml`
 - Test: `tests/selfcheck/test_config_manifest.py`, `tests/selfcheck/test_run.py`
 
 **Interfaces:**
-- Produces: `AllowEntry.repo: str | None = None`; `matches(finding)` — `False` if `repo` is set and `finding.owner_repo != repo`.
+- Produces: `AllowEntry.repo: str | None = None`; `matches(finding)` — `False`, если `repo` задан и `finding.owner_repo != repo`.
 
 - [ ] **Step 1: Write the failing tests**
 
-`tests/selfcheck/test_config_manifest.py` (imports `from dataclasses import replace`, `from selfcheck.model import Confidence, Finding` — add if not present):
+`tests/selfcheck/test_config_manifest.py` (импорты `from dataclasses import replace`, `from selfcheck.model import Confidence, Finding` — добавить, если нет):
 
 ```python
 def test_allow_repo_limits_the_entry(tmp_path: Path) -> None:
@@ -723,18 +723,18 @@ def test_allow_repo_not_in_manifest_is_exit_4(tmp_path: Path) -> None:
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `uv run pytest tests/selfcheck/test_config_manifest.py tests/selfcheck/test_run.py -q -k "allow_repo"`
-Expected: FAIL — entry matched a finding from repo `b`; exit code is not 4.
+Expected: FAIL — запись совпала с находкой репо `b`; код выхода не 4.
 
 - [ ] **Step 3: Implement**
 
-`AllowEntry` — field `repo: str | None = None`; `matches` — first lines:
+`AllowEntry` — поле `repo: str | None = None`; `matches` — первые строки:
 
 ```python
         if self.repo is not None and finding.owner_repo != self.repo:
             return False
 ```
 
-`_allow_entry` — `repo=raw.get("repo")`. `run.main` — immediately after the `stray` check for `[[operator]]`:
+`_allow_entry` — `repo=raw.get("repo")`. `run.main` — сразу после проверки `stray` для `[[operator]]`:
 
 ```python
         stray_allow = sorted(
@@ -744,27 +744,27 @@ Expected: FAIL — entry matched a finding from repo `b`; exit code is not 4.
             raise ConfigError(f"[[allow]] repo not in manifest: {stray_allow}")
 ```
 
-`selfcheck.toml` — in the `issue_console.py` entry add line `repo = "devtools"`.
+`selfcheck.toml` — в запись `issue_console.py` строка `repo = "devtools"`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/selfcheck -q`
-Expected: PASS in full.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/config.py selfcheck/run.py selfcheck.toml tests/selfcheck/test_config_manifest.py tests/selfcheck/test_run.py
-git commit -m "feat(selfcheck): [[allow]] repo — entry applies to its own repo (§10.8)"
+git commit -m "feat(selfcheck): [[allow]] repo — запись действует на своё репо (§10.8)"
 ```
 
 ---
 
-### Task 5: `llm-sites` — launch construction site, TS
+### Task 5: `llm-sites` — место построения запуска, TS
 
 **Files:**
 - Modify: `selfcheck/rules/llm.yml`, `selfcheck/llm.py`
-- Test: `tests/selfcheck/test_llm_s3.py` (new)
+- Test: `tests/selfcheck/test_llm_s3.py` (новый)
 
 **Interfaces:**
 - Consumes: `python_files`, `shell_files`.
@@ -772,7 +772,7 @@ git commit -m "feat(selfcheck): [[allow]] repo — entry applies to its own repo
 
 - [ ] **Step 1: Write the failing tests**
 
-First check where `run_probe` stores `ParseResult.notes` in `ProbeResult` (`probes/base.py`): the test `test_big_file_named_in_notes` below reads `result.coverage["notes"]`; if notes are stored in a different field — write the test against that field before running Step 2.
+Сначала сверить, где `run_probe` кладёт `ParseResult.notes` в `ProbeResult` (`probes/base.py`): тест `test_big_file_named_in_notes` ниже читает `result.coverage["notes"]`; если заметки лежат в другом поле — тест пишется на него до запуска Step 2.
 
 `tests/selfcheck/test_llm_s3.py`:
 
@@ -999,7 +999,7 @@ Expected: FAIL — `ImportError: cannot import name 'MAX_TARGET_BYTES'`.
 
 - [ ] **Step 3: Implement**
 
-`selfcheck/rules/llm.yml` — append (the list of harnesses matches `HARNESSES`):
+`selfcheck/rules/llm.yml` — дописать (список харнессов совпадает с `HARNESSES`):
 
 ```yaml
   - id: argv-literal
@@ -1162,13 +1162,13 @@ def _select(target: RepoTarget) -> tuple[str, ...]:
     )
 ```
 
-`_argv` — instead of `*copy_paths(ctx)`:
+`_argv` — вместо `*copy_paths(ctx)`:
 
 ```python
         *[p for p in copy_paths(ctx) if Path(p).stat().st_size <= MAX_TARGET_BYTES],
 ```
 
-`_parse` — immediately after creating `result`:
+`_parse` — сразу после создания `result`:
 
 ```python
     big = sorted(
@@ -1180,7 +1180,7 @@ def _select(target: RepoTarget) -> tuple[str, ...]:
         result.processed_paths = [*(result.processed_paths or []), *big]
 ```
 
-`_site` — new beginning (previous Python and shell branches below are preserved; the shell branch uses the already computed `line_text`):
+`_site` — новое начало (прежние Python- и shell-ветки ниже сохраняются; shell-ветка берёт уже вычисленный `line_text`):
 
 ```python
 def _site(ctx: ProbeCtx, rule: str, rel: str, line: int) -> dict[str, Any] | None:
@@ -1206,14 +1206,14 @@ def _site(ctx: ProbeCtx, rule: str, rel: str, line: int) -> dict[str, Any] | Non
             "features": [],
             "anchor": f"llm:{rel}",
         }
-    ...  # previous body: `if rel.endswith(".py"): …` / `else:` shell with this line_text
+    ...  # прежнее тело: `if rel.endswith(".py"): …` / `else:` shell с этим line_text
 ```
 
-Python branch of `_site` — prompt invisibility for `argv-literal` (next to the `py-launch` branch):
+Python-ветка `_site` — невидимость промпта у `argv-literal` (рядом с веткой `py-launch`):
 
 ```python
         if rule == "py-launch":
-            ...  # as before
+            ...  # как было
         elif rule == "argv-literal":
             invisible = _literal_argv_invisible(text, line)
 ```
@@ -1243,13 +1243,13 @@ def _literal_argv_invisible(text: str, line: int) -> bool:
     return False
 ```
 
-`_parse` — inventory rows are deduplicated, findings are emitted **after** the loop over anchors, only if every row of the anchor is a candidate. The loop over `data["results"]` no longer creates `Finding`; instead:
+`_parse` — строки инвентаря дедуплицируются, находки выпускаются **после** цикла по якорю, только если кандидат каждая строка якоря. Цикл по `data["results"]` больше не создаёт `Finding`; вместо этого:
 
 ```python
     seen: set[tuple[str, int]] = set()
     by_anchor: dict[str, list[dict[str, Any]]] = {}
     for hit in data["results"]:
-        ...  # rule, rel, row as before
+        ...  # rule, rel, row как было
         if row is None or (row["path"], row["line"]) in seen:
             continue
         seen.add((row["path"], row["line"]))
@@ -1269,47 +1269,47 @@ def _literal_argv_invisible(text: str, line: int) -> bool:
                 anchor=anchor,
                 locations=[Location(r["path"], r["line"]) for r in rows],
                 evidence=[{"kind": "feature", "detail": f} for f in features],
-                suggestion="script / rules / decision tree / small model",
+                suggestion="скрипт / правила / дерево решений / малая модель",
             )
         )
 ```
 
-(S1 `test_candidates` preserves expectations: for `c.py::classify` and `b.py::tag` every row is a candidate.)
+(S1 `test_candidates` сохраняет ожидания: у `c.py::classify` и `b.py::tag` каждая строка — кандидат.)
 
 `LLM_SITES` — `logic_version=2`, `rules=("A", "B", "C", "D", "candidate:schema|loop", "construction")`.
 
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/selfcheck -q`
-Expected: PASS in full, including S1 `test_inventory_mechanisms` (`e.py` — text with whitespace before the path, not a point).
+Expected: PASS целиком, включая S1 `test_inventory_mechanisms` (`e.py` — текст с пробелом до пути, не точка).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/rules/llm.yml selfcheck/llm.py tests/selfcheck/test_llm_s3.py
-git commit -m "feat(selfcheck): llm-sites — request construction site, harness-resolve, TS (§10.7, owner decision)"
+git commit -m "feat(selfcheck): llm-sites — место построения запуска, harness-resolve, TS (§10.7, решение владельца)"
 ```
 
 ---
 
-### Task 6: cross-repo ast duplicates and vendor groups
+### Task 6: межрепные ast-дубли и вендор-группы
 
 **Files:**
 - Modify: `selfcheck/dups.py:126-235`, `selfcheck/run.py`, `selfcheck/report.py`
 - Test: `tests/selfcheck/test_dups.py`, `tests/selfcheck/test_run.py`
 
 **Interfaces:**
-- Consumes: `acc.vendored[repo]` — `{path: [{"owner", "ref", "declaration"}, …]}` from `usage-graph` (§9.7).
-- Produces: `group_dups(hashes: Mapping[str, list[FuncHash]], vendored: Mapping[str, Mapping[str, list[dict[str, str]]]] | None) -> tuple[list[Finding], list[dict[str, Any]]]`; `dup_findings(hashes, repo)` = `group_dups({repo: hashes}, None)[0]`; `ast-dup` writes `extra["hashes"]` and emits only canary groups.
+- Consumes: `acc.vendored[repo]` — `{path: [{"owner", "ref", "declaration"}, …]}` из `usage-graph` (§9.7).
+- Produces: `group_dups(hashes: Mapping[str, list[FuncHash]], vendored: Mapping[str, Mapping[str, list[dict[str, str]]]] | None) -> tuple[list[Finding], list[dict[str, Any]]]`; `dup_findings(hashes, repo)` = `group_dups({repo: hashes}, None)[0]`; `ast-dup` пишет `extra["hashes"]` и выпускает только группы канарейки.
 
 - [ ] **Step 1: Write the failing tests**
 
-`tests/selfcheck/test_dups.py` (golden reference captured from S1 code before refactoring, 2026-09-27):
+`tests/selfcheck/test_dups.py` (эталон снят кодом S1 до рефакторинга, 2026-09-27):
 
 ```python
 from selfcheck.dups import FuncHash, group_dups
 
-GOLD_BODY = "".join(f"    v{i} = x * {i}\n" for i in range(8))  # not BODY: name is taken
+GOLD_BODY = "".join(f"    v{i} = x * {i}\n" for i in range(8))  # не BODY: имя занято
 GOLD_SBODY = "".join(f"    v{i} = x * {i + 50}\n" for i in range(8))
 
 
@@ -1399,7 +1399,7 @@ def test_upstream_out_of_scope_undeclared_copy_is_a_finding() -> None:
     assert len(found) == 1 and vendor == []
 ```
 
-`test_ast_dup_probe` in the same file changes (repo groups are emitted by the run, not the probe):
+`test_ast_dup_probe` в том же файле меняется (группы репо выпускает прогон, не проба):
 
 ```python
 def test_ast_dup_probe(tmp_path: Path) -> None:
@@ -1415,7 +1415,7 @@ def test_ast_dup_probe(tmp_path: Path) -> None:
     ]
 ```
 
-`tests/selfcheck/test_run.py` (`make_repo` — import from helpers):
+`tests/selfcheck/test_run.py` (`make_repo` — импорт из helpers):
 
 ```python
 def test_cross_repo_dup_in_one_run(tmp_path: Path) -> None:
@@ -1434,7 +1434,7 @@ def test_cross_repo_dup_in_one_run(tmp_path: Path) -> None:
     groups = [f for f in doc["findings"] if f["rule"] == "ast-dup/exact"]
     assert len(groups) == 1
     assert {r["owner_repo"] for r in groups[0]["related"]} == {"devtools", "other"}
-    assert any("vendor-filter not applied" in w for w in doc["run"]["warnings"])
+    assert any("вендор-фильтр не применён" in w for w in doc["run"]["warnings"])
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
@@ -1444,7 +1444,7 @@ Expected: FAIL — `ImportError: cannot import name 'group_dups'`.
 
 - [ ] **Step 3: Implement**
 
-`dups.py` (imports `dataclasses`, `from collections.abc import Mapping`, `from typing import Any`) — replacing `_dup` and the body of `dup_findings`:
+`dups.py` (импорты `dataclasses`, `from collections.abc import Mapping`, `from typing import Any`) — вместо `_dup` и тела `dup_findings`:
 
 ```python
 Member = tuple[str, FuncHash]
@@ -1478,7 +1478,7 @@ def _group(
             for r, h in ordered
         ],
         evidence=evidence,
-        suggestion="extract to a common function or module",
+        suggestion="вынести в общую функцию или модуль",
     )
 
 
@@ -1546,9 +1546,9 @@ def dup_findings(hashes: list[FuncHash], repo: str) -> list[Finding]:
     return group_dups({repo: hashes}, None)[0]
 ```
 
-`_ast_dup` — repo files accumulate in `repo_hashes`, `dup_findings` is not called on them; canary — as before (`result.findings += dup_findings(canary_hashes, ctx.target.name)`); at the end `result.extra["hashes"] = [dataclasses.asdict(h) for h in repo_hashes]`. `AST_DUP.logic_version = 2`.
+`_ast_dup` — файлы репо копят `repo_hashes`, `dup_findings` по ним не зовётся; канарейка — как было (`result.findings += dup_findings(canary_hashes, ctx.target.name)`); в конце `result.extra["hashes"] = [dataclasses.asdict(h) for h in repo_hashes]`. `AST_DUP.logic_version = 2`.
 
-`run.py`: `_Run` — `hashes: dict[str, list[FuncHash]] = field(default_factory=dict)`, `vendor_dups: list[dict[str, Any]] = field(default_factory=list)`. `_scan_repo`, in the loop over `results`:
+`run.py`: `_Run` — `hashes: dict[str, list[FuncHash]] = field(default_factory=dict)`, `vendor_dups: list[dict[str, Any]] = field(default_factory=list)`. `_scan_repo`, в цикле по `results`:
 
 ```python
         if r.probe == "ast-dup" and "hashes" in r.extra:
@@ -1558,14 +1558,14 @@ def dup_findings(hashes: list[FuncHash], repo: str) -> list[Finding]:
             ]
 ```
 
-`main` — after the per-repo loop, before `_fleet_surface`:
+`main` — после цикла по репо, до `_fleet_surface`:
 
 ```python
     if acc.hashes:
         have_roles = all(n in acc.vendored for n in acc.hashes)
         if not have_roles:
             acc.warnings.append(
-                "ast-dup: vendor-filter not applied — no usage-graph (§10.6)"
+                "ast-dup: вендор-фильтр не применён — нет usage-graph (§10.6)"
             )
         dups, acc.vendor_dups = group_dups(
             acc.hashes, acc.vendored if have_roles else None
@@ -1573,12 +1573,12 @@ def dup_findings(hashes: list[FuncHash], repo: str) -> list[Finding]:
         acc.findings += dups
 ```
 
-`_document` — key `"vendor_dups": acc.vendor_dups`. `report.py` — at the end of `_fleet_lines` before `return`:
+`_document` — ключ `"vendor_dups": acc.vendor_dups`. `report.py` — в конце `_fleet_lines` перед `return`:
 
 ```python
     vendor_dups = doc.get("vendor_dups", [])
     if vendor_dups:
-        lines += ["", f"### vendor-duplicates ({len(vendor_dups)})", ""]
+        lines += ["", f"### вендор-дубли ({len(vendor_dups)})", ""]
         lines += [
             f"- `{g['anchor']}`: "
             + ", ".join(
@@ -1591,25 +1591,25 @@ def dup_findings(hashes: list[FuncHash], repo: str) -> list[Finding]:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/selfcheck -q`
-Expected: PASS in full.
+Expected: PASS целиком.
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/dups.py selfcheck/run.py selfcheck/report.py tests/selfcheck/test_dups.py tests/selfcheck/test_run.py
-git commit -m "feat(selfcheck): cross-repo ast-duplicates in one group, vendor groups are not a finding (§10.6)"
+git commit -m "feat(selfcheck): межрепные ast-дубли одной группой, вендор-группы не находка (§10.6)"
 ```
 
 ---
 
-### Task 7: `--all`, summary table, repo column, repo in inventory
+### Task 7: `--all`, сводная таблица, колонка репо, репо в инвентаре
 
 **Files:**
 - Modify: `selfcheck/run.py`, `selfcheck/report.py`, `Makefile:60`
 - Test: `tests/selfcheck/test_run.py`, `tests/selfcheck/test_report.py`
 
 **Interfaces:**
-- Produces: `--all`; `inventory.llm[*].repo`; when `len(scope) > 1` — a «## Repos» section and a `repo` column in findings, inventory and vendor copies.
+- Produces: `--all`; `inventory.llm[*].repo`; при `len(scope) > 1` — раздел «## Репо» и колонка `репо` у находок, инвентаря и вендор-копий.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1629,7 +1629,7 @@ def test_all_scans_every_manifest_repo(tmp_path: Path) -> None:
         [run_module.ProbeResult(p["probe"], p["repo"], run_module.ProbeStatus(p["status"])) for p in doc["probes"]]
     )  # the worst over both repos
     md = next((ws / "out").glob("*/report.md")).read_text()
-    assert "## Repos" in md and "| other |" in md
+    assert "## Репо" in md and "| other |" in md
 
 
 def test_all_with_repo_is_exit_4(tmp_path: Path) -> None:
@@ -1647,7 +1647,7 @@ def test_inventory_rows_carry_repo(tmp_path: Path) -> None:
     assert {r["repo"] for r in doc["inventory"]["llm"]} == {"devtools"}
 ```
 
-(`run_module.ProbeResult`/`ProbeStatus` — re-exported through `selfcheck.run`, imported in the file as `run_module`; ruff is gated as in adjacent tests.)
+(`run_module.ProbeResult`/`ProbeStatus` — реэкспорт через `selfcheck.run`, импортированный в файле как `run_module`; ruff гейтится как в соседних тестах.)
 
 `tests/selfcheck/test_report.py`:
 
@@ -1722,13 +1722,13 @@ def test_multi_repo_rows_are_distinguishable() -> None:
 
 def test_single_repo_keeps_s1_layout() -> None:
     text = render_markdown(_doc(["a"], [_finding("a", "file:x.sh")], []))
-    assert "## Repos" not in text and "| rule | confidence |" in text
+    assert "## Репо" not in text and "| правило | уверенность |" in text
 ```
 
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `uv run pytest tests/selfcheck/test_run.py tests/selfcheck/test_report.py -q -k "all_ or carry_repo or distinguishable or s1_layout"`
-Expected: FAIL — `unrecognized arguments: --all` (exit code 2 from argparse, `SystemExit`); `KeyError: 'repo'`; no «## Repos» and no column. `test_single_repo_keeps_s1_layout` already passes now.
+Expected: FAIL — `unrecognized arguments: --all` (код 2 от argparse, `SystemExit`); `KeyError: 'repo'`; нет «## Репо» и колонки. `test_single_repo_keeps_s1_layout` проходит уже сейчас.
 
 - [ ] **Step 3: Implement**
 
@@ -1756,9 +1756,9 @@ def _repo_rows(doc: dict[str, Any]) -> list[str]:
         return []
     cats = sorted({f["category"] for f in doc["findings"]})
     lines = [
-        "## Repos",
+        "## Репо",
         "",
-        "| repo | probes not ok | dead c/l/cand | " + " | ".join(cats) + " |",
+        "| репо | пробы не ok | dead c/l/cand | " + " | ".join(cats) + " |",
         "|" + "---|" * (3 + len(cats)),
     ]
     for repo in scope:
@@ -1779,14 +1779,14 @@ def _repo_rows(doc: dict[str, Any]) -> list[str]:
     return [*lines, ""]
 ```
 
-`render_markdown`: `multi = len(run["scope"]) > 1`; before `"## Probes"` — `*_repo_rows(doc),`; category table:
+`render_markdown`: `multi = len(run["scope"]) > 1`; перед `"## Пробы"` — `*_repo_rows(doc),`; таблица категорий:
 
 ```python
-        head = "| repo | rule |" if multi else "| rule |"
+        head = "| репо | правило |" if multi else "| правило |"
         lines += [
             f"## {category} ({len(items)})",
             "",
-            f"{head} confidence | anchor | occurrences | status |",
+            f"{head} уверенность | якорь | мест | статус |",
             "|" + "---|" * (6 if multi else 5),
         ]
         ordered = sorted(
@@ -1800,23 +1800,23 @@ def _repo_rows(doc: dict[str, Any]) -> list[str]:
             )
 ```
 
-Inventory:
+Инвентарь:
 
 ```python
-    inv_head = "| repo | path |" if multi else "| path |"
+    inv_head = "| репо | путь |" if multi else "| путь |"
     lines += [
-        f"{inv_head} line | mechanism | candidate | features |",
+        f"{inv_head} строка | механизм | кандидат | признаки |",
         "|" + "---|" * (6 if multi else 5),
     ]
     for item in doc["inventory"]["llm"]:
         repo = f"| {item.get('repo', '')} " if multi else ""
         lines.append(
             f"{repo}| {item['path']} | {item['line']} | {item['mechanism']} | "
-            f"{'yes' if item['candidate'] else 'no'} | {', '.join(item['features'])} |"
+            f"{'да' if item['candidate'] else 'нет'} | {', '.join(item['features'])} |"
         )
 ```
 
-Vendor copies in `_fleet_lines`:
+Вендор-копии в `_fleet_lines`:
 
 ```python
     multi = len(run["scope"]) > 1
@@ -1827,12 +1827,12 @@ Vendor copies in `_fleet_lines`:
         for d in decls
     ]
     if rows_v:
-        head = "| repo | path |" if multi else "| path |"
+        head = "| репо | путь |" if multi else "| путь |"
         lines += [
             "",
-            "### vendor-copies",
+            "### вендор-копии",
             "",
-            f"{head} owner | ref | declaration |",
+            f"{head} владелец | ref | декларация |",
             "|" + "---|" * (5 if multi else 4),
         ]
         lines += [
@@ -1847,32 +1847,32 @@ Vendor copies in `_fleet_lines`:
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/selfcheck -q`
-Expected: PASS in full (`test_truncated_category_says_so` — single repo, previous format).
+Expected: PASS целиком (`test_truncated_category_says_so` — один репо, прежний формат).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add selfcheck/run.py selfcheck/report.py Makefile tests/selfcheck/test_run.py tests/selfcheck/test_report.py
-git commit -m "feat(selfcheck): --all over all manifest repos, summary table, repo column (§10.2)"
+git commit -m "feat(selfcheck): --all по всем репо манифеста, сводная таблица, колонка репо (§10.2)"
 ```
 
 ---
 
-### Task 8: `cargo-machete` probe
+### Task 8: проба `cargo-machete`
 
 **Files:**
 - Modify: `selfcheck/probes/other_tools.py`, `selfcheck/registry.py`
 - Test: `tests/selfcheck/test_other_tools.py`, `tests/selfcheck/test_registry.py`
 
 **Interfaces:**
-- Produces: `CARGO_MACHETE: ProbeSpec` (`languages={"rust"}`, `input_mode="roots"`, `binary="cargo-machete"`), in `REGISTRY` immediately after `*OTHER_PROBES`, **not** in `OTHER_PROBES` (otherwise `test_other_tools.py::test_clean_repo_ok_on_read_only_copy`, parametrized over `OTHER_PROBES`, would get `skipped: language`).
+- Produces: `CARGO_MACHETE: ProbeSpec` (`languages={"rust"}`, `input_mode="roots"`, `binary="cargo-machete"`), в `REGISTRY` сразу после `*OTHER_PROBES`, **не** в `OTHER_PROBES` (иначе `test_other_tools.py::test_clean_repo_ok_on_read_only_copy`, параметризованный по `OTHER_PROBES`, получит `skipped: language`).
 
-- [ ] **Step 1: Measure the pinned version (stop point)**
+- [ ] **Step 1: Замер закреплённой версии (стоп-точка)**
 
 Run: `cargo-machete --version`
-Expected: prints the version. **If the binary is absent — stop and ask the owner** (`cargo install cargo-machete`, §10.3); do not execute the task blindly.
+Expected: печатает версию. **Если бинаря нет — стоп и вопрос владельцу** (`cargo install cargo-machete`, §10.3); задачу не исполнять вслепую.
 
-Then on three layouts:
+Затем на трёх раскладках:
 
 ```bash
 T=$(mktemp -d)
@@ -1888,11 +1888,11 @@ crate "$T/b/m" m 1; crate "$T/b/selfcheck_canary/cargo_machete" canary 0
 for d in a b; do cargo-machete "$T/$d"; echo "rc=$?"; done
 ```
 
-Expected: rc 1 on findings, 0 without them. Record in the ledger: exact version (`version_range` = [version, next minor)); output line format; whether the canary **without `src/`** is found inside a workspace where it is not a member; whether hidden and gitignored directories are skipped (the repo's `.gitignore` is present in the copy as a file). If the format differs from `_CM_CRATE`/`_CM_DEP` or the canary without `src/` is not found — write a ruling and fix before Step 2 (without `src/` — first try the canary with `[lib]\npath = "Cargo.toml"`; if that does not work — extend `Canary` with a second file in a separate ruling).
+Expected: rc 1 при находках, 0 без них. Записать в ledger: точную версию (`version_range` = [версия, следующая минорная)); формат строк вывода; найдена ли канарейка **без `src/`** внутри workspace, где она не член; обходятся ли скрытые и gitignored каталоги (в копии `.gitignore` репо есть как файл). Если формат расходится с `_CM_CRATE`/`_CM_DEP` или канарейка без `src/` не находится — ruling и правка до Step 2 (без `src/` — сначала проверить канарейку с `[lib]\npath = "Cargo.toml"`; не годится — расширить `Canary` вторым файлом отдельным ruling'ом).
 
 - [ ] **Step 2: Write the failing tests**
 
-`tests/selfcheck/test_other_tools.py` (imports — extend as needed from the actual file):
+`tests/selfcheck/test_other_tools.py` (импорты — дополнить по факту файла):
 
 ```python
 from selfcheck.probes.other_tools import CARGO_MACHETE
@@ -1954,7 +1954,7 @@ def test_cargo_machete_is_static_and_sees_cargo_config() -> None:
     assert "Cargo.toml" in CARGO_MACHETE.config_files
 ```
 
-`tests/selfcheck/test_registry.py` — add `"cargo-machete"` to `EXPECTED`.
+`tests/selfcheck/test_registry.py` — в `EXPECTED` добавить `"cargo-machete"`.
 
 - [ ] **Step 3: Run tests to verify they fail**
 
@@ -1963,7 +1963,7 @@ Expected: FAIL — `ImportError: cannot import name 'CARGO_MACHETE'`.
 
 - [ ] **Step 4: Implement**
 
-`other_tools.py` (regexes — from the Step 1 measurement; initial variant for text output 0.x):
+`other_tools.py` (регексы — по замеру Step 1; исходный вариант для текстового вывода 0.x):
 
 ```python
 _CM_CRATE = re.compile(r"^(\S+) -- (.+Cargo\.toml):$")
@@ -1992,7 +1992,7 @@ def _cm_parse(ctx: ProbeCtx, proc: subprocess.CompletedProcess[str]) -> ParseRes
                     anchor=f"file:{manifest}",
                     locations=[Location(manifest, 1)],
                     text_key=f"{crate}:{dep.group(1)}",
-                    suggestion="remove unused dependency",
+                    suggestion="удалить неиспользуемую зависимость",
                 )
             )
     return result
@@ -2016,7 +2016,7 @@ CARGO_MACHETE = ProbeSpec(
     ),
     rules=("unused-dependency",),
     binary="cargo-machete",
-    version_range=((0, 9), (0, 10)),  # measured in Step 1
+    version_range=((0, 9), (0, 10)),  # по замеру Step 1
     normal_codes=frozenset({0, 1}),
     argv=lambda ctx: [str(ctx.target.copy)],
     parse=_cm_parse,
@@ -2025,7 +2025,7 @@ CARGO_MACHETE = ProbeSpec(
 )
 ```
 
-`registry.py` — import `CARGO_MACHETE`, add to `REGISTRY` immediately after `*OTHER_PROBES`.
+`registry.py` — импорт `CARGO_MACHETE`, в `REGISTRY` сразу после `*OTHER_PROBES`.
 
 - [ ] **Step 5: Run tests to verify they pass**
 
@@ -2036,47 +2036,47 @@ Expected: PASS.
 
 ```bash
 git add selfcheck/probes/other_tools.py selfcheck/registry.py tests/selfcheck/test_other_tools.py tests/selfcheck/test_registry.py
-git commit -m "feat(selfcheck): cargo-machete probe for Rust repos (§10.3)"
+git commit -m "feat(selfcheck): проба cargo-machete для Rust-репо (§10.3)"
 ```
 
 ---
 
-### Task 9: documentation, checks, post-merge acceptance
+### Task 9: документация, проверки, приёмка после мержа
 
 **Files:**
-- Modify: `CLAUDE.md` (`selfcheck/` line)
-- Create (dev-only, outside devtools): `../_cowork_output/devtools-selfcheck-s3-acceptance-<date>.md`
+- Modify: `CLAUDE.md` (строка `selfcheck/`)
+- Create (dev-only, вне devtools): `../_cowork_output/devtools-selfcheck-s3-acceptance-<дата>.md`
 
-- [ ] **Step 1: Documentation and commit**
+- [ ] **Step 1: Документация и коммит**
 
-`CLAUDE.md` — append to the `selfcheck/` line: «`ARGS=--all` (S3) — all manifest repos in one run: vendor declarations format E ("whole folder"), `llm-sites` by launch construction site, cross-repo ast duplicates without vendor groups, cargo-machete for Rust; live acceptance — on master with a clean tree».
+`CLAUDE.md` — в строку `selfcheck/` дописать: «`ARGS=--all` (S3) — все репо манифеста одним прогоном: вендор-декларации формата E («весь каталог»), `llm-sites` по месту построения запуска, межрепные ast-дубли без вендор-групп, cargo-machete для Rust; живая приёмка — на master с чистым деревом».
 
 ```bash
 git add CLAUDE.md
-git commit -m "docs(selfcheck): S3 --all in CLAUDE.md"
+git commit -m "docs(selfcheck): S3 --all в CLAUDE.md"
 ```
 
-- [ ] **Step 2: Full branch check set**
+- [ ] **Step 2: Полный набор проверок ветки**
 
 Run: `uv run ruff format --check selfcheck tests/selfcheck && uv run ruff check selfcheck tests/selfcheck && uv run pyrefly check && make selfcheck-dogfood && git status --porcelain`
-Expected: everything green, `git status --porcelain` empty.
+Expected: всё зелёное, `git status --porcelain` пуст.
 
-- [ ] **Step 3: Live acceptance §10.9 — after merge**
+- [ ] **Step 3: Приёмка §10.9 на живых данных — после мержа**
 
-On master devtools (after `git pull --ff-only`, clean tree):
+На master devtools (после `git pull --ff-only`, чистое дерево):
 
 Run: `./repos.sh pull && make selfcheck ARGS='--all --fleet'`
-Expected: report emitted (exit code 0 or 2). A verification script (scratchpad, not committed) checks §10.9 items 1–7 against `report.json`:
-1. `run.scope` — all 22 repos; `surface.fleet == "complete"`;
-2. no `selfcheck/vendor-pin-unparsed`; `vendor-pin-dangling` — only discovery `src/discovery/contract/PINNED.txt`;
-3. `inventory.llm` rows of mechanisms A–C cover the inventory reference from 2026-09-02 (table «point → found/skipped» in the acceptance report), except atp `method/spawners/opencode_shim.py`, `pi_shim.py`;
-4. there is an `ast-dup/*` finding with participants `devtools:tools/check_discovery_vendor.py::verify` and `discovery:tools/check_vendor.py::verify`; the group with `gate_check.py::check` is in `vendor_dups`;
-5. no `pyrefly/missing-import` for packages installed as editable (`.pth` paths); others — `env-stale`, list them;
-6. `cargo-machete` `ok` on arbiter and prograph;
-7. no `ruff/PLR2004`, `ruff/PLC0415` in repos whose root config does not include them.
+Expected: отчёт выпущен (код 0 или 2). Скрипт сверки (scratchpad, не коммитится) проверяет §10.9 п. 1–7 по `report.json`:
+1. `run.scope` — все 22 репо; `surface.fleet == "complete"`;
+2. нет `selfcheck/vendor-pin-unparsed`; `vendor-pin-dangling` — только discovery `src/discovery/contract/PINNED.txt`;
+3. строки `inventory.llm` механик A–C покрывают эталон инвентаря 2026-09-02 (таблица «точка → найдена/пропуск» в отчёте приёмки), кроме atp `method/spawners/opencode_shim.py`, `pi_shim.py`;
+4. есть находка `ast-dup/*` с участниками `devtools:tools/check_discovery_vendor.py::verify` и `discovery:tools/check_vendor.py::verify`; группа с `gate_check.py::check` — в `vendor_dups`;
+5. нет `pyrefly/missing-import` по пакетам, установленным editable (пути `.pth`); прочие — `env-stale`, перечислить;
+6. `cargo-machete` `ok` на arbiter и prograph;
+7. нет `ruff/PLR2004`, `ruff/PLC0415` в репо, чей корневой конфиг их не включает.
 
-Result — an acceptance report in `_cowork_output/` with a list of `partial` file parse issues.
+Результат — отчёт приёмки в `_cowork_output/` с перечнем `partial` по разбору файлов.
 
 - [ ] **Step 4: TODO**
 
-In a separate small PR after acceptance: `TODO.md` — `- [x] selfcheck S3: …` with a link to the acceptance report.
+Отдельным маленьким PR после приёмки: `TODO.md` — `- [x] selfcheck S3: …` со ссылкой на отчёт приёмки.

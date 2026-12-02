@@ -411,7 +411,7 @@ def _publish(state, ops: Ops, run_id: str, key: str, text: str, closure: str) ->
     pr, st = _find_closure_pr(ops, state.repo_slug, branch)
     if pr is not None:
         if st == "MERGED":
-            print(f"criteria-close: closure PR #{pr} already merged — fact recorded")
+            print(f"criteria-close: PR #{pr} закрытия уже влит — факт записан")
             _record(run_id, key, pr=pr, branch=branch, merged=True)
             return 0
         if st == "CLOSED":
@@ -674,7 +674,7 @@ def _settled(e: dict) -> int | None:
     предложением не доходит до `_publish` (ревью пары B1(в))."""
     acc = e.get("acceptance") or {}
     if acc.get("state") in criteria_accept.TERMINAL:
-        print(f"criteria-close: acceptance {acc['state']}: {acc['reason']}")
+        print(f"criteria-close: приёмка {acc['state']}: {acc['reason']}")
         return criteria_accept.EXIT_TERMINAL
     return None
 
@@ -694,7 +694,7 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
     исходы; «влит ли PR» читается у форджи при каждом вызове (ревью пары B1)."""
     refusal = _policy_config_refusal()
     if refusal is not None:
-        print(f"criteria-close: command refusal — {refusal}")
+        print(f"criteria-close: отказ команды — {refusal}")
         return 2
     e = _entry(run_id, key) or {}
     settled = _settled(e)
@@ -746,7 +746,7 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
         e = _entry(run_id, key) or {}
     st, raw = _pr_state(ops, state.repo_slug, e["pr"])
     if st is None:
-        print(f"criteria-close: step failure — PR #{e['pr']} state could not be read")
+        print(f"criteria-close: отказ шага — состояние PR #{e['pr']} не прочитано")
         return 2
     if st == "OPEN":
         if not e.get("attested"):
@@ -755,25 +755,25 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
             _record(run_id, key, attested=True)
         if p["human"]:
             print(
-                f"criteria-close: PR #{e['pr']} of the proposal awaits human merge "
-                f"from policy snapshot ({p['policy']['source']})"
+                f"criteria-close: PR #{e['pr']} предложения ждёт мержа человеком "
+                f"из снимка политики ({p['policy']['source']})"
             )
             return criteria_accept.EXIT_WAITING_HUMAN
         if ops.merge(state.repo, e["pr"], p["head"]) != 0:
             return 2
         st, raw = _pr_state(ops, state.repo_slug, e["pr"])
         if st != "MERGED":
-            print(f"criteria-close: step failure — PR #{e['pr']} not yet merged; retry")
+            print(f"criteria-close: отказ шага — PR #{e['pr']} ещё не влит; повторите")
             return 2
     v = criteria_accept.predicate(
         _proposal_view(p), _accept_facts(state, ops, p, raw, bundle_pin)
     )
     if v.kind in criteria_accept.TERMINAL:
         _record(run_id, key, acceptance={"state": v.kind, "reason": v.reason})
-        print(f"criteria-close: acceptance {v.kind}: {v.reason}")
+        print(f"criteria-close: приёмка {v.kind}: {v.reason}")
         return criteria_accept.EXIT_TERMINAL
     if v.kind != "stamping":
-        print(f"criteria-close: step failure — {v.reason}; retry")
+        print(f"criteria-close: отказ шага — {v.reason}; повторите")
         return 2
     # Предикат вернул stamping только при установленных merged_by/merge_oid
     # (`_act`), а они взяты из этого же `merge_event(raw)` — не None.
@@ -816,7 +816,7 @@ def _check_and_accept(
     check = criteria_accept.check_stamp(expected, _base_closure(state, base))
     if check == "valid":
         _record(run_id, key, acceptance={"state": "accepted", "reason": ""})
-        print("criteria-close: accepted — status: accepted")
+        print("criteria-close: принято — status: accepted")
         return 0
     if check == "unavailable":
         print(
@@ -870,7 +870,7 @@ def _stamp(state, ops: Ops, run_id: str, key: str) -> int:
     done = _check_and_accept(state, run_id, key, expected, p["base"])
     if done is not None:
         return done
-    print("criteria-close: stamp in default did not match — retry: a new stamp-PR will be created")
+    print("criteria-close: штамп в default не совпал — повторите: будет новый stamp-PR")
     return 2
 
 
@@ -942,7 +942,7 @@ def _say_result(key: str, *, reused: bool) -> None:
             f"(ключ {key}) — без нового измерения"
         )
     else:
-        print(f"criteria-close: new result (key {key})")
+        print(f"criteria-close: новый результат (ключ {key})")
 
 
 def _known(run_id: str, keys: list[str]) -> tuple[str, dict] | None:
@@ -1213,7 +1213,7 @@ def _measure(
         # код вне протокола (0/2/3): вывод — не ответ, а диагностика
         # (RealOps отдаёт stderr, таймаут, OSError — #481 M-14)
         detail = out.strip()[-500:] if code not in (0, 2, 3) else ""
-        print(f"criteria-close: step failure — {why}" + (f": {detail}" * bool(detail)))
+        print(f"criteria-close: отказ шага — {why}" + (f": {detail}" * bool(detail)))
         return 2
     resp = parsed.response
     if "request" in resp:
@@ -1222,7 +1222,7 @@ def _measure(
             # чужой/устаревший ответ (product_sha/code/bundle_pin не те) не
             # должен сжигать G6 этого содержимого публикацией blocked под его
             # ключом (review I-1). Ничего не пишется и не публикуется.
-            print("criteria-close: step failure — request echo did not match the request")
+            print("criteria-close: отказ шага — эхо request не совпало с запросом")
             return 2
     elif parsed.branch == "error" and not parsed.retryable:
         # §5.3, поправлена этой веткой: эхо обязателен и на ветке ошибки без
@@ -1231,7 +1231,7 @@ def _measure(
         # criteria_measure.py). Без проверки чужой/устаревший exit-3 без эхо
         # сжёг бы G6 правильного содержимого публикацией blocked под его
         # ключом — ровно та дыра, которую должен был закрыть I-1 (review I-2).
-        print("criteria-close: step failure — error response (exit 3) without request echo")
+        print("criteria-close: отказ шага — ответ-ошибка (exit 3) без эхо request")
         return 2
     if parsed.branch == "error" and parsed.retryable:
         e = resp["error"]
@@ -1273,7 +1273,7 @@ def _measure(
             # fallback снаружи try.
             function_lines = criteria_product.function_body_lines(tree, list(files))
         except criteria_product.ProductError as exc:
-            print(f"criteria-close: spec-runner response rejected — {exc}")
+            print(f"criteria-close: ответ spec-runner отвергнут — {exc}")
             return 2
         sources: dict[str, str] = {}
         for p in _owner_candidates(tree, files, resp["test_files"], excluded):
@@ -1376,7 +1376,7 @@ def run(run_id: str, ops: Ops, *, product_sha: str | None = None) -> int:
     try:
         return _run(run_id, ops, product_sha)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        print(f"criteria-close: step failure — {exc}")
+        print(f"criteria-close: отказ шага — {exc}")
         return 2
 
 
@@ -1386,7 +1386,7 @@ def _run(run_id: str, ops: Ops, product_sha: str | None) -> int:
     try:
         refusal = run_state.mode_refusal(state)
     except df_config.ConfigError as exc:
-        print(f"criteria-close: DarkFactory config: {exc}")
+        print(f"criteria-close: конфиг DarkFactory: {exc}")
         return 2
     if refusal is not None:
         print(f"criteria-close: {refusal}")

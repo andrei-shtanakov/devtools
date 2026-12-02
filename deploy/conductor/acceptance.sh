@@ -5,15 +5,15 @@
 set -euo pipefail
 REPO="${1:?<owner>/conductor-sandbox}"
 AUTONOMY="${2:?autonomy 0..3}"
-ACTIONS="${3:?comma-separated list of actions or -}"
-case "$REPO" in */conductor-sandbox) ;; *) echo "only <owner>/conductor-sandbox" >&2; exit 2 ;; esac
+ACTIONS="${3:?список действий через запятую или -}"
+case "$REPO" in */conductor-sandbox) ;; *) echo "только <owner>/conductor-sandbox" >&2; exit 2 ;; esac
 case "$AUTONOMY" in [0-3]) ;; *) echo "autonomy 0..3" >&2; exit 2 ;; esac
 LIST=""
 if [ "$ACTIONS" != "-" ]; then
     for a in ${ACTIONS//,/ }; do
         case "$a" in
             owner_queue | notify_satisfied | nudge | pr_nudge | close_shipped) ;;
-            *) echo "unknown action: $a" >&2; exit 2 ;;
+            *) echo "неизвестное действие: $a" >&2; exit 2 ;;
         esac
         LIST="$LIST\"$a\", "
     done
@@ -38,4 +38,4 @@ open(path, "w", encoding="utf-8").write(text)
 PY
 git -C "$TMP/s" commit -qam "acceptance: autonomy=$AUTONOMY enabled_actions=[$LIST]"
 git -C "$TMP/s" push -q origin HEAD
-echo "published: autonomy=$AUTONOMY enabled_actions=[$LIST]"
+echo "опубликовано: autonomy=$AUTONOMY enabled_actions=[$LIST]"

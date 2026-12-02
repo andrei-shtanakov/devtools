@@ -512,7 +512,7 @@ def test_run_start_allowed_registers_then_stops(rw: RolesWorld) -> None:
     assert done.returncode == REFUSED, shown(done)
     err = done.stderr.decode("utf-8", "replace")
     assert "изоляция не подтверждена" in err, shown(done)
-    assert "model access not confirmed" in err, shown(done)
+    assert "доступ к моделям не подтверждён" in err, shown(done)
 
 
 def test_run_start_revoked_current_refused(rw: RolesWorld) -> None:

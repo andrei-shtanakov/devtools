@@ -196,7 +196,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--file", required=True)
     parser.add_argument("--source-env", required=True)
     parser.add_argument(
-        "--repo", default=".", help="git checkout of df-trust (default: cwd)"
+        "--repo", default=".", help="git-чекаут df-trust (по умолч. cwd)"
     )
     try:
         args = parser.parse_args(argv)
@@ -207,10 +207,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.check_transition, args.file, args.source_env, args.repo
         )
     except _BaseUnavailable:
-        print(f"BASE_SHA {args.check_transition!r} is not a commit", file=sys.stderr)
+        print(f"BASE_SHA {args.check_transition!r} не коммит", file=sys.stderr)
         return 2
     except JournalError as exc:
-        print(f"not allowed: {exc}", file=sys.stderr)
+        print(f"недопустимо: {exc}", file=sys.stderr)
         return 1
     return 0
 

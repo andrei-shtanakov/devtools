@@ -1,131 +1,137 @@
-# dfl run: visible progress during the implementation phase (#765)
+# dfl run: видимый прогресс фазы реализации (#765)
 
-Status: design, owner decisions from discussion 17.11.
-Issue: devtools#765. Related: #766 (process control from Claude Code /
-Desktop — next step, this design is its basis).
+Статус: дизайн, решения владельца из обсуждения 17.11.
+Issue: devtools#765. Связано: #766 (контроль процесса из Claude Code /
+Desktop — следующий шаг, этот дизайн его основа).
 
-## 1. Why
+## 1. Зачем
 
-In the live sdd-runner run (14.11) after the gates `dfl run` launched
-`spec-runner run --all --strict --spec-prefix=… --integration-pr`, and the terminal
-was silent for hours. Under `dfl` runner output goes to the call log, on screen — one
-hint `TUI_HINT` ("progress in another terminal: spec-runner tui …").
-What the owner needed to know at that moment (their words): **which task is running,
-how many are left and whether the process is stuck**.
+В живом прогоне sdd-runer (14.11) после гейтов `dfl run` запустил
+`spec-runner run --all --strict --spec-prefix=… --integration-pr`, и терминал
+молчал часами. Под `dfl` вывод раннера уходит в лог вызова, на экране — одна
+подсказка `TUI_HINT` («прогресс в другом терминале: spec-runner tui …»).
+Владельцу в этот момент нужно знать (его слова): **какая задача идёт, сколько
+осталось и не завис ли процесс**.
 
-## 2. Goals, non-goals, anti-goals
+## 2. Цели, не-цели, анти-цели
 
-**Goals**
-- While implementation is running, the `dfl` window shows the runner's event history —
-  **one new line per event** (owner's decision: "to see the history").
-- The last line — **live countdown from the start of the current task**, updated
-  every second, without extra words (owner's decision: "not 5 minutes, let alone 10"). It also shows "N of M" so "how many are left" is always visible.
-- Both paths: enterprise and personal (both launch the runner via `Ops.spec_runner`).
+**Цели**
+- Пока идёт реализация, окно `dfl` показывает историю событий раннера —
+  **новой строкой на событие** (решение владельца: «чтобы видеть историю»).
+- Последняя строка — **живой отсчёт от старта текущей задачи**, обновляется
+  каждую секунду, без дополнительных слов (решение владельца: «не 5 минут и
+  тем более не 10»). В ней же «N из M», чтобы «сколько осталось» было всегда
+  на виду.
+- Оба пути: enterprise и личный (оба запускают раннер через `Ops.spec_runner`).
 
-**Non-goals**
-- Cost — not shown (owner's decision 17.11: "not needed for now").
-- Runner control from the window (pause, stop) — no.
-- Fixing spec-runner — no (neighbor repo); everything is read from its stable
-  contracts.
-- Replacing `spec-runner tui` — no, it stays for details.
+**Не-цели**
+- Стоимость — не выводим (решение владельца 17.11: «пока не надо»).
+- Управление раннером из окна (пауза, стоп) — нет.
+- Правка spec-runner — нет (соседний репо); всё читается из его стабильных
+  контрактов.
+- Замена `spec-runner tui` — нет, он остаётся для подробностей.
 
-**Anti-goals**
-- Progress slows down or breaks the runner (DB locks, observer crash fails the run).
-- Countdown ticks when the runner has already died — a false "alive" signal.
-- Event lines are lost or duplicated on a repeat `dfl run`.
+**Анти-цели**
+- Прогресс замедляет или ломает раннер (блокировки БД, падение наблюдателя
+  валит прогон).
+- Отсчёт тикает, когда раннер уже умер, — ложный сигнал «жив».
+- Строки событий теряются или дублируются при повторном `dfl run`.
 
-## 3. Behavior
+## 3. Поведение
 
-### 3.1 Event lines (history)
+### 3.1 Строки событий (история)
 
-New line, at the moment of event:
-
-```
-▶ TASK-004 "find command" — started
-✓ TASK-004 done · 18:42
-↻ TASK-005 "reliability threshold" — attempt 2
-✗ TASK-005 failed: <first error line>
-```
-
-- "started" — task moved to `running`;
-- "done · MM:SS" (or "H:MM:SS") — `success`, time since task start;
-- "attempt N" — new attempt of the same task after failure;
-- "failed" — task `failed`; text — first line of `attempts.error`.
-
-### 3.2 Live line (countdown)
-
-Last line of the window, redrawn in place every second:
+Новой строкой, в момент события:
 
 ```
-  TASK-005 · 5 of 16 · 03:17
+▶ TASK-004 «Команда find» — начата
+✓ TASK-004 готова · 18:42
+↻ TASK-005 «Порог надёжности» — попытка 2
+✗ TASK-005 не прошла: <первая строка ошибки>
 ```
 
-- countdown — from `started_at` of the current task; "N of M" — current task number and total
-  tasks in the run;
-- between tasks (none `running`) — countdown from end of previous, without
-  task number (my choice; builder may refine the form);
-- **countdown runs only while the runner process is alive**. Runner finished —
-  live line is erased, then normal `dfl` output (result/stop as now).
-  A growing countdown without new events is itself the "taking long" signal — no words
-  (owner's decision).
+- «начата» — задача перешла в `running`;
+- «готова · ММ:СС» (или «Ч:ММ:СС») — `success`, время от старта задачи;
+- «попытка N» — новая попытка той же задачи после неудачной;
+- «не прошла» — задача `failed`; текст — первая строка `attempts.error`.
 
-### 3.3 Result
+### 3.2 Живая строка (отсчёт)
 
-After runner finishes, one line: `implementation: N of M done · H:MM:SS`
-(total time), then — as now (PR, stop, manual checks #771).
-Cost not shown.
+Последняя строка окна, перерисовывается на месте раз в секунду:
 
-### 3.4 Without a terminal
+```
+  TASK-005 · 5 из 16 · 03:17
+```
 
-No TTY (output to file, CI) — only event lines and result; no live line
-(`\r`-redraw in a file is garbage).
+- отсчёт — от `started_at` текущей задачи; «N из M» — номер текущей и всего
+  задач прогона;
+- между задачами (ни одна не `running`) — отсчёт от конца предыдущей, без
+  номера задачи (мой выбор; строитель может уточнить форму);
+- **отсчёт идёт, только пока жив процесс раннера**. Раннер завершился —
+  живая строка стирается, дальше обычный вывод `dfl` (итог/стоп как сейчас).
+  Растущий отсчёт без новых событий и есть сигнал «долго» — без слов
+  (решение владельца).
 
-## 4. Data sources (my decisions)
+### 3.3 Итог
 
-- **spec-runner state file** `.executor-state.db` (SQLite) — declared
-  stable ecosystem contract (`spec-runner/docs/state-schema.md`):
-  `tasks(task_id, status, started_at, completed_at)` and
-  `attempts(task_id, success, error, timestamp)` — all `stable`. Path — per
-  spec-runner default for `--spec-prefix` (builder verifies against its `config.py`).
-- **Task names and count** — from the run's `tasks.md` (dfl knows and
-  renders it anyway), not from the DB.
-- Reading **read-only** (`file:…?mode=ro`, URI), short queries,
-  polling ~1–2 s; DB missing or busy — skip the tick, not an error.
-- Observer — background thread alongside the blocking `ops.spec_runner(...)` call:
-  reads DB, compares to previous tick snapshot, prints events;
-  separate tick every second redraws the live line. Any observer error is suppressed (one line to log),
-  run is not affected.
-- Output to screen — via `notice` / `DFL_SCREEN_FD` (under `dfl` the runner's stdout
-  is intercepted to log); live line — only when screen is a terminal.
-- Repeat `dfl run` (run continuation, #767): events that existed before this
-  launch start are not reprinted — snapshot is taken at runner start.
+После завершения раннера одна строка: `реализация: сделано N из M · Ч:ММ:СС`
+(общее время), затем — как сейчас (PR, стоп, ручные проверки #771).
+Стоимость не выводится.
 
-## 4a. Design review decisions (mine)
+### 3.4 Без терминала
 
-- **Counters.** M — all tasks in the run's `tasks.md`. "Done N" in result
-  includes tasks done before the stop (like banner #767: "done 14 of
-  16"). "N of M" in live line — ordinal number of current task in progress:
-  done + 1. `skipped` counts as done (runner won't do it again).
-- **DB path** — spec-runner default rule
-  (`spec/.executor-{prefix}state.db`) plus `state_file` key from its config
-  (root, legacy `spec/executor.config.yaml`, wrapper `executor:`);
-  `change_id` dfl doesn't use. DB not appeared in 30s after start —
-  one line `progress unavailable: no <path>` (wrong path shouldn't look like
-  a silently healthy run); runner continues.
-- **Task retry.** Live countdown — from start of current attempt ("↻ attempt N" line is itself the reset); "done · MM:SS" — full task time from first start in this launch.
-- **Foundation for #766.** Observer delivers events to a receiver (callable);
-  printing to screen is one of the receivers. #766 will attach its own.
-- **`-vvv` (PASSTHROUGH).** Runner output goes directly to screen — only event
-  lines, without live line (otherwise redraw interferes with output).
+Нет TTY (вывод в файл, CI) — только строки событий и итог; живой строки нет
+(`\r`-перерисовка в файле — мусор).
 
-## 5. Connection to other work
+## 4. Откуда данные (мои решения)
 
-- `TUI_HINT` remains as a startup line (for details), but is no longer the only one.
-- #766 (access from Claude Code / Desktop) reuses the same event observer as the
-  notification source.
+- **Файл состояния spec-runner** `.executor-state.db` (SQLite) — объявленный
+  стабильный контракт экосистемы (`spec-runner/docs/state-schema.md`):
+  `tasks(task_id, status, started_at, completed_at)` и
+  `attempts(task_id, success, error, timestamp)` — все `stable`. Путь — как
+  у spec-runner для `--spec-prefix` (строитель сверяет с его `config.py`).
+- **Названия и число задач** — из `tasks.md` прогона (dfl его и так знает и
+  рендерит), не из БД.
+- Чтение **только на чтение** (`file:…?mode=ro`, URI), короткие запросы,
+  опрос раз в ~1–2 с; БД нет или занята — пропуск такта, не ошибка.
+- Наблюдатель — фоновый поток рядом с блокирующим `ops.spec_runner(...)`:
+  читает БД, сравнивает со снимком прошлого такта, печатает события;
+  отдельный такт раз в секунду перерисовывает живую строку. Любая ошибка
+  наблюдателя гасится (одна строка в лог), прогон не трогает.
+- Вывод на экран — через `notice` / `DFL_SCREEN_FD` (под `dfl` stdout
+  раннера перехвачен в лог); живая строка — только когда экран — терминал.
+- Повторный `dfl run` (продолжение прогона, #767): события, бывшие до старта
+  этого запуска, не печатаются заново — снимок берётся при старте раннера.
 
-## 6. Left for the builder
+## 4a. Решения по вопросам проверки дизайна (мои)
 
-- Module and names (shared for both paths, like `governance/run_resume.py`).
-- Exact time format (MM:SS / H:MM:SS), symbols ▶ ✓ ↻ ✗.
-- DB polling period within 1–2 s.
+- **Счётчики.** M — все задачи `tasks.md` прогона. «Сделано N» в итоге
+  включает задачи, сделанные до остановки (как плашка #767: «сделано 14 из
+  16»). «N из M» живой строки — порядковый номер текущей задачи по ходу:
+  сделано + 1. `skipped` считается сделанной (раннер её не будет делать).
+- **Путь БД** — правило spec-runner по умолчанию
+  (`spec/.executor-{prefix}state.db`) плюс ключ `state_file` из его конфига
+  (корень, legacy `spec/executor.config.yaml`, обёртка `executor:`);
+  `change_id` dfl не использует. БД не появилась за 30 с после старта —
+  одна строка `прогресс недоступен: нет <путь>` (неверный путь не должен
+  выглядеть как молчаливо здоровый прогон); раннер идёт дальше.
+- **Повтор задачи.** Живой отсчёт — от старта текущей попытки (строка
+  «↻ попытка N» и есть сброс); «готова · ММ:СС» — полное время задачи с
+  первого старта в этом запуске.
+- **Задел под #766.** Наблюдатель отдаёт события приёмнику (callable);
+  печать на экран — один из приёмников. #766 подключит свой.
+- **`-vvv` (PASSTHROUGH).** Вывод раннера идёт прямо на экран — только
+  строки событий, без живой строки (иначе перерисовка мешается с выводом).
+
+## 5. Связь с прочим
+
+- `TUI_HINT` остаётся строкой при старте (для подробностей), но больше не
+  единственная.
+- #766 (доступ из Claude Code / Desktop) переиспользует тот же наблюдатель
+  событий как источник уведомлений.
+
+## 6. Оставлено строителю
+
+- Модуль и имена (общий для обоих путей, как `governance/run_resume.py`).
+- Точная форма времени (ММ:СС / Ч:ММ:СС), символы ▶ ✓ ↻ ✗.
+- Период опроса БД в пределах 1–2 с.

@@ -1,47 +1,49 @@
 ---
 name: fleet-check
 description: >
-  Periodic check of the ATP-ecosystem repository fleet: uncommitted files,
-  ahead/behind relative to upstream, open PRs, issues, security alerts per repo.
-  Generates a markdown report for prograph-vault derived/fleet/ and delivers it via PR.
-  Trigger: "check the fleet / repository state / fleet check", at the start of a work
-  session, or on a schedule (e.g. every morning).
+  Периодическая проверка флота репозиториев ATP-экосистемы: незакоммиченные
+  файлы, ahead/behind относительно upstream, открытые PRs, issues, security
+  alerts по каждому репо. Формирует markdown-отчёт для prograph-vault
+  derived/fleet/ и доставляет его PR-ом. Запускать: по просьбе «проверь флот /
+  состояние репозиториев / fleet check», при старте рабочей сессии и по
+  расписанию (например, ежедневно утром).
 allowed-tools: Bash, Read, Grep, Glob, Write
 ---
 
-# fleet-check — fleet repository state check
+# fleet-check — проверка состояния флота репо
 
-Runs from `devtools/`; workspace is the parent directory. Follow the constitution in
-`devtools/CLAUDE.md`: sibling repos are read-only, delivery by PR.
+Работает из `devtools/`; workspace — родительский каталог. Соблюдай
+конституцию `devtools/CLAUDE.md`: соседние репо read-only, доставка — PR.
 
-> Skill installation in a project: copy/symlink this directory to
-> `.claude/skills/fleet-check` (same pattern as `install-skills.sh` in prograph-vault).
+> Установка скилла в проект: скопировать/засимлинкать этот каталог в
+> `.claude/skills/fleet-check` (тот же паттерн, что `install-skills.sh`
+> в prograph-vault).
 
-## Step 1 — snapshot
+## Шаг 1 — снапшот
 
 ```bash
 cd devtools/
 uv run --project ../github-checker github-checker snapshot --workspace .. > /tmp/fleet-snapshot.json
 ```
 
-- If `gh` is not authorised — the snapshot degrades to git-only by itself and writes
-  the reason to `gh_error`; that is normal, the report will be partial.
-- If `uv` is unavailable — fallback: from the `../github-checker` directory run
-  `python3 -m github_checker.main snapshot --workspace ..` with any python ≥3.11
-  that has pydantic installed.
+- Если `gh` не авторизован — снапшот сам деградирует до git-only и запишет
+  причину в `gh_error`; это нормально, отчёт будет частичным.
+- Если `uv` недоступен — fallback: из каталога `../github-checker` запустить
+  `python3 -m github_checker.main snapshot --workspace ..` любым python ≥3.11
+  с установленным pydantic.
 
-## Step 2 — report
+## Шаг 2 — отчёт
 
 ```bash
-python3 fleet_report.py --input /tmp/fleet-snapshot.json           # to stdout
-python3 fleet_report.py --input /tmp/fleet-snapshot.json --out /tmp # to file
+python3 fleet_report.py --input /tmp/fleet-snapshot.json           # в stdout
+python3 fleet_report.py --input /tmp/fleet-snapshot.json --out /tmp # в файл
 ```
 
-Show the user the "Requires attention" section as text in the chat.
+Покажи пользователю раздел «Требует внимания» текстом в чате.
 
-## Step 3 — deliver to KB (PR, not direct commit)
+## Шаг 3 — доставка в KB (PR, не прямой коммит)
 
-Target location: `../prograph-vault/derived/fleet/fleet-<host>-<date>.md`.
+Целевое место: `../prograph-vault/derived/fleet/fleet-<host>-<дата>.md`.
 
 ```bash
 cd ../prograph-vault
@@ -49,17 +51,16 @@ git checkout -b fleet-report/$(date +%Y-%m-%d)
 mkdir -p derived/fleet
 python3 ../devtools/fleet_report.py --input /tmp/fleet-snapshot.json --out derived/fleet/
 git add derived/fleet && git commit -m "fleet: report $(date +%Y-%m-%d)"
-gh pr create --fill 2>/dev/null || echo "gh not available — branch ready, create PR manually"
+gh pr create --fill 2>/dev/null || echo "gh недоступен — ветка готова, PR создай вручную"
 git checkout -
 ```
 
-Important: the `derived/fleet/` writer is not yet registered in the vault constitution —
-until the ADR is accepted, note this in the PR description and do not merge without the
-maintainer.
+Важно: писатель `derived/fleet/` ещё не зарегистрирован в конституции vault —
+пока ADR не принят, укажи это в описании PR и не мержь без maintainer-а.
 
-## Step 4 — actions from findings
+## Шаг 4 — действия из находок
 
-- Uncommitted / out-of-sync — notify the user, do not fix it yourself.
-- System problems (contract drift — `make drift`, conformance —
-  `make conformance`) — suggest creating a `tasks.md` spec for spec-runner in the owner
-  repo; spec creation is also done via PR.
+- Незакоммиченное / рассинхрон — сообщи пользователю, ничего не чини сам.
+- Системные проблемы (дрейф контрактов — `make drift`, конформанс —
+  `make conformance`) — предложи оформить `tasks.md`-спеку для spec-runner
+  в репо-владельце; создание спеки — тоже через PR.

@@ -2059,4 +2059,4 @@ def test_broken_config_is_exit_2_not_traceback(tmp_path, monkeypatch, capsys):
     cfg.write_text("mode = [\n", encoding="utf-8")
 
     assert cc.run("run-1", _ops()) == 2
-    assert "criteria-close: DarkFactory config: " in capsys.readouterr().out
+    assert "criteria-close: конфиг DarkFactory: " in capsys.readouterr().out

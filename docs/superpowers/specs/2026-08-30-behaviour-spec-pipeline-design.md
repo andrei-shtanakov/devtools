@@ -1,582 +1,587 @@
-# Design: behaviour-spec pipeline with mode-agnostic merge
+# Design: конвейер behaviour-spec с режим-агностичным мержем
 
-> Date: 2026-08-30 · Revision: **v4** (reconciliation with ADR-ECO-011 + four rounds
-> of external review, changes applied by the devtools fleet agent on behalf of the owner)
-> Status: **Draft, under owner review** · Decision owner: Andrei
-> Scope: `devtools` (runner + TUI) → `steward` (safety gate and gates) → `disputatio` (authoring)
-> Extends: `_cowork_output/decisions/2026-08-02-adr-behaviour-architecture-lifecycle.md`,
-> **ADR-ECO-011 "DarkFactory"** (prograph-vault, merged 2026-08-30), ADR-ECO-008/008a,
+> Дата: 2026-08-30 · Ревизия: **v4** (реконсиляция с ADR-ECO-011 + четыре раунда
+> внешнего ревью, правки внесены fleet-агентом devtools по поручению владельца)
+> Статус: **Draft, на ревью владельца** · Владелец решения: Andrei
+> Область: `devtools` (runner + TUI) → `steward` (safety-гейт и гейты) → `disputatio` (авторинг)
+> Развивает: `_cowork_output/decisions/2026-08-02-adr-behaviour-architecture-lifecycle.md`,
+> **ADR-ECO-011 «DarkFactory»** (prograph-vault, влит 2026-08-30), ADR-ECO-008/008a,
 > `prograph-vault/authored/rules/tui.md`
 
-## v2 changes (what and why was corrected)
+## Изменения v2 (что и почему поправлено)
 
-1. **Reconciliation with ADR-ECO-011**: design v1 was written in parallel with the amendment and lived in
-   the world where "D1 not introduced, I4 open". Now: agent merge is the active default, merge
-   actor is `ai-prosto` (D3), `merged_by` is the discriminator. The second `merge_policy`
-   in steward was removed — axes are separated (§6).
-2. **`--no-fs` and `--emit-verdicts` are incompatible** (steward contract): S4 is split into
-   prospective verification and authoritative fixation (§5, §3).
-3. **candidate/authoritative states separated** — eliminated the cycle "merge requires a verdict on the
-   default branch, where the file will only appear after the merge" (§3).
-4. **Idempotency of resume** for steps with external effects (§4 runner).
-5. Factual corrections: `issue_console.py` — curses, not textual; four modules;
-   `run.json` — outside the target worktree; S2 covers `charter` too; canonical repo
-   names; loosened precondition `threshold-exit-provenance` (§7).
+1. **Реконсиляция с ADR-ECO-011**: дизайн v1 писался параллельно с поправкой и жил в
+   мире «D1 не введён, I4 открыт». Теперь: агентский мерж — действующий дефолт, актор
+   мержа — `ai-prosto` (D3), `merged_by` — различитель. Убран второй `merge_policy`
+   в steward — оси разведены (§6).
+2. **`--no-fs` и `--emit-verdicts` несовместимы** (контракт steward): S4 разделён на
+   prospective-проверку и authoritative-фиксацию (§5, §3).
+3. **Разведены candidate/authoritative состояния** — устранён цикл «для мержа нужен
+   вердикт по default branch, куда файл попадёт только после мержа» (§3).
+4. **Идемпотентность resume** для шагов с внешними эффектами (§4 runner).
+5. Фактические правки: `issue_console.py` — curses, не textual; модулей четыре;
+   `run.json` — вне целевого worktree; S2 покрывает и `charter`; канонические имена
+   репо; смягчено предусловие `threshold-exit-provenance` (§7).
 
-## v3 changes
+## Изменения v3
 
-6. **Prospective facts are not faked under the steward contract**: `InjectedGitFacts`
-   knows only `default_branch_files`, and feeding branch head files there is a lie about
-   facts regardless of the state name. S4 is reduced to **content gates without injected
-   git-facts**; the candidate contract (`ref_kind: candidate`) is the target form,
-   requested from steward via inbox-issue (§3, §5, §10). Terminology corrected:
-   at S4 there is only a **branch head** (the PR appears at S5).
-7. **Defined S8 failure after an irreversible merge**: terminal state
-   `merged_unverified` + remediation policy (§5, §8, §9).
-8. Minor: loosened wording about the "observation loop"; `.steward/` in the target
-   checkout is explicitly allowed as ignored operational state; auto-recognition of "file missing"
-   — only by structured finding type; both vendored copies are shown in the architecture tree.
+6. **Prospective-факты не подделываются под контракт steward**: `InjectedGitFacts`
+   знает только `default_branch_files`, и подать туда файлы головы ветки — ложь о
+   фактах независимо от имени состояния. S4 сведён к **контентным гейтам без injected
+   git-facts**; candidate-контракт (`ref_kind: candidate`) — целевая форма,
+   запрашивается у steward inbox-issue (§3, §5, §10). Терминология поправлена:
+   на S4 существует только **branch head** (PR появляется на S5).
+7. **Определён отказ S8 после необратимого мержа**: терминальное состояние
+   `merged_unverified` + политика remediation (§5, §8, §9).
+8. Мелкое: ослаблена формулировка про «контур наблюдения»; `.steward/` в целевом
+   чекауте явно разрешён как ignored operational state; авто-распознавание «файла нет»
+   — только по структурированному типу находки; в дереве архитектуры показаны обе
+   вендоренные копии.
 
-## v4 changes
+## Изменения v4
 
-9. **S4 got a workable mechanism**: the current `gate-check` has no content-only
-   mode — CLI always builds GitFacts and unconditionally calls the common `run_checks()`
-   (including `check_status_git` and stale cascade), and filtering findings after the fact —
-   is not fail-closed. In PR-1 S4 calls the **explicitly listed public content-check
-   API of the pinned steward package** (same pattern as pin plan-fields from
-   dispatcher) and is not called gate-check; the steward candidate contract is a subsequent
-   replacement (§3, §5, §7).
-10. **`merged_unverified` is permanently terminal**: remediation creates a child
-    verification-run with `remediated_by`, `approved` is achievable only by the descendant (§5).
-11. The remediation-issue follows the ADR-ECO-006 inbox contract (`slug:` + `from:`);
-    vendored copies are two (text agreed with the tree); enabling the autonomous branch
-    requires a pin-bump of the vendored copy in devtools (not "automatically"); after a human merge S8
-    resumes explicitly: state `waiting_human_merge` + manual `resume`
-    (poll — a possible option later) (§5, §6, §12).
+9. **S4 получил реализуемый механизм**: у текущего `gate-check` нет content-only
+   режима — CLI всегда строит GitFacts и безусловно зовёт общий `run_checks()`
+   (включая `check_status_git` и stale-каскад), а фильтрация findings постфактум —
+   не fail-closed. В PR-1 S4 вызывает **явно перечисленный публичный content-check
+   API пинованного steward-пакета** (тот же паттерн, что pin plan-fields из
+   dispatcher) и не называется gate-check; candidate-контракт steward — последующая
+   замена (§3, §5, §7).
+10. **`merged_unverified` — навсегда терминален**: remediation порождает дочерний
+    verification-run с `remediated_by`, `approved` достижим только у потомка (§5).
+11. Remediation-issue следует inbox-контракту ADR-ECO-006 (`slug:` + `from:`);
+    вендоренных копий — две (текст согласован с деревом); включение автономной ветки
+    требует pin-bump вендоренной копии в devtools (не «само»); после human-мержа S8
+    возобновляется явно: состояние `waiting_human_merge` + ручной `resume`
+    (poll — опция позже) (§5, §6, §12).
 
 ## TL;DR
 
-1. The pipeline "idea for internal functionality → approved `behaviour-spec`" does not create
-   a new orchestrator and does not touch the `decomposition → maestro/spec-runner` segment.
-   It automates the **upper segment** of the governance-DAG, which today is done by hand.
-2. The entry point is a new module in `devtools`: runner (step engine) + TUI on top of
-   the read-model. `devtools/issue_console.py` **is not modified**; it serves as a pattern
-   example (TUI + tmux + reading state from disk; its stack is curses — see §4 on the
-   stack choice for the new console).
-3. Merge rights are computed as the **conjunction of already established sources**
-   (ADR-ECO-011: requested authority `ecosystem → repo → run`; steward:
-   independent safety gate `agent_merge_allowed` + actor classification; review verdict).
-   The runner has no own rights config — a second same-named `merge_policy` would create
-   a second authority-root.
-4. The runner is **mode-agnostic**: it declares `merge_authority` before start (can only
-   **restrict** to `human`, not loosen) and at the final either merges from `ai-prosto`
-   (ADR-ECO-011 D3), or leaves the PR with a comment "ready to merge, waiting for human".
-   Today the actual branch is the second, because the steward safety gate
-   (`agent_merge_allowed: false`) has not been raised yet; on the day it is raised the first branch
-   starts working **without changes to the runner**.
-5. Acceptance is two-circuit: machine prospective gate (explicitly listed content
-   checks of the pinned steward package, §3) and substantive `review-pr.sh` under
-   the `ai-prosto` identity; merge — only on explicit exit 0 from the reviewer.
-   Authoritative fact fixation — after merge (§3, §5 S8).
+1. Конвейер «идея внутреннего функционала → утверждённый `behaviour-spec`» не заводит
+   нового оркестратора и не трогает участок `decomposition → maestro/spec-runner`.
+   Он автоматизирует **верхний участок** governance-DAG, который сегодня делается руками.
+2. Точка входа — новый модуль в `devtools`: runner (шаговый движок) + TUI поверх
+   read-модели. `devtools/issue_console.py` **не правится**; он служит образцом
+   паттерна (TUI + tmux + чтение состояния с диска; стек у него curses — см. §4 про выбор
+   стека для новой консоли).
+3. Право мержа вычисляется как **конъюнкция уже установленных источников**
+   (ADR-ECO-011: requested authority `экосистема → репо → прогон`; steward:
+   независимый safety-гейт `agent_merge_allowed` + классификация актора; вердикт
+   ревью). Собственного конфига прав у runner'а нет — второй одноимённый
+   `merge_policy` означал бы вторую authority-root.
+4. Runner **режим-агностичен**: он объявляет `merge_authority` до старта (может только
+   **ужесточить** до `human`, не ослабить) и на финале либо мержит от `ai-prosto`
+   (ADR-ECO-011 D3), либо оставляет PR с комментарием «готов к мержу, ждёт человека».
+   Сегодня фактическая ветка — вторая, потому что safety-гейт steward
+   (`agent_merge_allowed: false`) ещё не поднят; в день его поднятия первая ветка
+   начинает работать **без правок runner'а**.
+5. Приёмка двухконтурная: машинный prospective-гейт (явно перечисленные контентные
+   проверки пинованного steward-пакета, §3) и содержательный `review-pr.sh` под
+   личностью `ai-prosto`; мерж — только на явном exit 0 ревьюера.
+   Authoritative-фиксация фактов — после мержа (§3, §5 S8).
 
 ---
 
-## 1. Task and boundaries
+## 1. Задача и границы
 
-### What we are doing
+### Что делаем
 
-One pipeline run takes the subject from "this functionality is needed" to
-`behaviour-spec` in the target repository, located on the default branch with green
-`GC-BEH-*`. Downstream begins the existing link `steward → decomposition →
-maestro/spec-runner`, which this design does not touch.
+Один прогон конвейера доводит предмет от строки «нужен такой-то функционал» до
+`behaviour-spec` в целевом репозитории, лежащего на дефолтной ветке с зелёными
+`GC-BEH-*`. Ниже по потоку вступает существующая связка `steward → decomposition →
+maestro/spec-runner`, которую этот дизайн не трогает.
 
-The internal variant (ecosystem development) is done first. The external product reuses
-the same pipeline as a segment, adding impresario on top (`Idea → RankedBacklog → QG-4 →
-ProductProposal → approved`) and a discovery interview in the customer frame. No forks for
-the external variant are built into this design — YAGNI.
+Внутренний вариант (развитие экосистемы) делается первым. Внешний продукт переиспользует
+тот же конвейер как участок, добавляя сверху impresario (`Idea → RankedBacklog → QG-4 →
+ProductProposal → approved`) и discovery-интервью в customer-фрейме. Никаких развилок под
+внешний вариант в этом дизайне не закладывается — YAGNI.
 
-### What we are NOT doing
+### Чего НЕ делаем
 
-- **Not creating a second launch console.** Launchpad dispatcher and `maestro orchestrate`
-  remain the only work executors; our runner brings the document to merge and
-  stops.
-- **Not raising the steward safety gate.** `agent_merge_allowed` is switched by a separate
-  steward decision (its tails — observer at dispatcher, broker key exposure —
-  are not in scope). `merged_by == ai-prosto` gives **discriminability** of agent
-  merges without a new runtime (this is how ECO-011 closed measurement I4), but discriminability is not a
-  detection loop: a full observation circuit remains a steward-gate tail
-  (`agent-merge-observability` at dispatcher).
-- **Not renaming `design` to `architecture`** — open ADR question, awaiting a second signal.
-- **Not modifying `devtools/issue_console.py`.**
+- **Не заводим второй пульт запуска.** Launchpad dispatcher и `maestro orchestrate`
+  остаются единственными исполнителями работы; наш runner доводит документ до мержа и
+  останавливается.
+- **Не поднимаем safety-гейт steward.** `agent_merge_allowed` переключается отдельным
+  решением steward (его хвосты — наблюдатель у dispatcher, экспозиция ключа брокера —
+  в предмет не входят). `merged_by == ai-prosto` даёт **различимость** агентских
+  мержей без нового рантайма (этим ECO-011 закрыл замер I4), но различимость — не
+  detection loop: полноценный контур наблюдения остаётся хвостом steward-гейта
+  (`agent-merge-observability` у dispatcher).
+- **Не переименовываем `design` в `architecture`** — открытый вопрос ADR, ждёт второго сигнала.
+- **Не правим `devtools/issue_console.py`.**
 
-### Why the upper segment, not the whole path
+### Почему верхний участок, а не весь путь
 
-The `decomposition → maestro → spec-runner` segment has been live-tested (WS-005, the transitive
-stale cascade fired twice in one PR). The untested segment is exactly the upper one:
-conversion of a discovery-brief to `charter`/`requirements` has never been verified; the acceptance
-golden-run explicitly notes ("U1 went brief→BEH bypassing requirements, brief→governance-artifact
-conversion NOT verified"). What needs automation is the untested part —
-therefore S2 covers **both** missing nodes, `charter` and `requirements` (§5).
+Участок `decomposition → maestro → spec-runner` обкатан вживую (WS-005, transitive
+stale-каскад сработал дважды за один PR). Непройденный участок — ровно верхний:
+преобразование discovery-брифа в `charter`/`requirements` не проверено ни разу; приёмка
+golden-run прямо это оговаривает («U1 шёл brief→BEH мимо requirements, преобразование
+brief→governance-артефакты НЕ проверено»). Автоматизировать надо непройденное —
+поэтому S2 покрывает **оба** отсутствующих узла, `charter` и `requirements` (§5).
 
 ---
 
-## 2. What is reused
+## 2. Что переиспользуется
 
-| Component | What it provides | Source |
+| Компонент | Что даёт | Откуда |
 |---|---|---|
-| profile `team-exp` | node `behaviour-spec` between `requirements` and `{design, acceptance}` | `steward/profiles/team-exp.yaml` |
-| `gate-check` | `GC-BEH-TRACE`, `GC-BEH-COVERAGE`, `GC-CHECK-PLANNED`, `GC-STALE`, `GC-META`, `gate_id` catalog | `steward/src/steward/gatecheck/` |
-| `--trace-matrix` | derived, byte-stable `FR → BEH → CHECK` matrix — acceptance artifact | `steward` |
-| `--emit-verdicts` | run facts in `.steward/gate_verdicts.jsonl` — **only in live git context, incompatible with `--no-fs`** | `steward` |
-| ADR-ECO-011 | requested authority (eco → repo → run), merge actor `ai-prosto`, `merged_by` audit | `prograph-vault/authored/decisions/…-adr-eco-011-…` |
-| `approval-policy.yaml` | safety gate `agent_merge_allowed`, actor classification | `steward/profiles/` (authority-root, not extended by this design) |
-| `disp` | author↔reviewer document polishing cycle | `disputatio` (SPEC-001 `--mode document`) |
-| `review-pr.sh` | terminal codex review with publication from `ai-prosto`; fp-dedup and verdict-handoff | `devtools/review-pr.sh` |
-| broker + update-branch discipline | seven positively-provable merge preconditions | umbrella `ci/governance/vendor/merge-broker.yml`, callers |
-| `issue_console.py` | **pattern example**: TUI + tmux + reading state from disk (stack — curses) | `devtools` (do not modify) |
-| TUI rule | textual for interactive, rich for printing, TUI — thin layer | `prograph-vault/authored/rules/tui.md` |
+| профиль `team-exp` | узел `behaviour-spec` между `requirements` и `{design, acceptance}` | `steward/profiles/team-exp.yaml` |
+| `gate-check` | `GC-BEH-TRACE`, `GC-BEH-COVERAGE`, `GC-CHECK-PLANNED`, `GC-STALE`, `GC-META`, каталог `gate_id` | `steward/src/steward/gatecheck/` |
+| `--trace-matrix` | derived, байт-стабильная матрица `FR → BEH → CHECK` — артефакт приёмки | `steward` |
+| `--emit-verdicts` | факты прогона в `.steward/gate_verdicts.jsonl` — **только в живом git-контексте, несовместим с `--no-fs`** | `steward` |
+| ADR-ECO-011 | requested authority (эко → репо → прогон), актор мержа `ai-prosto`, `merged_by`-аудит | `prograph-vault/authored/decisions/…-adr-eco-011-…` |
+| `approval-policy.yaml` | safety-гейт `agent_merge_allowed`, классификация акторов | `steward/profiles/` (authority-root, не расширяется этим дизайном) |
+| `disp` | author↔reviewer цикл полировки документа | `disputatio` (SPEC-001 `--mode document`) |
+| `review-pr.sh` | терминальное codex-ревью с публикацией от `ai-prosto`; fp-дедуп и verdict-handoff | `devtools/review-pr.sh` |
+| брокер + update-branch-дисциплина | семь положительно доказываемых предусловий мержа | зонтик `ci/governance/vendor/merge-broker.yml`, каллеры |
+| `issue_console.py` | **образец паттерна**: TUI + tmux + чтение состояния с диска (стек — curses) | `devtools` (не править) |
+| правило TUI | textual для интерактива, rich для печати, TUI — тонкий слой | `prograph-vault/authored/rules/tui.md` |
 
-New code in this design — four modules, two vendored pinned copies
-(ecosystem config and a slice of steward actor policy) and one uv git-pin
-(steward package for content-check API, §3). Everything else is called.
+Нового кода в этом дизайне — четыре модуля, две вендоренные пинованные копии
+(экосистемный конфиг и срез steward-политики акторов) и один uv git-pin
+(steward-пакет для content-check API, §3). Всё остальное вызывается.
 
 ---
 
-## 3. Where the bundle lives, on which branch, and two kinds of verdict
+## 3. Где живёт бандл, на какой ветке, и два сорта вердикта
 
-**Location.** The gate engine is softer than it seems: `gate-check` accepts a directory-bundle,
-recursively scans `*.md` and determines the profile node by the `spec_stage:` field in
-frontmatter, **not by filename**; files without frontmatter pass through. Names like
-`00-charter.md` / `15-behaviour-spec.md` are a readable convention of WS-005. Two hard ones:
+**Место.** Движок гейта мягче, чем кажется: `gate-check` принимает каталог-бандл,
+рекурсивно сканирует `*.md` и определяет узел профиля по полю `spec_stage:` во
+frontmatter, **не по имени файла**; файлы без frontmatter проходят насквозь. Имена вида
+`00-charter.md` / `15-behaviour-spec.md` — читаемое соглашение WS-005. Жёсткого два:
 
-1. the bundle must reside **inside a git repo with `origin`** — provenance and facts are written to
-   repo-root (`<repo-root>/.steward/`), a bundle outside a repo is a config error;
-2. `compile` of the profile sends `decomposition → maestro/project.yaml` and
-   `tasks → spec-runner/tasks.md` **per workstream**, i.e. to the repository where
-   the work will be executed.
+1. бандл обязан лежать **внутри git-репо с `origin`** — провенанс и факты пишутся в
+   repo-root (`<repo-root>/.steward/`), бандл вне репо это конфиг-ошибка;
+2. `compile` профиля отправляет `decomposition → maestro/project.yaml` и
+   `tasks → spec-runner/tasks.md` **per workstream**, то есть в тот репозиторий, где
+   работа будет исполняться.
 
-Hence: the bundle lives in the target repo, by default `workstreams/<WS-id>/spec/`. For
-cross-repo functionality — **in the initiator repo**, with inbox-issues going to neighbors; exactly
-how WS-005 proceeded (bundle in `steward`, work at `dispatcher` via `ws005-governance-collector`).
+Отсюда: бандл живёт в целевом репо, по умолчанию `workstreams/<WS-id>/spec/`. Для
+кросс-репного функционала — **в репо-инициаторе**, а соседям уходят inbox-issues; ровно
+так прошёл WS-005 (бандл в `steward`, работа у `dispatcher` через `ws005-governance-collector`).
 
-**Branch and two kinds of verdict.** `GitFacts.default_branch_files` means: an artifact
-exists only when the file is present **on the default branch**. The naive reading
-creates a cycle: "merge requires an authoritative verdict → authoritative requires a file on the
-default branch → it only gets there after the merge". Resolved by separating states:
+**Ветка и два сорта вердикта.** `GitFacts.default_branch_files` означает: артефакт
+состоялся только когда файл присутствует **на дефолтной ветке**. Наивное прочтение
+даёт цикл: «для мержа нужен authoritative-вердикт → authoritative требует файла на
+default branch → туда он попадёт только после мержа». Разрубается разведением состояний:
 
-- **`candidate_valid`** — prospective check of **branch head** (the PR appears only
-  at S5). Steward contract limitation: `InjectedGitFacts` knows only
-  `default_branch_files`, and all checks read this field exactly as the default branch
-  content — feeding branch head files there would be lying about facts, regardless of what
-  you name the state externally. Worse, there's no content-only mode in the CLI now: it
-  always builds GitFacts and unconditionally calls the common `run_checks()` (including
-  `check_status_git` and the stale cascade), and filtering git-related findings after the fact —
-  is not fail-closed. Therefore in PR-1 S4 **does not call gate-check at all**: the runner
-  imports the **pinned steward package** (uv git-pin to an immutable commit — the same
-  pattern as the `plan-fields` pin from dispatcher; the dependency lives in the same uv group
-  `governance` as textual — ordinary devtools commands don't get
-  typer/pyyaml/jsonschema) and calls **exactly three public symbols**:
+- **`candidate_valid`** — prospective-проверка **branch head** (PR появляется только
+  на S5). Ограничение контракта steward: `InjectedGitFacts` знает только
+  `default_branch_files`, и все проверки читают это поле именно как содержимое
+  дефолтной ветки — подать туда файлы головы значило бы солгать о фактах, как ни
+  назови состояние снаружи. Хуже того, content-only режима у CLI сейчас нет: он
+  всегда строит GitFacts и безусловно зовёт общий `run_checks()` (включая
+  `check_status_git` и stale-каскад), а фильтровать git-related findings постфактум —
+  не fail-closed. Поэтому в PR-1 S4 **не вызывает gate-check вовсе**: runner
+  импортирует **пинованный steward-пакет** (uv git-pin на immutable-коммит — тот же
+  паттерн, что pin `plan-fields` из dispatcher; зависимость живёт в той же uv-группе
+  `governance`, что и textual, — обычные devtools-команды не получают
+  typer/pyyaml/jsonschema) и вызывает **ровно три публичных символа**:
   `steward.gatecheck.collect_bundle` (meta/schema findings),
   `steward.gatecheck.behaviour.check_behaviour_spec` (`GC-BEH-TRACE`,
   `GC-BEH-COVERAGE`, `GC-CHECK-PLANNED`),
-  `steward.gatecheck.trace_matrix.build_trace_matrix` (the matrix).
-  Prospective stale check (`upstream_hashes` against local worktree blob hashes)
-  is not a public steward API — it is a **small devtools adapter** with
-  test-fixed semantics, removable when transitioning to the candidate contract;
-  the internal `check_stale_cascade` is not imported. The list is closed and visible in the
-  runner code; nothing git-dependent is in it.
-  The target replacement — extending the steward contract with the concept of `ref_kind: candidate` /
-  `candidate_files` (or a separate prospective-mode gate-check); requested via
-  inbox-issue (§10), S4 transitions to it on the day it closes without other changes.
-- **`approved / on_default`** — authoritative state **after merge**: the file is on the
-  default branch, facts collected in live git context (CI or post-merge step S8),
-  and only here is the verdict-ledger written (`--emit-verdicts` incompatible with `--no-fs`
-  per the steward contract — it requires live context).
-- **`merged_unverified`** — terminally-failed: merge happened but S8 did not confirm
-  green state (§5). Prospective facts are never presented as default branch facts.
+  `steward.gatecheck.trace_matrix.build_trace_matrix` (матрица).
+  Prospective stale-проверка (`upstream_hashes` против локальных blob-хешей worktree)
+  публичным API steward не является — это **маленький адаптер devtools** с
+  зафиксированной тестами семантикой, удаляемый при переходе на candidate-контракт;
+  внутренний `check_stale_cascade` не импортируется. Список закрытый и виден в коде
+  runner'а; ничего git-зависимого в нём нет.
+  Целевая замена — расширение контракта steward понятием `ref_kind: candidate` /
+  `candidate_files` (или отдельный prospective-режим gate-check); запрошено
+  inbox-issue (§10), S4 переходит на него в день закрытия без правок остального.
+- **`approved / on_default`** — authoritative-состояние **после мержа**: файл на
+  дефолтной ветке, факты собраны в живом git-контексте (CI или пост-мерж шаг S8),
+  и только здесь пишется verdict-ledger (`--emit-verdicts` несовместим с `--no-fs`
+  по контракту steward — он требует живого контекста).
+- **`merged_unverified`** — терминально-аварийное: мерж состоялся, а S8 не подтвердил
+  зелёное состояние (§5). Prospective-факты никогда не выдаются за факты default branch.
 
-Consequences remain: node approval = PR merge; pins are set **in the same PR**
-(`upstream_hashes` carry the blob hash from `git hash-object`, content addressing does not depend on
-the commit); `LiveGitFacts` does not know PR approvals and returns `None` — "facts unavailable",
-not "empty"; a local run is marked preliminary.
+Следствия остаются: утверждение узла = мерж PR; пины ставятся **в том же PR**
+(`upstream_hashes` несут blob-хеш `git hash-object`, контентная адресация не зависит от
+коммита); `LiveGitFacts` не умеет PR-approvals и возвращает `None` — «факты недоступны»,
+а не «пусто»; локальный прогон помечается предварительным.
 
 ---
 
-## 4. Architecture
+## 4. Архитектура
 
-Four modules in `devtools`, each with a single responsibility, plus a vendored copy.
+Четыре модуля в `devtools`, каждый с одной ответственностью, плюс вендоренная копия.
 
 ```
 devtools/
   governance/
-    bundle_state.py    # read-model: (repo, bundle_dir, ref) -> BundleState. Pure read.
-    merge_gate.py      # (authority, safety, review, facts) -> MergeVerdict. Pure function.
-    runner.py          # step engine: S0..S8, state on disk, idempotent resume.
-    console.py         # TUI on top of bundle_state. Contains no logic.
+    bundle_state.py    # read-model: (repo, bundle_dir, ref) -> BundleState. Чистое чтение.
+    merge_gate.py      # (authority, safety, review, facts) -> MergeVerdict. Чистая функция.
+    runner.py          # шаговый движок: S0..S8, состояние на диске, идемпотентный resume.
+    console.py         # TUI поверх bundle_state. Логики не содержит.
   contracts/
-    fleet-merge-authority/v1/     # vendored pinned copy of ecosystem config
-                                  # (schema + PIN; see §6 — appears together with the config)
-    steward-actor-policy/v1/      # vendored pinned copy of approval-policy slice
-                                  # (identities + agent_merge_allowed) — second copy,
-                                  # consumed by merge_gate (§6, axis 2)
+    fleet-merge-authority/v1/     # вендоренная пинованная копия экосистемного конфига
+                                  # (schema + PIN; см. §6 — появится вместе с конфигом)
+    steward-actor-policy/v1/      # вендоренная пинованная копия среза approval-policy
+                                  # (identities + agent_merge_allowed) — вторая копия,
+                                  # которую потребляет merge_gate (§6, ось 2)
 ```
 
-**`bundle_state.py`** — the single place knowing the bundle layout. Assembles state
-from three sources: `gate-check --format json` output, `--trace-matrix` output, and git.
-The `ref` parameter distinguishes verdict types (§3): `candidate` slice is built from the PR head, authoritative from
-the default branch. Returns per profile node:
-`absent | draft | candidate_valid | on_default | approved | stale`, plus findings with their
-`gate_id`; the terminally-failed `merged_unverified` — from the runner (§5).
-No knowledge of who and how fixes this.
+**`bundle_state.py`** — единственное место, знающее раскладку бандла. Собирает состояние
+из трёх источников: вывод `gate-check --format json`, вывод `--trace-matrix`, и git.
+Параметр `ref` различает сорта вердикта (§3): по PR head строится `candidate`-срез, по
+default branch — authoritative. Возвращает по узлу профиля:
+`absent | draft | candidate_valid | on_default | approved | stale`, плюс findings с их
+`gate_id`; терминально-аварийное `merged_unverified` — от runner'а (§5).
+Никакого знания о том, кто и как это чинит.
 
-**`merge_gate.py`** — a pure function of four inputs to a verdict `agent | human |
-refuse` with a mandatory reason: requested authority (ECO-011: eco-default → repo override → run declaration,
-each level only restricts), steward safety gate
-(`agent_merge_allowed` + actor class from the vendored actor policy copy), review
-verdict, PR facts (§8). Does not go to the network, does not read disk: everything is passed as arguments.
-This makes it a table test (§9).
+**`merge_gate.py`** — чистая функция от четырёх входов к вердикту `agent | human |
+refuse` с обязательной причиной: requested authority (ECO-011: эко-дефолт → оверрайд
+репо → объявление прогона, каждый уровень только ужесточает), safety-гейт steward
+(`agent_merge_allowed` + класс актора из vendored-копии политики акторов), вердикт
+ревью, факты PR (§8). Не ходит в сеть, не читает диск: всё подаётся аргументами. Это
+делает её табличным тестом (§9).
 
-**`runner.py`** — steps S0…S8 (§5). State — in `devtools/out/governance-runs/
-<run-id>/run.json`, **outside the target repo worktree** (same principle as `--output-root`
-in issue_worker: the target work tree is not polluted). Each step with an external effect
-(branch, PR, review, comment, merge API) is tracked as `pending → started → completed`
-with a **stable operation key**, and resume starts with **reconciliation against actual**
-git/GitHub state: branch already exists → step completed; PR on this head already
-open → take its number, don't open a second; review with fp-marker on this head already
-published → S6 completed (provided by `review-pr.sh` itself through its dedup); merge API —
-only with `sha` (match-head), so a retry after partial failure is safe.
-"Record transition before the step" is necessary but not sufficient: without reconciliation resume
-creates duplicates of external objects.
+**`runner.py`** — шаги S0…S8 (§5). Состояние — в `devtools/out/governance-runs/
+<run-id>/run.json`, **вне worktree целевого репо** (тот же принцип, что `--output-root`
+у issue_worker: рабочее дерево цели не загрязняется). Каждый шаг с внешним эффектом
+(ветка, PR, ревью, комментарий, merge API) ведётся как `pending → started → completed`
+со **стабильным operation key**, а resume начинается с **reconciliation по фактическому
+состоянию** git/GitHub: ветка уже существует → шаг completed; PR на эту голову уже
+открыт → взять его номер, не открывать второй; ревью с fp-маркером на этом head уже
+опубликовано → S6 completed (это даёт сам `review-pr.sh` своим дедупом); merge API —
+только с `sha` (match-head), поэтому повтор после частичного падения безопасен.
+«Записать переход до шага» — необходимое, но не достаточное: без reconciliation resume
+плодит дубликаты внешних объектов.
 
-**`console.py`** — TUI per `tui.md` rule: **textual** (interactive), rich — printing.
-This is a **new third-party dependency** in devtools, where pyproject so far existed
-only for the plan-fields pin — added as a separate uv group (`[dependency-groups]
-governance = ["textual>=…"]`), console runs via `uv run --frozen`. (The
-`issue_console.py` itself is written on curses and stays as-is; the divergence of its stack from
-`tui.md` is a separate question for the owner, not the subject of this design.) Shows the bundle DAG,
-findings per nodes, run state and merge verdict with reason. Launches a step — but
-**does not execute it in its own process**: raises a session in a separate tmux, as
-`issue_console.py` does. Degrades to plain-output on non-TTY, respects `NO_COLOR`,
-machine output — `--format json`, not ANSI parsing.
+**`console.py`** — TUI по правилу `tui.md`: **textual** (интерактив), rich — печать.
+Это **новая third-party зависимость** в devtools, где pyproject до сих пор существовал
+только ради пина plan-fields, — заводится отдельной uv-группой (`[dependency-groups]
+governance = ["textual>=…"]`), консоль запускается через `uv run --frozen`. (Сам
+`issue_console.py` написан на curses и остаётся как есть; расхождение его стека с
+`tui.md` — отдельный вопрос владельцу, не предмет этого дизайна.) Показывает DAG бандла,
+findings по узлам, состояние прогона и merge-вердикт с причиной. Запускает шаг — но
+**не исполняет его в своём процессе**: поднимает сессию в отдельном tmux, как это
+делает `issue_console.py`. На не-TTY деградирует в plain-вывод, уважает `NO_COLOR`,
+машинный вывод — `--format json`, а не парсинг ANSI.
 
-**Write boundaries.** `devtools` is read-only toward other repos: "any changes go to them
-only through PRs". The runner doesn't break this — it doesn't write to someone else's tree directly, but
-launches an agent in the target repo worktree and opens a PR. The runner writes
-`run.json` and logs under `devtools/out/governance-runs/` with its own hands; the only allowed
-exception — `.steward/` in the target repo checkout (verdict-ledger S8): this is ignored
-operational state per the steward contract itself, it doesn't go into a PR and is not
-a modification of someone else's tree in the polyrepo boundary sense.
+**Границы записи.** `devtools` read-only к остальным репо: «любые изменения уходят в них
+только через PR». Runner из этого не выходит — он не пишет в чужое дерево сам, а
+поднимает агента в worktree целевого репо и открывает PR. Своими руками runner пишет
+`run.json` и логи под `devtools/out/governance-runs/`; единственное разрешённое
+исключение — `.steward/` в чекауте целевого репо (verdict-ledger S8): это ignored
+operational state по контракту самого steward, он не попадает в PR и не является
+правкой чужого дерева в смысле границ полирепо.
 
 ---
 
-## 5. Single run flow
+## 5. Поток одного прогона
 
-| Step | What happens | Output artifact |
+| Шаг | Что происходит | Артефакт на выходе |
 |---|---|---|
-| **S0** | subject and target repo selection; `WS-id` determination | `run.json` with `subject`, `repo`, `ws_id`, declared `merge_authority` (restriction only) |
-| **S1** | target repo worktree, branch `spec/<WS-id>-behaviour` | branch |
-| **S2** | authoring of missing upper nodes: `charter`, then `requirements` (input: discovery-brief or owner text) | `00-charter.md`, `10-requirements.md` |
-| **S3** | authoring `behaviour-spec` in a `disp --mode document` cycle to convergence | `15-behaviour-spec.md` |
-| **S4** | **prospective** gate on branch head: explicitly listed content-check API of the pinned steward package (§3) + trace matrix | findings, matrix; state `candidate_valid` |
-| **S5** | PR as draft under the main identity, label `codex-review` | PR |
-| **S6** | draft removal → review `review-pr.sh <repo> <pr>` under `ai-prosto` | PR review from `ai-prosto` |
-| **S7** | merge gate: `merge_gate(authority, safety, review, facts)` → merge from `ai-prosto` (`PUT /pulls/{n}/merge` with `sha`) or comment "ready to merge, waiting for human" + state `waiting_human_merge` | merge or open PR |
-| **S8** | **authoritative** fixation after merge: `gate-check` in live git context on default branch + `--emit-verdicts` | `.steward/gate_verdicts.jsonl`, state `approved/on_default`; on failure — `merged_unverified` (see below) |
+| **S0** | выбор предмета и целевого репо; определение `WS-id` | `run.json` с `subject`, `repo`, `ws_id`, объявленным `merge_authority` (только ужесточение) |
+| **S1** | worktree целевого репо, ветка `spec/<WS-id>-behaviour` | ветка |
+| **S2** | авторинг отсутствующих верхних узлов: `charter`, затем `requirements` (вход: discovery-бриф либо текст владельца) | `00-charter.md`, `10-requirements.md` |
+| **S3** | авторинг `behaviour-spec` циклом `disp --mode document` до сходимости | `15-behaviour-spec.md` |
+| **S4** | **prospective**-гейт по голове ветки: явно перечисленный content-check API пинованного steward-пакета (§3) + матрица трассировки | findings, матрица; состояние `candidate_valid` |
+| **S5** | PR черновиком под основной личностью, лейбл `codex-review` | PR |
+| **S6** | снятие драфта → ревью `review-pr.sh <repo> <pr>` под `ai-prosto` | PR review от `ai-prosto` |
+| **S7** | merge-гейт: `merge_gate(authority, safety, review, facts)` → мерж от `ai-prosto` (`PUT /pulls/{n}/merge` c `sha`) либо комментарий «готов к мержу, ждёт человека» + состояние `waiting_human_merge` | мерж или открытый PR |
+| **S8** | **authoritative**-фиксация после мержа: `gate-check` в живом git-контексте на default branch + `--emit-verdicts` | `.steward/gate_verdicts.jsonl`, состояние `approved/on_default`; при провале — `merged_unverified` (см. ниже) |
 
-**S2, why charter.** The untested segment is "brief → charter/requirements" (§1);
-a pipeline starting with a ready charter would leave untested exactly what it was built for.
-Both nodes are authored if absent; present ones are not regenerated.
+**S2, зачем charter.** Непройденный участок — «brief → charter/requirements» (§1);
+конвейер, стартующий с готового charter, оставил бы непройденным ровно то, ради чего
+строится. Оба узла авторятся, если отсутствуют; присутствующие не перегенерируются.
 
-**S3, authoring.** The subject is a single document, so a
-`disp --mode document` session (SPEC-001 spec circuit) is used, not the full `disp pipeline`. The full
-pair pipeline becomes meaningful when `acceptance` also enters the subject (OQ-1, §11).
+**S3, авторинг.** Предмет — один документ, поэтому используется сессия
+`disp --mode document` (spec-контур SPEC-001), а не полный `disp pipeline`. Полный
+пайплайн пары становится осмысленным, когда в предмет войдёт и `acceptance` (OQ-1, §11).
 
-**S4/S8, why two runs.** `--emit-verdicts` requires live git context and is incompatible
-with `--no-fs`; prospective merge gate and authoritative ledger are different events
-with different facts (§3). S8 is launched by the runner after merge (or by CI of the target repo,
-if it has a corresponding workflow — then the runner only waits for the artifact).
+**S4/S8, почему два прогона.** `--emit-verdicts` требует живого git-контекста и
+несовместим с `--no-fs`; prospective-гейт мержа и authoritative-леджер — разные события
+с разными фактами (§3). S8 запускается runner'ом после мержа (или CI целевого репо,
+если там есть соответствующий workflow, — тогда runner только дожидается артефакта).
 
-**S8 after human merge.** When S7 left the PR to a human, the run ends in
-`waiting_human_merge`; S8 does not start by itself. Resume is explicit:
-`runner resume <run-id>` after merge (reconciliation in §4 sees the merged-state PR and
-goes to S8). A limited watcher/poll — a possible option later, not in PR-1.
+**S8 после человеческого мержа.** Когда S7 оставил PR человеку, run завершается в
+`waiting_human_merge`; S8 не запускается сам. Возобновление явное:
+`runner resume <run-id>` после мержа (reconciliation §4 видит merged-состояние PR и
+идёт в S8). Ограниченный watcher/poll — возможная опция позже, в PR-1 его нет.
 
-**S8, failure after irreversible merge.** Merge cannot be rolled back, so an S8 failure —
-is not "retry the run", but a separate policy (the "child run" model — for audit):
+**S8, отказ после необратимого мержа.** Мерж откатить нельзя, поэтому провал S8 —
+не «повторить прогон», а отдельная политика (модель «дочерний run» — ради аудита):
 
-- the original run transitions to **`merged_unverified`** and stays there **forever**
-  (terminal in the strict sense); it is never marked `completed/approved`;
-  S8 findings are saved in its ledger (`devtools/out/governance-runs/<run-id>/`);
-- the runner opens a **remediation-issue in the target repo** per ADR-ECO-006 inbox contract:
-  label `inbox`, body starts with `slug:` (suggested slug like
-  `beh-remediation-<ws-id>`) and `from: devtools#<run-id>`, then findings and a link to
-  the run — otherwise `inbox.py` shows the request as malformed; content defects are fixed
-  by a normal PR cycle;
-- after the fix is merged (or confirmed infrastructure cause: gate didn't start,
-  network) a **child verification-run** is created with the field `remediated_by: <run-id>`;
-  `approved/on_default` is achievable only by the descendant — "retry until green" on the same
-  run is impossible by construction;
-- while a `merged_unverified` without a green descendant hangs by the WS-id, a new authoring run
-  for this WS-id doesn't start (fail-closed: unverified is not read as verified).
+- исходный run переходит в **`merged_unverified`** и остаётся в нём **навсегда**
+  (терминально в строгом смысле); он никогда не маркируется `completed/approved`;
+  findings S8 сохраняются в его леджере (`devtools/out/governance-runs/<run-id>/`);
+- runner открывает **remediation-issue в целевом репо** по inbox-контракту
+  ADR-ECO-006: лейбл `inbox`, тело начинается `slug:` (предложенный слаг вида
+  `beh-remediation-<ws-id>`) и `from: devtools#<run-id>`, далее findings и ссылка на
+  run — иначе `inbox.py` покажет запрос как malformed; контентные дефекты чинятся
+  обычным PR-циклом;
+- после мержа фикса (или подтверждённой инфраструктурной причины: гейт не запустился,
+  сеть) заводится **дочерний verification-run** с полем `remediated_by: <run-id>`;
+  `approved/on_default` достижим только у потомка — «повторить до зелёного» тот же
+  run не может по построению;
+- пока по WS-id висит `merged_unverified` без зелёного потомка, новый авторинг-прогон
+  по этому WS-id не стартует (fail-closed: непроверенное не читается как проверенное).
 
-**S5, label is required.** The CI gate `codex-review` is opt-in by label (steward#137);
-the agent-path PR carries the label by construction, an autonomous merge needs CI verdict as evidence.
-The runner always sets the label.
+**S5, лейбл обязателен.** CI-гейт `codex-review` — opt-in по лейблу (steward#137);
+PR агентского пути несёт лейбл по построению, автономному мержу CI-вердикт полагается
+как evidence. Runner ставит лейбл всегда.
 
-**S5→S6, economical cycle.** Push as draft: CI iterations on a draft are free, removing
-draft — one paid run for acceptance. This is the owner's current default
-(git-workflow step 3), the runner follows it.
+**S5→S6, экономный цикл.** Пуш черновиком: CI-итерации на драфте бесплатны, снятие
+драфта — один платный прогон на приёмку. Это действующий дефолт владельца
+(git-workflow шаг 3), runner ему следует.
 
 ---
 
-## 6. Merge rights: two axes, zero new configs
+## 6. Право мержа: две оси, ноль новых конфигов
 
-Design v1 proposed a new `merge_policy` block in `steward/profiles/approval-policy.yaml`.
-This is cancelled: **ADR-ECO-011 already established the SSOT of requested authority**, and a second
-same-named config in steward would mix two different axes and create a second authority-root.
-The axes are:
+Дизайн v1 предлагал новый блок `merge_policy` в `steward/profiles/approval-policy.yaml`.
+Это отменено: **ADR-ECO-011 уже установил SSOT запрошенной авторитетности**, а второй
+одноимённый конфиг в steward смешал бы две разные оси и создал бы вторую authority-root.
+Оси такие:
 
-**Axis 1 — requested authority (ADR-ECO-011):** "does the owner want autonomous merge here?"
+**Ось 1 — requested authority (ADR-ECO-011):** «хочет ли владелец автономный мерж здесь».
 
-| Level | Carrier | Semantics |
+| Уровень | Носитель | Семантика |
 |---|---|---|
-| ecosystem | fleet config in `ai-orchestrators-workspace` (`merge_policy`, default `agent`; schema fixed by issue-runner architecture) | default for all |
-| repo | line `Merge: human` in the "Git workflow" section of CLAUDE.md | restriction to human |
-| run | `merge_authority` in `run.json`, declared at S0 | restriction to human; cannot loosen levels above |
+| экосистема | конфиг флота в `ai-orchestrators-workspace` (`merge_policy`, дефолт `agent`; схему фиксирует арка issue-runner) | дефолт для всех |
+| репо | строка `Мерж: человек` в секции «Git workflow» CLAUDE.md | ужесточение до human |
+| прогон | `merge_authority` в `run.json`, объявляется на S0 | ужесточение до human; ослабить уровни выше не может |
 
-Transitionally (ecosystem config does not yet exist): absence of a declaration = default
-`agent` — this is the rule of ECO-011 itself.
+Переходно (конфиг экосистемы ещё не существует): отсутствие объявления = дефолт
+`agent` — это правило самого ECO-011.
 
-**Axis 2 — safety permission (steward):** "does the circuit work where autonomy is
-safe?" This is `agent_merge_allowed` in `approval-policy.yaml` (currently `false`) plus
-actor classification: merge under an identity not in the policy lists = `unknown` =
-fail-closed. The runner **consumes** these sources (via a vendored pinned copy with
-copy-integrity and drift watch; unavailable upstream = `unknown`, not `pass`), but doesn't extend them.
+**Ось 2 — safety permission (steward):** «работает ли контур, при котором автономность
+безопасна». Это `agent_merge_allowed` в `approval-policy.yaml` (сегодня `false`) плюс
+классификация актора: мерж под личностью не из списков политики = `unknown` =
+fail-closed. Runner these источники **потребляет** (вендоренной пинованной копией с
+copy-integrity и вахтой дрейфа; недоступный upstream = `unknown`, не `pass`), но не
+расширяет.
 
-**Final verdict** = conjunction: `authority == agent` ∧ `safety == allowed` ∧
-`review == approve (exit 0)` ∧ preconditions §8. Any other outcome → `human` with reason
-(or `refuse`, when no one can merge — e.g., a red gate).
+**Итоговый вердикт** = конъюнкция: `authority == agent` ∧ `safety == allowed` ∧
+`review == approve (exit 0)` ∧ предусловия §8. Любой другой исход → `human` с причиной
+(или `refuse`, когда мержить нельзя никому — например, красный гейт).
 
-While `agent_merge_allowed: false`, the autonomous branch of S7 is unreachable **by data**, not
-by agreement — and this is verified by a test. Raising the flag is a separate steward decision
-with its own git trail; picking it up — **pin-bump of the vendored steward copy in a separate PR in devtools**
-(the runner reads the pin, not upstream, so nothing "automatically" enables — the runner code doesn't change,
-but the trace of enabling in devtools git is mandatory, and this is an audit feature, not a shortcoming).
+Пока `agent_merge_allowed: false`, автономная ветка S7 недостижима **по данным**, а не
+по договорённости, — и это проверяется тестом. Поднятие флага — отдельное решение
+steward со своим следом в git; у нас его подхват — **pin-bump вендоренной копии
+отдельным PR в devtools** (runner читает пин, не upstream, поэтому «само» ничего не
+включится — код runner'а не меняется, но след включения в git devtools обязателен
+и это фича аудита, не недостаток).
 
-**Change classes** (`document | code | research`) in v1 were part of the grants rules.
-Now they are a **runner safeguard**, not policy: the runner merges automatically only PRs
-of class `document` (all diff paths under `<bundle_dir>/` or `docs/`); any other diff
-composition — forced `human`, regardless of axes above. A diff touching authority-root
-paths is always `human` (ADR-ECO-004 I2, duplicated in ECO-011). This is a runner
-self-restriction rule, it needs no config; if classes ever become needed in policy —
-their place is in the ecosystem config schema (issue-runner), with the repo class derived from
-workspace-manifest, not a named list (see OQ-3: `libretto` is canonical, `prose` is
-an outdated name; named lists have already blinded Robin).
+**Классы изменения** (`document | code | research`) в v1 были частью grants-правил.
+Теперь они — **предохранитель runner'а**, не политика: runner мержит сам только PR
+класса `document` (все пути диффа под `<bundle_dir>/` или `docs/`); любой другой состав
+диффа — принудительно `human`, независимо от осей выше. Дифф, трогающий authority-root
+пути, — всегда `human` (ADR-ECO-004 I2, продублировано в ECO-011). Это правило runner'а
+о самоограничении, ему не нужен конфиг; если когда-нибудь классы понадобятся политике —
+их место в схеме экосистемного конфига (issue-runner), с выведением класса репо из
+workspace-manifest, а не поимённым списком (см. OQ-3: `libretto` — канон, `prose` —
+устаревшее имя; поимённые списки уже ослепляли Robin).
 
-**Identities — three roles (ADR-ECO-011 D3):**
+**Личности — три роли (ADR-ECO-011 D3):**
 
-| role | identity | mechanism |
+| роль | личность | механизм |
 |---|---|---|
-| push author | `andrei-shtanakov` (or run identity) | push to branch |
-| reviewer | `ai-prosto` | `review-pr.sh`, `GH_CONFIG_DIR=~/.config/review` |
-| merge (agent path) | **`ai-prosto`** — decided by ECO-011 D3 | terminal `PUT /pulls/{n}/merge` with `sha` |
+| автор пуша | `andrei-shtanakov` (или личность прогона) | push в ветку |
+| ревьюер | `ai-prosto` | `review-pr.sh`, `GH_CONFIG_DIR=~/.config/review` |
+| мерж (агентский путь) | **`ai-prosto`** — решено ECO-011 D3 | терминальный `PUT /pulls/{n}/merge` с `sha` |
 
-The author/reviewer separation is maintained by the platform (GitHub does not allow approving your own PR);
-`merged_by == ai-prosto` is the observable discriminator of an agent merge (this is how ECO-011
-closed measurement I4). For steward classification a line `github:ai-prosto` is needed in
-`agent_identities` — otherwise such a merge is classified as `unknown` (fail-closed; before
-the line is added the autonomous path is additionally unreachable for this reason too). The question
-"broker vs terminal" remains open **only for broker-driven 008a runs**
-(OQ-2 ECO-011), not for this runner. The argument for the terminal path there is also strong —
-it removes `@id:broker-key-exposure-per-repo` — but that is someone else's decision.
-
----
-
-## 7. Acceptance criteria
-
-### Circuit 1 — machine, fail-closed. This is the gate (prospective, S4).
-
-- Explicitly listed content-check API of the pinned steward package on branch head,
-  **without git-facts at all** (§3): **zero findings at `error` level**.
-- `GC-BEH-TRACE` — each `BEH-NN` traces to **definition-headers** of `FR/NFR`, not mentions.
-- `GC-BEH-COVERAGE` — each Must-FR is covered by a scenario **or** a structural chain
-  `FR → ARCH-constraint → verification obligation`, where the obligation must carry `detector`
-  and `expected_verdict` (or `evidence_target` for the forever-`unknown` detector
-  `manual-evidence`), plus `owner_role` and `release_gate`. **A constraint without an obligation
-  is not counted as coverage.** Otherwise — explicit `coverage_waivers` with a reason.
-- `GC-CHECK-PLANNED` — each blocking scenario has a valid `checked_by`:
-  `status: planned` + `kind` + `owner` + `target`. Blocking = Must FR **or** Must NFR.
-- `GC-STALE` — zero stale edges: `upstream_hashes` match head blob hashes.
-- `--trace-matrix` is placed in the run ledger as an acceptance artifact.
-- Verdict-ledger is **not** written here — that is S8 (authoritative, live context).
-
-### Circuit 2 — substantive, codex
-
-`review-pr.sh <repo> <pr>`: `0` approve · `1` request-changes · `2` configuration ·
-`3` reviewer didn't work · `4` PR head moved · `6` barrier (paid run budget exhausted
-or stop rule — last review was approve). On `2`/`3`/`6` nothing is published. Code 5 is
-intentionally skipped: it is the KIT's code for "everything filtered as prose", and a second
-meaning for it at an adjacent layer would be read as someone else's (devtools#258).
-
-**Runner rule: merge only on explicit `0`; everything else — stop with different
-comments.** `1` — there are findings; `2`/`3` — the tool didn't work, PR looks
-unreviewed; `4` — head moved, retry the run; `6` — the run IS POSSIBLE,
-but requires an owner decision: the stop is addressed to a human, stage ops are not
-reset (the barrier has nothing to do with the branch content), and the circuit
-doesn't pass override — `Ops.review`/`review_fresh` don't accept flags.
-
-**On `todo://steward/review-kit-threshold-exit-provenance`** (in v1 — a hard
-autonomy precondition): code `1`, reachable from inside `apply-threshold.sh` on tool failure, is a **false refusal**, the safe side: merge doesn't happen, at most — noise
-and an extra human stop. The class of bug for which the kit was built was the opposite
-("unavailability was read as passed"), and it is protected against by the rule "only explicit 0"
-plus "on 2/3 nothing is published". The item remains a desired steward hygiene
-(fewer false stops), but **autonomy no longer gates on it**.
-
-**A known reviewer limitation — this is the main scenario here.** The reviewer reads
-the checkout working tree and on a PR with new files may flip a false "file not found";
-the behaviour-spec bundle is almost always new files, meaning without handling a live smoke
-will systematically hit S6. The runner handles the class explicitly, but **only by
-a structured indicator**: auto-rebuttal (evidence-comment
-`git cat-file -e <head>:<path>` + one re-run `--fresh`) is activated when a finding
-carries the machine type/code "file-missing" in the kit verdict. Matching by natural text
-of a finding is forbidden — a wording change by the reviewer must not trigger the
-recovery branch. While the kit doesn't carry such a type — the auto-branch is off, the class goes to
-a human stop with attached evidence; creating the finding type is a request to steward
-(§10). This class does not give false **approves**, so autonomy is not compromised.
-
-### Argument for sufficiency requires a re-measurement
-
-The ADR-ECO-008 justification was based on a measurement where the load-bearing element of review was Copilot;
-since 2026-08-28 the load-bearing element is the terminal `ai-prosto` circuit, and ECO-011 formalized the change
-constitutionally, but **no new measurement was performed**. The task is recorded separately:
-`@id:agent-merge-policy-rationale-refresh`. Our pipeline provides a cheap stand for it —
-each run is a pair "machine verdict + reviewer verdict" on a document with
-deterministic verification.
+Разделение автор/ревьюер держится платформой (GitHub не даёт аппрувить свой PR);
+`merged_by == ai-prosto` — наблюдаемый различитель агентского мержа (этим ECO-011
+закрыл замер I4). Для steward-классификации нужна строка `github:ai-prosto` в
+`agent_identities` — иначе такой мерж классифицируется `unknown` (fail-closed; до
+внесения строки автономный путь дополнительно недостижим и по этой причине). Вопрос
+«broker vs терминал» остаётся открытым **только для broker-driven прогонов 008a**
+(OQ-2 ECO-011), не для этого runner'а. Довод в пользу терминального пути и там силён —
+он снимает `@id:broker-key-exposure-per-repo`, — но это чужое решение.
 
 ---
 
-## 8. Degradation: what is read as a failure
+## 7. Критерии приёмки
 
-Each point — from already-paid experience, not from caution.
+### Контур 1 — машинный, fail-closed. Это гейт (prospective, S4).
 
-| Condition | Behavior |
+- Явно перечисленный content-check API пинованного steward-пакета по голове ветки,
+  **без git-facts вовсе** (§3): **ноль findings уровня `error`**.
+- `GC-BEH-TRACE` — каждый `BEH-NN` трассируется в **определения-заголовки** `FR/NFR`, не в упоминания.
+- `GC-BEH-COVERAGE` — каждый Must-FR покрыт сценарием **либо** структурной цепочкой
+  `FR → ARCH-constraint → verification obligation`, где obligation обязана нести `detector`
+  и `expected_verdict` (или `evidence_target` для вечно-`unknown` детектора
+  `manual-evidence`), плюс `owner_role` и `release_gate`. **Constraint без obligation
+  покрытием не считается.** Иначе — явный `coverage_waivers` с причиной.
+- `GC-CHECK-PLANNED` — у каждого блокирующего сценария валидный `checked_by`:
+  `status: planned` + `kind` + `owner` + `target`. Блокирующий = Must FR **или** Must NFR.
+- `GC-STALE` — ноль устаревших рёбер: `upstream_hashes` сходятся с blob-хешами головы.
+- `--trace-matrix` кладётся в леджер прогона как артефакт приёмки.
+- Verdict-ledger здесь **не** пишется — это S8 (authoritative, живой контекст).
+
+### Контур 2 — содержательный, codex
+
+`review-pr.sh <repo> <pr>`: `0` approve · `1` request-changes · `2` конфигурация ·
+`3` ревьюер не отработал · `4` голова PR уехала · `6` барьер (бюджет платных
+прогонов исчерпан либо stop rule — последнее ревью approve). На `2`/`3`/`6` не
+публикуется ничего. Пятёрка пропущена намеренно: это код КИТА «всё
+отфильтровано как проза», и второй смысл у неё на смежном слое читался бы как
+чужой (devtools#258).
+
+**Правило runner'а: мержим только на явном `0`; всё остальное — стоп с разным
+комментарием.** `1` — есть находки; `2`/`3` — прибор не отработал, PR выглядит
+неотревьюенным; `4` — голова уехала, прогон повторить; `6` — прогон ВОЗМОЖЕН,
+но требует решения владельца: стоп адресован человеку, op'ы стадии не
+сбрасываются (барьер к содержимому ветки отношения не имеет), а контур
+override не передаёт — `Ops.review`/`review_fresh` флагов не принимают.
+
+**Про `todo://steward/review-kit-threshold-exit-provenance`** (в v1 — жёсткое
+предусловие автономности): код `1`, достижимый изнутри `apply-threshold.sh` при сбое
+прибора, — это **ложный отказ**, безопасная сторона: мерж не случится, максимум — шум
+и лишний стоп на человеке. Класс бага, ради которого строился кит, был противоположным
+(«недоступность читалась как пройденное»), и от него защищает правило «только явный 0»
+плюс «на 2/3 ничего не публикуется». Пункт остаётся желательной гигиеной steward
+(меньше ложных стопов), но **автономность он больше не гейтит**.
+
+**Известное ограничение ревьюера — здесь это основной сценарий.** Ревьюер читает
+рабочее дерево чекаута и на PR с новыми файлами может флапнуть ложное «файлов нет»;
+behaviour-spec-бандл — почти всегда новые файлы, значит без обработки живой смоук
+систематически упрётся в S6. Runner обрабатывает класс явно, но **только по
+структурированному признаку**: авто-опровержение (evidence-комментарий
+`git cat-file -e <head>:<путь>` + один перегон `--fresh`) включается, когда находка
+несёт машинный тип/код «file-missing» в вердикте кита. Матчинг по естественному тексту
+находки запрещён — смена формулировки ревьюера не должна запускать ветку
+восстановления. Пока кит такого типа не несёт — авто-ветка выключена, класс уходит
+стопом на человека с приложенным evidence; заведение типа находки — просьба к steward
+(§10). Ложных **approve** этот класс не даёт, поэтому автономность не компрометируется.
+
+### Довод достаточности требует перезамера
+
+Обоснование ADR-ECO-008 стояло на замере, где несущим элементом ревью был Copilot;
+с 2026-08-28 несущий элемент — терминальный `ai-prosto`-контур, и ECO-011 оформил смену
+конституционно, но **нового замера не проводил**. Задача записана отдельно:
+`@id:agent-merge-policy-rationale-refresh`. Наш конвейер даёт для неё дешёвый стенд —
+каждый прогон это пара «машинный вердикт + вердикт ревьюера» на документе с
+детерминированной проверкой.
+
+---
+
+## 8. Деградация: что читается как отказ
+
+Каждый пункт — из уже оплаченного опыта, не из осторожности.
+
+| Условие | Поведение |
 |---|---|
-| rollup of checks is empty | "no checks", **not** "passed" → failure |
-| `mergeable == UNKNOWN` | unknown → failure; poll with pause, because a neighbor PR merge resets the computed mergeability |
-| PR is behind base | `update-branch` → wait for green rollup on updated SHA → only then merge |
-| `review-pr.sh` returned 2/3 | tool didn't work → failure, PR stays open with explicit reason |
-| `review-pr.sh` returned 6 | barrier (budget or stop rule) → failure addressed to human; ops not reset, no automatic bypass |
-| actor not in policy lists | `unknown` → fail-closed regardless of `agent_merge_allowed` |
-| `LiveGitFacts.approvals == None` | "facts unavailable", not "no approvals" → local verdict marked preliminary |
-| unresolved review threads exist | failure — independent, seventh precondition, approve doesn't replace it |
-| `gate-check` didn't start | failure; **do not** treat absence of findings as their absence |
-| resume without reconciliation | forbidden: first verify branch/PR/review/merge state against actual GitHub state, then continue (§4) |
-| diff composition is not only `document` | forced `human` (runner safeguard, §6) |
-| S8 failed after merge | original run — forever `merged_unverified` (findings to ledger, remediation-issue to target repo); after fix or confirmed infra cause a child verification-run is created with `remediated_by` (§5) |
+| rollup чеков пуст | «чеков нет», **не** «прошли» → отказ |
+| `mergeable == UNKNOWN` | неизвестность → отказ; опрос с паузой, потому что мерж соседнего PR сбрасывает вычисленную mergeability |
+| PR отстал от base | `update-branch` → дождаться зелёного rollup на обновлённом SHA → только затем мерж |
+| `review-pr.sh` вернул 2/3 | прибор не отработал → отказ, PR остаётся открытым с явной причиной |
+| `review-pr.sh` вернул 6 | барьер (бюджет либо stop rule) → отказ, адресованный человеку; op'ы не сбрасываются, автоматический обход не предусмотрен |
+| актор не в списках политики | `unknown` → fail-closed независимо от `agent_merge_allowed` |
+| `LiveGitFacts.approvals == None` | «факты недоступны», не «аппрувов нет» → локальный вердикт помечается предварительным |
+| есть неразрешённые review threads | отказ — самостоятельное, седьмое предусловие, approve его не заменяет |
+| `gate-check` не запустился | отказ; **не** трактовать отсутствие findings как их отсутствие |
+| resume без reconciliation | запрещён: сперва сверка ветки/PR/ревью/мержа с фактическим GitHub-состоянием, потом продолжение (§4) |
+| состав диффа не только `document` | принудительно `human` (предохранитель runner'а, §6) |
+| S8 провалился после мержа | исходный run — навсегда `merged_unverified` (findings в леджер, remediation-issue в целевой репо); после фикса или подтверждённой инфра-причины создаётся дочерний verification-run с `remediated_by` (§5) |
 
-`gh pr merge` is not used: it fails **itself**, reading `mergeStateStatus`, and on
-`BLOCKED` throws "the base branch policy prohibits the merge" — gh text, not GitHub —
-and the App bypass is never checked. Merge is done by direct `PUT /pulls/{n}/merge`
-with `sha` (analog of `--match-head-commit`); `--admin` is not suitable, that's a different basis.
-
----
-
-## 9. Testing
-
-- **`merge_gate.py` — table tests.** Input: requested authority (three levels, restriction only)
-  × safety (`agent_merge_allowed` × actor class) × review code × diff class × PR facts.
-  Output: verdict and reason. Each row of §8 — a separate case, plus
-  the case "today's state" (`agent_merge_allowed: false` ⇒ autonomous branch
-  unreachable) — which is also a regression for §6. This is the main design test.
-- **`bundle_state.py`** — on fixtures of `gate-check --format json` output and
-  `--trace-matrix`, without running real gate-check; separately — distinguishing
-  `candidate_valid` (by branch head) from `on_default/approved` (by default branch);
-  regression "S4 provides no injected git-facts at all" (no
-  `default_branch_files` with head content — this substitutes the meaning of facts).
-- **`runner.py` — S8 failure**: an authoritative gate failure after merge gives
-  `merged_unverified` forever (the original run's `approved` is unreachable);
-  remediation-issue was created and matches the inbox contract (`slug:`/`from:`);
-  the child verification-run carries `remediated_by` and only it can reach
-  `approved`; a new authoring run for a WS-id with a hanging `merged_unverified`
-  is rejected.
-- **`runner.py` — human merge**: the S7 "wait for human" branch ends the run in
-  `waiting_human_merge`; `resume` after merge recognizes merged-PR and executes S8.
-- **`runner.py` — idempotency of resume**: for each step with an external effect — test
-  "killed after effect, before fixation" → resume does NOT create a duplicate (branch/PR/review/merge
-  are recognized by reconciliation via stable key).
-- **TUI** — model is tested, not pixels: `read-model → view-state`, without terminal;
-  separate test — non-TTY path (per `tui.md` this is a frequent regression).
-- **Vendored copies** (steward actor policy; later — ecosystem config) — both
-  guarantees: copy-integrity against upstream at pin and drift watch. Unavailable upstream
-  gives `unknown`, never `pass`.
-- **Live smoke** — one real run on an internal subject, up to and including PR;
-  S7 branch today is "wait for human" (safety gate), and the smoke confirms this, including
-  handling of the reviewer's false "file not found" (§7).
+`gh pr merge` не используется: он отказывает **сам**, читая `mergeStateStatus`, и при
+`BLOCKED` бросает «the base branch policy prohibits the merge» — текст gh, не GitHub, —
+причём bypass App'а не проверяется ни разу. Мерж делается прямым `PUT /pulls/{n}/merge`
+с `sha` (аналог `--match-head-commit`); `--admin` не годится, это другое основание.
 
 ---
 
-## 10. What goes to neighbors
+## 9. Тестирование
 
-Per polyrepo boundary rules each change at a neighbor is an inbox-issue in its repository, not
-our change.
-
-1. **`steward`** — one line: `github:ai-prosto` in `agent_identities`
-   (`approval-policy.yaml`, authority-root: human merges). The `merge_policy` block is
-   NO LONGER requested (v2, §6).
-2. **`steward`** — candidate contract for the prospective gate: `ref_kind: candidate` /
-   `candidate_files` in `InjectedGitFacts` (or a separate prospective-mode gate-check).
-   Until closure S4 lives on content gates (§3) — works, but without
-   default-branch-dependent checks on branch heads.
-3. **`steward`** — `@id:review-kit-threshold-exit-provenance`: downgraded from precondition
-   to hygiene (fewer false stops on autonomous path); timeline — at owner's discretion.
-   Also — the machine finding type "file-missing" in the kit verdict (needed for
-   auto-rebuttal §7; until it appears, the auto-branch is off).
-4. **`ai-orchestrators-workspace`** — ecosystem config `merge_policy` (ECO-011 D2):
-   our runner is the first consumer after issue-runner; schema is fixed by the issue-runner architecture,
-   we vendor a copy.
-5. **`disputatio`** — clarification: is `--mode document` suitable for a single document
-   or is a pair circuit needed (OQ-1)?
-6. **`dispatcher`** — `agent-merge-observability` is open; for our path `merged_by` audit
-   is sufficient (ECO-011 OQ-1), but the pipeline should be named in the item as a consumer.
-
----
-
-## 11. Open questions
-
-- **OQ-1.** Pair for `disp pipeline`: is the subject still a single `behaviour-spec`
-  (spec circuit) or does `acceptance` enter it, activating the pair circuit with defect classes
-  `architectural`/`execution`? Resolved by the first live run, not by discussion.
-- **OQ-2 (narrowed).** For broker-driven 008a runs: reproduce the seven broker preconditions
-  in the terminal path from `ai-prosto` (which would remove
-  `@id:broker-key-exposure-per-repo`) — an issue-runner / ECO-011 OQ-2 architecture question.
-  For our runner the actor is decided: `ai-prosto` (D3).
-- **OQ-3.** If repo classes ever become needed in policy — derive them from
-  `workspace-manifest.toml`, not maintain a named list (names are canonical: `libretto`,
-  not `prose`; named lists have already drifted and blinded Robin).
-- **OQ-4.** Who owns S8 — runner (post-merge step) or CI of the target repo
-  (workflow with `--emit-verdicts`). The first live run is done by the runner; when a CI carrier
-  appears, the runner degrades to waiting for the artifact. The transition human-merge → S8
-  is no longer a question: `waiting_human_merge` + explicit `resume` (§5);
-  only the watcher/poll convenience question remains open.
+- **`merge_gate.py` — табличные тесты.** Вход: requested authority (три уровня, только
+  ужесточение) × safety (`agent_merge_allowed` × класс актора) × код ревью × класс
+  диффа × факты PR. Выход: вердикт и причина. Каждая строка §8 — отдельный кейс, плюс
+  кейс «сегодняшнее состояние» (`agent_merge_allowed: false` ⇒ автономная ветка
+  недостижима) — он же регрессия на §6. Это главный тест дизайна.
+- **`bundle_state.py`** — на фикстурах вывода `gate-check --format json` и
+  `--trace-matrix`, без запуска настоящего gate-check; отдельно — различение
+  `candidate_valid` (по branch head) от `on_default/approved` (по default branch);
+  регрессия «S4 не подаёт injected git-facts вовсе» (никаких
+  `default_branch_files` с содержимым головы — это подмена смысла фактов).
+- **`runner.py` — отказ S8**: провал authoritative-гейта после мержа даёт
+  `merged_unverified` навсегда (у исходного run'а `approved` недостижим);
+  remediation-issue создан и соответствует inbox-контракту (`slug:`/`from:`);
+  дочерний verification-run несёт `remediated_by` и только он может дойти до
+  `approved`; новый авторинг-прогон по WS-id с висящим `merged_unverified`
+  отвергается.
+- **`runner.py` — human-мерж**: S7-ветка «ждёт человека» завершает run в
+  `waiting_human_merge`; `resume` после мержа распознаёт merged-PR и выполняет S8.
+- **`runner.py` — идемпотентность resume**: для каждого шага с внешним эффектом — тест
+  «убили после эффекта, до фиксации» → resume НЕ создаёт дубликат (ветка/PR/ревью/мерж
+  распознаются reconciliation'ом по стабильному ключу).
+- **TUI** — тестируется модель, не пиксели: `read-model → view-state`, без терминала;
+  отдельным тестом — не-TTY путь (по `tui.md` это частая регрессия).
+- **Вендоренные копии** (политика акторов steward; позже — экосистемный конфиг) — обе
+  гарантии: copy-integrity против upstream на пине и вахта дрейфа. Недоступный upstream
+  даёт `unknown`, никогда `pass`.
+- **Живой смоук** — один настоящий прогон на внутреннем предмете, до PR включительно;
+  ветвь S7 сегодня — «ждёт человека» (safety-гейт), и смоук это подтверждает, включая
+  обработку ложного «файлов нет» ревьюера (§7).
 
 ---
 
-## 12. Work order
+## 10. Что уходит соседям
 
-0. **Characterization tests S4 against a specific immutable steward commit** —
-   first: prove the public surface of three symbols (§3) and the full set of
-   received `gate_id` before writing the runner state machine.
-1. `merge_gate.py` with table tests (works on injected axes; vendored
-   copies are connected as sources appear).
-2. `bundle_state.py` on fixtures, including candidate/authoritative distinction.
-3. `runner.py` S0…S5 — to PR as draft; idempotency and reconciliation immediately, with tests;
-   S6/S7 stubbed to "wait for human" branch, S8 — as a separate sub-step.
-4. inbox-issues in `steward`: line `github:ai-prosto` in `agent_identities`;
-   candidate contract for prospective gate; finding type "file-missing" (§10, three
-   separate issues — three separate steward owner decisions).
-5. `console.py` — textual TUI on top of the finished read-model (uv group `governance`).
-6. Live smoke on an internal subject; a false "file not found" is expected there and
-   goes as a human stop with evidence (auto-branch waits for the finding type from steward).
-7. The autonomous S7 branch is enabled by a pin-bump of the vendored steward copy (separate
-   PR in devtools on the day `agent_merge_allowed` is raised; runner code doesn't change) —
-   until that day unreachability is verified by a test, not assumed.
+По правилу границ полирепо каждая правка у соседа — inbox-issue в его репозитории, не
+наша правка.
+
+1. **`steward`** — одна строка: `github:ai-prosto` в `agent_identities`
+   (`approval-policy.yaml`, authority-root: мержит человек). Блок `merge_policy` больше
+   НЕ запрашивается (v2, §6).
+2. **`steward`** — candidate-контракт для prospective-гейта: `ref_kind: candidate` /
+   `candidate_files` в `InjectedGitFacts` (или отдельный prospective-режим gate-check).
+   До закрытия S4 живёт на контентных гейтах (§3) — работает, но без
+   default-branch-зависимых проверок на головах веток.
+3. **`steward`** — `@id:review-kit-threshold-exit-provenance`: понижено с предусловия
+   до гигиены (меньше ложных стопов автономного пути); срок — на усмотрение владельца.
+   Туда же — машинный тип находки «file-missing» в вердикте кита (нужен для
+   авто-опровержения §7; до появления авто-ветка выключена).
+4. **`ai-orchestrators-workspace`** — экосистемный конфиг `merge_policy` (ECO-011 D2):
+   наш runner — первый потребитель после issue-runner'а; схему фиксирует арка
+   issue-runner, мы вендорим копию.
+5. **`disputatio`** — уточнение, годится ли `--mode document` для одиночного документа
+   или нужен pair-контур (OQ-1).
+6. **`dispatcher`** — `agent-merge-observability` открыт; для нашего пути достаточно
+   `merged_by`-аудита (ECO-011 OQ-1), но конвейер стоит назвать в пункте как потребителя.
+
+---
+
+## 11. Открытые вопросы
+
+- **OQ-1.** Пара для `disp pipeline`: остаётся ли предметом один `behaviour-spec`
+  (spec-контур) или в него входит `acceptance`, и тогда работает pair-контур с классами
+  дефектов `architectural`/`execution`. Решается первым живым прогоном, не спором.
+- **OQ-2 (сужен).** Для broker-driven прогонов 008a: воспроизводить ли семь предусловий
+  брокера в терминальном пути от `ai-prosto` (что сняло бы
+  `@id:broker-key-exposure-per-repo`) — вопрос арки issue-runner / ECO-011 OQ-2.
+  Для нашего runner'а актор решён: `ai-prosto` (D3).
+- **OQ-3.** Если классы репозиториев когда-нибудь понадобятся политике — выводить их из
+  `workspace-manifest.toml`, не вести поимённый список (имена канонические: `libretto`,
+  не `prose`; поимённые списки уже дрейфовали и слепили Robin).
+- **OQ-4.** Кто владелец S8 — runner (пост-мерж шаг) или CI целевого репо
+  (workflow с `--emit-verdicts`). Первый живой прогон делает runner'ом; при появлении
+  CI-носителя runner деградирует до ожидания артефакта. Переход human-мерж → S8
+  вопросом больше не является: `waiting_human_merge` + явный `resume` (§5);
+  открыт только вопрос watcher/poll как удобства.
+
+---
+
+## 12. Порядок работ
+
+0. **Characterization-тесты S4 против конкретного immutable steward-коммита** —
+   первыми: доказать публичную поверхность трёх символов (§3) и полный набор
+   получаемых `gate_id` до написания state machine runner'а.
+1. `merge_gate.py` с табличными тестами (работает на инжектированных осях; вендоренные
+   копии подключаются по мере появления источников).
+2. `bundle_state.py` на фикстурах, включая candidate/authoritative-различение.
+3. `runner.py` S0…S5 — до PR черновиком; идемпотентность и reconciliation сразу, тестами;
+   S6/S7 заглушены на ветку «ждёт человека», S8 — отдельным подшагом.
+4. inbox-issues в `steward`: строка `github:ai-prosto` в `agent_identities`;
+   candidate-контракт prospective-гейта; тип находки «file-missing» (§10, три
+   отдельных issue — три отдельных решения владельца steward).
+5. `console.py` — textual TUI поверх готовой read-модели (uv-группа `governance`).
+6. Живой смоук на внутреннем предмете; ложное «файлов нет» на нём ожидаемо и
+   уходит стопом на человека с evidence (авто-ветка ждёт типа находки от steward).
+7. Автономная ветка S7 включается pin-bump'ом вендоренной steward-копии (отдельный
+   PR в devtools в день поднятия `agent_merge_allowed`; код runner'а не меняется) —
+   до того дня недостижимость проверяется тестом, а не подразумевается.

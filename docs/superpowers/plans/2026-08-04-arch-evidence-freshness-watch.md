@@ -1,74 +1,75 @@
 # Arch-Evidence Freshness Watch Implementation Plan
 
-> **HISTORICAL RECORD (implemented PR #26, 2026-08-04).** The launchd scheduler
-> mentioned here was EXPLICITLY interim and removed 2026-08-08: targets
-> `arch-freshness-schedule`/`-unschedule` and the plist template deleted (devtools#38).
-> The active watch — scheduled-workflow `arch-evidence-freshness` in steward
-> (schedule with the obligation owner; independent freshness reader of runs —
-> robin-runtime#42). Commands in Task 9 referencing the scheduler no longer
-> exist — do not execute. `make arch-freshness`/`-read` remain as local diagnostics.
+> **ИСТОРИЧЕСКАЯ ЗАПИСЬ (реализовано PR #26, 2026-08-04).** Упоминаемый здесь
+> launchd-планировщик был ЯВНО interim и снят 2026-08-08: цели
+> `arch-freshness-schedule`/`-unschedule` и plist-шаблон удалены (devtools#38).
+> Актуальная вахта — scheduled-workflow `arch-evidence-freshness` в steward
+> (расписание у владельца обязательства; независимый reader свежести runs —
+> robin-runtime#42). Команды Task 9, ссылающиеся на планировщик, больше не
+> существуют — не исполнять. `make arch-freshness`/`-read` остаются локальной
+> диагностикой.
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Scheduled READ-ONLY sensor executing `todo://steward/arch-evidence-freshness-watch`: upstream-drift of both vendored prograph schemas in steward + freshness of the WS-005 evidence pair, with a durable status file and reader-derived `unknown`.
+**Goal:** Scheduled READ-ONLY сенсор, исполняющий `todo://steward/arch-evidence-freshness-watch`: upstream-drift обеих вендоренных prograph-схем в steward + свежесть evidence-пары WS-005, с долговечным статус-файлом и reader-derived `unknown`.
 
-**Architecture:** A single stdlib script `check-arch-evidence-freshness.py` (pattern `check-release-drift.py`): the run mode atomically writes a status file to `out/` and (under a flag) escalates an inbox-issue in steward; `--read` mode — an independent consumer that turns an expired/absent status into `unknown`. Drift comparison — against `origin/<default>` prograph (via `git ls-remote --symref` + `fetch`), never against the working tree. Scheduler — launchd (EXPLICITLY interim), plist template + make targets.
+**Architecture:** Один stdlib-скрипт `check-arch-evidence-freshness.py` (паттерн `check-release-drift.py`): режим прогона пишет атомарно статус-файл в `out/` и (под флагом) эскалирует inbox-issue в steward; режим `--read` — независимый потребитель, превращающий просроченный/отсутствующий статус в `unknown`. Сравнение drift — против `origin/<default>` prograph (через `git ls-remote --symref` + `fetch`), никогда против рабочего дерева. Планировщик — launchd (ЯВНО interim), plist-шаблон + make-цели.
 
-**Tech Stack:** Python 3.11+ stdlib only; pytest (uv dev group); git CLI; gh CLI (only in `--escalate`); launchd.
+**Tech Stack:** Python 3.11+ stdlib only; pytest (dev-группа uv); git CLI; gh CLI (только в `--escalate`); launchd.
 
 ## Global Constraints
 
-- Source plan item: `TODO.md` `@id:arch-evidence-freshness-watch` — its text is the spec; acceptance from it is mandatory.
-- READ-ONLY to neighboring repos (invariant #1 `CLAUDE.md`). `git fetch` of a neighbor is allowed (established behavior of `make fetch`); any writes to working trees/indices of neighbors are prohibited.
-- The sensor NEVER writes status `unknown` — only `clean|drift|stale|unavailable`. `unknown` is output by the reader.
-- `stale` = evidence absent/expired; `unavailable` = comparison did not happen (upstream/clone unavailable/git error).
-- Drift compares upstream `origin/<default-branch>` (resolved SHA is recorded), NOT local prograph checkout — lesson from two-contract-guarantees.
-- Comparative comparison ⇒ surface is ours: before file-by-file comparison — check "upstream added a file to the contract directory that isn't in the copy" (added-under-excluded-name).
-- Unexpected exception = exit 4 WITHOUT writing the status file (partial truth is worse than expiry; expiry will be caught by the reader). Never map a crash to a code meaning drift/stale/unavailable — lesson dispatcher#110.
-- Status file write is atomic (tmp in the same directory + `os.replace`).
-- Escalation only under `--escalate`; dedup key — title prefix `arch-evidence-freshness-watch:<class>`; issue body carries `slug:`/`from:` (ADR-ECO-006). gh failure is recorded in the status file, does not break the run.
-- Tests without network and without real neighbors: fixture workspace in a temporary directory; gh — monkeypatch.
-- Script name with hyphens (repo convention) ⇒ tests import via importlib (conftest fixture).
-- Injectable clock: flag `--now <ISO>`; in production — real UTC.
-- All times — UTC ISO-8601; parsing `datetime.fromisoformat` (Python 3.11 understands `Z`).
-- Commits — after each task; messages in repo style, `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
+- Пункт плана-источник: `TODO.md` `@id:arch-evidence-freshness-watch` — его текст является спекой; приёмка из него обязательна.
+- READ-ONLY к соседним репо (инвариант №1 `CLAUDE.md`). `git fetch` соседа разрешён (устоявшееся поведение `make fetch`); любые записи в рабочие деревья/индексы соседей запрещены.
+- Сенсор НИКОГДА не пишет статус `unknown` — только `clean|drift|stale|unavailable`. `unknown` выводит читатель.
+- `stale` = evidence отсутствует/просрочено; `unavailable` = сравнение не состоялось (недоступен upstream/клон/git-ошибка).
+- Drift сравнивает upstream `origin/<default-branch>` (resolved SHA записывается), НЕ локальный чекаут prograph — урок two-contract-guarantees.
+- Пересчётное сравнение ⇒ состав поверхности наш: до пофайлового сравнения — проверка «upstream добавил файл в контрактный каталог, которого нет в копии» (added-under-excluded-name).
+- Неожиданное исключение = exit 4 БЕЗ записи статус-файла (частичная правда хуже просрочки; просрочку поймает читатель). Никогда не мапить краш на код, означающий drift/stale/unavailable — урок dispatcher#110.
+- Запись статус-файла атомарна (tmp в том же каталоге + `os.replace`).
+- Эскалация только под `--escalate`; дедуп-ключ — префикс заголовка `arch-evidence-freshness-watch:<class>`; тело issue несёт `slug:`/`from:` (ADR-ECO-006). Сбой gh фиксируется в статус-файле, не роняет прогон.
+- Тесты без сети и без реальных соседей: фикстурный workspace во временном каталоге; gh — monkeypatch.
+- Имя скрипта через дефисы (конвенция репо) ⇒ тесты импортируют через importlib (conftest-фикстура).
+- Инжектируемые часы: флаг `--now <ISO>`; в проде — реальный UTC.
+- Все времена — UTC ISO-8601; парсинг `datetime.fromisoformat` (Python 3.11 понимает `Z`).
+- Коммиты — после каждой задачи; сообщения в стиле репо, `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
 
-## Actual Paths (verified 2026-08-04)
+## Фактические пути (проверены 2026-08-04)
 
-- Vendored pairs in steward: `contracts/prograph-intended-graph/v1/{schema.json,PIN}`, `contracts/prograph-conformance-report/v1/{schema.json,PIN}`. PIN format: `key: value` lines (`source: prograph@8deb730 contracts/intended-graph/v1/schema.json`, `sha256: …`, `vendored: …`, `purpose: …`).
-- Upstream in prograph: `contracts/intended-graph/v1/schema.json`, `contracts/conformance-report/v1/schema.json`.
-- Evidence pair: `steward/workstreams/WS-005-gate-verdicts/spec/intended-graph.yaml` + `conformance-report.json`; in the report `snapshot.indexed_at` (freshness) and `generated_at` (for the signal "manifest is newer than the report").
-- Status file: `devtools/out/arch-evidence-freshness/status.json` (`out/` already in `.gitignore`).
+- Вендоренные пары в steward: `contracts/prograph-intended-graph/v1/{schema.json,PIN}`, `contracts/prograph-conformance-report/v1/{schema.json,PIN}`. PIN-формат: строки `key: value` (`source: prograph@8deb730 contracts/intended-graph/v1/schema.json`, `sha256: …`, `vendored: …`, `purpose: …`).
+- Upstream в prograph: `contracts/intended-graph/v1/schema.json`, `contracts/conformance-report/v1/schema.json`.
+- Evidence-пара: `steward/workstreams/WS-005-gate-verdicts/spec/intended-graph.yaml` + `conformance-report.json`; в отчёте `snapshot.indexed_at` (свежесть) и `generated_at` (для сигнала «манифест новее отчёта»).
+- Статус-файл: `devtools/out/arch-evidence-freshness/status.json` (`out/` уже в `.gitignore`).
 
 ## File Structure
 
-- Create: `check-arch-evidence-freshness.py` — the entire sensor (run + reader + escalation). One file — repo convention (top-level checkers).
-- Create: `tests/arch_freshness_fixtures.py` — fixture workspace builder (fake prograph + bare "GitHub" + fake steward).
-- Create: `tests/conftest.py` — importlib loading of the hyphenated script (fixture `sensor`).
-- Create: `tests/test_arch_evidence_freshness.py` — full acceptance.
-- Create: `templates/com.devtools.arch-evidence-freshness.plist` — launchd template with placeholders.
-- Modify: `Makefile` — targets `arch-freshness`, `arch-freshness-read`, `arch-freshness-schedule`, `arch-freshness-unschedule` + help.
-- Modify: `CLAUDE.md` — row in the "Tools" table.
+- Create: `check-arch-evidence-freshness.py` — весь сенсор (прогон + reader + эскалация). Один файл — конвенция репо (top-level чекеры).
+- Create: `tests/arch_freshness_fixtures.py` — билдер фикстурного workspace (fake prograph + bare «GitHub» + fake steward).
+- Create: `tests/conftest.py` — importlib-загрузка дефисного скрипта (фикстура `sensor`).
+- Create: `tests/test_arch_evidence_freshness.py` — вся приёмка.
+- Create: `templates/com.devtools.arch-evidence-freshness.plist` — launchd-шаблон с плейсхолдерами.
+- Modify: `Makefile` — цели `arch-freshness`, `arch-freshness-read`, `arch-freshness-schedule`, `arch-freshness-unschedule` + help.
+- Modify: `CLAUDE.md` — строка в таблице «Инструменты».
 
 ---
 
-### Task 1: Fixture workspace
+### Task 1: Фикстурный workspace
 
 **Files:**
 - Create: `tests/arch_freshness_fixtures.py`
-- Test: `tests/test_arch_evidence_freshness.py` (first test — builder self-check)
+- Test: `tests/test_arch_evidence_freshness.py` (первый тест — самопроверка билдера)
 
 **Interfaces:**
-- Produces: `make_workspace(tmp: Path, *, now: datetime, report_age_hours: int = 1) -> Workspace`; `Workspace` (dataclass): `.root` (directory with `prograph/`, `steward/`), `.prograph`, `.steward`, `.seed` (upstream working clone), `.canon` (bare repo, plays GitHub); `upstream_change(ws, relpath: str, content: bytes, msg: str)` — commit to canon via seed; `git(cwd, *args) -> str`.
+- Produces: `make_workspace(tmp: Path, *, now: datetime, report_age_hours: int = 1) -> Workspace`; `Workspace` (dataclass): `.root` (каталог с `prograph/`, `steward/`), `.prograph`, `.steward`, `.seed` (upstream-рабочий клон), `.canon` (bare-репо, играет GitHub); `upstream_change(ws, relpath: str, content: bytes, msg: str)` — коммит в canon через seed; `git(cwd, *args) -> str`.
 
-- [ ] **Step 1: Write the builder**
+- [ ] **Step 1: Написать билдер**
 
 ```python
-"""arch_freshness_fixtures — fixture polyrepo-workspace for sensor tests.
+"""arch_freshness_fixtures — фикстурный polyrepo-workspace для тестов сенсора.
 
-Builds in a temporary directory: bare repo canon (plays GitHub-remote prograph),
-its clone prograph inside workspace, and steward with vendored copies + PIN +
-evidence pair WS-005. All times are supplied externally — no real clocks here.
+Строит во временном каталоге: bare-репо canon (играет GitHub-remote prograph),
+его клон prograph внутри workspace, и steward с вендоренными копиями + PIN +
+evidence-парой WS-005. Все времена задаются снаружи — реальных часов здесь нет.
 """
 from __future__ import annotations
 
@@ -109,11 +110,11 @@ def _init_repo(path: Path) -> None:
 
 @dataclass
 class Workspace:
-    root: Path      # workspace: contains prograph/ and steward/
-    prograph: Path  # local clone of canon
+    root: Path      # workspace: содержит prograph/ и steward/
+    prograph: Path  # локальный клон canon
     steward: Path
-    seed: Path      # upstream working clone (for "on GitHub" edits)
-    canon: Path     # bare repo, plays origin
+    seed: Path      # upstream-рабочий клон (для правок «на GitHub»)
+    canon: Path     # bare-репо, играет origin
 
 
 def _iso(dt: datetime) -> str:
@@ -172,7 +173,7 @@ def make_workspace(
 
 
 def upstream_change(ws: Workspace, relpath: str, content: bytes, msg: str) -> None:
-    """An "on GitHub" edit: commit to seed + push to canon. ws.prograph clone is not touched."""
+    """Правка «на GitHub»: коммит в seed + push в canon. Клон ws.prograph не трогаем."""
     target = ws.seed / relpath
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(content)
@@ -181,7 +182,7 @@ def upstream_change(ws: Workspace, relpath: str, content: bytes, msg: str) -> No
     git(ws.seed, "push", "--quiet", str(ws.canon), "master:master")
 ```
 
-- [ ] **Step 2: Write the builder self-check test**
+- [ ] **Step 2: Написать тест-самопроверку билдера**
 
 ```python
 # tests/test_arch_evidence_freshness.py
@@ -208,16 +209,16 @@ def test_fixture_builds_polyrepo_workspace(tmp_path):
     upstream_change(
         ws, "contracts/intended-graph/v1/schema.json", b"{}\n", "mutate"
     )
-    # canon got a new commit, local clone has not yet
+    # canon получил новый коммит, локальный клон — ещё нет
     assert git(ws.seed, "rev-parse", "HEAD") != git(ws.prograph, "rev-parse", "HEAD")
 ```
 
-- [ ] **Step 3: Run** — `uv run --frozen pytest tests/test_arch_evidence_freshness.py -v`, expecting: PASS.
-- [ ] **Step 4: Commit** — `git add tests/ && git commit -m "test: fixture polyrepo-workspace for arch-freshness sensor"`
+- [ ] **Step 3: Прогнать** — `uv run --frozen pytest tests/test_arch_evidence_freshness.py -v`, ожидание: PASS.
+- [ ] **Step 4: Commit** — `git add tests/ && git commit -m "test: фикстурный polyrepo-workspace для arch-freshness сенсора"`
 
 ---
 
-### Task 2: Script skeleton, conftest loading, parse_pin and clock
+### Task 2: Каркас скрипта, conftest-загрузка, parse_pin и часы
 
 **Files:**
 - Create: `check-arch-evidence-freshness.py`
@@ -225,7 +226,7 @@ def test_fixture_builds_polyrepo_workspace(tmp_path):
 - Test: `tests/test_arch_evidence_freshness.py`
 
 **Interfaces:**
-- Produces: module object via pytest fixture `sensor`; in it: `parse_pin(text: str) -> dict[str, str]`; `parse_iso(s: str) -> datetime` (aware UTC); `iso(dt: datetime) -> str`; constants `SENSOR_VERSION`, `STATUS_SCHEMA = "arch-evidence-freshness-status/v1"`, `CLASS_ORDER = {"clean": 0, "unavailable": 1, "stale": 2, "drift": 3}`, `VENDORED` (tuples `(name, vendored_rel, upstream_rel)`), `EVIDENCE_REL`; `Finding` (dataclass: `check: str`, `cls: str` — in JSON serialized with key `class`, `detail: str`).
+- Produces: модуль-объект через фикстуру pytest `sensor`; в нём: `parse_pin(text: str) -> dict[str, str]`; `parse_iso(s: str) -> datetime` (aware UTC); `iso(dt: datetime) -> str`; константы `SENSOR_VERSION`, `STATUS_SCHEMA = "arch-evidence-freshness-status/v1"`, `CLASS_ORDER = {"clean": 0, "unavailable": 1, "stale": 2, "drift": 3}`, `VENDORED` (кортежи `(name, vendored_rel, upstream_rel)`), `EVIDENCE_REL`; `Finding` (dataclass: `check: str`, `cls: str` — в JSON сериализуется ключом `class`, `detail: str`).
 
 - [ ] **Step 1: conftest**
 
@@ -251,7 +252,7 @@ def sensor():
     return mod
 ```
 
-- [ ] **Step 2: Tests parse_pin / clock (failing: no script)**
+- [ ] **Step 2: Тесты parse_pin / часов (падают: скрипта нет)**
 
 ```python
 def test_parse_pin_reads_key_value_lines(sensor):
@@ -269,39 +270,39 @@ def test_parse_iso_handles_zulu(sensor):
     assert sensor.iso(dt) == "2026-08-04T12:00:00Z"
 ```
 
-- [ ] **Step 3: Verify they fail** (`FileNotFoundError` in conftest).
-- [ ] **Step 4: Script skeleton**
+- [ ] **Step 3: Убедиться, что падают** (`FileNotFoundError` в conftest).
+- [ ] **Step 4: Каркас скрипта**
 
 ```python
 #!/usr/bin/env python3
-"""check-arch-evidence-freshness.py — freshness/drift sensor for arch-evidence (v0.1).
+"""check-arch-evidence-freshness.py — freshness/drift-сенсор арх-evidence (v0.1).
 
-Home: devtools/. Executes the scheduled obligation
-todo://steward/arch-evidence-freshness-watch ("outside this repo CI" — here):
-  A. upstream-drift of both steward vendored prograph schemas — comparison with
-     origin/<default> prograph (resolved SHA is recorded), NOT with working tree;
-     before per-file comparison — check for upstream-surface expansion.
-  B. freshness of WS-005 evidence pair (intended-graph.yaml + conformance-report.json)
-     by snapshot.indexed_at + "manifest newer than report" signal.
+Дом: devtools/. Исполняет scheduled-обязательство
+todo://steward/arch-evidence-freshness-watch («вне CI этого репо» — здесь):
+  A. upstream-drift обеих вендоренных prograph-схем steward — сравнение с
+     origin/<default> prograph (resolved SHA записывается), НЕ с рабочим деревом;
+     до пофайлового сравнения — проверка расширения upstream-поверхности.
+  B. свежесть evidence-пары WS-005 (intended-graph.yaml + conformance-report.json)
+     по snapshot.indexed_at + сигнал «манифест новее отчёта».
 
-Two status layers (do not mix): the sensor writes only the RUN status —
-clean|drift|stale|unavailable (stale = evidence missing/expired,
-unavailable = comparison did not happen). The sensor NEVER writes `unknown`:
-that is the reader's derived status (--read) — an expired or missing
-status file by next_expected_at reads as unknown, not as the last green.
-Therefore an unexpected crash = exit 4 WITHOUT writing status file: expiry will be
-caught by the reader; a partial write would lie.
+Два слоя статусов (не смешивать): сенсор пишет только статус ПРОГОНА —
+clean|drift|stale|unavailable (stale = evidence отсутствует/просрочено,
+unavailable = сравнение не состоялось). `unknown` сенсор не пишет НИКОГДА:
+это выводимый статус читателя (--read) — просроченный или отсутствующий
+статус-файл по next_expected_at читается как unknown, не как последний зелёный.
+Поэтому неожиданный краш = exit 4 БЕЗ записи статус-файла: просрочку поймает
+читатель; частичная запись лгала бы.
 
-READ-ONLY: on red — inbox-issue in steward (ADR-ECO-006, only under
---escalate) with a dedup key in the title `arch-evidence-freshness-watch:<class>`;
-no automatic re-vendor.
+READ-ONLY: при красном — inbox-issue в steward (ADR-ECO-006, только под
+--escalate) с дедуп-ключом в заголовке `arch-evidence-freshness-watch:<class>`;
+никакого автоматического ре-вендора.
 
-Usage:
-    ./check-arch-evidence-freshness.py --workspace ..            # run
-    ./check-arch-evidence-freshness.py --workspace .. --escalate # run + issue
-    ./check-arch-evidence-freshness.py --read                    # reader
-Exit: run 0=clean, 1=findings found, 4=sensor crash;
-      reader 0=clean, 1=non-clean, 2=unknown.
+Использование:
+    ./check-arch-evidence-freshness.py --workspace ..            # прогон
+    ./check-arch-evidence-freshness.py --workspace .. --escalate # прогон + issue
+    ./check-arch-evidence-freshness.py --read                    # читатель
+Exit: прогон 0=clean, 1=есть findings, 4=краш сенсора;
+      читатель 0=clean, 1=non-clean, 2=unknown.
 """
 from __future__ import annotations
 
@@ -334,7 +335,7 @@ DEFAULT_STATUS = Path(__file__).resolve().parent / "out/arch-evidence-freshness/
 @dataclass
 class Finding:
     check: str
-    cls: str  # clean|drift|stale|unavailable — sensor layer, unknown never occurs
+    cls: str  # clean|drift|stale|unavailable — слой сенсора, unknown не бывает
     detail: str
 
     def as_json(self) -> dict[str, str]:
@@ -362,7 +363,7 @@ def iso(dt: datetime) -> str:
 
 
 def sh(args: list[str], cwd: Path, timeout: int = 60) -> tuple[int, bytes, str]:
-    """(code, stdout-bytes, stderr-text); binary absent/timeout — code -1."""
+    """(код, stdout-байты, stderr-текст); отсутствие бинаря/таймаут — код -1."""
     try:
         proc = subprocess.run(args, cwd=cwd, capture_output=True, timeout=timeout)
         return proc.returncode, proc.stdout, proc.stderr.decode(errors="replace")
@@ -370,21 +371,21 @@ def sh(args: list[str], cwd: Path, timeout: int = 60) -> tuple[int, bytes, str]:
         return -1, b"", str(err)
 ```
 
-- [ ] **Step 5: Run both tests** — PASS.
-- [ ] **Step 6: Commit** — `git commit -m "feat: arch-freshness sensor skeleton — PIN, clock, constants"`
+- [ ] **Step 5: Прогнать оба теста** — PASS.
+- [ ] **Step 6: Commit** — `git commit -m "feat: каркас arch-freshness сенсора — PIN, часы, константы"`
 
 ---
 
-### Task 3: Upstream resolution (default branch, fetch, unavailable)
+### Task 3: Резолюция upstream (default branch, fetch, unavailable)
 
 **Files:**
 - Modify: `check-arch-evidence-freshness.py`
 - Test: `tests/test_arch_evidence_freshness.py`
 
 **Interfaces:**
-- Produces: `resolve_upstream(prograph: Path) -> tuple[dict | None, Finding | None]` — success: (`{"remote": str, "default_branch": str, "head_sha": str}`, None); unavailable: (None, Finding(cls="unavailable")). After success, `head_sha` objects are guaranteed in the local clone (fetch was performed). `upstream_bytes(prograph: Path, sha: str, relpath: str) -> bytes | None` (None = file not in tree); `upstream_ls(prograph: Path, sha: str, reldir: str) -> list[str]` (file names).
+- Produces: `resolve_upstream(prograph: Path) -> tuple[dict | None, Finding | None]` — успех: (`{"remote": str, "default_branch": str, "head_sha": str}`, None); недоступность: (None, Finding(cls="unavailable")). После успеха объекты `head_sha` гарантированно в локальном клоне (fetch выполнен). `upstream_bytes(prograph: Path, sha: str, relpath: str) -> bytes | None` (None = файла нет в дереве); `upstream_ls(prograph: Path, sha: str, reldir: str) -> list[str]` (имена файлов).
 
-- [ ] **Step 1: Tests**
+- [ ] **Step 1: Тесты**
 
 ```python
 def test_resolve_upstream_reports_moving_default_branch(sensor, tmp_path):
@@ -392,7 +393,7 @@ def test_resolve_upstream_reports_moving_default_branch(sensor, tmp_path):
     upstream_change(ws, "contracts/intended-graph/v1/schema.json", b"{}\n", "move")
     up, finding = sensor.resolve_upstream(ws.prograph)
     assert finding is None
-    # sees exactly canon-HEAD, not the lagging local checkout
+    # видит именно canon-HEAD, а не отставший локальный чекаут
     assert up["head_sha"] == git(ws.seed, "rev-parse", "HEAD")
     assert up["default_branch"] == "master"
     assert sensor.upstream_bytes(
@@ -413,18 +414,18 @@ def test_resolve_upstream_unavailable_when_remote_gone(sensor, tmp_path):
     assert "prograph" in finding.check
 ```
 
-- [ ] **Step 2: Verify they fail** (AttributeError).
-- [ ] **Step 3: Implementation**
+- [ ] **Step 2: Убедиться, что падают** (AttributeError).
+- [ ] **Step 3: Реализация**
 
 ```python
 def resolve_upstream(prograph: Path) -> tuple[dict | None, "Finding | None"]:
     if not (prograph / ".git").exists():
         return None, Finding("upstream:prograph", "unavailable",
-                             f"prograph clone not found: {prograph}")
+                             f"клона prograph нет: {prograph}")
     code, out, err = sh(["git", "ls-remote", "--symref", "origin", "HEAD"], prograph)
     if code != 0:
         return None, Finding("upstream:prograph", "unavailable",
-                             f"origin unreachable: {err.strip() or code}")
+                             f"origin недоступен: {err.strip() or code}")
     branch = head_sha = None
     for line in out.decode().splitlines():
         if line.startswith("ref:"):
@@ -433,11 +434,11 @@ def resolve_upstream(prograph: Path) -> tuple[dict | None, "Finding | None"]:
             head_sha = line.split()[0]
     if not branch or not head_sha:
         return None, Finding("upstream:prograph", "unavailable",
-                             "ls-remote did not return HEAD/symref")
+                             "ls-remote не вернул HEAD/symref")
     code, _, err = sh(["git", "fetch", "--quiet", "origin", branch], prograph)
     if code != 0:
         return None, Finding("upstream:prograph", "unavailable",
-                             f"fetch origin/{branch} failed: {err.strip()}")
+                             f"fetch origin/{branch} не удался: {err.strip()}")
     code, out, _ = sh(["git", "remote", "get-url", "origin"], prograph)
     remote = out.decode().strip() if code == 0 else "?"
     return {"remote": remote, "default_branch": branch, "head_sha": head_sha}, None
@@ -458,12 +459,12 @@ def upstream_ls(prograph: Path, sha: str, reldir: str) -> list[str]:
     return sorted(Path(line).name for line in out.decode().splitlines() if line)
 ```
 
-- [ ] **Step 4: Run** — PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat: upstream prograph resolution — symref+fetch, unavailable on inaccessibility"`
+- [ ] **Step 4: Прогнать** — PASS.
+- [ ] **Step 5: Commit** — `git commit -m "feat: резолюция upstream prograph — symref+fetch, unavailable при недоступности"`
 
 ---
 
-### Task 4: Drift check of vendored schemas + surface expansion
+### Task 4: Drift-проверка вендоренных схем + расширение поверхности
 
 **Files:**
 - Modify: `check-arch-evidence-freshness.py`
@@ -471,9 +472,9 @@ def upstream_ls(prograph: Path, sha: str, reldir: str) -> list[str]:
 
 **Interfaces:**
 - Consumes: `resolve_upstream`, `upstream_bytes`, `upstream_ls`, `VENDORED`, `Finding`.
-- Produces: `check_vendored(workspace: Path, up: dict) -> tuple[list[Finding], dict]` — findings only non-clean; second element — `pins`: `{name: {"source": str, "sha256": str}}` for the `resolved` block of the status file.
+- Produces: `check_vendored(workspace: Path, up: dict) -> tuple[list[Finding], dict]` — findings только не-clean; второй элемент — `pins`: `{name: {"source": str, "sha256": str}}` для блока `resolved` статус-файла.
 
-- [ ] **Step 1: Tests**
+- [ ] **Step 1: Тесты**
 
 ```python
 def _resolved(sensor, ws):
@@ -501,7 +502,7 @@ def test_vendored_drift_when_upstream_schema_changed(sensor, tmp_path):
 
 
 def test_vendored_drift_when_upstream_adds_file_to_surface(sensor, tmp_path):
-    # added-under-excluded-name: a file beyond our copy does not silently drop
+    # added-under-excluded-name: файл сверх нашей копии не выпадает молча
     ws = make_workspace(tmp_path, now=NOW)
     upstream_change(
         ws, "contracts/conformance-report/v1/examples.json", b"[]\n", "add file"
@@ -512,8 +513,8 @@ def test_vendored_drift_when_upstream_adds_file_to_surface(sensor, tmp_path):
     assert "examples.json" in findings[0].detail
 ```
 
-- [ ] **Step 2: Verify they fail.**
-- [ ] **Step 3: Implementation**
+- [ ] **Step 2: Убедиться, что падают.**
+- [ ] **Step 3: Реализация**
 
 ```python
 def check_vendored(workspace: Path, up: dict) -> tuple[list[Finding], dict]:
@@ -526,12 +527,12 @@ def check_vendored(workspace: Path, up: dict) -> tuple[list[Finding], dict]:
         if not vdir.is_dir() or not pin_file.is_file():
             findings.append(Finding(
                 f"vendored:{name}", "unavailable",
-                f"no vendored copy/PIN: {vdir}"))
+                f"вендоренной копии/PIN нет: {vdir}"))
             continue
         pin = parse_pin(pin_file.read_text())
         pins[name] = {"source": pin.get("source", "?"),
                       "sha256": pin.get("sha256", "?")}
-        # 1) surface expansion — BEFORE per-file comparison
+        # 1) расширение поверхности — ДО пофайлового сравнения
         ours = sorted(p.name for p in vdir.iterdir()
                       if p.is_file() and p.name != "PIN")
         theirs = upstream_ls(prograph, up["head_sha"], upstream_rel)
@@ -539,31 +540,31 @@ def check_vendored(workspace: Path, up: dict) -> tuple[list[Finding], dict]:
         if extra:
             findings.append(Finding(
                 f"surface:{name}", "drift",
-                f"upstream added to {upstream_rel}: {', '.join(extra)} — "
-                "surface expanded, a recount would not have seen it"))
-        # 2) per-file comparison of our surface
+                f"upstream добавил в {upstream_rel}: {', '.join(extra)} — "
+                "поверхность расширилась, пересчёт её не видел бы"))
+        # 2) пофайловое сравнение нашей поверхности
         for fname in ours:
             theirs_bytes = upstream_bytes(
                 prograph, up["head_sha"], f"{upstream_rel}/{fname}")
             if theirs_bytes is None:
                 findings.append(Finding(
                     f"schema-drift:{name}", "drift",
-                    f"{fname} disappeared from upstream {upstream_rel}"))
+                    f"{fname} исчез из upstream {upstream_rel}"))
             elif theirs_bytes != (vdir / fname).read_bytes():
                 findings.append(Finding(
                     f"schema-drift:{name}", "drift",
                     f"{fname}: origin/{up['default_branch']} "
-                    f"({up['head_sha'][:9]}) differs from copy — "
-                    "a deliberate re-vendor PR in steward is needed"))
+                    f"({up['head_sha'][:9]}) отличается от копии — "
+                    "нужен осознанный re-vendor PR в steward"))
     return findings, pins
 ```
 
-- [ ] **Step 4: Run** — PASS (note: the fixture path `vendored_rel` in the script starts with `steward/` — matches the fixture).
-- [ ] **Step 5: Commit** — `git commit -m "feat: vendored schema drift + upstream surface expansion check"`
+- [ ] **Step 4: Прогнать** — PASS (обратить внимание: fixture-путь `vendored_rel` в скрипте начинается со `steward/` — совпадает с фикстурой).
+- [ ] **Step 5: Commit** — `git commit -m "feat: drift вендоренных схем + проверка расширения upstream-поверхности"`
 
 ---
 
-### Task 5: Freshness of WS-005 evidence pair
+### Task 5: Freshness evidence-пары WS-005
 
 **Files:**
 - Modify: `check-arch-evidence-freshness.py`
@@ -571,9 +572,9 @@ def check_vendored(workspace: Path, up: dict) -> tuple[list[Finding], dict]:
 
 **Interfaces:**
 - Consumes: `EVIDENCE_REL`, `parse_iso`, `sh`, `Finding`.
-- Produces: `check_evidence(workspace: Path, now: datetime, max_age_days: int) -> list[Finding]`. Stale signals: report/manifest absent or unreadable; `snapshot.indexed_at` older than `max_age_days`; manifest committed (or dirty) after report's `generated_at`.
+- Produces: `check_evidence(workspace: Path, now: datetime, max_age_days: int) -> list[Finding]`. Сигналы stale: отчёт/манифест отсутствует или нечитаем; `snapshot.indexed_at` старше `max_age_days`; манифест коммитнут (или грязен) позже `generated_at` отчёта.
 
-- [ ] **Step 1: Tests**
+- [ ] **Step 1: Тесты**
 
 ```python
 from datetime import timedelta
@@ -610,21 +611,21 @@ def test_evidence_missing_report_is_stale(sensor, tmp_path):
     assert findings[0].check == "evidence-missing:conformance-report"
 ```
 
-- [ ] **Step 2: Verify they fail.**
-- [ ] **Step 3: Implementation**
+- [ ] **Step 2: Убедиться, что падают.**
+- [ ] **Step 3: Реализация**
 
 ```python
 def _manifest_changed_after(steward: Path, rel: str, cutoff: datetime) -> str | None:
-    """Description of manifest change after cutoff, or None. Dirty state also counts."""
+    """Описание изменения манифеста позже cutoff, или None. Грязь тоже считается."""
     code, out, _ = sh(["git", "status", "--porcelain", "--", rel], steward)
     if code == 0 and out.decode().strip():
-        return "manifest modified and not committed (not reflected in report)"
+        return "манифест изменён и не закоммичен (не отражён в отчёте)"
     code, out, _ = sh(["git", "log", "-1", "--format=%cI", "--", rel], steward)
     if code != 0 or not out.decode().strip():
         return None
     committed = parse_iso(out.decode().strip())
     if committed > cutoff:
-        return f"manifest committed {iso(committed)} — after the report {iso(cutoff)}"
+        return f"манифест коммитнут {iso(committed)} — позже отчёта {iso(cutoff)}"
     return None
 
 
@@ -636,10 +637,10 @@ def check_evidence(workspace: Path, now: datetime, max_age_days: int) -> list[Fi
     manifest_rel = str(Path(EVIDENCE_REL).relative_to("steward") / "intended-graph.yaml")
     if not (evidence / "intended-graph.yaml").is_file():
         findings.append(Finding("evidence-missing:intended-graph.yaml", "stale",
-                                "WS-005 manifest not found"))
+                                "манифеста WS-005 нет"))
     if not report_path.is_file():
         findings.append(Finding("evidence-missing:conformance-report", "stale",
-                                f"report not found: {report_path}"))
+                                f"отчёта нет: {report_path}"))
         return findings
     try:
         report = json.loads(report_path.read_text())
@@ -647,36 +648,36 @@ def check_evidence(workspace: Path, now: datetime, max_age_days: int) -> list[Fi
         generated_at = parse_iso(report["generated_at"])
     except (ValueError, KeyError, TypeError) as err:
         findings.append(Finding("evidence-unreadable:conformance-report", "stale",
-                                f"report cannot be parsed: {err}"))
+                                f"отчёт не разбирается: {err}"))
         return findings
     age = now - indexed_at
     if age > timedelta(days=max_age_days):
         findings.append(Finding(
             "evidence-age:conformance-report", "stale",
-            f"snapshot.indexed_at={iso(indexed_at)} older than {max_age_days}d "
-            f"(age {age.days}d)"))
+            f"snapshot.indexed_at={iso(indexed_at)} старше {max_age_days}д "
+            f"(возраст {age.days}д)"))
     newer = _manifest_changed_after(steward, manifest_rel, generated_at)
     if newer:
         findings.append(Finding("manifest-newer:intended-graph.yaml", "stale", newer))
     return findings
 ```
 
-- [ ] **Step 4: Run** — PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat: WS-005 evidence pair freshness — age, absence, manifest newer than report"`
+- [ ] **Step 4: Прогнать** — PASS.
+- [ ] **Step 5: Commit** — `git commit -m "feat: freshness evidence-пары WS-005 — возраст, отсутствие, манифест новее отчёта"`
 
 ---
 
-### Task 6: Full run — status file, exit codes, crash path
+### Task 6: Прогон целиком — статус-файл, exit-коды, краш-путь
 
 **Files:**
 - Modify: `check-arch-evidence-freshness.py`
 - Test: `tests/test_arch_evidence_freshness.py`
 
 **Interfaces:**
-- Consumes: everything above.
-- Produces: `run_sensor(workspace: Path, status_path: Path, now: datetime, max_age_days: int, next_expected_hours: int, escalate: bool) -> int` (exit code 0/1; escalation — Task 8, here the parameter is accepted and when `True` calls `escalate_findings` that Task 8 will define; until Task 8 — stub `def escalate_findings(...): return []`); `write_status_atomic(path: Path, payload: dict) -> None`; `overall(findings) -> str` (max by `CLASS_ORDER`, `clean` when empty); `main(argv) -> int` with argparse (`--workspace`, `--status-file`, `--now`, `--max-age-days` default 30, `--next-expected-hours` default 26, `--escalate`, `--read`) and crash guard (exit 4, status file untouched).
+- Consumes: всё выше.
+- Produces: `run_sensor(workspace: Path, status_path: Path, now: datetime, max_age_days: int, next_expected_hours: int, escalate: bool) -> int` (exit-код 0/1; эскалация — Task 8, здесь параметр принимается и при `True` вызывает `escalate_findings`, которую Task 8 определит; до Task 8 — заглушка `def escalate_findings(...): return []`); `write_status_atomic(path: Path, payload: dict) -> None`; `overall(findings) -> str` (max по `CLASS_ORDER`, `clean` при пустом); `main(argv) -> int` с argparse (`--workspace`, `--status-file`, `--now`, `--max-age-days` default 30, `--next-expected-hours` default 26, `--escalate`, `--read`) и краш-гардом (exit 4, статус-файл не тронут).
 
-- [ ] **Step 1: Tests**
+- [ ] **Step 1: Тесты**
 
 ```python
 def _run(sensor, ws, tmp_path, *extra):
@@ -733,11 +734,11 @@ def test_crash_exits_4_and_leaves_status_untouched(sensor, tmp_path, monkeypatch
         "--now", "2026-08-04T12:00:00Z",
     ])
     assert code == 4
-    assert json.loads(status.read_text()) == {"prior": True}  # not overwritten
+    assert json.loads(status.read_text()) == {"prior": True}  # не перезаписан
 ```
 
-- [ ] **Step 2: Verify they fail.**
-- [ ] **Step 3: Implementation**
+- [ ] **Step 2: Убедиться, что падают.**
+- [ ] **Step 3: Реализация**
 
 ```python
 def overall(findings: list[Finding]) -> str:
@@ -753,7 +754,7 @@ def write_status_atomic(path: Path, payload: dict) -> None:
     os.replace(tmp, path)
 
 
-def escalate_findings(workspace, classes, findings, host):  # Task 8 will replace
+def escalate_findings(workspace, classes, findings, host):  # Task 8 заменит
     return []
 
 
@@ -801,12 +802,12 @@ def main(argv: list[str] | None = None) -> int:
                         default=Path(__file__).resolve().parent.parent)
     parser.add_argument("--status-file", type=Path, default=DEFAULT_STATUS)
     parser.add_argument("--now", default=None,
-                        help="ISO time 'now' (tests); default UTC now")
+                        help="ISO-время 'сейчас' (тесты); по умолчанию UTC now")
     parser.add_argument("--max-age-days", type=int, default=30)
     parser.add_argument("--next-expected-hours", type=int, default=26)
     parser.add_argument("--escalate", action="store_true")
     parser.add_argument("--read", action="store_true",
-                        help="reader mode: unknown on expiry")
+                        help="режим читателя: unknown при просрочке")
     args = parser.parse_args(argv)
     now = parse_iso(args.now) if args.now else datetime.now(timezone.utc)
     if args.read:
@@ -815,7 +816,7 @@ def main(argv: list[str] | None = None) -> int:
         return run_sensor(args.workspace.resolve(), args.status_file, now,
                           args.max_age_days, args.next_expected_hours,
                           args.escalate)
-    except Exception:  # crash ≠ verdict: do not touch status file, expiry caught by reader
+    except Exception:  # краш ≠ вердикт: статус-файл не трогаем, просрочку поймает читатель
         traceback.print_exc()
         return 4
 
@@ -824,24 +825,24 @@ if __name__ == "__main__":
     sys.exit(main())
 ```
 
-Until Task 7, add stub `def read_status(path, now): return 2` so the module loads.
+До Task 7 добавить заглушку `def read_status(path, now): return 2`, чтобы модуль загружался.
 
-- [ ] **Step 4: Run all tests** — PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat: sensor run — atomic status file, exit 0/1, crash=4 without write"`
+- [ ] **Step 4: Прогнать все тесты** — PASS.
+- [ ] **Step 5: Commit** — `git commit -m "feat: прогон сенсора — атомарный статус-файл, exit 0/1, краш=4 без записи"`
 
 ---
 
-### Task 7: Reader — reader-derived unknown
+### Task 7: Читатель — reader-derived unknown
 
 **Files:**
-- Modify: `check-arch-evidence-freshness.py` (replace stub `read_status`)
+- Modify: `check-arch-evidence-freshness.py` (заменить заглушку `read_status`)
 - Test: `tests/test_arch_evidence_freshness.py`
 
 **Interfaces:**
 - Consumes: `STATUS_SCHEMA`, `parse_iso`, `iso`.
-- Produces: `read_status(path: Path, now: datetime) -> int` — prints one verdict line; exit 0=clean, 1=non-clean (fresh, but drift/stale/unavailable), 2=unknown (no file / unparseable / foreign schema / `now > next_expected_at`).
+- Produces: `read_status(path: Path, now: datetime) -> int` — печатает одну строку вердикта; exit 0=clean, 1=non-clean (fresh, но drift/stale/unavailable), 2=unknown (нет файла / не разбирается / чужая схема / `now > next_expected_at`).
 
-- [ ] **Step 1: Tests**
+- [ ] **Step 1: Тесты**
 
 ```python
 def test_reader_unknown_when_no_status_file(sensor, tmp_path, capsys):
@@ -874,48 +875,48 @@ def test_reader_nonclean_when_fresh_with_drift(sensor, tmp_path):
     assert sensor.read_status(status_path, NOW + timedelta(hours=1)) == 1
 ```
 
-- [ ] **Step 2: Verify they fail** (stub always 2 → clean/nonclean cases fail).
-- [ ] **Step 3: Implementation**
+- [ ] **Step 2: Убедиться, что падают** (заглушка всегда 2 → падают clean/nonclean-кейсы).
+- [ ] **Step 3: Реализация**
 
 ```python
 def read_status(path: Path, now: datetime) -> int:
-    """Reader. unknown is output by THIS side: the sensor never writes it."""
+    """Читатель. unknown — вывод ЭТОЙ стороны: сенсор его никогда не пишет."""
     try:
         status = json.loads(path.read_text())
         schema = status["schema"]
         next_expected = parse_iso(status["next_expected_at"])
         verdict = status["status"]
     except (OSError, ValueError, KeyError, TypeError) as err:
-        print(f"unknown: status file absent/unparseable ({err}) — {path}")
+        print(f"unknown: статус-файл отсутствует/не разбирается ({err}) — {path}")
         return 2
     if schema != STATUS_SCHEMA:
-        print(f"unknown: foreign status file schema {schema!r} — {path}")
+        print(f"unknown: чужая схема статус-файла {schema!r} — {path}")
         return 2
     if now > next_expected:
-        print(f"unknown: status expired (next_expected_at={iso(next_expected)}, "
-              f"now={iso(now)}) — last verdict {verdict!r} does not count")
+        print(f"unknown: статус просрочен (next_expected_at={iso(next_expected)}, "
+              f"now={iso(now)}) — последний вердикт {verdict!r} не считается")
         return 2
-    print(f"{verdict}: run {status.get('completed_at')} host="
+    print(f"{verdict}: прогон {status.get('completed_at')} host="
           f"{status.get('host')} classes={status.get('classes')}")
     return 0 if verdict == "clean" else 1
 ```
 
-- [ ] **Step 4: Run** — PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat: status reader — expiry/absence ⇒ unknown, exit 2"`
+- [ ] **Step 4: Прогнать** — PASS.
+- [ ] **Step 5: Commit** — `git commit -m "feat: читатель статуса — просрочка/отсутствие ⇒ unknown, exit 2"`
 
 ---
 
-### Task 8: Escalation — inbox-issue in steward with dedup key
+### Task 8: Эскалация — inbox-issue в steward с дедуп-ключом
 
 **Files:**
-- Modify: `check-arch-evidence-freshness.py` (replace stub `escalate_findings`, add `_gh`)
+- Modify: `check-arch-evidence-freshness.py` (заменить заглушку `escalate_findings`, добавить `_gh`)
 - Test: `tests/test_arch_evidence_freshness.py`
 
 **Interfaces:**
 - Consumes: `DEDUP_PREFIX`, `sh`, `Finding`.
-- Produces: `_gh(args: list[str]) -> tuple[int, str]` (single call point for gh — tests monkeypatch it); `steward_repo_slug(steward: Path) -> str | None` (parses `owner/name` from origin URL); `escalate_findings(workspace: Path, classes: list[str], findings: list[Finding], host: str) -> list[dict]` — one record per class: `{"class", "action": "created"|"exists"|"error", "detail"}`.
+- Produces: `_gh(args: list[str]) -> tuple[int, str]` (единственная точка вызова gh — тесты её monkeypatch'ат); `steward_repo_slug(steward: Path) -> str | None` (парсит `owner/name` из origin-URL); `escalate_findings(workspace: Path, classes: list[str], findings: list[Finding], host: str) -> list[dict]` — по одной записи на класс: `{"class", "action": "created"|"exists"|"error", "detail"}`.
 
-- [ ] **Step 1: Tests**
+- [ ] **Step 1: Тесты**
 
 ```python
 def test_escalation_off_by_default_never_calls_gh(sensor, tmp_path, monkeypatch):
@@ -923,7 +924,7 @@ def test_escalation_off_by_default_never_calls_gh(sensor, tmp_path, monkeypatch)
     upstream_change(ws, "contracts/intended-graph/v1/schema.json", b"{}\n", "m")
     calls = []
     monkeypatch.setattr(sensor, "_gh", lambda a: calls.append(a) or (0, "[]"))
-    code, status_path = _run(sensor, ws, tmp_path)  # without --escalate
+    code, status_path = _run(sensor, ws, tmp_path)  # без --escalate
     assert code == 1 and calls == []
     assert json.loads(status_path.read_text())["escalations"] == []
 
@@ -963,10 +964,10 @@ def test_escalation_dedup_skips_when_open_issue_exists(sensor, tmp_path, monkeyp
         if args[:2] == ["issue", "list"]:
             return 0, json.dumps([{
                 "number": 5,
-                "title": "arch-evidence-freshness-watch:drift — old",
+                "title": "arch-evidence-freshness-watch:drift — старое",
                 "url": "https://github.com/o/steward/issues/5",
             }])
-        raise AssertionError("create must not be called")
+        raise AssertionError("create не должен вызываться")
 
     monkeypatch.setattr(sensor, "_gh", fake_gh)
     monkeypatch.setattr(sensor, "steward_repo_slug", lambda p: "o/steward")
@@ -981,17 +982,17 @@ def test_escalation_gh_failure_recorded_not_raised(sensor, tmp_path, monkeypatch
     monkeypatch.setattr(sensor, "_gh", lambda a: (-1, "no gh"))
     monkeypatch.setattr(sensor, "steward_repo_slug", lambda p: "o/steward")
     code, status_path = _run(sensor, ws, tmp_path, "--escalate")
-    assert code == 1  # findings present; gh failure does not become a crash
+    assert code == 1  # findings есть; сбой gh не превращается в краш
     esc = json.loads(status_path.read_text())["escalations"]
     assert esc[0]["action"] == "error"
 ```
 
-- [ ] **Step 2: Verify they fail.**
-- [ ] **Step 3: Implementation**
+- [ ] **Step 2: Убедиться, что падают.**
+- [ ] **Step 3: Реализация**
 
 ```python
 def _gh(args: list[str]) -> tuple[int, str]:
-    """Single call point for gh — tests replace it."""
+    """Единственная точка вызова gh — тесты подменяют её."""
     code, out, err = sh(["gh", *args], Path.cwd(), timeout=60)
     return code, out.decode(errors="replace").strip() if code == 0 else err.strip()
 
@@ -1011,7 +1012,7 @@ def escalate_findings(workspace: Path, classes: list[str],
     repo = steward_repo_slug(workspace / "steward")
     if repo is None:
         return [{"class": c, "action": "error",
-                 "detail": "steward origin not determined"} for c in classes]
+                 "detail": "origin steward не определён"} for c in classes]
     for cls in classes:
         prefix = f"{DEDUP_PREFIX}:{cls}"
         code, out = _gh(["issue", "list", "-R", repo, "--label", "inbox",
@@ -1025,24 +1026,24 @@ def escalate_findings(workspace: Path, classes: list[str],
                         if i["title"].startswith(prefix)]
         except (ValueError, KeyError, TypeError) as err:
             records.append({"class": cls, "action": "error",
-                            "detail": f"issue list cannot be parsed: {err}"})
+                            "detail": f"issue list не разбирается: {err}"})
             continue
         if existing:
             records.append({"class": cls, "action": "exists",
-                            "detail": f"#{existing[0]['number']} already open"})
+                            "detail": f"#{existing[0]['number']} уже открыт"})
             continue
         lines = "\n".join(f"- `{f.check}`: {f.detail}"
                           for f in findings if f.cls == cls)
         body = (
             f"slug: {DEDUP_PREFIX}\n"
             f"from: devtools#{DEDUP_PREFIX}\n\n"
-            f"devtools auto-sensor (host `{host}`) detected class `{cls}`:\n\n"
+            f"Автосенсор devtools (host `{host}`) обнаружил класс `{cls}`:\n\n"
             f"{lines}\n\n"
-            "Action — a deliberate re-vendor/refresh PR in steward; sensor "
-            "is READ-ONLY and changes nothing itself. Status file: "
+            "Действие — осознанный re-vendor/refresh PR в steward; сенсор "
+            "READ-ONLY и ничего не меняет сам. Статус-файл: "
             "`devtools/out/arch-evidence-freshness/status.json`.\n"
         )
-        title = f"{prefix} — devtools auto-sensor, host {host}"
+        title = f"{prefix} — автосенсор devtools, host {host}"
         code, out = _gh(["issue", "create", "-R", repo, "--label", "inbox",
                          "--title", title, "--body", body])
         records.append({"class": cls,
@@ -1051,32 +1052,32 @@ def escalate_findings(workspace: Path, classes: list[str],
     return records
 ```
 
-- [ ] **Step 4: Run the full suite** — PASS.
-- [ ] **Step 5: Commit** — `git commit -m "feat: escalation inbox-issue in steward — dedup by class, gh failure doesn't crash the run"`
+- [ ] **Step 4: Прогнать всю сюиту** — PASS.
+- [ ] **Step 5: Commit** — `git commit -m "feat: эскалация inbox-issue в steward — дедуп по классу, gh-сбой не роняет прогон"`
 
 ---
 
-### Task 9: Makefile, launchd template, CLAUDE.md, live smoke test
+### Task 9: Makefile, launchd-шаблон, CLAUDE.md, живой смоук
 
 **Files:**
 - Modify: `Makefile`
 - Create: `templates/com.devtools.arch-evidence-freshness.plist`
-- Modify: `CLAUDE.md` (row in the "Tools" table)
+- Modify: `CLAUDE.md` (строка в таблице «Инструменты»)
 
 **Interfaces:**
-- Consumes: CLI from Task 6/7.
-- Produces: targets `arch-freshness` (run without escalation), `arch-freshness-read`, `arch-freshness-schedule`, `arch-freshness-unschedule`.
+- Consumes: CLI из Task 6/7.
+- Produces: цели `arch-freshness` (прогон без эскалации), `arch-freshness-read`, `arch-freshness-schedule`, `arch-freshness-unschedule`.
 
-- [ ] **Step 1: Makefile** — add to `help`:
+- [ ] **Step 1: Makefile** — в `help` добавить:
 
 ```
-	@echo "  make arch-freshness       — drift/freshness arch-evidence (steward↔prograph), without escalation"
-	@echo "  make arch-freshness-read  — status reader: expiry ⇒ unknown (exit 2)"
-	@echo "  make arch-freshness-schedule   — launchd agent (INTERIM-scheduler), daily"
-	@echo "  make arch-freshness-unschedule — remove launchd agent"
+	@echo "  make arch-freshness       — drift/freshness арх-evidence (steward↔prograph), без эскалации"
+	@echo "  make arch-freshness-read  — читатель статуса: просрочка ⇒ unknown (exit 2)"
+	@echo "  make arch-freshness-schedule   — launchd-агент (INTERIM-планировщик), ежедневно"
+	@echo "  make arch-freshness-unschedule — снять launchd-агент"
 ```
 
-targets (and extend `.PHONY`):
+цели (и дополнить `.PHONY`):
 
 ```
 arch-freshness:      ; @python3 ./check-arch-evidence-freshness.py --workspace ..
@@ -1090,23 +1091,23 @@ arch-freshness-schedule:
 	     templates/$(PLIST_LABEL).plist > $(PLIST_DST)
 	@launchctl unload $(PLIST_DST) 2>/dev/null || true
 	@launchctl load $(PLIST_DST)
-	@echo "launchd agent loaded (INTERIM-scheduler): $(PLIST_DST)"
+	@echo "launchd-агент загружен (INTERIM-планировщик): $(PLIST_DST)"
 arch-freshness-unschedule:
 	@launchctl unload $(PLIST_DST) 2>/dev/null || true
 	@rm -f $(PLIST_DST)
-	@echo "launchd agent removed"
+	@echo "launchd-агент снят"
 ```
 
-- [ ] **Step 2: plist template** (`templates/com.devtools.arch-evidence-freshness.plist`):
+- [ ] **Step 2: plist-шаблон** (`templates/com.devtools.arch-evidence-freshness.plist`):
 
 ```xml
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN"
   "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- INTERIM-scheduler (owner decision 2026-08-04): until CI appears in
-     devtools (@id:ci-selftest-and-plan-check). A powered-off machine will not run
-     the sensor and will not report this — so the STATUS READER outputs unknown
-     by next_expected_at, not the scheduler. -->
+<!-- INTERIM-планировщик (решение владельца 2026-08-04): до появления CI у
+     devtools (@id:ci-selftest-and-plan-check). Выключенная машина не запустит
+     сенсор и не сообщит об этом — поэтому unknown выводит ЧИТАТЕЛЬ статуса
+     по next_expected_at, а не планировщик. -->
 <plist version="1.0">
 <dict>
   <key>Label</key><string>com.devtools.arch-evidence-freshness</string>
@@ -1133,35 +1134,35 @@ arch-freshness-unschedule:
 </plist>
 ```
 
-- [ ] **Step 3: CLAUDE.md** — add row to the "Tools" table:
+- [ ] **Step 3: CLAUDE.md** — в таблицу «Инструменты» добавить строку:
 
 ```
-| `check-arch-evidence-freshness.py` | drift of steward vendored prograph schemas + freshness of WS-005 evidence; `--read` — expiry ⇒ unknown |
+| `check-arch-evidence-freshness.py` | drift вендоренных prograph-схем steward + freshness evidence WS-005; `--read` — просрочка ⇒ unknown |
 ```
 
-- [ ] **Step 4: Live smoke test** (real workspace, network required):
+- [ ] **Step 4: Живой смоук** (реальный workspace, сеть нужна):
 
 ```
 python3 ./check-arch-evidence-freshness.py --workspace ..
 python3 ./check-arch-evidence-freshness.py --read
 ```
 
-Expected: the run prints an honest status (clean — or real findings, then read and evaluate, do not suppress), `--read` returns 0/1 consistently. `make arch-freshness` and `make arch-freshness-read` work from the devtools directory.
+Ожидание: прогон печатает честный статус (clean — или реальные findings, тогда прочитать и оценить, не глушить), `--read` возвращает 0/1 согласованно. `make arch-freshness` и `make arch-freshness-read` работают из каталога devtools.
 
-- [ ] **Step 5: Commit** — `git commit -m "feat: make targets, launchd template (interim) and CLAUDE.md row"`
+- [ ] **Step 5: Commit** — `git commit -m "feat: make-цели, launchd-шаблон (interim) и строка в CLAUDE.md"`
 
 ---
 
-### Task 10: Final — full suite, PR
+### Task 10: Финал — полная сюита, PR
 
-- [ ] **Step 1:** `uv run --frozen pytest -v` — full suite green (including existing characterization tests).
-- [ ] **Step 2:** Push branch, `gh pr create` with body: what was done, compliance with `@id:arch-evidence-freshness-watch` acceptance (4 synthetic cases + reader tests + crash path), what is NOT closed — "two scheduled runs" (operational acceptance after merge and `make arch-freshness-schedule`; TODO item stays open until then).
-- [ ] **Step 3:** Work through Copilot review; merge — human.
+- [ ] **Step 1:** `uv run --frozen pytest -v` — вся сюита зелёная (включая существующие characterization-тесты).
+- [ ] **Step 2:** Пуш ветки, `gh pr create` с телом: что сделано, соответствие приёмке пункта `@id:arch-evidence-freshness-watch` (4 синтетических кейса + reader-тесты + краш-путь), что НЕ закрыто — «два штатных прогона по расписанию» (операционная приёмка после мержа и `make arch-freshness-schedule`; пункт TODO остаётся открытым до неё).
+- [ ] **Step 3:** Отработать ревью Copilot; мерж — человек.
 
 ## Self-Review
 
-- TODO item acceptance is covered: drift (Task 4/6), stale (Task 5), unavailable (Task 3/6), added-under-excluded-name (Task 4), reader "expiry ⇒ unknown" (Task 7), dedup key `arch-evidence-freshness-watch:<class>` (Task 8), status file with all item fields — host/started/completed/next_expected_at/pins/status/version (Task 6), launchd interim (Task 9). "Two scheduled runs" — operational acceptance, named in PR body (Task 10), TODO item not closed by this PR.
-- Status layers separated: `overall()` knows only 4 classes; `unknown` exists solely in `read_status`.
-- Types consistent: `Finding.cls` serialized as `class` via `as_json`; `run_sensor` — only writer of the status file; `read_status(path, now) -> int` matches between Task 6 (call in `main`) and Task 7 (definition).
-- two-contract-guarantees pitfall closed: comparison with `origin/<default>` by SHA from `ls-remote`, local checkout not involved; Task 3 test explicitly checks "sees canon-HEAD, not the stale clone".
-- dispatcher#110 pitfall closed: crash → 4, not 1; Task 6 test checks both the code and the untouched status file.
+- Приёмка пункта TODO покрыта: drift (Task 4/6), stale (Task 5), unavailable (Task 3/6), added-under-excluded-name (Task 4), читатель «просрочка ⇒ unknown» (Task 7), дедуп-ключ `arch-evidence-freshness-watch:<class>` (Task 8), статус-файл со всеми полями пункта — host/started/completed/next_expected_at/пины/статус/версия (Task 6), launchd interim (Task 9). «Два штатных прогона» — операционная приёмка, названа в PR-теле (Task 10), пункт TODO не закрывается этим PR.
+- Слои статусов разведены: `overall()` знает только 4 класса; `unknown` существует единственно в `read_status`.
+- Типы согласованы: `Finding.cls` сериализуется как `class` через `as_json`; `run_sensor` — единственный писатель статус-файла; `read_status(path, now) -> int` совпадает между Task 6 (вызов в `main`) и Task 7 (определение).
+- Ловушка two-contract-guarantees закрыта: сравнение с `origin/<default>` по SHA из `ls-remote`, локальный чекаут не участвует; тест Task 3 прямо проверяет «видит canon-HEAD, а не отставший клон».
+- Ловушка dispatcher#110 закрыта: краш → 4, не 1; тест Task 6 проверяет и код, и нетронутость статус-файла.

@@ -394,13 +394,13 @@ def main(argv: list[str] | None = None) -> int:
         repos = manifest_set(manifest)
         policy = load_policy(args.contract)
     except (OSError, ValueError, KeyError, tomllib.TOMLDecodeError) as err:
-        print(f"config-policy: manifest/contract not parsed: {err}", file=sys.stderr)
+        print(f"config-policy: манифест/контракт не разобран: {err}", file=sys.stderr)
         return 2
     findings: list[Finding] = []
     for git_dir in sorted(repos):
         repo = args.workspace / git_dir
         if not (repo / ".git").exists():
-            print(f"config-policy: {git_dir}: no clone — skipped", file=sys.stderr)
+            print(f"config-policy: {git_dir}: клона нет — пропущен", file=sys.stderr)
             continue
         findings += check_repo(repo, policy)
     if all(f.state == "ok" and f.protected for f in findings):

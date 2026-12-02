@@ -1045,7 +1045,7 @@ def gate_run(
         state.target_dir, state.bundle_dir, candidate=candidate
     )
     if rc != 0 or not digest.startswith("sha256:"):
-        return Unavailable(f"gate-check --print-snapshot-digest: code {rc}: {digest}")
+        return Unavailable(f"gate-check --print-snapshot-digest: код {rc}: {digest}")
     nodes = _gate_statuses(
         state, ops, dag, deps or real_deps(state), live, candidate=candidate
     )

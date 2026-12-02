@@ -1,161 +1,165 @@
-# dfl: brief v1.3 contract fields in layout and repair (devtools#813)
+# dfl: поля контракта брифа v1.3 в раскладке и починке (devtools#813)
 
-Status: approved by owner on 19.11 (schema — in conversation; decisions A and B — below).
+Статус: утверждён владельцем 19.11 (схема — в разговоре; решения А и Б — ниже).
 
-## 1. Why
+## 1. Зачем
 
-Since 16.11 (brief contract v1.3 re-vendor, #773/#780) the customer brief passes
-verification only with fields that `dfl` doesn't fill:
+С 16.11 (ре-вендор контракта брифа v1.3, #773/#780) customer-бриф проходит
+проверку только с полями, которых `dfl` не заполняет:
 
-- **GC-18/19** — section `## Translation table`: one row for each customer statement
-  from which a constraint was derived (verbatim words, category, record ids,
-  assumption, confirmer, deadline `YYYY-MM-DD`); has rows for all four
-  required categories `do`, `don't do`, `cost`, `prove`.
-- **GC-20** — each `NFR` has a `Category`; has ≥1 `NFR` of category `perf` and
-  ≥1 `cost`, their goal — a number with a unit or reference to `Q-NN`.
-- **GC-21** — domains `process`, `data`, `quality`, `operations` are covered by `owns:`
-  at a `P` (owner named) or an open `Q` (not named).
+- **GC-18/19** — секция `## Translation table`: строка на каждое высказывание
+  заказчика, из которого выведено ограничение (слова, категория, id записей,
+  допущение, подтверждающий, срок `YYYY-MM-DD`); есть строки всех четырёх
+  обязательных категорий `делать`, `не делать`, `стоить`, `доказывать`.
+- **GC-20** — у каждой `NFR` есть `Category`; есть ≥1 `NFR` категории `perf` и
+  ≥1 `cost`, их цель — число с единицей или ссылка на `Q-NN`.
+- **GC-21** — домены `process`, `data`, `quality`, `operations` закрыты `owns:`
+  у `P` (владелец назван) или у открытого `Q` (не назван).
 
-discovery already accepts these fields (`entries[].category`, `entries[].owns`,
-top-level `translations`), but `lite/structure.py` layout doesn't request them, and
-`lite/gate_repair.py` and `lite/interview_remote.py` don't repair them.
-Result: any enterprise customer interview via `dfl` — both in terminal and without
-it — ends at `stopped_interview` stop (code 10). Found in a live run on 19.11
-(eng-helper).
+discovery эти поля принимает (`entries[].category`, `entries[].owns`,
+верхнеуровневый `translations`), но раскладка `lite/structure.py` их не
+просит, а `lite/gate_repair.py` и `lite/interview_remote.py` их не чинят.
+Итог: любое enterprise customer-интервью через `dfl` — и в терминале, и без
+него — кончается стопом `stopped_interview` (код 10). Найдено живым прогоном
+19.11 (eng-helper).
 
-**Goal:** customer interview via `dfl` reaches a brief that passes
-GC-18…GC-21 without manual brief editing — in terminal and without terminal (skill).
+**Цель:** customer-интервью через `dfl` доходит до брифа, проходящего
+GC-18…GC-21, без ручной правки брифа — в терминале и без терминала (скил).
 
-## 2. Non-goals
+## 2. Не цели
 
-- Engineer frame — unchanged (engineer layout prompt is byte-for-byte the same).
-- `discovery` repo is not touched (it already accepts the fields); short question set
-  of the frame — discovery#86.
-- GC rules are not changed, checks are not weakened.
-- English path: enterprise stays Russian (#769).
+- Фрейм engineer — без изменений (промпт раскладки engineer побайтово прежний).
+- Репо `discovery` не трогаем (поля он уже принимает); короткий набор вопросов
+  фрейма — discovery#86.
+- Правила GC не меняем, проверку не ослабляем.
+- Английский путь: enterprise остаётся русским (#769).
 
-## 3. Approaches (1 chosen)
+## 3. Подходы (выбран 1)
 
-1. **Layout fills fields as it goes + repair of missing at the end** —
-   chosen by owner. Fields appear from the person's answers where they named them;
-   what's not derivable — a question at the end, like GC-08.
-2. Repair only at the end (don't touch layout) — fewer edits, but the table
-   and categories would be assembled after the fact without the person's words at the moment of answering:
-   the table requires verbatim customer words, which can't be recovered later.
-3. Defaults without questions (category by heuristic, confirmer — interviewer role,
-   deadline +14 days) — rejected by owner: decision A.
+1. **Раскладка заполняет поля по ходу + починка недостающего в конце** —
+   выбран владельцем. Поля появляются из ответов человека там, где он их
+   назвал; что не выводится — вопрос в конце, как GC-08.
+2. Только починка в конце (раскладку не трогать) — меньше правок, но таблица
+   и категории собирались бы задним числом без слов человека в момент ответа:
+   таблица требует дословных слов заказчика, их потом не восстановить.
+3. Умолчания без вопросов (категория по эвристике, подтверждающий — роль
+   собеседника, срок +14 дней) — отвергнут владельцем: решение А.
 
-## 4. Owner decisions
+## 4. Решения владельца
 
-- **A.** Confirmer and assumption deadline of the table — **one question at the end of
-  the interview** for the whole table ("Who will confirm our assumptions and by what date?"),
-  not defaults and not the agent's hypothesis.
-- **B.** A full task: design → plan → execution by subagents.
-- devtools#816 (interview length): skill can skip an entire topic block —
-  that's slice 5; not done here.
+- **А.** Подтверждающий и срок допущений таблицы — **один вопрос в конце
+  интервью** на всю таблицу («Кто подтвердит наши допущения и к какой дате?»),
+  не умолчания и не гипотеза агента.
+- **Б.** Полноценная задача: дизайн → план → исполнение субагентами.
+- devtools#816 (длина интервью): скил может пропускать блок одной темы
+  целиком — это срез 5; здесь не делается.
 
-## 5. Answer layout (terminal and without terminal — one source, R2 of slice 3)
+## 5. Раскладка ответа (терминал и без терминала — один источник, R2 среза 3)
 
-Only for the **customer** frame (`view.frame`); for engineer the prompt and checks are unchanged.
+Только для фрейма **customer** (`view.frame`); для engineer промпт и проверки
+прежние.
 
-- An `NFR` item gets `category` — a list from the dictionary
+- Пункт `NFR` получает `category` — список из словаря
   `perf, cost, safety, security, compliance, availability, quality, …`
-  (open: GC-20 only checks presence and `perf`/`cost`); written by agent
-  by meaning of the item. For `perf`/`cost` the goal — a number with a unit or reference to `Q`
-  (like number rules in v1.2).
-- A `P` and `Q` item gets `owns` — a subset of
-  `process, data, quality, operations`, only if the person named the owner
-  (for `P`) or explicitly said there's no owner/doesn't know (for `Q`).
-- The agent's answer gets optional `translations` — rows
+  (открытый: GC-20 проверяет только наличие и `perf`/`cost`); пишет агент
+  по смыслу пункта. У `perf`/`cost` цель — число с единицей или ссылка на `Q`
+  (как правило числа v1.2).
+- Пункт `P` и `Q` получает `owns` — подмножество
+  `process, data, quality, operations`, только если человек назвал владельца
+  (у `P`) или прямо сказал, что владельца нет/не знает (у `Q`).
+- Ответ агента получает необязательный `translations` — строки
   `{words, category, constraint, assumption}`:
-  - `words` — verbatim quote from the answer (like `preference`);
-  - `category` — from the table dictionary (`do`, `don't do`, `cost`,
-    `prove`, `data`, `acceptance`, `operations`, `transfer`);
-  - `constraint` — id of recorded `FR/NFR/CON/OUT` or `ref` of new items
-    of this answer (the script will substitute ids, like in `traces`);
-  - `assumption` — if the constraint doesn't follow directly from the words (our translation:
-    threshold, rule), otherwise null.
-  Confirmer and deadline the agent **does not write** (decision A).
-- The script checks the form: dictionaries, references, no `|` and line breaks in
-  cells (discovery will reject), empty `words` — form error (agent retry).
-- `dfl answer --items` (skill) accepts the same `translations` in JSON; prompt
-  in `dfl pending --json` — the same `build_prompt`.
-- Updating an item (`id`) can change `category`/`owns`.
+  - `words` — дословная цитата из ответа (как `preference`);
+  - `category` — из словаря таблицы (`делать`, `не делать`, `стоить`,
+    `доказывать`, `данные`, `приёмка`, `эксплуатация`, `передача`);
+  - `constraint` — id записанных `FR/NFR/CON/OUT` или `ref` новых пунктов
+    этого ответа (скрипт подставит id, как в `traces`);
+  - `assumption` — если ограничение не следует из слов напрямую (наш перевод:
+    порог, правило), иначе null.
+  Подтверждающего и срок агент **не пишет** (решение А).
+- Скрипт проверяет форму: словари, ссылки, нет `|` и перевода строки в
+  ячейках (discovery откажет), пустые `words` — ошибка формы (повтор агента).
+- `dfl answer --items` (скил) принимает тот же `translations` в JSON; промпт
+  в `dfl pending --json` — тот же `build_prompt`.
+- Обновление пункта (`id`) может менять `category`/`owns`.
 
-## 6. Repair at the end of the interview
+## 6. Починка в конце интервью
 
-After the current GC-08, GC-13, GC-05 — in this order (new records are needed
-by the table before the assumption question):
+После нынешних GC-08, GC-13, GC-05 — в этом порядке (новые записи нужны
+таблице раньше вопроса о допущениях):
 
-1. **GC-20, no `Category` for `NFR-NN`** — agent suggests category by
-   item meaning, person confirms (`yes`) or names their own in words; without
-   terminal — `interview-repair` `category:<NFR-NN>`, answer — `dfl reply`
-   (word(s) from dictionary or "yes" on hypothesis from `data`).
-2. **GC-20, no `NFR` of category `perf`** (then `cost`) — question "Are there
-   expectations for response speed and volume?" / "…for cost and budget?".
-   Answer is laid out (agent / skill: `answer --items`) as `NFR` with this
-   category; "unknown" (not "don't know": that's a skip, like everywhere in `dfl`) — `NFR` with goal-reference to a new research `Q`
-   (`owner_role: analyst`) — gate closed honestly: value is sought by analyst.
-3. **GC-21, domain without an owner** — "Who is responsible for <process/data/
-   quality/operations>?" Name/role — `P` with `owns: <domain>`; "unknown", "nobody" —
-   open `Q` with `owns: <domain>`, `owner_role: analyst`. Without terminal —
-   `dfl reply` (text), no layout needed.
-4. **GC-18/GC-19, table is empty or missing a required category** — first
-   without a question: rows from already recorded items with `Preference` (words —
-   `Preference`; category by item: `FR` → `do`, `OUT` → `don't do`,
-   `NFR perf/cost` → `cost`, `NFR/CON compliance` → `prove`; assumption —
-   item criterion/goal, that's our translation). If the required category is still
-   missing — a question for it ("What did the customer say about what the system
-   should NOT do?"), answer is laid out as an item and row.
-5. **GC-18, assumptions have no confirmer/deadline** — **one** question for the whole
-   table (decision A): "Who will confirm our assumptions and by what date?
-   (e.g.: 'product owner, 2026-12-01')". Date — `YYYY-MM-DD` or
-   `DD.MM.YYYY`; without date or with a past date — ask again; rest —
-   confirmer. Written to all assumption rows without them.
+1. **GC-20, нет `Category` у `NFR-NN`** — агент предлагает категорию по
+   пункту, человек подтверждает (`да`) или называет своё словами; без
+   терминала — `interview-repair` `category:<NFR-NN>`, ответ — `dfl reply`
+   (слово/слова словаря или «да» на гипотезу из `data`).
+2. **GC-20, нет `NFR` категории `perf`** (затем `cost`) — вопрос «Есть ли
+   ожидания по скорости ответа и объёму?» / «…по стоимости и бюджету?».
+   Ответ раскладывается (агент / скил: `answer --items`) в `NFR` с этой
+   категорией; «неизвестно» (не «не знаю»: это пропуск, как везде в `dfl`) — `NFR` с целью-ссылкой на новый `Q` исследования
+   (`owner_role: analyst`) — гейт закрыт честно: значение ищет аналитик.
+3. **GC-21, домен без владельца** — «Кто отвечает за <процесс/данные/
+   качество/эксплуатацию>?» Имя/роль — `P` с `owns: <домен>`; «неизвестно», «никто» —
+   открытый `Q` с `owns: <домен>`, `owner_role: analyst`. Без терминала —
+   `dfl reply` (текст), раскладка не нужна.
+4. **GC-18/GC-19, таблица пуста или нет обязательной категории** — сначала
+   без вопроса: строки из уже записанных пунктов с `Preference` (слова —
+   `Preference`; категория по пункту: `FR` → `делать`, `OUT` → `не делать`,
+   `NFR perf/cost` → `стоить`, `NFR/CON compliance` → `доказывать`; допущение —
+   критерий/цель пункта, это наш перевод). Если обязательной категории всё
+   ещё нет — вопрос по ней («Что заказчик говорил о том, чего система делать
+   не должна?»), ответ раскладывается в пункт и строку.
+5. **GC-18, у допущений нет подтверждающего/срока** — **один** вопрос на всю
+   таблицу (решение А): «Кто подтвердит наши допущения и к какой дате?
+   (например: «владелец продукта, 2026-12-01»)». Дата — `YYYY-MM-DD` или
+   `ДД.ММ.ГГГГ`; без даты или с прошедшей датой — переспросить; остальное —
+   подтверждающий. Записывается во все строки с допущением без них.
 
-Skipping any item — as now: not fixed, `GATE_LEFT`, next
-`dfl run` will ask again (without terminal — pass marker, like in slice 3).
+Пропуск любого пункта — как сейчас: не исправлено, `GATE_LEFT`, следующий
+`dfl run` спросит снова (без терминала — отметка прохода, как в срезе 3).
 
-Each edit — sending the answer to the holder (`--supersede`), as now:
-`NFR` — to the `nfr` topic holder, `P`/`Q` with `owns` — to the `personas` holder, table
-rows — to the holder of the answer where the first row item was recorded. `appended`
-merges `translations` too (rows of the holder's answer + new ones; a row with the same
-`words` and `constraint` is replaced — that's how confirmer and deadline are appended).
+Каждая правка — пересылка ответа держателя (`--supersede`), как сейчас:
+`NFR` — держателю темы `nfr`, `P`/`Q` с `owns` — держателю `personas`, строки
+таблицы — держателю ответа, где записан первый пункт строки. `appended`
+сливает и `translations` (строки ответа держателя + новые; строка с теми же
+`words` и `constraint` заменяется — так дописываются подтверждающий и срок).
 
-## 7. Without terminal (`interview_remote`)
+## 7. Без терминала (`interview_remote`)
 
-New `interview-repair` keys: `category:<NFR-NN>`, `nfr:perf`, `nfr:cost`,
-`owner:<domain>`, `table:<category>`, `assumptions`. Answer form:
+Новые ключи `interview-repair`: `category:<NFR-NN>`, `nfr:perf`, `nfr:cost`,
+`owner:<домен>`, `table:<категория>`, `assumptions`. Вид ответа:
 
-- `category:*`, `owner:*`, `assumptions` — `dfl reply` with text (like GC-05 verdict):
-  `pending.check` accepts non-empty text; parsing — by script;
-- `nfr:*`, `table:*` — `dfl answer --items` (skill layout per record `prompt`),
-  "skip" — `dfl reply`.
+- `category:*`, `owner:*`, `assumptions` — `dfl reply` с текстом (как вердикт
+  GC-05): `pending.check` пускает непустой текст; разбор — скриптом;
+- `nfr:*`, `table:*` — `dfl answer --items` (раскладка скила по `prompt`
+  записи), «пропустить» — `dfl reply`.
 
-`data` of records carries the category hypothesis (for `category:*`) and list of assumptions
-(for `assumptions`) — skill shows them to the person.
+`data` записи несёт гипотезу категории (для `category:*`) и список допущений
+(для `assumptions`) — скил показывает их человеку.
 
-## 8. Incidental
+## 8. Попутно
 
-- `TODO.md`: waiting for discovery#86 — checkbox with
-  `@blocked_by:todo://discovery/customer-frame-short-set` (cross-repo-waits rule).
-- Review #818 tail: `spec_loop.recover_wave_run_from_github` computes the slug
-  lazily — only without `--ws-id`.
+- `TODO.md`: ожидание discovery#86 — чекбокс с
+  `@blocked_by:todo://discovery/customer-frame-short-set` (правило
+  cross-repo-waits).
+- Хвост ревью #818: `spec_loop.recover_wave_run_from_github` вычисляет слаг
+  лениво — только без `--ws-id`.
 
-## 9. Verification
+## 9. Проверка
 
-- Unit: `category`/`owns`/`translations` form (dictionaries, references, `ref` →
-  id, cells without `|`), engineer prompt byte-for-byte unchanged.
-- Repair: each of the five steps of §6 in terminal (fake agent/ask) and without
-  terminal (pending → reply/answer --items → run) on discovery fakes;
-  `appended` with `translations`.
-- End-to-end: customer interview on fakes to a brief where the vendored
-  `gate_check` doesn't give GC-18…GC-21 (brief for verification is assembled in the test from
-  sent payloads in the contract §2 section format — same as discovery renders).
-- Live run (owner): eng-helper without terminal, brief passes verification.
+- Юнит: форма `category`/`owns`/`translations` (словари, ссылки, `ref` →
+  id, ячейки без `|`), engineer-промпт побайтово прежний.
+- Починка: каждый из пяти шагов §6 в терминале (фейк агента/ask) и без
+  терминала (pending → reply/answer --items → run) на фейках discovery;
+  `appended` с `translations`.
+- Сквозной: customer-интервью на фейках до брифа, в котором vendored
+  `gate_check` не даёт GC-18…GC-21 (бриф для проверки собирается в тесте из
+  отправленных payload в формате секций контракта §2 — тот же, что рендерит
+  discovery).
+- Живой прогон (владелец): eng-helper без терминала, бриф проходит проверку.
 
-## 10. Left for the builder
+## 10. Оставлено строителю
 
-Exact question and prompt texts; category hypothesis — agent or dictionary by
-item words; `data` format for new records; parsing the confirmer/deadline answer
-(beyond what's set in §6.5); how the test assembles the brief for `gate_check`.
+Точные тексты вопросов и промптов; гипотеза категории — агент или словарь по
+словам пункта; формат `data` новых записей; разбор ответа о
+подтверждающем/сроке (кроме того, что задано в §6.5); как тест собирает бриф
+для `gate_check`.

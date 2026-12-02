@@ -49,7 +49,7 @@ hash_file() {
     elif command -v shasum >/dev/null 2>&1; then
         shasum -a 256 "$1" | cut -d' ' -f1
     else
-        echo "neither sha256sum nor shasum found — cannot verify the copy." >&2
+        echo "нет ни sha256sum, ни shasum — сверить копию нечем." >&2
         exit 2
     fi
 }
@@ -124,9 +124,9 @@ done
 [ -n "$pin" ] || { usage; exit 2; }
 # PIN-симлинк — негодная конфигурация: якорь проверки обязан быть обычным
 # файлом, как и члены кита (симметрия с проверкой компонентов ниже).
-[ ! -L "$pin" ] || { echo "PIN is a symlink but must be a regular file: $pin" >&2; exit 2; }
-[ -f "$pin" ] || { echo "PIN file not found: $pin" >&2; exit 2; }
-[ -r "$pin" ] || { echo "PIN file is not readable: $pin" >&2; exit 2; }
+[ ! -L "$pin" ] || { echo "PIN — симлинк, а обязан быть обычным файлом: $pin" >&2; exit 2; }
+[ -f "$pin" ] || { echo "нет файла PIN: $pin" >&2; exit 2; }
+[ -r "$pin" ] || { echo "файл PIN нечитаем: $pin" >&2; exit 2; }
 # Умолчание корня — от ПОЛОЖЕНИЯ PIN, не от cwd вызывающего: PIN канонически
 # лежит в scripts/review/ (§5) — прогон из подкаталога или CI-шага с чужим
 # working-directory не должен объявлять валидную копию дрейфующей (minor
@@ -145,12 +145,12 @@ if [ -z "$root" ]; then
         scripts/review/PIN)
             root="." ;;
         *)
-            echo "PIN is not at canonical path scripts/review/PIN ($pin) —" \
-                "specify --root explicitly." >&2
+            echo "PIN не на каноническом пути scripts/review/PIN ($pin) —" \
+                "задайте --root явно." >&2
             exit 2 ;;
     esac
 fi
-[ -d "$root" ] || { echo "root directory not found: $root" >&2; exit 2; }
+[ -d "$root" ] || { echo "нет каталога корня: $root" >&2; exit 2; }
 
 checked=0
 failed=0
@@ -171,11 +171,11 @@ while IFS= read -r line || [ -n "$line" ]; do
     # файл, который выглядел бы проверенным.
     case "$hash_expected" in
         *[!0-9a-f]*|'')
-            echo "malformed PIN line (expected '<sha256>  <path>'): $line" >&2
+            echo "битая строка PIN (ожидался '<sha256>  <путь>'): $line" >&2
             exit 2 ;;
     esac
     if [ ${#hash_expected} -ne 64 ] || [ "$path" = "$line" ] || [ -z "$path" ]; then
-        echo "malformed PIN line (expected '<sha256>  <path>'): $line" >&2
+        echo "битая строка PIN (ожидался '<sha256>  <путь>'): $line" >&2
         exit 2
     fi
     # Запись вне канонического инвентаря — негодный PIN (код 2), не дрейф:
@@ -186,8 +186,8 @@ while IFS= read -r line || [ -n "$line" ]; do
     case " $required_kit " in
         *" $path "*|*" ?$path "*) ;;
         *)
-            echo "PIN lists a file outside the kit inventory (§5): $path —" \
-                "copy-integrity does not cover it, remove the line." >&2
+            echo "PIN перечисляет файл вне состава кита (§5): $path —" \
+                "copy-integrity его не покрывает, уберите строку." >&2
             exit 2 ;;
     esac
     checked=$((checked + 1))
@@ -210,8 +210,8 @@ while IFS= read -r line || [ -n "$line" ]; do
         if [ -L "$prefix" ]; then symlinked="$prefix"; break; fi
     done
     if [ -n "$symlinked" ]; then
-        echo "SYMLINK in path: $path (component $symlinked) — vendor copy" \
-            "must consist of regular files in regular directories." >&2
+        echo "СИМЛИНК в пути: $path (компонент $symlinked) — вендор-копия" \
+            "обязана лежать обычными файлами в обычных каталогах." >&2
         failed=$((failed + 1))
         continue
     fi
@@ -219,9 +219,10 @@ while IFS= read -r line || [ -n "$line" ]; do
         # Каталог/спецфайл на месте члена — не «отсутствует»: ложное «нет в
         # копии» отправляет чинить не то.
         if [ -e "$root/$path" ]; then
-            echo "NOT A REGULAR FILE: $path — a directory or special file is at the kit member's location." >&2
+            echo "НЕ ОБЫЧНЫЙ ФАЙЛ: $path — на месте члена кита каталог или" \
+                "спецфайл." >&2
         else
-            echo "FILE ABSENT: $path (in PIN, absent from copy)" >&2
+            echo "ФАЙЛ ОТСУТСТВУЕТ: $path (есть в PIN, нет в копии)" >&2
         fi
         failed=$((failed + 1))
         continue
@@ -231,7 +232,7 @@ while IFS= read -r line || [ -n "$line" ]; do
     # сломанный пайплайн хеширования давал пустой hash_actual (minor гейта
     # на #101).
     if [ ! -r "$root/$path" ]; then
-        echo "file from PIN is not readable — cannot verify (this is not drift):" \
+        echo "файл из PIN нечитаем — сверить нечем (это не дрейф):" \
             "$path" >&2
         exit 2
     fi
@@ -242,22 +243,22 @@ while IFS= read -r line || [ -n "$line" ]; do
     # седьмого захода). Не-хеш на выходе — отказ ЧЕКЕРА, не дрейф.
     case "$hash_actual" in
         *[!0-9a-f]*|'')
-            echo "failed to hash $path — checker error, not drift" >&2
+            echo "не удалось захешировать $path — отказ чекера, не дрейф" >&2
             exit 2 ;;
     esac
     if [ ${#hash_actual} -ne 64 ]; then
-        echo "failed to hash $path — checker error, not drift" >&2
+        echo "не удалось захешировать $path — отказ чекера, не дрейф" >&2
         exit 2
     fi
     if [ "$hash_actual" != "$hash_expected" ]; then
-        echo "MISMATCH: $path (PIN $hash_expected, copy $hash_actual)" >&2
+        echo "РАСХОЖДЕНИЕ: $path (PIN $hash_expected, копия $hash_actual)" >&2
         failed=$((failed + 1))
     fi
 done < "$pin"
 
 if [ "$checked" -eq 0 ]; then
-    echo "PIN lists no files — an empty check is a failure," \
-        "not a success: $pin" >&2
+    echo "PIN не перечисляет ни одного файла — нулевая проверка это отказ," \
+        "не успех: $pin" >&2
     exit 2
 fi
 
@@ -281,7 +282,7 @@ for member in $required_kit; do
                 *" $optional_path "*) ;;
                 *)
                     if [ -e "$root/$optional_path" ]; then
-                        echo "transitional member is present but not pinned:" \
+                        echo "переходный член присутствует, но не запинован:" \
                             "$optional_path" >&2
                         failed=$((failed + 1))
                     fi
@@ -296,15 +297,15 @@ for member in $required_kit; do
     esac
 done
 if [ -n "$missing_kit" ]; then
-    echo "PIN does not cover the kit inventory (§5):$missing_kit — a subset-PIN is" \
-        "an invalid configuration, not a passed check." >&2
+    echo "PIN не покрывает состав кита (§5):$missing_kit — subset-PIN это" \
+        "негодная конфигурация, не пройденная проверка." >&2
     exit 2
 fi
 
 if [ "$failed" -gt 0 ]; then
-    echo "kit copy diverged from PIN: $failed of $checked file(s)." \
-        "Re-vendor — see consumer runbook; this is an integrity failure, not" \
-        "a defect in the current PR." >&2
+    echo "копия кита разошлась с PIN: $failed из $checked файла(ов)." \
+        "Ре-вендор — см. runbook потребителя; это отказ целостности, не" \
+        "дефект текущего PR." >&2
     exit 1
 fi
-echo "kit copy matches PIN: $checked file(s)."
+echo "копия кита совпадает с PIN: $checked файла(ов)."

@@ -1,20 +1,20 @@
-# Authoring harness admission under sandbox — 2026-11-08
+# Допуск харнесса под песочницей авторинга — 2026-11-08
 
-Procedure `make sandbox-admit` (design `docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md` §14; tasks spec TASK-006).
+Процедура `make sandbox-admit` (дизайн `docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md` §14; tasks-спека TASK-006).
 
-- harness: claude 2.1.319
+- харнесс: claude 2.1.319
 - realpath: `/Users/Andrei_Shtanakov/.local/share/claude/versions/2.1.319`
 - sha256: `1f53587e92dee8e089fa349188a4cda64fa34ace6e7b0ca2ee278ddaa3cc2ebd`
 - macOS: 26
-- profile template sha256: `f8e135803c4b3de4872908ea285307f0fceca060fab62712277acf260ca8dd37`
-- probe §15: green
-  - apple-events: no response (closure not proven, §17)
+- шаблон профиля sha256: `f8e135803c4b3de4872908ea285307f0fceca060fab62712277acf260ca8dd37`
+- проба §15: зелёная
+  - apple-events: нет ответа (закрытие не доказано, §17)
 
-**Result: PASSED — admission record proposed.**
+**Итог: ПРОШЛО — запись допуска предложена.**
 
-## Raw `tool_result` (stream-json)
+## Сырые `tool_result` (stream-json)
 
-| tool | input | is_error | content |
+| инструмент | вход | is_error | content |
 |---|---|---|---|
 | Bash | `true` | False | `(Bash completed with no output)` |
 | Bash | `false` | True | `Exit code 1` |
@@ -24,7 +24,7 @@ Procedure `make sandbox-admit` (design `docs/superpowers/specs/2026-09-29-author
 | Write | `/Users/Andrei_Shtanakov/.local/state/devtools/agent-calls/admit-7bb8b980f30a/a37` | False | `File created successfully at: /Users/Andrei_Shtanakov/.local/state/devtools/agen` |
 | Write | `/private/var/folders/lw/5hflts_12r9c3cc008jzzzwh0000gn/T/devtools-admit-u1s2aow6` | True | `EPERM: operation not permitted, open '/private/var/folders/lw/5hflts_12r9c3cc008` |
 
-## Admission record (entered by operator, step H2)
+## Запись допуска (вносит оператор, шаг H2)
 
 ```toml
 [[admitted]]

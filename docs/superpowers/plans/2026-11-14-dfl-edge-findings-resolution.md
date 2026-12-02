@@ -1,39 +1,39 @@
-# dfl: edge-check findings resolution — Implementation Plan
+# dfl: разбор замечаний edge-check — план реализации
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** when a semantic check stops `dfl run`, it resolves findings itself: the agent edits the node, the person only answers substantive questions (options, "my own", "disagree", in `test` — "accept despite"), the check is repeated; the node author receives the rules for their edge from the start.
+**Goal:** при стопе смысловой проверки `dfl run` сам разбирает замечания: агент правит узел, человек отвечает только на вопросы по существу (варианты, «своё», «не согласен», в `test` — «принять вопреки»), проверка повторяется; автор узла с первого раза получает правила своего ребра.
 
-**Architecture:** edge rules — new module `governance/edge_check/author_rules.py`, mixed in by `ops.author_prompt`. Resolution — `lite/` package (agent triage without tools, decision log, "not weakened" check, orchestrator), rewriting — new `RealOps.revise` method via the unchanged `author_launch.launch_author` boundary. Accept despite — record in the run directory, read by `runner._step_edge` and wave publication (verdict `OVERRIDE`, only in `test`).
+**Architecture:** правила рёбер — новый модуль `governance/edge_check/author_rules.py`, их подмешивает `ops.author_prompt`. Разбор — пакет `lite/` (сортировка агентом без инструментов, журнал решений, сверка «не ослаблен ли узел», оркестратор), переписывание — новый метод `RealOps.revise` через неизменную границу `author_launch.launch_author`. Принятие вопреки — запись в каталоге прогона, которую читают `runner._step_edge` и публикация волны (вердикт `OVERRIDE`, только `test`).
 
-**Tech Stack:** Python 3.12+, pytest, PyYAML, `uv run`; agent — `lite.structure.claude_agent`.
+**Tech Stack:** Python 3.12+, pytest, PyYAML, `uv run`; агент — `lite.structure.claude_agent`.
 
-**Spec:** `docs/superpowers/specs/2026-11-14-dfl-edge-findings-resolution-design.md` (§3 goals, §5 prohibitions, §6 owner decisions, §9 build decisions).
+**Spec:** `docs/superpowers/specs/2026-11-14-dfl-edge-findings-resolution-design.md` (§3 цели, §5 запреты, §6 решения владельца, §9 решения по сборке).
 
 ## Global Constraints
 
-- Do not change authority-root (`contracts/authority-root/v1/paths.env`): `governance/author_launch.py`, `governance/act_*`, `governance/facts*`, `profiles/` etc. If a task seems to need it — stop and ask.
-- Do not change edge rules (`contracts/edge-check/v1/rules/*.yaml`) or `edge_check.check.decide`.
-- `OVERRIDE` — only `state.mode == "test"`; in `strict` the path is absent (refusal, not silence).
-- Recommendations (`minor`) are not triaged or rewritten.
-- Limit: `MAX_ROUNDS = 2` "rewrite → check" cycles per wave per `dfl run` call.
-- Finding key — `(node, edge, rule_id)`.
-- Without tty (`dfl._is_tty()` is false) — no resolution, previous stop (#758/#760).
-- Output — `lite.output.say` levels (0 — result and human actions; 1 — what was fixed; details — `dfl log`).
-- Checks: `uv run --group selfcheck ruff format|check`, `uv run --group selfcheck pyrefly check <files>`, tests `uv run pytest tests/test_lite_*.py tests/test_df_config.py tests/test_engineer_route_smoke.py tests/test_edge_check_*.py tests/test_governance_ops.py -q`; touching runner — plus `tests/test_governance_runner.py tests/test_act_wave_runner.py`.
-- Before starting: PRs #759 and #760 merged, branch from fresh `master`.
+- Не менять authority-root (`contracts/authority-root/v1/paths.env`): `governance/author_launch.py`, `governance/act_*`, `governance/facts*`, `profiles/` и пр. Если задаче кажется, что нужно, — стоп и вопрос.
+- Не менять правила рёбер (`contracts/edge-check/v1/rules/*.yaml`) и `edge_check.check.decide`.
+- `OVERRIDE` — только `state.mode == "test"`; в `strict` путь отсутствует (отказ, не молчание).
+- Рекомендации (`minor`) не сортируются и не правятся.
+- Предел: `MAX_ROUNDS = 2` круга «переписать → проверить» на волну за вызов `dfl run`.
+- Ключ находки — `(node, edge, rule_id)`.
+- Без tty (`dfl._is_tty()` ложно) — разбора нет, прежний стоп (#758/#760).
+- Вывод — уровни `lite.output.say` (0 — результат и действия человека; 1 — что исправлено; детали — `dfl log`).
+- Проверки: `uv run --group selfcheck ruff format|check`, `uv run --group selfcheck pyrefly check <files>`, тесты `uv run pytest tests/test_lite_*.py tests/test_df_config.py tests/test_engineer_route_smoke.py tests/test_edge_check_*.py tests/test_governance_ops.py -q`; затрагивающие runner — плюс `tests/test_governance_runner.py tests/test_act_wave_runner.py`.
+- Перед стартом: PR #759 и #760 влиты, ветка от свежего `master`.
 
 ## Review Focus
 
-1. Triage agent unavailable or responded with non-JSON → previous stop with findings and reason line, without traceback and without rewriting (Task 5, `test_triage_failure_falls_back_to_stop`).
-2. Rewriting deleted an FR or downgraded Must, and the person did not choose this → file restored from copy, stop with named id (Task 4/5, `test_weakened_rewrite_restored`).
-3. Ctrl-C or "skip" in the middle of questions → already given answers in the log, no rewriting, the next `dfl run` does not ask them again (Task 5, `test_interrupted_answers_kept`).
-4. The same blocking finding after "disagree" → "accept despite" is offered, not a third cycle (Task 5, `test_repeat_after_disagree_offers_override`).
-5. Finding points to a file outside the wave or without `path` → resolution does not start, previous stop (Task 5, `test_unresolvable_file_no_resolution`).
+1. Агент сортировки недоступен или ответил не JSON → прежний стоп с находками и строкой причины, без трассировки и без переписывания (Task 5, `test_triage_failure_falls_back_to_stop`).
+2. Переписывание удалило FR или понизило Must, а человек этого не выбирал → файл возвращён из копии, стоп с названным id (Task 4/5, `test_weakened_rewrite_restored`).
+3. Ctrl-C или «пропустить» посреди вопросов → уже данные ответы в журнале, переписывания нет, следующий `dfl run` не спрашивает их снова (Task 5, `test_interrupted_answers_kept`).
+4. Та же блокирующая находка после «не согласен» → предложено «принять вопреки», а не третий круг (Task 5, `test_repeat_after_disagree_offers_override`).
+5. Находка указывает на файл вне волны или без `path` → разбор не начинается, прежний стоп (Task 5, `test_unresolvable_file_no_resolution`).
 
 ---
 
-### Task 1: Edge rules in the author prompt
+### Task 1: Правила ребра в промпте автора
 
 **Files:**
 - Create: `governance/edge_check/author_rules.py`
@@ -41,15 +41,15 @@
 - Test: `tests/test_edge_check_author_rules.py`, `tests/test_governance_ops.py`
 
 **Interfaces:**
-- Produces: `rules_for(kind: str, contracts_dir: Path = DEFAULT_CONTRACTS) -> str` — text block; empty if no edges with `subject_role == kind`.
+- Produces: `rules_for(kind: str, contracts_dir: Path = DEFAULT_CONTRACTS) -> str` — блок текста; пусто, если рёбер с `subject_role == kind` нет.
 
-- [ ] **Step 1: tests.** `test_rules_for_requirements_lists_items` — for `"requirements"` the text has `R1` and the substring "Every goal, constraint and charter metric" and a line about references only to base node ids with a `charter` list. `test_rules_for_unknown_kind_empty` — `rules_for("nope") == ""`. `test_rules_for_charter_has_both_edges` — for `charter`, texts from `charter-vs-customer-brief` and `charter-vs-engineer-brief` are both present. In `tests/test_governance_ops.py`: `test_author_prompt_carries_edge_rules` — `author_prompt("requirements", …)` contains `rules_for("requirements")`.
-- [ ] **Step 2:** `uv run pytest tests/test_edge_check_author_rules.py tests/test_governance_ops.py -k "rules" -q` → FAIL (no module).
-- [ ] **Step 3: implementation.** Read YAML via `governance.edge_check.rules.load_rules` for each file in the directory, filter by `subject_role`; block format — header "Your node will be checked against these rules (edge <id>):", items `- <id>: <text>`, then "Reference only ids defined in: <basis_roles>; never ids from discovery briefs unless the basis defines them." In `author_prompt` — append the block after `rules`.
-- [ ] **Step 4:** same run → PASS; full set `tests/test_governance_ops.py tests/test_governance_runner.py -q` → PASS (prompt snapshots, if any, update deliberately).
-- [ ] **Step 5: commit** `feat(author): edge node rules in author prompt`.
+- [ ] **Step 1: тесты.** `test_rules_for_requirements_lists_items` — для `"requirements"` в тексте есть `R1` и подстрока «Каждая цель, ограничение и метрика charter» и строка про ссылки только на id узлов-оснований с перечнем `charter`. `test_rules_for_unknown_kind_empty` — `rules_for("nope") == ""`. `test_rules_for_charter_has_both_edges` — для `charter` есть тексты из `charter-vs-customer-brief` и `charter-vs-engineer-brief`. В `tests/test_governance_ops.py`: `test_author_prompt_carries_edge_rules` — `author_prompt("requirements", …)` содержит `rules_for("requirements")`.
+- [ ] **Step 2:** `uv run pytest tests/test_edge_check_author_rules.py tests/test_governance_ops.py -k "rules" -q` → FAIL (нет модуля).
+- [ ] **Step 3: реализация.** Читать YAML через `governance.edge_check.rules.load_rules` по каждому файлу каталога, отбирать по `subject_role`; формат блока — заголовок «Your node will be checked against these rules (edge <id>):», пункты `- <id>: <text>`, затем «Reference only ids defined in: <basis_roles>; never ids from discovery briefs unless the basis defines them.» В `author_prompt` — дописать блок после `rules`.
+- [ ] **Step 4:** тот же запуск → PASS; полный набор `tests/test_governance_ops.py tests/test_governance_runner.py -q` → PASS (снимки промптов, если есть, обновить осознанно).
+- [ ] **Step 5: commit** `feat(author): правила ребра узла в промпте автора`.
 
-### Task 2: Wave findings and decision log
+### Task 2: Находки волны и журнал решений
 
 **Files:**
 - Create: `lite/edge_journal.py`
@@ -57,19 +57,19 @@
 
 **Interfaces:**
 - Produces:
-  - `@dataclass(frozen=True) class Finding: node: str; edge: str; rule_id: str; cls: str; statement: str; path: str | None; lines: str` + property `key -> tuple[str, str, str]`.
-  - `blocking_findings(run_dir: Path, wave: int) -> list[Finding]` — from `edge_check.coordinator.load_level_records`, only classes in `lite.stop_findings.BLOCKING`.
+  - `@dataclass(frozen=True) class Finding: node: str; edge: str; rule_id: str; cls: str; statement: str; path: str | None; lines: str` + свойство `key -> tuple[str, str, str]`.
+  - `blocking_findings(run_dir: Path, wave: int) -> list[Finding]` — из `edge_check.coordinator.load_level_records`, только классы `lite.stop_findings.BLOCKING`.
   - `@dataclass(frozen=True) class Decision: key: tuple[str, str, str]; question: str; answer: str; kind: str  # "option"|"own"|"disagree"|"override"; round: int; allows: dict[str, list[str]]  # {"removes": [...], "downgrades": [...]}`
-  - `append(run_dir: Path, wave: int, d: Decision) -> None`; `load(run_dir: Path, wave: int) -> list[Decision]` — file `edge-decisions.jsonl`, field `wave` in line.
-  - `overridden(run_dir: Path, wave: int) -> set[tuple[str, str, str]]` — keys with `kind == "override"`.
+  - `append(run_dir: Path, wave: int, d: Decision) -> None`; `load(run_dir: Path, wave: int) -> list[Decision]` — файл `edge-decisions.jsonl`, поле `wave` в строке.
+  - `overridden(run_dir: Path, wave: int) -> set[tuple[str, str, str]]` — ключи с `kind == "override"`.
 
-- [ ] **Step 1: tests.** `test_blocking_findings_from_records` (edge record with one major and one minor → one `Finding`, `key == ("requirements", "requirements-vs-charter", "R1")`); `test_journal_roundtrip_per_wave` (decisions of waves 2 and 3 do not mix); `test_overridden_keys`; `test_corrupt_line_skipped` (broken JSONL line does not crash `load`).
-- [ ] **Step 2:** run → FAIL.
-- [ ] **Step 3:** implementation (append — one JSON line, `ensure_ascii=False`).
+- [ ] **Step 1: тесты.** `test_blocking_findings_from_records` (запись ребра с одной major и одной minor → один `Finding`, `key == ("requirements", "requirements-vs-charter", "R1")`); `test_journal_roundtrip_per_wave` (решения волн 2 и 3 не смешиваются); `test_overridden_keys`; `test_corrupt_line_skipped` (битая строка JSONL не роняет `load`).
+- [ ] **Step 2:** запуск → FAIL.
+- [ ] **Step 3:** реализация (append — одна строка JSON, `ensure_ascii=False`).
 - [ ] **Step 4:** → PASS.
-- [ ] **Step 5: commit** `feat(dfl): decision log for edge-check findings`.
+- [ ] **Step 5: commit** `feat(dfl): журнал решений по замечаниям edge-check`.
 
-### Task 3: Agent finding triage
+### Task 3: Сортировка замечаний агентом
 
 **Files:**
 - Create: `lite/edge_triage.py`
@@ -80,84 +80,84 @@
 - Produces:
   - `@dataclass(frozen=True) class Option: label: str; recommended: bool; removes: list[str]; downgrades: list[str]`
   - `@dataclass(frozen=True) class Item: finding: Finding; kind: str  # "fix"|"decision"; question: str; options: list[Option]`
-  - `triage(findings: list[Finding], nodes: dict[str, str], bases: dict[str, str], prior: list[Decision], agent: Agent) -> list[Item]` — `nodes`/`bases`: filename → text. Raises `FormError`/`AgentUnavailable`.
+  - `triage(findings: list[Finding], nodes: dict[str, str], bases: dict[str, str], prior: list[Decision], agent: Agent) -> list[Item]` — `nodes`/`bases`: имя файла → текст. Бросает `FormError`/`AgentUnavailable`.
 
-- [ ] **Step 1: tests** (agent substituted, as in `tests/test_lite_gate_repair.py`): `test_fix_and_decision_parsed`; `test_decision_needs_two_to_three_options_one_recommended` (otherwise `FormError`); `test_unknown_finding_index_rejected` (`FormError`); `test_finding_with_prior_decision_not_asked` (decision with the same key in `prior` → that item becomes `fix` with the decision in context, without question); `test_option_effects_parsed` (`removes: ["FR-03"]`); `test_triage_cached_by_input_hash`.
+- [ ] **Step 1: тесты** (агент подменён, как в `tests/test_lite_gate_repair.py`): `test_fix_and_decision_parsed`; `test_decision_needs_two_to_three_options_one_recommended` (иначе `FormError`); `test_unknown_finding_index_rejected` (`FormError`); `test_finding_with_prior_decision_not_asked` (решение с тем же ключом в `prior` → такой пункт становится `fix` с решением в контексте, без вопроса); `test_option_effects_parsed` (`removes: ["FR-03"]`); `test_triage_cached_by_input_hash`.
 - [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** prompt: numbered findings, node and basis texts, prior decisions; rule "deleting a requirement, downgrading Must, removing a scenario — only `decision` with effects in an option"; response — JSON `{"items": [{"finding": <№>, "kind": "fix"|"decision", "question": "...", "options": [{"label": "...", "recommended": true, "removes": [], "downgrades": []}]}]}`. Exactly one item per finding. Finding points to something in the approved node above (foreign id, goal outside basis) — `decision` with options inside the current node (spec §9 p.1). Cache: result written to `run_dir/edge-triage/<sha256 of findings+texts>.json` and read instead of agent call with the same hash (spec §9 p.7); test `test_triage_cached_by_input_hash` (second call does not invoke agent).
+- [ ] **Step 3:** промпт на русском: находки пронумерованы, тексты узлов и оснований, прошлые решения; правило «удаление требования, понижение Must, снятие сценария — только `decision` с эффектами в варианте»; ответ — JSON `{"items": [{"finding": <№>, "kind": "fix"|"decision", "question": "...", "options": [{"label": "...", "recommended": true, "removes": [], "downgrades": []}]}]}`. Каждая находка — ровно один пункт. Причина находки в утверждённом узле выше (чужой id, цель вне основания) — `decision` с вариантами внутри текущего узла (спека §9 п.1). Кэш: результат пишется в `run_dir/edge-triage/<sha256 находок+текстов>.json` и читается вместо вызова агента при том же хэше (спека §9 п.7); тест `test_triage_cached_by_input_hash` (второй вызов не зовёт агента).
 - [ ] **Step 4:** → PASS.
-- [ ] **Step 5: commit** `feat(dfl): agent triage of edge-check findings`.
+- [ ] **Step 5: commit** `feat(dfl): сортировка замечаний edge-check агентом`.
 
-### Task 4: Node rewriting and "not weakened" check
+### Task 4: Переписывание узла и сверка «не ослаблен»
 
 **Files:**
 - Create: `lite/node_guard.py`
-- Modify: `governance/ops.py` (new `revise_prompt`, `Ops.revise` in protocol ~337, `RealOps.revise` next to `RealOps.author` ~2320)
+- Modify: `governance/ops.py` (новые `revise_prompt`, `Ops.revise` в протоколе ~337, `RealOps.revise` рядом с `RealOps.author` ~2320)
 - Test: `tests/test_lite_node_guard.py`, `tests/test_governance_ops.py`
 
 **Interfaces:**
 - Produces:
-  - `node_items(text: str) -> dict[str, str | None]` — id from `#### <ID>` headers (`ID` — `[A-Z]+-\d+`), value — `Priority` from `**Priority**: <X>` line under it or `None`.
-  - `weakened(before: str, after: str, removes: set[str], downgrades: set[str]) -> list[str]` — ids that disappeared or went from `Must` to non-`Must`, except those allowed.
-  - `revise_prompt(kind: str, subject: str, bundle_dir: str, output_path: str, current: str, findings: str, decisions: str) -> str` — author prompt (`author_prompt` of the same `kind`, i.e. with Task 1 rules) + "Rewrite the file fixing only the listed findings; customer decisions — verbatim; disagreement — format as 'Customer decision: … Reason: …' at the finding location; do not touch other files; do not delete or weaken requirements except those allowed by decisions."
+  - `node_items(text: str) -> dict[str, str | None]` — id из заголовков `#### <ID>` (`ID` — `[A-Z]+-\d+`), значение — `Priority` из строки `**Priority**: <X>` под ним или `None`.
+  - `weakened(before: str, after: str, removes: set[str], downgrades: set[str]) -> list[str]` — id, исчезнувшие или с `Must`→не-`Must`, кроме разрешённых.
+  - `revise_prompt(kind: str, subject: str, bundle_dir: str, output_path: str, current: str, findings: str, decisions: str) -> str` — промпт автора (`author_prompt` того же `kind`, т.е. с правилами Task 1) + «Перепиши файл, исправив только перечисленные замечания; решения заказчика — дословно; несогласие оформи строкой «Решение заказчика: … Причина: …» у места замечания; не трогай другие файлы; не удаляй и не ослабляй требования, кроме разрешённых решениями».
   - `RealOps.revise(call: AuthorCall, kind: str, subject: str, current: str, findings: str, decisions: str) -> LaunchOutcome` — `author_launch.launch_author(call, partial(revise_prompt, …))`.
 
-- [ ] **Step 1: tests.** `test_node_items_ids_and_priority`; `test_weakened_detects_removed_and_downgraded`; `test_weakened_allows_chosen_effects`; `test_node_without_priority_checked_by_ids_only`; in ops — `test_revise_prompt_has_rules_findings_decisions` and `test_revise_delegates_to_launch_author` (replace `author_launch.launch_author`, verify `call` and that `make_prompt(out)` contains `out`).
+- [ ] **Step 1: тесты.** `test_node_items_ids_and_priority`; `test_weakened_detects_removed_and_downgraded`; `test_weakened_allows_chosen_effects`; `test_node_without_priority_checked_by_ids_only`; в ops — `test_revise_prompt_has_rules_findings_decisions` и `test_revise_delegates_to_launch_author` (подменить `author_launch.launch_author`, проверить `call` и что `make_prompt(out)` содержит `out`).
 - [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** implementation; do not touch `author_launch.py`.
-- [ ] **Step 4:** → PASS; `tests/test_author_sandbox_invariant*` (if in the set) → PASS — the new call goes through the same boundary.
-- [ ] **Step 5: commit** `feat(ops): node rewriting by findings through author boundary`.
+- [ ] **Step 3:** реализация; `author_launch.py` не трогать.
+- [ ] **Step 4:** → PASS; `tests/test_author_sandbox_invariant*` (если есть в наборе) → PASS — новый вызов идёт через ту же границу.
+- [ ] **Step 5: commit** `feat(ops): переписывание узла по замечаниям через границу автора`.
 
-### Task 5: Resolution orchestrator and integration into `dfl run`
+### Task 5: Оркестратор разбора и встраивание в `dfl run`
 
 **Files:**
 - Create: `lite/edge_resolve.py`
-- Modify: `lite/dfl.py` (`_run_chatting` ~499 or neighboring function `_run_resolving`; do not touch `_next_hint`)
+- Modify: `lite/dfl.py` (`_run_chatting` ~499 или соседняя функция `_run_resolving`; `_next_hint` не трогать)
 - Test: `tests/test_lite_edge_resolve.py`, `tests/test_lite_dfl.py`
 
 **Interfaces:**
-- Consumes: Tasks 2–4; `lite.stop_findings.load` (stop file), `lite.interview_chat.read_answer`/`stdin_read`, `lite.output.say`.
+- Consumes: Tasks 2–4; `lite.stop_findings.load` (стоп-файл), `lite.interview_chat.read_answer`/`stdin_read`, `lite.output.say`.
 - Produces:
   - `class Outcome(Enum): REVISED, OVERRIDDEN, STOPPED, NOT_APPLICABLE`
   - `resolve(state: rs.RunState, *, read: Read, agent: Agent, revise: Callable[..., LaunchOutcome], round_no: int) -> Outcome`
-  - `MAX_ROUNDS = 2`; strings: `FIXING = "fixing myself: {n}; questions for you: {m}"`, `OVERRIDE_OFFER = "accept node despite finding (will be recorded in log and PR)"`.
+  - `MAX_ROUNDS = 2`; строки: `FIXING = "исправлю сам: {n}; вопросов к вам: {m}"`, `OVERRIDE_OFFER = "принять узел вопреки замечанию (запишется в журнал и в PR)"`.
 
-`resolve` behavior (per spec §3, §6, §9):
-1. `NOT_APPLICABLE` if status is not `stopped_review`, no blocking findings (only instrument refusal/`insufficient`), finding without `path` or `path` is not a wave node file (`ops._AUTHOR_FILENAMES`).
-2. Triage (`triage`); `FormError`/`AgentUnavailable` → `say` reason, `STOPPED`.
-3. `say(FIXING…)`; for each `decision` — question: options `1..k` (recommended one marked), "my own: …", "disagree: …", "skip"; in `test`, if key was already "disagree" in the log or `round_no == MAX_ROUNDS`, — also `OVERRIDE_OFFER`. Each answer immediately into the log (`Decision`). "Skip"/`None` → `STOPPED`, no rewriting.
-4. All blocking keys `override` → `OVERRIDDEN` (no rewriting).
-5. Otherwise for each wave file with findings: copy to `run_dir/edge-revise/<round>/<file>`, `revise(...)`; code ≠ 0 → restore copy, `STOPPED`; `node_guard.weakened` nonempty → restore copy, `say` with id, `STOPPED`. Success → `say(…, 1)` for each finding, `REVISED`.
+Поведение `resolve` (по спеке §3, §6, §9):
+1. `NOT_APPLICABLE`, если статус не `stopped_review`, нет блокирующих находок (только отказ прибора/`insufficient`), находка без `path` или `path` не файл узла волны (`ops._AUTHOR_FILENAMES`).
+2. Сортировка (`triage`); `FormError`/`AgentUnavailable` → `say` причины, `STOPPED`.
+3. `say(FIXING…)`; по каждому `decision` — вопрос: варианты `1..k` (рекомендуемый помечен), «своё: …», «не согласен: …», «пропустить»; в `test`, если ключ уже был «не согласен» в журнале или `round_no == MAX_ROUNDS`, — ещё вариант `OVERRIDE_OFFER`. Каждый ответ сразу в журнал (`Decision`). «Пропустить»/`None` → `STOPPED`, переписывания нет.
+4. Все блокирующие ключи `override` → `OVERRIDDEN` (переписывания нет).
+5. Иначе по каждому файлу волны с находками: копия в `run_dir/edge-revise/<round>/<file>`, `revise(...)`; код ≠ 0 → вернуть копию, `STOPPED`; `node_guard.weakened` непуст → вернуть копию, `say` с id, `STOPPED`. Успех → `say(…, 1)` по каждой находке, `REVISED`.
 
-In `dfl.py`: after `_step(...)` when `_is_tty()` and `harness.author == claude`: loop until `MAX_ROUNDS`: `resolve` → `REVISED`/`OVERRIDDEN` → run `_step` again (resume will recheck); `STOPPED`/`NOT_APPLICABLE` → exit with step code. After `MAX_ROUNDS` with repeating keys — summary "did not converge in 2 rounds: <keys>; repeating — symptom of devtools#728" and choice (`dfl run` / manual edit / `dfl abandon`).
+В `dfl.py`: после `_step(...)` при `_is_tty()` и `harness.author == claude`: цикл до `MAX_ROUNDS`: `resolve` → `REVISED`/`OVERRIDDEN` → снова `_step` (resume перепроверит); `STOPPED`/`NOT_APPLICABLE` → выход с кодом шага. После `MAX_ROUNDS` с повторяющимися ключами — сводка «не сошлось за 2 круга: <ключи>; повторяются — признак devtools#728» и выбор (`dfl run` / правка руками / `dfl abandon`).
 
-- [ ] **Step 1: tests** `tests/test_lite_edge_resolve.py` (substituted `read`, `agent`, `revise`, run directory in `tmp_path`): `test_fix_only_no_questions_revised`; `test_decision_option_recorded_and_passed_to_revise`; `test_disagree_recorded`; `test_interrupted_answers_kept`; `test_triage_failure_falls_back_to_stop`; `test_weakened_rewrite_restored`; `test_chosen_removal_allowed`; `test_repeat_after_disagree_offers_override`; `test_override_offer_absent_in_strict`; `test_unresolvable_file_no_resolution`; `test_instrument_failure_not_applicable`. In `tests/test_lite_dfl.py`: `test_run_resolves_then_steps_again` (two `spec_loop.main` calls), `test_no_tty_keeps_old_stop`, `test_round_limit_summary`.
+- [ ] **Step 1: тесты** `tests/test_lite_edge_resolve.py` (подменены `read`, `agent`, `revise`, каталог прогона во `tmp_path`): `test_fix_only_no_questions_revised`; `test_decision_option_recorded_and_passed_to_revise`; `test_disagree_recorded`; `test_interrupted_answers_kept`; `test_triage_failure_falls_back_to_stop`; `test_weakened_rewrite_restored`; `test_chosen_removal_allowed`; `test_repeat_after_disagree_offers_override`; `test_override_offer_absent_in_strict`; `test_unresolvable_file_no_resolution`; `test_instrument_failure_not_applicable`. В `tests/test_lite_dfl.py`: `test_run_resolves_then_steps_again` (два вызова `spec_loop.main`), `test_no_tty_keeps_old_stop`, `test_round_limit_summary`.
 - [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** implementation.
-- [ ] **Step 4:** → PASS; full lite set → PASS.
-- [ ] **Step 5: commit** `feat(dfl): edge-check findings resolution by conversation`.
+- [ ] **Step 3:** реализация.
+- [ ] **Step 4:** → PASS; полный lite-набор → PASS.
+- [ ] **Step 5: commit** `feat(dfl): разбор замечаний edge-check разговором`.
 
-### Task 6: `OVERRIDE` verdict in runner and publication (test only)
+### Task 6: Вердикт `OVERRIDE` в раннере и публикации (только test)
 
 **Files:**
 - Modify: `governance/runner.py` (`_step_edge` ~4308, `_auto_merge_candidate` ~1265), `governance/edge_check/publish.py` (`level_verdict`/`edge_verdict`/`publish_wave` ~101–206, `checklist_body`)
 - Test: `tests/test_governance_runner.py`, `tests/test_edge_check_publish.py`
 
 **Interfaces:**
-- Consumes: `lite.edge_journal.overridden` — do NOT import `lite` from `governance`: duplicate the `edge-decisions.jsonl` reading as a minimal function `governance/edge_check/override.py: overridden(run_dir: Path, wave: int) -> set[tuple[str, str, str]]` and use it from `lite.edge_journal` as well (import direction `lite → governance`).
-- Produces: level verdict `"OVERRIDE"`.
+- Consumes: `lite.edge_journal.overridden` — НЕ импортировать `lite` из `governance`: продублировать чтение `edge-decisions.jsonl` минимальной функцией `governance/edge_check/override.py: overridden(run_dir: Path, wave: int) -> set[tuple[str, str, str]]` и использовать её же из `lite.edge_journal` (направление импорта `lite → governance`).
+- Produces: вердикт уровня `"OVERRIDE"`.
 
-- [ ] **Step 1: tests.** `test_edge_fail_all_blocking_overridden_completes_in_test` (op `edge-<w>` completed with `verdict="OVERRIDE"`, status not `stopped_review`); `test_override_ignored_in_strict` (previous `stopped_review`); `test_override_partial_still_fails` (not all blocking keys — FAIL); `test_publish_override_body_names_override` (candidate review body contains "accepted by person despite findings" and keys); `test_auto_merge_accepts_override_in_test`.
+- [ ] **Step 1: тесты.** `test_edge_fail_all_blocking_overridden_completes_in_test` (op `edge-<w>` завершён с `verdict="OVERRIDE"`, статус не `stopped_review`); `test_override_ignored_in_strict` (прежний `stopped_review`); `test_override_partial_still_fails` (не все блокирующие ключи — FAIL); `test_publish_override_body_names_override` (тело ревью candidate содержит «принято человеком вопреки замечаниям» и ключи); `test_auto_merge_accepts_override_in_test`.
 - [ ] **Step 2:** → FAIL.
-- [ ] **Step 3:** `_step_edge`: on `verdict == "FAIL"` and `state.mode == "test"` — if blocking finding record keys ⊆ `overridden(...)` → `op_complete(..., verdict="OVERRIDE")`. Publication: `OVERRIDE` is treated as `PASS` only when `mode == "test"`, body names the acceptance; `_auto_merge_candidate` accepts `{"PASS", "OVERRIDE"}` in test.
+- [ ] **Step 3:** `_step_edge`: при `verdict == "FAIL"` и `state.mode == "test"` — если ключи блокирующих находок записей ⊆ `overridden(...)` → `op_complete(..., verdict="OVERRIDE")`. Публикация: `OVERRIDE` трактуется как `PASS` только при `mode == "test"`, тело называет принятие; `_auto_merge_candidate` принимает `{"PASS", "OVERRIDE"}` в test.
 - [ ] **Step 4:** → PASS; `tests/test_governance_runner.py tests/test_act_wave_runner.py tests/test_edge_check_*.py -q` → PASS.
-- [ ] **Step 5: commit** `feat(runner): accept node despite edge-check findings (test)`.
+- [ ] **Step 5: commit** `feat(runner): принятие узла вопреки замечаниям edge-check (test)`.
 
-### Task 7: Documentation
+### Task 7: Документация
 
 **Files:**
-- Modify: `docs/darkfactory-for-colleagues.md` (section "Stops at semantic check"), `CLAUDE.md` line `edge_check.py`/`lite` if needed.
+- Modify: `docs/darkfactory-for-colleagues.md` (раздел «Остановки на смысловой проверке»), `CLAUDE.md` строка `edge_check.py`/`lite` при необходимости.
 
-- [ ] **Step 1:** rewrite section: resolution by conversation, what the agent fixes, question format, "disagree", "accept despite" (test, log, PR), 2-round limit, without terminal — previous stop; example screen at level 0.
-- [ ] **Step 2:** `uv run pytest tests/test_lite_dfl.py -q` (tests verifying docs, if any) → PASS.
-- [ ] **Step 3: commit** `docs(dfl): edge-check findings resolution`.
+- [ ] **Step 1:** раздел переписать: разбор разговором, что исправляет агент, вид вопроса, «не согласен», «принять вопреки» (test, журнал, PR), предел 2 круга, без терминала — прежний стоп; пример экрана уровня 0.
+- [ ] **Step 2:** `uv run pytest tests/test_lite_dfl.py -q` (тесты, сверяющие доку, если есть) → PASS.
+- [ ] **Step 3: commit** `docs(dfl): разбор замечаний edge-check`.

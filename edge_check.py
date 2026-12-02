@@ -43,7 +43,7 @@ def main(argv: list[str] | None = None) -> int:
     for raw in args.basis:
         role, sep, path = raw.partition("=")
         if not sep or not role or not path:
-            print(f"--basis expects role=path, got {raw!r}", file=sys.stderr)
+            print(f"--basis ожидает role=path, получено {raw!r}", file=sys.stderr)
             return 2
         bases.append((role, Path(path)))
 
@@ -66,7 +66,7 @@ def main(argv: list[str] | None = None) -> int:
             try:
                 args.out.write_text(text + "\n", encoding="utf-8")
             except OSError as exc:
-                print(f"edge-check: could not write --out: {exc}", file=sys.stderr)
+                print(f"edge-check: не удалось записать --out: {exc}", file=sys.stderr)
                 return 2
         return _EXIT[record["verdict"]]
     except EdgeCheckError as exc:  # только конфигурация: каталог правил/ребро
@@ -75,7 +75,7 @@ def main(argv: list[str] | None = None) -> int:
     except Exception as exc:  # noqa: BLE001 — последний рубеж (находка C2):
         # сломанный прибор не должен выдавать себя за код 1 (FAIL)
         print(
-            f"edge-check: unexpected failure ({type(exc).__name__}): {exc}",
+            f"edge-check: неожиданный сбой ({type(exc).__name__}): {exc}",
             file=sys.stderr,
         )
         return 3

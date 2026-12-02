@@ -265,8 +265,8 @@ def test_cli_reap_reports_on_stderr(
     )
     cli._reap(7)  # noqa: SLF001
     err = capsys.readouterr().err
-    assert "precheck serve: cleanup: процессы не прочитаны: x" in err
-    assert "precheck serve: cleanup: killed [5]" in err
+    assert "precheck serve: уборка: процессы не прочитаны: x" in err
+    assert "precheck serve: уборка: убиты [5]" in err
 
 
 def test_proc_processes_invalid_utf8_comm(tmp_path: Path) -> None:
@@ -308,7 +308,7 @@ def test_serve_runs_when_the_reap_raises(
 
     monkeypatch.setattr(precheck_reap, "reap", explode)
     cli._reap(7)  # noqa: SLF001
-    assert "precheck serve: cleanup: ValueError: decode" in capsys.readouterr().err
+    assert "precheck serve: уборка: ValueError: decode" in capsys.readouterr().err
 
 
 def test_uid_zero_never_reaped() -> None:
@@ -321,7 +321,7 @@ def test_uid_zero_never_reaped() -> None:
     host = Host([])
     killed, problems = reap(0, lister=no_listing, killer=host.killer, own=1)
     assert killed == [] and host.killed == []
-    assert problems == ["UID 0: cleanup not performed (role with UID 0 is not a role)"]
+    assert problems == ["UID 0: уборка не выполняется (роль с UID 0 — не роль)"]
     assert leftovers(0, [proc(10, uid=0)]) == []
 
 

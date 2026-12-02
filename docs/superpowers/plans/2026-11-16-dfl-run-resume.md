@@ -1,10 +1,10 @@
-# dfl run: pipeline resume and orphan test files — Implementation Plan
+# dfl run: продолжение прогона и сиротские тест-файлы — Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** an orphan file in `verifies` stops the gate; repeating `dfl run` with an open partial integration-PR shows a project banner and stops, instead of creating a new branch.
+**Goal:** сиротский файл в `verifies` останавливает гейт; повтор `dfl run` при открытом частичном integration-PR показывает плашку проекта и останавливается, а не создаёт новую ветку.
 
-**Architecture:** Defect 2 — move `_orphan_verifies_findings` from non-fatal to `graph_findings` (both paths and `task_bridge.deliver` get it automatically). Defect 1 — new module `governance/run_resume.py` (pure functions: candidates, task counter, texts), called by `governance/auto_tasks._spec_run` (enterprise) and `lite/personal/flow._step_code_run` (personal path).
+**Architecture:** дефект 2 — перенос `_orphan_verifies_findings` из non-fatal в `graph_findings` (оба пути и `task_bridge.deliver` получают его автоматически). Дефект 1 — новый модуль `governance/run_resume.py` (чистые функции: кандидаты, счётчик задач, тексты), который зовут `governance/auto_tasks._spec_run` (enterprise) и `lite/personal/flow._step_code_run` (личный путь).
 
 **Tech Stack:** Python 3.12, stdlib, pytest; `uv run pytest`, `uv run ruff`, `uv run pyrefly check`.
 
@@ -12,84 +12,84 @@
 
 ## Global Constraints
 
-- Two PRs in devtools: PR-A = Task 1 (branch `fix/orphan-verifies-fatal`), PR-B = Tasks 2–4 (branch `feat/dfl-run-resume`). No authority-root files in the plan; if needed — stop and separate PR to human.
-- Do not edit spec-runner (neighboring repo); its continuation mode — spec-runner#678, outside the plan. Currently implementing only the "spec-runner can't" branch (spec §3.4).
-- Human-facing strings — in Russian, as in neighboring code; strings ≤ 88 characters.
-- Stop — with existing mechanisms: `ctx.stop(...)` on the personal path, `_stop(...)` on enterprise. No new exit codes.
-- Stop with open partial PR — **always**, no threshold (owner decision §7). Closed PR = start over (normal run).
-- Do not rely on `failed_prs` for candidate selection (spec §3.3).
+- Два PR в devtools: PR-A = Task 1 (ветка `fix/orphan-verifies-fatal`), PR-B = Tasks 2–4 (ветка `feat/dfl-run-resume`). Authority-root файлов в плане нет; если понадобится — стоп и отдельный PR человеку.
+- spec-runner не править (соседний репо); его режим продолжения — spec-runner#678, вне плана. Сейчас реализуется только ветка «spec-runner не умеет» (spec §3.4).
+- Тексты для человека — по-русски, как в соседнем коде; строки ≤ 88 символов.
+- Остановка — существующими механизмами: `ctx.stop(...)` на личном пути, `_stop(...)` на enterprise. Новых кодов выхода нет.
+- Остановка при открытом частичном PR — **всегда**, без порога (решение владельца §7). Закрытый PR = начать заново (обычный запуск).
+- На `failed_prs` для выбора кандидата не опираться (spec §3.3).
 
 ## Review Focus
 
-1. Recorded non-zero code + partial PR that the person **closed** → normal runner restart, no banner (Task 3/4 test `..._closed_partial_pr_reruns`).
-2. Previous attempt outcome not observed (`exit`/`run_exit` not recorded) — previous "may be partial" stop, no banner (existing tests must stay green).
-3. PR head does not start with `spec-runner/run-` — not a candidate (Task 2 `test_candidates_ignore_foreign_head`).
-4. tasks.md on the branch is not readable (fetch=False or show_file=None) — banner without counter, stop anyway (Task 2/3 tests).
-5. Orphan with `::` selector (`tests/x.py::test_a`), whose file belongs to a task — not a finding (Task 1 `test_orphan_selector_of_owned_file_is_not_finding`).
+1. Записанный ненулевой код + частичный PR, который человек **закрыл** → обычный перезапуск раннера, без плашки (Task 3/4 тест `..._closed_partial_pr_reruns`).
+2. Исход прошлой попытки не наблюдён (`exit`/`run_exit` не записан) — прежний стоп «может быть частичным», без плашки (существующие тесты должны остаться зелёными).
+3. head PR не начинается с `spec-runner/run-` — не кандидат (Task 2 `test_candidates_ignore_foreign_head`).
+4. tasks.md на ветке не читается (fetch=False или show_file=None) — плашка без счётчика, остановка всё равно (Task 2/3 тесты).
+5. Сирота с `::`-селектором (`tests/x.py::test_a`), чей файл принадлежит задаче — не находка (Task 1 `test_orphan_selector_of_owned_file_is_not_finding`).
 
 ---
 
-### Task 1: orphan in `verifies` — `graph_findings` error (PR-A)
+### Task 1: сирота в `verifies` — ошибка `graph_findings` (PR-A)
 
 **Files:**
 - Modify: `governance/decomposition_guard.py` (`_ORPHAN_VERIFIES_TARGET_MARKER` ~32, `_orphan_verifies_findings` ~614, `non_fatal_findings` ~647, `graph_findings` ~663 + docstring)
-- Modify: `governance/runner.py` ~4215–4240 (`warnings = [... non_fatal_findings ...]` block and its comment)
-- Modify: `governance/task_bridge.py` ~2094 (comment about non-fatal finding)
+- Modify: `governance/runner.py` ~4215–4240 (блок `warnings = [... non_fatal_findings ...]` и его комментарий)
+- Modify: `governance/task_bridge.py` ~2094 (комментарий про non-fatal находку)
 - Test: `tests/test_governance_decomposition_guard.py`, `tests/test_governance_runner.py`, `tests/test_lite_personal_check.py`
 
 **Interfaces:**
-- Produces: `graph_findings(...)` now includes orphan lines; `non_fatal_findings` removed (only consumer — runner).
+- Produces: `graph_findings(...)` теперь включает строки сирот; `non_fatal_findings` удалена (единственный потребитель — runner).
 
-- [ ] **Step 1: tests.** In `test_governance_decomposition_guard.py`:
-  - `test_orphan_verifies_is_graph_finding` — bundle where a verify-task (form DT-15 sdd-runner) has two files in `verifies`: one — the `checked_by` target of a task from its closure, the second (`tests/contract/test_run_state_schema.py`) — owned by no one. `graph_findings(beh, decomp)` contains exactly one line with `"DT-15"` and `"tests/contract/test_run_state_schema.py"` and substring `"checked_by"` and `"remove"`.
-  - `test_orphan_selector_of_owned_file_is_not_finding` — `verifies: tests/x.py::test_a`, `tests/x.py` — `checked_by` target of a task in the closure → `graph_findings == []`.
-  - Existing tests for `non_fatal_findings` — migrate to `graph_findings` (same finding content) or delete if they specifically tested "non-fatal" behavior.
-  - In `test_lite_personal_check.py`: `test_orphan_verifies_is_decomposition_problem` — `decomposition_problems(...)` on the personal path with the same form returns a problem with the orphan path.
-  - In `test_governance_runner.py`: test(s) expecting `warning GC-DT-GRAPH` and gate passing — rewrite: gate stops, orphan line in gate-findings as error.
-- [ ] **Step 2:** `uv run pytest tests/test_governance_decomposition_guard.py tests/test_lite_personal_check.py -q` → new tests FAIL.
-- [ ] **Step 3: implementation.** In `graph_findings` add `findings.extend(_orphan_verifies_findings(tasks, bindings))` (use variables already inside the function; if `bindings` is under a different name — use that). Finding text:
-  `f"{t.dt_id}: verifies {f}: file is not produced by any task — give it to an implementation task via checked_by of its scenario, or remove from verifies"`.
-  Delete `_ORPHAN_VERIFIES_TARGET_MARKER` if no longer used. Delete `non_fatal_findings` and the `warnings` block in runner (along with where `warnings` are written to gate-findings). Fix docstrings/comments that call an orphan non-fatal/warning (decomposition_guard module comment ~24–32, `graph_findings` docstring, runner, task_bridge ~2094). Keep the "legacy checked_by without verifies" argument.
-- [ ] **Step 4:** `uv run pytest -q -x` (full set) → PASS; `uv run ruff check . && uv run ruff format --check . && uv run pyrefly check` → clean.
-- [ ] **Step 5: commit** `fix(gate): orphan in verifies — gate error, not warning (#767)`.
+- [ ] **Step 1: тесты.** В `test_governance_decomposition_guard.py`:
+  - `test_orphan_verifies_is_graph_finding` — бандл, где у verify-задачи (форма DT-15 sdd-runer) в `verifies` два файла: один — цель `checked_by` задачи из её замыкания, второй (`tests/contract/test_run_state_schema.py`) — ничей. `graph_findings(beh, decomp)` содержит ровно одну строку с `"DT-15"` и `"tests/contract/test_run_state_schema.py"` и подстрокой `"checked_by"` и `"уберите"`.
+  - `test_orphan_selector_of_owned_file_is_not_finding` — `verifies: tests/x.py::test_a`, `tests/x.py` — цель `checked_by` задачи в замыкании → `graph_findings == []`.
+  - Существующие тесты на `non_fatal_findings` перевести на `graph_findings` (то же содержание находки) или удалить, если они проверяли именно «non-fatal».
+  - В `test_lite_personal_check.py`: `test_orphan_verifies_is_decomposition_problem` — `decomposition_problems(...)` личного пути на той же форме возвращает проблему с путём сироты.
+  - В `test_governance_runner.py`: тест(ы), ожидавшие `warning GC-DT-GRAPH` и прохождение гейта, — переписать: гейт стоит, в gate-findings строка сироты как error.
+- [ ] **Step 2:** `uv run pytest tests/test_governance_decomposition_guard.py tests/test_lite_personal_check.py -q` → новые тесты FAIL.
+- [ ] **Step 3: реализация.** В `graph_findings` добавить `findings.extend(_orphan_verifies_findings(tasks, bindings))` (переменные — те, что уже есть внутри функции; если `bindings` там под другим именем — использовать его). Текст находки:
+  `f"{t.dt_id}: verifies {f}: файл не создаёт ни одна задача — дайте его задаче-реализации через checked_by её сценария или уберите из verifies"`.
+  `_ORPHAN_VERIFIES_TARGET_MARKER` удалить, если больше не используется. Удалить `non_fatal_findings` и блок `warnings` в runner (вместе с местом, где `warnings` пишутся в gate-findings). Поправить докстринги/комментарии, которые называют сироту non-fatal/warning (decomposition_guard модульный комментарий ~24–32, `graph_findings` docstring, runner, task_bridge ~2094). Довод «легаси checked_by без verifies» оставить.
+- [ ] **Step 4:** `uv run pytest -q -x` (весь набор) → PASS; `uv run ruff check . && uv run ruff format --check . && uv run pyrefly check` → чисто.
+- [ ] **Step 5: commit** `fix(gate): сирота в verifies — ошибка гейта, а не предупреждение (#767)`.
 
 ---
 
-### Task 2: `governance/run_resume.py` module (PR-B)
+### Task 2: модуль `governance/run_resume.py` (PR-B)
 
 **Files:**
 - Create: `governance/run_resume.py`
 - Test: `tests/test_governance_run_resume.py`
 
 **Interfaces:**
-- Consumes: `governance.task_bridge._TASK_HEAD_RE`, `_TASK_META_RE` (tasks.md format, pinned by spec-runner parser); `RUN_BRANCH_PREFIX = "spec-runner/run-"` from `governance.auto_tasks` (if import creates a cycle — move the constant to `run_resume` and re-export from `auto_tasks`).
+- Consumes: `governance.task_bridge._TASK_HEAD_RE`, `_TASK_META_RE` (формат tasks.md, запинованный по парсеру spec-runner); `RUN_BRANCH_PREFIX = "spec-runner/run-"` из `governance.auto_tasks` (если импорт даёт цикл — перенести константу в `run_resume` и реэкспортировать из `auto_tasks`).
 - Produces:
-  - `resume_candidates(prs: list[dict], before: list[int]) -> list[tuple[int, str]]` — `(number, headRefName)` for PRs with `state == "OPEN"`, number not in `before`, and head starting with `RUN_BRANCH_PREFIX`; sorted by number.
-  - `task_progress(text: str) -> tuple[int, int] | None` — `(done, total)`: total — count of `### <ID>: ` headers, done — blocks whose FIRST meta line (`_TASK_META_RE`) has status DONE (with or without emoji, case-insensitive); `None` if no headers.
-  - `read_progress(ops, target_dir: str, branch: str, tasks_rel: str) -> tuple[int, int] | None` — `ops.fetch_branch(target_dir, branch)`; False → None; then `ops.show_file(target_dir, f"origin/{branch}", tasks_rel)`; None → None; otherwise `task_progress`. Any ops exception → None.
-  - `banner(subject: str, repo_slug: str, branch: str, progress: tuple[int, int] | None) -> str` — exactly:
+  - `resume_candidates(prs: list[dict], before: list[int]) -> list[tuple[int, str]]` — `(number, headRefName)` для PR со `state == "OPEN"`, номером не из `before` и head, начинающимся с `RUN_BRANCH_PREFIX`; отсортировано по номеру.
+  - `task_progress(text: str) -> tuple[int, int] | None` — `(done, total)`: total — число заголовков `### <ID>: `, done — блоков, чья ПЕРВАЯ мета-строка (`_TASK_META_RE`) имеет статус DONE (с эмодзи или без, регистр не важен); `None`, если заголовков нет.
+  - `read_progress(ops, target_dir: str, branch: str, tasks_rel: str) -> tuple[int, int] | None` — `ops.fetch_branch(target_dir, branch)`; False → None; затем `ops.show_file(target_dir, f"origin/{branch}", tasks_rel)`; None → None; иначе `task_progress`. Любое исключение ops → None.
+  - `banner(subject: str, repo_slug: str, branch: str, progress: tuple[int, int] | None) -> str` — ровно:
     ```
-    ▶ continuing project «{subject}» · {repo_slug}
-      branch {branch} · done {done} of {total} tasks
+    ▶ продолжаю проект «{subject}» · {repo_slug}
+      ветка {branch} · сделано {done} из {total} задач
     ```
-    when `progress is None` second line: `  branch {branch} · task counter could not be read`.
-  - `resume_stop(branch: str, pr: int) -> str` — exactly:
-    `f"cannot continue branch {branch}: spec-runner cannot continue a started branch (spec-runner#678), and dfl does not create a new one to avoid losing work. To continue — merge PR #{pr} into main and repeat dfl run; to start over — close PR #{pr} and repeat dfl run"`
-  - `several_stop(prs: list[int]) -> str` — `f"several partial run integration-PRs are open: {', '.join(f'#{n}' for n in prs)} — close the extras and repeat dfl run"`.
+    при `progress is None` вторая строка: `  ветка {branch} · счётчик задач не прочитан`.
+  - `resume_stop(branch: str, pr: int) -> str` — ровно:
+    `f"продолжить ветку {branch} пока нельзя: spec-runner не умеет продолжать начатую ветку (spec-runner#678), а новую dfl не создаёт, чтобы не потерять сделанное. Продолжить — влейте PR #{pr} в main и повторите dfl run; начать заново — закройте PR #{pr} и повторите dfl run"`
+  - `several_stop(prs: list[int]) -> str` — `f"открыто несколько частичных integration-PR прогона: {', '.join(f'#{n}' for n in prs)} — закройте лишние и повторите dfl run"`.
 
-- [ ] **Step 1: tests** (`tests/test_governance_run_resume.py`):
+- [ ] **Step 1: тесты** (`tests/test_governance_run_resume.py`):
   - `test_candidates_open_new_run_prs` — prs `[{number:5,state:OPEN,headRefName:"spec-runner/run-1"},{number:3,state:OPEN,headRefName:"spec-runner/run-0"}]`, before `[3]` → `[(5, "spec-runner/run-1")]`.
   - `test_candidates_skip_closed` — state `CLOSED`/`MERGED` → `[]`.
   - `test_candidates_ignore_foreign_head` — head `feature/x` → `[]`.
-  - `test_task_progress_counts_done` — three blocks `### TASK-001: a` / `P1 | ✅ DONE`, `### TASK-002: b` / `P1 | DONE`, `### TASK-003: c` / `P2 | TODO   Est: 0.5d` → `(2, 3)`.
-  - `test_task_progress_no_tasks` → `None` for `"# empty\n"`.
-  - `test_read_progress_fetch_false_is_none`, `test_read_progress_missing_file_is_none`, `test_read_progress_reads_origin_ref` (fake ops records ref `"origin/spec-runner/run-1"` and path).
-  - `test_banner_with_and_without_progress` — both forms byte-for-byte as above.
-  - `test_resume_stop_names_branch_pr_and_issue` — contains branch, `#7`, `spec-runner#678`, "close PR #7".
-- [ ] **Step 2:** `uv run pytest tests/test_governance_run_resume.py -q` → FAIL (no module).
-- [ ] **Step 3:** implement the module (stdlib, type hints, docstrings on public functions).
-- [ ] **Step 4:** same run → PASS; ruff + pyrefly clean.
-- [ ] **Step 5: commit** `feat(dfl): run_resume — continuation candidate, task counter, banner (#767)`.
+  - `test_task_progress_counts_done` — три блока `### TASK-001: a` / `P1 | ✅ DONE`, `### TASK-002: b` / `P1 | DONE`, `### TASK-003: c` / `P2 | TODO   Est: 0.5d` → `(2, 3)`.
+  - `test_task_progress_no_tasks` → `None` для `"# пусто\n"`.
+  - `test_read_progress_fetch_false_is_none`, `test_read_progress_missing_file_is_none`, `test_read_progress_reads_origin_ref` (fake ops фиксирует ref `"origin/spec-runner/run-1"` и путь).
+  - `test_banner_with_and_without_progress` — обе формы байт в байт, как выше (пример: `subject="аналог sprc-runner на Claude Agent SDK"`, `repo_slug="ai-prosto/ssd-runner"`, `branch="spec-runner/run-20261114-173445"`, `(14, 16)`).
+  - `test_resume_stop_names_branch_pr_and_issue` — содержит ветку, `#7`, `spec-runner#678`, «закройте PR #7».
+- [ ] **Step 2:** `uv run pytest tests/test_governance_run_resume.py -q` → FAIL (модуля нет).
+- [ ] **Step 3:** реализовать модуль (stdlib, type hints, docstrings на публичных функциях).
+- [ ] **Step 4:** тот же прогон → PASS; ruff + pyrefly чисто.
+- [ ] **Step 5: commit** `feat(dfl): run_resume — кандидат продолжения, счётчик задач, плашка (#767)`.
 
 ---
 
@@ -100,43 +100,43 @@
 - Test: `tests/test_governance_auto_tasks.py`
 
 **Interfaces:**
-- Consumes: everything from Task 2. `state.subject`, `state.repo_slug`, `state.target_dir`, `state.ws_id`; tasks.md path — `f"spec/{state.ws_id}-tasks.md"`.
+- Consumes: всё из Task 2. `state.subject`, `state.repo_slug`, `state.target_dir`, `state.ws_id`; путь tasks.md — `f"spec/{state.ws_id}-tasks.md"`.
 
-- [ ] **Step 1: tests** (extend fake `_ChainOps` with `fetch_branch`/`show_file`, `prs_by_head_prefix` returns `headRefName`):
-  - `test_spec_run_failed_attempt_with_open_partial_pr_stops_with_banner` — `state.ops["spec-run"] = {"before": [], "exit": 1}`, open PR 9 `spec-runner/run-1`, tasks.md with 14/16 done → returns `None`; runner **not** called; stdout contains banner (`done 14 of 16 tasks`); stop reason = `resume_stop("spec-runner/run-1", 9)`; `ops["spec-run"]` record not overwritten (`before`/`exit` unchanged).
-  - `test_spec_run_failed_attempt_closed_partial_pr_reruns` — same state, PR 9 `CLOSED` → runner called (previous behavior).
-  - `test_spec_run_two_partial_prs_stop` — two candidates → stop `several_stop([9, 10])`, runner not called, no banner.
-  - `test_spec_run_banner_without_progress` — `show_file` → None: banner with "task counter could not be read", same stop.
-  - Existing tests where after non-zero code with an open new PR a runner restart was expected — rewrite to stop (decision §7); "retry will restart runner" in this scenario is no longer asserted.
-- [ ] **Step 2:** `uv run pytest tests/test_governance_auto_tasks.py -q` → new FAIL.
-- [ ] **Step 3: implementation.** `_open_run_prs` → return raw `list[dict]` OPEN or introduce nearby `_run_prs(state, ops) -> list[dict] | None` (one forge read per step); numbers for previous logic — from it. In `_spec_run` in the `previous is not None` branch, AFTER checking `exit == 0` and "exit not recorded", if `previous.get("exit")` — a non-zero number: `cands = resume_candidates(prs, old)`; `len(cands) > 1` → `_stop(several_stop(...))`, `return None`; `len(cands) == 1` → `print(banner(...read_progress(...)))`, `_stop(resume_stop(branch, pr))`, `return None`; empty → previous path (union `before`, restart).
-- [ ] **Step 4:** full set `uv run pytest -q -x` → PASS; ruff + pyrefly clean.
-- [ ] **Step 5: commit** `feat(dfl): enterprise — stop with banner instead of new run branch (#767)`.
+- [ ] **Step 1: тесты** (fake `_ChainOps` расширить `fetch_branch`/`show_file`, `prs_by_head_prefix` отдаёт `headRefName`):
+  - `test_spec_run_failed_attempt_with_open_partial_pr_stops_with_banner` — `state.ops["spec-run"] = {"before": [], "exit": 1}`, открыт PR 9 `spec-runner/run-1`, tasks.md с 14/16 done → возвращает `None`; раннер **не** вызван; stdout содержит плашку (`сделано 14 из 16 задач`); причина стопа = `resume_stop("spec-runner/run-1", 9)`; запись `ops["spec-run"]` не перетёрта (`before`/`exit` прежние).
+  - `test_spec_run_failed_attempt_closed_partial_pr_reruns` — тот же state, PR 9 `CLOSED` → раннер вызван (прежнее поведение).
+  - `test_spec_run_two_partial_prs_stop` — два кандидата → стоп `several_stop([9, 10])`, раннер не вызван, плашки нет.
+  - `test_spec_run_banner_without_progress` — `show_file` → None: плашка со «счётчик задач не прочитан», стоп тот же.
+  - Существующие тесты, где после ненулевого кода с открытым новым PR ожидался перезапуск раннера, — переписать на стоп (решение §7); тексты «повтор перезапустит раннер» в этом сценарии больше не утверждать.
+- [ ] **Step 2:** `uv run pytest tests/test_governance_auto_tasks.py -q` → новые FAIL.
+- [ ] **Step 3: реализация.** `_open_run_prs` → возвращать сырые `list[dict]` OPEN-и-нет или ввести рядом `_run_prs(state, ops) -> list[dict] | None` (одно чтение форджи на шаг); номера для прежней логики — из него. В `_spec_run` в ветке `previous is not None`, ПОСЛЕ проверок `exit == 0` и «exit не записан», если `previous.get("exit")` — ненулевое число: `cands = resume_candidates(prs, old)`; `len(cands) > 1` → `_stop(several_stop(...))`, `return None`; `len(cands) == 1` → `print(banner(...read_progress(...)))`, `_stop(resume_stop(branch, pr))`, `return None`; пусто → прежний путь (union `before`, перезапуск).
+- [ ] **Step 4:** весь набор `uv run pytest -q -x` → PASS; ruff + pyrefly чисто.
+- [ ] **Step 5: commit** `feat(dfl): enterprise — стоп с плашкой вместо новой ветки прогона (#767)`.
 
 ---
 
-### Task 4: personal path — `flow._step_code_run` (PR-B)
+### Task 4: личный путь — `flow._step_code_run` (PR-B)
 
 **Files:**
-- Modify: `lite/personal/flow.py` (`_open_run_prs` ~859, `_step_code_run` ~867; texts ~881, ~894)
+- Modify: `lite/personal/flow.py` (`_open_run_prs` ~859, `_step_code_run` ~867; тексты ~881, ~894)
 - Test: `tests/test_lite_personal_flow.py`
 
 **Interfaces:**
-- Consumes: everything from Task 2. `run.subject`, `run.repo_slug`, `run.target_dir`; tasks.md path — `TASKS_PATH.format(ws_id=run.ws_id)` (already in flow ~632). Banner — via `say(...)`.
+- Consumes: всё из Task 2. `run.subject`, `run.repo_slug`, `run.target_dir`; путь tasks.md — `TASKS_PATH.format(ws_id=run.ws_id)` (уже есть в flow ~632). Плашка — через `say(...)`.
 
-- [ ] **Step 1: tests** (extend `FakeOps` similarly):
-  - `test_code_run_failed_attempt_with_open_partial_pr_stops_with_banner` — `run.before_prs=[]`, `run.run_exit=1`, open PR 9 `spec-runner/run-1` → step returns False, `spec_runner` not called, output with banner, `run.stop_reason == resume_stop(...)`, `run.before_prs`/`run.run_exit` unchanged.
-  - `test_code_run_failed_attempt_closed_partial_pr_reruns` — PR CLOSED → runner called.
+- [ ] **Step 1: тесты** (`FakeOps` расширить так же):
+  - `test_code_run_failed_attempt_with_open_partial_pr_stops_with_banner` — `run.before_prs=[]`, `run.run_exit=1`, открыт PR 9 `spec-runner/run-1` → шаг возвращает False, `spec_runner` не вызван, вывод с плашкой, `run.stop_reason == resume_stop(...)`, `run.before_prs`/`run.run_exit` не изменены.
+  - `test_code_run_failed_attempt_closed_partial_pr_reruns` — PR CLOSED → раннер вызван.
   - `test_code_run_two_partial_prs_stop` — `several_stop`.
-  - Stop text at `rc != 0` (~894) no longer promises "retry will restart runner" if a new PR is open after failure: replace with "repeat dfl run — dfl will show what was done" (update test checking this text, if any). At `rc != 0` without new PR — keep previous text.
-- [ ] **Step 2:** `uv run pytest tests/test_lite_personal_flow.py -q` → new FAIL.
-- [ ] **Step 3: implementation** — mirrors Task 3: when `run.before_prs is not None` and `run.run_exit not in (None, 0)`, check candidates before union/restart.
-- [ ] **Step 4:** full set `uv run pytest -q -x` → PASS; ruff + pyrefly clean.
-- [ ] **Step 5: commit** `feat(dfl): personal path — stop with banner instead of new run branch (#767)`.
+  - Текст стопа при `rc != 0` (~894) больше не обещает «повтор перезапустит раннер», если после падения открыт новый PR: заменить на «повторите dfl run — dfl покажет, что сделано» (обновить тест, проверяющий этот текст, если он есть). При `rc != 0` без нового PR прежний текст оставить.
+- [ ] **Step 2:** `uv run pytest tests/test_lite_personal_flow.py -q` → новые FAIL.
+- [ ] **Step 3: реализация** — зеркально Task 3: при `run.before_prs is not None` и `run.run_exit not in (None, 0)` проверить кандидатов до union/перезапуска.
+- [ ] **Step 4:** весь набор `uv run pytest -q -x` → PASS; ruff + pyrefly чисто.
+- [ ] **Step 5: commit** `feat(dfl): личный путь — стоп с плашкой вместо новой ветки прогона (#767)`.
 
 ---
 
-### After tasks
+### После задач
 
-- README (section about repeating `dfl run`, if any): one sentence about the banner and "close PR — start over." Included in Task 4 commit.
-- TODO.md: item `dfl-run-resume-pass-branch @blocked_by:todo://spec-runner/integration-pr-resume-branch` — passing the branch to spec-runner, when #678 ships (spec §3.4 "can").
+- README (раздел про повтор `dfl run`, если есть): одна фраза о плашке и о «закройте PR — начать заново». Входит в коммит Task 4.
+- TODO.md: пункт `dfl-run-resume-pass-branch @blocked_by:todo://spec-runner/integration-pr-resume-branch` — передача ветки в spec-runner, когда выйдет #678 (spec §3.4 «умеет»).

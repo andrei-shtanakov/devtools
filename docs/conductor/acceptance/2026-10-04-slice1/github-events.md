@@ -1,8 +1,8 @@
-# GitHub events for acceptance 2026-10-04 (sandbox andrei-shtanakov/conductor-sandbox)
+# События GitHub приёмки 2026-10-04 (песочница andrei-shtanakov/conductor-sandbox)
 
-Comments and close/reopen events for 2026-10-04; marker — kind from `<!-- conductor:v1 <kind> ...`.
+Комментарии и закрытия/переоткрытия за 2026-10-04; маркер — вид из `<!-- conductor:v1 <вид> ...`.
 
-## #1 — A3a: issue X — shipped, reopened
+## #1 — A3a: issue X — отгружено, переоткрыто
 
 - 2026-10-04T07:54:48Z commented conductorsandbox[bot] close https://github.com/andrei-shtanakov/conductor-sandbox/issues/1#issuecomment-5977876694
 - 2026-10-04T07:54:52Z closed conductorsandbox[bot]  node CE_lADOU5uIHc8AAAABUvdud88AAAAHjTGhXw
@@ -19,7 +19,7 @@ Comments and close/reopen events for 2026-10-04; marker — kind from `<!-- cond
 - 2026-10-04T09:19:43Z commented conductorsandbox[bot] close https://github.com/andrei-shtanakov/conductor-sandbox/issues/1#issuecomment-5978460610
 - 2026-10-04T10:27:57Z closed conductorsandbox[bot]  node CE_lADOU5uIHc8AAAABUvdud88AAAAHjX0tOA
 
-## #2 — A3b: issue Y — shipped, reopened
+## #2 — A3b: issue Y — отгружено, переоткрыто
 
 - 2026-10-04T07:56:12Z commented conductorsandbox[bot] close https://github.com/andrei-shtanakov/conductor-sandbox/issues/2#issuecomment-5977887413
 - 2026-10-04T07:56:17Z closed conductorsandbox[bot]  node CE_lADOU5uIHc8AAAABUvdvC88AAAAHjTJbBg
@@ -27,29 +27,29 @@ Comments and close/reopen events for 2026-10-04; marker — kind from `<!-- cond
 - 2026-10-04T11:45:53Z commented conductorsandbox[bot] close https://github.com/andrei-shtanakov/conductor-sandbox/issues/2#issuecomment-5979591418
 - 2026-10-04T11:45:57Z closed conductorsandbox[bot]  node CE_lADOU5uIHc8AAAABUvdvC88AAAAHjaNSqQ
 
-## #3 — A3d: issue Z — shipped, reopened
+## #3 — A3d: issue Z — отгружено, переоткрыто
 
 - 2026-10-04T08:14:50Z commented andrei-shtanakov close https://github.com/andrei-shtanakov/conductor-sandbox/issues/3#issuecomment-5978016460
 - 2026-10-04T09:17:13Z commented conductorsandbox[bot] close https://github.com/andrei-shtanakov/conductor-sandbox/issues/3#issuecomment-5978443565
 - 2026-10-04T09:17:17Z closed conductorsandbox[bot]  node CE_lADOU5uIHc8AAAABUvdvq88AAAAHjVmK5Q
 
-## #4 — A4: goal goal-a4 address (first)
+## #4 — A4: адрес цели goal-a4 (первый)
 
 - 2026-10-04T07:11:22Z commented conductorsandbox[bot] sat https://github.com/andrei-shtanakov/conductor-sandbox/issues/4#issuecomment-5977594960
 
-## #5 — A4: goal goal-a4 address (second)
+## #5 — A4: адрес цели goal-a4 (второй)
 
 - 2026-10-04T07:11:28Z commented conductorsandbox[bot] sat https://github.com/andrei-shtanakov/conductor-sandbox/issues/5#issuecomment-5977595503
 
-## #6 — A5: producer pre-a5 address
+## #6 — A5: адрес продюсера pre-a5
 
 - 2026-10-04T07:13:17Z commented conductorsandbox[bot] nudge https://github.com/andrei-shtanakov/conductor-sandbox/issues/6#issuecomment-5977607191
 
-## #10 — goal-a4 implementation (fixture A6: failing check)
+## #10 — Реализация goal-a4 (фикстура A6: красная проверка)
 
 - 2026-10-04T08:17:44Z commented conductorsandbox[bot] prnudge https://github.com/andrei-shtanakov/conductor-sandbox/pull/10#issuecomment-5978036781
 
-## #11 — Owner queue (conductor)
+## #11 — Очередь владельца (conductor)
 
 - 2026-10-04T07:07:13Z commented conductorsandbox[bot] q https://github.com/andrei-shtanakov/conductor-sandbox/issues/11#issuecomment-5977567239
 - 2026-10-04T07:07:17Z commented conductorsandbox[bot] q https://github.com/andrei-shtanakov/conductor-sandbox/issues/11#issuecomment-5977567616
@@ -77,4 +77,5 @@ Comments and close/reopen events for 2026-10-04; marker — kind from `<!-- cond
 - 2026-10-04T09:19:02Z commented andrei-shtanakov — https://github.com/andrei-shtanakov/conductor-sandbox/issues/11#issuecomment-5978455988
 - 2026-10-04T10:28:19Z commented andrei-shtanakov — https://github.com/andrei-shtanakov/conductor-sandbox/issues/11#issuecomment-5979027230
 
-## #12 — goal-a5 implementation (A6 twin: failing without stall)
+## #12 — Реализация goal-a5 (двойник A6: красный без застоя)
+

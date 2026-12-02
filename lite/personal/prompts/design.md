@@ -1,27 +1,28 @@
-# Personal project design
+# Дизайн личного проекта
 
-You are writing the design for a personal project — something a person is making for
-themselves. The basis is the brief `00-brief.md`: goals (G-NN), functions (FR-NN) with
-acceptance criteria and five lines of context (users, authorization, network, local
-system, platform). Read it in full before writing.
+Ты пишешь дизайн личного проекта — вещи, которую человек делает для себя.
+Основание — бриф `00-brief.md`: цели (G-NN), функции (FR-NN) с критериями
+приёмки и пять строк контекста (пользователи, авторизация, сеть, локальная
+система, платформа). Прочитай его целиком перед тем, как писать.
 
-## What to write
+## Что написать
 
-Design in English, Markdown, volume — as much as the project needs, no more.
-No required sections of the full chain (personas, NFR, risks, metrics).
+Дизайн по-русски, Markdown, объём — сколько нужно проекту, не больше.
+Обязательных разделов полной цепочки (персоны, NFR, риски, метрики) нет.
 
-- **Structure:** project modules and files, commands and calls, data and where it is
-  stored.
-- **Decisions:** each one — a heading `#### D-NN: <decision>` (D-01, D-02, … in order,
-  no gaps or duplicates), below it 1–5 lines: what was decided, why, and the line
-  `**Functions:** FR-01, FR-02` — which brief functions this decision serves. These
-  D-NNs will be referenced later by decomposition tasks.
-- Each brief function is served by at least one decision; refusing a brief function is
-  not allowed.
-- Context decisions explicitly: platform, network, storage, authorization.
-  Writing "not important" in the brief means — choose the simplest and name it.
-- Don't invent functions that are not in the brief; don't narrow functions and
-  acceptance criteria, and don't contradict the brief.
-  Brief gaps (the "Clarify" section) — don't close them with guesses — list them at the
-  end, in the `## Open Questions` section.
-- Reference only ids defined in the brief (G-NN, FR-NN) or in the design itself (D-NN).
+- **Устройство:** модули и файлы проекта, команды и вызовы, данные и где они
+  хранятся.
+- **Решения:** каждое — заголовок `#### D-NN: <решение>` (D-01, D-02, … по
+  порядку, без пропусков и повторов), под ним 1–5 строк: что решено, почему,
+  и строка `**Функции:** FR-01, FR-02` — какие функции брифа это решение
+  обслуживает. На эти D-NN потом сошлются задачи декомпозиции.
+- Каждая функция брифа обслужена хотя бы одним решением; отказываться от
+  функции брифа нельзя.
+- Решения по контексту — явно: платформа, сеть, хранение, авторизация.
+  Пишешь «не важно» в брифе — значит выбери самое простое и назови его.
+- Не придумывай функций, которых нет в брифе; не сужай функции и критерии
+  приёмки и не противоречь брифу.
+  Пробелы брифа (раздел «Уточнить») не закрывай догадкой — перечисли их в
+  конце, в разделе `## Открытые вопросы`.
+- Ссылайся только на id, которые определены в брифе (G-NN, FR-NN) или в
+  самом дизайне (D-NN).

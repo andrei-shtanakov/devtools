@@ -55,15 +55,15 @@ done
 NL=$(printf '\n_'); NL=${NL%_}
 case "$manifest" in
     *"$NL"*)
-        echo "manifest path contains a newline — not supported:" \
+        echo "путь манифеста содержит перевод строки — не поддерживается:" \
             "$manifest" >&2
         exit 2
         ;;
 esac
 case "$manifest" in
     /*|*..*|./*|*/./*|*/.|*/|:*)
-        echo "manifest path is not a tree path in base (absolute, with '..'," \
-            "'.'-segment, trailing '/' or pathspec magic ':'): $manifest" >&2
+        echo "путь манифеста — не путь в дереве base (абсолютный, с '..'," \
+            "'.'-сегментом, хвостовым '/' или pathspec-магией ':'): $manifest" >&2
         exit 2
         ;;
 esac
@@ -74,7 +74,7 @@ digest() {
     elif command -v shasum >/dev/null 2>&1; then
         shasum -a 256 | cut -d' ' -f1
     else
-        echo "neither sha256sum nor shasum found — cannot compute digest." >&2
+        echo "нет ни sha256sum, ни shasum — не могу посчитать отпечаток." >&2
         exit 2
     fi
 }
@@ -90,7 +90,7 @@ digest() {
 # ещё нет. Без кода 3 такой PR не смог бы позеленеть — фича блокировала бы
 # собственное внедрение.
 git rev-parse --verify --quiet "$base^{commit}" >/dev/null || {
-    echo "base revision does not resolve: $base" >&2
+    echo "base-ревизия не разрешается: $base" >&2
     exit 2
 }
 #
@@ -110,8 +110,8 @@ git rev-parse --verify --quiet "$base^{commit}" >/dev/null || {
 manifest_entry=$(git ls-tree -z --full-tree "$base" -- "$manifest" 2>/dev/null \
     | tr '\0' '\n') || manifest_entry=""
 if [ -z "$manifest_entry" ]; then
-    echo "context manifest absent in base ($base:$manifest)" >&2
-    echo "curated context is not configured in this repository." >&2
+    echo "манифест контекста отсутствует в base ($base:$manifest)" >&2
+    echo "курируемый контекст в этом репозитории не настроен." >&2
     exit 3
 fi
 # Структурная проверка поверх сторожа формы (defense-in-depth, steward#154):
@@ -129,7 +129,7 @@ resolves_to_itself() {
 }
 TAB=$(printf '\t')
 if ! resolves_to_itself "$manifest" "$manifest_entry"; then
-    echo "manifest path did not resolve to itself (directory or pathspec magic):" \
+    echo "путь манифеста разрешился не в себя (каталог или pathspec-магия):" \
         "$base:$manifest" >&2
     exit 2
 fi
@@ -143,13 +143,13 @@ manifest_mode=${manifest_entry%% *}
 case "$manifest_mode" in
     100644|100755) ;;
     *)
-        echo "context manifest is not a regular file (mode $manifest_mode):" \
+        echo "манифест контекста — не обычный файл (режим $manifest_mode):" \
             "$base:$manifest" >&2
         exit 2
         ;;
 esac
 manifest_text=$(git show "$base:$manifest" 2>/dev/null) || {
-    echo "context manifest cannot be read from base: $base:$manifest" >&2
+    echo "манифест контекста не читается из base: $base:$manifest" >&2
     exit 2
 }
 
@@ -198,7 +198,7 @@ while IFS= read -r line; do
     tab=$(printf '\t')
     case "$path" in
         /*|*..*|./*|*/./*|*/.|*/|:*|*'*'*|*'?'*|*'['*|*' '*|*"$tab"*)
-            echo "invalid path in manifest: $path" >&2
+            echo "недопустимый путь в манифесте: $path" >&2
             exit 2
             ;;
     esac
@@ -219,23 +219,23 @@ while IFS= read -r line; do
     entry=$(git ls-tree -z --full-tree "$base" -- "$path" 2>/dev/null \
         | tr '\0' '\n') || entry=""
     [ -n "$entry" ] || {
-        echo "context file cannot be read from base: $base:$path" >&2
+        echo "файл контекста не читается из base: $base:$path" >&2
         exit 2
     }
     # Та же структурная проверка, что у манифеста: одна запись, путь равен
     # запрошенному — иначе проверка режима смотрела бы на первую строку
     # содержимого каталога.
     resolves_to_itself "$path" "$entry" || {
-        echo "path in manifest did not resolve to itself (directory or" \
-            "pathspec magic): $path" >&2
+        echo "путь в манифесте разрешился не в себя (каталог или" \
+            "pathspec-магия): $path" >&2
         exit 2
     }
     mode=${entry%% *}
     case "$mode" in
         100644|100755) ;;
-        120000) echo "path in manifest is a symlink, not a file: $path" >&2; exit 2 ;;
-        160000) echo "path in manifest is a submodule, not a file: $path" >&2; exit 2 ;;
-        *)      echo "path in manifest is not a file (mode $mode): $path" >&2; exit 2 ;;
+        120000) echo "путь в манифесте — симлинк, а не файл: $path" >&2; exit 2 ;;
+        160000) echo "путь в манифесте — подмодуль, а не файл: $path" >&2; exit 2 ;;
+        *)      echo "путь в манифесте — не файл (режим $mode): $path" >&2; exit 2 ;;
     esac
 
     # Содержимое кладём В ФАЙЛ, а не в переменную: `$(...)` съедает хвостовые
@@ -244,7 +244,7 @@ while IFS= read -r line; do
     # (`git show <base>:<путь> | sha256sum`). Отпечаток, который нельзя
     # перепроверить, не доказывает ничего.
     git show "$base:$path" > "$blob" 2>/dev/null || {
-        echo "context file cannot be read from base: $base:$path" >&2
+        echo "файл контекста не читается из base: $base:$path" >&2
         exit 2
     }
 
@@ -255,12 +255,12 @@ while IFS= read -r line; do
     size=$(wc -c < "$blob" | tr -d ' ')
     stripped=$(tr -d '\000' < "$blob" | wc -c | tr -d ' ')
     if [ "$size" != "$stripped" ]; then
-        echo "context file is not text (contains NUL): $path" >&2
+        echo "файл контекста не текстовый (содержит NUL): $path" >&2
         exit 2
     fi
 
     if [ "$size" -gt "$max_file" ]; then
-        echo "context file exceeds $max_file bytes ($size): $path" >&2
+        echo "файл контекста больше $max_file байт ($size): $path" >&2
         exit 2
     fi
 
@@ -268,7 +268,7 @@ while IFS= read -r line; do
 done < "$lines"
 
 if [ ! -s "$records" ]; then
-    echo "context bundle is empty — manifest produced no files" >&2
+    echo "пакет контекста пуст — манифест не дал ни одного файла" >&2
     exit 2
 fi
 
@@ -295,7 +295,7 @@ marker=$(digest < "$records" | cut -c1-12)
 # однажды ослабят, а не поддержка таких путей; опираться на неё нельзя.
 while read -r sha path; do
     git show "$base:$path" > "$blob"
-    printf -- '--- FILE %s sha256:%s %s ---\n' "$path" "$sha" "$marker"
+    printf -- '--- ФАЙЛ %s sha256:%s %s ---\n' "$path" "$sha" "$marker"
     cat "$blob"
     printf '\n'
 done < "$records" > "$tmp"
@@ -306,7 +306,7 @@ done < "$records" > "$tmp"
 # бы «уложились», пока пакет вытесняет из промпта сам диф.
 collected=$(wc -c < "$tmp" | tr -d ' ')
 if [ "$collected" -gt "$max_total" ]; then
-    echo "context bundle exceeds $max_total bytes (collected $collected)" >&2
+    echo "пакет контекста больше $max_total байт (собрано $collected)" >&2
     exit 2
 fi
 

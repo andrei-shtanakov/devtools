@@ -1,60 +1,60 @@
-# Review Scope Router — Implementation Plan
+# Роутер области ревью — план реализации
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** A PR all of whose paths are classified as prose does not reach the
-model reviewer; a scope attestation is published instead of a verdict.
+**Goal:** PR, все пути которого классифицированы как проза, не доходит до
+модельного ревьюера; вместо вердикта публикуется scope-аттестация.
 
-**Architecture:** The classifier lives in `review-pr.sh` and reads the path list from
-contract file `contracts/review-scope/v1/prose-paths.env` (slice B will carry
-the same file into the kit by vendoring). Prose is enumerated, code is everything else;
-`CODE_OVERRIDE` is stronger than `PROSE`. A prose PR receives APPROVE from ai-prosto with
-its own marker `ai-prosto-scope-review`, which no consumer of the
-`codex-terminal-review` protocol reads as a verdict.
+**Architecture:** Классификатор живёт в `review-pr.sh` и читает список путей из
+файла-контракта `contracts/review-scope/v1/prose-paths.env` (срез B перенесёт
+тот же файл в кит вендорингом). Проза перечислена, код — всё остальное;
+`CODE_OVERRIDE` сильнее `PROSE`. Прозаический PR получает APPROVE от ai-prosto с
+собственным маркером `ai-prosto-scope-review`, который ни один потребитель
+протокола `codex-terminal-review` не читает как вердикт.
 
-**Tech Stack:** POSIX `sh` (`set -eu`, without bash-isms and `pipefail`), `git`, `jq`,
-`gh`; tests — `pytest` with `gh`/kit stubs and a real git repo.
+**Tech Stack:** POSIX `sh` (`set -eu`, без bash-измов и `pipefail`), `git`, `jq`,
+`gh`; тесты — `pytest` со стабами `gh`/кита и настоящим git-репо.
 
 **Spec:** `docs/superpowers/specs/2026-09-18-review-scope-router-design.md`
 
 ## Global Constraints
 
-- POSIX `sh`: no `[[`, arrays, `pipefail`. File already under `set -eu`.
-- Fail-closed everywhere: a fact that could not be obtained reads **against**
-  skipping — PR is reviewed as today.
-- Two jq expressions (dedup and stop rule) must remain **byte-for-byte
-  identical**: one parse for all consumers.
-- Budget and stop rule are not touched: scope attestation fires before `budget_charge`.
-- Python tests — line length ≤ 88 chars, style of existing file.
-- Commits end with trailer
+- POSIX `sh`: никаких `[[`, массивов, `pipefail`. Файл уже под `set -eu`.
+- Fail-closed везде: факт, который не удалось получить, читается **против**
+  пропуска — PR ревьюится как сегодня.
+- Два jq-выражения (дедуп и stop rule) обязаны остаться **побайтово
+  одинаковыми**: один разбор на всех потребителей.
+- Бюджет и stop rule не трогаем: scope-аттестация выходит до `budget_charge`.
+- Тесты Python — длина строки ≤ 88 символов, стиль существующего файла.
+- Коммиты завершаются трейлером
   `Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>`.
-- Branch → PR; direct commits to `master` are forbidden.
+- Ветка → PR; прямые коммиты в `master` запрещены.
 
 ---
 
-## All tasks — one PR from `master`
+## Все задачи — одним PR от `master`
 
-#259 merged 2026-09-18 09:42 UTC (`c9e047e`), `lr_*` parser in `master` —
-the split into two PRs that was required with #259 open is no longer needed.
-Task order is preserved: Task 1 goes first because Task 2 and Task 3
-depend on its parser.
+#259 смержен 2026-09-18 09:42 UTC (`c9e047e`), парсер `lr_*` в `master` —
+разделение на два PR, которое требовалось при открытом #259, больше не нужно.
+Порядок задач сохраняется: Task 1 идёт первой, потому что Task 2 и Task 3
+опираются на её разбор.
 
-One branch: `feat/review-scope-router` from current `master`.
+Ветка одна: `feat/review-scope-router` от актуального `master`.
 
-### Task 1: Protocol candidate selection separate from validation
+### Task 1: Отбор кандидата протокола отдельно от валидации
 
 **Files:**
-- Modify: `review-pr.sh` (two jq expressions: dedup block ~`:671`, stop rule block ~`:783`)
+- Modify: `review-pr.sh` (два jq-выражения: блок дедупа ~`:671`, блок stop rule ~`:783`)
 - Test: `tests/test_review_pr.py`
 
 **Interfaces:**
-- Consumes: existing `$REVIEW_LOGIN`, `$work`, `gh_r`.
-- Produces: behavior of `lr_state`/`c_state` — `"none"` (no candidates),
-  `"miss"` (candidate exists but invalid), `APPROVED`/`CHANGES_REQUESTED`.
+- Consumes: существующие `$REVIEW_LOGIN`, `$work`, `gh_r`.
+- Produces: поведение `lr_state`/`c_state` — `"none"` (кандидатов нет),
+  `"miss"` (кандидат есть, но негоден), `APPROVED`/`CHANGES_REQUESTED`.
 
-- [ ] **Step 1: Write failing tests**
+- [ ] **Step 1: Написать падающие тесты**
 
-In `tests/test_review_pr.py`, next to existing stop-rule tests:
+В `tests/test_review_pr.py`, рядом с существующими stop-rule тестами:
 
 ```python
 def _scope_review(head: str, login: str = "ai-prosto") -> dict:
@@ -65,21 +65,21 @@ def _scope_review(head: str, login: str = "ai-prosto") -> dict:
 
 @needs_jq
 def test_unmarked_review_does_not_hide_terminal_verdict(fleet: Fleet) -> None:
-    """Review without marker prefix — not a protocol candidate: earlier
-    terminal verdict remains visible to stop rule."""
+    """Ревью без префикса маркера — не кандидат протокола: более ранний
+    terminal-вердикт остаётся виден stop rule."""
     reviews = fleet.write_reviews(
         _review("APPROVED", OLD_HEAD, FP),
         _scope_review(OLD_HEAD),
     )
     res = fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 2, res.stdout
-    assert "blocker" in res.stderr.lower()
+    assert "блокирующ" in res.stderr.lower()
 
 
 @needs_jq
 def test_malformed_terminal_review_does_not_resurrect_older(fleet: Fleet) -> None:
-    """New candidate with duplicated marker — miss; previous
-    valid approve does NOT resurrect, run is allowed."""
+    """Новый кандидат с задублированным маркером — miss; предыдущий
+    валидный approve НЕ воскресает, прогон разрешён."""
     reviews = fleet.write_reviews(
         _review("APPROVED", OLD_HEAD, FP),
         _review("APPROVED", OLD_HEAD, FP, markers=2),
@@ -89,8 +89,8 @@ def test_malformed_terminal_review_does_not_resurrect_older(fleet: Fleet) -> Non
 
 @needs_jq
 def test_dismissed_terminal_review_does_not_resurrect_older(fleet: Fleet) -> None:
-    """DISMISSED — a protocol candidate that failed validation: miss,
-    no backward search."""
+    """DISMISSED — кандидат протокола, не прошедший валидацию: miss,
+    поиск назад не ведётся."""
     reviews = fleet.write_reviews(
         _review("APPROVED", OLD_HEAD, FP),
         _review("DISMISSED", OLD_HEAD, FP),
@@ -98,24 +98,24 @@ def test_dismissed_terminal_review_does_not_resurrect_older(fleet: Fleet) -> Non
     assert fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews).returncode == 0
 ```
 
-- [ ] **Step 2: Run — verify they fail**
+- [ ] **Step 2: Прогнать — убедиться, что падают**
 
 Run: `uv run pytest tests/test_review_pr.py -k "unmarked or resurrect" -v`
 Expected: `test_unmarked_review_does_not_hide_terminal_verdict` FAIL
-(returncode 0 instead of 2 — scope review consumed the verdict). The two tests about
-resurrection on current code pass accidentally: `last` picks the invalid
-candidate and gives miss. That is no reason not to write them — they lock the
-invariant that the new selection must preserve.
+(returncode 0 вместо 2 — scope-ревью съело вердикт). Два теста про
+воскрешение на текущем коде проходят случайно: `last` берёт негодного
+кандидата и даёт miss. Это не повод их не писать — они фиксируют
+инвариант, который новый отбор обязан сохранить.
 
-- [ ] **Step 3: Change selection in both jq expressions**
+- [ ] **Step 3: Поменять отбор в обоих jq-выражениях**
 
-In **both** places replace the first line of the expression. Before:
+В **обоих** местах заменить первую строку выражения. Было:
 
 ```jq
 ([ .[][] | select(.user.login == "'"$REVIEW_LOGIN"'") ] | last) as $r
 ```
 
-After:
+Стало:
 
 ```jq
 ([ .[][]
@@ -124,34 +124,34 @@ After:
  ] | last) as $r
 ```
 
-The rest of the expression (checking `$n == 1`, full format and `state`)
-does not change by a single character.
+Остальная часть выражения (проверка `$n == 1`, полного формата и `state`)
+не меняется ни на символ.
 
-`index()`, not `test()`: the target is a literal substring, and a regex here
-would add an extra surface for interpretation on text coming from an untrusted diff.
+`index()`, а не `test()`: искомое — литеральная подстрока, и регексп здесь
+дал бы лишнюю поверхность толкования на тексте, пришедшем из недоверенного
+дифа.
 
-- [ ] **Step 4: Add comment to the first occurrence**
+- [ ] **Step 4: Дописать комментарий у первого вхождения**
 
-Above the first jq (dedup block) add:
+Над первым jq (блок дедупа) добавить:
 
 ```sh
-# Candidate selection and validation are INTENTIONALLY SEPARATED. A protocol
-# candidate is a review whose body contains the marker prefix; the LAST such
-# review is chosen, and only it is validated. The "last VALID review" rule
-# would skip a new corrupted or duplicated marker and resurrect the verdict
-# it superseded — stop rule would decide based on a verdict that a fresher
-# protocol event had already overridden. A corrupted, duplicated or DISMISSED
-# candidate stays miss, no backward search is conducted. Non-candidates
-# (scope attestations, any $REVIEW_LOGIN reviews without prefix) do not
-# affect the result.
+# Отбор кандидата и валидация РАЗНЕСЕНЫ намеренно. Кандидат протокола —
+# ревью, в теле которого есть префикс маркера; выбирается ПОСЛЕДНИЙ такой,
+# и только он валидируется. Правило «последнее ВАЛИДНОЕ ревью» пропускало бы
+# новый повреждённый или задублированный маркер и воскрешало перекрытый им
+# вердикт — stop rule решал бы по вердикту, который свежее событие протокола
+# уже отменило. Повреждённый, задублированный и DISMISSED кандидат остаётся
+# miss, поиск назад НЕ ведётся. Не-кандидаты (scope-аттестации, любые ревью
+# $REVIEW_LOGIN без префикса) на результат не влияют.
 ```
 
-- [ ] **Step 5: Run all file tests**
+- [ ] **Step 5: Прогнать все тесты файла**
 
 Run: `uv run pytest tests/test_review_pr.py -v`
-Expected: PASS, including three new ones.
+Expected: PASS, включая три новых.
 
-- [ ] **Step 6: Verify the expressions have not diverged**
+- [ ] **Step 6: Проверить, что выражения не разъехались**
 
 Run:
 ```bash
@@ -159,21 +159,22 @@ grep -c 'index("<!-- codex-terminal-review ")' review-pr.sh
 ```
 Expected: `2`.
 
-- [ ] **Step 7: Commit**
+- [ ] **Step 7: Коммит**
 
 ```bash
 git add review-pr.sh tests/test_review_pr.py
 git commit -m "$(cat <<'EOF'
-fix(review-pr): protocol candidate selected before marker validation
+fix(review-pr): кандидат протокола отбирается до валидации маркера
 
-The parser took the last ai-prosto review REGARDLESS and only then required
-the marker: any review without a marker gave miss and blinded stop rule in both
-directions — hiding both a red verdict and a green one (extra paid round).
+Разбор брал последнее ревью ai-prosto ВООБЩЕ и лишь затем требовал маркер:
+любое ревью без маркера давало miss и ослепляло stop rule в обе стороны —
+скрывало и красный вердикт, и зелёный (лишний оплаченный круг).
 
-Now the last CANDIDATE review (body contains marker prefix) is selected, and
-only it is validated. "Last valid" would be worse: a new corrupted or duplicated
-marker would be skipped, resurrecting the superseded verdict. Corrupted,
-duplicated and DISMISSED — miss, no backward search.
+Теперь выбирается последнее ревью-КАНДИДАТ (в теле есть префикс маркера), и
+валидируется только оно. «Последнее валидное» было бы хуже: новый
+повреждённый или задублированный маркер пропускался бы, воскрешая
+перекрытый вердикт. Повреждённый, задублированный и DISMISSED — miss, поиск
+назад не ведётся.
 
 Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
 EOF
@@ -182,64 +183,64 @@ EOF
 
 ---
 
-### Task 2: Path contract and scope classifier
+### Task 2: Контракт путей и классификатор области
 
 **Files:**
 - Create: `contracts/review-scope/v1/prose-paths.env`
-- Modify: `review-pr.sh` (hoist base fetch; parsing and classification functions; probe `--print-scope`)
-- Modify: `tests/test_review_pr.py` (fixture file rename + classifier tests)
+- Modify: `review-pr.sh` (хойст fetch базы; функции разбора и классификации; зонд `--print-scope`)
+- Modify: `tests/test_review_pr.py` (переименование файла фикстуры + тесты классификатора)
 
 **Interfaces:**
-- Produces: function `classify_scope()` prints `prose` or `code`;
-  variable `scope` with the same value; debug probe
-  `review-pr.sh <repo> <pr> --print-scope` prints this value and exits `0`.
+- Produces: функция `classify_scope()` печатает `prose` либо `code`;
+  переменная `scope` с тем же значением; отладочный зонд
+  `review-pr.sh <repo> <pr> --print-scope` печатает это значение и выходит `0`.
 
-- [ ] **Step 1: Create contract file**
+- [ ] **Step 1: Завести файл-контракт**
 
 Create `contracts/review-scope/v1/prose-paths.env`:
 
-> Updated based on final review (findings 2, 3, 6, 2026-09-18): format
-> aligned to `governance/ssot_env.py` canon (one key — one line, duplicate
-> — parse refusal), CODE_OVERRIDE became a required key, added
-> `requirements*.txt`/`constraints*.txt`. Canonical file —
+> Обновлено по итогам финального ревью (находки 2, 3, 6, 2026-09-18): формат
+> приведён к канону `governance/ssot_env.py` (один ключ — одна строка, дубль
+> — отказ разбора), CODE_OVERRIDE стал обязательным ключом, добавлены
+> `requirements*.txt`/`constraints*.txt`. Актуальный файл —
 > `contracts/review-scope/v1/prose-paths.env`.
 
 ```sh
-# Review scope v1 — which paths are NOT sent to the model reviewer.
+# Область ревью v1 — какие пути НЕ отправляются модельному ревьюеру.
 #
-# Fence is set BY PROSE: code is everything not listed here. The inverse
-# formulation ("review only .py/.sh/.ex") would exclude from review
-# .github/workflows/*.yml, approval-policy.yaml, patterns.env — a class where
-# there was already a live defect with merge-broker[bot] in approval-policy.yaml.
+# Забор ставится ПО ПРОЗЕ: код — всё, что здесь не перечислено. Обратная
+# формулировка («ревьюить только .py/.sh/.ex») вывела бы из-под ревью
+# .github/workflows/*.yml, approval-policy.yaml, patterns.env — класс, где
+# уже был живой дефект merge-broker[bot] в approval-policy.yaml.
 #
-# Format: KEY=VALUE lines, values — space-separated globs, matched by
-# shell `case` (where `*` also covers `/`, so docs/* is the entire docs tree).
-# Format canon — governance/ssot_env.py (same scheme as
-# authority-root/v1/paths.env and approval-branches/v1/patterns.env): one
-# key — one line; duplicate key — parse refusal, the person decides which
-# value is correct, not the parser. Leading/trailing spaces are trimmed. File
-# IS PARSED, not executed.
+# Формат: строки KEY=VALUE, значения — глобы через пробел, сопоставляются
+# оболочечным `case` (в нём `*` покрывает и `/`, поэтому docs/* — это всё
+# дерево docs). Канон формата — governance/ssot_env.py (эта же схема, что у
+# authority-root/v1/paths.env и approval-branches/v1/patterns.env): один
+# ключ — одна строка; дубль ключа — отказ разбора, какое значение настоящее,
+# решает человек, а не парсер. Ведущие/хвостовые пробелы обрезаются. Файл
+# ПАРСИТСЯ, не исполняется.
 #
-# Readers: devtools/review-pr.sh. Slice B vendors this same file into
-# scripts/review/ of target repos — the rule is not rewritten a second time.
+# Читатели: devtools/review-pr.sh. Срез B вендорит этот же файл в
+# scripts/review/ целевых репо — правило не переписывается второй раз.
 PROSE=*.md *.txt TODO.md docs/* workstreams/*/spec/*
 
-# Stronger than PROSE: these paths remain code on any extension. Markdown
-# inside them is data, not prose: in steward#170 both blocking
-# gold-defects lay in exactly such Markdown. Required: a truncated
-# vendor-copy without this key fails parsing rather than silently extending
-# prose to the most dangerous path class. requirements*.txt/constraints*.txt —
-# otherwise `*.txt` in PROSE would take dependency pin bumps past the reviewer.
+# Сильнее PROSE: эти пути остаются кодом при любом расширении. Markdown
+# внутри них — данные, а не проза: на steward#170 оба блокирующих
+# gold-дефекта лежали именно в таком Markdown. Обязателен: усечённая
+# вендор-копия без этого ключа отказывает разбором, а не молча расширяет
+# прозу на самый опасный класс путей. requirements*.txt/constraints*.txt —
+# иначе `*.txt` в PROSE забирал бы бамп пинов зависимостей мимо ревьюера.
 CODE_OVERRIDE=.github/* */.github/* contracts/* */contracts/* eval/* */eval/* fixtures/* */fixtures/* schemas/* */schemas/* requirements*.txt */requirements*.txt constraints*.txt */constraints*.txt
 ```
 
-- [ ] **Step 2: Write failing classifier tests**
+- [ ] **Step 2: Написать падающие тесты классификатора**
 
-In `tests/test_review_pr.py`:
+В `tests/test_review_pr.py`:
 
 ```python
 def _seed_files(fleet: Fleet, *paths: str) -> None:
-    """Rewrite the PR head so the diff touches exactly these paths."""
+    """Переложить голову PR так, чтобы диф трогал ровно эти пути."""
     work = fleet.tmp / "reseed"
     if work.exists():
         shutil.rmtree(work)
@@ -288,8 +289,8 @@ def test_markdown_in_code_dirs_is_code(fleet: Fleet, path: str) -> None:
 
 
 def test_rename_from_code_to_prose_stays_code(fleet: Fleet) -> None:
-    """Rename is checked on BOTH paths: --no-renames shows
-    both the old deletion and the new addition."""
+    """Переименование проверяется по ОБОИМ путям: --no-renames показывает
+    и удаление старого, и добавление нового."""
     work = fleet.tmp / "rename"
     subprocess.run(
         ["git", "clone", "-q", str(fleet.origin), str(work)],
@@ -309,114 +310,114 @@ def test_rename_from_code_to_prose_stays_code(fleet: Fleet) -> None:
 
 
 def test_unreadable_file_list_falls_back_to_code(fleet: Fleet) -> None:
-    """Fail-closed: merge-base cannot be computed — PR is treated as code."""
+    """Fail-closed: merge-base не вычисляется — PR считается кодовым."""
     res = fleet.run("demo", "7", "--print-scope", GH_STUB_BASEREF="no-such-base")
     assert res.stdout.strip() == "code"
-    assert "review scope not determined" in res.stderr
+    assert "область ревью не определена" in res.stderr
 ```
 
-`shutil` is already imported in the file header (line 22) — no need to add.
+`shutil` в шапке файла уже импортирован (строка 22) — добавлять не нужно.
 
-- [ ] **Step 3: Run — verify they fail**
+- [ ] **Step 3: Прогнать — убедиться, что падают**
 
 Run: `uv run pytest tests/test_review_pr.py -k scope -v`
-Expected: FAIL — `--print-scope` unknown flag, exit code 2.
+Expected: FAIL — `--print-scope` неизвестный флаг, код 2.
 
-- [ ] **Step 4: Rename fixture file to a code path**
+- [ ] **Step 4: Переименовать файл фикстуры в кодовый путь**
 
-`a.txt` per contract — is prose, and all existing full-run tests on it
-would become attestations. Replace with `a.py` in four places in
+`a.txt` по контракту — проза, и на нём все существующие full-run тесты
+превратились бы в аттестации. Заменить на `a.py` в четырёх местах
 `tests/test_review_pr.py`:
 
 ```bash
 sed -i '' 's/a\.txt/a.py/g' tests/test_review_pr.py
-grep -c 'a\.py' tests/test_review_pr.py   # expected: 4
+grep -c 'a\.py' tests/test_review_pr.py   # ожидается 4
 ```
 
-Run the full file — existing test behavior does not change:
+Прогнать весь файл — поведение существующих тестов не меняется:
 
 Run: `uv run pytest tests/test_review_pr.py -v`
-Expected: previous tests PASS, scope tests still FAIL.
+Expected: прежние тесты PASS, scope-тесты по-прежнему FAIL.
 
-- [ ] **Step 5: Hoist base fetch out of `fp_supported` block**
+- [ ] **Step 5: Вынести fetch базы из `fp_supported`-блока**
 
-Currently the base is refreshed only when `fp_supported -eq 1`. The classifier
-must see the same base state as the fingerprint and review, so fetch
-is moved up and made unconditional. In `review-pr.sh` cut the block
-`if ! fetch_err=$(git -C "$repo_dir" fetch -q origin ...)` out of
-`if [ "$fp_supported" -eq 1 ]; then` and place it before classification,
-replacing the comment "before fingerprint" with "before classification and
-fingerprint":
+Сейчас база освежается только при `fp_supported -eq 1`. Классификатор
+обязан видеть то же состояние базы, что отпечаток и ревью, поэтому fetch
+поднимается выше и становится безусловным. В `review-pr.sh` вырезать блок
+`if ! fetch_err=$(git -C "$repo_dir" fetch -q origin ...)` из-под
+`if [ "$fp_supported" -eq 1 ]; then` и поставить его перед классификацией,
+заменив в комментарии «перед отпечатком» на «перед классификацией и
+отпечатком»:
 
 ```sh
-# Range consistency: scope classification, fingerprint and actual
-# review must all see ONE base state — refresh it with an explicit fetch here,
-# all further kit calls go without --fetch. Destination in refspec makes
-# the refresh unconditional even on a single-branch clone (devtools#73).
+# Согласованность диапазона: классификация области, отпечаток и фактическое
+# ревью обязаны видеть ОДНО состояние базы — освежаем её явным fetch здесь,
+# дальше все вызовы кита идут без --fetch. Destination в refspec делает
+# освежение безусловным даже на single-branch клоне (devtools#73).
 if ! fetch_err=$(git -C "$repo_dir" fetch -q origin \
     "+refs/heads/$base_ref:refs/remotes/origin/$base_ref" 2>&1); then
     echo "$fetch_err" >&2
-    die 2 "failed to refresh base origin/$base_ref before review"
+    die 2 "не удалось освежить базу origin/$base_ref перед ревью"
 fi
 ```
 
-- [ ] **Step 6: Implement contract parsing and classification**
+- [ ] **Step 6: Реализовать разбор контракта и классификацию**
 
-Immediately after the hoisted fetch:
+Сразу после хойстнутого fetch:
 
 ```sh
-# --- Review scope (contracts/review-scope/v1) --------------------------------
-# Rule lives in a contract file, not a literal: slice B vendors THE SAME
-# file into the kit, and no second writing of the rule arises. A literal
-# path list in this repo has already diverged silently once — see governance/runner.py.
+# --- Область ревью (contracts/review-scope/v1) -----------------------------
+# Правило живёт файлом-контрактом, а не литералом: срез B вендорит ТОТ ЖЕ
+# файл в кит, и второго написания правила не возникает. Литерал списка путей
+# в этом репо уже однажды разъехался молча — см. governance/runner.py.
 prose_paths_file="${REVIEW_SCOPE_CONTRACT:-$script_dir/contracts/review-scope/v1/prose-paths.env}"
 prose_globs=""
 code_globs=""
 [ -f "$prose_paths_file" ] \
-    || die 2 "review scope contract not found: $prose_paths_file"
-# Parsing per `governance/ssot_env.py` canon: key must appear exactly
-# once, duplicate — refusal. `tail -1`/concatenation would decide for the
-# person which of two values is correct.
+    || die 2 "нет контракта области ревью: $prose_paths_file"
+# Разбор по канону `governance/ssot_env.py`: ключ обязан встретиться ровно
+# один раз, дубль — отказ. `tail -1`/склейка выбирали бы за человека, какое из
+# двух значений настоящее.
 [ -n "$prose_globs" ] \
-    || die 2 "review scope contract does not name PROSE: $prose_paths_file"
+    || die 2 "контракт области ревью не называет PROSE: $prose_paths_file"
 
-# 0 — path is prose, 1 — code. CODE_OVERRIDE is stronger than PROSE: Markdown inside
-# .github/, contracts/, eval/, fixtures/, schemas/ is data, not prose.
+# 0 — путь проза, 1 — код. CODE_OVERRIDE сильнее PROSE: Markdown внутри
+# .github/, contracts/, eval/, fixtures/, schemas/ — данные, не проза.
 path_is_prose() {
-    # `set -f` is required: unquoted $code_globs undergoes not only
-    # word-splitting but also pathname expansion from cwd — `docs/*` would expand to
-    # real files instead of a literal pattern for `case`. Unset before
-    # EVERY return.
+    # `set -f` обязателен: unquoted $code_globs проходит не только
+    # word-splitting, но и pathname expansion от cwd — `docs/*` развернулся бы
+    # в реальные файлы вместо литерального паттерна для `case`. Снимать перед
+    # КАЖДЫМ return.
     set -f
     for _g in $code_globs; do
-        # shellcheck disable=SC2254 — glob intentionally unquoted
+        # shellcheck disable=SC2254 — глоб намеренно не в кавычках
         case "$1" in $_g) return 1 ;; esac
     done
     for _g in $prose_globs; do
-        # shellcheck disable=SC2254 — glob intentionally unquoted
+        # shellcheck disable=SC2254 — глоб намеренно не в кавычках
         case "$1" in $_g) return 0 ;; esac
     done
     return 1
 }
 
-# Prints prose or code. Fail-closed: file list not obtained, not
-# parsed, or empty — PR is treated as CODE and reviewed as before.
-# --no-renames intentional: a rename arrives as a deletion+addition pair,
-# and both paths go through classification; otherwise the source path would remain unseen.
+# Печатает prose либо code. Fail-closed: список файлов не получен, не
+# разобран или пуст — PR считается КОДОВЫМ и ревьюится как прежде.
+# --no-renames намеренно: переименование приходит парой удаление+добавление,
+# и оба пути проходят классификацию; иначе путь-источник остался бы невиден.
 classify_scope() {
     if ! _mb=$(git -C "$repo_dir" merge-base "origin/$base_ref" "$review_ref" \
         2> "$work/scope.err"); then
         cat "$work/scope.err" >&2
-        echo "NOTE: review scope not determined (merge-base) —" \
-            "PR reviewed as code." >&2
+        echo "ЗАМЕТКА: область ревью не определена (merge-base) —" \
+            "PR ревьюится как кодовый." >&2
         echo code
         return 0
     fi
     if ! _files=$(git -C "$repo_dir" diff --no-renames --name-only \
         "$_mb..$head_sha" 2> "$work/scope.err"); then
         cat "$work/scope.err" >&2
-        echo "NOTE: review scope not determined (diff) —" \
-            "PR reviewed as code." >&2
+        echo "ЗАМЕТКА: область ревью не определена (diff) —" \
+            "PR ревьюится как кодовый." >&2
         echo code
         return 0
     fi
@@ -427,8 +428,8 @@ classify_scope() {
         path_is_prose "$_f" || { _verdict=code; break; }
     done
     [ "$_any" -eq 1 ] || {
-        echo "NOTE: review scope not determined (empty range) —" \
-            "PR reviewed as code." >&2
+        echo "ЗАМЕТКА: область ревью не определена (пустой диапазон) —" \
+            "PR ревьюится как кодовый." >&2
         _verdict=code
     }
     echo "$_verdict"
@@ -437,22 +438,22 @@ classify_scope() {
 scope=$(classify_scope)
 ```
 
-Note on `for _f in $_files`: paths with spaces would split in that loop, and
-a split fragment almost certainly would not match any prose glob, meaning
-the result shifts toward **code** — the safe side. No paths with spaces exist in
-the fleet; closing this with `while IFS= read -r` is not possible without
-a subshell that would consume `_verdict`.
+Оговорка про `for _f in $_files`: пути с пробелами такой цикл разорвёт, и
+разорванный кусок почти наверняка не совпадёт ни с одним глобом прозы, то
+есть результат сместится в сторону **кода** — в безопасную сторону. Во
+флоте путей с пробелами нет; закрывать это `while IFS= read -r` нельзя без
+подоболочки, которая съела бы `_verdict`.
 
-- [ ] **Step 7: Add `--print-scope` probe**
+- [ ] **Step 7: Добавить зонд `--print-scope`**
 
-In argument parsing, next to `--print-review-cmd` (same genre —
-debug probe for tests):
+К разбору аргументов, рядом с `--print-review-cmd` (тот же жанр —
+отладочный зонд для тестов):
 
 ```sh
         --print-scope) print_scope=1; shift ;;
 ```
 
-Initialize `print_scope=0` next to `print_review_cmd=0`; immediately after
+Инициализация `print_scope=0` рядом с `print_review_cmd=0`; сразу после
 `scope=$(classify_scope)`:
 
 ```sh
@@ -462,48 +463,48 @@ if [ "$print_scope" -eq 1 ]; then
 fi
 ```
 
-- [ ] **Step 8: Run tests**
+- [ ] **Step 8: Прогнать тесты**
 
 Run: `uv run pytest tests/test_review_pr.py -v`
-Expected: PASS entirely.
+Expected: PASS целиком.
 
-- [ ] **Step 9: Commit**
+- [ ] **Step 9: Коммит**
 
 ```bash
 git add contracts/review-scope/v1/prose-paths.env review-pr.sh tests/test_review_pr.py
 git commit -m "$(cat <<'EOF'
-feat(review-scope): review scope classifier and path contract
+feat(review-scope): классификатор области ревью и контракт путей
 
-Prose listed in contracts/review-scope/v1/prose-paths.env, code — everything
-else; CODE_OVERRIDE is stronger than PROSE (Markdown inside .github/, contracts/,
-eval/, fixtures/, schemas/ — data, not prose). Rule as data so slice B
-vendors the same file into the kit rather than writing the rule a second time.
+Проза перечислена в contracts/review-scope/v1/prose-paths.env, код — всё
+остальное; CODE_OVERRIDE сильнее PROSE (Markdown внутри .github/, contracts/,
+eval/, fixtures/, schemas/ — данные, не проза). Правило данными, чтобы срез B
+вендорил тот же файл в кит, а не писал правило второй раз.
 
-Base fetch hoisted out of fp-block: classification, fingerprint and review must
-see one base state. Renames classified on both paths
-(--no-renames). Unreadable file list, empty range — PR is code.
+Fetch базы вынесен из fp-блока: классификация, отпечаток и ревью обязаны
+видеть одно состояние базы. Переименования классифицируются по обоим путям
+(--no-renames). Нечитаемый список файлов, пустой диапазон — PR кодовый.
 
-Fixture file a.txt renamed to a.py: .txt per contract is prose, and all
-existing full-run tests on it would become attestations.
+Файл фикстуры a.txt переименован в a.py: .txt по контракту проза, и на нём
+существующие full-run тесты превратились бы в аттестации.
 
 Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
 EOF
 )"
 ```
 
-### Task 3: Scope attestation instead of model call
+### Task 3: Scope-аттестация вместо вызова модели
 
 **Files:**
-- Modify: `review-pr.sh` (branch `scope = prose` after classification)
+- Modify: `review-pr.sh` (ветка `scope = prose` после классификации)
 - Modify: `tests/test_review_pr.py`
-- Modify: `CLAUDE.md` (Git workflow section), `TODO.md`
+- Modify: `CLAUDE.md` (секция Git workflow), `TODO.md`
 
 **Interfaces:**
-- Consumes: `scope` from Task 2; `publish`, `check_head_current`, `$work/body.md`.
-- Produces: published review with marker
+- Consumes: `scope` из Task 2; `publish`, `check_head_current`, `$work/body.md`.
+- Produces: опубликованное ревью с маркером
   `<!-- ai-prosto-scope-review version=1 kind=prose-only head=<sha> -->`.
 
-- [ ] **Step 1: Write failing tests**
+- [ ] **Step 1: Написать падающие тесты**
 
 ```python
 def test_prose_only_publishes_attestation_without_kit(fleet: Fleet) -> None:
@@ -514,7 +515,7 @@ def test_prose_only_publishes_attestation_without_kit(fleet: Fleet) -> None:
     body = fleet.body_out.read_text()
     assert "Automated scope attestation — prose-only" in body
     assert "review-scope/v1" in body
-    assert "checked by required CI before merge" in body
+    assert "проверяется required CI перед мержем" in body
     assert f"kind=prose-only head={fleet.head_sha}" in body
     assert "codex-terminal-review" not in body
     assert "--approve" in fleet.gh_calls()
@@ -537,15 +538,15 @@ def test_mixed_diff_runs_full_review(fleet: Fleet) -> None:
 
 @needs_jq
 def test_prose_only_after_changes_requested_stays_with_human(fleet: Fleet) -> None:
-    """Red model verdict is not cleared by attestation: nothing published,
-    model not called, PR stays with the human."""
+    """Красный модельный вердикт аттестацией не гасится: не публикуется
+    ничего, модель не вызывается, PR остаётся человеку."""
     _seed_files(fleet, "docs/guide.md")
     reviews = fleet.write_reviews(_review("CHANGES_REQUESTED", OLD_HEAD, FP))
     res = fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 2, res.stdout
     assert _kit_calls(fleet) == []
     assert not fleet.body_out.exists()
-    assert "stays with human" in res.stderr
+    assert "остаётся человеку" in res.stderr
 
 
 def test_prose_only_is_idempotent_on_same_head(fleet: Fleet) -> None:
@@ -563,52 +564,52 @@ def test_prose_only_aborts_when_head_moved(fleet: Fleet) -> None:
     assert not fleet.body_out.exists()
 ```
 
-- [ ] **Step 2: Run — verify they fail**
+- [ ] **Step 2: Прогнать — убедиться, что падают**
 
 Run: `uv run pytest tests/test_review_pr.py -k "prose_only or mixed" -v`
-Expected: FAIL — kit is called, no attestation.
+Expected: FAIL — кит вызывается, аттестации нет.
 
-- [ ] **Step 3: Implement prose branch**
+- [ ] **Step 3: Реализовать ветку прозы**
 
-Immediately after the `--print-scope` probe. Location matters: block must be **before**
-fingerprint computation and before budget counter — no model call here,
-nothing to charge.
+Сразу после зонда `--print-scope`. Место важно: блок обязан стоять **до**
+вычисления отпечатка и до счётчика бюджета — вызова модели здесь не
+происходит, и списывать нечего.
 
 ```sh
 if [ "$scope" = "prose" ]; then
-    # Prose PR is not handed to the model reviewer (owner decision
-    # 2026-09-18): paid reviewer — code only. Scope attestation published
-    # — a separate governance entity, NOT a verdict: it has its own marker
-    # that no consumer of the codex-terminal-review protocol knows,
-    # so code appearing in the same PR will not require --budget-override.
+    # Прозаический PR модельному ревьюеру не отдаётся (решение владельца
+    # 2026-09-18): платный ревьюер — только код. Публикуется scope-аттестация
+    # — отдельная governance-сущность, а НЕ вердикт: у неё собственный маркер,
+    # которого не знает ни один потребитель протокола codex-terminal-review,
+    # поэтому появление кода на этом же PR не потребует --budget-override.
     #
-    # Red verdict is not cleared by attestation. Publishing approve on top of
-    # a delivered CHANGES_REQUESTED would remove it with a synthetic
-    # green; calling the reviewer would violate the "model does not see prose" rule.
-    # Therefore refusal here: PR stays with the human.
+    # Красный вердикт аттестацией не гасится. Опубликовать approve поверх
+    # доставленного CHANGES_REQUESTED значило бы снять его синтетическим
+    # зелёным; вызвать ревьюера — нарушить правило «модель не видит прозу».
+    # Поэтому здесь отказ: PR остаётся человеку.
     if [ "$lr_state" = "CHANGES_REQUESTED" ]; then
-        die 2 "prose-only diff with delivered request-changes from" \
-            "$REVIEW_LOGIN on ${slug}#${pr}: attestation not published" \
-            "(it would clear the red verdict), reviewer not called" \
-            "(prose is not subject to paid review) — PR stays with human." \
-            "If code appears in the diff — run proceeds normally."
+        die 2 "prose-only диф при доставленном request-changes от" \
+            "$REVIEW_LOGIN на ${slug}#${pr}: аттестация не публикуется" \
+            "(она погасила бы красный вердикт), ревьюер не вызывается" \
+            "(проза платному ревью не подлежит) — PR остаётся человеку." \
+            "Появится код в дифе — прогон пойдёт обычным путём."
     fi
     {
         echo "## Automated scope attestation — prose-only"
         echo
         echo "- PR: ${slug}#${pr}, head \`$head_sha\`"
         echo "- classifier: \`review-scope/v1\`"
-        echo "- all changed paths classified as prose-only"
-        echo "- model reviewer not called; semantic correctness of" \
-            "prose was not checked"
-        echo "- required CI checks remain a mandatory independent" \
-            "merge condition"
+        echo "- все изменённые пути классифицированы как prose-only"
+        echo "- модельный ревьюер не вызывался; содержательная корректность" \
+            "прозы не проверялась"
+        echo "- required CI checks остаются обязательным независимым" \
+            "условием мержа"
         echo
         echo "<!-- ai-prosto-scope-review version=1 kind=prose-only" \
             "head=$head_sha -->"
     } > "$work/body.md"
     if [ "$dry_run" -eq 1 ]; then
-        echo "=== dry-run: scope attestation, nothing published ==="
+        echo "=== dry-run: scope-аттестация, ничего не публикуется ==="
         cat "$work/body.md"
         exit 0
     fi
@@ -617,72 +618,73 @@ if [ "$scope" = "prose" ]; then
 fi
 ```
 
-The phrasing "verified by formal gates" is prohibited here: at publication time
-gate greenness has not yet been established — hence "checked by required CI before merge".
+Формулировка «проверено формальными гейтами» здесь запрещена: в момент
+публикации зелёность чеков ещё не установлена — отсюда «проверяется
+required CI перед мержем».
 
-- [ ] **Step 4: Move last-verdict read higher**
+- [ ] **Step 4: Перенести чтение последнего вердикта выше**
 
-The prose branch reads `lr_state`, so the "Last delivered review" block
-must be **before** it. Move it entirely (along with comment and
-`lr_known` warning) above the `if [ "$scope" = "prose" ]` block.
-Order inside the block and its strictness do not change.
+Ветка прозы читает `lr_state`, поэтому блок «Последнее доставленное ревью»
+обязан стоять **до** неё. Переместить его целиком (вместе с комментарием и
+предупреждением про `lr_known`) выше блока `if [ "$scope" = "prose" ]`.
+Порядок внутри блока и его строгость не меняются.
 
-- [ ] **Step 5: Run all tests**
+- [ ] **Step 5: Прогнать все тесты**
 
 Run: `uv run pytest tests/test_review_pr.py -v`
-Expected: PASS entirely.
+Expected: PASS целиком.
 
-- [ ] **Step 6: Run repo linters**
+- [ ] **Step 6: Прогнать линтеры репо**
 
 Run: `uv run ruff check . && uv run ruff format --check . && shellcheck review-pr.sh`
-Expected: clean (`shellcheck` — if installed; otherwise skip and say so explicitly).
+Expected: чисто (`shellcheck` — если установлен; иначе пропустить и сказать об этом вслух).
 
-- [ ] **Step 7: Update `CLAUDE.md`**
+- [ ] **Step 7: Обновить `CLAUDE.md`**
 
-In the "Git workflow" section, immediately after the budget paragraph, add:
-
-```markdown
-- **Prose is not handed to the model reviewer** (owner decision 2026-09-18):
-  a PR whose all paths are classified as prose
-  (`contracts/review-scope/v1/prose-paths.env` — SSOT; code is stronger than prose for
-  `.github/`, `contracts/`, `eval/`, `fixtures/`, `schemas/`), receives
-  **scope attestation** from ai-prosto instead of a verdict: model is not called,
-  budget is not charged. Attestation is a separate governance entity with
-  its own marker `ai-prosto-scope-review`; step 3 it closes **only
-  together with independently green required checks**. A prose PR with
-  a delivered `CHANGES_REQUESTED` stays with the human: attestation is not
-  published. Spec: `docs/superpowers/specs/2026-09-18-review-scope-router-design.md`.
-```
-
-- [ ] **Step 8: Create entry in `TODO.md` for slice B**
+В секции «Git workflow», сразу после абзаца про бюджет, добавить:
 
 ```markdown
-- [ ] Slice B: move review scope rule into review-kit — `prose-paths.env`
-      vendored into `scripts/review/`, filter lives in `local.sh` and covers three
-      channels (local.sh, pre-push hook, review-pr.sh); there it also becomes
-      possible to filter code subset inside a mixed diff
-      (kit builds diff without pathspec, `local.sh:528`). Cost — re-vendor wave
-      across fleet @owner:github:andrei-shtanakov @id:review-scope-kit-wave
+- **Проза модельному ревьюеру не отдаётся** (решение владельца 2026-09-18):
+  PR, все пути которого классифицированы как проза
+  (`contracts/review-scope/v1/prose-paths.env` — SSOT; код сильнее прозы для
+  `.github/`, `contracts/`, `eval/`, `fixtures/`, `schemas/`), получает
+  **scope-аттестацию** от ai-prosto вместо вердикта: модель не вызывается,
+  бюджет не списывается. Аттестация — отдельная governance-сущность с
+  собственным маркером `ai-prosto-scope-review`; шаг 3 она закрывает **только
+  вместе с независимо зелёными required checks**. Прозаический PR с
+  доставленным `CHANGES_REQUESTED` остаётся человеку: аттестация не
+  публикуется. Спека: `docs/superpowers/specs/2026-09-18-review-scope-router-design.md`.
 ```
 
-- [ ] **Step 9: Commit and PR**
+- [ ] **Step 8: Завести пункт в `TODO.md` про срез B**
+
+```markdown
+- [ ] Срез B: перенести правило области ревью в review-kit — `prose-paths.env`
+      вендорится в `scripts/review/`, фильтр живёт в `local.sh` и накрывает три
+      канала (local.sh, pre-push хук, review-pr.sh); там же становится
+      возможна фильтрация кодового подмножества внутри смешанного дифа
+      (кит строит диф без pathspec, `local.sh:528`). Цена — волна ре-вендора
+      по флоту @owner:github:andrei-shtanakov @id:review-scope-kit-wave
+```
+
+- [ ] **Step 9: Коммит и PR**
 
 ```bash
 git add review-pr.sh tests/test_review_pr.py CLAUDE.md TODO.md
 git commit -m "$(cat <<'EOF'
-feat(review-scope): prose-only PR receives scope attestation instead of verdict
+feat(review-scope): prose-only PR получает scope-аттестацию вместо вердикта
 
-Measurement: ~22 PR/day across fleet, 36% prose. Paid reviewer — code only
-(owner decision 2026-09-18); spec and plan format verified by script.
+Замер: ~22 PR/день по флоту, 36% прозаические. Платный ревьюер — только код
+(решение владельца 2026-09-18); формат спек и планов проверяется скриптом.
 
-Attestation — a separate governance entity with marker ai-prosto-scope-review,
-not a verdict: codex-terminal-review protocol consumers don't see it, so
-code appearing in the same PR does not require --budget-override. Step 3 it closes
-only together with independently green required checks.
+Аттестация — отдельная governance-сущность с маркером ai-prosto-scope-review,
+не вердикт: потребители протокола codex-terminal-review её не видят, поэтому
+появление кода на том же PR не требует --budget-override. Шаг 3 она закрывает
+только вместе с независимо зелёными required checks.
 
-Prose PR with delivered CHANGES_REQUESTED stays with human: approve
-on top of red verdict would clear it, and calling reviewer is impossible — prose
-is not subject to paid review.
+Прозаический PR с доставленным CHANGES_REQUESTED остаётся человеку: approve
+поверх красного вердикта погасил бы его, а вызвать ревьюера нельзя — проза
+платному ревью не подлежит.
 
 Co-Authored-By: Claude Opus 5 (1M context) <noreply@anthropic.com>
 EOF
@@ -691,38 +693,38 @@ git push -u origin HEAD
 gh pr create --fill
 ```
 
-- [ ] **Step 10: Live acceptance**
+- [ ] **Step 10: Живая приёмка**
 
-On the first prose PR in the fleet after merge verify:
-`gh pr view <n> --json reviews` contains attestation with marker
-`ai-prosto-scope-review`, and `~/.local/state/ai-prosto/review-budget/` has not
-received a file for this PR.
+На первом прозаическом PR флота после мержа проверить:
+`gh pr view <n> --json reviews` содержит аттестацию с маркером
+`ai-prosto-scope-review`, а `~/.local/state/ai-prosto/review-budget/` не
+получил файла для этого PR.
 
 ---
 
-## Self-check of plan
+## Самопроверка плана
 
-**Spec coverage.** D1 — Task 2 Step 1; D2 — Task 2 Steps 6 (globs,
-`--no-renames`, fail-closed); D3 — Task 3 Steps 3 (body, marker, outcome on
-red verdict), budget not touched at insertion point; D4 — Task 1; D5 —
-prohibition, requires no code, recorded in spec (no implementation **intentionally**).
-Invariants 1–7 closed by tests in Task 2 and Task 3. All nine acceptance
-scenarios §5 of spec mapped: 1 → `test_prose_only_publishes_attestation…`;
+**Покрытие спеки.** D1 — Task 2 Step 1; D2 — Task 2 Steps 6 (глобы,
+`--no-renames`, fail-closed); D3 — Task 3 Steps 3 (тело, маркер, исход при
+красном вердикте), бюджет не трогается по месту вставки; D4 — Task 1; D5 —
+запрет, кода не требует, зафиксирован в спеке (реализации нет **намеренно**).
+Инварианты 1–7 закрыты тестами Task 2 и Task 3. Все девять приёмочных
+сценариев §5 спеки разложены: 1 → `test_prose_only_publishes_attestation…`;
 2 → `test_mixed_diff_runs_full_review`; 3 →
 `test_unreadable_file_list_falls_back_to_code`; 4 →
-`test_markdown_in_code_dirs_is_code`; 5 → attestation marker not read
-by protocol (Task 1 Step 1 `_scope_review` + Task 3 assert
+`test_markdown_in_code_dirs_is_code`; 5 → маркер аттестации не читается
+протоколом (Task 1 Step 1 `_scope_review` + Task 3 assert
 `"codex-terminal-review" not in body`); 6 →
 `test_prose_only_after_changes_requested_stays_with_human`; 6a →
-`test_unmarked_review_does_not_hide_terminal_verdict`; 6b → two tests on
-resurrection; 7 → `test_prose_only_is_idempotent_on_same_head`; 8 →
+`test_unmarked_review_does_not_hide_terminal_verdict`; 6b → два теста про
+воскрешение; 7 → `test_prose_only_is_idempotent_on_same_head`; 8 →
 `test_rename_from_code_to_prose_stays_code`; 9 →
 `test_prose_only_aborts_when_head_moved`.
 
-**Placeholders.** None: each step carries the final text of code, test or
-commit.
+**Плейсхолдеры.** Нет: каждый шаг несёт итоговый текст кода, теста или
+коммита.
 
-**Name consistency.** `classify_scope` / `path_is_prose` / `scope` /
-`--print-scope` / `prose_paths_file` — same across all tasks;
-`_seed_files` declared in Task 2 and used in Task 3; `_review`,
-`_kit_calls`, `OLD_HEAD`, `FP`, `needs_jq` — existing names in test file.
+**Согласованность имён.** `classify_scope` / `path_is_prose` / `scope` /
+`--print-scope` / `prose_paths_file` — одни и те же во всех задачах;
+`_seed_files` объявлен в Task 2 и используется в Task 3; `_review`,
+`_kit_calls`, `OLD_HEAD`, `FP`, `needs_jq` — существующие имена файла тестов.

@@ -350,7 +350,7 @@ WITH_LOG_HINT = (
     "полный вывод дочерних процессов (git, gh, ревью) из лога в отчёт не "
     "включён; добавить: dfl report --with-log"
 )
-PRINT_HINT = "use dfl report --print and send the output yourself"
+PRINT_HINT = "используйте dfl report --print и пришлите вывод сами"
 
 
 class ReportError(Exception):
@@ -414,7 +414,7 @@ def _report(
 ) -> int:
     rec = load_record(cwd)
     if rec is None:
-        print("no recorded failure — nothing to send")
+        print("записанного сбоя нет — отправлять нечего")
         return 0
     rep = build(rec, collect_facts(rec), with_log=with_log)
     print(f"{rep.title}\n\n{rep.body}")
@@ -424,8 +424,8 @@ def _report(
         return 0
     if not is_tty():
         raise ReportError(
-            "report not sent: no terminal for confirmation — "
-            "confirm sending in a terminal or use dfl report --print"
+            "отчёт не отправлен: нет терминала для подтверждения — "
+            "подтвердите отправку в терминале или используйте dfl report --print"
         )
     repo = report_repo()
     profile = _profile()
@@ -433,9 +433,9 @@ def _report(
     from_log = with_log and has_log_tail(rec)
     print(f"\n{LOG_WARNING if from_log else PUBLIC_WARNING}")
     question = (
-        f"Add a comment to {duplicate[1]}? [y/N] "
+        f"Добавить комментарий к {duplicate[1]}? [y/N] "
         if duplicate
-        else f"Submit to {repo} as a public issue? [y/N] "
+        else f"Отправить в {repo} как публичное issue? [y/N] "
     )
     try:
         answer = ask(question)
@@ -443,7 +443,7 @@ def _report(
         answer = None
         print()
     if answer is None or answer.strip().lower() not in YES:
-        print("not sent")
+        print("не отправлено")
         return 0
     if duplicate:
         argv = ["issue", "comment", str(duplicate[0]), "-R", repo]
@@ -451,7 +451,7 @@ def _report(
     else:
         argv = ["issue", "create", "-R", repo, "--title", rep.title]
         url = _gh_ok(gh, [*argv, "--body-file", "-"], profile, rep.body)
-    print(f"sent: {url}")
+    print(f"отправлено: {url}")
     return 0
 
 
