@@ -176,7 +176,7 @@ def test_validate_reports_problems(monkeypatch: pytest.MonkeyPatch) -> None:
 
 def test_validate_not_launched(monkeypatch: pytest.MonkeyPatch) -> None:
     _visudo(monkeypatch, RunResult(127, b"", b"", launched=False))
-    assert sudoers.validate("text\n") == ["/usr/sbin/visudo: не запустился"]
+    assert sudoers.validate("text\n") == ["/usr/sbin/visudo: did not start"]
 
 
 @pytest.mark.skipif(not VISUDO_USABLE, reason="нет /usr/sbin/visudo")
@@ -397,7 +397,7 @@ def test_policy_role_missing_rule(monkeypatch: pytest.MonkeyPatch) -> None:
     _edited(monkeypatch, "df-exec", line, "")
     assert _problems("df-exec") == [
         (
-            "sudo -l -U df-exec: нет правила "
+            "sudo -l -U df-exec: no rule "
             '(df-review) NOPASSWD: NOSETENV: /opt/df/libexec/df-review-run ""'
         )
     ]
@@ -424,7 +424,7 @@ def test_policy_tags_reset_on_a_new_line(monkeypatch: pytest.MonkeyPatch) -> Non
         "    (df-publisher) ",
     )
     problems = _problems("df-exec")
-    assert len([p for p in problems if "нет правила" in p]) == 3
+    assert len([p for p in problems if "no rule" in p]) == 3
 
 
 def test_policy_operator_without_launch_rule(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -432,7 +432,7 @@ def test_policy_operator_without_launch_rule(monkeypatch: pytest.MonkeyPatch) ->
     _edited(monkeypatch, OP, line, "")
     assert _problems(OP) == [
         (
-            "sudo -l -U runner: нет правила "
+            "sudo -l -U runner: no rule "
             "(df-review) NOPASSWD: NOSETENV: "
             "/opt/df/libexec/df-launch df-review check"
         )
@@ -474,9 +474,9 @@ def test_policy_publisher_rule_differs(
     old = f'(df-precheck) {PRINTED} {LIBEXEC}/df-precheck ""'
     _edited(monkeypatch, "df-publisher", old, new)
     problems = _problems("df-publisher")
-    extra = [p for p in problems if "лишнее правило" in p]
+    extra = [p for p in problems if "extra rule" in p]
     assert extra and named in extra[0], problems
-    assert any("нет правила" in p for p in problems), problems
+    assert any("no rule" in p for p in problems), problems
 
 
 @pytest.mark.parametrize("name", ["df-precheck", "df-build"])
@@ -518,7 +518,7 @@ def test_policy_unrecognized_listing(
 
 def test_policy_sudo_failure(monkeypatch: pytest.MonkeyPatch) -> None:
     _sudo(monkeypatch, {"df-exec": "sudo: a password is required\n"}, code=1)
-    assert _problems("df-exec") == ["sudo -l -U df-exec: sudo: код 1"]
+    assert _problems("df-exec") == ["sudo -l -U df-exec: sudo: exit code 1"]
 
 
 def test_policy_unknown_name() -> None:
@@ -645,7 +645,7 @@ def test_io_log_on(
         assert problems == []
         return
     assert problems == [
-        f"sudo -l -U {name}: {LIBEXEC}/df-publish: {key} включён"
+        f"sudo -l -U {name}: {LIBEXEC}/df-publish: {key} enabled"
         for name in ("df-exec", "df-review")
     ]
 
@@ -659,7 +659,7 @@ def test_io_log_tag_inherited_across_lines(monkeypatch: pytest.MonkeyPatch) -> N
     head = f"    (df-publisher) {PRINTED}"
     edit = (head, INHERITED + head)
     assert _io(monkeypatch, edit) == [
-        f"sudo -l -U {name}: {LIBEXEC}/df-publish: правило с тегом LOG_OUTPUT"
+        f"sudo -l -U {name}: {LIBEXEC}/df-publish: rule with tag LOG_OUTPUT"
         for name in ("df-exec", "df-review")
     ]
 
@@ -673,7 +673,7 @@ def test_io_log_tag_reset_by_explicit_nolog(monkeypatch: pytest.MonkeyPatch) -> 
 def test_io_log_tag_on_publish_rule(monkeypatch: pytest.MonkeyPatch) -> None:
     edit = (f"(df-publisher) {PRINTED}", f"(df-publisher) LOG_OUTPUT: {PRINTED}")
     assert _io(monkeypatch, edit) == [
-        f"sudo -l -U {name}: {LIBEXEC}/df-publish: правило с тегом LOG_OUTPUT"
+        f"sudo -l -U {name}: {LIBEXEC}/df-publish: rule with tag LOG_OUTPUT"
         for name in ("df-exec", "df-review")
     ]
 
@@ -712,7 +712,7 @@ def test_io_log_unverifiable(
     assert len(problems) == 2, problems
     for name, problem in zip(("df-exec", "df-review"), problems, strict=True):
         assert problem.startswith(
-            f"sudo -l -U {name}: broken: конфигурация I/O-журнала не проверяема"
+            f"sudo -l -U {name}: broken: I/O log configuration cannot be verified"
         )
 
 
@@ -772,7 +772,7 @@ def test_io_log_precheck_off(
             False,
             MATCHING,
             "use_pty, log_input, log_stdin",
-            ("log_input включён", "log_stdin включён"),
+            ("log_input enabled", "log_stdin enabled"),
         ),
         # the RunAs binding alone
         (
@@ -782,20 +782,20 @@ def test_io_log_precheck_off(
                 "Runas and Command-specific defaults for df-publisher:\n"
                 "    Defaults>df-precheck log_input\n"
             ),
-            ("log_input включён",),
+            ("log_input enabled",),
         ),
         # a later binding of the same command turns a key back on
         (
             True,
             PRECHECK_BINDING,
             PRECHECK_BINDING + f"    Defaults!{LIBEXEC}/df-precheck log_ttyin\n",
-            ("log_ttyin включён",),
+            ("log_ttyin enabled",),
         ),
         (
             True,
             PRECHECK_BINDING,
             PRECHECK_BINDING + "    Defaults!ALL log_stdout\n",
-            ("log_stdout включён",),
+            ("log_stdout enabled",),
         ),
     ],
 )
@@ -820,7 +820,7 @@ def test_io_log_precheck_tags(monkeypatch: pytest.MonkeyPatch) -> None:
     old = f"(df-precheck) {PRINTED}"
     for tag in ("LOG_INPUT", "LOG_OUTPUT"):
         problems = _io_publisher(monkeypatch, old, f"(df-precheck) {tag}: {PRINTED}")
-        assert problems == _publisher_says(f"правило с тегом {tag}")
+        assert problems == _publisher_says(f"rule with tag {tag}")
     assert (
         _io_publisher(monkeypatch, old, f"(df-precheck) NOLOG_INPUT: {PRINTED}") == []
     )
@@ -874,7 +874,7 @@ def test_operator_two_results_never_pass_ii(
     rights = sudoers.operator_rights(ROOT, OP)
     assert rights.ours == ()
     assert rights.isolation == sudoers.OPERATOR_EXCEPTION
-    assert rights.isolation.startswith("принято исключение")
+    assert rights.isolation.startswith("exception accepted")
     installed.chmod(0o640)  # (i) fails: a mode other than `FILE_MODE`
     failed = sudoers.operator_rights(ROOT, OP)
     assert failed.ours and failed.isolation == sudoers.OPERATOR_EXCEPTION
@@ -891,8 +891,8 @@ def test_operator_rule_on_precheck_fails_i(
     )
     _sudo(monkeypatch, {OP: listing})
     ours = sudoers.operator_rights(ROOT, OP).ours
-    assert any("правило на df-precheck" in p for p in ours), ours
-    assert any("нет правила (df-review)" in p for p in ours), ours
+    assert any("rule for df-precheck" in p for p in ours), ours
+    assert any("no rule (df-review)" in p for p in ours), ours
 
 
 def test_operator_unreadable_listing_fails_i(
@@ -921,7 +921,7 @@ def test_operator_runas_spec_on_precheck_fails_i(
     listing = _fixture("sudo-l-linux-runner.txt") + f"    {rule}\n"
     _sudo(monkeypatch, {OP: listing})
     ours = sudoers.operator_rights(ROOT, OP).ours
-    assert any("правило на df-precheck" in p for p in ours), ours
+    assert any("rule for df-precheck" in p for p in ours), ours
 
 
 @pytest.mark.parametrize(

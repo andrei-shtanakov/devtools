@@ -61,7 +61,7 @@ NO_ACTUAL = "not reported"
 #: The same two placeholders as run records written before the English
 #: vocabulary hold them; such a record is not a model change by itself.
 _LEGACY_PLACEHOLDERS = {"не проверено": NO_PROBE, "не сообщён": NO_ACTUAL}
-RESUME_HINT = "повторите с --accept-model-change --from-step N"
+RESUME_HINT = "retry with --accept-model-change --from-step N"
 _STEP = "run"
 LOCK_DIR = ".locks"
 LOCK_DIR_MODE = 0o700
@@ -99,7 +99,7 @@ def parse(argv: Sequence[str]) -> Request:
         return _parse_start(words[1:])
     if words[:1] == ["resume"]:
         return _parse_resume(words[1:])
-    raise StepFailed(_STEP, f"нужно start или resume, получено {words}")
+    raise StepFailed(_STEP, f"expected start or resume, got {words}")
 
 
 def _parse_start(rest: list[str]) -> Request:
@@ -108,18 +108,18 @@ def _parse_start(rest: list[str]) -> Request:
             raise ValueError(rest)
         return Request("start", product=models.repository_id(rest[1]))
     except ValueError:
-        raise StepFailed(_STEP, "start: нужно --product <repository_id>") from None
+        raise StepFailed(_STEP, "start: --product <repository_id> required") from None
 
 
 def _parse_resume(rest: list[str]) -> Request:
     run_id, options = (rest[0], rest[1:]) if rest else ("", [])
     if not (launch.RUN_ID.fullmatch(run_id) and len(run_id) <= launch.MAX_RUN_ID):
-        raise StepFailed(_STEP, "resume: нужен RUN_ID ([A-Za-z0-9._-]+)")
+        raise StepFailed(_STEP, "resume: RUN_ID required ([A-Za-z0-9._-]+)")
     if not options:
         return Request("resume", run_id=run_id)
     step = _step_of(options)
     if step is None:
-        raise StepFailed(_STEP, f"resume: {_BOTH}; N — целое больше нуля")
+        raise StepFailed(_STEP, f"resume: {_BOTH}; N is an integer greater than zero")
     return Request("resume", run_id=run_id, accept=True, from_step=step)
 
 
@@ -137,7 +137,7 @@ def _step_of(options: list[str]) -> int | None:
     return int(number[0]) if ok else None
 
 
-_BOTH = "--accept-model-change и --from-step N задаются только вместе"
+_BOTH = "--accept-model-change and --from-step N are only given together"
 
 
 def main(argv: Sequence[str], *, layout: Layout, snap: Snapshot) -> int:
@@ -145,7 +145,7 @@ def main(argv: Sequence[str], *, layout: Layout, snap: Snapshot) -> int:
     process (a test's fake)."""
     req = parse(argv)
     if os.geteuid() != plat.ROOT_UID:
-        raise StepFailed(_STEP, "нужен root: запустите через darkfactory run …")
+        raise StepFailed(_STEP, "root required: run through darkfactory run …")
     account = _exec_account(layout)
     run_id = (
         _start(layout, snap, req)
@@ -180,10 +180,10 @@ def _start(layout: Layout, snap: Snapshot, req: Request) -> str:
     assert req.product is not None
     if req.product not in load_products(layout.etc / "products.toml"):
         raise StepFailed(
-            _STEP, f"product_unknown: продукт {req.product} не зарегистрирован"
+            _STEP, f"product_unknown: product {req.product} not registered"
         )
     if snap.release_id is None:
-        raise StepFailed(_STEP, "нет активного релиза: release_unknown")
+        raise StepFailed(_STEP, "no active release: release_unknown")
     entry = launch.allowed_entry(snap, snap.release_id)
     pins = pins_from_data(layout, req.product, _models_of(snap))
     trust = load_trust(layout.etc / "trust.toml")
@@ -269,15 +269,15 @@ def _require_private(
     st = os.lstat(path) if st is None else st
     kind = stat.S_ISDIR if directory else stat.S_ISREG
     if not kind(st.st_mode):
-        raise StepFailed(_STEP, f"{path}: не то, что ожидалось")
+        raise StepFailed(_STEP, f"{path}: not what was expected")
     if fsutil.owner_uid(st) != plat.ROOT_UID:
-        raise StepFailed(_STEP, f"{path}: владелец не root")
+        raise StepFailed(_STEP, f"{path}: owner is not root")
     if stat.S_IMODE(st.st_mode) != mode:
         raise StepFailed(
-            _STEP, f"{path}: права {stat.S_IMODE(st.st_mode):04o}, нужны {mode:04o}"
+            _STEP, f"{path}: mode {stat.S_IMODE(st.st_mode):04o}, expected {mode:04o}"
         )
     if not directory and st.st_nlink != 1:
-        raise StepFailed(_STEP, f"{path}: жёстких ссылок {st.st_nlink}, нужна одна")
+        raise StepFailed(_STEP, f"{path}: {st.st_nlink} hard links, expected one")
 
 
 def _acquire(fd: int) -> None:
@@ -288,7 +288,7 @@ def _acquire(fd: int) -> None:
             return
         except BlockingIOError:
             if time.monotonic() >= deadline:
-                raise StepFailed(_STEP, "прогон занят другим resume") from None
+                raise StepFailed(_STEP, "the run is held by another resume") from None
             time.sleep(LOCK_POLL)
 
 
@@ -305,7 +305,7 @@ _PIN_FIELDS = (
 def _describe(changes: Sequence[ModelChange]) -> str:
     """`пин изменился: <role>: <field> <before> → <after>` per changed role."""
     return "; ".join(
-        f"пин изменился: {c.role}: {_diff(c.before, c.after)}" for c in changes
+        f"pin changed: {c.role}: {_diff(c.before, c.after)}" for c in changes
     )
 
 
@@ -392,7 +392,7 @@ def model_changes(
     one, in `models.ROLES` order; `step` is the first step on the new pin."""
     missing = [role for role in models.ROLES if role not in in_force]
     if missing:
-        raise StepFailed(_STEP, f"запись {run_id}: нет пина роли {missing[0]}")
+        raise StepFailed(_STEP, f"record {run_id}: no pin for role {missing[0]}")
     return [
         ModelChange(run_id, role, in_force[role], fresh[role], step)
         for role in models.ROLES
@@ -421,7 +421,7 @@ def register(layout: Layout, rec: RunRecord) -> None:
     try:
         fd = fsutil.create_file(path, _WRITE_FLAGS, RECORD_MODE)
     except FileExistsError as exc:
-        raise StepFailed(_STEP, f"{path}: уже есть") from exc
+        raise StepFailed(_STEP, f"{path}: already exists") from exc
     _write_and_sync(fd, dump_run(rec))
 
 
@@ -468,7 +468,7 @@ def _exec_account(layout: Layout) -> Account:
     except ConfigError as exc:
         raise StepFailed(_STEP, f"accounts.toml: {exc}") from exc
     if account is None or account.state != "ready":
-        raise StepFailed(_STEP, f"{EXEC_ROLE}: нет готовой записи в accounts.toml")
+        raise StepFailed(_STEP, f"{EXEC_ROLE}: no ready entry in accounts.toml")
     return account
 
 
@@ -502,5 +502,5 @@ def drop_privileges(account: Account) -> None:
     want = (account.uid, account.uid, account.gid, account.gid)
     if have != want:
         raise StepFailed(
-            _STEP, f"после сброса uid/euid/gid/egid {have}, ожидалось {want}"
+            _STEP, f"after the drop uid/euid/gid/egid {have}, expected {want}"
         )

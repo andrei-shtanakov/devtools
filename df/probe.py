@@ -92,7 +92,7 @@ def param_argv(choice: ModelChoice) -> list[str]:
         flag = flags.get(key)
         if flag is None:
             raise ConfigError(
-                f"params.{key}: адаптер {choice.harness} не умеет передать параметр"
+                f"params.{key}: adapter {choice.harness} cannot pass the parameter"
             )
         argv += flag(choice.params[key])
     return argv
@@ -172,7 +172,7 @@ class Exclusion:
 
     def __post_init__(self) -> None:
         if not self.argv and not self.env:
-            raise ConfigError("exclusion: пустое условие ничего не исключает")
+            raise ConfigError("exclusion: an empty condition excludes nothing")
         object.__setattr__(self, "argv", tuple(self.argv))
         object.__setattr__(self, "env", MappingProxyType(dict(self.env)))
 
@@ -352,14 +352,14 @@ def admission(
     if isinstance(profile, str):
         return profile
     if not profile.isolation_verified:
-        return f"{UNSUPPORTED}: изоляция не подтверждена"
+        return f"{UNSUPPORTED}: isolation not confirmed"
     if not argv or argv[0] != str(target):
-        return f"{UNSUPPORTED}: argv[0] не цель утверждённого пути {target}"
+        return f"{UNSUPPORTED}: argv[0] is not the target of the approved path {target}"
     _, problems = managed_context(profile)
     for src in profile.managed:
         ex = src.excluded_by
         if not src.observable and ex is not None and not exclusion_holds(ex, argv, env):
-            problems.append(f"{src.kind} {src.locator}: исключение не в этом вызове")
+            problems.append(f"{src.kind} {src.locator}: exclusion not in this call")
     if problems:
         return f"{UNSUPPORTED}: " + "; ".join(problems)
     return Admission(profile, sha)
@@ -369,7 +369,7 @@ def profile_for(harness: str, platform: PlatformName, sha: str) -> HarnessProfil
     """The profile pinned to `(harness, platform, sha)`, else the refusal."""
     profile = HARNESS_PROFILES.get((harness, platform, sha))
     if profile is None:
-        return f"{UNSUPPORTED}: неизвестный исполняемый файл {sha}"
+        return f"{UNSUPPORTED}: unknown executable {sha}"
     return profile
 
 
@@ -381,7 +381,7 @@ def executable_target(path: Path) -> tuple[Path, str] | str:
     hash are read from one open of the target.
     """
     if not path.is_absolute():
-        return f"{UNSUPPORTED}: {path}: путь не абсолютный"
+        return f"{UNSUPPORTED}: {path}: path is not absolute"
     target = Path(os.path.realpath(path))
     try:
         fd = os.open(target, _PEEK_FLAGS | os.O_NOFOLLOW)
@@ -389,12 +389,12 @@ def executable_target(path: Path) -> tuple[Path, str] | str:
         return f"{UNSUPPORTED}: {target}: {exc.strerror or exc}"
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            return f"{UNSUPPORTED}: {target}: не обычный файл"
+            return f"{UNSUPPORTED}: {target}: not a regular file"
         head = os.read(fd, 4)
         if head.startswith(b"#!"):
-            return f"{UNSUPPORTED}: установка-скрипт ({target})"
+            return f"{UNSUPPORTED}: installed as a script ({target})"
         if head not in plat.MACHO_MAGIC and head != plat.ELF_MAGIC:
-            return f"{UNSUPPORTED}: неизвестный формат исполняемого файла"
+            return f"{UNSUPPORTED}: unknown executable format"
         digest = hashlib.sha256(head)
         while chunk := os.read(fd, 1 << 20):
             digest.update(chunk)
@@ -419,7 +419,7 @@ def managed_context(profile: HarnessProfile) -> tuple[str | None, list[str]]:
         name = f"{src.kind} {src.locator}"
         if not src.observable or src.kind == "server":
             if src.observable or src.excluded_by is None:
-                problems.append(f"{name}: не наблюдаем и не исключён вызовом")
+                problems.append(f"{name}: not observable and not excluded by the call")
             continue
         try:
             found = _hash_path(Path(src.locator))
@@ -427,10 +427,10 @@ def managed_context(profile: HarnessProfile) -> tuple[str | None, list[str]]:
             seen.append([src.kind, src.locator, "absent"])
             continue
         except (OSError, ValueError) as exc:
-            problems.append(f"{name}: не прочитан ({_os_text(exc)})")
+            problems.append(f"{name}: not read ({_os_text(exc)})")
             continue
         if found[1] not in src.allowed_digests:
-            problems.append(f"{name}: неподтверждённое содержимое {found[1]}")
+            problems.append(f"{name}: unconfirmed content {found[1]}")
             continue
         seen.append([src.kind, src.locator, found[1]])
     if problems:
@@ -448,20 +448,20 @@ def probe_cwd_problems(layout: Layout) -> list[str]:
     except OSError as exc:
         return [f"{cwd}: {exc.strerror or exc}"]
     if not stat.S_ISDIR(st.st_mode):
-        return [f"{cwd}: не каталог"]
+        return [f"{cwd}: not a directory"]
     problems: list[str] = []
     if fsutil.owner_uid(st) != plat.ROOT_UID:
-        problems.append(f"{cwd}: владелец uid {fsutil.owner_uid(st)}, не root")
+        problems.append(f"{cwd}: owner uid {fsutil.owner_uid(st)}, not root")
     if st.st_mode & _NO_WRITE_OTHERS:
-        problems.append(f"{cwd}: запись для группы или всех")
+        problems.append(f"{cwd}: writable by group or others")
     try:
         if os.listdir(cwd):
-            problems.append(f"{cwd}: не пуст")
+            problems.append(f"{cwd}: not empty")
     except OSError as exc:
         problems.append(f"{cwd}: {exc.strerror or exc}")
     for directory in (cwd, *cwd.parents):
         problems += [
-            f"{directory / name}: проектный файл харнесса"
+            f"{directory / name}: harness project file"
             for name in PROJECT_FILES
             if os.path.lexists(directory / name)
         ]
@@ -570,7 +570,7 @@ def _codex_error(event: Mapping[str, object]) -> object:
 def _clip(value: object) -> str:
     """A harness-supplied message, one printable line of bounded length."""
     if not isinstance(value, str) or not value.strip():
-        return "ошибка харнесса без сообщения"
+        return "harness error without a message"
     line = "".join(ch if ch.isprintable() else " " for ch in value).strip()
     return line[:_REASON_LIMIT]
 
@@ -645,13 +645,13 @@ def _hash_under(home: Path, rel: str, role_uid: int) -> tuple[int, str]:
     `FileNotFoundError`."""
     parts = Path(rel).parts
     if not parts or Path(rel).is_absolute() or ".." in parts:
-        raise ValueError(f"{rel}: путь не внутри домашнего каталога")
+        raise ValueError(f"{rel}: path is not inside the home directory")
     # `home` itself is not followed either: a home that is a link is not
     # provably the role's own place (its target may be another role's)
     try:
         fd = os.open(home, _DIR_FLAGS | os.O_NOFOLLOW)
     except FileNotFoundError as exc:  # a role without its home proves nothing
-        raise ValueError(f"{home}: нет домашнего каталога") from exc
+        raise ValueError(f"{home}: no home directory") from exc
     try:
         _role_owns(fd, home, role_uid, directory=True)
         here = home
@@ -686,7 +686,7 @@ def _role_owns(fd: int, path: Path, role_uid: int, *, directory: bool) -> None:
     read. Else `ValueError`."""
     st = os.fstat(fd)
     if fsutil.owner_uid(st) != role_uid:
-        raise ValueError(f"{path}: владелец uid {fsutil.owner_uid(st)}, не роль")
+        raise ValueError(f"{path}: owner uid {fsutil.owner_uid(st)}, not the role")
     if directory:
         ok = stat.S_ISDIR(st.st_mode) and bool(st.st_mode & stat.S_IXUSR)
     else:
@@ -696,13 +696,13 @@ def _role_owns(fd: int, path: Path, role_uid: int, *, directory: bool) -> None:
             and st.st_nlink == 1
         )
     if not ok:
-        raise ValueError(f"{path}: не доступен роли как её собственный")
+        raise ValueError(f"{path}: not accessible to the role as its own")
     try:
         has_acl = acl.acl_present_fd(fd)
     except OSError as exc:
-        raise ValueError(f"{path}: ACL не определён ({_os_text(exc)})") from exc
+        raise ValueError(f"{path}: ACL not determined ({_os_text(exc)})") from exc
     if has_acl and not _acl_harmless(fd):
-        raise ValueError(f"{path}: ACL может ограничить чтение ролью")
+        raise ValueError(f"{path}: the ACL may restrict reading by the role")
 
 
 def _acl_harmless(fd: int) -> bool:
@@ -720,9 +720,9 @@ def _hash_fd(fd: int, path: Path) -> tuple[int, str]:
     """`(mtime_ns, sha256)` of an open regular file up to `_READ_LIMIT`."""
     st = os.fstat(fd)
     if not stat.S_ISREG(st.st_mode):
-        raise ValueError(f"{path}: не обычный файл")
+        raise ValueError(f"{path}: not a regular file")
     if st.st_size > _READ_LIMIT:
-        raise ValueError(f"{path}: слишком большой")
+        raise ValueError(f"{path}: too large")
     digest = hashlib.sha256()
     while chunk := os.read(fd, 1 << 16):
         digest.update(chunk)
@@ -776,21 +776,21 @@ class ProbeRecord:
         try:
             data = json.loads(text)
         except ValueError as exc:
-            raise ConfigError(f"{SCHEMA}: не JSON: {exc}") from exc
+            raise ConfigError(f"{SCHEMA}: not JSON: {exc}") from exc
         if not isinstance(data, dict) or data.get("schema") != SCHEMA:
-            raise ConfigError(f"запись пробы: ожидалась схема {SCHEMA}")
+            raise ConfigError(f"probe record: schema {SCHEMA} expected")
         if set(data) != {"schema", *_FIELDS}:
-            raise ConfigError(f"{SCHEMA}: неожиданный набор ключей")
+            raise ConfigError(f"{SCHEMA}: unexpected set of keys")
         for name, kinds in _FIELD_TYPES.items():
             if not isinstance(data[name], kinds) or isinstance(data[name], bool):
-                raise ConfigError(f"{SCHEMA}: {name}: неверный тип")
+                raise ConfigError(f"{SCHEMA}: {name}: wrong type")
         if data["outcome"] not in ("confirmed", "not_confirmed"):
             raise ConfigError(f"{SCHEMA}: outcome: {data['outcome']!r}")
         files = data["auth_files"]
         if not all(_auth_file_ok(f) for f in files):
-            raise ConfigError(f"{SCHEMA}: auth_files: неверная запись")
+            raise ConfigError(f"{SCHEMA}: auth_files: invalid entry")
         if not all(_word_pair(k, v) for k, v in data["params"].items()):
-            raise ConfigError(f"{SCHEMA}: params: неверный тип")
+            raise ConfigError(f"{SCHEMA}: params: wrong type")
         values = {f: data[f] for f in _FIELDS}
         values["auth_files"] = tuple(files)
         return cls(**values)
@@ -882,15 +882,15 @@ def run_probe(
     try:
         entry = _getpwnam(user)
     except KeyError:
-        return f"{NOT_CHECKED}: роль {user} не создана (этап 2)"
+        return f"{NOT_CHECKED}: role {user} not created (stage 2)"
     home, role_uid = Path(entry.pw_dir), entry.pw_uid
     try:
         choice, _ = resolve_choice(cfg, role, product)
     except ConfigError:
-        return f"{NOT_CHECKED}: модель не задана"
+        return f"{NOT_CHECKED}: model not set"
     path = install.approved_cli.get(choice.harness)
     if path is None:
-        return f"{UNSUPPORTED}: харнесс {choice.harness} не утверждён (approved_cli)"
+        return f"{UNSUPPORTED}: harness {choice.harness} not approved (approved_cli)"
     problems = probe_cwd_problems(layout)
     if problems:
         return f"{NOT_CHECKED}: " + "; ".join(problems)
@@ -902,7 +902,7 @@ def run_probe(
     if isinstance(admitted, str):
         return admitted
     if admitted.executable_sha256 != formed_sha:  # argv came from another file
-        return f"{UNSUPPORTED}: исполняемый файл изменился во время допуска"
+        return f"{UNSUPPORTED}: the executable changed during admission"
     profile = admitted.profile
     managed_digest, problems = managed_context(profile)
     if managed_digest is None:  # changed since admission: still before launch
@@ -943,7 +943,7 @@ def _form(
     except ConfigError as exc:
         return f"{UNSUPPORTED}: {exc}"
     if not _contains(argv, params):
-        return f"{UNSUPPORTED}: профиль не передаёт значимые параметры"
+        return f"{UNSUPPORTED}: the profile does not pass the significant parameters"
     env = {
         "HOME": str(home),
         "PATH": f"{target.parent}:/usr/bin:/bin",
@@ -992,15 +992,15 @@ def _outcome(
     """`(outcome, actual model, reason)`: a timeout, a network or any other
     failure is «access not confirmed», never «модель запрещена»."""
     if result.timed_out:
-        return "not_confirmed", None, f"{NO_ACCESS}: таймаут {PROBE_TIMEOUT} с"
+        return "not_confirmed", None, f"{NO_ACCESS}: timeout {PROBE_TIMEOUT} s"
     if not result.launched:
-        return "not_confirmed", None, f"{NO_ACCESS}: харнесс не запущен"
+        return "not_confirmed", None, f"{NO_ACCESS}: harness did not start"
     if result.stdout_truncated:
-        return "not_confirmed", None, f"{NO_ACCESS}: ответ превысил лимит"
+        return "not_confirmed", None, f"{NO_ACCESS}: answer exceeded the limit"
     parsed = parse_output(harness, result.stdout)
     if parsed.ok and result.returncode == 0:
         return "confirmed", parsed.actual_model, None
-    detail = parsed.error if not parsed.ok else f"код {result.returncode}"
+    detail = parsed.error if not parsed.ok else f"exit code {result.returncode}"
     return "not_confirmed", None, f"{NO_ACCESS}: {detail}"
 
 
@@ -1048,7 +1048,7 @@ def probe_status(
         return ProbeStatus(f"not confirmed: {rec.reason}", False)
     if auth.tracking != "tracked":
         return ProbeStatus(
-            f"успешная проба {rec.time}; актуальность авторизации не установлена",
+            f"successful probe {rec.time}; authorization freshness not established",
             False,
         )
     return ProbeStatus(f"confirmed {rec.time}", True)
@@ -1079,7 +1079,7 @@ def current_status(
         entry = _getpwnam(user)
     except KeyError:
         return ProbeStatus(
-            f"{NOT_CHECKED}: роль {user} не создана (этап 2)", False
+            f"{NOT_CHECKED}: role {user} not created (stage 2)", False
         ), rec
     home, role_uid = Path(entry.pw_dir), entry.pw_uid
     path = None if install is None else install.approved_cli.get(choice.harness)
@@ -1109,13 +1109,13 @@ def pin_ready(layout: Layout, role: str, pin: ModelPin) -> ProbeStatus:
     """Admission of a run's pin for `role`, without running a harness.
 
     Decision 9: no launcher isolation is confirmed in v1, so every pin is
-    «not supported: изоляция не подтверждена». The full admission
+    «not supported: isolation not confirmed». The full admission
     (`executable_target`, the profile, `managed_context`, the role's auth
     fingerprint, then `probe_status` of the last record against those facts
     and the pin) arrives with the first profile whose isolation is verified;
     until then nothing is read, hashed or executed.
     """
-    return ProbeStatus(f"{UNSUPPORTED}: изоляция не подтверждена", False)
+    return ProbeStatus(f"{UNSUPPORTED}: isolation not confirmed", False)
 
 
 def _target_cached(

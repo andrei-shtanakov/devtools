@@ -268,7 +268,7 @@ def test_pinned_profiles_refuse_before_launch(world: World) -> None:
             approved_cli={**world.install.approved_cli, key[0]: world.exe},
         )
         spy = Spy(ok_result())
-        assert world.run(spy) == "not supported: изоляция не подтверждена"
+        assert world.run(spy) == "not supported: isolation not confirmed"
         assert spy.calls == []
 
 
@@ -304,7 +304,7 @@ def test_param_without_adapter_flag_refused(
 def test_unverified_version_never_launches(world: World) -> None:
     world.register(make_profile(isolation_verified=False))
     spy = Spy(ok_result())
-    assert world.run(spy) == "not supported: изоляция не подтверждена"
+    assert world.run(spy) == "not supported: isolation not confirmed"
     assert spy.calls == []
 
 
@@ -312,7 +312,7 @@ def test_unknown_executable_never_launched(world: World) -> None:
     world.mp.setattr(probe, "HARNESS_PROFILES", {})
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert result == f"not supported: неизвестный исполняемый файл {world.sha}"
+    assert result == f"not supported: unknown executable {world.sha}"
     assert spy.calls == []
     argv = probe.claude_argv(world.exe, CHOICE)
     got = probe.admit("claude", world.exe, PLATFORM, argv=argv, env={})
@@ -323,10 +323,10 @@ def test_script_install_unsupported(world: World) -> None:
     world.exe.write_bytes(b"#!/usr/bin/env node\nconsole.log(1)\n")
     argv = probe.claude_argv(world.exe, CHOICE)
     got = probe.admit("claude", world.exe, PLATFORM, argv=argv, env={})
-    assert isinstance(got, str) and "установка-скрипт" in got
+    assert isinstance(got, str) and "installed as a script" in got
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert isinstance(result, str) and "установка-скрипт" in result
+    assert isinstance(result, str) and "installed as a script" in result
     assert spy.calls == []
 
 
@@ -345,7 +345,7 @@ def test_not_a_binary_unsupported(world: World) -> None:
     world.exe.write_bytes(b"plain text, not an executable\n")
     argv = probe.claude_argv(world.exe, CHOICE)
     got = probe.admit("claude", world.exe, PLATFORM, argv=argv, env={})
-    assert got == "not supported: неизвестный формат исполняемого файла"
+    assert got == "not supported: unknown executable format"
 
 
 @pytest.mark.parametrize(
@@ -513,7 +513,7 @@ def test_network_error_is_not_confirmed_not_forbidden(world: World) -> None:
     rec = world.run(Spy(ok_result("claude-error.json", code=1)))
     assert isinstance(rec, ProbeRecord) and rec.outcome == "not_confirmed"
     assert rec.reason is not None and rec.reason.startswith("access not confirmed")
-    assert "запрещ" not in rec.reason
+    assert "forbidden" not in rec.reason
     timeout = RunResult(-9, b"", b"", True, timed_out=True)
     rec = world.run(Spy(timeout))
     assert isinstance(rec, ProbeRecord) and rec.outcome == "not_confirmed"
@@ -526,7 +526,7 @@ def test_role_user_missing_is_not_checked(world: World) -> None:
 
     world.mp.setattr(probe, "_getpwnam", missing)
     spy = Spy(ok_result())
-    assert world.run(spy) == "not checked: роль df-exec не создана (этап 2)"
+    assert world.run(spy) == "not checked: role df-exec not created (stage 2)"
     assert spy.calls == []
 
 
@@ -772,8 +772,8 @@ def test_status_stale_on_change(field: str) -> None:
 def test_confirmed_without_auth_file_is_not_current() -> None:
     got = status(record(NO_FILE), auth=NO_FILE)
     assert got == probe.ProbeStatus(
-        "успешная проба 2026-10-24T10:00:00+00:00; "
-        "актуальность авторизации не установлена",
+        "successful probe 2026-10-24T10:00:00+00:00; "
+        "authorization freshness not established",
         False,
     )
 
@@ -871,8 +871,8 @@ def test_doctor_probe_models_stage1(
     world.mp.setattr(probe, "run_as", Spy(ok_result()))
     assert doctor(world, ["--probe-models"]) == 2
     out = capsys.readouterr().out
-    assert "author: not checked: роль df-exec не создана (этап 2)" in out
-    assert "judge: not checked: роль df-review не создана (этап 2)" in out
+    assert "author: not checked: role df-exec not created (stage 2)" in out
+    assert "judge: not checked: role df-review not created (stage 2)" in out
     assert "interview: model not set" in out
     assert list(world.lay.probes_dir.iterdir()) == []
 
@@ -1255,7 +1255,7 @@ def test_binary_swapped_between_form_and_admission(world: World) -> None:
     world.mp.setattr(probe, "executable_target", two_hashes)
     spy = Spy(ok_result())
     result = world.run(spy)
-    assert result == "not supported: исполняемый файл изменился во время допуска"
+    assert result == "not supported: the executable changed during admission"
     assert spy.calls == []
 
 
@@ -1460,6 +1460,6 @@ def test_pin_ready_unsupported_harness(
     for role in ("interview", "author", "reviewer"):
         status = probe.pin_ready(lay, role, pin)
         assert status == probe.ProbeStatus(
-            "not supported: изоляция не подтверждена", False
+            "not supported: isolation not confirmed", False
         )
     assert not mark.exists()

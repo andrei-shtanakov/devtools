@@ -676,7 +676,7 @@ def test_restore_is_root_writer_only(
     assert "without lock" in capsys.readouterr().err
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     assert launcher_entry.run(RESTORE, root=str(tmp_path)) == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -870,7 +870,7 @@ def test_cli_restore_role_refusal_is_reported(
     err = capsys.readouterr().err
     assert perimeter.RESTORE_TEXTS["busy"] in err
     [(event, detail)] = rw.journal_rows()
-    assert event == "failed" and "код 2" in str(detail)
+    assert event == "failed" and "exit code 2" in str(detail)
     assert admission_of(rw.lay) == "ready"
 
 

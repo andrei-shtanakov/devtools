@@ -72,7 +72,7 @@ EXIT_REFUSED = 2
 _FULL_NAME = re.compile(r"[A-Za-z0-9._-]+/[A-Za-z0-9._-]+", re.ASCII)
 _TOKEN = re.compile(r"[\x21-\x7e]+", re.ASCII)
 _OPEN_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
-_STAGE3 = "конвейер — этап 3"
+_STAGE3 = "pipeline — stage 3"
 #: The refusal of a pin that is not ready (plan, stage 2a, line 668), once,
 #: followed by `<роль>: <причина>` of every such role (as doctor's
 #: `models.access`).
@@ -143,20 +143,22 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 
 def _arguments(argv: Sequence[str], file: str) -> tuple[str, str, str, str | None]:
     if len(argv) != 4:
-        raise Refused("нужно <роль> <операция> <release_id> <run_id|->")
+        raise Refused("expected <role> <operation> <release_id> <run_id|->")
     role, op, release_id, run_id = argv
     ops = launch.ROLE_OPS.get(role)
     if ops is None or op not in ops:
-        raise Refused(f"{role}: операция {op!r} не допускается")
+        raise Refused(f"{role}: operation {op!r} is not allowed")
     own = Path(file).parents[3].name
     if release_id != own:
-        raise Refused(f"чужой release_id {release_id!r}: этот код релиза {own!r}")
+        raise Refused(
+            f"foreign release_id {release_id!r}: this code is of release {own!r}"
+        )
     if op in launch.CURRENT_OPS:
         if run_id != "-":
-            raise Refused(f"{op}: run_id не принимается")
+            raise Refused(f"{op}: run_id is not accepted")
         return role, op, release_id, None
     if not launch.RUN_ID.fullmatch(run_id):
-        raise Refused(f"{op}: нужен run_id")
+        raise Refused(f"{op}: run_id required")
     return role, op, release_id, run_id
 
 
@@ -232,7 +234,7 @@ def check_github(
     }
     login = _get(transport, f"{api}/user", headers).get("login")
     if not isinstance(login, str) or not login:
-        raise Refused("GET /user: нет login")
+        raise Refused("GET /user: no login")
     products = {}
     for rid, prod in sorted(load_products(layout.etc / "products.toml").items()):
         permissions = _permissions(transport, api, prod, headers)
@@ -255,11 +257,11 @@ def _permissions(
     transport: Transport, api: str, prod: Product, headers: Mapping[str, str]
 ) -> dict[str, object]:
     if not _FULL_NAME.fullmatch(prod.full_name):
-        raise Refused(f"{prod.repository_id}: недопустимое имя {prod.full_name!r}")
+        raise Refused(f"{prod.repository_id}: invalid name {prod.full_name!r}")
     body = _get(transport, f"{api}/repos/{prod.full_name}", headers)
     permissions = body.get("permissions")
     if not isinstance(permissions, dict):
-        raise Refused(f"GET /repos/{prod.full_name}: нет permissions")
+        raise Refused(f"GET /repos/{prod.full_name}: no permissions")
     return permissions
 
 
@@ -277,7 +279,7 @@ def _get(
     except ValueError:
         data = None
     if not isinstance(data, dict):
-        raise Refused(f"GET {url}: ответ не объект JSON")
+        raise Refused(f"GET {url}: answer is not a JSON object")
     return data
 
 
@@ -286,23 +288,23 @@ def _read_token(path: Path) -> str:
     try:
         fd = os.open(path, _OPEN_FLAGS)
     except OSError as exc:
-        raise Refused(f"токен {path}: не читается: {exc.strerror or exc}") from exc
+        raise Refused(f"token {path}: unreadable: {exc.strerror or exc}") from exc
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode) or fsutil.owner_uid(st) != os.geteuid():
-            raise Refused(f"токен {path}: не обычный файл этой роли")
+            raise Refused(f"token {path}: not a regular file of this role")
         if st.st_mode & 0o077:
             raise Refused(
-                f"токен {path}: права {stat.S_IMODE(st.st_mode):04o}, нужны 0600"
+                f"token {path}: mode {stat.S_IMODE(st.st_mode):04o}, expected 0600"
             )
         data = os.read(fd, MAX_TOKEN + 1)
     except OSError as exc:
-        raise Refused(f"токен {path}: не читается: {exc.strerror or exc}") from exc
+        raise Refused(f"token {path}: unreadable: {exc.strerror or exc}") from exc
     finally:
         os.close(fd)
     text = data.decode("ascii", errors="replace").strip()
     if len(data) > MAX_TOKEN or not _TOKEN.fullmatch(text):
-        raise Refused(f"токен {path}: пуст или недопустим")
+        raise Refused(f"token {path}: empty or invalid")
     return text
 
 
@@ -313,7 +315,9 @@ def _pipeline(role: str, run_id: str, release_id: str, layout: Layout) -> int:
     """Admission of the pins of this context's roles, then the stage-3 stop."""
     rec = launch.read_record(layout, run_id)
     if rec.release_id != release_id:
-        raise Refused(f"запись {run_id}: релиз {rec.release_id!r}, не {release_id!r}")
+        raise Refused(
+            f"record {run_id}: release {rec.release_id!r}, not {release_id!r}"
+        )
     events = launch.read_root_file(
         layout.runs_dir / f"{run_id}.events.jsonl", optional=True
     )
@@ -322,7 +326,7 @@ def _pipeline(role: str, run_id: str, release_id: str, layout: Layout) -> int:
     for name in (r for r in ROLES if ROLE_CONTEXT[r] == role):
         pin = pins.get(name)
         if pin is None:
-            raise Refused(f"запись {run_id}: нет пина роли {name}")
+            raise Refused(f"record {run_id}: no pin for role {name}")
         status = probe.pin_ready(layout, name, pin)
         if not status.current:
             stale.append(f"{name}: {status.text}")

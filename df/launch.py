@@ -104,10 +104,10 @@ def human_refusal(role: str, op: str) -> str | None:
         return None
     if op in ROLE_OPS.get(role, ()):
         return (
-            f"{role} {op}: для человека это не вход; прогон начинает "
-            "`darkfactory run start|resume` (df-run-start), ревью — df-review-run"
+            f"{role} {op}: not an entry for a person; a run is started by "
+            "`darkfactory run start|resume` (df-run-start), a review by df-review-run"
         )
-    return f"{role}: операция {op!r} не допускается"
+    return f"{role}: operation {op!r} is not allowed"
 
 
 def human_main(argv: Sequence[str], *, layout: Layout | None = None) -> int:
@@ -140,11 +140,11 @@ def release_for(
     """
     if op in CURRENT_OPS:
         if snap.release_id is None:
-            raise StepFailed(_STEP, "нет активного релиза: release_unknown")
+            raise StepFailed(_STEP, "no active release: release_unknown")
         allowed_entry(snap, snap.release_id)
         return snap.release_id, layout.release_dir(snap.release_id), None
     if op not in RECORD_OPS:
-        raise StepFailed(_STEP, f"неизвестная операция {op!r}")
+        raise StepFailed(_STEP, f"unknown operation {op!r}")
     run_id = _read_run_id(stdin)
     rec = release_of_record(layout, snap, run_id)
     return rec.release_id, layout.release_dir(rec.release_id), run_id
@@ -157,7 +157,7 @@ def release_of_record(layout: Layout, snap: Snapshot, run_id: str) -> RunRecord:
     entry = allowed_entry(snap, rec.release_id)
     if entry.digest != rec.release_digest:
         raise StepFailed(
-            _STEP, f"release_digest_mismatch: запись {run_id} и реестр расходятся"
+            _STEP, f"release_digest_mismatch: record {run_id} and the registry differ"
         )
     return rec
 
@@ -167,21 +167,21 @@ def allowed_entry(snap: Snapshot, release_id: str) -> ReleaseEntry:
     registry = () if snap.releases is None else snap.releases.releases
     entry = next((e for e in registry if e.id == release_id), None)
     if entry is None:
-        raise StepFailed(_STEP, f"release_unknown: {release_id} нет в реестре")
+        raise StepFailed(_STEP, f"release_unknown: {release_id} is not in the registry")
     if entry.status != "allowed":
-        why = entry.reason or "без причины"
-        raise StepFailed(_STEP, f"release_revoked: {release_id} отозван ({why})")
+        why = entry.reason or "no reason"
+        raise StepFailed(_STEP, f"release_revoked: {release_id} revoked ({why})")
     return entry
 
 
 def _role_and_op(argv: Sequence[str]) -> tuple[str, str]:
     if len(argv) != 2:
-        raise StepFailed(_STEP, f"нужно <роль> <операция>, получено {list(argv)}")
+        raise StepFailed(_STEP, f"expected <role> <operation>, got {list(argv)}")
     role, op = argv
     if role not in MODEL_ROLE_USERS:
-        raise StepFailed(_STEP, f"неизвестная роль {role!r}")
+        raise StepFailed(_STEP, f"unknown role {role!r}")
     if op not in ROLE_OPS[role]:
-        raise StepFailed(_STEP, f"{role}: операция {op!r} не допускается")
+        raise StepFailed(_STEP, f"{role}: operation {op!r} is not allowed")
     return role, op
 
 
@@ -192,13 +192,13 @@ def _check_identity(layout: Layout, role: str) -> None:
     except ConfigError as exc:
         raise StepFailed(_STEP, f"accounts.toml: {exc}") from exc
     if account is None or account.state != "ready":
-        raise StepFailed(_STEP, f"{role}: нет готовой записи в accounts.toml")
+        raise StepFailed(_STEP, f"{role}: no ready entry in accounts.toml")
     want = (account.uid, account.uid, account.gid, account.gid)
     have = (os.getuid(), os.geteuid(), os.getgid(), os.getegid())
     if have != want:
         raise StepFailed(
             _STEP,
-            f"процесс uid/euid/gid/egid {have}, у {role} в accounts.toml {want}",
+            f"process uid/euid/gid/egid {have}, {role} in accounts.toml {want}",
         )
 
 
@@ -220,10 +220,10 @@ def _read_run_id(stdin: Stdin) -> str:
             break
         data += chunk
     if len(data) > MAX_RUN_ID:
-        raise StepFailed(_STEP, f"run_id длиннее {MAX_RUN_ID} байт")
+        raise StepFailed(_STEP, f"run_id longer than {MAX_RUN_ID} bytes")
     text = data.decode("ascii", errors="replace").removesuffix("\n")
     if not RUN_ID.fullmatch(text):
-        raise StepFailed(_STEP, "run_id: допустимы [A-Za-z0-9._-]+")
+        raise StepFailed(_STEP, "run_id: allowed [A-Za-z0-9._-]+")
     return text
 
 
@@ -237,7 +237,7 @@ def read_record(layout: Layout, run_id: str) -> RunRecord:
     except ConfigError as exc:
         raise StepFailed(_STEP, f"{path}: {exc}") from exc
     if rec.run_id != run_id:
-        raise StepFailed(_STEP, f"{path}: в записи run_id {rec.run_id!r}")
+        raise StepFailed(_STEP, f"{path}: the record has run_id {rec.run_id!r}")
     return rec
 
 
@@ -266,20 +266,20 @@ def read_root_file(path: Path, *, optional: bool = False) -> str | None:
     if problems:
         raise StepFailed(_STEP, "; ".join(problems))
     if len(data) > MAX_RECORD:
-        raise StepFailed(_STEP, f"{path}: больше {MAX_RECORD} байт")
+        raise StepFailed(_STEP, f"{path}: larger than {MAX_RECORD} bytes")
     try:
         return data.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise StepFailed(_STEP, f"{path}: не UTF-8: {exc}") from exc
+        raise StepFailed(_STEP, f"{path}: not UTF-8: {exc}") from exc
 
 
 def record_problem(path: Path, st: os.stat_result) -> str | None:
     if not stat.S_ISREG(st.st_mode):
-        return f"{path}: не обычный файл"
+        return f"{path}: not a regular file"
     if fsutil.owner_uid(st) != plat.ROOT_UID:
-        return f"{path}: владелец uid {fsutil.owner_uid(st)}, не root"
+        return f"{path}: owner uid {fsutil.owner_uid(st)}, not root"
     if st.st_mode & (stat.S_IWGRP | stat.S_IWOTH):
-        return f"{path}: запись для группы или всех"
+        return f"{path}: writable by group or others"
     if st.st_nlink != 1:
-        return f"{path}: жёстких ссылок {st.st_nlink}, нужна одна"
+        return f"{path}: {st.st_nlink} hard links, expected one"
     return None

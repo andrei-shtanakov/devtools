@@ -335,7 +335,7 @@ def test_preexisting_build_user_refused_before_build(
         if case == "not-in-accounts":
             assert failed[0]["detail"] == f"StepFailed: build-user: {FOREIGN}"
         else:
-            refusal = "build-user: постусловие не выполнено: " + "; ".join(problems)
+            refusal = "build-user: postcondition not met: " + "; ".join(problems)
             assert failed[0]["detail"] == f"StepFailed: {refusal}", failed
             assert f"darkfactory: {refusal}" in err, err
         assert launches == []

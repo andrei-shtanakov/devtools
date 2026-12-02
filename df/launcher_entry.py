@@ -82,14 +82,12 @@ ATTEMPTS = 3
 
 _ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]*")
 _CURRENT_PREFIX = "releases/"
-_NO_CODE = "административный код повреждён: восстановление через bootstrap"
-_NO_PYTHON = (
-    "административный Python не защищён от записи: восстановление через bootstrap"
-)
+_NO_CODE = "administrative code is damaged: recover through bootstrap"
+_NO_PYTHON = "administrative Python is not write-protected: recover through bootstrap"
 #: The interpreter running the entry (`bin/darkfactory` names the admin one).
 _EXECUTABLE = sys.executable
-_UNTRUSTED = "административный код не защищён от записи: восстановление через bootstrap"
-_NO_INSTALL_DIR = "каталога установки нет: восстановление через bootstrap"
+_UNTRUSTED = "administrative code is not write-protected: recover through bootstrap"
+_NO_INSTALL_DIR = "no installation directory: recover through bootstrap"
 
 
 def entry_text(layout: Layout, source: Path | None = None) -> str:
@@ -107,10 +105,10 @@ def entry_text(layout: Layout, source: Path | None = None) -> str:
     try:
         lines = _read_entry_source(path).decode("utf-8").splitlines(True)
     except UnicodeDecodeError as exc:
-        raise Refused("launcher", f"{path}: не UTF-8: {exc}") from exc
+        raise Refused("launcher", f"{path}: not UTF-8: {exc}") from exc
     found = [i for i, line in enumerate(lines) if line == _ROOT_LINE]
     if len(found) != 1:
-        raise Refused("launcher", f"{path}: {len(found)} строк {_ROOT_LINE!r}")
+        raise Refused("launcher", f"{path}: {len(found)} lines {_ROOT_LINE!r}")
     lines[found[0]] = f"_ROOT = {str(layout.root)!r}\n"
     return "".join(lines)
 
@@ -120,7 +118,7 @@ def _read_entry_source(path: Path) -> bytes:
     fd = os.open(path, _READ_OPTIONAL_FLAGS)
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise Refused("launcher", f"{path}: не обычный файл")
+            raise Refused("launcher", f"{path}: not a regular file")
         data = b""
         while len(data) <= _ENTRY_MAX_BYTES and (
             chunk := os.read(fd, _ENTRY_MAX_BYTES + 1 - len(data))
@@ -129,7 +127,7 @@ def _read_entry_source(path: Path) -> bytes:
     finally:
         os.close(fd)
     if len(data) > _ENTRY_MAX_BYTES:
-        raise Refused("launcher", f"{path}: больше {_ENTRY_MAX_BYTES} байт")
+        raise Refused("launcher", f"{path}: larger than {_ENTRY_MAX_BYTES} bytes")
     return data
 
 
@@ -246,7 +244,7 @@ def run(argv: list[str], root: str = _ROOT, executable: str | None = None) -> in
 def acquire(paths: EntryPaths) -> int:
     """Writer: root, then the lock (kept open), then `settle_on_acquire`."""
     if os.geteuid() != ROOT_UID:
-        raise Refused("lock", "команда-писатель требует root")
+        raise Refused("lock", "writer command requires root")
     fd = open_writer_lock(paths)
     try:
         settle_on_acquire(paths)
@@ -294,10 +292,10 @@ def read_current(paths: EntryPaths) -> str | None:
     except FileNotFoundError:
         return None
     except OSError as exc:
-        raise Refused("snapshot", f"{paths.current}: не ссылка: {_why(exc)}") from exc
+        raise Refused("snapshot", f"{paths.current}: not a link: {_why(exc)}") from exc
     release_id = text.removeprefix(_CURRENT_PREFIX)
     if not text.startswith(_CURRENT_PREFIX) or not _ID.fullmatch(release_id):
-        raise Refused("snapshot", f"{paths.current}: чужая цель {text!r}")
+        raise Refused("snapshot", f"{paths.current}: foreign target {text!r}")
     return release_id
 
 
@@ -318,15 +316,15 @@ def verified_admin_dir(paths: EntryPaths, snap: Snap) -> Path:
     digest reads a tree only root can change."""
     release_id = snap.parts["current_id"]
     if release_id is None:
-        raise Refused("entry", "нет активного релиза: установка через bootstrap")
+        raise Refused("entry", "no active release: install through bootstrap")
     text = snap.parts["releases_text"]
     if text is None:
-        raise Refused("entry", f"{paths.releases_toml}: нет реестра релизов")
+        raise Refused("entry", f"{paths.releases_toml}: no release registry")
     record = parse_releases(text).get(release_id)
     if record is None:
-        raise Refused("entry", f"релиз {release_id} не зарегистрирован")
+        raise Refused("entry", f"release {release_id} not registered")
     if record["status"] != "allowed":
-        raise Refused("entry", f"релиз {release_id} отозван: {record.get('reason')}")
+        raise Refused("entry", f"release {release_id} revoked: {record.get('reason')}")
     admin_dir = paths.admin_dir(release_id)
     try:
         problems = admin_tree_problems(paths, release_id)
@@ -365,7 +363,7 @@ def interpreter_problems(paths: EntryPaths, executable: str) -> list[str]:
     """
     exe = Path(executable)
     if not exe.is_relative_to(paths.admin_python) or exe == paths.admin_python:
-        return [f"{exe}: не из {paths.admin_python}"]
+        return [f"{exe}: not from {paths.admin_python}"]
     path = paths.root
     chain = [path]
     for part in exe.parent.relative_to(paths.root).parts:
@@ -375,11 +373,11 @@ def interpreter_problems(paths: EntryPaths, executable: str) -> list[str]:
     for directory in chain:
         st = _trust_lstat(directory)
         if st is None or not stat.S_ISDIR(st.st_mode):
-            return [*problems, f"{directory}: не каталог (ссылка или нет)"]
+            return [*problems, f"{directory}: not a directory (a link or missing)"]
         problems += _trust_problems(directory, st)
     st = _trust_lstat(exe)
     if st is None or not stat.S_ISREG(st.st_mode):
-        return [*problems, f"{exe}: не обычный файл"]
+        return [*problems, f"{exe}: not a regular file"]
     return problems + _trust_problems(exe, st)
 
 
@@ -410,7 +408,7 @@ def admin_tree_problems(paths: EntryPaths, release_id: str) -> list[str]:
     for path in chain:
         st = _trust_lstat(path)
         if st is None or not stat.S_ISDIR(st.st_mode):
-            return [*problems, f"{path}: не каталог (ссылка или нет)"]
+            return [*problems, f"{path}: not a directory (a link or missing)"]
         problems += _trust_problems(path, st)
     return problems + _tree_trust_problems(admin_dir)
 
@@ -422,18 +420,18 @@ def _tree_trust_problems(directory: Path) -> list[str]:
     for entry in listing:
         path = Path(entry.path)
         if _is_bytecode(entry.name):
-            problems.append(f"{path}: байт-код")
+            problems.append(f"{path}: bytecode")
         st = _trust_lstat(path)
         if st is None:
-            problems.append(f"{path}: исчез")
+            problems.append(f"{path}: vanished")
         elif stat.S_ISLNK(st.st_mode):
-            problems.append(f"{path}: ссылка")
+            problems.append(f"{path}: link")
         elif stat.S_ISDIR(st.st_mode):
             problems += _trust_problems(path, st) + _tree_trust_problems(path)
         elif stat.S_ISREG(st.st_mode):
             problems += _trust_problems(path, st)
         else:
-            problems.append(f"{path}: не файл и не каталог")
+            problems.append(f"{path}: neither a file nor a directory")
     return problems
 
 
@@ -453,9 +451,9 @@ def _trust_lstat(path: Path) -> os.stat_result | None:
 def _trust_problems(path: Path, st: os.stat_result) -> list[str]:
     problems: list[str] = []
     if owner_uid(st) != ROOT_UID:
-        problems.append(f"{path}: владелец uid {owner_uid(st)}, не root")
+        problems.append(f"{path}: owner uid {owner_uid(st)}, not root")
     if st.st_mode & _NO_WRITE_OTHERS:
-        problems.append(f"{path}: запись для группы или всех")
+        problems.append(f"{path}: writable by group or others")
     return problems
 
 
@@ -463,7 +461,7 @@ def _import_df(admin_dir: Path) -> tuple[Any, Callable[..., int], Any]:
     """Import `df.state`, `df.cli` and `df.paths` from the checked `admin_dir`
     only; returns the state module, `df.cli.main` and `df.paths.Layout`."""
     if any(name == "df" or name.startswith("df.") for name in sys.modules):
-        raise Refused("entry", "пакет df загружен до проверки административного кода")
+        raise Refused("entry", "package df loaded before the administrative code check")
     sys.path.insert(0, str(admin_dir))
     try:
         state = importlib.import_module("df.state")
@@ -472,7 +470,7 @@ def _import_df(admin_dir: Path) -> tuple[Any, Callable[..., int], Any]:
     except (Exception, SystemExit) as exc:  # noqa: BLE001 - broken code (M-2, n-7)
         raise Refused("entry", f"{_NO_CODE} ({exc!r})") from exc
     if Path(str(cli.__file__)).parent != admin_dir / "df":
-        raise Refused("entry", f"df.cli не из {admin_dir}")
+        raise Refused("entry", f"df.cli not from {admin_dir}")
     return state, cli.main, paths.Layout
 
 
@@ -482,7 +480,7 @@ def _entry_layout(layout_type: Any, root: str) -> Any:
     try:
         return layout_type(Path(root))
     except Exception as exc:  # noqa: BLE001 - the admin code's own refusal
-        raise Refused("entry", f"корень {root!r} не принят ({exc})") from exc
+        raise Refused("entry", f"root {root!r} not accepted ({exc})") from exc
 
 
 def typed_read(state: Any, snap: Snap) -> Any:
@@ -753,18 +751,18 @@ def _step_open(path: Path, opener: Callable[[], int]) -> int:
 def _require_trusted_dir(fd: int, path: Path) -> None:
     st = os.fstat(fd)
     if owner_uid(st) not in (ROOT_UID, os.geteuid()):
-        raise Refused("lock", f"{path}: не доверенный каталог (владелец)")
+        raise Refused("lock", f"{path}: not a trusted directory (owner)")
     if st.st_mode & _NO_WRITE_OTHERS:
-        raise Refused("lock", f"{path}: не доверенный каталог (права)")
+        raise Refused("lock", f"{path}: not a trusted directory (mode)")
 
 
 def _why(exc: OSError) -> str:
     if exc.errno == errno.ELOOP:
-        return "символическая ссылка"
+        return "symbolic link"
     if exc.errno == errno.EISDIR:
-        return "не обычный файл"
+        return "not a regular file"
     if exc.errno == errno.ENOTDIR:
-        return "не каталог (символическая ссылка?)"
+        return "not a directory (symbolic link?)"
     return exc.strerror or errno.errorcode.get(exc.errno or 0, str(exc))
 
 
@@ -797,16 +795,16 @@ def _file_problem(
     st: os.stat_result, writer: bool, exact_mode: int | None
 ) -> str | None:
     if not stat.S_ISREG(st.st_mode):
-        return "не обычный файл"
+        return "not a regular file"
     if not writer:
         return None
     if owner_uid(st) != os.geteuid():
-        return "владелец не текущий пользователь"
+        return "owner is not the current user"
     if st.st_nlink != 1:
-        return "несколько жёстких ссылок"
+        return "several hard links"
     mode = stat.S_IMODE(st.st_mode)
     if exact_mode is not None and mode != exact_mode:
-        return f"права {mode:04o}, нужны {exact_mode:04o}"
+        return f"mode {mode:04o}, expected {exact_mode:04o}"
     return None
 
 
@@ -904,14 +902,14 @@ def _lexists(path: Path) -> bool:
 def parse_generation(raw: bytes) -> int:
     """`df.journal._parse_generation`."""
     if len(raw) > _GEN_MAX_BYTES:
-        raise Refused("snapshot", "generation: слишком длинное значение")
+        raise Refused("snapshot", "generation: value too long")
     try:
         text = raw.decode("ascii")
     except UnicodeDecodeError as exc:
-        raise Refused("snapshot", "generation: не ASCII") from exc
+        raise Refused("snapshot", "generation: not ASCII") from exc
     text = text.removesuffix("\n")
     if not _GEN_RE.fullmatch(text):
-        raise Refused("snapshot", f"generation: не число: {text!r}")
+        raise Refused("snapshot", f"generation: not a number: {text!r}")
     return int(text)
 
 

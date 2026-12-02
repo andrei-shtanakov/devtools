@@ -490,7 +490,7 @@ def test_no_history_profile_not_finished(w: W) -> None:
     bad = w.human / "bad-token"
     bad.write_text("not a token\n")
     bad.chmod(0o600)
-    with pytest.raises(StepFailed, match="не токен"):
+    with pytest.raises(StepFailed, match="not a token"):
         w.write(token=bad)
     assert not (w.lay.etc / "trust.toml").exists()
 
@@ -848,7 +848,7 @@ def test_setup_trust_write_requires_root_and_writer_lock(
     assert code == 2 and "without lock" in capsys.readouterr().err
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     assert launcher_entry.run(WRITE, root=str(tmp_path)) == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 

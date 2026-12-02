@@ -216,7 +216,7 @@ def test_wrong_shape_is_a_usage_error(argv: list[str]) -> None:
 
 
 def test_app_id_must_be_positive(w: W) -> None:
-    with pytest.raises(StepFailed, match="целое > 0"):
+    with pytest.raises(StepFailed, match="an integer > 0"):
         setup_agent.install_app_key(w.lay, 0, w.source(KEY))
     assert os.listdir(w.lay.secrets_dir) == []
 
@@ -259,7 +259,7 @@ def test_app_key_path_is_the_publishers(w: W) -> None:
     ],
 )
 def test_bad_pem_refused_without_write(w: W, data: bytes) -> None:
-    with pytest.raises(StepFailed, match="не PEM-ключ") as exc:
+    with pytest.raises(StepFailed, match="not a PEM key") as exc:
         setup_agent.install_app_key(w.lay, APP_ID, w.source(data))
     assert KEY_MARK.decode() not in str(exc.value)
     assert os.listdir(w.lay.secrets_dir) == []
@@ -317,7 +317,9 @@ def test_secrets_dir_preconditions(w: W, case: str) -> None:
             secrets.write_text("")
     else:
         w.mp.setattr(plat, "trusted_path_problems", lambda p: [f"{p}: не root"])
-    with pytest.raises(StepFailed, match="roles setup|ссылка или не каталог") as exc:
+    with pytest.raises(
+        StepFailed, match="roles setup|a link or not a directory"
+    ) as exc:
         setup_agent.install_app_key(w.lay, APP_ID, w.source(KEY))
     if case != "link" and case != "file":
         assert "roles setup" in str(exc.value)
@@ -334,7 +336,7 @@ def test_secrets_link_to_a_publisher_dir_refused(w: W) -> None:
     w.outside.chmod(0o700)
     w.fake.set_owner(w.outside, PUB_UID)
     w.lay.secrets_dir.symlink_to(w.outside)
-    with pytest.raises(StepFailed, match="ссылка или не каталог"):
+    with pytest.raises(StepFailed, match="a link or not a directory"):
         setup_agent.install_app_key(w.lay, APP_ID, w.source(KEY))
     assert os.listdir(w.outside) == []
 
@@ -455,7 +457,9 @@ def test_found_parent_not_df_exec_dir_refused(w: W, which: str, found: str) -> N
         w.fake.set_owner(path, ME if found == "root" else ME + 5)
     before = tree(w.home)
     w.fake.clear()
-    with pytest.raises(StepFailed, match="root не меняет|ссылка или не каталог"):
+    with pytest.raises(
+        StepFailed, match="root does not change|a link or not a directory"
+    ):
         setup_agent.install_machine_token(w.lay, w.source(TOKEN))
     assert tree(w.home) == before
     assert not [e for e in w.fake.events if e[0] == "fchown"]
@@ -476,7 +480,7 @@ def test_token_parent_symlink_refused(w: W, where: str) -> None:
         (home / where).symlink_to(w.outside)
     outside_before = tree(w.outside)
     before = tree(home) if where != "home" else []
-    with pytest.raises(StepFailed, match="ссылка или не каталог"):
+    with pytest.raises(StepFailed, match="a link or not a directory"):
         setup_agent.install_machine_token(w.lay, w.source(TOKEN))
     assert tree(w.outside) == outside_before == []
     if where != "home":
@@ -513,7 +517,7 @@ def test_home_parents_must_be_roots(w: W, case: str) -> None:
         w.fake.set_owner(parent, ME + 5)
     else:
         parent.chmod(0o775)
-    with pytest.raises(StepFailed, match="не каталог root.*roles setup"):
+    with pytest.raises(StepFailed, match="not a root directory.*roles setup"):
         setup_agent.install_machine_token(w.lay, w.source(TOKEN))
     assert os.listdir(w.home) == []
 
@@ -615,7 +619,7 @@ def test_cli_app_key_done(w: W, capsys: pytest.CaptureFixture[str]) -> None:
 
 def test_cli_app_key_unused_app_warns(w: W, capsys: pytest.CaptureFixture[str]) -> None:
     assert w.main(key_argv(w.source(KEY))) == 0
-    want = f"warning: not checked: нет продукта с App {APP_ID}"
+    want = f"warning: not checked: no product with App {APP_ID}"
     assert want in capsys.readouterr().err
     product = Product(100, "o/p", "fork", APP_ID, 2, "df-bot", "/c")
     (w.lay.etc / "products.toml").write_text(dump_products({100: product}))
@@ -684,7 +688,7 @@ def test_cli_token_login_mismatch_is_a_warning(
     assert w.main(token_argv(w.source(TOKEN))) == 0
     out = capsys.readouterr()
     assert "machine user: someone" in out.out
-    assert "warning: логин someone не совпадает" in out.err
+    assert "warning: login someone does not match" in out.err
     assert "o/p" in out.err
     assert w.rows() == [("setup-agent", "done")]
 
@@ -836,7 +840,7 @@ def test_installer_components_never_follow(w: W, where: str) -> None:
     else:
         os.rename(moved / "secrets", root / "secrets-real")
         (moved / "secrets").symlink_to(root / "secrets-real")
-    with pytest.raises(StepFailed, match="ссылка или не каталог"):
+    with pytest.raises(StepFailed, match="a link or not a directory"):
         setup_agent.install_app_key(w.lay, APP_ID, w.source(KEY))
     assert not [e for e in w.fake.events if e[0] == "fchown"]
 
@@ -870,7 +874,7 @@ def test_created_dir_swapped_before_open(w: W, swap: str) -> None:
         assert w.token_file.read_bytes() == TOKEN + b"\n"
         assert mode(config) == 0o700
     else:
-        with pytest.raises(StepFailed, match="root не меняет"):
+        with pytest.raises(StepFailed, match="root does not change"):
             setup_agent.install_machine_token(w.lay, w.source(TOKEN))
         assert owner(w, config) == (ME + 5 if swap.startswith("other") else ME)
     assert config not in [e[1] for e in w.fake.events if e[0] == "fchown"]
@@ -1164,7 +1168,7 @@ def test_unused_app_with_another_apps_problem(
     w.self_check = [response(["app_key_unusable: 2"])]
     assert w.main(key_argv(w.source(KEY))) == 0
     err = capsys.readouterr().err
-    assert f"not checked: нет продукта с App {APP_ID}" in err
+    assert f"not checked: no product with App {APP_ID}" in err
     assert "warning: self-check: app_key_unusable: 2" in err
 
 
@@ -1194,7 +1198,7 @@ def test_source_not_opened_unless_regular(w: W, kind: str) -> None:
         path.symlink_to(w.source(KEY, "real.pem"))
     opened: list[Path] = []
     w.mp.setattr(setup_agent.inputs, "read_capped", lambda p, _c: opened.append(p))
-    with pytest.raises(StepFailed, match="не обычный файл"):
+    with pytest.raises(StepFailed, match="not a regular file"):
         setup_agent.install_app_key(w.lay, APP_ID, path)
     assert opened == []
 
@@ -1212,7 +1216,7 @@ def test_found_writable_dir_warns(
     (w.home / which).chmod(0o777)
     assert w.main(token_argv(w.source(TOKEN))) == 0
     err = capsys.readouterr().err
-    assert f"warning: {w.home / which}: права 0777" in err
+    assert f"warning: {w.home / which}: mode 0777" in err
     assert mode(w.home / which) == 0o777
 
 
@@ -1261,7 +1265,7 @@ def test_own_components_never_follow_under_a_home_link(w: W, where: str) -> None
             (real / ".config").mkdir(mode=0o700)
             w.fake.set_owner(real / ".config", EXEC_UID)
         (real / where).symlink_to(w.lay.root)
-    with pytest.raises(StepFailed, match="ссылка или не каталог"):
+    with pytest.raises(StepFailed, match="a link or not a directory"):
         setup_agent.install_machine_token(w.lay, w.source(TOKEN))
     assert not [e for e in w.fake.events if e[0] == "fchown"]
 

@@ -146,13 +146,13 @@ def test_product_override_wins_and_names_source() -> None:
     assert (choice.model, choice.effort, source) == (
         "claude-sonnet-5-5",
         "medium",
-        "продукт 42",
+        "product 42",
     )
     choice, source = resolve(cfg, "reviewer", 7)  # no override of product 7
-    assert (choice.model, source) == ("gpt-5.4", "общий")
+    assert (choice.model, source) == ("gpt-5.4", "common")
     choice, source = resolve(cfg, "author", 42)  # 42 overrides reviewer only
-    assert (choice.model, source) == ("claude-opus-5-5", "общий")
-    assert resolve(cfg, "reviewer", None)[1] == "общий"
+    assert (choice.model, source) == ("claude-opus-5-5", "common")
+    assert resolve(cfg, "reviewer", None)[1] == "common"
     with pytest.raises(ConfigError, match="judge"):
         resolve(cfg, "judge", None)
     with pytest.raises(ConfigError, match="nobody"):
@@ -543,7 +543,7 @@ def test_list_columns_text_and_json(
         "claude",
         "claude-opus-5-5",
         "high",
-        "общий",
+        "common",
     ]
     assert rows["reviewer"].split()[3] == "—"
     assert rows["judge"].split()[1:4] == ["—", "—", "—"]
@@ -558,7 +558,7 @@ def test_list_columns_text_and_json(
         "model": "claude-opus-5-5",
         "effort": "high",
         "params": {},
-        "source": "общий",
+        "source": "common",
         "status": "not checked",
         "current": False,
         "auth_tracking": None,

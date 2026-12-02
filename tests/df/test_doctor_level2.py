@@ -569,15 +569,15 @@ PRECHECK_BINDING = (
         # the binding gone: the read token would be in the I/O log
         (
             (PRECHECK_BINDING, "    Defaults>df-precheck log_stdin\n"),
-            "{libexec}/df-precheck: log_stdin включён",
+            "{libexec}/df-precheck: log_stdin enabled",
         ),
         (
             ("(df-precheck) NOSETENV:", "(df-precheck) LOG_INPUT: NOSETENV:"),
-            "{libexec}/df-precheck: правило с тегом LOG_INPUT",
+            "{libexec}/df-precheck: rule with tag LOG_INPUT",
         ),
         (
             (PRECHECK_BINDING, PRECHECK_BINDING + "    Defaults!PRECHECK log_input\n"),
-            "конфигурация I/O-журнала не проверяема",
+            "I/O log configuration cannot be verified",
         ),
     ],
 )
@@ -1035,7 +1035,7 @@ def test_machine_user_wrong_login_broken(l2: L2) -> None:
             "503",
         ),
         (refused("GET https://api.github.com/user: HTTP 403"), "broken", "403"),
-        (refused("токен /h/.config/df/github-token: не читается"), "broken", "токен"),
+        (refused("token /h/.config/df/github-token: unreadable"), "broken", "token "),
         (plat.RunResult(-1, b"", b"", False), "data unavailable", "did not start"),
     ],
 )

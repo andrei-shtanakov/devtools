@@ -352,7 +352,7 @@ def test_perimeter_created_needs_root_var(setup: Setup) -> None:
     setup.lay.perimeter_created.unlink()
     os.chmod(setup.lay.var, 0o775)
     try:
-        with pytest.raises(StepFailed, match="не каталог root"):
+        with pytest.raises(StepFailed, match="not a root directory"):
             setup.run()
     finally:
         os.chmod(setup.lay.var, 0o755)
@@ -498,8 +498,8 @@ def test_perimeter_init_answer_ok_but_file_missing_names_it(
     with pytest.raises(StepFailed) as info:
         setup.run()
     assert info.value.step == "perimeter-init"
-    assert "постусловие не выполнено" in str(info.value)
-    assert f"{marker}: нет файла" in str(info.value)
+    assert "postcondition not met" in str(info.value)
+    assert f"{marker}: no file" in str(info.value)
 
 
 def test_migration_precondition_is_not_a_retry(
@@ -518,7 +518,7 @@ def test_migration_precondition_is_not_a_retry(
         setup.run()
     assert info.value.step == "perimeter-init"
     assert text in str(info.value)
-    assert "повторите darkfactory roles setup" not in str(info.value)
+    assert "rerun darkfactory roles setup" not in str(info.value)
 
 
 def test_perimeter_init_finishes_a_missing_marker(setup: Setup) -> None:
@@ -540,7 +540,7 @@ def test_perimeter_init_failure_names_the_retry(
     with pytest.raises(StepFailed, match="darkfactory: denied") as info:
         setup.run()
     assert info.value.step == "perimeter-init"
-    assert str(info.value).endswith("исправьте и повторите darkfactory roles setup")
+    assert str(info.value).endswith("fix and rerun darkfactory roles setup")
 
 
 def test_sudoers_failure_leaves_no_file_and_skips_verify(
@@ -563,7 +563,7 @@ def test_verify_failure_is_a_refusal_naming_the_problem(setup: Setup) -> None:
     with pytest.raises(StepFailed, match="лишнее правило") as info:
         setup.run()
     assert info.value.step == "verify"
-    assert str(info.value).endswith("исправьте и повторите darkfactory roles setup")
+    assert str(info.value).endswith("fix and rerun darkfactory roles setup")
     assert len(setup.calls.policy) == 6  # one probe, not three
 
 
@@ -633,7 +633,7 @@ def test_wrong_mode_dir_refused_with_the_way_out(setup: Setup) -> None:
     setup.lay.publisher_dir.mkdir(mode=0o755)
     os.chmod(setup.lay.publisher_dir, 0o755)
     text = refused_dirs(setup)
-    assert "0755" in text and "нужны 0700" in text
+    assert "0755" in text and "expected 0700" in text
     assert f"chmod 0700 {setup.lay.publisher_dir}" in text
     assert not [e for e in setup.fake.events if e[0] == "fchown"]
 
@@ -641,7 +641,7 @@ def test_wrong_mode_dir_refused_with_the_way_out(setup: Setup) -> None:
 def test_foreign_owner_dir_refused(setup: Setup) -> None:
     setup.lay.secrets_dir.mkdir(mode=0o700)
     setup.fake.set_owner(setup.lay.secrets_dir, 4242)
-    assert "владелец uid 4242" in refused_dirs(setup)
+    assert "owner uid 4242" in refused_dirs(setup)
 
 
 @pytest.mark.parametrize("kind", ["file", "symlink"])
@@ -651,7 +651,7 @@ def test_non_directory_refused(setup: Setup, kind: str) -> None:
         path.write_text("x")
     else:
         path.symlink_to(setup.lay.var)
-    assert "не каталог" in refused_dirs(setup)
+    assert "not a directory" in refused_dirs(setup)
 
 
 def test_crash_between_mkdir_and_fchown_is_finished(setup: Setup) -> None:
@@ -665,7 +665,7 @@ def test_non_empty_unowned_role_dir_refused(setup: Setup) -> None:
     work = setup.lay.role_home("df-exec") / "work"
     work.mkdir(mode=0o700)
     (work / "stray").write_text("x")
-    assert "владелец" in refused_dirs(setup)
+    assert "owner uid" in refused_dirs(setup)
     assert fsutil.owner_uid(os.lstat(work)) == os.getuid()
 
 
@@ -682,7 +682,7 @@ def test_role_dir_repair_needs_it_empty(setup: Setup) -> None:
     pub.mkdir(mode=0o700)
     (pub / "root-file").write_text("x")
     os.chmod(pub, 0o500)
-    assert "права 0500" in refused_dirs(setup)
+    assert "mode 0500" in refused_dirs(setup)
     assert fsutil.owner_uid(os.lstat(pub)) == os.getuid()
 
 
@@ -711,7 +711,7 @@ def test_operator_account_must_exist(
         raise KeyError(name)
 
     monkeypatch.setattr(pwd, "getpwnam", missing)
-    with pytest.raises(StepFailed, match="нет учётной записи") as info:
+    with pytest.raises(StepFailed, match="no account") as info:
         setup.run()
     assert info.value.step == "operator"
     assert setup.calls.ensure == 0 and not setup.lay.journal.exists()
@@ -1013,4 +1013,4 @@ def test_groups_record_round_trip(tmp_path: Path) -> None:
 
 def test_roles_setup_prints_next_login_note() -> None:
     note = roles_setup.next_login_note(OPERATOR)
-    assert OPERATOR in note and "нового входа" in note and roles.HISTORY_GROUP in note
+    assert OPERATOR in note and "a new login" in note and roles.HISTORY_GROUP in note

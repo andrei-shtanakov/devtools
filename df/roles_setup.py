@@ -56,14 +56,14 @@ _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 #: Directory states `do()` settles: absent, a mode `make_dir` repairs, ours but
 #: still root's (a crash between `mkdir` and `fchown`).
 _NEEDS_DO = frozenset({"absent", "repair", "unowned"})
-_RETRY = "; исправьте и повторите darkfactory roles setup"
+_RETRY = "; fix and rerun darkfactory roles setup"
 PUBLISHER_USER = "df-publisher"
 #: The environment of `perimeter-init` as the role (`env -i`).
 _ROLE_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}
 _INIT_TIMEOUT = 60.0
 _NO_OPENSSL = (
-    "openssl: нет в install.toml (approved_cli.openssl): задайте путь "
-    "командой sudo darkfactory cli set openssl /usr/bin/openssl"
+    "openssl: not in install.toml (approved_cli.openssl): set the path "
+    "with sudo darkfactory cli set openssl /usr/bin/openssl"
 )
 
 
@@ -120,11 +120,11 @@ def check_preconditions(layout: Layout, operator: str, snap: Snapshot) -> None:
     try:
         pwd.getpwnam(operator)
     except KeyError as exc:
-        raise StepFailed("operator", f"нет учётной записи {operator!r}") from exc
+        raise StepFailed("operator", f"no account {operator!r}") from exc
     install = snap.install
     if install is None:
         raise StepFailed(
-            "install", "нет /etc/df/install.toml: начните с bootstrap init"
+            "install", "no /etc/df/install.toml: start with bootstrap init"
         )
     openssl = install.approved_cli.get("openssl")
     if openssl is None:
@@ -210,9 +210,9 @@ def _ensure_roles(layout: Layout, operator: str) -> None:
 def next_login_note(operator: str) -> str:
     """What the operator's new membership in `df-history` means for them."""
     return (
-        f"{operator} — член группы {roles.HISTORY_GROUP}: в уже открытых сессиях "
-        "(Linux) членство действует только с нового входа; роли получают его "
-        "через sudo (initgroups)"
+        f"{operator} is a member of group {roles.HISTORY_GROUP}: in sessions already "
+        "open (Linux) the membership takes effect only after a new login; the "
+        "roles get it through sudo (initgroups)"
     )
 
 
@@ -261,7 +261,7 @@ def _dir_state(spec: DirSpec, accounts: dict[str, Account]) -> str:
     except OSError as exc:
         return f"{spec.path}: {exc.strerror or exc}"
     if not stat.S_ISDIR(st.st_mode):
-        return f"{spec.path}: не каталог"
+        return f"{spec.path}: not a directory"
     have = stat.S_IMODE(st.st_mode)
     want = plat.ROOT_UID if spec.owner is None else _account(accounts, spec.owner).uid
     owner = fsutil.owner_uid(st)
@@ -273,20 +273,20 @@ def _dir_state(spec: DirSpec, accounts: dict[str, Account]) -> str:
         ):
             return "repair"  # a crash left an inherited S_ISGID
         return (
-            f"{spec.path}: права {have:04o}, нужны {spec.mode:04o}; "
-            f"исправьте (chmod {spec.mode:04o} {spec.path}) или удалите каталог"
+            f"{spec.path}: mode {have:04o}, expected {spec.mode:04o}; "
+            f"fix it (chmod {spec.mode:04o} {spec.path}) or remove the directory"
         )
     if owner == want:
         return "ok"
     if owner == plat.ROOT_UID and not os.listdir(spec.path):
         return "unowned"
-    return f"{spec.path}: владелец uid {owner}, нужен {want}"
+    return f"{spec.path}: owner uid {owner}, expected {want}"
 
 
 def _account(accounts: dict[str, Account], name: str) -> Account:
     account = accounts.get(name)
     if account is None or account.state != "ready":
-        raise StepFailed("dirs", f"нет готовой учётки {name}")
+        raise StepFailed("dirs", f"no ready account {name}")
     return account
 
 
@@ -378,7 +378,7 @@ def _perimeter_lost(layout: Layout) -> bool:
 
 def _perimeter_problems(layout: Layout) -> list[str]:
     files = _perimeter_files(layout)
-    return [f"{p}: нет файла" for p in files if not os.path.lexists(p)]
+    return [f"{p}: no file" for p in files if not os.path.lexists(p)]
 
 
 def _perimeter_init(layout: Layout, python: Path, checked: list[bool]) -> None:
@@ -397,7 +397,7 @@ def _perimeter_init(layout: Layout, python: Path, checked: list[bool]) -> None:
         return
     detail = publisher_failure(result)
     if publisher_succeeded(result):
-        detail = f"{detail}: неизвестный ответ {outcome!r}"
+        detail = f"{detail}: unknown answer {outcome!r}"
     if perimeter.MIGRATION_PRECONDITION_TEXT in detail:
         raise StepFailed("perimeter-init", detail)  # its exit is named; no retry
     raise StepFailed("perimeter-init", detail + _RETRY)
@@ -434,10 +434,10 @@ def publisher_succeeded(result: plat.RunResult) -> bool:
 def publisher_failure(result: plat.RunResult) -> str:
     """Why a run of `run_as_publisher` failed: its state and stderr."""
     err = result.stderr.decode("utf-8", "replace").strip()
-    state = "не стартовал" if not result.launched else f"код {result.returncode}"
+    state = "did not start" if not result.launched else f"exit code {result.returncode}"
     if result.timed_out:
-        state = "срок истёк"
-    return f"от {PUBLISHER_USER}: {state}" + (f": {err}" if err else "")
+        state = "timed out"
+    return f"as {PUBLISHER_USER}: {state}" + (f": {err}" if err else "")
 
 
 def record_created(layout: Layout) -> None:
@@ -452,7 +452,7 @@ def record_created(layout: Layout) -> None:
         and not mode & (stat.S_IWGRP | stat.S_IWOTH)
     )
     if not ok:
-        raise OSError(f"{layout.var}: не каталог root")
+        raise OSError(f"{layout.var}: not a root directory")
     if not os.path.lexists(layout.perimeter_created):
         text = f"{perimeter.now()}\n"
         fsutil.write_atomic(layout.perimeter_created, text, CREATED_MODE)

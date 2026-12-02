@@ -142,7 +142,7 @@ def test_entry_refuses_without_root_before_any_lock(
 ) -> None:
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     assert launcher_entry.run(SET, root=str(tmp_path)) == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 

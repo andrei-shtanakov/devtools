@@ -390,7 +390,7 @@ def test_entry_refuses_roles_setup_before_any_lock(
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     code = launcher_entry.run(["roles", "setup", "--operator", "a"], root=str(tmp_path))
     assert code == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 

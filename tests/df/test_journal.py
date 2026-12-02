@@ -109,12 +109,12 @@ def test_postcheck_false_names_the_reason(tmp_path: Path) -> None:
     with pytest.raises(StepFailed) as info:
         run_steps([step], journal, run_id="r")
     assert info.value.step == "a"
-    assert info.value.detail == "постусловие не выполнено: uid 0; чужой дом"
+    assert info.value.detail == "postcondition not met: uid 0; чужой дом"
     assert seen == ["why"]  # asked only once the postcondition failed
     bare = tmp_path / "bare"
     with pytest.raises(StepFailed) as plain:
         run_steps([Step("a", lambda: False, lambda: None)], bare, run_id="r")
-    assert plain.value.detail == "постусловие не выполнено"
+    assert plain.value.detail == "postcondition not met"
     assert _events(journal) == _events(bare)
 
 
@@ -129,7 +129,7 @@ def test_postcheck_why_failing_keeps_the_bare_refusal(tmp_path: Path) -> None:
     with pytest.raises(StepFailed) as info:
         run_steps([Step("a", lambda: False, lambda: None, why)], journal, run_id="r")
     assert info.value.step == "a"
-    assert info.value.detail == "постусловие не выполнено"
+    assert info.value.detail == "postcondition not met"
     bare = tmp_path / "bare"
     with pytest.raises(StepFailed):
         run_steps([Step("a", lambda: False, lambda: None)], bare, run_id="r")
@@ -287,7 +287,7 @@ def test_writer_lock_refuses_symlinked_var_lib_df(tmp_path: Path) -> None:
     elsewhere.mkdir()
     (tmp_path / "var" / "lib").mkdir(parents=True)
     (tmp_path / "var" / "lib" / "df").symlink_to(elsewhere)
-    with pytest.raises(StepFailed, match="не каталог|символическая") as info:
+    with pytest.raises(StepFailed, match="not a directory|symbolic") as info:
         with writer_lock(lay):
             pass
     assert info.value.step == "lock"
@@ -300,7 +300,7 @@ def test_writer_lock_refuses_symlinked_install(tmp_path: Path) -> None:
     elsewhere.mkdir()
     lay.var.mkdir(parents=True)
     lay.install_dir.symlink_to(elsewhere)
-    with pytest.raises(StepFailed, match="не каталог|символическая"):
+    with pytest.raises(StepFailed, match="not a directory|symbolic"):
         with writer_lock(lay):
             pass
     assert list(elsewhere.iterdir()) == []
@@ -320,7 +320,7 @@ def test_writer_lock_refuses_untrusted_dir_mode(
         "install": lay.install_dir,
     }[which]
     target.chmod(0o755 | bit)
-    with pytest.raises(StepFailed, match="права") as info:
+    with pytest.raises(StepFailed, match=r"\(mode\)") as info:
         with writer_lock(lay):
             pass
     assert info.value.step == "lock"
@@ -332,7 +332,7 @@ def test_writer_lock_refuses_foreign_dir_owner(
     lay = _layout(tmp_path)
     lay.install_dir.mkdir(parents=True)
     monkeypatch.setattr(os, "geteuid", lambda: os.getuid() + 1)
-    with pytest.raises(StepFailed, match="владелец"):
+    with pytest.raises(StepFailed, match=r"\(owner\)"):
         with writer_lock(lay):
             pass
 
@@ -379,7 +379,7 @@ def test_journal_hard_link_refused(tmp_path: Path) -> None:
     victim.write_text("keep\n")
     journal = tmp_path / "j"
     os.link(victim, journal)
-    with pytest.raises(StepFailed, match="жёстких") as info:
+    with pytest.raises(StepFailed, match="hard links") as info:
         journal_event(journal, run_id="r", step="s", event="e")
     assert info.value.step == "journal"
     assert victim.read_text() == "keep\n"
@@ -403,7 +403,7 @@ def test_logging_failure_keeps_original_exception(
     monkeypatch.setattr(journal_mod, "journal_event", fake)
     with pytest.raises(OSError) as info:
         run_steps([Step("x", lambda: False, do)], tmp_path / "j", run_id="r")
-    assert any("не записано failed" in n for n in info.value.__notes__)
+    assert any("failed not written" in n for n in info.value.__notes__)
 
 
 def test_read_consistent_rejects_zero_attempts(tmp_path: Path) -> None:
@@ -744,13 +744,13 @@ def test_error_messages_name_the_kind(tmp_path: Path) -> None:
     lay = _layout(tmp_path)
     lay.install_dir.mkdir(parents=True)
     lay.lock.mkdir()
-    with pytest.raises(StepFailed, match="не обычный файл"):
+    with pytest.raises(StepFailed, match="not a regular file"):
         with writer_lock(lay):
             pass
     lay.lock.rmdir()
     (tmp_path / "t").write_text("")
     lay.lock.symlink_to(tmp_path / "t")
-    with pytest.raises(StepFailed, match="символическая ссылка"):
+    with pytest.raises(StepFailed, match="symbolic link"):
         with writer_lock(lay):
             pass
 

@@ -109,7 +109,7 @@ def test_real_binary_admission_refuses(spec: tuple[Path, str, str]) -> None:
     prof = probe.HARNESS_PROFILES[(name, PLATFORM, spec[1])]
     assert prof.version == spec[2]
     got = probe.admit(name, path, PLATFORM, argv=argv, env=env)
-    assert got == "not supported: изоляция не подтверждена"
+    assert got == "not supported: isolation not confirmed"
 
 
 @pytest.mark.parametrize("spec", [hw.CLAUDE, hw.CODEX], ids=["claude", "codex"])
@@ -127,7 +127,7 @@ def test_verified_flag_alone_would_not_admit(
     argv, env = formed(choice, path, Path("/nonexistent-home"))
     got = probe.admit(name, path, PLATFORM, argv=argv, env=env)
     assert isinstance(got, str)
-    assert "server" in got and "не наблюдаем и не исключён вызовом" in got
+    assert "server" in got and "not observable and not excluded by the call" in got
 
 
 def test_neutral_probe_cwd_has_no_problems(

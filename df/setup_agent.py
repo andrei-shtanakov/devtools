@@ -72,7 +72,7 @@ _WRITABLE = stat.S_IWGRP | stat.S_IWOTH
 #: Self-check problems that concern an App (its key, its installations); any
 #: other (`perimeter_unavailable`, ...) is not the key's fault: a warning.
 APP_PROBLEMS = ("app_installation_", "app_key_unusable", "app_unreadable")
-_ROLES_SETUP = "выполните sudo darkfactory roles setup"
+_ROLES_SETUP = "run sudo darkfactory roles setup"
 _NOT_DIR = (errno.ELOOP, errno.ENOTDIR, errno.EMLINK)
 
 
@@ -95,7 +95,7 @@ def install_app_key(layout: Layout, app_id: int, source: Path) -> None:
     `secrets/` must be `df-publisher`'s `0700` directory on a trusted path;
     the key is written through its descriptor, `df-publisher` `0400`."""
     if app_id <= 0:
-        raise StepFailed(STEP, f"app-key: --app-id {app_id}: нужно целое > 0")
+        raise StepFailed(STEP, f"app-key: --app-id {app_id}: an integer > 0 required")
     owner = _account(layout, PUBLISHER)
     data = _read_key(source)
     target = layout.app_key(app_id)
@@ -134,8 +134,8 @@ def _read_key(source: Path) -> bytes:
     if _PEM.fullmatch(data) is None:
         raise StepFailed(
             STEP,
-            f"{source}: не PEM-ключ (нужен «-----BEGIN [RSA ]PRIVATE KEY-----» "
-            "без шифрования); ничего не записано",
+            f"{source}: not a PEM key («-----BEGIN [RSA ]PRIVATE KEY-----» without "
+            "encryption required); nothing written",
         )
     return data
 
@@ -151,7 +151,8 @@ def _open_secrets(layout: Layout, owner: Account) -> int:
     if mode != SECRETS_MODE:
         os.close(fd)
         raise StepFailed(
-            STEP, f"{path}: права {mode:04o}, нужны {SECRETS_MODE:04o}; {_ROLES_SETUP}"
+            STEP,
+            f"{path}: mode {mode:04o}, expected {SECRETS_MODE:04o}; {_ROLES_SETUP}",
         )
     return fd
 
@@ -229,8 +230,8 @@ def read_token(
     if _TOKEN.fullmatch(token) is None:  # its bounds are TOKEN_CAP's
         raise StepFailed(
             step,
-            f"{flag} {source}: не токен (нужна одна строка github_pat_… или ghp_… "
-            f"до {TOKEN_CAP} байт); ничего не записано",
+            f"{flag} {source}: not a token (one line github_pat_… or ghp_… of up to "
+            f"{TOKEN_CAP} bytes required); nothing written",
         )
     return token
 
@@ -280,22 +281,22 @@ def _found_dir(
     have = fsutil.owner_uid(st)
     if have != owner.uid:
         hint = (
-            f"; если это пустой каталог root, оставшийся после сбоя, удалите его "
-            f"(sudo rmdir {path}) и повторите"
+            f"; if this is an empty root directory left after a failure, remove it "
+            f"(sudo rmdir {path}) and retry"
             if have == plat.ROOT_UID and not os.listdir(fd)
             else ""
         )
         os.close(fd)
         raise StepFailed(
             STEP,
-            f"{path}: владелец uid {have}, нужен {owner.name} ({owner.uid}); "
-            f"исправьте вручную, root не меняет владельца найденного{hint}",
+            f"{path}: owner uid {have}, expected {owner.name} ({owner.uid}); fix it "
+            f"manually, root does not change the owner of what it found{hint}",
         )
     if st.st_mode & _WRITABLE:
         mode = stat.S_IMODE(st.st_mode)
         warnings.append(
-            f"{path}: права {mode:04o}, запись для группы или всех "
-            "(root не меняет найденное; советуем chmod 0700)"
+            f"{path}: mode {mode:04o}, writable by group or others "
+            "(root does not change what it found; chmod 0700 advised)"
         )
     return fd
 
@@ -344,7 +345,7 @@ def open_chain(
             try:
                 nxt = _open_dir(fd, part, here, follow=system)
             except FileNotFoundError as exc:
-                raise StepFailed(STEP, f"{here}: нет каталога; {_ROLES_SETUP}") from exc
+                raise StepFailed(STEP, f"{here}: no directory; {_ROLES_SETUP}") from exc
             os.close(fd)
             fd = nxt
             _judge(fd, here, layout, owner if i == len(parts) - 1 else None)
@@ -363,7 +364,7 @@ def _open_dir(parent: int, name: str, path: Path, *, follow: bool = False) -> in
     except OSError as exc:
         if exc.errno in _NOT_DIR:
             raise StepFailed(
-                STEP, f"{path}: ссылка или не каталог; ничего не записано"
+                STEP, f"{path}: a link or not a directory; nothing written"
             ) from exc
         raise
 
@@ -376,13 +377,14 @@ def _judge(fd: int, path: Path, layout: Layout, owner: int | None) -> None:
     if owner is not None:
         if have != owner:
             raise StepFailed(
-                STEP, f"{path}: владелец uid {have}, нужен {owner}; {_ROLES_SETUP}"
+                STEP, f"{path}: owner uid {have}, expected {owner}; {_ROLES_SETUP}"
             )
         return
     if have != plat.ROOT_UID or st.st_mode & _WRITABLE:
         raise StepFailed(
             STEP,
-            f"{path}: не каталог root без записи для группы и всех; {_ROLES_SETUP}",
+            f"{path}: not a root directory unwritable by group and others; "
+            f"{_ROLES_SETUP}",
         )
 
 
@@ -399,13 +401,13 @@ def read_source(
     and names `flag`; `check` judges the opened descriptor
     (`inputs.read_capped`)."""
     if not source.is_absolute():
-        raise StepFailed(step, f"{flag} {str(source)!r}: путь не абсолютный")
+        raise StepFailed(step, f"{flag} {str(source)!r}: path is not absolute")
     try:  # never open a device or a FIFO: refused before the open
         st = os.lstat(source)
     except OSError as exc:
         raise StepFailed(step, f"{flag} {source}: {exc.strerror or exc}") from exc
     if not stat.S_ISREG(st.st_mode):
-        raise StepFailed(step, f"{flag} {source}: не обычный файл")
+        raise StepFailed(step, f"{flag} {source}: not a regular file")
     try:
         return inputs.read_capped(source, cap, check=check)
     except TreeError as exc:
@@ -418,7 +420,7 @@ def _account(layout: Layout, name: str) -> Account:
     except ConfigError as exc:
         raise StepFailed(STEP, f"accounts.toml: {exc}") from exc
     if account is None or account.state != "ready":
-        raise StepFailed(STEP, f"нет готовой учётки {name}; {_ROLES_SETUP}")
+        raise StepFailed(STEP, f"no ready account {name}; {_ROLES_SETUP}")
     return account
 
 
@@ -458,19 +460,19 @@ def check_app_key(layout: Layout, app_id: int) -> Check:
     try:
         raw = publisher_self_check(layout)
     except OSError as exc:
-        return Check((), warnings, f"self-check: нет ответа: {exc}")
+        return Check((), warnings, f"self-check: no answer: {exc}")
     lines = raw.decode("utf-8", "replace").splitlines()
     if len(lines) != 1:
-        return Check((), warnings, f"self-check: нет ответа ({len(lines)} строк)")
+        return Check((), warnings, f"self-check: no answer ({len(lines)} lines)")
     try:
         resp = request.parse_response(lines[0])
     except BadResponse as exc:
-        return Check((), warnings, f"self-check: нет ответа: {exc}")
+        return Check((), warnings, f"self-check: no answer: {exc}")
     if resp.outcome != "done":
         return Check((), warnings, f"self-check: {resp.outcome}: {resp.reason}")
     problems = resp.result.get("problems")
     if not isinstance(problems, list):
-        return Check((), warnings, "self-check: в ответе нет problems")
+        return Check((), warnings, "self-check: no problems in the answer")
     texts = [str(p) for p in problems]
     installs = installation_apps(products.values())
     app = [p for p in texts if problem_app(p, installs) in (app_id, None)]
@@ -511,13 +513,13 @@ def _products(layout: Layout) -> tuple[dict[int, Product], tuple[str, ...]]:
     try:
         return load_products(layout.etc / "products.toml"), ()
     except ConfigError as exc:
-        return {}, (f"products.toml не читается: {exc}",)
+        return {}, (f"products.toml unreadable: {exc}",)
 
 
 def _unused(app_id: int) -> str:
     return (
-        f"not checked: нет продукта с App {app_id} в products.toml (self-check "
-        "этот ключ не использовал; регистрация продукта — этап 3)"
+        f"not checked: no product with App {app_id} in products.toml (self-check "
+        "did not use this key; product registration is stage 3)"
     )
 
 
@@ -529,10 +531,10 @@ def check_machine_token(layout: Layout, token: bytes = b"") -> Check:
     result = exec_check_github(layout)
     err = _masked(result.stderr, token).strip()
     if not result.launched or result.timed_out:
-        state = "срок истёк" if result.timed_out else "не стартовал"
+        state = "timed out" if result.timed_out else "did not start"
         return Check(failure=f"check-github: {state}" + (f": {err}" if err else ""))
     if result.returncode not in (0, 1):
-        tail = err or f"код {result.returncode}"
+        tail = err or f"exit code {result.returncode}"
         return Check(failure=f"check-github: {tail}")
     try:
         report = json.loads(result.stdout)
@@ -540,7 +542,7 @@ def check_machine_token(layout: Layout, token: bytes = b"") -> Check:
         report = None
     login = report.get("login") if isinstance(report, dict) else None
     if not isinstance(report, dict) or not isinstance(login, str) or not login:
-        return Check(failure="check-github: ответ без login")
+        return Check(failure="check-github: answer without login")
     lines = (f"machine user: {login}",)
     if result.returncode == 0:
         return Check(lines)
@@ -551,12 +553,12 @@ def _mismatches(report: dict[str, object], login: str) -> tuple[str, ...]:
     products = report.get("products")
     rows = products.items() if isinstance(products, dict) else ()
     found = tuple(
-        f"логин {login} не совпадает с machine_user продукта "
-        f"{row.get('full_name')} ({rid}) в products.toml"
+        f"login {login} does not match machine_user of product "
+        f"{row.get('full_name')} ({rid}) in products.toml"
         for rid, row in rows
         if isinstance(row, dict) and row.get("mismatch") is True
     )
-    return found or (f"check-github: логин {login} не совпадает с machine_user",)
+    return found or (f"check-github: login {login} does not match machine_user",)
 
 
 def _masked(data: bytes, token: bytes) -> str:

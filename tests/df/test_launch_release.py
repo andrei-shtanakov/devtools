@@ -86,7 +86,7 @@ def test_launch_release_refuses_foreign_release_id(
 ) -> None:
     assert w.run("df-exec", "check", release="rel-other") == 2
     assert w.out == ""
-    assert "чужой release_id" in capsys.readouterr().err
+    assert "foreign release_id" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -310,7 +310,7 @@ def test_check_github_bad_token_makes_no_request(
     w.transport = transport  # type: ignore[attr-defined]
     assert w.run("df-exec", "check-github") == 2
     assert transport.calls == [] and w.out == ""
-    assert "токен" in capsys.readouterr().err
+    assert "token " in capsys.readouterr().err
 
 
 @pytest.mark.parametrize("status", [401, 403, 404, 301, 500])
@@ -394,7 +394,7 @@ def test_run_malformed_event_line_refuses(
     put_record(w.fake, record("run-1", REL, author=pin("one"), interview=pin("i")))
     put_events(w, change(pin("one"), pin("two")), bad)
     assert w.run("df-exec", "run", "run-1") == 2
-    assert w.seen == [] and "этап 3" not in capsys.readouterr().err
+    assert w.seen == [] and "stage 3" not in capsys.readouterr().err
 
 
 def test_run_unreadable_events_refuse(w: World) -> None:
@@ -421,7 +421,7 @@ def test_run_without_a_stale_pin_still_stops_at_stage_3(
 ) -> None:
     put_record(w.fake, record("run-1", REL, interview=pin("i"), author=pin("a")))
     assert w.run("df-exec", "run", "run-1") == 2
-    assert "конвейер — этап 3" in capsys.readouterr().err
+    assert "pipeline — stage 3" in capsys.readouterr().err
 
 
 def test_review_checks_only_df_review_roles(
@@ -431,12 +431,12 @@ def test_review_checks_only_df_review_roles(
     w.stale = {"reviewer": STALE}  # type: ignore[attr-defined]
     assert w.run("df-exec", "run", "run-1") == 2
     err = capsys.readouterr().err
-    assert "этап 3" in err and "reviewer" not in err  # `run` does not see it
+    assert "stage 3" in err and "reviewer" not in err  # `run` does not see it
     assert {r for r, _p in w.seen} == {"interview", "author"}
     w.seen.clear()
     assert w.run("df-review", "review", "run-1") == 2
     err = capsys.readouterr().err
-    assert "reviewer: not supported" in err and "этап 3" not in err
+    assert "reviewer: not supported" in err and "stage 3" not in err
     assert f"Refused: {launch_release.NO_MODEL_ACCESS}: reviewer: not supported" in err
     assert {r for r, _p in w.seen} == {
         "reviewer",

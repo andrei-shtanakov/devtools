@@ -511,7 +511,7 @@ def test_run_start_allowed_registers_then_stops(rw: RolesWorld) -> None:
     assert record["started_by_uid"] == pwd.getpwnam(OPERATOR).pw_uid
     assert done.returncode == REFUSED, shown(done)
     err = done.stderr.decode("utf-8", "replace")
-    assert "изоляция не подтверждена" in err, shown(done)
+    assert "isolation not confirmed" in err, shown(done)
     assert "model access not confirmed" in err, shown(done)
 
 
@@ -541,7 +541,7 @@ def test_run_start_revoked_current_refused(rw: RolesWorld) -> None:
     )
     for done in (wrapper, human):
         assert done.returncode == REFUSED, shown(done)
-        assert "отозван" in done.stderr.decode("utf-8", "replace"), shown(done)
+        assert " revoked" in done.stderr.decode("utf-8", "replace"), shown(done)
     assert run_records(rw) == before
 
 
@@ -733,7 +733,7 @@ def test_io_log(rw: RolesWorld, case: str) -> None:
     evidence(
         f"row14-{case}.json", {"config": text, "problems": problems, "found": found}
     )
-    want = {"b": "log_output включён", "c": sudoers.UNVERIFIABLE}.get(case[0])
+    want = {"b": "log_output enabled", "c": sudoers.UNVERIFIABLE}.get(case[0])
     if want is None:
         assert problems == []
         return

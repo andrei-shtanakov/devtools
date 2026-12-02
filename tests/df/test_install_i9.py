@@ -215,7 +215,7 @@ def test_i9_switched_damaged_admin_entry_then_bootstrap(
     fd = launcher_entry.acquire(paths)
     try:
         snap = launcher_entry.take_snapshot(paths, "writer")
-        with pytest.raises(launcher_entry.Refused, match="через bootstrap"):
+        with pytest.raises(launcher_entry.Refused, match="through bootstrap"):
             launcher_entry.verified_admin_dir(paths, snap)
     finally:
         os.close(fd)

@@ -686,7 +686,7 @@ def test_build_user_step_runs_nothing_as_df_build_before_ready(w: World) -> None
     with pytest.raises(StepFailed) as exc:
         journal.run_steps([step], lay.journal, run_id="r")
     assert exc.value.step == "build-user"
-    assert exc.value.detail == "постусловие не выполнено: state = creating"
+    assert exc.value.detail == "postcondition not met: state = creating"
     assert asked == [] and ("create",) in w.calls
     write_ready_account(w)
     w.mp.setattr(build_mod, "verify_build_user", lambda _l: [])
@@ -705,7 +705,7 @@ def test_build_user_refusal_names_the_reason(
     w.mp.setattr(plat, "create_build_user", lambda _l: None)
     assert w.bootstrap(w.init_argv()) == cli.EXIT_REFUSED
     err = capsys.readouterr().err
-    assert "build-user: постусловие не выполнено: " + "; ".join(problems) in err
+    assert "build-user: postcondition not met: " + "; ".join(problems) in err
     rows = [r for r in read_journal(w.lay.journal) if r["step"] == "build-user"]
     assert [r["event"] for r in rows] == ["start", "failed"], rows
 
@@ -723,7 +723,7 @@ def test_build_user_refusal_names_whoami_mismatch(w: World) -> None:
     with pytest.raises(StepFailed) as exc:
         journal.run_steps([step], lay.journal, run_id="r")
     want = f"whoami {plat.BUILD_USER}: (0, 0), в записи ({BUILD_UID}, {BUILD_UID})"
-    assert exc.value.detail == f"постусловие не выполнено: {want}"
+    assert exc.value.detail == f"postcondition not met: {want}"
 
 
 def test_uv_config_refused_before_build_lists_all_repos(

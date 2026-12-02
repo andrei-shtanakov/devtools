@@ -179,9 +179,9 @@ def _step_open(path: Path, opener: Callable[[], int]) -> int:
 def _require_trusted_dir(fd: int, path: Path) -> None:
     st = os.fstat(fd)
     if fsutil.owner_uid(st) not in (ROOT_UID, os.geteuid()):
-        raise StepFailed("lock", f"{path}: не доверенный каталог (владелец)")
+        raise StepFailed("lock", f"{path}: not a trusted directory (owner)")
     if st.st_mode & _NO_WRITE_OTHERS:
-        raise StepFailed("lock", f"{path}: не доверенный каталог (права)")
+        raise StepFailed("lock", f"{path}: not a trusted directory (mode)")
 
 
 def _open_or_make_dir(parent_fd: int, path: Path, flags: int, *, own: bool) -> int:
@@ -194,11 +194,11 @@ def _open_or_make_dir(parent_fd: int, path: Path, flags: int, *, own: bool) -> i
 
 def _why(exc: OSError) -> str:
     if exc.errno == errno.ELOOP:
-        return "символическая ссылка"
+        return "symbolic link"
     if exc.errno == errno.EISDIR:
-        return "не обычный файл"
+        return "not a regular file"
     if exc.errno == errno.ENOTDIR:
-        return "не каталог (символическая ссылка?)"
+        return "not a directory (symbolic link?)"
     return exc.strerror or errno.errorcode.get(exc.errno or 0, str(exc))
 
 
@@ -236,16 +236,16 @@ def _file_problem(
     st: os.stat_result, writer: bool, exact_mode: int | None
 ) -> str | None:
     if not stat.S_ISREG(st.st_mode):
-        return "не обычный файл"
+        return "not a regular file"
     if not writer:
         return None
     if fsutil.owner_uid(st) != os.geteuid():
-        return "владелец не текущий пользователь"
+        return "owner is not the current user"
     if st.st_nlink != 1:
-        return "несколько жёстких ссылок"
+        return "several hard links"
     mode = stat.S_IMODE(st.st_mode)
     if exact_mode is not None and mode != exact_mode:
-        return f"права {mode:04o}, нужны {exact_mode:04o}"
+        return f"mode {mode:04o}, expected {exact_mode:04o}"
     return None
 
 
@@ -332,8 +332,8 @@ def close_odd_generation(
         step="generation",
         event="warn",
         detail=(
-            f"нечётное поколение {generation} без pending.toml: закрыто, "
-            f"current = {current or 'нет'}"
+            f"odd generation {generation} without pending.toml: closed, "
+            f"current = {current or 'none'}"
         ),
     )
 
@@ -376,14 +376,14 @@ def _lexists(path: Path) -> bool:
 
 def _parse_generation(raw: bytes) -> int:
     if len(raw) > _GEN_MAX_BYTES:
-        raise StepFailed("snapshot", "generation: слишком длинное значение")
+        raise StepFailed("snapshot", "generation: value too long")
     try:
         text = raw.decode("ascii")
     except UnicodeDecodeError as exc:
-        raise StepFailed("snapshot", "generation: не ASCII") from exc
+        raise StepFailed("snapshot", "generation: not ASCII") from exc
     text = text.removesuffix("\n")
     if not _GEN_RE.fullmatch(text):
-        raise StepFailed("snapshot", f"generation: не число: {text!r}")
+        raise StepFailed("snapshot", f"generation: not a number: {text!r}")
     return int(text)
 
 
@@ -493,7 +493,7 @@ def _log_keeping(
     try:
         log(event, detail)
     except Exception as log_exc:  # noqa: BLE001 - original wins
-        original.add_note(f"журнал: не записано {event}: {log_exc}")
+        original.add_note(f"journal: {event} not written: {log_exc}")
 
 
 def _execute(step: Step, log: Callable[..., None], fail_after: str | None) -> None:
@@ -506,7 +506,7 @@ def _execute(step: Step, log: Callable[..., None], fail_after: str | None) -> No
         raise _Interrupted(step.name)
     if not step.check():
         reasons = _reasons(step)
-        detail = "постусловие не выполнено"
+        detail = "postcondition not met"
         if reasons:
             detail = f"{detail}: {'; '.join(reasons)}"
         raise StepFailed(step.name, detail)

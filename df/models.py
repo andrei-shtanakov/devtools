@@ -48,7 +48,7 @@ HARNESSES: tuple[str, ...] = ("claude", "codex")
 SUPPORTED_PARAMS: Mapping[str, frozenset[str]] = MappingProxyType(
     {"claude": frozenset(), "codex": frozenset()}
 )
-COMMON = "общий"
+COMMON = "common"
 
 _SCHEMA = KNOWN_SCHEMAS["models.toml"]
 _PRODUCT_ID = re.compile(r"[1-9][0-9]*", re.ASCII)
@@ -155,14 +155,14 @@ def resolve(
     cfg: ModelsConfig, role: str, product: int | None
 ) -> tuple[ModelChoice, str]:
     """`(choice, source)`: the product's override wins (`продукт <id>`),
-    else the common choice (`общий`); a role without one is `ConfigError`."""
+    else the common choice (`common`); a role without one is `ConfigError`."""
     _role(role)
     override = cfg.products.get(product, {}) if product is not None else {}
     if role in override:
-        return override[role], f"продукт {product}"
+        return override[role], f"product {product}"
     if role in cfg.default:
         return cfg.default[role], COMMON
-    raise ConfigError(f"{role}: модель не задана")
+    raise ConfigError(f"{role}: model not set")
 
 
 def repository_id(text: str) -> int:

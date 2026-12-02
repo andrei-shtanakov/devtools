@@ -54,7 +54,7 @@ transport = "public"
 """
 CHOICE = ModelChoice("claude", "opus", "high", {})
 OTHER = ModelChoice("claude", "sonnet", None, {})
-RESUME_HINT = "повторите с --accept-model-change --from-step N"
+RESUME_HINT = "retry with --accept-model-change --from-step N"
 
 
 @dataclass
@@ -253,7 +253,7 @@ def test_register_exclusive(world: FakeLayout) -> None:
     assert parse_run(path.read_text()) == rec
     assert path.stat().st_mode & 0o777 == 0o644
     before = path.read_text()
-    with pytest.raises(StepFailed, match="уже есть"):
+    with pytest.raises(StepFailed, match="already exists"):
         run_start.register(world.layout, record("run-1", "rel-b"))
     assert path.read_text() == before
 
@@ -385,7 +385,7 @@ def test_missing_model_refuses_before_registering(world: FakeLayout, ev: Ev) -> 
     snap = state.Snapshot(
         "rel-a", A, None, None, False, 1, snapshot("rel-a", A).releases
     )
-    with pytest.raises(ConfigError, match="модель не задана"):
+    with pytest.raises(ConfigError, match="model not set"):
         start(world, snap)
     assert records(world) == [] and ev.log == []
 
@@ -934,7 +934,7 @@ def test_a_record_missing_a_role_is_a_clean_refusal(world: FakeLayout, ev: Ev) -
     rec = record("run-1", "rel-a")
     few = {r: _pin_of(CHOICE) for r in models.ROLES if r != "judge"}
     put_record(world, _with_models(rec, few))
-    with pytest.raises(StepFailed, match="нет пина роли judge"):
+    with pytest.raises(StepFailed, match="no pin for role judge"):
         resume(world, snap_of(world))
     assert ev.log == []
 
@@ -969,7 +969,7 @@ def test_the_existing_events_file_is_judged_again_at_append(
         return None if file.name.endswith(".events.jsonl") else real(file, **kw)
 
     monkeypatch.setattr(launch, "read_root_file", unseen)
-    with pytest.raises(StepFailed, match="запись для группы или всех"):
+    with pytest.raises(StepFailed, match="writable by group or others"):
         resume(
             world,
             snap_of(world, "rel-a", A, author=OTHER),
@@ -1018,10 +1018,10 @@ def test_a_pin_change_names_the_role_field_and_values(
     with pytest.raises(StepFailed) as err:
         resume(world, snap_of(world, "rel-a", A, author=OTHER))
     text = str(err.value)
-    assert "пин изменился: author: model opus → sonnet" in text
+    assert "pin changed: author: model opus → sonnet" in text
     assert "effort high → None" in text
     assert text.endswith(RESUME_HINT)
-    assert "модель изменилась" not in text
+    assert "model changed" not in text
 
 
 def test_a_probe_appearing_after_start_is_a_pin_change(
@@ -1069,7 +1069,7 @@ def test_contention_past_the_bound_refuses(
     monkeypatch.setattr(run_start, "LOCK_WAIT", 0.2)
     monkeypatch.setattr(run_start, "LOCK_POLL", 0.01)
     try:
-        with pytest.raises(StepFailed, match="прогон занят другим resume"):
+        with pytest.raises(StepFailed, match="the run is held by another resume"):
             resume(world, snap_of(world))
     finally:
         os.close(other)
@@ -1086,7 +1086,7 @@ def test_a_lock_directory_with_wrong_mode_refuses(
     directory = world.layout.runs_dir / ".locks"
     directory.mkdir()
     directory.chmod(mode)
-    with pytest.raises(StepFailed, match="права"):
+    with pytest.raises(StepFailed, match=r": mode \d{4}, expected "):
         resume(world, snap_of(world))
     assert ev.log == []
 
@@ -1105,7 +1105,7 @@ def test_a_lock_directory_of_another_owner_refuses(
         "owner_uid",
         lambda st: 4711 if st.st_ino == directory.stat().st_ino else real(st),
     )
-    with pytest.raises(StepFailed, match="владелец"):
+    with pytest.raises(StepFailed, match="owner is not root"):
         resume(world, snap_of(world))
     assert ev.log == []
 
@@ -1134,7 +1134,7 @@ def test_the_wait_is_bounded_by_the_clock(
         run_start, "time", SimpleNamespace(monotonic=lambda: clock[0], sleep=sleep)
     )
     monkeypatch.setattr(fcntl, "flock", busy)
-    with pytest.raises(StepFailed, match="прогон занят другим resume"):
+    with pytest.raises(StepFailed, match="the run is held by another resume"):
         resume(world, snap_of(world))
     assert sum(sleeps) >= run_start.LOCK_WAIT
     assert len(sleeps) <= run_start.LOCK_WAIT / run_start.LOCK_POLL + 2

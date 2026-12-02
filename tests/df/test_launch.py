@@ -209,13 +209,13 @@ def test_record_must_be_roots_plain_file(world: FakeLayout) -> None:
     snap = snapshot("rel-a", A)
     path = put_record(world, record("run-1", "rel-a"))
     world.set_owner(path, os.getuid() + 7)
-    with pytest.raises(StepFailed, match="не root"):
+    with pytest.raises(StepFailed, match="not root"):
         launch.release_for(world.layout, "run", snap, stdin_of(b"run-1"))
     path = put_record(world, record("run-2", "rel-a"), mode=0o664)
-    with pytest.raises(StepFailed, match="запись для группы"):
+    with pytest.raises(StepFailed, match="writable by group"):
         launch.release_for(world.layout, "run", snap, stdin_of(b"run-2"))
     path = put_record(world, record("run-4", "rel-a"), mode=0o646)
-    with pytest.raises(StepFailed, match="запись для группы"):
+    with pytest.raises(StepFailed, match="writable by group"):
         launch.release_for(world.layout, "run", snap, stdin_of(b"run-4"))
     path = world.layout.runs_dir / "run-3.json"
     path.symlink_to(world.layout.runs_dir / "run-1.json")
@@ -334,7 +334,7 @@ def test_check_github_only_df_exec(
         ["df-exec", "check-github"], layout=world.layout, snap=snapshot("rel-a", A)
     )
     assert "execve" in ev.names()
-    with pytest.raises(StepFailed, match="не допускается"):
+    with pytest.raises(StepFailed, match="is not allowed"):
         launch.exec_main(
             ["df-review", "check-github"],
             layout=world.layout,
@@ -380,7 +380,7 @@ def test_untrusted_ancestors_refuse_the_record(
 def test_hard_linked_record_is_refused(world: FakeLayout) -> None:
     path = put_record(world, record("run-1", "rel-a"))
     os.link(path, world.layout.runs_dir / "twin.json")
-    with pytest.raises(StepFailed, match="жёстких ссылок"):
+    with pytest.raises(StepFailed, match="hard links"):
         launch.release_for(
             world.layout, "run", snapshot("rel-a", A), stdin_of(b"run-1")
         )

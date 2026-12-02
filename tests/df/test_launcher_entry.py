@@ -846,7 +846,7 @@ def test_entry_lock_creates_no_directory(tmp_path: Path, missing: str) -> None:
     )
     got = _outcome(lambda: _entry_lock(lay))
     assert got[:2] == ("refused", "lock")
-    assert got[2].endswith("каталога установки нет: восстановление через bootstrap")
+    assert got[2].endswith("no installation directory: recover through bootstrap")
     assert not lay.install_dir.exists()
 
 
@@ -1168,7 +1168,7 @@ def test_entry_writer_requires_root(
     lay = world(tmp_path)
     monkeypatch.setattr(entry, "ROOT_UID", os.geteuid() + 1)
     assert run_in(lay, "install") == entry.EXIT_REFUSED
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert rec.calls == [] and not lay.lock.exists()
 
 
@@ -1241,12 +1241,12 @@ def test_entry_refuses_revoked_and_pending(
 ) -> None:
     lay = world(tmp_path / "revoked", status="revoked")
     assert run_in(lay, "doctor") == entry.EXIT_REFUSED
-    assert "отозван" in capsys.readouterr().err
+    assert " revoked: " in capsys.readouterr().err
 
     lay = world(tmp_path / "unknown")
     write_registry(lay, [record(OTHER, "sha256:" + "0" * 64)])
     assert run_in(lay, "doctor") == entry.EXIT_REFUSED
-    assert "не зарегистрирован" in capsys.readouterr().err
+    assert "not registered" in capsys.readouterr().err
 
     lay = world(tmp_path / "nocurrent")
     os.unlink(lay.current)
@@ -1257,7 +1257,7 @@ def test_entry_refuses_revoked_and_pending(
     os.unlink(lay.current)
     os.symlink(f"../../elsewhere/{ID}", lay.current)
     assert run_in(lay, "doctor") == entry.EXIT_REFUSED
-    assert "чужая цель" in capsys.readouterr().err
+    assert "foreign target" in capsys.readouterr().err
     assert rec.calls == []
 
     # pending: not the entry's refusal (spec 3.9 item 3) — the command decides
@@ -1408,13 +1408,15 @@ def test_entry_one_root_through_real_main(
 def test_entry_layout_refuses_a_root_the_admin_code_refuses(root: str) -> None:
     """The admin code's `Layout` refuses a non-canonical root: the entry
     turns that into its own refusal, never a traceback."""
-    with pytest.raises(entry.Refused, match="не принят"):
+    with pytest.raises(entry.Refused, match="not accepted"):
         entry._entry_layout(Layout, root)  # noqa: SLF001
 
 
 def test_import_guard_refuses_preloaded_df(tmp_path: Path) -> None:
     """In this process `df` is loaded: the real `_import_df` refuses."""
-    with pytest.raises(entry.Refused, match="загружен до проверки"):
+    with pytest.raises(
+        entry.Refused, match="loaded before the administrative code check"
+    ):
         entry._import_df(tmp_path)
     assert str(tmp_path) not in sys.path
 
@@ -1453,7 +1455,7 @@ def test_admin_digest_mismatch_blocks_entry(tmp_path: Path) -> None:
     cli.write_text(cli.read_text() + "\n# changed\n")
     done = run_entry(lay, "doctor")
     assert done.returncode == entry.EXIT_REFUSED
-    assert "административный код повреждён" in done.stderr
+    assert "administrative code is damaged" in done.stderr
     assert "IMPORTED-CLI" not in done.stdout
 
 
@@ -1650,7 +1652,7 @@ def test_untrusted_admin_code_blocks_entry(tmp_path: Path, spoil: str) -> None:
     write_registry(lay, [record(ID, admin.admin_digest(lay, ID))])
     done = run_entry(lay, "doctor")
     assert done.returncode == entry.EXIT_REFUSED, done.stdout
-    assert "не защищён от записи" in done.stderr
+    assert "is not write-protected" in done.stderr
     assert "bootstrap" in done.stderr and "IMPORTED-CLI" not in done.stdout
 
 
@@ -1686,7 +1688,7 @@ def test_entry_import_failure_is_refusal(tmp_path: Path) -> None:
     write_registry(lay, [record(ID, admin.admin_digest(lay, ID))])
     done = run_entry(lay, "doctor")
     assert done.returncode == entry.EXIT_REFUSED
-    assert "административный код повреждён" in done.stderr
+    assert "administrative code is damaged" in done.stderr
     assert "SyntaxError" in done.stderr and "Traceback" not in done.stderr
 
 
@@ -1710,7 +1712,7 @@ def test_reader_digest_failure_during_change_says_changing(
 
     monkeypatch.setattr(entry, "tree_digest", broken)
     err = _stderr_of(lambda: run_in(lay, "doctor"))
-    assert "повреждён" in err
+    assert "damaged" in err
     assert rec.calls == []
 
 
@@ -1770,7 +1772,7 @@ def test_untrusted_interpreter_blocks_entry(tmp_path: Path, spoil: str) -> None:
     _spoil_python(lay, spoil)
     done = run_entry(lay, "doctor")
     assert done.returncode == entry.EXIT_REFUSED, done.stdout
-    assert "административный Python не защищён" in done.stderr
+    assert "administrative Python is not write-protected" in done.stderr
     assert "IMPORTED-CLI" not in done.stdout
 
 
@@ -1782,4 +1784,4 @@ def test_entry_import_system_exit_is_refusal(tmp_path: Path) -> None:
     write_registry(lay, [record(ID, admin.admin_digest(lay, ID))])
     done = run_entry(lay, "doctor")
     assert done.returncode == entry.EXIT_REFUSED
-    assert "административный код повреждён" in done.stderr
+    assert "administrative code is damaged" in done.stderr

@@ -51,13 +51,13 @@ _PRECHECK_OFF = (
     "log_ttyout",
 )
 _PUBLISHER = "df-publisher"
-UNVERIFIABLE = "broken: конфигурация I/O-журнала не проверяема"
+UNVERIFIABLE = "broken: I/O log configuration cannot be verified"
 #: v1 supports classic sudo 1.9 only (owner, 27.10): sudo-rs (measured on the
 #: Ubuntu 26.04 CI runner) rejects `log_output` and is refused with this
 #: instruction.
 SUDO_FIX = (
-    "v1 требует классический sudo 1.9 (sudo.ws); переключите альтернативу sudo "
-    "на sudo.ws (Ubuntu: `sudo update-alternatives --config sudo`)"
+    "v1 requires classic sudo 1.9 (sudo.ws); switch the sudo alternative "
+    "to sudo.ws (Ubuntu: `sudo update-alternatives --config sudo`)"
 )
 SudoFlavor = Literal["classic", "sudo-rs", "unknown"]
 _CLASSIC = re.compile(r"Sudo version 1\.9\.\d+(?:p\d+)?")
@@ -82,8 +82,8 @@ _CONTINUATION = ", \\\n    "
 #: administrator is outside the isolation promise, so it is never checked
 #: and never becomes PASS.
 OPERATOR_EXCEPTION = (
-    "принято исключение: оператор — администратор хоста, вне обещания изоляции "
-    "(спека §4.5 (ii))"
+    "exception accepted: the operator is the host administrator, outside the "
+    "isolation promise (spec §4.5 (ii))"
 )
 
 Lines = tuple[tuple[str, ...], ...]
@@ -252,7 +252,7 @@ def sudo_flavor() -> SudoFlavor:
 def flavor_problems() -> list[str]:
     """`[]` for classic sudo 1.9; otherwise a refusal naming `SUDO_FIX`."""
     flavor = sudo_flavor()
-    return [] if flavor == "classic" else [f"sudo: найден {flavor}; {SUDO_FIX}"]
+    return [] if flavor == "classic" else [f"sudo: found {flavor}; {SUDO_FIX}"]
 
 
 def install(text: str) -> None:
@@ -308,12 +308,12 @@ def _discard(path: Path) -> None:
 def _visudo_problems(path: Path) -> list[str]:
     result = platform.run_command([VISUDO, "-c", "-f", str(path)])
     if not result.launched:
-        return [f"{VISUDO}: не запустился"]
+        return [f"{VISUDO}: did not start"]
     if result.returncode == 0:
         return []
     output = (result.stdout + result.stderr).decode("utf-8", "replace")
     lines = [line.strip() for line in output.splitlines() if line.strip()]
-    return lines or [f"{VISUDO}: код {result.returncode}"]
+    return lines or [f"{VISUDO}: exit code {result.returncode}"]
 
 
 # --- the effective policy --------------------------------------------------------
@@ -346,8 +346,8 @@ def _grant_problems(
     """`want` missing from `have`; for a role also what is beyond it (the
     operator's other rules are not df's)."""
     extra = frozenset() if name == operator else have - want
-    problems = [f"нет правила {g}" for g in sorted(want - have, key=str)]
-    problems += [f"лишнее правило {g}" for g in sorted(extra, key=str)]
+    problems = [f"no rule {g}" for g in sorted(want - have, key=str)]
+    problems += [f"extra rule {g}" for g in sorted(extra, key=str)]
     return [f"sudo -l -U {name}: {p}" for p in problems]
 
 
@@ -403,7 +403,7 @@ def operator_rights(layout: Layout, operator: str) -> OperatorRights:
         if PRECHECK_USER in runas_users(g.runas) or g.command.split(" ")[0] == precheck
     }
     ours += [
-        f"sudo -l -U {operator}: правило на df-precheck {g}"
+        f"sudo -l -U {operator}: rule for df-precheck {g}"
         for g in sorted(named, key=str)
     ]
     return OperatorRights(tuple(ours))
@@ -446,11 +446,11 @@ def read_listing(name: str) -> Listing:
     """`LC_ALL=C sudo -n -l -U <name>`, parsed; `ListingError` otherwise."""
     result = platform.run_command([_SUDO, "-n", "-l", "-U", name])
     if not result.launched or result.returncode != 0:
-        raise ListingError(f"sudo: код {result.returncode}")
+        raise ListingError(f"sudo: exit code {result.returncode}")
     try:
         text = result.stdout.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise ListingError(f"не UTF-8: {exc}") from exc
+        raise ListingError(f"not UTF-8: {exc}") from exc
     return parse_listing(name, text)
 
 
@@ -458,9 +458,9 @@ def parse_listing(name: str, text: str) -> Listing:
     """The sections of a `sudo -l` text; anything unknown is `ListingError`."""
     sections = _sections(name, text)
     if ("rules" in sections) == ("none" in sections):
-        raise ListingError("нет ровно одного из разделов правил")
+        raise ListingError("not exactly one of the rule sections")
     if sections.get("none"):
-        raise ListingError(f"строка после отказа: {sections['none'][0]!r}")
+        raise ListingError(f"line after the refusal: {sections['none'][0]!r}")
     defaults = " ".join(line.strip() for line in sections.get("defaults", []))
     bound = _entries(sections.get("bound", []), _starts_binding)
     rules = _entries(sections.get("rules", []), _RULE_START.match)
@@ -488,12 +488,12 @@ def _sections(name: str, text: str) -> dict[str, list[str]]:
             continue
         if line[0].isspace():
             if current is None:
-                raise ListingError(f"строка вне раздела: {line!r}")
+                raise ListingError(f"line outside a section: {line!r}")
             current.append(line)
             continue
         kind = next((k for k, rx in headers.items() if rx.fullmatch(line)), None)
         if kind is None or kind in sections:
-            raise ListingError(f"нераспознанная строка: {line!r}")
+            raise ListingError(f"unrecognized line: {line!r}")
         current = sections[kind] = []
     return sections
 
@@ -511,7 +511,7 @@ def _entries(lines: list[str], starts: Callable[[str], object]) -> list[str]:
         elif entries:
             entries[-1] += " " + line.strip()
         else:
-            raise ListingError(f"продолжение без начала: {line!r}")
+            raise ListingError(f"continuation without a start: {line!r}")
     return entries
 
 
@@ -555,17 +555,17 @@ def _line_grants(rule: str, tags: dict[str, str]) -> Iterator[Grant]:
         if item.startswith("("):
             close = item.find(")")
             if close < 0:
-                raise ListingError(f"нераспознанное правило: {rule!r}")
+                raise ListingError(f"unrecognized rule: {rule!r}")
             runas, item = item[1:close].strip(), item[close + 1 :].lstrip()
         if runas is None:
-            raise ListingError(f"правило без RunAs: {rule!r}")
+            raise ListingError(f"rule without RunAs: {rule!r}")
         while match := _TAG.match(item):
             tag = match.group(1) or match.group(2)
             key = tag.split("=")[0] if "=" in tag else tag.removeprefix("NO")
             tags[key] = tag
             item = item[match.end() :]
         if not item:
-            raise ListingError(f"правило без команды: {rule!r}")
+            raise ListingError(f"rule without a command: {rule!r}")
         yield Grant(runas, frozenset(tags.values()), item)
 
 
@@ -601,17 +601,17 @@ def _io_logged(listing: Listing, target: _IoTarget) -> list[str]:
     cmnd = [b for b in listing.bound if b.startswith("Defaults!")]
     for binding in listing.bound:
         if binding not in runas + cmnd and _mentions(binding, keys):
-            raise ListingError(f"область не определима: {binding!r}")
+            raise ListingError(f"scope cannot be determined: {binding!r}")
     for binding in runas + cmnd:
         for entry in _bound_entries(binding, target):
             setting = _log_setting(entry, keys)
             if setting is not None:
                 values[setting[0]] = setting[1]
-    found = [f"{key} включён" for key in keys if values[key]]
+    found = [f"{key} enabled" for key in keys if values[key]]
     grants = listing.grants | listing.carried
     for tag in target.tags:
         if any(_runs(g.command, target.command) and tag in g.tags for g in grants):
-            found.append(f"правило с тегом {tag}")
+            found.append(f"rule with tag {tag}")
     return found
 
 
@@ -625,7 +625,7 @@ def _matching_values(
             seen.setdefault(setting[0], set()).add(setting[1])
     mixed = [key for key, found in seen.items() if len(found) > 1]
     if mixed:
-        raise ListingError(f"порядок уровней Defaults не определим: {mixed}")
+        raise ListingError(f"order of Defaults levels cannot be determined: {mixed}")
     return {key: True in seen.get(key, set()) for key in keys}
 
 
@@ -645,7 +645,7 @@ def _bound_entries(binding: str, target: _IoTarget) -> list[str]:
     match = _BINDING.fullmatch(binding)
     parts = _binding_parts(match.group(2)) if match else None
     if match is None or parts is None:
-        raise ListingError(f"нераспознанная привязка: {binding!r}")
+        raise ListingError(f"unrecognized binding: {binding!r}")
     members, entries = parts
     for entry in entries:
         _log_setting(entry, target.keys)
@@ -654,7 +654,7 @@ def _bound_entries(binding: str, target: _IoTarget) -> list[str]:
     else:
         verdicts = [_runas_member(member, target.runas) for member in members]
     if None in verdicts:
-        raise ListingError(f"область не определима: {binding!r}")
+        raise ListingError(f"scope cannot be determined: {binding!r}")
     return entries if any(verdicts) else []
 
 
@@ -697,7 +697,7 @@ def _log_setting(entry: str, keys: tuple[str, ...]) -> tuple[str, bool] | None:
         if entry in (key, f"!{key}"):
             return key, entry == key
     if any(key in entry for key in keys):
-        raise ListingError(f"нераспознанная запись: {entry!r}")
+        raise ListingError(f"unrecognized entry: {entry!r}")
     return None
 
 
