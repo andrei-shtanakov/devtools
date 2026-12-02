@@ -159,7 +159,7 @@ def test_merges_from_operator_profile_with_head_pin(fleet: Fleet) -> None:
             f"-f merge_method=merge -f sha={HEAD_SHA}"
         )
     ]
-    assert f"от {HUMAN}" in res.stdout
+    assert f"by {HUMAN}" in res.stdout
 
 
 def test_test_mode_config_policy_is_ignored(fleet: Fleet) -> None:
@@ -188,7 +188,7 @@ def test_strict_config_policy_cannot_redirect_source(fleet: Fleet) -> None:
     write_config(fleet.xdg, mode="strict", policy_repo="o/p", **_STRICT_DIRS)
     res = fleet.run(HUMAN_GH_CONFIG_DIR=str(fleet.human_profile))
     assert res.returncode == 2
-    assert "расходится с authority-root SSOT" in res.stderr
+    assert "diverges from authority-root SSOT" in res.stderr
     assert "o/p@main" in res.stderr
     assert fleet.calls() == []
 
@@ -215,7 +215,7 @@ def test_agent_profile_from_config_is_refused(fleet: Fleet) -> None:
     agent_dir = Path.home() / ".config" / "review"
     res = fleet.run(HUMAN_GH_CONFIG_DIR=str(agent_dir))
     assert res.returncode == 2, res.stderr
-    assert "агентский профиль" in res.stderr
+    assert "the agent profile" in res.stderr
     assert fleet.calls() == []
 
 
@@ -261,7 +261,7 @@ def test_agent_profile_named_explicitly_is_refused(
     agent = tmp_path / "review"
     res = fleet.run(HUMAN_GH_CONFIG_DIR=str(agent), MERGE_GH_CONFIG_DIR=str(agent))
     assert res.returncode == 2, res.stderr
-    assert "агентский профиль" in res.stderr
+    assert "the agent profile" in res.stderr
     assert fleet.calls() == []
 
 
@@ -285,7 +285,7 @@ def test_policy_changed_after_candidate_is_refused_before_merge(fleet: Fleet) ->
     fleet.strict()
     res = fleet.run(GH_STUB_POLICY_SHA="b" * 40)
     assert res.returncode == 3, res.stderr
-    assert "сменилась" in res.stderr
+    assert "policy changed" in res.stderr
     assert "/merge" not in fleet.gh_log.read_text()
 
 
@@ -319,7 +319,7 @@ def test_missing_head_ref_refuses_before_pin_classification(fleet: Fleet) -> Non
     for ref in ("", "null"):
         res = fleet.run(GH_STUB_HEADREF=ref, GH_STUB_POLICY_SHA="b" * 40)
         assert res.returncode == 2, res.stderr
-        assert "имя head-ветки" in res.stderr
+        assert "head branch name" in res.stderr
         assert "/merge" not in fleet.gh_log.read_text()
 
 
@@ -335,13 +335,13 @@ def test_env_variable_is_refused(fleet: Fleet) -> None:
     """S7: переменная больше не источник; выставленная — отказ, не молчание."""
     res = fleet.run(AUTHORIZED_APPROVER_ACCOUNTS=HUMAN)
     assert res.returncode == 3, res.stderr
-    assert "больше не источник" in res.stderr
+    assert "no longer the policy source" in res.stderr
 
 
 def test_head_pin_mismatch_refuses(fleet: Fleet) -> None:
     res = fleet.run("--expect-head", "f" * 40)
     assert res.returncode == 2, res.stderr
-    assert "перепроверьте" in res.stderr
+    assert "re-verify" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -376,7 +376,7 @@ def test_dry_run_shows_and_does_not_merge(fleet: Fleet) -> None:
 def test_forge_rejection_is_code_4(fleet: Fleet) -> None:
     res = fleet.run(GH_STUB_MERGE_FAIL="1")
     assert res.returncode == 4, res.stderr
-    assert "форджа отклонила" in res.stderr
+    assert "forge rejected" in res.stderr
 
 
 def test_profile_failure_is_code_2(fleet: Fleet) -> None:
@@ -451,12 +451,12 @@ def test_checker_exit_codes_match_the_script_contract() -> None:
 @pytest.mark.parametrize(
     ("code", "rc", "phrase"),
     [
-        (11, 3, "заявка отклонена"),
-        (10, 2, "факт форджа не установлен — повторите"),
-        (2, 2, "проверяльщик не запустился или не дал результата (код 2)"),
-        (1, 2, "проверяльщик не запустился или не дал результата (код 1)"),
-        (12, 2, "проверяльщик не запустился или не дал результата (код 12)"),
-        (127, 2, "проверяльщик не запустился или не дал результата (код 127)"),
+        (11, 3, "request rejected"),
+        (10, 2, "forge fact not established — retry"),
+        (2, 2, "checker did not launch or did not produce a result (code 2)"),
+        (1, 2, "checker did not launch or did not produce a result (code 1)"),
+        (12, 2, "checker did not launch or did not produce a result (code 12)"),
+        (127, 2, "checker did not launch or did not produce a result (code 127)"),
     ],
 )
 def test_brief_pr_refusal_stops_before_merge(
@@ -467,7 +467,7 @@ def test_brief_pr_refusal_stops_before_merge(
     assert fleet.merge_calls() == []
     assert phrase in res.stderr
     # код `uv` никогда не выдаётся за «повторите» (ревью #573, круг 4)
-    assert ("повторите" in res.stderr) == (code == 10)
+    assert ("— retry" in res.stderr) == (code == 10)
 
 
 def test_brief_pr_check_runs_under_human_profile(fleet: Fleet, tmp_path: Path) -> None:
@@ -499,7 +499,7 @@ def test_brief_pr_policy_moved_after_check_refuses(fleet: Fleet) -> None:  # B1
     res = fleet.run(GH_STUB_HEADREF="brief/WS-1", GH_STUB_POLICY_SHA="b" * 40)
     assert res.returncode == 3
     assert fleet.merge_calls() == []
-    assert "после проверки brief-PR" in res.stderr
+    assert "after brief-PR check" in res.stderr
 
 
 def test_brief_pr_merger_is_authorized_by_the_checked_pin(fleet: Fleet) -> None:  # B1
@@ -568,7 +568,7 @@ def test_test_mode_one_profile_merges_as_accounts_human(fleet: Fleet) -> None:
     _one_account(fleet)
     res = fleet.run(GH_STUB_LOGIN="alice")
     assert res.returncode == 0, res.stderr
-    assert len(fleet.merge_calls()) == 1 and "от alice" in res.stdout
+    assert len(fleet.merge_calls()) == 1 and "by alice" in res.stdout
     assert _no_policy_read(fleet)
 
 
@@ -576,7 +576,7 @@ def test_test_mode_foreign_login_is_refused(fleet: Fleet) -> None:
     _one_account(fleet)
     res = fleet.run(GH_STUB_LOGIN="bob")
     assert res.returncode == 3
-    assert "не accounts.human" in res.stderr
+    assert "is not accounts.human" in res.stderr
     assert fleet.merge_calls() == [] and _no_policy_read(fleet)
 
 
@@ -585,7 +585,7 @@ def test_strict_same_profile_is_still_refused(fleet: Fleet) -> None:
     same = str(fleet.human_profile)
     res = fleet.run(MERGE_GH_CONFIG_DIR=same, GH_STUB_LOGIN="alice")
     assert res.returncode == 2
-    assert "агентский профиль" in res.stderr
+    assert "the agent profile" in res.stderr
     assert fleet.calls() == []
 
 
@@ -602,7 +602,7 @@ def test_authorized_approver_env_is_refused_in_both_modes(
         HUMAN_GH_CONFIG_DIR=str(fleet.human_profile),
     )
     assert res.returncode == 3
-    assert "AUTHORIZED_APPROVER_ACCOUNTS выставлена" in res.stderr
+    assert "AUTHORIZED_APPROVER_ACCOUNTS is set" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -656,7 +656,7 @@ def _test_brief(fleet: Fleet, pin_of: str) -> subprocess.CompletedProcess[str]:
 def test_human_merge_test_brief_pin_rechecked(fleet: Fleet) -> None:
     res = _test_brief(fleet, "alice")
     assert res.returncode == 3
-    assert "утверждающий в конфиге сменился" in res.stderr
+    assert "approver in config changed" in res.stderr
     assert fleet.merge_calls() == []
 
 

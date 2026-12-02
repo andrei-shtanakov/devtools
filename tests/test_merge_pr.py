@@ -327,7 +327,7 @@ def test_failed_branch_deletion_does_not_fail_the_merge(fleet: Fleet) -> None:
         GH_STUB_DELETE_FAIL="1",
     )
     assert res.returncode == 0, res.stderr
-    assert "удалить не удалось" in res.stderr
+    assert "could not delete branch" in res.stderr
     assert len(fleet.merge_calls()) == 1
 
 
@@ -346,7 +346,7 @@ def test_free_passthrough_is_refused(fleet: Fleet, flag: str) -> None:
 def test_two_strategies_refused(fleet: Fleet) -> None:
     res = fleet.run("--squash", "--rebase", GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 2
-    assert "дважды" in res.stderr
+    assert "twice" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -369,9 +369,10 @@ def test_candidate_branch_blocks_merge(fleet: Fleet) -> None:
 
 #: Отказ candidate без лейбла review/v1 — побайтово прежний текст (Task 15).
 CANDIDATE_REFUSAL = (
-    "PR andrei-shtanakov/demo#7: ветка 'spec/ws-42-approve-3-2-1' — candidate-PR "
-    "шага одобрения (§I12). Его мерж человеком из allowlist И ЕСТЬ акт одобрения "
-    "узлов; агентский мерж сжёг бы заявку впустую. Мержит человек.\n"
+    "PR andrei-shtanakov/demo#7: branch 'spec/ws-42-approve-3-2-1' is a "
+    "candidate-PR for the approval step (§I12). Its merge by a human from the "
+    "allowlist IS the act of approving nodes; agent merge would burn the "
+    "request. Human merges.\n"
 )
 
 
@@ -428,7 +429,7 @@ def test_review_candidate_premerge_refusal_is_3(fleet: Fleet) -> None:
     )
     assert res.returncode == 3 and fleet.merge_calls() == []
     assert "act_premerge: нет approve человека" in res.stderr
-    assert "предпроверка акта review/v1 отказала" in res.stderr
+    assert "review/v1 act pre-check failed" in res.stderr
 
 
 @pytest.mark.parametrize("rc", ["2", "1", "4", "127"])
@@ -437,7 +438,7 @@ def test_review_candidate_premerge_unset_is_2(fleet: Fleet, rc: str) -> None:
         **_candidate(GH_STUB_LABELS="human-approval-required", UV_STUB_RC=rc)
     )
     assert res.returncode == 2 and fleet.merge_calls() == []
-    assert f"(код {rc})" in res.stderr
+    assert f"(code {rc})" in res.stderr
 
 
 def test_review_candidate_label_found_among_others(fleet: Fleet) -> None:
@@ -502,8 +503,8 @@ def test_review_candidate_with_human_merge_label_refused(fleet: Fleet) -> None:
 
 
 HUMAN_MERGE_REFUSAL = (
-    "PR andrei-shtanakov/demo#7: лейбл 'human-merge-required' — PR явно "
-    "оставлен человеку. Мержит человек.\n"
+    "PR andrei-shtanakov/demo#7: label 'human-merge-required' — PR explicitly "
+    "left for human merge.\n"
 )
 
 
@@ -674,7 +675,7 @@ def test_view_failure_does_not_merge(fleet: Fleet) -> None:
     """Доказательство 3: факты не получены → merge API не вызван."""
     res = fleet.run(GH_STUB_VIEW_FAIL="1")
     assert res.returncode == 2
-    assert "не удалось прочитать факты" in res.stderr
+    assert "could not read PR facts" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -699,14 +700,14 @@ def test_garbage_head_oid_does_not_merge(fleet: Fleet) -> None:
     """Мержим ПРОВЕРЕННЫЙ oid: неразобранный мусор в него не попадает."""
     res = fleet.run(GH_STUB_HEADOID="refs/heads/whatever")
     assert res.returncode == 2
-    assert "не похож на sha" in res.stderr
+    assert "does not look like a sha" in res.stderr
     assert fleet.merge_calls() == []
 
 
 def test_closed_pr_does_not_merge(fleet: Fleet) -> None:
     res = fleet.run(GH_STUB_STATE="MERGED")
     assert res.returncode == 2
-    assert "не открыт" in res.stderr
+    assert "is not open" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -734,7 +735,7 @@ def test_human_profile_does_not_merge(fleet: Fleet) -> None:
     """Человеческий мерж этой обвязкой не выполняется — и не молча."""
     res = fleet.run(GH_STUB_LOGIN="andrei-shtanakov")
     assert res.returncode == 2
-    assert "только агентский мерж" in res.stderr
+    assert "performs only agent merges" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -756,7 +757,7 @@ def test_agent_login_from_config(fleet: Fleet) -> None:
     write_config(fleet.xdg, agent="bot-x", agent_gh_config_dir=fleet.profile_dir)
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 2
-    assert "ожидался 'bot-x'" in res.stderr
+    assert "expected 'bot-x'" in res.stderr
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary", GH_STUB_LOGIN="bot-x")
     assert res.returncode == 0, res.stderr
 
@@ -766,12 +767,12 @@ def test_agent_login_env_overrides_config(fleet: Fleet) -> None:
     write_config(fleet.xdg, agent="bot-x", agent_gh_config_dir=fleet.profile_dir)
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary", REVIEW_LOGIN="bot-y")
     assert res.returncode == 2
-    assert "ожидался 'bot-y'" in res.stderr
+    assert "expected 'bot-y'" in res.stderr
     res = fleet.run(
         GH_STUB_HEADREF="feat/ordinary", REVIEW_LOGIN="bot-y", AGENT_LOGIN="bot-z"
     )
     assert res.returncode == 2
-    assert "ожидался 'bot-z'" in res.stderr
+    assert "expected 'bot-z'" in res.stderr
 
 
 def test_merge_profile_from_config_and_review_env(fleet: Fleet) -> None:
@@ -782,7 +783,7 @@ def test_merge_profile_from_config_and_review_env(fleet: Fleet) -> None:
     other = fleet.tmp / "review-env"
     res = fleet.run(MERGE_GH_CONFIG_DIR="", REVIEW_GH_CONFIG_DIR=str(other))
     assert res.returncode == 2
-    assert f"профиля агента нет: {other}" in res.stderr
+    assert f"agent profile not found: {other}" in res.stderr
 
 
 def test_no_config_exit2(fleet: Fleet) -> None:
@@ -832,7 +833,7 @@ def test_expect_head_mismatch_does_not_merge(fleet: Fleet) -> None:
     """Вызывающий проверял другую голову — вердикт не про этот код."""
     res = fleet.run("--expect-head", "f" * 40, GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 5, res.stdout
-    assert "вызывающий проверял" in res.stderr
+    assert "caller verified" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -850,9 +851,9 @@ def test_expect_base_mismatch_does_not_merge(fleet: Fleet) -> None:
     """
     res = fleet.run("--expect-base", "a" * 40, GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 5, res.stdout
-    assert "база уехала" in res.stderr
+    assert "base moved" in res.stderr
     assert "a" * 40 in res.stderr and BASE_SHA in res.stderr
-    assert "перегоните вердикт на новой базе" in res.stderr
+    assert "re-run verdict on the new base" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -868,7 +869,7 @@ def test_expect_base_compares_with_live_tip_not_pr_snapshot(fleet: Fleet) -> Non
         GH_STUB_LIVE_TIP=BASE_SHA,
     )
     assert res.returncode == 0, res.stderr
-    assert BASE_SHA in res.stdout and "база пинована" in res.stdout
+    assert BASE_SHA in res.stdout and "base pinned" in res.stdout
     assert len(fleet.merge_calls()) == 1
 
 
@@ -883,7 +884,7 @@ def test_expect_base_mismatch_with_live_tip_names_both(fleet: Fleet) -> None:
         GH_STUB_LIVE_TIP="a" * 40,
     )
     assert res.returncode == 5, res.stdout
-    assert "база уехала" in res.stderr
+    assert "base moved" in res.stderr
     assert "a" * 40 in res.stderr and BASE_SHA in res.stderr
     assert fleet.merge_calls() == []
 
@@ -897,14 +898,14 @@ def test_live_tip_unavailable_does_not_merge(fleet: Fleet) -> None:
         GH_STUB_REF_FAIL="1",
     )
     assert res.returncode == 2, res.stdout
-    assert "верхушк" in res.stderr
+    assert "live base tip" in res.stderr
     assert fleet.merge_calls() == []
 
 
 def test_expect_base_match_merges_and_says_so(fleet: Fleet) -> None:
     res = fleet.run("--expect-base", BASE_SHA, GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 0, res.stderr
-    assert "база пинована" in res.stdout
+    assert "base pinned" in res.stdout
     assert len(fleet.merge_calls()) == 1
 
 
@@ -913,7 +914,7 @@ def test_unpinned_base_is_stated_not_implied(fleet: Fleet) -> None:
     пройденная проверка."""
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 0, res.stderr
-    assert "база НЕ пинована" in res.stdout
+    assert "base NOT pinned" in res.stdout
 
 
 @pytest.mark.parametrize("state", ["BEHIND", "DIRTY"])
@@ -1190,7 +1191,7 @@ def test_truncated_file_list_does_not_merge(fleet: Fleet) -> None:
     files = "\n".join(f"lib/f{i}.ex" for i in range(300))
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary", GH_STUB_FILES=files)
     assert res.returncode == 3, res.stdout
-    assert "НЕ ПОДТВЕРЖДЁН ПОЛНОСТЬЮ" in res.stderr
+    assert "ARE NOT FULLY CONFIRMED" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -1214,7 +1215,7 @@ def test_compare_failure_does_not_merge(fleet: Fleet) -> None:
     """Состав диффа неизвестен — мерж не выполняется."""
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary", GH_STUB_COMPARE_FAIL="1")
     assert res.returncode == 2, res.stdout
-    assert "состав диффа неизвестен" in res.stderr
+    assert "diff contents unknown" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -1226,7 +1227,7 @@ def test_compare_response_without_files_does_not_merge(fleet: Fleet) -> None:
     """
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary", GH_STUB_COMPARE_NO_FILES="1")
     assert res.returncode == 2, res.stdout
-    assert "состав диффа неизвестен" in res.stderr
+    assert "diff contents unknown" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -1253,7 +1254,7 @@ def test_empty_pin_is_an_error_not_absence(fleet: Fleet, flag: str) -> None:
     """
     res = fleet.run(flag, "", GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 2, res.stdout
-    assert "передан пустым" in res.stderr
+    assert "passed empty" in res.stderr
     assert fleet.merge_calls() == []
 
 
@@ -1261,13 +1262,13 @@ def test_unpinned_head_is_stated_too(fleet: Fleet) -> None:
     """Симметрия с базой: непинованная голова названа вслух."""
     res = fleet.run(GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 0, res.stderr
-    assert "голова вызывающим НЕ пинована" in res.stdout
+    assert "head NOT pinned by caller" in res.stdout
 
 
 def test_pinned_head_is_stated(fleet: Fleet) -> None:
     res = fleet.run("--expect-head", HEAD_SHA, GH_STUB_HEADREF="feat/ordinary")
     assert res.returncode == 0, res.stderr
-    assert "голова пинована вызывающим" in res.stdout
+    assert "head pinned by caller" in res.stdout
 
 
 # --- PR из форка -----------------------------------------------------------
@@ -1285,7 +1286,7 @@ def test_fork_pr_refuses_delete_branch_before_merging(fleet: Fleet) -> None:
         GH_STUB_CROSSREPO="true",
     )
     assert res.returncode == 2, res.stdout
-    assert "из форка" in res.stderr
+    assert "from a fork" in res.stderr
     assert fleet.merge_calls() == []
     assert fleet.delete_calls() == []
 
@@ -1606,7 +1607,7 @@ def test_a_halt_that_is_on_or_unreadable_refuses(
     не тронуты: стоп проверяется сразу после профиля."""
     res = fleet.run(GH_STUB_HALT=halt)
     assert res.returncode == code, res.stderr
-    assert "стоп-кран" in res.stderr
+    assert "halt gate" in res.stderr
     assert fleet.merge_calls() == []
     assert "headRefName" not in fleet.gh_calls()
 
@@ -1692,14 +1693,14 @@ def test_app_mode_identity_premerge_and_merge_as_bot(fleet: Fleet) -> None:
     # До личности App — профиль (стоп-кран, факты PR), токена там нет.
     view = [c for c in fleet.calls() if "headRefName" in c]
     assert view == [c for c in view if c.startswith("GH_CONFIG_DIR=")] and view
-    assert "от df-reviewer[bot]" in res.stdout
+    assert "by df-reviewer[bot]" in res.stdout
 
 
 def test_app_mode_dry_run_hides_token(fleet: Fleet) -> None:
     res = fleet.run("--dry-run", **_app_candidate(fleet))
     assert res.returncode == 0, res.stderr
     _no_secret(res)
-    assert "GH_TOKEN=<токен установки App> gh api -X PUT" in res.stdout
+    assert "GH_TOKEN=<App installation token> gh api -X PUT" in res.stdout
     assert fleet.merge_calls() == []
 
 
@@ -1721,7 +1722,7 @@ def test_app_mode_only_for_review_candidate(fleet: Fleet, branch, labels) -> Non
     App не запрашивается. Finalize удовлетворяет и глобу candidate — исключён."""
     res = fleet.run(**_app(fleet, GH_STUB_HEADREF=branch, GH_STUB_LABELS=labels))
     assert res.returncode == 2, res.stderr
-    assert "App-режим только для candidate review/v1" in res.stderr
+    assert "App mode is only for candidate review/v1" in res.stderr
     assert fleet.premerge_calls() == [] and fleet.merge_calls() == []
     assert "api user" not in fleet.gh_calls()
 
@@ -1729,7 +1730,7 @@ def test_app_mode_only_for_review_candidate(fleet: Fleet, branch, labels) -> Non
 def test_app_mode_unlabelled_candidate_names_label(fleet: Fleet) -> None:
     res = fleet.run(**_candidate(**_app(fleet)))
     assert res.returncode == 2
-    assert "(метка human-approval-required)" in res.stderr
+    assert "(label human-approval-required)" in res.stderr
 
 
 @pytest.mark.parametrize(
@@ -1745,7 +1746,7 @@ def test_app_mode_half_config_refused(fleet: Fleet, env: dict[str, str]) -> None
     """Половина пары — отказ 2 до любого `gh`, не режим профиля."""
     res = fleet.run(**_candidate(GH_STUB_LABELS="human-approval-required", **env))
     assert res.returncode == 2
-    assert "нужны оба MERGE_APP_ID и MERGE_APP_KEY" in res.stderr
+    assert "both MERGE_APP_ID and MERGE_APP_KEY are required" in res.stderr
     assert fleet.calls() == []
 
 
@@ -1760,7 +1761,7 @@ def test_app_mode_human_merge_label_wins(fleet: Fleet) -> None:
 def test_app_identity_failure_is_2(fleet: Fleet) -> None:
     res = fleet.run(**_app_candidate(fleet, UV_STUB_APP_RC="2", UV_STUB_APP_OUT=""))
     assert res.returncode == 2
-    assert "личность App не установлена" in res.stderr
+    assert "App identity not established" in res.stderr
     assert len(fleet.premerge_calls()) == 1 and fleet.merge_calls() == []
 
 
@@ -1793,7 +1794,7 @@ def test_app_identity_malformed_is_2_without_token(fleet: Fleet, out: str) -> No
     """Разбор ответа личности строгий; токен в тексты отказов не попадает."""
     res = fleet.run(**_app_candidate(fleet, UV_STUB_APP_OUT=out))
     assert res.returncode == 2, res.stderr
-    assert "App-режим" in res.stderr
+    assert "App mode" in res.stderr
     _no_secret(res)
     assert len(_identity_calls(fleet)) == 1 and fleet.merge_calls() == []
 
@@ -1863,14 +1864,14 @@ def _key_case(fleet: Fleet, case: str) -> str:
 @pytest.mark.parametrize(
     "case,message",
     [
-        ("outside", "вне"),
-        ("prefix_sibling", "вне"),
-        ("dir_itself", "вне"),
+        ("outside", "MERGE_APP_KEY outside"),
+        ("prefix_sibling", "MERGE_APP_KEY outside"),
+        ("dir_itself", "MERGE_APP_KEY outside"),
         ("dotdot", "'..'"),
         ("trailing_dotdot", "'..'"),
-        ("missing", "не обычный читаемый файл"),
-        ("directory", "не обычный читаемый файл"),
-        ("unreadable", "не обычный читаемый файл"),
+        ("missing", "is not a regular readable file"),
+        ("directory", "is not a regular readable file"),
+        ("unreadable", "is not a regular readable file"),
     ],
 )
 def test_app_key_fails_closed(fleet: Fleet, case: str, message: str) -> None:
@@ -1903,7 +1904,7 @@ def test_app_key_dir_defaults_to_home_config(fleet: Fleet) -> None:
     # Тот же ключ при XDG_CONFIG_HOME, указывающем в другое место, — вне каталога.
     anchor_test_config(fleet.xdg)  # канон режима test — снова конфиг флота
     res = fleet.run(**_app_candidate(fleet, MERGE_APP_KEY=str(key)))
-    assert res.returncode == 2 and "вне" in res.stderr
+    assert res.returncode == 2 and "outside" in res.stderr
 
 
 def test_app_key_file_symlink_refused(fleet: Fleet) -> None:
@@ -1912,7 +1913,7 @@ def test_app_key_file_symlink_refused(fleet: Fleet) -> None:
     link.symlink_to(fleet.app_key)
     res = fleet.run(**_app_candidate(fleet, MERGE_APP_KEY=str(link)))
     assert res.returncode == 2, res.stderr
-    assert "MERGE_APP_KEY" in res.stderr and "ссылк" in res.stderr
+    assert "MERGE_APP_KEY" in res.stderr and "symlink" in res.stderr
     assert fleet.calls() == []
 
 
@@ -1928,7 +1929,7 @@ def test_app_key_dir_symlink_under_apps_refused(fleet: Fleet, target: str) -> No
     key = apps / "team" / "sub" / "deep" / "k.pem"
     res = fleet.run(**_app_candidate(fleet, MERGE_APP_KEY=str(key)))
     assert res.returncode == 2, res.stderr
-    assert "MERGE_APP_KEY" in res.stderr and "ссылк" in res.stderr
+    assert "MERGE_APP_KEY" in res.stderr and "symlink" in res.stderr
     assert f"{apps}/team/sub" in res.stderr
     assert fleet.calls() == []
 
@@ -2009,10 +2010,10 @@ def test_exit_status_preserved_when_revoke_fails(fleet: Fleet, env, code: int):
     res = fleet.run(**_app_candidate(fleet, UV_STUB_REVOKE_RC="2", **env))
     assert res.returncode == code, res.stderr
     _no_secret(res)
-    assert "токен установки App не отозван" in res.stderr
+    assert "App installation token not revoked" in res.stderr
     assert len(_revokes(fleet)) == 1
     if code == 0:
-        assert "смержено:" in res.stdout
+        assert "merged:" in res.stdout
 
 
 @pytest.mark.parametrize(

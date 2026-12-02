@@ -129,16 +129,16 @@ usage() {
     echo "usage: merge-pr.sh <repo> <pr-number>" \
         "[--squash|--merge|--rebase] [--delete-branch]" \
         "[--expect-head <sha>] [--expect-base <sha>] [--dry-run]" >&2
-    echo "  <repo> — имя каталога репо во флоте (например dispatcher)" >&2
-    echo "  стратегия — только из этого списка, дефолт --squash;" >&2
-    echo "    свободного passthrough в gh нет по построению" >&2
-    echo "  --delete-branch — удалить ветку origin после мержа" >&2
-    echo "  --expect-head — голова, которую видел вызывающий; расхождение" >&2
-    echo "    с фактической — отказ (мерж всё равно идёт с пином головы)" >&2
-    echo "  --expect-base — база, ОТ КОТОРОЙ вынесен вердикт; расхождение" >&2
-    echo "    с живой верхушкой origin/<base> — отказ (см. шапку скрипта)" >&2
-    echo "  --dry-run — показать разрешённую команду мержа, не выполняя" >&2
-    echo "  --print-globs — показать выведённые формы веток и выйти" >&2
+    echo "  <repo> — repo directory name in the fleet (e.g. dispatcher)" >&2
+    echo "  strategy — only from this list, default --squash;" >&2
+    echo "    no free passthrough to gh by design" >&2
+    echo "  --delete-branch — delete origin branch after merge" >&2
+    echo "  --expect-head — head the caller verified; mismatch" >&2
+    echo "    with actual head is an error (merge still uses pinned head)" >&2
+    echo "  --expect-base — base FROM WHICH verdict was derived; mismatch" >&2
+    echo "    with live origin/<base> tip is an error (see script header)" >&2
+    echo "  --dry-run — show resolved merge command without executing it" >&2
+    echo "  --print-globs — show derived branch patterns and exit" >&2
 }
 
 die() {
@@ -201,8 +201,8 @@ revoke_app_token() {
             && UV_PROJECT_ENVIRONMENT="$premerge_env" \
             uv run --frozen --exact --group governance --no-config --no-env-file \
             python -I "$script_dir/governance/act_app_token.py" --revoke >&2) \
-            || echo "ЗАМЕТКА: токен установки App не отозван (истечёт сам \
-через час)" >&2
+            || echo "NOTE: App installation token not revoked (will expire \
+on its own in an hour)" >&2
     fi
     exit "$_rc"
 }
@@ -214,12 +214,12 @@ github_slug() {
         git@github.com:*)        _slug="${1#git@github.com:}" ;;
         https://github.com/*)    _slug="${1#https://github.com/}" ;;
         ssh://git@github.com/*)  _slug="${1#ssh://git@github.com/}" ;;
-        *) die 2 "origin '$1' не похож на GitHub — slug не вывести" ;;
+        *) die 2 "origin '$1' does not look like GitHub — cannot derive slug" ;;
     esac
     _slug="${_slug%.git}"
     case "$_slug" in
         */*) : ;;
-        *) die 2 "не удалось разобрать owner/name из origin '$1'" ;;
+        *) die 2 "could not parse owner/name from origin '$1'" ;;
     esac
     printf '%s\n' "$_slug"
 }
@@ -243,19 +243,19 @@ expect_base=""
 while [ $# -gt 0 ]; do
     case "$1" in
         --squash|--merge|--rebase)
-            [ -z "$strategy" ] || die 2 "стратегия мержа задана дважды: \
-$strategy и $1"
+            [ -z "$strategy" ] || die 2 "merge strategy specified twice: \
+$strategy and $1"
             strategy="$1"; shift ;;
         --delete-branch) delete_branch=1; shift ;;
         --expect-head)
-            [ $# -ge 2 ] || die 2 "--expect-head требует sha"
-            [ -n "$2" ] || die 2 "--expect-head передан пустым — вызывающий \
-собирался пинить голову и не смог; пустая строка не «пина нет»"
+            [ $# -ge 2 ] || die 2 "--expect-head requires a sha"
+            [ -n "$2" ] || die 2 "--expect-head passed empty — caller \
+intended to pin the head and failed; empty string is not 'no pin'"
             expect_head="$2"; shift 2 ;;
         --expect-base)
-            [ $# -ge 2 ] || die 2 "--expect-base требует sha"
-            [ -n "$2" ] || die 2 "--expect-base передан пустым — вызывающий \
-собирался пинить базу и не смог; пустая строка не «пина нет»"
+            [ $# -ge 2 ] || die 2 "--expect-base requires a sha"
+            [ -n "$2" ] || die 2 "--expect-base passed empty — caller \
+intended to pin the base and failed; empty string is not 'no pin'"
             expect_base="$2"; shift 2 ;;
         --dry-run) dry_run=1; shift ;;
         --print-globs) print_globs=1; shift ;;
@@ -275,7 +275,7 @@ if [ "$print_globs" -eq 0 ]; then
         exit 2
     fi
     case "$pr" in
-        *[!0-9]*|"") die 2 "номер PR должен быть числом, получено: '$pr'" ;;
+        *[!0-9]*|"") die 2 "PR number must be an integer, got: '$pr'" ;;
     esac
 fi
 # Дефолт — squash: домашняя практика флота (git-workflow). Список стратегий
@@ -296,7 +296,7 @@ finalize_glob=$(printf '%s\n' "$_globs" | sed -n '2p')
 AUTHORITY_PATHS="${AUTHORITY_PATHS:-\
 $script_dir/contracts/authority-root/v1/paths.env}"
 authority_prefixes=$(ssot_key "$AUTHORITY_PATHS" \
-    AUTHORITY_ROOT_PREFIXES "SSOT authority-root путей") || exit $?
+    AUTHORITY_ROOT_PREFIXES "SSOT authority-root paths") || exit $?
 
 if [ "$print_globs" -eq 1 ]; then
     # Отладочный зонд для тестов (приём --print-review-cmd из review-pr.sh):
@@ -312,12 +312,12 @@ fi
 # Корень флота — `workspace.root` конфига.
 if [ -z "${FLEET_ROOT:-}" ]; then FLEET_ROOT=$(df_cfg workspace.root) || exit $?; fi
 repo_dir="$FLEET_ROOT/$repo"
-[ -d "$repo_dir" ] || die 2 "репо '$repo' не найдено в $FLEET_ROOT"
+[ -d "$repo_dir" ] || die 2 "repo '$repo' not found in $FLEET_ROOT"
 # Slug — из СЫРОГО remote.origin.url (git config, не `remote get-url`):
 # get-url применяет insteadOf-переписывания, и локальное зеркало подменило
 # бы owner/name. Не-GitHub origin — отказ, а не догадка.
 if ! origin_url=$(git -C "$repo_dir" config --get remote.origin.url); then
-    die 2 "у '$repo' не настроен remote origin"
+    die 2 "remote origin not configured for '$repo'"
 fi
 slug=$(github_slug "$origin_url") || exit $?
 
@@ -347,8 +347,8 @@ fi
 # режима зависит от метки и формы ветки (гвард ниже). Профиль нужен и здесь:
 # стоп-кран и факты PR читаются им.
 if [ -n "${MERGE_APP_ID:-}" ] || [ -n "${MERGE_APP_KEY:-}" ]; then
-    [ -n "${MERGE_APP_ID:-}" ] && [ -n "${MERGE_APP_KEY:-}" ] || die 2 "App-режим: \
-нужны оба MERGE_APP_ID и MERGE_APP_KEY"
+    [ -n "${MERGE_APP_ID:-}" ] && [ -n "${MERGE_APP_KEY:-}" ] || die 2 "App mode: \
+both MERGE_APP_ID and MERGE_APP_KEY are required"
     app_mode=1
     # Ключ — только из каталога ключей App установки, обычный читаемый файл;
     # `..` в пути — отказ (выход за каталог). Иное — 2, не откат на профиль.
@@ -359,10 +359,10 @@ if [ -n "${MERGE_APP_ID:-}" ] || [ -n "${MERGE_APP_KEY:-}" ]; then
         *)  _apps_dir="$HOME/.config/darkfactory/apps/" ;;
     esac
     case "$MERGE_APP_KEY" in
-        */../*|*/..) die 2 "App-режим: MERGE_APP_KEY содержит '..' — \
+        */../*|*/..) die 2 "App mode: MERGE_APP_KEY contains '..' — \
 $MERGE_APP_KEY" ;;
         "$_apps_dir"?*) : ;;
-        *) die 2 "App-режим: MERGE_APP_KEY вне $_apps_dir — $MERGE_APP_KEY" ;;
+        *) die 2 "App mode: MERGE_APP_KEY outside $_apps_dir — $MERGE_APP_KEY" ;;
     esac
     # Путь после `apps/` — без ссылок (Task 9, п. 9c): ни сам файл ключа, ни
     # один каталог за `apps/`; `-f`/`-r` ниже идут за ссылкой и этого не видят.
@@ -376,23 +376,23 @@ $MERGE_APP_KEY" ;;
         esac
         [ -n "$_part" ] || continue
         _walk="$_walk/$_part"
-        [ ! -L "$_walk" ] || die 2 "App-режим: MERGE_APP_KEY — путь через \
-ссылку $_walk"
+        [ ! -L "$_walk" ] || die 2 "App mode: MERGE_APP_KEY — path traverses \
+symlink $_walk"
     done
-    [ -f "$MERGE_APP_KEY" ] && [ -r "$MERGE_APP_KEY" ] || die 2 "App-режим: \
-MERGE_APP_KEY не обычный читаемый файл — $MERGE_APP_KEY"
+    [ -f "$MERGE_APP_KEY" ] && [ -r "$MERGE_APP_KEY" ] || die 2 "App mode: \
+MERGE_APP_KEY is not a regular readable file — $MERGE_APP_KEY"
 fi
-[ -d "$MERGE_GH_CONFIG_DIR" ] || die 2 "профиля агента нет: \
-$MERGE_GH_CONFIG_DIR — выполните:
+[ -d "$MERGE_GH_CONFIG_DIR" ] || die 2 "agent profile not found: \
+$MERGE_GH_CONFIG_DIR — run:
   GH_CONFIG_DIR=\"$MERGE_GH_CONFIG_DIR\" gh auth login --hostname github.com --web"
 if [ "$app_mode" -eq 1 ]; then
     login=""
 elif ! login=$(gh_a api user --jq .login 2>&1); then
-    die 2 "профиль агента не отвечает: $login"
+    die 2 "agent profile not responding: $login"
 fi
-[ "$app_mode" -eq 1 ] || [ "$login" = "$AGENT_LOGIN" ] || die 2 "профиль \
-отдаёт логин '$login', ожидался '$AGENT_LOGIN' — merge-pr.sh выполняет только \
-агентский мерж; человеческий мерж делается человеком, не этой обвязкой"
+[ "$app_mode" -eq 1 ] || [ "$login" = "$AGENT_LOGIN" ] || die 2 "profile \
+returned login '$login', expected '$AGENT_LOGIN' — merge-pr.sh performs only \
+agent merges; human merges are done by a human, not this wrapper"
 
 # --- Стоп-кран (D2) ---------------------------------------------------------
 # После профиля: читаем профилем агента. В режиме профиля это тот же токен,
@@ -411,8 +411,8 @@ halt=$(GH_CONFIG_DIR="$MERGE_GH_CONFIG_DIR" \
     python3 -I "$script_dir/governance/halt_gate.py" "$slug" 2>&1) || halt_rc=$?
 case "$halt_rc" in
     0) : ;;
-    6) die 6 "стоп-кран: $slug — $halt" ;;
-    *) die 2 "стоп-кран не прочитан: $slug — $halt (повтор уместен)" ;;
+    6) die 6 "halt gate: $slug — $halt" ;;
+    *) die 2 "halt gate not read: $slug — $halt (retry is appropriate)" ;;
 esac
 
 # --- Факты PR --------------------------------------------------------------
@@ -426,7 +426,7 @@ isCrossRepository,labels,state \
     --jq '.headRefName, .headRefOid, .state, .baseRefOid,
           .mergeStateStatus, .isCrossRepository, .baseRefName,
           (.labels[].name)' 2>&1); then
-    die 2 "не удалось прочитать факты PR ${slug}#${pr}: $pr_facts"
+    die 2 "could not read PR facts ${slug}#${pr}: $pr_facts"
 fi
 head_ref=$(printf '%s\n' "$pr_facts" | sed -n '1p')
 head_oid=$(printf '%s\n' "$pr_facts" | sed -n '2p')
@@ -445,8 +445,8 @@ for _pair in "headRefName:$head_ref" "headRefOid:$head_oid" "state:$state" \
     _name="${_pair%%:*}"
     _value="${_pair#*:}"
     [ -n "$_value" ] && [ "$_value" != "null" ] \
-        || die 2 "факт $_name PR ${slug}#${pr} не получен ('$_value') — \
-мерж не выполняется"
+        || die 2 "fact $_name for PR ${slug}#${pr} not received ('$_value') — \
+merge not performed"
 done
 
 # Живая верхушка базы — отдельный факт (devtools#223). `baseRefOid` выше —
@@ -455,27 +455,27 @@ done
 # от этой величины. Fail-closed как у прочих фактов: не прочитано ≠ совпало.
 if ! live_tip=$(gh_a api "repos/$slug/git/ref/heads/$base_ref" \
     --jq '.object.sha' 2>&1); then
-    die 2 "верхушка базы origin/$base_ref для ${slug}#${pr} не прочитана: \
-$live_tip — сверять пин базы не с чем, мерж не выполняется"
+    die 2 "live base tip origin/$base_ref for ${slug}#${pr} not read: \
+$live_tip — no base pin to compare, merge not performed"
 fi
 case "$live_tip" in
-    ""|null) die 2 "верхушка базы origin/$base_ref для ${slug}#${pr} не \
-получена ('$live_tip') — мерж не выполняется" ;;
+    ""|null) die 2 "live base tip origin/$base_ref for ${slug}#${pr} not \
+received ('$live_tip') — merge not performed" ;;
 esac
 # Голова обязана быть похожа на sha: мержим ПРОВЕРЕННЫЙ oid, и подсунуть
 # в --match-head-commit неразобранный мусор значило бы проверить не то.
 case "$head_oid" in
-    *[!0-9a-f]*) die 2 "headRefOid '$head_oid' не похож на sha — \
-факты не разобраны, мерж не выполняется" ;;
+    *[!0-9a-f]*) die 2 "headRefOid '$head_oid' does not look like a sha — \
+facts not parsed, merge not performed" ;;
 esac
-[ "${#head_oid}" -ge 7 ] || die 2 "headRefOid '$head_oid' короче sha — \
-факты не разобраны, мерж не выполняется"
-[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} не открыт (state=$state)"
+[ "${#head_oid}" -ge 7 ] || die 2 "headRefOid '$head_oid' shorter than a sha — \
+facts not parsed, merge not performed"
+[ "$state" = "OPEN" ] || die 2 "PR ${slug}#${pr} is not open (state=$state)"
 # Булев факт обязан быть булевым: любое третье значение — «не разобрали».
 case "$cross_repo" in
     true|false) : ;;
-    *) die 2 "isCrossRepository='$cross_repo' — не булево, факты не \
-разобраны, мерж не выполняется" ;;
+    *) die 2 "isCrossRepository='$cross_repo' — not boolean, facts not \
+parsed, merge not performed" ;;
 esac
 # Ветка PR из форка живёт в ЧУЖОМ репозитории, а удаление идёт по
 # `headRefName` в базовом. В лучшем случае это 404, в худшем — снос
@@ -485,9 +485,9 @@ esac
 # Во флоте PR из форков сегодня нет (проверено по истории devtools /
 # dispatcher / steward — ноль), но гвард стоит на ФАКТЕ, а не на этом.
 if [ "$delete_branch" -eq 1 ] && [ "$cross_repo" = "true" ]; then
-    die 2 "PR ${slug}#${pr} из форка — ветка '$head_ref' живёт не в \
-${slug}, и --delete-branch снёс бы одноимённую ветку базового репо. \
-Повторите без --delete-branch."
+    die 2 "PR ${slug}#${pr} is from a fork — branch '$head_ref' lives outside \
+${slug}, and --delete-branch would delete the same-named branch in the base repo. \
+Retry without --delete-branch."
 fi
 
 # --- Гварды ----------------------------------------------------------------
@@ -516,8 +516,8 @@ fi
 # текстом про лейбл, и предпроверка не запускается (её код 2 — «повтор
 # уместен» — увёл бы вызывающего в бесполезные повторы; ревью PR #673).
 # Для candidate без лейбла review/v1 порядок отказов прежний.
-human_merge_refusal="PR ${slug}#${pr}: лейбл '$HUMAN_MERGE_LABEL' — PR явно \
-оставлен человеку. Мержит человек."
+human_merge_refusal="PR ${slug}#${pr}: label '$HUMAN_MERGE_LABEL' — PR explicitly \
+left for human merge."
 # App-режим — только candidate review/v1 (Task 15a): прочим PR при выставленных
 # `MERGE_APP_*` — отказ 2, не тихий откат на профиль. Финализирующая форма
 # удовлетворяет и глобу candidate, поэтому исключается первой. Рубильник
@@ -528,21 +528,21 @@ if [ "$app_mode" -eq 1 ]; then
     fi
     # shellcheck disable=SC2254
     case "$head_ref" in
-        $finalize_glob) die 2 "App-режим только для candidate review/v1; \
-finalize мержится прежним профилем (без MERGE_APP_*)" ;;
-        $candidate_glob) has_label "$HUMAN_APPROVAL_LABEL" || die 2 "App-режим \
-только для candidate review/v1 (метка $HUMAN_APPROVAL_LABEL)" ;;
-        *) die 2 "App-режим только для candidate review/v1" ;;
+        $finalize_glob) die 2 "App mode is only for candidate review/v1; \
+finalize is merged with the regular profile (without MERGE_APP_*)" ;;
+        $candidate_glob) has_label "$HUMAN_APPROVAL_LABEL" || die 2 "App mode \
+is only for candidate review/v1 (label $HUMAN_APPROVAL_LABEL)" ;;
+        *) die 2 "App mode is only for candidate review/v1" ;;
     esac
 fi
 # shellcheck disable=SC2254
 case "$head_ref" in
     $finalize_glob) : ;;
     $candidate_glob)
-        has_label "$HUMAN_APPROVAL_LABEL" || die 3 "PR ${slug}#${pr}: ветка \
-'$head_ref' — candidate-PR шага одобрения (§I12). Его мерж человеком из \
-allowlist И ЕСТЬ акт одобрения узлов; агентский мерж сжёг бы заявку впустую. \
-Мержит человек."
+        has_label "$HUMAN_APPROVAL_LABEL" || die 3 "PR ${slug}#${pr}: branch \
+'$head_ref' is a candidate-PR for the approval step (§I12). Its merge by a human \
+from the allowlist IS the act of approving nodes; agent merge would burn the request. \
+Human merges."
         if has_label "$HUMAN_MERGE_LABEL"; then
             die 3 "$human_merge_refusal"
         fi
@@ -555,15 +555,15 @@ allowlist И ЕСТЬ акт одобрения узлов; агентский �
                 uv run --frozen --exact --group governance --no-config --no-env-file \
                 python -I "$script_dir/governance/act_app_token.py" \
                 --app-id "$MERGE_APP_ID" --key "$MERGE_APP_KEY" --repo "$slug") \
-                || die 2 "PR ${slug}#${pr}: App-режим — личность App не \
-установлена; мерж не выполняется, повтор уместен"
+                || die 2 "PR ${slug}#${pr}: App mode — App identity not \
+established; merge not performed, retry is appropriate"
             [ "$(printf '%s\n' "$app_out" | grep -c '')" -eq 2 ] || die 2 "PR \
-${slug}#${pr}: App-режим — ответ личности App не из двух строк"
+${slug}#${pr}: App mode — App identity response is not two lines"
             login=$(printf '%s\n' "$app_out" | sed -n '1p')
             app_token=$(printf '%s\n' "$app_out" | sed -n '2p')
             case "$app_token" in
                 ""|*[!A-Za-z0-9_]*) die 2 "PR ${slug}#${pr}: \
-App-режим — токен установки пуст или не той формы" ;;
+App mode — installation token is empty or malformed" ;;
             esac
             # Токен выдан — отзыв на любом выходе (Task 9, п. 9d); сигнал —
             # через `exit`, чтобы сработал и EXIT-ловец (dash сам его не зовёт).
@@ -573,7 +573,7 @@ App-режим — токен установки пуст или не той ф�
             trap 'exit 143' TERM
             case "${login%\[bot\]}" in
                 "$login"|""|*[!A-Za-z0-9_.-]*) die 2 "PR \
-${slug}#${pr}: App-режим — логин App не формы <slug>[bot]" ;;
+${slug}#${pr}: App mode — App login not in <slug>[bot] form" ;;
             esac
             merger_type="Bot"
             # Предпроверка — с пустым `GH_TOKEN`: производный токен установки
@@ -599,10 +599,10 @@ ${slug}#${pr}: App-режим — логин App не формы <slug>[bot]" ;;
         [ -z "$premerge_out" ] || echo "$premerge_out" >&2
         case "$premerge_rc" in
             0) : ;;
-            3) die 3 "PR ${slug}#${pr}: предпроверка акта review/v1 отказала \
-— мерж не выполняется" ;;
-            *) die 2 "PR ${slug}#${pr}: предпроверка акта review/v1 не \
-установила факт (код $premerge_rc) — мерж не выполняется; повтор уместен" ;;
+            3) die 3 "PR ${slug}#${pr}: review/v1 act pre-check failed \
+— merge not performed" ;;
+            *) die 2 "PR ${slug}#${pr}: review/v1 act pre-check did not \
+establish fact (code $premerge_rc) — merge not performed; retry is appropriate" ;;
         esac ;;
 esac
 if has_label "$HUMAN_MERGE_LABEL"; then
@@ -637,8 +637,8 @@ if ! compare_files=$(gh_a api \
     "repos/$slug/compare/$live_tip...$head_oid" \
     --jq '(.files | length), (.files[] | .filename, (.previous_filename // empty))' \
     2>&1); then
-    die 2 "не удалось получить дифф ${live_tip}...${head_oid} для \
-${slug}#${pr}: $compare_files — состав диффа неизвестен, мерж не выполняется"
+    die 2 "could not get diff ${live_tip}...${head_oid} for \
+${slug}#${pr}: $compare_files — diff contents unknown, merge not performed"
 fi
 # Форджа обрезает список файлов (у GitHub — 300) и признака усечения в ответе
 # НЕ даёт: ни поля `truncated`, ни счётчика всех файлов. Значит подтвердить
@@ -652,15 +652,15 @@ fi
 COMPARE_FILE_CAP=300
 compare_count=$(printf '%s\n' "$compare_files" | sed -n '1p')
 case "$compare_count" in
-    ""|*[!0-9]*) die 2 "ответ compare для ${slug}#${pr} не разобран \
-('$compare_count' вместо числа файлов) — мерж не выполняется" ;;
+    ""|*[!0-9]*) die 2 "compare response for ${slug}#${pr} not parsed \
+('$compare_count' instead of file count) — merge not performed" ;;
 esac
 compare_files=$(printf '%s\n' "$compare_files" | sed '1d')
 if [ "$compare_count" -ge "$COMPARE_FILE_CAP" ]; then
-    die 3 "PR ${slug}#${pr}: в диффе $compare_count файлов — форджа режет \
-список на $COMPARE_FILE_CAP и не сообщает об усечении, поэтому состав диффа \
-НЕ ПОДТВЕРЖДЁН ПОЛНОСТЬЮ. Гвард authority-root на неполном списке молча не \
-сработал бы. Мерж не выполняется — такой дифф мержит человек."
+    die 3 "PR ${slug}#${pr}: diff has $compare_count files — forge truncates \
+the list at $COMPARE_FILE_CAP without signaling truncation, so diff contents \
+ARE NOT FULLY CONFIRMED. authority-root guard on an incomplete list would silently \
+miss paths. Merge not performed — a diff this large requires a human merge."
 fi
 # Файлы — в позиционные параметры (их всё равно перезаписывает сборка
 # команды мержа ниже): так перебор идёт без жонглирования IFS внутри тела.
@@ -677,9 +677,9 @@ for _file in "$@"; do
     for _prefix in $authority_prefixes; do
         case "$_file" in
             "$_prefix"*)
-                die 3 "PR ${slug}#${pr}: дифф трогает authority-root путь \
-'$_file' (ADR-ECO-004 I2) — такие изменения мержит только человек, \
-независимо от зелени проверок и вердикта ревью." ;;
+                die 3 "PR ${slug}#${pr}: diff touches authority-root path \
+'$_file' (ADR-ECO-004 I2) — such changes require a human merge, \
+regardless of green checks and review verdict." ;;
         esac
     done
 done
@@ -689,16 +689,15 @@ done
 # и ПО ЧЕМУ он его выносил. Обвязка сама этого знать не может: она приходит
 # на PR без истории. Поэтому пины — параметры, а не догадка.
 if [ -n "$expect_head" ] && [ "$expect_head" != "$head_oid" ]; then
-    die 5 "PR ${slug}#${pr}: голова $head_oid, а вызывающий проверял \
-$expect_head — вердикт относится не к этому коду. Мерж не выполняется."
+    die 5 "PR ${slug}#${pr}: head is $head_oid, but caller verified \
+$expect_head — verdict applies to different code. Merge not performed."
 fi
 if [ -n "$expect_base" ] && [ "$expect_base" != "$live_tip" ]; then
-    die 5 "PR ${slug}#${pr}: база уехала — вердикт вынесен от \
-$expect_base, верхушка origin/$base_ref сейчас $live_tip. В базу приехали \
-изменения, которых ревью \
-не видело; смерженный результат не равен проверенному. Мерж не \
-выполняется — перегоните вердикт на новой базе (собственный дифф PR при \
-этом не менялся, менялось то, во что он вливается)."
+    die 5 "PR ${slug}#${pr}: base moved — verdict was issued from \
+$expect_base, tip of origin/$base_ref is now $live_tip. Changes arrived in \
+the base that the review did not see; merged result differs from what was \
+reviewed. Merge not performed — re-run verdict on the new base (the PR's \
+own diff did not change, only what it merges into did)."
 fi
 # Без --expect-base сверять базу не с чем, и обвязка этого НЕ изображает.
 # Единственное, что она может сказать про базу сама, — пересказать мнение
@@ -727,11 +726,11 @@ fi
 case "$merge_state" in
     CLEAN|HAS_HOOKS|UNSTABLE|BLOCKED) : ;;
     UNKNOWN|""|null) die 2 "PR ${slug}#${pr}: mergeStateStatus='$merge_state' — \
-факт не установлен (форджа ещё не посчитала либо ответ не разобран); \
-неустановленный факт двери не открывает. Мерж не выполняется; повторите позже." ;;
-    *) die 3 "PR ${slug}#${pr}: mergeStateStatus='$merge_state' не в числе \
-разрешающих мерж (CLEAN|HAS_HOOKS|UNSTABLE|BLOCKED) — запрещающий факт \
-двери не открывает. Мерж не выполняется." ;;
+fact not established (forge has not computed it yet, or response not parsed); \
+unestablished fact does not open the door. Merge not performed; retry later." ;;
+    *) die 3 "PR ${slug}#${pr}: mergeStateStatus='$merge_state' not among \
+merge-permitting values (CLEAN|HAS_HOOKS|UNSTABLE|BLOCKED) — blocking fact \
+does not open the door. Merge not performed." ;;
 esac
 
 # --- Мерж ------------------------------------------------------------------
@@ -753,7 +752,7 @@ case "$strategy" in
     --squash) merge_method="squash" ;;
     --merge)  merge_method="merge" ;;
     --rebase) merge_method="rebase" ;;
-    *) die 2 "внутренняя ошибка: неизвестная стратегия '$strategy'" ;;
+    *) die 2 "internal error: unknown strategy '$strategy'" ;;
 esac
 set -- api -X PUT "repos/$slug/pulls/$pr/merge" \
     -f "merge_method=$merge_method" -f "sha=$head_oid"
@@ -761,43 +760,43 @@ set -- api -X PUT "repos/$slug/pulls/$pr/merge" \
 # видно в журнале прогона, иначе отсутствие проверки не отличить от
 # пройденной.
 if [ -n "$expect_base" ]; then
-    base_note="база пинована ($live_tip)"
+    base_note="base pinned ($live_tip)"
 else
-    base_note="база НЕ пинована (нет --expect-base), merge_state=$merge_state"
+    base_note="base NOT pinned (no --expect-base), merge_state=$merge_state"
 fi
 # Симметрично голове (ревью #183, круг 4): отсутствие пина обязано быть
 # отличимо от пройденного пина — для ОБЕИХ осей, а не только для базы.
 # Голова при этом всё равно пинуется в самом мерже (`sha=`); разница в том,
 # сверялась ли она с тем, что видел ВЫЗЫВАЮЩИЙ.
 if [ -n "$expect_head" ]; then
-    head_note="голова пинована вызывающим"
+    head_note="head pinned by caller"
 else
-    head_note="голова вызывающим НЕ пинована (нет --expect-head)"
+    head_note="head NOT pinned by caller (no --expect-head)"
 fi
 if [ "$dry_run" -eq 1 ]; then
     if [ -n "$app_token" ]; then
-        echo "dry-run: GH_TOKEN=<токен установки App> gh $*"
+        echo "dry-run: GH_TOKEN=<App installation token> gh $*"
     else
         echo "dry-run: GH_CONFIG_DIR=$MERGE_GH_CONFIG_DIR gh $*"
     fi
-    echo "гварды пройдены: ветка '$head_ref', голова $head_oid, \
-$head_note, $base_note, от $login"
+    echo "guards passed: branch '$head_ref', head $head_oid, \
+$head_note, $base_note, from $login"
     exit 0
 fi
 if ! merge_err=$(gh_a "$@" 2>&1); then
     echo "$merge_err" >&2
-    die 4 "мерж ${slug}#${pr} отклонён (голова на проверке: $head_oid)"
+    die 4 "merge of ${slug}#${pr} rejected (head under verification: $head_oid)"
 fi
-echo "смержено: ${slug}#${pr} ($merge_method, ветка '$head_ref', \
-голова $head_oid, $head_note, $base_note) от $login"
+echo "merged: ${slug}#${pr} ($merge_method, branch '$head_ref', \
+head $head_oid, $head_note, $base_note) by $login"
 # Удаление ветки — ОТДЕЛЬНЫЙ вызов: у merge-API его нет (это был флаг
 # `gh pr merge -d`). Неудача здесь — предупреждение, а не провал команды:
 # мерж уже состоялся, и отдать ненулевой код значило бы соврать про него.
 if [ "$delete_branch" -eq 1 ]; then
     if del_err=$(gh_a api -X DELETE \
         "repos/$slug/git/refs/heads/$head_ref" 2>&1); then
-        echo "ветка '$head_ref' удалена на origin"
+        echo "branch '$head_ref' deleted on origin"
     else
-        echo "ЗАМЕТКА: ветку '$head_ref' удалить не удалось: $del_err" >&2
+        echo "NOTE: could not delete branch '$head_ref': $del_err" >&2
     fi
 fi
