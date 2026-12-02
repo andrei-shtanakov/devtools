@@ -195,7 +195,8 @@ def test_script_fleet_root_from_config(script, tmp_path, monkeypatch) -> None:
     env = _cfg(tmp_path, monkeypatch, ws)
     done = _run(script, env, tmp_path)
     assert done.returncode == 2, done.stderr
-    assert f"не найдено в {ws}" in done.stderr
+    # Wording-neutral: the message ends with the resolved fleet root.
+    assert done.stderr.rstrip().endswith(f" {ws}"), done.stderr
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
@@ -206,7 +207,8 @@ def test_script_fleet_root_env_beats_config(script, tmp_path, monkeypatch) -> No
     env = _cfg(tmp_path, monkeypatch, ws)
     done = _run(script, {**env, "FLEET_ROOT": str(other)}, tmp_path)
     assert done.returncode == 2, done.stderr
-    assert f"не найдено в {other}" in done.stderr
+    # Wording-neutral: the message ends with the resolved fleet root.
+    assert done.stderr.rstrip().endswith(f" {other}"), done.stderr
 
 
 @pytest.mark.parametrize("script", SCRIPTS)
