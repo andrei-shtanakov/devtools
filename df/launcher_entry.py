@@ -686,8 +686,8 @@ _LOCK_FLAGS = os.O_RDWR | _NB
 _READ_FLAGS = os.O_RDONLY | _NB
 _GEN_MAX_BYTES = 64
 _GEN_RE = re.compile(r"0|[1-9][0-9]*")
-_BUSY = "идёт другая административная операция"
-_CHANGING = "состояние меняется"
+_BUSY = "another administrative operation is running"
+_CHANGING = "state is changing"
 
 
 class Consistent(NamedTuple):
@@ -1047,7 +1047,7 @@ def _script() -> int:
     have been imported before this check (n-3).
     """
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
-        print("darkfactory: вход запускается только как -I -B -S", file=sys.stderr)
+        print("darkfactory: entry must be launched as -I -B -S only", file=sys.stderr)
         return EXIT_REFUSED
     return run(sys.argv[1:])
 

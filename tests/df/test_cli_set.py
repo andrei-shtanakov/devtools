@@ -131,7 +131,7 @@ def test_without_root_refused_by_main(
     lay = Layout(Path(os.path.realpath(tmp_path)))
     code = cli.main(SET, mode="writer", read=Stable(RAW, 0), lock_fd=99, layout=lay)
     assert code == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -152,7 +152,7 @@ def test_without_root_on_an_install_changes_nothing(
     w.mp.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     before = files(w)
     assert w.writer(SET) == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert files(w) == before
 
 
@@ -192,7 +192,7 @@ def test_same_value_again_is_a_no_op(
     gen = journal.read_generation(w.lay)
     w.mp.setattr(fsutil, "write_atomic", _no_write)
     assert w.writer(SET) == 0
-    assert "не изменён" in capsys.readouterr().out
+    assert "unchanged" in capsys.readouterr().out
     assert files(w) == before
     assert journal.read_generation(w.lay) == gen
 
@@ -293,7 +293,7 @@ def test_other_names_refused(
     before = files(w)
     assert w.writer(["cli", "set", name, str(OPENSSL)]) == 2
     err = capsys.readouterr().err
-    assert "только openssl" in err
+    assert "only openssl" in err
     assert files(w) == before
 
 
@@ -304,7 +304,7 @@ def test_relative_path_refused(
     seen = record_policy(w)
     before = files(w)
     assert w.writer(["cli", "set", "openssl", path]) == 2
-    assert "абсолютн" in capsys.readouterr().err
+    assert "not absolute" in capsys.readouterr().err
     assert files(w) == before
     assert seen == []
 
@@ -338,7 +338,7 @@ def test_same_value_no_longer_trusted_is_refused(
     assert w.writer(SET) == 2
     err = capsys.readouterr().err
     assert "openssl: владелец не root" in err
-    assert "не изменён" not in err
+    assert "unchanged" not in err
     assert files(w) == before
 
 
@@ -366,7 +366,7 @@ def test_pending_install_refused(w: World, capsys: pytest.CaptureFixture[str]) -
     capsys.readouterr()
     before = files(w)
     assert w.writer(SET) == 2
-    assert "незавершённая установка" in capsys.readouterr().err
+    assert "incomplete installation" in capsys.readouterr().err
     assert files(w) == before
 
 
@@ -409,7 +409,7 @@ def test_digest_changes_but_doctor_level1_stays_reached(
         layout=w.lay,
     )
     assert code == 0
-    assert capsys.readouterr().out.splitlines()[0] == "уровень 1: достигнут"
+    assert capsys.readouterr().out.splitlines()[0] == "level 1: reached"
 
 
 def test_next_install_builds_a_new_release_with_openssl(w: World) -> None:
@@ -510,7 +510,7 @@ def test_cli_set_gh_records_path_and_sha256(
     assert digest in capsys.readouterr().out
     before = files(w)
     assert w.writer(set_gh(gh)) == 0
-    assert "не изменён" in capsys.readouterr().out
+    assert "unchanged" in capsys.readouterr().out
     assert files(w) == before
 
 

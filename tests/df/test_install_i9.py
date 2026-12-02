@@ -332,7 +332,7 @@ def test_i9_models_set_refused_first(
     damage(w, rid)
     err = refused(w, capsys, w.writer, MODELS_SET)
     assert "уже переключила на него current" in err
-    assert "завершите" not in err and "Task 10" not in err
+    assert "finish with" not in err and "Task 10" not in err
 
 
 def damage_after(world: World, action: str, release_id: Callable[[], str]) -> None:
@@ -800,7 +800,7 @@ def test_damaged_refusal_never_advises_doctor() -> None:
 
 # ---------- PR #641: stale role wrappers after an install ----------
 
-STALE = "обёртки ролей устарели: выполните darkfactory roles setup"
+STALE = "role wrappers are stale: run darkfactory roles setup"
 
 
 def release_python(world: World) -> Path:

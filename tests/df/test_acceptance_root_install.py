@@ -841,7 +841,7 @@ def test_darkfactory_command_works_and_is_immutable(
         not_ok.append(_doctor_reached(world))
         listed = world.command(["models", "list"])
         assert listed.returncode == cli.EXIT_OK, (listed.stdout, listed.stderr)
-        assert listed.stdout.startswith("роль"), listed.stdout
+        assert listed.stdout.startswith("role"), listed.stdout
     assert _digests(installed_world) == before
     assert not list(lay.admin_dir(installed_world.release_id).rglob("__pycache__"))
 

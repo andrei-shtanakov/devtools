@@ -358,19 +358,19 @@ def test_level2_reached_on_a_green_set(
     checks = l2.level2()
     assert list(checks) == LEVEL2_IDS
     assert {k: c.status for k, c in checks.items()} == dict.fromkeys(LEVEL2_IDS, "ok")
-    assert checks["github.app"].reason == "источники доверия: not checked (этап 3)"
-    assert checks["product.registered"].reason == "профиль write"
+    assert checks["github.app"].reason == "trust sources: not checked (stage 3)"
+    assert checks["product.registered"].reason == "profile write"
     capsys.readouterr()
     assert l2.doctor([]) == 0
     out = capsys.readouterr().out.splitlines()
     assert out[:5] == [
-        "уровень 1: достигнут",
-        "уровень 2: достигнут",
-        f"уровень 3: не достигнут — trust.binding: broken: {doctor.NO_BINDING}",
-        "уровень 4: not checked (этап 4)",
-        "профиль: write",
+        "level 1: reached",
+        "level 2: reached",
+        f"level 3: not reached — trust.binding: broken: {doctor.NO_BINDING}",
+        "level 4: not checked (stage 4)",
+        "profile: write",
     ]
-    assert any(line.startswith("  perimeter.journal: ok: событий 12") for line in out)
+    assert any(line.startswith("  perimeter.journal: ok: events 12") for line in out)
 
 
 def test_level2_json_carries_everything(
@@ -401,7 +401,7 @@ def test_doctor_without_product_computes_no_level2(
     capsys.readouterr()
     assert run_doctor(l2.w, []) == 0
     out = capsys.readouterr().out
-    assert "уровень 2" not in out.replace("модели (уровень 2", "")
+    assert "level 2" not in out.replace("models (level 2", "")
     assert l2.calls == []
     assert run_doctor(l2.w, ["--json"]) == 0
     data = json.loads(capsys.readouterr().out)
@@ -420,7 +420,7 @@ def test_probe_models_with_product_still_refused(
             fake_installed, ["--probe-models", "--product", "42"], Stable(raw, 2)
         )
     assert code == 2
-    assert "реестр продуктов не поддерживается до этапа 3" in capsys.readouterr().err
+    assert "product registry not supported before stage 3" in capsys.readouterr().err
     assert [p for p in opens if p.startswith(str(fake_installed.lay.root))] == []
 
 
@@ -432,8 +432,8 @@ def test_level2_not_reached_names_first_blocking(
     capsys.readouterr()
     assert l2.doctor([]) == 2
     out = capsys.readouterr().out.splitlines()
-    assert out[1].startswith("уровень 2: не достигнут — github.machine_user: broken")
-    assert out[4] == "профиль: fork"
+    assert out[1].startswith("level 2: not reached — github.machine_user: broken")
+    assert out[4] == "profile: fork"
 
 
 def test_level1_not_reached_blocks_level2(
@@ -444,7 +444,7 @@ def test_level1_not_reached_blocks_level2(
     capsys.readouterr()
     assert l2.doctor([]) == 2
     out = capsys.readouterr().out.splitlines()
-    assert out[1] == "уровень 2: не достигнут — уровень 1 не достигнут"
+    assert out[1] == "level 2: not reached — level 1 not reached"
 
 
 def test_level1_not_reached_asks_nothing(
@@ -458,11 +458,11 @@ def test_level1_not_reached_asks_nothing(
     target.write_text("changed")
     second = level2_of(l2)
     assert [(c.id, c.status, c.reason) for c in second.checks] == [
-        (i, "not checked", "уровень 1 не достигнут") for i in LEVEL2_IDS
+        (i, "not checked", "level 1 not reached") for i in LEVEL2_IDS
     ]
     assert (second.perimeter.status, second.perimeter.reason) == (
         "not checked",
-        "уровень 1 не достигнут",
+        "level 1 not reached",
     )
     assert l2.calls == []
 
@@ -498,7 +498,7 @@ def test_sudoers_without_operator_unavailable(l2: L2) -> None:
     checks = l2.level2(operator=None)
     assert (checks["roles.sudoers"].status, checks["roles.sudoers"].reason) == (
         "data unavailable",
-        "оператор неизвестен (нет --operator, SUDO_USER не задан)",
+        "operator unknown (no --operator, SUDO_USER not set)",
     )
     assert checks["roles.isolation"].status == "data unavailable"
     assert "SUDO_USER" in checks["roles.isolation"].reason
@@ -639,8 +639,8 @@ def test_precheck_leftovers_note_or_broken(
     status, reason = status_of(l2, "roles.precheck")
     assert status == "ok"
     assert reason == (
-        f"процессы df-precheck старше {int(REAP_AFTER)} с: 501 "
-        "(их уберёт следующая предпроверка)"
+        f"df-precheck processes older than {int(REAP_AFTER)}s: 501 "
+        "(will be reaped by next precheck)"
     )
 
     assert timeouts == [doctor.LEFTOVERS_TIMEOUT] == [30.0]
@@ -650,7 +650,7 @@ def test_precheck_leftovers_note_or_broken(
 
     monkeypatch.setattr(precheck_reap, "list_processes", broken)
     status, reason = status_of(l2, "roles.precheck")
-    assert status == "broken" and "процессы не прочитаны: ps: код 1" in reason
+    assert status == "broken" and "processes not read: ps: код 1" in reason
 
 
 @pytest.mark.parametrize(
@@ -658,7 +658,7 @@ def test_precheck_leftovers_note_or_broken(
     [
         ("df-exec", "uid", 0, "uid 0"),
         ("df-review", "gid", UIDS["df-exec"], "gid"),
-        ("df-exec", "fds", [3], "дескрипторы"),
+        ("df-exec", "fds", [3], "descriptors"),
         ("df-review", "env", ["HOME", "SSH_AUTH_SOCK"], "SSH_AUTH_SOCK"),
     ],
 )
@@ -739,7 +739,7 @@ def test_isolation_check_not_started_unavailable(l2: L2) -> None:
     l2.reports["df-review"] = plat.RunResult(-1, b"", b"", False)
     assert status_of(l2, "roles.isolation") == (
         "data unavailable",
-        "df-review check: не стартовал",
+        "df-review check: did not start",
     )
 
 
@@ -764,7 +764,7 @@ def test_isolation_gh_readable_or_searchable_broken(l2: L2, flag: str) -> None:
     l2.gh[flag] = plat.RunResult(0, b"", b"", True)
     assert status_of(l2, "roles.isolation") == (
         "broken",
-        f"df-exec: test {flag} {l2.gh_dir} проходит",
+        f"df-exec: test {flag} {l2.gh_dir} passes",
     )
 
 
@@ -778,7 +778,7 @@ def test_isolation_gh_sudo_refusal_is_not_a_denial(l2: L2) -> None:
 
 def test_isolation_gh_absent_is_ok_with_note(l2: L2) -> None:
     l2.gh_dir.rmdir()
-    assert status_of(l2, "roles.isolation") == ("ok", f"нет {l2.gh_dir}")
+    assert status_of(l2, "roles.isolation") == ("ok", f"no {l2.gh_dir}")
     assert not any(c[0] == "test" for c in l2.calls)
 
 
@@ -847,8 +847,8 @@ def test_precheck_chain_refuses_the_probe_ok(l2: L2) -> None:
         pytest.param(
             plat.RunResult(1, b"", b"sudo: a password is required\n", True),
             "broken",
-            "sudo отказал: sudo: a password is required; "
-            "повторите `darkfactory roles setup`",
+            "sudo refused: sudo: a password is required; "
+            "re-run `darkfactory roles setup`",
             id="no-sudo-rule",
         ),
         pytest.param(
@@ -860,7 +860,7 @@ def test_precheck_chain_refuses_the_probe_ok(l2: L2) -> None:
                 True,
             ),
             "broken",
-            "программная ошибка precheck serve: "
+            "program error in precheck serve: "
             "ModuleNotFoundError: No module named 'yaml'",
             id="exit-bug",
         ),
@@ -869,25 +869,25 @@ def test_precheck_chain_refuses_the_probe_ok(l2: L2) -> None:
                 2, b"", "precheck serve: релиз без предпроверки\n".encode(), True
             ),
             "broken",
-            "отказ: precheck serve: релиз без предпроверки",
+            "refused: precheck serve: релиз без предпроверки",
             id="refusal",
         ),
         pytest.param(
             plat.RunResult(0, b'{"outcome": "allow"}\n', b"", True),
             "broken",
-            "ответ на заведомо невалидный запрос: код 0, stdout 21 байт",
+            "response to a known-invalid request: exit code 0, stdout 21 bytes",
             id="answered",
         ),
         pytest.param(
             plat.RunResult(-1, b"", b"", False),
             "data unavailable",
-            "df-publisher → df-precheck: нет ответа",
+            "df-publisher → df-precheck: no answer",
             id="not-launched",
         ),
         pytest.param(
             plat.RunResult(-9, b"", b"", True, timed_out=True),
             "data unavailable",
-            "df-publisher → df-precheck: нет ответа",
+            "df-publisher → df-precheck: no answer",
             id="timed-out",
         ),
     ],
@@ -923,7 +923,7 @@ def test_precheck_chain_truncated_stderr_not_ok(l2: L2) -> None:
     )
     got, reason = status_of(l2, "publisher.precheck")
     assert got == "data unavailable"
-    assert "stderr усечён" in reason
+    assert "stderr truncated" in reason
 
 
 def test_precheck_probe_is_refused_by_the_program(
@@ -989,7 +989,7 @@ def test_unregistered_product(l2: L2) -> None:
     for name in ("github.machine_user", "github.app", "models.access"):
         assert (checks[name].status, checks[name].reason) == (
             "not checked",
-            "продукт не зарегистрирован",
+            "product not registered",
         )
     assert list(checks) == LEVEL2_IDS
     assert ("check-github",) not in l2.calls
@@ -1023,7 +1023,7 @@ def test_machine_user_wrong_login_broken(l2: L2) -> None:
 @pytest.mark.parametrize(
     "result,status,needle",
     [
-        (refused("GET https://api.github.com/user: HTTP 401"), "broken", "отозван"),
+        (refused("GET https://api.github.com/user: HTTP 401"), "broken", "revoked"),
         (
             refused("GET https://api.github.com/user: data unavailable: URLError()"),
             "data unavailable",
@@ -1036,7 +1036,7 @@ def test_machine_user_wrong_login_broken(l2: L2) -> None:
         ),
         (refused("GET https://api.github.com/user: HTTP 403"), "broken", "403"),
         (refused("токен /h/.config/df/github-token: не читается"), "broken", "токен"),
-        (plat.RunResult(-1, b"", b"", False), "data unavailable", "не стартовал"),
+        (plat.RunResult(-1, b"", b"", False), "data unavailable", "did not start"),
     ],
 )
 def test_machine_user_refusals(
@@ -1050,8 +1050,8 @@ def test_machine_user_refusals(
 @pytest.mark.parametrize(
     "kwargs,needle",
     [
-        ({"repos": (1,)}, "без репозитория"),
-        ({"installation": 5}, "нет установки"),
+        ({"repos": (1,)}, "without repository"),
+        ({"installation": 5}, "no installation"),
         ({"rights": {"contents": "read", "pull_requests": "write"}}, "contents"),
         ({"rights": {"contents": "write"}}, "pull_requests"),
         ({"problems": ("app_installation_outside_products: 9",)}, "outside"),
@@ -1089,7 +1089,7 @@ def test_models_access_v1_not_confirmed(l2: L2) -> None:
     l2.probe_current = False
     status, reason = status_of(l2, "models.access")
     assert status == "not checked"
-    assert reason.startswith("доступ к моделям не подтверждён: interview:")
+    assert reason.startswith("model access not confirmed: interview:")
 
 
 def test_models_access_unset_role(l2: L2) -> None:
@@ -1105,7 +1105,7 @@ def test_models_access_unset_role(l2: L2) -> None:
 
     w.mp.setattr(doctor.models, "resolve", resolve)
     status, reason = status_of(l2, "models.access")
-    assert status == "not checked" and "judge: модель не задана" in reason
+    assert status == "not checked" and "judge: model not set" in reason
 
 
 # --- the perimeter line ---
@@ -1114,11 +1114,11 @@ def test_models_access_unset_role(l2: L2) -> None:
 @pytest.mark.parametrize(
     "stats,status,needle",
     [
-        (PerimeterStats(12, 3 << 20, 1 << 30), "ok", "событий 12, база 3 МиБ"),
-        (PerimeterStats(9000, 1 << 20, 1 << 30), "ok", "приближается к пределу 10 000"),
-        (PerimeterStats(10_000, 1 << 20, 1 << 30), "ok", "приближается"),
-        (PerimeterStats(10_001, 1 << 20, 1 << 30), "broken", "отвечают unavailable"),
-        (PerimeterStats(5, 1 << 20, 10 << 20), "ok", "свободно меньше 64 МиБ"),
+        (PerimeterStats(12, 3 << 20, 1 << 30), "ok", "events 12, db 3 MiB"),
+        (PerimeterStats(9000, 1 << 20, 1 << 30), "ok", "approaching limit 10 000"),
+        (PerimeterStats(10_000, 1 << 20, 1 << 30), "ok", "approaching"),
+        (PerimeterStats(10_001, 1 << 20, 1 << 30), "broken", "respond unavailable"),
+        (PerimeterStats(5, 1 << 20, 10 << 20), "ok", "free space below 64 MiB"),
         (None, "data unavailable", "perimeter_unavailable: lost"),
     ],
 )
@@ -1134,7 +1134,7 @@ def test_perimeter_line(
 
 def test_perimeter_line_normal_has_no_warning(l2: L2) -> None:
     second = level2_of(l2)
-    assert "предупреждение" not in second.perimeter.reason
+    assert "warning" not in second.perimeter.reason
 
 
 def test_perimeter_line_does_not_block_level2(l2: L2) -> None:
@@ -1150,7 +1150,7 @@ def test_perimeter_line_self_check_silent(l2: L2) -> None:
     l2.self_check = OSError("the call failed")
     second = level2_of(l2)
     assert second.perimeter.status == "data unavailable"
-    assert "нет ответа" in second.perimeter.reason
+    assert "no answer" in second.perimeter.reason
 
 
 # --- the seams ---
@@ -1230,7 +1230,7 @@ def test_app_sibling_apps_problem_is_a_note(l2: L2) -> None:
     l2.self_check = self_check_answer(problems=(problem,))
     status, reason = status_of(l2, "github.app")
     assert status == "ok"
-    assert reason == f"источники доверия: not checked (этап 3); другие App: {problem}"
+    assert reason == f"trust sources: not checked (stage 3); other Apps: {problem}"
 
 
 @pytest.mark.parametrize(
@@ -1265,7 +1265,7 @@ def test_perimeter_problem_only_on_the_perimeter_line(l2: L2) -> None:
     checks = by_id(second.checks)
     assert (checks["github.app"].status, checks["github.app"].reason) == (
         "ok",
-        "источники доверия: not checked (этап 3)",
+        "trust sources: not checked (stage 3)",
     )
     assert (second.perimeter.status, second.perimeter.reason) == (
         "data unavailable",
@@ -1278,7 +1278,7 @@ def test_isolation_key_needs_positive_evidence(l2: L2) -> None:
     l2.self_check = answer("done", None, SelfCheckResult((), (), None).to_json())
     status, reason = status_of(l2, "roles.isolation")
     assert status == "not checked"
-    assert reason == f"df-publisher: self-check не проверял App {APP_ID}"
+    assert reason == f"df-publisher: self-check did not check App {APP_ID}"
 
 
 def test_isolation_key_signed_but_refused_is_evidence(l2: L2) -> None:
@@ -1365,7 +1365,7 @@ def test_machine_user_rate_limited_unavailable(l2: L2) -> None:
 def test_reserved_operator_unavailable(l2: L2) -> None:
     """n5: `SUDO_USER=root` is no operator: «data unavailable»."""
     status, reason = status_of(l2, "roles.sudoers", operator="root")
-    assert status == "data unavailable" and reason.startswith("оператор недопустим")
+    assert status == "data unavailable" and reason.startswith("operator invalid")
 
 
 def test_check_not_json_keeps_sudos_words(l2: L2) -> None:
@@ -1390,7 +1390,7 @@ def test_transitional_with_product(
         data = json.loads(out)
         assert (data["product"], data["level2"]) == (PRODUCT, "not reached")
     else:
-        assert out.splitlines()[1] == "уровень 2: не достигнут — уровень 1 не достигнут"
+        assert out.splitlines()[1] == "level 2: not reached — level 1 not reached"
     assert l2.calls == []
 
 
@@ -1415,8 +1415,8 @@ def test_file_of_another_operator_is_unavailable_with_the_hint(
     data = json.loads(capsys.readouterr().out)
     sudo = next(c for c in data["level2_checks"] if c["id"] == "roles.sudoers")
     hint = (
-        f"файл установлен для оператора {OPERATOR}, проверка для bob — "
-        f"укажите --operator {OPERATOR}"
+        f"file installed for operator {OPERATOR}, checking for bob — "
+        f"use --operator {OPERATOR}"
     )
     assert (sudo["status"], sudo["reason"]) == ("data unavailable", hint)
 
@@ -1435,7 +1435,7 @@ def test_operator_flag_wins_over_sudo_user(
     monkeypatch.setattr(doctor, "operator_gh", operator_gh)
     capsys.readouterr()
     assert l2.doctor(["--operator", OPERATOR]) == 0
-    assert capsys.readouterr().out.splitlines()[1] == "уровень 2: достигнут"
+    assert capsys.readouterr().out.splitlines()[1] == "level 2: reached"
     assert asked == [OPERATOR]
 
 
@@ -1506,8 +1506,8 @@ def test_other_operator_keeps_operator_free_problems(
     c = l2.level2(operator="bob")["roles.sudoers"]
     assert c.status == "broken"
     note = (
-        f"файл установлен для оператора {OPERATOR}, проверка для bob — "
-        f"укажите --operator {OPERATOR}"
+        f"file installed for operator {OPERATOR}, checking for bob — "
+        f"use --operator {OPERATOR}"
     )
     assert c.problems == (io, note)
     names = ["df-exec", "df-review", "df-publisher", "df-precheck", "df-build"]
@@ -1527,7 +1527,7 @@ def test_other_operator_keeps_policy_and_visudo_problems(
     assert c.status == "broken"
     assert any("syntax error" in p for p in c.problems)
     assert "лишнее правило" in c.problems
-    assert "укажите --operator" in c.problems[-1]
+    assert "use --operator" in c.problems[-1]
 
 
 def test_other_operator_read_is_bounded(
@@ -1554,7 +1554,7 @@ def test_other_operator_read_is_bounded(
     limit = len(sudoers.render(l2.lay, "bob").encode()) + doctor.SUDOERS_MARGIN + 1
     assert sum(read) <= limit
     status, reason = status_of(l2, "roles.sudoers", operator="bob")
-    assert status == "broken" and "укажите" not in reason
+    assert status == "broken" and "use --operator" not in reason
 
 
 @pytest.mark.parametrize(
@@ -1565,4 +1565,4 @@ def test_operator_without_product_is_a_usage_error(
     fake_installed: World, capsys: pytest.CaptureFixture[str], argv: list[str]
 ) -> None:
     assert run_doctor(fake_installed, argv) == 2
-    assert "doctor: --operator только с --product" in capsys.readouterr().err
+    assert "doctor: --operator only with --product" in capsys.readouterr().err

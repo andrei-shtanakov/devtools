@@ -833,7 +833,7 @@ def test_entry_lock_busy_refused(tmp_path: Path) -> None:
     lay = Layout(_mk(tmp_path / "w"))
     with writer_lock(lay):
         got = _outcome(lambda: _entry_lock(lay))
-    assert got == ("refused", "lock", "идёт другая административная операция")
+    assert got == ("refused", "lock", "another administrative operation is running")
 
 
 @pytest.mark.parametrize("missing", ["var", "df", "install"])
@@ -1397,10 +1397,10 @@ def test_entry_one_root_through_real_main(
     lay = world(tmp_path)
     code = run_in(lay, "doctor", "--json")
     assert code in (cli.EXIT_OK, cli.EXIT_REFUSED), code
-    assert "ошибка программы" not in capsys.readouterr().err  # not the D2 guard
+    assert "program error" not in capsys.readouterr().err  # not the D2 guard
     setter = ["models", "set", "author", "--harness", "claude", "--model", "m"]
     assert run_in(lay, *setter) == cli.EXIT_OK
-    assert "ошибка программы" not in capsys.readouterr().err
+    assert "program error" not in capsys.readouterr().err
     assert seen == [("reader", lay), ("writer", lay)]
 
 
@@ -1703,7 +1703,7 @@ def test_reader_digest_failure_during_change_says_changing(
 
     monkeypatch.setattr(entry, "tree_digest", racing)
     err = _stderr_of(lambda: run_in(lay, "doctor"))
-    assert "состояние меняется" in err
+    assert "state is changing" in err
 
     def broken(_root: Path) -> str:
         raise entry.TreeError("vanished")

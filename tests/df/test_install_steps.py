@@ -99,7 +99,7 @@ def test_bootstrap_init_installs_from_nothing(
     assert journal.read_generation(lay) % 2 == 0
     assert install.command_ready(lay, FIRST)
     out = capsys.readouterr().out
-    assert f"установлен релиз {FIRST}" in out
+    assert f"release {FIRST} installed" in out
     assert str(lay.local_bin / "darkfactory") in out
     for path, mode in install.prep_dirs(lay):
         assert os.stat(path).st_mode & 0o7777 == mode, path
@@ -143,7 +143,7 @@ def test_init_refuses_existing_install(
     before = files(w)
     for run in (w.bootstrap, w.writer):
         assert run(w.init_argv(OTHER_SHA)) == 2
-        assert "установка уже есть: darkfactory install" in capsys.readouterr().err
+        assert "install already exists: darkfactory install" in capsys.readouterr().err
     assert files(w) == before
 
 
@@ -157,7 +157,7 @@ def test_init_with_pending_and_install_toml_refused(
     assert os.path.lexists(w.lay.pending)
     before = files(w)
     assert w.writer(w.init_argv()) == 2
-    assert "установка уже есть" in capsys.readouterr().err
+    assert "install already exists" in capsys.readouterr().err
     assert files(w) == before
 
 
@@ -169,7 +169,7 @@ def test_init_requires_root(w: World, capsys: pytest.CaptureFixture[str]) -> Non
     w.mp.setattr(journal, "writer_lock", lambda lay: locks.append(lay))
     for argv in (w.init_argv(), ["install"]):
         assert w.bootstrap(argv) == 2
-        assert "требует root" in capsys.readouterr().err
+        assert "requires root" in capsys.readouterr().err
     assert locks == []
     assert not os.path.lexists(w.lay.var)
 
@@ -182,7 +182,7 @@ def test_init_lock_loser_changes_nothing(
     with journal.writer_lock(w.lay):
         assert w.bootstrap(w.init_argv(OTHER_SHA)) == 2
         assert w.bootstrap(["install"]) == 2
-    assert "идёт другая административная операция" in capsys.readouterr().err
+    assert "another administrative operation is running" in capsys.readouterr().err
     assert files(w) == before
 
 
@@ -198,7 +198,7 @@ def test_commands_refuse_while_pending(
     interrupt(w, w.writer, ["install"], "build")
     before = files(w)
     assert w.writer(MODELS_SET) == 2
-    assert "завершите darkfactory install" in capsys.readouterr().err
+    assert "finish with darkfactory install" in capsys.readouterr().err
     assert files(w) == before
 
 
@@ -213,7 +213,7 @@ def test_reader_mode_refuses_writer_subcommand(
     w.mp.setattr(install, "run_install", lambda *a, **kw: runs.append(a))
     for argv in (["install"], w.init_argv(), MODELS_SET):
         assert w.reader(argv, Stable(raw, raw.generation)) == 2
-        assert "без блокировки" in capsys.readouterr().err
+        assert "without lock" in capsys.readouterr().err
     assert runs == []
 
 
@@ -221,10 +221,13 @@ def test_reader_transitional(w: World, capsys: pytest.CaptureFixture[str]) -> No
     """A reader in a transitional state: `doctor` shows it (Task 12), the
     rest refuse naming the interrupted operation."""
     assert w.reader(["models", "list"], Transitional(3)) == 2
-    assert "идёт или прервана административная операция" in capsys.readouterr().err
+    assert (
+        "an administrative operation is running or was interrupted"
+        in capsys.readouterr().err
+    )
     assert w.reader(["doctor"], Transitional(3)) == 2
     out = capsys.readouterr().out
-    assert out.startswith("уровень 1: не достигнут — install.transitional: ")
+    assert out.startswith("level 1: not reached — install.transitional: ")
 
 
 @pytest.mark.parametrize(
@@ -258,7 +261,7 @@ def test_main_refuses_a_wrong_call(
         layout=w.lay,  # type: ignore[arg-type]
     )
     assert code == 2
-    assert "ошибка программы" in capsys.readouterr().err
+    assert "program error" in capsys.readouterr().err
     assert not os.path.lexists(w.lay.var)
 
 
@@ -286,7 +289,7 @@ def test_main_refuses_entry_mode_without_layout(
         read = Transitional(1)
     code = cli.main(["doctor"], mode=mode, read=read, lock_fd=lock_fd)  # type: ignore[arg-type]
     assert code == 2
-    assert "ошибка программы" in capsys.readouterr().err
+    assert "program error" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -317,9 +320,9 @@ def test_parser_error_never_exits() -> None:
 @pytest.mark.parametrize(
     "cli_args,why",
     [
-        (["git=/usr/bin/git", "git=/bin/git"], "нужно NAME=PATH, каждое имя один раз"),
-        (["git"], "нужно NAME=PATH"),
-        (["=x"], "нужно NAME=PATH"),
+        (["git=/usr/bin/git", "git=/bin/git"], "need NAME=PATH, each name only once"),
+        (["git"], "need NAME=PATH"),
+        (["=x"], "need NAME=PATH"),
         (["git=/g", "tar=/t", "uv=relative"], "uv: approved_cli path must be absolute"),
         (["git=/g"], "approved_cli: missing required: tar, uv"),
     ],
@@ -861,7 +864,7 @@ def test_install_committed_without_local_link(
     assert linked == []
     assert not os.path.lexists(w.lay.local_bin / "darkfactory")
     assert install.command_ready(w.lay, FIRST)
-    assert f"команда: {w.lay.launcher}\n" in capsys.readouterr().out
+    assert f"command: {w.lay.launcher}\n" in capsys.readouterr().out
 
 
 def test_bootstrap_refuses_healthy_command(
@@ -873,7 +876,7 @@ def test_bootstrap_refuses_healthy_command(
     installed(w)
     before = files(w)
     assert w.bootstrap(["install"]) == 2
-    assert "используйте darkfactory" in capsys.readouterr().err
+    assert "use darkfactory" in capsys.readouterr().err
     assert files(w) == before
     w.lay.launcher.write_text("#!/bin/sh\nexit 1\n")
     assert w.bootstrap(["install"]) == 0
@@ -1075,7 +1078,9 @@ def test_pending_must_match_the_snapshot(
             ["install"], mode="writer", read=Stable(raw, 2), lock_fd=fd, layout=w.lay
         )
     assert code == 2
-    assert "snapshot: pending.toml не совпадает со снимком" in capsys.readouterr().err
+    assert (
+        "snapshot: pending.toml does not match the snapshot" in capsys.readouterr().err
+    )
     assert files(w) == before
 
 
@@ -1086,7 +1091,7 @@ def test_bootstrap_rejects_other_subcommands(
     """`main(mode="bootstrap")` runs only `init`/`install`, as `bootstrap.py`
     does; nothing is created."""
     assert w.bootstrap(argv) == 2
-    assert "только init или install" in capsys.readouterr().err
+    assert "only accepts init or install" in capsys.readouterr().err
     assert not os.path.lexists(w.lay.var)
 
 
@@ -1241,11 +1246,11 @@ def test_argv_forms_never_split_mode_and_dispatch(
     assert "Traceback" not in err
     # only the legitimate writer form in writer mode reaches the euid check
     legit = (form, mode) == ("models-set", "writer")
-    assert ("требует root" in err) == legit
+    assert ("requires root" in err) == legit
     if "--" in argv and form != "dashdash-after-install":
         # the second layer: `--` itself never reaches argparse or a dispatch
         # (argparse would read `models -- set …` as `models set …`)
-        assert "форма команды" in err, err
+        assert "command form" in err, err
     assert runs == [] and not os.path.lexists(w.lay.var)
 
 
@@ -1268,5 +1273,5 @@ def test_check_mode_refuses_any_disagreement(
     if models_command is not None:
         ns.models_command = models_command
     for mode in ("reader", "writer", "bootstrap"):
-        with pytest.raises(cli.UsageError, match="форма команды"):
+        with pytest.raises(cli.UsageError, match="command form"):
             cli._check_mode(argv, mode, ns)  # type: ignore[arg-type]  # noqa: SLF001

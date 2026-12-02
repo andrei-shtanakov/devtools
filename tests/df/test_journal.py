@@ -245,7 +245,7 @@ def test_writer_lock_second_process_refused(tmp_path: Path) -> None:
             with writer_lock(lay):
                 pass
         assert info.value.step == "lock"
-        assert "другая административная операция" in info.value.detail
+        assert "another administrative operation" in info.value.detail
     finally:
         assert proc.stdin is not None
         proc.stdin.close()
@@ -529,7 +529,7 @@ def test_reader_rejects_changed_generation(tmp_path: Path) -> None:
     with pytest.raises(StepFailed) as info:
         read_consistent(lay, read)
     assert info.value.step == "snapshot"
-    assert info.value.detail == "состояние меняется"
+    assert info.value.detail == "state is changing"
     assert len(calls) == 3
 
 

@@ -115,15 +115,15 @@ EXIT_NOT_REACHED = 2
 #: Odd generation: a bracket is open -- a running or killed writer, with or
 #: without `pending.toml` (the reader cannot tell which).
 TRANSITIONAL = (
-    "идёт или прервана административная операция: дождитесь её конца; "
-    "если установка не завершена — darkfactory install, иначе повторите от "
-    "root прерванную команду-писатель (darkfactory install, models set или "
+    "an administrative operation is running or was interrupted: wait for it to end; "
+    "if installation is incomplete — darkfactory install, otherwise retry the "
+    "interrupted writer command as root (darkfactory install, models set or "
     "cli set)"
 )
 #: Even generation and `Transitional`: the reader saw `pending.toml` (the
 #: entry's stable read), where every other writer is refused (`_FINISH`).
 TRANSITIONAL_PENDING = (
-    "установка не завершена: завершите её от root darkfactory install"
+    "installation not complete: finish it as root with darkfactory install"
 )
 
 
@@ -134,14 +134,14 @@ def transitional_text(generation: int) -> str:
 
 
 NEED_SUDO = "sudo required"
-DAMAGED = "релиз повреждён"
-SAME_MODELS = "предупреждение: модели автора и ревьюера совпадают"
-_REACHED = "уровень 1: достигнут"
-_NOT_REACHED = "уровень 1: не достигнут"
-_PENDING = "переходное состояние, завершите darkfactory install"
-_LIVE_WRITE = "идёт административная запись, повторите doctor"
-_NO_ENTRY = "нет записи реестра"
-_NO_INSTALL = "нет install.toml"
+DAMAGED = "release damaged"
+SAME_MODELS = "warning: author and reviewer models are the same"
+_REACHED = "level 1: reached"
+_NOT_REACHED = "level 1: not reached"
+_PENDING = "transitional state, finish with darkfactory install"
+_LIVE_WRITE = "administrative write in progress, retry doctor"
+_NO_ENTRY = "no registry entry"
+_NO_INSTALL = "no install.toml"
 #: The reason of a later-stage file, `stage N`; `_later_stage` reads it back.
 _STAGE = "stage"
 #: `release.json` is root's record, a few KiB; more is not a record.
@@ -270,7 +270,7 @@ def _transitional(generation: int, as_json: bool, product: int | None) -> int:
         text = transitional_text(generation)
         print(f"{_NOT_REACHED} — install.transitional: {text}")
         if product is not None:
-            print(f"{_NOT_REACHED2} — уровень 1 не достигнут")
+            print(f"{_NOT_REACHED2} — level 1 not reached")
     return EXIT_NOT_REACHED
 
 
@@ -382,10 +382,10 @@ def _schemas(ctx: _Context) -> str:
     if temps and _writing(ctx):
         raise _Outcome(UNAVAILABLE, _LIVE_WRITE, temps)
     problems = [
-        f"осталась временная запись после сбоя: {n}; удалите вручную (sudo rm)"
+        f"temporary record left after failure: {n}; remove manually (sudo rm)"
         for n in temps
     ]
-    problems += [f"неизвестный файл /etc/df: {n}" for n in others]
+    problems += [f"unknown file /etc/df: {n}" for n in others]
     reasons = problems[: len(temps)]
     if broken_publisher:
         problems.append(broken_publisher)
@@ -393,7 +393,7 @@ def _schemas(ctx: _Context) -> str:
     if not problems:
         return ""
     if others:
-        reasons.append(f"неизвестные файлы /etc/df: {_summary(others)}")
+        reasons.append(f"unknown files /etc/df: {_summary(others)}")
     raise _Outcome(BROKEN, "; ".join(reasons), problems)
 
 
@@ -447,7 +447,7 @@ def _etc_names(layout: Layout) -> list[str]:
     try:
         return os.listdir(layout.etc)
     except FileNotFoundError as exc:
-        raise _Outcome(BROKEN, f"нет {layout.etc}") from exc
+        raise _Outcome(BROKEN, f"no {layout.etc}") from exc
 
 
 def _later_stage_files(layout: Layout) -> list[Check]:
@@ -465,11 +465,11 @@ def _later_stage_files(layout: Layout) -> list[Check]:
 def _active(ctx: _Context) -> str:
     rid, entry = ctx.snap.release_id, ctx.snap.entry
     if rid is None:
-        raise _Outcome(BROKEN, "нет current: релиз не активен")
+        raise _Outcome(BROKEN, "no current: release not active")
     if entry is None:
-        raise _Outcome(BROKEN, f"current {rid}: нет записи в releases.toml")
+        raise _Outcome(BROKEN, f"current {rid}: no entry in releases.toml")
     if entry.status != "allowed":
-        raise _Outcome(BROKEN, f"релиз {rid} отозван: {entry.reason}")
+        raise _Outcome(BROKEN, f"release {rid} revoked: {entry.reason}")
     return ""
 
 
@@ -485,7 +485,7 @@ def _digest(ctx: _Context) -> str:
     if not on_disk == recorded == ctx.snap.entry.digest:
         raise _Outcome(
             BROKEN,
-            f"{DAMAGED}: на диске {on_disk}, release.json {recorded}, "
+            f"{DAMAGED}: on disk {on_disk}, release.json {recorded}, "
             f"releases.toml {ctx.snap.entry.digest}",
         )
     return ""
@@ -503,7 +503,7 @@ def _admin(ctx: _Context) -> str:
         expected_python=entry.admin_python,
     )
     if not ready:
-        raise _Outcome(BROKEN, "административный код или Python не готов")
+        raise _Outcome(BROKEN, "administrative code or Python not ready")
     return ""
 
 
@@ -516,7 +516,7 @@ def _inputs(ctx: _Context) -> str:
     wanted = {"manifest_sha": install.manifest_sha, "profile": install.profile}
     differ = [k for k, v in wanted.items() if record.get(k) != v]
     if differ:
-        raise _Outcome(BROKEN, f"не равны install.toml: {', '.join(differ)}")
+        raise _Outcome(BROKEN, f"differ from install.toml: {', '.join(differ)}")
     return ""
 
 
@@ -538,15 +538,15 @@ def _object_problems(path: Path) -> list[str]:
     problems: list[str] = []
     owner = fsutil.owner_uid(st)
     if owner != plat.ROOT_UID:
-        problems.append(f"{path}: владелец uid {owner}, не root")
+        problems.append(f"{path}: owner uid {owner}, not root")
     if stat.S_ISLNK(st.st_mode):
         return problems
     if st.st_mode & _NO_WRITE_OTHERS:
-        problems.append(f"{path}: запись для группы или всех")
+        problems.append(f"{path}: writable by group or others")
     if st.st_mode & _SPECIAL_BITS:
-        problems.append(f"{path}: бит setuid или setgid")
+        problems.append(f"{path}: setuid or setgid bit")
     if acl.acl_present_path(path):
-        problems.append(f"{path}: есть ACL")
+        problems.append(f"{path}: has an ACL")
     return problems
 
 
@@ -560,14 +560,14 @@ def _boundary_of(digest_check: Check) -> Callable[[_Context], str]:
 
     def check(ctx: _Context) -> str:
         if digest_check.status == BROKEN:
-            raise _Outcome(NOT_CHECKED, "release.digest нарушен")
+            raise _Outcome(NOT_CHECKED, "release.digest broken")
         if digest_check.status != OK:
             raise _Outcome(NOT_CHECKED, f"release.digest: {digest_check.status}")
         _need_root(ctx)  # `static_problems` turns a refused read into a line
         tree = ctx.release_dir()
         repos = _src_repos(tree)
         if repos != sorted(_repos(ctx.release_record())):
-            raise _Outcome(BROKEN, "состав src/ не совпадает с release.json")
+            raise _Outcome(BROKEN, "src/ composition does not match release.json")
         try:
             expected = {
                 r: boundary.expected_entrypoints(tree / "src" / r) for r in repos
@@ -594,10 +594,10 @@ def _src_repos(tree: Path) -> list[str]:
 def _repos(record: dict[str, object]) -> list[str]:
     repos = record.get("repos")
     if not isinstance(repos, list):
-        raise _Outcome(BROKEN, "release.json: repos не список")
+        raise _Outcome(BROKEN, "release.json: repos is not a list")
     names = [r.get("name") for r in repos if isinstance(r, dict)]
     if len(names) != len(repos) or not all(isinstance(n, str) for n in names):
-        raise _Outcome(BROKEN, "release.json: repos без имён")
+        raise _Outcome(BROKEN, "release.json: repos without names")
     return [str(n) for n in names]
 
 
@@ -616,7 +616,7 @@ def _trusted(ctx: _Context) -> str:
     if problems:
         raise _broken(problems)
     if entry is None:
-        raise _Outcome(NOT_CHECKED, f"{_NO_ENTRY}: административный Python")
+        raise _Outcome(NOT_CHECKED, f"{_NO_ENTRY}: administrative Python")
     return ""
 
 
@@ -643,7 +643,7 @@ def _read_record(path: Path) -> dict[str, object]:
     try:
         fd = digest.open_regular(path)
     except FileNotFoundError as exc:
-        raise _Outcome(UNAVAILABLE, f"{RELEASE_JSON}: нет файла") from exc
+        raise _Outcome(UNAVAILABLE, f"{RELEASE_JSON}: no file") from exc
     except TreeError as exc:
         raise _Outcome(BROKEN, f"{RELEASE_JSON}: {exc}") from exc
     try:
@@ -652,19 +652,19 @@ def _read_record(path: Path) -> dict[str, object]:
         os.close(fd)
     try:
         if len(data) > _RECORD_CAP:
-            raise ValueError(f"больше {_RECORD_CAP} байт")
+            raise ValueError(f"more than {_RECORD_CAP} bytes")
         record = json.loads(data.decode("utf-8"))
         if not isinstance(record, dict):
-            raise ValueError("не объект")
+            raise ValueError("not an object")
     except ValueError as exc:  # JSONDecodeError and UnicodeDecodeError too
-        raise _Outcome(BROKEN, f"{RELEASE_JSON} не разобран: {exc}") from exc
+        raise _Outcome(BROKEN, f"{RELEASE_JSON} not parsed: {exc}") from exc
     return record
 
 
 def _summary(problems: Sequence[str]) -> str:
     shown = "; ".join(problems[:_SHOWN_PROBLEMS])
     rest = len(problems) - _SHOWN_PROBLEMS
-    return shown if rest <= 0 else f"{shown}; и ещё {rest}"
+    return shown if rest <= 0 else f"{shown}; and {rest} more"
 
 
 def _now() -> str:
@@ -692,7 +692,7 @@ LEVEL2_IDS = (
 PERIMETER_ID = "perimeter.journal"
 #: How the perimeter line's text begins when the publisher opened the
 #: database (`perimeter.schema` reads it: the schema is current).
-PERIMETER_EVENTS = "событий"
+PERIMETER_EVENTS = "events"
 OPERATOR_RIGHTS_ID = "operator.rights"
 OPERATOR_ISOLATION_ID = "operator.isolation"
 #: The run id of `publisher.answers`: never registered, so the publisher
@@ -721,15 +721,15 @@ MODEL_ROLES = ("df-exec", "df-review")
 PERIMETER_WARN = 9_000
 #: Free space under which the perimeter line warns.
 MIN_FREE = 64 * 1024 * 1024
-NO_OPERATOR = "оператор неизвестен (нет --operator, SUDO_USER не задан)"
-_LEVEL1_FIRST = "уровень 1 не достигнут"
+NO_OPERATOR = "operator unknown (no --operator, SUDO_USER not set)"
+_LEVEL1_FIRST = "level 1 not reached"
 #: What `_other_operator` reads beyond the expected sudoers text.
 SUDOERS_MARGIN = 64 * 1024
-UNREGISTERED = "продукт не зарегистрирован"
-NO_MODEL_ACCESS = "доступ к моделям не подтверждён"
-UNRESOLVED_OWNERS = "владения PR без окончательного результата"
-DAMAGED_OWNERS = "файл владения PR повреждён"
-TRUST_STAGE3 = "источники доверия: not checked (этап 3)"
+UNREGISTERED = "product not registered"
+NO_MODEL_ACCESS = "model access not confirmed"
+UNRESOLVED_OWNERS = "PR ownerships without a final outcome"
+DAMAGED_OWNERS = "PR ownership file damaged"
+TRUST_STAGE3 = "trust sources: not checked (stage 3)"
 _APP_RIGHTS = ("contents", "pull_requests")
 _WRITE_LEVELS = frozenset({"write", "admin"})
 _PERIMETER_PROBLEM = "perimeter_"
@@ -903,7 +903,7 @@ def _operator(ctx: _Level2) -> str:
     try:
         sudoers.render(ctx.layout, ctx.operator)
     except ValueError as exc:
-        raise _Outcome(UNAVAILABLE, f"оператор недопустим: {exc}") from exc
+        raise _Outcome(UNAVAILABLE, f"operator invalid: {exc}") from exc
     return ctx.operator
 
 
@@ -925,8 +925,8 @@ def _operator_rights(ctx: _Level2) -> str:
 
 def _other_operator_note(other: str, operator: str) -> str:
     return (
-        f"файл установлен для оператора {other}, проверка для {operator} — "
-        f"укажите --operator {other}"
+        f"file installed for operator {other}, checking for {operator} — "
+        f"use --operator {other}"
     )
 
 
@@ -954,19 +954,19 @@ def _precheck_leftovers(ctx: _Level2) -> str:
     cannot be read are «broken»."""
     account = load_accounts(ctx.layout.accounts).get(roles.PRECHECK_USER)
     if account is None:
-        raise _Outcome(NOT_CHECKED, f"нет записи {roles.PRECHECK_USER}")
+        raise _Outcome(NOT_CHECKED, f"no entry {roles.PRECHECK_USER}")
     try:
         listing = precheck_reap.list_processes(timeout=LEFTOVERS_TIMEOUT)
         old = precheck_reap.leftovers(account.uid, listing)
     except precheck_reap.ListingError as exc:
-        raise _broken([f"процессы не прочитаны: {exc}"]) from exc
+        raise _broken([f"processes not read: {exc}"]) from exc
     if not old:
         return ""
     pids = ", ".join(str(p.pid) for p in old)
     after = int(precheck_reap.REAP_AFTER)
     return (
-        f"процессы {roles.PRECHECK_USER} старше {after} с: {pids} "
-        "(их уберёт следующая предпроверка)"
+        f"{roles.PRECHECK_USER} processes older than {after}s: {pids} "
+        "(will be reaped by next precheck)"
     )
 
 
@@ -996,12 +996,12 @@ def _denied_paths(layout: Layout, role: str) -> tuple[Path, ...]:
 
 def _role_report(layout: Layout, role: str, account: Account | None) -> list[_Part]:
     if account is None or account.state != "ready":
-        return [(BROKEN, f"{role}: нет готовой записи в accounts.toml")]
+        return [(BROKEN, f"{role}: no ready entry in accounts.toml")]
     report = _report(role_check(layout, role), f"{role} check")
     if not isinstance(report, dict):
         return [report]
     problems = [
-        f"{role}: {key} {report.get(key)!r}, в accounts.toml {want}"
+        f"{role}: {key} {report.get(key)!r}, in accounts.toml {want}"
         for key, want in (
             ("uid", account.uid),
             ("euid", account.uid),
@@ -1011,7 +1011,7 @@ def _role_report(layout: Layout, role: str, account: Account | None) -> list[_Pa
     ]
     fds = report.get("fds")
     if fds != []:
-        problems.append(f"{role}: открытые дескрипторы {fds!r}")
+        problems.append(f"{role}: open descriptors {fds!r}")
     problems += _env_problems(role, report.get("env"))
     denied = report.get("denied")
     if not isinstance(denied, dict):
@@ -1019,7 +1019,7 @@ def _role_report(layout: Layout, role: str, account: Account | None) -> list[_Pa
     for path in _denied_paths(layout, role):
         got = denied.get(str(path))
         if got != errno.EACCES:
-            problems.append(f"{role}: {path}: errno {got!r}, нужен EACCES")
+            problems.append(f"{role}: {path}: errno {got!r}, EACCES required")
     return [(BROKEN, p) for p in problems]
 
 
@@ -1036,10 +1036,10 @@ RUNTIME_ENV: dict[plat.PlatformName, frozenset[str]] = {
 
 def _env_problems(role: str, env: object) -> list[str]:
     if not isinstance(env, list):
-        return [f"{role}: env не список"]
+        return [f"{role}: env is not a list"]
     allowed = {*launch.ENV_ALLOW, *RUNTIME_ENV[plat.detect_platform()]}
     extra = sorted(str(n) for n in env if n not in allowed)
-    return [f"{role}: лишние переменные окружения {extra}"] if extra else []
+    return [f"{role}: extra environment variables {extra}"] if extra else []
 
 
 def _report(
@@ -1048,7 +1048,7 @@ def _report(
     """The one JSON object a role printed (exit code in `codes`), or why
     there is none."""
     if not result.launched or result.timed_out:
-        state = "срок истёк" if result.timed_out else "не стартовал"
+        state = "timed out" if result.timed_out else "did not start"
         return (UNAVAILABLE, f"{what}: {state}")
     if result.returncode not in codes:
         return (BROKEN, f"{what}: {_tail(result)}")
@@ -1057,14 +1057,14 @@ def _report(
     except ValueError:
         report = None
     if not isinstance(report, dict):
-        return (BROKEN, f"{what}: ответ не объект JSON; {_tail(result)}")
+        return (BROKEN, f"{what}: response is not a JSON object; {_tail(result)}")
     return report
 
 
 def _tail(result: plat.RunResult) -> str:
     """The last stderr line, else the exit code."""
     lines = result.stderr.decode("utf-8", "replace").strip().splitlines()
-    return lines[-1] if lines else f"код {result.returncode}"
+    return lines[-1] if lines else f"exit code {result.returncode}"
 
 
 def _gh_denied(ctx: _Level2) -> list[_Part]:
@@ -1076,9 +1076,9 @@ def _gh_denied(ctx: _Level2) -> list[_Part]:
     try:
         path = operator_gh(ctx.operator)
     except KeyError:
-        return [(BROKEN, f"нет учётной записи оператора {ctx.operator!r}")]
+        return [(BROKEN, f"no operator account {ctx.operator!r}")]
     if not os.path.lexists(path):
-        return [(OK, f"нет {path}")]
+        return [(OK, f"no {path}")]
     return [p for flag in GH_PROBES for p in _gh_probe(path, flag)]
 
 
@@ -1087,11 +1087,11 @@ def _gh_probe(path: Path, flag: str) -> list[_Part]:
     stderr -- sudo's own refusal is also exit 1, but it speaks."""
     result = role_access("df-exec", flag, path)
     if not result.launched or result.timed_out:
-        return [(UNAVAILABLE, f"df-exec: test {flag} {path}: не выполнен")]
+        return [(UNAVAILABLE, f"df-exec: test {flag} {path}: not run")]
     if result.returncode == 1 and not result.stderr.strip():
         return []
     if result.returncode == 0:
-        return [(BROKEN, f"df-exec: test {flag} {path} проходит")]
+        return [(BROKEN, f"df-exec: test {flag} {path} passes")]
     return [(UNAVAILABLE, f"df-exec: test {flag} {path}: {_tail(result)}")]
 
 
@@ -1103,17 +1103,17 @@ def _publisher_key(ctx: _Level2) -> list[_Part]:
         answer = _self_check(ctx)
         product = _registered(ctx)
     except _Outcome as exc:
-        return [(exc.status, f"df-publisher: ключ App: {exc.reason}")]
+        return [(exc.status, f"df-publisher: App key: {exc.reason}")]
     app = product.app_id
     if f"app_key_unusable: {app}" in answer.problems:
         key = ctx.layout.app_key(app)
-        return [(BROKEN, f"df-publisher: ключ App {app} не годен: {key}")]
+        return [(BROKEN, f"df-publisher: App key {app} is unusable: {key}")]
     installs = _installation_apps(ctx)
     signed = any(installs.get(i.id) == app for i in answer.installations) or any(
         setup_agent.problem_app(p, installs) == app for p in answer.problems
     )
     if not signed:
-        return [(NOT_CHECKED, f"df-publisher: self-check не проверял App {app}")]
+        return [(NOT_CHECKED, f"df-publisher: self-check did not check App {app}")]
     return []
 
 
@@ -1149,13 +1149,13 @@ def _answer_of(ctx: _Level2, role: str) -> _Part | None:
     result = role_perimeter_status(ctx.layout, role, data)
     what = f"{role}: perimeter-status"
     if not result.launched or result.timed_out or result.stdout_truncated:
-        return (UNAVAILABLE, f"{what}: нет ответа")
+        return (UNAVAILABLE, f"{what}: no answer")
     try:
         resp = _response(result.stdout, what)
     except _Outcome as exc:
         return (BROKEN, f"{exc.reason}; {_tail(result)}")
     if (resp.outcome, resp.reason) != ("refused", "run_unknown"):
-        return (BROKEN, f"{what}: {resp.outcome}: {resp.reason}, ждали run_unknown")
+        return (BROKEN, f"{what}: {resp.outcome}: {resp.reason}, expected run_unknown")
     return None
 
 
@@ -1176,12 +1176,12 @@ def _precheck_chain(ctx: _Level2) -> str:
     result = publisher_precheck(ctx.layout)
     what = f"{perimeter_client.PUBLISHER} → {roles.PRECHECK_USER}"
     if not result.launched or result.timed_out or result.stdout_truncated:
-        raise _Outcome(UNAVAILABLE, f"{what}: нет ответа")
+        raise _Outcome(UNAVAILABLE, f"{what}: no answer")
     tail = _tail(result)
     refused = result.returncode == PRECHECK_EXIT and tail.startswith(PRECHECK_REFUSAL)
     if refused and not result.stdout:
         if result.stderr_truncated:  # the incomplete-tree line may be dropped
-            raise _Outcome(UNAVAILABLE, f"{what}: stderr усечён, отказ не доказан")
+            raise _Outcome(UNAVAILABLE, f"{what}: stderr truncated, refusal not proven")
         incomplete = _incomplete_tree(result)
         if incomplete:
             raise _Outcome(BROKEN, f"{what}: {incomplete}")
@@ -1201,14 +1201,14 @@ def _precheck_cause(result: plat.RunResult, tail: str) -> str:
     (`EXIT_BUG`: its last traceback line), or another refusal by name."""
     if result.returncode == 0 or result.stdout:
         return (
-            "ответ на заведомо невалидный запрос: "
-            f"код {result.returncode}, stdout {len(result.stdout)} байт"
+            "response to a known-invalid request: "
+            f"exit code {result.returncode}, stdout {len(result.stdout)} bytes"
         )
     if tail.startswith(_SUDO_REFUSALS):
-        return f"sudo отказал: {tail}; повторите `darkfactory roles setup`"
+        return f"sudo refused: {tail}; re-run `darkfactory roles setup`"
     if result.returncode == 1:
-        return f"программная ошибка precheck serve: {tail}"
-    return f"отказ: {tail}"
+        return f"program error in precheck serve: {tail}"
+    return f"refused: {tail}"
 
 
 def _foreign(ctx: _Level2) -> str:
@@ -1218,17 +1218,18 @@ def _foreign(ctx: _Level2) -> str:
     `df-review` exits 1 silently too."""
     if "df-review" not in ctx.answered:
         raise _Outcome(
-            NOT_CHECKED, "df-review не получил ответа издателя (publisher.answers)"
+            NOT_CHECKED,
+            "df-review did not receive publisher answer (publisher.answers)",
         )
     result = review_merge(ctx.layout)
     if not result.launched or result.timed_out:
-        raise _Outcome(UNAVAILABLE, "df-review → df-publish merge: не выполнен")
+        raise _Outcome(UNAVAILABLE, "df-review → df-publish merge: not run")
     if result.returncode == 1 and not result.stdout:
         return ""
     raise _Outcome(
         BROKEN,
-        f"df-review → df-publish merge не отвергнут sudo: код {result.returncode}, "
-        f"stdout {len(result.stdout)} байт",
+        f"df-review → df-publish merge not refused by sudo: exit code {result.returncode}, "
+        f"stdout {len(result.stdout)} bytes",
     )
 
 
@@ -1255,8 +1256,10 @@ def _owners(ctx: _Level2) -> str:
 def _owner_row(o: store.Owner) -> str:
     if o.damaged:
         return f"PR {o.pr if o.pr is not None else '?'}"
-    phase = "фазы нарушены" if o.phases_damaged else f"фаза {o.last_phase or 'intent'}"
-    return f"PR {o.pr}: request_id {o.request_id or '?'}, {phase}, с {o.taken_at}"
+    phase = (
+        "phases damaged" if o.phases_damaged else f"phase {o.last_phase or 'intent'}"
+    )
+    return f"PR {o.pr}: request_id {o.request_id or '?'}, {phase}, since {o.taken_at}"
 
 
 # --- 7-10: the product ---
@@ -1264,7 +1267,7 @@ def _owner_row(o: store.Owner) -> str:
 
 def _product_check(ctx: _Level2) -> str:
     """P is in `products.toml` (read live, like `publisher.toml`)."""
-    return f"профиль {_lookup(ctx).profile}"
+    return f"profile {_lookup(ctx).profile}"
 
 
 def _lookup(ctx: _Level2) -> stage2_config.Product:
@@ -1277,7 +1280,7 @@ def _lookup(ctx: _Level2) -> stage2_config.Product:
         raise ctx.products
     product = ctx.products.get(ctx.product)
     if product is None:
-        raise _Outcome(BROKEN, f"{UNREGISTERED}: {ctx.product} нет в products.toml")
+        raise _Outcome(BROKEN, f"{UNREGISTERED}: {ctx.product} not in products.toml")
     return product
 
 
@@ -1328,17 +1331,17 @@ def _machine_user(ctx: _Level2) -> str:
     problems = []
     if login != product.machine_user:
         problems.append(
-            f"логин {login!r}, у продукта machine_user {product.machine_user!r}"
+            f"login {login!r}, product machine_user is {product.machine_user!r}"
         )
     rows = report.get("products")
     row = rows.get(str(product.repository_id)) if isinstance(rows, dict) else None
     if not isinstance(row, dict):
-        problems.append(f"в ответе check-github нет продукта {product.repository_id}")
+        problems.append(f"product {product.repository_id} not in check-github response")
     else:
         problems += _right_problems(product.profile, row.get("permissions"))
     if problems:
         raise _broken(problems)
-    return f"{login}; профиль {product.profile}"
+    return f"{login}; profile {product.profile}"
 
 
 def _github_refusal(result: plat.RunResult) -> _Outcome:
@@ -1347,7 +1350,7 @@ def _github_refusal(result: plat.RunResult) -> _Outcome:
     tail = _tail(result)
     code = _HTTP.search(tail)
     if code is not None and code[1] == "401":
-        return _Outcome(BROKEN, f"токен отозван: {tail}")
+        return _Outcome(BROKEN, f"token revoked: {tail}")
     transient = code is not None and (code[1] == "429" or code[1].startswith("5"))
     if UNAVAILABLE in tail or transient:
         return _Outcome(UNAVAILABLE, f"GitHub: {tail}")
@@ -1357,10 +1360,10 @@ def _github_refusal(result: plat.RunResult) -> _Outcome:
 def _right_problems(profile: str, permissions: object) -> list[str]:
     """`write`: `push` and not `admin`; `fork`: no `push`."""
     if not isinstance(permissions, dict):
-        return ["permissions не объект"]
+        return ["permissions is not an object"]
     want = {"push": True, "admin": False} if profile == "write" else {"push": False}
     return [
-        f"permissions.{key} = {permissions.get(key)!r}, профилю {profile} нужно {value}"
+        f"permissions.{key} = {permissions.get(key)!r}, profile {profile} needs {value}"
         for key, value in want.items()
         if permissions.get(key) is not value
     ]
@@ -1377,22 +1380,22 @@ def _app(ctx: _Level2) -> str:
     found = [i for i in answer.installations if i.id == product.installation_id]
     if not found:
         problems.append(
-            f"нет установки {product.installation_id} App {product.app_id} "
-            "в ответе self-check"
+            f"no installation {product.installation_id} App {product.app_id} "
+            "in self-check response"
         )
     for inst in found:
         if product.repository_id not in inst.repository_ids:
             problems.append(
-                f"установка {inst.id} без репозитория {product.repository_id}"
+                f"installation {inst.id} without repository {product.repository_id}"
             )
         problems += [
-            f"установка {inst.id}: {name} = {inst.permissions.get(name)!r}, нужно write"
+            f"installation {inst.id}: {name} = {inst.permissions.get(name)!r}, need write"
             for name in _APP_RIGHTS
             if inst.permissions.get(name) not in _WRITE_LEVELS
         ]
     if problems:
         raise _broken(problems)
-    note = f"; другие App: {_summary(others)}" if others else ""
+    note = f"; other Apps: {_summary(others)}" if others else ""
     return TRUST_STAGE3 + note
 
 
@@ -1419,14 +1422,14 @@ def _models_access(ctx: _Level2) -> str:
     _registered(ctx)
     cfg = _models_of(ctx.snap)
     if cfg is None:
-        raise _Outcome(BROKEN, "models.toml не разобран")
+        raise _Outcome(BROKEN, "models.toml not parsed")
     targets: dict[Path, tuple[Path, str] | str] = {}
     problems: list[str] = []
     for role in models.ROLES:
         try:
             choice, _source = models.resolve(cfg, role, ctx.product)
         except ConfigError:
-            problems.append(f"{role}: модель не задана")
+            problems.append(f"{role}: model not set")
             continue
         status, _rec = probe.current_status(
             ctx.layout, role, choice, ctx.snap.install, root=True, targets=targets
@@ -1475,7 +1478,7 @@ def _ask_self_check(layout: Layout) -> SelfCheckResult:
     try:
         raw = setup_agent.publisher_self_check(layout, purpose="doctor")
     except OSError as exc:
-        raise _Outcome(UNAVAILABLE, f"self-check: нет ответа: {exc}") from exc
+        raise _Outcome(UNAVAILABLE, f"self-check: no answer: {exc}") from exc
     resp = _response(raw, "self-check")
     if resp.outcome == "unknown":
         raise _Outcome(UNAVAILABLE, f"self-check: unknown: {resp.reason}")
@@ -1484,18 +1487,18 @@ def _ask_self_check(layout: Layout) -> SelfCheckResult:
     try:
         return SelfCheckResult.from_json(dict(resp.result))
     except ValueError as exc:
-        raise _Outcome(BROKEN, f"self-check: ответ не разобран: {exc}") from exc
+        raise _Outcome(BROKEN, f"self-check: answer not parsed: {exc}") from exc
 
 
 def _response(raw: bytes, what: str) -> Response:
     """One `df/publisher-response/v1` line, parsed as the clients do."""
     lines = raw.decode("utf-8", "replace").splitlines()
     if len(lines) != 1:
-        raise _Outcome(BROKEN, f"{what}: нет ответа ({len(lines)} строк)")
+        raise _Outcome(BROKEN, f"{what}: no answer ({len(lines)} lines)")
     try:
         return request.parse_response(lines[0])
     except BadResponse as exc:
-        raise _Outcome(BROKEN, f"{what}: ответ не разобран: {exc}") from exc
+        raise _Outcome(BROKEN, f"{what}: answer not parsed: {exc}") from exc
 
 
 def _perimeter(ctx: _Level2) -> str:
@@ -1508,25 +1511,25 @@ def _perimeter(ctx: _Level2) -> str:
     if stats is None:
         why = next(
             (p for p in _self_check(ctx).problems if p.startswith(_PERIMETER_PROBLEM)),
-            "в ответе self-check нет perimeter",
+            "perimeter not in self-check response",
         )
         raise _Outcome(UNAVAILABLE, why)
     text = (
-        f"{PERIMETER_EVENTS} {stats.events}, база {stats.db_bytes // _MIB} МиБ, "
-        f"свободно {stats.free_bytes // _MIB} МиБ"
+        f"{PERIMETER_EVENTS} {stats.events}, db {stats.db_bytes // _MIB} MiB, "
+        f"free {stats.free_bytes // _MIB} MiB"
     )
     limit = " ".join(f"{MAX_EVENTS:,}".split(","))
     if stats.events > MAX_EVENTS:
         raise _Outcome(
             BROKEN,
-            f"{text}; журнал периметра превысил предел {limit}: операции "
-            "периметра отвечают unavailable",
+            f"{text}; perimeter log exceeded limit {limit}: perimeter "
+            "operations respond unavailable",
         )
     notes = [text]
     if stats.events >= PERIMETER_WARN:
-        notes.append(f"предупреждение: журнал периметра приближается к пределу {limit}")
+        notes.append(f"warning: perimeter log approaching limit {limit}")
     if stats.free_bytes < MIN_FREE:
-        notes.append(f"предупреждение: свободно меньше {MIN_FREE // _MIB} МиБ")
+        notes.append(f"warning: free space below {MIN_FREE // _MIB} MiB")
     return "; ".join(notes)
 
 
@@ -1540,37 +1543,34 @@ LEVEL3_IDS = (
     "trust.unsupported_size",
     "perimeter.schema",
 )
-NO_BINDING = "нет trust.toml: привязки нет, выполните darkfactory setup-trust"
+NO_BINDING = "no trust.toml: no binding, run darkfactory setup-trust"
 #: Spec 6.2 (O14): a binding without the history token key.
 NO_HISTORY_KEY = (
-    "привязка без ключа history_gh_config_dir: нет профиля токена истории (O14); "
-    "повторите sudo darkfactory setup-trust write с --history-token-file"
+    "binding without history_gh_config_dir key: no history token profile (O14); "
+    "re-run sudo darkfactory setup-trust write with --history-token-file"
 )
 #: Spec 8 «Пробы с побочными эффектами» (rev 11): what the probes change.
 SIDE_EFFECT_PRECHECK = (
-    "publisher.precheck: настоящий precheck serve убирает остатки "
-    f"{roles.PRECHECK_USER} старше {int(precheck_reap.REAP_AFTER)} с"
+    f"publisher.precheck: a real precheck serve removes {roles.PRECHECK_USER} "
+    f"leftovers older than {int(precheck_reap.REAP_AFTER)}s"
 )
 SIDE_EFFECT_TRUST = (
-    "trust-status: настоящий precheck serve убирает остатки "
-    f"{roles.PRECHECK_USER} старше {int(precheck_reap.REAP_AFTER)} с; издатель "
-    "создаёт наблюдение, может зарегистрировать находку и принять новую голову "
-    "корня"
+    f"trust-status: a real precheck serve removes {roles.PRECHECK_USER} "
+    f"leftovers older than {int(precheck_reap.REAP_AFTER)}s; the publisher "
+    "creates an observation, may register a finding and accept a new root head"
 )
 #: `blocked` with no finding of this call: `trust-status` carries only this
 #: call's findings while the state counts every blocking event of the root
 #: (`trust_routes.route_trust_status`), so the cause is not in the answer.
 UNNAMED_BLOCK = (
-    "корень заблокирован; причина в ответе trust-status не названа "
-    "(зарегистрированное событие, консервативное событие или восстановление базы)"
+    "root blocked; cause not named in trust-status response "
+    "(registered event, conservative event or database restoration)"
 )
 #: Spec 6.1 L2818: `doctor` lists the known roots; the publisher does not
 #: answer them yet (a field of `trust-status`, follow-up after #706).
-OTHER_ROOTS = (
-    "not checked: события корней кроме текущего не перечислены (нет данных издателя)"
-)
+OTHER_ROOTS = "not checked: events of roots other than the current one are not listed (no publisher data)"
 _UNSUPPORTED = "unsupported_size: "
-_NOT_REACHED3 = "уровень 3: не достигнут"
+_NOT_REACHED3 = "level 3: not reached"
 
 
 @dataclass(frozen=True)
@@ -1625,7 +1625,7 @@ def _binding_check(ctx: _Level3) -> str:
     """`trust.toml` reads and parses (live, like `publisher.toml`)."""
     binding = _binding(ctx)
     host, repo, branch = binding.root_id
-    return f"корень {host} {repo} {branch}; df-trust {binding.df_trust_full_name}"
+    return f"root {host} {repo} {branch}; df-trust {binding.df_trust_full_name}"
 
 
 def _binding(ctx: _Level3) -> TrustBinding:
@@ -1671,13 +1671,13 @@ def _history(ctx: _Level3) -> str:
     gid = _history_gid(ctx.layout)
     parts: list[_Part] = [(BROKEN, p) for p in _profile_problems(profile, gid)]
     if ctx.operator is None:
-        parts.append((UNAVAILABLE, f"состав {HISTORY_GROUP}: {NO_OPERATOR}"))
+        parts.append((UNAVAILABLE, f"{HISTORY_GROUP} membership: {NO_OPERATOR}"))
     else:
         members = history_members(ctx.operator)
         problems = plat.group_problems(ctx.layout, HISTORY_GROUP, members)
         parts += [(BROKEN, p) for p in problems]
     _judge(parts)
-    return f"профиль {profile}; состав {HISTORY_GROUP} точный"
+    return f"profile {profile}; {HISTORY_GROUP} membership exact"
 
 
 def _history_gid(layout: Layout) -> int | None:
@@ -1696,18 +1696,18 @@ def _profile_problems(profile: Path, gid: int | None) -> list[str]:
     try:
         st = os.lstat(profile)
     except FileNotFoundError:
-        return [f"нет {profile}"]
+        return [f"no {profile}"]
     if not stat.S_ISDIR(st.st_mode):
-        return [f"{profile}: не каталог"]
+        return [f"{profile}: not a directory"]
     problems = _profile_object(profile, st, gid, setup_trust.PROFILE_DIR_MODE)
     names = set(os.listdir(profile))
     wanted = setup_trust.profile_files("")
-    problems += [f"нет {profile / n}" for n in sorted(set(wanted) - names)]
+    problems += [f"no {profile / n}" for n in sorted(set(wanted) - names)]
     for name in sorted(names):
         path = profile / name
         found = os.lstat(path)
         if not stat.S_ISREG(found.st_mode):
-            problems.append(f"{path}: не обычный файл")
+            problems.append(f"{path}: not a regular file")
             continue
         problems += _profile_object(path, found, gid, setup_trust.PROFILE_FILE_MODE)
     return problems
@@ -1719,15 +1719,15 @@ def _profile_object(
     problems: list[str] = []
     owner = fsutil.owner_uid(st)
     if owner != plat.ROOT_UID:
-        problems.append(f"{path}: владелец uid {owner}, не root")
+        problems.append(f"{path}: owner uid {owner}, not root")
     if gid is not None and st.st_gid != gid:
-        problems.append(f"{path}: группа gid {st.st_gid}, {HISTORY_GROUP} — {gid}")
+        problems.append(f"{path}: group gid {st.st_gid}, {HISTORY_GROUP} is {gid}")
     if stat.S_IMODE(st.st_mode) != mode:
         problems.append(
-            f"{path}: права {stat.S_IMODE(st.st_mode):04o}, нужны {mode:04o}"
+            f"{path}: permissions {stat.S_IMODE(st.st_mode):04o}, need {mode:04o}"
         )
     if acl.acl_present_path(path):
-        problems.append(f"{path}: есть ACL")
+        problems.append(f"{path}: has an ACL")
     return problems
 
 
@@ -1741,7 +1741,7 @@ def _trust_status(ctx: _Level3) -> str:
     status = _status(ctx)
     unknown = sorted(set(status.unverified) - UNVERIFIED)
     if unknown:
-        raise _broken([f"неизвестная непроверенная предпосылка {c}" for c in unknown])
+        raise _broken([f"unknown unverified prerequisite {c}" for c in unknown])
     root = _bound(ctx).root_id
     mine, old = _events_of(status, root)
     notes = [
@@ -1749,11 +1749,11 @@ def _trust_status(ctx: _Level3) -> str:
         *_listing_notes(status, old),
     ]
     if status.state == "clear":
-        head = f"clear; снимок {status.snapshot_sha}, эпоха {status.last_epoch}"
+        head = f"clear; snapshot {status.snapshot_sha}, epoch {status.last_epoch}"
         return "; ".join([head, *notes])
     if status.state == "blocked":
         found = [
-            f"находка {f['kind']} ({f['role']}): {f['detail']}" for f in status.findings
+            f"finding {f['kind']} ({f['role']}): {f['detail']}" for f in status.findings
         ]
         if status.blocking is not None:
             listed = [setup_trust.explained_event(e) for e in mine]
@@ -1785,16 +1785,16 @@ def _listing_notes(status: TrustStatus, old: Sequence[BlockingRow]) -> list[str]
     notes = [_old_root_text(e) for e in old]
     omitted = status.blocking.omitted
     if omitted:
-        notes.append(f"not checked: ещё {omitted} блокирующих событий не перечислены")
+        notes.append(f"not checked: {omitted} more blocking events not listed")
     return notes
 
 
 def _unavailable_reason(status: TrustStatus) -> str:
     """Why an `unavailable` answer is: an unfinished observation (matched by
     the prefix `trust_observation_unfinished:`) or the publisher's reason."""
-    reason = status.reason or "без причины"
+    reason = status.reason or "no reason"
     if reason.startswith(f"{UNFINISHED}:"):
-        return f"наблюдение не завершено ({reason}): повторите doctor"
+        return f"observation not finished ({reason}): retry doctor"
     return setup_trust.explain(f"unavailable: {reason}", status.reason)
 
 
@@ -1820,7 +1820,7 @@ def _ask_trust_status(ctx: _Level3, binding: TrustBinding) -> TrustStatus:
             ctx.layout, binding.root_id, purpose="doctor"
         )
     except OSError as exc:
-        raise _Outcome(NOT_CHECKED, f"trust-status: нет ответа: {exc}") from exc
+        raise _Outcome(NOT_CHECKED, f"trust-status: no answer: {exc}") from exc
     except BadResponse as exc:
         raise _Outcome(BROKEN, f"trust-status: {exc}") from exc
 
@@ -1878,19 +1878,19 @@ def _size_of_listing(status: TrustStatus, root: tuple[str, int, str]) -> str:
         raise _Outcome(NOT_CHECKED, f"{_K_OTHER}: {texts}; {EPOCHS_MAYBE}")
     if status.blocking.omitted:
         omitted = status.blocking.omitted
-        raise _Outcome(NOT_CHECKED, f"ещё {omitted} блокирующих событий не перечислены")
+        raise _Outcome(NOT_CHECKED, f"{omitted} more blocking events not listed")
     others = [_event_text(e) for e in known]
     return f"{_K_OTHER}: {'; '.join(others)}" if others else ""
 
 
 #: A К event of another cause than `unsupported_size`.
-_K_OTHER = "К по другой причине"
+_K_OTHER = "К for another reason"
 
 
 #: The exit of `unsupported_size: epochs`, offered only as one possible cause.
 EPOCHS_MAYBE = (
-    "размер не проверяем; если причина — unsupported_size: epochs (журнал эпох "
-    f"длиннее 64), выход: {setup_trust.EPOCHS_EXIT}"
+    "size not checkable; if the cause is unsupported_size: epochs (epoch log "
+    f"longer than 64), exit: {setup_trust.EPOCHS_EXIT}"
 )
 
 
@@ -1912,8 +1912,8 @@ def _perimeter_schema(ctx: _Level3) -> str:
         and line.status in (OK, BROKEN)
         and line.reason.startswith(PERIMETER_EVENTS)
     ):
-        return f"схема {SCHEMA_VERSION}"
-    raise _Outcome(UNAVAILABLE, f"{PERIMETER_ID}: {line.reason if line else 'нет'}")
+        return f"schema {SCHEMA_VERSION}"
+    raise _Outcome(UNAVAILABLE, f"{PERIMETER_ID}: {line.reason if line else 'none'}")
 
 
 _LEVEL3: tuple[tuple[str, Callable[[_Level3], str]], ...] = (
@@ -2009,24 +2009,24 @@ def _quarantine_note(layout: Layout, *, root: bool) -> list[str]:
         return []
     except OSError as exc:
         why = str(exc) if root else NEED_SUDO
-        return [f"предупреждение: {where}: data unavailable: {why}"]
+        return [f"warning: {where}: data unavailable: {why}"]
     if not names:
         return []
-    return [f"предупреждение: {where} не пуст ({len(names)}): остаток очистки"]
+    return [f"warning: {where} not empty ({len(names)}): cleanup leftover"]
 
 
 def model_lines(snap: Snapshot, layout: Layout, *, euid: int) -> list[RoleProbe]:
     """Each role's probe status (`current_status`, Task 11); not level 1."""
     cfg = _models_of(snap)
     if cfg is None:
-        return [RoleProbe(r, "models.toml не разобран", False) for r in models.ROLES]
+        return [RoleProbe(r, "models.toml not parsed", False) for r in models.ROLES]
     targets: dict[Path, tuple[Path, str] | str] = {}
     lines: list[RoleProbe] = []
     for role in models.ROLES:
         try:
             choice, _source = models.resolve(cfg, role, None)
         except ConfigError:
-            lines.append(RoleProbe(role, "модель не задана", False))
+            lines.append(RoleProbe(role, "model not set", False))
             continue
         status, _rec = probe.current_status(
             layout,
@@ -2061,7 +2061,7 @@ def render_brief(checks: Sequence[Check]) -> str:
     """«уровень 1: достигнут», else the first blocking check."""
     first = next((c for c in checks if _blocks(c)), None)
     if first is None:
-        return _REACHED if checks else f"{_NOT_REACHED} — проверок нет"
+        return _REACHED if checks else f"{_NOT_REACHED} — no checks"
     return f"{_NOT_REACHED} — {first.id}: {_verdict(first)}"
 
 
@@ -2071,7 +2071,7 @@ def render_text(
     """The brief line, every check, the warnings and the models section."""
     lines = [render_brief(checks), *(f"  {c.id}: {_verdict(c)}" for c in checks)]
     lines += list(notes)
-    lines.append("модели (уровень 2, на уровень 1 не влияют):")
+    lines.append("models (level 2, do not affect level 1):")
     lines += [f"  {r.role}: {r.status}" for r in roles]
     return inert_lines(lines)
 
@@ -2100,14 +2100,14 @@ def _dumps(data: dict[str, object]) -> str:
     return json.dumps(data, ensure_ascii=True, indent=2, sort_keys=True)
 
 
-_NOT_REACHED2 = "уровень 2: не достигнут"
-_LEVEL4 = "уровень 4: not checked (этап 4)"
+_NOT_REACHED2 = "level 2: not reached"
+_LEVEL4 = "level 4: not checked (stage 4)"
 #: Stage 3a checks only the trust part of level 3 (spec 2.4): the protection
 #: plan, `ACT_MODE[P]` and the agents' rights are stage 3b's, so level 3 is
 #: never «достигнут» here.
-_LEVEL3_REST = "уровень 3: not checked (этап 3b); проверки доверия: ok"
-_LEVEL3_HEADER = "уровень 3 (доверие, этап 3a; на уровни 1 и 2 не влияет):"
-_SIDE_EFFECTS = "побочные эффекты проб (спека §8):"
+_LEVEL3_REST = "level 3: not checked (stage 3b); trust checks: ok"
+_LEVEL3_HEADER = "level 3 (trust, stage 3a; does not affect levels 1 and 2):"
+_SIDE_EFFECTS = "probe side effects (spec §8):"
 
 
 def level3_brief(checks: Sequence[Check], second: Level2, third: Level3) -> str:
@@ -2115,7 +2115,7 @@ def level3_brief(checks: Sequence[Check], second: Level2, third: Level3) -> str:
     trust check that is not `ok`, else `_LEVEL3_REST`."""
     first = next((c for c in third.checks if c.status != OK), None)
     if not level2_reached(checks, second.checks):
-        return f"{_NOT_REACHED3} — уровень 2 не достигнут"
+        return f"{_NOT_REACHED3} — level 2 not reached"
     if first is not None:
         return f"{_NOT_REACHED3} — {first.id}: {_verdict(first)}"
     return _LEVEL3_REST
@@ -2128,18 +2128,18 @@ def render_brief_product(
     check (or level 1); levels 3-4 and the profile (R13-5)."""
     first = next((c for c in second.checks if c.status != OK), None)
     if not level1_reached(checks):
-        line = f"{_NOT_REACHED2} — уровень 1 не достигнут"
+        line = f"{_NOT_REACHED2} — level 1 not reached"
     elif first is not None:
         line = f"{_NOT_REACHED2} — {first.id}: {_verdict(first)}"
     else:
-        line = "уровень 2: достигнут"
-    profile = second.profile or "неизвестен"
+        line = "level 2: reached"
+    profile = second.profile or "unknown"
     level3_line = (
-        "уровень 3: not checked (этап 3)"
+        "level 3: not checked (stage 3)"
         if third is None
         else level3_brief(checks, second, third)
     )
-    return [render_brief(checks), line, level3_line, _LEVEL4, f"профиль: {profile}"]
+    return [render_brief(checks), line, level3_line, _LEVEL4, f"profile: {profile}"]
 
 
 def render_text_product(
@@ -2162,7 +2162,7 @@ def render_text_product(
             lines.append(_SIDE_EFFECTS)
             lines += [f"  {e}" for e in third.side_effects]
     lines += list(notes)
-    lines.append("модели (уровень 2, на уровень 1 не влияют):")
+    lines.append("models (level 2, do not affect level 1):")
     lines += [f"  {r.role}: {r.status}" for r in roles]
     return inert_lines(lines)
 

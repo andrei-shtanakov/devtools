@@ -76,7 +76,7 @@ _STAGE3 = "конвейер — этап 3"
 #: The refusal of a pin that is not ready (plan, stage 2a, line 668), once,
 #: followed by `<роль>: <причина>` of every such role (as doctor's
 #: `models.access`).
-NO_MODEL_ACCESS = "доступ к моделям не подтверждён"
+NO_MODEL_ACCESS = "model access not confirmed"
 
 
 class Refused(Exception):

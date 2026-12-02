@@ -77,7 +77,7 @@ LEVEL1_IDS = [
 ]
 SET_AUTHOR = ["models", "set", "author", "--harness", "claude", "--model", "m-a"]
 SET_REVIEWER = ["models", "set", "reviewer", "--harness", "claude", "--model", "m-a"]
-SAME_MODELS = "предупреждение: модели автора и ревьюера совпадают"
+SAME_MODELS = "warning: author and reviewer models are the same"
 SUDO = "sudo required"
 
 #: Paths the audit hook records while a test listens (`audit_opens`).
@@ -168,10 +168,10 @@ def test_clean_install_level1_reached(
     assert all(c.status == "ok" for c in checks), checks
     assert all(c.time for c in checks)
     assert level1_reached(checks)
-    assert render_brief(checks) == "уровень 1: достигнут"
+    assert render_brief(checks) == "level 1: reached"
     assert run_doctor(fake_installed, []) == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0] == "уровень 1: достигнут"
+    assert out.splitlines()[0] == "level 1: reached"
     assert SAME_MODELS not in out
 
 
@@ -183,12 +183,12 @@ def test_tampered_file_breaks_digest(fake_installed: World) -> None:
     checks = level1_checks(snap(fake_installed), fake_installed.lay, euid=os.geteuid())
     c = by_id(checks)
     assert c["release.digest"].status == "broken"
-    assert c["release.digest"].reason.startswith("релиз повреждён")
+    assert c["release.digest"].reason.startswith("release damaged")
     # R72: the boundary is checked only over a release whose digest holds
     assert c["release.boundary"].status == "not checked"
-    assert c["release.boundary"].reason == "release.digest нарушен"
+    assert c["release.boundary"].reason == "release.digest broken"
     assert not level1_reached(checks)
-    assert render_brief(checks).startswith("уровень 1: не достигнут — release.digest")
+    assert render_brief(checks).startswith("level 1: not reached — release.digest")
 
 
 def test_tampered_existing_file_breaks_digest(fake_installed: World) -> None:
@@ -206,7 +206,7 @@ def test_release_json_digest_disagrees(fake_installed: World) -> None:
     path.write_text(json.dumps(data))
     c = checks_of(fake_installed)
     assert c["release.digest"].status == "broken"
-    assert c["release.digest"].reason.startswith("релиз повреждён")
+    assert c["release.digest"].reason.startswith("release damaged")
 
 
 def test_registry_digest_disagrees(fake_installed: World) -> None:
@@ -241,7 +241,7 @@ def test_doctor_transitional(
     assert reads.hits == []
     assert doctor_main(Transitional(7), fake_installed.lay, euid=0, as_json=False) == 2
     assert capsys.readouterr().out == (
-        f"уровень 1: не достигнут — install.transitional: {doctor.TRANSITIONAL}\n"
+        f"level 1: not reached — install.transitional: {doctor.TRANSITIONAL}\n"
     )
 
 
@@ -257,7 +257,7 @@ def test_transitional_text_names_what_recovers() -> None:
     for writer in ("models set", "cli set", "roles setup"):
         assert writer not in pending
     odd = doctor.TRANSITIONAL
-    assert "если установка не завершена — darkfactory install" in odd
+    assert "if installation is incomplete — darkfactory install" in odd
     assert "models set" in odd and "cli set" in odd
     assert "roles setup" not in odd
 
@@ -286,10 +286,10 @@ def test_doctor_interrupted_install(
     capsys.readouterr()
     assert run_doctor(w, [], read) == 2
     assert capsys.readouterr().out == (
-        f"уровень 1: не достигнут — install.transitional: {doctor.TRANSITIONAL}\n"
+        f"level 1: not reached — install.transitional: {doctor.TRANSITIONAL}\n"
     )
     assert w.writer(SET_OPENSSL) == 2
-    assert "завершите darkfactory install" in capsys.readouterr().err
+    assert "finish with darkfactory install" in capsys.readouterr().err
     assert w.writer(["install"]) == 0
     assert isinstance(entry_reader(w), Stable)
 
@@ -307,8 +307,7 @@ def test_doctor_pending_seen_names_install_only(
     capsys.readouterr()
     assert run_doctor(w, [], read) == 2
     assert capsys.readouterr().out == (
-        "уровень 1: не достигнут — install.transitional: "
-        f"{doctor.TRANSITIONAL_PENDING}\n"
+        f"level 1: not reached — install.transitional: {doctor.TRANSITIONAL_PENDING}\n"
     )
 
 
@@ -325,7 +324,7 @@ def test_doctor_odd_generation_names_both_ways(
     capsys.readouterr()
     assert run_doctor(w, [], read) == 2
     assert capsys.readouterr().out == (
-        f"уровень 1: не достигнут — install.transitional: {doctor.TRANSITIONAL}\n"
+        f"level 1: not reached — install.transitional: {doctor.TRANSITIONAL}\n"
     )
     assert w.writer(SET_OPENSSL) == 0
     assert isinstance(entry_reader(w), Stable)
@@ -336,7 +335,7 @@ def test_doctor_transitional_through_main(
 ) -> None:
     assert run_doctor(fake_installed, [], Transitional(3)) == 2
     out = capsys.readouterr()
-    assert out.out.startswith("уровень 1: не достигнут — install.transitional: ")
+    assert out.out.startswith("level 1: not reached — install.transitional: ")
     assert "Task 12" not in out.err
 
 
@@ -370,7 +369,7 @@ def test_level1_uses_passed_snapshot_only(
     assert report["level1"] == "reached"
     roles = {m["role"]: m["status"] for m in report["models"]}
     assert roles["author"] == "not checked"  # A's choice, not B's «не задана»
-    assert roles["judge"] == "модель не задана"
+    assert roles["judge"] == "model not set"
     snapshot_files = {
         str(lay.etc / n) for n in ("install.toml", "releases.toml", "models.toml")
     } | {str(lay.pending)}
@@ -399,7 +398,7 @@ def test_level1_ignores_journal(fake_installed: World) -> None:
     c = by_id(checks)
     assert c["release.active"].status == "broken"
     assert not level1_reached(checks)
-    assert render_brief(checks).startswith("уровень 1: не достигнут — release.active")
+    assert render_brief(checks).startswith("level 1: not reached — release.active")
     assert rid  # the release itself is still there
 
 
@@ -423,7 +422,7 @@ def test_revoked_release_is_not_active(fake_installed: World) -> None:
         )
     )
     assert c["release.active"].status == "broken"
-    assert "отозван" in c["release.active"].reason
+    assert "revoked" in c["release.active"].reason
 
 
 # ---------- pending, quarantine, admin, inputs ----------
@@ -435,12 +434,12 @@ def test_pending_blocks_level1(fake_installed: World) -> None:
     c = by_id(checks)
     assert c["install.pending"].status == "broken"
     assert c["install.pending"].reason == (
-        "переходное состояние, завершите darkfactory install"
+        "transitional state, finish with darkfactory install"
     )
     assert not level1_reached(checks)
     assert render_brief(checks) == (
-        "уровень 1: не достигнут — install.pending: broken: переходное "
-        "состояние, завершите darkfactory install"
+        "level 1: not reached — install.pending: broken: transitional "
+        "state, finish with darkfactory install"
     )
 
 
@@ -452,9 +451,7 @@ def test_quarantine_warns_without_blocking(
     lay = fake_installed.lay
     assert level1_reached(level1_checks(s, lay, euid=os.geteuid()))
     notes = doctor.warnings(s, lay, euid=os.geteuid())
-    assert len(notes) == 1 and notes[0].startswith(
-        "предупреждение: staging/.quarantine"
-    )
+    assert len(notes) == 1 and notes[0].startswith("warning: staging/.quarantine")
     assert run_doctor(fake_installed, []) == 0
     assert notes[0] in capsys.readouterr().out
     assert run_doctor(fake_installed, ["--json"]) == 0
@@ -472,7 +469,7 @@ def test_admin_tamper_breaks_level1(fake_installed: World) -> None:
     c = by_id(checks)
     assert c["release.admin"].status == "broken"
     assert c["release.digest"].status == "ok"
-    assert render_brief(checks).startswith("уровень 1: не достигнут — release.admin")
+    assert render_brief(checks).startswith("level 1: not reached — release.admin")
 
 
 def test_admin_ready_gets_the_entry_values(
@@ -628,7 +625,7 @@ def test_non_root_models_section(
     assert report["level1"] == "not reached"
     roles = {m["role"]: m["status"] for m in report["models"]}
     assert roles["author"] == "data unavailable: sudo required"
-    assert roles["judge"] == "модель не задана"
+    assert roles["judge"] == "model not set"
 
 
 def test_build_user_problems_broken(
@@ -682,7 +679,7 @@ def test_later_stage_files_not_checked(fake_installed: World) -> None:
     assert "etc.publisher.toml" not in c
     assert c["etc.schemas"].status == "ok"
     assert level1_reached(checks)
-    assert render_brief(checks) == "уровень 1: достигнут"
+    assert render_brief(checks) == "level 1: reached"
     assert str(etc / "trust.toml") not in set(opens)
 
 
@@ -722,7 +719,7 @@ def test_publisher_changed_after_snapshot_is_transient(
     c = by_id(level1_checks(s, w.lay, euid=os.geteuid()))["etc.schemas"]
     assert (c.status, c.reason) == (
         "data unavailable",
-        "идёт административная запись, повторите doctor",
+        "administrative write in progress, retry doctor",
     )
     w.lay.generation.write_text(f"{s.generation}\n")  # control: settled
     c = by_id(level1_checks(s, w.lay, euid=os.geteuid()))["etc.schemas"]
@@ -735,7 +732,7 @@ def test_unknown_etc_file_broken(fake_installed: World) -> None:
     c = by_id(checks)
     assert c["etc.schemas"].status == "broken"
     assert "extra.toml" in c["etc.schemas"].reason
-    assert render_brief(checks).startswith("уровень 1: не достигнут — etc.schemas")
+    assert render_brief(checks).startswith("level 1: not reached — etc.schemas")
 
 
 def test_bad_models_text_broken(fake_installed: World) -> None:
@@ -775,7 +772,7 @@ def test_same_model_author_reviewer_warns_only(
     assert level1_reached(level1_checks(s, w.lay, euid=os.geteuid()))
     assert run_doctor(w, []) == 0
     out = capsys.readouterr().out
-    assert out.splitlines()[0] == "уровень 1: достигнут"
+    assert out.splitlines()[0] == "level 1: reached"
     assert SAME_MODELS in out
 
 
@@ -788,7 +785,7 @@ def test_models_section_lists_every_role(
     assert run_doctor(w, []) == 0
     out = capsys.readouterr().out
     assert "author: not checked" in out
-    assert "judge: модель не задана" in out
+    assert "judge: model not set" in out
 
 
 # ---------- JSON ----------
@@ -857,7 +854,7 @@ def test_doctor_exit_codes(
     capsys.readouterr()
     assert run_doctor(fake_installed, []) == 2
     first = capsys.readouterr().out.splitlines()[0]
-    assert first.startswith("уровень 1: не достигнут — release.digest: broken")
+    assert first.startswith("level 1: not reached — release.digest: broken")
 
 
 def test_doctor_allowed_with_pending(
@@ -948,12 +945,12 @@ def test_leftover_write_temp_named(
     c = by_id(checks)["etc.schemas"]
     assert c.status == "broken"
     assert c.reason == (
-        f"осталась временная запись после сбоя: {names[0]}; удалите вручную (sudo rm)"
+        f"temporary record left after failure: {names[0]}; remove manually (sudo rm)"
     )
     assert not level1_reached(checks)
     (etc / ".other.toml.1.tmp").write_text("")
     reason = checks_of(fake_installed)["etc.schemas"].reason
-    assert "неизвестные файлы /etc/df: .other.toml.1.tmp" in reason
+    assert "unknown files /etc/df: .other.toml.1.tmp" in reason
 
 
 def with_src(w: World, src: list[str], listed: list[str]) -> state.Snapshot:
@@ -1013,7 +1010,7 @@ def test_boundary_src_disagrees_with_release_json(
     assert c["release.digest"].status == "ok"
     assert (c["release.boundary"].status, c["release.boundary"].reason) == (
         "broken",
-        "состав src/ не совпадает с release.json",
+        "src/ composition does not match release.json",
     )
     assert static_calls == []
 
@@ -1072,13 +1069,13 @@ def test_live_write_temp_is_not_a_leftover(fake_installed: World, bump: int) -> 
     c = by_id(checks)["etc.schemas"]
     assert (c.status, c.reason) == (
         "data unavailable",
-        "идёт административная запись, повторите doctor",
+        "administrative write in progress, retry doctor",
     )
-    assert "удалите" not in render_brief(checks)
+    assert "remove" not in render_brief(checks)
     assert not level1_reached(checks)
     w.lay.generation.write_text(f"{s.generation}\n")  # control: a leftover
     c = checks_of(w)["etc.schemas"]
-    assert c.status == "broken" and "удалите вручную" in c.reason
+    assert c.status == "broken" and "remove manually" in c.reason
 
 
 def test_generation_read_is_not_a_snapshot_reread(fake_installed: World) -> None:
@@ -1104,10 +1101,10 @@ def test_json_carries_every_problem(
     report = json.loads(capsys.readouterr().out)
     check = next(c for c in report["checks"] if c["id"] == "cli.approved")
     assert check["problems"] == many
-    assert check["reason"] == "; ".join(many[:5]) + "; и ещё 7"
+    assert check["reason"] == "; ".join(many[:5]) + "; and 7 more"
     assert run_doctor(fake_installed, []) == 2
     out = capsys.readouterr().out
-    assert f"  cli.approved: broken: {'; '.join(many[:5])}; и ещё 7" in out
+    assert f"  cli.approved: broken: {'; '.join(many[:5])}; and 7 more" in out
     assert "problem 5" not in out
 
 
@@ -1116,8 +1113,8 @@ def test_unknown_etc_names_all_in_problems(fake_installed: World) -> None:
     for name in names:
         (fake_installed.lay.etc / name).write_text("")
     c = checks_of(fake_installed)["etc.schemas"]
-    assert c.problems == tuple(f"неизвестный файл /etc/df: {n}" for n in names)
-    assert c.reason.endswith("и ещё 2")
+    assert c.problems == tuple(f"unknown file /etc/df: {n}" for n in names)
+    assert c.reason.endswith("and 2 more")
 
 
 @pytest.mark.parametrize("name", ["secrets", "history-gh"])
@@ -1240,6 +1237,6 @@ def test_publisher_write_is_a_live_write_for_doctor(
     monkeypatch.setattr(fsutil, "write_atomic", write_atomic)
     roles_setup._write_publisher(w.lay)  # noqa: SLF001
     assert seen == [
-        ("data unavailable", "идёт административная запись, повторите doctor")
+        ("data unavailable", "administrative write in progress, retry doctor")
     ]
     assert w.lay.generation.read_text() == f"{s.generation + 2}\n"

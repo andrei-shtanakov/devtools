@@ -87,12 +87,12 @@ ROOT_UID = 0
 #: Subcommands allowed while `pending.toml` exists (spec 3.3).
 PENDING_ALLOWED = frozenset({"init", "install", "doctor"})
 
-_FINISH = "есть незавершённая установка: завершите darkfactory install"
-_NO_PRODUCT = "продукт не зарегистрирован (этап 3)"
-_NO_REGISTRY = "реестр продуктов не поддерживается до этапа 3"
-_NO_INSTALL = "нет /etc/df/install.toml: начните с bootstrap init"
-_STALE_WRAPPERS = "обёртки ролей устарели: выполните darkfactory roles setup"
-_NO_OPERATOR = "roles setup: укажите --operator (SUDO_USER не задан)"
+_FINISH = "incomplete installation: finish with darkfactory install"
+_NO_PRODUCT = "product not registered (stage 3)"
+_NO_REGISTRY = "product registry not supported before stage 3"
+_NO_INSTALL = "no /etc/df/install.toml: start with bootstrap init"
+_STALE_WRAPPERS = "role wrappers are stale: run darkfactory roles setup"
+_NO_OPERATOR = "roles setup: specify --operator (SUDO_USER not set)"
 #: The approved CLIs `cli set` may add to an existing install (owner 27.10;
 #: `gh` with its sha256, owner 04.11).
 CLI_SETTABLE = ("openssl", "gh")
@@ -107,44 +107,44 @@ PUBLISHER_ARGS = (*OPERATIONS, "self-check", "trust-status")
 PRECHECK_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}
 PRECHECK_MODULE = "governance.act_precheck"
 SITE_DIR = "site"
-_NOT_PRECHECK = "precheck serve: только от учётки df-precheck"
+_NOT_PRECHECK = "precheck serve: only from df-precheck account"
 _NO_PRECHECK = (
-    "precheck serve: релиз без предпроверки: в административном дереве "
-    f"нет {admin_tree.PRECHECK_FILE}"
+    "precheck serve: release without precheck: "
+    f"no {admin_tree.PRECHECK_FILE} in admin tree"
 )
 _NO_SITE = (
-    "precheck serve: в административном дереве нет каталога site/ "
-    "при governance/act_precheck.py: переустановите релиз"
+    "precheck serve: no site/ directory in admin tree "
+    "with governance/act_precheck.py: reinstall the release"
 )
-_NO_2B = "precheck serve: в административном дереве нет модулей предпроверки 2b"
+_NO_2B = "precheck serve: no stage 2b precheck modules in admin tree"
 _INCOMPLETE = f"precheck serve: {admin_tree.INCOMPLETE_TREE}"
-_REAP = "precheck serve: уборка"
+_REAP = "precheck serve: cleanup"
 #: Seconds root waits for `publisher perimeter-restore` (the barrier wait,
 #: a copy of up to `perimeter.MAX_COPY` and its integrity check).
 RESTORE_TIMEOUT = 600.0
 _RESTORE_DONE = {
     "restored": (
-        "база периметра восстановлена: admission = restored_pending; в работу "
-        "она входит после консервативного события на каждый корень, когда "
-        "эпохи доступны (до того — unavailable: restore_pending)"
+        "perimeter database restored: admission = restored_pending; "
+        "it becomes active after a conservative event per root when epochs are "
+        "available (before that — unavailable: restore_pending)"
     ),
     "resumed": (
-        "завершено прерванное ранее восстановление --set-aside-old: на месте "
-        "копия, указанная в прерванном вызове (admission = restored_pending); "
-        "источник этого вызова не применялся. Если прерванный вызов был с тем "
-        "же источником, повторять не нужно; иначе повторите команду со своим"
+        "completed a previously interrupted --set-aside-old restoration: "
+        "in place is the copy named in the interrupted call (admission = restored_pending); "
+        "this call's source was not applied. If the interrupted call used the same "
+        "source, no retry needed; otherwise repeat the command with your source"
     ),
 }
-_SETUP_FAILED = "секрет записан, проверка не прошла: "
-_NOT_DURABLE = "записан, но не закреплён: повторите команду"
-_GEN_OPEN = "секрет записан; нечётное поколение не закрыто"
+_SETUP_FAILED = "secret written, check failed: "
+_NOT_DURABLE = "written but not durable: repeat the command"
+_GEN_OPEN = "secret written; odd generation not closed"
 
 
 class _GenerationNotClosed(Exception):
     """`setup-agent`: the secret is written, closing the generation failed."""
 
 
-_LIST_COLUMNS = ("роль", "harness", "model", "effort", "источник", "проверка")
+_LIST_COLUMNS = ("role", "harness", "model", "effort", "source", "check")
 _REFUSALS = (
     StepFailed,
     TreeError,
@@ -219,7 +219,7 @@ def _main(
     args = _parse(argv)
     _check_mode(argv, mode, args)
     if launcher_entry.mode_of(argv) == "writer" and os.geteuid() != ROOT_UID:
-        raise Refusal("команда-писатель требует root: запустите через sudo")
+        raise Refusal("writer command requires root: run with sudo")
     # `init`'s configuration is checked before the lock creates anything (m5)
     args.config = _init_config(args) if args.command == "init" else None
     if mode == "bootstrap":
@@ -246,7 +246,7 @@ def _check_call(
     }.get(mode, False)
     if not ok or (mode != "bootstrap" and layout is None):
         raise UsageError(
-            f"ошибка программы: режим {mode!r} с read={type(read).__name__}, "
+            f"program error: mode {mode!r} with read={type(read).__name__}, "
             f"lock_fd={lock_fd!r}, layout={layout!r}"
         )
 
@@ -280,19 +280,17 @@ def _check_mode(argv: list[str], mode: Mode, args: argparse.Namespace) -> None:
     if "--" in argv or parsed_mode(args) != wanted:
         raise _form_error(argv)
     if mode == "reader" and wanted == "writer":
-        raise Refusal(
-            f"{command}: команда-писатель запущена без блокировки (режим reader)"
-        )
+        raise Refusal(f"{command}: writer command launched without lock (reader mode)")
     if mode == "writer" and wanted != "writer":
-        raise UsageError(f"ошибка программы: {command} в режиме writer")
+        raise UsageError(f"program error: {command} in writer mode")
     if mode == "bootstrap" and command not in ("init", "install"):
-        raise Refusal("bootstrap принимает только init или install")
+        raise Refusal("bootstrap only accepts init or install")
 
 
 def _form_error(argv: list[str]) -> UsageError:
     return UsageError(
-        f"{' '.join(argv)!r}: форма команды не поддерживается "
-        "(подкоманда — первым словом, без --)"
+        f"{' '.join(argv)!r}: this command form is not supported "
+        "(the subcommand goes first, without --)"
     )
 
 
@@ -428,13 +426,13 @@ def _repo_id(text: str) -> int:
     try:
         return models.repository_id(text)
     except ValueError as exc:
-        raise argparse.ArgumentTypeError(f"{text!r}: нужно целое > 0") from exc
+        raise argparse.ArgumentTypeError(f"{text!r}: must be integer > 0") from exc
 
 
 def _app_id(text: str) -> int:
     """A canonical positive decimal."""
     if not text.isascii() or not text.isdigit() or text.startswith("0"):
-        raise argparse.ArgumentTypeError(f"--app-id {text!r}: нужно целое > 0")
+        raise argparse.ArgumentTypeError(f"--app-id {text!r}: must be integer > 0")
     return int(text)
 
 
@@ -478,12 +476,12 @@ def _check_launch(args: argparse.Namespace) -> None:
     args.exec_form = words[0] == "exec"
     rest = words[1:] if args.exec_form else words
     if len(rest) != 2:
-        raise UsageError(f"launch: нужно [exec] <роль> <операция>, получено {words}")
+        raise UsageError(f"launch: need [exec] <role> <operation>, got {words}")
     args.role, args.operation = rest
     if args.role not in roles.MODEL_ROLE_USERS:
-        raise UsageError(f"launch: неизвестная роль {args.role!r}")
+        raise UsageError(f"launch: unknown role {args.role!r}")
     if args.operation not in launch.ROLE_OPS[args.role]:
-        raise UsageError(f"launch: {args.role}: неверная операция {args.operation!r}")
+        raise UsageError(f"launch: {args.role}: invalid operation {args.operation!r}")
     reason = None if args.exec_form else launch.human_refusal(args.role, args.operation)
     if reason is not None:
         raise UsageError(f"launch: {reason}")
@@ -579,7 +577,7 @@ def _precheck_serve(lay: Layout, read: ReadResult) -> int:
         raise Refusal(doctor.transitional_text(read.generation))
     snap = state.parse_snapshot(read.value, lay, mode="reader")
     if snap.release_id is None or snap.entry is None:
-        raise Refusal("precheck serve: нет активного релиза")
+        raise Refusal("precheck serve: no active release")
     tree = lay.admin_dir(snap.release_id)
     if not os.path.lexists(tree / admin_tree.PRECHECK_FILE):
         raise Refusal(_NO_PRECHECK)
@@ -627,8 +625,8 @@ def _approved_gh(cfg: InstallConfig) -> Path | None:
         raise Refusal(f"precheck serve: gh {gh}: {exc.strerror}") from exc
     if digest != cfg.approved_cli_sha256["gh"]:
         raise Refusal(
-            f"precheck serve: gh {gh}: sha256 не совпадает с install.toml "
-            "(повторите darkfactory cli set gh)"
+            f"precheck serve: gh {gh}: sha256 does not match install.toml "
+            "(run darkfactory cli set gh again)"
         )
     return gh
 
@@ -645,7 +643,7 @@ def _tree_complete(tree: Path) -> bool:
     except TreeError as exc:
         raise Refusal(f"precheck serve: {exc}") from exc
     if missing:
-        print(f"{_INCOMPLETE}: нет {', '.join(missing)}", file=sys.stderr)
+        print(f"{_INCOMPLETE}: missing {', '.join(missing)}", file=sys.stderr)
     return not missing
 
 
@@ -662,7 +660,7 @@ def _reap(uid: int) -> None:
     for problem in problems:
         print(f"{_REAP}: {problem}", file=sys.stderr)
     if killed:
-        print(f"{_REAP}: убиты {killed}", file=sys.stderr)
+        print(f"{_REAP}: killed {killed}", file=sys.stderr)
 
 
 def _load_serve(tree: Path) -> Callable[..., int]:
@@ -671,7 +669,7 @@ def _load_serve(tree: Path) -> Callable[..., int]:
     module = importlib.import_module(PRECHECK_MODULE)
     where = Path(str(module.__file__)).parent
     if where != tree / "governance":
-        raise Refusal(f"precheck serve: {PRECHECK_MODULE} не из {tree}: {where}")
+        raise Refusal(f"precheck serve: {PRECHECK_MODULE} is not from {tree}: {where}")
     return module.serve
 
 
@@ -687,7 +685,7 @@ def _require_publisher(lay: Layout, command: str) -> None:
     role's)."""
     account = load_accounts(lay.accounts).get(publisher_main.PUBLISHER_USER)
     if account is None or account.state != "ready" or os.geteuid() != account.uid:
-        raise Refusal(f"publisher {command}: только от учётки df-publisher")
+        raise Refusal(f"publisher {command}: only from df-publisher account")
 
 
 def _perimeter_init(lay: Layout) -> int:
@@ -727,10 +725,10 @@ def _doctor(args: argparse.Namespace, lay: Layout, read: ReadResult) -> int:
     `roles setup` (`_given_operator`, R13-10); `--operator` without
     `--product` is a usage error."""
     if args.operator is not None and args.product is None:
-        raise UsageError("doctor: --operator только с --product")
+        raise UsageError("doctor: --operator only with --product")
     if args.probe_models:
         if args.json:
-            raise UsageError("doctor --probe-models: --json не поддерживается")
+            raise UsageError("doctor --probe-models: --json not supported")
         return _probe_models(args, lay, read)
     return doctor.doctor_main(
         read,
@@ -767,7 +765,7 @@ def _probe_models(args: argparse.Namespace, lay: Layout, read: ReadResult) -> in
         try:
             models.resolve(cfg, role, None)
         except ConfigError:
-            print(f"{role}: модель не задана")
+            print(f"{role}: model not set")
             continue
         try:
             # the runner is looked up now, not bound at import (the tests' seam)
@@ -776,7 +774,7 @@ def _probe_models(args: argparse.Namespace, lay: Layout, read: ReadResult) -> in
             )
         except Exception as exc:  # noqa: BLE001 - this role only; the rest go on
             failed = True
-            print(f"{role}: ошибка пробы: {type(exc).__name__}: {exc}")
+            print(f"{role}: probe error: {type(exc).__name__}: {exc}")
             continue
         probed = probed or isinstance(result, probe.ProbeRecord)
         print(f"{role}: {_probe_line(result)}")
@@ -787,9 +785,9 @@ def _probe_line(result: probe.ProbeRecord | str) -> str:
     if isinstance(result, str):
         return result
     reason = "" if result.reason is None else f" ({result.reason})"
-    model = result.actual_model or "не сообщена"
+    model = result.actual_model or "not reported"
     return (
-        f"{result.outcome}{reason}; фактическая модель {model}; "
+        f"{result.outcome}{reason}; actual model {model}; "
         f"auth_tracking {result.auth_tracking}"
     )
 
@@ -863,7 +861,7 @@ def _list_row(
 
 
 def _list_cells(row: dict[str, object]) -> tuple[str, ...]:
-    source = "не задано" if row["source"] is None else str(row["source"])
+    source = "not set" if row["source"] is None else str(row["source"])
     values = (row["role"], row["harness"], row["model"], row["effort"])
     cells = (_UNSET if v is None else str(v) for v in values)
     return (*cells, source, str(row["status"]))
@@ -878,7 +876,7 @@ def _writer(
     snap = state.parse_snapshot(raw, lay, mode=mode)
     pending = install.read_pending(lay)
     if (pending is not None) != snap.pending_present:
-        raise StepFailed("snapshot", "pending.toml не совпадает со снимком")
+        raise StepFailed("snapshot", "pending.toml does not match the snapshot")
     # G1 (I9) before anything else of a writer: a refused run changes nothing
     refusal = install.unfinished_damage(lay, snap, pending)
     if refusal is not None:
@@ -900,11 +898,11 @@ def _writer(
     requested = _requested(args, snap, pending)
     if mode == "bootstrap" and _healthy(lay, snap):
         raise Refusal(
-            f"команда исправна (релиз {snap.release_id}): используйте darkfactory"
+            f"command is working (release {snap.release_id}): use darkfactory"
         )
     _close_odd_generation(lay, snap)
     release_id = install.run_install(lay, requested, snap, pending)
-    print(f"darkfactory: установлен релиз {release_id}; команда: {_command(lay)}")
+    print(f"darkfactory: release {release_id} installed; command: {_command(lay)}")
     _warn_stale_wrappers(lay, release_id)
     return EXIT_OK
 
@@ -916,7 +914,7 @@ def _roles_setup(args: argparse.Namespace, lay: Layout, snap: Snapshot) -> int:
     `roles_setup`); the snapshot's own parts never change."""
     operator = _operator_of(args)
     roles_setup.run(lay, operator=operator, snap=snap)
-    print(f"darkfactory: роли и обёртки настроены; оператор {operator}")
+    print(f"darkfactory: roles and wrappers configured; operator {operator}")
     print(f"darkfactory: {roles_setup.next_login_note(operator)}")
     return EXIT_OK
 
@@ -980,7 +978,7 @@ def _models_set(args: argparse.Namespace, lay: Layout, snap: Snapshot) -> int:
     effort = "" if choice.effort is None else f" ({choice.effort})"
     print(
         f"darkfactory: {args.role}: {choice.harness} {choice.model}{effort}, "
-        f"источник {models.COMMON}"
+        f"source {models.COMMON}"
     )
     return EXIT_OK
 
@@ -1001,12 +999,12 @@ def _cli_set(args: argparse.Namespace, lay: Layout, snap: Snapshot) -> int:
     name = args.name
     if name not in CLI_SETTABLE:
         raise Refusal(
-            f"cli set: {name!r} не задаётся этой командой: "
-            f"в v1 только {', '.join(CLI_SETTABLE)}"
+            f"cli set: {name!r} is not settable by this command: "
+            f"in v1 only {', '.join(CLI_SETTABLE)}"
         )
     path = Path(args.path)
     if not args.path or not path.is_absolute():
-        raise Refusal(f"cli set {name}: путь {args.path!r} не абсолютный")
+        raise Refusal(f"cli set {name}: path {args.path!r} is not absolute")
     cfg = snap.install
     if cfg is None:
         raise Refusal(_NO_INSTALL)
@@ -1016,7 +1014,7 @@ def _cli_set(args: argparse.Namespace, lay: Layout, snap: Snapshot) -> int:
     new = _with_cli(cfg, name, path)
     _close_odd_generation(lay, snap)  # before the no-op too (PR #643)
     if new == cfg:
-        print(f"darkfactory: {name} уже {path}: install.toml не изменён")
+        print(f"darkfactory: {name} already {path}: install.toml unchanged")
         return EXIT_OK
     journal.generation_begin(lay)
     try:
@@ -1029,7 +1027,7 @@ def _cli_set(args: argparse.Namespace, lay: Layout, snap: Snapshot) -> int:
     journal.generation_end(lay)
     digest = new.approved_cli_sha256.get(name)
     pinned = f" (sha256 {digest})" if digest else ""
-    print(f"darkfactory: {name} = {path}{pinned} записан в /etc/df/install.toml")
+    print(f"darkfactory: {name} = {path}{pinned} written to /etc/df/install.toml")
     return EXIT_OK
 
 
@@ -1076,7 +1074,7 @@ def _perimeter_restore(args: argparse.Namespace, lay: Layout, snap: Snapshot) ->
         try:  # a database is in place: "created once", as perimeter-init says
             roles_setup.record_created(lay)
         except OSError as exc:
-            ok, detail = False, f"{outcome}; {lay.perimeter_created} не записан: {exc}"
+            ok, detail = False, f"{outcome}; {lay.perimeter_created} not written: {exc}"
     source = "--empty" if copy is None else f"--from {args.source}"
     event = "failed" if not ok else "needs-human" if outcome == "resumed" else "done"
     journal.journal_event(
@@ -1100,7 +1098,7 @@ def _restore_copy(source: str) -> bytes:
     a regular file read without following a link, at most `MAX_COPY`."""
     path = Path(source)
     if not source or not path.is_absolute():
-        raise Refusal(f"perimeter restore --from: путь {source!r} не абсолютный")
+        raise Refusal(f"perimeter restore --from: path {source!r} is not absolute")
     problems = plat.trusted_path_problems(path)
     if problems:
         raise Refusal("perimeter restore --from: " + "; ".join(problems))
@@ -1152,13 +1150,13 @@ def _setup_agent(args: argparse.Namespace, lay: Layout, snap: Snapshot) -> int:
         _journal_setup(lay, "failed", f"{what}: {type(exc).__name__}: {exc}")
         raise
     event = "done" if check.failure is None else "needs-human"
-    outcome = check.failure or "; ".join(check.warnings) or "проверка пройдена"
+    outcome = check.failure or "; ".join(check.warnings) or "check passed"
     _journal_setup(lay, event, f"{what}: {outcome}")
-    print(f"darkfactory: записан {what}")
+    print(f"darkfactory: written {what}")
     for line in check.lines:
         print(f"darkfactory: {line}")
     for warning in check.warnings:
-        _say(f"предупреждение: {warning}")
+        _say(f"warning: {warning}")
     if check.failure is not None:
         raise NeedsHuman(_SETUP_FAILED + check.failure)
     return EXIT_OK
@@ -1173,14 +1171,14 @@ def _setup_trust_check(args: argparse.Namespace) -> int:
         raise Refusal(setup_trust.CHECK_AS_ROOT)
     given = (args.policy_repo_id, args.trust_repo_id, args.trust_branch, args.out)
     if args.templates and (args.rebind or any(v is not None for v in given)):
-        raise UsageError("setup-trust check --templates: без других аргументов")
+        raise UsageError("setup-trust check --templates: no other arguments allowed")
     print(setup_trust.show_publishable(), end="")
     if args.templates:
         return EXIT_OK
     if any(value is None for value in given):
         raise UsageError(
-            "setup-trust check: нужны --policy-repo-id, --trust-repo-id, "
-            "--trust-branch и --out (или --templates)"
+            "setup-trust check: requires --policy-repo-id, --trust-repo-id, "
+            "--trust-branch and --out (or --templates)"
         )
     out = Path(args.out).absolute()
     report, digest = setup_trust.run_check(
@@ -1192,10 +1190,10 @@ def _setup_trust_check(args: argparse.Namespace) -> int:
         token=setup_trust.read_pat(),
     )
     print(setup_trust.report_text(report), end="")
-    print(f"darkfactory: отчёт {out}, digest {digest}")
+    print(f"darkfactory: report {out}, digest {digest}")
     if not report.ok:
-        raise Refusal("setup-trust check: проверка периметра не пройдена (СТОП выше)")
-    print(f"darkfactory: дальше: {setup_trust.next_command(report, out, digest)}")
+        raise Refusal("setup-trust check: perimeter check failed (STOP above)")
+    print(f"darkfactory: next: {setup_trust.next_command(report, out, digest)}")
     return EXIT_OK
 
 
@@ -1236,7 +1234,7 @@ def _params(items: list[str]) -> dict[str, str]:
     for item in items:
         key, sep, value = item.partition("=")
         if not sep or not key or key in params:
-            raise UsageError(f"--param {item!r}: нужно K=V, каждый ключ один раз")
+            raise UsageError(f"--param {item!r}: need K=V, each key only once")
         params[key] = value
     return params
 
@@ -1248,7 +1246,7 @@ def _requested(
     `pending.toml`'s, else `install.toml`'s."""
     if args.command == "init":
         if snap.install is not None:
-            raise Refusal("установка уже есть: darkfactory install")
+            raise Refusal("install already exists: darkfactory install")
         return args.config
     if pending is not None:
         return parse_install(pending.install_text)
@@ -1262,11 +1260,11 @@ def _init_config(args: argparse.Namespace) -> InstallConfig:
     for item in (i for group in args.cli for i in group):
         name, sep, path = item.partition("=")
         if not sep or not name or not path or name in cli:
-            raise UsageError(f"--cli {item!r}: нужно NAME=PATH, каждое имя один раз")
+            raise UsageError(f"--cli {item!r}: need NAME=PATH, each name only once")
         if name in HASHED_CLI:
             raise UsageError(
-                f"--cli {name}: не задаётся при init: sudo darkfactory cli set "
-                f"{name} PATH после darkfactory install (путь и sha256)"
+                f"--cli {name}: not set at init: sudo darkfactory cli set "
+                f"{name} PATH after darkfactory install (path and sha256)"
             )
         cli[name] = Path(path)
     return InstallConfig(args.manifest_repo, args.manifest_sha, args.profile, cli)

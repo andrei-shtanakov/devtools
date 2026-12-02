@@ -667,13 +667,13 @@ def test_restore_is_root_writer_only(
         RESTORE, mode="writer", read=Stable(raw_snap, 0), lock_fd=99, layout=lay
     )
     assert code == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     monkeypatch.setattr(cli, "ROOT_UID", os.geteuid())
     code = cli.main(
         RESTORE, mode="reader", read=Stable(raw_snap, 0), lock_fd=None, layout=lay
     )
     assert code == 2
-    assert "без блокировки" in capsys.readouterr().err
+    assert "without lock" in capsys.readouterr().err
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     assert launcher_entry.run(RESTORE, root=str(tmp_path)) == 2
     assert "требует root" in capsys.readouterr().err
@@ -925,7 +925,7 @@ def test_cli_restore_resumed_needs_a_human(
     capsys.readouterr()
     assert rw.w.writer(["perimeter", "restore", "--empty"]) == cli.EXIT_HUMAN
     err = capsys.readouterr().err
-    assert "повторять не нужно" in err and "повторите команду со своим" in err
+    assert "no retry needed" in err and "repeat the command with your" in err
     assert rw.journal_rows() == [("needs-human", "--empty: resumed")]
     assert rows(rw.lay) == PENDING  # the earlier call's copy, not --empty
     assert rw.lay.perimeter_created.exists()
@@ -985,4 +985,4 @@ def test_lost_text_names_the_command() -> None:
 def test_resumed_text_does_not_demand_a_repeat() -> None:
     """The finished copy may be the very one asked for: no blind repeat."""
     text = cli._RESTORE_DONE["resumed"]  # noqa: SLF001
-    assert "не применялся" in text and "повторять не нужно" in text
+    assert "was not applied" in text and "no retry needed" in text

@@ -97,15 +97,15 @@ def test_init_with_gh_refused_naming_cli_set_after_install(
     `darkfactory cli set gh PATH` after `darkfactory install` -- refused
     before the lock creates anything."""
     argv = [*documented_argv(), "--cli", "gh=/usr/local/libexec/darkfactory/bin/gh"]
-    with pytest.raises(cli.UsageError, match="после darkfactory install"):
+    with pytest.raises(cli.UsageError, match="after darkfactory install"):
         cli._init_config(cli._parse(argv))  # noqa: SLF001
     monkeypatch.setattr(cli, "ROOT_UID", os.geteuid())
     lay = Layout(tmp_path / "root")
     code = cli.main(argv, mode="bootstrap", read=None, lock_fd=None, layout=lay)
     assert code == cli.EXIT_REFUSED
     err = capsys.readouterr().err
-    assert "--cli gh: не задаётся при init" in err
-    assert "sudo darkfactory cli set gh PATH после darkfactory install" in err
+    assert "--cli gh: not set at init" in err
+    assert "sudo darkfactory cli set gh PATH after darkfactory install" in err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -146,7 +146,7 @@ def test_cli_roles_setup_without_root_refused_by_main(
         layout=lay,
     )
     assert code == 2
-    assert "требует root" in capsys.readouterr().err
+    assert "requires root" in capsys.readouterr().err
     assert list(tmp_path.iterdir()) == []
 
 
@@ -273,7 +273,7 @@ def test_cli_perimeter_init_only_as_the_publisher(
 ) -> None:
     lay = _perimeter_layout(tmp_path, os.geteuid() + 1)
     assert _perimeter_init(lay) == 2
-    assert "только от учётки df-publisher" in capsys.readouterr().err
+    assert "only from df-publisher account" in capsys.readouterr().err
     assert os.listdir(lay.perimeter_dir) == []
 
 
@@ -356,7 +356,7 @@ def test_roles_setup_needs_an_operator(
         layout=lay,
     )
     assert code == 2
-    assert "укажите --operator" in capsys.readouterr().err
+    assert "specify --operator" in capsys.readouterr().err
 
 
 def test_roles_setup_operator_defaults_to_sudo_user(
@@ -368,7 +368,7 @@ def test_roles_setup_operator_defaults_to_sudo_user(
     args = cli._parse(["roles", "setup", "--operator", "dave"])  # noqa: SLF001
     assert cli._operator_of(args) == "dave"  # noqa: SLF001
     monkeypatch.setenv("SUDO_USER", "")
-    with pytest.raises(cli.Refusal, match="укажите --operator"):
+    with pytest.raises(cli.Refusal, match="specify --operator"):
         cli._operator_of(cli._parse(["roles", "setup"]))  # noqa: SLF001
 
 
@@ -531,7 +531,7 @@ def test_precheck_serve_refuses_other_uid(
     os.environ["DF_TEST_SENTINEL"] = "kept"
     path = list(sys.path)
     assert _precheck(lay, read) == 2
-    assert "только от учётки df-precheck" in capsys.readouterr().err
+    assert "only from df-precheck account" in capsys.readouterr().err
     assert os.environ["DF_TEST_SENTINEL"] == "kept"
     assert sys.path == path
 
@@ -607,7 +607,7 @@ def test_precheck_serve_refuses_tree_without_2b_module(
     path = list(sys.path)
     assert _precheck(lay, read) == 2
     err = capsys.readouterr().err
-    assert "нет модулей предпроверки 2b: governance/act_time.py" in err
+    assert "no stage 2b precheck modules in admin tree: governance/act_time.py" in err
     assert sys.path == path
 
 
@@ -659,7 +659,7 @@ def test_precheck_serve_refuses_release_without_precheck(
     path = list(sys.path)
     assert _precheck(lay, read) == 2
     err = capsys.readouterr().err
-    assert "релиз без предпроверки" in err and "governance/act_precheck.py" in err
+    assert "release without precheck" in err and "governance/act_precheck.py" in err
     assert sys.path == path and os.environ["DF_TEST_SENTINEL"] == "kept"
 
 
@@ -699,7 +699,7 @@ def test_precheck_serve_refuses_tree_without_site(
     os.environ["DF_TEST_SENTINEL"] = "kept"
     path = list(sys.path)
     assert _precheck(lay, read) == 2
-    assert "нет каталога site/" in capsys.readouterr().err
+    assert "no site/ directory" in capsys.readouterr().err
     assert sys.path == path and os.environ["DF_TEST_SENTINEL"] == "kept"
 
 
@@ -807,7 +807,7 @@ def test_gh_sha256_mismatch_refused_at_launch(
     err = capsys.readouterr().err
     assert f"precheck serve: gh {gh}: " in err
     if damage == "bytes":
-        assert "sha256 не совпадает с install.toml" in err
+        assert "sha256 does not match install.toml" in err
     assert os.environ["DF_TEST_SENTINEL"] == "kept"
 
 
@@ -825,7 +825,7 @@ def test_precheck_serve_refuses_without_install_toml(
     )
     monkeypatch.setattr(cli, "_load_serve", _no_serve)
     assert _precheck(lay, read) == 2
-    assert "нет /etc/df/install.toml" in capsys.readouterr().err
+    assert "no /etc/df/install.toml" in capsys.readouterr().err
 
 
 @pytest.fixture()
@@ -877,13 +877,13 @@ def test_load_serve_refuses_a_module_outside_the_tree(
     tree = _fake_tree(real / "a")
     other = _fake_tree(real / "b")
     sys.path.insert(0, str(other))
-    with pytest.raises(cli.Refusal, match="не из"):
+    with pytest.raises(cli.Refusal, match="is not from"):
         cli._load_serve(tree)  # noqa: SLF001
     for name in [n for n in sys.modules if n.split(".")[0] == "governance"]:
         del sys.modules[name]
     sys.path[0] = str(tree)
     spelled = real / "a" / "admin" / ".." / "admin" / RELEASE
-    with pytest.raises(cli.Refusal, match="не из"):
+    with pytest.raises(cli.Refusal, match="is not from"):
         cli._load_serve(spelled)  # noqa: SLF001
 
 

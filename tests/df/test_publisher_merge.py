@@ -1931,7 +1931,7 @@ def test_doctor_lists_unresolved_owners(
     ctx = doctor._Level2(world.snap, world.lay, True, product=7)
     text = doctor._owners(ctx)
     assert doctor.UNRESOLVED_OWNERS in text
-    assert "PR 12" in text and RID in text and "фаза armed" in text
+    assert "PR 12" in text and RID in text and "phase armed" in text
     assert doctor._owners(doctor._Level2(world.snap, world.lay, True, product=8)) == ""
     assert "publisher.owners" in doctor.LEVEL2_IDS
     sgh.release_held()
@@ -1958,7 +1958,7 @@ def test_doctor_damaged_phases_are_named(
     run(world, capsys)
     store.phase_path(world.lay, key_of(world), "armed").write_text("{bad")
     text = doctor._owners(doctor._Level2(world.snap, world.lay, True, product=7))
-    assert "фазы нарушены" in text and "фаза intent" not in text
+    assert "phases damaged" in text and "phase intent" not in text
 
 
 def test_readme_documents_unknown_procedure() -> None:

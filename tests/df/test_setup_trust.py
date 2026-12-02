@@ -842,10 +842,10 @@ def test_setup_trust_write_requires_root_and_writer_lock(
     lay = Layout(Path(os.path.realpath(tmp_path)))
     monkeypatch.setattr(cli, "ROOT_UID", os.geteuid() + 1)
     code = cli.main(WRITE, mode="writer", read=Stable(RAW, 0), lock_fd=99, layout=lay)
-    assert code == 2 and "требует root" in capsys.readouterr().err
+    assert code == 2 and "requires root" in capsys.readouterr().err
     monkeypatch.setattr(cli, "ROOT_UID", os.geteuid())
     code = cli.main(WRITE, mode="reader", read=Stable(RAW, 0), lock_fd=None, layout=lay)
-    assert code == 2 and "без блокировки" in capsys.readouterr().err
+    assert code == 2 and "without lock" in capsys.readouterr().err
     monkeypatch.setattr(launcher_entry, "ROOT_UID", os.geteuid() + 1)
     assert launcher_entry.run(WRITE, root=str(tmp_path)) == 2
     assert "требует root" in capsys.readouterr().err
@@ -1114,7 +1114,7 @@ def test_check_templates_takes_no_other_argument(
             layout=lay,
         )
         assert code == cli.EXIT_REFUSED
-        assert "--templates: без других аргументов" in capsys.readouterr().err
+        assert "--templates: no other arguments allowed" in capsys.readouterr().err
 
 
 def test_system_mutation_guard() -> None:
