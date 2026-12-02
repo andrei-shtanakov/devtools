@@ -428,7 +428,7 @@ def test_attest_login_from_config(fleet: Fleet) -> None:
     write_config(fleet.xdg, agent="bot-x", agent_gh_config_dir=fleet.profile_dir)
     res = fleet.run("demo", "7", "--dry-run")
     assert res.returncode == 2
-    assert "ожидался 'bot-x'" in res.stderr
+    assert "expected 'bot-x'" in res.stderr
 
 
 def test_attest_no_config_exit2(fleet: Fleet) -> None:
@@ -471,10 +471,10 @@ def test_clean_verdict_approves(fleet: Fleet) -> None:
     # provenance (SOURCE) и актуальный апстрим совпадают в этом прогоне
     # (steward не продвигался) — оба называются в теле явно.
     assert fleet.upstream_sha in body
-    assert "ТЕКУЩИМ апстримом" in body
+    assert "CURRENT upstream" in body
     # N из M: 3 присутствующих обязательных члена из 4 (переходный
     # harness-claude легально отсутствует на этом репо — residual 1).
-    assert f"{len(KIT_MEMBERS)} из {len(KIT_MEMBERS) + 1} член(ов)" in body
+    assert f"{len(KIT_MEMBERS)} of {len(KIT_MEMBERS) + 1} upstream member(s)" in body
     assert OPTIONAL_MEMBER in body
     # C2: тело — только наш собственный текст. Ни путей из PIN, ни сырого
     # вывода апстримного checksum.sh (даже успешного) в теле нет; исключение
@@ -508,15 +508,15 @@ def test_optional_member_fully_vendored_reports_full_count(fleet: Fleet) -> None
     assert res.returncode == 0, res.stderr
     body = fleet.body_out.read_text()
     total = len(KIT_MEMBERS) + 1
-    assert f"{total} из {total} член(ов)" in body
-    assert "переходные члены апстрима, отсутствующие" not in body
+    assert f"{total} of {total} upstream member(s)" in body
+    assert "transitional upstream members absent" not in body
 
 
 def test_body_disclaims_content_review(fleet: Fleet) -> None:
     fleet.run("demo", "7")
     body = fleet.body_out.read_text()
-    assert "Это НЕ содержательное ревью" in body
-    assert "Модель не вызывалась" in body
+    assert "This is NOT a content review" in body
+    assert "No model was called" in body
 
 
 def test_marker_is_own_and_not_codex_terminal_review(fleet: Fleet) -> None:
@@ -628,8 +628,8 @@ def test_single_byte_diff_is_caught(fleet: Fleet) -> None:
 
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 3, res.stdout
-    assert "СВЕРКА С АПСТРИМОМ НЕ ПРОШЛА" in res.stderr
-    assert "байты расходятся" in res.stderr
+    assert "UPSTREAM COMPARISON FAILED" in res.stderr
+    assert "bytes differ" in res.stderr
     assert "pr review" not in fleet.gh_calls()
     assert not fleet.body_out.exists()
 
@@ -646,7 +646,7 @@ def test_file_mode_mismatch_is_caught(fleet: Fleet) -> None:
 
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 3, res.stdout
-    assert "режим расходится" in res.stderr
+    assert "mode mismatch" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 
@@ -669,7 +669,7 @@ def test_upstream_not_ancestor_of_trusted_branch_is_refused(fleet: Fleet) -> Non
 
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 3, res.stdout
-    assert "НЕ является предком" in res.stderr
+    assert "is NOT an ancestor" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 
@@ -678,8 +678,8 @@ def test_unresolvable_upstream_commit_is_config_error(fleet: Fleet) -> None:
     fleet.push_head()
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 2
-    assert "не резолвится" in res.stderr
-    assert "провенанс не подтверждён" in res.stderr
+    assert "does not resolve" in res.stderr
+    assert "provenance not confirmed" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 
@@ -714,7 +714,7 @@ def test_unknown_abbreviated_sha_is_config_error(fleet: Fleet) -> None:
 
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 2
-    assert "не резолвится" in res.stderr
+    assert "does not resolve" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 
@@ -727,7 +727,7 @@ def test_non_hex_source_sha_is_config_error(fleet: Fleet) -> None:
 
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 2
-    assert "не hex" in res.stderr
+    assert "is not hex" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 
@@ -759,7 +759,7 @@ def test_stale_content_rejected_once_current_upstream_moves_on(fleet: Fleet) -> 
 
     res = fleet.run("demo", "7")
     assert res.returncode == 3, res.stdout
-    assert "ТЕКУЩИМ steward" in res.stderr
+    assert "CURRENT steward" in res.stderr
     assert v2_sha in res.stderr
     assert "pr review" not in fleet.gh_calls()
     assert not fleet.body_out.exists()
@@ -810,7 +810,7 @@ def test_pr_touching_path_outside_kit_is_refused(fleet: Fleet) -> None:
 
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 3, res.stdout
-    assert "вне состава кита" in res.stderr
+    assert "outside kit inventory" in res.stderr
     assert ".github/workflows.yml" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
@@ -829,7 +829,7 @@ def test_crlf_checkout_does_not_falsely_flag_out_of_scope(fleet: Fleet) -> None:
 
     res = fleet.run("demo", "7", GH_STUB_HEADOID=fleet.head_sha)
     assert res.returncode == 0, res.stderr
-    assert "вне состава кита" not in res.stderr
+    assert "outside kit inventory" not in res.stderr
 
 
 # --- I3: красный вердикт не гасится, дедуп -----------------------------------
@@ -840,7 +840,7 @@ def test_red_verdict_blocks_publication(fleet: Fleet) -> None:
     res = fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 2, res.stdout
     assert "CHANGES_REQUESTED" in res.stderr
-    assert "не гасит" in res.stderr
+    assert "does not dismiss" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 
@@ -853,7 +853,7 @@ def test_dedup_idempotent_on_same_head(fleet: Fleet) -> None:
     reviews = fleet.reviews_file(_review("APPROVED", published_body))
     second = fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews)
     assert second.returncode == 0, second.stderr
-    assert "уже опубликована" in second.stdout
+    assert "already published" in second.stdout
     assert fleet.gh_calls().count("pr review") == calls_after_first
 
 
@@ -879,8 +879,8 @@ def test_moved_upstream_is_not_short_circuited_by_dedup(fleet: Fleet) -> None:
 
     second = fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews)
     assert second.returncode == 3, second.stdout + second.stderr
-    assert "уже опубликована" not in second.stdout
-    assert "НЕ ПРОШЛА" in second.stderr
+    assert "already published" not in second.stdout
+    assert "COMPARISON FAILED" in second.stderr
     # Ровно одна публикация за оба прогона — вторая не состоялась.
     assert fleet.gh_calls().count("pr review") == 1
 
@@ -891,7 +891,7 @@ def test_moved_upstream_is_not_short_circuited_by_dedup(fleet: Fleet) -> None:
 def test_head_moved_aborts_publish(fleet: Fleet) -> None:
     res = fleet.run("demo", "7", GH_STUB_HEADOID2="0" * 40)
     assert res.returncode == 4
-    assert "уехала" in res.stderr
+    assert "PR head moved" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 

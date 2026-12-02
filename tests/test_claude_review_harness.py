@@ -354,12 +354,12 @@ def test_old_kit_claude_is_refused_not_shimmed(tmp_path: Path) -> None:
     отказ кодом 2 с указанием ре-вендорить, а не тихий уход на codex."""
     _old_kit_fleet(tmp_path)
     err = _resolve(tmp_path, cfg="REVIEW_HARNESS=claude\n", expect_rc=2)
-    assert "без харнесс-слоя" in err and "a2d7e71" in err
+    assert "has no harness layer" in err and "a2d7e71" in err
 
 
 def test_no_kit_checkout_claude_is_refused(tmp_path: Path) -> None:
     err = _resolve(tmp_path, repo="nowhere", argv=["--harness", "claude"], expect_rc=2)
-    assert "без харнесс-слоя" in err
+    assert "has no harness layer" in err
 
 
 def test_new_kit_probe_honours_absolute_review_kit_dir(tmp_path: Path) -> None:

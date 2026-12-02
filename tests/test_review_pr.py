@@ -365,15 +365,15 @@ def test_review_login_from_config(fleet: Fleet) -> None:
     )
     res = fleet.run("demo", "7", "--dry-run")
     assert res.returncode == 2
-    assert "ожидался 'bot-x'" in res.stderr
+    assert "expected 'bot-x'" in res.stderr
     res = fleet.run("demo", "7", "--dry-run", GH_STUB_LOGIN="bot-x")
-    assert "ожидался" not in res.stderr, res.stderr
+    assert "expected" not in res.stderr, res.stderr
 
 
 def test_review_profile_from_config(fleet: Fleet) -> None:
     """Без env каталог профиля — `accounts.agent_gh_config_dir` конфига."""
     res = fleet.run("demo", "7", "--dry-run", REVIEW_GH_CONFIG_DIR="")
-    assert "профиля ревьюера нет" not in res.stderr, res.stderr
+    assert "reviewer profile not found" not in res.stderr, res.stderr
     assert f"GH_CONFIG_DIR={fleet.profile_dir} " in fleet.gh_calls()
     nope = fleet.home / ".config" / "ai-prosto"
     write_config(
@@ -398,7 +398,7 @@ def test_env_overrides_config(fleet: Fleet) -> None:
     )
     res = fleet.run("demo", "7", "--dry-run", REVIEW_LOGIN="bot-y")
     assert res.returncode == 2
-    assert "ожидался 'bot-y'" in res.stderr
+    assert "expected 'bot-y'" in res.stderr
 
 
 def test_no_config_exit2(fleet: Fleet) -> None:
@@ -757,8 +757,8 @@ def test_diff_caps_flags_reach_both_kit_calls(caps_fleet: Fleet) -> None:
         assert "--max-diff-bytes 500000" in call, call
         assert "--max-diff-files 40" in call, call
     body = caps_fleet.body_out.read_text()
-    assert "потолки дифа подняты явно" in body
-    assert "--max-diff-bytes 500000 (флаг) --max-diff-files 40 (флаг)" in body
+    assert "diff ceilings explicitly raised" in body
+    assert "--max-diff-bytes 500000 (flag) --max-diff-files 40 (flag)" in body
 
 
 def test_diff_caps_env_fallback_and_flag_wins(caps_fleet: Fleet) -> None:
@@ -796,7 +796,7 @@ def test_diff_caps_without_override_stay_silent(caps_fleet: Fleet) -> None:
     res = caps_fleet.run("demo", "7", REVIEW_STUB_FP=FP)
     assert res.returncode == 0, res.stderr
     assert all("--max-diff" not in c for c in _kit_calls(caps_fleet))
-    assert "потолки" not in caps_fleet.body_out.read_text()
+    assert "diff ceilings" not in caps_fleet.body_out.read_text()
 
 
 @pytest.mark.parametrize(
@@ -851,7 +851,7 @@ def test_diff_caps_refused_on_kit_without_flag(fp_fleet: Fleet) -> None:
         REVIEW_STUB_FP=FP,
     )
     assert res.returncode == 2, res.stderr
-    assert "не знает --max-diff-bytes" in res.stderr
+    assert "does not know --max-diff-bytes" in res.stderr
     assert _kit_calls(fp_fleet) == []
     assert "pr review" not in fp_fleet.gh_calls()
 
@@ -905,7 +905,7 @@ def test_inherit_same_head_publishes_nothing(fp_fleet: Fleet) -> None:
     reviews = fp_fleet.write_reviews(_review("APPROVED", fp_fleet.head_sha, FP))
     res = fp_fleet.run("demo", "7", REVIEW_STUB_FP=FP, GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 0, res.stderr
-    assert "унаследован" in res.stdout
+    assert "inherited" in res.stdout
     assert "pr review" not in fp_fleet.gh_calls()
     calls = _kit_calls(fp_fleet)  # codex не вызывался: только fp-режим
     assert len(calls) == 1 and "--fingerprint-only" in calls[0]
@@ -936,7 +936,7 @@ def test_inherit_same_head_aborts_if_head_moved(fp_fleet: Fleet) -> None:
         GH_STUB_HEADOID2="0" * 40,
     )
     assert res.returncode == 4
-    assert "уехала" in res.stderr
+    assert "PR head moved" in res.stderr
     assert "pr review" not in fp_fleet.gh_calls()
 
 
@@ -947,7 +947,7 @@ def test_inherit_red_verdict_keeps_exit_code(fp_fleet: Fleet) -> None:
     )
     res = fp_fleet.run("demo", "7", REVIEW_STUB_FP=FP, GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 1
-    assert "унаследован" in res.stdout
+    assert "inherited" in res.stdout
     assert "pr review" not in fp_fleet.gh_calls()
 
 
@@ -960,7 +960,7 @@ def test_inherit_new_head_republishes_same_action(fp_fleet: Fleet) -> None:
     assert res.returncode == 0, res.stderr
     assert "--approve" in fp_fleet.gh_calls()
     body = fp_fleet.body_out.read_text()
-    assert "унаследован от прогона по head" in body
+    assert "inherited from run on head" in body
     assert OLD_HEAD in body
     assert f"head={fp_fleet.head_sha} fp={FP} -->" in body
     calls = _kit_calls(fp_fleet)
@@ -979,7 +979,7 @@ def test_inherit_new_head_dry_run(fp_fleet: Fleet) -> None:
     )
     assert res.returncode == 1
     assert "pr review" not in fp_fleet.gh_calls()
-    assert "унаследован" in res.stdout
+    assert "inherited" in res.stdout
 
 
 @needs_jq
@@ -999,7 +999,7 @@ def test_fresh_bypasses_inheritance_but_stamps_fp(fp_fleet: Fleet) -> None:
     assert res.returncode == 0, res.stderr
     # `--fresh` обходит НАСЛЕДОВАНИЕ, а не чтение ревью: stop rule читает их на
     # каждом прогоне. Наблюдаемое — полный прогон, а не пропуск запроса.
-    assert "унаследован" not in res.stdout
+    assert "inherited" not in res.stdout
     calls = _kit_calls(fp_fleet)
     assert any("--format markdown" in c for c in calls)  # полный прогон
     assert f"fp={FP} -->" in fp_fleet.body_out.read_text()  # fp публикуется
@@ -1068,7 +1068,7 @@ def test_fp_empty_stdout_falls_through_to_full_run(fp_fleet: Fleet) -> None:
     res = fp_fleet.run("demo", "7")
     assert res.returncode == 0, res.stderr
     # Наследовать нечего — прогон полный; сам запрос ревью делает stop rule.
-    assert "унаследован" not in res.stdout
+    assert "inherited" not in res.stdout
     assert any("--format markdown" in c for c in _kit_calls(fp_fleet))
     assert "fp=" not in fp_fleet.body_out.read_text()
 
@@ -1076,7 +1076,7 @@ def test_fp_empty_stdout_falls_through_to_full_run(fp_fleet: Fleet) -> None:
 def test_fp_garbage_stdout_skips_dedup(fp_fleet: Fleet) -> None:
     res = fp_fleet.run("demo", "7", REVIEW_STUB_FP="not-a-fingerprint")
     assert res.returncode == 0, res.stderr
-    assert "stdout-контракт" in res.stderr
+    assert "stdout contract" in res.stderr
     assert any("--format markdown" in c for c in _kit_calls(fp_fleet))
     assert "fp=" not in fp_fleet.body_out.read_text()
 
@@ -1107,7 +1107,7 @@ def test_dry_run_writes_verdict_and_live_run_uses_it(fp_fleet: Fleet) -> None:
         REVIEW_STUB_FP=FP,
     )
     assert live.returncode == 0, live.stderr
-    assert "вердикт принят из файла" in live.stdout
+    assert "verdict accepted from file" in live.stdout
     assert "--approve" in fp_fleet.gh_calls()
     # Второй прогон вызывает только fp-режим, не полный codex review.
     new_calls = _kit_calls(fp_fleet)[calls_after_dry:]
@@ -1115,7 +1115,7 @@ def test_dry_run_writes_verdict_and_live_run_uses_it(fp_fleet: Fleet) -> None:
     assert (
         fp_fleet.body_out.read_text()
         == dry.stdout.split(
-            "=== dry-run: действие --approve, ничего не публикуется ===\n", 1
+            "=== dry-run: action --approve, nothing published ===\n", 1
         )[1]
     )
 
@@ -1151,7 +1151,7 @@ def test_verdict_context_mismatch_runs_full(fp_fleet: Fleet, field: str) -> None
         REVIEW_STUB_FP=FP,
     )
     assert live.returncode == 0, live.stderr
-    assert "идёт полный прогон" in live.stderr
+    assert "running full review" in live.stderr
     assert any(
         "--format markdown" in call for call in _kit_calls(fp_fleet)[calls_after_dry:]
     )
@@ -1181,7 +1181,7 @@ def test_corrupt_verdict_body_runs_full(fp_fleet: Fleet) -> None:
         REVIEW_STUB_FP=FP,
     )
     assert live.returncode == 0, live.stderr
-    assert "повреждён" in live.stderr
+    assert "corrupted" in live.stderr
     assert any(
         "--format markdown" in call for call in _kit_calls(fp_fleet)[calls_after_dry:]
     )
@@ -1222,7 +1222,7 @@ def test_invalid_file_does_not_fall_through_to_github_inheritance(
     assert live.returncode == 0, live.stderr
     # Не «эндпоинт не звался» (его читает stop rule на каждом прогоне), а
     # именно «вердикт не унаследован»: прогон полный.
-    assert "унаследован" not in live.stdout
+    assert "inherited" not in live.stdout
     assert any(
         "--format markdown" in call for call in _kit_calls(fp_fleet)[calls_after_dry:]
     )
@@ -1237,7 +1237,7 @@ def test_write_verdict_requires_dry_run(fp_fleet: Fleet) -> None:
         REVIEW_STUB_FP=FP,
     )
     assert res.returncode == 2
-    assert "только вместе с --dry-run" in res.stderr
+    assert "only allowed together with --dry-run" in res.stderr
 
 
 @needs_jq
@@ -1336,7 +1336,7 @@ def test_test_mode_reviewer_from_config(
     lines = _kit_env_lines(fleet, tmp_path, AI_PROSTO_HARNESS_ENV=str(env_file))
     assert "REVIEW_HARNESS=claude" in lines
     assert "REVIEW_MODEL=test-model" in lines
-    assert "ревьюер из [harness] конфига (режим test)" in fleet.body_out.read_text()
+    assert "reviewer from [harness] config (test mode)" in fleet.body_out.read_text()
 
 
 def test_test_mode_flag_overrides_config(
@@ -1347,7 +1347,7 @@ def test_test_mode_flag_overrides_config(
     lines = _kit_env_lines(fleet, tmp_path, "--harness", "codex")
     assert "REVIEW_HARNESS=codex" in lines
     assert "REVIEW_MODEL=<unset>" in lines
-    assert "ревьюер из [harness]" not in fleet.body_out.read_text()
+    assert "reviewer from [harness]" not in fleet.body_out.read_text()
 
 
 def test_test_mode_env_layer_and_model_layering(
@@ -1374,7 +1374,7 @@ def test_strict_reviewer_unchanged(fleet: Fleet, tmp_path: Path) -> None:
     lines = _kit_env_lines(fleet, tmp_path, AI_PROSTO_HARNESS_ENV=str(env_file))
     assert "REVIEW_HARNESS=claude" in lines
     assert "REVIEW_MODEL=<unset>" in lines
-    assert "ревьюер из [harness]" not in fleet.body_out.read_text()
+    assert "reviewer from [harness]" not in fleet.body_out.read_text()
     lines = _kit_env_lines(fleet, tmp_path)
     assert "REVIEW_HARNESS=codex" in lines
 
@@ -1395,7 +1395,7 @@ def test_no_config_file_keeps_strict_harness_selection(
         fleet, tmp_path, AI_PROSTO_HARNESS_ENV=str(env_file), **extra
     )
     assert "REVIEW_HARNESS=claude" in lines
-    assert "ревьюер из [harness]" not in fleet.body_out.read_text()
+    assert "reviewer from [harness]" not in fleet.body_out.read_text()
     assert "REVIEW_HARNESS=codex" in _kit_env_lines(fleet, tmp_path, **extra)
 
 
@@ -1467,7 +1467,7 @@ def test_test_mode_inherits_commented_verdict(
         GH_STUB_REVIEWS_JSON=reviews,
     )
     assert res.returncode == 0, res.stderr
-    assert "унаследован" in res.stdout
+    assert "inherited" in res.stdout
     assert "pr review" not in f.gh_calls()
     calls = _kit_calls(f)
     assert len(calls) == 1 and "--fingerprint-only" in calls[0]
@@ -1484,7 +1484,7 @@ def test_test_mode_inherits_commented_verdict(
     assert res.returncode == 1, res.stderr
     assert "--comment" in f.gh_calls()
     body = f.body_out.read_text()
-    assert "унаследован от прогона по head" in body
+    assert "inherited from run on head" in body
     assert f"head={f.head_sha} fp={FP} verdict=request-changes -->" in body
 
 
@@ -1503,7 +1503,7 @@ def test_test_mode_barrier_sees_commented_approve(
         GH_STUB_REVIEWS_JSON=reviews,
     )
     assert res.returncode == 6, res.stdout
-    assert "блокирующ" in res.stderr.lower()
+    assert "blocking" in res.stderr.lower()
 
 
 @needs_jq
@@ -1522,7 +1522,7 @@ def test_test_mode_commented_without_verdict_is_no_verdict(
         GH_STUB_REVIEWS_JSON=reviews,
     )
     assert res.returncode == 0, res.stderr
-    assert "унаследован" not in res.stdout
+    assert "inherited" not in res.stdout
     assert any("--format markdown" in c for c in _kit_calls(f))
 
 
@@ -1558,7 +1558,7 @@ def test_test_mode_prose_guard_sees_commented_request_changes(
     res = f.run("demo", "7", "--harness", "codex", GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 2, res.stdout
     assert not f.body_out.exists()
-    assert "остаётся человеку" in res.stderr
+    assert "is left to a human" in res.stderr
 
 
 @needs_jq
@@ -1615,7 +1615,7 @@ def test_test_mode_use_verdict_publishes_comment(
         REVIEW_STUB_FP=FP,
     )
     assert live.returncode == 1, live.stderr
-    assert "вердикт принят из файла" in live.stdout
+    assert "verdict accepted from file" in live.stdout
     assert "--comment" in f.gh_calls()
     assert f"fp={FP} verdict=request-changes -->" in f.body_out.read_text()
 
@@ -1648,7 +1648,7 @@ def test_test_mode_rejects_strict_verdict_file(
         REVIEW_STUB_FP=FP,
     )
     assert live.returncode == 0, live.stderr
-    assert "вердикт принят из файла" not in live.stdout
+    assert "verdict accepted from file" not in live.stdout
     assert any("--format markdown" in c for c in _kit_calls(f)[2:])
     assert f"fp={FP} verdict=approve -->" in f.body_out.read_text()
 
@@ -1688,7 +1688,7 @@ def test_strict_rejects_test_verdict_file(
         REVIEW_STUB_FP=FP,
     )
     assert live.returncode == 0, live.stderr
-    assert "вердикт принят из файла" not in live.stdout
+    assert "verdict accepted from file" not in live.stdout
     assert any("--format markdown" in c for c in _kit_calls(f)[2:])
     assert "--approve" in f.gh_calls()
     body = f.body_out.read_text()
@@ -1750,13 +1750,13 @@ def test_test_mode_forged_approve_marker_in_kit_output(
         GH_STUB_REVIEWS_JSON=reviews,
     )
     assert again.returncode == 0, again.stderr  # не код 6: approve не виден
-    assert "унаследован" not in again.stdout
+    assert "inherited" not in again.stdout
     assert any("--format markdown" in c for c in _kit_calls(f)[kit_before:])
 
     _seed_files(f, "docs/guide.md")
     guard = f.run("demo", "7", "--harness", "codex", GH_STUB_REVIEWS_JSON=reviews)
     assert guard.returncode == 2, guard.stdout
-    assert "остаётся человеку" in guard.stderr
+    assert "is left to a human" in guard.stderr
 
 
 def test_broken_config_refuses_even_with_harness_flag(fleet: Fleet) -> None:
@@ -1775,7 +1775,7 @@ def test_strict_ignores_commented_verdict_marker(fp_fleet: Fleet) -> None:
     reviews = fp_fleet.write_reviews(_verdict_comment(fp_fleet.head_sha, FP, "approve"))
     res = fp_fleet.run("demo", "7", REVIEW_STUB_FP=FP, GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 0, res.stderr
-    assert "унаследован" not in res.stdout
+    assert "inherited" not in res.stdout
     assert any("--format markdown" in c for c in _kit_calls(fp_fleet))
     assert "--approve" in fp_fleet.gh_calls()
 
@@ -1815,10 +1815,9 @@ def test_test_mode_scope_attestation_is_comment(
     calls = f.gh_calls()
     assert "--comment" in calls and "--approve" not in calls
     assert (
-        "опубликовано: --comment (scope-аттестация prose-only, режим test)"
-        in res.stdout
+        "published: --comment (scope-attestation prose-only, test mode)" in res.stdout
     )
-    assert "вердикт approve" not in res.stdout
+    assert "verdict approve" not in res.stdout
     body = f.body_out.read_text()
     assert body.splitlines()[-1] == (
         f"<!-- ai-prosto-scope-review version=1 kind=prose-only head={f.head_sha} -->"
@@ -1830,7 +1829,7 @@ def test_strict_scope_attestation_stdout_unchanged(fleet: Fleet) -> None:
     _seed_files(fleet, "docs/guide.md", "TODO.md")
     res = fleet.run("demo", "7")
     assert res.returncode == 0, res.stderr
-    assert "опубликовано: --approve на andrei-shtanakov/demo#7 (head" in res.stdout
+    assert "published: --approve on andrei-shtanakov/demo#7 (head" in res.stdout
 
 
 def test_header_no_config_line_with_external_review_cmd(
@@ -1843,7 +1842,7 @@ def test_header_no_config_line_with_external_review_cmd(
     assert res.returncode == 0, res.stderr
     body = f.body_out.read_text()
     assert "`my-reviewer --x`" in body
-    assert "ревьюер из [harness]" not in body
+    assert "reviewer from [harness]" not in body
 
 
 def test_usage_mentions_harness_layer(fleet: Fleet) -> None:
@@ -1858,7 +1857,7 @@ def test_old_kit_full_run_with_claude_is_refused_before_review(fleet: Fleet) -> 
     прогона и до публикации — переходник снят волной devtools#228."""
     res = fleet.run("demo", "7", "--harness", "claude", "--model", "claude-sonnet-4-6")
     assert res.returncode == 2, res.stdout
-    assert "без харнесс-слоя" in res.stderr
+    assert "has no harness layer" in res.stderr
     assert "pr review" not in fleet.gh_calls()
     assert not fleet.body_out.exists()
 
@@ -1895,7 +1894,7 @@ def test_budget_refuses_third_paid_run(fleet: Fleet) -> None:
     # смысл у той же цифры воспроизвёл бы дефект, ради которого issue и
     # заведена.
     assert res.returncode == 6, res.stdout
-    assert "бюджет" in res.stderr.lower()
+    assert "budget" in res.stderr.lower()
     # Отказ обязан называть путь обхода, иначе оператор не знает, что делать.
     assert "--budget-override" in res.stderr
     # Fail-closed: третий прогон не дошёл до кита и ничего не опубликовал.
@@ -1911,7 +1910,7 @@ def test_dry_run_consumes_budget(fleet: Fleet) -> None:
     fleet.run("demo", "7", "--dry-run", REVIEW_STUB_EXIT="1")
     res = fleet.run("demo", "7", "--dry-run", REVIEW_STUB_EXIT="1")
     assert res.returncode == 6, res.stdout
-    assert "бюджет" in res.stderr.lower()
+    assert "budget" in res.stderr.lower()
 
 
 def test_budget_is_per_pr(fleet: Fleet) -> None:
@@ -1932,13 +1931,13 @@ def test_budget_is_per_pr(fleet: Fleet) -> None:
 def test_budget_override_requires_reason(fleet: Fleet) -> None:
     res = fleet.run("demo", "7", "--budget-override")
     assert res.returncode == 2
-    assert "причин" in res.stderr.lower()
+    assert "reason" in res.stderr.lower()
 
 
 def test_budget_override_rejects_empty_reason(fleet: Fleet) -> None:
     res = fleet.run("demo", "7", "--budget-override", "  ")
     assert res.returncode == 2
-    assert "причин" in res.stderr.lower()
+    assert "reason" in res.stderr.lower()
 
 
 def test_budget_override_allows_and_records_reason(fleet: Fleet) -> None:
@@ -1954,7 +1953,7 @@ def test_budget_override_allows_and_records_reason(fleet: Fleet) -> None:
     # Перерасход обязан быть виден в опубликованном вердикте, а не только в
     # локальном логе: читатель PR узнаёт о нём без чтения прозы агента.
     body = fleet.body_out.read_text()
-    assert "бюджет" in body.lower()
+    assert "budget" in body.lower()
     assert "владелец: critical-профиль" in body
 
 
@@ -1963,7 +1962,7 @@ def test_budget_override_not_needed_within_budget(fleet: Fleet) -> None:
     перерасход, иначе она обесценивается."""
     res = fleet.run("demo", "7", "--budget-override", "на всякий случай")
     assert res.returncode == 0, res.stderr
-    assert "бюджет" not in fleet.body_out.read_text().lower()
+    assert "budget" not in fleet.body_out.read_text().lower()
 
 
 def test_use_verdict_bypasses_exhausted_budget(fp_fleet: Fleet) -> None:
@@ -2026,7 +2025,7 @@ def test_budget_override_rejects_flag_shaped_reason(fleet: Fleet) -> None:
     опечатки."""
     res = fleet.run("demo", "7", "--budget-override", "--dry-run")
     assert res.returncode == 2
-    assert "не может начинаться" in res.stderr
+    assert "cannot start with" in res.stderr
     assert "pr review" not in fleet.gh_calls()
 
 
@@ -2128,7 +2127,7 @@ def test_stop_rule_keys_on_published_approve(fleet: Fleet) -> None:
     # отказ лечится тем же решением владельца и обязан читаться контуром
     # так же, а не как «ревьюер не отработал».
     assert res.returncode == 6, res.stdout
-    assert "блокирующ" in res.stderr.lower()
+    assert "blocking" in res.stderr.lower()
     # Находка ревью PR #275 (major): код 6 приходит и при НЕисчерпанном
     # бюджете — stop rule стоит до обращения к журналу. Значит текст стопа,
     # который контур постит в PR, не вправе утверждать «бюджет исчерпан»
@@ -2180,7 +2179,7 @@ def test_unmarked_review_does_not_hide_terminal_verdict(fleet: Fleet) -> None:
     )
     res = fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 6, res.stdout
-    assert "блокирующ" in res.stderr.lower()
+    assert "blocking" in res.stderr.lower()
 
 
 @needs_jq
@@ -2199,8 +2198,8 @@ def test_scope_attestation_does_not_gate_full_review_by_stop_rule(
     assert _kit_calls(fleet) != []
     assert "--approve" in fleet.gh_calls()
     body = fleet.body_out.read_text()
-    assert "вопреки stop rule" not in body
-    assert "бюджет платных прогонов превышен" not in body
+    assert "despite stop rule" not in body
+    assert "paid review run budget exceeded" not in body
     ledger = fleet.tmp / "review-budget" / "andrei-shtanakov_demo-7.log"
     assert ledger.exists()
 
@@ -2389,7 +2388,7 @@ def test_unreadable_file_list_falls_back_to_code(fleet: Fleet) -> None:
     _git("push", "-qf", "origin", "HEAD:refs/pull/7/head", cwd=work)
     res = fleet.run("demo", "7", "--print-scope")
     assert res.stdout.strip() == "code"
-    assert "область ревью не определена" in res.stderr
+    assert "review scope not determined" in res.stderr
 
 
 # --- Формат контракта — канон governance/ssot_env.py (находки 2, 3) --------
@@ -2523,7 +2522,7 @@ def test_prose_only_publishes_attestation_without_kit(fleet: Fleet) -> None:
     body = fleet.body_out.read_text()
     assert "Automated scope attestation — prose-only" in body
     assert "review-scope/v1" in body
-    assert "required CI checks остаются обязательным независимым" in body
+    assert "required CI checks remain a mandatory independent" in body
     assert f"kind=prose-only head={fleet.head_sha}" in body
     assert "codex-terminal-review" not in body
     assert "--approve" in fleet.gh_calls()
@@ -2538,7 +2537,7 @@ def test_prose_only_write_verdict_flag_is_noted_and_ignored(fleet: Fleet) -> Non
     res = fleet.run("demo", "7", "--dry-run", "--write-verdict", str(verdict_path))
     assert res.returncode == 0, res.stderr
     assert not verdict_path.exists()
-    assert "--write-verdict не применяется" in res.stderr
+    assert "--write-verdict does not apply" in res.stderr
 
 
 @needs_jq
@@ -2550,7 +2549,7 @@ def test_prose_only_use_verdict_flag_is_noted_and_ignored(fleet: Fleet) -> None:
     verdict_path.write_text("codex-terminal-review-verdict/v1\nbogus\n")
     res = fleet.run("demo", "7", "--use-verdict", str(verdict_path))
     assert res.returncode == 0, res.stderr
-    assert "--use-verdict не применяется" in res.stderr
+    assert "--use-verdict does not apply" in res.stderr
     assert "--approve" in fleet.gh_calls()
 
 
@@ -2604,7 +2603,7 @@ def test_kit_exit_five_attestation_is_honest_about_kind(fleet: Fleet) -> None:
     assert "kind=kit-filtered" in body
     assert "kind=prose-only" not in body
     assert "prose-only" not in body
-    assert "решение вынес" in body
+    assert "kit's decision" in body
 
 
 @needs_jq
@@ -2617,7 +2616,7 @@ def test_scope_attestation_dedup_recognizes_both_kinds(fleet: Fleet) -> None:
     reviews = fleet.write_reviews(_scope_review(fleet.head_sha, kind="prose-only"))
     res = fleet.run("demo", "7", REVIEW_STUB_EXIT="5", GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 0, res.stderr
-    assert "уже опубликована" in res.stdout
+    assert "already published" in res.stdout
     assert fleet.gh_calls().count("pr review 7 --repo") == 0
 
 
@@ -2654,7 +2653,7 @@ def test_prose_only_after_changes_requested_stays_with_human(fleet: Fleet) -> No
     assert res.returncode == 2, res.stdout
     assert _kit_calls(fleet) == []
     assert not fleet.body_out.exists()
-    assert "остаётся человеку" in res.stderr
+    assert "is left to a human" in res.stderr
 
 
 def _review_old_marker(state: str, head: str, login: str = "ai-prosto") -> dict:
@@ -2680,7 +2679,7 @@ def test_prose_guard_blocks_on_delivered_changes_requested_without_fp(
     assert res.returncode == 2, res.stdout
     assert _kit_calls(fleet) == []
     assert not fleet.body_out.exists()
-    assert "остаётся человеку" in res.stderr
+    assert "is left to a human" in res.stderr
 
 
 def test_prose_guard_refuses_when_review_list_unreadable(fleet: Fleet) -> None:
@@ -2692,7 +2691,7 @@ def test_prose_guard_refuses_when_review_list_unreadable(fleet: Fleet) -> None:
     assert res.returncode == 2, res.stdout
     assert _kit_calls(fleet) == []
     assert not fleet.body_out.exists()
-    assert "не прочитан" in res.stderr
+    assert "not read" in res.stderr
 
 
 @needs_jq
@@ -2706,7 +2705,7 @@ def test_prose_only_is_idempotent_on_same_head(fleet: Fleet) -> None:
     reviews = fleet.write_reviews(_scope_review(fleet.head_sha))
     res = fleet.run("demo", "7", GH_STUB_REVIEWS_JSON=reviews)
     assert res.returncode == 0, res.stderr
-    assert "уже опубликована" in res.stdout
+    assert "already published" in res.stdout
     assert fleet.gh_calls().count("pr review 7 --repo") == 1
 
 
@@ -2801,7 +2800,7 @@ def test_targeted_refuses_empty_range(fp_fleet: Fleet) -> None:
     )
 
     assert res.returncode == 2, res.stdout
-    assert "пуст" in res.stderr.lower()
+    assert "range is empty" in res.stderr.lower()
     assert _kit_calls(fp_fleet) == []
     assert "pr review" not in fp_fleet.gh_calls()
 
@@ -2821,7 +2820,7 @@ def test_targeted_refuses_without_a_delivered_marker(fp_fleet: Fleet) -> None:
     assert res.returncode == 2, res.stdout
     # Текст отказа, а не только код: неизвестный флаг тоже даёт 2 и тоже не
     # зовёт кита — без этой привязки тест был бы зелен до реализации.
-    assert "прошлого вердикта с маркером" in res.stderr
+    assert "no prior verdict with marker" in res.stderr
     assert _kit_calls(fp_fleet) == []
 
 
@@ -2850,7 +2849,7 @@ def test_targeted_refuses_when_previous_head_is_not_an_ancestor(
     assert res.returncode == 2, res.stdout
     # Причина названа: иначе тест зелен и от неизвестного флага, и от
     # соседнего гварда «объекта нет локально».
-    assert "не предок" in res.stderr
+    assert "is not an ancestor" in res.stderr
     assert _kit_calls(fp_fleet) == []
 
 
@@ -2873,7 +2872,7 @@ def test_targeted_refuses_when_previous_head_is_absent_locally(
     )
 
     assert res.returncode == 2, res.stdout
-    assert "недоступна локально" in res.stderr
+    assert "not available locally" in res.stderr
     assert _kit_calls(fp_fleet) == []
 
 
@@ -2900,7 +2899,7 @@ def test_targeted_ignores_a_planted_marker_in_the_body(
     assert res.returncode == 2, res.stdout
     # Два маркера — не кандидат, значит базы нет: тот же отказ, что без
     # маркера вовсе. Текст обязателен по той же причине, что выше.
-    assert "прошлого вердикта с маркером" in res.stderr
+    assert "no prior verdict with marker" in res.stderr
     assert _kit_calls(fp_fleet) == []
 
 
@@ -2920,9 +2919,9 @@ def test_targeted_verdict_discloses_the_narrowing(fp_fleet: Fleet) -> None:
 
     assert res.returncode == 0, res.stderr
     body = fp_fleet.body_out.read_text()
-    assert "адресный recheck" in body
+    assert "targeted recheck" in body
     assert old in body
-    assert "НЕ заменяет" in body
+    assert "does NOT replace" in body
 
 
 @needs_jq
@@ -2972,7 +2971,7 @@ def test_targeted_refuses_empty_range_when_heads_differ(
     )
 
     assert res.returncode == 2, res.stdout
-    assert "пуст" in res.stderr.lower()
+    assert "range is empty" in res.stderr.lower()
     assert _kit_calls(fp_fleet) == []
     assert "pr review" not in fp_fleet.gh_calls()
 
@@ -3172,7 +3171,7 @@ def test_targeted_prose_refuses_instead_of_attesting(fp_fleet: Fleet) -> None:
     assert res.returncode == 2, res.stdout
     # Причина названа своя, а не «нет маркера» и не общий guard аттестации:
     # иначе тест зелен от любого отказа выше по течению.
-    assert "нет кода" in res.stderr
+    assert "no code in the range" in res.stderr
     assert old in res.stderr
     assert "pr review" not in fp_fleet.gh_calls()
 
