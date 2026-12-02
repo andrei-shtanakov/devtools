@@ -1,413 +1,401 @@
-# R16 runner: выпуск из dev-scratch в devtools и сервис на VPS
+# R16 Runner: Graduation from dev-scratch to devtools and Service on VPS
 
-Дата: 2026-09-25. Статус: **draft** — дизайн согласован с владельцем по секциям
-в сессии 2026-09-25 и ждёт ревью текста. Заявка — devtools#382 (inbox,
+Date: 2026-09-25. Status: **draft** — design agreed with owner by sections
+in session 2026-09-25, awaiting text review. Request — devtools#382 (inbox,
 `slug: r16-runner-graduation`, from: prograph-vault R16, vault#151–#166).
-Исполняемый пункт — `TODO.md` `@id:r16-runner-graduation`, эпик `eco.tooling`.
+Actionable item — `TODO.md` `@id:r16-runner-graduation`, epic `eco.tooling`.
 
-Основания:
-- заявка devtools#382: распределение ролей R16 runner / Robin / GitHub issue,
+Bases:
+- request devtools#382: role distribution R16 runner / Robin / GitHub issue,
   acceptance 1–5;
-- исходный раннер: `_cowork_output/cadence/r16/run.py` (483 строки) и
-  `test_run.py` (27 тестов; `uvx pytest test_run.py` — 27 passed, 2026-09-25);
-- аудитор: `prograph-vault/scripts/kb_freshness.py` (`--target published`,
-  `--workspace` по умолчанию — родитель vault; см. §1.3);
-- образец развёртывания на том же VPS: `robin-runtime/deploy/`
-  (`/srv/robin`, свой пользователь, `setup.sh`, systemd-юниты,
+- original runner: `_cowork_output/cadence/r16/run.py` (483 lines) and
+  `test_run.py` (27 tests; `uvx pytest test_run.py` — 27 passed, 2026-09-25);
+- auditor: `prograph-vault/scripts/kb_freshness.py` (`--target published`,
+  `--workspace` defaults to vault parent; see §1.3);
+- deployment reference on the same VPS: `robin-runtime/deploy/`
+  (`/srv/robin`, its own user, `setup.sh`, systemd units,
   `EnvironmentFile`).
 
-## 0. Цель и границы
+## 0. Goal and Boundaries
 
-R16 — еженедельная проверка утверждений KB о коде, на который они ссылаются
-(claim-level freshness). Сейчас она крутится на ноутбуке: launchd запускает
-её догоняющим способом из `_cowork_output/`. Если ноутбук выключен, вторник
-пропускается. Цель — выпустить раннер в devtools как код репо и исполнять
-его на VPS, который включён всегда.
+R16 is a weekly check of KB claims about code they reference
+(claim-level freshness). Currently it runs on a laptop: launchd launches it
+in catch-up mode from `_cowork_output/`. If the laptop is off, Tuesday is
+skipped. Goal — graduate the runner to devtools as repo code and run it
+on a VPS that is always on.
 
-Критерии успеха:
-1. runtime-код раннера живёт в devtools и не читает и не импортирует
+Success criteria:
+1. runtime code of the runner lives in devtools and does not read or import
    `_cowork_output/`;
-2. схема квитанции — контракт devtools, который Robin может вендорить
-   закреплённой копией;
-3. раннер исполняется на VPS со своими клонами, доступными на запись;
-   квитанции лежат в собственном каталоге состояния, Robin его только читает;
-4. в каждый момент активен ровно один исполнитель; право создавать и
-   обновлять issue передаётся Mac → VPS в названной точке (§2.2);
-5. логика циклов, попыток, пропусков и доставки переносится без изменения
-   поведения, кроме перечисленного в §1.2.
+2. the receipt schema is a devtools contract that Robin can vendor as a pinned copy;
+3. the runner executes on the VPS with its own writable clones;
+   receipts are in a dedicated state directory; Robin only reads it;
+4. at any moment exactly one executor is active; the right to create and
+   update issues transfers Mac → VPS at the named point (§2.2);
+5. cycle, retry, skip and delivery logic transfers without behavior change,
+   except as listed in §1.2.
 
-Вне объёма:
-- **публикация квитанций исполнителей не с VPS** (acceptance 5 заявки,
-  машинная ветка devtools). Решение владельца 2026-09-25: отложить.
-  Квитанции пишет только VPS. Заводится отдельным пунктом с триггером
-  «появился исполнитель не с VPS»;
-- проверка ожидаемого цикла и Telegram в Robin — отдельная заявка в
+Out of scope:
+- **publishing receipts from executors other than VPS** (request acceptance 5,
+  machine branch of devtools). Owner decision 2026-09-25: defer.
+  Only VPS writes receipts. A separate item is created with trigger
+  "an executor other than VPS appeared";
+- checking expected cycle and Telegram in Robin — a separate request in
   robin-runtime;
-- само развёртывание на VPS делает владелец (доступ). Здесь — артефакты и
-  чек-лист к нему.
+- the actual VPS deployment is done by the owner (access). Here — artifacts and
+  its checklist.
 
-## 1. Раскладка и состав
+## 1. Layout and Composition
 
-### 1.1. В devtools
+### 1.1. In devtools
 
-| путь | что |
+| path | what |
 |---|---|
-| `r16_runner.py` | раннер. stdlib-only uv-скрипт, как `recent_changes.py` и `salvage_scan.py` |
-| `tests/test_r16_runner.py` | перенесённые 27 тестов плюс новые (§4) |
-| `contracts/r16-receipt/v1/schema.json` | JSON Schema квитанции (§3.1) |
-| `contracts/r16-receipt/v1/README.md` | смысл полей и правила чтения (§3.2) |
+| `r16_runner.py` | runner. stdlib-only uv script, like `recent_changes.py` and `salvage_scan.py` |
+| `tests/test_r16_runner.py` | ported 27 tests plus new (§4) |
+| `contracts/r16-receipt/v1/schema.json` | JSON Schema of receipt (§3.1) |
+| `contracts/r16-receipt/v1/README.md` | field meanings and reading rules (§3.2) |
 | `contracts/r16-receipt/v1/examples/` | `completed-ok.json`, `failed.json`, `missed.json` |
-| `deploy/r16/setup.sh` | пользователь, группа, каталоги и права, клоны, юниты; таймер НЕ включает |
+| `deploy/r16/setup.sh` | user, group, directories and permissions, clones, units; timer does NOT enable |
 | `deploy/r16/r16-kb-freshness.service`, `.timer` | systemd |
-| `deploy/r16/env.example` | переменные `EnvironmentFile` |
-| `deploy/r16/README.md` | установка, передача Mac → VPS (§2.2), откат, чек-лист приёмки (§4.4) |
+| `deploy/r16/env.example` | `EnvironmentFile` variables |
+| `deploy/r16/README.md` | installation, Mac → VPS transfer (§2.2), rollback, acceptance checklist (§4.4) |
 
-Выбран перенос почти дословно (подход A). Отвергнуты:
-- встроить раннер в пакет `governance` — тащит лишние зависимости ради
-  единственного сервиса;
-- сделать R16 заданием Robin — Robin получил бы запись в GitHub и токен
-  ai-prosto.
+Near-verbatim transfer chosen (approach A). Rejected:
+- embed runner in `governance` package — brings unnecessary dependencies for
+  a single service;
+- make R16 a Robin task — Robin would get write access to GitHub and the
+  ai-prosto token.
 
-### 1.2. Отличия `r16_runner.py` от `run.py`
+### 1.2. Differences Between `r16_runner.py` and `run.py`
 
-Всё прочее переносится без изменения поведения.
+Everything else transfers without behavior change.
 
-1. **Корни — из конфигурации, не из `__file__`.** Три обязательных значения:
+1. **Roots — from configuration, not from `__file__`.** Three required values:
 
-   | аргумент CLI | переменная окружения | на VPS |
+   | CLI argument | environment variable | on VPS |
    |---|---|---|
    | `--workspace` | `R16_WORKSPACE` | `/srv/r16/workspace` |
    | `--state-dir` | `R16_STATE_DIR` | `/srv/r16/state` |
    | `--gh-config-dir` | `R16_GH_CONFIG_DIR` | `/srv/r16/gh` |
 
-   И одно обязательное значение-метка: `--host-label` / `R16_HOST_LABEL`.
-   CLI побеждает окружение. Все четыре проверяются ДО любого действия
-   (до блокировки, pull, аудита): отсутствие значения, отсутствие
-   каталога, отсутствие `prograph-vault/scripts/kb_freshness.py` под
-   workspace, отсутствие в каталоге профиля gh файла `hosts.yml`,
-   читаемого текущим пользователем, дают exit 2 без квитанции. Это
-   проверка **наличия конфигурации** — локальная, без сети. Авторизацию
-   (действует ли токен ai-prosto) раннер при старте не проверяет: её
-   сбой — сеть и GitHub, он проявляется при доставке как
-   `delivery: failed`. Перед включением сервиса авторизацию проверяет
-   владелец отдельной командой (`gh auth status`, §2.2 шаг 1).
-   Производные пути: квитанции — `<state-dir>/receipts/`, блокировка —
-   `<state-dir>/r16.lock`. Блокировка лежит вне `receipts/`, чтобы у
-   группы читателей не было к ней доступа.
-2. **Зона цикла закреплена в коде.** Константа `CYCLE_TZ = "Asia/Tbilisi"`,
-   через `zoneinfo`. Это не настройка окружения. Цикл — от вторника 09:30
-   по этой зоне до следующего вторника 09:30, при любой системной зоне
-   машины. Если `ZoneInfo` не находит зону, exit 2 до любых действий
-   с указанием, что поставить (`tzdata`). Все метки времени, которые
-   пишет раннер, — ISO 8601 со смещением.
-3. **Перед аудитом — клон vault приводится к опубликованной ветке и это
-   проверяется.** Аудит читает заметки из своего клона vault
-   (`kb_freshness.py` сам fetch'ит только репо-опоры), поэтому клон должен
-   совпадать с origin. Успешный `pull --ff-only` этого не гарантирует:
-   локальные коммиты впереди upstream и незакоммиченные изменения
-   переживают его. Поэтому:
-   1. ветка по умолчанию берётся у origin (`git ls-remote --symref origin
-      HEAD`, как у самого аудитора, а не из возможно устаревшего
-      локального `origin/HEAD`);
-   2. `git pull --ff-only origin <ветка>`;
-   3. проверка: текущая ветка — `<ветка>`; `HEAD` равен
-      `refs/remotes/origin/<ветка>` после fetch; `git status --porcelain
-      --untracked-files=all` пуст. Неотслеживаемые файлы тоже в счёт:
-      аудит сканирует `authored/` на диске, и лишняя заметка попала бы в
-      проверку.
+   And one required label value: `--host-label` / `R16_HOST_LABEL`.
+   CLI wins over environment. All four are checked BEFORE any action
+   (before lock, pull, audit): missing value, missing directory,
+   missing `prograph-vault/scripts/kb_freshness.py` under workspace,
+   missing readable `hosts.yml` file in the gh profile directory gives
+   exit 2 without a receipt. This is a **configuration presence** check —
+   local, no network. The runner does not check authorization
+   (whether the ai-prosto token is active) at startup: its failure is
+   network and GitHub; it manifests during delivery as
+   `delivery: failed`. Before enabling the service the owner checks
+   authorization separately (`gh auth status`, §2.2 step 1).
+   Derived paths: receipts — `<state-dir>/receipts/`, lock —
+   `<state-dir>/r16.lock`. The lock is outside `receipts/` so the
+   reader group has no access to it.
+2. **Cycle zone is fixed in code.** Constant `CYCLE_TZ = "Asia/Tbilisi"`,
+   via `zoneinfo`. This is not an environment setting. Cycle — from Tuesday 09:30
+   in this zone to the next Tuesday 09:30, regardless of the machine's system zone.
+   If `ZoneInfo` cannot find the zone, exit 2 before any actions
+   with a note on what to install (`tzdata`). All timestamps the runner
+   writes are ISO 8601 with offset.
+3. **Before audit — the vault clone is brought to the published branch and verified.**
+   The audit reads notes from its own vault clone
+   (`kb_freshness.py` itself only fetches repo dependencies); the clone must
+   match origin. A successful `pull --ff-only` does not guarantee this:
+   local commits ahead of upstream and uncommitted changes survive it. Therefore:
+   1. the default branch is taken from origin (`git ls-remote --symref origin
+      HEAD`, same as the auditor itself, not from possibly stale
+      local `origin/HEAD`);
+   2. `git pull --ff-only origin <branch>`;
+   3. check: current branch is `<branch>`; `HEAD` equals
+      `refs/remotes/origin/<branch>` after fetch; `git status --porcelain
+      --untracked-files=all` is empty. Untracked files also count:
+      the audit scans `authored/` on disk, and an extra note would enter
+      the check.
 
-   Любой сбой шагов 1–3 (сеть, расхождение истории, не та ветка, HEAD
-   впереди, грязное дерево) даёт попытке `execution: failed`, причину в
-   `audit_tail`, доставку `skipped`. Аудит не запускается: читать
-   заметки не опубликованного дерева — ровно то, от чего защищает
-   `--target published`. Грязное дерево раннер не чистит сам: это
-   чьё-то изменение, и решать о нём владельцу.
+   Any failure of steps 1–3 (network, history divergence, wrong branch,
+   HEAD ahead, dirty tree) gives the attempt `execution: failed`, cause in
+   `audit_tail`, delivery `skipped`. Audit is not run: reading notes from
+   an unpublished tree is exactly what `--target published` protects against.
+   The runner does not clean a dirty tree itself: it is someone's change,
+   and the owner decides.
 
-   `--dry-run` выполняет и pull, и проверку: он меняет только клон, а не
-   квитанции и не issue. Без этого пробный прогон проверял бы не то дерево,
-   которое прочтёт боевой.
-4. **`producer.host`.** Квитанция называет исполнителя (`--host-label`).
-   Это единственный способ задним числом увидеть, что квитанции писали
-   двое.
-5. **Указатель в issue.** Последняя строка тела issue:
-   `Квитанции прогонов: <host-label>:<state-dir>/receipts/<cycle_id>.json`.
-   Это указатель для оператора, не общедоступная ссылка; путь абсолютный.
-6. **Блокировка — требование, а не деталь.** `flock` берётся на
-   `<state-dir>/r16.lock` и держится весь запуск: pull, аудит, доставку в
-   GitHub, запись квитанции. Второй одновременный запуск выходит сразу
-   (exit 0, «another run holds the lock») и ничего не пишет. `decide()`
-   защищает от последовательных повторов, блокировка — от одновременных.
-   Пересечение Mac и VPS (у них разные файлы блокировки) закрывается не
-   блокировкой, а порядком передачи (§2.2).
+   `--dry-run` performs both pull and check: it only changes the clone,
+   not receipts or issues. Without this, a dry run would check a different
+   tree than the production run.
+4. **`producer.host`.** The receipt names the executor (`--host-label`).
+   This is the only way to retroactively see that two executors were writing receipts.
+5. **Pointer in issue.** Last line of the issue body:
+   `Run receipts: <host-label>:<state-dir>/receipts/<cycle_id>.json`.
+   This is an operator pointer, not a public link; the path is absolute.
+6. **Lock is a requirement, not a detail.** `flock` is acquired on
+   `<state-dir>/r16.lock` and held for the entire run: pull, audit, GitHub
+   delivery, receipt write. A second concurrent run exits immediately
+   (exit 0, "another run holds the lock") and writes nothing. `decide()`
+   protects against sequential retries, locking — against concurrent ones.
+   The Mac and VPS overlap (they have different lock files) is handled not
+   by locking but by the transfer sequence (§2.2).
 
-### 1.3. На VPS
+### 1.3. On the VPS
 
-Хост тот же, что у Robin (решение владельца 2026-09-25), пользователь свой —
-`r16`. Раскладка:
+The host is the same as Robin's (owner decision 2026-09-25), user is separate —
+`r16`. Layout:
 
 ```
-/srv/r16/           r16:r16-readers 0710  ← группе только проход
-├── devtools/       r16:r16         0700  ← код раннера; обновляется руками
-│                                           (pull --ff-only), сам себя не обновляет
-├── workspace/      r16:r16         0700  ← клоны с правом записи: prograph-vault +
-│                                           все репо из workspace-manifest.toml
-│                                           по каноническим именам; аудит ищет
-│                                           репо-опоры как соседей vault
-├── state/          r16:r16-readers 0710  ← группе только проход
+/srv/r16/           r16:r16-readers 0710  ← group gets only execute
+├── devtools/       r16:r16         0700  ← runner code; updated manually
+│                                           (pull --ff-only), does not self-update
+├── workspace/      r16:r16         0700  ← writable clones: prograph-vault +
+│                                           all repos from workspace-manifest.toml
+│                                           by canonical names; audit looks for
+│                                           repo dependencies as vault siblings
+├── state/          r16:r16-readers 0710  ← group gets only execute
 │   ├── r16.lock    r16:r16         0600
-│   └── receipts/   r16:r16-readers 2750  ← setgid; файлы 0640, подкаталоги 2750
-├── gh/             r16:r16         0700  ← GH_CONFIG_DIR профиля ai-prosto;
-│                                           файлы 0600
+│   └── receipts/   r16:r16-readers 2750  ← setgid; files 0640, subdirs 2750
+├── gh/             r16:r16         0700  ← GH_CONFIG_DIR for ai-prosto profile;
+│                                           files 0600
 └── r16.env         r16:r16         0600  ← EnvironmentFile
 ```
 
-Права:
-- `robin` входит в группу `r16-readers`. Через `/srv/r16` и `state/` у
-  группы есть только проход (`x`), без листинга. Читать можно только
-  `receipts/`. К `devtools/`, `workspace/`, `gh/`, `r16.env`, `r16.lock`
-  у группы доступа нет;
-- `setup.sh` выставляет всю таблицу явно и создаёт `r16.lock` сам с
-  режимом 0600. Раннер открывает уже существующий файл и режим не меняет;
-- новые квитанции наследуют группу через setgid каталога. `UMask=0027` в
-  юните даёт им режим 640. Запись идёт через `tmp` + `replace` в том же
-  каталоге, так что права и группа у заменённого файла те же;
-- `setup.sh` клонирует репо по каноническим именам из
-  `workspace-manifest.toml` (урок переименований 2026-07-16: каталог по
-  старому имени Robin не видел молча). Репо, которого нет в workspace, аудит
-  отметит `unverified` («no checkout»), и это станет находкой в issue.
+Permissions:
+- `robin` is in group `r16-readers`. Through `/srv/r16` and `state/` the
+  group has only execute (`x`), no listing. Can only read `receipts/`.
+  No group access to `devtools/`, `workspace/`, `gh/`, `r16.env`, `r16.lock`;
+- `setup.sh` sets the entire table explicitly and creates `r16.lock` itself with
+  mode 0600. The runner opens an already existing file and does not change mode;
+- new receipts inherit group via directory setgid. `UMask=0027` in
+  unit gives them mode 640. Write goes through `tmp` + `replace` in the same
+  directory, so permissions and group of the replaced file are the same;
+- `setup.sh` clones repos by canonical names from
+  `workspace-manifest.toml` (lesson from 2026-07-16 renames: a directory by
+  the old name was silently invisible to Robin). A repo not in workspace will
+  be marked `unverified` ("no checkout") by the audit, becoming a finding in the issue.
 
-Таймер: `OnCalendar=hourly`, `Persistent=true`. `decide()` делает
-повторный запуск безопасным: успех → `done`, три провала → `gave-up` до
-следующего цикла. Так сохраняются попытки по часу, как было на Mac.
+Timer: `OnCalendar=hourly`, `Persistent=true`. `decide()` makes
+repeated runs safe: success → `done`, three failures → `gave-up` until
+the next cycle. This preserves hourly attempts as on Mac.
 
-## 2. Перенос и миграция
+## 2. Transfer and Migration
 
-### 2.1. Что переносится и почему это и есть состояние
+### 2.1. What Is Transferred and Why This Is the State
 
-Переносится каталог `_cowork_output/cadence/r16/receipts/` целиком,
-включая `legacy/`. Раннер видит только файлы верхнего уровня
-`????-??-??.json`, остальное — история. От квитанций зависит всё
-состояние раннера:
-- `decide()` читает квитанцию текущего цикла. Если на Mac была попытка 2
-  из 3, VPS продолжает с попытки 3, а не начинает заново;
-- `last_issue()` берёт номер issue из самой свежей квитанции, где он
-  указан. Так VPS обновит существующее issue, а не заведёт дубль (индекс
-  `gh issue list` отстаёт в обе стороны — prograph-vault#157–#161);
-- `latest_cycle()` задаёт нижнюю границу для пометки `missed`.
+The directory `_cowork_output/cadence/r16/receipts/` is transferred in full,
+including `legacy/`. The runner sees only top-level `????-??-??.json` files,
+the rest is history. All runner state depends on receipts:
+- `decide()` reads the receipt for the current cycle. If Mac was on attempt 2
+  of 3, VPS continues from attempt 3, not from scratch;
+- `last_issue()` takes the issue number from the most recent receipt where it
+  is listed. So VPS updates the existing issue, not creates a duplicate (`gh issue list`
+  index lags in both directions — prograph-vault#157–#161);
+- `latest_cycle()` sets the lower boundary for marking `missed`.
 
-Отсюда условие: снимок квитанций делается **после** того, как Mac
-остановлен. Иначе Mac успеет записать попытку, которой на VPS не будет.
+Hence the condition: the receipt snapshot is taken **after** Mac is stopped.
+Otherwise Mac could record an attempt that VPS won't have.
 
-### 2.2. Передача права на issue
+### 2.2. Issue Rights Transfer
 
-Оба исполнителя пишут от одного аккаунта ai-prosto, и GitHub их не
-различает. Поэтому передача — это последовательность, в которой в каждый
-момент активен не больше чем один исполнитель:
+Both executors write from the same ai-prosto account, and GitHub does not
+distinguish them. So transfer is a sequence where at any moment no more
+than one executor is active:
 
-1. **VPS готов, но не запущен.** `setup.sh` поставил пользователя,
-   группу, клоны, профиль gh, `r16.env` и юниты. Таймер установлен, но
-   **не включён**. Проверки от `r16`:
-   - `r16_runner.py --dry-run` — pull vault и полный аудит, без квитанции и
-     без issue. Доказывает, что есть клоны, fetch и зона;
-   - `GH_CONFIG_DIR=/srv/r16/gh gh auth status` и
+1. **VPS ready, not started.** `setup.sh` has set user,
+   group, clones, gh profile, `r16.env`, and units. Timer is installed but
+   **not enabled**. Checks from `r16`:
+   - `r16_runner.py --dry-run` — pull vault and full audit, no receipt and
+     no issue. Proves clones, fetch, and timezone work;
+   - `GH_CONFIG_DIR=/srv/r16/gh gh auth status` and
      `gh issue list -R andrei-shtanakov/prograph-vault --label kb-freshness`
-     — профиль ai-prosto читается. Пробный прогон gh не вызывает: доставки
-     в нём нет.
-2. **Mac остановлен.**
-   `launchctl bootout gui/$UID/dev.atp.r16-kb-freshness`, plist удаляется
-   из `~/Library/LaunchAgents`. Прогон не идёт, если блокировка
-   `_cowork_output/cadence/r16/receipts/.lock` захватывается без ожидания
-   (на macOS нет `flock(1)` — проверка через Python `fcntl`, как в
-   раннере; команда — `deploy/r16/README.md`). Тем же шагом в `_cowork_output/ops/r2-liveness-check.sh`
-   выключается блок R16 (§2.4). С этого момента ни один исполнитель не
-   активен.
-3. **Снимок.** Каталог квитанций копируется в `/srv/r16/state/receipts/`
-   **без переноса прав с Mac**: `rsync -rt --no-perms --no-owner
-   --no-group` (переносятся только содержимое и время). Затем права
-   восстанавливаются явно, `legacy/` включительно:
-   `chown -R r16:r16-readers receipts`, каталоги `2750`, файлы `0640`.
-   Сверяются список файлов и sha256 на обеих сторонах, после чего
-   `sudo -u robin cat` одного файла верхнего уровня и одного из
-   `legacy/` проходит.
-4. **VPS включён.** `systemctl enable --now r16-kb-freshness.timer`.
-   Право создавать и обновлять issue переходит к VPS **ровно здесь**.
-   Первый прогон делает то, что решит `decide()` по перенесённой
-   квитанции текущего цикла.
-5. **Приёмка:** первая квитанция, записанная на VPS, несёт
-   `producer.host = <VPS>`, группу `r16-readers` и режим 640 (§4.4).
+     — ai-prosto profile is readable. Dry run does not invoke gh: there is no delivery in it.
+2. **Mac stopped.**
+   `launchctl bootout gui/$UID/dev.atp.r16-kb-freshness`, plist removed
+   from `~/Library/LaunchAgents`. Run is not happening if the lock
+   `_cowork_output/cadence/r16/receipts/.lock` is acquired without waiting
+   (macOS has no `flock(1)` — check via Python `fcntl`, as in
+   the runner; command — `deploy/r16/README.md`). In the same step in `_cowork_output/ops/r2-liveness-check.sh`
+   the R16 block is disabled (§2.4). From this point no executor is active.
+3. **Snapshot.** Receipt directory is copied to `/srv/r16/state/receipts/`
+   **without transferring Mac permissions**: `rsync -rt --no-perms --no-owner
+   --no-group` (transfers only content and timestamps). Then permissions
+   are set explicitly, including `legacy/`:
+   `chown -R r16:r16-readers receipts`, directories `2750`, files `0640`.
+   File list and sha256 are verified on both sides, then
+   `sudo -u robin cat` of one top-level file and one from `legacy/` succeeds.
+4. **VPS enabled.** `systemctl enable --now r16-kb-freshness.timer`.
+   The right to create and update issues transfers to VPS **exactly here**.
+   The first run does what `decide()` decides based on the transferred
+   receipt for the current cycle.
+5. **Acceptance:** the first receipt written by VPS carries
+   `producer.host = <VPS>`, group `r16-readers`, and mode 640 (§4.4).
 
-Пропуск между шагами 2 и 4 безопасен: догоняющая логика запустит
-текущий цикл при первом срабатывании таймера.
+A gap between steps 2 and 4 is safe: catch-up logic will start
+the current cycle on the first timer firing.
 
-### 2.3. Откат
+### 2.3. Rollback
 
-Шаги в обратном порядке с тем же условием — активен не больше чем один:
-1. `systemctl disable --now r16-kb-freshness.timer`. Это запрещает только
-   **новые** запуски: уже идущий прогон продолжает писать;
-2. дождаться, пока `systemctl is-active r16-kb-freshness.service`
-   покажет, что юнит вышел из `activating`/`active` (после `ok: false`
-   oneshot-юнит остаётся `failed`, а не `inactive`), и проверить, что блокировка свободна:
-   `sudo -u r16 flock -n /srv/r16/state/r16.lock true` проходит. Пока
-   любое из двух не выполнено, состояние не переносится;
-3. квитанции скопировать обратно на Mac (они новее) тем же способом, что
-   на шаге 3 передачи: без переноса прав, со сверкой sha256;
-4. только затем вернуть plist и `launchctl bootstrap`.
+Steps in reverse order with the same condition — no more than one active:
+1. `systemctl disable --now r16-kb-freshness.timer`. This prevents only
+   **new** starts: an already-running run continues writing;
+2. wait until `systemctl is-active r16-kb-freshness.service`
+   shows the unit has exited `activating`/`active` (after `ok: false`
+   a oneshot unit stays `failed`, not `inactive`), and verify the lock is free:
+   `sudo -u r16 flock -n /srv/r16/state/r16.lock true` passes. While
+   either condition is not met, state is not transferred;
+3. copy receipts back to Mac (they are newer) the same way as
+   in step 3 of transfer: without permissions, with sha256 verification;
+4. only then restore the plist and `launchctl bootstrap`.
 
-### 2.4. Сторож на Mac и названная дыра
+### 2.4. Mac Guard and Named Gap
 
-`_cowork_output/ops/r2-liveness-check.sh` читает квитанции R16 с Mac-пути.
-После шага 4 он каждый вторник поднимал бы ложную тревогу. Решение
-владельца 2026-09-25: блок R16 сторожа выключается на шаге 2, **без
-замены**. Дыра названа: до появления проверки ожидаемого цикла в Robin
-(отдельная заявка в robin-runtime) живость R16 автоматически не
-проверяет никто. Пропущенный цикл всё равно станет виден: следующий
-прогон пометит его `missed`, и квитанция это сохранит.
+`_cowork_output/ops/r2-liveness-check.sh` reads R16 receipts from the Mac path.
+After step 4 it would raise false alarms every Tuesday. Owner decision
+2026-09-25: the R16 block of the guard is disabled at step 2, **without replacement**.
+The gap is named: until a check for the expected cycle in Robin appears
+(a separate request in robin-runtime), R16 liveness is not automatically
+monitored by anyone. A missed cycle will still be visible: the next
+run will mark it `missed`, and the receipt saves that.
 
-Правка сторожа — в `_cowork_output/` (dev-only), её делает владелец на шаге
-2; этот репо её не несёт.
+The guard change is in `_cowork_output/` (dev-only), done by the owner at step
+2; this repo does not carry it.
 
-## 3. Контракт квитанции и отказы
+## 3. Receipt Contract and Failures
 
 ### 3.1. `contracts/r16-receipt/v1/schema.json`
 
-JSON Schema draft 2020-12, `additionalProperties: false` на всех уровнях.
-Две формы через `oneOf` по `execution`: выполненная попытка
-(`completed`/`failed`) и `missed`.
+JSON Schema draft 2020-12, `additionalProperties: false` at all levels.
+Two forms via `oneOf` by `execution`: executed attempt
+(`completed`/`failed`) and `missed`.
 
-| поле | форма | где |
+| field | form | where |
 |---|---|---|
-| `schema_version` | `1` | обе |
-| `check_id` | `"r16-kb-freshness"` | обе |
-| `cycle_id` | `YYYY-MM-DD` (вторник) | обе |
-| `attempt` | `0` у missed; `1..3` у выполненной | обе |
-| `started_at`, `finished_at` | ISO 8601 | выполненная |
+| `schema_version` | `1` | both |
+| `check_id` | `"r16-kb-freshness"` | both |
+| `cycle_id` | `YYYY-MM-DD` (Tuesday) | both |
+| `attempt` | `0` for missed; `1..3` for executed | both |
+| `started_at`, `finished_at` | ISO 8601 | executed |
 | `noted_at` | ISO 8601 | missed |
-| `target` | `"published"` | выполненная |
-| `producer.runner`, `producer.auditor` | SHA коммита (возможно с суффиксом `+dirty`) или null | выполненная |
-| `producer.host` | метка исполнителя из `--host-label` (не SHA): непустая строка | выполненная |
-| `revisions` | `{repo: SHA или текст ошибки}`; у missed — `{}` | обе |
-| `coverage` | `{notes, with_evidence, unparsed_frontmatter}` — целые, каждый необязателен | выполненная |
-| `statuses` | `{статус: целое}` | выполненная |
-| `problems` | `{claims, revisions, coverage}` — целые | выполненная |
-| `execution` | `completed` \| `failed` \| `missed` | обе |
-| `delivery.action` | `created` \| `updated` \| `closed` \| `not-needed` \| `skipped` \| `failed` \| `not-run` \| `dry-run` | обе |
-| `delivery.issue` | целое или null | обе |
-| `delivery.issue_url`, `delivery.error` | строка или null | обе |
-| `audit_tail` | строка у `failed`, null у `completed` | выполненная |
-| `ok` | true только при `execution: completed` и доставке не `failed`/`skipped`; у missed — false | обе |
+| `target` | `"published"` | executed |
+| `producer.runner`, `producer.auditor` | commit SHA (possibly with `+dirty` suffix) or null | executed |
+| `producer.host` | executor label from `--host-label` (not SHA): non-empty string | executed |
+| `revisions` | `{repo: SHA or error text}`; for missed — `{}` | both |
+| `coverage` | `{notes, with_evidence, unparsed_frontmatter}` — integers, each optional | executed |
+| `statuses` | `{status: integer}` | executed |
+| `problems` | `{claims, revisions, coverage}` — integers | executed |
+| `execution` | `completed` \| `failed` \| `missed` | both |
+| `delivery.action` | `created` \| `updated` \| `closed` \| `not-needed` \| `skipped` \| `failed` \| `not-run` \| `dry-run` | both |
+| `delivery.issue` | integer or null | both |
+| `delivery.issue_url`, `delivery.error` | string or null | both |
+| `audit_tail` | string for `failed`, null for `completed` | executed |
+| `ok` | true only with `execution: completed` and delivery not `failed`/`skipped`; for missed — false | both |
 
-Метка времени без смещения (перенесённые квитанции Mac) означает
-`Asia/Tbilisi`. Раннер devtools пишет только метки со смещением.
+A timestamp without offset (ported Mac receipts) means `Asia/Tbilisi`.
+The devtools runner writes only timestamps with offset.
 
-Квитанции с `delivery.action: dry-run` раннер не записывает (пробный
-прогон только печатает запись); значение в схеме есть, потому что
-напечатанная запись тоже должна быть валидна.
+Receipts with `delivery.action: dry-run` are not written by the runner
+(dry run only prints the record); the value exists in the schema because
+the printed record should also be valid.
 
-### 3.2. Правила чтения (`README.md`, их вендорит Robin)
+### 3.2. Reading Rules (`README.md`, vendored by Robin)
 
-- «Цикл закрыт» = файл `<cycle_id>.json` с `ok: true`.
-- `missed` означает «цикл никто не запускал», а не «прошёл без находок».
-- `ok: false` при `attempt < 3` — цикл ещё может закрыться; при
-  `attempt = 3` — раннер сдался до следующего цикла.
-- `problems` > 0 при `ok: true` — нормальный исход: находки доставлены в
+- "Cycle closed" = file `<cycle_id>.json` with `ok: true`.
+- `missed` means "no one ran the cycle", not "passed without findings".
+- `ok: false` with `attempt < 3` — cycle may still close; with
+  `attempt = 3` — runner gave up until the next cycle.
+- `problems` > 0 with `ok: true` — normal outcome: findings delivered to
   issue.
 
-Эволюция. Схема закрыта (`additionalProperties: false`), и Robin
-держит закреплённую копию. Поэтому **любое** изменение формы, даже новое
-необязательное поле, — это новая версия: закреплённый валидатор v1
-отвергнет незнакомое поле. Порядок:
-1. в devtools рядом с `v1/` появляется `v2/`; `v1/` не меняется;
-2. потребитель (Robin) вендорит `v2/` и принимает обе версии;
-3. только после подтверждения потребителя раннер начинает писать
+Evolution. Schema is closed (`additionalProperties: false`), and Robin
+holds a pinned copy. Therefore **any** form change, even a new optional
+field, is a new version: the pinned v1 validator will reject an unknown field.
+Order:
+1. `v2/` appears in devtools next to `v1/`; `v1/` is not changed;
+2. consumer (Robin) vendors `v2/` and accepts both versions;
+3. only after consumer confirmation does the runner start writing
    `schema_version: 2`.
 
-`schema_version` в квитанции всегда равен номеру каталога, по которому
-она валидна.
+`schema_version` in a receipt always equals the directory number under which
+it is valid.
 
-### 3.3. Отказы
+### 3.3. Failures
 
-Все fail-closed; ни один не даёт молчаливого успеха.
+All fail-closed; none silently succeeds.
 
-| ситуация | исход |
+| situation | outcome |
 |---|---|
-| не задан обязательный путь или метка, нет каталога, нет аудитора, нет читаемого `hosts.yml` в профиле gh, нет зоны | exit 2 до блокировки; квитанции нет — это конфигурация, не попытка |
-| блокировка занята | exit 0, «another run holds the lock», ничего не пишется |
-| vault не приведён к опубликованной ветке (сбой pull, не та ветка, HEAD впереди origin, грязное дерево) | `execution: failed`, причина в `audit_tail`, доставка `skipped`, аудит не запускается, попытка засчитана |
-| токен gh недействителен | прогон `completed`, `delivery: failed` (как любой сбой gh при доставке) |
-| аудит не дошёл до summary | `execution: failed`, доставка `skipped` (как в `run.py`) |
-| сбой отдельного репо в аудите | прогон `completed`, ошибка в `revisions`, находка в issue |
-| сбой gh при доставке | `completed` + `delivery: failed`, `ok: false`; повтор через час, счётчик растёт |
-| три неудачи в цикле | `gave-up` до следующего цикла; видно по `attempt: 3, ok: false` |
+| required path or label not set, directory missing, auditor missing, no readable `hosts.yml` in gh profile, zone missing | exit 2 before lock; no receipt — this is configuration, not an attempt |
+| lock is held | exit 0, "another run holds the lock", nothing written |
+| vault not brought to published branch (pull failure, wrong branch, HEAD ahead of origin, dirty tree) | `execution: failed`, cause in `audit_tail`, delivery `skipped`, audit is not run, attempt is counted |
+| gh token invalid | run `completed`, `delivery: failed` (like any gh failure during delivery) |
+| audit did not reach summary | `execution: failed`, delivery `skipped` (as in `run.py`) |
+| failure of individual repo in audit | run `completed`, error in `revisions`, finding in issue |
+| gh failure during delivery | `completed` + `delivery: failed`, `ok: false`; retry in an hour, counter increments |
+| three failures in cycle | `gave-up` until next cycle; visible via `attempt: 3, ok: false` |
 
-Почему сбой pull — попытка, а ошибка конфигурации — нет: сеть проходит
-сама, и повтор через час имеет смысл. Конфигурацию повтор не лечит, и
-засчитанные попытки только сожгли бы цикл.
+Why a pull failure is an attempt, while a configuration error is not: network
+recovers on its own, and a retry in an hour makes sense. A retry does not fix
+configuration, and counted attempts would just burn the cycle.
 
-## 4. Проверки
+## 4. Tests
 
-### 4.1. Перенос без ослабления
+### 4.1. Transfer Without Weakening
 
-27 тестов `test_run.py` переезжают в `tests/test_r16_runner.py`. Сначала —
-отдельным коммитом — они адаптируются только по импорту и путям и
-прогоняются на дословной копии `run.py`. Так видно, что перенос тесты не
-ослабил. Затем тот же набор идёт на `r16_runner.py`, и правки §1.2
-появляются вместе со своими новыми тестами.
+27 tests from `test_run.py` move to `tests/test_r16_runner.py`. First —
+in a separate commit — they are adapted only by import and paths and
+run on a verbatim copy of `run.py`. This shows the transfer did not weaken
+the tests. Then the same set runs against `r16_runner.py`, and §1.2
+changes appear along with their new tests.
 
-### 4.2. Новые тесты
+### 4.2. New Tests
 
-- зона: цикл считается по `Asia/Tbilisi` при системной зоне `UTC`
-  (граница вторника 09:30 со стороны обеих зон); отказ exit 2, если
-  `ZoneInfo` не находит зону;
-- конфигурация: CLI побеждает окружение; отсутствие каждого из четырёх
-  значений даёт exit 2 **до** блокировки (файла `r16.lock` не появляется);
-- vault: каждый из случаев — сбой pull, не та ветка, локальный коммит
-  впереди origin, изменённый отслеживаемый файл, неотслеживаемый файл —
-  даёт `failed` + `skipped`, и аудит не вызывается. Проверяется на
-  настоящих git-репо во временном каталоге (bare origin + клон), а не на
-  заглушке git;
-- конфигурация профиля gh: нет `hosts.yml` → exit 2 до блокировки;
-  действительность токена раннер не проверяет, и тест это фиксирует:
-  без сети старт не падает;
-- `producer.host` берётся из метки;
-- одновременный запуск: при удерживаемой блокировке второй запуск
-  выходит 0 и не создаёт и не меняет ни одного файла в `receipts/`;
-- указатель в issue: `<host-label>:<state-dir>/receipts/<cycle_id>.json`;
-- схема: каждая квитанция, которую пишут тесты раннера, проходит
-  `schema.json`; три примера из `examples/` проходят; мусорное поле и
-  чужое значение `execution` отвергаются.
+- timezone: cycle is calculated by `Asia/Tbilisi` with system zone `UTC`
+  (Tuesday 09:30 boundary from both zone sides); exit 2 failure if
+  `ZoneInfo` cannot find the zone;
+- configuration: CLI wins over environment; absence of each of the four
+  values gives exit 2 **before** lock (no `r16.lock` file appears);
+- vault: each case — pull failure, wrong branch, local commit ahead of origin,
+  modified tracked file, untracked file — gives `failed` + `skipped`, and
+  audit is not invoked. Tested on real git repos in a temporary directory
+  (bare origin + clone), not on a git stub;
+- gh profile configuration: no `hosts.yml` → exit 2 before lock;
+  runner does not check token validity, and the test records this:
+  startup doesn't fail without network;
+- `producer.host` is taken from the label;
+- concurrent run: with lock held, second run exits 0 and creates or changes
+  no files in `receipts/`;
+- pointer in issue: `<host-label>:<state-dir>/receipts/<cycle_id>.json`;
+- schema: every receipt written by runner tests passes `schema.json`;
+  three examples from `examples/` pass; a garbage field and a wrong
+  `execution` value are rejected.
 
-Валидатор схемы в тестах — зависимость только тестовой группы; раннер
-остаётся stdlib-only.
+Schema validator in tests is a test-group-only dependency; runner
+remains stdlib-only.
 
-### 4.3. Мутации
+### 4.3. Mutations
 
-Каждая краснит свой тест: зона взята системная; pull после аудита или
-без проверки результата; снята проверка HEAD = origin; снята проверка
-чистого дерева (отдельно отслеживаемые и неотслеживаемые); блокировка
-отпущена до доставки; `attempt` не переносится из существующей
-квитанции; `producer.host` не пишется.
+Each reddens its test: zone taken from system; pull after audit or
+without result verification; HEAD = origin check removed; clean tree check
+removed (tracked and untracked separately); lock released before delivery;
+`attempt` not carried from existing receipt; `producer.host` not written.
 
-### 4.4. Приёмка развёртывания (чек-лист `deploy/r16/README.md`, владелец)
+### 4.4. Deployment Acceptance Checklist (`deploy/r16/README.md`, owner)
 
-1. `sudo -u r16 … r16_runner.py --dry-run` на VPS — completed, квитанций и
-   issue нет; `gh auth status` из профиля — ai-prosto (§2.2 шаг 1).
-2. Права — по таблице §1.3, проверка `stat` каждой строки. От `robin`:
-   `cat` квитанции верхнего уровня и квитанции из `legacy/` проходит;
+1. `sudo -u r16 … r16_runner.py --dry-run` on VPS — completed, no receipts and
+   no issue; `gh auth status` from profile — ai-prosto (§2.2 step 1).
+2. Permissions — from §1.3 table, verify with `stat` for each row. From `robin`:
+   `cat` of a top-level receipt and a `legacy/` receipt succeeds;
    `ls /srv/r16`, `ls /srv/r16/gh`, `cat /srv/r16/r16.env`,
-   `cat /srv/r16/state/r16.lock`, `ls /srv/r16/workspace` отказывают.
-3. Шаги 2–4 передачи (§2.2), со сверкой sha256 на шаге 3.
-4. Первая квитанция, записанная на VPS: `producer.host`, группа
-   `r16-readers`, режим 640, `ok` по результату.
+   `cat /srv/r16/state/r16.lock`, `ls /srv/r16/workspace` fail.
+3. Steps 2–4 of transfer (§2.2), with sha256 verification at step 3.
+4. First receipt written by VPS: `producer.host`, group
+   `r16-readers`, mode 640, `ok` from result.
 
-## 5. Порядок поставки
+## 5. Delivery Order
 
-1. Спека (этот документ) — PR.
-2. План реализации — `docs/superpowers/plans/2026-09-25-r16-runner-graduation.md`.
-3. Код, контракт, тесты, `deploy/r16/` — PR, мерж агентом по ADR-ECO-011
-   (путей authority-root поставка не трогает).
-4. Развёртывание и передача — владелец по чек-листу §4.4. Пункт
-   `r16-runner-graduation` закрывается после приёмки 4.4, а не после мержа
-   кода.
-5. Заявка в robin-runtime (чтение квитанций, проверка цикла, Telegram) —
-   inbox-issue там со ссылкой на `contracts/r16-receipt/v1/`, после мержа
-   шага 3.
+1. Spec (this document) — PR.
+2. Implementation plan — `docs/superpowers/plans/2026-09-25-r16-runner-graduation.md`.
+3. Code, contract, tests, `deploy/r16/` — PR, merged by agent per ADR-ECO-011
+   (delivery does not touch authority-root paths).
+4. Deployment and transfer — owner per §4.4 checklist. Item
+   `r16-runner-graduation` is closed after acceptance 4.4, not after code merge.
+5. Request to robin-runtime (reading receipts, checking cycle, Telegram) —
+   inbox issue there with a link to `contracts/r16-receipt/v1/`, after step 3 merge.

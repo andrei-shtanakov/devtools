@@ -1,146 +1,142 @@
-# Fleet issue console — дизайн PR-1 (TUI-вьювер + запуск worker-ов)
+# Fleet issue console — PR-1 design (TUI viewer + worker launch)
 
-Дата: 2026-08-30. Статус: одобрен владельцем (сессия brainstorming), готов к плану.
+Date: 2026-08-30. Status: approved by owner (brainstorming session), ready for planning.
 
-## Контекст и место в декомпозиции
+## Context and place in the decomposition
 
-Большая цель — флотский inbox-оркестратор: увидеть все issues по репозиториям
-воркспейса, сгруппировать, отметить и запустить обработку каждого в своём
-терминале по конвейеру «принятие → тип → (документ/исследование/код/fix) →
-ревью → мерж». Декомпозиция, принятая владельцем:
+The larger goal is a fleet inbox orchestrator: view all issues across workspace repositories,
+group them, mark them, and launch processing of each in its own terminal through the pipeline
+"acceptance → type → (document/research/code/fix) → review → merge". Decomposition accepted by owner:
 
-1. **fleet issue console (этот документ, PR-1)** — TUI-вьювер + запуск
-   изолированных worker-ов без publish-фаз.
-2. issue-runner — конвейер одного issue с publish (TODO/PR/ревью/мерж);
-   пререквизит — экосистемный конфиг и политика DarkFactory.
-3. fanout/spaces — частично входит в PR-1 (tmux-запуск).
-4. Автоматика по типам (исследование → discovery/…, код → spec-runner/maestro)
-   — отдельные дизайны позже; в PR-1 типы дают только маршрут/атрибут.
+1. **fleet issue console (this document, PR-1)** — TUI viewer + launch of
+   isolated workers without publish phases.
+2. issue-runner — single-issue pipeline with publish (TODO/PR/review/merge);
+   prerequisite — ecosystem config and DarkFactory policy.
+3. fanout/spaces — partially enters PR-1 (tmux launch).
+4. Automation by type (research → discovery/…, code → spec-runner/maestro)
+   — separate designs later; in PR-1 types give only route/attribute.
 
-Политика DarkFactory (решение владельца 2026-08-30): по умолчанию мерж делает
-агент, человеческий мерж — настраиваемая опция (уровень подпроекта или
-экосистемы через общий конфиг). В PR-1 **не реализуется** (worker не публикует);
-поправка в конституцию (ADR в prograph-vault + зеркало в CLAUDE.md) — отдельный
-таск. До принятия поправки действует старое правило «мерж делает человек».
+DarkFactory policy (owner decision 2026-08-30): by default the agent does the merge,
+human merge is a configurable option (subproject or ecosystem level via shared config). Not
+implemented in PR-1 (worker does not publish); the amendment to the constitution
+(ADR in prograph-vault + mirror in CLAUDE.md) is a separate task. Until the amendment
+is accepted the old rule "human does the merge" applies.
 
-База кода: незакоммиченный черновик `issue_console.py` / `issue_worker.py`
-(+ `make issues`, README-секция, `tests/test_issue_console.py`) принят
-владельцем за основу; стек — **curses/stdlib**, не Textual (веб-слой позже
-придёт через dispatcher GUI, поэтому TUI остаётся терминальным; pyproject
-devtools существует только ради пина plan-fields, новых зависимостей не
-добавляем).
+Codebase: uncommitted draft `issue_console.py` / `issue_worker.py`
+(+ `make issues`, README section, `tests/test_issue_console.py`) accepted
+by owner as the base; stack — **curses/stdlib**, not Textual (the web layer will
+arrive later via dispatcher GUI, so TUI stays terminal; devtools pyproject exists
+only for the plan-fields pin, no new dependencies are added).
 
-## Компоненты
+## Components
 
 ### issue_console.py — TUI (curses, stdlib)
 
-- Сбор: `gh search issues` по owner (все открытые), затем **фильтр до флота**:
-  показываются только issues репозиториев, обнаруженных `discover_repos(--root)`
-  (динамика по локальным клонам, не workspace-manifest — вьюверу нужны и репо
-  вне манифеста). Локальный клон одновременно и определяет состав таблицы,
-  и даёт возможность запуска worker-а. `inbox` — колонка-атрибут (есть лейбл
-  или нет). В запрос gh включается `updatedAt` (нужен для AI-кэша).
-- Колонки: дата (createdAt; сортировка по ней по умолчанию, новые сверху),
-  repo#number, inbox?, acceptance, инициатор (+internal/external), kind, title.
-- `accepted` — enum, не bool:
-  - `accepted` — inbox-issue, slug найден в строке-чекбоксе TODO.md целевого
-    репо;
-  - `not-accepted` — inbox-issue, slug есть, в TODO.md не найден;
-  - `unverifiable` — inbox-issue, но нет `slug:` в теле, нет локального клона
-    или нет TODO.md;
-  - `n/a` — не-inbox issue (принятость неприменима).
+- Collection: `gh search issues` by owner (all open), then **filter to fleet**:
+  only issues of repositories discovered by `discover_repos(--root)` are shown
+  (dynamic from local clones, not workspace-manifest — the viewer needs repos
+  outside the manifest too). A local clone both determines table composition
+  and enables worker launch. `inbox` is a column-attribute (label present or not).
+  `updatedAt` is included in the gh query (needed for AI cache).
+- Columns: date (createdAt; sorted by it by default, newest on top),
+  repo#number, inbox?, acceptance, initiator (+internal/external), kind, title.
+- `accepted` — enum, not bool:
+  - `accepted` — inbox issue, slug found in a checkbox line in the target repo's TODO.md;
+  - `not-accepted` — inbox issue, slug present, not found in TODO.md;
+  - `unverifiable` — inbox issue, but no `slug:` in body, no local clone,
+    or no TODO.md;
+  - `n/a` — non-inbox issue (acceptance not applicable).
 
-  Разбор TODO.md — **общим пакетом `plan-fields`** (`scrape_items`), как в
-  `inbox.py`: он единственная реализация контракта acceptance, возврат к
-  частному regex недопустим. Следствие для утверждения «stdlib»: TUI-код —
-  stdlib, но acceptance-подсистема зависит от уже запиненного plan-fields,
-  поэтому консоль запускается через `uv run --frozen` (make-цель `issues`
-  меняется с `python3` на `uv run --frozen python`).
-- Классификация типа (`document | research | code | fix | unknown`):
-  детерминированная слово-эвристика (неоднозначность → `unknown`);
-  AI-доклассификация — только по флагу `--classify-ai` (см. issue_classify).
-- Internal-инициаторы: дефолт `{andrei-shtanakov, ai-prosto}`; флаг
-  `--internal` (список логинов) **заменяет** дефолтный набор целиком, а не
-  дополняет его. Экосистемный конфиг — подпроект 2.
-- TUI: группировка repo/инициатор (`g`), навигация (`j/k`/стрелки), выбор
-  (`space`), режим worker (`x`: plan↔execute), запуск выбранных (`enter`),
-  выход (`q`). Non-TUI режим `--json` для CI/диагностики.
-- Побочные эффекты: консоль **никогда не пишет в целевые репозитории**;
-  допустимые локальные эффекты — tmux-сессии и cache/result-артефакты внутри
+  TODO.md parsing — via **shared package `plan-fields`** (`scrape_items`), as in
+  `inbox.py`: it is the sole implementation of the acceptance contract; reverting
+  to a private regex is not allowed. Consequence for the "stdlib" claim: TUI code is
+  stdlib, but the acceptance subsystem depends on the already-pinned plan-fields,
+  so the console is launched via `uv run --frozen` (make target `issues`
+  changes from `python3` to `uv run --frozen python`).
+- Type classification (`document | research | code | fix | unknown`):
+  deterministic word heuristic (ambiguity → `unknown`);
+  AI reclassification — only with flag `--classify-ai` (see issue_classify).
+- Internal initiators: default `{andrei-shtanakov, ai-prosto}`; flag
+  `--internal` (list of logins) **replaces** the default set entirely, not supplements it.
+  Ecosystem config — subproject 2.
+- TUI: group by repo/initiator (`g`), navigation (`j/k`/arrows), select
+  (`space`), worker mode (`x`: plan↔execute), launch selected (`enter`),
+  quit (`q`). Non-TUI mode `--json` for CI/diagnostics.
+- Side effects: console **never writes to target repositories**;
+  allowed local effects — tmux sessions and cache/result artifacts inside
   `devtools/out/`.
-- tmux: имя сессии `issue-<repo>-<number>`; если сессия уже существует —
-  не запускать вторую, показать сообщение с командой подключения
-  `tmux attach -t <session>`. Отсутствие tmux/gh — понятная ошибка.
+- tmux: session name `issue-<repo>-<number>`; if session already exists —
+  do not launch a second one, show a message with the attach command
+  `tmux attach -t <session>`. Missing tmux/gh — readable error.
 
-### issue_worker.py — обработчик одного issue
+### issue_worker.py — single-issue handler
 
-- Запускается консолью в tmux-сессии, cwd = директория целевого репо
-  (execution workspace — целевой репозиторий).
-- Режимы: `plan` (дефолт) — read-only анализ; `execute` — может править файлы
-  и запускать тесты, но **без** commit/push/PR/merge (publish — подпроект 2).
-- Гейт безопасности: `execute` для внешнего инициатора принудительно
-  деградирует в `plan` **на уровне worker**, независимо от аргументов TUI
-  (закреплено тестом).
-- **Policy-гейт `decision`:** internal/external-политика детерминирована и
-  вычисляется **кодом до вызова Codex**: внутренний инициатор → `accept`,
-  внешний → `reject`. LLM не может отменить это решение; модель даёт анализ
-  (`kind`, `summary`, `todo`, `next_step`) и вправе поднять `needs_human`
-  при неполных данных — но не переворачивать accept↔reject.
-- Результат — JSON по схеме
+- Launched by the console in a tmux session, cwd = target repo directory
+  (execution workspace — target repository).
+- Modes: `plan` (default) — read-only analysis; `execute` — may edit files
+  and run tests, but **without** commit/push/PR/merge (publish — subproject 2).
+- Safety gate: `execute` for an external initiator is forcibly downgraded to
+  `plan` **at the worker level**, regardless of TUI arguments
+  (enforced by test).
+- **Policy gate `decision`:** internal/external policy is deterministic and
+  computed **in code before invoking Codex**: internal initiator → `accept`,
+  external → `reject`. LLM cannot override this decision; the model provides analysis
+  (`kind`, `summary`, `todo`, `next_step`) and may raise `needs_human`
+  on incomplete data — but cannot flip accept↔reject.
+- Result — JSON per schema
   `{decision: accept|reject|needs_human, kind, summary, todo, next_step,
-  changed_files}` — пишется в
-  `devtools/out/issues/<repo>/<number>/result.json` (НЕ в корень целевого
-  репо: его рабочее дерево не загрязняется). Путь консоль передаёт worker-у
-  явным абсолютным `--output-root` (из cwd целевого репо devtools/out иначе
-  надёжно не найти). `out/` — в `.gitignore`.
+  changed_files}` — written to
+  `devtools/out/issues/<repo>/<number>/result.json` (NOT to the target repo root:
+  its working tree is not polluted). The path is passed to the worker by the console
+  as an explicit absolute `--output-root` (from the target repo's cwd, `devtools/out`
+  is otherwise not reliably locatable). `out/` — in `.gitignore`.
 
-### issue_classify.py — AI-доклассификация (новый, маленький)
+### issue_classify.py — AI reclassification (new, small)
 
-- Вход: issues с `kind=unknown`; бэкенд — `codex exec` с JSON-схемой ответа.
-- Формат ответа на элемент: `{"repo": "...", "number": N, "kind": "...",
-  "confidence": 0.0–1.0}` (repo обязателен — batch по флоту).
-- Порог: `confidence < 0.75` → тип остаётся `unknown`.
-- Кэш: `out/issue-kind-cache.json`, ключ `owner/repo#number@updatedAt`
-  (repo нормализован как `owner/name` — защита от коллизий имён при
-  нескольких owners; изменился updatedAt → повторная классификация).
-  Запись атомарная (temp-файл + rename); повреждённый кэш не ломает
-  консоль — игнорируется и перезаписывается.
-- Недоступный codex → типы остаются `unknown`, консоль продолжает работать.
-  Без `--classify-ai` доступ к Codex не нужен (gh-сеть нужна всегда для
-  загрузки issues); полностью offline работает режим `--input <json> --json`.
+- Input: issues with `kind=unknown`; backend — `codex exec` with JSON response schema.
+- Response format per item: `{"repo": "...", "number": N, "kind": "...",
+  "confidence": 0.0–1.0}` (repo required — batch across fleet).
+- Threshold: `confidence < 0.75` → type remains `unknown`.
+- Cache: `out/issue-kind-cache.json`, key `owner/repo#number@updatedAt`
+  (repo normalized as `owner/name` — collision protection for multiple owners;
+  updated updatedAt → reclassify).
+  Atomic write (temp file + rename); corrupted cache does not break
+  the console — ignored and overwritten.
+- Unavailable codex → types remain `unknown`, console continues.
+  Without `--classify-ai` Codex access is not needed (gh network always needed for
+  loading issues); fully offline mode is `--input <json> --json`.
 
-## Качество и стандарты PR-1
+## Quality and PR-1 standards
 
-- Python ≥3.12; без новых third-party зависимостей (TUI — stdlib/curses;
-  acceptance — уже запиненный plan-fields через `uv run --frozen`); типы,
-  docstrings у публичных API, line length 88.
-- Проверки PR-1: `py_compile`, `uv run --frozen pytest`, существующие
-  make-цели. **ruff не вводим** — он не установленный стандарт этого репо;
-  добавление ruff в dev-deps + конфиг — отдельное решение вне PR-1.
-- Логика вынесена из curses-цикла в чистые функции (в т.ч. `sort_issues()`,
-  `group_key()`), TUI-цикл в CI не гоняется.
+- Python ≥3.12; no new third-party dependencies (TUI — stdlib/curses;
+  acceptance — already-pinned plan-fields via `uv run --frozen`); types,
+  docstrings on public APIs, line length 88.
+- PR-1 checks: `py_compile`, `uv run --frozen pytest`, existing
+  make targets. **ruff not introduced** — not an established standard of this repo;
+  adding ruff to dev-deps + config — separate decision outside PR-1.
+- Logic extracted from curses loop into pure functions (including `sort_issues()`,
+  `group_key()`), TUI loop not run in CI.
 
-## Тесты (acceptance)
+## Tests (acceptance)
 
-- Классификатор-эвристика: по кейсу на каждый тип + `unknown` при
-  неоднозначности.
-- Acceptance-enum: все четыре значения против фикстурных TODO.md/тел issue.
-- Сортировка/группировка: `sort_issues()`, `group_key()`.
-- `--json` режим для CI.
-- AI-кэш: новый issue без кэша → вызов AI; неизменившийся updatedAt → cache
-  hit (AI не вызывается); изменившийся updatedAt → повторная классификация;
-  битый кэш/недоступный codex → `unknown`, консоль работает.
-- tmux: повторная сессия не запускается, выводится `tmux attach -t <...>`.
-- Фильтр флота: issue репозитория без локального клона под `--root`
-  не попадает в таблицу.
-- Worker: схема результата валидна; путь результата —
-  `<output-root>/issues/<repo>/<number>/result.json`; внешний инициатор +
-  `execute` фактически получает read-only (`plan`); `decision` вычислен
-  политикой до Codex (internal → accept, external → reject), LLM не может
-  его перевернуть — только поднять `needs_human`.
+- Classifier heuristic: one case per type + `unknown` on ambiguity.
+- Acceptance enum: all four values against fixture TODO.md / issue bodies.
+- Sort/grouping: `sort_issues()`, `group_key()`.
+- `--json` mode for CI.
+- AI cache: new issue without cache → AI call; unchanged updatedAt → cache
+  hit (AI not called); changed updatedAt → reclassify;
+  broken cache/unavailable codex → `unknown`, console works.
+- tmux: duplicate session not launched, `tmux attach -t <...>` shown.
+- Fleet filter: issue from a repository with no local clone under `--root`
+  does not appear in the table.
+- Worker: result schema is valid; result path is
+  `<output-root>/issues/<repo>/<number>/result.json`; external initiator +
+  `execute` effectively gets read-only (`plan`); `decision` computed by
+  policy before Codex (internal → accept, external → reject), LLM cannot
+  flip it — only raise `needs_human`.
 
-## Оформление
+## Formatting
 
-Пункт TODO.md `@id:fleet-issue-console`, ветка `feat/fleet-issue-console`,
-один PR. Ревью — терминальный прогон `review-pr.sh` от ai-prosto; мерж —
-человек (до принятия DarkFactory-поправки).
+TODO.md item `@id:fleet-issue-console`, branch `feat/fleet-issue-console`,
+one PR. Review — terminal run `review-pr.sh` from ai-prosto; merge —
+human (until DarkFactory amendment is accepted).

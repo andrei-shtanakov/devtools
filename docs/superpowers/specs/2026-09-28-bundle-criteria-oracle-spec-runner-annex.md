@@ -1,48 +1,48 @@
-# Приложение к заявке spec-runner: механизм измерения `criteria-closure/v1`
+# Annex to spec-runner request: measurement mechanism `criteria-closure/v1`
 
-Дата: 2026-09-28. Статус: **предложение соседу**, не норма devtools (rev 8).
-Основание — спека `2026-09-28-bundle-criteria-oracle-design.md` §4 (гарантии
-G0, G1, G3, G6; статусы; наблюдаемые поля; rev 8). Владелец механизма — spec-runner: он
-вправе реализовать гарантии иначе, если ответ несёт поля §4.3 и выполняет §4.1.
-devtools проверяет только контракт.
+Date: 2026-09-28. Status: **proposal to neighbor**, not devtools norm (rev 8).
+Basis — spec `2026-09-28-bundle-criteria-oracle-design.md` §4 (guarantees
+G0, G1, G3, G6; statuses; observable fields; rev 8). The mechanism owner is spec-runner: it
+may implement guarantees differently, as long as the response carries the §4.3 fields and satisfies §4.1.
+devtools verifies only the contract.
 
-С rev 7 контракт — **прослеживаемость** (`traced`), без синтетического продукта:
-ни патчей, ни мутантов, ни базы. История отказа от причинного подтверждения —
-спека §4.4 и §10.
+Since rev 7 the contract is **traceability** (`traced`), without a synthetic product:
+no patches, no mutants, no base. History of rejecting causal confirmation —
+spec §4.4 and §10.
 
-## M0. Окружение
+## M0. Environment
 
-Свежий клон репо-владельца на `product_sha`; `uv sync --frozen` из клона (общий
-кэш uv — намеренно). `PYTEST_ADDOPTS` и прочие `PYTEST_*` вызова очищаются;
-конфигурация pytest репо — часть продукта. Импортируемый продукт — из продуктовых
-корней клона (иначе `error: foreign-import`). Продуктовые корни — исходные файлы,
-которым соответствуют файлы колеса на `product_sha` (через `RECORD` по sha256);
-файл колеса без пары — `error: product-roots-unknown`.
+Fresh clone of the owner repo at `product_sha`; `uv sync --frozen` from the clone (shared
+uv cache — intentional). `PYTEST_ADDOPTS` and other `PYTEST_*` from the caller are cleared;
+pytest configuration of the repo is part of the product. The imported product is from the product
+roots of the clone (otherwise `error: foreign-import`). Product roots are source files
+that correspond to wheel files at `product_sha` (via `RECORD` by sha256);
+a wheel file without a match — `error: product-roots-unknown`.
 
-## M1. Сбор и селекторы
+## M1. Collection and selectors
 
-`pytest --collect-only` всего набора — авторитетное множество; селектор →
-определение (файл + qualname) → токены по §1.4 спеки; множество селекторов BEH —
-все собранные элементы с его токеном.
+`pytest --collect-only` on the full suite — authoritative set; selector →
+definition (file + qualname) → tokens per §1.4 of the spec; set of BEH selectors —
+all collected items with its token.
 
-## M2. Исполнение продукта в процессе (G0)
+## M2. Product execution in-process (G0)
 
-coverage.py с динамическими контекстами (`--cov-context=test`); в расчёт идут
-только строки контекста `|run` **внутри тел функций и методов** продуктовых
-корней (по AST: не модульный уровень, не тела классов — они исполняются при
-импорте, в том числе ленивом внутри теста). Запуски дочерних процессов в
-фазе `call` пишутся хуком на `subprocess.Popen`/`os.posix_spawn`/`os.exec*`;
-селектор без строк продукта в процессе, но с дочерним процессом —
-`subprocess-only`. Замер (i5/#171): 21 селектор, дочерних процессов 0; покрытие
-с контекстами по всему набору devtools — 12,9 мин (+4 %).
+coverage.py with dynamic contexts (`--cov-context=test`); only lines of context `|run`
+**inside function and method bodies** of product roots count
+(by AST: not module level, not class bodies — those execute on
+import, including lazy import inside a test). Subprocess launches in
+the `call` phase are recorded with a hook on `subprocess.Popen`/`os.posix_spawn`/`os.exec*`;
+a selector without product lines in-process but with a subprocess —
+`subprocess-only`. Measurement (i5/#171): 21 selectors, 0 subprocesses; coverage
+with contexts across the full devtools suite — 12.9 min (+4%).
 
-## M3. Зелёный без наблюдённой флейкости (G3)
+## M3. Green without observed flakiness (G3)
 
-Каждый селектор BEH дважды подряд на `product_sha`; оба раза `passed` в фазе
-`call`. Расхождение — `nondeterministic`; не `passed` — `not-passed`.
+Each BEH selector runs twice in a row on `product_sha`; both times `passed` in the
+`call` phase. Discrepancy — `nondeterministic`; not `passed` — `not-passed`.
 
-## M4. Ключ измерения (G6)
+## M4. Measurement key (G6)
 
-`content_sha256` — хэш содержимого продуктовых корней и тестовых файлов; один
-валидный ответ на `(bundle_pin, content_sha256)` (повтор запрещает devtools,
-spec-runner только отдаёт хэш в ответе).
+`content_sha256` — hash of the contents of product roots and test files; one
+valid response per `(bundle_pin, content_sha256)` (repeats are forbidden by devtools,
+spec-runner only returns the hash in the response).

@@ -1,290 +1,282 @@
-# Чистый вывод `dfl`: уровни подробности и полный лог по запросу
+# Clean `dfl` output: verbosity levels and full log on demand
 
-Дата: 2026-11-13. Статус: черновик дизайна. Пакет `lite/` (вне authority-root).
+Date: 2026-11-13. Status: design draft. Package `lite/` (outside authority-root).
 
-## 1. Зачем
+## 1. Why
 
-Живой прогон `dfl` на Linux (12–13.11) показал: на экране слишком много
-строк. Там баннер режима test списком, служебные строки раннера
-(`_step_interview: …`, `волна N: …`, `resume: …`), вывод дочерних процессов
-(spec-runner, review-pr.sh, git, gh) и make-подсказки оператора. Коллеге нужно
-понять две вещи: что произошло и что ему делать сейчас. Эти строки тонут.
+A live `dfl` run on Linux (12–13.11) showed: too many lines on screen. There's the test mode banner as a list, service lines from the runner
+(`_step_interview: …`, `wave N: …`, `resume: …`), output from child processes
+(spec-runner, review-pr.sh, git, gh) and operator make-hints. The colleague needs
+to understand two things: what happened and what they should do now. These lines drown that out.
 
-Решение владельца (13.11):
+Owner decision (13.11):
 
-- Служебная информация и состояние должны выводиться отдельной командой.
-- Подробность выбирается флагом:
-  - `-v` — с подсказками по командам;
-  - `-vv` — с подсказками и минимальным отчётом о состоянии процесса;
-  - `-vvv` — подробно, примерно как сейчас.
-- Без флага остаётся минимум.
+- Service info and state should be output via a separate command.
+- Verbosity is selected by flag:
+  - `-v` — with command hints;
+  - `-vv` — with hints and minimal process state report;
+  - `-vvv` — verbose, roughly as now.
+- Without a flag the minimum remains.
 
-## 2. Цели, не-цели, анти-цели
+## 2. Goals, non-goals, anti-goals
 
-**Цели**
+**Goals**
 
-- По умолчанию на экране 1–3 строки результата каждого вызова `dfl`:
-  - что произошло;
-  - если от человека требуется действие — какое именно (смержить PR, ответить
-    на вопрос).
-- Флаги `-v`, `-vv`, `-vvv` добавляют информацию ступенями.
-- Ничего не теряется: полный вывод (тот, что раньше шёл на экран) всегда
-  пишется в лог вызова. `dfl log` показывает его постфактум.
+- By default 1–3 lines of result per `dfl` call on screen:
+  - what happened;
+  - if a human action is required — exactly which one (merge a PR, answer
+    a question).
+- Flags `-v`, `-vv`, `-vvv` add information in steps.
+- Nothing is lost: full output (what used to go to screen) is always
+  written to the call log. `dfl log` shows it afterwards.
 
-**Не-цели**
+**Non-goals**
 
-- Менять вывод раннера и `make`-пути (`governance/runner.py` и прочие). Путь
-  `make` для оператора остаётся прежним.
-- Менять коды выхода и логику шагов конвейера.
-- Цвет, прогресс-бары, локализация.
+- Change the runner and `make`-path output (`governance/runner.py` and others). The
+  `make` path for the operator stays as-is.
+- Change exit codes and pipeline step logic.
+- Color, progress bars, localization.
 
-**Анти-цели** (провал, даже если формально работает)
+**Anti-goals** (failure, even if formally works)
 
-- Человек не видит, что от него ждут действия. Ожидание мержа или ответа и
-  отказ с «что сделать» показываются всегда, на любом уровне.
-- Интерактивное интервью разговором (вопрос, ответ, уточнения) перестаёт быть
-  видно или зависает.
-- Сбой выглядит как успех. Ненулевой код всегда даёт строку причины и путь к
-  логу.
-- Режим test становится незаметен. Одна строка о нём остаётся на любом уровне.
+- Person doesn't see that they're expected to act. Waiting for a merge or answer and
+  a failure with "what to do" are always shown, at any level.
+- Interactive interview conversation (question, answer, clarifications) becomes
+  invisible or hangs.
+- A failure looks like success. Non-zero code always gives a reason line and path to
+  the log.
+- Test mode becomes invisible. One line about it remains at any level.
 
-## 3. Уровни
+## 3. Levels
 
-| Уровень | Что видно на экране |
+| Level | What appears on screen |
 |---|---|
-| 0 (без флага) | строка режима test; итог шага; требуемое действие; отказ блоком «причина / что сделать»; вопросы и реплики интервью разговором; при сбое — причина и `подробно: dfl log` |
-| 1 (`-v`) | то же, плюс подсказки по командам: `dfl status`, `dfl interview`, `dfl correct`, `dfl report`, «новая тема: dfl run --subject …», `dfl abandon` |
-| 2 (`-vv`) | то же, плюс краткое состояние: id прогона, frame, статус, номер PR и волны, если есть, и какие шаги раннер прошёл в этом вызове (по журналу прогона) |
-| 3 (`-vvv`) | всё, как до этого дизайна: полный баннер test, вывод раннера и дочерних процессов вживую, подсказки раннера (`make …`, `discovery answer …`) |
+| 0 (no flag) | test mode line; step result; required action; failure as "reason / what to do" block; interview conversation questions and replies; on failure — reason and `details: dfl log` |
+| 1 (`-v`) | same, plus command hints: `dfl status`, `dfl interview`, `dfl correct`, `dfl report`, "new topic: dfl run --subject …", `dfl abandon` |
+| 2 (`-vv`) | same, plus brief state: run id, frame, status, PR and wave number if any, and which steps the runner passed in this call (from the run journal) |
+| 3 (`-vvv`) | everything, as before this design: full test banner, runner and child process output live, runner hints (`make …`, `discovery answer …`) |
 
-Граница между уровнями 0 и 1 такая. Действие, без которого конвейер стоит,
-это **итог**, а не подсказка, поэтому оно видно на уровне 0. Пример: «бриф
-ждёт вашего мержа: <url> — после мержа снова dfl run». Подсказка — это
-необязательная команда, которая может помочь.
+The boundary between levels 0 and 1: an action without which the pipeline stalls
+is a **result**, not a hint, so it's visible at level 0. Example: "brief
+is waiting for your merge: <url> — after merging run dfl run again". A hint is an
+optional command that may help.
 
-Флаги ставятся и до, и после подкоманды: `dfl -v run` и `dfl run -vv`. Флаги
-складываются; выше 3 — то же, что 3. Переменная окружения `DFL_VERBOSITY=0..3`
-задаёт уровень по умолчанию для тех, кто всегда хочет `-v`; флаг сильнее.
-Неверное значение переменной считается за 0 и даёт одну строку
-предупреждения. *(Переменная — решение автора дизайна.)*
+Flags can appear before and after the subcommand: `dfl -v run` and `dfl run -vv`. Flags
+stack; above 3 — same as 3. Environment variable `DFL_VERBOSITY=0..3`
+sets the default level for those who always want `-v`; the flag is stronger.
+An invalid variable value is treated as 0 and gives one warning line. *(Variable — design author's decision.)*
 
-## 4. Строка режима test
+## 4. Test mode line
 
-`df_config` получает `test_banner_line(cfg) -> str | None`. Пример:
+`df_config` gets `test_banner_line(cfg) -> str | None`. Example:
 
-`режим test: ослаблено N проверок — список: dfl status -v`
+`test mode: N checks relaxed — list: dfl status -v`
 
-N — число `TEST_RELAXATIONS`. В strict функция возвращает `None`.
+N — number of `TEST_RELAXATIONS`. In strict the function returns `None`.
 
-- `dfl` на уровнях 0–2 печатает одну эту строку.
-- На уровне 3 печатается прежний полный `test_banner` (заголовок и список).
-- `dfl status -v` печатает полный список в шапке.
+- `dfl` at levels 0–2 prints this one line.
+- At level 3 the previous full `test_banner` (header and list) is printed.
+- `dfl status -v` prints the full list in the header.
 
-Баннер раннера (`runner._print_test_banner`, stderr) на пути `dfl` попадает в
-лог, как весь вывод раннера (§4.1). Дублей на экране нет.
+The runner banner (`runner._print_test_banner`, stderr) on the `dfl` path goes to
+the log, like all runner output (§4.1). No duplicates on screen.
 
-### 4.1. Лог вызова и что уходит с экрана
+### 4.1. Call log and what leaves the screen
 
-Лог пишут только команды, которые исполняют шаг конвейера или зовут
-discovery: `run`, `answer`, `correct`, `init-repo`. Команды `status`,
-`interview`, `abandon`, `log` и `report` лога не пишут. Иначе первый же
-`dfl status` после сбоя стал бы «последним логом». Путь:
+The log is written only by commands that execute a pipeline step or call
+discovery: `run`, `answer`, `correct`, `init-repo`. Commands `status`,
+`interview`, `abandon`, `log` and `report` don't write a log. Otherwise the first
+`dfl status` after a failure would become "the last log". Path:
 
-`$XDG_STATE_HOME/darkfactory/logs/<repo_key>/<UTC-время>-<команда>.log`
+`$XDG_STATE_HOME/darkfactory/logs/<repo_key>/<UTC-time>-<command>.log`
 
-`repo_key` тот же, что в `lite.failure_log`. Лог открывается в `main` после
-разбора аргументов, один на вызов. Ошибка разбора argparse лога не пишет.
+`repo_key` is the same as in `lite.failure_log`. The log is opened in `main` after
+argument parsing, one per call. An argparse parse error doesn't write a log.
 
-Хранятся последние 20 логов на репо. Ротация не удаляет лог, на который
-ссылается текущая запись сбоя (`last.json` → `log_path`). *(Набор команд и
-правило ротации — решение автора дизайна.)*
+The last 20 logs per repo are kept. Rotation doesn't delete the log referenced by the current
+failure record (`last.json` → `log_path`). *(Command set and rotation rule — design author's decision.)*
 
-**Граница перехвата.** Перехватывается только то, что исполняет раннер:
+**Interception boundary.** Only what executes the runner is intercepted:
 
-- вызовы `spec_loop.main`;
-- вызовы `brief_transition.main`.
+- `spec_loop.main` calls;
+- `brief_transition.main` calls.
 
-Это примерно места, где сейчас работают `quiet_interview_hints` и `tee`. На
-время такого вызова, на уровнях 0–2:
+This is roughly the places where `quiet_interview_hints` and `tee` currently work. During
+such a call, at levels 0–2:
 
-1. Сначала сбрасываются `sys.stdout` и `sys.stderr`.
-2. Затем дескрипторы 1 и 2 перенаправляются (`os.dup2`) в файл лога, открытый
-   на дозапись.
-3. После вызова, в том числе при исключении и Ctrl-C (`finally`), прежние
-   дескрипторы восстанавливаются, и потоки снова сбрасываются.
+1. First, `sys.stdout` and `sys.stderr` are flushed.
+2. Then descriptors 1 and 2 are redirected (`os.dup2`) to the log file opened
+   for append.
+3. After the call, including on exception and Ctrl-C (`finally`), the previous
+   descriptors are restored, and the streams are flushed again.
 
-Дочерние процессы наследуют файл, а не экран. Потомок, переживший вызов,
-пишет в лог, а не в чужой дескриптор.
+Child processes inherit the file, not the screen. A child surviving the call
+writes to the log, not to a reused descriptor.
 
-Почему так, а не pipe с потоком. Перехват через pipe отвергнут финальным
-ревью `dfl report`: зависание при закрытом экране, запись в переиспользованный
-fd и порядок вывода (спека `2026-11-12-dfl-report-design.md` §5). Перенаправление
-в обычный файл свободно от всех трёх проблем: потока и pipe нет, а при закрытом
-экране запись идёт в файл. Ограничение, принятое сознательно: если дочерний
-процесс что-то спросит интерактивно в терминале, на уровнях 0–2 его вопрос не
-будет виден. Известных таких мест на пути `dfl` нет: ревью, авторинг и
-`discovery` неинтерактивны. Для `gh` и `git` в перехвате выставляются
-`GH_PROMPT_DISABLED=1` и `GIT_TERMINAL_PROMPT=0`, чтобы вместо вопроса был
-отказ с причиной в логе. Если этот выбор окажется неверным, человек увидит
-«молчание» до тайм-аута; лечение — `-vvv`.
+Why this way and not a pipe with a thread. Interception via pipe was rejected by the final
+review of `dfl report`: hanging when the screen is closed, writing to a reused
+fd, and output order (`2026-11-12-dfl-report-design.md` §5). Redirect to a regular file
+is free from all three problems: no thread or pipe, and when the screen is closed
+writing goes to a file. Accepted limitation: if a child process asks something
+interactively in the terminal, at levels 0–2 its question won't be visible.
+No known such places on the `dfl` path: review, authoring and
+`discovery` are non-interactive. For `gh` and `git` in interception,
+`GH_PROMPT_DISABLED=1` and `GIT_TERMINAL_PROMPT=0` are set, so instead of a question there's a
+failure with reason in the log. If this choice turns out to be wrong, the person will see
+"silence" until timeout; remedy — `-vvv`.
 
-На уровне 3 перехвата нет: всё идёт на экран, как сейчас. Лог при этом всё
-равно пишется собственными строками `dfl` и пометкой «уровень 3: вывод
-раннера шёл на экран». Совмещать живой экран и файл без pipe нельзя, а pipe
-отвергнут.
+At level 3 there's no interception: everything goes to screen as now. The log is still
+written by `dfl`'s own lines and a note "level 3: runner output went to screen".
+Combining live screen and file without pipe is impossible, and pipe was rejected.
 
-Вызовы discovery из `dfl` (`_discovery_answer`, `_discovery_status`, проба
-интервью) идут через `subprocess.run(capture_output=True)`, и их вывод
-разбирается. `dup2` на них не действует. Поэтому их stdout и stderr `dfl`
-дописывает в лог явно, через `say(..., level=3)`: на экран — только на уровне
-3.
+Calls to discovery from `dfl` (`_discovery_answer`, `_discovery_status`, interview probe)
+go through `subprocess.run(capture_output=True)`, and their output
+is parsed. `dup2` doesn't affect them. Therefore their stdout and stderr are explicitly
+appended to the log by `dfl` via `say(..., level=3)`: to screen — only at level 3.
 
-Порядок в логе. `say` сбрасывает `sys.stdout` и `sys.stderr` перед записью в
-лог, а лог сбрасывается после каждой записи. Так строки `dfl` и вывод потомков
-идут в порядке событий.
+Log order. `say` flushes `sys.stdout` and `sys.stderr` before writing to the
+log, and the log is flushed after each write. This way `dfl` lines and child output
+go in event order.
 
-Свои строки `dfl` пишет в лог всегда, независимо от уровня: итог, подсказки,
-состояние. Поэтому `dfl log` после тихого запуска показывает и вывод раннера,
-и то, что было на экране.
+`dfl`'s own lines are always written to the log, regardless of level: result, hints,
+state. So `dfl log` after a quiet run shows both the runner output
+and what was on screen.
 
-Интервью разговором (`_run_chatting`, `_converse`) не перехватывается. Вопросы,
-ответы и уточнения идут через обычный `print` и `input` между вызовами шага,
-которые перехвачены. `quiet_interview_hints` остаётся: на уровне 3 подсказки
-раннера по-прежнему не нужны, потому что вопрос показывает сам цикл.
+Interview conversation (`_run_chatting`, `_converse`) is not intercepted. Questions,
+answers and clarifications go through regular `print` and `input` between step calls
+that are intercepted. `quiet_interview_hints` remains: at level 3 runner hints are still
+not needed, because the loop itself shows the question.
 
-## 5. Итог шага на уровне 0
+## 5. Step result at level 0
 
-Раньше итог шага конвейера печатал раннер. Теперь его вывод в логе, поэтому
-`dfl` после перехваченного вызова сам формулирует итог по журналу прогона
-(`rs.load`). Формулирует одной функцией `_outcome(state, runs, code) -> str`,
-рядом с `_next_hint`, и использует те же факты:
+Previously the pipeline step result was printed by the runner. Now its output is in the log, so
+`dfl` after the intercepted call formats the result itself from the run journal
+(`rs.load`). It formats it with one function `_outcome(state, runs, code) -> str`,
+next to `_next_hint`, using the same facts:
 
-- `waiting_interview` и не терминал (нет чата).
-  - `dfl` сам печатает текст текущего вопроса из `_discovery_status`, как это
-    делает `dfl interview`, а следом — «ответьте: dfl answer --file
-    answer.yaml». Это уровень 0: без вопроса и действия конвейер стоит.
-  - Описание формата файла (`ANSWER_FORMAT`) — уровень 1.
-  - `_hint_if_waiting` переписывается так же. Фраза «на вопрос выше» уходит:
-    вопрос раннера теперь в логе.
-  - Если вопрос не прочитался: «прогон <id> ждёт ответа; вопрос: dfl
-    interview» и путь к логу.
-- `brief_ready`, а также сообщения «бриф ждёт мержа», «PR с кодом проверен» и
-  «конвейер закончен»: уже существующие строки `dfl`, без изменений.
-- `stopped_*`: «прогон <id> остановлен: <причина>». Причина берётся так же,
-  как в `failure_log.cause_from` (stop-reason.txt, затем сообщение
-  исключения), с обрезкой до одной строки. Следом идёт `подробно: dfl log`.
-- Код шага ≠ 0 без прогона или без причины: «шаг завершился с кодом N —
-  подробно: dfl log».
-- Иначе: «прогон <id>: <статус>», а на уровне 1 — ещё `_next_hint`.
-- Поправка финального ревью (анти-цель §2 сильнее предыдущего пункта):
-  состояния, где конвейер стоит до действия человека, печатают свой
-  `_next_hint` на уровне 0 — проверенный PR с кодом («смержите <url>»),
-  `brief_ready` («dfl run — откроет PR брифа …»), `waiting_human_merge` и
-  остановленная цепочка после engineer-прогона (причина — в `dfl log`).
-  Шаг, не изменивший прогон из `--run-id`, печатает «прогон <id> шагом не
-  изменён: <статус>» (без причины стопа) и тот же следующий шаг; ожидание
-  ответа при ненулевом коде дополняется строкой «шаг завершился с кодом N».
+- `waiting_interview` and not a terminal (no chat).
+  - `dfl` itself prints the current question text from `_discovery_status`, like
+    `dfl interview` does, and then — "answer: dfl answer --file
+    answer.yaml". This is level 0: without the question and action the pipeline stalls.
+  - File format description (`ANSWER_FORMAT`) — level 1.
+  - `_hint_if_waiting` is rewritten similarly. The phrase "to the question above" is removed:
+    the runner's question is now in the log.
+  - If the question wasn't read: "run <id> waiting for answer; question: dfl
+    interview" and path to the log.
+- `brief_ready`, and also messages "brief waiting for merge", "code PR reviewed" and
+  "pipeline finished": existing `dfl` lines, unchanged.
+- `stopped_*`: "run <id> stopped: <reason>". The reason is taken the same way
+  as in `failure_log.cause_from` (stop-reason.txt, then exception message), truncated to one line.
+  Followed by `details: dfl log`.
+- Step code ≠ 0 without run or without reason: "step finished with code N —
+  details: dfl log".
+- Otherwise: "run <id>: <status>", and at level 1 — also `_next_hint`.
+- Final review correction (anti-goal §2 is stronger than the previous point):
+  states where the pipeline stalls pending a human action print their
+  `_next_hint` at level 0 — verified code PR ("merge <url>"),
+  `brief_ready` ("dfl run — will open brief PR …"), `waiting_human_merge` and
+  a stopped chain after the engineer run (reason — in `dfl log`).
+  A step that didn't change the run from `--run-id` prints "run <id> not changed by step: <status>"
+  (without stop reason) and the same next step; waiting for answer on non-zero code adds
+  "step finished with code N".
 
-Отказы (`refusal`) уже имеют форму «причина / что сделать» и печатаются как
-есть на любом уровне. Подсказка `REPORT_HINT` при ненулевом коде переезжает на
-уровень 1. На уровне 0 вместо неё печатается `подробно: dfl log`; `dfl log` в
-конце вывода сам напоминает про `dfl report`.
+Failures (`refusal`) already have the form "reason / what to do" and are printed as-is
+at any level. The `REPORT_HINT` hint on non-zero code moves to level 1. At level 0
+instead it prints `details: dfl log`; `dfl log` at the end of output reminds about `dfl report`.
 
-## 6. Команды
+## 6. Commands
 
-- **`dfl log [--list] [-n N]`** — новая. Без аргументов печатает последний лог
-  этого репо целиком. `-n N` печатает N-й с конца. `--list` печатает перечень
-  логов: время, команда, код. Логов нет — одна строка «логов нет», код 0. В
-  конце вывода стоит строка «отчёт разработчикам: dfl report», если последний
-  вызов завершился ненулевым кодом. `dfl log` сам лог не пишет.
-- **`dfl status`** — без изменений на уровне 0 (строки прогонов и «дальше»).
-  `-v` добавляет полный список ослаблений test и путь к конфигу. `-vv`
-  добавляет по каждому прогону `ops` с их статусами (как `print_status`
-  раннера, только для прогонов репо).
-- **`dfl report`** — хвост вывода в отчёте берётся из лога вызова, на котором
-  записан сбой, а не из Python-буфера `tee`. Тот же `redact` и тот же лимит —
-  последние 200 строк. Так в отчёт попадает и вывод дочерних процессов:
-  отложенная находка финального ревью #746. Запись сбоя получает поле
-  `log_path` и уровень вызова. Хвост из лога берётся только на уровнях 0–2.
-  На уровне 3 вывод раннера шёл на экран, и в логе его нет. Тогда берётся
-  прежний `output_tail` из Python-`tee` — так же, как когда лога нет (старая
-  запись или команда без лога).
-  *(Решение автора дизайна: отчёт публичный. Вывод потомков может нести
-  больше чувствительного, чем Python-вывод `dfl`; `redact` и
-  `PUBLIC_WARNING` перед отправкой остаются, в ревью — отдельный пункт.)*
-  **Поправка (решение владельца 2026-11-13, после #749):** хвост из лога — только
-  по флагу `dfl report --with-log`. По умолчанию — прежний `output_tail`, без
-  вывода дочерних процессов; при наличии лога `dfl report` напоминает про флаг.
+- **`dfl log [--list] [-n N]`** — new. Without arguments prints the last log
+  for this repo in full. `-n N` prints the N-th from the end. `--list` prints the list
+  of logs: time, command, code. No logs — one line "no logs", code 0. At the end
+  of output there's a line "report to developers: dfl report" if the last
+  call finished with non-zero code. `dfl log` itself doesn't write a log.
+- **`dfl status`** — unchanged at level 0 (run lines and "next").
+  `-v` adds the full list of test relaxations and path to config. `-vv`
+  adds `ops` with their statuses per run (like runner's `print_status`,
+  only for repo runs).
+- **`dfl report`** — the output tail in the report comes from the call log on which
+  the failure was recorded, not from the Python `tee` buffer. Same `redact` and same limit —
+  last 200 lines. This way child process output also gets into the report:
+  a delayed finding from the final review #746. The failure record gets the field
+  `log_path` and call level. The tail from the log is taken only at levels 0–2.
+  At level 3 the runner output went to screen, and it's not in the log. Then the
+  previous `output_tail` from Python-`tee` is used — same as when no log exists (old
+  record or command without a log).
+  *(Design author's decision: the report is public. Child output may carry
+  more sensitive content than `dfl`'s Python output; `redact` and
+  `PUBLIC_WARNING` before submission remain, a separate point in review.)*
+  **Correction (owner decision 2026-11-13, after #749):** tail from log — only
+  with flag `dfl report --with-log`. By default — previous `output_tail`, without
+  child process output; when a log exists `dfl report` reminds about the flag.
 
-`tee` (Python-уровень) остаётся как есть на всех уровнях. Он источник
-`output_tail` для уровня 3, для команд без лога и для traceback'а самого
-`dfl`.
+`tee` (Python level) stays as-is at all levels. It's the source of
+`output_tail` for level 3, for commands without a log and for `dfl`'s own tracebacks.
 
-## 7. Где что меняется
+## 7. What changes where
 
 - `lite/output.py`:
-  - уровень подробности процесса (`set_verbosity`, `verbosity`);
-  - `say(text, level=0, *, err=False)` — печать, если уровень ≥ `level`, и
-    всегда запись в текущий лог;
-  - `refusal` печатается через `say(..., 0, err=True)`.
-- `lite/runlog.py` (новый):
-  - путь и ротация логов;
+  - process verbosity level (`set_verbosity`, `verbosity`);
+  - `say(text, level=0, *, err=False)` — print if level ≥ `level`, and
+    always write to current log;
+  - `refusal` printed via `say(..., 0, err=True)`.
+- `lite/runlog.py` (new):
+  - log path and rotation;
   - `open_log(cwd, command) -> RunLog`;
-  - контекст `captured(log)` — перенаправление fd на уровнях 0–2 и сквозной
-    проход на 3;
+  - context `captured(log)` — fd redirect at levels 0–2 and passthrough at 3;
   - `list_logs`, `read_log`.
 - `lite/dfl.py`:
-  - флаги `-v` через общий родительский парсер (на `dfl` и каждой подкоманде),
+  - flags `-v` via shared parent parser (on `dfl` and each subcommand),
     `DFL_VERBOSITY`;
-  - `captured(...)` вокруг вызовов раннера; вывод discovery — в лог явно;
-  - перевод собственных `print` в `say` с уровнями по §3;
+  - `captured(...)` around runner calls; discovery output — to log explicitly;
+  - translate own `print` calls to `say` with levels per §3;
   - `_outcome`;
-  - подкоманда `log`;
+  - `log` subcommand;
   - `status -v/-vv`;
-  - `log_path` в записи сбоя.
-- `governance/df_config.py`: `test_banner_line`. `test_banner` не меняется:
-  его же печатает раннер на `make`-пути.
-- `lite/report.py`: хвост из лога (§6).
-- `docs/darkfactory-for-colleagues.md`: раздел про уровни, `dfl log` и
-  `DFL_VERBOSITY`; примеры вывода на уровне 0.
-- `governance/runner.py` не трогается.
+  - `log_path` in failure record.
+- `governance/df_config.py`: `test_banner_line`. `test_banner` unchanged:
+  the runner also prints it on the `make` path.
+- `lite/report.py`: tail from log (§6).
+- `docs/darkfactory-for-colleagues.md`: section on levels, `dfl log` and
+  `DFL_VERBOSITY`; example output at level 0.
+- `governance/runner.py` not touched.
 
-## 8. Проверка
+## 8. Verification
 
-Тесты в `tests/lite/`. Каждый уровень проверяется на одном и том же
-сценарии шага: дублёр `spec_loop.main` печатает в stdout и stderr и запускает
-дочерний `sh -c 'echo child'`. Проверяется:
+Tests in `tests/lite/`. Each level is verified on the same
+step scenario: a `spec_loop.main` stub prints to stdout and stderr and launches
+a child `sh -c 'echo child'`. Verified:
 
-- Уровень 0: на экране нет строк дублёра и потомка. В логе они есть. Итог и
-  строка режима test на экране.
-- Уровни 1 и 2: добавляются подсказки и состояние, вывода раннера нет.
-- Уровень 3: вывод дублёра и потомка на экране.
-- Исключение и KeyboardInterrupt внутри перехвата: fd 1 и 2 восстановлены (это
-  проверяет запись в `sys.stdout` после выхода), код 130 и строка «прервано»
-  на экране.
-- Ожидание мержа, ожидание ответа и отказ видны на уровне 0.
-- `dfl log`: последний лог, `-n`, `--list`, пустой каталог. Ротация: 21-й лог
-  удаляет самый старый.
-- `DFL_VERBOSITY`: значение, флаг сильнее, мусор → 0 с предупреждением.
-- `dfl report`: хвост из лога, `redact` применён, старая запись без
+- Level 0: no stub or child lines on screen. They are in the log. Result and
+  test mode line on screen.
+- Levels 1 and 2: hints and state are added, no runner output.
+- Level 3: stub and child output on screen.
+- Exception and KeyboardInterrupt inside interception: fd 1 and 2 restored (this
+  is verified by writing to `sys.stdout` after exit), code 130 and "interrupted" line
+  on screen.
+- Waiting for merge, waiting for answer and failure visible at level 0.
+- `dfl log`: last log, `-n`, `--list`, empty directory. Rotation: 21st log
+  deletes the oldest.
+- `DFL_VERBOSITY`: value, flag is stronger, garbage → 0 with warning.
+- `dfl report`: tail from log, `redact` applied, old record without
   `log_path`.
-- Интервью разговором на уровне 0: вопрос и реплики видны. Вывода discovery
-  на экране нет, в логе он есть.
-- Ожидание ответа без терминала на уровне 0: текст вопроса на экране.
-- `dfl status` после сбойного `dfl run` не создаёт лог. `dfl log` показывает
-  лог `run`. Ротация не удаляет лог из `last.json`.
-- `dfl report` на уровне 3: хвост из `output_tail`.
+- Interview conversation at level 0: question and replies visible. No discovery
+  output on screen, it's in the log.
+- Waiting for answer without terminal at level 0: question text on screen.
+- `dfl status` after a failed `dfl run` doesn't create a log. `dfl log` shows
+  the `run` log. Rotation doesn't delete the log from `last.json`.
+- `dfl report` at level 3: tail from `output_tail`.
 
-Живая проверка на сервере (homelab, df-linux-smoke) на уровнях 0 и `-vvv`:
+Live verification on the server (homelab, df-linux-smoke) at levels 0 and `-vvv`:
 
-1. `dfl run`: интервью → `/стоп`.
+1. `dfl run`: interview → `/stop`.
 2. `dfl log`.
-3. Тот же шаг с `-vv`.
+3. Same step with `-vv`.
 
-## 9. Оставлено строителю
+## 9. Left for the builder
 
-- Точные формулировки строк итога и состояния (на русском, в стиле
-  существующих строк `dfl`).
-- Формат имени файла лога и строки `--list`.
-- Распределение существующих `print` в `dfl.py` по уровням, если §3 и §5
-  оставляют выбор.
+- Exact wording of result and state lines (in English, in the style of
+  existing `dfl` lines).
+- Log filename format and `--list` line format.
+- Distribution of existing `print` calls in `dfl.py` across levels, where §3 and §5
+  leave a choice.

@@ -1,392 +1,391 @@
-# Смысловое ревью узлов бандла — `edge-check`
+# Semantic review of bundle nodes — `edge-check`
 
-Дата: 2026-09-21. Статус: draft (согласован по секциям с владельцем в сессии
-2026-09-21; ждёт вычитки владельца). Эпик: `eco.dark-factory` (решение 3
-от 2026-09-20).
+Date: 2026-09-21. Status: draft (agreed by sections with owner in session
+2026-09-21; awaiting owner text review). Epic: `eco.dark-factory` (decision 3
+from 2026-09-20).
 
-Основания:
-- план арки — `prograph-vault/authored/notes/2026-09-13-pipeline-interview-to-implementation-plan.md`;
-- решения владельца 2026-09-20 —
+Foundations:
+- architecture plan — `prograph-vault/authored/notes/2026-09-13-pipeline-interview-to-implementation-plan.md`;
+- owner decisions 2026-09-20 —
   `prograph-vault/authored/notes/2026-09-20-pipeline-and-polygon-decisions.md`,
-  прежде всего решение 4 (последовательное одобрение узлов), решение 5
-  (документы бандла как оракул), решение 8 (контур approval брифа у discovery);
-- исполняемый пункт — `TODO.md` `@id:bundle-edge-check`.
+  primarily decision 4 (sequential node approval), decision 5
+  (bundle documents as oracle), decision 8 (discovery approval brief circuit);
+- actionable item — `TODO.md` `@id:bundle-edge-check`.
 
-Назначение: ввести явное смысловое ревью узлов бандла перед человеческими
-гейтами и публиковать проверяемый итог, привязанный к конкретному SHA.
+Purpose: introduce explicit semantic review of bundle nodes before human
+gates and publish a verifiable checklist pinned to a specific head SHA.
 
-## 1. Цель и граница
+## 1. Goal and Boundary
 
-### 1.1. Что наблюдается сегодня
+### 1.1. What is observed today
 
-Документы бандла не получают смыслового ревью на PR. После раскатки роутера
-области ревью пути `workstreams/*/spec/*` объявлены прозой
-(`contracts/review-scope/v1/prose-paths.env:18`), а prose-only PR получает
-scope-аттестацию — «approve без единого взгляда модели»
-(`review-pr.sh:959` и ниже). Шаг S6 прогона (`governance/runner.py:2235`,
-`_step_review` → `Ops.review` → `review-pr.sh`) видит на таком PR код 0 и
-продолжает. Механический гейт steward при этом работает и проверяет структуру:
-ссылки существуют (`GC-TRACE`), пины свежие (`GC-STALE`), каждое Must/Should
-требование покрыто сценарием, обязательством или waiver'ом
-(`GC-BEH-COVERAGE`), у сценария объявлена проверка (`GC-CHECK-PLANNED`).
+Bundle documents receive no semantic review on PRs. After the review scope router
+was rolled out, `workstreams/*/spec/*` paths are declared prose
+(`contracts/review-scope/v1/prose-paths.env:18`), and a prose-only PR receives
+a scope-attestation — "approve without a single model glance"
+(`review-pr.sh:959` and below). Step S6 of the run (`governance/runner.py:2235`,
+`_step_review` → `Ops.review` → `review-pr.sh`) sees exit code 0 on such a PR
+and continues. The steward mechanical gate meanwhile works and checks structure:
+references exist (`GC-TRACE`), pins are fresh (`GC-STALE`), every Must/Should
+requirement is covered by a scenario, commitment or waiver with a named reason
+(`GC-BEH-COVERAGE`), a scenario has a declared check (`GC-CHECK-PLANNED`).
 
-Итог: проверяется **структура связей**, не проверяется **соответствие по
-существу**. «Сценарий ссылается на FR-03» доказано; «сценарий действительно
-реализует FR-03 и не вводит необоснованных обязательств» — нет.
+Result: **structural connections** are verified, **semantic correspondence**
+is not. "Scenario references FR-03" is proven; "scenario actually implements
+FR-03 and doesn't introduce unjustified obligations" — it isn't.
 
-База сравнения для этой спеки — именно сегодняшняя scope-аттестация без
-LLM-проверки. Восемь кругов терминального ревью на бандле
-`durable-continuation-checkpoint-evidence-20260915` и ещё четырнадцать на
-доработку — исторический пример связности документов
-(`docs/evidence/2026-09-15-need-stage-live-run.md`), случившийся **до**
-роутера; экономией относительно него эта работа не мотивируется.
+The comparison baseline for this spec is exactly today's scope-attestation without
+LLM verification. Eight rounds of terminal review on the bundle
+`durable-continuation-checkpoint-evidence-20260915` and fourteen more rounds
+of rework — a historical example of document consistency
+(`docs/evidence/2026-09-15-need-stage-live-run.md`), which happened **before**
+the router; this work is not motivated by savings relative to it.
 
-### 1.2. Что вводится
+### 1.2. What is introduced
 
-Проверка «узел против его объявленных оснований по объявленным правилам»,
-выполняемая перед человеческим гейтом решения 4, и публикуемый чек-лист,
-применимость которого доказана для конкретного SHA головы PR.
+A check "node against its declared foundations under declared rules",
+performed before the human gate of decision 4, and a published checklist
+whose applicability is proven for a specific PR head SHA.
 
-### 1.3. Чем эта работа не является
+### 1.3. What this work is not
 
-- Не авторский цикл: инструмент не правит документы и не управляет сходимостью.
-  Цикл остаётся у существующего пути авторинга и у disputatio.
-- Не замена механического гейта: структурное остаётся гейту, повторять его
-  вызовом модели — платить за доказанное вычислением.
-- Не ревью диффов: предмет — документ и его основания целиком, не изменение.
-- **`PASS` не означает `approved`.** Человеческий гейт остаётся актом человека;
-  чек-лист и находки — то, что он читает перед решением.
-- Каскад изменений не исчезает: пинование оснований не даёт им смениться
-  незаметно, но пересмотр уже одобренного документа по-прежнему требует
-  проверки актуальности зависимых результатов (§6.3).
+- Not an authoring cycle: the tool doesn't edit documents and doesn't manage
+  convergence. The cycle stays with the existing authoring path and disputatio.
+- Not a replacement for the mechanical gate: structural checks stay with the gate;
+  repeating them with a model call pays for what's already proven computationally.
+- Not a review of diffs: the subject is the document and its foundations as a whole,
+  not a change.
+- **`PASS` does not mean `approved`.** The human gate remains a human act;
+  the checklist and findings are what they read before making a decision.
+- Cascading changes don't disappear: pinning foundations doesn't let them
+  change unnoticed, but revising an already-approved document still requires
+  checking the actuality of dependent results (§6.3).
 
-## 2. Решения
+## 2. Decisions
 
-| # | Решение |
+| # | Decision |
 |---|---|
-| D1 | Единица проверки — узел со **всеми** его основаниями, а не пара документов: «дизайн покрывает поведение» и «дизайн не противоречит требованиям» — одно суждение |
-| D2 | Набор рёбер выводится из профиля прогона (`upstream` артефакта), плюс объявленные привязки плоскости discovery и этапа реализации; числа рёбер в коде нет |
-| D3 | Каталог правил в v1 живёт в `devtools`, рядом с исполнителем проверки; копий в репо-целях не заводится |
-| D4 | Изоляция: содержимое подготовленных копий передаётся в запросе, инструментов ревьюеру не даётся, рабочий каталог — пустой временный каталог вне воркспейса; сетевых инструментов нет, допустим только транспорт вызова модели |
-| D5 | Метаданные пишет инструмент, а не модель: `inputs`, хэши, `absence`, `rules`, `context`, `reviewer`. Модель возвращает результаты по пунктам и находки; инструмент проверяет схему ответа, ссылки на входные файлы и допустимость номеров строк |
-| D6 | Четыре состояния результата: `PASS`, `FAIL`, `N/A`, `ERROR`, у последнего — машинный `error_code`. `PENDING` — состояние проверки у координатора, в запись результата не входит |
-| D7 | `N/A` определяется правилом применимости **до** вызова модели и несёт `absence` (путь относительно корня бандла + id правила, разрешающего отсутствие). Отсутствие обязательного входа — `ERROR`, не `N/A`. Ошибка чтения отсутствием не считается |
-| D8 | Две identity: `check_identity` (упорядоченные правила + инструкция ревьюеру + шаблон запроса + правила интерпретации ответа + политика серьёзности) и идентификатор с хэшем профиля, задающего состав рёбер |
-| D9 | Ключ результата — subject (набор файлов с ролями), упорядоченный набор оснований с ролями и хэшами, решение о применимости, `check_identity`. Временные пути и время проверки в ключ не входят |
-| D10 | У ключа может быть несколько попыток (`attempt_id`); действующий результат — **последняя завершённая попытка**, поиск исторического `PASS` запрещён |
-| D11 | Инвалидация — следствие ключа, а не отдельный граф сбросов; готовность цепочки координатор вычисляет отдельно от актуальности результата |
-| D12 | Доверие — к происхождению, не к расположению: действующие результаты читаются из леджера доверенного процесса проверки, недоступного авторскому агенту на запись. Evidence в ветке PR — переносимый отчёт, не основание approve и не вход проверки |
-| D12a | **Как D12 соблюдается сейчас — defense-in-depth, не граница** (devtools#448). Недоступности на запись в раскладке нет: авторский агент (`claude --dangerously-skip-permissions`) пишет куда угодно по абсолютному пути, и каталог прогона вне дерева цели (или внутри него при self-target) ничего не меняет. Держится трипвайр раннера: каждый вызов авторского агента (`ops.author`, `ops.author_disp`) обёрнут снимком sha256 всех файлов `edge-check/` своего прогона до и после, отсутствие каталога и файла — тоже состояние. Расхождение = подсадка: каталог уходит в карантин `edge-check.tampered-<UTC>` (координатор читает точный путь `edge-check`, карантин ему недостижим), подсаженное не переиспользуется, рёбра проверяются заново платно; статус `stopped_author` пишется первым; вывод пойманного вызова (файл узла, у disp — и каталог пайплайна, плюс изменившиеся за окно вызова файлы соседних узлов волны) переносится в карантин прогона `tampered-<UTC>` — иначе skip-ветка приняла бы его на resume как готовый узел; resume авторит узел заново. **Не покрыто:** запись в `edge-check/` вне окна авторского вызова — другими вызовами самого раннера (discovery S0, `ops.review` на finalize), в `edge-check/` чужого прогона и агентами вне раннера (исполнители spec-runner). Кандидат «переиспользование только при совпадении хэша файла с записью раннера» (devtools#469 п.1) снят 2026-09-29 как уже выполненный: переиспользование требует согласованной пары — файл ребра и строка `ledger.jsonl` с тем же ключом D9. **Граница записи авторского вызова claude — песочница v1** (devtools#469 п.2, живая приёмка 2026-10-12/13, `docs/evidence/2026-10-12-author-sandbox-live-acceptance.md`; дизайн `2026-09-29-author-agent-sandbox-design.md`): на macOS вызов идёт под `sandbox-exec`, запись — только в свежий каталог вызова вне чекаута devtools; `run_dir` прогона, включая `edge-check/` и леджер, агенту вне записи; файл узла в бандл переносит раннер. Это песочница с ограниченными гарантиями, не полная изоляция агента (§17 дизайна песочницы). Трипвайр выше остаётся поясом поверх неё. Гарантия — против авторского агента во время вызова и его потомков; перечень мест порождения процессов и инвариант делегирования защищают от прямого и случайного обхода границы, **не** от намеренно вредоносного PR, меняющего незащищённый код раннера, — это остаточный риск ревью PR (Q2, §19 п.3 дизайна песочницы). **Песочницей не покрыто, поимённо:** disp (прогон с `author_backend=disp`, флаг `--author-backend disp` — отказ «disp вне v1»); codex и любой харнесс, кроме claude, — авторинг ими отказывает на границе запуска, их ревью (`review-pr.sh`, edge-check) и интерактивная работа не ограничиваются; исполнители spec-runner (spec-runner#600); прочие агенты вне обёртки — discovery S0, ревьюер edge-check, `ops.review`; запись в `edge-check/` вне окна авторского вызова (см. выше); и пределы §17 дизайна песочницы — чтение секретов вне закрытого перечня, открытая сеть, GitHub API по найденным токенам, модельный токен, потомки, пережившие вызов, Apple Events, чтение раннером прежнего содержимого бандла. Вне macOS (VPS) авторинга нет — отказ до вызова |
-| D13 | Применимость к SHA доказывается чтением blob на выбранном коммите и пересчётом того же SHA-256, что считался при проверке, плюс проверкой типа и режима записи и подтверждением объявленных отсутствий |
-| D14 | Публикация: сначала коммит evidence, затем фиксация итогового SHA, затем сверка, затем review. После отправки голова сверяется повторно |
-| D15 | Коды возврата берутся из существующего словаря раннера; новых значений не вводится. Код 0 требует, в том числе, успешной доставки review |
-| D16 | Перенос чек-листа в публикуемый вердикт разрешён, только если изменённые пути PR целиком лежат внутри объявленной поверхности (файлы бандла + разрешённый evidence) |
-| D17 | Размер документа — предупреждение; невозможность передать полный объявленный вход — `ERROR` без усечения |
-| D18 | Интеграция с disputatio (edge-check как проверяющий шаг его цикла) — вне объёма, отдельная заявка соседу |
-| D19 | Проверка реализации («тесты и код ← задача с её критериями») — зависимый этап поставки: до появления адресуемых критериев приёмки (решение 5) не заявляется реализованной и догадками по тексту не подменяется |
+| D1 | The check unit is a node with **all** its foundations, not a document pair: "design covers behaviour" and "design doesn't contradict requirements" — one judgment |
+| D2 | The edge set is derived from the run profile (`upstream` of the artifact), plus declared bindings of the discovery plane and implementation stage; edge count is not in code |
+| D3 | The rules catalog in v1 lives in `devtools`, beside the check executor; copies in target repos are not created |
+| D4 | Isolation: contents of prepared copies are passed in the request, no tools are given to the reviewer, working directory is an empty temporary directory outside the workspace; no network tools, only the model call transport is allowed |
+| D5 | Metadata is written by the tool, not the model: `inputs`, hashes, `absence`, `rules`, `context`, `reviewer`. The model returns results by rule items and findings; the tool checks the response schema, references to input files, and validity of line numbers |
+| D6 | Four result states: `PASS`, `FAIL`, `N/A`, `ERROR`, the last with a machine `error_code`. `PENDING` — state of a check at the coordinator, not in the result record |
+| D7 | `N/A` is determined by the applicability rule **before** the model call and carries `absence` (path relative to bundle root + rule id authorizing absence). Missing mandatory input — `ERROR`, not `N/A`. Read error is not counted as absence |
+| D8 | Two identities: `check_identity` (ordered rules + reviewer instructions + request template + response interpretation rules + severity policy) and an identifier with hash of the profile that determines the edge composition |
+| D9 | Result key — subject (set of files with roles), ordered set of foundations with roles and hashes, applicability decision, `check_identity`. Temporary paths and check time are not in the key |
+| D10 | A key may have multiple attempts (`attempt_id`); the active result — **last completed attempt**, historical `PASS` search is prohibited |
+| D11 | Invalidation is a consequence of the key, not a separate reset graph; chain readiness the coordinator computes separately from result actuality |
+| D12 | Trust — to origin, not location: active results are read from the ledger of the trusted check process, not writable by the authoring agent. Evidence in the PR branch is a portable report, not an approve basis and not a check input |
+| D12a | **How D12 is currently enforced — defense-in-depth, not a boundary** (devtools#448). No write inaccessibility in the layout: the authoring agent (`claude --dangerously-skip-permissions`) writes anywhere by absolute path, and the run directory outside the target tree (or inside it on self-target) doesn't change anything. What holds is the runner tripwire: every authoring agent invocation (`ops.author`, `ops.author_disp`) is wrapped in a sha256 snapshot of all `edge-check/` files of its own run before and after, absence of the directory and file is also a state. Divergence = plant: directory goes to quarantine `edge-check.tampered-<UTC>` (coordinator reads exact path `edge-check`, quarantine is unreachable), planted content is not reused, edges are rechecked at cost; `stopped_author` status is written first; output of the caught invocation (node file, with disp — also pipeline directory, plus files of sibling nodes of the wave changed during the call window) is transferred to run quarantine `tampered-<UTC>` — otherwise the skip-branch would accept it on resume as a ready node; resume re-authors the node. **Not covered:** writing to `edge-check/` outside the authoring call window — by other runner invocations themselves (discovery S0, `ops.review` on finalize), to `edge-check/` of another run, and by agents outside the runner (spec-runner executors). Candidate "reuse only on file hash matching the runner record" (devtools#469 p.1) was removed 2026-09-29 as already implemented: reuse requires a consistent pair — edge file and `ledger.jsonl` row with the same D9 key. **Write boundary of the authoring claude call — sandbox v1** (devtools#469 p.2, live acceptance 2026-10-12/13, `docs/evidence/2026-10-12-author-sandbox-live-acceptance.md`; design `2026-09-29-author-agent-sandbox-design.md`): on macOS the call runs under `sandbox-exec`, write — only to a fresh call directory outside the devtools checkout; `run_dir` of the run, including `edge-check/` and ledger, is outside the agent's write access; the node file into the bundle is transferred by the runner. This is a sandbox with limited guarantees, not full agent isolation (§17 of the sandbox design). The tripwire above remains a belt over it. Guarantee — against the authoring agent during the call and its descendants; spawn site inventory and delegation invariant protect against direct and accidental boundary bypass, **not** against intentionally malicious PRs changing unprotected runner code — residual risk of PR review (Q2, §19 p.3 of the sandbox design). **Not covered by the sandbox, by name:** disp (run with `author_backend=disp`, flag `--author-backend disp` — refusal "disp outside v1"); codex and any harness other than claude — authoring by them refuses at the launch boundary, their review (`review-pr.sh`, edge-check) and interactive work are not restricted; spec-runner executors (spec-runner#600); other agents outside the wrapper — discovery S0, edge-check reviewer, `ops.review`; writing to `edge-check/` outside the authoring call window (see above); and limits of §17 of the sandbox design — reading secrets outside the closed list, open network, GitHub API via found tokens, model token, descendants that outlived the call, Apple Events, runner reading previous bundle contents. Outside macOS (VPS) authoring is absent — refusal before the call |
+| D13 | Applicability to SHA is proven by reading the blob on the chosen commit and recalculating the same SHA-256 that was computed during the check, plus verifying the entry type and mode and confirming declared absences |
+| D14 | Publication: first an evidence commit, then fixing the final SHA, then verification, then review. After submission the head is re-verified |
+| D15 | Return codes are taken from the existing runner dictionary; no new values are introduced. Code 0 requires, among other things, successful review delivery |
+| D16 | Transfer of the checklist into the published verdict is allowed only if the changed paths of the PR lie entirely within the declared surface (bundle files + permitted evidence) |
+| D17 | Document size — warning; inability to pass the full declared input — `ERROR` without truncation |
+| D18 | Integration with disputatio (edge-check as its verification step) — out of scope, separate request to the neighbor |
+| D19 | Implementation verification ("tests and code ← task with its acceptance criteria") — a dependent delivery stage: not claimed as implemented until addressable acceptance criteria appear (decision 5); not substituted by guesswork from the text |
 
-## 3. Компоненты и границы
+## 3. Components and Boundaries
 
-**`edge-check`.** Выполняет одну проверку: подготавливает объявленный вход,
-зовёт одного ревьюера в изоляции (D4), валидирует ответ, записывает результат.
-Не правит документы, не управляет сходимостью, не публикует, не решает за
-политику серьёзности.
+**`edge-check`.** Performs one check: prepares the declared input,
+calls one reviewer in isolation (D4), validates the response, records the result.
+Doesn't edit documents, doesn't manage convergence, doesn't publish, doesn't
+decide on severity policy.
 
-**Координатор бандла.** Владеет состоянием проверок: знает состав рёбер по
-профилю, находит действующие результаты по ключу, вычисляет отсутствующие,
-устаревшие и неготовые, запускает нужные проверки, собирает чек-лист. Сам
-ничего не проверяет и документов не правит; возврат `FAIL` в авторинг —
-обязанность вызывающего процесса или оператора.
+**Bundle coordinator.** Owns check state: knows the edge composition by
+profile, finds active results by key, computes missing, stale and unready ones,
+launches needed checks, assembles the checklist. Doesn't check anything itself
+and doesn't edit documents; returning `FAIL` to authoring is the caller's or
+operator's responsibility.
 
-**Публикующий адаптер.** Владеет подтверждением применимости к PR: сверяет
-входы против дерева выбранного коммита, публикует один review и отдаёт
-существующему контуру код возврата. Сам проверок не запускает — список
-неприменимого возвращает координатору.
+**Publishing adapter.** Owns PR applicability confirmation: verifies inputs
+against the chosen commit tree, publishes one review and returns a return code
+to the existing circuit. Doesn't run checks itself — returns the list of
+non-applicable ones to the coordinator.
 
-**Disputatio.** Остаётся авторским инструментом (вид `document`: цикл
-«автор ↔ ревьюер» до сходимости, чек-лист контура объявляет оператор, лимиты
-раундов и токенов объявлены). Подключение `edge-check` в качестве его
-проверяющего шага требует работы на стороне соседа: адаптеры там — обёртки
-агентских CLI с ролевыми правами (ревьюеру по умолчанию разрешены
-`Read`/`Grep`/`Glob`/`git`/`pytest`/`ruff`), а пакет `verifier` даёт
-статическую гарантию отсутствия агентских CLI. `edge-check` не попадает ни в
-одну полосу, поэтому в v1 он самодостаточен (D18).
+**Disputatio.** Remains an authoring tool (type `document`: "author ↔ reviewer"
+cycle to convergence, circuit checklist declared by operator, round and token
+limits declared). Connecting `edge-check` as its verification step requires
+work on the neighbor's side: adapters there are wrappers of agent CLIs with
+role permissions (reviewer by default allowed `Read`/`Grep`/`Glob`/`git`/`pytest`/`ruff`),
+while the `verifier` package gives a static guarantee of no agent CLIs.
+`edge-check` doesn't fit either lane, so in v1 it's self-sufficient (D18).
 
-## 4. Одна проверка
+## 4. One Check
 
-### 4.1. Вход и изоляция
+### 4.1. Input and Isolation
 
-Вход **объявлен**, а не собирается обходом дерева: проверяемый объект (набор
-файлов с ролями — для документа один, для реализации код и тесты), основания в
-объявленном порядке, правила. Всё остальное входом не является; нехватка
-объявленного основания — `ERROR`, а не догадка.
+Input is **declared**, not assembled by traversing the tree: the subject (set of
+files with roles — one for a document, code and tests for implementation),
+foundations in the declared order, rules. Everything else is not input; missing
+declared foundation — `ERROR`, not a guess.
 
-Изоляция обеспечивается конструкцией вызова: содержимое копий передаётся в
-запросе, инструментов не даётся, рабочий каталог — пустой временный каталог вне
-воркспейса (иначе CLI подхватит `CLAUDE.md` соседних деревьев). Копии —
-обычные файлы, без ссылок наружу. Автоматическая загрузка пользовательских
-настроек и MCP отключается флагами режима; фактическая конфигурация запуска
-проверяется тестом (§9.1), а не принимается на слово.
+Isolation is provided by the call structure: contents of copies are passed in
+the request, no tools are given, working directory is an empty temporary directory
+outside the workspace (otherwise CLI would pick up `CLAUDE.md` from neighboring
+trees). Copies are ordinary files, without external links. Automatic loading of
+user settings and MCP is disabled by mode flags; the actual launch configuration
+is verified by a test (§9.1), not taken on faith.
 
-Утверждение, которое из этого следует и которое спека делает: **зафиксированы
-все явно переданные входы и конфигурация проверки**.
+Claim that follows and that the spec makes: **all explicitly passed inputs and
+check configuration are fixed**.
 
-### 4.2. Разделение труда инструмента и модели
+### 4.2. Division of labor between tool and model
 
-Модель возвращает: результат по каждому пункту правил, находки (класс,
-место, утверждение). Инструмент: готовит вход, считает хэши, пишет метаданные,
-валидирует схему ответа, проверяет, что ссылки ведут во входные файлы и что
-номера строк допустимы, применяет политику серьёзности и выводит общий вердикт.
-Отнесение находки к классу — суждение модели; допустимость класса и вычисление
-итога — механика.
+Model returns: result by each rule item, findings (class, location, statement).
+Tool: prepares input, computes hashes, writes metadata, validates response schema,
+checks that references lead to input files and line numbers are valid, applies
+severity policy and derives the overall verdict. Classifying a finding — the
+model's judgment; class validity and result computation — mechanics.
 
-### 4.3. Схема результата
+### 4.3. Result schema
 
-| Поле | Содержание |
+| Field | Content |
 |---|---|
-| `schema_version` | версия схемы записи |
-| `edge` | идентификатор проверки (тип узла + типы оснований) |
-| `subject[]` | роль, путь относительно корня бандла, SHA-256 подготовленной копии, размер |
-| `bases[]` | то же для каждого основания, в объявленном порядке |
-| `absence[]` | путь и id правила применимости, разрешившего отсутствие |
-| `check_identity` | хэш проверяющей конфигурации (D8) |
-| `profile` | идентификатор и хэш профиля, из которого выведен состав рёбер |
-| `rules` | идентификатор набора и упорядоченный список пунктов |
-| `criteria[]` | `{id, status, reason}` по каждому пункту правил |
+| `schema_version` | record schema version |
+| `edge` | check identifier (node type + foundation types) |
+| `subject[]` | role, path relative to bundle root, SHA-256 of prepared copy, size |
+| `bases[]` | same for each foundation, in declared order |
+| `absence[]` | path and id of the applicability rule authorizing absence |
+| `check_identity` | hash of the checking configuration (D8) |
+| `profile` | identifier and hash of the profile from which the edge composition was derived |
+| `rules` | set identifier and ordered list of items |
+| `criteria[]` | `{id, status, reason}` for each rule item |
 | `findings[]` | `{rule_id, class, location: {path, lines}, statement}` |
 | `verdict` | `PASS` \| `FAIL` \| `N/A` \| `ERROR` |
-| `error_code` | машинный код при `ERROR` |
-| `reason` | обязательна при `N/A` и `ERROR` |
-| `context` | измеренный объём запроса: единицы, метод подсчёта или оценки, резерв под ответ, объявленный потолок |
-| `reviewer` | харнесс и его версия, фактически известный идентификатор модели, эффорт |
-| `attempt_id`, `started_at`, `finished_at` | попытка и её границы |
+| `error_code` | machine code on `ERROR` |
+| `reason` | mandatory on `N/A` and `ERROR` |
+| `context` | measured request size: units, counting method or estimate, reserve for response, declared ceiling |
+| `reviewer` | harness and its version, actually known model identifier, effort |
+| `attempt_id`, `started_at`, `finished_at` | attempt and its boundaries |
 
-Пустой `findings[]` сам по себе ничего не доказывает — полноту проверки
-показывает `criteria[]`. Пропущенный обязательный пункт или невалидный ответ
-модели — `ERROR`.
+An empty `findings[]` itself proves nothing — completeness of the check is
+shown by `criteria[]`. A missing mandatory item or invalid model response — `ERROR`.
 
-### 4.4. Состояния и их адресаты
+### 4.4. States and their addressees
 
-| Состояние | Что означает | Кому |
+| State | What it means | To whom |
 |---|---|---|
-| `PASS` | блокирующих находок нет; каждый пункт выполнен либо провален только совещательными замечаниями (devtools#728) | человеку — как материал к гейту |
-| `FAIL` | смысловое несоответствие с указанием мест | автору документа |
-| `N/A` | проверка неприменима по объявленному правилу, отсутствие подтверждено | никому; учитывается как выполненная |
-| `ERROR` | проверка не завершена | по `error_code`: таймаут — ограниченный повтор при неизменных входах; нехватка объявленного основания — исправление определения входа; превышенный потолок — решение оператора |
+| `PASS` | no blocking findings; each item is fulfilled or failed only by advisory remarks (devtools#728) | human — as material for the gate |
+| `FAIL` | semantic mismatch with location indication | document author |
+| `N/A` | check inapplicable per declared rule, absence confirmed | no one; counted as completed |
+| `ERROR` | check not completed | by `error_code`: timeout — limited retry on unchanged inputs; missing declared foundation — fix the input definition; exceeded ceiling — operator decision |
 
-Ни `FAIL`, ни `ERROR`, ни `PENDING` не дают положительного итога и кода 0.
+Neither `FAIL`, nor `ERROR`, nor `PENDING` give a positive outcome and code 0.
 
-## 5. Каталог рёбер и правил
+## 5. Edge Catalog and Rules
 
-### 5.1. Состав рёбер
+### 5.1. Edge composition
 
-Профиль объявляет `upstream` у каждого артефакта — это и есть граф. Для
-`team-exp` внутри бандла получается шесть проверок: требования ← charter;
-поведение ← требования; дизайн ← требования + поведение; приёмка ←
-требования + поведение; декомпозиция ← дизайн + приёмка; задачи ←
-декомпозиция. Для `lite` (три узла) — две. Числа рёбер в коде нет.
+The profile declares `upstream` for each artifact — that is the graph. For
+`team-exp` within the bundle this gives six checks: requirements ← charter;
+behaviour ← requirements; design ← requirements + behaviour; acceptance ←
+requirements + behaviour; decomposition ← design + acceptance; tasks ←
+decomposition. For `lite` (three nodes) — two. Edge count is not in code.
 
-Три связи профиль не знает, и они объявляются в каталоге наравне с
-выведенными, без специальных веток в коде:
+Three connections the profile doesn't know, and they are declared in the catalog
+on par with derived ones, without special code branches:
 
-- бриф инженера ← бриф заказчика (плоскость discovery);
-- charter ← бриф инженера + бриф заказчика (стык discovery и бандла);
-- тесты и код ← задача с её критериями приёмки (единица — задача; §10).
+- engineer brief ← customer brief (discovery plane);
+- charter ← engineer brief + customer brief (discovery/bundle junction);
+- tests and code ← task with its acceptance criteria (unit — task; §10).
 
-### 5.2. Привязка правил
+### 5.2. Rule binding
 
-Для сочетания «тип узла + типы оснований» должен существовать совместимый
-набор правил. Сочетание без набора — ошибка конфигурации с названным
-сочетанием, а не молчаливый пропуск проверки.
+For the combination "node type + foundation types" a compatible rule set must
+exist. A combination without a set — configuration error with the named
+combination, not a silent check skip.
 
-### 5.3. Пример набора — «поведение ← требования»
+### 5.3. Example set — "behaviour ← requirements"
 
 ```
-R1  каждое Must/Should-требование получает реализацию по существу:
-    сценарий, обоснованное обязательство или waiver с названной причиной
-R2  поведение не вводит необоснованных обязательств и не противоречит
-    требованиям; уточнение поведения само по себе допустимо
-R3  сценарий наблюдаем снаружи: не описывает внутреннее устройство
-R4  формулировка сценария допускает единственное прочтение
+R1  each Must/Should requirement gets a substantive implementation:
+    scenario, justified commitment, or waiver with a named reason
+R2  behaviour doesn't introduce unjustified obligations and doesn't contradict
+    requirements; behaviour refinement itself is permissible
+R3  scenario is observable from outside: doesn't describe internal structure
+R4  scenario wording admits a single reading
 ```
 
-Правило «нет блокирующих находок» в смысловой чек-лист не входит: это
-вычисляемое условие итогового вердикта, а не суждение модели. Порядок пунктов
-входит в `check_identity`.
+The rule "no blocking findings" is not part of the semantic checklist: this is
+a computed condition of the final verdict, not a model judgment. Item order
+is part of `check_identity`.
 
-### 5.4. Политика серьёзности
+### 5.4. Severity policy
 
-Объявляется вместе с каталогом: какие классы находок дают `FAIL`, какие
-остаются замечаниями при `PASS`. Инструмент применяет её механически.
-Политика сильнее статуса пункта (devtools#728): пункт `fail`, все находки
-которого совещательные, итог не валит. Не покрыт этим и даёт `FAIL` пункт
-без находок или без причины, пункт `insufficient` («входа недостаточно») и
-незнакомый статус — неизвестность замечанием не гасится. Признак нехватки
-входа — статус в структуре ответа, не слова в причине.
+Declared together with the catalog: which finding classes give `FAIL`, which
+remain remarks at `PASS`. The tool applies it mechanically. Policy is stronger
+than item status (devtools#728): an item `fail` whose all findings are advisory
+doesn't fail the result. Not covered by this and giving `FAIL` are an item without
+findings or without a reason, an item `insufficient` ("input insufficient"), and
+an unknown status — the unknown isn't silenced by an advisory. The sign of input
+shortage is a status in the response structure, not words in the reason.
 
-## 6. Координатор
+## 6. Coordinator
 
-### 6.1. Ключ и попытки
+### 6.1. Key and Attempts
 
-Результат адресуется ключом D9. «Узел проверен» в отрыве от ключа не является
-утверждением. У ключа может быть несколько попыток; действующая — последняя
-завершённая (D10). `ERROR` допускает повтор при неизменных входах; политика
-повторов пакетного режима объявляется вместе с каталогом.
+A result is addressed by D9 key. "Node checked" independent of the key is not
+a claim. A key may have multiple attempts; the active one is the last completed
+(D10). `ERROR` allows retry on unchanged inputs; batch mode retry policy is
+declared with the catalog.
 
-### 6.2. Инвалидация
+### 6.2. Invalidation
 
-Отдельного механизма сброса нет. Правка требований меняет хэш основания у
-поведения, дизайна и приёмки — их результаты перестают находиться по ключу и
-показываются как `PENDING`. Транзитивность получается сама: переписанное
-поведение меняет собственный хэш, и у дизайна с приёмкой не совпадает
-основание. Сохранённый `PASS` при этом не удаляется: для своих входов он
-остаётся действительным.
+No separate reset mechanism. Editing requirements changes the foundation hash
+at behaviour, design and acceptance — their results stop being found by key and
+are shown as `PENDING`. Transitivity is automatic: rewritten behaviour changes
+its own hash, and design and acceptance have a mismatched foundation. The saved
+`PASS` is not deleted: for its own inputs it remains valid.
 
-### 6.3. Актуальность против готовности
+### 6.3. Actuality versus Readiness
 
-Это разные величины. После правки требований проверка декомпозиции может
-оставаться актуальной (дизайн и приёмка не изменились), но цепочка не готова,
-потому что выше `PENDING`. Координатор считает обе и показывает обе; пакетный
-запуск соблюдает порядок зависимостей.
+These are different quantities. After editing requirements the decomposition check
+may remain actual (design and acceptance haven't changed), but the chain isn't
+ready because there's `PENDING` upstream. The coordinator computes both and shows
+both; batch run observes dependency order.
 
-Смена профиля меняет **состав** проверок: координатор пересобирает список, а
-уцелевшие узлы с теми же основаниями находят свои результаты по прежним ключам.
-Чек-лист как целое при этом другой — он описывает другой граф.
+Changing the profile changes the **composition** of checks: the coordinator
+rebuilds the list, and surviving nodes with the same foundations find their results
+by previous keys. The checklist as a whole is different — it describes a different
+graph.
 
-### 6.4. Режимы
+### 6.4. Modes
 
-- **Поузловой** (основной): после авторинга узла запускается его проверка;
-  `FAIL` возвращает узел в авторский путь.
-- **Пакетный**: пересобрать состав по профилю, найти отсутствующее и
-  `PENDING`, запустить только это. Авторинга не требует и документов не меняет.
+- **Node-by-node** (main): after authoring a node its check is run;
+  `FAIL` returns the node to the authoring path.
+- **Batch**: rebuild composition by profile, find missing and
+  `PENDING`, run only those. Doesn't require authoring and doesn't change documents.
 
-### 6.5. Состояние
+### 6.5. State
 
-Во время авторинга действующие результаты живут в леджере доверенного процесса
-проверки (D12). При доставке бандла результаты и собранный чек-лист едут внутри
-того же PR, в `workstreams/<ws-id>/evidence/` — поверхность гейта это не
-затрагивает (гейт работает по каталогу `spec/`), и прецедент задан вердиктами
-S8 (E0.6b). Отдельного evidence-PR не заводится.
+During authoring, active results live in the trusted check process ledger (D12).
+When delivering a bundle, results and the assembled checklist go inside the same
+PR, in `workstreams/<ws-id>/evidence/` — this doesn't affect the gate surface
+(gate works on the `spec/` catalog), and the precedent is set by S8 verdicts
+(E0.6b). No separate evidence-PR is created.
 
-**Названный компромисс.** На другой машине доверенного леджера нет, поэтому
-проверки перезапускаются. Evidence в PR остаётся переносимым отчётом и
-основанием approve не становится ни при каких условиях.
+**Named tradeoff.** On another machine there is no trusted ledger, so checks
+are re-run. Evidence in the PR remains a portable report and doesn't become an
+approve basis under any conditions.
 
-## 7. Стыковка с прогоном и человеческими гейтами
+## 7. Integration with Run and Human Gates
 
-Решение 4 переносит человеческий гейт внутрь авторинга: три гейта — после
-`10-requirements`, после `15-behaviour-spec`, после пары `20-design` +
-`25-acceptance`; `30-decomposition` закрывается вместе с бандлом. Проверка
-ребра выполняется **перед** соответствующим гейтом, и человек получает к
-решению чек-лист и находки.
+Decision 4 moves the human gate inside authoring: three gates — after
+`10-requirements`, after `15-behaviour-spec`, after the pair `20-design` +
+`25-acceptance`; `30-decomposition` closes together with the bundle. The edge
+check runs **before** the corresponding gate, and the human gets the checklist
+and findings for the decision.
 
-Отношение состояний к акту: `PASS` — материал к решению, не решение. `FAIL`
-до гейта не доводится — узел возвращается автору. Переоткрытие уже одобренного
-узла остаётся явным актом (`stale` + переписывание), после которого зависимые
-результаты проверяются на актуальность по §6.2–6.3.
+Relationship of states to the act: `PASS` — material for the decision, not the
+decision itself. `FAIL` doesn't reach the gate — the node is returned to the
+author. Reopening an already-approved node remains an explicit operator act (`stale`
++ rewriting), after which dependent check results are verified for actuality per
+§6.2–6.3.
 
-## 8. Публикация
+## 8. Publication
 
-**Доверие.** Действующие результаты берутся из леджера доверенного процесса.
-JSON, лежащий в ветке PR, адаптер не читает: он туда только пишет. Отсюда три
-следствия — автор PR не может подсунуть себе `PASS`, evidence не попадает в
-собственные входы проверки, и запись результата не меняет его ключ.
+**Trust.** Active results come from the trusted process ledger.
+JSON lying in the PR branch the adapter doesn't read: it only writes there.
+Three consequences follow: the PR author can't plant a `PASS` for themselves,
+evidence doesn't enter its own check inputs, and recording a result doesn't change
+its key.
 
-**Сверка применимости** (D13) идёт против дерева выбранного коммита, даже если
-рабочий каталог уже отличается. Не совпало — галочка публикуется как `PENDING`,
-сохранённый результат остаётся действительным для своих входов, причина
-возвращается координатору. Адаптер сам проверок не перезапускает.
+**Applicability verification** (D13) goes against the chosen commit tree, even
+if the working directory already differs. Mismatch — the checkbox is published as
+`PENDING`, the saved result remains valid for its own inputs, the reason is
+returned to the coordinator. The adapter doesn't re-run checks itself.
 
-**Порядок:** коммит evidence → фиксация итогового SHA → сверка входов →
-публикация review → повторная сверка головы. Собственный SHA внутрь коммита не
-пишется. Если голова сдвинулась после отправки, review остаётся свидетельством
-о прежнем коммите, возвращается код 4, и положительный результат к новой голове
-не применяется. Последующий мерж пинуется на проверенный SHA (`merge-pr.sh
---expect-head`, уже так и вызывается раннером).
+**Order:** evidence commit → fixing final SHA → input verification →
+review publication → head re-verification. Own SHA is not written inside the
+commit. If the head moved after submission, the review remains evidence about the
+previous commit, code 4 is returned, and a positive result doesn't apply to the
+new head. Subsequent merge is pinned to the verified SHA (`merge-pr.sh
+--expect-head`, already called that way by the runner).
 
-**Маркер** — собственный, не переиспользует маркер кита (у того своя
-дедупликация, бюджет и правило остановки). Несёт идентификатор прогона, SHA и
-identity итогового чек-листа. Доставленный `CHANGES_REQUESTED` человека
-синтетическим approve не гасится и обойти действующую политику блокировки не
-позволяет.
+**Marker** — own, doesn't reuse the kit marker (the kit has its own
+deduplication, budget and stop rule). Carries the run identifier, SHA and
+identity of the final checklist. A delivered `CHANGES_REQUESTED` by a human
+isn't extinguished by a synthetic approve and doesn't allow bypassing the active
+blocking policy.
 
-**Область замены аттестации** (D16): перенос чек-листа разрешён, только если
-изменённые пути PR целиком лежат внутри объявленной поверхности. Посторонний
-путь — отказ переноса и обычное ревью, тем же приёмом, каким аттестация
-вендор-копий отказывает PR, везущему что-то помимо членов кита.
+**Attestation replacement scope** (D16): checklist transfer is allowed only if
+the changed PR paths lie entirely within the declared surface. An extraneous
+path — transfer refusal and regular review, by the same technique the vendor-copy
+attestation refuses a PR carrying something beyond kit members.
 
-**Коды** (D15), из словаря раннера (`governance/runner.py:2235` и далее):
+**Codes** (D15), from the runner dictionary (`governance/runner.py:2235` and below):
 
-| Код | Условие | Что делает раннер |
+| Code | Condition | What the runner does |
 |---|---|---|
-| 0 | все обязательные проверки применимы к SHA и дали `PASS`/`N/A`, review доставлен | продолжает; мерж-гейт требует ровно `review_exit == 0` |
-| 1 | есть `FAIL` или `PENDING` | стоп `stopped_review` |
-| 3 | инструментальный класс: `ERROR`, невалидный ответ модели, превышенный потолок, сбой публикации | стоп «прибор не отработал» |
-| 4 | голова уехала между сверкой и публикацией | сброс `gate-candidate`/`push`/`ready`, переигрывание S4 |
+| 0 | all mandatory checks are applicable to SHA and gave `PASS`/`N/A`, review delivered | continues; merge gate requires exactly `review_exit == 0` |
+| 1 | there is `FAIL` or `PENDING` | stop `stopped_review` |
+| 3 | instrumental class: `ERROR`, invalid model response, exceeded ceiling, publication failure | stop "instrument did not work" |
+| 4 | head moved between verification and publication | reset `gate-candidate`/`push`/`ready`, replay S4 |
 
-Незнакомых значений не вводится: неопознанный код раннер трактует как 4.
+No unknown values are introduced: unrecognized code the runner treats as 4.
 
-## 9. Приёмка
+## 9. Acceptance
 
-### 9.1. Детерминированные тесты механики
+### 9.1. Deterministic mechanics tests
 
-Проверяются обычными тестами, без участия модели: вычисление и сверка хэшей;
-`check_identity` при переставленных пунктах правил; потолок входа (`ERROR`, не
-усечение); игнорирование evidence из ветки PR; коды возврата и их приоритет при
-сочетаниях состояний; гонки публикации (голова сдвинулась до отправки; после
-отправки); фактическая конфигурация запуска ревьюера — отсутствие инструментов
-и автоматической загрузки инструкций.
+Checked by regular tests, without model involvement: hash computation and
+verification; `check_identity` with permuted rule items; input ceiling (`ERROR`,
+not truncation); ignoring evidence from the PR branch; return codes and their
+priority with combinations of states; publication races (head moved before
+submission; after submission); actual reviewer launch configuration — absence of
+tools and automatic instruction loading.
 
-Границы, каждая с ожидаемым состоянием и точным кодом: отсутствие обязательного
-входа; появление файла после `N/A`; недоступность леджера авторскому агенту;
-выбор действующей попытки при наличии прежнего `PASS`; неготовый upstream при
-актуальном downstream `PASS`; посторонний путь в PR; сбой публикации.
+Boundaries, each with expected state and exact code: absence of mandatory
+input; file appearance after `N/A`; ledger inaccessibility to the authoring agent;
+active attempt selection with a previous `PASS`; unready upstream with actual
+downstream `PASS`; extraneous path in PR; publication failure.
 
-Тест с приманкой (необъявленный файл рядом с бандлом) входит в набор, но
-доказательством изоляции не считается: модель может не прочитать файл, имея
-такую возможность. Ссылка на необъявленный файл даёт `ERROR` только тогда,
-когда его содержимое необходимо для проверки; обычная справочная ссылка ревью
-не блокирует.
+The bait test (undeclared file beside the bundle) is in the set, but doesn't
+count as an isolation proof: the model might not read the file even having the
+ability. A reference to an undeclared file gives `ERROR` only when its content
+is necessary for the check; a plain reference link doesn't block the review.
 
-### 9.2. Качество суждения — на размеченном корпусе
+### 9.2. Judgment quality — on a labeled corpus
 
-Обнаружение смысловых несоответствий проверяется корпусом, содержащим и
-дефектные, и корректные примеры; измеряются пропуски и ложные блокировки.
-Один удачный ответ модели устойчивости не доказывает.
+Detection of semantic mismatches is checked by a corpus containing both
+defective and correct examples; misses and false blockings are measured.
+One successful model response doesn't prove stability.
 
-Пороги `blocking_recall` и доли ложных блокировок объявляются **до** прогона.
-Review-eval harness steward переиспользуется как прибор, но пригодность его
-корпуса подтверждается отдельно: кейсы ревью диффов не обязательно проверяют
-соответствие документа основаниям, и для рёбер нужна своя разметка.
+Thresholds `blocking_recall` and false blocking ratios are declared **before**
+the run. The steward review-eval harness is reused as the instrument, but the
+corpus suitability is confirmed separately: diff review cases don't necessarily
+check document correspondence to foundations, and a separate labeling is needed
+for edges.
 
-### 9.3. Эксплуатационная проверка
+### 9.3. Operational verification
 
-Первый живой бандл — дополнительная проверка, а не критерий готовности.
-Снимаются три числа, каждое с объявленной интерпретацией:
+The first live bundle is an additional check, not a readiness criterion.
+Three numbers are taken, each with a declared interpretation:
 
-1. **уникальные подтверждённые находки**, пойманные поузлово — найденные
-   проблемы, а не доказанное число предотвращённых кругов;
-2. **стоимость** проверок вместе с объёмом изменений, временем и повторами;
-   прошлый бандл — ориентир, не контролируемый эксперимент;
-3. **находки после публикации**, разобранные по причине: пропуск ревьюера,
-   отсутствующее правило или основание, новое изменение, дефект реализации вне
-   предмета проверки. Ненулевое число само по себе неполноту графа не
-   доказывает.
+1. **unique confirmed findings** caught node-by-node — problems found, not a proven
+   count of prevented rounds;
+2. **cost** of checks together with change volume, time and retries;
+   the previous bundle is a reference, not a controlled experiment;
+3. **post-publication findings**, analyzed by cause: reviewer miss, missing rule
+   or foundation, new change, implementation defect outside the check subject.
+   A nonzero number by itself doesn't prove graph incompleteness.
 
-**Критерий готовности инструмента** — пройденные проверки механики (§9.1) и
-достигнутые объявленные пороги качества (§9.2).
+**Tool readiness criterion** — passed mechanics checks (§9.1) and reached
+declared quality thresholds (§9.2).
 
-## 10. Вне объёма и зависимости
+## 10. Out of Scope and Dependencies
 
-- **Интеграция с disputatio** (D18): требует на стороне соседа либо адаптера с
-  закрытым входом, либо третьей полосы между агентскими CLI и детерминированным
-  `verifier`. Уходит заявкой по ADR-ECO-006 после приёмки v1.
-- **Проверка реализации** (D19): зависит от адресуемых критериев приёмки
-  (решение 5 от 2026-09-20 — `25-acceptance.md` сегодня документ, а не набор
-  адресуемых критериев). Проверки документов ставятся раньше и её не ждут.
-- **Исполняемая изоляция** с примонтированным staging: нужна, если вход
-  перестанет помещаться в запрос; отдельное решение, а не молчаливое расширение.
-- **Копии каталога правил в репо-целях**: в v1 не заводятся (D3).
-- **Контур approval брифа**: принадлежит discovery (решение 8), здесь только
-  читается как условие применимости — причём `approved` требуется лишь для
-  engineer-апстрима, и его отсутствие в `N/A` не превращается.
+- **Integration with disputatio** (D18): requires on the neighbor's side either
+  an adapter with a closed input, or a third lane between agent CLIs and
+  deterministic `verifier`. Goes as a request by ADR-ECO-006 after v1 acceptance.
+- **Implementation verification** (D19): depends on addressable acceptance criteria
+  (decision 5 from 2026-09-20 — `25-acceptance.md` today is a document, not a set
+  of addressable criteria). Document checks are set up earlier and don't wait for it.
+- **Executable isolation** with a mounted staging: needed if input stops fitting
+  in the request; a separate decision, not a silent extension.
+- **Copies of the rules catalog in target repos**: not created in v1 (D3).
+- **Brief approval circuit**: belongs to discovery (decision 8), here it's only
+  read as an applicability condition — and `approved` is required only for the
+  engineer upstream, and its absence doesn't turn to `N/A`.

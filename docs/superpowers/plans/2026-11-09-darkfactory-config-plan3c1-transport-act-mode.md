@@ -1,189 +1,189 @@
-# DarkFactory config — план 3c-1: ревью комментарием, режим акта без корня доверия, долги якоря
+# DarkFactory config — plan 3c-1: review verdict as comment, act mode without trust root, anchor debts
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** в `mode = "test"` прогон на машине коллеги проходит гейт режима акта без
-`/etc/df/trust.toml`, а `review-pr.sh` публикует вердикт комментарием с вердиктом в маркере
-(GitHub не даёт одобрить свой PR) и сам читает такие вердикты; закрыты долги 3a/3b на
-харнесс-путях.
+**Goal:** in `mode = "test"` a run on a colleague's machine passes the act mode gate without
+`/etc/df/trust.toml`, and `review-pr.sh` publishes the verdict as a comment with the verdict in
+the marker (GitHub doesn't allow approving your own PR) and reads such verdicts itself; plan 3a/3b
+debts on harness paths are closed.
 
-**Результат точно:** фундамент для 3c-2 (автоволны, вердикт в журнале) и 3c-3 (задачи,
-`spec-runner run`, `accept-pr` без мержа). Сам по себе 3c-1 автоматизации волн не даёт.
-`strict` не меняется ни в одной строке поведения.
+**Precise outcome:** foundation for 3c-2 (auto waves, verdict in journal) and 3c-3 (tasks,
+`spec-runner run`, `accept-pr` without merge). By itself 3c-1 gives no wave automation.
+`strict` has no behavioral change in any line.
 
-**Architecture:** две точки решения по режиму. (1) `act_status.mode_probe` в прогоне `test`
-возвращает синтетическую политику «до миграции» (`LivePolicy(PRE_MIGRATION, None…)` — ровно то,
-что тесты уже подставляют в `tests/conftest.py`), поэтому гейт S4, `approve_node`, `act_node`
-идут маршрутом §I12 «мерж = акт» без корня доверия. (2) `review-pr.sh` в `test` публикует
-`--comment` вместо `--approve`/`--request-changes`, вердикт — полем маркера; его собственные
-читатели (наследование по отпечатку, стоп-правило, красный гвард, дедуп аттестации) принимают
-`COMMENTED` с вердиктом в маркере только в `test`.
+**Architecture:** two mode decision points. (1) `act_status.mode_probe` in a `test` run
+returns a synthetic "pre-migration" policy (`LivePolicy(PRE_MIGRATION, None…)` — exactly what
+tests already substitute in `tests/conftest.py`), so gate S4, `approve_node`, `act_node`
+take the §I12 "merge = act" route without a trust root. (2) `review-pr.sh` in `test` publishes
+`--comment` instead of `--approve`/`--request-changes`, verdict — as a marker field; its own
+readers (fingerprint inheritance, stop rule, red guard, attestation dedup) accept
+`COMMENTED` with verdict in marker only in `test`.
 
 **Tech Stack:** Python 3.12 (uv), POSIX sh, pytest.
 
-**Spec:** `docs/superpowers/specs/2026-11-07-darkfactory-config-design.md` §5.3 п.7
-(«отключается только транспорт одобрения, не вердикт»), §5.3 абзац 1 (режим в журнале), §5.8 (D10).
-Разведка: исполнитель 09.11 (отчёт в сессии; ключевые места названы в задачах).
+**Spec:** `docs/superpowers/specs/2026-11-07-darkfactory-config-design.md` §5.3 §7
+("only approval transport is disabled, not the verdict"), §5.3 paragraph 1 (mode in journal), §5.8 (D10).
+Survey: implementer 09.11 (report in session; key locations named in tasks).
 
-## Разбиение плана 3c (исполнитель, 09.11)
+## Plan 3c breakdown (implementer, 09.11)
 
-- **3c-1 (этот, мержит владелец — authority-root + харнесс):** транспорт ревью в `review-pr.sh`,
-  синтетический режим акта, долги якоря и `human-merge.sh`, баннер.
-- **3c-2 (агент, не authority-root):** edge-check комментарием + вердикт (голова + хэши) в
-  журнале; раннер сам мержит candidate через `human-merge.sh` с записью «акт человека не
-  требуется (test)»; именованный пропуск «класс актора не применяется (test)» в
-  `approve_node.finalize_merge_policy`/`_missing_approving_review`; `FLEET_ROOT` для целей из
-  `targets.toml` вне `workspace.root`.
-- **3c-3 (в основном агент):** автоутверждение задач (ready + мерж черновых tasks/approve-PR,
-  `spec approve`), `spec-runner run`; `accept-pr` без мержа (цель из `targets.toml`, итог в
-  журнале); долг `acceptance_provenance` (authority-root, не харнесс — агент с флагом).
+- **3c-1 (this one, merged by owner — authority-root + harness):** review transport in `review-pr.sh`,
+  synthetic act mode, anchor and `human-merge.sh` debts, banner.
+- **3c-2 (agent, not authority-root):** edge-check as comment + verdict (head + hashes) in
+  journal; runner auto-merges candidate via `human-merge.sh` with note "human act not
+  required (test)"; named skip "actor class not applicable (test)" in
+  `approve_node.finalize_merge_policy`/`_missing_approving_review`; `FLEET_ROOT` for targets from
+  `targets.toml` outside `workspace.root`.
+- **3c-3 (mostly agent):** auto-approval of tasks (ready + merge draft tasks/approve-PR,
+  `spec approve`), `spec-runner run`; `accept-pr` without merge (target from `targets.toml`, result in
+  journal); `acceptance_provenance` debt (authority-root, not harness — agent with flag).
 
-3c-2 и 3c-3 пишутся после мержа 3c-1 — по коду, который он оставит.
+3c-2 and 3c-3 are written after 3c-1 is merged — based on the code it leaves.
 
-## Решения исполнителя (проверить владельцу)
+## Implementer decisions (verify with owner)
 
-1. **Режим акта в `test` — синтетический «до миграции» в `act_status.mode_probe`** (одна
-   точка для гейта, `approve_node`, `act_node`), а не ветки в каждом вызывающем. Решает
-   `state.mode` прогона (не конфиг: вход прогона уже сверил их). Маршрут review/v1 (approve =
-   акт) в `test` недостижим и не нужен.
-2. **`act_barrier` в `test` — отказ целиком** («режим test: миграция акта не применяется»);
-   `invalidate` в `strict` не трогает прогоны с `state.mode == "test"`.
-3. **Маркер вердикта:** strict-маркер `<!-- codex-terminal-review head=… fp=… -->` байт в
-   байт прежний; в `test` — `… fp=… verdict=approve|request-changes -->`. Читатели принимают
-   `COMMENTED` только от учётки агента, только с полем `verdict=` и только когда `df_mode=test`;
-   в `strict` `COMMENTED` по-прежнему «нет вердикта».
-4. **Версия синтетической политики — одна функция** `df_config.test_approver_version(human)`
-   (stdlib, sha256 строки `AUTHORIZED_APPROVER_ACCOUNTS=<human>\n`, первые 40), ею пользуются
-   `policy_rule.test_policy` и `human-merge.sh` (через ключ CLI `test.approver_version`).
-   Перепин копии в discovery — отдельным PR после мержа (как в 3b).
+1. **Act mode in `test` — synthetic "pre-migration" in `act_status.mode_probe`** (single
+   point for gate, `approve_node`, `act_node`), not branches in every caller. Resolved from
+   `state.mode` of the run (not config: the run entry already compared them). The review/v1
+   route (approve = act) in `test` is unreachable and not needed.
+2. **`act_barrier` in `test` — full refusal** ("test mode: act migration not applicable");
+   `invalidate` in `strict` does not touch runs with `state.mode == "test"`.
+3. **Verdict marker:** strict marker `<!-- codex-terminal-review head=… fp=… -->` byte-for-byte
+   unchanged; in `test` — `… fp=… verdict=approve|request-changes -->`. Readers accept
+   `COMMENTED` only from the agent account, only with a `verdict=` field, and only when `df_mode=test`;
+   in `strict` `COMMENTED` is still "no verdict".
+4. **Synthetic policy version — one function** `df_config.test_approver_version(human)`
+   (stdlib, sha256 of string `AUTHORIZED_APPROVER_ACCOUNTS=<human>\n`, first 40 chars); used by
+   `policy_rule.test_policy` and `human-merge.sh` (via CLI key `test.approver_version`).
+   Re-pinning the copy in discovery — a separate PR after merge (like in 3b).
 
 ## Global Constraints
 
-- `strict`: существующие тесты зелёные без правок ожиданий; strict-маркер и тела вердиктов
-  байт в байт прежние.
-- Режим в Python-шагах — `state.mode` прогона; в shell — `df_cfg_mode` (`mode-or-strict`:
-  нет файла — strict, битый — отказ кодом 2).
-- Новых форм запуска в `human-merge.sh` нет (`tests/harness_trust.py` зелёный без расширения
-  `SAFE_COMMANDS`): только `df_cfg`/`df_cfg_mode`.
-- `governance/df_config.py` остаётся stdlib-only (вендорится в discovery).
-- Все файлы плана — authority-root + харнесс → один PR, мержит владелец (D10).
-- Строки ≤ 88, ruff + pyrefly (в worktree — на rsync-копии с `--python-interpreter-path`
-  venv worktree), docstring у публичных функций; полный набор ~50 мин — один раз в конце ветки.
+- `strict`: existing tests stay green without changing expectations; strict marker and verdict
+  bodies byte-for-byte unchanged.
+- Mode in Python steps — `state.mode` of the run; in shell — `df_cfg_mode` (`mode-or-strict`:
+  no file — strict, broken — fail with exit 2).
+- No new invocation forms in `human-merge.sh` (`tests/harness_trust.py` stays green without
+  extending `SAFE_COMMANDS`): only `df_cfg`/`df_cfg_mode`.
+- `governance/df_config.py` stays stdlib-only (vendored into discovery).
+- All plan files — authority-root + harness → one PR, merged by owner (D10).
+- Lines ≤ 88, ruff + pyrefly (in worktree — on rsync copy with `--python-interpreter-path`
+  worktree venv), docstring for public functions; full suite ~50 min — once at the end of the branch.
 
 ## Review Focus
 
-1. Прогон `strict` на машине без `/etc/df/trust.toml` → прежний `Unavailable` (гейт `GC-ACT-UNAVAILABLE`), синтетики нет (Task 1).
-2. В `strict` чужой/собственный `COMMENTED`-обзор с полем `verdict=approve` в маркере → не вердикт: наследование не срабатывает, стоп-правило не видит approve (Task 3).
-3. В `test` вердикт `request-changes` комментарием → следующий прогон видит красный (гвард и наследование работают так же, как от `CHANGES_REQUESTED`) (Task 3).
-4. В `test` `accounts.human` сменился между проверкой brief-PR и мержем → `human-merge.sh` отказывает кодом 3 (Task 2).
-5. `act_barrier --invalidate` в `strict` при наличии прогона `test` с тем же `(repo_slug, ws_id)` → прогон `test` не тронут (Task 1).
+1. `strict` run on a machine without `/etc/df/trust.toml` → previous `Unavailable` (gate `GC-ACT-UNAVAILABLE`), no synthetic (Task 1).
+2. In `strict` a foreign/own `COMMENTED` review with `verdict=approve` field in marker → not a verdict: inheritance does not trigger, stop rule does not see approve (Task 3).
+3. In `test` verdict `request-changes` as comment → next run sees red (guard and inheritance work the same as from `CHANGES_REQUESTED`) (Task 3).
+4. In `test` `accounts.human` changed between brief-PR check and merge → `human-merge.sh` fails with exit 3 (Task 2).
+5. `act_barrier --invalidate` in `strict` with a `test` run present for the same `(repo_slug, ws_id)` → `test` run is not touched (Task 1).
 
 ---
 
-## PR (devtools, мержит владелец): Tasks 1–3
+## PR (devtools, merged by owner): Tasks 1–3
 
-Ветка `feat/df-config-3c1`.
+Branch `feat/df-config-3c1`.
 
-### Task 1: синтетический режим акта в `test`; `act_barrier`
+### Task 1: synthetic act mode in `test`; `act_barrier`
 
 **Files:**
 - Modify: `governance/act_status.py` (`mode_probe`, ~890)
 - Modify: `governance/act_barrier.py` (`invalidate` ~442, `_main` ~504)
-- Test: `tests/test_act_status*.py` / `tests/test_act_barrier*.py` (там, где уже тестируются эти функции; `grep -ln "mode_probe\|act_barrier" tests/`)
+- Test: `tests/test_act_status*.py` / `tests/test_act_barrier*.py` (where these functions are already tested; `grep -ln "mode_probe\|act_barrier" tests/`)
 
 **Interfaces:**
 - Produces: `act_status.TEST_LIVE_POLICY = LivePolicy(act_trust.PRE_MIGRATION, None, None, None, None)`;
-  `mode_probe(state, deps=None)` возвращает его, если `getattr(state, "mode", "strict") == "test"`,
-  иначе прежнее `live_policy(...)`.
-- Produces: `act_barrier.TEST_MODE_REFUSAL = "режим test: миграция акта не применяется"`.
+  `mode_probe(state, deps=None)` returns it if `getattr(state, "mode", "strict") == "test"`,
+  otherwise the previous `live_policy(...)`.
+- Produces: `act_barrier.TEST_MODE_REFUSAL = "test mode: act migration not applicable"`.
 
-Поведение `act_barrier`: `_main`, если режим конфига (нет файла — strict; битый — отказ
-кодом 2) равен `test`, печатает `TEST_MODE_REFUSAL` в stderr и возвращает 2 до вызова
-`live_policy`. `invalidate` пропускает прогоны с `state.mode == "test"`.
+`act_barrier` behavior: `_main`, if the config mode (no file — strict; broken — fail with exit 2)
+equals `test`, prints `TEST_MODE_REFUSAL` to stderr and returns 2 before calling `live_policy`.
+`invalidate` skips runs with `state.mode == "test"`.
 
-Важно для тестов: autouse-фикстура `tests/conftest.py` подменяет `mode_probe` целиком — тесты
-Task 1 должны вызывать НАСТОЯЩУЮ функцию (сохранить ссылку до подмены или снять подмену
-`monkeypatch.undo`-эквивалентом в самом тесте; `tests/conftest.py` — authority-root, правка
-допустима, но минимальная).
+Important for tests: autouse fixture `tests/conftest.py` replaces `mode_probe` entirely — Task 1
+tests must call the REAL function (save a reference before substitution or undo the substitution
+with `monkeypatch.undo`-equivalent in the test itself; `tests/conftest.py` — authority-root, edits
+are allowed but must be minimal).
 
-- [ ] **Step 1: тесты.** `test_mode_probe_test_run_is_pre_migration` (state.mode="test", без
-  привязки → `TEST_LIVE_POLICY`, `real_deps` не вызывался); `test_mode_probe_strict_run_without_binding_unavailable`
-  (state.mode="strict", без привязки → `Unavailable` с «нет привязки корня доверия»);
-  `test_act_barrier_refuses_in_test_mode` (якорный test-конфиг → код 2, stderr содержит
-  `TEST_MODE_REFUSAL`, `live_policy` не вызывался); `test_invalidate_skips_test_runs` (два
-  прогона одного `(repo_slug, ws_id)`, strict и test, оба с живой заявкой → инвалидирован только strict).
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать. **Step 4:** `uv run pytest -q <файлы act_status/act_barrier> tests/test_harness_trust*.py` — PASS.
+- [ ] **Step 1: tests.** `test_mode_probe_test_run_is_pre_migration` (state.mode="test", no
+  binding → `TEST_LIVE_POLICY`, `real_deps` not called); `test_mode_probe_strict_run_without_binding_unavailable`
+  (state.mode="strict", no binding → `Unavailable` with "no trust root binding");
+  `test_act_barrier_refuses_in_test_mode` (anchor test config → exit 2, stderr contains
+  `TEST_MODE_REFUSAL`, `live_policy` not called); `test_invalidate_skips_test_runs` (two
+  runs for the same `(repo_slug, ws_id)`, strict and test, both with active claim → only strict is invalidated).
+- [ ] **Step 2:** FAIL. **Step 3:** implement. **Step 4:** `uv run pytest -q <act_status/act_barrier files> tests/test_harness_trust*.py` — PASS.
 - [ ] **Step 5:** commit `feat(act): synthetic pre-migration act mode for test runs; act_barrier refuses test`.
 
-### Task 2: единая версия синтетической политики; `human-merge.sh` пересверяет пин брифа; интеграционный `check_merge`
+### Task 2: unified synthetic policy version; `human-merge.sh` re-checks brief pin; integration `check_merge`
 
 **Files:**
-- Modify: `governance/df_config.py` (новая функция, ключ CLI, `usage` знает `mode-or-strict`)
-- Modify: `governance/policy_rule.py` (`test_policy` через `df_config.test_approver_version`)
-- Modify: `human-merge.sh` (test-ветка ~234)
-- Test: `tests/test_df_config.py`, `tests/test_human_merge.py`, `tests/test_brief_tools.py` (или новый `tests/test_brief_merge_check_test_mode.py`)
+- Modify: `governance/df_config.py` (new function, CLI key, `usage` knows `mode-or-strict`)
+- Modify: `governance/policy_rule.py` (`test_policy` via `df_config.test_approver_version`)
+- Modify: `human-merge.sh` (test branch ~234)
+- Test: `tests/test_df_config.py`, `tests/test_human_merge.py`, `tests/test_brief_tools.py` (or new `tests/test_brief_merge_check_test_mode.py`)
 
 **Interfaces:**
 - Produces: `df_config.test_approver_version(human: str) -> str` — `sha256(f"AUTHORIZED_APPROVER_ACCOUNTS={human}\n")[:40]`;
-  CLI `df_config.py get test.approver_version` (только при `mode = "test"`, иначе отказ кодом 2
-  «ключ только для режима test»).
-- `policy_rule.test_policy()` — `content` прежний, `sha = df_config.test_approver_version(human)` (значение то же).
+  CLI `df_config.py get test.approver_version` (only when `mode = "test"`, otherwise fail with exit 2
+  "key is test-mode only").
+- `policy_rule.test_policy()` — `content` unchanged, `sha = df_config.test_approver_version(human)` (same value).
 
-`human-merge.sh` test-ветка: для `brief/*` после проверки логина —
+`human-merge.sh` test branch: for `brief/*` after login check —
 `current=$(df_cfg test.approver_version) || exit $?`;
-`[ "$current" = "$brief_pin" ] || die 3 "утверждающий в конфиге сменился после проверки brief-PR (пин $brief_pin, актуальная $current) — мерж не создаст годного акта"`.
-Прочие ветки head_ref в `test` — без изменений.
+`[ "$current" = "$brief_pin" ] || die 3 "approver in config changed after brief-PR check (pin $brief_pin, current $current) — merge will not create a valid act"`.
+Other head_ref branches in `test` — unchanged.
 
-- [ ] **Step 1: тесты.** `test_test_approver_version_value` (`"alice"` → ровно
+- [ ] **Step 1: tests.** `test_test_approver_version_value` (`"alice"` → exactly
   `hashlib.sha256(b"AUTHORIZED_APPROVER_ACCOUNTS=alice\n").hexdigest()[:40]`);
-  `test_cli_test_approver_version_strict_refused`; `test_policy_rule_sha_unchanged` (значение
-  `test_policy().sha` до и после рефакторинга совпадает на фиксированном конфиге);
-  `test_human_merge_test_brief_pin_rechecked` (test-конфиг с `human = "bob"`, логин профиля
-  `bob`, stub-проверяльщик отдаёт `brief_pin = test_approver_version("alice")` → код 3, мерж не
-  вызывался); `test_human_merge_test_brief_pin_matches_merges` (пин от `bob` → мерж вызван);
-  `test_check_merge_real_test_config_accepts` и `…_after_approver_change_refused` (НАСТОЯЩИЙ
-  якорный test-конфиг, без подмены `policy_source`/`policy_version_fact`: заявка на пин
-  `test_approver_version("alice")` → `brief_merge_check.check_merge` принимает; после смены
-  `human` на `bob` — отказ `policy_rule.TEST_APPROVER_CHANGED`).
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать. **Step 4:** `uv run pytest -q tests/test_df_config.py tests/test_human_merge.py tests/test_brief_tools.py tests/test_harness_trust*.py tests/test_governance_ops_brief_facts.py` — PASS.
+  `test_cli_test_approver_version_strict_refused`; `test_policy_rule_sha_unchanged` (value of
+  `test_policy().sha` before and after refactoring matches on a fixed config);
+  `test_human_merge_test_brief_pin_rechecked` (test config with `human = "bob"`, profile login
+  `bob`, stub checker returns `brief_pin = test_approver_version("alice")` → exit 3, merge
+  not called); `test_human_merge_test_brief_pin_matches_merges` (pin from `bob` → merge called);
+  `test_check_merge_real_test_config_accepts` and `…_after_approver_change_refused` (REAL
+  anchor test config, without mocking `policy_source`/`policy_version_fact`: claim with pin
+  `test_approver_version("alice")` → `brief_merge_check.check_merge` accepts; after changing
+  `human` to `bob` — refusal `policy_rule.TEST_APPROVER_CHANGED`).
+- [ ] **Step 2:** FAIL. **Step 3:** implement. **Step 4:** `uv run pytest -q tests/test_df_config.py tests/test_human_merge.py tests/test_brief_tools.py tests/test_harness_trust*.py tests/test_governance_ops_brief_facts.py` — PASS.
 - [ ] **Step 5:** commit `fix(human-merge): re-check the brief pin in test mode; one synthetic policy version`.
 
-### Task 3: `review-pr.sh` — вердикт комментарием в `test`
+### Task 3: `review-pr.sh` — verdict as comment in `test`
 
 **Files:**
-- Modify: `review-pr.sh` (чтение режима, `publish()` ~489, маркеры ~1338/1361/1440, `STRICT_MARKER_JQ` ~773, `lr_delivered_state` ~805, `enforce_review_barrier` ~958, наследование по отпечатку ~1300, аттестация `publish_scope_attestation` ~1016/1115, шапка «ревьюер из [harness]» ~1450, `usage` ~73)
-- Modify: `governance/df_config.py` (`TEST_RELAXATIONS` +2 строки)
-- Modify: `CLAUDE.md` (строка `review-pr.sh` — одно предложение)
+- Modify: `review-pr.sh` (mode reading, `publish()` ~489, markers ~1338/1361/1440, `STRICT_MARKER_JQ` ~773, `lr_delivered_state` ~805, `enforce_review_barrier` ~958, fingerprint inheritance ~1300, attestation `publish_scope_attestation` ~1016/1115, header "reviewer from [harness]" ~1450, `usage` ~73)
+- Modify: `governance/df_config.py` (`TEST_RELAXATIONS` +2 lines)
+- Modify: `CLAUDE.md` (line for `review-pr.sh` — one sentence)
 - Test: `tests/test_review_pr.py`, `tests/test_df_config.py`
 
-Поведение:
-- Режим читается всегда в начале (`df_mode=$(df_cfg_mode) || exit $?`), выбор харнесса 3b
-  использует ту же переменную.
-- `test`: `publish` вызывает `gh pr review --comment`; в маркер вердикта добавляется
-  ` verdict=approve` или ` verdict=request-changes` (по действию); аттестация области —
-  `--comment`, маркер аттестации прежний. Код выхода скрипта — прежний (0/1/…).
-- Читатели последнего вердикта агента: в `test` ревью с `state == "COMMENTED"` и маркером с
-  `verdict=` трактуется как `APPROVED`/`CHANGES_REQUESTED` соответственно (наследование по
-  `head+fp`, стоп-правило, красный гвард, `--targeted` база); без `verdict=` — как сейчас («нет»).
-  В `strict` поведение прежнее.
-- Шапка «ревьюер из [harness] конфига (режим test)» — только если внешний `REVIEW_CMD` не
-  перехватил ревьюера (долг 3b).
-- `usage` называет слой `[harness]` в режиме test (долг 3b).
-- `TEST_RELAXATIONS` (после двух строк 3b, в этом порядке):
-  `"одобрение ревью: вердикт публикуется комментарием (GitHub не даёт одобрить свой PR), вердикт обязателен"`,
-  `"корень доверия df (/etc/df/trust.toml) не используется: акт — по мержу (режим до миграции)"`.
+Behavior:
+- Mode is always read at the start (`df_mode=$(df_cfg_mode) || exit $?`), harness selection from 3b
+  uses the same variable.
+- `test`: `publish` calls `gh pr review --comment`; verdict marker gains
+  ` verdict=approve` or ` verdict=request-changes` (depending on action); scope attestation —
+  `--comment`, attestation marker unchanged. Script exit code — unchanged (0/1/…).
+- Readers of the last agent verdict: in `test` a review with `state == "COMMENTED"` and marker with
+  `verdict=` is treated as `APPROVED`/`CHANGES_REQUESTED` respectively (fingerprint inheritance,
+  stop rule, red guard, `--targeted` base); without `verdict=` — as now ("none").
+  In `strict` behavior is unchanged.
+- Header "reviewer from [harness] config (test mode)" — only if external `REVIEW_CMD` did not
+  intercept the reviewer (3b debt).
+- `usage` names the `[harness]` layer in test mode (3b debt).
+- `TEST_RELAXATIONS` (after two 3b lines, in this order):
+  `"review approval: verdict published as a comment (GitHub doesn't allow approving your own PR), verdict is mandatory"`,
+  `"df trust root (/etc/df/trust.toml) not used: act — by merge (pre-migration mode)"`.
 
-- [ ] **Step 1: тесты.** `test_test_mode_publishes_comment_with_verdict` (approve → вызов
-  `gh pr review … --comment`, тело содержит `verdict=approve` в маркере, нет `--approve`);
-  `test_test_mode_request_changes_comment`; `test_test_mode_inherits_commented_verdict` (последний
-  обзор агента `COMMENTED` с маркером `head+fp+verdict=approve` → `--use`/повтор наследует без
-  вызова кита); `test_test_mode_barrier_sees_commented_approve` (стоп-правило срабатывает);
-  `test_strict_ignores_commented_verdict_marker` (strict, тот же `COMMENTED`-обзор → «нет вердикта»,
-  кит вызывается); `test_strict_marker_unchanged` (strict: маркер байт в байт `<!-- codex-terminal-review head=… fp=… -->`);
+- [ ] **Step 1: tests.** `test_test_mode_publishes_comment_with_verdict` (approve → call
+  `gh pr review … --comment`, body contains `verdict=approve` in marker, no `--approve`);
+  `test_test_mode_request_changes_comment`; `test_test_mode_inherits_commented_verdict` (last
+  agent review `COMMENTED` with marker `head+fp+verdict=approve` → `--use`/repeat inherits without
+  calling the kit); `test_test_mode_barrier_sees_commented_approve` (stop rule triggers);
+  `test_strict_ignores_commented_verdict_marker` (strict, same `COMMENTED` review → "no verdict",
+  kit is called); `test_strict_marker_unchanged` (strict: marker byte-for-byte `<!-- codex-terminal-review head=… fp=… -->`);
   `test_test_mode_scope_attestation_is_comment`; `test_header_no_config_line_with_external_review_cmd`;
-  `test_usage_mentions_harness_layer`; баннер — кортеж `TEST_RELAXATIONS` целиком, пять строк в
-  порядке: политика, песочница, цели, одобрение ревью, корень доверия.
-- [ ] **Step 2:** FAIL. **Step 3:** реализовать. **Step 4:** `uv run pytest -q tests/test_review_pr.py tests/test_df_config.py tests/test_harness_trust*.py -p no:cache` — PASS; затем весь набор один раз (foreground-эквивалент: контроллер).
+  `test_usage_mentions_harness_layer`; banner — entire `TEST_RELAXATIONS` tuple, five lines in
+  order: policy, sandbox, targets, review approval, trust root.
+- [ ] **Step 2:** FAIL. **Step 3:** implement. **Step 4:** `uv run pytest -q tests/test_review_pr.py tests/test_df_config.py tests/test_harness_trust*.py -p no:cache` — PASS; then full suite once (foreground equivalent: controller).
 - [ ] **Step 5:** commit `feat(review): verdict as a comment in test mode; banner lines`.
 
-**Мерж PR:** ревью по бюджету → владелец. После мержа — перепин `df_config.py` в discovery (агент), затем планы 3c-2 и 3c-3.
+**Merge PR:** review per budget → owner. After merge — re-pin `df_config.py` in discovery (agent), then plans 3c-2 and 3c-3.

@@ -1,101 +1,101 @@
-# conductor срез 1, часть A — инфраструктура записи. Implementation Plan
+# conductor slice 1, part A — write infrastructure. Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** дать conductor безопасный путь записи в GitHub от имени App — от разрешения до учёта, — который в этой части исполняет пустой план (тень) и проверяется фейком GitHub и локальным HTTP-сервером.
+**Goal:** give conductor a safe write path to GitHub on behalf of the App — from authorization to accounting — which in this part executes an empty plan (shadow) and is verified by a GitHub fake and a local HTTP server.
 
-**Architecture:** новые модули рядом с ядром среза 0 (`conductor/`), ядро не меняется, кроме поля роадмапа `enabled_actions`. Все вызовы токеном App/JWT идут через один HTTP-адаптер без следования перенаправлениям (`conductor/http.py`) и один журнал вызовов установки (`conductor/app_calls.py`), выводящий запрет по лимиту. Единственный исполнитель `conductor/writer.py` проводит каждую запись плана через проверки §5.1 в фиксированном порядке: полномочия — по свежему роадмапу перед каждым шагом с потолком прогона из CLI и уровнем позиции (О §2.4), основание — повторной проверкой записи (`revalidate`), эффект — независимым чтением цели после мутации (verify, О §5.0 шаг 3); ведёт операционное состояние (`conductor/opstate.py`) и учёт мутаций (`conductor/journal.py`). Все пути записи (`run --config`, `init-state`, `--recover`) сами берут lock хоста. Планировщики действий — часть B; здесь хук `conductor/actions/__init__.py` возвращает пустой список.
+**Architecture:** new modules alongside the slice 0 core (`conductor/`), the core is unchanged except for the roadmap field `enabled_actions`. All App/JWT token calls go through a single HTTP adapter without following redirects (`conductor/http.py`) and a single installation call journal (`conductor/app_calls.py`) that enforces rate-limit bans. The sole executor `conductor/writer.py` runs each plan record through the §5.1 checks in a fixed order: permissions — against a fresh roadmap before each step with the CLI run cap and position level (G §2.4), basis — by re-checking the record (`revalidate`), effect — by an independent read of the target after the mutation (verify, G §5.0 step 3); maintains operational state (`conductor/opstate.py`) and mutation accounting (`conductor/journal.py`). All write paths (`run --config`, `init-state`, `--recover`) acquire the host lock themselves. Action schedulers are part B; here the hook `conductor/actions/__init__.py` returns an empty list.
 
-**Tech Stack:** Python ≥ 3.12, stdlib (`urllib.request`, `tomllib`, `hashlib`, `json`), PyJWT[crypto] (группа `conductor`, входит в `default-groups`), pytest, ruff, pyrefly.
+**Tech Stack:** Python ≥ 3.12, stdlib (`urllib.request`, `tomllib`, `hashlib`, `json`), PyJWT[crypto] (group `conductor`, included in `default-groups`), pytest, ruff, pyrefly.
 
-**Spec:** `docs/superpowers/specs/2026-09-30-conductor-slice-1-design.md` (rev 17; до переноса в devtools — `_cowork_output/2026-09-30-conductor-slice1/2026-09-30-conductor-slice-1-design.md`) и общая `docs/superpowers/specs/2026-09-29-conductor-design.md` (rev 12). Ссылки «§N» ниже — спека среза, «О §N» — общая.
+**Spec:** `docs/superpowers/specs/2026-09-30-conductor-slice-1-design.md` (rev 17; before moving to devtools — `_cowork_output/2026-09-30-conductor-slice1/2026-09-30-conductor-slice-1-design.md`) and the general `docs/superpowers/specs/2026-09-29-conductor-design.md` (rev 12). References «§N» below — slice spec, «G §N» — general spec.
 
-**Где исполнять:** devtools, отдельный worktree от `origin/master` (не основной чекаут — там чужая сессия), ветка `feat/conductor-slice1-a`. Все команды — из корня этого worktree.
+**Where to execute:** devtools, a separate worktree from `origin/master` (not the main checkout — a different session is there), branch `feat/conductor-slice1-a`. All commands — from the root of this worktree.
 
 ## Global Constraints
 
-- Каталог операционного состояния флота — `/srv/conductor/opstate` (не `/srv/conductor/state`: там `runs/` и `conductor.lock` среза 0, а `init-state` требует пустой каталог). Решение владельца 1 (2026-10-01); пример §4.2 спеки исправлен.
-- Lock хоста — `/srv/conductor/state/conductor.lock` (`[run] lock`; один на все профили, вне любого `state_dir` — конфиг с lock внутри `state_dir` отвергается). Его берут сами `run --config`, `init-state` и `init-state --recover` (`flock -n`); занят — `run` пропускается с кодом 0, `init-state` — код 4. Внешний `flock` вокруг этих команд не используется (ревью P1-3).
-- Полномочия шага 6 — по роадмапу, перечитанному перед шагом: `run_level = min(level_cap, autonomy)`, где `level_cap` — `--level` CLI (по умолчанию 0), 0 при `--replay` и при роадмапе не с origin (`--roadmap`); уровень позиции — `PlanRecord.authority(roadmap, run_level)` (О §2.4: класс, фокус, `focus.autonomy`). Таймер-писатель передаёт `--level 3` (ревью P1-2).
-- Шаг 8 — `PlanRecord.revalidate(m) -> str | None` перед КАЖДОЙ мутацией: свежее чтение основания записи (ревизия, доказательство, период, ответ), а не только «цель открыта»; причина — в журнал (ревью P1-1, наполнение — часть B).
-- verify (О §5.0 шаг 3) — независимое чтение цели после успешной мутации; ответ самой мутации эффекта не доказывает; не прочитано или не совпало → `uncertain`, зависимые шаги не выполняются (ревью P2-1).
+- Fleet operational state directory — `/srv/conductor/opstate` (not `/srv/conductor/state`: that holds `runs/` and `conductor.lock` from slice 0, and `init-state` requires an empty directory). Owner decision 1 (2026-10-01); §4.2 spec example corrected.
+- Host lock — `/srv/conductor/state/conductor.lock` (`[run] lock`; one for all profiles, outside any `state_dir` — a config with the lock inside `state_dir` is rejected). `run --config`, `init-state` and `init-state --recover` acquire it themselves (`flock -n`); if held — `run` is skipped with exit code 0, `init-state` — code 4. External `flock` around these commands is not used (review P1-3).
+- Step 6 permissions — against the roadmap re-read before the step: `run_level = min(level_cap, autonomy)`, where `level_cap` is `--level` CLI (default 0), 0 with `--replay` and when the roadmap is not from origin (`--roadmap`); position level — `PlanRecord.authority(roadmap, run_level)` (G §2.4: class, focus, `focus.autonomy`). The timer writer passes `--level 3` (review P1-2).
+- Step 8 — `PlanRecord.revalidate(m) -> str | None` before EVERY mutation: fresh read of the record's basis (revision, evidence, period, answer), not just «target is open»; reason — to the journal (review P1-1, population — part B).
+- verify (G §5.0 step 3) — independent read of the target after a successful mutation; the mutation's own response does not prove the effect; not read or mismatch → `uncertain`, dependent steps are not executed (review P2-1).
 
-- Токен App и JWT — только в памяти процесса и только в заголовке `Authorization` HTTP-адаптера; ни в env дочерних процессов, ни в файлы, ни в `gh` (§4.3, §13 п. 14).
-- Перенаправления не выполняются: любой 3xx — исход `moved` (§4.5).
-- Порядок проверок перед каждой мутацией строго: 1 забор → 2 состояние → 3 роадмап → 4 писатель → 5 ключ → 6 разрешение → 7 покрытие → 8 субъект и цель → 8a лимит → 9 задержка → 10 бюджет (§5.1).
-- Исходы вызова: `ok` (2xx, тело разобрано, GraphQL без `errors`); `failed` — 400, 401, 403, 404, 410, 422 и GraphQL `NOT_FOUND`/`FORBIDDEN`/`UNPROCESSABLE`; `rate_limited` — 403/429 с `x-ratelimit-remaining: 0` или `retry-after` или «secondary rate limit», GraphQL `RATE_LIMITED`; `moved` — 3xx; `uncertain` — всё прочее (§4.5).
-- Значения полей маркера — `h1-` + 16 hex `sha256` от `json.dumps([тип, *поля], ensure_ascii=False, separators=(",", ":"))`; `n` — десятичное целое без ведущих нулей; алфавит значения `[a-z0-9-]+` (§4.4).
-- Карантин — 65 минут; задержка повтора неопределённой попытки — 60 минут по `effect_key` (§4.6, §5.3).
-- Неизвестный срок лимита — `1 ч · 2^k`, `k` = 0..3 (1, 2, 4, 8 ч), `k` по классу `create`/`update`/`service`, сброс только успехом своего класса (§5.5).
-- Устойчивая запись: временный файл в том же каталоге → `fsync(file)` → `os.replace` → `fsync(dir)`; строки jsonl — `fsync` после каждой (§4.6).
-- Секреты (`ghs_…`, `ghp_…`, `github_pat_…`, `eyJ…`-JWT, PEM) вырезаются из любого текста до записи в журнал (§4.3).
-- Код: type hints, docstrings публичных функций, строки ≤ 88. После каждой задачи: `uv run --group selfcheck ruff format conductor tests/conductor`, `uv run --group selfcheck ruff check --fix conductor tests/conductor`, `uv run --group selfcheck pyrefly check conductor tests/conductor` (0 ошибок; полный `pyrefly check` по репо даёт прежние ошибки вне conductor — не трогать).
-- Тесты: `uv run pytest tests/conductor -q` (группа `conductor` с PyJWT входит в `default-groups` с Task A8 — CI и служба ставят её без правок `.github/`; фактические команды CI проверены, решение владельца 6). Новые тесты НЕ импортировать из `tests/test_governance_runner.py`.
-- Код плана: блоки ```python — файлы целиком (Create), блоки ```diff — правки существующих файлов (`git apply` из корня worktree). Проверка плана — `_cowork_output/2026-09-30-conductor-slice1/tools/build_plan.py` в чистый клон.
+- App token and JWT — only in process memory and only in the HTTP adapter's `Authorization` header; not in child process env, not to files, not to `gh` (§4.3, §13 p. 14).
+- Redirects are not followed: any 3xx — outcome `moved` (§4.5).
+- Pre-mutation check order is strict: 1 fence → 2 state → 3 roadmap → 4 writer → 5 key → 6 permission → 7 coverage → 8 subject and target → 8a limit → 9 delay → 10 budget (§5.1).
+- Call outcomes: `ok` (2xx, body parsed, GraphQL no `errors`); `failed` — 400, 401, 403, 404, 410, 422 and GraphQL `NOT_FOUND`/`FORBIDDEN`/`UNPROCESSABLE`; `rate_limited` — 403/429 with `x-ratelimit-remaining: 0` or `retry-after` or «secondary rate limit», GraphQL `RATE_LIMITED`; `moved` — 3xx; `uncertain` — everything else (§4.5).
+- Marker field values — `h1-` + 16 hex `sha256` of `json.dumps([type, *fields], ensure_ascii=False, separators=(",", ":"))`; `n` — decimal integer with no leading zeros; value alphabet `[a-z0-9-]+` (§4.4).
+- Quarantine — 65 minutes; retry delay for an uncertain attempt — 60 minutes by `effect_key` (§4.6, §5.3).
+- Unknown rate limit deadline — `1 h · 2^k`, `k` = 0..3 (1, 2, 4, 8 h), `k` by class `create`/`update`/`service`, reset only by a success of the same class (§5.5).
+- Durable write: temp file in the same directory → `fsync(file)` → `os.replace` → `fsync(dir)`; jsonl lines — `fsync` after each (§4.6).
+- Secrets (`ghs_…`, `ghp_…`, `github_pat_…`, `eyJ…`-JWT, PEM) are redacted from any text before writing to the journal (§4.3).
+- Code: type hints, docstrings for public functions, lines ≤ 88. After each task: `uv run --group selfcheck ruff format conductor tests/conductor`, `uv run --group selfcheck ruff check --fix conductor tests/conductor`, `uv run --group selfcheck pyrefly check conductor tests/conductor` (0 errors; a full `pyrefly check` over the repo may show pre-existing errors outside conductor — do not touch them).
+- Tests: `uv run pytest tests/conductor -q` (group `conductor` with PyJWT is in `default-groups` from Task A8 — CI and the service install it without changes to `.github/`; actual CI commands verified, owner decision 6). New tests MUST NOT import from `tests/test_governance_runner.py`.
+- Plan code: ` ```python ` blocks — full files (Create), ` ```diff ` blocks — changes to existing files (`git apply` from the worktree root). Plan verification — `_cowork_output/2026-09-30-conductor-slice1/tools/build_plan.py` in a clean clone.
 
 ## Review Focus
 
-1. **Повреждённое или усечённое операционное состояние в момент шага** — запись не должна уйти «потому что файл не прочитался как пустой». Тест: каждый файл `state_dir` по отдельности удалён / обрезан посередине / с чужим поколением → `open_state` даёт карантин или `OPSTATE-UNINITIALIZED`, `Writer` — ноль отправок (Task A5, A11).
-2. **Сбой записи `begin` журнала установки или попытки** (диск полон, права) — вызов не уходит. Тест: `append_line` бросает `OSError` → ноль запросов транспорта (Task A8, A11).
-3. **Ответ 2xx с битым JSON или пустым телом на мутацию** — не `ok`. Тест: `classify` на `b"{"`/`b""` для POST → `uncertain` (Task A7).
-4. **Часы хоста уходят назад между прогонами** — задержка и карантин не должны сократиться: сравнение «моложе 60 минут» и «до конца карантина» считается и при `now < started_at`. Тест: `now = started_at − 5 мин` → `delayed` и `quarantined` истинны (Task A5).
-5. **Чужой `Location` на ответе мутации (переименованный/перенесённый репо)** — ни одного второго запроса. Тест: локальный сервер, 307/308 на POST → один запрос, исход `moved` (Task A7).
-6. **Запись без полномочий позиции или потолка CLI** — `--level 0`, `--replay`, `--roadmap`, `focus.autonomy = 0` при `autonomy = 1`, отзыв фокуса между шагами → ноль мутаций (Task A11, A12).
-7. **2xx без видимого эффекта** — `uncertain`, зависимый шаг не идёт (Task A10, A11).
-8. **Два процесса записи одновременно** (таймер + ручной, run + `--recover`) — второй не начинает (Task A12).
+1. **Damaged or truncated operational state at step time** — a write must not go out «because the file was read as empty». Test: each `state_dir` file individually deleted / truncated mid-way / with a foreign generation → `open_state` returns quarantine or `OPSTATE-UNINITIALIZED`, `Writer` — zero sends (Task A5, A11).
+2. **Failure writing `begin` to the installation journal or attempt log** (disk full, permissions) — the call must not be sent. Test: `append_line` raises `OSError` → zero transport requests (Task A8, A11).
+3. **2xx response with broken JSON or empty body on a mutation** — not `ok`. Test: `classify` on `b"{"`/`b""` for POST → `uncertain` (Task A7).
+4. **Host clock goes backwards between runs** — delay and quarantine must not shorten: the «younger than 60 minutes» and «until end of quarantine» comparisons hold even when `now < started_at`. Test: `now = started_at − 5 min` → `delayed` and `quarantined` are true (Task A5).
+5. **Foreign `Location` on mutation response (renamed/moved repo)** — no second request at all. Test: local server, 307/308 on POST → one request, outcome `moved` (Task A7).
+6. **Write without position authority or CLI cap** — `--level 0`, `--replay`, `--roadmap`, `focus.autonomy = 0` with `autonomy = 1`, focus revoked between steps → zero mutations (Task A11, A12).
+7. **2xx with no visible effect** — `uncertain`, dependent step does not proceed (Task A10, A11).
+8. **Two write processes simultaneously** (timer + manual, run + `--recover`) — the second one does not start (Task A12).
 
-## Ревью владельца 2026-10-01: где закрыто в части A
+## Owner review 2026-10-01: where closed in part A
 
-| Пункт | Что изменено | Тест, краснеющий на прежнем коде плана |
+| Item | What changed | Test that fails on the old plan code |
 |---|---|---|
-| P1-2 | `Writer(level_cap=…)`; `_permission` по свежему роадмапу: `run_level`, `autonomy`, `enabled_actions`, `position_level` (`PlanRecord.authority`, `Step.authority`); CLI `level_cap` (0 при `--replay`/`--roadmap`); drop-in — `--level 3` (B11) | `test_writer.py::test_cli_level_zero_means_no_mutations`, `test_focus_autonomy_zero_blocks_position`, `test_focus_revoked_between_steps`, `test_shadow_names_cli_ceiling`; `test_cli_writer.py::test_replay_never_writes_live` (+ двойник `test_live_cap_twin_writes`), `test_level_cap_rules` |
-| P1-3 | `host_lock` в `init-state`, `--recover` и `run --config`; `[run] lock` | `test_cli_writer.py::test_run_and_init_state_take_host_lock` (lock держит другой процесс), `test_lock_is_released_after_run` |
-| P2-1 | `gh_write.verify(client, m, resp, bot, node_id) -> str | None` — контрольное чтение цели (комментарий по id, issue, `isPinned`) | `test_gh_write.py::test_verify_2xx_without_visible_effect_is_uncertain`, `test_verify_unreadable_control_read_is_uncertain`; `test_writer.py::test_unconfirmed_effect_is_uncertain_and_blocks_dependent` |
-| P2-2 (механизм) | `Step.optional` (сбой не блокирует следующие), `Step.revision` (серия у вопроса своя) | `test_writer.py::test_queue_body_failure_blocks_questions`, `test_queue_pin_failure_does_not_block_questions`, `test_question_series_keyed_by_step_revision` |
-| P2-3 (механизм) | попытка хранит `op`/`expected`; `OpState.open_attempts()` | `test_opstate.py::test_open_attempts_one_per_effect_with_identity` (поиск и подключение — B3, B9) |
-| P2-5 | `init_host`: журнала нет при существующем `HOST_INIT` → событие `lost` | `test_app_calls.py::test_init_host_after_lost_journal_keeps_ban`; `test_cli_writer.py::test_init_state_of_new_profile_keeps_lost_ban` |
-| P1-1 (механизм) | `PlanRecord.revalidate(m) -> str | None` вызывается перед каждой мутацией с разрешённой целью | `test_writer.py::test_revalidate_sees_resolved_step_and_runs_before_each_step` (наполнение по действиям — B5–B8) |
+| P1-2 | `Writer(level_cap=…)`; `_permission` against fresh roadmap: `run_level`, `autonomy`, `enabled_actions`, `position_level` (`PlanRecord.authority`, `Step.authority`); CLI `level_cap` (0 with `--replay`/`--roadmap`); drop-in — `--level 3` (B11) | `test_writer.py::test_cli_level_zero_means_no_mutations`, `test_focus_autonomy_zero_blocks_position`, `test_focus_revoked_between_steps`, `test_shadow_names_cli_ceiling`; `test_cli_writer.py::test_replay_never_writes_live` (+ twin `test_live_cap_twin_writes`), `test_level_cap_rules` |
+| P1-3 | `host_lock` in `init-state`, `--recover` and `run --config`; `[run] lock` | `test_cli_writer.py::test_run_and_init_state_take_host_lock` (lock held by another process), `test_lock_is_released_after_run` |
+| P2-1 | `gh_write.verify(client, m, resp, bot, node_id) -> str | None` — control read of target (comment by id, issue, `isPinned`) | `test_gh_write.py::test_verify_2xx_without_visible_effect_is_uncertain`, `test_verify_unreadable_control_read_is_uncertain`; `test_writer.py::test_unconfirmed_effect_is_uncertain_and_blocks_dependent` |
+| P2-2 (mechanism) | `Step.optional` (failure does not block subsequent steps), `Step.revision` (question has its own series) | `test_writer.py::test_queue_body_failure_blocks_questions`, `test_queue_pin_failure_does_not_block_questions`, `test_question_series_keyed_by_step_revision` |
+| P2-3 (mechanism) | attempt stores `op`/`expected`; `OpState.open_attempts()` | `test_opstate.py::test_open_attempts_one_per_effect_with_identity` (search and reconnect — B3, B9) |
+| P2-5 | `init_host`: journal absent with existing `HOST_INIT` → `lost` event | `test_app_calls.py::test_init_host_after_lost_journal_keeps_ban`; `test_cli_writer.py::test_init_state_of_new_profile_keeps_lost_ban` |
+| P1-1 (mechanism) | `PlanRecord.revalidate(m) -> str | None` called before each mutation with the resolved target | `test_writer.py::test_revalidate_sees_resolved_step_and_runs_before_each_step` (action population — B5–B8) |
 
-Мутационная проверка (Task A11, шаг 5) расширена: удаление любого из условий выше по одному даёт хотя бы один FAIL.
+Mutation check (Task A11, step 5) is extended: removing any of the above conditions one at a time yields at least one FAIL.
 
 ---
 
-## Файлы части A
+## Part A files
 
-| Файл | Ответственность |
+| File | Responsibility |
 |---|---|
-| `conductor/roadmap.py` (изм.) | поле `enabled_actions`, константа `ACTIONS` |
-| `conductor/host_config.py` | разбор `/srv/conductor/*.toml`, `ConfigError`, lock хоста, зонтик профиля |
-| `conductor/markers.py` | `h1`, кодер/декодер маркера, экранирование, классификация комментария |
-| `conductor/durable.py` | устойчивая атомарная запись и jsonl |
-| `conductor/opstate.py` | `INIT`, попытки, серии и эпизоды, карантин, `init_state`/`recover_state`/`open_state` |
-| `conductor/app_calls.py` | журнал вызовов установки, вывод `blocked_until` |
-| `conductor/http.py` | транспорт `urllib` без перенаправлений, `classify`, `rate_info` |
-| `conductor/gh_app.py` | JWT, токен установки, `check_key`, `check_installation`, `covers`, единый `call` |
-| `conductor/journal.py` | журнал прогона, учёт мутаций `calls.jsonl`, `redact` |
-| `conductor/gh_write.py` | белый список мутаций, проверка фактической цели, `verify` — контрольное чтение |
-| `conductor/writer.py` | `Step`, `PlanRecord`, `Writer` — проверки §5.1 (полномочия по свежему роадмапу, `revalidate`), матрица §5.2 |
-| `conductor/actions/__init__.py` | хук `plan_records` (часть A: пустой) |
-| `conductor/__main__.py` (изм.) | `init-state [--recover]`, `run --config` под lock хоста, потолок `level_cap` |
-| `pyproject.toml` (изм.) | группа `conductor = ["pyjwt[crypto]>=2.8"]` в `default-groups` |
-| `tests/conductor/fake_app.py` | фейковый GitHub (мир issues/комментариев) для тестов исполнителя |
-| `tests/conductor/test_*.py` | по файлу на модуль |
+| `conductor/roadmap.py` (modified) | `enabled_actions` field, `ACTIONS` constant |
+| `conductor/host_config.py` | `/srv/conductor/*.toml` parsing, `ConfigError`, host lock, profile umbrella |
+| `conductor/markers.py` | `h1`, marker encoder/decoder, escaping, comment classification |
+| `conductor/durable.py` | durable atomic write and jsonl |
+| `conductor/opstate.py` | `INIT`, attempts, series and episodes, quarantine, `init_state`/`recover_state`/`open_state` |
+| `conductor/app_calls.py` | installation call journal, `blocked_until` derivation |
+| `conductor/http.py` | `urllib` transport without redirects, `classify`, `rate_info` |
+| `conductor/gh_app.py` | JWT, installation token, `check_key`, `check_installation`, `covers`, unified `call` |
+| `conductor/journal.py` | run journal, mutation accounting `calls.jsonl`, `redact` |
+| `conductor/gh_write.py` | mutation whitelist, actual target check, `verify` — control read |
+| `conductor/writer.py` | `Step`, `PlanRecord`, `Writer` — §5.1 checks (permissions against fresh roadmap, `revalidate`), §5.2 matrix |
+| `conductor/actions/__init__.py` | `plan_records` hook (part A: empty) |
+| `conductor/__main__.py` (modified) | `init-state [--recover]`, `run --config` under host lock, `level_cap` cap |
+| `pyproject.toml` (modified) | group `conductor = ["pyjwt[crypto]>=2.8"]` in `default-groups` |
+| `tests/conductor/fake_app.py` | fake GitHub (issues/comments world) for executor tests |
+| `tests/conductor/test_*.py` | one file per module |
 
 ---
 
-### Task A1: поле роадмапа `enabled_actions`
+### Task A1: roadmap field `enabled_actions`
 
 **Files:**
-- Modify: `conductor/roadmap.py` (константы вверху; `Roadmap`; `parse_roadmap`)
+- Modify: `conductor/roadmap.py` (constants at top; `Roadmap`; `parse_roadmap`)
 - Test: `tests/conductor/test_roadmap_enabled.py`
 
 **Interfaces:**
-- Produces: `conductor.roadmap.ACTIONS: tuple[str, ...]`; `Roadmap.enabled_actions: frozenset[str]` (пусто по умолчанию).
+- Produces: `conductor.roadmap.ACTIONS: tuple[str, ...]`; `Roadmap.enabled_actions: frozenset[str]` (empty by default).
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""enabled_actions роадмапа (спека среза 1, §2.1)."""
+"""enabled_actions of roadmap (slice 1 spec, §2.1)."""
 
 from conductor.roadmap import ACTIONS, parse_roadmap
 from tests.conductor.fixtures import EPICS, ROADMAP
@@ -148,7 +148,7 @@ Expected: FAIL — `ImportError: cannot import name 'ACTIONS'`.
 
 - [ ] **Step 3: Write minimal implementation**
 
-Применить к `conductor/roadmap.py` (`git apply`; константа `ACTIONS`, поле `Roadmap.enabled_actions`, разбор `_enabled`):
+Apply to `conductor/roadmap.py` (`git apply`; constant `ACTIONS`, field `Roadmap.enabled_actions`, parsing `_enabled`):
 
 ```diff
 diff --git a/conductor/roadmap.py b/conductor/roadmap.py
@@ -159,7 +159,7 @@ index 5c3f1ad..a5ca62e 100644
      "stale_after_days": (3, 1, 60),
      "renudge_after_days": (7, 1, 60),
  }
-+# Действия среза 1 (спека среза 1, §1): только они включаются роадмапом.
++# Slice 1 actions (slice 1 spec, §1): only these are enabled by the roadmap.
 +ACTIONS: tuple[str, ...] = (
 +    "owner_queue",
 +    "notify_satisfied",
@@ -183,25 +183,25 @@ index 5c3f1ad..a5ca62e 100644
  
  
 +def _enabled(raw: Any, errors: list[Finding]) -> frozenset[str]:
-+    """enabled_actions (срез 1, §2.1): нет поля — ничего не включено."""
++    """enabled_actions (slice 1, §2.1): missing field means nothing enabled."""
 +    if raw is None:
 +        return frozenset()
 +    if not isinstance(raw, list) or not all(isinstance(a, str) for a in raw):
-+        errors.append(_invalid("enabled_actions должен быть массивом строк"))
++        errors.append(_invalid("enabled_actions must be a list of strings"))
 +        return frozenset()
 +    for name in sorted(set(raw) - set(ACTIONS)):
-+        errors.append(_invalid(f"enabled_actions: неизвестное действие {name!r}"))
++        errors.append(_invalid(f"enabled_actions: unknown action {name!r}"))
 +    for name in sorted({a for a in raw if raw.count(a) > 1}):
-+        errors.append(_invalid(f"enabled_actions: {name!r} дважды"))
++        errors.append(_invalid(f"enabled_actions: {name!r} listed twice"))
 +    return frozenset(a for a in raw if a in ACTIONS)
 +
 +
  def parse_roadmap(text: str | None, epics: dict[str, dict]) -> Roadmap:
-     """Разбор и валидация (§2.1–2.2); ошибки становятся RM-INVALID."""
+     """Parse and validate (§2.1–2.2); errors become RM-INVALID."""
      if text is None:
 @@ -182,6 +205,7 @@ def parse_roadmap(text: str | None, epics: dict[str, dict]) -> Roadmap:
      for epic in sorted({e for e in seen if seen.count(e) > 1}):
-         errors.append(_invalid(f"эпик {epic} встречается дважды"))
+         errors.append(_invalid(f"epic {epic} appears twice"))
      limits = _limits(data.get("limits"), errors)
 +    enabled = _enabled(data.get("enabled_actions"), errors)
      return Roadmap(
@@ -220,30 +220,30 @@ index 5c3f1ad..a5ca62e 100644
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `uv run pytest tests/conductor/test_roadmap_enabled.py tests/conductor/test_roadmap.py -q`
-Expected: PASS (все).
+Expected: PASS (all).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add conductor/roadmap.py tests/conductor/test_roadmap_enabled.py
-git commit -m "conductor: enabled_actions в роадмапе (срез 1, §2.1)"
+git commit -m "conductor: enabled_actions in roadmap (slice 1, §2.1)"
 ```
 
 ---
 
-### Task A2: конфиг хоста
+### Task A2: host config
 
 **Files:**
 - Create: `conductor/host_config.py`
 - Test: `tests/conductor/test_host_config.py`
 
 **Interfaces:**
-- Produces: `HostConfig` (поля ниже, в том числе `lock: Path`), `ConfigError`, `load_host_config(path: Path) -> HostConfig`, `STOP_POINTS: frozenset[str]`, `FLEET_STATE_DIR: Path`, `SHARED_DIR: Path`, `LOCK_PATH: Path` (`/srv/conductor/state/conductor.lock`; `[run] lock` необязателен, должен быть абсолютным и вне `state_dir`).
+- Produces: `HostConfig` (fields below, including `lock: Path`), `ConfigError`, `load_host_config(path: Path) -> HostConfig`, `STOP_POINTS: frozenset[str]`, `FLEET_STATE_DIR: Path`, `SHARED_DIR: Path`, `LOCK_PATH: Path` (`/srv/conductor/state/conductor.lock`; `[run] lock` is optional, must be absolute and outside `state_dir`).
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Конфиг хоста (спека среза 1, §4.2)."""
+"""Host config (slice 1 spec, §4.2)."""
 
 from pathlib import Path
 
@@ -305,7 +305,7 @@ def test_acceptance_config(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "text",
     [
-        FLEET + '[acceptance]\nsandbox = "own/x"\n',  # acceptance в fleet
+        FLEET + '[acceptance]\nsandbox = "own/x"\n',  # acceptance in fleet
         FLEET.replace('profile = "fleet"', 'profile = "prod"'),
         FLEET.replace("shadow = true", 'shadow = "yes"'),
         FLEET.replace("app_id = 11", "app_id = 0"),
@@ -346,10 +346,10 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.host_config'
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Конфиг хоста conductor (спека среза 1, §4.2).
+"""Host config for conductor (slice 1 spec, §4.2).
 
-Ошибка конфига — `ConfigError` (находка CFG-INVALID): записей нет, чтение и
-выдача — как в срезе 0.
+Config error — `ConfigError` (finding CFG-INVALID): no records, read and
+output — same as slice 0.
 """
 
 from __future__ import annotations
@@ -360,11 +360,11 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
 
-# state/ среза 0 занят runs/ и conductor.lock — init-state требует пустой каталог
+# state/ from slice 0 is occupied by runs/ and conductor.lock — init-state requires an empty directory
 FLEET_STATE_DIR = Path("/srv/conductor/opstate")
 SHARED_DIR = Path("/srv/conductor/shared")
-# Один lock хоста на все профили: они делят журнал установки (§5.5). Он вне
-# восстанавливаемых каталогов состояния — recover/init-state его не трогают.
+# One host lock for all profiles: they share the installation journal (§5.5). Outside
+# recoverable state directories — recover/init-state does not touch it.
 LOCK_PATH = Path("/srv/conductor/state/conductor.lock")
 STOP_POINTS = frozenset({"after_comment", "before_close", "after_intent", "after_send"})
 REPO_RE = re.compile(r"^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$")
@@ -378,12 +378,12 @@ _ACC = {"sandbox", "outside", "stop_points"}
 
 
 class ConfigError(Exception):
-    """CFG-INVALID: конфиг хоста не принят."""
+    """CFG-INVALID: host config not accepted."""
 
 
 @dataclass(frozen=True)
 class HostConfig:
-    """Разобранный конфиг хоста."""
+    """Parsed host config."""
 
     app_id: int
     installation_id: int
@@ -402,23 +402,23 @@ def _table(data: dict[str, Any], name: str, keys: set[str]) -> dict[str, Any]:
     if raw is None:
         return {}
     if not isinstance(raw, dict):
-        raise ConfigError(f"[{name}] не таблица")
+        raise ConfigError(f"[{name}] is not a table")
     if unknown := set(raw) - keys:
-        raise ConfigError(f"[{name}]: неизвестные ключи {sorted(unknown)}")
+        raise ConfigError(f"[{name}]: unknown keys {sorted(unknown)}")
     if missing := keys - _OPTIONAL - set(raw) if name in ("app", "run") else set():
-        raise ConfigError(f"[{name}]: нет ключей {sorted(missing)}")
+        raise ConfigError(f"[{name}]: missing keys {sorted(missing)}")
     return raw
 
 
 def _positive(value: Any, key: str) -> int:
     if not isinstance(value, int) or isinstance(value, bool) or value <= 0:
-        raise ConfigError(f"{key}={value!r}: нужно целое > 0")
+        raise ConfigError(f"{key}={value!r}: must be an integer > 0")
     return value
 
 
 def _abs_path(value: Any, key: str) -> Path:
     if not isinstance(value, str) or not value.startswith("/"):
-        raise ConfigError(f"{key}={value!r}: нужен абсолютный путь")
+        raise ConfigError(f"{key}={value!r}: must be an absolute path")
     return Path(value)
 
 
@@ -426,12 +426,12 @@ def _repos(value: Any, key: str) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(
         isinstance(v, str) and REPO_RE.match(v) for v in value
     ):
-        raise ConfigError(f"{key}: нужен список owner/name")
+        raise ConfigError(f"{key}: must be a list of owner/name")
     return tuple(value)
 
 
 def load_host_config(path: Path) -> HostConfig:
-    """Прочитать и проверить конфиг хоста; любая ошибка — ConfigError."""
+    """Read and validate host config; any error — ConfigError."""
     try:
         data = tomllib.loads(path.read_text(encoding="utf-8"))
     except OSError as exc:
@@ -439,16 +439,16 @@ def load_host_config(path: Path) -> HostConfig:
     except tomllib.TOMLDecodeError as exc:
         raise ConfigError(f"{path}: TOML: {exc}") from exc
     if unknown := set(data) - _TOP:
-        raise ConfigError(f"неизвестные таблицы {sorted(unknown)}")
+        raise ConfigError(f"unknown tables {sorted(unknown)}")
     if "app" not in data or "run" not in data:
-        raise ConfigError("нужны таблицы [app] и [run]")
+        raise ConfigError("tables [app] and [run] are required")
     app, run = _table(data, "app", _APP), _table(data, "run", _RUN)
     acc = _table(data, "acceptance", _ACC)
     profile = run["profile"]
     if profile not in ("fleet", "acceptance"):
         raise ConfigError(f"profile={profile!r}")
     if not isinstance(run["shadow"], bool):
-        raise ConfigError(f"shadow={run['shadow']!r}: нужно true/false")
+        raise ConfigError(f"shadow={run['shadow']!r}: must be true/false")
     base = {
         "app_id": _positive(app["app_id"], "app_id"),
         "installation_id": _positive(app["installation_id"], "installation_id"),
@@ -458,19 +458,19 @@ def load_host_config(path: Path) -> HostConfig:
         "lock": _abs_path(run.get("lock", str(LOCK_PATH)), "lock"),
     }
     if base["lock"].is_relative_to(base["state_dir"]):
-        raise ConfigError("lock внутри state_dir: init-state --recover его перенёс бы")
+        raise ConfigError("lock is inside state_dir: init-state --recover would move it")
     if profile == "fleet":
         if "acceptance" in data:
-            raise ConfigError("[acceptance] в профиле fleet")
+            raise ConfigError("[acceptance] not allowed in fleet profile")
         return HostConfig(profile="fleet", **base)
     sandbox = acc.get("sandbox")
     if not isinstance(sandbox, str) or not REPO_RE.match(sandbox):
-        raise ConfigError(f"sandbox={sandbox!r}: нужен owner/name")
+        raise ConfigError(f"sandbox={sandbox!r}: must be owner/name")
     stops = acc.get("stop_points", [])
     if not isinstance(stops, list) or not set(stops) <= STOP_POINTS:
-        raise ConfigError(f"stop_points={stops!r}: допустимы {sorted(STOP_POINTS)}")
+        raise ConfigError(f"stop_points={stops!r}: allowed values are {sorted(STOP_POINTS)}")
     if base["state_dir"] == FLEET_STATE_DIR:
-        raise ConfigError("state_dir acceptance совпадает с боевым")
+        raise ConfigError("acceptance state_dir matches the production one")
     return HostConfig(
         profile="acceptance",
         sandbox=sandbox,
@@ -489,25 +489,25 @@ Expected: PASS.
 
 ```bash
 git add conductor/host_config.py tests/conductor/test_host_config.py
-git commit -m "conductor: конфиг хоста fleet/acceptance (срез 1, §4.2)"
+git commit -m "conductor: host config fleet/acceptance (slice 1, §4.2)"
 ```
 
 ---
 
-### Task A3: маркеры
+### Task A3: markers
 
 **Files:**
 - Create: `conductor/markers.py`
 - Test: `tests/conductor/test_markers.py`
 
 **Interfaces:**
-- Produces: `h1(kind: str, *parts: str) -> str`; `Marker(kind: str, fields: tuple[tuple[str, str], ...])` с `.get(key) -> str`; `MarkerError`; `make(kind: str, **fields: str) -> Marker`; `render(m: Marker) -> str`; `escape(text: str) -> str`; `with_marker(text: str, m: Marker) -> str`; `parse_body(body: str) -> Marker | None`; `classify(comment: dict, bot_login: str) -> tuple[Literal["event", "edited", "foreign", "none"], Marker | None]`; `FIELDS: dict[str, tuple[str, ...]]`.
-- Comment dict (часть B дочитывает): `{"id": int, "author": str, "body": str, "created_at": str, "updated_at": str}`.
+- Produces: `h1(kind: str, *parts: str) -> str`; `Marker(kind: str, fields: tuple[tuple[str, str], ...])` with `.get(key) -> str`; `MarkerError`; `make(kind: str, **fields: str) -> Marker`; `render(m: Marker) -> str`; `escape(text: str) -> str`; `with_marker(text: str, m: Marker) -> str`; `parse_body(body: str) -> Marker | None`; `classify(comment: dict, bot_login: str) -> tuple[Literal["event", "edited", "foreign", "none"], Marker | None]`; `FIELDS: dict[str, tuple[str, ...]]`.
+- Comment dict (part B reads further): `{"id": int, "author": str, "body": str, "created_at": str, "updated_at": str}`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Маркеры (спека среза 1, §4.4)."""
+"""Markers (slice 1 spec, §4.4)."""
 
 import pytest
 
@@ -531,7 +531,7 @@ def test_h1_is_stable_and_alphabet_safe() -> None:
     assert a.startswith("h1-") and len(a) == 19
     assert a != h1("wait", "devtools", "x", "date>=2026-10-02")
     assert h1("pr", "devtools!42") != h1("pr", "devtools!43")
-    assert h1("path", "repo", "docs/путь с пробелом.md").startswith("h1-")
+    assert h1("path", "repo", "docs/path with space.md").startswith("h1-")
 
 
 def test_render_parse_round_trip_every_kind() -> None:
@@ -546,15 +546,15 @@ def test_render_parse_round_trip_every_kind() -> None:
     }
     for kind, fields in cases.items():
         m = make(kind, **fields)
-        assert parse_body(with_marker("текст", m)) == m
+        assert parse_body(with_marker("text", m)) == m
 
 
 def test_make_rejects_bad_values() -> None:
     v = h1("x", "1")
     with pytest.raises(MarkerError):
-        make("sat", evidence=v)  # нет поля wait
+        make("sat", evidence=v)  # missing wait field
     with pytest.raises(MarkerError):
-        make("sat", evidence=v, wait="devtools!42")  # сырой id
+        make("sat", evidence=v, wait="devtools!42")  # raw id
     with pytest.raises(MarkerError):
         make("nudge", n="01", p=v, wait=v)
     with pytest.raises(MarkerError):
@@ -563,15 +563,15 @@ def test_make_rejects_bad_values() -> None:
 
 def test_marker_must_be_single_and_last() -> None:
     m = make("q", id=h1("q", "a"))
-    body = with_marker("текст", m)
-    assert parse_body(body + "\nхвост") is None
+    body = with_marker("text", m)
+    assert parse_body(body + "\ntail") is None
     assert parse_body(render(m) + "\n" + body) is None
-    assert parse_body("текст") is None
+    assert parse_body("text") is None
 
 
 def test_quoted_marker_is_escaped_and_never_parsed() -> None:
     m = make("q", id=h1("q", "a"))
-    quoted = "цитата: " + render(make("q", id=h1("q", "b")))
+    quoted = "quote: " + render(make("q", id=h1("q", "b")))
     body = with_marker(quoted, m)
     assert parse_body(body) == m
     assert "<!--" not in escape(quoted) and "conductor:" not in escape(quoted)
@@ -593,7 +593,7 @@ def test_classify_comment() -> None:
         "author": BOT,
         "body": with_marker("x", make("queue", projection=h1("p"))),
     }
-    assert classify(queue, BOT) == ("none", None)  # проекция — не событие
+    assert classify(queue, BOT) == ("none", None)  # projection — not an event
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -604,11 +604,11 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.markers'`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Управляющие маркеры conductor (спека среза 1, §4.4; О §5.10).
+"""conductor control markers (slice 1 spec, §4.4; G §5.10).
 
-Маркер — ровно один блок `<!-- conductor:v1 <kind> k=v … -->` последней
-непустой строкой. Значения — `h1-<16 hex>` (хэш канонической сериализации)
-или десятичное `n`: сырой id (условие, путь, `repo!N`) в маркер не попадает.
+A marker is exactly one `<!-- conductor:v1 <kind> k=v … -->` block as the last
+non-empty line. Values — `h1-<16 hex>` (hash of canonical serialization)
+or decimal `n`: raw id (condition, path, `repo!N`) does not appear in a marker.
 """
 
 from __future__ import annotations
@@ -637,33 +637,33 @@ Kind = Literal["event", "edited", "foreign", "none"]
 
 
 class MarkerError(ValueError):
-    """Маркер нарушает схему вида."""
+    """Marker violates the kind schema."""
 
 
 def h1(kind: str, *parts: str) -> str:
-    """Идентификатор поля маркера: h1-<первые 16 hex sha256>."""
+    """Marker field identifier: h1-<first 16 hex sha256>."""
     raw = json.dumps([kind, *parts], ensure_ascii=False, separators=(",", ":"))
     return "h1-" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:16]
 
 
 @dataclass(frozen=True)
 class Marker:
-    """Разобранный маркер: вид и поля в каноническом порядке."""
+    """Parsed marker: kind and fields in canonical order."""
 
     kind: str
     fields: tuple[tuple[str, str], ...]
 
     def get(self, key: str) -> str:
-        """Значение поля."""
+        """Field value."""
         return dict(self.fields)[key]
 
 
 def make(kind: str, **fields: str) -> Marker:
-    """Проверенный маркер; нарушение схемы — MarkerError."""
+    """Validated marker; schema violation — MarkerError."""
     if kind not in FIELDS:
-        raise MarkerError(f"неизвестный вид {kind!r}")
+        raise MarkerError(f"unknown kind {kind!r}")
     if tuple(sorted(fields)) != FIELDS[kind]:
-        raise MarkerError(f"{kind}: поля {sorted(fields)} != {FIELDS[kind]}")
+        raise MarkerError(f"fields {sorted(fields)} != {FIELDS[kind]}")
     for key, value in fields.items():
         pattern = N_RE if key in NUMERIC else H1_RE
         if not pattern.match(value):
@@ -672,23 +672,23 @@ def make(kind: str, **fields: str) -> Marker:
 
 
 def render(m: Marker) -> str:
-    """Строка маркера."""
+    """Marker line."""
     pairs = "".join(f" {k}={v}" for k, v in m.fields)
     return f"<!-- {TAG} {m.kind}{pairs} -->"
 
 
 def escape(text: str) -> str:
-    """Цитата не может стать маркером: `<!--` и `conductor:` обезврежены."""
+    """Quoted text cannot become a marker: `<!--` and `conductor:` are neutralized."""
     return text.replace("<!--", "&lt;!--").replace("conductor:", "conductor&#58;")
 
 
 def with_marker(text: str, m: Marker) -> str:
-    """Тело записи: экранированный текст и маркер последней строкой."""
+    """Record body: escaped text with marker as the last line."""
     return f"{escape(text).rstrip()}\n\n{render(m)}"
 
 
 def parse_body(body: str) -> Marker | None:
-    """Маркер тела или None (нет, не последней строкой, не один, не по схеме)."""
+    """Body marker or None (absent, not last line, not unique, not matching schema)."""
     if body.count(TAG) != 1:
         return None
     lines = [line.strip() for line in body.splitlines() if line.strip()]
@@ -706,7 +706,7 @@ def parse_body(body: str) -> Marker | None:
 
 
 def classify(comment: dict[str, Any], bot_login: str) -> tuple[Kind, Marker | None]:
-    """Событие только от бота и без правки (О §5.10); проекция — не событие."""
+    """Event only from bot and without edit (G §5.10); projection — not an event."""
     m = parse_body(comment.get("body") or "")
     if m is None or m.kind not in EVENT_KINDS:
         return "none", None
@@ -726,24 +726,24 @@ Expected: PASS.
 
 ```bash
 git add conductor/markers.py tests/conductor/test_markers.py
-git commit -m "conductor: маркеры v1 с h1-кодированием (срез 1, §4.4)"
+git commit -m "conductor: markers v1 with h1-encoding (slice 1, §4.4)"
 ```
 
 ---
 
-### Task A4: устойчивая запись
+### Task A4: durable write
 
 **Files:**
 - Create: `conductor/durable.py`
 - Test: `tests/conductor/test_durable.py`
 
 **Interfaces:**
-- Produces: `write_atomic(path: Path, text: str) -> None`; `append_line(path: Path, row: dict) -> None`; `JsonlRead(rows: list[dict], truncated_tail: bool)`; `read_jsonl(path: Path) -> JsonlRead` (битая строка не в конце — `ValueError`); `move_to_corrupt(directory: Path, names: list[str], stamp: str) -> Path`.
+- Produces: `write_atomic(path: Path, text: str) -> None`; `append_line(path: Path, row: dict) -> None`; `JsonlRead(rows: list[dict], truncated_tail: bool)`; `read_jsonl(path: Path) -> JsonlRead` (broken line not at end — `ValueError`); `move_to_corrupt(directory: Path, names: list[str], stamp: str) -> Path`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Устойчивая запись (спека среза 1, §4.6)."""
+"""Durable write (slice 1 spec, §4.6)."""
 
 from pathlib import Path
 
@@ -763,9 +763,9 @@ def test_write_atomic_replaces_and_leaves_no_tmp(tmp_path: Path) -> None:
 def test_append_and_read(tmp_path: Path) -> None:
     path = tmp_path / "a.jsonl"
     append_line(path, {"a": 1})
-    append_line(path, {"b": "ю"})
+    append_line(path, {"b": "yu"})
     got = read_jsonl(path)
-    assert got.rows == [{"a": 1}, {"b": "ю"}] and not got.truncated_tail
+    assert got.rows == [{"a": 1}, {"b": "yu"}] and not got.truncated_tail
 
 
 def test_truncated_tail_is_reported_not_raised(tmp_path: Path) -> None:
@@ -799,7 +799,7 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Устойчивая запись: атомарная замена и jsonl с fsync (спека среза 1, §4.6)."""
+"""Durable write: atomic replacement and jsonl with fsync (slice 1 spec, §4.6)."""
 
 from __future__ import annotations
 
@@ -819,7 +819,7 @@ def _fsync_dir(directory: Path) -> None:
 
 
 def write_atomic(path: Path, text: str) -> None:
-    """tmp в том же каталоге → fsync → replace → fsync каталога."""
+    """tmp in the same directory → fsync → replace → fsync directory."""
     tmp = path.with_name(path.name + ".tmp")
     with open(tmp, "w", encoding="utf-8") as fh:
         fh.write(text)
@@ -830,7 +830,7 @@ def write_atomic(path: Path, text: str) -> None:
 
 
 def append_line(path: Path, row: dict[str, Any]) -> None:
-    """Дописать строку jsonl и дождаться fsync; сбой — OSError вызывающему."""
+    """Append a jsonl line and wait for fsync; failure — OSError to caller."""
     line = json.dumps(row, ensure_ascii=False, sort_keys=True) + "\n"
     with open(path, "a", encoding="utf-8") as fh:
         fh.write(line)
@@ -840,14 +840,14 @@ def append_line(path: Path, row: dict[str, Any]) -> None:
 
 @dataclass
 class JsonlRead:
-    """Строки jsonl; truncated_tail — последняя строка оборвана записью."""
+    """jsonl rows; truncated_tail — last line interrupted by write."""
 
     rows: list[dict[str, Any]]
     truncated_tail: bool
 
 
 def read_jsonl(path: Path) -> JsonlRead:
-    """Битая строка не в конце — ValueError (файл повреждён)."""
+    """Broken line not at end — ValueError (file corrupted)."""
     text = path.read_text(encoding="utf-8")
     lines = text.split("\n")
     rows: list[dict[str, Any]] = []
@@ -857,17 +857,17 @@ def read_jsonl(path: Path) -> JsonlRead:
         try:
             row = json.loads(line)
         except ValueError:
-            if i == len(lines) - 1:  # нет завершающего \n — оборванная запись
+            if i == len(lines) - 1:  # no trailing \n — truncated record
                 return JsonlRead(rows, True)
             raise
         if not isinstance(row, dict):
-            raise ValueError(f"{path.name}: строка {i + 1} не объект")
+            raise ValueError(f"{path.name}: line {i + 1} is not an object")
         rows.append(row)
     return JsonlRead(rows, False)
 
 
 def move_to_corrupt(directory: Path, names: list[str], stamp: str) -> Path:
-    """Перенести файлы в corrupt/<stamp>/ (не удалять — разбор владельцем)."""
+    """Move files to corrupt/<stamp>/ (not deleted — owner to investigate)."""
     dest = directory / "corrupt" / stamp
     dest.mkdir(parents=True, exist_ok=True)
     for name in names:
@@ -886,11 +886,11 @@ Expected: PASS.
 
 ```bash
 git add conductor/durable.py tests/conductor/test_durable.py
-git commit -m "conductor: устойчивая запись с fsync (срез 1, §4.6)"
+git commit -m "conductor: durable write with fsync (slice 1, §4.6)"
 ```
 
 ---
-### Task A5: операционное состояние
+### Task A5: operational state
 
 **Files:**
 - Create: `conductor/opstate.py`
@@ -898,12 +898,12 @@ git commit -m "conductor: устойчивая запись с fsync (срез 1
 
 **Interfaces:**
 - Consumes: `conductor.durable.{write_atomic, append_line, read_jsonl, move_to_corrupt}` (Task A4).
-- Produces: `iso(dt: datetime) -> str`; `parse_ts(s: str) -> datetime`; `StateError`; `Episode`; `Opened(state: OpState | None, finding: str | None)`; `init_state(state_dir: Path, now: datetime) -> None`; `recover_state(state_dir: Path, now: datetime) -> None`; `open_state(state_dir: Path, now: datetime) -> Opened`; класс `OpState` с методами `quarantined(now) -> bool`, `begin_attempt(*, attempt_id, mutation_id, effect_key, target, marker_key, action, subject, now, op="", expected="") -> None` (`op`/`expected` — идентичность эффекта для поиска после обрыва, §5.3), `finish_attempt(attempt_id, outcome, now) -> None`, `delayed(effect_key, now) -> bool`, `open_attempts() -> list[dict]` (по одной незавершённой на эффект), `settle(effect_key, now) -> None`, `series_event(mutation_id, event, run_id, now, error="", detail=None) -> int`, `end_run(now) -> None`, `episodes() -> list[Episode]`. Константы `QUARANTINE = timedelta(minutes=65)`, `RETRY_DELAY = timedelta(minutes=60)`.
+- Produces: `iso(dt: datetime) -> str`; `parse_ts(s: str) -> datetime`; `StateError`; `Episode`; `Opened(state: OpState | None, finding: str | None)`; `init_state(state_dir: Path, now: datetime) -> None`; `recover_state(state_dir: Path, now: datetime) -> None`; `open_state(state_dir: Path, now: datetime) -> Opened`; class `OpState` with methods `quarantined(now) -> bool`, `begin_attempt(*, attempt_id, mutation_id, effect_key, target, marker_key, action, subject, now, op="", expected="") -> None` (`op`/`expected` — effect identity for search after interruption, §5.3), `finish_attempt(attempt_id, outcome, now) -> None`, `delayed(effect_key, now) -> bool`, `open_attempts() -> list[dict]` (at most one incomplete per effect), `settle(effect_key, now) -> None`, `series_event(mutation_id, event, run_id, now, error="", detail=None) -> int`, `end_run(now) -> None`, `episodes() -> list[Episode]`. Constants `QUARANTINE = timedelta(minutes=65)`, `RETRY_DELAY = timedelta(minutes=60)`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Операционное состояние (спека среза 1, §4.6, §5.3–5.4)."""
+"""Operational state (slice 1 spec, §4.6, §5.3–5.4)."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -1020,7 +1020,7 @@ def test_truncated_attempt_tail_is_repaired(tmp_path: Path) -> None:
     opened = open_state(tmp_path, LATER)
     assert opened.finding is None and opened.state is not None
     assert opened.state.delayed("e1", LATER + timedelta(minutes=1))
-    _begin(opened.state, "a2", "e2", LATER)  # файл снова дописывается
+    _begin(opened.state, "a2", "e2", LATER)  # file is appended again
     assert open_state(tmp_path, LATER).state is not None
 
 
@@ -1030,7 +1030,7 @@ def test_delay_by_effect_key(tmp_path: Path) -> None:
     assert state.delayed("e1", LATER + timedelta(minutes=59))
     assert not state.delayed("e2", LATER)
     assert not state.delayed("e1", LATER + timedelta(minutes=61))
-    assert state.delayed("e1", LATER - timedelta(minutes=5))  # часы назад
+    assert state.delayed("e1", LATER - timedelta(minutes=5))  # clock went backward
     state.finish_attempt("a1", "uncertain", LATER)
     assert state.delayed("e1", LATER + timedelta(minutes=30))
     state.settle("e1", LATER)
@@ -1054,7 +1054,7 @@ def test_finished_failed_or_ok_does_not_delay(tmp_path: Path) -> None:
 def test_series_table(tmp_path: Path) -> None:
     state = _state(tmp_path)
     assert state.series_event("m", "failed", "r1", LATER, error="500") == 1
-    assert state.series_event("m", "failed", "r1", LATER) == 1  # +1 за прогон
+    assert state.series_event("m", "failed", "r1", LATER) == 1  # +1 per run
     state.end_run(LATER)
     assert state.series_event("m", "failed", "r2", LATER) == 2
     state.end_run(LATER)
@@ -1066,7 +1066,7 @@ def test_series_table(tmp_path: Path) -> None:
     state.end_run(LATER)
     assert state.series_event("m", "rate_limited", "r5", LATER) == 2
     state.end_run(LATER)
-    state.end_run(LATER)  # r6: шаг не отправлялся — серия рвётся
+    state.end_run(LATER)  # r6: step was not sent — series breaks
     assert state.episodes() == []
     assert state.series_event("m", "failed", "r7", LATER) == 1
     assert state.series_event("m", "ok", "r8", LATER) == 0
@@ -1082,7 +1082,7 @@ def test_series_persist_across_reload(tmp_path: Path) -> None:
 
 
 def test_open_attempts_one_per_effect_with_identity(tmp_path: Path) -> None:
-    """Поиск эффекта (§5.3) получает незавершённые попытки с op/expected."""
+    """Effect search (§5.3) receives incomplete attempts with op/expected."""
     state = _state(tmp_path)
     state.begin_attempt(
         attempt_id="a1",
@@ -1096,7 +1096,7 @@ def test_open_attempts_one_per_effect_with_identity(tmp_path: Path) -> None:
         op="comment",
         expected="<!-- conductor:v1 q id=h1-0 -->",
     )
-    _begin(state, "a2", "e1", LATER)  # тот же эффект
+    _begin(state, "a2", "e1", LATER)  # same effect
     _begin(state, "a3", "e3", LATER)
     state.finish_attempt("a3", "failed", LATER)
     reloaded = open_state(tmp_path, LATER).state
@@ -1118,10 +1118,10 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.opstate'`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Операционное состояние писателя (спека среза 1, §3, §4.6, §5.3–5.4).
+"""Writer operational state (slice 1 spec, §3, §4.6, §5.3–5.4).
 
-I7: состояние не даёт полномочий и не доказывает выполнения — только
-защитные запреты и задержки и вопросы об операционных сбоях.
+I7: state does not grant authority and does not prove completion — only
+protective bans and delays and questions about operational failures.
 """
 
 from __future__ import annotations
@@ -1146,12 +1146,12 @@ STATE_ERRORS = (OSError, ValueError, KeyError, TypeError)
 
 
 def iso(dt: datetime) -> str:
-    """RFC 3339 UTC с суффиксом Z."""
+    """RFC 3339 UTC with Z suffix."""
     return dt.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def parse_ts(value: str) -> datetime:
-    """Разбор RFC 3339 (Z допустим)."""
+    """Parse RFC 3339 (Z is accepted)."""
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
@@ -1160,12 +1160,12 @@ def _stamp(now: datetime) -> str:
 
 
 class StateError(Exception):
-    """Команда над состоянием отвергнута (init на непустом, recover при INIT)."""
+    """State command rejected (init on non-empty dir, recover when INIT exists)."""
 
 
 @dataclass(frozen=True)
 class Episode:
-    """Эпизод сбоя (§5.4): серия ≥ 2; id — первый прогон серии."""
+    """Failure episode (§5.4): series ≥ 2; id — first run of the series."""
 
     mutation_id: str
     first_run: str
@@ -1177,14 +1177,14 @@ class Episode:
 
 @dataclass
 class Opened:
-    """Результат открытия: state=None — записей нет; finding — находка."""
+    """Open result: state=None — no records; finding — finding."""
 
     state: OpState | None
     finding: str | None
 
 
 def _fresh(directory: Path, generation: int, now: datetime, unknown: bool) -> None:
-    """Шаги 2–3 восстановления: карантин, затем пустые файлы поколения."""
+    """Recovery steps 2–3: quarantine, then empty generation files."""
     write_atomic(
         directory / QUARANTINE_FILE,
         json.dumps(
@@ -1219,20 +1219,20 @@ def _previous_generation(directory: Path) -> int | None:
 
 
 def init_state(state_dir: Path, now: datetime) -> None:
-    """Первый запуск: пустое состояние поколения 1 и карантин; INIT последним."""
+    """First run: empty generation 1 state and quarantine; INIT written last."""
     state_dir.mkdir(parents=True, exist_ok=True)
     if any(state_dir.iterdir()):
-        raise StateError(f"{state_dir} не пуст: нужен init-state --recover")
+        raise StateError(f"{state_dir} not empty: use init-state --recover")
     _fresh(state_dir, 1, now, unknown=False)
     _write_init(state_dir, now)
 
 
 def recover_state(state_dir: Path, now: datetime) -> None:
-    """Непустой каталог без INIT: всё в corrupt/, новое поколение, карантин."""
+    """Non-empty directory without INIT: everything to corrupt/, new generation, quarantine."""
     if (state_dir / INIT).exists():
-        raise StateError("INIT есть: восстановление выполняет обычный run")
+        raise StateError("INIT present: recovery is performed by a regular run")
     if not state_dir.is_dir() or not any(state_dir.iterdir()):
-        raise StateError(f"{state_dir} пуст: нужен init-state")
+        raise StateError(f"{state_dir} empty: use init-state")
     previous = _previous_generation(state_dir)
     names = [p.name for p in state_dir.iterdir() if p.name != "corrupt"]
     move_to_corrupt(state_dir, names, _stamp(now))
@@ -1241,7 +1241,7 @@ def recover_state(state_dir: Path, now: datetime) -> None:
 
 
 def open_state(state_dir: Path, now: datetime) -> Opened:
-    """Открыть состояние; порча — восстановление с карантином (§4.6)."""
+    """Open state; corruption — recovery with quarantine (§4.6)."""
     if not (state_dir / INIT).is_file():
         return Opened(None, "OPSTATE-UNINITIALIZED")
     try:
@@ -1264,7 +1264,7 @@ def _dump_rows(rows: list[dict[str, Any]]) -> str:
 
 
 class OpState:
-    """Попытки, серии сбоев и карантин одного профиля."""
+    """Attempts, failure series and quarantine for one profile."""
 
     def __init__(
         self,
@@ -1283,7 +1283,7 @@ class OpState:
 
     @classmethod
     def load(cls, directory: Path) -> OpState:
-        """Прочитать и сверить поколения; любая порча — исключение."""
+        """Read and verify generations; any corruption — exception."""
         json.loads((directory / INIT).read_text(encoding="utf-8"))
         quarantine = json.loads(
             (directory / QUARANTINE_FILE).read_text(encoding="utf-8")
@@ -1295,10 +1295,10 @@ class OpState:
         if header.get("t") != "header" or not (
             header["generation"] == failures["generation"] == generation
         ):
-            raise ValueError("поколения состояния не совпадают")
+            raise ValueError("state generations do not match")
         if not isinstance(failures["series"], dict):
-            raise ValueError("series не объект")
-        if read.truncated_tail:  # оборванная строка: попытка не отправлялась
+            raise ValueError("series is not an object")
+        if read.truncated_tail:  # truncated line: attempt was not sent
             write_atomic(directory / ATTEMPTS, _dump_rows(read.rows))
         attempts: dict[str, dict[str, Any]] = {}
         for row in read.rows[1:]:
@@ -1307,7 +1307,7 @@ class OpState:
             elif row["t"] == "end":
                 attempts[row["attempt_id"]]["status"] = row["outcome"]
             else:
-                raise ValueError(f"неизвестная строка {row['t']!r}")
+                raise ValueError(f"unknown row type {row['t']!r}")
         return cls(
             directory,
             generation,
@@ -1317,7 +1317,7 @@ class OpState:
         )
 
     def quarantined(self, now: datetime) -> bool:
-        """Карантин 65 мин от начала; часы назад его не сокращают."""
+        """Quarantine 65 min from start; clock going backward does not shorten it."""
         return now < self.quarantine_started + QUARANTINE
 
     def begin_attempt(
@@ -1334,9 +1334,9 @@ class OpState:
         op: str = "",
         expected: str = "",
     ) -> None:
-        """Устойчивая запись попытки ДО отправки; сбой — OSError (мутации нет).
+        """Durable attempt record BEFORE sending; failure — OSError (no mutation).
 
-        op и expected — идентичность эффекта для поиска после обрыва (§5.3).
+        op and expected — effect identity for search after interruption (§5.3).
         """
         row = {
             "t": "begin",
@@ -1355,7 +1355,7 @@ class OpState:
         self.attempts[attempt_id] = {**row, "status": "in_flight"}
 
     def finish_attempt(self, attempt_id: str, outcome: str, now: datetime) -> None:
-        """Исход попытки после проверки."""
+        """Attempt outcome after verification."""
         append_line(
             self.directory / ATTEMPTS,
             {"t": "end", "attempt_id": attempt_id, "outcome": outcome, "at": iso(now)},
@@ -1363,7 +1363,7 @@ class OpState:
         self.attempts[attempt_id]["status"] = outcome
 
     def delayed(self, effect_key: str, now: datetime) -> bool:
-        """Есть in_flight/uncertain попытка этого эффекта моложе 60 мин (§5.3)."""
+        """There is an in_flight/uncertain attempt for this effect within the last 60 min (§5.3)."""
         return any(
             a["effect_key"] == effect_key
             and a["status"] in OPEN
@@ -1372,7 +1372,7 @@ class OpState:
         )
 
     def open_attempts(self) -> list[dict[str, Any]]:
-        """Незавершённые попытки (in_flight/uncertain), по одной на эффект."""
+        """Incomplete attempts (in_flight/uncertain), one per effect."""
         seen: dict[str, dict[str, Any]] = {}
         for a in self.attempts.values():
             if a["status"] in OPEN:
@@ -1380,7 +1380,7 @@ class OpState:
         return list(seen.values())
 
     def settle(self, effect_key: str, now: datetime) -> None:
-        """Результат найден по идентичности: открытые попытки эффекта — ok."""
+        """Effect found by identity: open attempts for this effect set to ok."""
         for attempt_id, a in list(self.attempts.items()):
             if a["effect_key"] == effect_key and a["status"] in OPEN:
                 self.finish_attempt(attempt_id, "ok", now)
@@ -1394,14 +1394,14 @@ class OpState:
         error: str = "",
         detail: dict[str, Any] | None = None,
     ) -> int:
-        """Переход серии по таблице §5.4; возвращает длину серии."""
+        """Series transition per §5.4 table; returns series length."""
         self._touched.add(mutation_id)
         current = self.series.get(mutation_id)
         if event == "ok":
             if self.series.pop(mutation_id, None) is not None:
                 self._persist()
             return 0
-        if event != "failed":  # uncertain / rate_limited / delay — без изменений
+        if event != "failed":  # uncertain / rate_limited / delay — no change
             return current["count"] if current else 0
         entry = current or {"count": 0, "runs": [], "times": [], "error": ""}
         if run_id not in entry["runs"]:
@@ -1414,7 +1414,7 @@ class OpState:
         return entry["count"]
 
     def end_run(self, now: datetime) -> None:
-        """Ключи, которых прогон не касался, рвут серию (§5.4)."""
+        """Keys not touched by this run break the series (§5.4)."""
         for mutation_id in list(self.series):
             if mutation_id not in self._touched:
                 del self.series[mutation_id]
@@ -1422,7 +1422,7 @@ class OpState:
         self._persist()
 
     def episodes(self) -> list[Episode]:
-        """Открытые эпизоды сбоев (серия ≥ 2)."""
+        """Open failure episodes (series ≥ 2)."""
         return [
             Episode(
                 mid,
@@ -1456,12 +1456,12 @@ Expected: PASS.
 
 ```bash
 git add conductor/opstate.py tests/conductor/test_opstate.py
-git commit -m "conductor: операционное состояние — попытки, серии, карантин (срез 1, §4.6)"
+git commit -m "conductor: operational state — attempts, series, quarantine (slice 1, §4.6)"
 ```
 
 ---
 
-### Task A6: журнал вызовов установки и запрет по лимиту
+### Task A6: installation call journal and rate limit ban
 
 **Files:**
 - Create: `conductor/app_calls.py`
@@ -1469,12 +1469,12 @@ git commit -m "conductor: операционное состояние — поп
 
 **Interfaces:**
 - Consumes: `durable.*` (A4), `opstate.iso`, `opstate.parse_ts` (A5).
-- Produces: `RateInfo(retry_after_s: int | None = None, reset: int | None = None, remaining: int | None = None)`; `CLASSES = ("create", "update", "service")`; `journal_path(shared: Path, app_id: int, installation_id: int) -> Path`; `init_host(shared: Path, app_id: int, installation_id: int, now: datetime) -> None` (пустой журнал — только при первой регистрации хоста; журнал, пропавший при существующем `HOST_INIT`, начинается событием `lost` — ревью P2-5); `derive(rows: list[dict]) -> datetime | None`; класс `AppCalls` с `AppCalls.open(shared, app_id, installation_id, now) -> tuple[AppCalls | None, str | None]`, `.blocked_until() -> datetime | None`, `.begin(klass: str, now: datetime) -> int`, `.end(seq: int, now: datetime, outcome: str, status: int | None, rate: RateInfo, klass: str) -> None`.
+- Produces: `RateInfo(retry_after_s: int | None = None, reset: int | None = None, remaining: int | None = None)`; `CLASSES = ("create", "update", "service")`; `journal_path(shared: Path, app_id: int, installation_id: int) -> Path`; `init_host(shared: Path, app_id: int, installation_id: int, now: datetime) -> None` (empty journal — only on first host registration; journal that disappeared with existing `HOST_INIT` starts with a `lost` event — review P2-5); `derive(rows: list[dict]) -> datetime | None`; class `AppCalls` with `AppCalls.open(shared, app_id, installation_id, now) -> tuple[AppCalls | None, str | None]`, `.blocked_until() -> datetime | None`, `.begin(klass: str, now: datetime) -> int`, `.end(seq: int, now: datetime, outcome: str, status: int | None, rate: RateInfo, klass: str) -> None`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Журнал вызовов установки и запрет по лимиту (спека среза 1, §5.5)."""
+"""Installation call journal and rate limit ban (slice 1 spec, §5.5)."""
 
 import os
 from datetime import UTC, datetime, timedelta
@@ -1556,7 +1556,7 @@ def test_truncated_tail_becomes_orphan_and_file_stays_appendable(
     with open(path, "a", encoding="utf-8") as fh:
         fh.write('{"t": "be')
     stamp = (T0 + H).timestamp()
-    os.utime(path, (stamp, stamp))  # оборванная строка «случилась» в T0 + 1 ч
+    os.utime(path, (stamp, stamp))  # truncated line "happened" at T0 + 1 h
     reopened, finding = AppCalls.open(tmp_path, 1, 2, T0)
     assert reopened is not None and finding is None
     assert reopened.blocked_until() == T0 + 2 * H
@@ -1594,10 +1594,10 @@ def test_block_is_shared_by_profiles(tmp_path: Path) -> None:
 
 
 def test_init_host_after_lost_journal_keeps_ban(tmp_path: Path) -> None:
-    """Регрессия P2-5: HOST_INIT есть, журнала нет → событие lost, не чистый лист."""
+    """Regression P2-5: HOST_INIT present, journal absent → lost event, not a clean slate."""
     init_host(tmp_path, 1, 2, T0)
     journal_path(tmp_path, 1, 2).unlink()
-    init_host(tmp_path, 1, 2, T0 + H)  # init-state другого профиля
+    init_host(tmp_path, 1, 2, T0 + H)  # init-state of another profile
     calls, finding = AppCalls.open(tmp_path, 1, 2, T0 + H)
     assert calls is not None and finding is None
     assert calls.blocked_until() == T0 + 2 * H
@@ -1618,11 +1618,11 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Журнал вызовов установки App и запрет по лимиту (спека среза 1, §5.5).
+"""App installation call journal and rate limit ban (slice 1 spec, §5.5).
 
-Запрет не хранится отдельным значением — выводится из журнала: каждый вызов
-токеном App/JWT — строки `begin` (до отправки) и `end` (после). Неизвестный
-срок — 1 ч · 2^k, k по классу операций, сброс только успехом своего класса.
+The ban is not stored as a separate value — derived from the journal: each call
+with an App/JWT token writes `begin` (before sending) and `end` (after). Unknown
+deadline — 1 h · 2^k, k by operation class, reset only by success of same class.
 """
 
 from __future__ import annotations
@@ -1645,7 +1645,7 @@ HOST_INIT = "HOST_INIT"
 
 @dataclass(frozen=True)
 class RateInfo:
-    """Числовые параметры лимита из заголовков ответа."""
+    """Numeric rate limit parameters from response headers."""
 
     retry_after_s: int | None = None
     reset: int | None = None
@@ -1653,7 +1653,7 @@ class RateInfo:
 
 
 def journal_path(shared: Path, app_id: int, installation_id: int) -> Path:
-    """Путь журнала установки — общий для всех профилей хоста."""
+    """Installation journal path — shared by all host profiles."""
     return shared / f"app-calls-{app_id}-{installation_id}.jsonl"
 
 
@@ -1664,12 +1664,12 @@ def _dump(rows: list[dict[str, Any]]) -> str:
 
 
 def init_host(shared: Path, app_id: int, installation_id: int, now: datetime) -> None:
-    """init-state: журнал установки и HOST_INIT; существующее не перезаписывает.
+    """init-state: installation journal and HOST_INIT; does not overwrite existing.
 
-    Пустой журнал создаётся только при ПЕРВОЙ регистрации хоста (нет
-    HOST_INIT). Журнал, пропавший после неё, — потеря, а не новая установка:
-    новый журнал начинается событием `lost` (запрет неизвестного срока, §5.5),
-    иначе init-state нового профиля стёр бы действующий запрет флота.
+    An empty journal is created only on the FIRST host registration (no HOST_INIT).
+    A journal that disappeared after registration is a loss, not a new installation:
+    the new journal starts with a `lost` event (unknown-term ban, §5.5),
+    otherwise init-state of a new profile would erase the fleet's active ban.
     """
     shared.mkdir(parents=True, exist_ok=True)
     path = journal_path(shared, app_id, installation_id)
@@ -1690,7 +1690,7 @@ def _known_term(now: datetime, outcome: str, rate: RateInfo) -> datetime | None:
 
 
 def derive(rows: list[dict[str, Any]]) -> datetime | None:
-    """Действующий запрет: максимум известных сроков и сроков неизвестных."""
+    """Active ban: maximum of known and unknown deadlines."""
     k = dict.fromkeys(CLASSES, 0)
     until: datetime | None = None
     opened: dict[int, dict[str, Any]] = {}
@@ -1727,7 +1727,7 @@ def derive(rows: list[dict[str, Any]]) -> datetime | None:
 
 
 class AppCalls:
-    """Журнал вызовов одной установки App на хосте."""
+    """Call journal for one App installation on the host."""
 
     def __init__(self, path: Path, rows: list[dict[str, Any]]) -> None:
         self.path = path
@@ -1738,7 +1738,7 @@ class AppCalls:
     def open(
         cls, shared: Path, app_id: int, installation_id: int, now: datetime
     ) -> tuple[AppCalls | None, str | None]:
-        """Открыть журнал; утрата/порча — новый журнал с событием `lost`."""
+        """Open journal; loss/corruption — new journal with `lost` event."""
         path = journal_path(shared, app_id, installation_id)
         if not (shared / HOST_INIT).is_file():
             return None, "OPSTATE-UNINITIALIZED"
@@ -1769,11 +1769,11 @@ class AppCalls:
         return cls(path, rows), "RATE-STATE-LOST"
 
     def blocked_until(self) -> datetime | None:
-        """Срок действующего запрета или None."""
+        """Active ban deadline or None."""
         return derive(self.rows)
 
     def begin(self, klass: str, now: datetime) -> int:
-        """Строка begin до отправки; сбой — OSError (вызова нет)."""
+        """begin row before sending; failure — OSError (no call)."""
         self._seq += 1
         row = {"t": "begin", "seq": self._seq, "class": klass, "at": iso(now)}
         append_line(self.path, row)
@@ -1789,7 +1789,7 @@ class AppCalls:
         rate: RateInfo,
         klass: str,
     ) -> None:
-        """Строка end: исход и числовые параметры лимита (без заголовков)."""
+        """end row: outcome and numeric rate limit parameters (without headers)."""
         term = _known_term(now, outcome, rate)
         row = {
             "t": "end",
@@ -1817,12 +1817,12 @@ Expected: PASS.
 
 ```bash
 git add conductor/app_calls.py tests/conductor/test_app_calls.py
-git commit -m "conductor: журнал вызовов установки, запрет по лимиту 1/2/4/8 ч (срез 1, §5.5)"
+git commit -m "conductor: installation call journal, rate limit ban 1/2/4/8 h (slice 1, §5.5)"
 ```
 
 ---
 
-### Task A7: HTTP-адаптер без перенаправлений
+### Task A7: HTTP adapter without redirects
 
 **Files:**
 - Create: `conductor/http.py`
@@ -1830,12 +1830,12 @@ git commit -m "conductor: журнал вызовов установки, зап
 
 **Interfaces:**
 - Consumes: `app_calls.RateInfo` (A6).
-- Produces: `Response(status: int, headers: dict[str, str], body: bytes)` с `.json() -> Any`; `TransportError`; `Transport = Callable[[str, str, dict[str, str], bytes | None], Response]`; `urllib_transport(method, url, headers, body) -> Response`; `Outcome = Literal["ok", "failed", "rate_limited", "uncertain", "moved"]`; `classify(resp: Response, graphql: bool) -> Outcome`; `rate_info(headers: dict[str, str]) -> RateInfo`.
+- Produces: `Response(status: int, headers: dict[str, str], body: bytes)` with `.json() -> Any`; `TransportError`; `Transport = Callable[[str, str, dict[str, str], bytes | None], Response]`; `urllib_transport(method, url, headers, body) -> Response`; `Outcome = Literal["ok", "failed", "rate_limited", "uncertain", "moved"]`; `classify(resp: Response, graphql: bool) -> Outcome`; `rate_info(headers: dict[str, str]) -> RateInfo`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""HTTP-адаптер App: без перенаправлений, классификация исходов (§4.5)."""
+"""App HTTP adapter: no redirects, outcome classification (§4.5)."""
 
 import threading
 from collections.abc import Iterator
@@ -1894,7 +1894,7 @@ def test_redirect_is_never_followed(server: str, code: int, method: str) -> None
     resp = urllib_transport(method, f"{server}/redirect/{code}", {}, body)
     assert resp.status == code
     assert classify(resp, graphql=False) == "moved"
-    assert _Handler.hits == [(method, f"/redirect/{code}")]  # /other не запрошен
+    assert _Handler.hits == [(method, f"/redirect/{code}")]  # /other was not requested
 
 
 def test_ok_and_404(server: str) -> None:
@@ -1971,11 +1971,11 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.http'`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""HTTP-адаптер вызовов App/JWT (спека среза 1, §4.5; решение владельца 14).
+"""App/JWT call HTTP adapter (slice 1 spec, §4.5; owner decision 14).
 
-Перенаправления не выполняются: любой 3xx возвращается как ответ (исход
-`moved`), повторного запроса по Location нет. `gh api` этого запретить не
-даёт, поэтому для вызовов App не используется.
+Redirects are not followed: any 3xx is returned as a response (outcome
+`moved`), no second request to Location. `gh api` cannot enforce this,
+so it is not used for App calls.
 """
 
 from __future__ import annotations
@@ -1999,7 +1999,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(  # type: ignore[override]
         self, req, fp, code, msg, headers, newurl
     ):
-        return None  # urllib поднимет HTTPError с кодом 3xx
+        return None  # urllib will raise HTTPError with 3xx code
 
 
 _OPENER = urllib.request.build_opener(_NoRedirect)
@@ -2007,14 +2007,14 @@ _OPENER = urllib.request.build_opener(_NoRedirect)
 
 @dataclass(frozen=True)
 class Response:
-    """Ответ сервера: статус, заголовки (нижний регистр), байты тела."""
+    """Server response: status, headers (lowercase), body bytes."""
 
     status: int
     headers: dict[str, str]
     body: bytes
 
     def json(self) -> Any:
-        """Тело как JSON; пустое или битое — None."""
+        """Body as JSON; empty or broken — None."""
         try:
             return json.loads(self.body) if self.body else None
         except ValueError:
@@ -2022,7 +2022,7 @@ class Response:
 
 
 class TransportError(Exception):
-    """Ответа нет (таймаут, обрыв, отказ соединения): исход неизвестен."""
+    """No response (timeout, disconnect, connection refused): outcome unknown."""
 
 
 Transport = Callable[[str, str, dict[str, str], bytes | None], Response]
@@ -2035,7 +2035,7 @@ def _lower(headers: Any) -> dict[str, str]:
 def urllib_transport(
     method: str, url: str, headers: dict[str, str], body: bytes | None
 ) -> Response:
-    """Один запрос без следования перенаправлениям."""
+    """Single request without following redirects."""
     req = urllib.request.Request(url, data=body, method=method, headers=headers)
     try:
         with _OPENER.open(req, timeout=TIMEOUT) as resp:
@@ -2055,7 +2055,7 @@ def _int(value: str | None) -> int | None:
 
 
 def rate_info(headers: dict[str, str]) -> RateInfo:
-    """Числовые параметры лимита (без остальных заголовков)."""
+    """Numeric rate limit parameters (without other headers)."""
     return RateInfo(
         retry_after_s=_int(headers.get("retry-after")),
         reset=_int(headers.get("x-ratelimit-reset")),
@@ -2076,7 +2076,7 @@ def _rate_limited(resp: Response) -> bool:
 
 
 def classify(resp: Response, graphql: bool) -> Outcome:
-    """Исход вызова по §4.5 (приоритет: moved → лимит → failed → прочее)."""
+    """Call outcome per §4.5 (priority: moved → rate_limited → failed → other)."""
     if 300 <= resp.status < 400:
         return "moved"
     if _rate_limited(resp):
@@ -2105,31 +2105,31 @@ def classify(resp: Response, graphql: bool) -> Outcome:
 - [ ] **Step 4: Run test to verify it passes**
 
 Run: `uv run pytest tests/conductor/test_http.py -q`
-Expected: PASS (на 3xx в журнале сервера ровно один запрос).
+Expected: PASS (on 3xx the server log shows exactly one request).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add conductor/http.py tests/conductor/test_http.py
-git commit -m "conductor: HTTP-адаптер App без перенаправлений (срез 1, §4.5)"
+git commit -m "conductor: App HTTP adapter without redirects (slice 1, §4.5)"
 ```
 
 ---
 
-### Task A8: клиент App
+### Task A8: App client
 
 **Files:**
 - Create: `conductor/gh_app.py`
-- Modify: `pyproject.toml` (группа `conductor`, `default-groups`), `uv.lock`
+- Modify: `pyproject.toml` (group `conductor`, `default-groups`), `uv.lock`
 - Test: `tests/conductor/test_gh_app.py`
 
 **Interfaces:**
 - Consumes: `HostConfig` (A2), `AppCalls`, `RateInfo` (A6), `Response`, `Transport`, `TransportError`, `classify`, `rate_info`, `urllib_transport`, `Outcome` (A7), `iso`, `parse_ts` (A5).
-- Produces: `Blocked` (вызов не отправлен), `JournalLost` (вызов мог уйти, `end` не записан), `CallResult(outcome: Outcome, response: Response | None)`, класс `AppClient(cfg, calls, transport=urllib_transport, clock=..., read_key=...)` с `.jwt() -> str`, `.token() -> str | None`, `.call(klass, method, path, *, auth: Literal["jwt", "token"], body: dict | None = None, graphql: bool = False) -> CallResult`, `.check_key() -> str | None` (логин бота `<slug>[bot]`, также в `.bot_login`), `.check_installation(owner: str) -> bool`, `.covers(repo: str) -> bool | None`.
+- Produces: `Blocked` (call not sent), `JournalLost` (call may have been sent, `end` not recorded), `CallResult(outcome: Outcome, response: Response | None)`, class `AppClient(cfg, calls, transport=urllib_transport, clock=..., read_key=...)` with `.jwt() -> str`, `.token() -> str | None`, `.call(klass, method, path, *, auth: Literal["jwt", "token"], body: dict | None = None, graphql: bool = False) -> CallResult`, `.check_key() -> str | None` (bot login `<slug>[bot]`, also in `.bot_login`), `.check_installation(owner: str) -> bool`, `.covers(repo: str) -> bool | None`.
 
 - [ ] **Step 1: Add the dependency group**
 
-Применить к `pyproject.toml` (группа `conductor` в `default-groups`), затем `uv lock`:
+Apply to `pyproject.toml` (group `conductor` in `default-groups`), then `uv lock`:
 
 ```diff
 diff --git a/pyproject.toml b/pyproject.toml
@@ -2145,27 +2145,27 @@ index 0d5add7..975c343 100644
  [tool.uv.sources]
  # Pinned to an IMMUTABLE dispatcher commit, fetched by git — never a
 @@ -39,6 +40,9 @@ dev = [
- # включения автономной ветки (§6, §12 п.7), правка одного из двух мест либо
- # уронит резолв, либо тихо выберет одну сторону (финальное ревью M-1).
+ # including the autonomous branch (§6, §12 p.7), editing one of the two places
+ # will break the resolve or silently pick one side (final review M-1).
  governance = ["steward", "textual>=1"]
-+# conductor срез 1: JWT App (RS256). Входит в default-groups — CI (`uv sync`)
-+# и служба (`uv run --frozen`) ставят её без правок .github/ и unit-файла.
++# conductor slice 1: JWT App (RS256). In default-groups — CI (`uv sync`)
++# and service (`uv run --frozen`) install it without changes to .github/ and unit file.
 +conductor = ["pyjwt[crypto]>=2.8"]
  selfcheck = [
      "actionlint-py==1.7.12.25",
      "deptry==0.25.1",
 ```
 
-Проверено по фактическим командам CI (решение владельца 6, 2026-10-01): `.github/workflows/*.yml`
-вызывают только `uv sync --frozen [--group governance|selfcheck]` и `uv run --frozen [--group …]` —
-ни `--no-default-groups`, ни `--only-group`, ни `UV_NO_DEFAULT_GROUPS`; `--group X` добавляет группу
-к группам по умолчанию, поэтому `conductor` (PyJWT) ставится во всех джобах без правок `.github/`.
-Служба (`uv run --frozen`) — так же. Если такая команда появится — правка CI, а не откат группы.
+Verified against actual CI commands (owner decision 6, 2026-10-01): `.github/workflows/*.yml`
+invoke only `uv sync --frozen [--group governance|selfcheck]` and `uv run --frozen [--group …]` —
+no `--no-default-groups`, no `--only-group`, no `UV_NO_DEFAULT_GROUPS`; `--group X` adds the group
+to the default groups, so `conductor` (PyJWT) is installed in all jobs without changes to `.github/`.
+The service (`uv run --frozen`) — same. If such a command appears — fix CI, not roll back the group.
 
 - [ ] **Step 2: Write the failing test**
 
 ```python
-"""Клиент App (спека среза 1, §4.3, §5.1 шаги 5 и 7, §5.5)."""
+"""App client (slice 1 spec, §4.3, §5.1 steps 5 and 7, §5.5)."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -2199,7 +2199,7 @@ CFG = HostConfig(
 
 
 class FakeTransport:
-    """Скрипт ответов по (метод, путь); записывает запросы."""
+    """Response script by (method, path); records requests."""
 
     def __init__(self) -> None:
         self.requests: list[tuple[str, str, dict[str, str]]] = []
@@ -2269,7 +2269,7 @@ def test_token_cached_and_refreshed(env) -> None:
     first = client.token()
     assert first and client.token() == first
     assert sum(p.endswith("access_tokens") for _, p, _ in transport.requests) == 1
-    clock[0] = T0 + timedelta(minutes=51)  # до истечения < 10 мин
+    clock[0] = T0 + timedelta(minutes=51)  # less than 10 min to expiry
     client.token()
     assert sum(p.endswith("access_tokens") for _, p, _ in transport.requests) == 2
 
@@ -2328,11 +2328,11 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.gh_app'`.
 - [ ] **Step 4: Write minimal implementation**
 
 ```python
-"""Клиент GitHub App (спека среза 1, §4.3; О §8.2).
+"""GitHub App client (slice 1 spec, §4.3; G §8.2).
 
-Единственный путь вызовов токеном App или JWT: перед каждым — запрет по
-лимиту (§5.5), строка begin журнала установки, затем HTTP-адаптер без
-перенаправлений (§4.5) и строка end. Секреты живут только в памяти.
+The only path for calls with an App or JWT token: before each — rate limit
+ban (§5.5), begin row in the installation journal, then HTTP adapter without
+redirects (§4.5) and end row. Secrets live only in memory.
 """
 
 from __future__ import annotations
@@ -2365,16 +2365,16 @@ Auth = Literal["jwt", "token"]
 
 
 class Blocked(Exception):
-    """Вызов не отправлен: запрет по лимиту, нет токена или журнала."""
+    """Call not sent: rate limit ban, no token or no journal."""
 
 
 class JournalLost(Exception):
-    """Вызов мог уйти, но строка end не записана: исход неизвестен."""
+    """Call may have been sent, but end row not recorded: outcome unknown."""
 
 
 @dataclass(frozen=True)
 class CallResult:
-    """Исход вызова и ответ (None — ответа нет)."""
+    """Call outcome and response (None — no response)."""
 
     outcome: Outcome
     response: Response | None
@@ -2389,7 +2389,7 @@ def _read_key(path: Path) -> str:
 
 
 class AppClient:
-    """Вызовы GitHub API от имени App."""
+    """GitHub API calls on behalf of the App."""
 
     def __init__(
         self,
@@ -2409,17 +2409,17 @@ class AppClient:
         self.bot_login: str | None = None
 
     def jwt(self) -> str:
-        """Свежий JWT RS256 (iat − 60 с, exp + 9 мин)."""
+        """Fresh JWT RS256 (iat − 60 s, exp + 9 min)."""
         try:
             key = self._read_key(self._cfg.private_key)
         except OSError as exc:
-            raise Blocked("ключ App не прочитан") from exc
+            raise Blocked("App key not read") from exc
         now = int(self._clock().timestamp())
         claims = {"iat": now - 60, "exp": now + 540, "iss": str(self._cfg.app_id)}
         return pyjwt.encode(claims, key, algorithm="RS256")
 
     def token(self) -> str | None:
-        """Токен установки из памяти; обновление, если до истечения < 10 мин."""
+        """Installation token from memory; refresh if less than 10 min to expiry."""
         now = self._clock()
         if self._token and self._expires and self._expires - now > TOKEN_MARGIN:
             return self._token
@@ -2446,14 +2446,14 @@ class AppClient:
         body: dict | None = None,
         graphql: bool = False,
     ) -> CallResult:
-        """Один вызов: запрет → учётные данные → begin → транспорт → end."""
+        """Single call: ban check → credentials → begin → transport → end."""
         now = self._clock()
         until = self._calls.blocked_until()
         if until is not None and now < until:
-            raise Blocked(f"запрет по лимиту до {iso(until)}")
+            raise Blocked(f"rate limit ban until {iso(until)}")
         credential = self.jwt() if auth == "jwt" else self.token()
         if credential is None:
-            raise Blocked("нет токена установки")
+            raise Blocked("no installation token")
         headers = {
             "Authorization": f"Bearer {credential}",
             "Accept": "application/vnd.github+json",
@@ -2467,7 +2467,7 @@ class AppClient:
         try:
             seq = self._calls.begin(klass, now)
         except OSError as exc:
-            raise Blocked("журнал вызовов установки не записан") from exc
+            raise Blocked("installation call journal not written") from exc
         try:
             resp: Response | None = self._transport(method, API + path, headers, data)
         except TransportError:
@@ -2479,11 +2479,11 @@ class AppClient:
                 seq, self._clock(), outcome, resp.status if resp else None, info, klass
             )
         except OSError as exc:
-            raise JournalLost("строка end не записана") from exc
+            raise JournalLost("end row not written") from exc
         return CallResult(outcome, resp)
 
     def check_key(self) -> str | None:
-        """Шаг 5 §5.1: свежий JWT и GET /app; логин бота или None."""
+        """Step 5 §5.1: fresh JWT and GET /app; bot login or None."""
         result = self.call("service", "GET", "/app", auth="jwt")
         data = (
             result.response.json()
@@ -2496,7 +2496,7 @@ class AppClient:
         return self.bot_login
 
     def check_installation(self, owner: str) -> bool:
-        """О §8.2 на старте: установка существует и принадлежит владельцу."""
+        """G §8.2 at startup: installation exists and belongs to owner."""
         path = f"/app/installations/{self._cfg.installation_id}"
         result = self.call("service", "GET", path, auth="jwt")
         data = (
@@ -2509,7 +2509,7 @@ class AppClient:
         )
 
     def covers(self, repo: str) -> bool | None:
-        """Шаг 7 §5.1: свежий запрос покрытия репо установкой."""
+        """Step 7 §5.1: fresh repository coverage check by installation."""
         result = self.call("service", "GET", f"/repos/{repo}/installation", auth="jwt")
         if (
             result.outcome == "failed"
@@ -2532,11 +2532,11 @@ Expected: PASS.
 
 ```bash
 git add pyproject.toml uv.lock conductor/gh_app.py tests/conductor/test_gh_app.py
-git commit -m "conductor: клиент App — JWT, токен, ключ, установка, покрытие (срез 1, §4.3)"
+git commit -m "conductor: App client — JWT, token, key, installation, coverage (slice 1, §4.3)"
 ```
 
 ---
-### Task A9: журнал прогона и учёт мутаций
+### Task A9: run journal and mutation accounting
 
 **Files:**
 - Create: `conductor/journal.py`
@@ -2544,12 +2544,12 @@ git commit -m "conductor: клиент App — JWT, токен, ключ, уст
 
 **Interfaces:**
 - Consumes: `durable.append_line`, `durable.read_jsonl` (A4).
-- Produces: `redact(value: Any) -> Any`; `RunJournal(run_dir: Path)` с `.write(row: dict) -> None`; `MutationLog(run_dir: Path)` с `.intent(*, attempt_id, method, endpoint, repo, marker_key, body: bytes | None) -> int`, `.result(seq: int, *, sent: bool, outcome: str, status: int | None) -> None`, `.end_run() -> None`; `log_complete(path: Path) -> bool`.
+- Produces: `redact(value: Any) -> Any`; `RunJournal(run_dir: Path)` with `.write(row: dict) -> None`; `MutationLog(run_dir: Path)` with `.intent(*, attempt_id, method, endpoint, repo, marker_key, body: bytes | None) -> int`, `.result(seq: int, *, sent: bool, outcome: str, status: int | None) -> None`, `.end_run() -> None`; `log_complete(path: Path) -> bool`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Журнал прогона и учёт мутаций (спека среза 1, §4.7)."""
+"""Run journal and mutation accounting (slice 1 spec, §4.7)."""
 
 from pathlib import Path
 
@@ -2616,11 +2616,11 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.journal'`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Журнал прогона и учёт мутаций (спека среза 1, §4.7).
+"""Run journal and mutation accounting (slice 1 spec, §4.7).
 
-Журнал — диагностика, не операционное состояние: из него ничего не читается
-при принятии решений. calls.jsonl — только интерфейс мутаций: строка intent
-до отправки и result после; intent без result — «мог быть отправлен».
+The journal is diagnostic, not operational state: nothing is read from it
+when making decisions. calls.jsonl — mutation interface only: intent row
+before sending and result after; intent without result — "may have been sent".
 """
 
 from __future__ import annotations
@@ -2642,7 +2642,7 @@ SECRET_RE = re.compile(
 
 
 def redact(value: Any) -> Any:
-    """Вырезать токены, JWT и PEM из любых строк (рекурсивно)."""
+    """Redact tokens, JWT and PEM from any strings (recursively)."""
     if isinstance(value, str):
         return SECRET_RE.sub("[REDACTED]", value)
     if isinstance(value, dict):
@@ -2653,19 +2653,19 @@ def redact(value: Any) -> Any:
 
 
 class RunJournal:
-    """journal.jsonl прогона."""
+    """Run journal.jsonl."""
 
     def __init__(self, run_dir: Path) -> None:
         run_dir.mkdir(parents=True, exist_ok=True)
         self.path = run_dir / "journal.jsonl"
 
     def write(self, row: dict[str, Any]) -> None:
-        """Строка журнала без секретов."""
+        """Journal row without secrets."""
         append_line(self.path, redact(row))
 
 
 class MutationLog:
-    """calls.jsonl: intent/result каждой мутации, run-end в конце прогона."""
+    """calls.jsonl: intent/result for each mutation, run-end at end of run."""
 
     def __init__(self, run_dir: Path) -> None:
         run_dir.mkdir(parents=True, exist_ok=True)
@@ -2682,7 +2682,7 @@ class MutationLog:
         marker_key: str,
         body: bytes | None,
     ) -> int:
-        """Строка до отправки; сбой — OSError (мутации нет)."""
+        """Row before sending; failure — OSError (no mutation)."""
         self._seq += 1
         append_line(
             self.path,
@@ -2700,7 +2700,7 @@ class MutationLog:
         return self._seq
 
     def result(self, seq: int, *, sent: bool, outcome: str, status: int | None) -> None:
-        """Строка после вызова."""
+        """Row after call."""
         append_line(
             self.path,
             {
@@ -2713,12 +2713,12 @@ class MutationLog:
         )
 
     def end_run(self) -> None:
-        """Учёт прогона завершён."""
+        """Run accounting complete."""
         append_line(self.path, {"t": "run-end"})
 
 
 def log_complete(path: Path) -> bool:
-    """Завершён: последняя строка run-end и у каждого intent есть result."""
+    """Complete: last row is run-end and every intent has a result."""
     try:
         read = read_jsonl(path)
     except (OSError, ValueError):
@@ -2739,32 +2739,32 @@ Expected: PASS.
 
 ```bash
 git add conductor/journal.py tests/conductor/test_journal.py
-git commit -m "conductor: журнал прогона и учёт мутаций с фильтром секретов (срез 1, §4.7)"
+git commit -m "conductor: run journal and mutation accounting with secret filter (slice 1, §4.7)"
 ```
 
 ---
 
-### Task A10: белый список мутаций и фактическая цель
+### Task A10: mutation whitelist and actual target
 
 **Files:**
 - Create: `conductor/gh_write.py`
 - Test: `tests/conductor/test_gh_write.py`
-- Create: `tests/conductor/fake_app.py` (фейковый клиент; переиспользуется в A11)
+- Create: `tests/conductor/fake_app.py` (fake client; reused in A11)
 
 **Interfaces:**
-- Consumes: `AppClient.call` и `CallResult` (A8) — через утиную типизацию (фейк в тестах), `Response` (A7).
-- Produces: `Op = Literal["comment", "create", "body", "pin", "close"]`; `KLASS: dict[str, str]`; `Mutation(op, repo, number=None, text="", title="", labels=())` с `.target() -> str`; `TargetCheck(ok: bool, reason: str = "", node_id: str | None = None)`; `check_target(client, m: Mutation) -> TargetCheck`; `request_of(m: Mutation, node_id: str | None) -> tuple[str, str, dict, bool]`; `PINNED_QUERY`; `verify(client, m: Mutation, resp: Response | None, bot_login: str, node_id: str | None = None) -> str | None` — None: эффект подтверждён НЕЗАВИСИМЫМ чтением цели (комментарий — `GET …/issues/comments/{id}`: тело, автор, тред; тело/закрытие/создание — `GET …/issues/{n}`; закрепление — GraphQL-чтение `isPinned`); иначе причина неопределённости (ревью P2-1).
-- `tests/conductor/fake_app.py`: `FakeClient` — фейковый GitHub с миром issues: поля `bot_login`, `key_ok`, `cover`, `blocked`, `apply` (False — GitHub «принял», но эффект не виден в чтении), `override: dict[tuple[str, str], CallResult]`, `sent` (только мутации), `reads`, `covers_calls`, `issues`, `pulls`; методы `issue(repo, n, **fields)`, `pull(repo, n, **fields)` (REST-поля и `checks`/`reviews`/`closing` для GraphQL-чтения PR), `add_comment(repo, n, author, body, **fields)`, `check_key()`, `check_installation(owner)`, `covers(repo)`, `call(...)` (GET issue/комментариев/комментария/timeline/pulls/search, GraphQL `pinIssue`/`isPinned`/`pullRequest`, мутации применяются к миру).
+- Consumes: `AppClient.call` and `CallResult` (A8) — via duck typing (fake in tests), `Response` (A7).
+- Produces: `Op = Literal["comment", "create", "body", "pin", "close"]`; `KLASS: dict[str, str]`; `Mutation(op, repo, number=None, text="", title="", labels=())` with `.target() -> str`; `TargetCheck(ok: bool, reason: str = "", node_id: str | None = None)`; `check_target(client, m: Mutation) -> TargetCheck`; `request_of(m: Mutation, node_id: str | None) -> tuple[str, str, dict, bool]`; `PINNED_QUERY`; `verify(client, m: Mutation, resp: Response | None, bot_login: str, node_id: str | None = None) -> str | None` — None: effect confirmed by INDEPENDENT read of target (comment — `GET …/issues/comments/{id}`: body, author, thread; body/close/create — `GET …/issues/{n}`; pin — GraphQL read of `isPinned`); otherwise the reason for uncertainty (review P2-1).
+- `tests/conductor/fake_app.py`: `FakeClient` — fake GitHub with an issues world: fields `bot_login`, `key_ok`, `cover`, `blocked`, `apply` (False — GitHub «accepted», but effect not visible in reads), `override: dict[tuple[str, str], CallResult]`, `sent` (mutations only), `reads`, `covers_calls`, `issues`, `pulls`; methods `issue(repo, n, **fields)`, `pull(repo, n, **fields)` (REST fields and `checks`/`reviews`/`closing` for GraphQL PR reads), `add_comment(repo, n, author, body, **fields)`, `check_key()`, `check_installation(owner)`, `covers(repo)`, `call(...)` (GET issue/comments/comment/timeline/pulls/search, GraphQL `pinIssue`/`isPinned`/`pullRequest`, mutations applied to the world).
 
 - [ ] **Step 1: Write the fake client**
 
 ```python
-"""Фейковый GitHub для исполнителя: мир issues и комментариев (тесты).
+"""Fake GitHub for the executor: issues and comments world (tests).
 
-Мутации применяются к миру и отвечают как GitHub; чтения (GET и GraphQL-
-запросы) отдают текущее состояние мира — verify и свежие сверки шага
-проверяются против того же мира. `apply = False` — GitHub «принял», но
-эффект не виден в чтении. `sent` — только мутации (не чтения).
+Mutations are applied to the world and respond like GitHub; reads (GET and GraphQL
+queries) return the current world state — verify and fresh step checks
+are tested against the same world. `apply = False` — GitHub "accepted", but
+effect is not visible in reads. `sent` — mutations only (not reads).
 """
 
 from __future__ import annotations
@@ -2789,7 +2789,7 @@ STAMP = "2026-10-01T12:00:00Z"
 
 
 def ok(data: Any, status: int = 200) -> CallResult:
-    """Успешный ответ с JSON-телом."""
+    """Successful response with JSON body."""
     return CallResult("ok", Response(status, {}, json.dumps(data).encode()))
 
 
@@ -2800,7 +2800,7 @@ def _page(items: list[Any], path: str) -> list[Any]:
 
 
 class FakeClient:
-    """Двойник AppClient над миром issues (repo, N)."""
+    """AppClient double over the issues world (repo, N)."""
 
     def __init__(self) -> None:
         self.bot_login = "conductor[bot]"
@@ -2817,10 +2817,10 @@ class FakeClient:
         self._next_number = 100
         self._next_comment = 1000
 
-    # --- мир ---------------------------------------------------------------
+    # --- world -------------------------------------------------------------
 
     def issue(self, repo: str, number: int, **fields: Any) -> dict[str, Any]:
-        """Issue мира (создаётся открытым по умолчанию); fields — правка."""
+        """World issue (created as open by default); fields — overrides."""
         data = self.issues.setdefault(
             (repo, number),
             {
@@ -2841,7 +2841,7 @@ class FakeClient:
     def add_comment(
         self, repo: str, number: int, author: str, body: str, **fields: Any
     ) -> dict[str, Any]:
-        """Комментарий в тред мира; fields — created_at/updated_at."""
+        """Comment in the world thread; fields — created_at/updated_at."""
         self._next_comment += 1
         c = {
             "id": self._next_comment,
@@ -2869,11 +2869,11 @@ class FakeClient:
             "user": {"login": i["user"]},
         }
 
-    # --- интерфейс клиента -------------------------------------------------
+    # --- client interface --------------------------------------------------
 
     def check_key(self) -> str | None:
         if self.blocked:
-            raise Blocked("лимит")
+            raise Blocked("rate limited")
         return self.bot_login if self.key_ok else None
 
     def check_installation(self, owner: str) -> bool:
@@ -2881,7 +2881,7 @@ class FakeClient:
 
     def covers(self, repo: str) -> bool | None:
         if self.blocked:
-            raise Blocked("лимит")
+            raise Blocked("rate limited")
         self.covers_calls.append(repo)
         return self.cover.get(repo, True)
 
@@ -2896,7 +2896,7 @@ class FakeClient:
         graphql: bool = False,
     ) -> CallResult:
         if self.blocked:
-            raise Blocked("лимит")
+            raise Blocked("rate limited")
         query = (body or {}).get("query", "") if graphql else ""
         read = method == "GET" or (graphql and not query.startswith("mutation"))
         if read:
@@ -2942,10 +2942,10 @@ class FakeClient:
             return ok({"incomplete_results": False, "items": items})
         if m := REPO_RE.match(path):
             return ok({"full_name": m.group(1)})
-        raise AssertionError(f"неожиданный GET {path}")
+        raise AssertionError(f"unexpected GET {path}")
 
     def pull(self, repo: str, number: int, **fields: Any) -> dict[str, Any]:
-        """PR мира (REST-поля + checks/reviews/closing для GraphQL)."""
+        """World PR (REST fields + checks/reviews/closing for GraphQL)."""
         data = self.pulls.setdefault(
             (repo, number),
             {
@@ -3047,13 +3047,13 @@ class FakeClient:
             if self.apply:
                 self.issue(repo, number, **body)
             return ok({**self._issue_json(repo, number), **body})
-        raise AssertionError(f"неожиданная мутация {method} {path}")
+        raise AssertionError(f"unexpected mutation {method} {path}")
 ```
 
 - [ ] **Step 2: Write the failing test**
 
 ```python
-"""Белый список мутаций и фактическая цель (спека среза 1, §4.5, §5.1 шаг 8)."""
+"""Mutation whitelist and actual target (slice 1 spec, §4.5, §5.1 step 8)."""
 
 from conductor.gh_app import CallResult
 from conductor.gh_write import (
@@ -3141,10 +3141,10 @@ def test_verify_rereads_target_for_every_op() -> None:
 
 
 def test_verify_2xx_without_visible_effect_is_uncertain() -> None:
-    """Регрессия P2-1: ответ мутации 2xx эффекта не доказывает."""
+    """Regression P2-1: 2xx mutation response does not prove the effect."""
     bot = "conductor[bot]"
     client = FakeClient()
-    client.apply = False  # GitHub «принял», но чтение эффекта не показывает
+    client.apply = False  # GitHub "accepted", but effect is not visible in reads
     for m, node in (
         (Mutation("comment", "o/r", 1, text="x"), None),
         (Mutation("body", "o/r", 1, text="b"), None),
@@ -3161,8 +3161,8 @@ def test_verify_unreadable_control_read_is_uncertain() -> None:
     close = Mutation("close", "o/r", 1)
     resp = _sent(client, close).response
     client.override[("GET", "/repos/o/r/issues/1")] = CallResult("uncertain", None)
-    assert verify(client, close, resp, bot) == "цель не прочитана после записи"
-    assert verify(client, close, None, bot) == "ответ мутации не разобран"
+    assert verify(client, close, resp, bot) == "target not read after write"
+    assert verify(client, close, None, bot) == "mutation response not parsed"
 ```
 
 - [ ] **Step 3: Run test to verify it fails**
@@ -3173,13 +3173,13 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.gh_write'`.
 - [ ] **Step 4: Write minimal implementation**
 
 ```python
-"""Мутации App: закрытый белый список и фактическая цель (спека среза 1, §4.5).
+"""App mutations: closed whitelist and actual target (slice 1 spec, §4.5).
 
-Цель — существующий объект: свежее чтение без перенаправлений, репо и номер
-совпадают с планом; иначе TARGET-MOVED (снято). Цель — создание в репо:
-каноническое имя репо совпадает. Endpoint строится только из сверенных
-репо и номера. verify (О §5.0 шаг 3) — НЕЗАВИСИМОЕ чтение цели после
-мутации: ответ самой мутации эффекта не доказывает.
+Target — existing object: fresh read without redirects, repo and number
+match the plan; otherwise TARGET-MOVED (removed). Target — creation in repo:
+canonical repo name matches. Endpoint built only from verified
+repo and number. verify (G §5.0 step 3) — INDEPENDENT target read after
+mutation: the mutation's own response does not prove the effect.
 """
 
 from __future__ import annotations
@@ -3203,7 +3203,7 @@ PINNED_QUERY = "query($id:ID!){node(id:$id){... on Issue{isPinned}}}"
 
 
 class Caller(Protocol):
-    """То, что нужно от клиента App для проверки цели."""
+    """What is needed from the App client for target checking."""
 
     def call(
         self,
@@ -3219,7 +3219,7 @@ class Caller(Protocol):
 
 @dataclass(frozen=True)
 class Mutation:
-    """Одна мутация: операция, репо owner/name, номер (None — создание)."""
+    """Single mutation: operation, repo owner/name, number (None — create)."""
 
     op: Op
     repo: str
@@ -3229,13 +3229,13 @@ class Mutation:
     labels: tuple[str, ...] = ()
 
     def target(self) -> str:
-        """Каноническая цель: repo#N или repo для создания."""
+        """Canonical target: repo#N or repo for create."""
         return self.repo if self.number is None else f"{self.repo}#{self.number}"
 
 
 @dataclass(frozen=True)
 class TargetCheck:
-    """Итог сверки цели; node_id нужен для pinIssue."""
+    """Target check result; node_id is needed for pinIssue."""
 
     ok: bool
     reason: str = ""
@@ -3250,7 +3250,7 @@ def _data(result: CallResult) -> dict[str, Any] | None:
 
 
 def check_target(client: Caller, m: Mutation) -> TargetCheck:
-    """Шаг 8 §5.1: фактическая идентичность цели перед мутацией."""
+    """Step 8 §5.1: actual target identity before mutation."""
     path = (
         f"/repos/{m.repo}" if m.op == "create" else f"/repos/{m.repo}/issues/{m.number}"
     )
@@ -3270,7 +3270,7 @@ def check_target(client: Caller, m: Mutation) -> TargetCheck:
 
 
 def request_of(m: Mutation, node_id: str | None) -> tuple[str, str, dict, bool]:
-    """(метод, путь, тело, graphql) — единственный источник endpoint'ов."""
+    """(method, path, body, graphql) — sole source of endpoints."""
     base = f"/repos/{m.repo}/issues"
     if m.op == "comment":
         return "POST", f"{base}/{m.number}/comments", {"body": m.text}, False
@@ -3314,20 +3314,20 @@ def verify(
     bot_login: str,
     node_id: str | None = None,
 ) -> str | None:
-    """verify О §5.0 шаг 3: перечитать цель и сверить с ожидаемым.
+    """verify G §5.0 step 3: re-read target and check against expected.
 
-    None — эффект подтверждён чтением; иначе причина неопределённости
-    (ответ мутации не разобран, контрольное чтение не удалось или не совпало).
+    None — effect confirmed by read; otherwise the reason for uncertainty
+    (mutation response not parsed, control read failed or did not match).
     """
     data = resp.json() if resp is not None else None
     if not isinstance(data, dict):
-        return "ответ мутации не разобран"
+        return "mutation response not parsed"
     if m.op == "pin":
-        return None if _pinned(client, node_id) else "закрепление не подтверждено"
+        return None if _pinned(client, node_id) else "pin not confirmed"
     if m.op == "comment":
         cid = data.get("id")
         if not isinstance(cid, int):
-            return "в ответе нет id комментария"
+            return "comment id absent in response"
         c = _read(client, f"/repos/{m.repo}/issues/comments/{cid}")
         url = str((c or {}).get("issue_url", "")).lower()
         same = c is not None and url.endswith(
@@ -3335,26 +3335,26 @@ def verify(
         )
         author = ((c or {}).get("user") or {}).get("login")
         if not same or (c or {}).get("body") != m.text or author != bot_login:
-            return "комментарий не подтверждён чтением"
+            return "comment not confirmed by read"
         return None
     number = data.get("number") if m.op == "create" else m.number
     if not isinstance(number, int):
-        return "в ответе нет номера"
+        return "number absent in response"
     issue = _read(client, f"/repos/{m.repo}/issues/{number}")
     if issue is None or not _same_issue(issue, m.repo, number):
-        return "цель не прочитана после записи"
+        return "target not read after write"
     if m.op == "close":
         done = issue.get("state") == "closed"
         if not done or issue.get("state_reason") != "completed":
-            return "закрытие не подтверждено чтением"
+            return "close not confirmed by read"
         return None
     if issue.get("body") != m.text:
-        return "тело не подтверждено чтением"
+        return "body not confirmed by read"
     if m.op == "create":
         labels = {lab.get("name") for lab in issue.get("labels") or []}
         author = (issue.get("user") or {}).get("login")
         if author != bot_login or not set(m.labels) <= labels:
-            return "созданная очередь не подтверждена чтением"
+            return "created queue not confirmed by read"
     return None
 ```
 
@@ -3367,27 +3367,27 @@ Expected: PASS.
 
 ```bash
 git add conductor/gh_write.py tests/conductor/test_gh_write.py tests/conductor/fake_app.py
-git commit -m "conductor: белый список мутаций и сверка фактической цели (срез 1, §4.5)"
+git commit -m "conductor: mutation whitelist and actual target check (slice 1, §4.5)"
 ```
 
 ---
-### Task A11: исполнитель записей
+### Task A11: write executor
 
 **Files:**
 - Create: `conductor/writer.py`
 - Test: `tests/conductor/test_writer.py`
 
 **Interfaces:**
-- Consumes: `HostConfig` (A2), `h1` (A3), `OpState`, `parse_ts` (A5), `Blocked`, `JournalLost`, `CallResult` (A8), `RunJournal`, `MutationLog` (A9), `Mutation`, `KLASS`, `check_target`, `request_of`, `verify` (A10), `Roadmap` (A1); фейк `tests/conductor/fake_app.FakeClient` (A10).
-- Produces: `Step(mutation: Mutation, event_key: str, revision: str = "", optional: bool = False, authority: Callable[[Roadmap, int], int] | None = None)`; `PlanRecord(action, subject, revision, level, steps: tuple[Step, ...], revalidate: Callable[[Mutation], str | None] = всегда None, authority: Callable[[Roadmap, int], int] = потолок прогона)`; `expected_of(m) -> str`; `StepReport(action, subject, op, target, outcome, reason="", admissible=None, allowed=None)`; `StopPoint(name)`; `mutation_id(rec, step, m) -> str`; `effect_key(step, m) -> str`; `Writer(*, cfg, client, state, log, journal, fence, load_roadmap, hostname, run_id, level_cap=0, partial=False, clock=...)` с `.execute(records: list[PlanRecord]) -> list[StepReport]`.
-- Шаг 6 (`_permission`, по роадмапу, перечитанному перед шагом), первое нарушенное: `partial` → `run_level` (`level_cap` < уровня действия) → `autonomy` (`min(level_cap, autonomy)` < уровня) → `enabled_actions` → `position_level` (`(step.authority or rec.authority)(roadmap, run_level)` < уровня). Не в тени: `enabled_actions` — отзыв действия; `position_level` — `revoked_action` только этой записи; прочее — общий отзыв.
-- Шаг 8: `rec.revalidate(m)` с разрешённой целью (номер созданной очереди подставлен) — причина ≠ None → `removed` с этой причиной. Шаг `optional` при сбое не блокирует следующие шаги записи; `mutation_id` берёт `step.revision or rec.revision`.
-- Исходы `StepReport.outcome`: `success`, `shadow`, `fence`, `revoked_all`, `revoked_action`, `not_sent`, `removed`, `delay`, `failed`, `uncertain`, `skipped_dependent`.
+- Consumes: `HostConfig` (A2), `h1` (A3), `OpState`, `parse_ts` (A5), `Blocked`, `JournalLost`, `CallResult` (A8), `RunJournal`, `MutationLog` (A9), `Mutation`, `KLASS`, `check_target`, `request_of`, `verify` (A10), `Roadmap` (A1); fake `tests/conductor/fake_app.FakeClient` (A10).
+- Produces: `Step(mutation: Mutation, event_key: str, revision: str = "", optional: bool = False, authority: Callable[[Roadmap, int], int] | None = None)`; `PlanRecord(action, subject, revision, level, steps: tuple[Step, ...], revalidate: Callable[[Mutation], str | None] = always None, authority: Callable[[Roadmap, int], int] = run ceiling)`; `expected_of(m) -> str`; `StepReport(action, subject, op, target, outcome, reason="", admissible=None, allowed=None)`; `StopPoint(name)`; `mutation_id(rec, step, m) -> str`; `effect_key(step, m) -> str`; `Writer(*, cfg, client, state, log, journal, fence, load_roadmap, hostname, run_id, level_cap=0, partial=False, clock=...)` with `.execute(records: list[PlanRecord]) -> list[StepReport]`.
+- Step 6 (`_permission`, against roadmap re-read before the step), first violated: `partial` → `run_level` (`level_cap` < action level) → `autonomy` (`min(level_cap, autonomy)` < level) → `enabled_actions` → `position_level` (`(step.authority or rec.authority)(roadmap, run_level)` < level). Not in shadow: `enabled_actions` — action revocation; `position_level` — `revoked_action` for this record only; other — general revocation.
+- Step 8: `rec.revalidate(m)` with resolved target (created queue number substituted in) — reason ≠ None → `removed` with that reason. `optional` step failure does not block subsequent steps of the record; `mutation_id` takes `step.revision or rec.revision`.
+- `StepReport.outcome` values: `success`, `shadow`, `fence`, `revoked_all`, `revoked_action`, `not_sent`, `removed`, `delay`, `failed`, `uncertain`, `skipped_dependent`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Исполнитель записей: порядок проверок §5.1 и матрица исходов §5.2."""
+"""Record executor: §5.1 check order and §5.2 outcome matrix."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -3479,7 +3479,7 @@ def close(n: int = 1) -> Step:
 def rec(
     *steps: Step, action: str = "close_shipped", valid: bool = True, authority=None
 ) -> PlanRecord:
-    reason = None if valid else "доказательство изменилось"
+    reason = None if valid else "evidence changed"
     extra = {"authority": authority} if authority is not None else {}
     return PlanRecord(
         action, "own/a#1", "rev1", 1, steps, revalidate=lambda m: reason, **extra
@@ -3640,7 +3640,7 @@ def test_rate_limited_stops_all(w) -> None:
 
 def test_create_then_pin_and_comment_use_new_number(w) -> None:
     steps = (
-        Step(Mutation("create", QUEUE, text="body", title="Очередь"), "owner-queue"),
+        Step(Mutation("create", QUEUE, text="body", title="Queue"), "owner-queue"),
         Step(Mutation("pin", QUEUE), "pin"),
         Step(Mutation("comment", QUEUE, text="q1"), "q1"),
     )
@@ -3689,7 +3689,7 @@ def test_stop_points_ignored_in_fleet(w) -> None:
 
 
 def focus_level(rm, run_level: int) -> int:
-    """Уровень позиции фокуса eco.focus1 (О §2.4) по переданному роадмапу."""
+    """Position level of eco.focus1 focus (G §2.4) for the given roadmap."""
     focus = rm.focus_of("eco.focus1")
     return min(run_level, focus.autonomy) if focus is not None else 0
 
@@ -3708,14 +3708,14 @@ def with_focus_autonomy(rm_text_autonomy: int, focus_autonomy: int):
 
 @pytest.mark.parametrize("cap", [0])
 def test_cli_level_zero_means_no_mutations(w, cap: int) -> None:
-    """Регрессия P1-2: потолок CLI (--level 0, --roadmap, --replay) — 0."""
+    """Regression P1-2: CLI cap (--level 0, --roadmap, --replay) — 0."""
     reports = writer(w, cap=cap).execute([rec(comment(), close())])
     assert outcomes(reports) == ["revoked_all", "revoked_all"]
     assert reports[0].reason == "run_level" and w.client.sent == []
 
 
 def test_focus_autonomy_zero_blocks_position(w) -> None:
-    """Регрессия P1-2: global autonomy=1, focus.autonomy=0 → позиции 0."""
+    """Regression P1-2: global autonomy=1, focus.autonomy=0 → position level 0."""
     rm = with_focus_autonomy(1, 0)
     reports = writer(w, rms=[rm, rm]).execute(
         [rec(comment(), authority=focus_level), rec(comment(2, "k2"))]
@@ -3726,7 +3726,7 @@ def test_focus_autonomy_zero_blocks_position(w) -> None:
 
 
 def test_focus_revoked_between_steps(w) -> None:
-    """Отзыв фокуса (focus.autonomy → 0) между шагами снимает второй шаг."""
+    """Focus revocation (focus.autonomy → 0) between steps removes the second step."""
     rms = [with_focus_autonomy(1, 1), with_focus_autonomy(1, 0)]
     reports = writer(w, rms=rms).execute(
         [rec(comment(), close(), authority=focus_level)]
@@ -3746,28 +3746,28 @@ def test_shadow_names_cli_ceiling(w) -> None:
 
 
 def test_revalidate_sees_resolved_step_and_runs_before_each_step(w) -> None:
-    """Регрессия P1-1: основание перепроверяется перед КАЖДЫМ шагом."""
+    """Regression P1-1: basis is revalidated before EACH step."""
     seen: list[str] = []
 
     def check(m: Mutation) -> str | None:
         seen.append(m.op)
-        return "ответ изменился" if m.op == "close" else None
+        return "response changed" if m.op == "close" else None
 
     record = PlanRecord(
         "close_shipped", "own/a#1", "rev1", 1, (comment(), close()), revalidate=check
     )
     reports = writer(w).execute([record])
     assert outcomes(reports) == ["success", "removed"]
-    assert reports[1].reason == "ответ изменился" and seen == ["comment", "close"]
+    assert reports[1].reason == "response changed" and seen == ["comment", "close"]
     assert [s[0] for s in w.client.sent] == ["POST"]
 
 
 def test_unconfirmed_effect_is_uncertain_and_blocks_dependent(w) -> None:
-    """Регрессия P2-1: 2xx, но контрольное чтение эффекта не видит."""
+    """Regression P2-1: 2xx, but control read does not see the effect."""
     w.client.apply = False
     reports = writer(w).execute([rec(comment(), close())])
     assert outcomes(reports) == ["uncertain", "skipped_dependent"]
-    assert reports[0].reason == "комментарий не подтверждён чтением"
+    assert reports[0].reason == "comment not confirmed by read"
     assert [a["status"] for a in w.state.attempts.values()] == ["uncertain"]
 
 
@@ -3791,7 +3791,7 @@ def queue_record(body_step: Step) -> PlanRecord:
 
 @pytest.mark.parametrize("outcome", ["failed", "uncertain"])
 def test_queue_body_failure_blocks_questions(w, outcome: str) -> None:
-    """Регрессия P2-2: сбой тела очереди — вопросы этого плана не пишутся."""
+    """Regression P2-2: queue body failure — questions of this plan are not written."""
     path = f"/repos/{QUEUE}/issues/5"
     w.client.override[("PATCH", path)] = CallResult(outcome, Response(500, {}, b""))
     body = Step(Mutation("body", QUEUE, 5, text="b"), "body", revision="p1")
@@ -3812,7 +3812,7 @@ def test_queue_pin_failure_does_not_block_questions(w) -> None:
 
 
 def test_question_series_keyed_by_step_revision(w) -> None:
-    """Вопросы одной записи — разные мутации: серия у каждого своя (§5.4)."""
+    """Questions of one record — different mutations: each has its own series (§5.4)."""
     w.client.override[("POST", f"/repos/{QUEUE}/issues/5/comments")] = CallResult(
         "failed", Response(422, {}, b"{}")
     )
@@ -3821,7 +3821,7 @@ def test_question_series_keyed_by_step_revision(w) -> None:
         Step(Mutation("comment", QUEUE, 5, text="q2"), "q2", revision="q2"),
     )
     rec_a = PlanRecord("owner_queue", QUEUE, "p1", 1, steps)
-    rec_b = PlanRecord("owner_queue", QUEUE, "p2", 1, steps)  # проекция сменилась
+    rec_b = PlanRecord("owner_queue", QUEUE, "p2", 1, steps)  # projection changed
     rms = [roadmap(enabled=("owner_queue",))] * 4
     writer(w, rms=rms[:2]).execute([rec_a])
     writer(w, rms=rms[2:], run="r2").execute([rec_b])
@@ -3829,7 +3829,7 @@ def test_question_series_keyed_by_step_revision(w) -> None:
 
 
 def test_position_sees_run_level_min_of_cap_and_autonomy(w) -> None:
-    """О §2.4: run_level = min(--level, autonomy) — его получает уровень позиции."""
+    """G §2.4: run_level = min(--level, autonomy) — position level receives it."""
     seen: list[int] = []
 
     def spy(rm, run_level: int) -> int:
@@ -3851,13 +3851,13 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.writer'`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Единственный исполнитель записей (спека среза 1, §5; О §5.0).
+"""The sole record executor (slice 1 spec, §5; G §5.0).
 
-Перед КАЖДОЙ мутацией — проверки §5.1 в фиксированном порядке; исход —
-по матрице §5.2. Неопределённость и сбой блокируют зависимые шаги той же
-записи плана (шаг `optional` — нет), независимые записи продолжаются. Тень —
-всё, кроме отправки. Полномочия (О §2.4) — по свежему роадмапу перед каждым
-шагом: потолок прогона `min(level_cap, autonomy)` и уровень позиции записи.
+Before EVERY mutation — §5.1 checks in fixed order; outcome —
+per §5.2 matrix. Uncertainty and failure block dependent steps of the same
+plan record (step `optional` — no), independent records continue. Shadow —
+everything except sending. Authority (G §2.4) — against fresh roadmap before each
+step: run cap `min(level_cap, autonomy)` and record position level.
 """
 
 from __future__ import annotations
@@ -3890,7 +3890,7 @@ CONTINUE = frozenset({"success", "shadow"})
 
 
 class Client(Protocol):
-    """То, что исполнителю нужно от клиента App."""
+    """What the executor needs from the App client."""
 
     bot_login: str | None
 
@@ -3912,13 +3912,13 @@ class Client(Protocol):
 
 @dataclass(frozen=True)
 class Step:
-    """Шаг записи: мутация и ключ события (ключ маркера или имя операции).
+    """Record step: mutation and event key (marker key or operation name).
 
-    revision — значимая ревизия шага (§5.4), если она уже записи: вопросы
-    одной очереди — разные мутации со своими сериями. optional — сбой или
-    неопределённость шага не блокируют следующие (закрепление очереди, §6.1).
-    authority — уровень позиции шага, если он не уровень записи (вопрос
-    очереди о своём субъекте).
+    revision — significant step revision (§5.4), if different from the record: questions
+    of one queue are different mutations with their own series. optional — step failure or
+    uncertainty does not block subsequent steps (queue pinning, §6.1).
+    authority — step position level, if different from the record level (question
+    about the queue's own subject).
     """
 
     mutation: Mutation
@@ -3938,13 +3938,13 @@ def _run_level(roadmap: Roadmap, run_level: int) -> int:
 
 @dataclass(frozen=True)
 class PlanRecord:
-    """Запись плана (О §5.0): действие над субъектом одной ревизии.
+    """Plan record (G §5.0): action on a subject of one revision.
 
-    level — уровень, которого требует действие (все действия среза — 1).
-    authority(roadmap, run_level) — уровень позиции по СВЕЖЕМУ роадмапу
-    (О §2.4: класс, фокус, `focus.autonomy`); по умолчанию — потолок прогона.
-    revalidate(m) — шаг 8 §5.1: свежее чтение основания перед мутацией m;
-    None — основание в силе, иначе причина снятия.
+    level — the level the action requires (all slice actions — 1).
+    authority(roadmap, run_level) — position level against FRESH roadmap
+    (G §2.4: class, focus, `focus.autonomy`); default — run cap.
+    revalidate(m) — §5.1 step 8: fresh read of basis before mutation m;
+    None — basis is valid, otherwise the reason for removal.
     """
 
     action: str
@@ -3958,7 +3958,7 @@ class PlanRecord:
 
 @dataclass(frozen=True)
 class StepReport:
-    """Исход шага для журнала и выдачи."""
+    """Step outcome for journal and output."""
 
     action: str
     subject: str
@@ -3971,7 +3971,7 @@ class StepReport:
 
 
 class StopPoint(Exception):
-    """Именованная точка остановки профиля acceptance (§9.2)."""
+    """Named stop point for acceptance profile (§9.2)."""
 
     def __init__(self, name: str) -> None:
         super().__init__(name)
@@ -3979,7 +3979,7 @@ class StopPoint(Exception):
 
 
 def mutation_id(rec: PlanRecord, step: Step, m: Mutation) -> str:
-    """Ключ попытки, учёта и серии: с действием, субъектом и ревизией."""
+    """Attempt, accounting and series key: with action, subject and revision."""
     return h1(
         "mutation",
         rec.action,
@@ -3992,13 +3992,13 @@ def mutation_id(rec: PlanRecord, step: Step, m: Mutation) -> str:
 
 
 def effect_key(step: Step, m: Mutation) -> str:
-    """Ключ задержки повтора: только то, что останется в GitHub (§5.4)."""
+    """Retry delay key: only what will remain in GitHub (§5.4)."""
     return h1("effect", m.op, m.target(), step.event_key)
 
 
 def expected_of(m: Mutation) -> str:
-    """Идентичность эффекта для поиска после обрыва (§5.3): маркер
-    комментария или sha256 тела; для закрытия и закрепления — состояние."""
+    """Effect identity for search after interruption (§5.3): comment
+    marker or sha256 of body; for close and pin — state."""
     if m.op == "comment":
         marker = parse_body(m.text)
         return render(marker) if marker is not None else ""
@@ -4012,7 +4012,7 @@ def _utcnow() -> datetime:
 
 
 class Writer:
-    """Проводит записи плана через §5.1 и пишет исходы."""
+    """Passes plan records through §5.1 and writes outcomes."""
 
     def __init__(
         self,
@@ -4048,7 +4048,7 @@ class Writer:
         self.created: dict[str, int] = {}
 
     def execute(self, records: list[PlanRecord]) -> list[StepReport]:
-        """Все записи плана; StopPoint пробрасывается (имитация обрыва)."""
+        """All plan records; StopPoint is propagated (interruption simulation)."""
         reports: list[StepReport] = []
         for rec in records:
             reports += self._record(rec)
@@ -4075,7 +4075,7 @@ class Writer:
         return out
 
     def _permission(self, rec: PlanRecord, step: Step, roadmap: Roadmap) -> str | None:
-        """Шаг 6 по свежему роадмапу: имя первого нарушенного условия."""
+        """Step 6 against fresh roadmap: name of first violated condition."""
         if self._partial:
             return "partial"
         if self._level_cap < rec.level:  # --level, --roadmap, --replay → 0
@@ -4093,37 +4093,37 @@ class Writer:
         m = self._resolve(step.mutation)
         if m is None:
             return self._rep(
-                rec, step.mutation, "skipped_dependent", "нет созданного объекта"
+                rec, step.mutation, "skipped_dependent", "no created object"
             )
         now = self._clock()
-        if m.repo not in self._fence:  # 1 — до покрытия
+        if m.repo not in self._fence:  # 1 — before coverage
             return self._rep(rec, m, "fence", "FENCE", admissible=False)
         if self._state.quarantined(now):  # 2
-            return self._stop_all(rec, m, "карантин")
+            return self._stop_all(rec, m, "quarantine")
         roadmap = self._load_roadmap()  # 3
         if roadmap is None or not roadmap.valid:
-            return self._stop_all(rec, m, "роадмап не прочитан или RM-INVALID")
+            return self._stop_all(rec, m, "roadmap not read or RM-INVALID")
         if (  # 4
             roadmap.writer_host != self._hostname
             or now < parse_ts(roadmap.writer_since) + WRITER_MARGIN
         ):
-            return self._stop_all(rec, m, "не управляющий писатель")
+            return self._stop_all(rec, m, "not the managing writer")
         denied: str | None = None
         try:
             if self._client.check_key() is None:  # 5
-                return self._stop_all(rec, m, "ключ App не подтверждён")
+                return self._stop_all(rec, m, "App key not confirmed")
             denied = self._permission(rec, step, roadmap)  # 6
             if denied is not None and not self._cfg.shadow:
                 if denied == "enabled_actions":
                     self.revoked.add(rec.action)
                     return self._rep(rec, m, "revoked_action", denied)
-                if denied == "position_level":  # только эта запись
+                if denied == "position_level":  # this record only
                     return self._rep(rec, m, "revoked_action", denied)
                 return self._stop_all(rec, m, denied)
             covered = self._client.covers(m.repo)  # 7
             if covered is not True:
                 reason = (
-                    "ID-REPO-UNCOVERED" if covered is False else "покрытие не прочитано"
+                    "ID-REPO-UNCOVERED" if covered is False else "coverage not read"
                 )
                 return self._rep(rec, m, "not_sent", reason, admissible=False)
             changed = rec.revalidate(m)  # 8
@@ -4131,7 +4131,7 @@ class Writer:
                 return self._rep(rec, m, "removed", changed, admissible=False)
             target = check_target(self._client, m)
         except (Blocked, JournalLost) as exc:  # 8a
-            return self._stop_all(rec, m, f"запрет или журнал установки: {exc}")
+            return self._stop_all(rec, m, f"ban or installation journal: {exc}")
         if not target.ok:
             return self._rep(rec, m, "removed", target.reason, admissible=False)
         mid, eff = mutation_id(rec, step, m), effect_key(step, m)
@@ -4141,7 +4141,7 @@ class Writer:
                 rec,
                 m,
                 "delay",
-                "неопределённая попытка моложе 60 мин",
+                "uncertain attempt less than 60 min old",
                 admissible=False,
             )
         if self.sent >= roadmap.limits["max_writes_per_run"]:  # 10
@@ -4195,7 +4195,7 @@ class Writer:
             )
         except Blocked as exc:
             return self._abort(
-                rec, m, attempt_id, seq, "not_sent", False, f"не отправлено: {exc}"
+                rec, m, attempt_id, seq, "not_sent", False, f"not sent: {exc}"
             )
         except JournalLost:
             self.sent += 1
@@ -4206,7 +4206,7 @@ class Writer:
                 seq,
                 "uncertain",
                 True,
-                "журнал установки не записан",
+                "installation journal not written",
             )
         self.sent += 1
         self._stop_point("after_send")
@@ -4224,7 +4224,7 @@ class Writer:
     ) -> StepReport:
         outcome, reason = result.outcome, ""
         if outcome == "ok":
-            try:  # verify — независимое чтение цели (О §5.0 шаг 3)
+            try:  # verify — independent target read (G §5.0 step 3)
                 problem = verify(
                     self._client,
                     m,
@@ -4233,7 +4233,7 @@ class Writer:
                     node_id,
                 )
             except (Blocked, JournalLost) as exc:
-                problem = f"контрольное чтение не выполнено: {exc}"
+                problem = f"control read not performed: {exc}"
             if problem is not None:
                 outcome, reason = "uncertain", problem
         if outcome == "moved":
@@ -4253,7 +4253,7 @@ class Writer:
         except OSError:
             return self._stop_all(rec, m, "OPSTATE-WRITE")
         if outcome == "rate_limited":
-            return self._stop_all(rec, m, "лимит")
+            return self._stop_all(rec, m, "rate limited")
         if outcome != "ok":
             return self._rep(rec, m, outcome, reason)
         if m.op == "create" and result.response is not None:
@@ -4323,36 +4323,36 @@ Expected: PASS.
 
 - [ ] **Step 5: Mutation check of the order**
 
-По одному удалите (закомментируйте) каждую из проверок 1, 2, 3, 4, 5, 6, 7, 8, 8a, 9, 10 в `Writer._step`, каждое условие `_permission` (`run_level`, `min` с потолком, `position_level`), ветку `optional` в `_record` и подтверждение verify в `_settle` и прогоните `uv run pytest tests/conductor/test_writer.py tests/conductor/test_gh_write.py -q`; каждое удаление должно дать хотя бы один FAIL. Верните код. Если какое-то удаление проходит зелёным — добавьте тест, который его ловит, и повторите. Проверка шага 8 здесь — на механизм (`revalidate` вызывается перед каждым шагом); настоящие проверки основания удаляются по одной в части B (Task B9, шаг мутационной проверки).
+Remove (comment out) one at a time each of checks 1, 2, 3, 4, 5, 6, 7, 8, 8a, 9, 10 in `Writer._step`, each condition in `_permission` (`run_level`, `min` with cap, `position_level`), the `optional` branch in `_record`, and the verify confirmation in `_settle`, then run `uv run pytest tests/conductor/test_writer.py tests/conductor/test_gh_write.py -q`; each removal must produce at least one FAIL. Restore the code. If any removal passes green — add a test that catches it and repeat. The step 8 check here is for the mechanism (`revalidate` called before each step); the actual basis checks are removed one by one in part B (Task B9, mutation check step).
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add conductor/writer.py tests/conductor/test_writer.py
-git commit -m "conductor: исполнитель записей — порядок §5.1 и матрица §5.2 (срез 1)"
+git commit -m "conductor: record executor — §5.1 order and §5.2 matrix (slice 1)"
 ```
 
 ---
 
-### Task A12: CLI — `init-state`, `run --config`, lock хоста и потолок уровня
+### Task A12: CLI — `init-state`, `run --config`, host lock and level cap
 
 **Files:**
 - Modify: `conductor/host_config.py` (`umbrella_name`, `umbrella_repo`, `profile_fence`)
 - Create: `conductor/actions/__init__.py`
 - Modify: `conductor/__main__.py`
-- Test: `tests/conductor/test_cli_writer.py`, дополнение `tests/conductor/test_host_config.py`
+- Test: `tests/conductor/test_cli_writer.py`, additions to `tests/conductor/test_host_config.py`
 
 **Interfaces:**
-- Consumes: всё из A1–A11.
-- Produces: `umbrella_name(cfg: HostConfig | None) -> str` (каталог/имя зонтика профиля; в `acceptance` — песочница); `umbrella_repo(cfg: HostConfig, owner: str) -> str`; `profile_fence(cfg: HostConfig, owner: str, github_names: list[str]) -> frozenset[str]`; `conductor.actions.PlanContext(cfg, umbrella, bot_login, state)`; `conductor.actions.plan_records(result, inputs, ctx) -> list[PlanRecord]` (часть A: `[]`); в `conductor.__main__`: `host_lock(path) -> ContextManager[bool]`, `level_cap(args, inputs) -> int`; CLI `init-state --config P [--recover]`; `run ... --config P`; код выхода 5 — точка остановки.
-- Поведение (ревью владельца 2026-10-01):
-  - **P1-3 — lock хоста.** `run --config`, `init-state` и `init-state --recover` сами берут `flock -n` на `cfg.lock` (по умолчанию `/srv/conductor/state/conductor.lock`, один на все профили: они делят журнал установки). Занят → `run` пропускается целиком (код 0, ни снимка, ни записей — как `flock -n -E 0`), `init-state` — код 4. Внешний `flock` вокруг этих команд больше не нужен и не используется (drop-in B11), иначе процесс заблокировал бы сам себя вторым захватом того же файла.
-  - **P1-2 — потолок прогона.** `level_cap` = `--level` (по умолчанию 0), но 0 при `--replay` (офлайн-входы никогда не источник живых мутаций) и при роадмапе не с origin (`--roadmap`). Его получает `Writer(level_cap=…)`; `run` оценивает ядро с тем же потолком. Таймер-писатель передаёт `--level 3` (О §7.3).
-  - Роадмап перед каждым шагом читается с origin зонтика ПРОФИЛЯ (`umbrella_name(cfg)`): в `acceptance` — песочница (P2-4; чтения графа переводятся на зонтик профиля в B2/B9).
+- Consumes: everything from A1–A11.
+- Produces: `umbrella_name(cfg: HostConfig | None) -> str` (profile umbrella directory/name; in `acceptance` — sandbox); `umbrella_repo(cfg: HostConfig, owner: str) -> str`; `profile_fence(cfg: HostConfig, owner: str, github_names: list[str]) -> frozenset[str]`; `conductor.actions.PlanContext(cfg, umbrella, bot_login, state)`; `conductor.actions.plan_records(result, inputs, ctx) -> list[PlanRecord]` (part A: `[]`); in `conductor.__main__`: `host_lock(path) -> ContextManager[bool]`, `level_cap(args, inputs) -> int`; CLI `init-state --config P [--recover]`; `run ... --config P`; exit code 5 — stop point.
+- Behavior (owner review 2026-10-01):
+  - **P1-3 — host lock.** `run --config`, `init-state` and `init-state --recover` take `flock -n` on `cfg.lock` themselves (default `/srv/conductor/state/conductor.lock`, shared across all profiles: they share the installation journal). Busy → `run` skips entirely (code 0, no snapshot, no records — like `flock -n -E 0`), `init-state` — code 4. An external `flock` around these commands is no longer needed or used (drop-in B11); otherwise the process would deadlock by acquiring the same file twice.
+  - **P1-2 — run cap.** `level_cap` = `--level` (default 0), but 0 with `--replay` (offline inputs are never a source of live mutations) and with a non-origin roadmap (`--roadmap`). It is passed to `Writer(level_cap=…)`; `run` evaluates the core with the same cap. The timer writer passes `--level 3` (G §7.3).
+  - The roadmap is read from the PROFILE umbrella's origin (`umbrella_name(cfg)`) before each step: in `acceptance` — sandbox (P2-4; graph reads are redirected to the profile umbrella in B2/B9).
 
 - [ ] **Step 1: Write the failing tests**
 
-Применить к `tests/conductor/test_host_config.py`:
+Apply to `tests/conductor/test_host_config.py`:
 
 ```diff
 diff --git a/tests/conductor/test_host_config.py b/tests/conductor/test_host_config.py
@@ -4401,10 +4401,10 @@ index fa14a90..d9e7ccd 100644
 +    assert umbrella_name(None) == "ai-orchestrators-workspace"
 ```
 
-Создать `tests/conductor/test_cli_writer.py` (в том числе регрессии P1-3 — конкурирующий процесс держит lock; P1-2 — `--replay` с `--level 3` не пишет, двойник с потолком 3 пишет; P2-5 — `init-state` нового профиля не стирает потерю общего журнала):
+Create `tests/conductor/test_cli_writer.py` (including regressions P1-3 — competing process holds lock; P1-2 — `--replay` with `--level 3` does not write, twin with cap 3 writes; P2-5 — `init-state` of a new profile does not erase the shared journal loss):
 
 ```python
-"""CLI: init-state и run --config (срез 1, часть A: пустой план)."""
+"""CLI: init-state and run --config (slice 1, part A: empty plan)."""
 
 import json
 import subprocess
@@ -4467,7 +4467,7 @@ def test_init_state_once(env) -> None:
     assert cli.main(["init-state", "--config", str(cfg)]) == 0
     assert (tmp / "state" / "INIT").is_file()
     assert (tmp / "shared" / "HOST_INIT").is_file()
-    assert cli.main(["init-state", "--config", str(cfg)]) == 4  # не пуст
+    assert cli.main(["init-state", "--config", str(cfg)]) == 4  # not empty
 
 
 def test_recover_after_lost_init(env) -> None:
@@ -4517,7 +4517,7 @@ def test_init_state_requires_config() -> None:
 
 
 def _hold_lock(tmp_path: Path) -> subprocess.Popen:
-    """Другой процесс держит lock хоста (как таймер во время ручного запуска)."""
+    """Another process holds the host lock (like the timer during a manual run)."""
     lock = tmp_path / "lock" / "conductor.lock"
     lock.parent.mkdir(parents=True, exist_ok=True)
     code = (
@@ -4538,7 +4538,7 @@ def _hold_lock(tmp_path: Path) -> subprocess.Popen:
 
 
 def test_run_and_init_state_take_host_lock(env) -> None:
-    """Регрессия P1-3: ручной run и init-state не идут при занятом lock."""
+    """Regression P1-3: manual run and init-state do not proceed when lock is held."""
     tmp, cfg, rep = env
     holder = _hold_lock(tmp)
     try:
@@ -4547,7 +4547,7 @@ def test_run_and_init_state_take_host_lock(env) -> None:
         out = tmp / "out"
         argv = ["run", "--replay", str(rep), "--out", str(out), "--config", str(cfg)]
         assert cli.main(argv) == 0
-        assert not out.exists()  # прогон пропущен целиком: ни снимка, ни записей
+        assert not out.exists()  # run skipped entirely: no snapshot, no records
         assert cli.main(["init-state", "--config", str(cfg), "--recover"]) == 4
     finally:
         holder.communicate("")
@@ -4565,7 +4565,7 @@ def test_lock_is_released_after_run(env) -> None:
 
 
 def _live_world(env, monkeypatch, shadow: bool = False):
-    """Состояние без карантина, роадмап разрешает nudge, хост — писатель."""
+    """State without quarantine, roadmap allows nudge, host is writer."""
     tmp, cfg, rep = env
     cfg.write_text(_config(tmp, shadow=shadow), encoding="utf-8")
     past = datetime.now(UTC) - timedelta(hours=3)
@@ -4581,7 +4581,7 @@ def _live_world(env, monkeypatch, shadow: bool = False):
 
 
 def test_replay_never_writes_live(env, monkeypatch) -> None:
-    """Регрессия P1-2: --replay — потолок 0, даже с --level 3 и не в тени."""
+    """Regression P1-2: --replay — cap 0, even with --level 3 and not in shadow."""
     tmp, cfg, rep = _live_world(env, monkeypatch)
     out = tmp / "out"
     argv = ["run", "--replay", str(rep), "--out", str(out), "--config", str(cfg)]
@@ -4593,7 +4593,7 @@ def test_replay_never_writes_live(env, monkeypatch) -> None:
 
 
 def test_live_cap_twin_writes(env, monkeypatch) -> None:
-    """Двойник: тот же мир с потолком 3 пишет — запрет выше дал именно потолок."""
+    """Twin: same world with cap 3 writes — the ban above gave exactly the cap."""
     tmp, cfg, rep = _live_world(env, monkeypatch)
     monkeypatch.setattr(cli, "level_cap", lambda args, inputs: 3)
     out = tmp / "out"
@@ -4616,15 +4616,15 @@ def test_level_cap_rules() -> None:
 
 
 def test_init_state_of_new_profile_keeps_lost_ban(env) -> None:
-    """Регрессия P2-5: потерянный общий журнал не «чистится» init-state."""
+    """Regression P2-5: lost shared journal is not "cleaned" by init-state."""
     tmp, cfg, _ = env
     assert cli.main(["init-state", "--config", str(cfg)]) == 0
     shared = tmp / "shared"
     calls, _ = AppCalls.open(shared, 11, 22, datetime.now(UTC))
     assert calls is not None
-    seq = calls.begin("create", datetime.now(UTC))  # обрыв: begin без end
+    seq = calls.begin("create", datetime.now(UTC))  # interrupted: begin without end
     assert calls.blocked_until() is not None and seq
-    journal_path(shared, 11, 22).unlink()  # журнал утрачен
+    journal_path(shared, 11, 22).unlink()  # journal lost
     acc = tmp / "acc.toml"
     acc.write_text(_config(tmp, name="acc-state"), encoding="utf-8")
     assert cli.main(["init-state", "--config", str(acc)]) == 0
@@ -4638,11 +4638,11 @@ def test_init_state_of_new_profile_keeps_lost_ban(env) -> None:
 - [ ] **Step 2: Run tests to verify they fail**
 
 Run: `uv run pytest tests/conductor/test_cli_writer.py tests/conductor/test_host_config.py -q`
-Expected: FAIL — `ImportError: cannot import name 'profile_fence'` и коды выхода 2 для `init-state`.
+Expected: FAIL — `ImportError: cannot import name 'profile_fence'` and exit code 2 for `init-state`.
 
 - [ ] **Step 3: Write minimal implementation**
 
-Применить к `conductor/host_config.py`:
+Apply to `conductor/host_config.py`:
 
 ```diff
 diff --git a/conductor/host_config.py b/conductor/host_config.py
@@ -4655,7 +4655,7 @@ index d5c2765..61aef59 100644
  
 +from conductor.manifest import UMBRELLA
 +
- # state/ среза 0 занят runs/ и conductor.lock — init-state требует пустой каталог
+ # state/ from slice 0 is occupied by runs/ and conductor.lock — init-state requires an empty directory
  FLEET_STATE_DIR = Path("/srv/conductor/opstate")
  SHARED_DIR = Path("/srv/conductor/shared")
 @@ -130,3 +132,31 @@ def load_host_config(path: Path) -> HostConfig:
@@ -4665,10 +4665,10 @@ index d5c2765..61aef59 100644
 +
 +
 +def umbrella_name(cfg: HostConfig | None) -> str:
-+    """Имя зонтика профиля (каталог клона и репо): в acceptance — песочница.
++    """Profile umbrella name (clone directory and repo): in acceptance — sandbox.
 +
-+    Мини-флот приёмки не читает настоящий зонтик: роадмап, эпики, манифест,
-+    очередь и состав флота — из песочницы (§9.1).
++    The acceptance mini-fleet does not read the real umbrella: roadmap, epics, manifest,
++    queue and fleet composition — from the sandbox (§9.1).
 +    """
 +    if cfg is not None and cfg.profile == "acceptance" and cfg.sandbox:
 +        return cfg.sandbox.split("/", 1)[1]
@@ -4676,7 +4676,7 @@ index d5c2765..61aef59 100644
 +
 +
 +def umbrella_repo(cfg: HostConfig, owner: str) -> str:
-+    """Репо очереди владельца: зонтик флота или песочница (§4.2, §9.1)."""
++    """Owner's queue repo: fleet umbrella or sandbox (§4.2, §9.1)."""
 +    if cfg.profile == "acceptance" and cfg.sandbox:
 +        return cfg.sandbox
 +    return f"{owner}/{UMBRELLA}"
@@ -4685,17 +4685,17 @@ index d5c2765..61aef59 100644
 +def profile_fence(
 +    cfg: HostConfig, owner: str, github_names: list[str]
 +) -> frozenset[str]:
-+    """Забор профиля (§5.1 шаг 1): fleet — репо манифеста ∪ зонтик;
-+    acceptance — песочница."""
++    """Profile fence (§5.1 step 1): fleet — manifest repos ∪ umbrella;
++    acceptance — sandbox."""
 +    if cfg.profile == "acceptance":
 +        return frozenset({cfg.sandbox}) if cfg.sandbox else frozenset()
 +    return frozenset({f"{owner}/{n}" for n in github_names} | {f"{owner}/{UMBRELLA}"})
 ```
 
-Создать `conductor/actions/__init__.py`:
+Create `conductor/actions/__init__.py`:
 
 ```python
-"""Планировщики действий среза 1 (часть B). Часть A: план пуст."""
+"""Slice 1 action schedulers (part B). Part A: plan is empty."""
 
 from __future__ import annotations
 
@@ -4710,7 +4710,7 @@ from conductor.writer import PlanRecord
 
 @dataclass(frozen=True)
 class PlanContext:
-    """Что планировщикам нужно сверх результата ядра."""
+    """What schedulers need beyond the core result."""
 
     cfg: HostConfig
     umbrella: str
@@ -4719,11 +4719,11 @@ class PlanContext:
 
 
 def plan_records(result: Result, inputs: Inputs, ctx: PlanContext) -> list[PlanRecord]:
-    """Записи плана прогона (часть B наполняет)."""
+    """Run plan records (part B fills them)."""
     return []
 ```
 
-Применить к `conductor/__main__.py` (`init-state`, `host_lock`, `level_cap`, фаза записи `_write_phase`, `_config`/`_command` под lock; `_run` оценивает ядро с `level_cap`):
+Apply to `conductor/__main__.py` (`init-state`, `host_lock`, `level_cap`, write phase `_write_phase`, `_config`/`_command` under lock; `_run` evaluates core with `level_cap`):
 
 ```diff
 diff --git a/conductor/__main__.py b/conductor/__main__.py
@@ -4782,7 +4782,7 @@ index c4c3934..91df227 100644
 -COMMANDS = ("status", "why", "plan", "run", "record")
 +EXIT_OK, EXIT_ARGS, EXIT_NO_SOURCE, EXIT_CONFIG, EXIT_STOP = 0, 2, 3, 4, 5
 +COMMANDS = ("status", "why", "plan", "run", "record", "init-state")
- # ежечасный таймер: неделя прогонов (~3 МБ каждый) — не растить диск общего VPS
+ # hourly timer: a week of runs (~3 MB each) — do not grow the shared VPS disk
  KEEP_RUNS = 168
  
 @@ -36,6 +61,8 @@ def _parser() -> argparse.ArgumentParser:
@@ -4801,10 +4801,10 @@ index c4c3934..91df227 100644
 -def _run(args: argparse.Namespace, inputs: Inputs) -> int:
 -    result = evaluate(inputs, 0)
 +def _init_state(args: argparse.Namespace) -> int:
-+    """init-state [--recover]: явная инициализация состояния (срез 1, §4.6).
++    """init-state [--recover]: explicit state initialization (slice 1, §4.6).
 +
-+    Под тем же lock хоста, что и run: инициализация не пересекается с
-+    прогоном таймера или ручным прогоном другого профиля.
++    Under the same host lock as run: initialization does not overlap with
++    the timer run or a manual run of another profile.
 +    """
 +    if args.config is None:
 +        return EXIT_ARGS
@@ -4815,7 +4815,7 @@ index c4c3934..91df227 100644
 +        return EXIT_CONFIG
 +    with host_lock(cfg.lock) as held:
 +        if not held:
-+            print(f"init-state: занято ({cfg.lock})", file=sys.stderr)
++            print(f"init-state: busy ({cfg.lock})", file=sys.stderr)
 +            return EXIT_CONFIG
 +        now = datetime.now(UTC)
 +        try:
@@ -4824,16 +4824,16 @@ index c4c3934..91df227 100644
 +        except (StateError, OSError) as exc:
 +            print(f"init-state: {exc}", file=sys.stderr)
 +            return EXIT_CONFIG
-+    print(f"состояние {cfg.state_dir} готово; карантин записей 65 мин")
++    print(f"state {cfg.state_dir} ready; record quarantine 65 min")
 +    return EXIT_OK
 +
 +
 +@contextmanager
 +def host_lock(path: Path) -> Iterator[bool]:
-+    """flock -n на lock хоста (§4.6, §8): True — взят, False — занят.
++    """flock -n on host lock (§4.6, §8): True — acquired, False — busy.
 +
-+    Все пути записи (run --config, init-state, --recover) берут его сами;
-+    внешний `flock` вокруг них не нужен (он занял бы тот же файл).
++    All write paths (run --config, init-state, --recover) acquire it themselves;
++    external `flock` around them is not needed (it would lock the same file).
 +    """
 +    path.parent.mkdir(parents=True, exist_ok=True)
 +    with path.open("a") as handle:
@@ -4851,7 +4851,7 @@ index c4c3934..91df227 100644
 +def _origin_roadmap(
 +    root: Path, epics: dict[str, dict[str, Any]], umbrella_dir: str
 +) -> Roadmap | None:
-+    """Роадмап с origin зонтика профиля перед каждым шагом (§5.1 шаг 3)."""
++    """Roadmap from profile umbrella origin before each step (§5.1 step 3)."""
 +    umbrella = root / umbrella_dir
 +    if fetch(umbrella) is not None:
 +        return None
@@ -4860,22 +4860,22 @@ index c4c3934..91df227 100644
 +
 +
 +def _start_checks(client: Any, umbrella: str) -> str | None:
-+    """О §8.2 на старте: ключ, установка владельца, покрытие зонтика профиля."""
++    """G §8.2 at startup: key, owner installation, profile umbrella coverage."""
 +    try:
 +        if client.check_key() is None:
-+            return "ID-MISMATCH: ключ App"
++            return "ID-MISMATCH: App key"
 +        if not client.check_installation(umbrella.split("/")[0]):
-+            return "ID-MISMATCH: установка"
++            return "ID-MISMATCH: installation"
 +        if client.covers(umbrella) is not True:
-+            return "ID-MISMATCH: зонтик не покрыт"
++            return "ID-MISMATCH: umbrella not covered"
 +    except (Blocked, JournalLost) as exc:
-+        return f"App недоступен: {exc}"
++        return f"App unavailable: {exc}"
 +    return None
 +
 +
 +def level_cap(args: argparse.Namespace, inputs: Inputs) -> int:
-+    """Потолок прогона из CLI (О §2.4): `--level`; 0 при `--replay` (офлайн-
-+    входы не источник живых мутаций) и при роадмапе не с origin (`--roadmap`)."""
++    """CLI run cap (G §2.4): `--level`; 0 with `--replay` (offline
++    inputs are not a source of live mutations) and with roadmap not from origin (`--roadmap`)."""
 +    if args.replay is not None or inputs.roadmap_source != "origin":
 +        return 0
 +    return args.level
@@ -4889,7 +4889,7 @@ index c4c3934..91df227 100644
 +    run_dir: Path,
 +    run_id: str,
 +) -> tuple[int, dict[str, Any], list[dict[str, Any]]]:
-+    """Фаза записи (срез 1): (код, блок writer снимка, журнал действий)."""
++    """Write phase (slice 1): (code, writer snapshot block, action journal)."""
 +    now = datetime.now(UTC)
 +    opened = open_state(cfg.state_dir, now)
 +    calls, rate_finding = AppCalls.open(
@@ -4922,11 +4922,11 @@ index c4c3934..91df227 100644
 +    try:
 +        reports = writer.execute(plan_records(result, inputs, ctx))
 +    except StopPoint as stop:
-+        block = {"is_writer": True, "reason": f"точка остановки {stop.name}"}
++        block = {"is_writer": True, "reason": f"stop point {stop.name}"}
 +        return EXIT_STOP, block, [{"stop_point": stop.name}]
 +    block = {
 +        "is_writer": True,
-+        "reason": "тень" if cfg.shadow else "запись",
++        "reason": "shadow" if cfg.shadow else "write",
 +        "level_cap": level_cap(args, inputs),
 +        "findings": findings,
 +    }
@@ -4970,7 +4970,7 @@ index c4c3934..91df227 100644
  
  
 +def _config(args: argparse.Namespace) -> tuple[HostConfig | None, str | None]:
-+    """Конфиг хоста для run --config: (cfg, None) | (None, ошибка) | (None, None)."""
++    """Host config for run --config: (cfg, None) | (None, error) | (None, None)."""
 +    if args.config is None or args.command != "run":
 +        return None, None
 +    try:
@@ -4980,7 +4980,7 @@ index c4c3934..91df227 100644
 +
 +
  def main(argv: list[str] | None = None) -> int:
-     """Точка входа; коды выхода — §7.2 (rev 10)."""
+     """Entry point; exit codes — §7.2 (rev 10)."""
      try:
 @@ -152,10 +336,25 @@ def main(argv: list[str] | None = None) -> int:
          return EXIT_ARGS
@@ -4995,9 +4995,9 @@ index c4c3934..91df227 100644
 +    cfg, cfg_error = _config(args)
 +    if cfg is None:
 +        return _command(args, cfg, cfg_error)
-+    with host_lock(cfg.lock) as held:  # §8: один писатель на хосте за раз
++    with host_lock(cfg.lock) as held:  # §8: one writer per host at a time
 +        if not held:
-+            print(f"run: занято ({cfg.lock}) — прогон пропущен", file=sys.stderr)
++            print(f"run: busy ({cfg.lock}) — run skipped", file=sys.stderr)
 +            return EXIT_OK
 +        return _command(args, cfg, cfg_error)
 +
@@ -5022,26 +5022,26 @@ index c4c3934..91df227 100644
 - [ ] **Step 4: Run tests to verify they pass**
 
 Run: `uv run pytest tests/conductor -q`
-Expected: PASS — новые тесты и весь прежний набор conductor (включая `test_cli.py`, `test_deploy.py`).
+Expected: PASS — new tests and the entire prior conductor suite (including `test_cli.py`, `test_deploy.py`).
 
 - [ ] **Step 5: Full suite, lint, types**
 
 Run: `uv run pytest -q && uv run --group selfcheck ruff format conductor tests/conductor && uv run --group selfcheck ruff check --fix conductor tests/conductor && uv run --group selfcheck pyrefly check conductor tests/conductor`
-Expected: pytest зелёный; ruff — замечаний нет; pyrefly — 0 ошибок в `conductor/` и `tests/conductor/`.
+Expected: pytest green; ruff — no issues; pyrefly — 0 errors in `conductor/` and `tests/conductor/`.
 
-Примечание (проверено сборкой кода плана `tools/build_plan.py` в чистый клон devtools, 2026-10-01: база `57ad631`, повторно — на `179f9b8`): `tests/conductor` — 308 passed, pyrefly по `conductor tests/conductor` — 0 ошибок.
+Note (verified by building plan code with `tools/build_plan.py` into a clean devtools clone, 2026-10-01: base `57ad631`, re-verified on `179f9b8`): `tests/conductor` — 308 passed, pyrefly on `conductor tests/conductor` — 0 errors.
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add conductor/host_config.py conductor/actions/__init__.py conductor/__main__.py \
     tests/conductor/test_cli_writer.py tests/conductor/test_host_config.py
-git commit -m "conductor: init-state и run --config под lock хоста, потолок --level (срез 1, часть A)"
+git commit -m "conductor: init-state and run --config under host lock, --level cap (slice 1, part A)"
 ```
 
 ---
 
-## Что часть A доказывает и чего не делает
+## What part A proves and what it does not do
 
-- Доказывает: на пустом плане и фейке — порядок проверок §5.1, матрицу исходов §5.2, полномочия по свежему роадмапу с потолком CLI и уровнем позиции, контрольное чтение эффекта, один процесс записи на хосте (lock), устойчивость состояния и журнала установки (потеря журнала не стирается `init-state`), запрет по лимиту по политике владельца, отсутствие перенаправлений на настоящем транспорте, отсутствие секретов в журналах.
-- Не делает (часть B): планировщики пяти действий, идентичность фактов, дочитывания GitHub (комментарии с `id`/`updated_at`, timeline, `closedByPullRequestsReferences`), ответы и производный вопрос, эпизоды сбоев в очереди, показатели ступеней, деплой и песочница. Служба на VPS остаётся без `--config` — поведение среза 0 не меняется, пока владелец не включит фазу записи.
+- Proves: on an empty plan and a fake — the §5.1 check order, the §5.2 outcome matrix, permissions from a fresh roadmap with CLI cap and position level, control read of the effect, a single write process per host (lock), durability of state and the installation journal (a lost journal is not erased by `init-state`), rate-limit ban per owner policy, no redirects on the real transport, no secrets in journals.
+- Does not do (part B): schedulers for five actions, fact identity, GitHub secondary reads (comments with `id`/`updated_at`, timeline, `closedByPullRequestsReferences`), replies and the derived question, failure episodes in the queue, tier metrics, deploy and sandbox. The VPS service stays without `--config` — slice 0 behavior does not change until the owner enables the write phase.

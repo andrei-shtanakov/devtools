@@ -1,76 +1,76 @@
-# E2: стадия Need вызывается прогоном — `spec-loop --need`
+# E2: Need stage invoked by run — `spec-loop --need`
 
-Дата: 2026-09-15. Статус: accepted (владелец, 2026-09-15, после ревизии 3).
-Ревизия 7 (2026-10-08) — **engineer-маршрут** (§11): вариант А владельца — engineer
-отдельным прогоном, D2/D5 сохраняются, новой машины состояний нет; customer
-`--brief-only` → терминальный `brief_ready`; акт одобрения customer-брифа — мерж
-brief-PR (бриф + заявка на одобрение) учёткой человека, зеркало — `discovery approve`
-(discovery#57); доказательства происхождения — только факты форджа. Одобрена
-владельцем 2026-10-08 как основа для планирования. История проверки: пять кругов
-локального ревью Codex; пятый круг — одна находка; исправлена в rev 6, отдельного
-повторного круга не было. При реализации T21c (§11.7) проверяет настоящий адаптер на
-ответах форджа. Заявка соседу — discovery#63 (§11.9).
-Уточнение ревизии 7 (2026-10-08, решение владельца по ревью плана, находка A3): файл
-блокировки прогона — `<RUNS_ROOT>-locks/<run_id>.lock`, а не `run_dir/.lock`
-(§11.4.5): блокировка берётся до создания каталога прогона, и крах между захватом
-и резервированием не оставляет каталога без `run.json`, который `find_runs`
-обязан считать битым леджером. Правило «нечитаемый леджер — отказ» не меняется.
-Ревизия 6 (2026-09-20) — §9 разделена на три критерия по решению владельца:
-доказанная половина больше не держится незасчитанной из-за недоказанной.
-Основание — `prograph-vault/authored/notes/2026-09-20-pipeline-and-polygon-decisions.md`,
-решение 1.
-Ревизия 5 — уточнения из ревью PR #244 внесены, customer-маршрут реализован
-(PR #246, ветка feat/need-stage).
-Ревизия 4 — по терминальному ревью #244: роль — декларация (сверка ролей только
-при attach), повтор после `--new-run` с `--run-id`, `--need` против прогона без
-`interview` — отказ, детерминизм рендера подтверждён (`generated_at = created_at`).
-Ревизия 3 — `status` 20 из `stopped_interview` возвращает в `waiting_interview`;
-crash-окно без tmp и без `brief.md`; уточнение §7 про `start`/`status`/`brief`.
-Ревизия 2 — по ревью владельца спеки (четыре
-разрыва: stop без сессии, тотальность таблицы, `--new-run --ws-id`, условность
-need-флагов; минорные: канонический synthetic envelope, подсказка при исчезнувшей
-сессии, smoke по всему банку, алгоритм `upstream_blob`). Дизайн согласован по
-секциям в сессии 2026-09-15; решения владельца зафиксированы ниже.
-Источник: принятый план
+Date: 2026-09-15. Status: accepted (owner, 2026-09-15, after revision 3).
+Revision 7 (2026-10-08) — **engineer route** (§11): owner variant A — engineer
+as a separate run, D2/D5 preserved, no new state machine; customer
+`--brief-only` → terminal `brief_ready`; act of approving the customer-brief — merge
+of a brief-PR (brief + approval request) by a human account, mirror — `discovery approve`
+(discovery#57); origin evidence — only forge facts. Approved
+by the owner 2026-10-08 as the basis for planning. Review history: five rounds
+of local Codex review; fifth round — one finding; fixed in rev 6, no separate
+repeat round. At implementation T21c (§11.7) tests the real adapter against forge responses.
+Request to neighbor — discovery#63 (§11.9).
+Revision 7 clarification (2026-10-08, owner decision on plan review, finding A3): run lock file —
+`<RUNS_ROOT>-locks/<run_id>.lock`, not `run_dir/.lock`
+(§11.4.5): lock is acquired before the run directory is created, and a crash between acquisition
+and reservation leaves no directory without `run.json`, which `find_runs`
+must treat as a corrupt ledger. The rule "unreadable ledger — refusal" does not change.
+Revision 6 (2026-09-20) — §9 split into three criteria per owner decision:
+the proven half is no longer held unacknowledged because of the unproven one.
+Basis — `prograph-vault/authored/notes/2026-09-20-pipeline-and-polygon-decisions.md`,
+decision 1.
+Revision 5 — clarifications from review PR #244 incorporated, customer route implemented
+(PR #246, branch feat/need-stage).
+Revision 4 — per terminal review #244: role — declaration (role check only
+at attach), repeat after `--new-run` with `--run-id`, `--need` against a run without
+`interview` — refusal, render determinism confirmed (`generated_at = created_at`).
+Revision 3 — `status` 20 from `stopped_interview` returns to `waiting_interview`;
+crash-window without tmp and without `brief.md`; §7 clarification on `start`/`status`/`brief`.
+Revision 2 — from owner spec review (four
+gaps: stop without session, table totality, `--new-run --ws-id`, conditionality of
+need-flags; minor: canonical synthetic envelope, hint on disappeared
+session, smoke over the full bank, `upstream_blob` algorithm). Design agreed section
+by section in session 2026-09-15; owner decisions recorded below.
+Source: approved plan
 `prograph-vault/authored/notes/2026-09-13-pipeline-interview-to-implementation-plan.md`,
-§3 E2 и §4 (Need только с реальным стейкхолдером; публикуется только бриф;
-окно до брифа — принятое локальное исключение). Исполняемые пункты —
-`TODO.md` `@id:spec-loop-need-stage` (customer) и
-`@id:spec-loop-need-engineer-route` (engineer; ожидание discovery#49 снято
-2026-09-18 — см. поправку §5.6).
+§3 E2 and §4 (Need only with a real stakeholder; only the brief is published;
+window before brief — accepted local exception). Executable items —
+`TODO.md` `@id:spec-loop-need-stage` (customer) and
+`@id:spec-loop-need-engineer-route` (engineer; wait on discovery#49 lifted
+2026-09-18 — see §5.6 correction).
 
-## 1. Цель и граница
+## 1. Goal and boundary
 
-`make spec-loop` получает вход `--need`: стадия Need (интервью discovery)
-запускается **прогоном**, прогон умеет остановиться в ожидании человека и
-продолжиться повтором той же команды, а полученный бриф входит в конвейер
-ровно путём E1. Тем самым закрывается триггер, ради которого discovery
-получил runtime: «вызываемость стадии прогоном».
+`make spec-loop` receives input `--need`: the Need stage (discovery interview)
+is launched **by the run**, the run can pause waiting for a human and
+resume with a repeat of the same command, and the received brief enters the pipeline
+exactly via E1. This closes the trigger for which discovery
+received a runtime: "invocability of the stage by a run".
 
-Граница author ≠ execute сохраняется: discovery ведёт интервью и авторит
-бриф; devtools вызывает его публичный CLI, хранит координаты сессии, забирает
-бриф и открывает конвейер. Протокол ответов spec-loop **не оборачивает**
-(решение владельца, вариант A): на паузе он печатает точную команду
-`discovery answer …` и завершается, ответ даёт человек в своём терминале.
-Прямая запись в `$DISCOVERY_HOME` и чтение приватного `header.json`
-исключены.
+The author ≠ execute boundary is preserved: discovery conducts the interview and authors
+the brief; devtools calls its public CLI, stores session coordinates, retrieves
+the brief and opens the pipeline. spec-loop **does not wrap** the response protocol
+(owner decision, variant A): on pause it prints the exact command
+`discovery answer …` and exits; the human gives the response in their own terminal.
+Direct writes to `$DISCOVERY_HOME` and reads of private `header.json`
+are excluded.
 
-Два маршрута плана: внутренний (engineer-фрейм) и внешний (customer). Фрейм
-— параметр вызова, не ветвление логики: одна машина состояний, различаются
-argv `start` и preflight входа.
+Two plan routes: internal (engineer frame) and external (customer). Frame
+is a call parameter, not a logic branch: one state machine, differing in
+`start` argv and input preflight.
 
-## 2. Решения владельца (2026-09-15)
+## 2. Owner decisions (2026-09-15)
 
-| # | Решение |
+| # | Decision |
 |---|---|
-| D1 | Вариант A: spec-loop водит `start → status → brief`, ответы — человек через `discovery answer`; B (обёртка ответов) не вводим, C (интерактив) исключён |
-| D2 | `--frame customer\|engineer` явный, без дефолта; customer без `--traces-to`, engineer требует `--traces-to <approved customer-brief>`; C (два интервью в одном прогоне) не вводим |
-| D3 | `--stakeholder <role>` обязателен: декларация оператора в `run.json`, подставляется в команду ответа; без него отказ до изменения состояния с подсказкой `--brief` |
-| D4 | Подход 1: стадия внутри раннера, `waiting_interview` — полноценное персистентное состояние; до готовности брифа ветка, worktree и авторинг не создаются |
-| D5 | Итоговый бриф остаётся `status: draft`, отдельного approval-стопа нет. Честно: мерж бандл-PR и §I12 одобряют governance-узлы, не discovery-источник; автоматически бриф в `approved` не превращается. Если customer-brief позже станет upstream для engineer — отдельный явный акт approval, отдельный TODO-контур. Контур заведён 2026-09-20: `TODO.md` `@id:discovery-brief-approval-act` (акт и место подписи — решение владельца). **Ревизия 7:** акт — мерж brief-PR формы §11.3 (бриф + `approval-request.yaml`) учёткой человека; зеркало — `discovery approve` через `make brief-approve` (§11.5) |
-| D6 | Engineer-маршрут до discovery#49 fail-closed до run-id; customer-маршрут полностью рабочий. **С 2026-09-18 ожидание кончилось** (discovery#50 доставил приём upstream и caller-assigned session id): отказ остаётся верным, но его причина — «не реализован», а не «ждёт соседа»; текст `ENGINEER_BLOCKED` правится вместе с реализацией маршрута (`TODO.md` `@id:spec-loop-need-engineer-route`). **Ревизия 7:** маршрут — по §11; `ENGINEER_BLOCKED` и отказ порта на непустом `upstream_path` удаляются |
+| D1 | Variant A: spec-loop drives `start → status → brief`, responses — human via `discovery answer`; B (response wrapper) not introduced, C (interactive) excluded |
+| D2 | `--frame customer\|engineer` explicit, no default; customer without `--traces-to`, engineer requires `--traces-to <approved customer-brief>`; C (two interviews in one run) not introduced |
+| D3 | `--stakeholder <role>` mandatory: operator declaration in `run.json`, substituted into the response command; without it refusal before state change with hint `--brief` |
+| D4 | Approach 1: stage inside the runner, `waiting_interview` — full persistent state; before the brief is ready, branch, worktree and authoring are not created |
+| D5 | The resulting brief remains `status: draft`, no separate approval-stop. Honestly: bundle-PR merge and §I12 approve governance nodes, not the discovery source; brief is not automatically made `approved`. If a customer-brief later becomes an upstream for engineer — a separate explicit approval act, a separate TODO loop. Loop created 2026-09-20: `TODO.md` `@id:discovery-brief-approval-act` (act and signing location — owner decision). **Revision 7:** act — merge of brief-PR in form §11.3 (brief + `approval-request.yaml`) by a human account; mirror — `discovery approve` via `make brief-approve` (§11.5) |
+| D6 | Engineer route until discovery#49 fail-closed before run-id; customer route fully functional. **From 2026-09-18 the wait is over** (discovery#50 delivered upstream acceptance and caller-assigned session id): refusal remains correct, but its reason is "not implemented", not "waiting for neighbor"; `ENGINEER_BLOCKED` text is updated along with route implementation (`TODO.md` `@id:spec-loop-need-engineer-route`). **Revision 7:** route — per §11; `ENGINEER_BLOCKED` and port refusal on non-empty `upstream_path` are removed |
 
-## 3. Интерфейс
+## 3. Interface
 
 ```
 make spec-loop SUBJECT='…' REPO=… \
@@ -78,262 +78,261 @@ make spec-loop SUBJECT='…' REPO=… \
         [--traces-to <file>] [--session <id>] [--new-run]'
 ```
 
-Preflight — весь до run-id, до леджера, до любого вызова соседа. Все
-need-специфичные флаги (`--frame`, `--stakeholder`, `--traces-to`,
-`--session`, `--new-run`) **существуют только вместе с `--need`**: без него
-любой из них — отказ; существующие запуски (`--brief`, legacy без источника)
-не меняются.
+Preflight — entirely before run-id, before ledger, before any neighbor call. All
+need-specific flags (`--frame`, `--stakeholder`, `--traces-to`,
+`--session`, `--new-run`) **exist only together with `--need`**: without it
+any of them — refusal; existing runs (`--brief`, legacy without source)
+are unchanged.
 
-- `--need` и `--brief` взаимоисключающи.
-- При `--need`: `--frame` обязателен, без дефолта.
-- При `--need`: `--stakeholder` обязателен. Отказ без него называет правило владельца
-  («стадия Need запускается только при наличии реального стейкхолдера») и
-  маршрут через `--brief`. Значение только записывается — это декларация,
-  не машинная проверка.
-- **customer**: `--traces-to` запрещён (лишний вход — отказ, не игнор).
-- **customer, ревизия 7**: `--brief-only` (только с `--need --frame customer`) —
-  после публикации брифа терминальный `brief_ready` вместо S1 (§11.2).
-- **engineer, ревизия 7**: интерфейс и preflight — §11.4.1–§11.4.2 (`--traces-to`
-  оператора уходит соседу как `--upstream <durable upstream.md>` без `--traces-to`;
-  обязателен `--approval-pr <n>`; запуск рядом с customer-прогоном —
-  `--new-run --ws-id`). Абзац ниже — история до ревизии 7.
-- **engineer** (до ревизии 7): ровно один `--traces-to <file>`. Preflight: gate pass;
-  `interview.frame: customer`; **явная проверка `status: approved`** (у
-  `inspect_brief` для customer-брифа её нет — она проверяется только при
-  разборе engineer-брифа, `brief_input.py:158`); переносимость ссылки (та же
-  проверка, что у E1). Три вещи разводятся явно: исходный файл оператора;
-  durable-копия `run_dir/brief-input/00-discovery/<basename>` с hash в
-  `interview.upstream_blob`; переносимый `traces_to`, который discovery
-  запишет в итоговый бриф и который E1 разрешит относительно самого брифа в
-  том же каталоге. **До discovery#49 маршрут отказывает до run-id** с
-  текстом «engineer-маршрут ждёт discovery#49» (D6): discovery разрешает
-  `traces_to` только внутри каталога сессии (`_resolve_ref` в вендоренном
-  `gate_check`), публичного способа принять upstream у него нет.
-- `--session <id>` — только recovery (§5.3). `--new-run --ws-id <fresh-id>` —
-  §5.4; `--new-run` взаимоисключающ с `--run-id` и `--session`.
-- Повтор команды находит прогон по (repo, subject), как сейчас. Повтор с
-  иными `--frame`/`--stakeholder`/`--traces-to` при леджере в
-  `waiting_interview` или `stopped_interview` — отказ: координаты интервью
-  зафиксированы стартом; сменить их — `--new-run`.
-- `--need` при найденном прогоне с `interview is None` (создан через
-  `--brief`, legacy без источника, либо восстановлен из GitHub по
-  bundle-PR) — отказ с подсказкой `--new-run --ws-id <fresh-id>`: у такого
-  прогона стадии Need не было и быть не может.
+- `--need` and `--brief` are mutually exclusive.
+- With `--need`: `--frame` is mandatory, no default.
+- With `--need`: `--stakeholder` is mandatory. Refusal without it names the owner rule
+  ("Need stage is launched only with a real stakeholder") and
+  the route via `--brief`. Value is only recorded — it is a declaration,
+  not a machine check.
+- **customer**: `--traces-to` is forbidden (extra input — refusal, not ignored).
+- **customer, revision 7**: `--brief-only` (only with `--need --frame customer`) —
+  after publishing the brief, terminal `brief_ready` instead of S1 (§11.2).
+- **engineer, revision 7**: interface and preflight — §11.4.1–§11.4.2 (`--traces-to`
+  from operator goes to neighbor as `--upstream <durable upstream.md>` without `--traces-to`;
+  `--approval-pr <n>` is mandatory; launching alongside a customer run —
+  `--new-run --ws-id`). The paragraph below is history before revision 7.
+- **engineer** (before revision 7): exactly one `--traces-to <file>`. Preflight: gate pass;
+  `interview.frame: customer`; **explicit check of `status: approved`** (the
+  `inspect_brief` for a customer-brief has none — it is checked only when
+  parsing an engineer-brief, `brief_input.py:158`); portability of reference (same
+  check as in E1). Three things are explicitly separated: the operator's original file;
+  durable copy `run_dir/brief-input/00-discovery/<basename>` with hash in
+  `interview.upstream_blob`; portable `traces_to` that discovery
+  will write in the resulting brief and that E1 will resolve relative to the brief itself in
+  the same directory. **Until discovery#49 the route refuses before run-id** with
+  text "engineer route awaiting discovery#49" (D6): discovery resolves
+  `traces_to` only inside the session directory (`_resolve_ref` in vendored
+  `gate_check`), there is no public way to accept an upstream.
+- `--session <id>` — recovery only (§5.3). `--new-run --ws-id <fresh-id>` —
+  §5.4; `--new-run` is mutually exclusive with `--run-id` and `--session`.
+- Repeat command finds the run by (repo, subject), as now. Repeat with
+  different `--frame`/`--stakeholder`/`--traces-to` with a ledger in
+  `waiting_interview` or `stopped_interview` — refusal: interview coordinates
+  are fixed at start; to change them — `--new-run`.
+- `--need` with a found run where `interview is None` (created via
+  `--brief`, legacy without source, or restored from GitHub by
+  bundle-PR) — refusal with hint `--new-run --ws-id <fresh-id>`: such a
+  run had no Need stage and cannot have one.
 
-## 4. Состояние
+## 4. State
 
 `RunState.interview: dict | None`:
 
-| поле | значение |
+| field | value |
 |---|---|
-| `session_id` | id сессии discovery; `None` до успешного `start` |
+| `session_id` | discovery session id; `None` before successful `start` |
 | `frame` | `customer` \| `engineer` |
-| `stakeholder_role` | декларация D3; подставляется в `--role` |
-| `target` | `repo_slug` цели — то, что уходит в `discovery start --target` и стоит в H1 брифа |
-| `traces_to` | переносимая ссылка (относительное имя) или `null` |
-| `upstream_blob` | git-blob SHA-1 durable-копии upstream (`blob_sha1_bytes`, тот же алгоритм, что у `source_blobs` E1) или `null` |
+| `stakeholder_role` | D3 declaration; substituted into `--role` |
+| `target` | `repo_slug` of target — what goes into `discovery start --target` and stands in H1 of the brief |
+| `traces_to` | portable reference (relative name) or `null` |
+| `upstream_blob` | git-blob SHA-1 of durable copy of upstream (`blob_sha1_bytes`, same algorithm as `source_blobs` E1) or `null` |
 | `brief_rel` | `brief-input/00-discovery/brief.md` |
-| `started_at`, `completed_at` | метки; `completed_at` = момент `state.brief` |
-| `brief_only` | ревизия 7: customer `--brief-only` (§11.2); координата интервью |
-| `brief_blob` | ревизия 7: git-blob опубликованного `brief.md` customer-прогона в `brief_ready` |
-| `approval` | ревизия 7, engineer: `{repo, pr, dir, merge_commit, approver, approved_at, self_hash, act_policy_sha}` — для отчёта; при перепроверках выводится из форджа (§11.4.2) |
+| `started_at`, `completed_at` | timestamps; `completed_at` = moment of `state.brief` |
+| `brief_only` | revision 7: customer `--brief-only` (§11.2); interview coordinate |
+| `brief_blob` | revision 7: git-blob of published `brief.md` of customer run in `brief_ready` |
+| `approval` | revision 7, engineer: `{repo, pr, dir, merge_commit, approver, approved_at, self_hash, act_policy_sha}` — for reporting; on rechecks derived from forge (§11.4.2) |
 
-`source_pin` в состоянии **нет**: публичный envelope его не несёт.
+There is **no** `source_pin` in the state: the public envelope does not carry it.
 
-Статусы: `waiting_interview` и `stopped_interview` — оба персистентные.
-Ревизия 7: `brief_ready` — терминальный статус customer `--brief-only` (§11.2); у
-engineer `session_id` = `s-<run_id>-e` пишется **до** `start` (§11.4.5).
-Операции: `interview-start`, `interview-brief` — write-ahead, как остальные.
-До `completed_at` `_step_branch` не достигается: ни ветки, ни worktree, ни
-авторинга.
+Statuses: `waiting_interview` and `stopped_interview` — both persistent.
+Revision 7: `brief_ready` — terminal status for customer `--brief-only` (§11.2); for
+engineer `session_id` = `s-<run_id>-e` is written **before** `start` (§11.4.5).
+Operations: `interview-start`, `interview-brief` — write-ahead, like the rest.
+Before `completed_at` `_step_branch` is not reached: no branch, no worktree, no
+authoring.
 
-## 5. Переходы
+## 5. Transitions
 
-### 5.1. Таблица по кодам discovery
+### 5.1. Table by discovery codes
 
-Коды — публичный контракт discovery (README «What a caller reads»):
+Codes — public discovery contract (README "What a caller reads"):
 `1 > 2 > 20 > 10 > 11 > 0`.
 
-Таблица тотальна: у каждого вызова определён исход для каждого из шести
-кодов; синтетический 1 (§6) обрабатывается как 1.
+The table is total: each call has a defined outcome for each of the six
+codes; synthetic 1 (§6) is handled like 1.
 
-| Вызов | Код | Переход |
+| Call | Code | Transition |
 |---|---|---|
-| `start` | 20 | `session_id` (из `next_action.session_id`) записан, `interview-start` → `completed`, run → `waiting_interview`; печать `next_action` и команды ответа |
-| `start` | 0, 10, 11 | невозможная для `start` форма (пустая сессия не бывает `complete`); envelope без `next_action` не несёт `session_id` ⇒ как 1: `stopped_interview`, `interview-start` остаётся `started`, `session_id is None` |
-| `start` | 1, 2 | `stopped_interview`; `interview-start` остаётся `started`, `session_id is None`; S1 не вызывается |
-| `status` (повтор) | 20 | из `waiting_interview`: состояние не меняется (`run.json` байт в байт); из `stopped_interview` (10/11 или 1/2 ранее): статус → `waiting_interview`; в обоих случаях печать `next_action` и команды ответа, spec-loop — код 0. Для любого `status`/`brief` → 20 `next_action.session_id` обязан совпасть с записанным; неполный `next_action` или чужой id — fail-closed стоп |
-| `status` | 0 | `interview-brief` → `started`; `discovery brief --out <run_dir>/brief-input/00-discovery/.brief.tmp`; **код `brief` — по строкам `brief` ниже** |
-| `brief` | 0 | `inspect_brief` полного source-слоя на tmp, сверка координат брифа — **только** H1, `interview.frame`, `traces_to` (критерий — как в E1 и §5.3: customer — без путевых элементов, engineer — ровно один путевой элемент, равный записанному `interview.traces_to`; роли участников не сверяются: `--stakeholder` — декларация, D3; второй легитимный участник интервью законен), `os.replace` → `brief.md`, `state.brief`, `completed_at`, `running`; далее S1 по E1 |
-| `brief` | 20 | сосед снова ждёт ответа (между `status` и `brief` появился вопрос): run → `waiting_interview`, tmp удаляется, публикации нет; `interview-brief` сбрасывается; печать команды ответа |
-| `status`/`brief` | 10, 11 | `stopped_interview`; `findings`/`readiness_findings` → `run_dir/interview-findings.txt`; tmp удаляется; печать шаблона `discovery answer --session <id> --role <role> --question <QUESTION_ID> --supersede --file <answer.yaml>` — `question_id` подставляет человек, из findings он не выводится; spec-loop — код 1 |
-| `status`/`brief` | 1, 2 | `stopped_interview` с `operation.reason`; координаты и `session_id` не трогаются; tmp удаляется; код 1 |
-| `brief` 0, но tmp не проходит `inspect_brief` или сверку координат | — | `stopped_interview`; tmp не становится `brief.md`; S1 не вызывается |
-| записанная сессия исчезла (`status` → 1 с reason о сессии) / tmp нечитаем | — | `stopped_interview`, fail-closed: сессию не пересоздаём и не ищем; замена id запрещена (§5.3), поэтому подсказка — «восстановите ту же сессию `<id>` в `$DISCOVERY_HOME` и повторите» либо `--new-run --ws-id <fresh-id>` |
+| `start` | 20 | `session_id` (from `next_action.session_id`) recorded, `interview-start` → `completed`, run → `waiting_interview`; print `next_action` and response command |
+| `start` | 0, 10, 11 | impossible form for `start` (empty session cannot be `complete`); envelope without `next_action` does not carry `session_id` ⇒ like 1: `stopped_interview`, `interview-start` remains `started`, `session_id is None` |
+| `start` | 1, 2 | `stopped_interview`; `interview-start` remains `started`, `session_id is None`; S1 is not invoked |
+| `status` (repeat) | 20 | from `waiting_interview`: state unchanged (`run.json` byte for byte); from `stopped_interview` (10/11 or 1/2 earlier): status → `waiting_interview`; in both cases print `next_action` and response command, spec-loop — code 0. For any `status`/`brief` → 20 `next_action.session_id` must match the recorded one; incomplete `next_action` or foreign id — fail-closed stop |
+| `status` | 0 | `interview-brief` → `started`; `discovery brief --out <run_dir>/brief-input/00-discovery/.brief.tmp`; **`brief` code — by `brief` rows below** |
+| `brief` | 0 | `inspect_brief` of full source-layer on tmp, check brief coordinates — **only** H1, `interview.frame`, `traces_to` (criterion — as in E1 and §5.3: customer — without path elements, engineer — exactly one path element equal to recorded `interview.traces_to`; participant roles not checked: `--stakeholder` — declaration, D3; second legitimate interview participant is lawful), `os.replace` → `brief.md`, `state.brief`, `completed_at`, `running`; then S1 via E1 |
+| `brief` | 20 | neighbor is awaiting a response again (a question appeared between `status` and `brief`): run → `waiting_interview`, tmp deleted, no publication; `interview-brief` reset; print response command |
+| `status`/`brief` | 10, 11 | `stopped_interview`; `findings`/`readiness_findings` → `run_dir/interview-findings.txt`; tmp deleted; print template `discovery answer --session <id> --role <role> --question <QUESTION_ID> --supersede --file <answer.yaml>` — `question_id` is substituted by the human, not derived from findings; spec-loop — code 1 |
+| `status`/`brief` | 1, 2 | `stopped_interview` with `operation.reason`; coordinates and `session_id` unchanged; tmp deleted; code 1 |
+| `brief` 0, but tmp fails `inspect_brief` or coordinate check | — | `stopped_interview`; tmp does not become `brief.md`; S1 is not invoked |
+| recorded session disappeared (`status` → 1 with reason about session) / tmp unreadable | — | `stopped_interview`, fail-closed: session is not recreated or searched; id replacement is forbidden (§5.3), so hint — "restore the same session `<id>` in `$DISCOVERY_HOME` and repeat" or `--new-run --ws-id <fresh-id>` |
 
-Инвариант `status`: **replay-safe, не read-only**. `status` зовёт
-`_issue_if_needed` и может дописать `question_asked` в журнал, но при уже
-выданном pending-вопросе повтор событий не плодит (проверка
-`question_id not in events`). Поэтому `status` можно звать сколько угодно,
-а наш переход делается только на смене кода.
+`status` invariant: **replay-safe, not read-only**. `status` calls
+`_issue_if_needed` and may append `question_asked` to the journal, but on an already
+issued pending question a repeat does not create duplicate events (check
+`question_id not in events`). Therefore `status` can be called any number of times,
+and our transition happens only on a code change.
 
-### 5.2. Диспетчер spec-loop
+### 5.2. spec-loop dispatcher
 
-| статус леджера | действие | код выхода |
+| ledger status | action | exit code |
 |---|---|---|
-| `waiting_interview` | сверка координат → `runner.resume` → остался `waiting` | 0 (печать команды ответа) |
-| `waiting_interview` | … → перешёл в `running` | продолжается как сейчас |
-| `stopped_interview`, `session_id` записан | сверка координат → `runner.resume` (обычный `status`) → остался `stopped` | 1 (findings, шаблон ответа) |
-| `stopped_interview`, `session_id` записан | … → `waiting`/`running` | как выше |
-| `stopped_interview`, `session_id is None` (сирота после `start` ≠ 20) | discovery **не вызывается**; печать recovery-команды `… --session <id>` и `--new-run --ws-id <fresh-id>`; после успешного attach — обычный `status` тем же вызовом | 1 |
+| `waiting_interview` | check coordinates → `runner.resume` → remained `waiting` | 0 (print response command) |
+| `waiting_interview` | … → moved to `running` | continues as now |
+| `stopped_interview`, `session_id` recorded | check coordinates → `runner.resume` (normal `status`) → remained `stopped` | 1 (findings, response template) |
+| `stopped_interview`, `session_id` recorded | … → `waiting`/`running` | as above |
+| `stopped_interview`, `session_id is None` (orphan after `start` ≠ 20) | discovery **not invoked**; print recovery command `… --session <id>` and `--new-run --ws-id <fresh-id>`; after successful attach — normal `status` on the same call | 1 |
 
-Ревизия 7: `brief_ready` — без `resume`, печать следующего шага (`make
-brief-propose`), код 0; занятая блокировка прогона (§11.4.5) — код 1. Новые причины
-`stopped_interview` engineer-маршрута — §11.4.3–§11.4.5.
+Revision 7: `brief_ready` — without `resume`, print next step (`make
+brief-propose`), code 0; run lock occupied (§11.4.5) — code 1. New reasons
+for `stopped_interview` in the engineer route — §11.4.3–§11.4.5.
 
-Сегодня `_report_state` для `stopped_*` не зовёт `resume`; для
-`stopped_interview` это меняется явно — стоп интервью продолжаемый.
+Today `_report_state` for `stopped_*` does not call `resume`; for
+`stopped_interview` this changes explicitly — interview stop is resumable.
 
-Строка «1 (findings, шаблон ответа)» — по факту два случая различаются
-наличием findings-файла (`run_dir/interview-findings.txt`, §5.1: пишется
-только при 10/11). Если файл существует, печатается его путь и шаблон
-ответа. Если `stopped_interview` пришёл от кода 1/2 (findings-файл не
-пишется — §5.1), findings-путь печатать нечего: вместо него печатается
-recovery-подсказка «восстановите ту же сессию `<id>` и повторите либо
-`--new-run --ws-id <fresh-id>`» — та же форма, что и для сироты выше.
+The row "1 (findings, response template)" — in practice the two cases differ by
+the presence of a findings file (`run_dir/interview-findings.txt`, §5.1: written
+only on 10/11). If the file exists, its path and the response template are printed.
+If `stopped_interview` came from code 1/2 (findings file not written — §5.1),
+there is no findings path to print: instead a recovery hint is printed
+"restore the same session `<id>` and repeat, or `--new-run --ws-id <fresh-id>`" —
+the same form as for the orphan above.
 
-Различение работает только пока файл описывает стоп ТЕКУЩЕГО захода,
-поэтому удаление привязано не к переходу 20, как говорила первая редакция
-таблицы, а к входу в стадию: `_step_interview` снимает файл до любого
-обращения к discovery (devtools#247). Перечня обесценивающих переходов
-здесь нет намеренно — он неполон по построению: шорткат
-`_interview_poll` → `_interview_publish` (после brief 10/11 op
-`interview-brief` уже не `new`) вообще не проходит через разбор ответа.
-Сирота проверяется раньше findings: пока сессии нет, отвечать на них
-некому.
+The distinction works only while the file describes the stop of the CURRENT attempt,
+so deletion is bound not to the transition 20 (as the first revision of the table said),
+but to entering the stage: `_step_interview` removes the file before any
+discovery call (devtools#247). There is no list of invalidating transitions
+here intentionally — it is incomplete by construction: the shortcut
+`_interview_poll` → `_interview_publish` (after brief 10/11 op
+`interview-brief` is already not `new`) does not go through response parsing at all.
+The orphan is checked before findings: while there is no session, there is no one to answer them.
 
-Печатаемые команды строятся через `shlex.quote` (роль с пробелами,
-пути с пробелами).
+Printed commands are built via `shlex.quote` (role with spaces,
+paths with spaces).
 
 ### 5.3. Recovery: `--session <id>`
 
-Сиротство: `interview-start == started`, `session_id is None` (процесс умер
-между вызовом `start` и записью). Только в этом состоянии разрешён
-`--session <id>`; при записанном `session_id` — отказ, замена сессии
-невозможна. Присоединение fail-closed по **фактической форме брифа**
-(приватный `header.json` не читается): `discovery brief --out <tmp>` — артефакт
-законно пишется при кодах 0, 10, 11 и 20, все четыре допустимы для сверки;
-1 и 2 — отказ присоединения. Затем:
+Orphan state: `interview-start == started`, `session_id is None` (process died
+between the `start` call and the write). Only in this state is
+`--session <id>` allowed; with a recorded `session_id` — refusal, session replacement
+is impossible. Attachment is fail-closed by **the actual brief form**
+(private `header.json` is not read): `discovery brief --out <tmp>` — artifact
+is legitimately written at codes 0, 10, 11 and 20, all four are acceptable for checking;
+1 and 2 — attachment refusal. Then:
 
-- точное равенство строки H1 с `# Discovery Brief — {target} ({frame}-фрейм)`
+- exact equality of the H1 string with `# Discovery Brief — {target} ({frame}-frame)`
   (`render.py:371`);
-- `interview.frame == frame`; `traces_to` — как в E1 (customer: без
-  путевых элементов среди записей `traces_to`, т.е. без строк вида `*.md`,
-  не начинающихся с `[[`; отказ, если хоть одна путевая ссылка есть —
-  равенство с `[]` не проверяется буквально, критерий именно в отсутствии
-  путевых элементов; engineer: ровно один путевой элемент, равный
-  записанному `interview.traces_to`);
-- `interview.sessions` — критерий по **множеству** `participant_role` среди
-  записей: множество должно быть подмножеством `{<stakeholder>}` (пустой
-  список — тоже подмножество, значит допустим); остальные ключи записи
-  (`date`, `medium`, …) не сверяются; любая роль вне `{<stakeholder>}` —
-  отказ. Эта сверка ролей применяется **только при присоединении**
-  (`--session`): здесь роль — единственный признак, что сессия наша, и
-  аварийный вход вправе быть строже декларации. В штатном пути (`brief` 0)
-  роли не сверяются (D3).
+- `interview.frame == frame`; `traces_to` — as in E1 (customer: without
+  path elements among `traces_to` entries, i.e. without strings like `*.md`
+  not starting with `[[`; refusal if even one path reference exists —
+  equality with `[]` is not checked literally, the criterion is exactly the absence of
+  path elements; engineer: exactly one path element equal to
+  the recorded `interview.traces_to`);
+- `interview.sessions` — criterion by **set** of `participant_role` among
+  entries: the set must be a subset of `{<stakeholder>}` (empty
+  list — also a subset, thus acceptable); other record keys
+  (`date`, `medium`, …) are not checked; any role outside `{<stakeholder>}` —
+  refusal. This role check applies **only at attach**
+  (`--session`): here the role is the only sign that the session is ours, and
+  the emergency entry may be stricter than the declaration. In the normal path (`brief` 0)
+  roles are not checked (D3).
 
-При совпадении `session_id` записывается и `interview-start` → `completed`;
-дальше обычный `status`.
+On match `session_id` is recorded and `interview-start` → `completed`;
+then normal `status`.
 
-Сиротство исчезнет по построению после discovery#49 п.2 (caller-assigned
-session id, записанный write-ahead); `--session` останется аварийным входом.
-Ревизия 7: engineer пишет id до вызова, `--session` для него запрещён;
-восстановление engineer — §11.4.5. Customer остаётся на этом разделе (перевод на
-write-ahead id — отдельная задача, §11.10 Q3).
+Orphan state will disappear by construction after discovery#49 p.2 (caller-assigned
+session id, written write-ahead); `--session` will remain an emergency entry.
+Revision 7: engineer writes id before the call, `--session` is forbidden for it;
+engineer recovery — §11.4.5. Customer stays on this section (migration to
+write-ahead id — separate task, §11.10 Q3).
 
 ### 5.4. `--new-run`
 
-Существующий прогон с теми же (repo, subject) матчится всегда, поэтому
-«создайте новый workstream с другим `--ws-id`» (нынешняя подсказка E1)
-неисполнимо — заменяется на `--new-run --ws-id <fresh-id>`. Явный `--ws-id`
-обязателен: без него снова вычислится прежний `<slug>-<date>` и сработает
-существующий collision guard по `ws_id` (`spec_loop.py:738`). `--new-run`
-взаимоисключающ с `--run-id` и `--session`. Разрешён, только если **все**
-совпавшие прогоны стоят до S1 (`waiting_interview`/`stopped_interview`; ревизия 7 —
-и `brief_ready`, §11.2);
-если хотя бы один достиг S1 — отказ с перечнем и `--run-id` (дубль
-workstream: ветка уже есть). Старые леджеры и сессии не меняются; их
-`session_id` печатаются для ручной уборки. После `--new-run` старый леджер
-продолжает матчиться по (repo, subject), поэтому spec-loop печатает команду
-повтора **с `--run-id <новый>`**, и `--run-id` вместе с `--need` на повторе
-разрешён явно (координаты сверяются с указанным прогоном).
+An existing run with the same (repo, subject) always matches, so
+"create a new workstream with a different `--ws-id`" (current E1 hint)
+is unenforceable — replaced with `--new-run --ws-id <fresh-id>`. Explicit `--ws-id`
+is mandatory: without it the same `<slug>-<date>` is computed again and the
+existing collision guard on `ws_id` triggers (`spec_loop.py:738`). `--new-run`
+is mutually exclusive with `--run-id` and `--session`. Allowed only if **all**
+matched runs are before S1 (`waiting_interview`/`stopped_interview`; revision 7 —
+and `brief_ready`, §11.2);
+if even one has reached S1 — refusal with list and `--run-id` (duplicate
+workstream: branch already exists). Old ledgers and sessions are unchanged; their
+`session_id` values are printed for manual cleanup. After `--new-run` the old ledger
+continues to match by (repo, subject), so spec-loop prints the repeat command
+**with `--run-id <new>`**, and `--run-id` together with `--need` on a repeat is
+explicitly allowed (coordinates are checked against the specified run).
 
-При `--new-run` обычный гвард неоднозначности «несколько прогонов — выберите
-явно через `--run-id`» (для случая без `--new-run`, когда совпавших прогонов
-больше одного) **не применяется**: явный `--new-run` уже выбор — печатать
-и просить выбрать было бы противоречием собственному флагу. Вместо гварда
-неоднозначности проверяются **все** совпавшие прогоны на «до S1» (как
-выше), и все перечисляются построчно (`run_id`, статус, сессия discovery)
-как остающиеся нетронутыми.
+With `--new-run` the normal ambiguity guard "multiple runs — choose explicitly via `--run-id`"
+(for the case without `--new-run`, when there is more than one matched run)
+**does not apply**: explicit `--new-run` is already a choice — printing and asking to choose
+would contradict the flag itself. Instead of the ambiguity guard,
+**all** matched runs are checked for "before S1" (as
+above), and all are listed line by line (`run_id`, status, discovery session)
+as remaining untouched.
 
 ### 5.5. Crash-recovery `interview-brief`
 
-Итоговый бриф session id не несёт, поэтому существования `brief.md`
-недостаточно. При `op == started` и `state.brief is None`:
+The resulting brief does not carry a session id, so the existence of `brief.md`
+is insufficient. When `op == started` and `state.brief is None`:
 
-- нет ни `.brief.tmp`, ни `brief.md` (гибель сразу после write-ahead, до
-  вызова discovery) — повторный рендер в новый tmp, дальше по полной
-  таблице §5.1 (в т.ч. 20 → обратно в `waiting_interview`);
-- есть только `.brief.tmp` (гибель до `replace`) — старый tmp удаляется,
-  повторный рендер в новый tmp, проверка, обычная публикация;
-- есть `brief.md` — повторный `discovery_brief` записанного `session_id`
-  во второй tmp, требуется код 0 (публикация состоялась только при 0, иной
-  код означает, что сессия ушла от опубликованного состояния — стоп),
-  **байты равны** durable `brief.md` (рендер детерминирован при
-  неизменной сессии: `generated_at` — это `created_at` сессии,
-  `render.py:355`, а не момент рендера; smoke это подтверждает двумя
-  рендерами подряд),
-  повтор сверки координат и `inspect_brief` полного source-слоя, и только
-  затем op завершается **без повторного `replace`**; расхождение байтов —
-  стоп: durable-файл не совпадает с сессией, выбирать сторону молча нельзя.
+- neither `.brief.tmp` nor `brief.md` exists (death immediately after write-ahead, before
+  discovery call) — repeated render into new tmp, then by the full
+  table §5.1 (including 20 → back to `waiting_interview`);
+- only `.brief.tmp` exists (death before `replace`) — old tmp deleted,
+  repeated render into new tmp, check, normal publication;
+- `brief.md` exists — repeated `discovery_brief` of the recorded `session_id`
+  into a second tmp, code 0 required (publication happened only at 0, any other
+  code means the session has moved from the published state — stop),
+  **bytes equal** to durable `brief.md` (render is deterministic with
+  an unchanged session: `generated_at` — this is `created_at` of the session,
+  `render.py:355`, not the render moment; smoke confirms this with two
+  consecutive renders),
+  repeated coordinate check and `inspect_brief` of the full source-layer, and only
+  then op completes **without a repeated `replace`**; byte mismatch —
+  stop: the durable file does not match the session, silently choosing a side is impossible.
 
-Это бесплатная reconciliation, не повтор интервью.
+This is free reconciliation, not a repeat interview.
 
 ### 5.6. Engineer: `upstream_blob`
 
-> **Ревизия 7:** раздел заменён §11.4.4 (копия `upstream.md` из проверенного буфера,
-> blob после approve). Текст ниже — история.
+> **Revision 7:** this section is replaced by §11.4.4 (copy of `upstream.md` from the verified buffer,
+> blob after approve). The text below is history.
 
-Durable-копия upstream кладётся в `brief-input/00-discovery/` до `discovery
-start`; её hash — `interview.upstream_blob`. Пересверяется перед каждым
-использованием engineer-сессии и перед финализацией дескриптора; mismatch
-останавливает прогон **до** обращения к discovery. После доставки копия —
-второй файл source-слоя, как в E1.
+The durable copy of upstream is placed in `brief-input/00-discovery/` before `discovery
+start`; its hash — `interview.upstream_blob`. Rechecked before each
+use of the engineer session and before finalizing the descriptor; mismatch
+stops the run **before** calling discovery. After delivery, the copy —
+second file of the source layer, as in E1.
 
-> **Поправка 2026-09-18 (discovery#50).** Дизайн предполагал, что discovery
-> примет копию под именем `<basename>` источника (§3, строка durable-копии).
-> Сосед назвал имя внутри сессии **фиксированным — `upstream.md`** и обосновал:
-> при совпадении basename с именем итогового брифа `traces_to` разрешился бы в
-> сам бриф, GC-16 остался бы зелёным, а GC-05(engineer) сверил бы документ сам
-> с собой — молчаливый ложный pass дороже потери информативности имени.
-> Провенанс источника живёт у вызывающего (`interview.upstream_blob`), так что
-> для devtools меняется только имя, передаваемое в `--upstream`; `brief --out`
-> в `upstream.md` такой сессии сосед отклоняет. Второе: сосед валидирует
-> источник (`schema`, `interview.frame: customer`, `status: approved`, ноль
-> error-findings `gate_check`) **до** создания сессии — preflight здесь не
-> отменяется, но единственным он больше не является.
+> **Correction 2026-09-18 (discovery#50).** The design assumed that discovery
+> would accept the copy under the name `<basename>` of the source (§3, durable copy line).
+> The neighbor named the name inside the session **fixed — `upstream.md`** and justified:
+> if basename coincided with the name of the resulting brief, `traces_to` would resolve to
+> the brief itself, GC-16 would remain green, and GC-05(engineer) would check the document against
+> itself — a silent false pass is costlier than loss of name informativeness.
+> Source provenance lives at the caller (`interview.upstream_blob`), so
+> for devtools only the name passed in `--upstream` changes; `brief --out`
+> to `upstream.md` in such a session is rejected by the neighbor. Second: the neighbor validates
+> the source (`schema`, `interview.frame: customer`, `status: approved`, zero
+> error-findings `gate_check`) **before** creating the session — preflight here is not
+> cancelled, but it is no longer the only one.
 
-## 6. Порт discovery в `Ops`
+## 6. Discovery port in `Ops`
 
-> **Ревизия 7:** порт расширен по §11.4.6 (`session_id`, `lock_fd`,
-> `discovery_approve`, факты brief-PR, комментариев и версий политики).
+> **Revision 7:** port extended per §11.4.6 (`session_id`, `lock_fd`,
+> `discovery_approve`, brief-PR facts, comments and policy version facts).
 
 ```python
 @dataclass(frozen=True)
 class DiscoveryReply:
-    code: int          # см. транспортный контракт
-    envelope: dict     # разобранный JSON stdout; при синтетическом 1 —
-                       # канонический synthetic envelope (ниже)
+    code: int          # see transport contract
+    envelope: dict     # parsed JSON stdout; on synthetic 1 —
+                       # canonical synthetic envelope (below)
     stderr: str
 
 def discovery_start(self, frame, target, traces_to, upstream_path: str | None) -> DiscoveryReply
@@ -341,568 +340,564 @@ def discovery_status(self, session_id) -> DiscoveryReply
 def discovery_brief(self, session_id, out_path) -> DiscoveryReply
 ```
 
-`upstream_path` — durable-копия из `run_dir` (не файл оператора); до
-discovery#49 реализация отказывает на непустом значении тем же текстом, что
-preflight, — порт менять после разблокировки не придётся. Разблокировка
-случилась 2026-09-18 (discovery#50): форма порта подтвердилась, отказ на
-непустом значении держится до реализации маршрута, имя копии — `upstream.md`
-(поправка §5.6).
+`upstream_path` — durable copy from `run_dir` (not the operator's file); before
+discovery#49 implementation refuses on non-empty value with the same text as
+preflight — the port will not need to be changed after unblocking. Unblocking
+happened 2026-09-18 (discovery#50): port form confirmed, refusal on
+non-empty value held until route implementation, copy name — `upstream.md`
+(§5.6 correction).
 
-Запуск: `uv run --frozen --project <workspace>/discovery discovery …`,
-`cwd` — каталог прогона. `target` для `start` — `repo_slug`.
+Launch: `uv run --frozen --project <workspace>/discovery discovery …`,
+`cwd` — run directory. `target` for `start` — `repo_slug`.
 
-Транспортный контракт (проверка согласованности границы, **не** второй
-вычислитель `protocol.exit_code`):
+Transport contract (boundary consistency check, **not** a second
+`protocol.exit_code` computer):
 
-- валидный контракт ⇒ `code = process.returncode`;
-- непарсимый JSON, не-object, отсутствие обязательных полей (`lifecycle`,
+- valid contract ⇒ `code = process.returncode`;
+- unparseable JSON, non-object, missing mandatory fields (`lifecycle`,
   `gate`, `readiness`, `next_action`, `findings`, `readiness_findings`,
-  `operation`), неизвестный код, невозможная для кода форма envelope
-  (например, 20 без `next_action.question_id`/`session_id`) ⇒ синтетический
-  `code 1` с **каноническим synthetic envelope** формы протокола:
+  `operation`), unknown code, impossible-for-code envelope form
+  (e.g. 20 without `next_action.question_id`/`session_id`) ⇒ synthetic
+  `code 1` with **canonical synthetic envelope** of protocol form:
   `{"lifecycle": "unknown", "gate": "unknown", "readiness": "unknown",
   "next_action": {}, "findings": [], "readiness_findings": [],
-  "operation": {"status": "unknown", "reason": "<дефект границы>"}}` —
-  потребитель всегда читает одну форму.
+  "operation": {"status": "unknown", "reason": "<boundary defect>"}}` —
+  the consumer always reads one form.
 
-## 7. Передача в E1 и идемпотентность
+## 7. Transfer to E1 and idempotency
 
-- `brief.md` появляется только через `os.replace` после `inspect_brief`
-  полного source-слоя; `state.brief` — только после `replace`. Дальше
-  `_step_materialize_brief` E1 без изменений: он читает `run_dir/brief-input`
-  и сверяет байты с дескриптором.
-- `discovery start` идёт ровно один раз на прогон и при существующем
-  леджере **никогда** не повторяется. Обычный повтор вызывает `status`;
-  orphan-recovery (`--session`) сначала вызывает `brief` во временный файл
-  для сверки присоединения (§5.3) и только затем `status`.
-- Преамбула charter/requirements (E1) не меняется: source-слой тот же.
+- `brief.md` appears only via `os.replace` after `inspect_brief`
+  of the full source-layer; `state.brief` — only after `replace`. Then
+  `_step_materialize_brief` E1 unchanged: it reads `run_dir/brief-input`
+  and verifies bytes against the descriptor.
+- `discovery start` runs exactly once per run and with an existing
+  ledger **never** repeats. Normal repeat calls `status`;
+  orphan-recovery (`--session`) first calls `brief` to a temporary file
+  for attach verification (§5.3) and only then `status`.
+- charter/requirements preamble (E1) is unchanged: source layer is the same.
 
-## 8. Тестовая матрица
+## 8. Test matrix
 
-По фактическим слоям:
+By actual layers:
 
-**runner + FakeOps** (последовательность `DiscoveryReply`):
-- `start` 20 → `waiting_interview`, `session_id` записан, `interview-start`
-  `completed`, `_step_branch` не вызван (`ops.ensure_branch` отсутствует в
-  вызовах);
-- `start` 1/2 → `stopped_interview`, `interview-start` остаётся `started`,
-  `session_id is None`, S1 не вызывается;
-- `status` 20 повторно: `run.json` байт в байт неизменен; `next_action.
-  session_id` ≠ записанному — fail-closed стоп; неполный `next_action` — стоп;
-- `status` 10/11 → `stopped_interview`, findings в файле; повтор из
-  `stopped_interview` снова зовёт `status`;
+**runner + FakeOps** (sequence of `DiscoveryReply`):
+- `start` 20 → `waiting_interview`, `session_id` recorded, `interview-start`
+  `completed`, `_step_branch` not called (`ops.ensure_branch` absent in
+  calls);
+- `start` 1/2 → `stopped_interview`, `interview-start` remains `started`,
+  `session_id is None`, S1 not invoked;
+- `status` 20 repeated: `run.json` byte for byte unchanged; `next_action.
+  session_id` ≠ recorded — fail-closed stop; incomplete `next_action` — stop;
+- `status` 10/11 → `stopped_interview`, findings in file; repeat from
+  `stopped_interview` calls `status` again;
 - `status` 0 → `brief` 0 → `inspect_brief` → `replace` → `state.brief` → S1
-  по E1 (`materialize-brief` op выполняется, charter получает
+  via E1 (`materialize-brief` op executed, charter receives
   `brief_context`);
-- `brief` 20 → `waiting_interview`, tmp удалён, публикации нет; `brief`
-  10/11/1/2 — по таблице, tmp не становится `brief.md`;
-- `start` 0/10/11 — как 1: `stopped_interview` без `session_id`;
-- `stopped_interview` без `session_id`: повтор не вызывает discovery,
-  печатает recovery-команду; после `--session` — обычный `status`;
-- `brief` 0, но tmp не проходит `inspect_brief`/сверку координат →
-  `stopped_interview`, без `replace` и S1;
-- `stopped_interview` (после 10/11) → `status` 20 → `waiting_interview`,
-  findings-файл удалён, spec-loop код 0;
-- findings прошлого захода не переживают стоп по другой причине
-  (devtools#247): 10 → 1/2; 10 → `status` 0 → отказ координат brief; и
-  шорткат `brief` 11 → повтор → `brief` 0 с плохими координатами, где
-  разбор ответа не вызывается вовсе. Негативная половина — две строки выше:
-  файл всё ещё пишется при 10/11 и всё ещё исчезает на 20, иначе инвариант
-  удовлетворялся бы «никогда не писать»;
-- crash: `interview-brief` `started` без tmp и без `brief.md` → повторный
-  рендер и обработка по полной таблице; только `.brief.tmp` → повторный
-  рендер и публикация; `brief.md` без дескриптора → повторный рендер,
-  байты равны → op завершён без `replace`; байты не равны → стоп;
-- recovery `--session`: разрешён только при `started` без `session_id`;
-  H1/frame/traces_to/sessions сверяются; чужая роль — отказ; повторный
-  `--session` при записанном id — отказ;
-- engineer: матрица ревизии 7 — §11.7 (T1–T52 с подпунктами); здесь
-  остаётся только историческая строка: mismatch `upstream_blob` останавливает
-  прогон до обращения к discovery.
+- `brief` 20 → `waiting_interview`, tmp deleted, no publication; `brief`
+  10/11/1/2 — per table, tmp does not become `brief.md`;
+- `start` 0/10/11 — like 1: `stopped_interview` without `session_id`;
+- `stopped_interview` without `session_id`: repeat does not invoke discovery,
+  prints recovery command; after `--session` — normal `status`;
+- `brief` 0, but tmp fails `inspect_brief`/coordinate check →
+  `stopped_interview`, without `replace` and S1;
+- `stopped_interview` (after 10/11) → `status` 20 → `waiting_interview`,
+  findings file deleted, spec-loop code 0;
+- findings from previous attempt do not survive a stop for a different reason
+  (devtools#247): 10 → 1/2; 10 → `status` 0 → coordinate refusal of brief; and
+  shortcut `brief` 11 → repeat → `brief` 0 with bad coordinates, where
+  response parsing is not called at all. Negative half — two rows above:
+  file is still written at 10/11 and still disappears at 20, otherwise the invariant
+  would be satisfied by "never write";
+- crash: `interview-brief` `started` without tmp and without `brief.md` → repeated
+  render and processing per full table; only `.brief.tmp` → repeated
+  render and publication; `brief.md` without descriptor → repeated render,
+  bytes equal → op completed without `replace`; bytes not equal → stop;
+- recovery `--session`: allowed only at `started` without `session_id`;
+  H1/frame/traces_to/sessions checked; foreign role — refusal; repeated
+  `--session` with recorded id — refusal;
+- engineer: revision 7 matrix — §11.7 (T1–T52 with sub-items); here
+  only the historical row remains: upstream_blob mismatch stops the run
+  before calling discovery.
 
-**spec_loop**: CLI-preflight (все отказы до run-id: без `--stakeholder`, без
-`--frame`, `--need`+`--brief`, customer с `--traces-to`, engineer до inbox);
-need-флаги без `--need` — отказ; `--need` против прогона с `interview is
-None` — отказ с подсказкой; повтор после `--new-run` проходит по
-напечатанному `--run-id` без ручного выбора; `--new-run` требует `--ws-id`, взаимоисключающ
-с `--run-id`/`--session`, разрешён только при прогонах до S1 и **не
-меняет** старые леджеры и сессии; координаты повторного вызова; печатаемые команды shell-safe (роль с
-пробелами через `shlex.quote`); коды выхода 0/1 по §5.2.
+**spec_loop**: CLI-preflight (all refusals before run-id: without `--stakeholder`, without
+`--frame`, `--need`+`--brief`, customer with `--traces-to`, engineer before inbox);
+need-flags without `--need` — refusal; `--need` against run with `interview is
+None` — refusal with hint; repeat after `--new-run` passes via
+printed `--run-id` without manual choice; `--new-run` requires `--ws-id`, mutually exclusive
+with `--run-id`/`--session`, allowed only for runs before S1 and **does not
+change** old ledgers and sessions; coordinates of a repeated call; printed commands shell-safe (role with
+spaces via `shlex.quote`); exit codes 0/1 per §5.2.
 
-**RealOps**: argv `start`/`status`/`brief` (в т.ч. `--frozen --project`,
-`upstream_path` — отказ до inbox); JSON boundary: каждая форма негодного
-envelope → синтетический 1, валидный контракт → `returncode` не
-переопределяется.
+**RealOps**: argv `start`/`status`/`brief` (including `--frozen --project`,
+`upstream_path` — refusal before inbox); JSON boundary: each form of invalid
+envelope → synthetic 1, valid contract → `returncode` not
+overridden.
 
-**Интеграционный smoke**: настоящий `discovery` с временным
-`DISCOVERY_HOME`: `start` → 20 с настоящим `next_action`, затем **цикл по
-всему реальному банку вопросов** фрейма (`answer` через CLI на каждый
-`next_action`, синтетические ответы с покрытием required-ключей) до
-`status` → 0, `brief` → файл проходит `inspect_brief`. Opt-in (маркер как у
-зондов к spec-runner), чтобы обычный pytest не зависел от соседа.
+**Integration smoke**: real `discovery` with temporary
+`DISCOVERY_HOME`: `start` → 20 with real `next_action`, then **loop over
+the entire real question bank** of the frame (`answer` via CLI for each
+`next_action`, synthetic answers with required-key coverage) until
+`status` → 0, `brief` → file passes `inspect_brief`. Opt-in (marker like
+spec-runner probes), so normal pytest does not depend on the neighbor.
 
-Negative controls обязательны для трёх гвардов: сверка роли при
-присоединении, требование кода 0 у `brief`, сравнение байтов при recovery.
+Negative controls are mandatory for three guards: role check at
+attach, code 0 requirement for `brief`, byte comparison at recovery.
 
-## 9. Живая приёмка
+## 9. Live acceptance
 
-До ревизии 6 §9 была **одним** критерием, связывавшим в одном прогоне два
-независимых утверждения. Из-за этого доказанная половина (стадия Need) не
-засчитывалась, пока не доказана вторая (хвост прогона), хотя код S7 общий и
-стадии Need не специфичен. Ревизия 6 разводит их; сквозной критерий не
-вычёркивается, а получает триггер (§9.3).
+Before revision 6 §9 was **one** criterion linking two
+independent assertions in one run. Because of this the proven half (Need stage) was not
+credited while the second (run tail) was not proven, though S7 code is shared and
+not Need-stage-specific. Revision 6 separates them; the end-to-end criterion is not
+struck out but gets a trigger (§9.3).
 
-### 9.1. Стадия Need работает — ВЫПОЛНЕНО 2026-09-15/17
+### 9.1. Need stage works — COMPLETED 2026-09-15/17
 
-Один прогон `make spec-loop … ARGS='--need --frame customer --stakeholder
-<role>'` на реальном предмете с реальным стейкхолдером: пауза, ответы через
-`discovery answer` вне spec-loop, повтор команды продолжает прогон.
-Evidence в `docs/evidence/`:
+One run `make spec-loop … ARGS='--need --frame customer --stakeholder
+<role>'` on a real subject with a real stakeholder: pause, responses via
+`discovery answer` outside spec-loop, repeat command continues the run.
+Evidence in `docs/evidence/`:
 
-- SHA devtools и discovery; session id; код каждого вызова; SHA-256 брифа и
-  SHA-256 journal/transcript сессии (сам транскрипт не публикуется — §2.4
-  плана);
-- факт отсутствия ветки/worktree в цели во время `waiting_interview`
-  (`git branch --list spec/<ws-id>-behaviour` пуст, `git worktree list`);
-- объявленная stakeholder role; итоговый descriptor source-слоя.
+- SHA of devtools and discovery; session id; code of each call; SHA-256 of brief and
+  SHA-256 of session journal/transcript (transcript itself not published — §2.4
+  of the plan);
+- fact of branch/worktree absence in target during `waiting_interview`
+  (`git branch --list spec/<ws-id>-behaviour` empty, `git worktree list`);
+- declared stakeholder role; resulting source-layer descriptor.
 
-Закрыто живым прогоном на spec-runner#480,
-`docs/evidence/2026-09-15-need-stage-live-run.md`: стадия Need и путь до S5
-отработали без ручных вмешательств.
+Closed by live run on spec-runner#480,
+`docs/evidence/2026-09-15-need-stage-live-run.md`: Need stage and path to S5
+worked without manual interventions.
 
-Чекбокс `behaviour-document-runner-residuals` закрывается этим прогоном
-только если `author_backend=disp` действительно использован и его ledger/pin
-(`disp_slug`, `disp_anchor_dir`) отражён в evidence.
+The `behaviour-document-runner-residuals` checkbox is closed by this run
+only if `author_backend=disp` was actually used and its ledger/pin
+(`disp_slug`, `disp_anchor_dir`) is reflected in evidence.
 
-### 9.2. Хвост прогона: S7 → S8 → tasks → approval
+### 9.2. Run tail: S7 → S8 → tasks → approval
 
-Доказывается **отдельным** прогоном, и вход не обязан быть `--need`: шаги
-`_step_verdict`/`_step_merge`/`_step_s8` и доставка tasks общие для обоих
-входов, поэтому дешёвый `spec-loop --brief` на крошечном предмете доказывает
-ровно то же, что дорогой `--need`. Требуется показать:
+Proven by a **separate** run, and the entry need not be `--need`: steps
+`_step_verdict`/`_step_merge`/`_step_s8` and tasks delivery are shared for both
+entries, so a cheap `spec-loop --brief` on a tiny subject proves
+exactly the same as an expensive `--need`. Required to show:
 
-- раннер **сам** дошёл до `waiting_human_merge` (а не был застигнут в
+- the runner **itself** reached `waiting_human_merge` (not caught in
   `stopped_review`);
-- мерж бандл-PR выполнен санкционированным путём — `make human-merge`
-  (ADR-ECO-011 D6: учётка человека из политики подписи — с 2026-09-22
-  источник не переменная, а репозиторий `approval-policy`, см. спеку
-  `2026-09-22-approver-policy-trusted-source-design.md`; сверка логина), а не
-  голым `gh pr merge`;
-- `resume` подтвердил факт мержа и перевёл прогон на S8; S8 завершился
-  `exit=0` (не `merged_unverified`);
-- заведён draft tasks-PR, получена approved tasks-спека; номера
-  bundle-/tasks-/approval-PR — в evidence.
+- bundle-PR merge was done by the authorized path — `make human-merge`
+  (ADR-ECO-011 D6: human account from signing policy — from 2026-09-22
+  the source is not a variable but a repository `approval-policy`, see spec
+  `2026-09-22-approver-policy-trusted-source-design.md`; login check), not
+  bare `gh pr merge`;
+- `resume` confirmed the merge fact and moved the run to S8; S8 finished
+  with `exit=0` (not `merged_unverified`);
+- a draft tasks-PR was created, an approved tasks-spec received; bundle/tasks/approval-PR
+  numbers — in evidence.
 
-Негативный контроль: мерж, сделанный в обход раннера, должен быть
-реконсилирован `resume` (`_reconcile_pr_merged_out_of_band`), а не потерян.
-Он и есть причина этого критерия: на прогоне 9.1 бандл-PR spec-runner#522
-смержили вручную из `stopped_review`, то есть до выполнения S7, и дыру в
-реконсиляции пришлось закрывать отдельным дефектом (devtools#253).
+Negative control: a merge done bypassing the runner should be
+reconciled by `resume` (`_reconcile_pr_merged_out_of_band`), not lost.
+That is the reason for this criterion: in run 9.1 bundle-PR spec-runner#522
+was merged manually from `stopped_review`, i.e. before S7, and the gap in
+reconciliation had to be closed by a separate defect (devtools#253).
 
-### 9.3. Сквозной прогон без ручных артефактов — ОТЛОЖЕН, с триггером
+### 9.3. End-to-end run without manual artifacts — DEFERRED, with trigger
 
-Формулировка §3 E2 плана — «прогон, где ни один артефакт не создан руками:
-от `spec-loop --need` до integration-PR» — остаётся обязательной и НЕ
-заменяется суммой 9.1 + 9.2.
+The §3 E2 plan formulation — "a run where no artifact is created by hand:
+from `spec-loop --need` to integration-PR" — remains mandatory and is NOT
+replaced by the sum of 9.1 + 9.2.
 
-**Триггер:** первый внешний проект в `DarkFactory-polygon`. Там реальный
-стейкхолдер появляется по построению, тогда как синтетическая замена
-запрещена самим планом (§4: «Режим Need запускается только при наличии
-реального стейкхолдера… без реальных стейкхолдеров интервью вырождается в
-самоопрос»).
+**Trigger:** the first external project in `DarkFactory-polygon`. There a real
+stakeholder appears by construction, while a synthetic substitute is
+forbidden by the plan itself (§4: "Need mode is launched only with a real stakeholder…
+without real stakeholders the interview degenerates into self-questioning").
 
-### 9.4. Engineer-маршрут — ревизия 7
+### 9.4. Engineer route — revision 7
 
-Критерий — §11.8: цепочка customer `--brief-only` → brief-PR → `make human-merge` →
-`make brief-approve` → engineer-прогон до E1 с реальным стейкхолдером. Гарантия
-происхождения approval — **только для engineer `--need`**; невосстановимость после
-потери ответа успешного `start` до discovery#63 — принятое ограничение. Обе оговорки —
-в evidence.
+Criterion — §11.8: chain customer `--brief-only` → brief-PR → `make human-merge` →
+`make brief-approve` → engineer run to E1 with a real stakeholder. Approval origin guarantee —
+**only for engineer `--need`**; non-recoverability after losing the response of a successful `start`
+before discovery#63 — accepted limitation. Both caveats —
+in evidence.
 
-## 10. Вне объёма
+## 10. Out of scope
 
-- Обёртка ответов (B), интерактив (C), два интервью в одном прогоне.
-- Approval брифа как отдельный стоп (D5). Превращение customer-брифа в
-  approved upstream для engineer — ревизия 7, §11 (отдельными обёртками, не стопом
-  прогона).
-- Вне объёма ревизии 7 — §11.11.
-- Публикация транскрипта; переносимое хранилище журнала (план §4).
+- Response wrapper (B), interactive (C), two interviews in one run.
+- Brief approval as a separate stop (D5). Turning a customer-brief into an
+  approved upstream for engineer — revision 7, §11 (separate wrappers, not a run stop).
+- Outside revision 7 scope — §11.11.
+- Transcript publication; portable journal storage (plan §4).
 
-## 11. Engineer-маршрут (ревизия 7, 2026-10-08)
+## 11. Engineer route (revision 7, 2026-10-08)
 
-### 11.0. Факты (замер по коду)
+### 11.0. Facts (code measurement)
 
-| # | Факт | Где |
+| # | Fact | Where |
 |---|---|---|
-| F1 | `start --upstream <file>` — только engineer; копия в сессии всегда `upstream.md`, ставится **первой** в `traces_to`; `--traces-to upstream.md` вместе с `--upstream` — отказ | `discovery/src/discovery/cli.py:157-176,185-196` |
-| F2 | `admit` до создания сессии: `.md`, frontmatter, `schema: discovery-brief`, `interview.frame: customer`, `status: approved`, self-hash не расходится, ноль error-findings линтера. Бриф **без** self-hash допускается (миграционный долг); readiness не проверяется | `discovery/src/discovery/upstream.py:36-87` |
-| F3 | `--session-id`: занятый закоммиченный id (`header.json` есть) — отказ; каталог без `header.json` достраивается тем же `start` — **не эксклюзивно** и без проверки остатков (журнала) в каталоге | `discovery/src/discovery/session.py:101-135` |
-| F4 | Перехваченные исключения `start`/`status`/`approve` (`CallRefused`, `UpstreamRejected`, `PolicyRefused`, `SessionUnreadable`, `JournalUnreadable`, `ForgeUnavailable`, `OSError`, …) дают **код 1** (`protocol.unknown`); ошибка `argparse` — до `try`, код 2 **без** envelope. Код 1 у `status` не различает «сессии нет», «резервация», «не читается», «discovery не запустился». Код 2 с envelope у `approve` — только `pr_not_merged`, `approver_not_authorized`, `brief_not_in_pr`, `brief_bytes_diverged` | `cli.py:578-599`, `session.py:138-147`, `protocol.py:23-29` |
-| F5 | `approve <file> --repo --pr [--path]`: PR смержен; мержер ∈ allowlist актуальной на момент вызова версии политики; PR менял `path`; self-hash файла в merge-коммите == self-hash локального. Успех — **пишет** конверт (`status: approved`, `approved_by` = runtime, `approved_at` = время мержа, `approver` = мержер, `approved_content_hash`); `brief_bytes_diverged` — **тоже пишет** (откат в `draft`); прочие отказы — не трогает. Код: 2 — отказ; иначе по осям файла — 10 (`gate=fail`), 11 (`gate=pass`, `readiness=incomplete`), 0 | `cli.py:398-417,499-536`, `approval.py:118-145`, `protocol.py:133-170` |
-| F6 | self-hash (`sha256:` без конверта, LF-нормализация, `yaml.safe_dump(sort_keys=False, allow_unicode=True)`) одинаков у draft и подписанного файла; CRLF-вариант даёт тот же хэш | `approval.py:62-90` |
-| F7 | Подписанный файл не несёт координат акта и версии политики; использованную `approve` версию сосед наружу не отдаёт | `approval.py:118-135`, `policy.py` |
-| F8 | devtools: `discovery_start(frame, target, traces_to, upstream_path, cwd)` — без `session_id`; непустой `upstream_path` → синтетический 1; `spec_loop` отказывает engineer текстом `ENGINEER_BLOCKED` | `governance/ops.py:32,2234-2252`, `spec_loop.py:304-308` |
-| F9 | Факты форджа devtools: `pr_facts`/`read_pr` (`headRefOid` есть; имени головы, файлов, меток, тела нет), `policy_version_fact` (последний коммит, тронувший путь), `repo_file_fact(repo, sha, path)` (GraphQL; бинарное/усечённое — отказ). `read_blob_text` — **локальный** `git show` | `governance/ops.py:47-50,1649-1652,1914-1975,2613`, `approval_facts.py:111-125,419-446` |
-| F10 | E1 (`inspect_brief`): engineer-бриф — одна путевая ссылка `*.md` ≠ `brief.md`; у upstream — gate, frame, `coverage`/блокеры, путевые `traces_to`, `status: approved`; CRLF отвергается. Происхождение подписи не проверяет | `governance/brief_input.py:77-85,100-245` |
-| F11 | Customer-прогон `--need` после публикации брифа **в том же вызове** идёт в S1 | `governance/runner.py:1873-1924` |
-| F12 | Поиск прогона — по (repo, subject); `--new-run` — только если все совпавшие в `waiting_interview`/`stopped_interview`; повтор с иным frame — отказ | `governance/spec_loop.py:940-959,1045-1063` |
-| F13 | `human-merge.sh` мержит учёткой человека; наличие `human-merge-required` сам не проверяет; у candidate сверяет актуальную версию политики с пином `policy: <repo>@<sha>` из тела PR, у прочих — судит актуальную; защиту ветки не обходит | `devtools/human-merge.sh:1-40,112-170` |
-| F14 | Ни рендер брифа, ни envelope `status`/`brief` не несут отпечатка принятого upstream | `discovery/src/discovery/render.py:355-370`, `cli.py:205-215` |
-| F15 | Межпроцессной блокировки прогона нет; `runner.resume` вызывается и не из spec-loop; дочерний процесс соседа переживает смерть родителя | `governance/runner.py:839,3925`, `ops.py:2229-2231` |
+| F1 | `start --upstream <file>` — engineer only; copy in session always `upstream.md`, placed **first** in `traces_to`; `--traces-to upstream.md` together with `--upstream` — refusal | `discovery/src/discovery/cli.py:157-176,185-196` |
+| F2 | `admit` before session creation: `.md`, frontmatter, `schema: discovery-brief`, `interview.frame: customer`, `status: approved`, self-hash does not diverge, zero error-findings from linter. Brief **without** self-hash is accepted (migration debt); readiness is not checked | `discovery/src/discovery/upstream.py:36-87` |
+| F3 | `--session-id`: occupied committed id (`header.json` exists) — refusal; directory without `header.json` is completed by the same `start` — **not exclusive** and without checking remnants (journal) in the directory | `discovery/src/discovery/session.py:101-135` |
+| F4 | Caught exceptions `start`/`status`/`approve` (`CallRefused`, `UpstreamRejected`, `PolicyRefused`, `SessionUnreadable`, `JournalUnreadable`, `ForgeUnavailable`, `OSError`, …) give **code 1** (`protocol.unknown`); `argparse` error — before `try`, code 2 **without** envelope. Code 1 at `status` does not distinguish "no session", "reservation", "unreadable", "discovery did not launch". Code 2 with envelope at `approve` — only `pr_not_merged`, `approver_not_authorized`, `brief_not_in_pr`, `brief_bytes_diverged` | `cli.py:578-599`, `session.py:138-147`, `protocol.py:23-29` |
+| F5 | `approve <file> --repo --pr [--path]`: PR merged; merger ∈ allowlist of the current-at-call-time version of the policy; PR changed `path`; self-hash of file in merge-commit == self-hash of local. Success — **writes** envelope (`status: approved`, `approved_by` = runtime, `approved_at` = merge time, `approver` = merger, `approved_content_hash`); `brief_bytes_diverged` — **also writes** (rollback to `draft`); other refusals — does not touch. Code: 2 — refusal; otherwise by file axes — 10 (`gate=fail`), 11 (`gate=pass`, `readiness=incomplete`), 0 | `cli.py:398-417,499-536`, `approval.py:118-145`, `protocol.py:133-170` |
+| F6 | self-hash (`sha256:` without envelope, LF-normalization, `yaml.safe_dump(sort_keys=False, allow_unicode=True)`) is the same for draft and signed file; CRLF variant gives the same hash | `approval.py:62-90` |
+| F7 | The signed file does not carry act coordinates and policy version; the version used by `approve` is not exposed externally by the neighbor | `approval.py:118-135`, `policy.py` |
+| F8 | devtools: `discovery_start(frame, target, traces_to, upstream_path, cwd)` — without `session_id`; non-empty `upstream_path` → synthetic 1; `spec_loop` refuses engineer with text `ENGINEER_BLOCKED` | `governance/ops.py:32,2234-2252`, `spec_loop.py:304-308` |
+| F9 | devtools forge facts: `pr_facts`/`read_pr` (`headRefOid` exists; head name, files, labels, body absent), `policy_version_fact` (last commit that touched the path), `repo_file_fact(repo, sha, path)` (GraphQL; binary/truncated — refusal). `read_blob_text` — **local** `git show` | `governance/ops.py:47-50,1649-1652,1914-1975,2613`, `approval_facts.py:111-125,419-446` |
+| F10 | E1 (`inspect_brief`): engineer-brief — one path reference `*.md` ≠ `brief.md`; for upstream — gate, frame, `coverage`/blockers, path `traces_to`, `status: approved`; CRLF rejected. Does not check signature origin | `governance/brief_input.py:77-85,100-245` |
+| F11 | Customer run `--need` after publishing brief **in the same call** goes to S1 | `governance/runner.py:1873-1924` |
+| F12 | Run search — by (repo, subject); `--new-run` — only if all matched in `waiting_interview`/`stopped_interview`; repeat with different frame — refusal | `governance/spec_loop.py:940-959,1045-1063` |
+| F13 | `human-merge.sh` merges with human account; does not check presence of `human-merge-required` itself; for candidate checks current policy version against pin `policy: <repo>@<sha>` from PR body, for others — judges current; does not bypass branch protection | `devtools/human-merge.sh:1-40,112-170` |
+| F14 | Neither brief render nor envelope `status`/`brief` carries a fingerprint of the accepted upstream | `discovery/src/discovery/render.py:355-370`, `cli.py:205-215` |
+| F15 | No interprocess run lock; `runner.resume` is called from outside spec-loop too; neighbor child process survives parent death | `governance/runner.py:839,3925`, `ops.py:2229-2231` |
 
-### 11.1. Цепочка и модель доверия
+### 11.1. Chain and trust model
 
-#### 11.1.1. Сквозная цепочка (вариант А)
+#### 11.1.1. End-to-end chain (variant A)
 
 ```
 [1] spec-loop --need --frame customer --brief-only --stakeholder <role> …
-                                         → customer-бриф (draft), прогон в brief_ready
+                                         → customer-brief (draft), run in brief_ready
 [2] make brief-propose RUN=<customer-run>
-                                         → brief-PR: бриф + заявка на одобрение (§11.3)
-[3] ревью brief-PR (ai-prosto, review-pr.sh) — если ruleset цели требует ревью
-[4] make human-merge ARGS='<repo> <pr>'  → АКТ: мерж учёткой человека из allowlist;
-                                           для brief-PR сверяет пин политики заявки
+                                         → brief-PR: brief + approval request (§11.3)
+[3] review brief-PR (ai-prosto, review-pr.sh) — if target ruleset requires review
+[4] make human-merge ARGS='<repo> <pr>'  → ACT: merge by human account from allowlist;
+                                           for brief-PR verifies policy pin of request
 [5] make brief-approve RUN=<customer-run> PR=<pr>
-                                         → discovery approve; печатает команду [6]
+                                         → discovery approve; prints command [6]
 [6] spec-loop --need --frame engineer --new-run --ws-id <fresh> --stakeholder <role> \
-              --traces-to <подписанный бриф> --approval-pr <pr> …
-                                         → preflight по форджу → engineer → E1
+              --traces-to <signed brief> --approval-pr <pr> …
+                                         → preflight from forge → engineer → E1
 ```
 
-[2] и [5] — обёртки devtools без леджера, идемпотентные и восстанавливаемые чтением
-форджа. [4] — единственный человеческий акт, он же подпись (решение владельца
-2026-09-20).
+[2] and [5] — devtools wrappers without ledger, idempotent and recoverable by reading
+the forge. [4] — the sole human act, also the signature (owner decision 2026-09-20).
 
-#### 11.1.2. Что доказывает engineer-preflight — и чего не доказывает
+#### 11.1.2. What engineer-preflight proves — and what it does not
 
-**Доказывает (факты форджа; записи агента недоступны):** в репо цели PR `<pr>`
-смержен учёткой `merged_by` в ветку по умолчанию; **изменения PR** — ровно два
-добавленных файла: бриф и заявка на одобрение (§11.3), их содержимое читается из
-merge-коммита; заявка объявляет назначение «одобрение discovery-брифа»,
-self-hash брифа и пин политики `P`; self-hash брифа в merge-коммите совпадает с
-заявленным и с файлом оператора; `merged_by ∈ accounts(P)`; конверт файла оператора
-зеркалит это событие (`approver == merged_by`, `approved_at == merged_at`,
-`approved_content_hash` == self-hash). Содержимое коммита неизменяемо — в отличие от
-тела и меток PR, которые можно поменять после мержа; назначение акта и пин
-политики поэтому читаются только из него, метки и тело — подсказки.
+**Proves (forge facts; agent records not available):** in the target repo, PR `<pr>`
+was merged by account `merged_by` into the default branch; **changes in the PR** — exactly two
+added files: brief and approval request (§11.3), their contents read from the merge-commit;
+the request declares purpose "discovery-brief approval",
+self-hash of the brief and policy pin `P`; self-hash of the brief in the merge-commit matches the declared
+one and the operator's file; `merged_by ∈ accounts(P)`; the operator's file envelope
+mirrors this event (`approver == merged_by`, `approved_at == merged_at`,
+`approved_content_hash` == self-hash). Commit contents are immutable — unlike
+PR body and labels, which can be changed after merge; act purpose and policy
+pin are therefore read only from it, labels and body — hints.
 
-**Не доказывает:**
-- что конверт записала команда `discovery approve` (F7). Конверт — зеркало, акт — мерж:
-  ручной конверт, **в точности** зеркалящий проверенный мерж, принимается; ручная
-  подпись **без** `approved_content_hash` отклоняется — её нечем сверить с актом;
-- что `approve` судил по версии `P`: сосед версию не отдаёт. Доказуемо иное — мержер
-  входит в `P`, и (§11.4.3) политика с тех пор не менялась либо её смена подтверждена
-  человеком комментарием в том же PR;
-- что человек мержил именно через `make human-merge`: проверка пина в [4] —
-  предохранитель от сгоревшего акта, не часть доказательства.
+**Does not prove:**
+- that the envelope was written by `discovery approve` (F7). Envelope — mirror, act — merge:
+  a manual envelope **exactly** mirroring the verified merge is accepted; a manual
+  signature **without** `approved_content_hash` is rejected — there is nothing to verify against the act;
+- that `approve` judged by version `P`: the neighbor does not expose the version. Something else
+  is provable — the merger belongs to `P`, and (§11.4.3) the policy has not changed since then
+  or its change was confirmed by a human comment in the same PR;
+- that the human merged exactly via `make human-merge`: the pin check in [4] —
+  a safeguard against a burned act, not part of the proof.
 
-**Граница локального доверия.** `run.json`, durable-копии и файл оператора пишет любой
-процесс с правом записи в каталог прогона, включая авторского агента. Ни одно решение
-о происхождении и политике на них не опирается: пин акта, подтверждения смены
-политики и координаты акта при каждой перепроверке выводятся заново из форджа
-(§11.4.3); `interview.approval.pr` — лишь адрес, по которому их читать, и подмена его на
-другой PR проходит все те же предикаты заново. Защита локальных данных от
-намеренной подмены — граница песочницы авторского агента (`@id:author-agent-sandbox`),
-не E2.
+**Local trust boundary.** `run.json`, durable copies and the operator's file are written by any
+process with write access to the run directory, including the authoring agent. No decision
+about origin and policy relies on them: act pin, policy change confirmations
+and act coordinates on each recheck are derived fresh from the forge
+(§11.4.3); `interview.approval.pr` — only the address at which to read them, and replacing it with
+another PR passes all the same predicates again. Protection of local data from
+deliberate substitution — authoring agent sandbox boundary (`@id:author-agent-sandbox`),
+not E2.
 
-### 11.2. Customer-прогон: `--brief-only` → `brief_ready` (Q1, решение владельца)
+### 11.2. Customer run: `--brief-only` → `brief_ready` (Q1, owner decision)
 
-- `--brief-only` допустим **только** с `--need --frame customer`. Без `--need`, с
-  `--frame engineer`, с `--brief`, с `--session` — отказ **до** создания прогона и до
-  любого вызова соседа.
-- Флаг — координата интервью: `interview.brief_only = true` при старте. Повтор с иным
-  значением при существующем прогоне — отказ (как смена frame); сменить — `--new-run`.
-- Стадия Need — без изменений (§5). Публикация брифа (`os.replace` → `state.brief`
-  → `completed_at`) завершается переходом в **`brief_ready`** вместо `running`, в той же
-  записи `run.json`; `brief.md` прошёл `inspect_brief` и сверку координат, его blob — в
+- `--brief-only` is allowed **only** with `--need --frame customer`. Without `--need`, with
+  `--frame engineer`, with `--brief`, with `--session` — refusal **before** run creation and before
+  any neighbor call.
+- Flag is an interview coordinate: `interview.brief_only = true` at start. Repeat with different
+  value on an existing run — refusal (like frame change); to change — `--new-run`.
+- Need stage — unchanged (§5). Brief publication (`os.replace` → `state.brief`
+  → `completed_at`) completes with transition to **`brief_ready`** instead of `running`, in the same
+  `run.json` write; `brief.md` passed `inspect_brief` and coordinate check, its blob — in
   `interview.brief_blob`.
-- `brief_ready` — **терминальный**: `advance`/`resume` из него не исполняют шагов (S1 и
-  далее недостижимы из этого прогона), не зовут соседа и не создают, не меняют и не
-  удаляют файлов в каталоге прогона и в цели (`run.json` и дерево `run_dir` — байт в
-  байт). Повтор печатает следующий шаг (`make brief-propose RUN=<run-id>`) и даёт код 0.
-  Флаги, ведущие дальше (`--session`, `--run-id` с иными координатами), — отказ.
-- Crash-окно между `replace` и записью статуса: повтор по §5.5, затем
-  `brief_ready`, не S1.
-- `--new-run` разрешён и при совпавших прогонах в `brief_ready` (§5.4: S1 они не
-  достигали и не достигнут).
-- Без флага поведение прежнее (customer → S1).
+- `brief_ready` — **terminal**: `advance`/`resume` from it do not execute steps (S1 and
+  further are unreachable from this run), do not call the neighbor and do not create, modify or
+  delete files in the run directory or in the target (`run.json` and `run_dir` tree — byte for
+  byte). Repeat prints next step (`make brief-propose RUN=<run-id>`) and gives code 0.
+  Flags that lead further (`--session`, `--run-id` with different coordinates) — refusal.
+- Crash-window between `replace` and status write: repeat per §5.5, then
+  `brief_ready`, not S1.
+- `--new-run` is allowed and for matched runs in `brief_ready` (§5.4: they did not
+  reach S1 and will not).
+- Without the flag behavior is as before (customer → S1).
 
-### 11.3. `brief-propose` — носитель акта и заявка на одобрение
+### 11.3. `brief-propose` — act carrier and approval request
 
-`make brief-propose RUN=<run-id>` (под блокировкой customer-прогона, §11.4.5):
+`make brief-propose RUN=<run-id>` (under customer run lock, §11.4.5):
 
-1. Прогон: `status == brief_ready`; `blob(brief.md) == interview.brief_blob`; бриф
-   проходит `inspect_brief`; `status: draft`.
-2. Пин политики: `P = policy_snapshot(pinned_sha=None)` — `FOUND`, иначе отказ.
-3. Содержимое предложения — **два файла** в `<bundle_dir>/00-discovery/`:
-   - `brief.md` — байты `brief.md` прогона;
+1. Run: `status == brief_ready`; `blob(brief.md) == interview.brief_blob`; brief
+   passes `inspect_brief`; `status: draft`.
+2. Policy pin: `P = policy_snapshot(pinned_sha=None)` — `FOUND`, otherwise refusal.
+3. Proposal contents — **two files** in `<bundle_dir>/00-discovery/`:
+   - `brief.md` — bytes of the run's `brief.md`;
    - `approval-request.yaml` — `schema: discovery-brief-approval-request/v1`,
      `purpose: discovery-brief-approval`, `brief: brief.md`, `brief_self_hash:
      <self-hash>`, `policy: {repo, ref, path, sha: P.sha}`, `run_id`, `ws_id`.
-     Сериализация детерминирована (фиксированный порядок ключей), байты заявки
-     однозначно выводятся из прогона и `P`.
-3a. **Строгий разбор заявки — один нормативный** (`approval_request.parse`), его
-   используют все четыре потребителя: `brief-propose` (сверка найденного), `human-merge.sh`
-   (через тот же модуль), `brief-approve` и engineer-preflight. Правила: UTF-8 без CR;
-   ровно один YAML-документ; дубли ключей запрещены **на всех уровнях** (загрузчик с
-   отказом на повторный ключ, а не `safe_load`, который молча берёт последний); только
-   скаляры-строки и mapping `policy`; набор ключей — ровно схема v1, лишний или
-   недостающий ключ — отказ; `policy.sha` — 40 hex. Любой отказ разбора — заявка
-   **неоднозначна или некорректна** и не доказывает назначения акта, в том числе
-   если PR с ней уже смержен в браузере.
-4. **Сначала — поиск по форджу во всех состояниях** ветки `brief/<ws_id>` и её PR,
-   затем действия. Для любого найденного PR/ветки сравнивается **содержимое** по
-   immutable SHA (`head_sha` PR либо голова ветки; у смерженного — merge-коммит):
-   список файлов по форджу == ровно два файла выше со статусом `added`; байты
-   `brief.md` == байтам прогона (blob); заявка разбирается по схеме v1 и **все** её
-   поля, кроме `policy.sha`, равны ожидаемым (`purpose`, `brief`, `brief_self_hash`,
-   координаты источника политики, `run_id`, `ws_id`); `policy.sha` — версия,
-   существующая в истории источника (`policy_version_fact_at`, §11.4.6). Ожидаемая заявка **не** пересобирается с
-   текущим `P`: у найденного предложения его исходный пин сохраняется, а расхождение
-   с актуальной версией сообщается отдельно как дрейф. Совпадение «по форме» без
-   совпадения полей — отказ.
-   - PR **смержен** — содержимое совпало: печать номера (результат уже есть);
-   - PR **открыт** — совпало: печать номера; пин заявки ≠ актуальной версии — печать
-     предупреждения: [4] откажет до мержа (§11.3 п.6), нужен `--repropose` (вне E2, Q4);
-   - PR **закрыт без мержа** — отказ; новое предложение — `--repropose`;
-   - PR нет, удалённая ветка есть — её **дерево** сверяется по путям: два файла с
-     нашими байтами, остальное дерево == дереву её merge-base с веткой по умолчанию;
-     совпало — создаётся только PR (окно «push есть, PR нет»); не совпало — отказ.
-     Продвижение base после push не делает ветку чужой;
-   - ничего нет — в base по одному из путей уже есть файл: отказ; иначе локальная
-     ветка `git switch -C brief/<ws_id> <свежий base>` (локальный остаток прошлой
-     попытки отбрасывается — источник истины фордж), коммит двух файлов, push,
-     PR. Отказ push/создания PR из-за гонки — повтор с п.4, без принудительных
-     операций.
-5. Метаданные PR: база — ветка по умолчанию цели; метка `human-merge-required`; тело
-   называет мерж **актом одобрения discovery-брифа** (D5), строка `policy:
-   <repo>@<P.sha>` — тем же форматом, что у candidate. Это подсказки человеку и
-   [4]; доказательство — только содержимое коммита.
-6. **`human-merge.sh` для brief-PR** (правка devtools в объёме E2, решение владельца
-   2026-10-08). Для PR с головой `brief/*`:
-   - фиксируется `head_sha` PR; список файлов и заявка читаются форджем **по этому
-     SHA**; мерж выполняется с пином головы `sha=<head_sha>` (механизм уже есть, F13) —
-     только для проверенного SHA. Голова сменилась между проверкой и мержем — фордж
-     отказывает мержу; повторный запуск проверяет новую голову заново;
-   - отказ **до мержа**, каждый — отдельным текстом: заявки нет; файлов не ровно два
-     `added` в одном `…/00-discovery`; заявка не разбирается по схеме v1 либо
-     неоднозначна (дублирующиеся ключи, лишние документы YAML); `purpose`/`brief` не
-     те; координаты источника политики ≠ SSOT; `brief_self_hash` ≠ self-hash брифа
-     того же SHA; `policy.sha` ≠ актуальной версии; любой факт `UNAVAILABLE`;
-   - тело (`policy:`) и метки PR заявку не заменяют и в решении не участвуют;
-   - маршрут candidate и прочих PR — без изменений (регрессия — T50);
-   - проверку `human-merge.sh` исполняет с полномочиями человека, поэтому она — узкий
-     модуль `governance/brief_merge_check.py` без зависимости от `ops.py`/раннера; он,
-     вся цепочка его локальных импортов (вкл. `__init__`, вендоренный self-hash) и
-     `pyproject.toml`/`uv.lock` — под authority-root и харнесс-гвардом; запуск —
-     `uv run --frozen --exact --no-config --no-env-file python -I` в собственном
-     окружении проверки. Цепочку сверяет инвариант; нераспознанная форма запуска —
-     отказ инварианта (ревью #573, решение владельца 2026-10-09);
-   - проверка перед мержем не исключает последующего дрейфа политики, поэтому
-     проверки §11.5 и §11.4.3 остаются обязательными. Мерж в браузере эту проверку
-     обходит — тогда расхождение ловит `brief-approve` и preflight.
+     Serialization is deterministic (fixed key order), request bytes are
+     unambiguously derived from the run and `P`.
+3a. **Strict request parsing — one normative** (`approval_request.parse`), used by
+   all four consumers: `brief-propose` (checking found), `human-merge.sh`
+   (through the same module), `brief-approve` and engineer-preflight. Rules: UTF-8 without CR;
+   exactly one YAML document; duplicate keys forbidden **at all levels** (loader that
+   refuses on duplicate key, not `safe_load` which silently takes the last); only
+   string scalars and mapping `policy`; key set — exactly schema v1, extra or
+   missing key — refusal; `policy.sha` — 40 hex. Any parse refusal — the request
+   **is ambiguous or incorrect** and does not prove act purpose, including if the PR with it
+   was already merged in the browser.
+4. **First — forge search in all states** of branch `brief/<ws_id>` and its PR,
+   then actions. For any found PR/branch the **contents** are compared by
+   immutable SHA (`head_sha` of PR or branch head; for merged — merge-commit):
+   file list from forge == exactly two files above with status `added`; bytes
+   of `brief.md` == run bytes (blob); request is parsed per schema v1 and **all** its
+   fields except `policy.sha` equal expected (`purpose`, `brief`, `brief_self_hash`,
+   policy source coordinates, `run_id`, `ws_id`); `policy.sha` — a version
+   existing in the source history (`policy_version_fact_at`, §11.4.6). The expected request **is not** rebuilt with
+   current `P`: the found proposal's original pin is preserved, and divergence
+   from the current version is reported separately as drift. "Formal" match without
+   field match — refusal.
+   - PR **merged** — contents matched: print number (result already exists);
+   - PR **open** — matched: print number; request pin ≠ current version — print
+     warning: [4] will refuse before merge (§11.3 p.6), need `--repropose` (outside E2, Q4);
+   - PR **closed without merge** — refusal; new proposal — `--repropose`;
+   - no PR, remote branch exists — its **tree** is checked by paths: two files with
+     our bytes, rest of tree == tree of its merge-base with default branch;
+     matched — only PR is created (window "push exists, no PR"); not matched — refusal.
+     Base advancement after push does not make the branch foreign;
+   - nothing exists — base at one of the paths already has a file: refusal; otherwise local
+     branch `git switch -C brief/<ws_id> <fresh base>` (local remnant of previous
+     attempt is discarded — forge is the source of truth), commit of two files, push,
+     PR. Push/PR creation refusal due to race — repeat from p.4, without forced
+     operations.
+5. PR metadata: base — target's default branch; label `human-merge-required`; body
+   names the merge as **the act of approving the discovery-brief** (D5), line `policy:
+   <repo>@<P.sha>` — in the same format as for candidate. These are hints to the human and
+   [4]; proof — only commit contents.
+6. **`human-merge.sh` for brief-PR** (devtools change within E2 scope, owner decision
+   2026-10-08). For PR with head `brief/*`:
+   - `head_sha` of the PR is fixed; file list and request are read by forge **by this
+     SHA**; merge is performed with head pin `sha=<head_sha>` (mechanism already exists, F13) —
+     only for the verified SHA. Head changed between check and merge — forge
+     refuses the merge; repeated launch checks new head from scratch;
+   - refusal **before merge**, each — with separate text: no request; not exactly two
+     `added` files in one `…/00-discovery`; request does not parse per schema v1 or
+     is ambiguous (duplicate keys, extra YAML documents); `purpose`/`brief` wrong;
+     policy source coordinates ≠ SSOT; `brief_self_hash` ≠ self-hash of brief
+     at the same SHA; `policy.sha` ≠ current version; any fact `UNAVAILABLE`;
+   - PR body (`policy:`) and labels do not replace the request and do not participate in the decision;
+   - candidate and other PR route — unchanged (regression — T50);
+   - `human-merge.sh` runs the check with human permissions, so it is a narrow
+     module `governance/brief_merge_check.py` without dependency on `ops.py`/runner; it,
+     the entire chain of its local imports (incl. `__init__`, vendored self-hash) and
+     `pyproject.toml`/`uv.lock` — under authority-root and harness guard; launch —
+     `uv run --frozen --exact --no-config --no-env-file python -I` in its own
+     check environment. The chain is verified by the invariant; unrecognized launch form —
+     invariant refusal (review #573, owner decision 2026-10-09);
+   - check before merge does not exclude subsequent policy drift, so
+     §11.5 and §11.4.3 checks remain mandatory. Browser merge bypasses this check —
+     then divergence is caught by `brief-approve` and preflight.
 
-Почему два файла, а не один и не бандл-PR: `discovery approve` требует лишь, чтобы PR
-**менял** путь брифа; без заявки подписью брифа стал бы любой мерж, затронувший путь, а
-назначение акта держалось бы на изменяемых метках. Заявка в содержимом делает
-назначение и пин частью того, что человек смержил.
+Why two files and not one and not a bundle-PR: `discovery approve` only requires that the PR
+**changes** the brief path; without the request any merge touching the path would become
+a brief signature, and act purpose would rest on changeable labels. The request in the
+contents makes purpose and pin part of what the human merged.
 
-Ревью brief-PR: защиту ветки `human-merge.sh` не обходит; где ruleset требует ревью,
-перед [4] нужен `review-pr.sh` (ai-prosto) — `brief-propose` печатает это в подсказке.
+brief-PR review: `human-merge.sh` does not bypass branch protection; where ruleset requires review,
+`review-pr.sh` (ai-prosto) is needed before [4] — `brief-propose` prints this in the hint.
 
-### 11.4. Engineer-маршрут
+### 11.4. Engineer route
 
-#### 11.4.1. Интерфейс
+#### 11.4.1. Interface
 
 ```
 make spec-loop SUBJECT='…' REPO=… \
   ARGS='--need --frame engineer --stakeholder <role> \
-        --traces-to <подписанный customer-бриф> --approval-pr <n> \
+        --traces-to <signed customer-brief> --approval-pr <n> \
         [--new-run --ws-id <fresh-id>]'
 ```
 
-- `--traces-to` — путь к файлу оператора. Соседу он как `--traces-to` **не уходит**
-  (F1): вызов — `start --frame engineer --target <repo_slug> --upstream <durable
-  upstream.md> --session-id <id>`. Внутренний переносимый `interview.traces_to` =
+- `--traces-to` — path to the operator's file. It is **not** passed to the neighbor as `--traces-to`
+  (F1): call — `start --frame engineer --target <repo_slug> --upstream <durable
+  upstream.md> --session-id <id>`. Internal portable `interview.traces_to` =
   `upstream.md`.
-- `--approval-pr <n>` — brief-PR в репо цели. Обязателен с engineer; без engineer —
-  отказ.
-- Поиск прогона (F12): команда шага [6], которую печатает `brief-approve`, содержит
-  `--new-run --ws-id <fresh-id>`; без него при совпавшем customer-прогоне — отказ с
-  этой подсказкой. Повтор engineer-прогона — `--run-id <новый>` (§5.4).
+- `--approval-pr <n>` — brief-PR in the target repo. Mandatory with engineer; without engineer —
+  refusal.
+- Run search (F12): command for step [6] printed by `brief-approve` contains
+  `--new-run --ws-id <fresh-id>`; without it with a matched customer run — refusal with
+  this hint. Engineer run repeat — `--run-id <new>` (§5.4).
 
-#### 11.4.2. Preflight (до run-id, до леджера, до вызова соседа)
+#### 11.4.2. Preflight (before run-id, before ledger, before neighbor call)
 
-Файл оператора читается **один раз** в буфер; проверки — над буфером; durable-копия
-пишется из него же (§11.4.4). Дешёвое раньше; первый отказ останавливает.
+The operator's file is read **once** into a buffer; checks — over the buffer; durable copy
+is written from it too (§11.4.4). Cheaper ones first; first refusal stops.
 
-1. Буфер: UTF-8, **без CR** (CRLF/CR — отказ, как в E1, F10: иначе прогон прошёл бы
-   preflight и интервью, а упал бы в E1); frontmatter; `schema: discovery-brief`;
-   `interview.frame: customer`; путевых `traces_to` нет; gate pass, ноль
-   error-findings, `coverage.gate_passed: true`, блокеров нет (как `_gate` E1).
-2. Конверт: `status: approved`; `approved_content_hash` **присутствует** и == self-hash
-   буфера (вендоренная функция, ниже); `approved_by`, `approved_at`, `approver` непусты.
-3. Факты PR из форджа (контракт §11.4.6): PR смержен; `merge_event` полон; `base_ref` ==
-   ветке по умолчанию цели (`default_branch_fact`); список файлов — ровно `<dir>/brief.md` и `<dir>/approval-request.yaml` для одного `<dir>` вида
-   `…/00-discovery`, оба `added`.
-4. Заявка из merge-коммита (`repo_file_fact`): строгий разбор §11.3 п.3a;
+1. Buffer: UTF-8, **without CR** (CRLF/CR — refusal, as in E1, F10: otherwise the run would pass
+   preflight and interview, but fail at E1); frontmatter; `schema: discovery-brief`;
+   `interview.frame: customer`; no path `traces_to`; gate pass, zero
+   error-findings, `coverage.gate_passed: true`, no blockers (like `_gate` E1).
+2. Envelope: `status: approved`; `approved_content_hash` **present** and == self-hash
+   of buffer (vendored function, below); `approved_by`, `approved_at`, `approver` non-empty.
+3. PR facts from forge (contract §11.4.6): PR merged; `merge_event` complete; `base_ref` ==
+   target's default branch (`default_branch_fact`); file list — exactly `<dir>/brief.md` and `<dir>/approval-request.yaml` for one `<dir>` of form
+   `…/00-discovery`, both `added`.
+4. Request from merge-commit (`repo_file_fact`): strict parsing §11.3 p.3a;
    `purpose: discovery-brief-approval`; `brief: brief.md`; `policy.repo/ref/path` ==
-   координатам SSOT источника политики devtools.
-5. Бриф из merge-коммита (`repo_file_fact`, не локальный git — F9): self-hash ==
-   `brief_self_hash` заявки == self-hash буфера.
+   devtools policy source SSOT coordinates.
+5. Brief from merge-commit (`repo_file_fact`, not local git — F9): self-hash ==
+   `brief_self_hash` of request == self-hash of buffer.
 6. `approver == merged_by`, `approved_at == merged_at`.
-7. Пин акта `P = policy.sha` заявки: `policy_version_fact_at(repo, ref, path, P)` —
-   `P` принадлежит истории SSOT-ref и тронул файл политики (иначе отказ: читаемый
-   SHA боковой ветки — не версия источника); состав версии `P` читается
-   `repo_file_fact(repo, P, path)` и разбирается правилом `policy_accounts` (не `policy_snapshot(pinned_sha)`
-   — тот отказывает `superseded` до чтения, §11.4.3); `merged_by ∈ accounts(P)`; дальше —
+7. Act pin `P = policy.sha` of request: `policy_version_fact_at(repo, ref, path, P)` —
+   `P` belongs to history of SSOT-ref and touched the policy file (otherwise refusal: readable
+   SHA of a side branch — not a source version); composition of version `P` is read by
+   `repo_file_fact(repo, P, path)` and parsed by rule `policy_accounts` (not `policy_snapshot(pinned_sha)`
+   — that refuses with `superseded` before reading, §11.4.3); `merged_by ∈ accounts(P)`; then —
    §11.4.3.
-8. Любой факт форджа `UNAVAILABLE` — отказ «повторите»; текст не говорит «не одобрено».
+8. Any forge fact `UNAVAILABLE` — refusal "retry"; text does not say "not approved".
 
-Успех фиксирует в `interview.approval` = `{repo, pr, dir, merge_commit, approver,
-approved_at, self_hash, act_policy_sha: P}` — для отчёта; при перепроверках эти
-значения выводятся из форджа заново (§11.1.2).
+Success records in `interview.approval` = `{repo, pr, dir, merge_commit, approver,
+approved_at, self_hash, act_policy_sha: P}` — for reporting; on rechecks these
+values are derived from the forge again (§11.1.2).
 
-**Одна реализация self-hash.** П.2 и п.5 считают self-hash алгоритмом соседа (F6);
-функция вендорится пиненой копией (`contracts/discovery-approval/v1/`: `self_hash` +
-`canonical_answer_bytes`, SOURCE-ревизия discovery, sha256 копии) с проверкой
-copy-integrity и upstream-drift, как у прочих вендоренных контрактов, и тестом на
-фикстуре, подписанной настоящим `discovery approve` (T40).
+**One self-hash implementation.** P.2 and p.5 compute self-hash by the neighbor's algorithm (F6);
+function is vendored as a pinned copy (`contracts/discovery-approval/v1/`: `self_hash` +
+`canonical_answer_bytes`, SOURCE-revision of discovery, sha256 of copy) with copy-integrity
+and upstream-drift check, as with other vendored contracts, and test on a fixture signed
+by real `discovery approve` (T40).
 
-#### 11.4.3. Политика: пин акта, повторное подтверждение, дрейф
+#### 11.4.3. Policy: act pin, reconfirmation, drift
 
-Оба значения, от которых зависит продолжение, — **факты форджа**; локального пина нет.
+Both values on which continuation depends — **forge facts**; no local pin.
 
-- **Пин акта** `P` — `policy.sha` заявки из merge-коммита (§11.4.2 п.7). Неизменяем.
-- **Повторное подтверждение** — комментарий в **том же brief-PR**, тело которого —
-  ровно строка `policy-reconfirm: <repo>@<sha>` (координаты — SSOT источника
-  политики). Действителен, если: автор ∈ `accounts(<sha>)` (человеческая учётка из
-  политики, которую он подтверждает); комментарий **не редактировался**
-  (`lastEditedAt` пуст — иначе текст мог смениться после того, как его увидели);
-  создан после `merged_at`; `<sha>` — версия политики по
-  `policy_version_fact_at` (в истории SSOT-ref, тронул файл политики), а не любой
-  читаемый SHA. Агентская учётка (ai-prosto) в
-  политику не входит, поэтому такой комментарий — человеческий акт того же класса, что
-  мерж.
-- **Рабочая версия** `W` — `<sha>` последнего (по `createdAt`) действительного
-  подтверждения, иначе `P`. Выводится из форджа при каждой перепроверке.
+- **Act pin** `P` — `policy.sha` of the request from merge-commit (§11.4.2 p.7). Immutable.
+- **Reconfirmation** — a comment in **the same brief-PR**, whose body is
+  exactly the string `policy-reconfirm: <repo>@<sha>` (coordinates — policy source SSOT).
+  Valid if: author ∈ `accounts(<sha>)` (human account from
+  the policy they are confirming); comment **was not edited**
+  (`lastEditedAt` empty — otherwise the text could have changed after it was seen);
+  created after `merged_at`; `<sha>` — policy version per
+  `policy_version_fact_at` (in SSOT-ref history, touched the policy file), not any
+  readable SHA. The agent account (ai-prosto) does not belong to
+  the policy, so such a comment is a human act of the same class as
+  the merge.
+- **Working version** `W` — `<sha>` of the latest (by `createdAt`) valid
+  confirmation, otherwise `P`. Derived from the forge on each recheck.
 
-**Чтение версий**: состав исторической версии (`P` или `<sha>`) читается
-`repo_file_fact(repo, sha, path)` и разбирается тем же правилом, что
-`policy_snapshot`; сам `policy_snapshot(pinned_sha=…)` для исторических версий не
-используется — он отказывает `superseded` до чтения содержимого. Актуальная версия
-`C` — существующий `policy_snapshot(pinned_sha=None)`. Семантика общего API не
-меняется.
+**Reading versions**: composition of a historical version (`P` or `<sha>`) is read by
+`repo_file_fact(repo, sha, path)` and parsed by the same rule as
+`policy_snapshot`; `policy_snapshot(pinned_sha=…)` itself is not used for historical versions —
+it refuses `superseded` before reading contents. Current version
+`C` — existing `policy_snapshot(pinned_sha=None)`. General API semantics do not
+change.
 
-**Перепроверка** — в preflight, перед каждым обращением к соседу на стадии Need
-(`start`, `status`, `brief`), перед публикацией `brief.md` и в `brief-approve` (§11.5):
+**Recheck** — in preflight, before each neighbor call in the Need stage
+(`start`, `status`, `brief`), before publishing `brief.md` and in `brief-approve` (§11.5):
 
-1. `P` и подтверждения перевычисляются из форджа по `interview.approval.pr`
-   (§11.4.2 п.3–7); не сошлось — стоп с причиной предиката.
-2. `merged_by ∈ accounts(P)` — акт действителен по политике, под которой совершён.
-3. `C == W` и `merged_by ∈ accounts(C)` — продолжение.
-4. `C ≠ W` — **дрейф**: отказ preflight либо `stopped_interview`
-   `upstream_policy_drift` с `P`, `W`, `C` и готовой строкой подтверждения
-   `policy-reconfirm: <repo>@<C>` для человека. Сосед не вызывается.
-5. `UNAVAILABLE` — стоп «политику прочитать не удалось», повтор той же командой;
-   прочие `FORBIDDEN` — стоп с текстом источника.
+1. `P` and confirmations are recomputed from the forge via `interview.approval.pr`
+   (§11.4.2 p.3–7); mismatch — stop with predicate reason.
+2. `merged_by ∈ accounts(P)` — act is valid under the policy under which it was performed.
+3. `C == W` and `merged_by ∈ accounts(C)` — continuation.
+4. `C ≠ W` — **drift**: preflight refusal or `stopped_interview`
+   `upstream_policy_drift` with `P`, `W`, `C` and ready confirmation string
+   `policy-reconfirm: <repo>@<C>` for the human. Neighbor not called.
+5. `UNAVAILABLE` — stop "policy could not be read", retry with the same command;
+   other `FORBIDDEN` — stop with source text.
 
-Подтверждение мержера не заменяет: если `merged_by ∉ accounts(C)`, подтверждение не
-помогает — п.3 отказывает (подтверждать нечего, нужен новый акт — `--repropose`, вне
-E2). Комментарий, отредактированный или удалённый, перестаёт действовать — следующая
-перепроверка увидит `W` прежним и, при `C ≠ W`, остановит прогон.
+Merger confirmation does not substitute: if `merged_by ∉ accounts(C)`, confirmation does not
+help — p.3 refuses (there is nothing to confirm, a new act is needed — `--repropose`, outside
+E2). A comment that was edited or deleted ceases to be valid — the next
+recheck will see `W` unchanged and, with `C ≠ W`, will stop the run.
 
-Флаг `--reconfirm-policy` **удалён**: подтверждение не локальное решение, а
-человеческий комментарий; повтор команды после него проходит сам.
+The flag `--reconfirm-policy` **is removed**: confirmation is not a local decision but
+a human comment; repeating the command after it passes on its own.
 
-**Граница (Q2, решение владельца):** перепроверка политики — до `completed_at`. После
-публикации сохраняются доказательства approval (`interview.approval`, координаты для
-перепроверки) и неизменность source-слоя: blob `upstream.md` сверяется с
-`upstream_blob` в E1 и при каждой материализации source-слоя бандла.
+**Boundary (Q2, owner decision):** policy recheck — until `completed_at`. After
+brief publication, approval evidence (`interview.approval`, recheck coordinates)
+and source-layer immutability are preserved: blob `upstream.md` is verified against
+`upstream_blob` in E1 and on each source-layer materialization of the bundle.
 
-#### 11.4.4. Durable-копия и `upstream_blob`
+#### 11.4.4. Durable copy and `upstream_blob`
 
-После preflight и создания прогона буфер §11.4.2 пишется в
-`run_dir/brief-input/00-discovery/upstream.md` атомарно; `interview.upstream_blob` =
-git-blob SHA-1 буфера (над байтами, прошедшими preflight, после approve). Файл
-оператора больше не открывается. `upstream_blob` и `approved_content_hash` не
-сравниваются (разные алгоритмы и объекты).
+After preflight and run creation, the §11.4.2 buffer is written to
+`run_dir/brief-input/00-discovery/upstream.md` atomically; `interview.upstream_blob` =
+git-blob SHA-1 of the buffer (over the bytes that passed preflight, after approve). The
+operator's file is no longer opened. `upstream_blob` and `approved_content_hash` are not
+compared (different algorithms and objects).
 
-Пересверка `blob(upstream.md) == upstream_blob` — перед каждым обращением к соседу,
-перед публикацией и в E1; mismatch — стоп `upstream_blob_mismatch` до вызова соседа;
-эталон не переустанавливается.
+Reverification `blob(upstream.md) == upstream_blob` — before each neighbor call,
+before publication and in E1; mismatch — stop `upstream_blob_mismatch` before neighbor call;
+the reference is not reset.
 
-#### 11.4.5. Блокировка, session ID, принадлежность, восстановление
+#### 11.4.5. Locking, session ID, ownership, recovery
 
-**Блокировка прогона — одна на вход**. Её берут **точки входа
-процесса**, а не функции раннера: `spec_loop.main` (после выбора прогона, до чтения
-его `run.json`), CLI `runner` (`resume` и прочие изменяющие подкоманды), `brief-propose`,
-`brief-approve`. Контекст `run_lock(run_id)` — эксклюзивный неблокирующий `flock` на
-`<RUNS_ROOT>-locks/<run_id>.lock` (уточнение ревизии 7; не внутри каталога прогона);
-занято — выход кодом 1, «прогон исполняется другим процессом», без чтения состояния.
-Гарантии файла блокировки:
+**Run lock — one per entry**. It is acquired by **process
+entry points**, not runner functions: `spec_loop.main` (after run selection, before reading
+its `run.json`), CLI `runner` (`resume` and other mutating subcommands), `brief-propose`,
+`brief-approve`. Context `run_lock(run_id)` — exclusive non-blocking `flock` on
+`<RUNS_ROOT>-locks/<run_id>.lock` (revision 7 clarification; not inside the run directory);
+occupied — exit with code 1, "run is being executed by another process", without reading state.
+Lock file guarantees:
 
-- путь вычисляет ОДНА функция (`run_lock.lock_path`), и ею пользуются все входы;
-- файл при освобождении **не удаляется**: удаление между двумя захватами дало бы два
-  разных inode, и два процесса держали бы «одну» блокировку одновременно;
-- крах после захвата, но до резервирования прогона не создаёт каталога прогона и
-  тем более битого леджера — повторный запуск проходит;
-- два конкурентных запуска одного `run_id` берут один и тот же файл, второй получает
-  отказ «занято».
+- the path is computed by ONE function (`run_lock.lock_path`), and all entry points use it;
+- the file is **not deleted** on release: deletion between two acquisitions would give two
+  different inodes, and two processes would hold "one" lock simultaneously;
+- crash after acquisition but before run reservation does not create the run directory and
+  certainly no corrupt ledger — repeated launch passes;
+- two concurrent launches of the same `run_id` acquire the same file, the second gets
+  the "occupied" refusal.
 
-`find_runs` не меняется: каталог прогона без читаемого `run.json` по-прежнему битый
-леджер и отказ. Под блокировкой `run.json` читается **заново** (состояние,
-прочитанное до неё, не используется). `runner.resume`/`advance` и шаги блокировку не
-берут, а **требуют**: принимают токен `RunLock` (без него — `TypeError`/assert в
-тестах), так что цепочка `resume → advance` идёт под одной блокировкой без
-самоотказа, а вызов мимо точки входа не компилируется в обход.
+`find_runs` does not change: run directory without readable `run.json` is still a corrupt
+ledger and refusal. Under the lock `run.json` is read **fresh** (state read before the lock
+is not used). `runner.resume`/`advance` and steps do not acquire the lock but **require** it:
+they accept token `RunLock` (without it — `TypeError`/assert in
+tests), so the chain `resume → advance` runs under one lock without
+self-refusal, and a call bypassing the entry point does not compile as a bypass.
 
-Дескриптор блокировки передаётся дочернему процессу соседа (`pass_fds`, без
-`close_fds` для него): блокировка держится, пока жив хотя бы один процесс,
-держащий описание файла. Цепочка `uv run --frozen --project … discovery` порождает
-процессы `uv` → python; наследование дескриптора через неё проверяется **живым**
-тестом (T38: родитель убит, `flock` из третьего процесса занят до выхода
-discovery), не только argv-тестом. Не наследуемые иными дочерними процессами
-(git, gh) дескрипторы закрываются (`O_CLOEXEC` по умолчанию в Python) — блокировку
-держит только сосед.
+The lock file descriptor is passed to the neighbor child process (`pass_fds`, without
+`close_fds` for it): the lock is held as long as at least one process
+holds the file description. The chain `uv run --frozen --project … discovery` spawns
+processes `uv` → python; descriptor inheritance through it is verified by a **live**
+test (T38: parent killed, `flock` from third process occupied until discovery exits),
+not just an argv test. Non-inheritable by other child processes
+(git, gh) descriptors are closed (`O_CLOEXEC` by default in Python) — only the
+neighbor holds the lock.
 
-**Id.** `s-<run_id>-e`, детерминирован от прогона; пишется в `interview.session_id`
-**до** вызова `start`, той же записью `run.json`, что `interview-start → started`.
-Перед каждым использованием сверяется с вычисленным от `run_id`; расхождение — стоп
+**Id.** `s-<run_id>-e`, deterministic from the run; written to `interview.session_id`
+**before** calling `start`, in the same `run.json` write as `interview-start → started`.
+Before each use verified against the value computed from `run_id`; mismatch — stop
 `session_id_mismatch`.
 
-**Штатный путь.** `start --session-id <id>` → 20, `next_action.session_id == id` →
-`interview-start → completed`. Принадлежность доказана построением: сессию создал
-этот вызов из этих байтов (`admit` скопировал durable-копию, блокировка исключает наш
-параллельный вызов). Иное `next_action` — стоп.
+**Normal path.** `start --session-id <id>` → 20, `next_action.session_id == id` →
+`interview-start → completed`. Ownership proved by construction: this call from these bytes
+created the session (`admit` copied the durable copy, lock excludes our
+parallel call). Different `next_action` — stop.
 
-**Восстановление** — `interview-start == started`, id записан, записи об ответе
-`start` нет:
+**Recovery** — `interview-start == started`, id recorded, no record of `start` response:
 
-1. `status --session <id>` (повтор `start` не делается).
-2. `status` → 20/0/10/11 — сессия с нашим id существует, но с каким upstream она
-   создана, через публичный интерфейс не установить (F14). Стоп
-   `session_unverifiable`; сосед больше не вызывается; id не меняется; подсказка —
-   `--new-run --ws-id <fresh-id>`. Когда сосед отдаст отпечаток принятого upstream
-   (заявка §11.9, п.1), правило: отпечаток == self-hash `upstream.md` прогона —
-   присоединение, иначе `session_not_owned`.
-3. `status` → 1 — **unknown** (F4): сессии может не быть, она может быть резервацией
-   или не читаться, discovery может не запускаться. Пробный `start` не делается
-   (достройка резервации у соседа не проверяет остатки журнала, F3, и код 20 не
-   доказал бы, что интервью новое). Стоп `session_state_unknown` с
-   `operation.reason` соседа; подсказка — проверить запуск discovery и
-   `$DISCOVERY_HOME`, повторить команду (восстановление снова с п.1), либо `--new-run
+1. `status --session <id>` (repeating `start` is not done).
+2. `status` → 20/0/10/11 — session with our id exists, but which upstream it was
+   created with cannot be established via the public interface (F14). Stop
+   `session_unverifiable`; neighbor not called again; id unchanged; hint —
+   `--new-run --ws-id <fresh-id>`. When the neighbor exposes the fingerprint of accepted upstream
+   (request §11.9, p.1), rule: fingerprint == self-hash of run's `upstream.md` —
+   attachment, otherwise `session_not_owned`.
+3. `status` → 1 — **unknown** (F4): session may not exist, it may be a reservation
+   or unreadable, discovery may not be launching. Test `start` is not done
+   (completion of reservation at neighbor does not check journal remnants, F3, and code 20 would not
+   prove the interview is new). Stop `session_state_unknown` with
+   `operation.reason` from the neighbor; hint — check discovery launch and
+   `$DISCOVERY_HOME`, repeat the command (recovery again from p.1), or `--new-run
    --ws-id <fresh-id>`.
-4. Код без envelope (`argparse`, F4) — синтетический 1 по §6, далее как п.3.
+4. Code without envelope (`argparse`, F4) — synthetic 1 per §6, then as p.3.
 
-**Цена fail-closed** (явно, в приёмку): потеря ответа успешного `start` (смерть
-процесса в окне между ответом соседа и записью `completed`) делает прогон
-невосстановимым до §11.9 — продолжение только `--new-run` с повтором интервью. Окно —
-одна запись `run.json` после возврата subprocess.
+**Cost of fail-closed** (explicit, in acceptance): loss of a successful `start` response (process
+death in the window between neighbor response and writing `completed`) makes the run
+non-recoverable until §11.9 — continuation only via `--new-run` with repeated interview. Window —
+one `run.json` write after subprocess return.
 
-`--session <id>` (§5.3) для engineer запрещён: id записан до вызова.
+`--session <id>` (§5.3) is forbidden for engineer: id is written before the call.
 
-#### 11.4.6. Порт `Ops` и новые факты
+#### 11.4.6. `Ops` port and new facts
 
 ```python
 def discovery_start(self, frame: str, target: str, traces_to: str | None,
@@ -918,206 +913,201 @@ def policy_version_fact_at(self, repo_slug: str, ref: str, path: str,
                            sha: str) -> Fact[bool]
 ```
 
-- `start`: `upstream_path` ⇒ `--upstream` и **никакого** `--traces-to` (инвариант порта
-  до subprocess: оба — синтетический 1); `session_id` ⇒ `--session-id`. Отказ на
-  непустом `upstream_path` и `ENGINEER_BLOCKED` удаляются. `discovery_status`/`brief`
-  тоже получают `lock_fd`. `approve` → 20 или код без envelope — синтетический 1.
-- `BriefPrFacts` — поля **по состояниям**:
-  - всегда обязательны: `state` (`OPEN`/`CLOSED`/`MERGED`), `base_ref`, `head_ref`,
-    `head_sha`, `files: [(filename, status)]` — полный список с пагинацией;
-  - `MERGED` — дополнительно обязательны `merged_by`, `merged_at`, `merge_commit`;
-  - `OPEN`/`CLOSED` — эти три обязаны быть пусты (иное — `UNAVAILABLE`: форма,
-    которой у состояния не бывает);
-  - отсутствие обязательного поля, неизвестное `state`, неполный список файлов —
+- `start`: `upstream_path` ⇒ `--upstream` and **no** `--traces-to` (port invariant
+  before subprocess: both — synthetic 1); `session_id` ⇒ `--session-id`. Refusal on
+  non-empty `upstream_path` and `ENGINEER_BLOCKED` are removed. `discovery_status`/`brief`
+  also receive `lock_fd`. `approve` → 20 or code without envelope — synthetic 1.
+- `BriefPrFacts` — fields **by state**:
+  - always mandatory: `state` (`OPEN`/`CLOSED`/`MERGED`), `base_ref`, `head_ref`,
+    `head_sha`, `files: [(filename, status)]` — full list with pagination;
+  - `MERGED` — additionally mandatory: `merged_by`, `merged_at`, `merge_commit`;
+  - `OPEN`/`CLOSED` — these three must be empty (otherwise `UNAVAILABLE`: a form
+    that cannot exist for the state);
+  - missing mandatory field, unknown `state`, incomplete file list —
     `UNAVAILABLE`.
-  Содержимое OPEN-предложения читается по `head_sha`, смерженного — по
-  `merge_commit`; факт и чтение содержимого идут по одному SHA, смена головы между
-  ними видна как расхождение SHA и ведёт к повторному чтению, а не к смешанному
-  результату. `labels`/`body` в контракт **не** входят: доказательством они не
-  служат; подсказки печатаются отдельным необязательным чтением. Существующий
-  `pr_facts` не меняется.
-- `PrComment`: `id`, `author`, `body`, `created_at`, `last_edited_at` (может быть
-  пусто); полный список с пагинацией, неполный — `UNAVAILABLE`.
-- `policy_version_fact_at` — `FOUND(True)`, если (а) `sha` — предок головы `ref`
-  либо равен ей (`compare <sha>...<ref>`: `sha` — base, голова `ref` — head; предок даёт `ahead`,
-  равенство — `identical`; `behind` и `diverged` — `FOUND(False)`) и (б) коммит `sha`
-  менял `path` (список файлов коммита по форджу). `FOUND(False)` — установлено
-  обратное; любая неполнота — `UNAVAILABLE`. Координаты `repo/ref/path` — только из
-  SSOT источника политики. Используется для `P` заявки и `<sha>` подтверждения.
-- `find_brief_pr_fact` — все PR (любое состояние) с головой `brief/<ws_id>`; больше
-  одного — отказ «неоднозначно» в `brief-propose`.
-- Чтение содержимого — существующий `repo_file_fact(repo, sha, path)`; локальный git
-  для доказательств не используется.
+  OPEN proposal contents are read by `head_sha`, merged by `merge_commit`; fact and content reading go by one SHA, head change between them is visible as SHA mismatch and leads to re-reading, not a mixed result. `labels`/`body` are **not** part of the contract: they are not proof; hints are printed by a separate optional read. Existing
+  `pr_facts` is unchanged.
+- `PrComment`: `id`, `author`, `body`, `created_at`, `last_edited_at` (may be
+  empty); full list with pagination, incomplete — `UNAVAILABLE`.
+- `policy_version_fact_at` — `FOUND(True)`, if (a) `sha` is an ancestor of head `ref`
+  or equals it (`compare <sha>...<ref>`: `sha` — base, head of `ref` — head; ancestor gives `ahead`,
+  equality — `identical`; `behind` and `diverged` — `FOUND(False)`) and (b) commit `sha`
+  changed `path` (commit file list from forge). `FOUND(False)` — the opposite is established;
+  any incompleteness — `UNAVAILABLE`. Coordinates `repo/ref/path` — only from
+  policy source SSOT. Used for `P` of the request and `<sha>` of confirmation.
+- `find_brief_pr_fact` — all PRs (any state) with head `brief/<ws_id>`; more
+  than one — "ambiguous" refusal in `brief-propose`.
+- Content reading — existing `repo_file_fact(repo, sha, path)`; local git
+  is not used for evidence.
 
-### 11.5. `brief-approve` — зеркало акта
+### 11.5. `brief-approve` — mirror of the act
 
-`make brief-approve RUN=<customer-run> PR=<n>` (под блокировкой customer-прогона):
+`make brief-approve RUN=<customer-run> PR=<n>` (under customer run lock):
 
-1. По форджу — предикаты §11.4.2 п.3–7 (кроме сравнения с буфером); `<dir>` ==
-   `<bundle_dir>/00-discovery` прогона; `brief_self_hash` заявки == self-hash
-   `brief.md` прогона; перепроверка политики §11.4.3 (`merged_by ∈ accounts(P)`,
-   `C == W`, `merged_by ∈ accounts(C)`). Дрейф — отказ с готовой строкой
-   подтверждения: человек оставляет в brief-PR комментарий `policy-reconfirm:
-   <repo>@<C>`, после чего повтор `brief-approve` проходит — путь одинаков для дрейфа
-   до первого approve и после него. Отказ — без вызова соседа.
-2. Бриф из merge-коммита (`repo_file_fact`) → `run_dir/brief-approval/customer-brief.md`
-   атомарно. Файл есть: self-hash совпадает — не перезаписывается; иначе отказ.
-3. `discovery approve <файл> --repo --pr --path <dir>/brief.md`.
-4. **После вызова** — актуальная политика снова == `W` п.1 (`FOUND` той же версии).
-   `UNAVAILABLE`/`FORBIDDEN`/иная версия — отказ «итог не подтверждён: подпись могла
-   быть записана под сменившейся/неизвестной политикой».
-5. **Успех требует всего вместе**: код вызова **0**, п.4, и перечитанный файл по §11.4.2
-   п.1–2 и п.6. Иначе отказ, команда [6] не печатается:
-   - 1 (в т.ч. синтетический) — «итог неизвестен»; подпись прежнего вызова не делает
-     успешным текущий;
-   - 2 `brief_bytes_diverged` — файл откатан в `draft`; прочие 2 — не тронут;
-   - 10 — подпись **записана**, линтер отклоняет бриф (`gate=fail`);
-   - 11 — подпись **записана**, `readiness=incomplete`: engineer-preflight такой
-     upstream не примет (§11.4.2 п.1), хотя `admit` соседа readiness не проверяет (F2).
-6. Успех печатает команду [6] дословно.
+1. From the forge — predicates §11.4.2 p.3–7 (except buffer comparison); `<dir>` ==
+   `<bundle_dir>/00-discovery` of the run; `brief_self_hash` of request == self-hash
+   of run's `brief.md`; policy recheck §11.4.3 (`merged_by ∈ accounts(P)`,
+   `C == W`, `merged_by ∈ accounts(C)`). Drift — refusal with ready confirmation string:
+   the human leaves a comment in brief-PR `policy-reconfirm:
+   <repo>@<C>`, after which a repeat `brief-approve` passes — the path is the same for drift
+   before the first approve and after it. Refusal — without neighbor call.
+2. Brief from merge-commit (`repo_file_fact`) → `run_dir/brief-approval/customer-brief.md`
+   atomically. File exists: self-hash matches — not overwritten; otherwise refusal.
+3. `discovery approve <file> --repo --pr --path <dir>/brief.md`.
+4. **After the call** — current policy again == `W` from p.1 (`FOUND` of the same version).
+   `UNAVAILABLE`/`FORBIDDEN`/different version — refusal "outcome not confirmed: signature may
+   have been written under a changed/unknown policy".
+5. **Success requires all together**: call **code 0**, p.4, and re-read file per §11.4.2
+   p.1–2 and p.6. Otherwise refusal, command [6] is not printed:
+   - 1 (incl. synthetic) — "outcome unknown"; signature from previous call does not make
+     current one successful;
+   - 2 `brief_bytes_diverged` — file rolled back to `draft`; other 2 — untouched;
+   - 10 — signature **written**, linter rejects brief (`gate=fail`);
+   - 11 — signature **written**, `readiness=incomplete`: engineer-preflight will not accept such
+     upstream (§11.4.2 p.1), though neighbor's `admit` does not check readiness (F2).
+6. Success prints command [6] verbatim.
 
-Повтор после успеха: п.2 не перезаписывает, `approve` над подписанным файлом даёт те же
-байты (`stamp` детерминирован), код 0 — тот же итог.
+Repeat after success: p.2 does not overwrite, `approve` over a signed file gives the same
+bytes (`stamp` is deterministic), code 0 — same outcome.
 
-### 11.6. Изменения базовых разделов
+### 11.6. Changes to base sections
 
-Внесены в базовые разделы §2–§10 выше (пометки «Ревизия 7»).
+Incorporated into base sections §2–§10 above (marked "Revision 7").
 
-### 11.7. Тестовая матрица
+### 11.7. Test matrix
 
-Слои: `spec_loop`, `runner`, `RealOps`, `brief_tools` (обёртки и `human-merge.sh`),
-`contract`, opt-in smoke с настоящим discovery. **Правило пар:** каждый отказ-предикат —
-пара «один дефект → отказ» / «тот же вход без дефекта → успех»; в таблице двойник
-указан, где он не очевиден. «Без эффектов» — `run.json`, дерево `run_dir` и цель байт в
-байт, сосед не вызван.
+Layers: `spec_loop`, `runner`, `RealOps`, `brief_tools` (wrappers and `human-merge.sh`),
+`contract`, opt-in smoke with real discovery. **Pair rule:** each refusal-predicate —
+pair "one defect → refusal" / "same input without defect → success"; in the table, the twin is
+given where not obvious. "No effects" — `run.json`, `run_dir` tree and target byte for
+byte, neighbor not called.
 
-| # | Слой | Случай | Ожидание |
+| # | Layer | Case | Expected |
 |---|---|---|---|
-| T1 | ops | engineer: `upstream_path` + `session_id` | argv `start --frame engineer --target … --upstream <p> --session-id <id>`, без `--traces-to`; `lock_fd` в `pass_fds` |
-| T2 | ops | заданы `upstream_path` и `traces_to` | синтетический 1 до subprocess |
-| T3 | ops | `approve` → 20 / непарсимый envelope / код без envelope | синтетический 1 |
-| T4 | ops | `brief_pr_fact`: пагинация файлов; нет поля / неполный список | полный / `UNAVAILABLE` |
-| T5 | spec_loop | `--brief-only` без `--need` / с engineer / с `--brief` / с `--session` | отказ до создания прогона; двойник — `--need --frame customer --brief-only` |
-| T6 | spec_loop | повтор customer-прогона с иным значением `--brief-only` | отказ, без эффектов |
-| T7 | runner | customer `--brief-only`: публикация | `brief_ready`, `completed_at`, `brief_blob`; ветки/worktree нет; S1 не вызван |
-| T8 | runner | повтор/resume из `brief_ready` | без эффектов, печать следующего шага, код 0 |
-| T9 | runner | crash между `replace` и записью статуса | §5.5 → `brief_ready`, не S1 |
-| T10 | runner | customer **без** `--brief-only` | прежнее поведение: S1 (регрессия) |
-| T11 | spec_loop | `--new-run` при совпавшем `brief_ready` | разрешён; двойник — совпавший после S1 → отказ |
-| T12 | spec_loop | engineer без `--new-run` при совпавшем customer-прогоне | отказ с подсказкой |
-| T13 | spec_loop | engineer без `--approval-pr`; `--approval-pr` с customer | отказ |
-| T14 | spec_loop | draft-бриф | отказ; двойник — подписанный |
-| T15 | spec_loop | подпись без `approved_content_hash` | отказ; двойник — с хэшем |
-| T16 | spec_loop | правка тела после подписи | отказ (self-hash) |
-| T17 | spec_loop | ручной конверт, точно зеркалящий проверенный мерж | **принят** |
-| T18 | spec_loop | `approver ≠ merged_by`; `approved_at ≠ merged_at` | отказ (две пары) |
-| T19 | spec_loop | PR не смержен | отказ |
-| T20 | spec_loop | PR: только бриф без заявки; бриф + заявка + лишний файл; бандл-PR; файлы в разных каталогах; статус `modified`; тот же двухфайловый PR, смерженный в постороннюю ветку (`base_ref` ≠ ветке по умолчанию) | отказ (каждый — пара; двойник последнего — тот же PR в ветку по умолчанию) |
-| T21 | spec_loop | заявка: битая схема / `purpose` иной / `brief` иной / `policy.repo|ref|path` ≠ SSOT | отказ (каждый — пара) |
-| T21a | spec_loop + brief_tools | **уже смерженная через браузер** заявка: дубль ключа верхнего уровня; дубль внутри `policy`; второй YAML-документ; лишний ключ; `policy.sha` не 40 hex | отказ preflight и `brief-approve` (каждый — пара: та же заявка без дефекта → допуск) |
-| T21b | contract | один модуль разбора у propose, human-merge, approve, preflight | все четыре дают одинаковый вердикт на общем наборе фикстур |
-| T21c | ops/spec_loop | `P` — читаемый SHA боковой ветки репо политики с тем же путём; `P` — коммит SSOT-ref, не трогавший файл | отказ (каждый — пара: действительная историческая версия → допуск); то же для `<sha>` подтверждения. Через настоящий адаптер на записанных ответах compare: предок (`ahead`) → true; равный (`identical`) → true; потомок (`behind`) и `diverged` → false; неполный ответ → `UNAVAILABLE` |
-| T22 | spec_loop | `brief_self_hash` заявки ≠ self-hash брифа в коммите; бриф в коммите ≠ буферу | отказ (две пары) |
-| T23 | spec_loop | метки/тело PR изменены после мержа (сняли метку, переписали `policy:`) | решение не меняется: доказательство — содержимое коммита |
-| T24 | spec_loop | локальный `.git` цели подменён, фордж подлинный | решение по форджу |
-| T25 | spec_loop | мержер вне `accounts(P)` | отказ; двойник — внутри |
-| T26 | spec_loop | `C ≠ P`, подтверждений нет | отказ дрейфа с `P`, `C` и строкой подтверждения; двойник — `C == P` |
-| T27 | spec_loop | комментарий `policy-reconfirm: <repo>@C` от учётки ∈ `accounts(C)`, не редактирован, после `merged_at`; мержер ∈ `accounts(C)` | принят, `W = C`; двойники — каждый по одному дефекту → отказ: автор ∉ `accounts(C)` (в т.ч. ai-prosto); комментарий редактирован; создан до `merged_at`; `<sha>` не существует в истории; `<sha>` ≠ `C`; координаты ≠ SSOT; тело с лишним текстом; мержер ∉ `accounts(C)` |
-| T28 | runner | подтверждение → resume (`C` не менялась) → новый коммит политики → resume → второе подтверждение → resume | продолжение; стоп дрейфа `W ≠ C`; продолжение (`W` — последнее по `createdAt`) |
-| T29 | runner | дрейф `C ≠ P`, в `run.json` вписано любое поле «подтверждено», мержер ∈ `accounts(C)` | **стоп дрейфа**: `W` выводится только из комментариев форджа, локальная запись игнорируется |
-| T30 | runner | подмена `interview.approval` в `run.json` (другой PR/коммит); отдельно — удаление/редактирование комментария-подтверждения после продолжения | перепроверка по форджу: предикаты заново, расхождение — стоп; без действующего подтверждения при `C ≠ P` — стоп дрейфа |
-| T31 | spec_loop | любой факт форджа `UNAVAILABLE` | отказ «повторите», без «не одобрено» |
-| T32 | spec_loop | upstream: `frame: engineer` / путевые `traces_to` / gate fail / `gate_passed` не `true` / CRLF | отказ (каждый — пара) |
-| T33 | spec_loop | файл оператора заменён после чтения в буфер | копия и `upstream_blob` — из буфера |
-| T34 | runner | durable `upstream.md` подменён между заходами | стоп `upstream_blob_mismatch` до вызова соседа |
-| T35 | runner | после `completed_at` политика сменилась | E1 и далее идут: проверки политики нет (Q2); blob-сверка — есть |
-| T36 | runner | `interview.session_id` ≠ `s-<run_id>-e` | стоп `session_id_mismatch` |
-| T37 | runner | второй процесс того же прогона: spec-loop; CLI `runner resume`; `brief-propose`/`brief-approve` при занятом | выход по блокировке кодом 1, `run.json` не читался, без эффектов |
-| T37a | runner | цепочка `resume → advance` под одной блокировкой | без самоотказа; вызов `advance` без токена `RunLock` — ошибка |
-| T37b | runner | состояние, прочитанное до взятия блокировки, изменено другим процессом | под блокировкой читается заново, используется свежее |
-| T38 | smoke (живой) | родитель убит при живом дочернем discovery через реальную цепочку `uv run … discovery` | `flock` из третьего процесса занят до выхода discovery; git/gh-потомки дескриптор не держат |
-| T39 | runner | восстановление: `status` → 20 / 0 / 10 / 11 | стоп `session_unverifiable` (каждый), `start` не вызван |
-| T40 | contract | вендоренный `self_hash` на фикстуре, подписанной `approve`; CRLF-вариант | == `approved_content_hash`; CRLF — тот же |
-| T41 | runner | восстановление: `status` → 1; код без envelope | стоп `session_state_unknown`, `start` не вызван |
-| T42 | runner | итоговый engineer-бриф: `traces_to` ≠ `["upstream.md"]` | стоп, бриф не публикуется |
-| T43 | runner/E1 | source-слой `brief.md` + `upstream.md` | E1 проходит; двойник — подмена → отказ |
-| T44 | brief_tools | `brief-approve`: код 0, политика до и после == `W`, файл сошёлся | печать команды [6] |
-| T44a | brief_tools | дрейф между мержем и **первым** `brief-approve` | отказ без вызова соседа со строкой подтверждения; после комментария — повтор проходит |
-| T44b | brief_tools | дрейф **после** успешного `brief-approve`, до engineer | engineer-preflight отказывает; после комментария — проходит |
-| T45 | brief_tools | `approve` → 1 / каждая причина 2 / 10 / 11; код 0, но конверт не зеркалит мерж | отказ, без команды [6]; при 10/11 — «подпись записана» |
-| T46 | brief_tools | политика сменилась во время `approve`; недоступна после | отказ «итог не подтверждён» |
-| T47 | brief_tools | `brief-propose`: смержен / открыт / открыт с дрейфнувшим пином (исходный пин сохранён, дрейф сообщён) / закрыт / ветка без PR / ветка без PR после продвижения base / ничего / чужой файл в base / два PR одной ветки | как §11.3 п.4; два PR — отказ «неоднозначно» |
-| T48 | brief_tools | найденный PR/ветка с той же формой, но иными байтами брифа; заявка с иным `run_id` / `ws_id` / `purpose` / координатами политики / несуществующим `policy.sha` при том же брифе | отказ (каждое поле — пара) |
-| T48a | ops | `brief_pr_fact`: `OPEN` с непустым `merge_commit`; `MERGED` без `merged_by`; неизвестный `state`; голова сменилась между фактом и чтением содержимого | `UNAVAILABLE` / повторное чтение по новому SHA, без смешанного результата |
-| T49 | brief_tools | `brief-propose` из прогона не в `brief_ready` / бриф `approved` / `brief_blob` расходится | отказ |
-| T50 | brief_tools | `human-merge.sh` на `brief/*`: всё сошлось → мерж с `sha=<head_sha>`; отказы до мержа (каждый — пара): заявки нет; файлов не два / не `added` / в разных каталогах; заявка не по схеме; заявка неоднозначна (дубль ключа, второй YAML-документ); `purpose`/`brief` иные; координаты политики ≠ SSOT; `brief_self_hash` ≠ брифу того же SHA; пин ≠ актуальной; факт `UNAVAILABLE`; тело/метки «правильные», заявка неверна → отказ; голова сменилась между проверкой и мержем → фордж отказывает, повтор проверяет новую голову | как сказано |
-| T50a | brief_tools | регрессия `human-merge.sh`: candidate §I12 (пин из тела, сверка версии), прочий PR с `human-merge-required`, `AUTHORIZED_APPROVER_ACCOUNTS` выставлена → отказ | поведение прежнее |
-| T51 | smoke (opt-in) | настоящий discovery: подписанный бриф → `start --upstream --session-id` → `brief` | `traces_to: [upstream.md]`, E1 проходит |
-| T52 | smoke (opt-in) | два одновременных `start` с одним id и разными upstream, без нашей блокировки | фиксирует поведение соседа (F3) для заявки §11.9; не гейт |
+| T1 | ops | engineer: `upstream_path` + `session_id` | argv `start --frame engineer --target … --upstream <p> --session-id <id>`, without `--traces-to`; `lock_fd` in `pass_fds` |
+| T2 | ops | both `upstream_path` and `traces_to` set | synthetic 1 before subprocess |
+| T3 | ops | `approve` → 20 / unparseable envelope / code without envelope | synthetic 1 |
+| T4 | ops | `brief_pr_fact`: file pagination; missing field / incomplete list | complete / `UNAVAILABLE` |
+| T5 | spec_loop | `--brief-only` without `--need` / with engineer / with `--brief` / with `--session` | refusal before run creation; twin — `--need --frame customer --brief-only` |
+| T6 | spec_loop | customer run repeat with different `--brief-only` value | refusal, no effects |
+| T7 | runner | customer `--brief-only`: publication | `brief_ready`, `completed_at`, `brief_blob`; no branch/worktree; S1 not invoked |
+| T8 | runner | repeat/resume from `brief_ready` | no effects, next step printed, code 0 |
+| T9 | runner | crash between `replace` and status write | §5.5 → `brief_ready`, not S1 |
+| T10 | runner | customer **without** `--brief-only` | previous behavior: S1 (regression) |
+| T11 | spec_loop | `--new-run` with matched `brief_ready` | allowed; twin — matched after S1 → refusal |
+| T12 | spec_loop | engineer without `--new-run` with matched customer run | refusal with hint |
+| T13 | spec_loop | engineer without `--approval-pr`; `--approval-pr` with customer | refusal |
+| T14 | spec_loop | draft brief | refusal; twin — signed |
+| T15 | spec_loop | signature without `approved_content_hash` | refusal; twin — with hash |
+| T16 | spec_loop | body edited after signature | refusal (self-hash) |
+| T17 | spec_loop | manual envelope exactly mirroring the verified merge | **accepted** |
+| T18 | spec_loop | `approver ≠ merged_by`; `approved_at ≠ merged_at` | refusal (two pairs) |
+| T19 | spec_loop | PR not merged | refusal |
+| T20 | spec_loop | PR: only brief without request; brief + request + extra file; bundle-PR; files in different directories; `modified` status; same two-file PR merged into a foreign branch (`base_ref` ≠ default branch) | refusal (each — a pair; twin of last — same PR into default branch) |
+| T21 | spec_loop | request: broken schema / different `purpose` / different `brief` / `policy.repo\|ref\|path` ≠ SSOT | refusal (each — a pair) |
+| T21a | spec_loop + brief_tools | **already browser-merged** request: duplicate top-level key; duplicate inside `policy`; second YAML document; extra key; `policy.sha` not 40 hex | preflight and `brief-approve` refusal (each — pair: same request without defect → acceptance) |
+| T21b | contract | one parse module for propose, human-merge, approve, preflight | all four give identical verdict on shared fixture set |
+| T21c | ops/spec_loop | `P` — readable SHA of side branch of policy repo with same path; `P` — SSOT-ref commit that did not touch the policy file | refusal (each — pair: valid historical version → acceptance); same for `<sha>` of confirmation. Through real adapter on recorded compare responses: ancestor (`ahead`) → true; equal (`identical`) → true; descendant (`behind`) and `diverged` → false; incomplete response → `UNAVAILABLE` |
+| T22 | spec_loop | `brief_self_hash` of request ≠ self-hash of brief in commit; brief in commit ≠ buffer | refusal (two pairs) |
+| T23 | spec_loop | labels/PR body changed after merge (label removed, `policy:` rewritten) | decision unchanged: proof is commit contents |
+| T24 | spec_loop | local target `.git` replaced, forge is genuine | decision from forge |
+| T25 | spec_loop | merger outside `accounts(P)` | refusal; twin — inside |
+| T26 | spec_loop | `C ≠ P`, no confirmations | drift refusal with `P`, `C` and confirmation string; twin — `C == P` |
+| T27 | spec_loop | comment `policy-reconfirm: <repo>@C` from account ∈ `accounts(C)`, not edited, after `merged_at`; merger ∈ `accounts(C)` | accepted, `W = C`; twins — each with one defect → refusal: author ∉ `accounts(C)` (incl. ai-prosto); comment edited; created before `merged_at`; `<sha>` does not exist in history; `<sha>` ≠ `C`; coordinates ≠ SSOT; body with extra text; merger ∉ `accounts(C)` |
+| T28 | runner | confirmation → resume (`C` unchanged) → new policy commit → resume → second confirmation → resume | continuation; drift stop `W ≠ C`; continuation (`W` — latest by `createdAt`) |
+| T29 | runner | drift `C ≠ P`, any "confirmed" field written into `run.json`, merger ∈ `accounts(C)` | **drift stop**: `W` derived only from forge comments, local record is ignored |
+| T30 | runner | `interview.approval` substituted in `run.json` (different PR/commit); separately — confirmation comment deleted/edited after continuation | recheck from forge: predicates from scratch, mismatch — stop; no valid confirmation with `C ≠ P` — drift stop |
+| T31 | spec_loop | any forge fact `UNAVAILABLE` | refusal "retry", without "not approved" |
+| T32 | spec_loop | upstream: `frame: engineer` / path `traces_to` / gate fail / `gate_passed` not `true` / CRLF | refusal (each — a pair) |
+| T33 | spec_loop | operator file replaced after reading into buffer | copy and `upstream_blob` — from buffer |
+| T34 | runner | durable `upstream.md` replaced between sessions | stop `upstream_blob_mismatch` before neighbor call |
+| T35 | runner | after `completed_at` policy changed | E1 and further proceed: no policy check (Q2); blob-check — present |
+| T36 | runner | `interview.session_id` ≠ `s-<run_id>-e` | stop `session_id_mismatch` |
+| T37 | runner | second process of same run: spec-loop; CLI `runner resume`; `brief-propose`/`brief-approve` with occupied lock | exit with lock code 1, `run.json` not read, no effects |
+| T37a | runner | chain `resume → advance` under one lock | no self-refusal; `advance` call without `RunLock` token — error |
+| T37b | runner | state read before acquiring lock changed by another process | read fresh under lock, fresh version used |
+| T38 | smoke (live) | parent killed with live child discovery via real chain `uv run … discovery` | `flock` from third process occupied until discovery exits; git/gh descendants do not hold the descriptor |
+| T39 | runner | recovery: `status` → 20 / 0 / 10 / 11 | stop `session_unverifiable` (each), `start` not called |
+| T40 | contract | vendored `self_hash` on fixture signed by `approve`; CRLF variant | == `approved_content_hash`; CRLF — same |
+| T41 | runner | recovery: `status` → 1; code without envelope | stop `session_state_unknown`, `start` not called |
+| T42 | runner | final engineer-brief: `traces_to` ≠ `["upstream.md"]` | stop, brief not published |
+| T43 | runner/E1 | source-layer `brief.md` + `upstream.md` | E1 passes; twin — substitution → refusal |
+| T44 | brief_tools | `brief-approve`: code 0, policy before and after == `W`, file matched | print command [6] |
+| T44a | brief_tools | drift between merge and **first** `brief-approve` | refusal without neighbor call with confirmation string; after comment — repeat passes |
+| T44b | brief_tools | drift **after** successful `brief-approve`, before engineer | engineer-preflight refuses; after comment — passes |
+| T45 | brief_tools | `approve` → 1 / each reason 2 / 10 / 11; code 0 but envelope does not mirror merge | refusal, without command [6]; at 10/11 — "signature written" |
+| T46 | brief_tools | policy changed during `approve`; unavailable after | refusal "outcome not confirmed" |
+| T47 | brief_tools | `brief-propose`: merged / open / open with drifted pin (original pin preserved, drift reported) / closed / branch without PR / branch without PR after base advancement / nothing / foreign file in base / two PRs of same branch | as §11.3 p.4; two PRs — "ambiguous" refusal |
+| T48 | brief_tools | found PR/branch of same form but different brief bytes; request with different `run_id` / `ws_id` / `purpose` / policy coordinates / non-existent `policy.sha` with same brief | refusal (each field — a pair) |
+| T48a | ops | `brief_pr_fact`: `OPEN` with non-empty `merge_commit`; `MERGED` without `merged_by`; unknown `state`; head changed between fact and content reading | `UNAVAILABLE` / re-reading by new SHA, without mixed result |
+| T49 | brief_tools | `brief-propose` from run not in `brief_ready` / brief `approved` / `brief_blob` diverges | refusal |
+| T50 | brief_tools | `human-merge.sh` on `brief/*`: all matched → merge with `sha=<head_sha>`; refusals before merge (each — pair): no request; not two files / not `added` / in different directories; request not per schema; request ambiguous (duplicate key, second YAML document); `purpose`/`brief` wrong; policy coordinates ≠ SSOT; `brief_self_hash` ≠ brief at same SHA; pin ≠ current; fact `UNAVAILABLE`; body/labels "correct", request wrong → refusal; head changed between check and merge → forge refuses, repeat checks new head | as stated |
+| T50a | brief_tools | regression `human-merge.sh`: candidate §I12 (pin from body, version check), other PR with `human-merge-required`, `AUTHORIZED_APPROVER_ACCOUNTS` set → refusal | behavior unchanged |
+| T51 | smoke (opt-in) | real discovery: signed brief → `start --upstream --session-id` → `brief` | `traces_to: [upstream.md]`, E1 passes |
+| T52 | smoke (opt-in) | two simultaneous `start` with same id and different upstream, without our lock | documents neighbor behavior (F3) for request §11.9; not a gate |
 
-### 11.8. Живая приёмка (критерий чекбокса)
+### 11.8. Live acceptance (checkbox criterion)
 
-Цепочка §11.1.1 целиком на крошечном предмете с реальным стейкхолдером: customer
-`--brief-only` → `brief_ready` → brief-PR → ревью → `make human-merge` → `make
-brief-approve` → engineer-прогон до публикации брифа и E1 (S1). Негативные контроли
-живьём: ручная подпись без self-hash — отказ preflight; `--approval-pr` на бандл-PR —
-отказ preflight.
+Full chain §11.1.1 on a tiny subject with a real stakeholder: customer
+`--brief-only` → `brief_ready` → brief-PR → review → `make human-merge` → `make
+brief-approve` → engineer run to brief publication and E1 (S1). Negative controls
+live: manual signature without self-hash — preflight refusal; `--approval-pr` on bundle-PR —
+preflight refusal.
 
-**Уточнение критерия и состояние приёмки (решение владельца 2026-10-10, частичная
-приёмка `docs/evidence/2026-10-10-engineer-route-live-run.md`):**
+**Criterion clarification and acceptance state (owner decision 2026-10-10, partial
+acceptance `docs/evidence/2026-10-10-engineer-route-live-run.md`):**
 
-- Шаг engineer-прогона засчитывается публикацией engineer-брифа, E1 и материализацией
-  source-слоя. Авторинг S1 для этого не требуется: в той приёмке **E1 выполнен,
-  авторинг S1 не начат** (`stopped_preflight`, в цели нет `profiles/team-exp.yaml`).
-  Это не утверждение, что S1 пройден целиком.
-- Второй негативный контроль заменён: `--approval-pr` на **смёрженный PR недопустимого
-  состава** (меняет только посторонний файл, смержен в ветку по умолчанию; upstream —
-  тот же корректный подписанный бриф). Ожидание — отказ preflight `pr_files` до
-  создания прогона и вызова discovery. Настоящий бандл-PR этим контролем **не
-  проверен**.
-- Шаги «ревью brief-PR» и «`make human-merge`» в той приёмке **не исполнены**: brief-PR
-  смержен веб-интерфейсом. Это не уточнение критерия, а незавершённая часть приёмки:
-  приёмка частичная, чекбокс E2 открыт до живого прогона этих шагов на ближайшем
-  настоящем brief-PR (`TODO.md` `@id:spec-loop-need-brief-human-merge-live`).
+- The engineer run step is credited by publication of the engineer-brief, E1 and materialization of
+  the source layer. S1 authoring is not required for this: in that acceptance **E1 was performed,
+  S1 authoring not started** (`stopped_preflight`, target has no `profiles/team-exp.yaml`).
+  This is not a claim that S1 was completed entirely.
+- The second negative control is replaced: `--approval-pr` on a **merged PR of unacceptable
+  composition** (changes only a foreign file, merged into default branch; upstream —
+  the same correct signed brief). Expected — preflight refusal `pr_files` before
+  run creation and discovery call. A real bundle-PR is **not** checked by this control.
+- Steps "review brief-PR" and "`make human-merge`" in that acceptance **were not performed**: brief-PR
+  was merged via web interface. This is not a criterion clarification but an incomplete part of the acceptance:
+  the acceptance is partial, E2 checkbox is open until a live run of these steps on the nearest
+  real brief-PR (`TODO.md` `@id:spec-loop-need-brief-human-merge-live`).
 
-**Объём гарантии (Q5):** гарантия происхождения approval — **только для engineer-входа
-через `--need`**; engineer-вход через E1 `--brief` её не даёт (F10) — отдельный пункт
-TODO. **Известное ограничение восстановления:** до заявки §11.9 п.1 потеря ответа
-успешного `start` делает engineer-прогон невосстановимым — продолжение через
-`--new-run` с повтором интервью (§11.4.5); ограничение принято владельцем 2026-10-08.
-Обе оговорки — в тексте evidence.
+**Guarantee scope (Q5):** approval origin guarantee — **only for engineer entry
+via `--need`**; engineer entry via E1 `--brief` does not give it (F10) — separate TODO
+item. **Known recovery limitation:** until request §11.9 p.1, loss of a successful `start` response
+makes the engineer run non-recoverable — continuation via
+`--new-run` with repeated interview (§11.4.5); limitation accepted by owner 2026-10-08.
+Both caveats — in evidence text.
 
-Evidence — `docs/evidence/<дата>-engineer-route-live-run.md`.
+Evidence — `docs/evidence/<date>-engineer-route-live-run.md`.
 
-### 11.9. Заявка соседу (discovery, inbox по ADR-ECO-006)
+### 11.9. Request to neighbor (discovery, inbox per ADR-ECO-006)
 
-Своими руками у соседа не правим. Заявка заведена 2026-10-08 — **discovery#63**
+We do not make changes to the neighbor ourselves. Request filed 2026-10-08 — **discovery#63**
 (`slug: session-upstream-provenance`):
 
-1. Публичный отпечаток принятого upstream у сессии (envelope `status`/`brief` или
-   рендер брифа): self-hash `upstream.md` сессии. Снимает `session_unverifiable`.
-2. Типизированное состояние у `status`: «сессии нет» / «резервация» / «не читается».
-   Позволит безопасно повторять `start` после unknown.
-3. Эксклюзивная и проверяющая достройка резервации: два одновременных `start` с одним
-   id не пишут header оба; достройка отказывает при остатках журнала.
+1. Public fingerprint of accepted upstream for a session (envelope `status`/`brief` or
+   brief render): self-hash of session's `upstream.md`. Removes `session_unverifiable`.
+2. Typed state at `status`: "no session" / "reservation" / "unreadable".
+   Will allow safely repeating `start` after unknown.
+3. Exclusive and validating completion of reservation: two simultaneous `start` with same
+   id do not both write header; completion refuses on journal remnants.
 
-До ответа E2 работает fail-closed (§11.4.5); штатный путь от заявки не зависит.
+Until the response E2 operates fail-closed (§11.4.5); normal path does not depend on the request.
 
-### 11.10. Решения владельца (2026-10-08)
+### 11.10. Owner decisions (2026-10-08)
 
-| Вопрос | Решение |
+| Question | Decision |
 |---|---|
-| Q1 | `--brief-only` + терминальный `brief_ready` для customer — **да** (§11.2) |
-| Q2 | Проверка политики — до `completed_at`; далее — доказательства approval и неизменность source-слоя (§11.4.3) |
-| Q3 | Write-ahead id для customer — отдельная задача |
-| Q4 | `--repropose` — вне E2 |
-| Q5 | Ужесточение E1 `--brief` — отдельный TODO; гарантия — только для engineer `--need`, явно в приёмке (§11.8) |
-| Расширение | `human-merge.sh` для `brief/*` — в объёме E2: заявка по head SHA, мерж только проверенного SHA, отказы до мержа, тело/метки не заменяют заявку, candidate без изменений (§11.3 п.6, T50/T50a) |
-| Восстановление | Невосстановимость после потери ответа успешного `start` до §11.9 — принята для E2, явно в приёмке (§11.8) |
+| Q1 | `--brief-only` + terminal `brief_ready` for customer — **yes** (§11.2) |
+| Q2 | Policy check — until `completed_at`; after — approval evidence and source-layer immutability (§11.4.3) |
+| Q3 | Write-ahead id for customer — separate task |
+| Q4 | `--repropose` — outside E2 |
+| Q5 | E1 `--brief` hardening — separate TODO; guarantee — only for engineer `--need`, explicitly in acceptance (§11.8) |
+| Extension | `human-merge.sh` for `brief/*` — within E2 scope: request by head SHA, merge only of verified SHA, refusals before merge, body/labels do not replace request, candidate unchanged (§11.3 p.6, T50/T50a) |
+| Recovery | Non-recoverability after losing successful `start` response until §11.9 — accepted for E2, explicitly in acceptance (§11.8) |
 
-### 11.11. Вне объёма
+### 11.11. Out of scope
 
-- Вариант Б; ужесточение E1 `--brief` (Q5); `--repropose` (Q4); write-ahead id для
+- Variant B; E1 `--brief` hardening (Q5); `--repropose` (Q4); write-ahead id for
   customer (Q3).
-- Защита локальных артефактов от намеренной подмены — песочница авторского агента.
-- Долг соседа `admit-hash-total` — у нас закрыт строже (§11.4.2 п.2), у соседа остаётся.
+- Protection of local artifacts from deliberate substitution — authoring agent sandbox.
+- Neighbor debt `admit-hash-total` — ours is closed more strictly (§11.4.2 p.2), neighbor's remains.

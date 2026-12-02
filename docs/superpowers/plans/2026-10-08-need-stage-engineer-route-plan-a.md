@@ -1,93 +1,92 @@
-# Engineer-маршрут стадии Need — план реализации, часть A (основа)
+# Engineer route for Need stage — implementation plan, part A (foundation)
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** основа engineer-маршрута: вендоренный self-hash соседа, строгая заявка на
-одобрение, факты форджа, предикаты акта и политики, блокировка прогона и порт
-discovery. Часть B (`2026-10-08-need-stage-engineer-route-plan-b.md`) строит на ней
-интеграцию в spec-loop/раннер, обёртки и `human-merge.sh`.
+**Goal:** foundation of the engineer route: vendored self-hash of the neighbor, strict approval
+request, forge facts, act and policy predicates, run locking, and discovery port.
+Part B (`2026-10-08-need-stage-engineer-route-plan-b.md`) builds on it
+the spec-loop/runner integration, wrappers, and `human-merge.sh`.
 
-**Architecture:** чистые модули (`discovery_approval`, `approval_request`,
-`brief_provenance`) поверх расширенного порта `Ops` (миксин фактов форджа
-`brief_facts`); блокировка прогона — одна на вход процесса, функции раннера требуют
-токен `RunLock`.
+**Architecture:** clean modules (`discovery_approval`, `approval_request`,
+`brief_provenance`) on top of an extended `Ops` port (forge facts mixin
+`brief_facts`); run locking — one per process entry, runner functions require
+a `RunLock` token.
 
-**Tech Stack:** Python 3.12 (как CI devtools, `requires-python = ">=3.12"`), `uv`, pytest, PyYAML, `gh` (GraphQL/REST), `fcntl.flock`.
+**Tech Stack:** Python 3.12 (as CI devtools, `requires-python = ">=3.12"`), `uv`, pytest, PyYAML, `gh` (GraphQL/REST), `fcntl.flock`.
 
-**Spec:** `docs/superpowers/specs/2026-09-15-need-stage-design.md`, ревизия 7, **§11**
-(ссылки «§11.x» — туда).
+**Spec:** `docs/superpowers/specs/2026-09-15-need-stage-design.md`, revision 7, **§11**
+(references "§11.x" point there).
 
-**Проверено исполнением.** Каждая задача этой части исполнена в одноразовом worktree
-от `36107f3`; код и тесты ниже вставлены из проверенных файлов генератором (не
-переписаны руками). Команды, результаты и ревизии — в журнале исполнения
-(`_cowork_output/2026-10-08-e2-engineer-route/plan-exec/LOG.md`, dev-only), там же
-патчи для повторения. Полный набор тестов гонять с группой `governance`:
-`GOVERNANCE_REQUIRED=1 uv run --frozen --group governance pytest -q` — без неё тесты
-раннера пропускаются молча.
+**Verified by execution.** Each task in this part was executed in a one-off worktree
+from `36107f3`; code and tests below were inserted from verified files by generator (not
+rewritten by hand). Commands, results, and revisions — in the execution log
+(`_cowork_output/2026-10-08-e2-engineer-route/plan-exec/LOG.md`, dev-only), with patches
+for reproduction there as well. Full test suite must be run with the `governance` group:
+`GOVERNANCE_REQUIRED=1 uv run --frozen --group governance pytest -q` — without it, runner tests are skipped silently.
 
 ## Global Constraints
 
-- Только `uv` (`uv run --frozen …`), никогда `pip`.
-- Тесты: `GOVERNANCE_REQUIRED=1 uv run --frozen --group governance pytest -q`.
-- Линт: `uv run --frozen --group selfcheck ruff format .` и `… ruff check .` — чисто.
-- pyrefly (`uv run --frozen --group selfcheck pyrefly check`): новых ошибок нет, кроме
-  `missing-import` (а) у вендоренных копий соседа (байты не правятся) и (б) у импорта
-  соседнего модуля `tools/` из `tools/`/`tests/` — тот же шаблон, что у существующего
-  `check_discovery_vendor`. `[tool.pyrefly]` в `pyproject.toml` НЕ заводить: он
-  отключает пресет basic (замер: 28 → 1028 ошибок).
-- Длина строки — 88.
-- Соседние репо (discovery, approval-policy) — только чтение; заявки соседу —
+- Only `uv` (`uv run --frozen …`), never `pip`.
+- Tests: `GOVERNANCE_REQUIRED=1 uv run --frozen --group governance pytest -q`.
+- Linting: `uv run --frozen --group selfcheck ruff format .` and `… ruff check .` — clean.
+- pyrefly (`uv run --frozen --group selfcheck pyrefly check`): no new errors, except
+  `missing-import` (a) in vendored copies of the neighbor (bytes are not modified) and (b) in imports
+  of the neighbor module `tools/` from `tools/`/`tests/` — same pattern as the existing
+  `check_discovery_vendor`. Do NOT add `[tool.pyrefly]` to `pyproject.toml`: it
+  disables the basic preset (measured: 28 → 1028 errors).
+- Line length — 88.
+- Neighboring repos (discovery, approval-policy) — read-only; requests to the neighbor —
   discovery#63.
-- Доказательства происхождения — только факты форджа; `run.json` и локальный git
-  источником не служат (§11.1.2).
-- Историческая политика — `repo_file_fact` по SHA + `policy_rule.policy_accounts`;
-  `policy_snapshot(pinned_sha=…)` для исторических версий не используется (он
-  отказывает `superseded` до чтения содержимого).
-- Строка подтверждения политики — ровно `policy-reconfirm: <repo>@<sha>`.
-- Схема заявки — `discovery-brief-approval-request/v1`, файл `approval-request.yaml`.
-- Все SHA в тестах — 40 hex (строгий разбор заявки иначе отвергает весь мир).
-- В zsh переменная перед `:` берётся в фигурные скобки (`"${REV}:path"`): `$REV:s…` —
-  модификатор подстановки.
+- Provenance evidence — forge facts only; `run.json` and local git
+  are not used as a source (§11.1.2).
+- Historical policy — `repo_file_fact` by SHA + `policy_rule.policy_accounts`;
+  `policy_snapshot(pinned_sha=…)` for historical versions is not used (it
+  refuses `superseded` before reading content).
+- Policy reconfirmation line — exactly `policy-reconfirm: <repo>@<sha>`.
+- Approval request schema — `discovery-brief-approval-request/v1`, file `approval-request.yaml`.
+- All SHAs in tests — 40 hex (strict request parsing otherwise rejects the whole world).
+- In zsh a variable before `:` is wrapped in curly braces (`"${REV}:path"`): `$REV:s…` —
+  substitution modifier.
 
 ## Review Focus
 
-- **Неполная страница ответа форджа** (нет `pageInfo`, курсор стоит, голова PR
-  сменилась между страницами): ожидание — `UNAVAILABLE`, не «что успели прочитать» —
+- **Incomplete forge response page** (no `pageInfo`, cursor stuck, PR head
+  changed between pages): expected — `UNAVAILABLE`, not "what was read" —
   Task 3, `test_incomplete_pages_unavailable`.
-- **Комментарий-подтверждение отредактирован или удалён после продолжения**:
-  следующая перепроверка видит `W` прежним — Task 4,
+- **Reconfirmation comment edited or deleted after continuation**:
+  the next recheck sees `W` unchanged — Task 4,
   `test_edited_or_deleted_reconfirm_stops_counting`.
-- **Сбой форджа при разборе подтверждения**: «повторите», а не «подтверждения нет»
-  (иначе ложный дрейф либо продолжение по прежнему `W`) — Task 4,
+- **Forge failure while judging reconfirmation**: "retry", not "no reconfirmation"
+  (otherwise false drift or continuation on previous `W`) — Task 4,
   `test_unavailable_while_judging_reconfirm_is_retry`.
-- **Две `make spec-loop` одного прогона из разных терминалов**: вторая выходит кодом 1,
-  не прочитав `run.json` — Task 5, `test_second_entry_exits_before_reading_state`.
-- **Родитель убит, дочерний процесс соседа жив**: блокировка держится до выхода
-  дочернего — Task 5, `test_lock_survives_parent_death_via_pass_fds`.
+- **Two `make spec-loop` of the same run from different terminals**: the second exits with code 1,
+  without reading `run.json` — Task 5, `test_second_entry_exits_before_reading_state`.
+- **Parent killed, neighbor child process alive**: lock holds until child exits —
+  Task 5, `test_lock_survives_parent_death_via_pass_fds`.
 
 ---
 
-## File Structure (часть A)
+## File Structure (Part A)
 
-| Файл | Ответственность |
+| File | Responsibility |
 |---|---|
-| `contracts/discovery-approval/v1/{approval.py,hashing.py,gate_check.py,PINNED.txt}` | байт-в-байт копии discovery + пин |
-| `governance/discovery_approval.py` | загрузчик копии: `self_hash`, `verify`, константы |
-| `tools/check_discovery_approval_vendor.py` | consistency / provenance / drift копии |
-| `tools/gen_discovery_approval_fixture.py` | dev: подписать фикстуру настоящим discovery |
-| `governance/approval_request.py` | строгий разбор и рендер заявки + CLI `check` |
-| `governance/brief_facts.py` | типы фактов и миксин `BriefFactsMixin` для `RealOps` |
-| `governance/ops.py` | `RealOps(BriefFactsMixin)`, сигнатуры Protocol, порт discovery |
-| `governance/brief_provenance.py` | предикаты акта (§11.4.2) и политики (§11.4.3) |
-| `governance/run_lock.py` | `run_lock(run_id)`, токен `RunLock`, `require` |
-| `governance/runner.py`, `governance/spec_loop.py` | токен у функций раннера, блокировка на входе |
-| `tests/forge_fake.py` | стенд форджа и согласованный мир |
-| `tests/approval_request_cases.py` | общий набор случаев заявки (все потребители) |
-| `tests/locked_runner.py` | вызовы раннера под блокировкой для тестов |
+| `contracts/discovery-approval/v1/{approval.py,hashing.py,gate_check.py,PINNED.txt}` | byte-for-byte copies of discovery + pin |
+| `governance/discovery_approval.py` | copy loader: `self_hash`, `verify`, constants |
+| `tools/check_discovery_approval_vendor.py` | consistency / provenance / drift of the copy |
+| `tools/gen_discovery_approval_fixture.py` | dev: sign fixture with real discovery |
+| `governance/approval_request.py` | strict approval request parsing and rendering + CLI `check` |
+| `governance/brief_facts.py` | fact types and `BriefFactsMixin` mixin for `RealOps` |
+| `governance/ops.py` | `RealOps(BriefFactsMixin)`, Protocol signatures, discovery port |
+| `governance/brief_provenance.py` | act predicates (§11.4.2) and policy predicates (§11.4.3) |
+| `governance/run_lock.py` | `run_lock(run_id)`, `RunLock` token, `require` |
+| `governance/runner.py`, `governance/spec_loop.py` | token in runner functions, locking at entry |
+| `tests/forge_fake.py` | forge stand and consistent world |
+| `tests/approval_request_cases.py` | shared set of approval request cases (all consumers) |
+| `tests/locked_runner.py` | runner calls under lock for tests |
 
 ---
 
-### Task 1: Вендоренный self-hash соседа
+### Task 1: Vendored self-hash of the neighbor
 
 **Files:**
 - Create: `contracts/discovery-approval/v1/approval.py`, `hashing.py`, `gate_check.py`,
@@ -96,9 +95,9 @@ discovery. Часть B (`2026-10-08-need-stage-engineer-route-plan-b.md`) ст�
   `tools/gen_discovery_approval_fixture.py`
 - Create: `tests/fixtures/discovery_approval/{draft-brief.md,signed-brief.md,signed-brief.json}`
 - Modify: `pyproject.toml` (`[tool.ruff] extend-exclude`)
-- Modify: `.github/workflows/discovery-contract-integrity.yml` — обе гарантии копии в CI
-  по образцу `check_discovery_vendor`: `consistency` и `provenance` в PR, `drift` по
-  расписанию (добавлено при реализации: план исполнения это упустил)
+- Modify: `.github/workflows/discovery-contract-integrity.yml` — both copy guarantees in CI
+  following `check_discovery_vendor` pattern: `consistency` and `provenance` in PR, `drift` on
+  schedule (added during implementation: execution plan missed this)
 - Test: `tests/test_discovery_approval.py`
 
 **Interfaces:**
@@ -107,10 +106,10 @@ discovery. Часть B (`2026-10-08-need-stage-engineer-route-plan-b.md`) ст�
   `SELF_HASH_KEY`, `DEBT_STATUS`, `DEBT_UNSIGNED`, `DEBT_MIGRATION`, `DEBT_SELF_HASH`;
   `load_module(path, expected_digest)`; `VENDOR`.
 
-- [ ] **Step 1: Скопировать файлы соседа и записать пин** (из корня devtools)
+- [ ] **Step 1: Copy neighbor files and record pin** (from devtools root)
 
 ```bash
-# Пин — полный проверенный SHA; соседний чекаут только читается (`git show`).
+# Pin — full verified SHA; neighbor checkout is read-only (`git show`).
 SRC=../discovery; REV=94c88cc55ae29aa005855bbebf6f4ae6244a6f3b; V=contracts/discovery-approval/v1
 mkdir -p "$V" tests/fixtures/discovery_approval
 git -C "$SRC" show "${REV}:src/discovery/approval.py" > "$V/approval.py"
@@ -121,7 +120,7 @@ git -C "$SRC" show "${REV}:src/discovery/contract/gate_check.py" > "$V/gate_chec
     echo "$f $(shasum -a 256 "$V/$f" | cut -d' ' -f1)"; done; } > "$V/PINNED.txt"
 ```
 
-Проверенный пин (`discovery@94c88cc`):
+Verified pin (`discovery@94c88cc`):
 
 ```text
 upstream: andrei-shtanakov/discovery
@@ -131,12 +130,11 @@ hashing.py fff45f4a1865b8652b037612c08582fa22a3e555afc4b81a1e098a0c50c09dfb
 gate_check.py f226ab93f6f4b54f161c459746b589fe9a49c8d04f91a53eb55cb185a8c54524
 ```
 
-В `pyproject.toml` (`[tool.ruff] extend-exclude`) добавить
-`"contracts/discovery-approval/v1",` — копии не правятся линтером.
+Add `"contracts/discovery-approval/v1",` to `pyproject.toml` (`[tool.ruff] extend-exclude`) — copies are not reformatted by the linter.
 
-- [ ] **Step 2: Фикстура, подписанная настоящей командой `discovery approve`**
+- [ ] **Step 2: Fixture signed by the real `discovery approve` command**
 
-Черновик брифа вендорится в devtools как есть — `tests/fixtures/discovery_approval/draft-brief.md`:
+The brief draft is vendored into devtools as-is — `tests/fixtures/discovery_approval/draft-brief.md`:
 
 ```markdown
 ---
@@ -168,177 +166,177 @@ conflicts: 0
 traces_to: []
 ---
 
-# Discovery Brief — andrei-shtanakov/spec-runner (customer-фрейм)
+# Discovery Brief — andrei-shtanakov/spec-runner (customer frame)
 
 ## Goals
 
-- **G-01** Позволить безопасно продолжить или проверить прерванный прогон spec-runner с другой машины без повторения уже оплаченных вызовов и без утраты фактов, определяющих допустимый следующий шаг
-- **G-02** Обеспечить адресуемый вне машины evidence-след каждого платного вызова и каждого завершения прогона, включая failed, blocked, early-stop и crash-unknown пути
-- **G-03** Сделать восстановление и независимый аудит прогона по run_id штатной и однозначной операцией после полной потери исходного рабочего каталога
+- **G-01** Allow safely resuming or auditing an interrupted spec-runner run from another machine without repeating already-paid calls and without losing facts that determine the next permitted step
+- **G-02** Provide a machine-addressable evidence trail for every paid call and every run completion, including failed, blocked, early-stop, and crash-unknown paths
+- **G-03** Make run recovery and independent audit by run_id a standard and unambiguous operation after complete loss of the original working directory
 
 ## Personas
 
-- **P-01** Оператор spec-runner, запускающий, наблюдающий и возобновляющий длительные прогоны
-- **P-02** Владелец репозитория или workstream-а, оплачивающий вызовы и утверждающий бюджетные, waiver и remedy-решения
-- **P-03** Независимый ревьюер или аудитор, проверяющий ход и результат прогона без доступа к исходной машине
-- **P-04** Владелец платформы и безопасности, отвечающий за доступ, redaction и retention приватных checkpoint и evidence-артефактов
+- **P-01** spec-runner operator who launches, monitors, and resumes long-running runs
+- **P-02** Repository or workstream owner who pays for calls and approves budget, waiver, and remedy decisions
+- **P-03** Independent reviewer or auditor who checks run progress and results without access to the original machine
+- **P-04** Platform and security owner responsible for access, redaction, and retention of private checkpoint and evidence artifacts
 
 ## Jobs-to-be-done
 
-- **J-01** Когда длительный прогон прерывается из-за завершения машины, терминала или CI-runner, я хочу восстановить его с последней подтверждённой границы, чтобы продолжить без молчаливого повтора уже оплаченного вызова
+- **J-01** When a long-running run is interrupted due to machine shutdown, terminal close, or CI-runner termination, I want to resume it from the last confirmed boundary so I can continue without silently repeating an already-paid call
   traces: [G-01, G-03]
-- **J-02** Когда workstream передаётся другому оператору или переносится в новый рабочий каталог, я хочу восстановить continuation-state и следующий допустимый шаг по run_id, чтобы не реконструировать claims и authority-решения вручную
+- **J-02** When a workstream is handed off to another operator or moved to a new working directory, I want to restore continuation-state and the next permitted step by run_id without manually reconstructing claims and authority decisions
   traces: [G-01, G-03]
-- **J-03** Когда я проверяю расходы и исходы прогонов за неделю, я хочу получить полный evidence-след success, failed, blocked, refusal и crash-unknown путей, чтобы подтвердить стоимость и обоснованность каждого продолжения
+- **J-03** When I review spending and outcomes of runs for the week, I want to get a complete evidence trail of success, failed, blocked, refusal, and crash-unknown paths to confirm the cost and justification of every continuation
   traces: [G-02, G-03]
 
 ## Functional Requirements
 
-- **FR-01** Назначать каждому CLI-прогону один глобально уникальный run_id и связывать с ним все вызовы, attempts, checkpoints, evidence и завершение
+- **FR-01** Assign each CLI run one globally unique run_id and link all calls, attempts, checkpoints, evidence, and completion to it
   **Priority**: Must
-  **Acceptance**: Один full UUIDv4 создаётся ровно один раз на invocation и без изменения присутствует в structlog/OTel, audit, call records, checkpoint manifest, evidence bundle и run closure; pipeline_id хранится отдельно
+  **Acceptance**: One full UUIDv4 is created exactly once per invocation and is present unchanged in structlog/OTel, audit, call records, checkpoint manifest, evidence bundle, and run closure; pipeline_id is stored separately
   traces: [J-01, J-02, J-03]
-- **FR-02** Записывать durable-намерение перед каждым платным subprocess и запрещать запуск без подтверждения записи
+- **FR-02** Record a durable intent before every paid subprocess and forbid launch without confirmed write
   **Priority**: Must
-  **Acceptance**: Перед стартом процесса существует подтверждённый call-start с run_id, call_id, stage/provenance, policy identity и optional task/attempt; сбой после call-start без результата оставляет open call и не допускает silent retry
+  **Acceptance**: Before the process starts, a confirmed call-start exists with run_id, call_id, stage/provenance, policy identity, and optional task/attempt; a failure after call-start without a result leaves an open call and does not allow silent retry
   traces: [J-01, J-03]
-- **FR-03** Публиковать согласованный continuation checkpoint после каждого изменения состояния, необходимого для продолжения
+- **FR-03** Publish a consistent continuation checkpoint after every state change required for resumption
   **Priority**: Must
-  **Acceptance**: После attempts, checkpoints, claims, verify-evidence, waiver, remedy и budget authorization доступен новый checkpoint; тест с WAL-only записью восстанавливает её из checkpoint и краснеет при простой копии main DB
+  **Acceptance**: After attempts, checkpoints, claims, verify-evidence, waiver, remedy, and budget authorization a new checkpoint is available; a test with WAL-only write restores from checkpoint and fails on a simple copy of the main DB
   traces: [J-01, J-02]
-- **FR-04** Включать в continuation checkpoint Git-материал и незавершённую работу, без которых следующий шаг нельзя воспроизвести
+- **FR-04** Include in the continuation checkpoint Git material and work-in-progress without which the next step cannot be reproduced
   **Priority**: Must
-  **Acceptance**: После удаления исходного каталога восстанавливаются опубликованные commits/refs, local-only commits, dirty или untracked work и runner-created rescue stash; lock, stop-файлы и временные worktrees не восстанавливаются
+  **Acceptance**: After deleting the original directory, published commits/refs, local-only commits, dirty or untracked work, and runner-created rescue stash are restored; lock, stop files, and temporary worktrees are not restored
   traces: [J-01, J-02]
-- **FR-05** Восстанавливать прогон по run_id в новом рабочем каталоге и вычислять следующий безопасный шаг
+- **FR-05** Restore a run by run_id in a new working directory and compute the next safe step
   **Priority**: Must
-  **Acceptance**: Восстановление в другом абсолютном пути возвращает active claims, budget authority, effective TDD namespace и WIP; несовпадение repository, config или namespace отказывает до paid call и claims gate
+  **Acceptance**: Restoration at a different absolute path returns active claims, budget authority, effective TDD namespace, and WIP; a mismatch in repository, config, or namespace refuses before the paid call and claims gate
   traces: [J-01, J-02, G-03]
-- **FR-06** Публиковать immutable evidence для каждого платного вызова и terminal task attempt независимо от исхода
+- **FR-06** Publish immutable evidence for every paid call and terminal task attempt regardless of outcome
   **Priority**: Must
-  **Acceptance**: Task execution, review, plan --full и gated planning создают адресуемые call records; success, failed, blocked, timeout и infrastructure error содержат identity, стоимость, bounded/redacted prompt и result либо их digests
+  **Acceptance**: Task execution, review, plan --full, and gated planning create addressable call records; success, failed, blocked, timeout, and infrastructure error contain identity, cost, bounded/redacted prompt and result or their digests
   traces: [J-03, G-02]
-- **FR-07** Создавать отдельную immutable run-closure запись для каждого штатного завершения или ранней остановки
+- **FR-07** Create a separate immutable run-closure record for every normal completion or early stop
   **Priority**: Must
-  **Acceptance**: completed, no-ready, validation failure, budget или policy refusal, session timeout, infrastructure error и operator stop создают closure с причиной и ids последних checkpoint/evidence; run-start без closure трактуется как crash/unknown
+  **Acceptance**: completed, no-ready, validation failure, budget or policy refusal, session timeout, infrastructure error, and operator stop create a closure with reason and ids of the latest checkpoint/evidence; a run-start without closure is treated as crash/unknown
   traces: [J-01, J-03]
-- **FR-08** Сохранять continuation-relevant mutation в аварийный durable spool при отказе основной state DB
+- **FR-08** Preserve continuation-relevant mutations in an emergency durable spool when the main state DB fails
   **Priority**: Must
-  **Acceptance**: Ошибка SQLite при записи attempt сохраняет payload и ordering/join keys в spool и восстанавливается новым процессом; одновременный отказ DB и spool останавливает выполнение до следующего платного вызова
+  **Acceptance**: An SQLite error on attempt write saves payload and ordering/join keys to spool and is recovered by a new process; simultaneous DB and spool failure stops execution until the next paid call
   traces: [J-01, J-03]
-- **FR-09** Давать оператору и аудитору read-surface по run_id без необходимости восстанавливать весь рабочий каталог
+- **FR-09** Give the operator and auditor a read-surface by run_id without needing to restore the entire working directory
   **Priority**: Should
-  **Acceptance**: По run_id можно получить последний checkpoint, closure, открытые calls, список attempts и evidence-ссылки с исходами и стоимостью; данные читаются с другой машины без доступа к исходному клону
+  **Acceptance**: By run_id one can retrieve the latest checkpoint, closure, open calls, list of attempts, and evidence references with outcomes and cost; data is readable from another machine without access to the original clone
   traces: [J-02, J-03]
 
 ## Non-Functional
 
-- **NFR-01** Не терять ни одной подтверждённой continuation-relevant mutation
-  **Target**: RPO 0 для записей, подтверждённых DB, spool или artifact store; 1000 fault-injection падений в каждой write-ahead границе дают 0 потерянных подтверждённых mutations и 0 silent retries
+- **NFR-01** Do not lose any confirmed continuation-relevant mutation
+  **Target**: RPO 0 for records confirmed by DB, spool, or artifact store; 1000 fault-injection failures at each write-ahead boundary yield 0 lost confirmed mutations and 0 silent retries
   traces: [FR-02, FR-03, FR-08]
-- **NFR-02** Не добавлять существенную задержку перед платными вызовами и между шагами
-  **Target**: Durable call-start acknowledgement p95 <= 1 s и p99 <= 3 s; новый checkpoint для reference workload доступен вне машины p95 <= 60 s при здоровом хранилище
+- **NFR-02** Do not add significant latency before paid calls and between steps
+  **Target**: Durable call-start acknowledgement p95 <= 1 s and p99 <= 3 s; a new checkpoint for the reference workload is available off-machine p95 <= 60 s with a healthy store
   traces: [FR-02, FR-03]
-- **NFR-03** Восстанавливать прогон достаточно быстро для штатного операторского handoff
-  **Target**: Полное восстановление набора до 1 GiB в новом каталоге занимает <= 15 min при сети >= 100 Mbit/s; после загрузки валидация и вычисление следующего безопасного шага занимают <= 60 s
+- **NFR-03** Restore a run fast enough for a normal operator handoff
+  **Target**: Full restoration of a set up to 1 GiB in a new directory takes <= 15 min at >= 100 Mbit/s; after loading, validation and computation of the next safe step take <= 60 s
   traces: [FR-04, FR-05]
-- **NFR-04** Обнаруживать повреждение, неполноту и подмену любого опубликованного артефакта
-  **Target**: 100% файлов manifest, checkpoint, WIP и evidence имеют SHA-256; изменение любого байта или отсутствие обязательного файла даёт fail-closed до restore, paid call или claims gate
+- **NFR-04** Detect corruption, incompleteness, and substitution of any published artifact
+  **Target**: 100% of manifest, checkpoint, WIP, and evidence files have SHA-256; changing any byte or the absence of a required file gives fail-closed before restore, paid call, or claims gate
   traces: [FR-03, FR-04, FR-05, FR-06, FR-07]
-- **NFR-05** Защищать приватный source, prompts и provider output
-  **Target**: Шифрование TLS 1.2+ при передаче и AES-256 либо эквивалентное managed encryption в покое; доступ только явно назначенным ролям; тестовый корпус из 100 секретов даёт 0 известных секретов в опубликованных bounded logs
+- **NFR-05** Protect private source, prompts, and provider output
+  **Target**: TLS 1.2+ encryption in transit and AES-256 or equivalent managed encryption at rest; access only to explicitly assigned roles; a test corpus of 100 secrets yields 0 known secrets in published bounded logs
   traces: [FR-06, FR-09]
-- **NFR-06** Ограничивать объём публикуемых prompt и result logs без потери доказательства исходных байтов
-  **Target**: Не более 1 MiB redacted prompt и 4 MiB redacted result на call; при усечении сохраняются SHA-256 полного исходного содержимого, исходный размер и явный marker truncated
+- **NFR-06** Limit the volume of published prompt and result logs without losing proof of the original bytes
+  **Target**: No more than 1 MiB redacted prompt and 4 MiB redacted result per call; on truncation, SHA-256 of the full original content, original size, and an explicit truncated marker are retained
   traces: [FR-06]
-- **NFR-07** Иметь предсказуемую retention и своевременное удаление приватных артефактов
-  **Target**: По умолчанию checkpoints хранятся до closure плюс 30 дней, evidence и closure — 180 дней; политика настраивается в диапазоне 7–365 дней, санкционированное удаление завершается в течение 24 h и оставляет audit-запись без удалённого содержимого
+- **NFR-07** Have predictable retention and timely deletion of private artifacts
+  **Target**: By default checkpoints are retained until closure plus 30 days, evidence and closure — 180 days; policy is configurable in the range 7–365 days, authorized deletion completes within 24 h and leaves an audit record without the deleted content
   traces: [FR-03, FR-06, FR-07]
 
 ## Constraints
 
-- **CON-01** До выполнения и приёмки всего набора FR-01–FR-08 функция считается экспериментальной; частичный срез нельзя обозначать как безопасное продолжение прогона.
+- **CON-01** Until the full FR-01–FR-08 set is implemented and accepted, the feature is considered experimental; a partial slice cannot be labeled as a safe run resumption.
 
-- **CON-02** Реализация должна встраиваться в существующий контур spec-runner: SQLite с WAL, tasks.md, Git-состояние workstream-а, текущие subprocess-вызовы провайдеров, claims, TDD namespace, waivers и бюджетные санкции.
+- **CON-02** The implementation must embed into the existing spec-runner loop: SQLite with WAL, tasks.md, Git state of the workstream, current subprocess calls to providers, claims, TDD namespace, waivers, and budget authorizations.
 
-- **CON-03** Нельзя менять контракт платного провайдера или рассчитывать на его идемпотентность. Если подтверждение результата вызова потеряно, такой вызов остаётся open/unknown и требует решения человека.
+- **CON-03** The paid provider contract cannot be changed, nor can idempotency be assumed. If the confirmation of a call result is lost, that call remains open/unknown and requires a human decision.
 
-- **CON-04** Checkpoint, evidence, prompts, provider output, SQLite и WIP нельзя автоматически помещать в продуктовый Git. Для них допустимо только приватное, явно авторизованное хранилище с контролем доступа, редактированием секретов и retention-политикой.
+- **CON-04** Checkpoint, evidence, prompts, provider output, SQLite, and WIP cannot be automatically placed in the product Git. Only a private, explicitly authorized store with access control, secret redaction, and a retention policy is acceptable for them.
 
-- **CON-05** Первая версия не должна требовать отдельного always-on control-plane или дежурной команды. Публикация, восстановление и аудит должны выполняться существующим оператором через конечные команды с однозначным результатом.
+- **CON-05** The first version must not require a separate always-on control-plane or on-call team. Publishing, restoration, and audit must be performed by the existing operator via deterministic commands with an unambiguous result.
 
-- **CON-06** Формат checkpoint и evidence обязан быть версионированным и переносимым между абсолютными путями и машинами; локальные пути, временные worktree, lock-файлы и process identity не могут быть частью переносимого контракта.
+- **CON-06** The checkpoint and evidence format must be versioned and portable between absolute paths and machines; local paths, temporary worktrees, lock files, and process identity cannot be part of the portable contract.
 
-- **CON-07** Существующие незавершённые прогоны без нового evidence-контракта нельзя автоматически объявлять восстановимыми. Для них допустим только явный legacy-режим или fail-closed с объяснением недостающих гарантий.
+- **CON-07** Existing incomplete runs without the new evidence contract cannot be automatically declared restorable. Only an explicit legacy mode or fail-closed with an explanation of missing guarantees is acceptable for them.
 
-- **CON-08** Любые новые расходы на внешний artifact store требуют отдельного одобрения владельца. Стоимость хранения и передачи должна быть атрибутируема по run_id и доступна для аудита вместе со стоимостью платных вызовов.
+- **CON-08** Any new costs for an external artifact store require separate owner approval. Storage and transfer costs must be attributable by run_id and available for audit together with the cost of paid calls.
 
 
 ## Success Metrics
 
-- **M-01** В матрице не менее чем из 20 ежемесячных restore-drill после полного удаления исходного каталога 100% прогонов, остановленных на закрытой durable-границе, восстанавливаются в другом пути и продолжаются с точного следующего шага; потерянных подтверждённых mutations и повторных платных вызовов — 0.
+- **M-01** In a matrix of at least 20 monthly restore-drills after full deletion of the original directory, 100% of runs stopped at a closed durable boundary are restored at a different path and resumed from the exact next step; lost confirmed mutations and repeated paid calls — 0.
 
   traces: [G-01, G-03]
-- **M-02** В 100% restore-drill с намеренно оставленным open call восстановление выдаёт unknown/needs-human до любого повтора вызова; автоматических или скрытых повторов — 0.
+- **M-02** In 100% of restore-drills with an intentionally left open call, restoration returns unknown/needs-human before any call repetition; automatic or hidden retries — 0.
 
   traces: [G-01, G-03]
-- **M-03** Для 100% платных вызовов в новых прогонах по run_id находится ровно один durable call-start и однозначный исход: closure либо явно открытое unknown-состояние; вызовов без классификации — 0.
+- **M-03** For 100% of paid calls in new runs, exactly one durable call-start and an unambiguous outcome are found by run_id: either a closure or an explicitly open unknown state; calls without classification — 0.
 
   traces: [G-02]
-- **M-04** Для 100% штатно завершившихся, failed, blocked, refused и early-stop прогонов опубликована неизменяемая closure; отсутствие closure всегда обнаруживается и классифицируется как crash/unknown.
+- **M-04** For 100% of normally completed, failed, blocked, refused, and early-stop runs, an immutable closure is published; the absence of a closure is always detected and classified as crash/unknown.
 
   traces: [G-02]
-- **M-05** Не менее трёх реальных активных прогонов переданы в другой checkout или на другую машину и продолжены без ручного восстановления claims, checkpoints, verify-evidence, waivers, budget authority или Git/WIP.
+- **M-05** At least three real active runs are handed off to another checkout or another machine and resumed without manually reconstructing claims, checkpoints, verify-evidence, waivers, budget authority, or Git/WIP.
 
   traces: [G-01, G-03]
-- **M-06** В ежемесячной независимой выборке не менее десяти прогонов аудитор без доступа к исходному рабочему каталогу в 100% случаев определяет результат, стоимость, использованные санкции и следующий безопасный шаг либо причину, почему он не доказуем.
+- **M-06** In a monthly independent sample of at least ten runs, an auditor without access to the original working directory determines in 100% of cases the result, cost, authorizations used, and the next safe step or the reason it cannot be proven.
 
   traces: [G-02, G-03]
-- **M-07** За три месяца зафиксировано 0 случаев публикации checkpoint или evidence в продуктовый Git, 0 известных утечек секретов и 0 восстановлений, продолжившихся после несовпадения identity, digest или authority.
+- **M-07** Over three months, 0 cases of publishing checkpoint or evidence to the product Git, 0 known secret leaks, and 0 restorations that continued after a mismatch in identity, digest, or authority are recorded.
 
   traces: [G-01, G-02, G-03]
 
 ## Out of Scope
 
-- **OUT-01** Не строить новый scheduler, распределённый оркестратор, always-on control-plane, очередь работников или механизм автоматического failover между машинами.
+- **OUT-01** Do not build a new scheduler, distributed orchestrator, always-on control-plane, worker queue, or automatic failover mechanism between machines.
 
-- **OUT-02** Не обещать exactly-once исполнение со стороны платного провайдера, не отменять и не дедуплицировать уже отправленные ему запросы. Spec-runner фиксирует durable call-start и останавливает open call как unknown; решение о повторе принимает человек.
+- **OUT-02** Do not promise exactly-once execution on the paid provider side, do not cancel or deduplicate already-sent requests. Spec-runner records a durable call-start and stops an open call as unknown; the decision to retry is made by a human.
 
-- **OUT-03** Не реализовывать собственное объектное хранилище, IAM, шифрование ключей или retention-service. Эти функции предоставляет выбранная инфраструктура; spec-runner отвечает за корректную интеграцию, manifest, hashes, доступ и удаление по её публичному контракту.
+- **OUT-03** Do not implement a custom object store, IAM, key encryption, or retention service. These functions are provided by the chosen infrastructure; spec-runner is responsible for correct integration, manifest, hashes, access, and deletion per its public contract.
 
-- **OUT-04** Не заменять Git и не становиться универсальным backup-инструментом репозитория или машины. Git продолжает хранить продуктовую историю, а checkpoint захватывает только материал и состояние, необходимые для продолжения конкретного run_id.
+- **OUT-04** Do not replace Git or become a universal backup tool for the repository or machine. Git continues to store the product history; a checkpoint captures only the material and state needed to continue a specific run_id.
 
-- **OUT-05** Не сохранять полные образы ОС, virtualenv, tool caches, временные worktrees, locks, процессы или произвольные файлы вне границы прогона. Версии и identity зависимостей можно зафиксировать для проверки, но их установка остаётся обязанностью существующего bootstrap/tooling.
+- **OUT-05** Do not save full OS images, virtualenvs, tool caches, temporary worktrees, locks, processes, or arbitrary files outside the run boundary. Dependency versions and identity can be pinned for verification, but their installation remains the responsibility of the existing bootstrap/tooling.
 
-- **OUT-06** Не придумывать заново правила claims, TDD namespace, waiver, remedy, budget approval или review. Их определяют существующие контракты spec-runner и governance; checkpoint только сохраняет и при restore пересверяет их эффективное состояние.
+- **OUT-06** Do not reinvent the rules for claims, TDD namespace, waiver, remedy, budget approval, or review. These are defined by the existing spec-runner and governance contracts; a checkpoint only saves and re-checks their effective state on restore.
 
-- **OUT-07** Не выполнять автоматическую миграцию старых прогонов без нового write-ahead и evidence-контракта и не объявлять их восстановимыми задним числом. Для legacy допустимы диагностика и ручной путь, но не выдуманная гарантия.
+- **OUT-07** Do not automatically migrate old runs without the new write-ahead and evidence contract, and do not retroactively declare them restorable. Only diagnostics and a manual path are acceptable for legacy; not an invented guarantee.
 
-- **OUT-08** Не строить в этом workstream межпроектные dashboards, тренды стоимости, capacity planning, billing или аналитику портфеля. В scope остаётся адресуемое по одному run_id чтение состояния, evidence и стоимости, предусмотренное FR-09.
+- **OUT-08** Do not build cross-project dashboards, cost trends, capacity planning, billing, or portfolio analytics in this workstream. In scope remains only the by-run_id readable state, evidence, and cost as specified by FR-09.
 
-- **OUT-09** Не угадывать и не чинить автоматически повреждённый checkpoint, отсутствующий evidence, несовпадающую identity или неизвестный следующий шаг. Корректный результат таких случаев — stopped/needs-human с точной причиной.
+- **OUT-09** Do not guess or automatically repair a corrupted checkpoint, missing evidence, mismatched identity, or unknown next step. The correct result for such cases is stopped/needs-human with a precise reason.
 
-- **OUT-10** Не гарантировать бессрочное хранение и не обходить утверждённые правила удаления, доступа или legal hold. Жизненный цикл артефактов ограничен принятой retention-политикой и её аудитируемыми процедурами.
+- **OUT-10** Do not guarantee indefinite retention or bypass approved deletion, access, or legal-hold rules. The lifecycle of artifacts is bounded by the accepted retention policy and its auditable procedures.
 ```
 
-Генератор `tools/gen_discovery_approval_fixture.py` исполняет `discovery.cli.main(["approve", …])`
-целиком; подменена только точка композиции форджа `cli.build_forge` — так же, как в
-тестах самого discovery (`tests/test_approve_cli.py`); факты мержа и политика заданы
-в скрипте; HEAD discovery обязан совпасть с полным SHA из `PINNED.txt`:
+The generator `tools/gen_discovery_approval_fixture.py` runs `discovery.cli.main(["approve", …])`
+in full; only the forge composition point `cli.build_forge` is replaced — the same way as in
+the discovery tests themselves (`tests/test_approve_cli.py`); merge facts and policy are set
+in the script; discovery HEAD must match the full SHA from `PINNED.txt`:
 
 ```python
-"""Dev-only: подписать фикстуру T40 настоящей командой `discovery approve`.
+"""Dev-only: sign fixture T40 with the real `discovery approve` command.
 
-Запуск — из чекаута discovery на пиненом коммите (`PINNED.txt` вендоренной копии):
+Run from the discovery checkout at the pinned commit (`PINNED.txt` of the vendored copy):
 
     cd ../discovery
     uv run --frozen python -I <devtools>/tools/gen_discovery_approval_fixture.py \\
         <devtools>/tests/fixtures/discovery_approval <pinned-sha>
 
-`approve` исполняется целиком (`discovery.cli.main`), подменена только точка
-композиции форджа `cli.build_forge` — так же, как в тестах самого discovery:
-факты мержа и политика заданы ниже явно. Черновик берётся из
-`<fixtures>/draft-brief.md` (вендорен в devtools вместе с фикстурой).
+`approve` runs in full (`discovery.cli.main`); only the forge composition point
+`cli.build_forge` is replaced — the same way as in the discovery tests themselves:
+merge facts and policy are set explicitly below. The draft is taken from
+`<fixtures>/draft-brief.md` (vendored into devtools together with the fixture).
 """
 
 from __future__ import annotations
@@ -368,7 +366,7 @@ POLICY_REPO = "andrei-shtanakov/approval-policy"
 
 @dataclass
 class _Forge:
-    """Факты форджа для одного акта; `calls` — что спросил `approve`."""
+    """Forge facts for one act; `calls` — what `approve` asked."""
 
     draft: str
     calls: list[tuple] = field(default_factory=list)
@@ -398,7 +396,7 @@ def main() -> int:
         ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
     ).stdout.strip()
     if head != pinned:
-        print(f"discovery HEAD {head} ≠ пина {pinned}", file=sys.stderr)
+        print(f"discovery HEAD {head} ≠ pin {pinned}", file=sys.stderr)
         return 2
     os.environ.pop(policy.ALLOWLIST_KEY, None)
     draft = (fixtures / "draft-brief.md").read_text(encoding="utf-8")
@@ -423,7 +421,7 @@ def main() -> int:
                 ]
             )
         if code != 0:
-            print(f"approve вернул {code}: {out.getvalue()}", file=sys.stderr)
+            print(f"approve returned {code}: {out.getvalue()}", file=sys.stderr)
             return 2
         signed = brief.read_text(encoding="utf-8")
     (fixtures / "signed-brief.md").write_text(signed, encoding="utf-8")
@@ -446,8 +444,8 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-Генератор запускается из ОДНОРАЗОВОГО клона discovery на пиненом SHA — соседний
-чекаут не меняется (ни `checkout`, ни `worktree`):
+The generator is run from a ONE-OFF clone of discovery at the pinned SHA — the neighbor
+checkout is not modified (no `checkout`, no `worktree`):
 
 ```bash
 PIN=94c88cc55ae29aa005855bbebf6f4ae6244a6f3b
@@ -459,8 +457,8 @@ git -C "$TMP/discovery" checkout -q "$PIN"
 rm -rf "$TMP"
 ```
 
-Ожидаемый `signed-brief.json` (проверено: `approve` вернул 0; подписанные байты
-совпали с `approval.stamp` того же события):
+Expected `signed-brief.json` (verified: `approve` returned 0; signed bytes
+matched `approval.stamp` of the same event):
 
 ```json
 {
@@ -507,10 +505,10 @@ rm -rf "$TMP"
 }
 ```
 
-- [ ] **Step 3: Тесты**
+- [ ] **Step 3: Tests**
 
 ```python
-"""Вендоренный self-hash discovery (спека need-stage §11.4.2, T40)."""
+"""Vendored self-hash of discovery (spec need-stage §11.4.2, T40)."""
 
 from __future__ import annotations
 
@@ -612,18 +610,18 @@ def test_vendor_drift_equal_moved_unknown() -> None:
 - [ ] **Step 4: Run — FAIL** — `uv run --frozen pytest tests/test_discovery_approval.py -q`:
 `ModuleNotFoundError: governance.discovery_approval`.
 
-- [ ] **Step 5: Загрузчик**
+- [ ] **Step 5: Loader**
 
 ```python
-"""Self-hash discovery-брифа — пиненая копия кода соседа (спека §11.4.2).
+"""Self-hash of a discovery brief — a pinned copy of the neighbor's code (spec §11.4.2).
 
-Копии в `contracts/discovery-approval/v1/` байт в байт равны файлам discovery
-на коммите из `PINNED.txt`. Пакета `discovery` у devtools нет и не будет,
-поэтому копии не импортируются как пакет: загрузчик сверяет sha256 каждой
-копии с пином, подменяет РОВНО три известные строки импорта на модули-копии
-и исполняет исходник в изолированном модуле. Любая иная строка
-`from discovery…`/`import discovery…` — отказ: новый импорт у соседа значит,
-что копия больше не замкнута, и считать хэш молча нельзя.
+Copies in `contracts/discovery-approval/v1/` are byte-for-byte equal to the discovery
+files at the commit from `PINNED.txt`. The `discovery` package does not exist in devtools
+and never will, so copies are not imported as a package: the loader checks the sha256 of each
+copy against the pin, replaces EXACTLY three known import lines with the copy modules,
+and executes the source in an isolated module. Any other
+`from discovery…`/`import discovery…` line — refusal: a new import in the neighbor means
+the copy is no longer self-contained, and silently computing the hash is not permitted.
 """
 
 from __future__ import annotations
@@ -638,8 +636,8 @@ from typing import Any
 VENDOR = (
     Path(__file__).resolve().parent.parent / "contracts" / "discovery-approval" / "v1"
 )
-#: Значение `discovery.render.GENERATED_BY`; `render.py` не вендорится (тянет
-#: весь рендер), расхождение ловит тест на фикстуре, подписанной соседом.
+#: Value of `discovery.render.GENERATED_BY`; `render.py` is not vendored (it pulls
+#: in the entire renderer); divergence is caught by the test on the fixture signed by the neighbor.
 GENERATED_BY = "discovery-runtime"
 _IMPORTS = {
     "from discovery.contract.gate_check import split_frontmatter": "gate_check",
@@ -650,7 +648,7 @@ _DISCOVERY_IMPORT = re.compile(r"^\s*(from|import)\s+discovery\b", re.MULTILINE)
 
 
 class VendorError(RuntimeError):
-    """Копия не совпала с пином либо перестала быть замкнутой."""
+    """Copy did not match the pin or is no longer self-contained."""
 
 
 def _alias(name: str) -> str:
@@ -658,7 +656,7 @@ def _alias(name: str) -> str:
 
 
 def pins() -> dict[str, str]:
-    """Пин sha256 по имени файла копии (из `PINNED.txt`)."""
+    """SHA-256 pin by copy filename (from `PINNED.txt`)."""
     found: dict[str, str] = {}
     for line in (VENDOR / "PINNED.txt").read_text(encoding="utf-8").splitlines():
         parts = line.split()
@@ -668,18 +666,18 @@ def pins() -> dict[str, str]:
 
 
 def load_module(path: Path, expected_digest: str) -> types.ModuleType:
-    """Исполнить копию `path` после сверки sha256 и подмены известных импортов."""
+    """Execute copy `path` after sha256 verification and replacement of known imports."""
     data = path.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     if digest != expected_digest:
-        raise VendorError(f"{path.name}: sha256 {digest} ≠ пина {expected_digest}")
+        raise VendorError(f"{path.name}: sha256 {digest} ≠ pin {expected_digest}")
     source = data.decode("utf-8")
     for line, name in _IMPORTS.items():
         imported = line.rsplit(" ", 1)[-1]
         source = source.replace(line, f"from {_alias(name)} import {imported}")
     if _DISCOVERY_IMPORT.search(source):
         raise VendorError(
-            f"{path.name}: неизвестный import discovery — копия не замкнута"
+            f"{path.name}: unknown import discovery — copy is not self-contained"
         )
     module = types.ModuleType(_alias(path.stem))
     module.__file__ = str(path)
@@ -692,7 +690,7 @@ def _bootstrap() -> Any:
     expected = pins()
     for name in ("approval.py", "hashing.py", "gate_check.py"):
         if name not in expected:
-            raise VendorError(f"PINNED.txt не пинует {name}")
+            raise VendorError(f"PINNED.txt does not pin {name}")
     render = types.ModuleType(_alias("render"))
     setattr(render, "GENERATED_BY", GENERATED_BY)
     sys.modules[render.__name__] = render
@@ -711,17 +709,17 @@ DEBT_SELF_HASH: str = _approval.DEBT_SELF_HASH
 
 
 def self_hash(text: str) -> str:
-    """Self-hash соседа (`approval.self_hash`) над `text`; `NotABrief` без frontmatter."""
+    """Neighbor's self-hash (`approval.self_hash`) over `text`; `NotABrief` if no frontmatter."""
     return str(_approval.self_hash(text))
 
 
 def verify(text: str) -> str | None:
-    """Почему `text` не честно одобрен по правилу соседа; `None` — одобрен."""
+    """Why `text` is not honestly approved under the neighbor's rule; `None` — approved."""
     result = _approval.verify(text)
     return None if result is None else str(result)
 ```
 
-- [ ] **Step 6: Проверяльщик копии**
+- [ ] **Step 6: Copy verifier**
 
 ```python
 """Verify the vendored discovery approval copy (`contracts/discovery-approval/v1`).
@@ -868,13 +866,13 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-- [ ] **Step 7: Run — PASS** — `uv run --frozen pytest tests/test_discovery_approval.py tests/test_discovery_vendor.py -q` → 20 passed (проверено).
+- [ ] **Step 7: Run — PASS** — `uv run --frozen pytest tests/test_discovery_approval.py tests/test_discovery_vendor.py -q` → 20 passed (verified).
 
-- [ ] **Step 8: Commit** — `feat(need): вендоренный self-hash discovery (§11.4.2)`.
+- [ ] **Step 8: Commit** — `feat(need): vendored self-hash of discovery (§11.4.2)`.
 
 ---
 
-### Task 2: Строгая заявка на одобрение
+### Task 2: Strict approval request
 
 **Files:**
 - Create: `governance/approval_request.py`, `tests/approval_request_cases.py`
@@ -885,17 +883,17 @@ if __name__ == "__main__":
   `policy_path`, `policy_sha`, `run_id`, `ws_id`); `render(req) -> str`;
   `parse(text) -> ApprovalRequest` (`RequestError`); `FILE_NAME`, `SCHEMA`, `PURPOSE`,
   `BRIEF`; CLI `python -m governance.approval_request check <file>` (0 / 3).
-- Produces (тесты): `tests/approval_request_cases.py` — `GOOD`, `DEFECTS` (id, порча,
-  фрагмент причины), `POLICY_SHA`. Тот же набор гоняют все потребители заявки
-  (T21b): Task 4 (`read_act`), часть B — `brief-approve` и `check-merge`.
+- Produces (tests): `tests/approval_request_cases.py` — `GOOD`, `DEFECTS` (id, corruption,
+  reason fragment), `POLICY_SHA`. The same set is run by all approval request consumers
+  (T21b): Task 4 (`read_act`), Part B — `brief-approve` and `check-merge`.
 
-- [ ] **Step 1: Общий набор случаев**
+- [ ] **Step 1: Shared set of cases**
 
 ```python
-"""Общий набор случаев заявки (T21a/T21b): каждый потребитель гоняет ВСЕ.
+"""Shared set of request cases (T21a/T21b): every consumer runs ALL.
 
-`GOOD` — корректная заявка; `DEFECTS` — (id, функция порчи текста, фрагмент
-причины). Двойник каждой порчи — сам `GOOD`: он обязан проходить там же.
+`GOOD` — a valid request; `DEFECTS` — (id, text-corruption function, fragment
+of reason). The twin of each corruption is `GOOD` itself: it must pass in the same place.
 """
 
 from __future__ import annotations
@@ -919,11 +917,11 @@ GOOD = ar.ApprovalRequest(
 Mutation = Callable[[str], str]
 
 DEFECTS: list[tuple[str, Mutation, str]] = [
-    ("dup-top", lambda t: t + "purpose: discovery-brief-approval\n", "дубл"),
-    ("dup-policy", lambda t: t.replace("  sha:", "  ref: main\n  sha:"), "дубл"),
-    ("second-doc", lambda t: t + "---\nschema: x\n", "документ"),
-    ("extra-key", lambda t: t + "extra: '1'\n", "ключ"),
-    ("missing-key", lambda t: t.replace('run_id: "WS-1-abc123"\n', ""), "ключ"),
+    ("dup-top", lambda t: t + "purpose: discovery-brief-approval\n", "dup"),
+    ("dup-policy", lambda t: t.replace("  sha:", "  ref: main\n  sha:"), "dup"),
+    ("second-doc", lambda t: t + "---\nschema: x\n", "document"),
+    ("extra-key", lambda t: t + "extra: '1'\n", "key"),
+    ("missing-key", lambda t: t.replace('run_id: "WS-1-abc123"\n', ""), "key"),
     ("short-sha", lambda t: t.replace(POLICY_SHA, POLICY_SHA[:39]), "40 hex"),
     ("crlf", lambda t: t.replace("\n", "\r\n"), "CR"),
     (
@@ -940,18 +938,18 @@ DEFECTS: list[tuple[str, Mutation, str]] = [
     (
         "list-value",
         lambda t: t.replace('run_id: "WS-1-abc123"', "run_id: [1]"),
-        "строк",
+        "string",
     ),
-    ("non-str-key", lambda t: t + "? [a, b]\n: x\n", "скаляр"),
-    ("int-key", lambda t: t + "1: x\n", "строка"),
+    ("non-str-key", lambda t: t + "? [a, b]\n: x\n", "scalar"),
+    ("int-key", lambda t: t + "1: x\n", "string"),
     ("not-yaml", lambda t: t + "policy: [\n", "YAML"),
 ]
 ```
 
-- [ ] **Step 2: Тесты**
+- [ ] **Step 2: Tests**
 
 ```python
-"""Заявка на одобрение discovery-брифа: один строгий разбор (§11.3 п.3a)."""
+"""Discovery-brief approval request: one strict parse (§11.3 p.3a)."""
 
 from __future__ import annotations
 
@@ -1005,14 +1003,14 @@ def test_cli_check_codes(tmp_path) -> None:
     run = [sys.executable, "-m", "governance.approval_request", "check"]
     assert subprocess.run([*run, str(good)], check=False).returncode == 0
     done = subprocess.run([*run, str(bad)], check=False, capture_output=True, text=True)
-    assert done.returncode == 3 and "отклонена" in done.stderr
+    assert done.returncode == 3 and "rejected" in done.stderr
 
 
 @pytest.mark.parametrize(
     "value",
-    ["123", "yes", "null", "true", "1e3", "~", "a: b", "it's", 'say "hi"', "кириллица"],
+    ["123", "yes", "null", "true", "1e3", "~", "a: b", "it's", 'say "hi"', "cyrillic"],
 )
-def test_yaml_like_ids_roundtrip_as_strings(value) -> None:  # ревью части A, A5
+def test_yaml_like_ids_roundtrip_as_strings(value) -> None:  # review part A, A5
     from dataclasses import replace
 
     req = replace(GOOD, run_id=value, ws_id=value)
@@ -1028,18 +1026,18 @@ def test_cli_refuses_cr_at_file_boundary(tmp_path, newline) -> None:  # A6
     assert done.returncode == 3 and "CR" in done.stderr
 ```
 
-- [ ] **Step 3: Run — FAIL** (нет модуля).
+- [ ] **Step 3: Run — FAIL** (no module).
 
-- [ ] **Step 4: Реализация**
+- [ ] **Step 4: Implementation**
 
 ```python
-"""Заявка на одобрение discovery-брифа (спека need-stage §11.3 п.3–3a).
+"""Discovery-brief approval request (spec need-stage §11.3 p.3–3a).
 
-Один нормативный разбор для всех потребителей: brief-propose, human-merge.sh
-(через `brief_tools check-merge`), brief-approve и engineer-preflight.
-Неоднозначная заявка не доказывает назначения акта, поэтому разбор строже
-YAML: ровно один документ, только строковые ключи, дубли ключей запрещены на
-всех уровнях (`safe_load` молча берёт последний), набор ключей — ровно схема v1.
+One normative parse for all consumers: brief-propose, human-merge.sh
+(via `brief_tools check-merge`), brief-approve, and engineer-preflight.
+An ambiguous request does not prove the act's intent, so the parse is stricter
+than YAML: exactly one document, only string keys, duplicate keys are forbidden at
+all levels (`safe_load` silently takes the last one), key set — exactly the v1 schema.
 """
 
 from __future__ import annotations
@@ -1063,12 +1061,12 @@ _SHA = re.compile(r"\A[0-9a-f]{40}\Z")
 
 
 class RequestError(ValueError):
-    """Заявка некорректна или неоднозначна."""
+    """Request is invalid or ambiguous."""
 
 
 @dataclass(frozen=True)
 class ApprovalRequest:
-    """Разобранная заявка; `policy_*` — координаты и пин политики подписи."""
+    """Parsed request; `policy_*` — coordinates and pin of the signing policy."""
 
     brief_self_hash: str
     policy_repo: str
@@ -1080,19 +1078,19 @@ class ApprovalRequest:
 
 
 class _StrictLoader(yaml.SafeLoader):
-    """SafeLoader: в любом mapping ключ — строка и встречается один раз."""
+    """SafeLoader: in every mapping a key is a string and appears exactly once."""
 
 
 def _strict_mapping(loader: _StrictLoader, node: yaml.MappingNode) -> dict:
     seen: set[str] = set()
     for key_node, _ in node.value:
         if not isinstance(key_node, yaml.ScalarNode):
-            raise RequestError("ключ — не скаляр")
+            raise RequestError("key is not a scalar")
         key = loader.construct_object(key_node)
         if not isinstance(key, str):
-            raise RequestError(f"ключ {key!r} — не строка")
+            raise RequestError(f"key {key!r} is not a string")
         if key in seen:
-            raise RequestError(f"дублирующийся ключ {key!r}")
+            raise RequestError(f"duplicate key {key!r}")
         seen.add(key)
     return loader.construct_mapping(node)
 
@@ -1104,13 +1102,13 @@ _StrictLoader.add_constructor(
 
 
 def _q(value: str) -> str:
-    """Строка как YAML-скаляр в двойных кавычках (JSON-строка — валидный YAML):
-    `"123"`, `"yes"`, `"null"` остаются строками, а не числом/bool/None."""
+    """String as a YAML scalar in double quotes (a JSON string is valid YAML):
+    `"123"`, `"yes"`, `"null"` remain strings, not numbers/bool/None."""
     return json.dumps(value, ensure_ascii=False)
 
 
 def render(req: ApprovalRequest) -> str:
-    """Детерминированные байты заявки (фиксированный порядок ключей)."""
+    """Deterministic request bytes (fixed key order)."""
     return (
         f"schema: {SCHEMA}\n"
         f"purpose: {PURPOSE}\n"
@@ -1129,36 +1127,36 @@ def render(req: ApprovalRequest) -> str:
 def _string(mapping: dict, key: str) -> str:
     value = mapping.get(key)
     if not isinstance(value, str) or not value:
-        raise RequestError(f"{key}: ожидалась непустая строка, получено {value!r}")
+        raise RequestError(f"{key}: expected a non-empty string, got {value!r}")
     return value
 
 
 def _exact_keys(mapping: object, keys: tuple[str, ...], where: str) -> dict:
     if not isinstance(mapping, dict):
-        raise RequestError(f"{where}: ожидался mapping")
+        raise RequestError(f"{where}: expected a mapping")
     if set(mapping) != set(keys):
-        raise RequestError(f"{where}: ключи {sorted(mapping)} ≠ схеме {sorted(keys)}")
+        raise RequestError(f"{where}: keys {sorted(mapping)} ≠ schema {sorted(keys)}")
     return mapping
 
 
 def parse(text: str) -> ApprovalRequest:
-    """Строгий разбор; `RequestError` на любой некорректности или неоднозначности."""
+    """Strict parse; `RequestError` on any invalidity or ambiguity."""
     if "\r" in text:
-        raise RequestError("CR в заявке: допускается только LF")
+        raise RequestError("CR in request: only LF is allowed")
     try:
         docs = list(yaml.load_all(text, Loader=_StrictLoader))  # noqa: S506
     except yaml.YAMLError as exc:
-        raise RequestError(f"YAML не разбирается: {exc}") from exc
+        raise RequestError(f"YAML parse error: {exc}") from exc
     if len(docs) != 1:
-        raise RequestError(f"ожидался ровно один YAML-документ, получено {len(docs)}")
-    top = _exact_keys(docs[0], _TOP, "заявка")
+        raise RequestError(f"expected exactly one YAML document, got {len(docs)}")
+    top = _exact_keys(docs[0], _TOP, "request")
     policy = _exact_keys(top["policy"], _POLICY, "policy")
     for key, expected in (("schema", SCHEMA), ("purpose", PURPOSE), ("brief", BRIEF)):
         if _string(top, key) != expected:
             raise RequestError(f"{key} {top[key]!r} ≠ {expected!r}")
     sha = _string(policy, "sha")
     if not _SHA.match(sha):
-        raise RequestError(f"policy.sha {sha!r}: нужно 40 hex")
+        raise RequestError(f"policy.sha {sha!r}: must be 40 hex")
     return ApprovalRequest(
         brief_self_hash=_string(top, "brief_self_hash"),
         policy_repo=_string(policy, "repo"),
@@ -1171,17 +1169,17 @@ def parse(text: str) -> ApprovalRequest:
 
 
 def main(argv: list[str] | None = None) -> int:
-    """`check <file>`: 0 — заявка корректна, 3 — отказ (причина в stderr)."""
+    """`check <file>`: 0 — request is valid, 3 — rejected (reason in stderr)."""
     parser = argparse.ArgumentParser(prog="approval_request")
     parser.add_argument("command", choices=["check"])
     parser.add_argument("file")
     args = parser.parse_args(argv)
     try:
-        # Байты, не `read_text`: тот нормализует CRLF/CR до `parse`, и запрет
-        # CR обходился бы именно на файловой границе.
+        # Bytes, not `read_text`: the latter normalises CRLF/CR before `parse`,
+        # and the CR ban would be bypassed exactly at the file boundary.
         parse(Path(args.file).read_bytes().decode("utf-8"))
     except (RequestError, OSError, UnicodeError) as exc:
-        print(f"заявка отклонена: {exc}", file=sys.stderr)
+        print(f"request rejected: {exc}", file=sys.stderr)
         return 3
     return 0
 
@@ -1190,26 +1188,26 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-- [ ] **Step 5: Run — PASS** — 29 passed (проверено; в т.ч. ID вида `"123"`/`"yes"`/`"null"`
-сериализуются строками, CLI отказывает на CRLF и одиночном CR на файловой границе).
+- [ ] **Step 5: Run — PASS** — 29 passed (verified; including IDs like `"123"`/`"yes"`/`"null"`
+serialized as strings, CLI refuses CRLF and standalone CR at file boundary).
 
-- [ ] **Step 6: Commit** — `feat(need): строгая заявка на одобрение (§11.3 п.3a)`.
+- [ ] **Step 6: Commit** — `feat(need): strict approval request (§11.3 p.3a)`.
 
 ---
 
-### Task 3: Факты форджа и стенд форджа
+### Task 3: Forge facts and forge stand
 
 **Files:**
 - Create: `governance/brief_facts.py`
-- Modify: `governance/ops.py` (импорт, `class RealOps(BriefFactsMixin)`, сигнатуры
-  Protocol после `repo_file_fact`)
+- Modify: `governance/ops.py` (import, `class RealOps(BriefFactsMixin)`, Protocol signatures
+  after `repo_file_fact`)
 - Create: `tests/forge_fake.py`
 - Test: `tests/test_governance_ops_brief_facts.py`, `tests/test_governance_ops_policy_facts.py`
-  (полнота ответа существующего `repo_file_fact`)
+  (completeness of existing `repo_file_fact` responses)
 
 **Interfaces:**
 - Produces (`governance/brief_facts.py`): `BriefPrFacts`, `PrComment`,
-  `DefaultBranch(name, sha)`; методы `BriefFactsMixin` (они же — Protocol `Ops`):
+  `DefaultBranch(name, sha)`; `BriefFactsMixin` methods (also — Protocol `Ops`):
 
 ```python
 def brief_pr_fact(self, repo_slug: str, pr: int) -> Fact[BriefPrFacts]
@@ -1220,19 +1218,19 @@ def policy_version_fact_at(self, repo_slug: str, ref: str, path: str, sha: str) 
 def compare_files_fact(self, repo_slug: str, base: str, head: str) -> Fact[tuple[tuple[str, str], ...]]
 ```
 
-- Produces (`tests/forge_fake.py`): `FakeForge` (те же методы + `repo_file_fact`,
-  `policy_version_fact`; удобства `add_policy`, `reconfirm`, `set_pr`);
-  `consistent_world(monkeypatch)`; `request(**changes)`; константы `DRAFT`, `SIGNED`,
+- Produces (`tests/forge_fake.py`): `FakeForge` (same methods + `repo_file_fact`,
+  `policy_version_fact`; convenience methods `add_policy`, `reconfirm`, `set_pr`);
+  `consistent_world(monkeypatch)`; `request(**changes)`; constants `DRAFT`, `SIGNED`,
   `HUMAN`, `MERGED_AT`, `REPO`, `DIR`, `POLICY_REPO`, `P`, `C1`, `C2`, `MERGE`, `HEAD`,
   `BASE`, `PR`.
 
-- [ ] **Step 1: Тесты адаптера на записанных ответах `gh`**
+- [ ] **Step 1: Adapter tests on recorded `gh` responses**
 
 ```python
-"""Факты форджа brief-маршрута (§11.4.6): адаптер RealOps на записанных ответах gh.
+"""Forge facts for the brief-route (§11.4.6): RealOps adapter on recorded gh responses.
 
-Ответы — ровно то, что печатает `gh` (для `--jq` — уже отжатый вывод).
-Неполнота любого рода — UNAVAILABLE, а не «что успели прочитать».
+Responses are exactly what `gh` prints (for `--jq` — already extracted output).
+Any form of incompleteness — UNAVAILABLE, not "what we managed to read".
 """
 
 from __future__ import annotations
@@ -1257,7 +1255,7 @@ def _gh(monkeypatch, responses: list[tuple[int, object]]) -> list[list[str]]:
 
     def fake_run(argv, **kwargs):
         calls.append(list(argv))
-        assert queue, f"лишний вызов {argv}"
+        assert queue, f"unexpected call {argv}"
         rc, payload = queue.pop(0)
         out = payload if isinstance(payload, str) else json.dumps(payload)
         return subprocess.CompletedProcess(argv, rc, stdout=out, stderr="")
@@ -1467,7 +1465,7 @@ def test_compare_files_and_cap(monkeypatch) -> None:
     assert RealOps().compare_files_fact(REPO, "a", "b").outcome is Outcome.UNAVAILABLE
 
 
-# --- неполный ответ ≠ отрицательный факт (ревью части A, A4) ---
+# --- incomplete response ≠ negative fact (review part A, A4) ---
 
 
 def test_history_node_without_oid_is_unavailable(monkeypatch) -> None:
@@ -1514,18 +1512,18 @@ def test_merge_fields_of_wrong_type_are_unavailable(monkeypatch, over) -> None:
 
 - [ ] **Step 2: Run — FAIL** (`AttributeError: 'RealOps' object has no attribute 'brief_pr_fact'`).
 
-- [ ] **Step 3: Типы и миксин**
+- [ ] **Step 3: Types and mixin**
 
 ```python
-"""Факты форджа для brief-PR, комментариев и версий политики (спека §11.4.6).
+"""Forge facts for brief-PR, comments, and policy versions (spec §11.4.6).
 
-Каждый факт — `Fact`: неполнота (страница без `pageInfo`, курсор без
-продвижения, голова PR сменилась между страницами, список упёрся в лимит)
-даёт `UNAVAILABLE`, а не «то, что успели прочитать». Поля по состояниям PR:
-`merged_*` обязательны у `MERGED` и пусты у `OPEN`/`CLOSED`.
+Each fact is a `Fact`: incompleteness (page without `pageInfo`, cursor without
+progress, PR head changed between pages, list hit the limit)
+yields `UNAVAILABLE`, not "what we managed to read". PR fields by state:
+`merged_*` are required for `MERGED` and empty for `OPEN`/`CLOSED`.
 
-Методы — миксин `BriefFactsMixin` к `RealOps`: им нужны только
-`_graphql_repository` и `subprocess` (`gh`).
+Methods — mixin `BriefFactsMixin` to `RealOps`: they only need
+`_graphql_repository` and `subprocess` (`gh`).
 """
 
 from __future__ import annotations
@@ -1538,9 +1536,9 @@ from typing import Any
 from governance.facts import Fact, Outcome, unavailable
 
 PR_STATES = ("OPEN", "CLOSED", "MERGED")
-#: Лимит `gh pr list`: ответ ровно такой длины не доказывает полноты.
+#: `gh pr list` limit: a response of exactly this length does not prove completeness.
 PR_LIST_LIMIT = 100
-#: Потолок файлов в REST compare: ответ такой длины не доказывает полноты.
+#: REST compare file cap: a response of this length does not prove completeness.
 COMPARE_FILES_CAP = 300
 
 _BRIEF_PR_QUERY = (
@@ -1561,7 +1559,7 @@ _DEFAULT_BRANCH_QUERY = (
     "query($o:String!,$n:String!){repository(owner:$o,name:$n){"
     "defaultBranchRef{name target{oid}}}}"
 )
-#: Последний коммит, тронувший `path`, в истории от `sha` включительно.
+#: Last commit touching `path` in history from `sha` inclusive.
 _TOUCHED_QUERY = (
     "query($o:String!,$n:String!,$s:GitObjectID!,$p:String!){"
     "repository(owner:$o,name:$n){object(oid:$s){"
@@ -1571,7 +1569,7 @@ _TOUCHED_QUERY = (
 
 @dataclass(frozen=True)
 class BriefPrFacts:
-    """Факты PR, которые судят brief-PR (§11.4.2 п.3, §11.3 п.4)."""
+    """PR facts that adjudicate a brief-PR (§11.4.2 p.3, §11.3 p.4)."""
 
     number: int
     state: str
@@ -1586,7 +1584,7 @@ class BriefPrFacts:
 
 @dataclass(frozen=True)
 class PrComment:
-    """Комментарий PR; `last_edited_at` — `None`, только если правок не было."""
+    """PR comment; `last_edited_at` — `None` only if no edits were made."""
 
     id: str
     author: str
@@ -1597,7 +1595,7 @@ class PrComment:
 
 @dataclass(frozen=True)
 class DefaultBranch:
-    """Ветка по умолчанию и её неизменяемая голова на момент чтения."""
+    """Default branch and its immutable head at the time of reading."""
 
     name: str
     sha: str
@@ -1613,15 +1611,15 @@ def _gh(args: list[str]) -> str | None:
 
 
 class BriefFactsMixin:
-    """Факты форджа brief-маршрута поверх `_graphql_repository` хоста."""
+    """Forge facts for the brief-route on top of the host's `_graphql_repository`."""
 
     def _graphql_repository(self, query: str, **variables: str) -> dict | None:
-        raise NotImplementedError  # реализует RealOps
+        raise NotImplementedError  # implemented by RealOps
 
     def _pr_pages(
         self, query: str, key: str, repo_slug: str, pr: int
     ) -> tuple[dict, list[Any]] | str:
-        """Все страницы списка `key` PR; строка — причина неполноты."""
+        """All pages of the `key` PR list; a string — reason for incompleteness."""
         owner, name = repo_slug.split("/", 1)
         nodes: list[Any] = []
         first: dict | None = None
@@ -1634,26 +1632,26 @@ class BriefFactsMixin:
             node = (repository or {}).get("pullRequest")
             block = node.get(key) if isinstance(node, dict) else None
             if not isinstance(block, dict) or not isinstance(block.get("nodes"), list):
-                return "запрос не удался или ответ без списка"
+                return "request failed or response without list"
             info = block.get("pageInfo")
             if not isinstance(info, dict) or not isinstance(
                 info.get("hasNextPage"), bool
             ):
-                return "страница без pageInfo — полнота не доказана"
+                return "page without pageInfo — completeness not proven"
             if first is None:
                 first = node
             elif node.get("headRefOid") != first.get("headRefOid"):
-                return "голова PR сменилась между страницами"
+                return "PR head changed between pages"
             nodes.extend(block["nodes"])
             if not info["hasNextPage"]:
                 return first, nodes
             nxt = info.get("endCursor")
             if not _nonempty(nxt) or nxt == cursor:
-                return "курсор не продвигается"
+                return "cursor not advancing"
             cursor = nxt
 
     def brief_pr_fact(self, repo_slug: str, pr: int) -> Fact[BriefPrFacts]:
-        """Факты PR по состояниям; форма, которой у состояния нет, — UNAVAILABLE."""
+        """PR facts by state; a field the state doesn't have — UNAVAILABLE."""
         what = f"PR {repo_slug}#{pr}"
         got = self._pr_pages(_BRIEF_PR_QUERY, "files", repo_slug, pr)
         if isinstance(got, str):
@@ -1667,24 +1665,24 @@ class BriefFactsMixin:
         )
         merged_by, merge_commit = node.get("mergedBy"), node.get("mergeCommit")
         if not all(v is None or isinstance(v, dict) for v in (merged_by, merge_commit)):
-            return unavailable(f"{what}: mergedBy/mergeCommit не объект")
+            return unavailable(f"{what}: mergedBy/mergeCommit is not an object")
         merged = (
             (merged_by or {}).get("login"),
             node.get("mergedAt"),
             (merge_commit or {}).get("oid"),
         )
         if state not in PR_STATES or not all(_nonempty(v) for v in heads):
-            return unavailable(f"{what}: неожиданная форма (state={state!r})")
+            return unavailable(f"{what}: unexpected shape (state={state!r})")
         if state == "MERGED" and not all(_nonempty(v) for v in merged):
-            return unavailable(f"{what}: MERGED без полного события мержа")
+            return unavailable(f"{what}: MERGED without a complete merge event")
         if state != "MERGED" and any(v is not None for v in merged):
-            return unavailable(f"{what}: {state} с полями мержа")
+            return unavailable(f"{what}: {state} with merge fields")
         pairs: list[tuple[str, str]] = []
         for entry in files:
             path = entry.get("path") if isinstance(entry, dict) else None
             change = entry.get("changeType") if isinstance(entry, dict) else None
             if not _nonempty(path) or not _nonempty(change):
-                return unavailable(f"{what}: битый узел файла")
+                return unavailable(f"{what}: malformed file node")
             pairs.append((str(path), str(change).lower()))
         facts = BriefPrFacts(
             number=pr,
@@ -1697,34 +1695,34 @@ class BriefFactsMixin:
             merged_at=merged[1],
             merge_commit=merged[2],
         )
-        return Fact(Outcome.FOUND, facts, f"{what} прочитан")
+        return Fact(Outcome.FOUND, facts, f"{what} read")
 
     def pr_comments_fact(self, repo_slug: str, pr: int) -> Fact[list[PrComment]]:
-        """Все комментарии PR; узел без поля `lastEditedAt` — UNAVAILABLE."""
-        what = f"комментарии {repo_slug}#{pr}"
+        """All PR comments; a node without `lastEditedAt` field — UNAVAILABLE."""
+        what = f"comments {repo_slug}#{pr}"
         got = self._pr_pages(_PR_COMMENTS_QUERY, "comments", repo_slug, pr)
         if isinstance(got, str):
             return unavailable(f"{what}: {got}")
         comments: list[PrComment] = []
         for c in got[1]:
-            # Отсутствующее поле — неполный ответ (UNAVAILABLE); явный `null`
-            # — установленный факт: `lastEditedAt: null` — правок не было,
-            # `author: null` — учётка удалена (автор неизвестен, такое
-            # подтверждение недействительно, но факт о нём установлен).
+            # A missing field is an incomplete response (UNAVAILABLE); an explicit `null`
+            # is an established fact: `lastEditedAt: null` — no edits were made,
+            # `author: null` — account deleted (author unknown, such an
+            # attestation is invalid, but the fact about it is established).
             if not isinstance(c, dict) or not {"lastEditedAt", "author"} <= set(c):
-                return unavailable(f"{what}: узел без lastEditedAt/author")
+                return unavailable(f"{what}: node without lastEditedAt/author")
             raw_author = c["author"]
             if raw_author is None:
                 author = ""
             elif isinstance(raw_author, dict) and _nonempty(raw_author.get("login")):
                 author = str(raw_author["login"])
             else:
-                return unavailable(f"{what}: автор комментария не прочитан")
+                return unavailable(f"{what}: comment author could not be read")
             edited = c["lastEditedAt"]
             if not all(_nonempty(c.get(k)) for k in ("id", "body", "createdAt")) or (
                 edited is not None and not _nonempty(edited)
             ):
-                return unavailable(f"{what}: битый узел комментария")
+                return unavailable(f"{what}: malformed comment node")
             comments.append(
                 PrComment(
                     id=c["id"],
@@ -1734,10 +1732,10 @@ class BriefFactsMixin:
                     last_edited_at=edited,
                 )
             )
-        return Fact(Outcome.FOUND, comments, f"{len(comments)} комментариев")
+        return Fact(Outcome.FOUND, comments, f"{len(comments)} comments")
 
     def find_brief_pr_fact(self, repo_slug: str, head_ref: str) -> Fact[list[int]]:
-        """Номера PR (любое состояние) с головой `head_ref`."""
+        """PR numbers (any state) with head `head_ref`."""
         out = _gh(
             [
                 "pr",
@@ -1754,48 +1752,48 @@ class BriefFactsMixin:
                 str(PR_LIST_LIMIT),
             ]
         )
-        what = f"PR ветки {head_ref}"
+        what = f"PRs for branch {head_ref}"
         try:
             items = json.loads(out or "x")
         except json.JSONDecodeError:
-            return unavailable(f"{what}: запрос не удался")
+            return unavailable(f"{what}: request failed")
         if not isinstance(items, list) or not all(
             isinstance(i, dict) and type(i.get("number")) is int for i in items
         ):
-            return unavailable(f"{what}: неожиданная форма ответа")
+            return unavailable(f"{what}: unexpected response shape")
         numbers = sorted(int(i["number"]) for i in items)
         if len(numbers) >= PR_LIST_LIMIT:
-            return unavailable(f"{what}: упёрлись в лимит {PR_LIST_LIMIT}")
+            return unavailable(f"{what}: hit the limit {PR_LIST_LIMIT}")
         return Fact(Outcome.FOUND, numbers, f"{len(numbers)} PR")
 
     def default_branch_fact(self, repo_slug: str) -> Fact[DefaultBranch]:
-        """Ветка по умолчанию и SHA её головы."""
+        """Default branch and the SHA of its head."""
         owner, name = repo_slug.split("/", 1)
         repository = self._graphql_repository(_DEFAULT_BRANCH_QUERY, o=owner, n=name)
         ref = (repository or {}).get("defaultBranchRef") or {}
         branch, sha = ref.get("name"), (ref.get("target") or {}).get("oid")
         if not _nonempty(branch) or not _nonempty(sha):
-            return unavailable(f"ветка по умолчанию {repo_slug} не прочитана")
-        return Fact(Outcome.FOUND, DefaultBranch(str(branch), str(sha)), "прочитана")
+            return unavailable(f"default branch {repo_slug} could not be read")
+        return Fact(Outcome.FOUND, DefaultBranch(str(branch), str(sha)), "read")
 
     def policy_version_fact_at(
         self, repo_slug: str, ref: str, path: str, sha: str
     ) -> Fact[bool]:
-        """`sha` — версия политики: в истории `ref` (или равен голове) и менял `path`.
+        """`sha` is a policy version: in the history of `ref` (or equal to its head) and changed `path`.
 
-        `compare <sha>...<ref>`: `sha` — base, голова `ref` — head; base-предок
-        даёт `ahead`, равенство — `identical`; `behind`/`diverged` — не версия.
-        «Менял `path`»: последний коммит, тронувший `path`, в истории от `sha`
-        включительно — сам `sha`.
+        `compare <sha>...<ref>`: `sha` — base, head of `ref` — head; base is an ancestor
+        yields `ahead`, equality — `identical`; `behind`/`diverged` — not a version.
+        "Changed `path`": the last commit touching `path` in history from `sha`
+        inclusive is `sha` itself.
         """
         out = _gh(
             ["api", f"repos/{repo_slug}/compare/{sha}...{ref}", "--jq", ".status"]
         )
         status = (out or "").strip()
         if status not in ("ahead", "identical", "behind", "diverged"):
-            return unavailable(f"compare {sha}...{ref}: не установлено")
+            return unavailable(f"compare {sha}...{ref}: not established")
         if status in ("behind", "diverged"):
-            return Fact(Outcome.FOUND, False, f"{sha} не в истории {ref} ({status})")
+            return Fact(Outcome.FOUND, False, f"{sha} not in history of {ref} ({status})")
         owner, name = repo_slug.split("/", 1)
         repository = self._graphql_repository(
             _TOUCHED_QUERY, o=owner, n=name, s=sha, p=path
@@ -1804,23 +1802,23 @@ class BriefFactsMixin:
         try:
             nodes = commit["history"]["nodes"]
         except (KeyError, TypeError):
-            return unavailable(f"история {path} от {sha}: не прочитана")
+            return unavailable(f"history of {path} from {sha}: could not be read")
         if not isinstance(nodes, list) or (
             nodes
             and not (isinstance(nodes[0], dict) and _nonempty(nodes[0].get("oid")))
         ):
-            return unavailable(f"история {path} от {sha}: неожиданная форма")
+            return unavailable(f"history of {path} from {sha}: unexpected shape")
         touched = (
             bool(nodes) and isinstance(nodes[0], dict) and nodes[0].get("oid") == sha
         )
         return Fact(
-            Outcome.FOUND, touched, f"{sha} {'менял' if touched else 'не менял'} {path}"
+            Outcome.FOUND, touched, f"{sha} {'changed' if touched else 'did not change'} {path}"
         )
 
     def compare_files_fact(
         self, repo_slug: str, base: str, head: str
     ) -> Fact[tuple[tuple[str, str], ...]]:
-        """Файлы диапазона `base...head` (REST compare); у потолка — UNAVAILABLE."""
+        """Files in the `base...head` range (REST compare); at the cap — UNAVAILABLE."""
         out = _gh(
             [
                 "api",
@@ -1832,19 +1830,19 @@ class BriefFactsMixin:
         try:
             rows = json.loads(out or "x")
         except json.JSONDecodeError:
-            return unavailable(f"compare {base}...{head}: не прочитан")
+            return unavailable(f"compare {base}...{head}: could not be read")
         if not isinstance(rows, list) or not all(
             isinstance(row, list) and len(row) == 2 and all(_nonempty(v) for v in row)
             for row in rows
         ):
-            return unavailable(f"compare {base}...{head}: неожиданная форма")
+            return unavailable(f"compare {base}...{head}: unexpected shape")
         pairs = tuple((str(f), str(s)) for f, s in rows)
         if len(pairs) >= COMPARE_FILES_CAP:
-            return unavailable(f"compare {base}...{head}: потолок {COMPARE_FILES_CAP}")
-        return Fact(Outcome.FOUND, pairs, f"{len(pairs)} файлов")
+            return unavailable(f"compare {base}...{head}: cap {COMPARE_FILES_CAP}")
+        return Fact(Outcome.FOUND, pairs, f"{len(pairs)} files")
 ```
 
-- [ ] **Step 4: Подключить к `ops.py`**
+- [ ] **Step 4: Connect to `ops.py`**
 
 ```diff
 diff --git a/governance/ops.py b/governance/ops.py
@@ -1868,7 +1866,7 @@ index d2b8229..e6738fc 100644
  
      def repo_file_fact(self, repo_slug: str, sha: str, path: str) -> Fact[str]: ...
  
-+    # Факты brief-маршрута (спека need-stage §11.4.6, `governance/brief_facts.py`).
++    # Brief-route facts (spec need-stage §11.4.6, `governance/brief_facts.py`).
 +    def brief_pr_fact(self, repo_slug: str, pr: int) -> Fact[BriefPrFacts]: ...
 +
 +    def find_brief_pr_fact(self, repo_slug: str, head_ref: str) -> Fact[list[int]]: ...
@@ -1894,45 +1892,45 @@ index d2b8229..e6738fc 100644
  
 -class RealOps:
 +class RealOps(BriefFactsMixin):
-     """RealOps: точные команды внешних эффектов (спека §5/§8)."""
+     """RealOps: exact commands for external effects (spec §5/§8)."""
  
      def ensure_branch(self, target_dir: str, branch: str) -> None:
 @@ -1961,15 +1984,26 @@ class RealOps:
          commit = repository["object"]
          if commit is None:
-             return Fact(Outcome.ABSENT, None, f"коммита {sha} в {repo_slug} нет")
+             return Fact(Outcome.ABSENT, None, f"commit {sha} not found in {repo_slug}")
 -        entry = commit.get("file") if isinstance(commit, dict) else None
-+        # Отсутствующее поле `file` — неполный ответ (или объект не коммит),
-+        # а не «файла нет»: только явный `file: null` — установленное
-+        # отсутствие (ревью плана engineer-маршрута, A8).
++        # Missing `file` field — incomplete response (or object is not a commit),
++        # not "file absent": only an explicit `file: null` — an established
++        # absence (engineer-route plan review, A8).
 +        if not isinstance(commit, dict) or "file" not in commit:
-+            return unavailable(f"{what}: ответ без поля file")
++            return unavailable(f"{what}: response without file field")
 +        entry = commit["file"]
          if entry is None:
-             return Fact(Outcome.ABSENT, None, f"в {repo_slug}@{sha} нет {path}")
+             return Fact(Outcome.ABSENT, None, f"{path} absent at {repo_slug}@{sha}")
          blob = entry.get("object") if isinstance(entry, dict) else None
 -        text = blob.get("text") if isinstance(blob, dict) else None
 -        if not isinstance(text, str) or (
 -            isinstance(blob, dict) and (blob.get("isBinary") or blob.get("isTruncated"))
-+        # Полный текст доказан только явными `isBinary: false` и
-+        # `isTruncated: false` при строковом `text`: отсутствие поля, `null`
-+        # и иной тип — неполный ответ, не «текст целиком» (ревью плана, A10).
++        # Full text is proven only by explicit `isBinary: false` and
++        # `isTruncated: false` with a string `text`: a missing field, `null`,
++        # or a different type — incomplete response, not "full text" (plan review, A10).
 +        if (
 +            not isinstance(blob, dict)
 +            or not isinstance(blob.get("text"), str)
 +            or blob.get("isBinary") is not False
 +            or blob.get("isTruncated") is not False
          ):
-             return unavailable(f"{what}: содержимое не прочитано")
+             return unavailable(f"{what}: content could not be read")
 +        text = blob["text"]
-         return Fact(Outcome.FOUND, text, f"{path}@{sha} прочитан")
+         return Fact(Outcome.FOUND, text, f"{path}@{sha} read")
  
      def local_branch_head_fact(self, target_dir: str, branch: str) -> Fact[str]:
 ```
 
-Тесты полноты `repo_file_fact` — полный перебор форм полей блоба (отсутствует /
-`null` / не тот тип / строка `"false"` / `true` / `false`): `FOUND` только при строковом
-`text` и явных `isBinary: false`, `isTruncated: false`; повреждённая запись `file` —
+Tests for `repo_file_fact` completeness — full enumeration of blob field forms (missing /
+`null` / wrong type / string `"false"` / `true` / `false`): `FOUND` only for string
+`text` and explicit `isBinary: false`, `isTruncated: false`; corrupted `file` record —
 `UNAVAILABLE`:
 
 ```diff
@@ -1956,7 +1954,7 @@ index b961b0d..e2fec8b 100644
 +
 +
 +def test_file_field_missing_is_unavailable_not_absent(monkeypatch) -> None:
-+    """Неполный ответ (`object: {}`) — UNAVAILABLE; ABSENT — только явный null."""
++    """Incomplete response (`object: {}`) — UNAVAILABLE; ABSENT — only an explicit null."""
 +    _gh(monkeypatch, {"data": {"repository": {"object": {}}}})
 +    assert RealOps().repo_file_fact(REPO, SHA, PATH).outcome is Outcome.UNAVAILABLE
 +
@@ -1987,8 +1985,8 @@ index b961b0d..e2fec8b 100644
 +def test_file_fact_found_only_for_complete_text(
 +    monkeypatch, text, is_binary, is_truncated
 +) -> None:
-+    """Перебор форм (ревью плана A8→A10): FOUND — только строковый text при
-+    явных `isBinary: false` и `isTruncated: false`; всё прочее — UNAVAILABLE."""
++    """Exhaustive enumeration of field forms (plan review A8→A10): FOUND — only string text with
++    explicit `isBinary: false` and `isTruncated: false`; everything else — UNAVAILABLE."""
 +    _gh(monkeypatch, _blob(text, is_binary, is_truncated))
 +    fact = RealOps().repo_file_fact(REPO, SHA, PATH)
 +    complete = text == "K=v\n" and is_binary is False and is_truncated is False
@@ -2009,15 +2007,15 @@ index b961b0d..e2fec8b 100644
 +    assert RealOps().repo_file_fact(REPO, SHA, PATH).outcome is Outcome.UNAVAILABLE
 ```
 
-- [ ] **Step 5: Стенд форджа**
+- [ ] **Step 5: Forge stand**
 
 ```python
-"""Стенд форджа brief-маршрута (§11.4.2–§11.4.3) и согласованный «мир».
+"""Forge stand for the brief-route (§11.4.2–§11.4.3) and a consistent "world".
 
-`FakeForge` реализует факты форджа, которые читают предикаты акта и
-политики; `consistent_world()` строит мир, где всё сходится: brief-PR #7
-смержен человеком из политики `P`, в merge-коммите бриф и заявка, политика
-с тех пор не менялась. Тест портит ровно один факт (правило пар §11.7).
+`FakeForge` implements the forge facts read by the act and policy predicates;
+`consistent_world()` builds a world where everything lines up: brief-PR #7
+is merged by the human from policy `P`, the merge-commit contains the brief and request,
+the policy has not changed since. A test corrupts exactly one fact (pair rule §11.7).
 """
 
 from __future__ import annotations
@@ -2051,7 +2049,7 @@ PR = 7
 
 @dataclass
 class FakeForge:
-    """Факты форджа по полям; `unavailable_facts` роняет выбранные факты."""
+    """Forge facts by fields; `unavailable_facts` drops selected facts."""
 
     prs: dict[int, BriefPrFacts] = field(default_factory=dict)
     files: dict[tuple[str, str], str] = field(default_factory=dict)
@@ -2060,7 +2058,7 @@ class FakeForge:
         default_factory=lambda: DefaultBranch("main", BASE)
     )
     policy_head: str = P
-    #: sha → (в истории ref, менял файл политики)
+    #: sha → (in history of ref, changed the policy file)
     policy_versions: dict[str, bool] = field(default_factory=dict)
     compare: dict[tuple[str, str], tuple[tuple[str, str], ...]] = field(
         default_factory=dict
@@ -2096,7 +2094,7 @@ class FakeForge:
             return unavailable("file")
         text = self.files.get((sha, path))
         if text is None:
-            return Fact(Outcome.ABSENT, None, f"нет {path}@{sha}")
+            return Fact(Outcome.ABSENT, None, f"no {path}@{sha}")
         return Fact(Outcome.FOUND, text, "file")
 
     def policy_version_fact(self, repo_slug: str, branch: str, path: str) -> Fact[str]:
@@ -2118,9 +2116,9 @@ class FakeForge:
             return unavailable("compare")
         return Fact(Outcome.FOUND, self.compare[(base, head)], "compare")
 
-    # Удобства мира — не часть контракта Ops.
+    # World conveniences — not part of the Ops contract.
     def add_policy(self, sha: str, accounts: str = HUMAN, *, head: bool = True) -> None:
-        """Новая версия политики `sha` с составом `accounts`."""
+        """New policy version `sha` with membership `accounts`."""
         self.policy_versions[sha] = True
         self.files[(sha, POLICY_PATH)] = f"AUTHORIZED_APPROVER_ACCOUNTS={accounts}\n"
         if head:
@@ -2135,7 +2133,7 @@ class FakeForge:
         edited: str | None = None,
         body: str | None = None,
     ) -> None:
-        """Комментарий-подтверждение политики в brief-PR."""
+        """Policy reconfirmation comment in the brief-PR."""
         text = body if body is not None else f"policy-reconfirm: {POLICY_REPO}@{sha}"
         self.comments.setdefault(PR, []).append(
             PrComment(
@@ -2144,12 +2142,12 @@ class FakeForge:
         )
 
     def set_pr(self, **changes: object) -> None:
-        """Заменить поля brief-PR #7."""
+        """Replace fields of brief-PR #7."""
         self.prs[PR] = replace(self.prs[PR], **changes)  # type: ignore[arg-type]
 
 
 def request(**changes: str) -> ar.ApprovalRequest:
-    """Заявка мира (по умолчанию — согласованная)."""
+    """World request (default — consistent)."""
     base = ar.ApprovalRequest(
         brief_self_hash=da.self_hash(DRAFT),
         policy_repo=POLICY_REPO,
@@ -2163,7 +2161,7 @@ def request(**changes: str) -> ar.ApprovalRequest:
 
 
 def consistent_world(monkeypatch=None) -> FakeForge:
-    """Мир, где brief-PR #7 — действительный акт одобрения брифа фикстуры."""
+    """World where brief-PR #7 is a valid act of approving the fixture brief."""
     if monkeypatch is not None:
         monkeypatch.delenv("AUTHORIZED_APPROVER_ACCOUNTS", raising=False)
     forge = FakeForge()
@@ -2185,37 +2183,31 @@ def consistent_world(monkeypatch=None) -> FakeForge:
     return forge
 ```
 
-- [ ] **Step 6: Run — PASS** — `uv run --frozen pytest tests/test_governance_ops_brief_facts.py tests/test_governance_ops_policy_facts.py -q` → 226 passed (проверено на ревизии задачи). Неполный ответ любого вида —
-`UNAVAILABLE`: нет `pageInfo`/курсор стоит/голова сменилась между страницами; узел
-истории без `oid`; не-список у поиска PR и compare; узел комментария без поля
-`author`/`lastEditedAt` (явный `null` — установленный факт: учётка удалена / правок
-не было). Существующий `repo_file_fact` (его читают и предикаты политики): ответ
-без поля `file` (`object: {}`) — `UNAVAILABLE`, не «файла нет»; `ABSENT` — только явный
-`file: null`; `text` не строка, `isBinary`/`isTruncated` не ровно `false` (в т.ч. поле
-отсутствует) — `UNAVAILABLE`. `mergedBy`/`mergeCommit` не объект — `UNAVAILABLE`.
+- [ ] **Step 6: Run — PASS** — `uv run --frozen pytest tests/test_governance_ops_brief_facts.py tests/test_governance_ops_policy_facts.py -q` → 226 passed (verified at task revision). Any kind of incomplete response —
+`UNAVAILABLE`: no `pageInfo`/cursor stuck/head changed between pages; history node without `oid`; non-list for PR search and compare; comment node without `author`/`lastEditedAt` field (explicit `null` — established fact: account deleted / no edits). Existing `repo_file_fact` (also read by policy predicates): response without `file` field (`object: {}`) — `UNAVAILABLE`, not "file absent"; `ABSENT` — only explicit `file: null`; `text` not a string, `isBinary`/`isTruncated` not exactly `false` (including missing field) — `UNAVAILABLE`. `mergedBy`/`mergeCommit` not an object — `UNAVAILABLE`.
 
-- [ ] **Step 7: Commit** — `feat(need): факты форджа brief-маршрута и стенд форджа (§11.4.6)`.
+- [ ] **Step 7: Commit** — `feat(need): forge facts for brief-route and forge stand (§11.4.6)`.
 
 ---
 
-### Task 4: Предикаты акта и политики
+### Task 4: Act and policy predicates
 
 **Files:**
 - Create: `governance/brief_provenance.py`
-- Create: `tests/provenance_cases.py` (общие наборы дефектов: их же гоняет вход spec-loop
-  в части B, Task 8)
+- Create: `tests/provenance_cases.py` (shared defect sets: also run by spec-loop input
+  in Part B, Task 8)
 - Test: `tests/test_brief_provenance.py`
 
 **Interfaces:**
 - Consumes: Task 1 (`self_hash`, `verify`), Task 2 (`parse`, `FILE_NAME`, `BRIEF`),
-  Task 3 (факты), `policy_rule.policy_source()`, `policy_rule.policy_accounts()`,
+  Task 3 (facts), `policy_rule.policy_source()`, `policy_rule.policy_accounts()`,
   `approval_facts.policy_snapshot(ops, pinned_sha=None)`.
 - Produces:
 
 ```python
 @dataclass(frozen=True)
 class Act: repo; pr; dir; merge_commit; merged_by; merged_at; brief_self_hash; act_policy_sha; request
-    def as_record(self) -> dict[str, object]   # interview.approval (отчёт)
+    def as_record(self) -> dict[str, object]   # interview.approval (report)
 @dataclass(frozen=True)
 class Refusal: reason: str; detail: str; retry: bool = False
 @dataclass(frozen=True)
@@ -2228,25 +2220,25 @@ def check_policy(ops, act: Act) -> PolicyOk | Refusal
 def reconfirm_line(policy_repo: str, sha: str) -> str
 ```
 
-Причины `Refusal.reason`: `pr_not_merged`, `pr_wrong_base`, `pr_files`,
+Causes for `Refusal.reason`: `pr_not_merged`, `pr_wrong_base`, `pr_files`,
 `request_invalid`, `request_coordinates`, `brief_hash`, `not_policy_version`,
 `merger_not_in_act_policy`, `operator_brief`, `envelope_mismatch`, `policy_forbidden`,
 `upstream_policy_drift`, `merger_not_in_current_policy`, `forge_unavailable`
 (`retry=True`).
 
-- [ ] **Step 1: Наборы дефектов** — один источник для предикатов (здесь) и для полного
-входа spec-loop (часть B): `ACT_DEFECTS` (T19–T22, T25), `OPERATOR_DEFECTS` (T14–T18,
-T22 — в т.ч. честно подписанный ДРУГОЙ бриф в буфере и согласованные «бриф + заявка» в
-коммите, отличные от буфера), `POLICY_DEFECTS` (T26, T27 — каждый двойник по одному
-дефекту), `ACT_UNAVAILABLE`/`POLICY_UNAVAILABLE` (T31):
+- [ ] **Step 1: Defect sets** — single source for predicates (here) and for the full
+spec-loop input (Part B): `ACT_DEFECTS` (T19–T22, T25), `OPERATOR_DEFECTS` (T14–T18,
+T22 — including an honestly signed DIFFERENT brief in the buffer and consistent "brief + request" in
+a commit different from the buffer), `POLICY_DEFECTS` (T26, T27 — each twin by one
+defect), `ACT_UNAVAILABLE`/`POLICY_UNAVAILABLE` (T31):
 
 ```python
-"""Общие наборы дефектов акта и политики (спека need-stage §11.7, T14–T27, T31).
+"""Shared defect sets for act and policy (spec need-stage §11.7, T14–T27, T31).
 
-Каждый случай портит РОВНО один факт согласованного мира `consistent_world()`.
-Один набор гоняют предикаты (`tests/test_brief_provenance.py`, Task 4) и полный
-вход spec-loop (`tests/test_governance_spec_loop.py`, Task 8 части B): новая
-форма дефекта, добавленная сюда, проверяется на обоих уровнях сразу.
+Each case corrupts EXACTLY one fact of the consistent world `consistent_world()`.
+One set is run by the predicates (`tests/test_brief_provenance.py`, Task 4) and by the full
+spec-loop input (`tests/test_governance_spec_loop.py`, Task 8 part B): a new
+defect form added here is verified at both levels at once.
 """
 
 from __future__ import annotations
@@ -2275,8 +2267,8 @@ Spoil = Callable[[FakeForge], None]
 
 BRIEF = f"{DIR}/brief.md"
 REQUEST = f"{DIR}/{ar.FILE_NAME}"
-#: Другой бриф того же формата, честно подписанный тем же событием мержа.
-OTHER_DRAFT = DRAFT.replace("## Goals", "## Goals\n\nиной бриф\n", 1)
+#: A different brief of the same format, honestly signed by the same merge event.
+OTHER_DRAFT = DRAFT.replace("## Goals", "## Goals\n\nanother brief\n", 1)
 OTHER_SIGNED = da._approval.stamp(
     OTHER_DRAFT, da._approval.MergeEvent(HUMAN, MERGED_AT, MERGE)
 )
@@ -2287,7 +2279,7 @@ def _request_file(forge: FakeForge, **changes: str) -> None:
 
 
 def _commit_other_brief(forge: FakeForge) -> None:
-    """Бриф и заявка в merge-коммите согласованы между собой, но бриф иной."""
+    """Brief and request in the merge-commit are consistent with each other, but the brief is different."""
     forge.files[(MERGE, BRIEF)] = OTHER_DRAFT
     _request_file(forge, brief_self_hash=da.self_hash(OTHER_DRAFT))
 
@@ -2296,7 +2288,7 @@ def _files(*files: tuple[str, str]) -> Spoil:
     return lambda f: f.set_pr(files=files)
 
 
-#: (id, порча, причина `read_act`) — T19–T22, T25.
+#: (id, corruption, reason `read_act`) — T19–T22, T25.
 ACT_DEFECTS: list[tuple[str, Spoil, str]] = [
     (
         "not-merged",
@@ -2346,7 +2338,7 @@ ACT_DEFECTS: list[tuple[str, Spoil, str]] = [
     ),
     (
         "brief-hash",
-        lambda f: f.files.__setitem__((MERGE, BRIEF), DRAFT + "\nправка\n"),
+        lambda f: f.files.__setitem__((MERGE, BRIEF), DRAFT + "\nedit\n"),
         "brief_hash",
     ),
     (
@@ -2368,7 +2360,7 @@ def _none(forge: FakeForge) -> None:
     return None
 
 
-#: (id, порча мира, буфер оператора, причина `check_operator_brief`) — T14–T18, T22.
+#: (id, world corruption, operator buffer, reason `check_operator_brief`) — T14–T18, T22.
 OPERATOR_DEFECTS: list[tuple[str, Spoil, str, str]] = [
     ("draft", _none, DRAFT, "operator_brief"),
     (
@@ -2377,7 +2369,7 @@ OPERATOR_DEFECTS: list[tuple[str, Spoil, str, str]] = [
         SIGNED.replace("approved_content_hash", "x_hash"),
         "operator_brief",
     ),
-    ("edited", _none, SIGNED + "\nправка\n", "operator_brief"),
+    ("edited", _none, SIGNED + "\nedit\n", "operator_brief"),
     ("crlf", _none, SIGNED.replace("\n", "\r\n"), "operator_brief"),
     (
         "approver",
@@ -2394,9 +2386,9 @@ OPERATOR_DEFECTS: list[tuple[str, Spoil, str, str]] = [
         ),
         "envelope_mismatch",
     ),
-    # T22, вторая пара: честно подписанный, но ДРУГОЙ бриф в буфере.
+    # T22, second pair: honestly signed, but a DIFFERENT brief in the buffer.
     ("buffer-other-brief", _none, OTHER_SIGNED, "operator_brief"),
-    # T22: бриф и заявка в коммите согласованы, но это не бриф буфера.
+    # T22: brief and request in the commit are consistent, but this is not the buffer brief.
     ("commit-other-brief", _commit_other_brief, SIGNED, "operator_brief"),
 ]
 
@@ -2418,7 +2410,7 @@ def _merger_out_of_c(forge: FakeForge) -> None:
     forge.reconfirm(C1, author="helper")
 
 
-#: (id, порча, причина `check_policy`) — T26, T27 (каждый двойник по одному дефекту).
+#: (id, corruption, reason `check_policy`) — T26, T27 (each twin by one defect).
 POLICY_DEFECTS: list[tuple[str, Spoil, str]] = [
     ("drift-no-reconfirm", _drift, "upstream_policy_drift"),
     ("author-not-in-policy", _reconfirm(author="stranger"), "upstream_policy_drift"),
@@ -2438,28 +2430,28 @@ POLICY_DEFECTS: list[tuple[str, Spoil, str]] = [
     ),
     (
         "extra-text",
-        _reconfirm(body=f"policy-reconfirm: {POLICY_REPO}@{C1} спасибо"),
+        _reconfirm(body=f"policy-reconfirm: {POLICY_REPO}@{C1} thank you"),
         "upstream_policy_drift",
     ),
     ("merger-out-of-c", _merger_out_of_c, "merger_not_in_current_policy"),
 ]
 
-#: Факты, недоступность которых — «повторите» (T31): акт и политика.
+#: Facts whose unavailability means "retry" (T31): act and policy.
 ACT_UNAVAILABLE = ["pr", "default", "file", "history"]
 POLICY_UNAVAILABLE = ["comments", "policy"]
 
 
 def ids(cases: list) -> list[str]:
-    """Идентификаторы параметризации — первый элемент случая."""
+    """Parametrization identifiers — first element of a case."""
     return [case[0] for case in cases]
 ```
 
-- [ ] **Step 2: Тесты предикатов** (каждый портит ровно один факт согласованного мира)
+- [ ] **Step 2: Predicate tests** (each corrupts exactly one fact of the consistent world)
 
 ```python
-"""Предикаты акта (§11.4.2) и политики (§11.4.3) на стенде форджа.
+"""Act (§11.4.2) and policy (§11.4.3) predicates on the forge stand.
 
-Каждый тест портит РОВНО один факт согласованного мира; сам мир — двойник
+Each test corrupts EXACTLY one fact of the consistent world; the world itself is a twin
 (`test_consistent_world_passes`).
 """
 
@@ -2531,8 +2523,8 @@ def test_act_record_has_spec_fields(world) -> None:
 
 
 def test_manual_envelope_mirroring_the_merge_is_accepted(world) -> None:  # T17
-    # Конверт фикстуры подписан `stamp` соседа, но ничем не отличим от
-    # вписанного руками точного зеркала: авторство записи не проверяется.
+    # The fixture envelope is signed by the neighbor's `stamp`, but is indistinguishable
+    # from a hand-written exact mirror: record authorship is not verified.
     assert bp.check_operator_brief(_act(world), SIGNED) is None
 
 
@@ -2553,7 +2545,7 @@ def test_unavailable_is_retry_not_rejection(world, fact) -> None:  # T31
     world.unavailable_facts.add(fact)
     got = bp.read_act(world, REPO, PR)
     _refused(got, "forge_unavailable")
-    assert got.retry and "не одобрено" not in got.detail
+    assert got.retry and "not approved" not in got.detail
 
 
 @pytest.mark.parametrize(
@@ -2602,7 +2594,7 @@ def test_edited_or_deleted_reconfirm_stops_counting(world) -> None:  # Review Fo
     _refused(bp.check_policy(world, _act(world)), "upstream_policy_drift")
 
 
-def test_latest_reconfirm_wins(world) -> None:  # T28 (логика)
+def test_latest_reconfirm_wins(world) -> None:  # T28 (logic)
     world.add_policy(C1)
     world.reconfirm(C1, created="2026-10-09T00:00:00Z")
     world.add_policy(C2)
@@ -2631,8 +2623,8 @@ def test_unavailable_while_judging_reconfirm_is_retry(world) -> None:  # P5
 
 
 def test_malformed_comments_stop_policy_with_retry(monkeypatch) -> None:
-    """Цепочка адаптер → политика: неполный ответ о подтверждениях не даёт
-    продолжить по прежнему W, а требует повтора."""
+    """Adapter → policy chain: an incomplete response about confirmations does not
+    allow continuing with the previous W — it requires a retry."""
     from governance.ops import RealOps
     from tests.test_governance_ops_brief_facts import _comment, _gh, _page
 
@@ -2650,8 +2642,8 @@ def test_malformed_comments_stop_policy_with_retry(monkeypatch) -> None:
 
 
 def test_incomplete_read_of_later_reconfirm_policy_is_retry(monkeypatch) -> None:
-    """A8: неполное чтение состава позднего подтверждения не позволяет
-    продолжить по прежнему W — это retry, а не «подтверждение недействительно»."""
+    """A8: incomplete reading of late-confirmation membership does not allow
+    continuing with the previous W — this is a retry, not "confirmation is invalid"."""
     from governance.facts import unavailable
 
     world = consistent_world(monkeypatch)
@@ -2665,7 +2657,7 @@ def test_incomplete_read_of_later_reconfirm_policy_is_retry(monkeypatch) -> None
 
     def flaky(repo_slug, sha, path):
         if sha == C2:
-            return unavailable("ответ без поля file")
+            return unavailable("response missing file field")
         return real(repo_slug, sha, path)
 
     world.repo_file_fact = flaky  # type: ignore[method-assign]
@@ -2687,8 +2679,8 @@ def test_incomplete_read_of_later_reconfirm_policy_is_retry(monkeypatch) -> None
     ids=["no-flags", "no-truncated", "binary-null"],
 )
 def test_incomplete_policy_blob_of_later_reconfirm_is_retry(monkeypatch, blob) -> None:
-    """A10, цепочка адаптер RealOps.repo_file_fact → check_policy: неполный ответ о
-    составе позднего подтверждения — retry, а не продолжение по прежнему W."""
+    """A10, adapter RealOps.repo_file_fact → check_policy chain: incomplete response about
+    late-confirmation membership — retry, not continuation with previous W."""
     import json
     import subprocess
 
@@ -2720,18 +2712,18 @@ def test_incomplete_policy_blob_of_later_reconfirm_is_retry(monkeypatch, blob) -
     assert isinstance(got, bp.Refusal) and got.retry
 ```
 
-- [ ] **Step 3: Run — FAIL** (нет модуля).
+- [ ] **Step 3: Run — FAIL** (no module).
 
-- [ ] **Step 4: Реализация**
+- [ ] **Step 4: Implementation**
 
 ```python
-"""Происхождение upstream engineer-маршрута — только факты форджа (§11.4.2–§11.4.3).
+"""Provenance of the upstream engineer route — forge facts only (§11.4.2–§11.4.3).
 
-`read_act` выводит акт из brief-PR: форма изменений, заявка и бриф из
-merge-коммита, пин политики акта `P`. `check_operator_brief` сверяет байты
-файла (оператора или durable-копии) с актом. `check_policy` вычисляет рабочую
-версию `W` из человеческих комментариев-подтверждений и сравнивает её с
-актуальной `C`. Ни `run.json`, ни локальный git источником не служат (§11.1.2).
+`read_act` derives the act from the brief-PR: change form, request and brief from
+the merge commit, act policy pin `P`. `check_operator_brief` compares bytes
+of the file (operator's or durable copy) against the act. `check_policy` computes
+the working version `W` from human confirmation comments and compares it with
+the current `C`. Neither `run.json` nor local git is a source (§11.1.2).
 """
 
 from __future__ import annotations
@@ -2753,7 +2745,7 @@ _SHA = re.compile(r"\A[0-9a-f]{40}\Z")
 
 @dataclass(frozen=True)
 class Act:
-    """Акт одобрения брифа, выведенный из форджа."""
+    """Brief approval act derived from the forge."""
 
     repo: str
     pr: int
@@ -2766,7 +2758,7 @@ class Act:
     request: ApprovalRequest
 
     def as_record(self) -> dict[str, object]:
-        """Запись для `interview.approval` — отчёт, не источник доверия."""
+        """Record for `interview.approval` — a report, not a trust source."""
         return {
             "repo": self.repo,
             "pr": self.pr,
@@ -2781,7 +2773,7 @@ class Act:
 
 @dataclass(frozen=True)
 class Refusal:
-    """Отказ предиката; `retry` — факт не установлен («повторите»)."""
+    """Predicate refusal; `retry` — fact not established ("retry")."""
 
     reason: str
     detail: str
@@ -2790,7 +2782,7 @@ class Refusal:
 
 @dataclass(frozen=True)
 class PolicyOk:
-    """Политика допускает продолжение: актуальная `current` == рабочей `working`."""
+    """Policy allows continuation: current `current` == working `working`."""
 
     current: str
     working: str
@@ -2798,17 +2790,17 @@ class PolicyOk:
 
 def _unavailable(detail: str) -> Refusal:
     return Refusal(
-        "forge_unavailable", f"факт форджа не установлен — повторите: {detail}", True
+        "forge_unavailable", f"forge fact not established — retry: {detail}", True
     )
 
 
 def reconfirm_line(policy_repo: str, sha: str) -> str:
-    """Ровно та строка, которую человек оставляет комментарием (§11.4.3)."""
+    """Exactly the string a human leaves as a comment (§11.4.3)."""
     return f"{RECONFIRM_PREFIX}{policy_repo}@{sha}"
 
 
 def files_dir(facts: BriefPrFacts) -> str | Refusal:
-    """Каталог `…/00-discovery`, если изменения PR — ровно бриф и заявка (`added`)."""
+    """Directory `…/00-discovery` if PR changes are exactly brief and request (`added`)."""
     paths = [PurePosixPath(p) for p, _ in facts.files]
     dirs = {str(p.parent) for p in paths}
     if (
@@ -2821,24 +2813,24 @@ def files_dir(facts: BriefPrFacts) -> str | Refusal:
     ):
         return Refusal(
             "pr_files",
-            f"изменения PR {list(facts.files)} ≠ бриф + заявка в одном …/00-discovery",
+            f"PR changes {list(facts.files)} != brief + request in a single …/00-discovery",
         )
     return next(iter(dirs))
 
 
 def _version_refusal(ops, sha: str) -> Refusal | None:
-    """`sha` — версия политики из SSOT-источника (история ref, менял файл)."""
+    """`sha` is a policy version from the SSOT source (history of ref, touched file)."""
     repo, ref, path = policy_rule.policy_source()
     fact = ops.policy_version_fact_at(repo, ref, path, sha)
     if fact.outcome is Outcome.UNAVAILABLE:
         return _unavailable(fact.detail)
     if fact.value is not True:
-        return Refusal("not_policy_version", f"{sha} — не версия {repo}:{path}@{ref}")
+        return Refusal("not_policy_version", f"{sha} is not a version of {repo}:{path}@{ref}")
     return None
 
 
 def _accounts(ops, sha: str) -> frozenset[str] | Refusal:
-    """Состав версии `sha` (историческое чтение по SHA, §11.4.3)."""
+    """Membership of version `sha` (historical read by SHA, §11.4.3)."""
     repo, _, path = policy_rule.policy_source()
     fact = ops.repo_file_fact(repo, sha, path)
     if fact.outcome is Outcome.UNAVAILABLE:
@@ -2849,7 +2841,7 @@ def _accounts(ops, sha: str) -> frozenset[str] | Refusal:
         else None
     )
     if accounts is None:
-        return Refusal("not_policy_version", f"политика {sha}: состав не читается")
+        return Refusal("not_policy_version", f"policy {sha}: membership not readable")
     return accounts
 
 
@@ -2858,12 +2850,12 @@ def _read_merged(ops, repo: str, sha: str, path: str) -> str | Refusal:
     if fact.outcome is Outcome.UNAVAILABLE:
         return _unavailable(fact.detail)
     if fact.outcome is not Outcome.FOUND or not isinstance(fact.value, str):
-        return Refusal("pr_files", f"нет {path}@{sha}")
+        return Refusal("pr_files", f"no {path}@{sha}")
     return fact.value
 
 
 def read_act(ops, repo: str, pr: int) -> Act | Refusal:
-    """§11.4.2 п.3–5 и п.7: акт из brief-PR, без файла оператора."""
+    """§11.4.2 items 3–5 and 7: act from brief-PR, without operator file."""
     pr_fact = ops.brief_pr_fact(repo, pr)
     if pr_fact.outcome is Outcome.UNAVAILABLE:
         return _unavailable(pr_fact.detail)
@@ -2876,7 +2868,7 @@ def read_act(ops, repo: str, pr: int) -> Act | Refusal:
     if facts.base_ref != default.value.name:
         return Refusal(
             "pr_wrong_base",
-            f"PR #{pr} смержен в {facts.base_ref}, не в {default.value.name}",
+            f"PR #{pr} merged into {facts.base_ref}, not into {default.value.name}",
         )
     dir_ = files_dir(facts)
     if isinstance(dir_, Refusal):
@@ -2900,13 +2892,13 @@ def read_act(ops, repo: str, pr: int) -> Act | Refusal:
         req.policy_ref,
         req.policy_path,
     ) != policy_rule.policy_source():
-        return Refusal("request_coordinates", "координаты политики заявки ≠ SSOT")
+        return Refusal("request_coordinates", "request policy coordinates != SSOT")
     try:
         merged_hash = discovery_approval.self_hash(brief_text)
     except discovery_approval.NotABrief as exc:
-        return Refusal("brief_hash", f"бриф в merge-коммите не бриф: {exc}")
+        return Refusal("brief_hash", f"content in merge commit is not a brief: {exc}")
     if merged_hash != req.brief_self_hash:
-        return Refusal("brief_hash", "self-hash брифа в коммите ≠ заявке")
+        return Refusal("brief_hash", "brief self-hash in commit != request")
     refusal = _version_refusal(ops, req.policy_sha)
     if refusal is not None:
         return refusal
@@ -2916,7 +2908,7 @@ def read_act(ops, repo: str, pr: int) -> Act | Refusal:
     if facts.merged_by not in accounts:
         return Refusal(
             "merger_not_in_act_policy",
-            f"{facts.merged_by} ∉ политики акта {req.policy_sha}",
+            f"{facts.merged_by} not in act policy {req.policy_sha}",
         )
     return Act(
         repo=repo,
@@ -2943,29 +2935,29 @@ def _frontmatter(text: str) -> dict:
 
 
 def check_operator_brief(act: Act, text: str) -> Refusal | None:
-    """§11.4.2 п.1 (CR), п.2 (честный конверт) и п.5–6 (связь с актом)."""
+    """§11.4.2 items 1 (CR), 2 (honest envelope) and 5–6 (link to act)."""
     if "\r" in text:
-        return Refusal("operator_brief", "CR в файле: нужен LF")
+        return Refusal("operator_brief", "CR in file: LF required")
     try:
         own = discovery_approval.self_hash(text)
     except discovery_approval.NotABrief as exc:
-        return Refusal("operator_brief", f"не бриф: {exc}")
+        return Refusal("operator_brief", f"not a brief: {exc}")
     debt = discovery_approval.verify(text)
     if debt is not None:
-        return Refusal("operator_brief", f"подпись не честная ({debt})")
+        return Refusal("operator_brief", f"signature not honest ({debt})")
     if own != act.brief_self_hash:
-        return Refusal("operator_brief", "self-hash файла ≠ смерженному брифу")
+        return Refusal("operator_brief", "file self-hash != merged brief")
     meta = _frontmatter(text)
     if (
         meta.get("approver") != act.merged_by
         or meta.get("approved_at") != act.merged_at
     ):
-        return Refusal("envelope_mismatch", "конверт не зеркалит событие мержа")
+        return Refusal("envelope_mismatch", "envelope does not mirror the merge event")
     return None
 
 
 def _candidate_sha(body: str, policy_repo: str) -> str | None:
-    """SHA из тела, если тело — ровно строка подтверждения; иначе None."""
+    """SHA from the body if the body is exactly the confirmation string; otherwise None."""
     prefix = f"{RECONFIRM_PREFIX}{policy_repo}@"
     sha = body[len(prefix) :] if body.startswith(prefix) else ""
     if _SHA.match(sha) and body == reconfirm_line(policy_repo, sha):
@@ -2974,11 +2966,11 @@ def _candidate_sha(body: str, policy_repo: str) -> str | None:
 
 
 def working_version(ops, act: Act) -> str | Refusal:
-    """`W`: SHA последнего действительного подтверждения, иначе `P` (§11.4.3).
+    """`W`: SHA of the last valid confirmation, otherwise `P` (§11.4.3).
 
-    Недействительное подтверждение (чужая строка, правка, до мержа, не
-    версия, автор вне подтверждаемой политики) пропускается; неустановленный
-    факт о нём — `Refusal(retry=True)`, а не «подтверждения нет».
+    An invalid confirmation (wrong string, edited, before merge, not
+    a version, author outside the confirmed policy) is skipped; an unestablished
+    fact about it — `Refusal(retry=True)`, not "no confirmation".
     """
     fact = ops.pr_comments_fact(act.repo, act.pr)
     if fact.outcome is Outcome.UNAVAILABLE:
@@ -3009,13 +3001,13 @@ def working_version(ops, act: Act) -> str | Refusal:
 
 
 def check_policy(ops, act: Act) -> PolicyOk | Refusal:
-    """§11.4.3 п.2–5: `W` из комментариев, `C` — актуальная, мержер в `C`."""
+    """§11.4.3 items 2–5: `W` from comments, `C` — current, merger in `C`."""
     snapshot = approval_facts.policy_snapshot(ops, pinned_sha=None)
     if snapshot.outcome is Outcome.UNAVAILABLE:
         return _unavailable(snapshot.detail)
     if snapshot.outcome is not Outcome.FOUND:
         return Refusal(
-            "policy_forbidden", f"политика не установлена: {snapshot.detail}"
+            "policy_forbidden", f"policy not established: {snapshot.detail}"
         )
     current = snapshot.value.sha
     working = working_version(ops, act)
@@ -3025,42 +3017,42 @@ def check_policy(ops, act: Act) -> PolicyOk | Refusal:
         policy_repo = policy_rule.policy_source()[0]
         return Refusal(
             "upstream_policy_drift",
-            f"политика сменилась: акт {act.act_policy_sha}, рабочая {working}, "
-            f"актуальная {current}; подтверждение — комментарий человека из "
-            f"политики в PR #{act.pr}: {reconfirm_line(policy_repo, current)}",
+            f"policy changed: act {act.act_policy_sha}, working {working}, "
+            f"current {current}; confirmation — human comment from "
+            f"policy in PR #{act.pr}: {reconfirm_line(policy_repo, current)}",
         )
     if act.merged_by not in snapshot.value.accounts:
         return Refusal(
-            "merger_not_in_current_policy", f"{act.merged_by} ∉ политики {current}"
+            "merger_not_in_current_policy", f"{act.merged_by} not in policy {current}"
         )
     return PolicyOk(current, working)
 ```
 
-- [ ] **Step 5: Run — PASS** — `uv run --frozen pytest tests/test_brief_provenance.py -q` → 66 passed (проверено; включая цепочку «адаптер RealOps →
-`check_policy`»: неполный ответ о подтверждениях — retry, не продолжение по старому `W`).
+- [ ] **Step 5: Run — PASS** — `uv run --frozen pytest tests/test_brief_provenance.py -q` → 66 passed (verified; including the chain "RealOps adapter →
+`check_policy`": incomplete reconfirmation response — retry, not continuation on old `W`).
 
-- [ ] **Step 6: Мутационная проверка** — каждая мутация снимает одну проверку, тест
-обязан упасть (скрипт `mutate_task4.sh` в журнале исполнения): `edited`,
+- [ ] **Step 6: Mutation verification** — each mutation removes one check, the test
+must fail (script `mutate_task4.sh` in execution log): `edited`,
 `before-merge`, `author`, `base`, `retry-propagate`, `envelope`, `brief-hash`,
-`act-policy`, `current-policy`, `drift` — 10/10 пойманы (проверено).
+`act-policy`, `current-policy`, `drift` — 10/10 caught (verified).
 
-- [ ] **Step 7: Commit** — `feat(need): предикаты акта и политики (§11.4.2–§11.4.3)`.
+- [ ] **Step 7: Commit** — `feat(need): act and policy predicates (§11.4.2–§11.4.3)`.
 
 ---
 
-### Task 5: Блокировка прогона на входе процесса
+### Task 5: Run locking at process entry
 
 **Files:**
 - Create: `governance/run_lock.py`, `tests/locked_runner.py`
-- Modify: `governance/runner.py` — `lock` (keyword-only, обязательный) у `start`,
-  `advance`, `resume`, `reopen`, `verify`, `attach_session` и внутренних
+- Modify: `governance/runner.py` — `lock` (keyword-only, required) in `start`,
+  `advance`, `resume`, `reopen`, `verify`, `attach_session` and internal
   `_resume_wave`, `_finalize_wave`, `_next_wave`, `_reconcile_pr_merged_out_of_band`;
-  `rl.require(lock, …)` первой строкой публичных функций; CLI `_main` → `_run_command`
-  под блокировкой
-- Modify: `governance/spec_loop.py` — `main` (блокировка сразу после выбора прогона и
-  после восстановления из GitHub, `run.json` перечитывается под ней; новый прогон —
-  блокировка вокруг `runner.start`), `_dispatch(state, ops, lock)`
-- Modify (механически): `tests/test_governance_runner.py`,
+  `rl.require(lock, …)` as first line of public functions; CLI `_main` → `_run_command`
+  under lock
+- Modify: `governance/spec_loop.py` — `main` (lock right after run selection and
+  after recovery from GitHub, `run.json` re-read under it; new run —
+  lock around `runner.start`), `_dispatch(state, ops, lock)`
+- Modify (mechanically): `tests/test_governance_runner.py`,
   `tests/test_governance_waves_e2e.py`, `tests/test_halt_gate.py`,
   `tests/test_governance_historical_ledgers.py`, `tests/test_governance_approve_node.py`,
   `tests/test_governance_spec_loop.py`
@@ -3068,39 +3060,39 @@ def check_policy(ops, act: Act) -> PolicyOk | Refusal:
 
 **Interfaces:**
 - Produces: `RunLock(run_id, fd)`, `LockBusy`, `run_lock(run_id)` (context manager),
-  `lock_path(run_id)` (`<RUNS_ROOT>-locks/<run_id>.lock` — §11.4.5 в уточнении ревизии 7,
-  решение владельца), `require(lock, run_id)` (`TypeError` без токена, `ValueError` —
-  чужой прогон). Гарантии (§11.4.5): путь вычисляет одна функция; файл при
-  освобождении не удаляется (один inode); крах между захватом и резервированием не
-  создаёт каталога прогона; два запуска одного `run_id` берут один файл.
-- Точки входа в `spec_loop.main`: `--run-id` — блокировка до первого `load`;
-  поиск — КАЖДЫЙ найденный прогон блокируется и перечитывается до решений по статусам
-  (в т.ч. `--new-run`); восстановление из GitHub получает колбэк `acquire` и берёт
-  блокировку сразу, как только известен `run_id`, — до чтения и записи леджера.
-- `verify` — единственная функция, порождающая новый прогон: блокировку ПОТОМКА она
-  берёт сама сразу после выбора его id и держит до конца S8 (родителя держит вход).
-- Граф вызовов, получающих токен (проверено `grep` по `governance/`): spec-loop
-  (`runner.start`, `runner.resume` ×2, `runner.attach_session`), CLI раннера
-  (`start`/`resume`/`reopen`/`verify`), внутри раннера — все пути к `advance`
+  `lock_path(run_id)` (`<RUNS_ROOT>-locks/<run_id>.lock` — §11.4.5 in revision 7 clarification,
+  owner's decision), `require(lock, run_id)` (`TypeError` without token, `ValueError` —
+  wrong run). Guarantees (§11.4.5): path computed by one function; file not deleted on
+  release (one inode); crash between lock acquisition and reservation does not
+  create a run directory; two launches of the same `run_id` use the same file.
+- Entry points in `spec_loop.main`: `--run-id` — lock before first `load`;
+  search — EACH found run is locked and re-read before decisions on statuses
+  (including `--new-run`); recovery from GitHub receives `acquire` callback and takes
+  the lock as soon as `run_id` is known — before reading and writing the ledger.
+- `verify` — the only function that creates a new run: it takes the CHILD lock
+  itself right after selecting its id and holds it until the end of S8 (parent is held by entry).
+- Call graph receiving the token (verified by `grep` over `governance/`): spec-loop
+  (`runner.start`, `runner.resume` ×2, `runner.attach_session`), runner CLI
+  (`start`/`resume`/`reopen`/`verify`), inside runner — all paths to `advance`
   (`start`, `resume`, `_resume_wave`, `_finalize_wave`, `reopen`, `_next_wave`,
-  `_reconcile_pr_merged_out_of_band`). `verify` блокирует РОДИТЕЛЯ (потомок — новый
-  `run_id`, S8 без `advance`). `console.py` зовёт раннер только CLI-подпроцессом —
-  блокировку берёт CLI.
+  `_reconcile_pr_merged_out_of_band`). `verify` locks the PARENT (child — new
+  `run_id`, S8 without `advance`). `console.py` calls the runner only via CLI subprocess —
+  the lock is taken by the CLI.
 
-- [ ] **Step 1: Модуль блокировки**
+- [ ] **Step 1: Lock module**
 
 ```python
-"""Блокировка прогона (спека need-stage §11.4.5).
+"""Run locking (spec need-stage §11.4.5).
 
-Одна на вход процесса: точки входа (spec-loop, CLI раннера, brief-tools)
-берут её сразу после выбора прогона и перечитывают `run.json` уже под ней;
-функции раннера её не берут, а требуют токен `RunLock`. Файл блокировки
-лежит рядом с `RUNS_ROOT`, не внутри каталога прогона: пустой каталог без
-`run.json` `find_runs` счёл бы битым леджером.
+One lock per process entry point: entry points (spec-loop, runner CLI, brief-tools)
+acquire it immediately after selecting a run and re-read `run.json` while holding it;
+runner functions do not acquire it themselves but require a `RunLock` token. The lock
+file lives next to `RUNS_ROOT`, not inside the run directory: an empty directory
+without `run.json` would be considered a corrupted ledger by `find_runs`.
 
-Дескриптор не наследуется (`O_CLOEXEC` по умолчанию); соседу его передают
-явно — `subprocess(..., pass_fds=(lock.fd,))`: пока жив процесс, держащий
-описание файла, прогон занят, даже если родитель уже умер.
+The descriptor is not inherited (`O_CLOEXEC` by default); it is passed to the neighbor
+explicitly — `subprocess(..., pass_fds=(lock.fd,))`: as long as the process holding
+the file descriptor is alive, the run is occupied, even if the parent has already died.
 """
 
 from __future__ import annotations
@@ -3117,18 +3109,18 @@ from governance import run_state as rs
 
 @dataclass(frozen=True)
 class RunLock:
-    """Токен: процесс держит блокировку прогона `run_id` дескриптором `fd`."""
+    """Token: process holds the run lock for `run_id` via descriptor `fd`."""
 
     run_id: str
     fd: int
 
 
 class LockBusy(RuntimeError):
-    """Прогон исполняется другим процессом."""
+    """Run is being executed by another process."""
 
 
 def lock_path(run_id: str) -> Path:
-    """Файл блокировки прогона: `<RUNS_ROOT>-locks/<run_id>.lock`."""
+    """Run lock file: `<RUNS_ROOT>-locks/<run_id>.lock`."""
     rs.validate_id_component(run_id, label="run_id")
     root = rs.RUNS_ROOT.with_name(rs.RUNS_ROOT.name + "-locks")
     return root / f"{run_id}.lock"
@@ -3136,7 +3128,7 @@ def lock_path(run_id: str) -> Path:
 
 @contextmanager
 def run_lock(run_id: str) -> Iterator[RunLock]:
-    """Эксклюзивная неблокирующая блокировка прогона; занято — `LockBusy`."""
+    """Exclusive non-blocking run lock; busy — `LockBusy`."""
     path = lock_path(run_id)
     path.parent.mkdir(parents=True, exist_ok=True)
     fd = os.open(path, os.O_RDWR | os.O_CREAT | os.O_CLOEXEC, 0o644)
@@ -3144,21 +3136,21 @@ def run_lock(run_id: str) -> Iterator[RunLock]:
         try:
             fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError as exc:
-            raise LockBusy(f"прогон {run_id} исполняется другим процессом") from exc
+            raise LockBusy(f"run {run_id} is being executed by another process") from exc
         yield RunLock(run_id, fd)
     finally:
         os.close(fd)
 
 
 def require(lock: RunLock, run_id: str) -> None:
-    """Функция раннера исполняется только под блокировкой своего прогона."""
+    """Runner function is only executed under its run lock."""
     if not isinstance(lock, RunLock):
-        raise TypeError("нужен RunLock: функция раннера — только под блокировкой")
+        raise TypeError("RunLock required: runner function — only under lock")
     if lock.run_id != run_id:
-        raise ValueError(f"блокировка {lock.run_id!r} не от прогона {run_id!r}")
+        raise ValueError(f"lock {lock.run_id!r} is not for run {run_id!r}")
 ```
 
-- [ ] **Step 2: Токен в раннере** (сигнатуры, проброс, `require`, CLI)
+- [ ] **Step 2: Token in runner** (signatures, passing, `require`, CLI)
 
 ```diff
 diff --git a/governance/runner.py b/governance/runner.py
@@ -3180,15 +3172,15 @@ index ffec8a2..93e423c 100644
 +    *,
 +    lock: rl.RunLock,
  ) -> RunState:
-     """S0: новый прогон, затем сразу `advance()` до стопа/завершения.
+     """S0: new run, then immediately `advance()` to stop/completion.
  
-+    `lock` — блокировка ЭТОГО `run_id`, взятая точкой входа (§11.4.5).
++    `lock` — lock for THIS `run_id`, acquired by the entry point (§11.4.5).
 +
-     `merge_authority`/`author_backend` валидируются ПЕРВЫМИ, ДО
-     резервирования `run_id` (B2 follow-up приёмки B1, minor из #88 —
-     `author_backend` внесла заново Task 2, финальное ревью I-3): чистая
+     `merge_authority`/`author_backend` are validated FIRST, BEFORE
+     reserving `run_id` (B2 follow-up of B1 acceptance, minor from #88 —
+     `author_backend` re-introduced by Task 2, final review I-3): clean
 @@ -361,6 +366,7 @@ def start(
-     WS-lock не оставляет пустой `run.json`-заглушку под несостоявшимся
+     WS-lock leaves no empty `run.json` stub for a failed
      `run_id`.
      """
 +    rl.require(lock, run_id)
@@ -3205,28 +3197,28 @@ index ffec8a2..93e423c 100644
  
 -def advance(state: RunState, ops: Ops) -> RunState:
 +def advance(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState:
-     """Выполняет шаги S1..S8 до стопа (не-``running`` статус) либо конца.
+     """Executes steps S1..S8 to stop (non-``running`` status) or end.
  
-     Каждая шаг-функция сама решает, продолжать ли (``True``) или прервать
+     Each step function decides itself whether to continue (``True``) or abort
 @@ -452,6 +458,7 @@ def advance(state: RunState, ops: Ops) -> RunState:
-     пред-мержевыми op'ами (`review`, `author-*`) — следующий resume падал
-     бы в общий шаговый цикл и переигрывал их вхолостую на смерженном PR.
+     pre-merge ops (`review`, `author-*`) — the next resume would
+     fall into the general step cycle and replay them uselessly on a merged PR.
      """
 +    rl.require(lock, state.run_id)
      if state.status == "merged_unverified":
          raise ValueError(
-             f"run {state.run_id!r} — merged_unverified навсегда; создайте "
+             f"run {state.run_id!r} — merged_unverified is permanent; create "
 @@ -836,7 +843,7 @@ def _refuse_legacy_resume(state: RunState) -> None:
      )
  
  
 -def resume(run_id: str, ops: Ops) -> RunState:
 +def resume(run_id: str, ops: Ops, *, lock: rl.RunLock) -> RunState:
-     """Явный подхват сохранённого run'а (спека §5).
+     """Explicit resume of a saved run (spec §5).
  
-     ``merged_unverified`` — отказ (навсегда, см. `advance`). Из
+     ``merged_unverified`` — refusal (permanent, see `advance`). From
 @@ -882,6 +889,7 @@ def resume(run_id: str, ops: Ops) -> RunState:
-     только статус обратно в ``running``. Любой другой статус — обычный
+     only status back to ``running``. Any other status — the usual
      `advance()`.
      """
 +    rl.require(lock, run_id)
@@ -3254,12 +3246,12 @@ index ffec8a2..93e423c 100644
 -        return advance(state, ops)
 +        return advance(state, ops, lock=lock)
      if state.status == "stopped_author":
-         # Ревью #253: `stopped_author` НЕ гарантирует отсутствие PR — brief-
-         # coverage внутри `_step_authoring` (E1) выполняется на каждом
+         # Review #253: `stopped_author` does NOT guarantee absence of PR — brief-
+         # coverage inside `_step_authoring` (E1) runs on every
 @@ -927,14 +935,14 @@ def resume(run_id: str, ops: Ops) -> RunState:
-         # (resume из stopped_review/stopped_gate доходит сюда повторно).
-         # `state.pr is None` внутри реконсиляции делает вызов безопасным и
-         # для «настоящего» stopped_author без PR.
+         # (resume from stopped_review/stopped_gate reaches here again).
+         # `state.pr is None` inside reconciliation makes the call safe also
+         # for a "genuine" stopped_author without a PR.
 -        if _reconcile_pr_merged_out_of_band(state, ops):
 +        if _reconcile_pr_merged_out_of_band(state, ops, lock=lock):
              return state
@@ -3286,9 +3278,9 @@ index ffec8a2..93e423c 100644
  
 -def _resume_wave(state: RunState, ops: Ops) -> RunState | None:
 +def _resume_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState | None:
-     """Resume волнового прогона по СОХРАНЁННОМУ ключу заявки (ревью #343, R3).
+     """Resume of a wave run by the SAVED request key (review #343, R3).
  
-     Заявка волны читается из `candidate-<w>` (`request`, write-ahead в
+     The wave request is read from `candidate-<w>` (`request`, write-ahead in
 @@ -987,7 +995,7 @@ def _resume_wave(state: RunState, ops: Ops) -> RunState | None:
          return state
      status = op.get("status")
@@ -3299,7 +3291,7 @@ index ffec8a2..93e423c 100644
          _stop_with_comment(
              state,
 @@ -1004,7 +1012,7 @@ def _resume_wave(state: RunState, ops: Ops) -> RunState | None:
-         # доигрывает тот же шаг — он идемпотентен и знает свою заявку.
+         # replays the same step — it is idempotent and knows its request.
          state.status = "running"
          save(state)
 -        return advance(state, ops)
@@ -3319,8 +3311,8 @@ index ffec8a2..93e423c 100644
 +def _finalize_wave(
 +    state: RunState, ops: Ops, request: str, *, lock: rl.RunLock
 +) -> RunState:
-     """Finalize волны агентом на resume (S8): фаза 2 §I12 → scope-аттестация
-     finalize-PR → повторный approve-node (агентский мерж) → следующая волна.
+     """Finalize of a wave by the agent on resume (S8): phase 2 §I12 → scope attestation
+     finalize-PR → repeated approve-node (agent merge) → next wave.
  
 @@ -1062,7 +1072,7 @@ def _finalize_wave(state: RunState, ops: Ops, request: str) -> RunState:
          return state
@@ -3330,7 +3322,7 @@ index ffec8a2..93e423c 100644
 +        return _next_wave(state, ops, lock=lock)
      finalize_pr = op.get("finalize_pr")
      if finalize_pr is None:
-         # Акта мержа candidate ещё нет — ждём человека.
+         # No candidate merge act yet — waiting for a human.
 @@ -1088,7 +1098,7 @@ def _finalize_wave(state: RunState, ops: Ops, request: str) -> RunState:
          return state
      op = state.ops[request]
@@ -3348,17 +3340,17 @@ index ffec8a2..93e423c 100644
 +def reopen(
 +    run_id: str, node: str, ops: Ops, *, manual: bool = False, lock: rl.RunLock
 +) -> RunState:
-     """`--reopen <node>` (S11, D2/D3): явное переоткрытие одобренного узла.
+     """`--reopen <node>` (S11, D2/D3): explicit reopening of an approved node.
  
-     `state.wave` = уровень узла + 1; ветка волны — НОВЫМ именем
+     `state.wave` = node level + 1; wave branch — NEW name
 @@ -1117,6 +1129,7 @@ def reopen(run_id: str, node: str, ops: Ops, *, manual: bool = False) -> RunStat
-     закрытие), прогон после последней волны (op `merge` — переоткрытие
-     через новый прогон). Грязное дерево — `stopped_dirty`.
+     closure), run after the last wave (op `merge` — reopening
+     via a new run). Dirty tree — `stopped_dirty`.
      """
 +    rl.require(lock, run_id)
      state = load(run_id)
      if _is_legacy_ledger(state):
-         raise ValueError("--reopen — только для прогона с authoring=waves")
+         raise ValueError("--reopen — only for a run with authoring=waves")
 @@ -1197,7 +1210,7 @@ def reopen(run_id: str, node: str, ops: Ops, *, manual: bool = False) -> RunStat
          return state
      state.status = "running"
@@ -3374,9 +3366,9 @@ index ffec8a2..93e423c 100644
  
 -def _next_wave(state: RunState, ops: Ops) -> RunState:
 +def _next_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState:
-     """Ровно один переход: следующая волна либо S8 после последней.
+     """Exactly one transition: next wave or S8 after the last one.
  
-     После последней волны фиксируется op `merge` — та же метка «весь
+     After the last wave, op `merge` is recorded — the same label "all
 @@ -1239,14 +1252,16 @@ def _next_wave(state: RunState, ops: Ops) -> RunState:
              op_complete(state, "merge", merged=True, waves=state.wave)
          state.status = "running"
@@ -3394,9 +3386,9 @@ index ffec8a2..93e423c 100644
 +def _reconcile_pr_merged_out_of_band(
 +    state: RunState, ops: Ops, *, lock: rl.RunLock
 +) -> bool:
-     """PR уже ``MERGED`` — человек смержил напрямую, минуя раннер.
+     """PR is already ``MERGED`` — a human merged directly, bypassing the runner.
  
-     Общая реконсиляция для ``waiting_human_merge`` и для любого
+     Common reconciliation for ``waiting_human_merge`` and any
 @@ -1311,7 +1326,7 @@ def _reconcile_pr_merged_out_of_band(state: RunState, ops: Ops) -> bool:
          op_complete(state, "merge", merged=True)
      state.status = "running"
@@ -3414,11 +3406,11 @@ index ffec8a2..93e423c 100644
 +def verify(
 +    parent_run_id: str, ops: Ops, run_id: str | None = None, *, lock: rl.RunLock
 +) -> RunState:
-     """Дочерний verification-run для `merged_unverified`-родителя (спека §5).
+     """Child verification-run for the `merged_unverified` parent (spec §5).
  
-     Новый ``RunState`` с теми же координатами (repo/ws_id/target_dir/
+     New ``RunState`` with the same coordinates (repo/ws_id/target_dir/
 @@ -1387,6 +1404,7 @@ def verify(parent_run_id: str, ops: Ops, run_id: str | None = None) -> RunState:
-     валидируется как раньше (`_reserve_run_id` → `run_dir()` →
+     is validated as before (`_reserve_run_id` → `run_dir()` →
      `validate_id_component`).
      """
 +    rl.require(lock, parent_run_id)
@@ -3429,11 +3421,11 @@ index ffec8a2..93e423c 100644
          )
      if run_id is None:
          run_id = _next_verify_run_id(parent_run_id)
-+    # Потомок — НОВЫЙ прогон: его блокировку берёт сам `verify`, сразу после
-+    # выбора id и до публикации леджера, и держит до конца S8 — иначе
-+    # `resume(<child>)` из другого процесса исполнял бы тот же S8
-+    # параллельно (ревью части A, A2). Блокировку родителя держит вход.
-     _refuse_if_halted(parent.repo_slug)  # D2: последний отказ до резервирования
++    # Child is a NEW run: `verify` itself acquires its lock, immediately after
++    # selecting the id and before publishing the ledger, and holds it until the end
++    # of S8 — otherwise `resume(<child>)` from another process would execute the
++    # same S8 in parallel (review part A, A2). The parent lock is held by the entry.
+     _refuse_if_halted(parent.repo_slug)  # D2: last refusal before reservation
 +    with rl.run_lock(run_id):
 +        return _verify_child(parent, parent_run_id, run_id, ops)
 +
@@ -3441,7 +3433,7 @@ index ffec8a2..93e423c 100644
 +def _verify_child(
 +    parent: RunState, parent_run_id: str, run_id: str, ops: Ops
 +) -> RunState:
-+    """Тело `verify` под блокировкой потомка: резерв, леджер, перенос мержа, S8."""
++    """Body of `verify` under child lock: reserve, ledger, merge transfer, S8."""
      _reserve_run_id(run_id)
      child = new_run(
          subject=parent.subject,
@@ -3453,25 +3445,25 @@ index ffec8a2..93e423c 100644
 +def attach_session(
 +    run_id: str, session_id: str, ops: Ops, *, lock: rl.RunLock
 +) -> RunState:
-     """§5.3: присоединение сироты — сессия, созданная без записи `session_id`.
+     """§5.3: orphan attachment — session created without recording `session_id`.
  
-     Допустимо только когда `interview-start` остался ``started`` и
+     Allowed only when `interview-start` remained ``started`` and
 @@ -1831,6 +1863,7 @@ def attach_session(run_id: str, session_id: str, ops: Ops) -> RunState:
-     ``waiting_interview``, `interview-start` завершается с
+     ``waiting_interview``, `interview-start` completes with
      ``attached=True``.
      """
 +    rl.require(lock, run_id)
      state = load(run_id)
      if state.interview is None:
-         raise ValueError("у прогона нет стадии Need")
+         raise ValueError("run has no Need stage")
 @@ -3958,7 +3991,6 @@ def _main(argv: list[str] | None = None) -> int:
  
      ops = RealOps()
      if args.command == "start":
 -        bundle_dir = args.bundle_dir or f"workstreams/{args.ws_id}/spec"
-         # Дефолтный run_id строится из ws_id — валидируем ws_id ДО генерации
-         # (круг 12): битый ws_id иначе протащил бы `../`/`/` дальше в
-         # автосгенерированный run_id (там его тоже поймает `run_dir()`, но
+         # Default run_id is built from ws_id — validate ws_id BEFORE generation
+         # (round 12): a corrupted ws_id would otherwise smuggle `../`/`/` into
+         # the auto-generated run_id (it would also be caught by `run_dir()` there, but
 @@ -3966,7 +3998,26 @@ def _main(argv: list[str] | None = None) -> int:
          if args.run_id is None:
              validate_id_component(args.ws_id, label="ws_id")
@@ -3493,7 +3485,7 @@ index ffec8a2..93e423c 100644
 +
 +
 +def _run_command(args: argparse.Namespace, ops: Ops, lock: rl.RunLock) -> RunState:
-+    """Изменяющая подкоманда CLI под блокировкой точки входа (§11.4.5)."""
++    """Mutating CLI subcommand under entry-point lock (§11.4.5)."""
 +    if args.command == "start":
 +        bundle_dir = args.bundle_dir or f"workstreams/{args.ws_id}/spec"
 +        return start(
@@ -3532,7 +3524,7 @@ index ffec8a2..93e423c 100644
  if __name__ == "__main__":
 ```
 
-- [ ] **Step 3: Блокировка на входе spec-loop**
+- [ ] **Step 3: Lock at spec-loop entry**
 
 ```diff
 diff --git a/governance/spec_loop.py b/governance/spec_loop.py
@@ -3568,17 +3560,17 @@ index 3740e1d..05ade23 100644
      ops,
 +    acquire: Callable[[str], None],
  ) -> rs.RunState | None:
-     """Восстановить леджер ВОЛНОВОГО прогона по candidate-PR (S13).
+     """Restore the WAVE run ledger from candidate-PR (S13).
  
-+    `acquire(run_id)` — блокировка точки входа (§11.4.5): берётся сразу,
-+    как только `run_id` известен, до чтения существующего леджера и до
-+    записи восстановленного.
++    `acquire(run_id)` — entry-point lock (§11.4.5): acquired immediately
++    once `run_id` is known, before reading the existing ledger and before
++    writing the restored one.
 +
-     Бандл-PR у волнового прогона нет; durable-факты — PR веток заявок
-     `(W, K, A)` и их финализирующих форм по шаблону `patterns.env`.
-     Последняя волна = максимальный `(W, K, A)` среди MERGED candidate;
+     Wave run has no bundle-PR; durable facts — PRs of request branches
+     `(W, K, A)` and their finalization forms per `patterns.env` template.
+     Last wave = maximum `(W, K, A)` among MERGED candidate;
 @@ -477,6 +485,7 @@ def recover_wave_run_from_github(
-             "восстановите леджер вручную"
+             "restore the ledger manually"
          )
      run_id = run_ids.pop()
 +    acquire(run_id)
@@ -3591,7 +3583,7 @@ index 3740e1d..05ade23 100644
  
 -def _dispatch(state: rs.RunState, ops) -> int:
 +def _dispatch(state: rs.RunState, ops, lock: run_lock.RunLock) -> int:
-     """Действие по фактическому статусу найденного прогона."""
+     """Action based on the actual status of the found run."""
      if state.status == "waiting_human_merge":
 -        after = runner.resume(state.run_id, ops)
 +        after = runner.resume(state.run_id, ops, lock=lock)
@@ -3599,8 +3591,8 @@ index 3740e1d..05ade23 100644
              print(_pause_message(after))
              return 0
 @@ -818,7 +827,7 @@ def _dispatch(state: rs.RunState, ops) -> int:
-             # диагностика orphan-состояния не должна зависеть от того,
-             # дошёл ли вызов до runner.
+             # orphan-state diagnostics must not depend on whether
+             # the call reached the runner.
              return _report_interview_stop(state)
 -        after = runner.resume(state.run_id, ops)
 +        after = runner.resume(state.run_id, ops, lock=lock)
@@ -3615,24 +3607,24 @@ index 3740e1d..05ade23 100644
 +    held: dict[str, run_lock.RunLock] = {}
 +
 +    def acquire(run_id: str) -> None:
-+        """Блокировка прогона на входе (§11.4.5); повторный вызов — no-op."""
++        """Run lock at entry (§11.4.5); repeated call — no-op."""
 +        if run_id not in held:
 +            held[run_id] = locks.enter_context(run_lock.run_lock(run_id))
 +
 +    def hold(run_id: str) -> rs.RunState:
-+        """Блокировка и свежее состояние под ней.
++        """Lock and fresh state under it.
 +
-+        Поиск кандидатов (`find_runs`) читает леджеры без блокировки — иначе
-+        не узнать, какие брать; КАЖДЫЙ найденный прогон затем блокируется и
-+        перечитывается, и все решения по его статусу и координатам идут
-+        только по этому перечитанному `run.json`.
++        Candidate search (`find_runs`) reads ledgers without locking — otherwise
++        it cannot tell which ones to take; EVERY found run is then locked and
++        re-read, and all decisions on its status and coordinates come
++        only from this re-read `run.json`.
 +        """
 +        acquire(run_id)
 +        return rs.load(run_id)
 +
      try:
-         # Intake обязан завершиться до генерации run-id, GitHub-вызовов и
-         # любых runner effects. В ledger уйдёт descriptor, не этот Path.
+         # Intake must complete before run-id generation, GitHub calls and
+         # any runner effects. The ledger will receive the descriptor, not this Path.
 @@ -926,7 +954,7 @@ def main(argv: list[str] | None = None) -> int:
              brief_input.inspect_brief(Path(args.brief)) if args.brief else None
          )
@@ -3641,7 +3633,7 @@ index 3740e1d..05ade23 100644
 +            state = hold(args.run_id)
              if (state.repo, state.subject) != (args.repo, args.subject):
                  print(
-                     f"spec-loop: run {args.run_id!r} несёт "
+                     f"spec-loop: run {args.run_id!r} carries "
 @@ -937,7 +965,7 @@ def main(argv: list[str] | None = None) -> int:
                  return 1
              matches: list[rs.RunState] = [state]
@@ -3650,7 +3642,7 @@ index 3740e1d..05ade23 100644
 +            matches = [hold(st.run_id) for st in find_runs(args.repo, args.subject)]
  
          if args.new_run:
-             # --new-run отменяет гвард неоднозначности «--run-id» ниже:
+             # --new-run overrides the ambiguity guard for "--run-id" below:
 @@ -1017,6 +1045,7 @@ def main(argv: list[str] | None = None) -> int:
                  requested_ws_id=args.ws_id,
                  requested_bundle_dir=args.bundle_dir,
@@ -3658,7 +3650,7 @@ index 3740e1d..05ade23 100644
 +                acquire=acquire,
              )
              if state is None:
-                 # Волнового кандидата нет. Если найдётся бандл-PR прежнего
+                 # No wave candidate. If a bundle-PR of the old
 @@ -1034,6 +1063,8 @@ def main(argv: list[str] | None = None) -> int:
                      ops=ops,
                  )
@@ -3667,9 +3659,9 @@ index 3740e1d..05ade23 100644
 +                state = hold(state.run_id)
          if recovered and supplied_brief is not None:
              raise SpecLoopError(
-                 "восстановленный из GitHub прогон не принимает --brief "
+                 "run restored from GitHub does not accept --brief "
 @@ -1074,7 +1105,9 @@ def main(argv: list[str] | None = None) -> int:
-                     "прогону, а прогон с этими (repo, subject) не найден"
+                     "for the run, and no run with these (repo, subject) was found"
                  )
              try:
 -                state = runner.attach_session(state.run_id, args.session, ops)
@@ -3680,7 +3672,7 @@ index 3740e1d..05ade23 100644
                  raise SpecLoopError(str(exc)) from exc
  
 @@ -1103,7 +1136,7 @@ def main(argv: list[str] | None = None) -> int:
-                 "действие": f"продолжение ({state.status})",
+                 "action": f"continuation ({state.status})",
              }
              _print_values(values)
 -            return _dispatch(state, ops)
@@ -3689,7 +3681,7 @@ index 3740e1d..05ade23 100644
          rs.validate_id_component(ws_id, label="ws_id")
          collisions = []
 @@ -1146,6 +1179,7 @@ def main(argv: list[str] | None = None) -> int:
-             "действие": "start (новый прогон)",
+             "action": "start (new run)",
          }
          _print_values(values)
 +        acquire(run_id)
@@ -3702,7 +3694,7 @@ index 3740e1d..05ade23 100644
              plan_item=args.plan_item,
 +            lock=held[run_id],
          )
-         print(f"статус прогона: {started.status}")
+         print(f"run status: {started.status}")
          if started.status == "waiting_interview":
 @@ -1185,6 +1220,11 @@ def main(argv: list[str] | None = None) -> int:
      except (SpecLoopError, brief_input.BriefInputError, FileNotFoundError) as exc:
@@ -3718,13 +3710,13 @@ index 3740e1d..05ade23 100644
  if __name__ == "__main__":
 ```
 
-- [ ] **Step 4: Хелпер тестов и механическая правка вызовов**
+- [ ] **Step 4: Test helper and mechanical call rewriting**
 
 ```python
-"""Вызовы раннера под блокировкой прогона — как у точек входа (§11.4.5).
+"""Runner calls under run lock — same as entry points (§11.4.5).
 
-Функции раннера требуют токен `RunLock`; тесты, которые зовут их напрямую,
-берут блокировку здесь, ровно как spec-loop и CLI раннера.
+Runner functions require a `RunLock` token; tests that call them directly
+acquire the lock here, just like spec-loop and the runner CLI.
 """
 
 from __future__ import annotations
@@ -3765,9 +3757,9 @@ def attach_session(run_id: str, session_id: str, ops: Any) -> Any:
         return runner.attach_session(run_id, session_id, ops, lock=lock)
 ```
 
-Вызовы `runner.{start,resume,advance,verify,reopen,attach_session}(` в тест-модулях
-заменяются на `locked_runner.<fn>(` (строки с обратными кавычками и комментарии не
-трогаются), в модуль добавляется `from tests import locked_runner`:
+Runner calls `runner.{start,resume,advance,verify,reopen,attach_session}(` in test modules
+are replaced with `locked_runner.<fn>(` (lines with backticks and comments are not
+modified), the module gets `from tests import locked_runner` added:
 
 ```bash
 python3 - <<'PY'
@@ -3791,18 +3783,18 @@ PY
 uv run --frozen --group selfcheck ruff check --fix tests && uv run --frozen --group selfcheck ruff format tests
 ```
 
-Проверено: 183 вызова в пяти модулях. Хелперы живут в отдельном модуле — правка не
-задевает их тела (рекурсии нет). Фейки, подменяющие функции раннера в
-`tests/test_governance_spec_loop.py`, принимают `*, lock` и проверяют, что это
-`RunLock` нужного прогона; прямой вызов `runner._finalize_wave` в
-`tests/test_governance_approve_node.py` обёрнут в `run_lock.run_lock(...)`:
+Verified: 183 calls in five modules. Helpers live in a separate module — the modification does not
+touch their bodies (no recursion). Fakes that replace runner functions in
+`tests/test_governance_spec_loop.py` accept `*, lock` and check that it is a
+`RunLock` for the correct run; the direct call to `runner._finalize_wave` in
+`tests/test_governance_approve_node.py` is wrapped in `run_lock.run_lock(...)`:
 
-В `tests/test_governance_runner.py` — `run_lock` в блок `from governance import (…)` и
-тест удержания блокировки потомка в `verify` (конкурент пытается войти в S8 потомка
-РОВНО один раз — иначе рекурсия маскирует отсутствие блокировки; проверено мутацией):
+In `tests/test_governance_runner.py` — `run_lock` added to the `from governance import (…)` block and
+test for child lock retention in `verify` (competitor attempts to enter S8 of the child
+EXACTLY once — otherwise recursion masks the missing lock; verified by mutation):
 
 ```python
-def test_verify_holds_child_lock_through_s8(  # ревью части A, A2
+def test_verify_holds_child_lock_through_s8(  # review part A, A2
     tmp_path: Path, runs_root, monkeypatch
 ) -> None:
     ops = FakeOps(
@@ -3817,8 +3809,8 @@ def test_verify_holds_child_lock_through_s8(  # ревью части A, A2
     real_s8 = runner._step_s8
 
     def s8_with_competitor(state, ops_):
-        # Конкурент пытается войти РОВНО один раз; если он вошёл (блокировки
-        # потомка нет), он сам исполнит S8 — и это видно по `seen`.
+        # The competitor tries to enter EXACTLY once; if it entered (no child
+        # lock), it will execute S8 itself — and this is visible in `seen`.
         if state.remediated_by and not seen:
             seen.append("tried")
             try:
@@ -3831,11 +3823,11 @@ def test_verify_holds_child_lock_through_s8(  # ревью части A, A2
 
     monkeypatch.setattr(runner, "_step_s8", s8_with_competitor)
     child = locked_runner.verify(parent_id, ops, "r-s8-lockc")
-    assert seen == ["tried", "busy"]  # конкурент не вошёл в S8 потомка
+    assert seen == ["tried", "busy"]  # competitor did not enter child S8
     assert child.status == "completed"
 ```
 
-Тесты путей `spec_loop.main` (A1) и фейки:
+Tests for `spec_loop.main` paths (A1) and fakes:
 
 ```diff
 diff --git a/tests/test_governance_spec_loop.py b/tests/test_governance_spec_loop.py
@@ -3888,7 +3880,7 @@ index df82b4c..3bac3cc 100644
 +        assert isinstance(lock, run_lock.RunLock) and lock.run_id == run_id
          state = rs.load(run_id)
          seen.append(run_id)
-         assert state.authoring == "waves", "восстановлен волновой прогон, а не прежний"
+         assert state.authoring == "waves", "wave run was restored, not the old one"
 @@ -1351,7 +1355,8 @@ def test_missing_ledger_recovers_wave_run_from_candidate_prs(
      _wave_recovery_env(tmp_path, monkeypatch, ops)
      seen: list[str] = []
@@ -3905,7 +3897,7 @@ index df82b4c..3bac3cc 100644
      assert env.calls == []
 +
 +
-+# --- блокировка на входе: настоящие пути main (ревью части A, A1) ---
++# --- entry lock: real main paths (review part A, A1) ---
 +
 +
 +def _spy_loads(monkeypatch) -> list[str]:
@@ -3929,7 +3921,7 @@ index df82b4c..3bac3cc 100644
 +    with run_lock.run_lock("r-a"):
 +        assert spec_loop.main(_need("--run-id", "r-a")) == 1
 +    assert loads == [] and env.calls == []
-+    assert "другим процессом" in capsys.readouterr().out
++    assert "another process" in capsys.readouterr().out
 +
 +
 +def test_search_path_decides_only_after_locking_every_match(
@@ -3938,10 +3930,10 @@ index df82b4c..3bac3cc 100644
 +    env = _LoopEnv(monkeypatch, tmp_path)
 +    _make_need_run(env, status="stopped_interview")
 +    _make_need_run(env, run_id_suffix="2", status="waiting_interview")
-+    with run_lock.run_lock("r-a2"):  # второй совпавший занят другим процессом
++    with run_lock.run_lock("r-a2"):  # second match is busy with another process
 +        assert spec_loop.main(_need("--new-run", "--ws-id", "ws-fresh")) == 1
-+    assert env.calls == []  # решение «все до S1» не принято без блокировки
-+    assert "другим процессом" in capsys.readouterr().out
++    assert env.calls == []  # "all before S1" decision not made without lock
++    assert "another process" in capsys.readouterr().out
 +
 +
 +def test_new_run_check_uses_state_reread_under_lock(
@@ -3950,7 +3942,7 @@ index df82b4c..3bac3cc 100644
 +    env = _LoopEnv(monkeypatch, tmp_path)
 +    st = _make_need_run(env, status="stopped_interview")
 +    stale = rs.load("r-a")
-+    st.status = "waiting_human_merge"  # другой процесс успел дойти до S1
++    st.status = "waiting_human_merge"  # another process managed to reach S1
 +    st.branch = "spec/ws-a-behaviour"
 +    rs.save(st)
 +    monkeypatch.setattr(spec_loop, "find_runs", lambda repo, subject: [stale])
@@ -3965,8 +3957,8 @@ index df82b4c..3bac3cc 100644
 +    _wave_recovery_env(tmp_path, monkeypatch, ops)
 +    with run_lock.run_lock("fleet-inbox-20260901-a1b2c3"):
 +        assert spec_loop.main(["--subject", "Fleet Inbox", "--repo", "alpha"]) == 1
-+    assert rs.all_run_ids() == []  # леджер не записан мимо блокировки
-+    assert "другим процессом" in capsys.readouterr().out
++    assert rs.all_run_ids() == []  # ledger not written without lock
++    assert "another process" in capsys.readouterr().out
 ```
 
 ```diff
@@ -3993,17 +3985,17 @@ index 956878e..5604a6e 100644
 @@ -3666,7 +3667,8 @@ def test_wave_finalize_resumes_from_await_finalize_merge(
      assert al.next_step(op) is al.Step.AWAIT_FINALIZE_MERGE
      finalize_pr = op["finalize_pr"]
-     # resume волны: аттестация публикует одобрение, повтор мержит агентом.
+     # wave resume: attestation publishes approval, repeat merges by agent.
 -    resumed = runner._finalize_wave(w.state, w.ops, key)
 +    with run_lock.run_lock(w.state.run_id) as lock:
 +        resumed = runner._finalize_wave(w.state, w.ops, key, lock=lock)
      assert w.forge.review_calls == [finalize_pr]
      assert w.state.ops[key]["status"] == al.STATUS_COMPLETED
-     assert resumed.wave == 2, "переход к следующей волне — ровно один"
+     assert resumed.wave == 2, "transition to next wave — exactly one"
 @@ -3681,14 +3683,13 @@ def test_reopen_makes_a_new_branch_name_and_stale_is_reapproved_by_levels(
-     `reopen` создаёт `…-w2-r1` от base без файла узла и её push не даёт
-     non-fast-forward; candidate над новым текстом ставит `stale`
-     behaviour-spec; `stale_below_top_level` ведёт переодобрение."""
+     `reopen` creates `…-w2-r1` from base without node file and its push does not
+     give non-fast-forward; candidate over new text sets `stale`
+     behaviour-spec; `stale_below_top_level` drives re-approval."""
 -    from governance import runner
  
      w = waves_world
@@ -4018,11 +4010,11 @@ index 956878e..5604a6e 100644
      assert _git(w.target, "rev-parse", "--abbrev-ref", "HEAD") == stopped.branch
 ```
 
-- [ ] **Step 5: Тесты блокировки** (T37 — второй вход spec-loop и CLI `runner resume` при
-занятой блокировке: код 1, `run.json` не читался; T37a, T37b, наследование через `pass_fds`)
+- [ ] **Step 5: Lock tests** (T37 — second spec-loop entry and CLI `runner resume` with
+locked run: code 1, `run.json` not read; T37a, T37b, inheritance via `pass_fds`)
 
 ```python
-"""Блокировка прогона (§11.4.5): одна на вход, токен обязателен, наследуется соседом."""
+"""Run locking (§11.4.5): one per entry, token required, inherited by neighbor."""
 
 from __future__ import annotations
 
@@ -4052,7 +4044,7 @@ def test_second_lock_on_same_run_is_busy(runs_root) -> None:
         with pytest.raises(run_lock.LockBusy):
             with run_lock.run_lock("r-1"):
                 pass
-    with run_lock.run_lock("r-1"):  # отпущена — снова свободна
+    with run_lock.run_lock("r-1"):  # released — free again
         pass
 
 
@@ -4113,7 +4105,7 @@ def test_lock_survives_parent_death_via_pass_fds(runs_root, tmp_path) -> None:
     holder.kill()
     holder.wait()
     try:
-        with pytest.raises(run_lock.LockBusy):  # ребёнок унаследовал описание
+        with pytest.raises(run_lock.LockBusy):  # child inherited the descriptor
             with run_lock.run_lock("r-1"):
                 pass
     finally:
@@ -4124,7 +4116,7 @@ def test_lock_survives_parent_death_via_pass_fds(runs_root, tmp_path) -> None:
             with run_lock.run_lock("r-1"):
                 break
         except run_lock.LockBusy:
-            assert time.monotonic() < deadline, "блокировка не отпущена"
+            assert time.monotonic() < deadline, "lock not released"
             time.sleep(0.05)
 
 
@@ -4135,7 +4127,7 @@ def test_other_children_do_not_inherit(runs_root) -> None:
             capture_output=True,
             check=False,
         )
-    assert done.returncode != 0  # без pass_fds дескриптор у потомка закрыт
+    assert done.returncode != 0  # without pass_fds, descriptor is closed in child
 
 
 def _waiting_run(tmp_path: Path) -> str:
@@ -4175,8 +4167,8 @@ def test_second_entry_exits_before_reading_state(  # T37, Review Focus
     with run_lock.run_lock(run_id):
         code = spec_loop.main(["--subject", state.subject, "--repo", "alpha"])
     assert code == 1
-    assert "другим процессом" in capsys.readouterr().out
-    assert loads == []  # под чужой блокировкой run.json не читался
+    assert "another process" in capsys.readouterr().out
+    assert loads == []  # under someone else's lock, run.json was not read
 
 
 def test_runner_cli_resume_exits_before_reading_state(  # T37 (CLI runner resume)
@@ -4186,13 +4178,13 @@ def test_runner_cli_resume_exits_before_reading_state(  # T37 (CLI runner resume
     before = (rs.run_dir(run_id) / "run.json").read_bytes()
 
     def no_load(rid: str) -> rs.RunState:
-        raise AssertionError("run.json прочитан при занятой блокировке")
+        raise AssertionError("run.json was read while lock was held")
 
     monkeypatch.setattr(rs, "load", no_load)
     monkeypatch.setattr(runner, "load", no_load)
     with run_lock.run_lock(run_id):
         assert runner.main(["resume", "--run-id", run_id]) == 1
-    assert "другим процессом" in capsys.readouterr().err
+    assert "another process" in capsys.readouterr().err
     assert (rs.run_dir(run_id) / "run.json").read_bytes() == before
 
 
@@ -4225,13 +4217,13 @@ def test_state_is_reread_under_lock(tmp_path, runs_root, monkeypatch) -> None:  
     assert seen == ["stopped_interview"]
 
 
-# --- гарантии файла блокировки (§11.4.5, уточнение ревизии 7) ---
+# --- lock file guarantees (§11.4.5, revision 7 clarification) ---
 
 
 def test_lock_file_is_not_removed_and_keeps_its_inode(runs_root) -> None:
     with run_lock.run_lock("r-1"):
         inode = run_lock.lock_path("r-1").stat().st_ino
-    assert run_lock.lock_path("r-1").exists()  # освобождение файл не удаляет
+    assert run_lock.lock_path("r-1").exists()  # release does not delete the file
     with run_lock.run_lock("r-1"):
         assert run_lock.lock_path("r-1").stat().st_ino == inode
 
@@ -4239,10 +4231,10 @@ def test_lock_file_is_not_removed_and_keeps_its_inode(runs_root) -> None:
 def test_crash_between_lock_and_reservation_leaves_no_ledger(runs_root) -> None:
     with pytest.raises(RuntimeError):
         with run_lock.run_lock("r-crash"):
-            raise RuntimeError("гибель до _reserve_run_id")
-    assert rs.all_run_ids() == []  # каталога прогона нет — битого леджера нет
+            raise RuntimeError("crash before _reserve_run_id")
+    assert rs.all_run_ids() == []  # no run directory — no corrupted ledger
     assert spec_loop.find_runs("alpha", "s") == []
-    with run_lock.run_lock("r-crash") as lock:  # повторный запуск проходит
+    with run_lock.run_lock("r-crash") as lock:  # re-launch succeeds
         assert lock.run_id == "r-crash"
 
 
@@ -4259,26 +4251,26 @@ def test_every_entry_uses_the_one_lock_path(runs_root, monkeypatch, tmp_path) ->
         pass
     assert opened == [str(run_lock.lock_path("r-path"))]
     for module in (spec_loop, runner):
-        assert "lock_path" not in vars(module)  # своих путей у входов нет
+        assert "lock_path" not in vars(module)  # entry points have no own paths
 ```
 
-- [ ] **Step 6: Run — PASS** — `uv run --frozen --group governance pytest tests/test_run_lock.py -q` → 13 passed (мутация «CLI раннера читает `run.json` до блокировки» поймана); тесты путей `main` и `verify` — в
-`tests/test_governance_spec_loop.py` и `tests/test_governance_runner.py` (диффы выше);
-мутационно проверены: снятие блокировки на пути `--run-id`, на поиске, в
-восстановлении и в `verify` — каждый раз падает тест; полный набор — журнал.
+- [ ] **Step 6: Run — PASS** — `uv run --frozen --group governance pytest tests/test_run_lock.py -q` → 13 passed (mutation "CLI runner reads `run.json` before lock" caught); tests for `main` and `verify` paths — in
+`tests/test_governance_spec_loop.py` and `tests/test_governance_runner.py` (diffs above);
+mutation-verified: removing lock on `--run-id` path, on search, on
+recovery, and in `verify` — each time a test fails; full set — log.
 
-- [ ] **Step 7: Commit** — `feat(need): блокировка прогона на входе, токен RunLock у раннера (§11.4.5)`.
+- [ ] **Step 7: Commit** — `feat(need): run lock at entry, RunLock token in runner (§11.4.5)`.
 
 ---
 
-### Task 6: Порт discovery — `session_id`, `lock_fd`, `approve`
+### Task 6: Discovery port — `session_id`, `lock_fd`, `approve`
 
 **Files:**
-- Modify: `governance/ops.py` — Protocol и `RealOps`: `_discovery` (`pass_fds`),
-  `discovery_start`, `discovery_status`, `discovery_brief`, новый `discovery_approve`
-- Modify: `tests/test_governance_runner.py` — сигнатуры `FakeOps.discovery_*`
-- Test: `tests/test_governance_ops.py` (тест прежнего отказа порта на `upstream_path`
-  заменён)
+- Modify: `governance/ops.py` — Protocol and `RealOps`: `_discovery` (`pass_fds`),
+  `discovery_start`, `discovery_status`, `discovery_brief`, new `discovery_approve`
+- Modify: `tests/test_governance_runner.py` — `FakeOps.discovery_*` signatures
+- Test: `tests/test_governance_ops.py` (test of previous port refusal on `upstream_path`
+  is replaced)
 
 **Interfaces:**
 - Produces:
@@ -4293,14 +4285,14 @@ def discovery_approve(self, brief_path: str, repo: str, pr: int, path: str, cwd:
                       lock_fd: int | None = None) -> DiscoveryReply
 ```
 
-Набор параметров — спека §11.4.6; `session_id` и `lock_fd` — keyword-only с
-умолчанием `None`: существующие вызовы (customer-путь раннера, smoke, тесты) остаются
-корректными, ни одна промежуточная задача не оставляет набор красным. Константа
-`ENGINEER_BLOCKED` остаётся до части B (её ещё читают `spec_loop` и `runner`): эта
-задача снимает только отказ ПОРТА на непустом `upstream_path` — сам engineer-маршрут
-по-прежнему отказывает в preflight spec-loop до задачи 8 части B.
+Parameter set — spec §11.4.6; `session_id` and `lock_fd` — keyword-only with
+default `None`: existing calls (customer-path runner, smoke, tests) remain
+valid, no intermediate task leaves the set red. Constant
+`ENGINEER_BLOCKED` remains until Part B (it is still read by `spec_loop` and `runner`): this
+task only removes the PORT refusal on non-empty `upstream_path` — the engineer route itself
+still refuses in spec-loop preflight until Part B, Task 8.
 
-- [ ] **Step 1: Тесты** (T1–T3, argv `approve`, `pass_fds`) — заменяют
+- [ ] **Step 1: Tests** (T1–T3, argv `approve`, `pass_fds`) — replace
 `test_discovery_start_refuses_upstream_until_inbox`:
 
 ```diff
@@ -4314,7 +4306,7 @@ index 05b91eb..10a024d 100644
  
 -def test_discovery_start_refuses_upstream_until_inbox(monkeypatch, tmp_path):
 +def test_discovery_start_engineer_upstream_and_session_id(monkeypatch, tmp_path):
-+    """T1 (§11.4.6): upstream уходит `--upstream`, без `--traces-to`; id — write-ahead."""
++    """T1 (§11.4.6): upstream goes via `--upstream`, without `--traces-to`; id — write-ahead."""
 +    seen = _capture(monkeypatch)
 +    RealOps().discovery_start(
 +        "engineer",
@@ -4348,7 +4340,7 @@ index 05b91eb..10a024d 100644
 +
 +
 +def test_discovery_start_upstream_with_traces_to_is_synthetic_1(monkeypatch, tmp_path):
-+    """T2: заданы оба — синтетический 1 ДО subprocess (инвариант порта)."""
++    """T2: both set — synthetic 1 BEFORE subprocess (port invariant)."""
      seen = _capture(monkeypatch)
      reply = RealOps().discovery_start(
          "engineer",
@@ -4358,7 +4350,7 @@ index 05b91eb..10a024d 100644
 +        str(tmp_path / "upstream.md"),
          str(tmp_path),
      )
--    assert seen == []  # сосед не вызван
+-    assert seen == []  # neighbor not called
 -    assert reply.code == 1 and "discovery#49" in reply.envelope["operation"]["reason"]
 +    assert seen == []
 +    assert reply.code == 1 and "--upstream" in reply.envelope["operation"]["reason"]
@@ -4372,7 +4364,7 @@ index 05b91eb..10a024d 100644
 +def test_discovery_approve_impossible_forms_are_synthetic_1(
 +    monkeypatch, tmp_path, code, stdout
 +):
-+    """T3: 20 у approve — невозможная форма; без envelope — граница."""
++    """T3: 20 from approve — impossible form; without envelope — boundary."""
 +    _capture(monkeypatch, returncode=code, stdout=stdout)
 +    reply = RealOps().discovery_approve(
 +        str(tmp_path / "b.md"), "o/alpha", 7, "d/brief.md", str(tmp_path)
@@ -4414,7 +4406,7 @@ index 05b91eb..10a024d 100644
 
 - [ ] **Step 2: Run — FAIL** (`TypeError: discovery_start() got an unexpected keyword argument 'session_id'`).
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
 ```diff
 diff --git a/governance/ops.py b/governance/ops.py
@@ -4460,14 +4452,14 @@ index e6738fc..5a4a69e 100644
 +    def _discovery(
 +        self, args: list[str], cwd: str, lock_fd: int | None = None
 +    ) -> _interview.DiscoveryReply:
-         """Один вызов discovery CLI соседа + проверка границы (спека §6).
+         """One discovery CLI call to the neighbor + boundary check (spec §6).
  
-         `--frozen --project`: тот же способ, что у disputatio (`author_disp`).
-         stdout захватывается целиком — envelope один на вызов; stderr
--        сохраняется для диагностики, но в контракт не входит.
-+        сохраняется для диагностики, но в контракт не входит. `lock_fd` —
-+        дескриптор блокировки прогона (§11.4.5): передаётся соседу
-+        (`pass_fds`), и блокировка держится, пока жив его процесс.
+         `--frozen --project`: same approach as disputatio (`author_disp`).
+         stdout is captured in full — one envelope per call; stderr
+-        is saved for diagnostics but is not part of the contract.
++        is saved for diagnostics but is not part of the contract. `lock_fd` —
++        run lock descriptor (§11.4.5): passed to the neighbor
++        (`pass_fds`), and the lock is held as long as its process is alive.
          """
          argv = [
              "uv",
@@ -4493,21 +4485,21 @@ index e6738fc..5a4a69e 100644
 +        session_id: str | None = None,
 +        lock_fd: int | None = None,
      ) -> _interview.DiscoveryReply:
--        """`discovery start`. `upstream_path` — durable-копия из run_dir; до
--        discovery#49 сосед upstream не принимает — отказ ДО вызова, тем же
--        текстом, что preflight spec-loop (порт после разблокировки не меняется)."""
+-        """`discovery start`. `upstream_path` — durable copy from run_dir; until
+-        discovery#49 the neighbor does not accept upstream — refusal BEFORE call, same
+-        text as spec-loop preflight (port after unlock does not change)."""
 -        if upstream_path is not None:
-+        """`discovery start` (§11.4.6). С `upstream_path` (durable-копия из
-+        run_dir) — `--upstream` и НИКАКОГО `--traces-to`: сосед сам ставит
-+        `upstream.md` первым в `traces_to` и отказывает на дубле. Заданы оба —
-+        синтетический 1 до subprocess (инвариант порта)."""
++        """`discovery start` (§11.4.6). With `upstream_path` (durable copy from
++        run_dir) — `--upstream` and NO `--traces-to`: the neighbor itself puts
++        `upstream.md` first in `traces_to` and refuses on duplicates. Both set —
++        synthetic 1 before subprocess (port invariant)."""
 +        if upstream_path is not None and traces_to is not None:
              return _interview.DiscoveryReply(
 -                1, _interview.synthetic_envelope(ENGINEER_BLOCKED), ""
 +                1,
 +                _interview.synthetic_envelope(
-+                    "upstream_path и traces_to вместе — upstream уходит только "
-+                    "через --upstream"
++                    "upstream_path and traces_to together — upstream only goes "
++                    "via --upstream"
 +                ),
 +                "",
              )
@@ -4548,10 +4540,10 @@ index e6738fc..5a4a69e 100644
 +        *,
 +        lock_fd: int | None = None,
 +    ) -> _interview.DiscoveryReply:
-+        """`discovery approve` (§11.5): зеркало человеческого мержа в конверт.
++        """`discovery approve` (§11.5): mirror of human merge into envelope.
 +
-+        Код 20 у `approve` — невозможная форма (интервью не идёт) ⇒
-+        синтетический 1; код без envelope ловит `parse_reply`."""
++        Code 20 from `approve` — impossible form (interview does not run) =>
++        synthetic 1; code without envelope is caught by `parse_reply`."""
 +        reply = self._discovery(
 +            ["approve", brief_path, "--repo", repo, "--pr", str(pr), "--path", path],
 +            cwd,
@@ -4560,7 +4552,7 @@ index e6738fc..5a4a69e 100644
 +        if reply.code == 20:
 +            return _interview.DiscoveryReply(
 +                1,
-+                _interview.synthetic_envelope("approve вернул 20 — невозможная форма"),
++                _interview.synthetic_envelope("approve returned 20 — impossible form"),
 +                reply.stderr,
 +            )
 +        return reply
@@ -4569,7 +4561,7 @@ index e6738fc..5a4a69e 100644
      def _ignored_files(target_dir: str, paths: list[str]) -> list[str]:
 ```
 
-`FakeOps` раннера принимает новые keyword-аргументы (журнал вызовов не меняется):
+`FakeOps` of the runner accepts new keyword arguments (call log does not change):
 
 ```diff
 diff --git a/tests/test_governance_runner.py b/tests/test_governance_runner.py
@@ -4604,23 +4596,23 @@ index c2153e5..12a8caa 100644
 +    def discovery_brief(self, session_id, out_path, cwd, *, lock_fd=None):
          self.discovery_calls.append(("brief", session_id, out_path))
          reply = self._discovery_reply("brief")
-         # Стенд пишет артефакт при кодах 0/10/11/20, как сосед.
+         # Stand writes artifact on codes 0/10/11/20, like the neighbor.
 ```
 
-- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_ops.py -q -k discovery` → 11 passed; полный набор — журнал (проверено).
+- [ ] **Step 4: Run — PASS** — `uv run --frozen --group governance pytest tests/test_governance_ops.py -q -k discovery` → 11 passed; full set — log (verified).
 
-- [ ] **Step 5: Commit** — `feat(need): порт discovery — session_id, lock_fd, approve (§11.4.6)`.
+- [ ] **Step 5: Commit** — `feat(need): discovery port — session_id, lock_fd, approve (§11.4.6)`.
 
 ---
 
-## Self-Review части A
+## Self-Review of Part A
 
-- **Покрытие спеки:** §11.4.2 → Task 1, 2, 4; §11.4.3 → Task 4; §11.4.5 (блокировка) →
-  Task 5; §11.4.6 → Task 3, 6; §11.3 п.3a (строгая заявка) → Task 2. Остальное §11 —
-  часть B.
-- **Тесты §11.7 в части A:** T1–T4 (Task 3, 6), T14–T27 и T31 на уровне предикатов
-  (Task 4; уровень spec-loop — часть B, задача 8), T21a/T21b (Task 2 + Task 4 на общем
-  наборе `DEFECTS`), T21c (Task 3 адаптер + Task 4), T37/T37a/T37b (Task 5), T40 (Task 1),
-  T48a (Task 3). T38 через настоящий discovery — часть B (smoke, opt-in).
-- **Неисполненное в части A:** живой вызов `gh`/GitHub не выполнялся — адаптер проверен
-  на записанных ответах; T38 через реальную цепочку `uv → discovery` — в части B.
+- **Spec coverage:** §11.4.2 → Task 1, 2, 4; §11.4.3 → Task 4; §11.4.5 (locking) →
+  Task 5; §11.4.6 → Task 3, 6; §11.3 item 3a (strict request) → Task 2. Remaining §11 —
+  Part B.
+- **Tests §11.7 in Part A:** T1–T4 (Task 3, 6), T14–T27 and T31 at predicate level
+  (Task 4; spec-loop level — Part B, Task 8), T21a/T21b (Task 2 + Task 4 on shared
+  `DEFECTS` set), T21c (Task 3 adapter + Task 4), T37/T37a/T37b (Task 5), T40 (Task 1),
+  T48a (Task 3). T38 via real discovery — Part B (smoke, opt-in).
+- **Not executed in Part A:** live `gh`/GitHub call not performed — adapter verified
+  on recorded responses; T38 via real `uv → discovery` chain — in Part B.

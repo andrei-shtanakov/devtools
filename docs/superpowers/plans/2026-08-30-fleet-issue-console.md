@@ -2,80 +2,80 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Довести черновик fleet issue console (TUI всех открытых issues флота + изолированные tmux-worker-ы без publish-фаз) до состояния спеки и одного PR.
+**Goal:** Bring the fleet issue console draft (TUI of all open fleet issues + isolated tmux workers without publish phases) up to the spec state and one PR.
 
-**Architecture:** Три единицы: `issue_console.py` (curses-TUI: сбор через gh, фильтр до локального флота, acceptance-enum через plan-fields, эвристическая классификация, группировка/выбор/запуск), `issue_worker.py` (обработчик одного issue в tmux-сессии: policy-гейт decision до Codex, результат в `devtools/out/issues/...`), `issue_classify.py` (опциональная AI-доклассификация unknown-типов с кэшем). Консоль никогда не пишет в целевые репо; эффекты — tmux-сессии и артефакты в `devtools/out/`.
+**Architecture:** Three units: `issue_console.py` (curses-TUI: collection via gh, filter to local fleet, acceptance-enum via plan-fields, heuristic classification, grouping/selection/launch), `issue_worker.py` (handler for one issue in a tmux session: policy-gate decision before Codex, result in `devtools/out/issues/...`), `issue_classify.py` (optional AI re-classification of unknown types with a cache). The console never writes to target repos; effects — tmux sessions and artifacts in `devtools/out/`.
 
-**Tech Stack:** Python ≥3.12, stdlib (curses, subprocess, json) + уже запиненный пакет `plan-fields` (через `uv run --frozen`), gh CLI, tmux, `codex exec` (только для AI-опций).
+**Tech Stack:** Python ≥3.12, stdlib (curses, subprocess, json) + already-pinned package `plan-fields` (via `uv run --frozen`), gh CLI, tmux, `codex exec` (only for AI options).
 
 **Spec:** `docs/superpowers/specs/2026-08-30-fleet-issue-console-design.md`
 
 ## Global Constraints
 
-- Ветка: `feat/fleet-issue-console` (уже создана, спека закоммичена). Прямые коммиты в master запрещены.
-- Без новых third-party зависимостей; ruff НЕ вводить (проверки: `python3 -m py_compile`, `uv run --frozen pytest`, line length 88).
-- Разбор TODO.md — ТОЛЬКО `plan_fields.scrape_items`; частный regex недопустим.
-- Консоль не пишет в целевые репозитории; допустимые эффекты — tmux-сессии и файлы под `devtools/out/` (в .gitignore, проверено).
-- `decision` детерминирован политикой (internal → accept, external → reject) и вычисляется кодом ДО Codex; LLM может вернуть `needs_human`, но не перевернуть accept↔reject.
-- Порог AI-классификации: `confidence < 0.75` → `unknown`. Ключ кэша: `owner/repo#number@updatedAt`.
-- Тесты запускать: `uv run --frozen pytest tests/test_issue_console.py tests/test_issue_classify.py tests/test_issue_worker.py -q` (плюс полный прогон в финале).
-- Коммиты завершать трейлером: `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
+- Branch: `feat/fleet-issue-console` (already created, spec committed). Direct commits to master are prohibited.
+- No new third-party dependencies; do NOT introduce ruff (checks: `python3 -m py_compile`, `uv run --frozen pytest`, line length 88).
+- TODO.md parsing — ONLY via `plan_fields.scrape_items`; private regex is not allowed.
+- The console does not write to target repos; allowed effects — tmux sessions and files under `devtools/out/` (in .gitignore, verified).
+- `decision` is determined by policy (internal → accept, external → reject) and computed by code BEFORE Codex; LLM may return `needs_human`, but cannot flip accept↔reject.
+- AI classification threshold: `confidence < 0.75` → `unknown`. Cache key: `owner/repo#number@updatedAt`.
+- Run tests with: `uv run --frozen pytest tests/test_issue_console.py tests/test_issue_classify.py tests/test_issue_worker.py -q` (plus a full run at the end).
+- End commits with the trailer: `Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>`.
 
 ---
 
-### Task 1: Зафиксировать черновик как baseline + пункт TODO.md
+### Task 1: Commit draft as baseline + TODO.md entry
 
-Черновик (`issue_console.py`, `issue_worker.py`, `tests/test_issue_console.py`, правки Makefile/README) сейчас незакоммичен. Коммитим его КАК ЕСТЬ первым коммитом, чтобы дальнейшие изменения были читаемым диффом.
+The draft (`issue_console.py`, `issue_worker.py`, `tests/test_issue_console.py`, Makefile/README edits) is currently uncommitted. We commit it AS-IS as the first commit so that subsequent changes form a readable diff.
 
 **Files:**
 - Commit as-is: `issue_console.py`, `issue_worker.py`, `tests/test_issue_console.py`, `Makefile`, `README.md`
-- Modify: `TODO.md` (добавить пункт)
+- Modify: `TODO.md` (add an entry)
 
 **Interfaces:**
-- Produces: baseline-коммит; пункт плана `@id:fleet-issue-console`.
+- Produces: baseline commit; plan item `@id:fleet-issue-console`.
 
-- [ ] **Step 1: Проверить, что baseline-тесты проходят**
+- [ ] **Step 1: Verify baseline tests pass**
 
 Run: `cd ~/labs/all_ai_orchestrators/devtools && uv run --frozen pytest tests/test_issue_console.py -q`
-Expected: 3 passed (если нет — зафиксировать фактический вывод, но НЕ чинить в этом коммите; чинится в следующих тасках).
+Expected: 3 passed (if not — record the actual output, but do NOT fix in this commit; fix in subsequent tasks).
 
-- [ ] **Step 2: Добавить пункт в TODO.md**
+- [ ] **Step 2: Add entry to TODO.md**
 
-В `TODO.md`, в конец актуального раздела задач (рядом с другими открытыми пунктами), одной строкой-чекбоксом:
+In `TODO.md`, at the end of the current task section (alongside other open items), one checkbox line:
 
 ```markdown
-- [ ] Fleet issue console (PR-1): TUI открытых issues флота (acceptance/kind/группировка) + запуск изолированных tmux-worker-ов без publish @owner:github:andrei-shtanakov @id:fleet-issue-console — спека docs/superpowers/specs/2026-08-30-fleet-issue-console-design.md
+- [ ] Fleet issue console (PR-1): TUI of fleet open issues (acceptance/kind/grouping) + launch of isolated tmux workers without publish @owner:github:andrei-shtanakov @id:fleet-issue-console — spec docs/superpowers/specs/2026-08-30-fleet-issue-console-design.md
 ```
 
 - [ ] **Step 3: Commit**
 
 ```bash
 git add issue_console.py issue_worker.py tests/test_issue_console.py Makefile README.md TODO.md
-git commit -m "feat(issues): черновик fleet issue console как baseline (@id:fleet-issue-console)
+git commit -m "feat(issues): fleet issue console draft as baseline (@id:fleet-issue-console)
 
-Незакоммиченный прототип другой сессии принят владельцем за основу PR-1.
-Доводка до спеки — следующими коммитами.
+Uncommitted prototype from another session accepted by the owner as the base for PR-1.
+Bringing to spec state — in subsequent commits.
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 2: Acceptance-enum через plan-fields
+### Task 2: Acceptance-enum via plan-fields
 
-Заменить `accepted: bool | None` на enum-строку `accepted | not-accepted | unverifiable | n/a`; разбор TODO.md — через `plan_fields.scrape_items`.
+Replace `accepted: bool | None` with the string enum `accepted | not-accepted | unverifiable | n/a`; TODO.md parsing — via `plan_fields.scrape_items`.
 
 **Files:**
-- Modify: `issue_console.py` (импорт-гард, `_acceptance()`, поле `Issue.accepted: str`, `parse_issues`, отрисовка колонки)
+- Modify: `issue_console.py` (import guard, `_acceptance()`, field `Issue.accepted: str`, `parse_issues`, column rendering)
 - Test: `tests/test_issue_console.py`
 
 **Interfaces:**
-- Consumes: `plan_fields.scrape_items(text: str) -> list[ScrapedItem]` (у элемента есть `.raw_text`); паттерн импорт-гарда — как в `inbox.py` (exit 2 при отсутствии пакета).
-- Produces: `ACCEPTANCE = ("accepted", "not-accepted", "unverifiable", "n/a")`; `_acceptance(body: str, repo_path: Path | None) -> str` (для inbox-issue); `Issue.accepted: str`. Таски 3–8 полагаются на строковый enum.
+- Consumes: `plan_fields.scrape_items(text: str) -> list[ScrapedItem]` (element has `.raw_text`); import guard pattern — as in `inbox.py` (exit 2 when package is missing).
+- Produces: `ACCEPTANCE = ("accepted", "not-accepted", "unverifiable", "n/a")`; `_acceptance(body: str, repo_path: Path | None) -> str` (for inbox-issue); `Issue.accepted: str`. Tasks 3–8 rely on the string enum.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [ ] **Step 1: Write failing tests**
 
-Заменить в `tests/test_issue_console.py` тест `test_parse_groups_internal_and_inbox` и добавить кейсы:
+Replace in `tests/test_issue_console.py` the test `test_parse_groups_internal_and_inbox` and add cases:
 
 ```python
 def _raw(repo: str = "alpha", body: str = "slug: slug-one",
@@ -117,7 +117,7 @@ def test_acceptance_not_accepted(tmp_path: Path) -> None:
 
 def test_acceptance_unverifiable_without_slug(tmp_path: Path) -> None:
     root = _fleet(tmp_path)
-    issue = issue_console.parse_issues([_raw(body="просто текст")], root, {"owner"})[0]
+    issue = issue_console.parse_issues([_raw(body="plain text")], root, {"owner"})[0]
     assert issue.accepted == "unverifiable"
 
 
@@ -134,39 +134,39 @@ def test_acceptance_na_for_non_inbox(tmp_path: Path) -> None:
 
 
 def test_acceptance_ignores_slug_in_prose(tmp_path: Path) -> None:
-    root = _fleet(tmp_path, todo="в прозе упомянут slug-one, но пункта нет\n")
+    root = _fleet(tmp_path, todo="slug-one is mentioned in prose, but no entry found\n")
     issue = issue_console.parse_issues([_raw()], root, {"owner"})[0]
     assert issue.accepted == "not-accepted"
 ```
 
-- [ ] **Step 2: Прогнать — убедиться, что падают**
+- [ ] **Step 2: Run — confirm they fail**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
-Expected: FAIL (accepted сейчас bool/None; updatedAt не разбирается).
+Expected: FAIL (accepted is currently bool/None; updatedAt is not parsed).
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-В `issue_console.py`:
+In `issue_console.py`:
 
-1. После существующих импортов — гард plan-fields (паттерн inbox.py):
+1. After existing imports — plan-fields guard (inbox.py pattern):
 
 ```python
 try:
     from plan_fields import scrape_items
-except ImportError:  # pragma: no cover - защита запуска вне uv-окружения
+except ImportError:  # pragma: no cover - guard against running outside uv environment
     scrape_items = None  # type: ignore[assignment]
 
 ACCEPTANCE = ("accepted", "not-accepted", "unverifiable", "n/a")
 ```
 
-2. Заменить `_accepted` на:
+2. Replace `_accepted` with:
 
 ```python
 def _acceptance(body: str, repo_path: Path | None) -> str:
-    """Acceptance inbox-issue: derived от slug: в теле и чекбоксов TODO.md."""
+    """Acceptance inbox-issue: derived from slug: in body and TODO.md checkboxes."""
     if scrape_items is None:
         raise RuntimeError(
-            "пакет plan-fields недоступен — запускайте через `uv run --frozen` "
+            "package plan-fields unavailable — run via `uv run --frozen` "
             "(make issues)"
         )
     slug = _field(body, "slug")
@@ -179,16 +179,16 @@ def _acceptance(body: str, repo_path: Path | None) -> str:
     return "accepted" if any(slug in item.raw_text for item in items) else "not-accepted"
 ```
 
-3. В `Issue` поле `accepted: str` (вместо `bool | None`); добавить поля `owner: str` и `updated_at: str` (нужны таскам 3 и 5).
+3. In `Issue` field `accepted: str` (instead of `bool | None`); add fields `owner: str` and `updated_at: str` (needed by tasks 3 and 5).
 
-4. В `parse_issues` (внутри цикла): `inbox = "inbox" in labels`; owner из `nameWithOwner`:
+4. In `parse_issues` (inside the loop): `inbox = "inbox" in labels`; owner from `nameWithOwner`:
 
 ```python
         name_with_owner = str(repo_obj.get("nameWithOwner") or "")
         owner = name_with_owner.split("/")[0] if "/" in name_with_owner else "?"
 ```
 
-и в конструкторе `Issue(...)`:
+and in the `Issue(...)` constructor:
 
 ```python
             owner=owner, updated_at=str(item.get("updatedAt") or ""),
@@ -196,20 +196,20 @@ def _acceptance(body: str, repo_path: Path | None) -> str:
                       else _acceptance(body, repos.get(repo.lower()))),
 ```
 
-(локальную переменную `inbox` использовать и для поля `inbox=inbox`).
+(use the local variable `inbox` also for the field `inbox=inbox`).
 
-5. В `run_tui` строку отрисовки acceptance заменить на:
+5. In `run_tui` replace the acceptance rendering line with:
 
 ```python
             acc = {"accepted": "A", "not-accepted": "N",
                    "unverifiable": "U", "n/a": "-"}[issue.accepted]
 ```
 
-и использовать `acc` вместо старого `accepted` в f-строке.
+and use `acc` instead of old `accepted` in the f-string.
 
-6. В `fetch_issues` добавить `updatedAt` в список `--json`-полей.
+6. In `fetch_issues` add `updatedAt` to the `--json` fields list.
 
-- [ ] **Step 4: Прогнать тесты**
+- [ ] **Step 4: Run tests**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
 Expected: PASS.
@@ -218,29 +218,29 @@ Expected: PASS.
 
 ```bash
 git add issue_console.py tests/test_issue_console.py
-git commit -m "feat(issues): acceptance-enum через plan-fields вместо bool
+git commit -m "feat(issues): acceptance-enum via plan-fields instead of bool
 
-accepted | not-accepted | unverifiable | n/a; разбор TODO.md — только
-plan_fields.scrape_items (контракт inbox.py), плюс owner/updatedAt в модели.
+accepted | not-accepted | unverifiable | n/a; TODO.md parsing — only
+plan_fields.scrape_items (inbox.py contract), plus owner/updatedAt in model.
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 3: Фильтр до флота + сортировка/группировка чистыми функциями
+### Task 3: Fleet filter + sorting/grouping with pure functions
 
-Показывать только issues репозиториев, у которых есть локальный клон под `--root`; дефолтная сортировка — по дате, новые сверху; `sort_issues()`/`group_key()` — чистые функции.
+Show only issues from repos that have a local clone under `--root`; default sorting — by date, newest first; `sort_issues()`/`group_key()` — pure functions.
 
 **Files:**
-- Modify: `issue_console.py` (`parse_issues` — фильтр; новые `sort_issues`, `group_key`; `run_tui` использует их)
+- Modify: `issue_console.py` (`parse_issues` — filter; new `sort_issues`, `group_key`; `run_tui` uses them)
 - Test: `tests/test_issue_console.py`
 
 **Interfaces:**
-- Consumes: `Issue` из Task 2 (поля `created_at`, `author`, `repo`).
-- Produces: `sort_issues(issues: list[Issue], grouped: bool) -> list[Issue]`; `group_key(issue: Issue, grouped: bool) -> str`. Task 8 (TUI-доводка) их использует.
+- Consumes: `Issue` from Task 2 (fields `created_at`, `author`, `repo`).
+- Produces: `sort_issues(issues: list[Issue], grouped: bool) -> list[Issue]`; `group_key(issue: Issue, grouped: bool) -> str`. Task 8 (TUI polish) uses them.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [ ] **Step 1: Write failing tests**
 
 ```python
 def _issue(repo: str = "alpha", number: int = 1, author: str = "owner",
@@ -254,7 +254,7 @@ def _issue(repo: str = "alpha", number: int = 1, author: str = "owner",
 
 
 def test_fleet_filter_drops_repos_without_clone(tmp_path: Path) -> None:
-    root = _fleet(tmp_path)  # клон есть только у alpha
+    root = _fleet(tmp_path)  # only alpha has a local clone
     raw = [_raw(), {**_raw(repo="ghost"), "repository": {
         "name": "ghost", "nameWithOwner": "owner/ghost"}}]
     issues = issue_console.parse_issues(raw, root, {"owner"})
@@ -281,25 +281,25 @@ def test_group_key() -> None:
     assert issue_console.group_key(issue, grouped=False) == "alpha"
 ```
 
-- [ ] **Step 2: Прогнать — убедиться, что падают**
+- [ ] **Step 2: Run — confirm they fail**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
-Expected: FAIL (`sort_issues` не определён; ghost не отфильтрован).
+Expected: FAIL (`sort_issues` not defined; ghost not filtered).
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-1. В `parse_issues` фильтр: в начале цикла, после вычисления `repo`:
+1. In `parse_issues` filter: at the start of the loop, after computing `repo`:
 
 ```python
         if repo.lower() not in repos:
-            continue  # спека: таблица — только флот с локальным клоном
+            continue  # spec: table shows only fleet with a local clone
 ```
 
-2. Новые чистые функции (перед `run_tui`):
+2. New pure functions (before `run_tui`):
 
 ```python
 def sort_issues(issues: list[Issue], grouped: bool) -> list[Issue]:
-    """Дефолт — новые сверху; grouped — по инициатору, внутри новые сверху."""
+    """Default — newest first; grouped — by initiator, newest first within group."""
     by_date = sorted(issues, key=lambda x: x.created_at, reverse=True)
     if not grouped:
         return by_date
@@ -310,9 +310,9 @@ def group_key(issue: Issue, grouped: bool) -> str:
     return issue.author if grouped else issue.repo
 ```
 
-3. В `run_tui` заменить inline-`sorted(...)` на `ordered = sort_issues(issues, grouped)`.
+3. In `run_tui` replace inline `sorted(...)` with `ordered = sort_issues(issues, grouped)`.
 
-- [ ] **Step 4: Прогнать тесты**
+- [ ] **Step 4: Run tests**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
 Expected: PASS.
@@ -321,17 +321,17 @@ Expected: PASS.
 
 ```bash
 git add issue_console.py tests/test_issue_console.py
-git commit -m "feat(issues): фильтр до локального флота + sort_issues/group_key
+git commit -m "feat(issues): fleet filter + sort_issues/group_key
 
-Таблица показывает только репо с клоном под --root; сортировка по дате
-(новые сверху), группировка по инициатору — чистыми функциями.
+Table shows only repos with a clone under --root; sorting by date
+(newest first), grouping by initiator — pure functions.
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 4: Семантика --internal (замена дефолтного набора)
+### Task 4: Semantics of --internal (replacing the default set)
 
 **Files:**
 - Modify: `issue_console.py` (`main`)
@@ -340,7 +340,7 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 **Interfaces:**
 - Produces: `DEFAULT_INTERNAL = frozenset({"andrei-shtanakov", "ai-prosto"})`; `resolve_internal(flags: list[str]) -> set[str]`.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [ ] **Step 1: Write failing tests**
 
 ```python
 def test_internal_default_set() -> None:
@@ -351,27 +351,27 @@ def test_internal_flag_replaces_default() -> None:
     assert issue_console.resolve_internal(["Alice", "bob"]) == {"alice", "bob"}
 ```
 
-- [ ] **Step 2: Прогнать — убедиться, что падают**
+- [ ] **Step 2: Run — confirm they fail**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
-Expected: FAIL (`resolve_internal` не определён).
+Expected: FAIL (`resolve_internal` not defined).
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
 ```python
 DEFAULT_INTERNAL = frozenset({"andrei-shtanakov", "ai-prosto"})
 
 
 def resolve_internal(flags: list[str]) -> set[str]:
-    """--internal ЗАМЕНЯЕТ дефолтный набор целиком (спека), не дополняет."""
+    """--internal REPLACES the default set entirely (spec), does not append."""
     return {x.lower() for x in flags} if flags else set(DEFAULT_INTERNAL)
 ```
 
-В `main()` заменить `internal = {args.owner.lower(), *(...)}` на
-`internal = resolve_internal(args.internal)`; help флага:
-`parser.add_argument("--internal", action="append", default=[], help="internal-логин; повтор флага; заменяет дефолтный набор целиком")`.
+In `main()` replace `internal = {args.owner.lower(), *(...)}` with
+`internal = resolve_internal(args.internal)`; flag help:
+`parser.add_argument("--internal", action="append", default=[], help="internal login; flag can be repeated; replaces the default set entirely")`.
 
-- [ ] **Step 4: Прогнать тесты**
+- [ ] **Step 4: Run tests**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
 Expected: PASS.
@@ -380,28 +380,28 @@ Expected: PASS.
 
 ```bash
 git add issue_console.py tests/test_issue_console.py
-git commit -m "feat(issues): --internal заменяет дефолтный набор {andrei-shtanakov, ai-prosto}
+git commit -m "feat(issues): --internal replaces default set {andrei-shtanakov, ai-prosto}
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 5: issue_classify.py — AI-доклассификация с кэшем
+### Task 5: issue_classify.py — AI re-classification with cache
 
-Новый модуль: доклассификация issues с `kind=unknown` через `codex exec` с JSON-схемой; кэш `out/issue-kind-cache.json` с атомарной записью; отказоустойчивость.
+New module: re-classification of issues with `kind=unknown` via `codex exec` with a JSON schema; cache `out/issue-kind-cache.json` with atomic writes; fault tolerance.
 
 **Files:**
 - Create: `issue_classify.py`
 - Test: `tests/test_issue_classify.py`
 
 **Interfaces:**
-- Consumes: `Issue` из issue_console (поля `owner`, `repo`, `number`, `updated_at`, `title`, `body`, `kind`); `KINDS`.
-- Produces: `cache_key(issue) -> str` (= `owner/repo#number@updatedAt`); `refine(issues: list[Issue], cache_path: Path, run: Callable[[list[dict]], list[dict]] = run_codex) -> dict[str, str]` — маппинг `issue.key -> kind` ТОЛЬКО для уверенных ответов; `CONFIDENCE_THRESHOLD = 0.75`; `run_codex(batch: list[dict]) -> list[dict]`. Task 6 вызывает `refine`.
+- Consumes: `Issue` from issue_console (fields `owner`, `repo`, `number`, `updated_at`, `title`, `body`, `kind`); `KINDS`.
+- Produces: `cache_key(issue) -> str` (= `owner/repo#number@updatedAt`); `refine(issues: list[Issue], cache_path: Path, run: Callable[[list[dict]], list[dict]] = run_codex) -> dict[str, str]` — mapping `issue.key -> kind` ONLY for confident answers; `CONFIDENCE_THRESHOLD = 0.75`; `run_codex(batch: list[dict]) -> list[dict]`. Task 6 calls `refine`.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [ ] **Step 1: Write failing tests**
 
-Создать `tests/test_issue_classify.py`:
+Create `tests/test_issue_classify.py`:
 
 ```python
 import json
@@ -442,7 +442,7 @@ def test_unchanged_updated_at_is_cache_hit(tmp_path: Path) -> None:
     cache.write_text(json.dumps({"owner/alpha#1@2026-08-30T11:00:00Z": "fix"}))
 
     def fail_run(batch: list[dict]) -> list[dict]:
-        raise AssertionError("AI не должен вызываться при cache hit")
+        raise AssertionError("AI must not be called on a cache hit")
 
     assert issue_classify.refine([_unknown()], cache, run=fail_run) == {
         "alpha#1": "fix"}
@@ -464,10 +464,10 @@ def test_low_confidence_stays_unknown(tmp_path: Path) -> None:
 
 def test_broken_cache_and_dead_codex_keep_console_alive(tmp_path: Path) -> None:
     cache = tmp_path / "cache.json"
-    cache.write_text("{битый json")
+    cache.write_text("{broken json")
 
     def dead_run(batch: list[dict]) -> list[dict]:
-        raise issue_classify.ClassifyError("codex недоступен")
+        raise issue_classify.ClassifyError("codex unavailable")
 
     assert issue_classify.refine([_unknown()], cache, run=dead_run) == {}
 
@@ -475,25 +475,25 @@ def test_broken_cache_and_dead_codex_keep_console_alive(tmp_path: Path) -> None:
 def test_cache_write_is_atomic_no_partial_file(tmp_path: Path) -> None:
     cache = tmp_path / "sub" / "cache.json"
     issue_classify.refine([_unknown()], cache, run=lambda b: [_answer()])
-    assert json.loads(cache.read_text())  # валидный json, каталог создан
+    assert json.loads(cache.read_text())  # valid json, directory created
     assert not list(cache.parent.glob("*.tmp*"))
 ```
 
-- [ ] **Step 2: Прогнать — убедиться, что падают**
+- [ ] **Step 2: Run — confirm they fail**
 
 Run: `uv run --frozen pytest tests/test_issue_classify.py -q`
-Expected: FAIL (модуля нет).
+Expected: FAIL (module missing).
 
-- [ ] **Step 3: Реализация — создать `issue_classify.py`**
+- [ ] **Step 3: Implementation — create `issue_classify.py`**
 
 ```python
 #!/usr/bin/env python3
-"""AI-доклассификация типов issues (kind=unknown) через codex exec.
+"""AI re-classification of issue types (kind=unknown) via codex exec.
 
-Опциональный контур issue_console (--classify-ai): база — детерминированная
-эвристика; сюда попадают только неоднозначные issues. Ответы кэшируются по
-ключу owner/repo#number@updatedAt; недоступный codex или битый кэш не ломают
-консоль — типы просто остаются unknown.
+Optional issue_console circuit (--classify-ai): base — deterministic
+heuristic; only ambiguous issues reach here. Answers are cached by
+key owner/repo#number@updatedAt; unavailable codex or broken cache do not crash
+the console — types simply remain unknown.
 """
 
 from __future__ import annotations
@@ -533,7 +533,7 @@ SCHEMA = {
 
 
 class ClassifyError(RuntimeError):
-    """Codex недоступен или вернул невалидный ответ."""
+    """Codex unavailable or returned an invalid response."""
 
 
 def cache_key(issue: Any) -> str:
@@ -562,7 +562,7 @@ def _save_cache(path: Path, cache: dict[str, str]) -> None:
 
 
 def run_codex(batch: list[dict]) -> list[dict]:
-    """Один batch-вызов codex exec; ClassifyError при любом сбое."""
+    """One batch call to codex exec; ClassifyError on any failure."""
     prompt = (
         "Classify each GitHub issue into exactly one kind: document "
         "(docs/README/ADR edits), research (investigation/comparison), "
@@ -586,9 +586,9 @@ def run_codex(batch: list[dict]) -> list[dict]:
             parsed = json.loads(answer.read_text())
             items = parsed["items"]
         except (OSError, ValueError, KeyError, TypeError) as exc:
-            raise ClassifyError(f"невалидный ответ codex: {exc}") from exc
+            raise ClassifyError(f"invalid codex response: {exc}") from exc
     if not isinstance(items, list):
-        raise ClassifyError("items не список")
+        raise ClassifyError("items is not a list")
     return items
 
 
@@ -597,10 +597,10 @@ def refine(
     cache_path: Path,
     run: Callable[[list[dict]], list[dict]] = run_codex,
 ) -> dict[str, str]:
-    """kind для issue.key по кэшу и (при промахах) одному batch-вызову AI.
+    """kind for issue.key from cache and (on misses) one batch AI call.
 
-    Возвращает только уверенные ответы (confidence >= порога и kind != unknown);
-    остальное молча остаётся unknown у вызывающего.
+    Returns only confident answers (confidence >= threshold and kind != unknown);
+    the rest silently stays unknown at the caller.
     """
     unknowns = [x for x in issues if x.kind == "unknown"]
     if not unknowns:
@@ -639,7 +639,7 @@ def refine(
     return result
 ```
 
-- [ ] **Step 4: Прогнать тесты**
+- [ ] **Step 4: Run tests**
 
 Run: `uv run --frozen pytest tests/test_issue_classify.py -q`
 Expected: PASS.
@@ -648,28 +648,28 @@ Expected: PASS.
 
 ```bash
 git add issue_classify.py tests/test_issue_classify.py
-git commit -m "feat(issues): AI-доклассификация unknown-типов с кэшем (issue_classify)
+git commit -m "feat(issues): AI re-classification of unknown types with cache (issue_classify)
 
-Batch через codex exec + JSON-схема; порог confidence 0.75; кэш
-owner/repo#number@updatedAt с атомарной записью; сбой codex/битый кэш
-не ломают вызывающего.
+Batch via codex exec + JSON schema; confidence threshold 0.75; cache
+owner/repo#number@updatedAt with atomic write; codex failure/broken cache
+does not crash the caller.
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 6: Флаг --classify-ai в консоли
+### Task 6: --classify-ai flag in the console
 
 **Files:**
-- Modify: `issue_console.py` (`main`; применение уточнённых kind)
+- Modify: `issue_console.py` (`main`; application of refined kinds)
 - Test: `tests/test_issue_console.py`
 
 **Interfaces:**
-- Consumes: `issue_classify.refine(issues, cache_path, run=...)` из Task 5.
-- Produces: `apply_kinds(issues: list[Issue], kinds: dict[str, str]) -> list[Issue]`; CLI-флаг `--classify-ai`; путь кэша `OUT_ROOT / "issue-kind-cache.json"`, где `OUT_ROOT = Path(__file__).resolve().parent / "out"`.
+- Consumes: `issue_classify.refine(issues, cache_path, run=...)` from Task 5.
+- Produces: `apply_kinds(issues: list[Issue], kinds: dict[str, str]) -> list[Issue]`; CLI flag `--classify-ai`; cache path `OUT_ROOT / "issue-kind-cache.json"`, where `OUT_ROOT = Path(__file__).resolve().parent / "out"`.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [ ] **Step 1: Write failing tests**
 
 ```python
 def test_apply_kinds_replaces_only_listed() -> None:
@@ -681,7 +681,7 @@ def test_apply_kinds_replaces_only_listed() -> None:
 
 def test_classify_ai_flag_wires_refine(tmp_path: Path, monkeypatch) -> None:
     root = _fleet(tmp_path)
-    raw = [_raw(body="просто текст", labels=("misc",))]
+    raw = [_raw(body="plain text", labels=("misc",))]
     called = {}
 
     def fake_refine(issues, cache_path, run=None):
@@ -706,18 +706,18 @@ def test_classify_ai_flag_wires_refine(tmp_path: Path, monkeypatch) -> None:
     assert called["cache"] == issue_console.OUT_ROOT / "issue-kind-cache.json"
 ```
 
-- [ ] **Step 2: Прогнать — убедиться, что падают**
+- [ ] **Step 2: Run — confirm they fail**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
-Expected: FAIL (`apply_kinds`, `--classify-ai`, `OUT_ROOT` нет).
+Expected: FAIL (`apply_kinds`, `--classify-ai`, `OUT_ROOT` missing).
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-В `issue_console.py`:
+In `issue_console.py`:
 
-1. Импорт: `import issue_classify` (после stdlib-импортов); модульная константа `OUT_ROOT = Path(__file__).resolve().parent / "out"`.
+1. Import: `import issue_classify` (after stdlib imports); module constant `OUT_ROOT = Path(__file__).resolve().parent / "out"`.
 
-2. Чистая функция:
+2. Pure function:
 
 ```python
 def apply_kinds(issues: list[Issue], kinds: dict[str, str]) -> list[Issue]:
@@ -726,7 +726,7 @@ def apply_kinds(issues: list[Issue], kinds: dict[str, str]) -> list[Issue]:
             for x in issues]
 ```
 
-3. В `main()`: `parser.add_argument("--classify-ai", action="store_true", help="доклассифицировать unknown через codex (кэш в out/)")`; после `parse_issues`:
+3. In `main()`: `parser.add_argument("--classify-ai", action="store_true", help="re-classify unknown via codex (cache in out/)")`; after `parse_issues`:
 
 ```python
     if args.classify_ai:
@@ -735,7 +735,7 @@ def apply_kinds(issues: list[Issue], kinds: dict[str, str]) -> list[Issue]:
         issues = apply_kinds(issues, kinds)
 ```
 
-- [ ] **Step 4: Прогнать тесты**
+- [ ] **Step 4: Run tests**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
 Expected: PASS.
@@ -744,28 +744,28 @@ Expected: PASS.
 
 ```bash
 git add issue_console.py tests/test_issue_console.py
-git commit -m "feat(issues): опция --classify-ai — уточнение unknown через issue_classify
+git commit -m "feat(issues): --classify-ai option — unknown refinement via issue_classify
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 7: Worker — policy-гейт decision + --output-root
+### Task 7: Worker — policy-gate decision + --output-root
 
-`decision` вычисляется политикой ДО Codex; результат — в `<output-root>/issues/<repo>/<number>/result.json`; LLM не может перевернуть политику.
+`decision` is computed by policy BEFORE Codex; result — in `<output-root>/issues/<repo>/<number>/result.json`; LLM cannot flip the policy.
 
 **Files:**
 - Modify: `issue_worker.py`
-- Test: `tests/test_issue_worker.py` (новый)
+- Test: `tests/test_issue_worker.py` (new)
 
 **Interfaces:**
-- Consumes: вызывается консолью с аргументами Task 8.
-- Produces: `policy_decision(internal: bool) -> str`; `enforce_policy(result: dict, decision: str) -> dict`; `result_path(output_root: Path, repo: str, number: int) -> Path`; обязательный CLI-флаг `--output-root`.
+- Consumes: called by console with arguments from Task 8.
+- Produces: `policy_decision(internal: bool) -> str`; `enforce_policy(result: dict, decision: str) -> dict`; `result_path(output_root: Path, repo: str, number: int) -> Path`; required CLI flag `--output-root`.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [ ] **Step 1: Write failing tests**
 
-Создать `tests/test_issue_worker.py`:
+Create `tests/test_issue_worker.py`:
 
 ```python
 import json
@@ -809,22 +809,22 @@ def test_schema_keeps_decision_enum() -> None:
         "accept", "reject", "needs_human"]
 ```
 
-- [ ] **Step 2: Прогнать — убедиться, что падают**
+- [ ] **Step 2: Run — confirm they fail**
 
 Run: `uv run --frozen pytest tests/test_issue_worker.py -q`
-Expected: FAIL (функций нет).
+Expected: FAIL (functions missing).
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-Переписать `issue_worker.py` (сохранив SCHEMA и структуру main):
+Rewrite `issue_worker.py` (preserving SCHEMA and main structure):
 
 ```python
 #!/usr/bin/env python3
 """Run one issue analysis/implementation with a structured Codex result.
 
-Policy-гейт: decision (accept/reject) детерминирован инициатором и вычислен
-кодом до вызова Codex; модель может поднять needs_human, но не перевернуть
-политику. Publish-фазы (commit/push/PR/merge) намеренно отсутствуют.
+Policy gate: decision (accept/reject) is determined by the initiator and computed
+by code before calling Codex; the model may raise needs_human but cannot flip
+the policy. Publish phases (commit/push/PR/merge) are intentionally absent.
 """
 
 from __future__ import annotations
@@ -852,12 +852,12 @@ SCHEMA = {
 
 
 def policy_decision(internal: bool) -> str:
-    """Детерминированная политика: внутренний → accept, внешний → reject."""
+    """Deterministic policy: internal → accept, external → reject."""
     return "accept" if internal else "reject"
 
 
 def enforce_policy(result: dict, decision: str) -> dict:
-    """LLM не может перевернуть политику; needs_human — единственное исключение."""
+    """LLM cannot flip the policy; needs_human is the only exception."""
     if result.get("decision") != "needs_human":
         result["decision"] = decision
     return result
@@ -881,7 +881,7 @@ def main() -> int:
     p.add_argument("--mode", choices=("plan", "execute"), default="plan")
     p.add_argument("--internal", choices=("yes", "no"), required=True)
     p.add_argument("--output-root", required=True, type=Path,
-                   help="абсолютный devtools/out (результат не в целевом репо)")
+                   help="absolute devtools/out path (result not in target repo)")
     p.add_argument("--url", default="")
     args = p.parse_args()
     issue = subprocess.run(
@@ -921,7 +921,7 @@ Return only the structured result required by the supplied JSON schema.
         try:
             result = json.loads(raw.read_text())
         except (OSError, ValueError) as exc:
-            print(f"issue-worker: невалидный результат codex: {exc}")
+            print(f"issue-worker: invalid codex result: {exc}")
             return 3
     final.write_text(json.dumps(enforce_policy(result, decision),
                                 ensure_ascii=False, indent=2))
@@ -933,7 +933,7 @@ if __name__ == "__main__":
     raise SystemExit(main())
 ```
 
-- [ ] **Step 4: Прогнать тесты**
+- [ ] **Step 4: Run tests**
 
 Run: `uv run --frozen pytest tests/test_issue_worker.py -q`
 Expected: PASS.
@@ -942,28 +942,28 @@ Expected: PASS.
 
 ```bash
 git add issue_worker.py tests/test_issue_worker.py
-git commit -m "feat(issues): policy-гейт decision до Codex + результат в out/issues/
+git commit -m "feat(issues): policy-gate decision before Codex + result in out/issues/
 
-internal→accept, external→reject вычисляется кодом; LLM может лишь
-needs_human. Результат — <output-root>/issues/<repo>/<number>/result.json,
-рабочее дерево целевого репо не загрязняется.
+internal→accept, external→reject computed by code; LLM can only return
+needs_human. Result — <output-root>/issues/<repo>/<number>/result.json,
+target repo working tree is not polluted.
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 8: Консоль — tmux-дедуп с подсказкой attach + передача --output-root
+### Task 8: Console — tmux dedup with attach hint + passing --output-root
 
 **Files:**
 - Modify: `issue_console.py` (`launch`)
 - Test: `tests/test_issue_console.py`
 
 **Interfaces:**
-- Consumes: CLI worker-а из Task 7 (`--output-root` обязателен); `OUT_ROOT` из Task 6.
-- Produces: `launch(issue, root, mode) -> str` — человекочитаемый статус: `"started <session>"` либо `"exists: tmux attach -t <session>"`.
+- Consumes: worker CLI from Task 7 (`--output-root` required); `OUT_ROOT` from Task 6.
+- Produces: `launch(issue, root, mode) -> str` — human-readable status: `"started <session>"` or `"exists: tmux attach -t <session>"`.
 
-- [ ] **Step 1: Написать падающие тесты**
+- [ ] **Step 1: Write failing tests**
 
 ```python
 def test_launch_skips_existing_tmux_session(tmp_path: Path, monkeypatch) -> None:
@@ -974,7 +974,7 @@ def test_launch_skips_existing_tmux_session(tmp_path: Path, monkeypatch) -> None
         calls.append(list(cmd))
         if cmd[:2] == ["tmux", "has-session"]:
             return SimpleNamespace(returncode=0, stdout="", stderr="")
-        raise AssertionError(f"неожиданная команда: {cmd}")
+        raise AssertionError(f"unexpected command: {cmd}")
 
     monkeypatch.setattr(issue_console.subprocess, "run", fake_run)
     status = issue_console.launch(_issue(repo="alpha", number=7), root, "plan")
@@ -999,18 +999,18 @@ def test_launch_passes_output_root(tmp_path: Path, monkeypatch) -> None:
     assert str(issue_console.OUT_ROOT) in captured["shell"]
 ```
 
-- [ ] **Step 2: Прогнать — убедиться, что падают**
+- [ ] **Step 2: Run — confirm they fail**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
-Expected: FAIL (has-session нет; --output-root не передаётся; launch возвращает голое имя).
+Expected: FAIL (has-session missing; --output-root not passed; launch returns bare name).
 
-- [ ] **Step 3: Реализация**
+- [ ] **Step 3: Implementation**
 
-Переписать `launch`:
+Rewrite `launch`:
 
 ```python
 def launch(issue: Issue, root: Path, mode: str) -> str:
-    """Одна tmux-сессия на issue; повторный запуск — подсказка attach."""
+    """One tmux session per issue; re-launch gives attach hint."""
     repo_path = discover_repos(root).get(issue.repo.lower())
     if repo_path is None:
         raise RuntimeError(f"local clone for {issue.repo} not found")
@@ -1034,7 +1034,7 @@ def launch(issue: Issue, root: Path, mode: str) -> str:
     return f"started {session}"
 ```
 
-- [ ] **Step 4: Прогнать тесты**
+- [ ] **Step 4: Run tests**
 
 Run: `uv run --frozen pytest tests/test_issue_console.py -q`
 Expected: PASS.
@@ -1043,43 +1043,43 @@ Expected: PASS.
 
 ```bash
 git add issue_console.py tests/test_issue_console.py
-git commit -m "feat(issues): tmux-дедуп сессий с подсказкой attach + --output-root worker-у
+git commit -m "feat(issues): tmux session dedup with attach hint + --output-root to worker
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
 
 ---
 
-### Task 9: Обвязка (Makefile/README), финальный прогон
+### Task 9: Wiring (Makefile/README), final run
 
 **Files:**
-- Modify: `Makefile` (цель `issues` → uv), `README.md` (секция консоли — актуализировать)
-- Проверка: py_compile + полный pytest.
+- Modify: `Makefile` (`issues` target → uv), `README.md` (console section — update)
+- Check: py_compile + full pytest.
 
 **Interfaces:**
-- Consumes: всё выше.
+- Consumes: all of the above.
 
-- [ ] **Step 1: Makefile — uv вместо python3**
+- [ ] **Step 1: Makefile — uv instead of python3**
 
-Заменить строку цели:
+Replace the target line:
 
 ```makefile
 issues:      ; @uv run --frozen python ./issue_console.py --root $(WORKSPACE)
 ```
 
-(plan-fields нужен для acceptance — см. спека; help-строку `make issues` дополнить: `(uv + Python 3.12)`).
+(plan-fields is needed for acceptance — see spec; extend `make issues` help string with: `(uv + Python 3.12)`).
 
-- [ ] **Step 2: README — актуализировать секцию «Issue console»**
+- [ ] **Step 2: README — update the "Issue console" section**
 
-В существующей секции README (добавленной черновиком) поправить:
-- запуск требует `gh`, `tmux`, `uv` (plan-fields для acceptance);
-- результат worker-а: `out/issues/<repo>/<number>/result.json` (не `.issue-<n>-result.json` в целевом репо);
-- acceptance-колонка: `A/N/U/-` = accepted / not-accepted / unverifiable / n/a;
-- `--classify-ai`: доклассификация unknown через codex, кэш `out/issue-kind-cache.json`, порог 0.75; без флага Codex не нужен; полностью offline — `--input <json> --json`;
-- `--internal` заменяет дефолтный набор `{andrei-shtanakov, ai-prosto}`;
-- строку таблицы инструментов для `issue_console.py` привести к тому же описанию.
+In the existing README section (added by the draft), update:
+- launch requires `gh`, `tmux`, `uv` (plan-fields for acceptance);
+- worker result: `out/issues/<repo>/<number>/result.json` (not `.issue-<n>-result.json` in the target repo);
+- acceptance column: `A/N/U/-` = accepted / not-accepted / unverifiable / n/a;
+- `--classify-ai`: unknown re-classification via codex, cache `out/issue-kind-cache.json`, threshold 0.75; without the flag Codex is not needed; fully offline — `--input <json> --json`;
+- `--internal` replaces the default set `{andrei-shtanakov, ai-prosto}`;
+- tool table row for `issue_console.py` updated to match the same description.
 
-- [ ] **Step 3: Финальные проверки**
+- [ ] **Step 3: Final checks**
 
 ```bash
 python3 -m py_compile issue_console.py issue_worker.py issue_classify.py
@@ -1088,13 +1088,13 @@ awk 'length > 88 {print FILENAME": "FNR; bad=1} END {exit bad}' \
   issue_console.py issue_worker.py issue_classify.py
 ```
 
-Expected: компиляция чистая; ВСЕ тесты репо зелёные; строк длиннее 88 нет.
+Expected: compilation clean; ALL repo tests green; no lines over 88.
 
 - [ ] **Step 4: Commit**
 
 ```bash
 git add Makefile README.md
-git commit -m "docs(issues): make issues через uv (plan-fields) + актуализация README
+git commit -m "docs(issues): make issues via uv (plan-fields) + README update
 
 Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 ```
@@ -1103,24 +1103,24 @@ Co-Authored-By: Claude Fable 5 <noreply@anthropic.com>"
 
 ```bash
 git push -u origin feat/fleet-issue-console
-gh pr create --title "feat: fleet issue console (PR-1) — TUI + изолированные workers без publish" --body "$(cat <<'EOF'
-Спека: docs/superpowers/specs/2026-08-30-fleet-issue-console-design.md (в этом же PR).
+gh pr create --title "feat: fleet issue console (PR-1) — TUI + isolated workers without publish" --body "$(cat <<'EOF'
+Spec: docs/superpowers/specs/2026-08-30-fleet-issue-console-design.md (in this PR).
 
-- TUI (curses/stdlib) всех открытых issues флота: фильтр до локальных клонов,
-  acceptance-enum через plan-fields, эвристическая классификация типов,
-  сортировка по дате, группировка repo/инициатор, выбор и запуск.
-- issue_worker: policy-гейт decision до Codex (internal→accept,
-  external→reject; LLM может только needs_human), режимы plan/execute без
-  publish-фаз, результат в devtools/out/issues/<repo>/<number>/result.json.
-- issue_classify (--classify-ai): доклассификация unknown батчем через codex,
-  кэш owner/repo#number@updatedAt, порог 0.75, отказоустойчивость.
-- tmux: одна сессия на issue, повтор — подсказка attach.
+- TUI (curses/stdlib) of all open fleet issues: filter to local clones,
+  acceptance-enum via plan-fields, heuristic type classification,
+  sort by date, grouping by repo/initiator, selection and launch.
+- issue_worker: policy-gate decision before Codex (internal→accept,
+  external→reject; LLM can only needs_human), plan/execute modes without
+  publish phases, result in devtools/out/issues/<repo>/<number>/result.json.
+- issue_classify (--classify-ai): unknown re-classification in batch via codex,
+  cache owner/repo#number@updatedAt, threshold 0.75, fault tolerant.
+- tmux: one session per issue, repeated launch gives attach hint.
 
-Закрывает пункт @id:fleet-issue-console (TODO.md).
+Closes item @id:fleet-issue-console (TODO.md).
 
 🤖 Generated with [Claude Code](https://claude.com/claude-code)
 EOF
 )"
 ```
 
-Ревью — по регламенту: `sh review-pr.sh devtools <pr> --dry-run`, затем без `--dry-run` (публикация от ai-prosto). Мерж — человек.
+Review — per process: `sh review-pr.sh devtools <pr> --dry-run`, then without `--dry-run` (publish from ai-prosto). Merge — human.

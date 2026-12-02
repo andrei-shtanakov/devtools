@@ -1,153 +1,152 @@
-# selfcheck S1 — план реализации
+# selfcheck S1 — implementation plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** этап S1 selfcheck — детерминированный конвейер статических проб над
-devtools, который выдаёт отчёт (JSON + Markdown) с находками bug / quality /
-dead / duplicate / deps / llm-replaceable / selfcheck и дельтой к прошлому
-прогону.
+**Goal:** selfcheck stage S1 — a deterministic pipeline of static probes over
+devtools that produces a report (JSON + Markdown) with findings for bug / quality /
+dead / duplicate / deps / llm-replaceable / selfcheck and a delta against the
+previous run.
 
-**Architecture:** пакет `devtools/selfcheck/`. Ядро материализует корпус репо
-в read-only копию, прогоняет по реестру пробы (внешние инструменты и
-собственные анализаторы) под единым контрактом статусов и канареек,
-агрегирует находки по стабильному ключу, применяет политику окружения и
-allowlist, считает дельту по судьбам файлов и пишет отчёт в
-`out/selfcheck/<run_id>/`.
+**Architecture:** package `devtools/selfcheck/`. The core materializes the repo
+corpus into a read-only copy, runs probes from the registry (external tools and
+own analyzers) under a unified status and canary contract, aggregates findings
+by stable key, applies environment policy and allowlist, computes a delta by
+file fates, and writes the report to `out/selfcheck/<run_id>/`.
 
-**Tech Stack:** Python ≥3.12 (stdlib + `pyyaml`), pytest; uv-группа
+**Tech Stack:** Python ≥3.12 (stdlib + `pyyaml`), pytest; uv group
 `selfcheck`: ruff 0.16.9, pyrefly 1.3.1, vulture 2.16, deptry 0.25.1, radon
 6.0.1, shellcheck-py 0.11.0.1, actionlint-py 1.7.12.25, zizmor 1.30.1,
-semgrep 1.178.0; jscpd 4.3.0 через `npx`.
+semgrep 1.178.0; jscpd 4.3.0 via `npx`.
 
 **Spec:** `docs/superpowers/specs/2026-09-25-selfcheck-design.md`, **rev 5.6**.
-План — только этап S1 (§7); S2 `--fleet`, S3, S5 `--judge` — отдельные пункты
-TODO; S4 — отдельная спека.
+The plan covers only stage S1 (§7); S2 `--fleet`, S3, S5 `--judge` are separate
+TODO items; S4 is a separate spec.
 
-## Жанр плана — что нормативно
+## Plan type — what is normative
 
-- **Нормативны:** тесты (полный код в задачах), раздел «Интерфейсы», порядок
-  задач, Global Constraints, таблица трассировки. Тест — исполняемая форма
-  требования спеки; при расхождении эскиза, прозы и теста прав тест, а при
-  расхождении теста и спеки — спека (и тест чинится отдельным коммитом с
-  объяснением).
-- **Ненормативны:** эскизы реализации. Исполнитель доводит тела функций по
-  TDD; эскиз показывает замысел и ловушки, а не готовый код.
-- **Red-фаза уже прогнана** (2026-09-26, на файлах этого плана, после
-  раунда 2 ревью пары): фикстуры Task 0 зелёные (8 passed), каждый из 15
-  нормативных модулей падает при сборке ровно на `ModuleNotFoundError: No
-  module named 'selfcheck'`; `ruff check --select F,B,E9,PLE` по тестам
-  чистый. Поведение реальных инструментов, на которое опираются тесты,
-  замерено (раздел «Замеры» в Task 6/7). Первый шаг каждой задачи повторяет
-  red-проверку для своего модуля.
+- **Normative:** tests (full code in tasks), the "Interfaces" section, task
+  order, Global Constraints, traceability table. A test is the executable form
+  of a spec requirement; when a sketch, prose, and test disagree, the test
+  wins; when a test and the spec disagree, the spec wins (and the test is
+  fixed in a separate commit with an explanation).
+- **Non-normative:** implementation sketches. The implementer drives function
+  bodies via TDD; a sketch shows the intent and pitfalls, not ready-to-use code.
+- **Red phase already run** (2026-09-26, on the files of this plan, after
+  review round 2 of the pair): Task 0 fixtures are green (8 passed), each of the
+  15 normative modules fails at build time exactly with `ModuleNotFoundError: No
+  module named 'selfcheck'`; `ruff check --select F,B,E9,PLE` on the tests is
+  clean. The behavior of real tools that the tests rely on has been measured
+  (the "Measurements" section in Task 6/7). The first step of each task repeats
+  the red check for its module.
 
 ## Global Constraints
 
-- Shipped-код не читает и не резолвит `_cowork_output/` (корневой CLAUDE.md).
-- Пробы S1 не исполняют код цели: у каждой `ProbeSpec`
+- Shipped code does not read or resolve paths under `_cowork_output/` (root CLAUDE.md).
+- S1 probes do not execute target code: every `ProbeSpec` has
   `executes_target_code = False` (§1.2).
-- **Все пути абсолютные до запуска пробы:** `main` резолвит `--workspace`,
-  `--manifest`, `--out`, `--config`, `--sched-dir` относительно `cwd` сразу
-  после разбора аргументов; `materialize` и `run_probe` отвергают
-  относительные пути `ValueError` (находка M1 ревью пары).
-- Пробы получают только путь к read-only копии
-  `out/selfcheck/<run_id>/src/<repo>/`; кэши и вывод — в
+- **All paths are absolute before a probe runs:** `main` resolves `--workspace`,
+  `--manifest`, `--out`, `--config`, `--sched-dir` relative to `cwd` immediately
+  after argument parsing; `materialize` and `run_probe` reject relative paths
+  with `ValueError` (finding M1 from pair review).
+- Probes receive only the path to the read-only copy
+  `out/selfcheck/<run_id>/src/<repo>/`; caches and output go in
   `out/selfcheck/<run_id>/work/<probe>/<repo>/` (§1.3).
-- Git исходника — только `git ls-files`, `git log`, `git rev-parse`,
-  `git diff-index` с `GIT_OPTIONAL_LOCKS=0`; `git status` не используется.
-- Окружение цели — только данные: `site-packages` цели не попадает в путь
-  импорта, интерпретатор цели не запускается; `DEP003` отключён (§1.5).
-- Нарушение **предусловия** (относительный путь в `materialize`/`run_probe`)
-  — `ValueError` наружу. **Любое другое** исключение пробы (`select`,
-  проверка версии, запуск, разбор, анализатор) — статус этой пробы
-  (`failed` с причиной), прогон продолжается; копия убирается в `finally`.
-- Коды выхода: 0 / 2 / 3 / 4 (§4.3). `run_id` =
-  `YYYYMMDDTHHMMSSZ-<6 hex>`, каталог без `exist_ok` (§1).
-- Стиль: type hints, docstring у публичных функций, `ruff format` перед
-  коммитом; `uv run --frozen --group selfcheck ruff check selfcheck tests/selfcheck`
-  и `uv run --frozen --group selfcheck pyrefly check selfcheck` зелёные после
-  каждой задачи.
-- Тесты с внешними инструментами зовут `require_tool(name)`: без инструмента
-  — skip, при `SELFCHECK_REQUIRE_TOOLS=1` — fail.
+- Git on the source uses only `git ls-files`, `git log`, `git rev-parse`,
+  `git diff-index` with `GIT_OPTIONAL_LOCKS=0`; `git status` is not used.
+- Target environment is data only: the target's `site-packages` does not enter
+  the import path, the target interpreter is not launched; `DEP003` is disabled (§1.5).
+- A violated **precondition** (relative path in `materialize`/`run_probe`)
+  raises `ValueError` outward. **Any other** probe exception (`select`,
+  version check, launch, parse, analyzer) becomes that probe's status
+  (`failed` with reason), the run continues; the copy is removed in `finally`.
+- Exit codes: 0 / 2 / 3 / 4 (§4.3). `run_id` =
+  `YYYYMMDDTHHMMSSZ-<6 hex>`, directory without `exist_ok` (§1).
+- Style: type hints, docstrings on public functions, `ruff format` before
+  commit; `uv run --frozen --group selfcheck ruff check selfcheck tests/selfcheck`
+  and `uv run --frozen --group selfcheck pyrefly check selfcheck` are green after
+  each task.
+- Tests that use external tools call `require_tool(name)`: without the tool
+  — skip; with `SELFCHECK_REQUIRE_TOOLS=1` — fail.
 
 ## Review Focus
 
-1. Репо без Python — Python-пробы `skipped: language` —
+1. Repo without Python — Python probes `skipped: language` —
    `test_probe_base.py::test_no_inputs_and_language_skip`.
-2. Имена с пробелами и не-ASCII — `test_corpus.py::test_corpus_membership`,
+2. Names with spaces and non-ASCII — `test_corpus.py::test_corpus_membership`,
    `test_read_only_copy_and_release`.
-3. Отслеживаемый файл удалён в рабочей копии — `test_corpus_membership`.
-4. Инструмент зависает на запуске **или на проверке версии** —
+3. Tracked file deleted in working copy — `test_corpus_membership`.
+4. Tool hangs on launch **or on version check** —
    `test_probe_base.py::test_run_timeout_fails_only_that_probe`,
    `test_version_timeout_fails_without_raising`.
-5. Makefile с `\`, `target: ; cmd`, `$(VAR)`, `$(MAKE) x` —
+5. Makefile with `\`, `target: ; cmd`, `$(VAR)`, `$(MAKE) x` —
    `test_graph_build.py::test_makefile_roots_continuations_and_make_edges`.
 
-## Таблица трассировки: требование спеки → тест
+## Traceability table: spec requirement → test
 
-| Спека | Требование | Тест(ы) |
+| Spec | Requirement | Test(s) |
 |---|---|---|
-| §0 п.1, §4.2 | сводная таблица проб; сбой прибора — находка `selfcheck/probe-*`; `repo-missing` | `test_probe_base::test_instrument_findings`, `test_select_error_is_a_status_not_an_exception`; `test_run::test_failed_probe_is_a_finding_and_run_continues`, `test_repo_missing_is_finding_and_exit_2` |
-| §0 п.2, §3.2.1 | класс использования и рёбра **каждого** узла графа в отчёте | `test_graph_classify::test_report_graph_payload` (полнота множества узлов); `test_run::test_end_to_end_report_delta_and_provenance` |
-| §0 п.3, §2.1 | стабильный `id`, формы C1–C10 | `test_identity` (C1–C10); `test_graph_classify::test_zone_reported_not_dead_and_id_stable`; `test_python_tools::test_deptry_dep002_per_package_distinct` |
-| §2.1 | `text_key = null` у якорных правил; ключевой токен deptry | `test_graph_classify::test_s1_orphan_likely_roots_never_dead`; `test_dups::test_exact_group_members_carry_qualname`; `test_llm::test_candidates`; `test_deptry_dep002_per_package_distinct` |
-| §2.1, §4.3 | идентичность участника дубля (repo, path, member) | `test_dups::test_exact_group_members_carry_qualname`, `test_cli_overlap_parsers_and_make_recipes`; `test_delta::test_participant_identity_includes_member` |
-| §0 п.5, §1.2 | пробы не исполняют код цели | `test_registry::test_registry_invariants`; `test_python_tools::test_deptry_env_as_data` |
-| §1 | `run_id` уникален, каталог не переиспользуется | `test_run::test_run_dirs_unique_under_frozen_time`, `test_run_dir_collision_retries_then_gives_up` |
-| §1.2 | манифест: dedup по `git_dir`, отсутствующие, языки | `test_config_manifest::test_manifest_dedup_missing_languages`, `test_manifest_entry_without_git_dir` |
-| §1.3 | read-only копия, уборка, запись в копию — видимый сбой | `test_corpus::test_read_only_copy_and_release`, `test_materialize_never_reuses_dest`; `test_probe_base::test_write_to_corpus_is_visible_failure`; каждый `test_clean_repo_ok_on_read_only_copy` |
-| §1.3 | абсолютные пути (M1) | `test_corpus::test_materialize_requires_absolute_paths`; `test_probe_base::test_relative_paths_are_rejected`; `test_run::test_relative_out_from_make_style_cwd` |
-| §1.3, §6.2 | исходник неизменен (включая индекс git) после **всех** проб, `out/` внутри checkout | `test_corpus::test_source_untouched_including_index`; `test_run::test_end_to_end_report_delta_and_provenance`, `test_full_registry_leaves_source_untouched` |
-| §1.3 | исключение `cwd` для deptry: исключения реально применяются, чужие канарейки не обходятся | `test_python_tools::test_deptry_excludes_really_apply` |
-| §1.3 | уборка копии; сбой уборки — предупреждение | `test_run::test_cleanup_failure_is_a_warning`; `test_run::test_failed_probe_is_a_finding_and_run_continues` |
-| §1.4 | корпус, роли, `diagnostic-output` без рёбер | `test_corpus::test_corpus_membership`; `test_config_manifest::test_default_roles`, `test_configured_roles_win`; `test_graph_build::test_diagnostic_output_gives_nothing` |
-| §1.5 | режимы окружения, ключи mapping, `DEP003 off`; хуки окружения цели не исполняются | `test_env::*`; `test_python_tools::test_deptry_env_as_data` |
-| §3.1 | pyrefly: `--preset default` без конфигурации, свой пресет при `pyrefly.toml` | `test_python_tools::test_pyrefly_default_preset_without_own_config`, `test_pyrefly_configured_repo_keeps_its_preset` |
-| §2.2, §2.3 | severity/уверенность линтеров, vulture, дублей, llm | `test_python_tools::test_ruff_reports_repo_violation`, `test_vulture_confidence_scale`; `test_other_tools::test_jscpd_clone_reported_coverage`; `test_dups::test_exact_group_members_carry_qualname`, `test_cli_overlap_parsers_and_make_recipes`; `test_llm::test_candidates` |
-| §2.3 | dead: матрица D1–D12, потолки | `test_graph_classify::test_dead_matrix`, `test_d12_plist_makes_live`, `test_s1_orphan_likely_roots_never_dead` |
-| §2.4 | allowlist: обязательные поля, `file:` покрывает файл, истечение | `test_config_manifest::test_bad_config_raises`, `test_file_anchor_covers_its_file`, `test_expired_entry_becomes_finding` |
-| §3.1, §4.2, §6.2 | **каждая реальная проба**: чистый репо на read-only копии → ok; ошибка разбора одного файла → `partial`; правило канарейки выключено в реестре → `canary-missed`; radon cc+mi | `test_python_tools::test_clean_repo_ok_on_read_only_copy`, `test_parse_error_in_one_file_is_partial`, `test_canary_rule_disabled_in_registry_is_missed`, `test_radon_cc_and_mi`; то же в `test_other_tools` (jscpd — без матрицы разбора: он не парсер); `test_dups::test_parse_error_is_partial`; `test_llm::test_python_parse_error_is_partial`; `test_graph_classify::test_syntax_error_in_source_is_partial` |
-| §3.2.1 | цель запуска ≠ файл-аргумент; `-m`; импорты; источники рёбер; юниты | `test_graph_build::*` |
-| §3.2.2 | корни не dead; broken-root (make/skill/CLI); root-stale | `test_graph_build::test_broken_roots`; `test_graph_classify::test_broken_and_stale_roots`, `test_s1_orphan_likely_roots_never_dead` |
-| §3.2.3 | формы резолвера (`with_name`, `.parent`, `os.path`, `$SCRIPT_DIR`, `BASH_SOURCE`, обёртки), зоны (суффикс, каталог, `getattr`, glob, `"$cmd"`), entry-points — ребро | `test_graph_resolver::*`; `test_graph_build::test_runbook_console_and_uv_project_and_entry_points` |
-| §3.2.1 | локальный composite-action, `.timer` с `Unit=`, `console`-runbook, `uv run --project` | `test_graph_build::test_local_composite_action_and_timer_unit`, `test_runbook_console_and_uv_project_and_entry_points` |
-| §3.2.4 | поверхность: fleet, плисты, пофайловая история | `test_graph_classify::test_report_graph_payload`; `test_run::test_end_to_end_report_delta_and_provenance` |
-| §3.3 | exact/structural, декораторы и аннотации значимы, Жаккар | `test_dups::*` |
-| §3.4 | точки A (список и переменная), B (SDK), C (HTTP), D (конфиг); endpoint без вызова — не точка; промпт, невидимый статически, — только инвентарь; порог кандидата | `test_llm::test_candidates`, `test_inventory_mechanisms`, `test_features_and_exclusion` |
-| §4.1 | канарейка = правило + якорь; формы входа; покрытие как набор; jscpd сужает ожидаемые входы | `test_probe_base::test_canary_right_rule_wrong_anchor_is_missed`, `test_reported_coverage_missing_input_is_partial`, `test_no_inputs_and_language_skip` (канарейка не запускается при `skipped`); `test_python_tools::test_deptry_excludes_really_apply`; `test_other_tools::test_jscpd_clone_reported_coverage` |
-| §4.2 | статусы и их условия | `test_probe_base::*`; `test_python_tools::test_vulture_syntax_error_on_stderr_is_partial` |
-| §4.3 | судьбы, Δ1–Δ4, `changed`, `unverified` в `related[]`, ключ сопоставимости (режим окружения, конфиг репо, версия логики и `[roles]`/`[corpus]` собственных анализаторов), судьба находок прибора | `test_delta::*`; `test_probe_base::test_internal_analyzer_contract`; `test_python_tools::test_ruff_repo_config_enters_config_hash` |
-| §4.3 | коды выхода 0/2/3/4 | `test_run::test_exit_codes`, `test_bad_config_and_unknown_repo_exit_4`, `test_report_write_failure_exit_4`, `test_repo_missing_is_finding_and_exit_2` |
-| §7 S1 | приёмка на devtools | Task 14, шаги 6–7 |
+| §0 p.1, §4.2 | probe summary table; instrument failure — `selfcheck/probe-*` finding; `repo-missing` | `test_probe_base::test_instrument_findings`, `test_select_error_is_a_status_not_an_exception`; `test_run::test_failed_probe_is_a_finding_and_run_continues`, `test_repo_missing_is_finding_and_exit_2` |
+| §0 p.2, §3.2.1 | usage class and edges of **every** graph node in the report | `test_graph_classify::test_report_graph_payload` (completeness of node set); `test_run::test_end_to_end_report_delta_and_provenance` |
+| §0 p.3, §2.1 | stable `id`, forms C1–C10 | `test_identity` (C1–C10); `test_graph_classify::test_zone_reported_not_dead_and_id_stable`; `test_python_tools::test_deptry_dep002_per_package_distinct` |
+| §2.1 | `text_key = null` for anchor rules; deptry key token | `test_graph_classify::test_s1_orphan_likely_roots_never_dead`; `test_dups::test_exact_group_members_carry_qualname`; `test_llm::test_candidates`; `test_deptry_dep002_per_package_distinct` |
+| §2.1, §4.3 | duplicate participant identity (repo, path, member) | `test_dups::test_exact_group_members_carry_qualname`, `test_cli_overlap_parsers_and_make_recipes`; `test_delta::test_participant_identity_includes_member` |
+| §0 p.5, §1.2 | probes do not execute target code | `test_registry::test_registry_invariants`; `test_python_tools::test_deptry_env_as_data` |
+| §1 | `run_id` is unique, directory is not reused | `test_run::test_run_dirs_unique_under_frozen_time`, `test_run_dir_collision_retries_then_gives_up` |
+| §1.2 | manifest: dedup by `git_dir`, missing entries, languages | `test_config_manifest::test_manifest_dedup_missing_languages`, `test_manifest_entry_without_git_dir` |
+| §1.3 | read-only copy, cleanup, write to copy — visible failure | `test_corpus::test_read_only_copy_and_release`, `test_materialize_never_reuses_dest`; `test_probe_base::test_write_to_corpus_is_visible_failure`; each `test_clean_repo_ok_on_read_only_copy` |
+| §1.3 | absolute paths (M1) | `test_corpus::test_materialize_requires_absolute_paths`; `test_probe_base::test_relative_paths_are_rejected`; `test_run::test_relative_out_from_make_style_cwd` |
+| §1.3, §6.2 | source unchanged (including git index) after **all** probes, `out/` inside checkout | `test_corpus::test_source_untouched_including_index`; `test_run::test_end_to_end_report_delta_and_provenance`, `test_full_registry_leaves_source_untouched` |
+| §1.3 | `cwd` exception for deptry: exclusions actually apply, foreign canaries not bypassed | `test_python_tools::test_deptry_excludes_really_apply` |
+| §1.3 | copy cleanup; cleanup failure — warning | `test_run::test_cleanup_failure_is_a_warning`; `test_run::test_failed_probe_is_a_finding_and_run_continues` |
+| §1.4 | corpus, roles, `diagnostic-output` without edges | `test_corpus::test_corpus_membership`; `test_config_manifest::test_default_roles`, `test_configured_roles_win`; `test_graph_build::test_diagnostic_output_gives_nothing` |
+| §1.5 | environment modes, mapping keys, `DEP003 off`; target environment hooks do not execute | `test_env::*`; `test_python_tools::test_deptry_env_as_data` |
+| §3.1 | pyrefly: `--preset default` without own config, own preset when `pyrefly.toml` present | `test_python_tools::test_pyrefly_default_preset_without_own_config`, `test_pyrefly_configured_repo_keeps_its_preset` |
+| §2.2, §2.3 | severity/confidence for linters, vulture, duplicates, llm | `test_python_tools::test_ruff_reports_repo_violation`, `test_vulture_confidence_scale`; `test_other_tools::test_jscpd_clone_reported_coverage`; `test_dups::test_exact_group_members_carry_qualname`, `test_cli_overlap_parsers_and_make_recipes`; `test_llm::test_candidates` |
+| §2.3 | dead: matrix D1–D12, caps | `test_graph_classify::test_dead_matrix`, `test_d12_plist_makes_live`, `test_s1_orphan_likely_roots_never_dead` |
+| §2.4 | allowlist: required fields, `file:` covers file, expiry | `test_config_manifest::test_bad_config_raises`, `test_file_anchor_covers_its_file`, `test_expired_entry_becomes_finding` |
+| §3.1, §4.2, §6.2 | **every real probe**: clean repo on read-only copy → ok; parse error in one file → `partial`; canary rule disabled in registry → `canary-missed`; radon cc+mi | `test_python_tools::test_clean_repo_ok_on_read_only_copy`, `test_parse_error_in_one_file_is_partial`, `test_canary_rule_disabled_in_registry_is_missed`, `test_radon_cc_and_mi`; same in `test_other_tools` (jscpd — no parse matrix: it is not a parser); `test_dups::test_parse_error_is_partial`; `test_llm::test_python_parse_error_is_partial`; `test_graph_classify::test_syntax_error_in_source_is_partial` |
+| §3.2.1 | launch target ≠ file argument; `-m`; imports; edge sources; units | `test_graph_build::*` |
+| §3.2.2 | roots are not dead; broken-root (make/skill/CLI); root-stale | `test_graph_build::test_broken_roots`; `test_graph_classify::test_broken_and_stale_roots`, `test_s1_orphan_likely_roots_never_dead` |
+| §3.2.3 | resolver forms (`with_name`, `.parent`, `os.path`, `$SCRIPT_DIR`, `BASH_SOURCE`, wrappers), zones (suffix, directory, `getattr`, glob, `"$cmd"`), entry-points — edge | `test_graph_resolver::*`; `test_graph_build::test_runbook_console_and_uv_project_and_entry_points` |
+| §3.2.1 | local composite-action, `.timer` with `Unit=`, `console`-runbook, `uv run --project` | `test_graph_build::test_local_composite_action_and_timer_unit`, `test_runbook_console_and_uv_project_and_entry_points` |
+| §3.2.4 | surface: fleet, plists, per-file history | `test_graph_classify::test_report_graph_payload`; `test_run::test_end_to_end_report_delta_and_provenance` |
+| §3.3 | exact/structural, decorators and annotations matter, Jaccard | `test_dups::*` |
+| §3.4 | sites A (list and variable), B (SDK), C (HTTP), D (config); endpoint without call — not a site; prompt invisible statically — inventory only; candidate threshold | `test_llm::test_candidates`, `test_inventory_mechanisms`, `test_features_and_exclusion` |
+| §4.1 | canary = rule + anchor; input forms; coverage as set; jscpd narrows expected inputs | `test_probe_base::test_canary_right_rule_wrong_anchor_is_missed`, `test_reported_coverage_missing_input_is_partial`, `test_no_inputs_and_language_skip` (canary does not run when `skipped`); `test_python_tools::test_deptry_excludes_really_apply`; `test_other_tools::test_jscpd_clone_reported_coverage` |
+| §4.2 | statuses and their conditions | `test_probe_base::*`; `test_python_tools::test_vulture_syntax_error_on_stderr_is_partial` |
+| §4.3 | fates, Δ1–Δ4, `changed`, `unverified` in `related[]`, comparability key (env mode, repo config, logic version and `[roles]`/`[corpus]` of own analyzers), instrument finding fates | `test_delta::*`; `test_probe_base::test_internal_analyzer_contract`; `test_python_tools::test_ruff_repo_config_enters_config_hash` |
+| §4.3 | exit codes 0/2/3/4 | `test_run::test_exit_codes`, `test_bad_config_and_unknown_repo_exit_4`, `test_report_write_failure_exit_4`, `test_repo_missing_is_finding_and_exit_2` |
+| §7 S1 | acceptance on devtools | Task 14, steps 6–7 |
 
-## Интерфейсы (нормативно)
+## Interfaces (normative)
 
-Имена, сигнатуры и поля ниже используют тесты; их нельзя переименовывать без
-правки тестов.
+Names, signatures, and fields below are used by tests; they cannot be renamed
+without editing the tests.
 
 - `selfcheck.model`: `Confidence` (`CANDIDATE`/`LIKELY`/`CONFIRMED`);
   `cap(value, limit) -> Confidence`; `Location(path: str, line: int)` (frozen,
   order); `Finding(rule, category, severity, confidence, owner_repo, anchor,
   locations, text_key=None, group=None, related=[], evidence=[],
-  suggestion="", judge=None)` со свойствами `probe`, `occurrences`, `id` и
+  suggestion="", judge=None)` with properties `probe`, `occurrences`, `id` and
   `to_json()`; `make_text_key(text) -> str`; `finding_id(rule, owner_repo,
-  anchor, text_key) -> str` (для `dup:*` без `owner_repo`);
-  `aggregate(findings) -> list[Finding]` (слияние по `id`, сортировка по `id`).
-- `selfcheck.anchors.python_anchor(source, path, line) -> str` — `func:` для
-  строки внутри функции, иначе `file:` (и при `SyntaxError`).
+  anchor, text_key) -> str` (for `dup:*` without `owner_repo`);
+  `aggregate(findings) -> list[Finding]` (merge by `id`, sort by `id`).
+- `selfcheck.anchors.python_anchor(source, path, line) -> str` — `func:` for a
+  line inside a function, otherwise `file:` (and on `SyntaxError`).
 - `selfcheck.roles`: `Role` (`source`, `skill-root`, `test`, `documentation`,
   `diagnostic-output`, `canary`); `glob_match(pattern, path)`;
-  `role_of(path, extra=None) -> Role` (настроенные роли раньше дефолтных).
+  `role_of(path, extra=None) -> Role` (configured roles take priority over defaults).
 - `selfcheck.config`: `ConfigError(ValueError)`; `load_config(path) -> Config`
   (`allow`, `roles: dict[str, tuple[str, ...]]`, `corpus_exclude`, `sha1`;
-  файла нет — пустой конфиг и `sha1 = sha1(b"")`);
+  no file — empty config and `sha1 = sha1(b"")`);
   `apply_allowlist(findings, config, today) -> AllowResult(kept, suppressed,
   expired)`.
 - `selfcheck.manifest.load_manifest(manifest, workspace) -> ManifestInfo(
-  entries_read, repos: tuple[RepoEntry(name, path: абсолютный, languages)],
+  entries_read, repos: tuple[RepoEntry(name, path: absolute, languages)],
   missing: tuple[str, ...])`.
 - `selfcheck.corpus`: `list_corpus(repo, exclude=()) -> list[str]`;
-  `materialize(repo, files, dest, extra_files)` (ValueError на
-  относительном `dest`, FileExistsError на существующем); `release(dest) ->
+  `materialize(repo, files, dest, extra_files)` (ValueError on
+  relative `dest`, FileExistsError on existing); `release(dest) ->
   str | None`; `last_commit_ts(repo, rel) -> int | None`; `repo_state(repo) ->
   {"head": str, "dirty": bool}`; `snapshot_hashes(root) -> dict[str, str]`.
 - `selfcheck.env`: `EnvInfo(mode, stale=False, site_packages=None,
@@ -161,37 +160,37 @@ TODO; S4 — отдельная спека.
   diagnostics=[], notes: list[str]=[], extra={})`; `ProbeStatus`; `ProbeResult(probe,
   repo, status, reason="", tool_version=None, argv=[], exit_code=None,
   canary=None, coverage={}, diagnostics=[], findings=[], extra={}, rules=(),
-  duration=0.0, config_hash="")` с `to_json()`; `ProbeSpec(name, languages,
+  duration=0.0, config_hash="")` with `to_json()`; `ProbeSpec(name, languages,
   input_mode, select, canary, coverage="declared", executes_target_code=False,
   rules=(), logic_version=0, binary=None, version_args=("--version",),
-  version_range=None (полуинтервал `[low, high)`), version_timeout=60,
+  version_range=None (half-open interval `[low, high)`), version_timeout=60,
   normal_codes=frozenset({0}), cwd="work" | "copy", argv=None, parse=None,
   analyze=None, config_suppresses=<never>, expected_files=None,
   config_files=(), timeout=900)`;
   `canary_files(specs)`; `run_probe(spec, target, work_root, *,
   runner=subprocess.run, which=shutil.which) -> ProbeResult`;
   `instrument_findings(results) -> list[Finding]`.
-  Ключи `coverage`: `mode`, `input_mode`, `passed` (список входов без
-  канарейки), `unprocessed`, `skipped`, `expected_files` (список), `notes`
-  (`list[str]`). `ProbeResult.canary` — `"hit"`, `"missed"` или `None`
-  (проба `skipped`). У собственных анализаторов `tool_version =
-  "selfcheck <версия>/logic <logic_version>"`, `config_hash` — sha1 от
-  `roles` и `corpus_exclude` цели. Находки прибора — якорь
-  `probe:<repo>#<probe>`, правила `selfcheck/probe-failed|partial|unavailable`,
-  `selfcheck/repo-missing`, `selfcheck/allow-expired`. Evidence потолков —
+  `coverage` keys: `mode`, `input_mode`, `passed` (list of inputs without
+  canary), `unprocessed`, `skipped`, `expected_files` (list), `notes`
+  (`list[str]`). `ProbeResult.canary` — `"hit"`, `"missed"` or `None`
+  (probe `skipped`). For own analyzers `tool_version =
+  "selfcheck <version>/logic <logic_version>"`, `config_hash` — sha1 of
+  `roles` and `corpus_exclude` of the target. Instrument findings — anchor
+  `probe:<repo>#<probe>`, rules `selfcheck/probe-failed|partial|unavailable`,
+  `selfcheck/repo-missing`, `selfcheck/allow-expired`. Cap evidence —
   `{"kind": "cap", "detail": "P1".."P5"}`.
 - `selfcheck.probes.common`: `rel_path(ctx, raw)`, `source_text(ctx, rel)`,
   `copy_paths(ctx)`, `line_finding(ctx, rule, rel, line, *, category,
   severity, confidence=LIKELY, message="", key_text=None)`, `config_hash(copy,
   names)`.
 - `selfcheck.probes.python_tools`: `RUFF`, `PYREFLY`, `VULTURE`, `RADON`,
-  `DEPTRY`, `PYTHON_PROBES`; правила `ruff/<код>`, `pyrefly/<name>`,
-  `vulture/<слова до первой кавычки через дефис>`, `radon/cc-<ранг>`,
-  `radon/mi-<ранг>` (якорь `file:`), `deptry/<код>`.
+  `DEPTRY`, `PYTHON_PROBES`; rules `ruff/<code>`, `pyrefly/<name>`,
+  `vulture/<words up to first quote joined by hyphens>`, `radon/cc-<rank>`,
+  `radon/mi-<rank>` (anchor `file:`), `deptry/<code>`.
 - `selfcheck.probes.other_tools`: `SHELLCHECK`, `ACTIONLINT`, `ZIZMOR`,
   `JSCPD`, `OTHER_PROBES`, `shell_files(target)`, `workflow_files(target)`.
-  `JSCPD.select` уже сужен по правилу §4.1 (известный формат, ≥ 5 строк):
-  пустой суженный набор → `skipped: no-inputs`, а не `zero-processed`.
+  `JSCPD.select` is already narrowed per rule §4.1 (known format, ≥ 5 lines):
+  empty narrowed set → `skipped: no-inputs`, not `zero-processed`.
   `RUFF.config_files ⊇ {"pyproject.toml", "ruff.toml", ".ruff.toml"}`.
 - `selfcheck.graph.model`: `NodeKind` (`file`, `make`, `skill`, `workflow`,
   `cli`, `unit`), `Node(anchor, kind, path, name, root=False,
@@ -199,7 +198,7 @@ TODO; S4 — отдельная спека.
   `skill`, `sched`, `runbook`, `fleet`, `test`, `doc`), `NON_EXEC`, `Edge(target,
   kind, where)`, `Zone(caller, members, reason)`, `Graph(nodes, edges, zones,
   mentions: {anchor: [path]}, broken: [(root_anchor, Location, token)],
-  errors, plists: list[str], root_texts)` с `incoming(anchor)`. Якоря узлов: `file:<p>`, `make:<p>#<t>`, `skill:<p>`,
+  errors, plists: list[str], root_texts)` with `incoming(anchor)`. Node anchors: `file:<p>`, `make:<p>#<t>`, `skill:<p>`,
   `workflow:<p>#<job>`, `cli:<name>`, `unit:<p>`.
 - `selfcheck.graph.commands`: `build_index(files, pyproject_text) -> Index`;
   `scan_command(cmd, base, index, *, shell_vars) -> Scan(targets, mentions,
@@ -211,45 +210,45 @@ TODO; S4 — отдельная спека.
   `NodeFacts(klass, root, in_zone, history, age_days, mentioned)`,
   `dead_confidence(facts, surface) -> (Confidence | None, caps)`,
   `klass_of(graph, anchor)`, `classify(graph, *, repo, surface, ages, now)`.
-- `selfcheck.graph.probe.USAGE_GRAPH`; `extra["graph"]` — **все** узлы графа
-  репо: `{anchor: {"class": str, "root": bool, "edges": [{"kind", "from":
+- `selfcheck.graph.probe.USAGE_GRAPH`; `extra["graph"]` — **all** graph nodes of the
+  repo: `{anchor: {"class": str, "root": bool, "edges": [{"kind", "from":
   "<path>:<line>"}]}}`; `extra["surface"]` = `{"fleet", "sched_dir",
-  "plists", "history": {path: bool}}` (история — по файловым узлам).
+  "plists", "history": {path: bool}}` (history — per file nodes).
 - `selfcheck.dups`: `function_hashes(source, path) -> list[FuncHash(path,
   qualname, line, exact, structural, literals)]`, `dup_findings(hashes,
-  repo)`, `overlaps(a, b) -> bool`, `AST_DUP`, `CLI_OVERLAP`; у участников в
-  `related` поле `member`.
+  repo)`, `overlaps(a, b) -> bool`, `AST_DUP`, `CLI_OVERLAP`; participants in
+  `related` have a `member` field.
 - `selfcheck.llm`: `python_features(source, line) -> (features, excluded)`,
-  `LLM_SITES`; `extra["inventory"]` — строки `{path, line, mechanism (A–D),
+  `LLM_SITES`; `extra["inventory"]` — rows `{path, line, mechanism (A–D),
   rule, candidate, features}`.
 - `selfcheck.delta`: `RunSnapshot(run_id, scope, materialized, probe_keys,
-  corpus, sources, findings)` с `to_json`/`from_json`; ключи `probe_keys` —
+  corpus, sources, findings)` with `to_json`/`from_json`; `probe_keys` keys —
   `"<probe>@<repo>"`; `comparability_key(result, *, env_mode, surface,
   run_dir) -> str | None`; `Fate`; `fate(cur, base, repo, path, probe)`;
   `compute_delta(base, cur) -> (statuses: {id: status}, gone: [{id, status,
-  anchor}])` — прежних участников сохранившегося дубля с судьбой вне
-  {checked, deleted} дописывает в `cur.findings[id]["related"]` с
+  anchor}])` — former participants of a surviving duplicate whose fate is outside
+  {checked, deleted} are appended to `cur.findings[id]["related"]` with
   `"unverified": True`.
 - `selfcheck.registry.REGISTRY`; `selfcheck.report.new_run_dir(out_root, now,
   token=...) -> (run_id, path)`, `find_baseline(out_root, current)`,
   `write_report(run_dir, doc)`; `selfcheck.run.exit_code(results)`,
-  `selfcheck.run.main(argv=None, registry=REGISTRY) -> int` — печатает путь
-  `report.md`; `run.write_report` и `run.release` — имена модуля `run`
-  (тесты их подменяют). CLI: `--workspace`, `--manifest`, `--repo`
-  (повторяемый; по умолчанию `devtools`), `--sched-dir`, `--path`
-  (повторяемый glob корпуса), `--probe` (повторяемый), `--out` (по умолчанию
-  `out/selfcheck`), `--config` (по умолчанию `selfcheck.toml`).
-- Документ отчёта: `run` (`run_id`, `host`, `scope`, `repos[r].head/dirty`,
-  `manifest`, `surface` с `plists`, `env`, `config_sha1`, `warnings`),
+  `selfcheck.run.main(argv=None, registry=REGISTRY) -> int` — prints path of
+  `report.md`; `run.write_report` and `run.release` — names in module `run`
+  (tests patch them). CLI: `--workspace`, `--manifest`, `--repo`
+  (repeatable; default `devtools`), `--sched-dir`, `--path`
+  (repeatable corpus glob), `--probe` (repeatable), `--out` (default
+  `out/selfcheck`), `--config` (default `selfcheck.toml`).
+- Report document: `run` (`run_id`, `host`, `scope`, `repos[r].head/dirty`,
+  `manifest`, `surface` with `plists`, `env`, `config_sha1`, `warnings`),
   `probes[]` (`ProbeResult.to_json()` + `key`, `rules`), `findings`,
   `suppressed`, `suppressed_no_env`, `graph[repo][anchor]`, `delta`
   (`statuses`, `gone`), `inventory.llm`, `snapshot`.
 
 ---
 
-### Task 0: фикстуры и red-фаза
+### Task 0: fixtures and red phase
 
-**Files:** Create `tests/selfcheck/__init__.py` (пустой),
+**Files:** Create `tests/selfcheck/__init__.py` (empty),
 `tests/selfcheck/helpers.py`, `tests/selfcheck/test_fixtures.py`.
 
 `tests/selfcheck/helpers.py`:
@@ -339,7 +338,7 @@ def corpus_repo(tmp: Path) -> Path:
     root = make_repo(tmp / "r", {
         "a.py": "print(1)\n",
         "with space.sh": "#!/bin/sh\necho hi\n",
-        "юникод.py": "x = 1\n",
+        "unicode.py": "x = 1\n",
         "gone.py": "x = 2\n",
         ".gitignore": ".venv/\nout/\n",
         "vendor/lib.py": "y = 1\n",
@@ -517,7 +516,7 @@ def test_corpus_repo_shape(tmp_path: Path) -> None:
     assert "gone.py" in tracked(repo) and not (repo / "gone.py").exists()
     assert "untracked.py" not in tracked(repo) and (repo / "untracked.py").exists()
     assert (repo / "link.py").is_symlink()
-    assert "with space.sh" in tracked(repo) and "юникод.py" in tracked(repo)
+    assert "with space.sh" in tracked(repo) and "unicode.py" in tracked(repo)
     assert os.access(repo / "with space.sh", os.X_OK)
     others = git(repo, "ls-files", "-z", "--others", "--exclude-standard").split("\0")
     assert ".venv/x.py" not in others
@@ -581,21 +580,20 @@ def test_workspace_layout(tmp_path: Path) -> None:
 ```
 
 - [ ] **Step 1:** `uv run --frozen pytest tests/selfcheck/test_fixtures.py -q` → 8 passed.
-- [ ] **Step 2:** коммит `test(selfcheck): фикстуры и их самопроверка`.
+- [ ] **Step 2:** commit `test(selfcheck): fixtures and their self-check`.
 
-Каждая следующая задача начинается одинаково: положить свой тестовый файл,
-запустить его и убедиться, что падение — `ModuleNotFoundError` /
-`ImportError` на ещё не существующем модуле или имени selfcheck, а не
-ошибка в самом тесте.
+Each subsequent task starts the same way: place its test file, run it and
+confirm that the failure is a `ModuleNotFoundError` / `ImportError` on a
+not-yet-existing selfcheck module or name, not an error in the test itself.
 
 ---
 
-### Task 1: модель находки, якоря, группа инструментов
+### Task 1: finding model, anchors, tool group
 
-**Files:** `pyproject.toml`, `uv.lock` (группа `selfcheck`); `selfcheck/__init__.py`,
-`selfcheck/model.py`, `selfcheck/anchors.py`; тест `tests/selfcheck/test_identity.py`.
+**Files:** `pyproject.toml`, `uv.lock` (group `selfcheck`); `selfcheck/__init__.py`,
+`selfcheck/model.py`, `selfcheck/anchors.py`; test `tests/selfcheck/test_identity.py`.
 
-- [ ] **Step 1:** группа инструментов:
+- [ ] **Step 1:** tool group:
 
 ```bash
 uv add --group selfcheck ruff==0.16.9 pyrefly==1.3.1 vulture==2.16 \
@@ -603,7 +601,7 @@ uv add --group selfcheck ruff==0.16.9 pyrefly==1.3.1 vulture==2.16 \
   actionlint-py==1.7.12.25 zizmor==1.30.1 semgrep==1.178.0
 ```
 
-- [ ] **Step 2:** тест (red):
+- [ ] **Step 2:** test (red):
 
 `tests/selfcheck/test_identity.py`:
 
@@ -694,21 +692,21 @@ def test_cap_takes_lower() -> None:
     assert cap(Confidence.CANDIDATE, Confidence.LIKELY) is Confidence.CANDIDATE
 ```
 
-**Эскиз.** `finding_id` — sha1 от `rule|owner_repo|anchor|text_key` (для
-`dup:*` — `rule|anchor`), первые 8 hex с префиксом `sc-`. `make_text_key` —
-sha1 строки после `" ".join(text.split())`. `aggregate` сливает по `id`
-множества `locations`, `evidence`, `related`. `python_anchor` — самая
-вложенная функция (не класс), чьи `lineno..end_lineno` содержат строку.
+**Sketch.** `finding_id` — sha1 of `rule|owner_repo|anchor|text_key` (for
+`dup:*` — `rule|anchor`), first 8 hex with prefix `sc-`. `make_text_key` —
+sha1 of the string after `" ".join(text.split())`. `aggregate` merges by `id`
+the sets `locations`, `evidence`, `related`. `python_anchor` — the most
+deeply nested function (not class) whose `lineno..end_lineno` contains the line.
 
-- [ ] **Step 3:** реализовать, зелёный прогон, линт, типы, коммит
-  `feat(selfcheck): модель находки и стабильный id (§2.1)`.
+- [ ] **Step 3:** implement, green run, lint, types, commit
+  `feat(selfcheck): finding model and stable id (§2.1)`.
 
 ---
 
-### Task 2: роли, конфиг и allowlist, манифест
+### Task 2: roles, config and allowlist, manifest
 
 **Files:** `selfcheck/roles.py`, `selfcheck/config.py`, `selfcheck/manifest.py`;
-тест `tests/selfcheck/test_config_manifest.py`.
+test `tests/selfcheck/test_config_manifest.py`.
 
 `tests/selfcheck/test_config_manifest.py`:
 
@@ -828,21 +826,21 @@ def test_manifest_entry_without_git_dir(tmp_path: Path) -> None:
         load_manifest(manifest, tmp_path)
 ```
 
-**Эскиз.** `glob_match`: `**/` → `(?:.*/)?`, `**` → `.*`, `*` → `[^/]*`.
-Порядок ролей: canary, diagnostic-output, skill-root, test, documentation,
-source. `AllowEntry.matches`: `id` — равенство; `anchor = file:P` покрывает
-`file:P`, `func:P::…`, `llm:P::…` (ровно `P`, не префикс имени). `until` —
-TOML-дата, иначе `ConfigError`. Манифест: секции `cores`, `apps`, `tools`,
-порядок сохраняется, путь репо — `(workspace / git_dir).resolve()`.
+**Sketch.** `glob_match`: `**/` → `(?:.*/)?`, `**` → `.*`, `*` → `[^/]*`.
+Role order: canary, diagnostic-output, skill-root, test, documentation,
+source. `AllowEntry.matches`: `id` — equality; `anchor = file:P` covers
+`file:P`, `func:P::…`, `llm:P::…` (exactly `P`, not a name prefix). `until` —
+TOML date, otherwise `ConfigError`. Manifest: sections `cores`, `apps`, `tools`,
+order preserved, repo path — `(workspace / git_dir).resolve()`.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): роли, selfcheck.toml, манифест (§1.2, §1.4, §2.4)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): roles, selfcheck.toml, manifest (§1.2, §1.4, §2.4)`.
 
 ---
 
-### Task 3: корпус, read-only копия, чтение git
+### Task 3: corpus, read-only copy, git reads
 
-**Files:** `selfcheck/corpus.py`; тест `tests/selfcheck/test_corpus.py`.
+**Files:** `selfcheck/corpus.py`; test `tests/selfcheck/test_corpus.py`.
 
 `tests/selfcheck/test_corpus.py`:
 
@@ -870,7 +868,7 @@ from tests.selfcheck.helpers import ago, commit, corpus_repo, make_repo
 def test_corpus_membership(tmp_path: Path) -> None:
     repo = corpus_repo(tmp_path)
     assert list_corpus(repo, exclude=["vendor/**"]) == sorted(
-        [".gitignore", "a.py", "untracked.py", "with space.sh", "юникод.py"])
+        [".gitignore", "a.py", "untracked.py", "with space.sh", "unicode.py"])
 
 
 def test_read_only_copy_and_release(tmp_path: Path) -> None:
@@ -928,22 +926,22 @@ def test_repo_state(tmp_path: Path) -> None:
     assert repo_state(clean)["dirty"] is True
 ```
 
-**Эскиз.** `list_corpus`: `git ls-files -z --cached --others --exclude-standard`,
-минус `exclude`, symlink'и и отсутствующие на диске. `materialize`: проверить
-`is_absolute()`, `dest.mkdir()` без `exist_ok`, `shutil.copy2`, затем снять
-`w` со всего дерева. `release`: вернуть `u+w`, `rmtree`, ошибку — строкой.
+**Sketch.** `list_corpus`: `git ls-files -z --cached --others --exclude-standard`,
+minus `exclude`, symlinks, and files not present on disk. `materialize`: check
+`is_absolute()`, `dest.mkdir()` without `exist_ok`, `shutil.copy2`, then remove
+`w` from the entire tree. `release`: restore `u+w`, `rmtree`, error — as string.
 `repo_state`: `git rev-parse HEAD`; dirty = `git diff-index --quiet HEAD --`
-≠ 0 или есть `ls-files --others --exclude-standard`. Все вызовы git — с
+≠ 0 or `ls-files --others --exclude-standard` returns anything. All git calls — with
 `GIT_OPTIONAL_LOCKS=0`.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): корпус и read-only копия (§1.3–1.4)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): corpus and read-only copy (§1.3–1.4)`.
 
 ---
 
-### Task 4: окружение как данные
+### Task 4: environment as data
 
-**Files:** `selfcheck/env.py`; тест `tests/selfcheck/test_env.py`.
+**Files:** `selfcheck/env.py`; test `tests/selfcheck/test_env.py`.
 
 `tests/selfcheck/test_env.py`:
 
@@ -1002,24 +1000,24 @@ def test_stale_caps_import_class() -> None:
     assert [f.confidence for f in kept] == [Confidence.CANDIDATE, Confidence.LIKELY]
 ```
 
-**Эскиз.** `detect_env`: нужен `.venv/pyvenv.cfg` и
-`.venv/lib/python*/site-packages`; версия — `version_info` до минорной;
-`stale` — `uv.lock` новее `pyvenv.cfg`. `package_module_map`: имена из
-`METADATA` (`Name:`), модули из `top_level.txt`, иначе верхние элементы
-`RECORD`; ключи — в написании деклараций `pyproject.toml`
-(`dependencies`, `optional-dependencies`, `dependency-groups`, словари
-`include-group` пропускаются), сопоставление по PEP 503.
+**Sketch.** `detect_env`: requires `.venv/pyvenv.cfg` and
+`.venv/lib/python*/site-packages`; version — `version_info` up to minor;
+`stale` — `uv.lock` newer than `pyvenv.cfg`. `package_module_map`: names from
+`METADATA` (`Name:`), modules from `top_level.txt`, otherwise top-level entries
+from `RECORD`; keys — in the spelling of `pyproject.toml` declarations
+(`dependencies`, `optional-dependencies`, `dependency-groups`, `include-group`
+dicts are skipped), matching by PEP 503.
 `IMPORT_CLASS_RULES = {"deptry/DEP001", "pyrefly/missing-import"}`.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): окружение цели — только данные (§1.5)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): target environment — data only (§1.5)`.
 
 ---
 
-### Task 5: контракт пробы
+### Task 5: probe contract
 
 **Files:** `selfcheck/probes/__init__.py`, `selfcheck/probes/base.py`,
-`selfcheck/probes/common.py`; тест `tests/selfcheck/test_probe_base.py`.
+`selfcheck/probes/common.py`; test `tests/selfcheck/test_probe_base.py`.
 
 `tests/selfcheck/test_probe_base.py`:
 
@@ -1238,26 +1236,26 @@ def test_instrument_findings() -> None:
                      ("selfcheck/probe-unavailable", "medium")}
 ```
 
-**Эскиз.** Порядок в `run_probe`: проверка абсолютности `target.copy` и
-`work_root` → язык → входы → каталог пробы → **один** `try` вокруг проверки
-версии (свой `version_timeout`), запуска, разбора и оценки. Статусы по
-таблице §4.2. Канарейка `hit`, только если среди находок в путях роли
-`canary` есть находка с `rule == expect_rule` **и** `anchor ==
-expect_anchor`; находки канарейки вычитаются. `reported`: `unprocessed =
-passed − processed_paths`; пусто → ok, всё → `failed: zero-processed`,
-часть → `partial`. `instrument_findings`: `failed` → `selfcheck/probe-failed`
+**Sketch.** Order in `run_probe`: check that `target.copy` and
+`work_root` are absolute → language → inputs → probe directory → **one** `try`
+around version check (its own `version_timeout`), launch, parse, and assessment.
+Statuses per table §4.2. Canary `hit` only when among findings in paths of role
+`canary` there is a finding with `rule == expect_rule` **and** `anchor ==
+expect_anchor`; canary findings are subtracted. `reported`: `unprocessed =
+passed − processed_paths`; empty → ok, all → `failed: zero-processed`,
+partial → `partial`. `instrument_findings`: `failed` → `selfcheck/probe-failed`
 (high), `partial` → `selfcheck/probe-partial` (medium), `unavailable` →
-`selfcheck/probe-unavailable` (medium), якорь `probe:<repo>#<probe>`,
-`text_key` — причина. Тела `rel_path`, `line_finding` — как в спеке §2.1.
+`selfcheck/probe-unavailable` (medium), anchor `probe:<repo>#<probe>`,
+`text_key` — reason. Bodies of `rel_path`, `line_finding` — as in spec §2.1.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): контракт пробы — статусы, канарейка, покрытие (§4)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): probe contract — statuses, canary, coverage (§4)`.
 
 ---
 
-### Task 6: Python-пробы
+### Task 6: Python probes
 
-**Files:** `selfcheck/probes/python_tools.py`; тест `tests/selfcheck/test_python_tools.py`.
+**Files:** `selfcheck/probes/python_tools.py`; test `tests/selfcheck/test_python_tools.py`.
 
 `tests/selfcheck/test_python_tools.py`:
 
@@ -1432,50 +1430,50 @@ def test_canary_rule_disabled_in_registry_is_missed(spec: ProbeSpec, build,
     assert (res.status, res.reason) == (ProbeStatus.FAILED, "canary-missed")
 ```
 
-**Эскиз (факты, замеренные 2026-09-26).**
-- ruff: `check --no-cache --output-format json --extend-select F,B,PL,SIM,ERA,C90,ARG,RET <файлы>`;
-  коды 0/1; синтаксис — `"code": "invalid-syntax"` → `skipped`; `--extend-select` из CLI
-  восстанавливает правило, выключенное `ignore`, но не `per-file-ignores`
-  (эта ветка → `canary-suppressed-by-config`).
+**Sketch (facts measured 2026-09-26).**
+- ruff: `check --no-cache --output-format json --extend-select F,B,PL,SIM,ERA,C90,ARG,RET <files>`;
+  codes 0/1; syntax — `"code": "invalid-syntax"` → `skipped`; `--extend-select` from CLI
+  restores a rule disabled by `ignore`, but not by `per-file-ignores`
+  (this branch → `canary-suppressed-by-config`).
 - pyrefly: `check --output-format json --summary=none --skip-interpreter-query
   --python-platform <host> [--preset default] [--site-package-path S
-  --python-version V] --error bad-return <файлы>`; коды 0/1; без
-  конфигурации pyrefly пресет `basic` молча не репортит `bad-assignment`
-  (а `bad-return` репортит, если он включён явно `--error`, — поэтому тест
-  пресета смотрит на `bad-assignment`); синтаксис — `name: parse-error` →
+  --python-version V] --error bad-return <files>`; codes 0/1; without
+  configuration pyrefly preset `basic` silently does not report `bad-assignment`
+  (but `bad-return` is reported if explicitly enabled with `--error` — so the
+  preset test looks at `bad-assignment`); syntax — `name: parse-error` →
   `skipped`.
-- vulture: `--min-confidence 60 <файлы>`; коды 0/1/3; находки в stdout
-  `path:line: msg (N% confidence)`; **синтаксические ошибки — в stderr**
-  (`path:1: invalid syntax at …`) при коде 3 → `skipped` + `partial`;
-  строка с `Error:` → `unparsable`.
-- radon: `cc -j --min D <файлы>` и `mi -j --min C <файлы>` — два вызова в
-  одной пробе (или `argv` на cc, второй вызов через `runner` в `parse`);
-  покрытие **`declared`** (radon не выводит файлы без блоков выше порога и
-  файлы без функций — замер раунда 3); синтаксис — `{"<file>": {"error": …}}`
-  при коде 0 → `skipped`.
-- deptry: форма `roots`, **`cwd = копия`** (спека §1.3, исключение `cwd`):
+- vulture: `--min-confidence 60 <files>`; codes 0/1/3; findings in stdout
+  `path:line: msg (N% confidence)`; **syntax errors — on stderr**
+  (`path:1: invalid syntax at …`) at code 3 → `skipped` + `partial`;
+  line with `Error:` → `unparsable`.
+- radon: `cc -j --min D <files>` and `mi -j --min C <files>` — two calls in
+  one probe (or `argv` on cc, second call via `runner` in `parse`);
+  coverage **`declared`** (radon does not output files without blocks above threshold
+  and files without functions — measured in round 3); syntax — `{"<file>": {"error": …}}`
+  at code 0 → `skipped`.
+- deptry: `roots` form, **`cwd = copy`** (spec §1.3, `cwd` exception):
   `. --config pyproject.toml --json-output <work>/deptry.json --ignore
-  DEP003 --extend-exclude <каждое из exclude/extend_exclude конфига>
+  DEP003 --extend-exclude <each of exclude/extend_exclude from config>
   --extend-exclude .selfcheck-canary [--package-module-name-map M]` —
-  `--extend-exclude` в CLI **заменяет** `extend_exclude` из `[tool.deptry]`
-  (замер раунда 3), поэтому адаптер склеивает список сам;
-  с абсолютным корнем его регулярные исключения (свои и `tests`/`venv`) не
-  срабатывают — замер ревью раунда 2; коды 0/1; синтаксис — строка
+  `--extend-exclude` in CLI **replaces** `extend_exclude` from `[tool.deptry]`
+  (measured in round 3), so the adapter assembles the list itself;
+  with an absolute root its regular exclusions (own and `tests`/`venv`) do not
+  apply — measured in review round 2; codes 0/1; syntax — line
   `Warning: Skipping processing of <file> because …` → `skipped`;
-  `key_text = "<код>:<модуль>"`;
-  `expected_files` учитывает дефолтные исключения deptry и
-  `exclude`/`extend_exclude` из `[tool.deptry]`; `notes` содержит
+  `key_text = "<code>:<module>"`;
+  `expected_files` accounts for deptry's default exclusions and
+  `exclude`/`extend_exclude` from `[tool.deptry]`; `notes` contains
   `DEP003 off — tool-env packages not covered`.
 
-- [ ] **Step:** red → реализация →
+- [ ] **Step:** red → implement →
   `SELFCHECK_REQUIRE_TOOLS=1 uv run --frozen --group selfcheck pytest tests/selfcheck/test_python_tools.py -q`
-  → линт/типы → коммит `feat(selfcheck): Python-пробы (§3.1, §1.5)`.
+  → lint/types → commit `feat(selfcheck): Python probes (§3.1, §1.5)`.
 
 ---
 
-### Task 7: shell, workflows, текстовые клоны
+### Task 7: shell, workflows, text clones
 
-**Files:** `selfcheck/probes/other_tools.py`; тест `tests/selfcheck/test_other_tools.py`.
+**Files:** `selfcheck/probes/other_tools.py`; test `tests/selfcheck/test_other_tools.py`.
 
 `tests/selfcheck/test_other_tools.py`:
 
@@ -1589,32 +1587,32 @@ def test_canary_rule_disabled_in_registry_is_missed(spec: ProbeSpec, build,
     assert (res.status, res.reason) == (ProbeStatus.FAILED, "canary-missed")
 ```
 
-**Эскиз.** shellcheck `-f json1`, коды 0/1, версия `-V`; выбор файлов — по
-`.sh`/`.bash` и по shebang у безрасширенных; ошибки разбора — коды
-SC1000–SC1199 уровня `error` (замер: `SC1073`, `SC1072`) → `skipped`, не
-находки. actionlint `-format '{{json .}}' -no-color`, коды 0/1, версия
+**Sketch.** shellcheck `-f json1`, codes 0/1, version `-V`; file selection — by
+`.sh`/`.bash` and by shebang for extension-less files; parse errors — codes
+SC1000–SC1199 at level `error` (measured: `SC1073`, `SC1072`) → `skipped`, not
+findings. actionlint `-format '{{json .}}' -no-color`, codes 0/1, version
 `-version`; kind `syntax-check` → `skipped`. zizmor `--offline --format
-json`, коды 0/11–14, строка — `start_point.row + 1`; битый YAML он не
-называет по имени (`WARN … failed to parse input`), но печатает в stderr
-`completed <path>` по каждому обработанному файлу — покрытие `reported` по
-этим строкам. jscpd — `npx --yes
+json`, codes 0/11–14, line — `start_point.row + 1`; broken YAML is not
+named by file (`WARN … failed to parse input`), but `completed <path>` is
+printed to stderr for each processed file — coverage `reported` from those lines.
+jscpd — `npx --yes
 jscpd@4.3.0 --silent --absolute --reporters json --output <work>/jscpd
---store-path <work>/jscpd-store <файлы>`, покрытие `reported` по
-`statistics.formats.*.sources`, ожидаемые входы — файлы известного jscpd
-формата длиной ≥ 5 строк (спека §4.1); клон → `dup:text:<sha1 нормализованного фрагмента>`,
-`likely`, `medium`, участник `member` = начальная строка фрагмента.
+--store-path <work>/jscpd-store <files>`, coverage `reported` from
+`statistics.formats.*.sources`, expected inputs — files of known jscpd
+format with ≥ 5 lines (spec §4.1); clone → `dup:text:<sha1 of normalized fragment>`,
+`likely`, `medium`, participant `member` = starting line of fragment.
 
-- [ ] **Step:** red → реализация → green (с `SELFCHECK_REQUIRE_TOOLS=1`) →
-  линт/типы → коммит `feat(selfcheck): shellcheck/actionlint/zizmor/jscpd (§3.1)`.
+- [ ] **Step:** red → implement → green (with `SELFCHECK_REQUIRE_TOOLS=1`) →
+  lint/types → commit `feat(selfcheck): shellcheck/actionlint/zizmor/jscpd (§3.1)`.
 
 ---
 
-### Task 8: граф — узлы, корни, рёбра структурных источников
+### Task 8: graph — nodes, roots, edges from structural sources
 
 **Files:** `selfcheck/graph/__init__.py`, `selfcheck/graph/model.py`,
 `selfcheck/graph/commands.py`, `selfcheck/graph/build.py`,
-`selfcheck/graph/resolver.py` (пока заглушка `add_exec_edges`);
-тест `tests/selfcheck/test_graph_build.py`.
+`selfcheck/graph/resolver.py` (stub `add_exec_edges` for now);
+test `tests/selfcheck/test_graph_build.py`.
 
 `tests/selfcheck/test_graph_build.py`:
 
@@ -1674,7 +1672,7 @@ def test_scan_unresolved_and_missing() -> None:
 
 def test_makefile_roots_continuations_and_make_edges(tmp_path: Path) -> None:
     g = graph(tmp_path, {
-        "Makefile": ('help:\n\t@echo "make run — запуск"\n'
+        "Makefile": ('help:\n\t@echo "make run — launch"\n'
                      "run: ; @python3 ./a.py $(ARGS)\n"
                      "multi:\n\t@./b.sh \\\n\t  && ./c.sh\n"
                      "all:\n\t$(MAKE) multi\n"),
@@ -1710,9 +1708,9 @@ def test_ci_skill_runbook_doc_test_edges(tmp_path: Path) -> None:
         "main.py": "x = 1\n",
         ".github/workflows/ci.yml": ("on: push\njobs:\n  t:\n    runs-on: x\n    steps:\n"
                                      "      - run: python3 main.py ${{ github.sha }}\n"),
-        "skills/s/SKILL.md": "Запусти `./tool.sh --now`.\n", "tool.sh": "#!/bin/sh\necho\n",
+        "skills/s/SKILL.md": "Run `./tool.sh --now`.\n", "tool.sh": "#!/bin/sh\necho\n",
         "deploy/README.md": ("```bash\nsudo X=1 deploy/setup.sh\n```\n"
-                             "см. [doc](../only_doc.py)\n"),
+                             "see [doc](../only_doc.py)\n"),
         "deploy/setup.sh": "echo\n", "only_doc.py": "x = 1\n",
         "tests/test_x.py": "import helper_mod\nSCRIPT = 'tested.py'\n",
         "helper_mod.py": "", "tested.py": ""})
@@ -1782,31 +1780,30 @@ def test_runbook_console_and_uv_project_and_entry_points(tmp_path: Path) -> None
     assert g.zones == []
 ```
 
-**Эскиз — ловушки, найденные ревью пары.**
-- Разбор команды отделён от разрешения цели: токенизация (`shlex`,
-  разделители `&& || ; |`), пропуск присваиваний `X=…` и обёрток
+**Sketch — pitfalls found in pair review.**
+- Command parsing is separate from target resolution: tokenization (`shlex`,
+  delimiters `&& || ; |`), skip assignments `X=…` and wrappers
   (`sudo`, `exec`, `env`, `nohup`, `sh`, `bash`, `python`, `python3`,
-  `uv run [--project D|--group G|--frozen…]`), затем **одна** цель запуска.
-  `@`/`-` снимаются только с первого токена рецепта, **не** с `-m`.
-- Файловые токены вне командной позиции → `Scan.mentions`, не `targets`.
-- Импорты: абсолютный `from pkg import b` — модули `pkg`, `pkg.b`, без
-  префикса текущего пакета; относительный `from . import c` — от пакета
-  файла.
-- Узлы `unit:` для `.service`/`.timer` (корни); ребро timer → service по
-  `Unit=` или одноимённому `.service`. `$(MAKE) x` / `make x` → ребро к
-  `make:<p>#x`. broken-root: make-корень, fenced-команда skill, CLI с
-  несуществующим модулем.
-- Упоминания: голое имя файла в файлах ролей `source`/`skill-root` вне
-  определяющего файла, **плюс** файловые аргументы команд.
+  `uv run [--project D|--group G|--frozen…]`), then **one** launch target.
+  `@`/`-` are stripped only from the first recipe token, **not** from `-m`.
+- File tokens outside command position → `Scan.mentions`, not `targets`.
+- Imports: absolute `from pkg import b` — modules `pkg`, `pkg.b`, without
+  prefix of current package; relative `from . import c` — from file's package.
+- `unit:` nodes for `.service`/`.timer` (roots); timer → service edge via
+  `Unit=` or same-named `.service`. `$(MAKE) x` / `make x` → edge to
+  `make:<p>#x`. broken-root: make root, fenced skill command, CLI with
+  non-existing module.
+- Mentions: bare file name in `source`/`skill-root` role files outside the
+  defining file, **plus** file arguments of commands.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): граф — узлы, корни, рёбра (§3.2.1–3.2.2)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): graph — nodes, roots, edges (§3.2.1–3.2.2)`.
 
 ---
 
-### Task 9: вычисляемые запуски и зоны
+### Task 9: computed launches and zones
 
-**Files:** `selfcheck/graph/resolver.py`; тест `tests/selfcheck/test_graph_resolver.py`.
+**Files:** `selfcheck/graph/resolver.py`; test `tests/selfcheck/test_graph_resolver.py`.
 
 `tests/selfcheck/test_graph_resolver.py`:
 
@@ -1934,27 +1931,27 @@ def test_bash_source_dir_form(tmp_path: Path) -> None:
     assert exec_targets(g) == {"file:lib/z.sh"} and g.zones == []
 ```
 
-**Эскиз.** Мини-вычислитель выражений до строки/списка, неизвестное —
+**Sketch.** Mini expression evaluator to string/list, unknown —
 `<?>`: `Path(__file__)`, `.parent`, `.with_name()`, `/`, `+`, `str()`,
-`os.path.join/dirname`, f-строки, `" ".join(<генератор/список>)`,
-`sys.executable` → `python`; имена — последние простые присваивания в
-функции, затем в модуле. Вызовы запуска: `subprocess.*`, `os.system`,
-`os.exec*`. Обёртка того же модуля (параметр первым аргументом в запуск)
-разрешается по своим вызовам. Неразрешимая командная позиция → зона
-(суффикс после последнего `/`, иначе каталог вызывающего). Неконстантный
-`import_module`/`__import__`/`getattr(x, name)` → зона каталога. Shell:
-присваивания с `dirname "$0"`/`BASH_SOURCE` → каталог скрипта, склейка
-строк с `\`.
+`os.path.join/dirname`, f-strings, `" ".join(<generator/list>)`,
+`sys.executable` → `python`; names — latest simple assignments in
+the function, then in the module. Launch calls: `subprocess.*`, `os.system`,
+`os.exec*`. Same-module wrapper (parameter as first argument to launch)
+is resolved via its own calls. Unresolvable command position → zone
+(suffix after last `/`, otherwise caller's directory). Non-constant
+`import_module`/`__import__`/`getattr(x, name)` → directory zone. Shell:
+assignments with `dirname "$0"`/`BASH_SOURCE` → script directory, string
+concatenation with `\`.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): резолвер запусков и зоны (§3.2.3)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): launch resolver and zones (§3.2.3)`.
 
 ---
 
-### Task 10: классификация dead, корни, проба usage-graph
+### Task 10: dead classification, roots, usage-graph probe
 
 **Files:** `selfcheck/graph/classify.py`, `selfcheck/graph/probe.py`;
-тест `tests/selfcheck/test_graph_classify.py`.
+test `tests/selfcheck/test_graph_classify.py`.
 
 `tests/selfcheck/test_graph_classify.py`:
 
@@ -2079,24 +2076,24 @@ def test_report_graph_payload(tmp_path: Path) -> None:
                                     "history": {"live.py": True, "orphan.py": True}}
 ```
 
-**Эскиз.** `dead_confidence`: живой/корень/зона → `None`; база
-`orphan` → confirmed, иначе candidate; потолки P1 (fleet ≠ complete), P2
-(нет `sched_dir`), P3 (нет истории), P4 (< 60 дней), P5 (упоминание) — каждый
-до `likely`. `classify` берёт `now` из `RepoTarget.now` (тесты — фиксированное
-`NOW`). `unresolved-exec` — строковое правило (ключ — текст строки вызова).
-`root-stale` — корень старше 180 дней без упоминания имени вне определяющего
-файла. Проба строит отдельный граф канарейки (файлы
-`.selfcheck-canary/usage-graph/` с ролью `source`) и кладёт в `extra`
-`graph` и `surface`.
+**Sketch.** `dead_confidence`: live/root/zone → `None`; base
+`orphan` → confirmed, otherwise candidate; caps P1 (fleet ≠ complete), P2
+(no `sched_dir`), P3 (no history), P4 (< 60 days), P5 (mention) — each
+down to `likely`. `classify` takes `now` from `RepoTarget.now` (tests — fixed
+`NOW`). `unresolved-exec` — a string rule (key — text of the call line).
+`root-stale` — root older than 180 days without a mention of its name outside
+the defining file. The probe builds a separate canary graph (files
+`.selfcheck-canary/usage-graph/` with role `source`) and stores
+`graph` and `surface` in `extra`.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): dead по матрице D1–D12, корни, usage-graph (§2.3, §3.2)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): dead per matrix D1–D12, roots, usage-graph (§2.3, §3.2)`.
 
 ---
 
-### Task 11: ast-dup и cli-overlap
+### Task 11: ast-dup and cli-overlap
 
-**Files:** `selfcheck/dups.py`; тест `tests/selfcheck/test_dups.py`.
+**Files:** `selfcheck/dups.py`; test `tests/selfcheck/test_dups.py`.
 
 `tests/selfcheck/test_dups.py`:
 
@@ -2221,22 +2218,22 @@ def test_parse_error_is_partial(spec: ProbeSpec, tmp_path: Path) -> None:
     assert res.status is ProbeStatus.PARTIAL and "bad.py" in res.coverage["skipped"]
 ```
 
-**Эскиз.** exact: копия функции, имя `_`, стираются только docstring и имена
-локальных переменных/аргументов; **декораторы, аннотации, возвращаемый тип
-сохраняются**. structural: дополнительно литералы str/int/float. Функции
-≥ 8 строк. Группа exact ≥ 2 → `confirmed`; structural-группа, не
-совпадающая целиком с одной exact → `candidate` с литералами в evidence.
+**Sketch.** exact: function copy, name `_`, only docstring and local
+variable/argument names erased; **decorators, annotations, return type
+preserved**. structural: additionally str/int/float literals. Functions
+≥ 8 lines. Exact group ≥ 2 → `confirmed`; structural group not
+entirely matching one exact → `candidate` with literals in evidence.
 `overlaps(a, b)`: `len(a & b) >= 2 and len(a & b) / len(a | b) >= 0.8`.
-Рецепты Makefile — через `make_recipes`, `$(X)` → `$V`.
+Makefile recipes — via `make_recipes`, `$(X)` → `$V`.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): ast-dup и cli-overlap (§3.3)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): ast-dup and cli-overlap (§3.3)`.
 
 ---
 
 ### Task 12: llm-sites
 
-**Files:** `selfcheck/llm.py`, `selfcheck/rules/llm.yml`; тест `tests/selfcheck/test_llm.py`.
+**Files:** `selfcheck/llm.py`, `selfcheck/rules/llm.yml`; test `tests/selfcheck/test_llm.py`.
 
 `tests/selfcheck/test_llm.py`:
 
@@ -2363,30 +2360,30 @@ def test_python_parse_error_is_partial(tmp_path: Path) -> None:
     assert res.status is ProbeStatus.PARTIAL and "bad.py" in res.coverage["skipped"]
 ```
 
-**Эскиз.** semgrep (`scan --config rules/llm.yml --json --metrics off
+**Sketch.** semgrep (`scan --config rules/llm.yml --json --metrics off
 --disable-version-check --no-git-ignore --scan-unknown-extensions --quiet`)
-находит кандидатов в точки: любой `subprocess.$F($X, ...)` в Python, строки
-вызова харнесса в bash, `$C.messages.create(...)` /
-`$C.chat.completions.create(...)`, HTTP-вызовы `requests|httpx.$M($URL, …)` и
-`urlopen($URL)`. Для Python argv `$X` досчитывается вычислителем Task 9
-(так находится `cmd = [...]; subprocess.run(cmd)`); точка A — только если
-первый элемент — харнесс. Строка с endpoint без HTTP-вызова — не точка.
-Механизм D: конфиги (`*.toml`, `*.yaml`, `*.yml`, `*.json`) с именем
-харнесса или модели → строка инвентаря, никогда не кандидат. Кандидат:
-нет исключения и есть `fixed-schema` или `loop`; промпт, невидимый
-статически (`"$1"`, `"$@"`, stdin), — только инвентарь (спека §3.4, rev 5.5);
-`text_key = None`. semgrep битый Python ошибкой не считает (замер), поэтому
-ошибку разбора даёт собственный `ast.parse` каждого `.py` входа →
+finds candidate sites: any `subprocess.$F($X, ...)` in Python, harness call
+lines in bash, `$C.messages.create(...)` /
+`$C.chat.completions.create(...)`, HTTP calls `requests|httpx.$M($URL, …)` and
+`urlopen($URL)`. For Python argv `$X` is resolved by the Task 9 evaluator
+(this finds `cmd = [...]; subprocess.run(cmd)`); site A — only if
+the first element is a harness. A line with an endpoint but no HTTP call — not a site.
+Mechanism D: configs (`*.toml`, `*.yaml`, `*.yml`, `*.json`) with harness or
+model name → inventory row, never a candidate. Candidate:
+no exclusion and `fixed-schema` or `loop` present; a prompt invisible
+statically (`"$1"`, `"$@"`, stdin) — inventory only (spec §3.4, rev 5.5);
+`text_key = None`. semgrep does not treat broken Python as an error (measured), so
+parse errors come from own `ast.parse` of each `.py` input →
 `skipped`.
 
-- [ ] **Step:** red → реализация → green (с `SELFCHECK_REQUIRE_TOOLS=1`) →
-  линт/типы → коммит `feat(selfcheck): llm-sites (§3.4)`.
+- [ ] **Step:** red → implement → green (with `SELFCHECK_REQUIRE_TOOLS=1`) →
+  lint/types → commit `feat(selfcheck): llm-sites (§3.4)`.
 
 ---
 
-### Task 13: дельта
+### Task 13: delta
 
-**Files:** `selfcheck/delta.py`; тест `tests/selfcheck/test_delta.py`.
+**Files:** `selfcheck/delta.py`; test `tests/selfcheck/test_delta.py`.
 
 `tests/selfcheck/test_delta.py`:
 
@@ -2585,28 +2582,28 @@ def test_fate_values(tmp_path: Path) -> None:
     assert fate(base, base, "devtools", "a.py", "ruff") is Fate.CHECKED
 ```
 
-**Эскиз.** Порядок судьбы: вне scope → `out-of-scope`; не материализован →
-`unverified`; нет в корпусе и нет на диске → `deleted`; нет в корпусе →
-`excluded`; ключ текущей пробы `None` или не равен базовому → `unverified`;
-иначе `checked`. Участник дубля — `(owner_repo, path, member)`. `changed` —
-другое `occurrences`, множество путей или множество участников.
-Ключ сопоставимости: sha1 от (проба, `tool_version`, `config_hash`, опции argv
-без путей каталога прогона, режим окружения, surface для usage-graph); для
-собственных анализаторов `tool_version = "selfcheck <версия>/logic <N>"`,
-`config_hash` — sha1 `[roles]` и `[corpus]`. Ушедшая находка прибора
-(`probe:<repo>#<probe>`): `resolved`, если репо в scope и ключ пробы сейчас
-не `None`; иначе `not-rechecked`.
+**Sketch.** Fate order: outside scope → `out-of-scope`; not materialized →
+`unverified`; not in corpus and not on disk → `deleted`; not in corpus →
+`excluded`; current probe key `None` or different from baseline → `unverified`;
+otherwise `checked`. Duplicate participant — `(owner_repo, path, member)`. `changed` —
+different `occurrences`, set of paths, or set of participants.
+Comparability key: sha1 of (probe, `tool_version`, `config_hash`, argv options
+without run directory paths, env mode, surface for usage-graph); for
+own analyzers `tool_version = "selfcheck <version>/logic <N>"`,
+`config_hash` — sha1 of `[roles]` and `[corpus]`. Gone instrument finding
+(`probe:<repo>#<probe>`): `resolved` if repo is in scope and probe key is
+currently not `None`; otherwise `not-rechecked`.
 
-- [ ] **Step:** red → реализация → green → линт/типы → коммит
-  `feat(selfcheck): дельта — судьбы и Δ1–Δ4 (§4.3)`.
+- [ ] **Step:** red → implement → green → lint/types → commit
+  `feat(selfcheck): delta — fates and Δ1–Δ4 (§4.3)`.
 
 ---
 
-### Task 14: реестр, отчёт, оркестратор, make, CI, приёмка
+### Task 14: registry, report, orchestrator, make, CI, acceptance
 
 **Files:** `selfcheck/registry.py`, `selfcheck/report.py`, `selfcheck/run.py`,
 `selfcheck/__main__.py`, `selfcheck.toml`; `Makefile`,
-`.github/workflows/ci.yml`, `CLAUDE.md`; тесты
+`.github/workflows/ci.yml`, `CLAUDE.md`; tests
 `tests/selfcheck/test_registry.py`, `tests/selfcheck/test_run.py`.
 
 `tests/selfcheck/test_registry.py`:
@@ -2812,55 +2809,55 @@ def test_cleanup_failure_is_a_warning(tmp_path: Path, monkeypatch) -> None:
     assert any(w.startswith("cleanup failed") for w in doc["run"]["warnings"])
 ```
 
-**Эскиз.** `main`: разбор → резолв путей → конфиг и манифест (ошибка → 4) →
-`new_run_dir` → по репо: корпус (`--path` фильтрует), окружение,
-`repo_state`, материализация, пробы (каждая изолирована), `finally: release`
-→ находки прибора → env-политика → allowlist → снимок → базовый прогон
-(`find_baseline` по времени записи `report.json`) → дельта → отчёт (ошибка
-записи → 4) → печать пути `report.md` → `exit_code`. `host` —
+**Sketch.** `main`: parse → resolve paths → config and manifest (error → 4) →
+`new_run_dir` → per repo: corpus (`--path` filters), environment,
+`repo_state`, materialize, probes (each isolated), `finally: release`
+→ instrument findings → env policy → allowlist → snapshot → baseline run
+(`find_baseline` by `report.json` write time) → delta → report (write error
+→ 4) → print path of `report.md` → `exit_code`. `host` —
 `socket.gethostname()`.
 
-- [ ] **Step 1:** red → реализация → green.
+- [ ] **Step 1:** red → implement → green.
 - [ ] **Step 2:** `selfcheck.toml`:
 
 ```toml
-# selfcheck — allowlist и роли devtools (спека §1.4, §2.4).
+# selfcheck — allowlist and roles for devtools (spec §1.4, §2.4).
 [[allow]]
 anchor = "file:issue_console.py"
-reason = "неприкасаем по решению владельца: новый TUI — новый файл"
+reason = "untouchable per owner decision: new TUI — new file"
 until = 2027-03-31
 ```
 
-- [ ] **Step 3:** `Makefile` — в `.PHONY` добавить `selfcheck selfcheck-dogfood`;
-  в `help` после строки `make edge-check`:
+- [ ] **Step 3:** `Makefile` — add `selfcheck selfcheck-dogfood` to `.PHONY`;
+  in `help` after line `make edge-check`:
 
 ```make
-	@echo "  make selfcheck ARGS='[--repo r] [--sched-dir ~/Library/LaunchAgents]' — самодиагностика: баги, мёртвое, дубли, LLM-вызовы (отчёт в out/selfcheck/)"
-	@echo "  make selfcheck-dogfood — тесты selfcheck с обязательными инструментами + прогон на собственном пакете"
+	@echo "  make selfcheck ARGS='[--repo r] [--sched-dir ~/Library/LaunchAgents]' — self-diagnostics: bugs, dead, duplicates, LLM calls (report in out/selfcheck/)"
+	@echo "  make selfcheck-dogfood — selfcheck tests with required tools + run on own package"
 ```
 
-  цели:
+  targets:
 
 ```make
 selfcheck: ; @uv run --frozen --group selfcheck python -m selfcheck --workspace $(WORKSPACE) --manifest $(MANIFEST) $(ARGS)
 selfcheck-dogfood: ; @SELFCHECK_REQUIRE_TOOLS=1 uv run --frozen --group selfcheck pytest tests/selfcheck -q && uv run --frozen --group selfcheck python -m selfcheck --workspace $(WORKSPACE) --manifest $(MANIFEST) --repo devtools --path 'selfcheck/**' --path 'tests/selfcheck/**' --path Makefile --path pyproject.toml
 ```
 
-- [ ] **Step 4:** CI (`.github/workflows/ci.yml`, после `make plan-check-selftest`):
+- [ ] **Step 4:** CI (`.github/workflows/ci.yml`, after `make plan-check-selftest`):
 
 ```yaml
       - run: uv sync --frozen --group selfcheck
       - run: SELFCHECK_REQUIRE_TOOLS=1 uv run --frozen --group selfcheck pytest tests/selfcheck -q
 ```
 
-  проверить `actionlint` и `zizmor --offline` на `ci.yml` — без новых находок.
-- [ ] **Step 5:** `CLAUDE.md`, таблица «Инструменты», строка после `edge_check.py`:
+  verify `actionlint` and `zizmor --offline` on `ci.yml` — no new findings.
+- [ ] **Step 5:** `CLAUDE.md`, "Tools" table, row after `edge_check.py`:
 
 ```markdown
-| `selfcheck/` | самодиагностика (`make selfcheck`): статические пробы (ruff, pyrefly, vulture, deptry, radon, shellcheck, actionlint, zizmor, jscpd, semgrep) + собственные (граф использования, ast-дубли, cli-overlap, LLM-вызовы); отчёт `out/selfcheck/<run_id>/report.{json,md}`, только советует. Спека `docs/superpowers/specs/2026-09-25-selfcheck-design.md`; пробы, исполняющие код цели, — отдельная спека S4 |
+| `selfcheck/` | self-diagnostics (`make selfcheck`): static probes (ruff, pyrefly, vulture, deptry, radon, shellcheck, actionlint, zizmor, jscpd, semgrep) + own (usage graph, ast-dups, cli-overlap, LLM calls); report `out/selfcheck/<run_id>/report.{json,md}`, advisory only. Spec `docs/superpowers/specs/2026-09-25-selfcheck-design.md`; probes that execute target code — separate spec S4 |
 ```
 
-- [ ] **Step 6:** полный прогон:
+- [ ] **Step 6:** full run:
 
 ```bash
 uv run --frozen pytest -q
@@ -2870,7 +2867,7 @@ uv run --frozen --group selfcheck ruff check selfcheck tests/selfcheck
 uv run --frozen --group selfcheck pyrefly check selfcheck
 ```
 
-- [ ] **Step 7:** приёмка S1 на devtools (§7):
+- [ ] **Step 7:** S1 acceptance on devtools (§7):
 
 ```bash
 REPORT_MD=$(uv run --frozen --group selfcheck python -m selfcheck --workspace .. \
@@ -2888,10 +2885,11 @@ assert not bad, bad
 EOF
 ```
 
-  Ожидание: скрипт без `AssertionError`; `exit` 0 или 2/3 с причиной из
-  таблицы проб в описании PR (`failed` по вине самого selfcheck чинится до
-  PR). В S1 `confirmed` dead нет (P1); все `likely` dead просмотреть руками и
-  записать в PR: сколько настоящих, сколько ложных и почему (вход для S2).
-- [ ] **Step 8:** `make selfcheck-dogfood`; коммит
-  `feat(selfcheck): оркестратор, отчёт, make, CI; приёмка S1`; в `TODO.md`
-  отметить `@id:selfcheck-s1` выполненным.
+  Expected: script without `AssertionError`; `exit` 0 or 2/3 with reason from
+  the probe table in the PR description (`failed` caused by selfcheck itself is
+  fixed before PR). In S1 there are no `confirmed` dead (P1); all `likely` dead
+  should be reviewed manually and recorded in the PR: how many are real, how many
+  are false and why (input for S2).
+- [ ] **Step 8:** `make selfcheck-dogfood`; commit
+  `feat(selfcheck): orchestrator, report, make, CI; S1 acceptance`; in `TODO.md`
+  mark `@id:selfcheck-s1` as done.

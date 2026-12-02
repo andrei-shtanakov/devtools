@@ -1,268 +1,267 @@
-# DarkFactory из Claude Code Desktop: скил поверх пошагового `dfl` (devtools#766)
+# DarkFactory from Claude Code Desktop: a skill on top of step-by-step `dfl` (devtools#766)
 
-Статус: черновик дизайна, 2026-11-17. Решения владельца — из обсуждения 17.11.
+Status: design draft, 2026-11-17. Owner decisions — from discussion on 17.11.
 
-## 1. Зачем
+## 1. Why
 
-Многие коллеги работают в Claude Desktop и не работают в терминале. Им нужен
-путь от идеи до старта реализации без терминала — разговором, в котором Claude
-не просто задаёт вопросы по очереди, а **подсказывает ответы, предлагает
-варианты, поясняет, отвечает на встречные вопросы по теме и по запросу
-показывает, что уже отвечено, а что нет**. Попутно это лечит критику владельца
-«процесс как экзамен» (демо 15.11).
+Many colleagues work in Claude Desktop and don't work in a terminal. They need
+a path from idea to implementation start without a terminal — through conversation,
+where Claude doesn't just ask questions one by one, but **suggests answers, offers
+options, explains, responds to counter-questions on the topic, and on request
+shows what has been answered and what hasn't**. This also addresses the owner's critique
+"the process feels like an exam" (demo 15.11).
 
-Клиент — **Claude Code Desktop** (решение владельца): он работает на машине
-пользователя, видит установленные `dfl`, `gh`, `uv`, понимает скилы.
-Cowork не цель (изолированная машина без `dfl` и входа в GitHub).
+The client — **Claude Code Desktop** (owner's decision): it runs on the user's machine,
+sees the installed `dfl`, `gh`, `uv`, understands skills.
+Cowork is not the goal (isolated machine without `dfl` and GitHub login).
 
-## 2. Цели, не-цели, анти-цели
+## 2. Goals, non-goals, anti-goals
 
-Цели:
-- Скил `darkfactory` в Claude Code Desktop ведёт **оба пути** — личный и
-  enterprise — от новой темы до старта реализации (личный: spec-PR вмержен;
-  enterprise: W5 одобрена, задачи готовы).
-- Скил заменяет **разговорную часть** `dfl`, не проверки: ответы записываются
-  через discovery (enterprise) и через ту же проверку брифа (личный); бриф,
-  этапы и спека задач проходят те же гейты и edge-check.
-- В разговоре: подсказки, варианты, пояснения, ответы на вопросы по теме,
-  список «отвечено / не отвечено» по запросу.
-- Терминальный `dfl` для человека не меняется.
+Goals:
+- The `darkfactory` skill in Claude Code Desktop guides **both paths** — personal and
+  enterprise — from a new topic to implementation start (personal: spec-PR merged;
+  enterprise: W5 approved, tasks ready).
+- The skill replaces the **conversational part** of `dfl`, not the checks: answers are written
+  through discovery (enterprise) and through the same brief check (personal); the brief,
+  stages and task spec pass through the same gates and edge-check.
+- In the conversation: hints, options, explanations, answers to on-topic questions,
+  "answered / not answered" list on request.
+- Terminal `dfl` for the person doesn't change.
 
-Не-цели (v1):
-- Контроль долгой реализации из чата (п.3 #766): скил может запустить
-  реализацию и показать `dfl status -v` по запросу, но живого прогресса,
-  уведомлений и т. п. в v1 нет — отдельная работа после v1.
-- MCP-сервер (вариант Б) — возможен позже поверх того же протокола.
-- Cowork, Claude Desktop-чат без shell.
-- Двуязычие (#769) — после этой работы.
+Non-goals (v1):
+- Controlling long implementation from chat (point 3 of #766): the skill can launch
+  implementation and show `dfl status -v` on request, but live progress,
+  notifications, etc. are not in v1 — separate work after v1.
+- MCP server (option B) — possible later on top of the same protocol.
+- Cowork, Claude Desktop chat without shell.
+- Bilingual support (#769) — after this work.
 
-Анти-цели (провал, даже если «работает»):
-- Скил пишет артефакты в обход `dfl`/discovery (файлы узлов, бандл, журналы
-  руками) — конвейер получит то, чему нельзя доверять.
-- Скил мержит PR или выполняет другой акт человека за него. Мерж — человек,
-  на GitHub, по ссылке.
-- Ответ, придуманный Claude, записан как сказанный человеком без следа
-  (см. §5.3).
-- Обход песочницы/границы автора (`author_launch`) — скил только зовёт входы
-  `dfl`.
+Anti-goals (failure, even if "it works"):
+- Skill writes artifacts bypassing `dfl`/discovery (node files, bundle, logs
+  manually) — the pipeline gets content that can't be trusted.
+- Skill merges PRs or performs another human act for them. Merge — the person,
+  on GitHub, via the link.
+- An answer fabricated by Claude is recorded as said by the human without a trace
+  (see §5.3).
+- Bypassing the sandbox/author boundary (`author_launch`) — the skill only calls
+  `dfl` entry points.
 
-## 3. Подходы
+## 3. Approaches
 
-- **А. Скил + пошаговый режим `dfl` — выбран владельцем.** `dfl` без терминала
-  не ждёт ввода: дойдя до места, где нужен человек, записывает вопрос и
-  останавливается; скил читает вопрос, обсуждает с человеком, отдаёт ответ,
-  снова зовёт `dfl run`. Работает в Claude Code Desktop и терминальном Claude
-  Code; содержательная работа интервью — в сессии Claude.
-- **Б. То же, вход — MCP-сервер** с типизированными инструментами. Строже
-  формат, работает без shell, но лишний сервер и его подключение у каждого;
-  Claude Code Desktop shell уже даёт. Отложен — можно надстроить над А.
-- **В. Скил гоняет интерактивный `dfl` и пересказывает вопросы.** Отброшен:
-  Claude Code не ведёт интерактивный ввод чужой программы; долгий `dfl run`
-  обрывается по таймауту инструмента (~10 мин).
+- **A. Skill + step-by-step `dfl` mode — chosen by the owner.** `dfl` without a terminal
+  doesn't wait for input: reaching a place where a human is needed, it writes the question and
+  stops; the skill reads the question, discusses it with the person, returns the answer,
+  calls `dfl run` again. Works in Claude Code Desktop and terminal Claude
+  Code; substantive interview work — in the Claude session.
+- **B. Same, entry — MCP server** with typed tools. Stricter
+  format, works without shell, but an extra server and its connection for everyone;
+  Claude Code Desktop shell already provides that. Deferred — can be built on top of A.
+- **C. Skill runs interactive `dfl` and relays questions.** Rejected:
+  Claude Code doesn't handle interactive input from another program; long `dfl run`
+  gets cut off by the tool timeout (~10 min).
 
-## 4. Места ожидания человека (сегодня)
+## 4. Human wait points (today)
 
-| # | Место | Код | Без терминала сейчас |
+| # | Point | Code | Without terminal now |
 |---|---|---|---|
-| 1 | Тип проекта | `dfl._ask_track` | подсказка `--track` — **достаточно** |
-| 2e | Интервью enterprise: вопрос, уточнения (≤2), добор тем, починка по гейту GC-08/13/05 | `interview_chat.chat`, `gate_repair` | `dfl answer --file` (+`--question --supersede`) — **вход есть** |
-| 2p | Интервью личного пути: агент ведёт диалог с вариантами, бриф, «Верно?» | `personal/interviewer.py` | **нет** |
-| 3 | Пауза на просмотр этапа | `review_pause.ask`, `personal/flow._review`, `dfl._owner_node` | стоп «замечания — dfl run в терминале» |
-| 4 | Правка этапа по замечаниям владельца, «Удалить D-02?» | `owner_review.revise_by_owner`, `review_pause.confirm_removals` | только терминал |
-| 5 | Разбор замечаний edge-check | `edge_resolve.resolve(_scope)` | только терминал |
-| 6 | Ручные проверки | `manual_ask.settle` | стоп «запустите dfl run в терминале» |
-| 7 | Мержи PR (бриф, этапы, spec-PR, код) | — | **уже работает**: ссылка + стоп |
+| 1 | Project type | `dfl._ask_track` | `--track` hint — **sufficient** |
+| 2e | Enterprise interview: question, clarifications (≤2), topic top-up, gate GC-08/13/05 repair | `interview_chat.chat`, `gate_repair` | `dfl answer --file` (+`--question --supersede`) — **entry exists** |
+| 2p | Personal path interview: agent leads conversation with options, brief, "Correct?" | `personal/interviewer.py` | **none** |
+| 3 | Stage review pause | `review_pause.ask`, `personal/flow._review`, `dfl._owner_node` | stop "comments — dfl run in terminal" |
+| 4 | Stage revision by owner comments, "Delete D-02?" | `owner_review.revise_by_owner`, `review_pause.confirm_removals` | terminal only |
+| 5 | Edge-check findings resolution | `edge_resolve.resolve(_scope)` | terminal only |
+| 6 | Manual checks | `manual_ask.settle` | stop "run dfl run in terminal" |
+| 7 | PR merges (brief, stages, spec-PR, code) | — | **already works**: link + stop |
 
-Места 3–6 получают ввод подставляемой функцией `read`, но текст вопроса
-печатают отдельно (`say`), а `read` видит только приглашение `> `. Поэтому
-общий механизм не «подменить `read`», а **явный объект вопроса** в каждом месте.
+Points 3–6 receive input through a substituted `read` function, but print the question text
+separately (`say`), and `read` sees only the prompt `> `. Therefore the
+common mechanism is not "substitute `read`", but an **explicit question object** at each point.
 
-## 5. Дизайн
+## 5. Design
 
-### 5.1. Протокол «вопрос наружу / ответ внутрь»
+### 5.1. Protocol "question out / answer in"
 
-- **Ожидающий вопрос** — запись в каталоге прогона (`pending.json`): `id`
-  (стабильный ключ места + содержимого вопроса), `kind` (`review`,
+- **Pending question** — a record in the run directory (`pending.json`): `id`
+  (stable key of the point + question content), `kind` (`review`,
   `remarks-confirm`, `edge`, `manual`, `interview-enterprise`,
-  `interview-personal`, …), `run_id`, текст вопроса, варианты (если есть),
-  пути/ссылки на файлы для просмотра, что допустимо в ответе (номер варианта,
-  «своё: …», «не согласен: …», «готово», …), время.
-- **Без терминала** место, дойдя до вопроса без готового ответа, пишет
-  `pending.json` и `dfl run` завершается **кодом 0** (ждёт человека, не сбой),
-  строкой «ждёт ответа: <кратко> — dfl pending / dfl reply».
-- **`dfl pending [--json]`** — ожидающий вопрос (или «нет»).
-- **`dfl reply --id <id> (--text '…' | --file f)`** — проверяет ответ по `kind`
-  сразу (номер в диапазоне, непустая причина у «не согласен» и т. п.; отказ —
-  с причиной, как в терминале), записывает его к прогону. Прогон не двигает:
-  дальше `dfl run`. Чужой/устаревший `id` — отказ.
-- **Продолжение без повторных платных вызовов.** `dfl run` проходит место
-  заново и берёт записанный ответ по `id`. Агентская работа ДО вопроса
-  (сортировка замечаний, переписывание узла по замечаниям, варианты) не
-  повторяется: её результат обязан быть сохранён к моменту записи вопроса.
-  Где это уже так — оставить (журнал интервьюера личного пути; кэш `triage`
-  edge-check в каталоге прогона; записи ручных проверок); где нет — сохранить
-  (строитель проверяет каждое место; известный кандидат —
+  `interview-personal`, …), `run_id`, question text, options (if any),
+  paths/links to files for review, what's acceptable as an answer (option number,
+  "own: …", "disagree: …", "done", …), time.
+- **Without a terminal** a point, upon reaching a question without a ready answer, writes
+  `pending.json` and `dfl run` completes with **code 0** (waiting for the person, not a failure),
+  with the line "awaiting answer: <brief> — dfl pending / dfl reply".
+- **`dfl pending [--json]`** — the pending question (or "none").
+- **`dfl reply --id <id> (--text '…' | --file f)`** — validates the answer by `kind`
+  immediately (number in range, non-empty reason for "disagree", etc.; rejection —
+  with reason, as in terminal), records it to the run. Run doesn't move:
+  then `dfl run`. Foreign/stale `id` — rejection.
+- **Continuation without repeat paid calls.** `dfl run` passes the point
+  again and takes the recorded answer by `id`. Agent work BEFORE the question
+  (finding triage, rewriting a node per comments, options) is not
+  repeated: its result must be saved before the question is recorded.
+  Where this is already the case — leave it (personal path interviewer log; `triage`
+  cache of edge-check in the run directory; manual check records); where not — save it
+  (builder checks each point; known candidate —
   `owner_review.revise_by_owner` → `confirm_removals`).
-- **Агентская работа мест 3–6 остаётся в `dfl`** (решение владельца): скил
-  только передаёт вопрос и ответ и поясняет. Платные вызовы и гейты не меняются.
-- **Терминал побеждает.** `dfl run` в терминале при записанном вопросе задаёт
-  его вживую, ответ из терминала снимает `pending.json`. Две стороны не пишут
-  одновременно — прогон под замком (`run_lock`).
+- **Agent work for points 3–6 stays in `dfl`** (owner's decision): the skill
+  only passes the question and answer, and explains. Paid calls and gates don't change.
+- **Terminal wins.** `dfl run` in a terminal with a recorded question asks it
+  live; the terminal answer clears `pending.json`. Both sides don't write
+  simultaneously — run is locked (`run_lock`).
 
-### 5.2. Интервью
+### 5.2. Interview
 
-**Enterprise (2e).** Скил ведёт разговор сам, по текущему вопросу discovery:
-- `dfl pending --json` для `interview-enterprise` отдаёт id вопроса, тему, текст
-  и **покрытие** (темы обязательные/необязательные, покрыты или нет; после конца
-  интервью — находки гейта GC-08/13/05 по пунктам).
-- Claude сессии раскладывает ответ в `text:` + `entries:` (то, что сегодня
-  делает вложенный `claude -p` в `lite/structure.py`) и отдаёт через
-  существующий `dfl answer --file` (`--question/--supersede` для добора и
-  починки). Проверяет discovery; отказ — Claude исправляет и повторяет, человек
-  видит простое сообщение.
-- Правила раскладки (префиксы тем, traces FR→G/J, Priority, Acceptance,
-  Target у NFR, M→G и т. п.) скил берёт из того же источника, что промпт
-  `structure.py`, — без второй копии правил (строитель выбирает механизм:
-  `dfl` отдаёт правила в `--json`, или скил ссылается на файл промпта).
+**Enterprise (2e).** The skill runs the conversation itself, on the current discovery question:
+- `dfl pending --json` for `interview-enterprise` returns the question id, topic, text
+  and **coverage** (required/optional topics, covered or not; after the interview ends —
+  gate GC-08/13/05 findings by items).
+- The session's Claude lays out the answer in `text:` + `entries:` (what today
+  the nested `claude -p` in `lite/structure.py` does) and returns it via
+  the existing `dfl answer --file` (`--question/--supersede` for top-ups and
+  repairs). Discovery checks it; rejection — Claude corrects and retries, person
+  sees a simple message.
+- Layout rules (topic prefixes, traces FR→G/J, Priority, Acceptance,
+  Target for NFR, M→G, etc.) the skill takes from the same source as the
+  `structure.py` prompt — without a second copy of the rules (builder chooses the mechanism:
+  `dfl` returns rules in `--json`, or the skill references the prompt file).
 
-**Личный путь (2p).** Интервьюер — Claude сессии:
-- Вопросы и варианты Claude задаёт по смыслу `prompts/interviewer.md` (тот же
-  источник), бриф собирает в форме `brief_from_json`.
-- Новая команда **`dfl brief --file brief.json --transcript t.jsonl`**:
-  прогоняет `brief_problems`/`demote_uncovered`, пишет журнал разговора в
-  `interview.jsonl` того же формата и бриф — как `_write_brief`; проблемы брифа
-  возвращает скилу (человек их не видит, как реплика `check` сегодня).
-  Подтверждение «Верно?» — в разговоре, до вызова.
-- Терминальный интервьюер (`interviewer.interview`) не меняется по поведению;
-  внутренняя перестройка допустима, существующие тесты экрана и диалога
-  проходят **без правок**.
+**Personal path (2p).** Interviewer — session's Claude:
+- Questions and options Claude poses according to the meaning of `prompts/interviewer.md` (same
+  source), assembles the brief in `brief_from_json` form.
+- New command **`dfl brief --file brief.json --transcript t.jsonl`**:
+  runs `brief_problems`/`demote_uncovered`, writes the conversation log to
+  `interview.jsonl` in the same format and the brief — like `_write_brief`; returns brief
+  problems to the skill (person doesn't see them, like today's `check` reply).
+  Confirmation "Correct?" — in conversation, before the call.
+- Terminal interviewer (`interviewer.interview`) doesn't change behavior;
+  internal restructuring is acceptable, existing screen and dialog tests
+  pass **without modifications**.
 
-**Список «отвечено / не отвечено»** — по запросу человека, из `dfl interview
---json`: enterprise — покрытие тем и находки гейта; личный — цели, функции
-с/без критерия, «Уточнить».
+**"Answered / not answered" list** — on the person's request, from `dfl interview
+--json`: enterprise — topic coverage and gate findings; personal — goals, functions
+with/without criteria, "Clarify".
 
-### 5.3. Чьи слова
+### 5.3. Whose words
 
-Правило то же, что в `dfl` сегодня: пункты формулирует агент (`entries:` /
-бриф), рядом дословно хранится сказанное человеком (`text:` / реплики `human`
-журнала). Если человек принял предложение Claude («да, так», «второй»), в
-дословное поле пишется `принято предложение: <текст предложения>` — как
-«2. <текст варианта>» в личном пути сегодня. Новых полей нет.
+Same rule as in `dfl` today: items are worded by the agent (`entries:` /
+brief), alongside the person's verbatim words are stored (`text:` / `human`
+log replies). If the person accepted Claude's suggestion ("yes, that", "second"), in
+the verbatim field it writes "accepted suggestion: <suggestion text>" — like
+"2. <option text>" in the personal path today. No new fields.
 
-### 5.4. Скил
+### 5.4. Skill
 
-- Каталог `skills/darkfactory/` в devtools (`SKILL.md` + справка);
-  `install.sh` ставит его в `~/.claude/skills/darkfactory` (обновление — тем же
-  `install.sh`). Что Claude Code Desktop читает пользовательские скилы
-  оттуда — проверить на первом шаге (живой факт, не допущение).
-- Цикл: `dfl status --json` → (новая тема: пояснить и спросить тип проекта →
-  `dfl run --subject … --track …`) → `dfl run` → есть `pending` — разговор →
-  `dfl reply` / `dfl answer --file` / `dfl brief` → `dfl run` … → PR на мерж:
-  ссылка человеку, ждать его слова «вмержил» → `dfl run`.
-- Поведение в разговоре: подсказка ответа и варианты помечены как предложение;
-  пояснение «зачем этот вопрос»; ответы на вопросы по теме — из памятки
-  `docs/darkfactory-for-colleagues.md` и справки скила; список
-  отвеченного — по запросу.
-- Запреты скилу: не править файлы бандла/узлов и журналы руками; не мержить и
-  не закрывать PR; не звать `make behaviour-run` и внутренние модули; на
-  отказ `dfl` — показать причину человеку, не обходить.
-- Старт реализации: скил говорит, что она долгая, и запускает `dfl run` в
-  фоне; «как дела» — `dfl status -v`. Большего в v1 нет (§2).
+- Directory `skills/darkfactory/` in devtools (`SKILL.md` + reference);
+  `install.sh` installs it to `~/.claude/skills/darkfactory` (update — same
+  `install.sh`). That Claude Code Desktop reads user skills
+  from there — to verify on the first step (live fact, not assumption).
+- Cycle: `dfl status --json` → (new topic: explain and ask project type →
+  `dfl run --subject … --track …`) → `dfl run` → has `pending` — conversation →
+  `dfl reply` / `dfl answer --file` / `dfl brief` → `dfl run` … → PR for merge:
+  link to person, wait for their "merged" → `dfl run`.
+- Behavior in conversation: suggested answer and options are marked as a suggestion;
+  explanation "why this question"; answers to on-topic questions — from the reference
+  `docs/darkfactory-for-colleagues.md` and skill reference; answered list — on request.
+- Skill prohibitions: don't manually edit bundle/node files and logs; don't merge or
+  close PRs; don't call `make behaviour-run` and internal modules; on
+  `dfl` rejection — show the reason to the person, don't work around it.
+- Implementation start: skill says it takes long, launches `dfl run` in
+  background; "how's it going" — `dfl status -v`. Nothing more in v1 (§2).
 
-### 5.5. Что меняется в терминале
+### 5.5. What changes in the terminal
 
-Ничего в поведении. Видимое: команды `pending`, `reply`, `brief` в `--help`;
-`dfl status` показывает ожидающий вопрос; без терминала вместо «запустите в
-терминале» — «ждёт ответа: … dfl pending / dfl reply».
+Nothing in behavior. Visible: commands `pending`, `reply`, `brief` in `--help`;
+`dfl status` shows the pending question; without terminal instead of "run in
+terminal" — "awaiting answer: … dfl pending / dfl reply".
 
-### 5.6. Уточнения после проверки строителем (решения агента, владелец проверяет при чтении)
+### 5.6. Clarifications after builder review (agent decisions, owner verifies on reading)
 
-Общий принцип: **правила и лимиты живут в `dfl` и тестируются; скил несёт
-только содержание разговора** (подсказки, раскладку, пояснения).
+General principle: **rules and limits live in `dfl` and are tested; the skill carries
+only conversation content** (hints, layout, explanations).
 
-1. **Чьи артефакты переписывает скил.** Артефакты интервью (бриф личного
-   пути; ответы discovery) — пишет и переписывает Claude сессии; узлы этапов
-   (design, decomposition, узлы волн) — агент внутри `dfl`, как сегодня.
-   Следствие для паузы «бриф» личного пути: замечание владельца не уходит
-   платному интервьюеру `dfl`; `dfl run` без терминала ставит pending
-   `brief-remarks` (текст замечания), скил правит бриф с человеком,
-   подтверждает «Верно?» и отдаёт `dfl brief --revise`: новый бриф заменяет
-   прежний, запись одобрения брифа в `APPROVALS` снимается и ставится заново
-   по обычному пути паузы. Терминальный путь не меняется.
-2. **`dfl brief` и проверка.** Всегда возвращает проблемы (`brief_problems`),
-   ничего не переносит сам. Принудительный перенос функций без критерия в
-   «Уточнить» — только явным `dfl brief --accept-uncovered` (аналог
-   терминального лимита 20 вопросов / 3 проверок); скил предлагает его
-   человеку, когда исправить не выходит. **Любое изменение брифа после «Верно?»
-   — новое «Верно?»**: в бандл не попадает текст, которого человек не видел.
-   Pending `interview-personal` — сигнал «нужен бриф» с темой и, при
-   продолжении, журналом.
-3. **Журнал личного интервью пишется по ходу**, не одним куском: скил после
-   каждого обмена зовёт `dfl note` (реплики `agent`/`human` формата
-   `interview.jsonl`; встречные вопросы человека и пояснения — тоже, как
-   реплики). Переход в терминал посреди интервью продолжает тот же журнал —
-   терминальный интервьюер уже умеет продолжать с журнала (RF-1). `check`
-   пишет `dfl brief`.
-4. **Enterprise: управление интервью — в `dfl`.** Порядок вопросов, добор
-   непокрытых тем (один проход, `--supersede` держателя) и починка по
-   GC-08/13/05 (один проход; GC-05 — вердикт инженера) ведёт `dfl`: каждый
-   шаг — pending своего вида (`interview-question`, `interview-topup`,
-   `interview-repair`) с id вопроса/держателя, который скил отдаёт обратно в
-   `dfl answer --file --question … [--supersede]`. Выход из
-   `stopped_interview` — тот же `dfl run`. Лимит «≤2 уточнения» в скиле не
-   нужен: уточнения — часть разговора до отправки, без платных вызовов.
-5. **Лимиты кругов между вызовами.** Счётчики кругов разбора edge-check
-   (`MAX_ROUNDS`, предложение «принять вопреки» на последнем круге) и повторов
-   правки по замечаниям владельца хранятся в состоянии прогона на волну/этап,
-   а не в локальной переменной вызова: цикл pending → reply → `dfl run` даёт
-   ровно те же лимиты и ту же границу расходов, что терминал. Тест: N циклов
-   без терминала = столько же платных вызовов и то же предложение, что один
-   терминальный проход.
+1. **Which artifacts the skill rewrites.** Interview artifacts (personal path brief;
+   discovery answers) — written and rewritten by session's Claude; stage nodes
+   (design, decomposition, wave nodes) — agent inside `dfl`, as today.
+   Consequence for the personal path "brief" pause: the owner's comment does not go to
+   `dfl`'s paid interviewer; `dfl run` without terminal sets pending
+   `brief-remarks` (comment text), skill revises the brief with the person,
+   confirms "Correct?" and returns `dfl brief --revise`: new brief replaces
+   the old one, brief approval record in `APPROVALS` is lifted and set again
+   via the normal pause path. Terminal path doesn't change.
+2. **`dfl brief` and check.** Always returns problems (`brief_problems`),
+   doesn't move anything itself. Forced transfer of functions without criteria to
+   "Clarify" — only with explicit `dfl brief --accept-uncovered` (analogous to
+   the terminal limit of 20 questions / 3 checks); skill offers it
+   to the person when fixing doesn't work. **Any change to the brief after "Correct?"
+   — a new "Correct?"**: no text the person hasn't seen goes into the bundle.
+   Pending `interview-personal` — signal "brief needed" with topic and, on
+   continuation, log.
+3. **Personal interview log is written as it goes**, not in one piece: skill after
+   each exchange calls `dfl note` (replies in `agent`/`human` format of
+   `interview.jsonl`; person's counter-questions and explanations — also, as
+   replies). Switching to terminal mid-interview continues the same log —
+   terminal interviewer already knows how to continue from the log (RF-1). `check`
+   writes `dfl brief`.
+4. **Enterprise: interview management — in `dfl`.** Question order, top-up of
+   uncovered topics (one pass, holder's `--supersede`) and repair by
+   GC-08/13/05 (one pass; GC-05 — engineer's verdict) is managed by `dfl`: each
+   step — pending of its kind (`interview-question`, `interview-topup`,
+   `interview-repair`) with question/holder id, which the skill returns back to
+   `dfl answer --file --question … [--supersede]`. Exit from
+   `stopped_interview` — same `dfl run`. "≤2 clarifications" limit not needed in skill:
+   clarifications are part of the conversation before submission, without paid calls.
+5. **Round limits between calls.** Edge-check resolution round counters
+   (`MAX_ROUNDS`, "accept despite" suggestion on the last round) and repeat
+   rewrites by owner comments are stored in the run state per wave/stage,
+   not in a local call variable: the pending → reply → `dfl run` cycle gives
+   exactly the same limits and cost boundary as the terminal. Test: N cycles
+   without terminal = same number of paid calls and same suggestion as one
+   terminal pass.
 
-### 5.7. Уточнения после срезов 3–5 (2026-11-19): код — авторитет
+### 5.7. Clarifications after slices 3–5 (2026-11-19): code is authoritative
 
-Реализация разошлась с §4, §5.4 и §5.6 в трёх местах; где текст выше
-расходится с этим списком, прав код (`lite/dfl.py`, `lite/pending.py`,
-`lite/personal/flow.py`) и скил `skills/darkfactory/`:
+Implementation diverged from §4, §5.4, and §5.6 in three places; where the text above
+differs from this list, the code (`lite/dfl.py`, `lite/pending.py`,
+`lite/personal/flow.py`) and skill `skills/darkfactory/` are authoritative:
 
-1. **`dfl status --json` нет.** Состояние — `dfl status` (`-v` подробнее),
-   ждущий вопрос — `dfl pending --json`, собранное интервью —
+1. **`dfl status --json` doesn't exist.** State — `dfl status` (`-v` for more detail),
+   pending question — `dfl pending --json`, collected interview —
    `dfl interview --json`.
-2. **`brief-remarks` и `dfl brief --revise` нет.** Замечание к брифу на паузе
-   — ответ на вопрос `review` через `dfl reply` словами; следующий `dfl run`
-   дописывает его в журнал интервью как поправку и снова открывает
-   `interview-personal`. Скил пересобирает бриф и сдаёт обычным
-   `dfl brief --id … --file …`, дальше — новое «Верно?» (`brief-confirm`).
-3. **Ответ скила в интервью enterprise — `dfl answer --items <файл> --id <id>`**
-   (JSON `text` + `items` по схеме `data.prompt`, сам делает следующий
-   `dfl run`), а не `dfl answer --file --question … [--supersede]`: держатель
-   и `--supersede` для добора и починки выбирает `dfl` по `id`. `--file`
-   остаётся для ручного YAML в терминале.
+2. **`brief-remarks` and `dfl brief --revise` don't exist.** Comment on brief at pause
+   — answer to the `review` question via `dfl reply` in words; the next `dfl run`
+   appends it to the interview log as a correction and re-opens
+   `interview-personal`. Skill reassembles the brief and submits via regular
+   `dfl brief --id … --file …`, then — a new "Correct?" (`brief-confirm`).
+3. **Skill's answer in enterprise interview — `dfl answer --items <file> --id <id>`**
+   (JSON `text` + `items` by `data.prompt` schema, makes the next
+   `dfl run` itself), not `dfl answer --file --question … [--supersede]`: holder
+   and `--supersede` for top-up and repair chosen by `dfl` by `id`. `--file`
+   remains for manual YAML in terminal.
 
-## 6. Порядок поставки (предложение)
+## 6. Delivery order (proposal)
 
-1. Протокол (`pending.json`, `dfl pending`, `dfl reply`) + места 3 и 6 (без
-   агентской работы до вопроса).
-2. Места 4 и 5 (сохранение агентской работы до вопроса).
-3. Enterprise-интервью: `pending --json` с покрытием и находками,
+1. Protocol (`pending.json`, `dfl pending`, `dfl reply`) + points 3 and 6 (without
+   agent work before the question).
+2. Points 4 and 5 (saving agent work before the question).
+3. Enterprise interview: `pending --json` with coverage and findings,
    `dfl interview --json`.
-4. Личный путь: `dfl brief`.
-5. Скил, установка, памятка; живой прогон обоих путей в Claude Code Desktop и
-   один прогон в терминале (регрессия).
+4. Personal path: `dfl brief`.
+5. Skill, installation, reference; live run of both paths in Claude Code Desktop and
+   one terminal run (regression).
 
-## 7. Проверка
+## 7. Verification
 
-- Тесты на каждое место: без терминала → `pending.json` и код 0; `reply` с
-  верным/неверным ответом; продолжение берёт ответ и **не** делает повторных
-  платных вызовов (счётчик фейка агента).
-- Терминальные тесты экрана/диалога — без правок.
-- Сквозной тест без терминала: личный и enterprise путь на фейках до старта
-  реализации только через `run/pending/reply/answer/brief`.
-- Живой прогон: оба пути в Claude Code Desktop коллегой-без-терминала (или
-  владельцем в этой роли).
+- Tests for each point: without terminal → `pending.json` and code 0; `reply` with
+  valid/invalid answer; continuation takes the answer and does **not** make repeat
+  paid calls (fake agent counter).
+- Terminal screen/dialog tests — without modifications.
+- End-to-end test without terminal: personal and enterprise path on fakes to implementation
+  start only via `run/pending/reply/answer/brief`.
+- Live run: both paths in Claude Code Desktop by a no-terminal colleague (or
+  owner in that role).
 
-## 8. Оставлено строителю
+## 8. Left for the builder
 
-Точная схема `pending.json` и `--json`-выводов; формат `id`; имена kind;
-механизм передачи правил раскладки скилу без копии; структура справки скила;
-как именно сохраняется агентская работа в местах 4–5.
+Exact `pending.json` schema and `--json` outputs; `id` format; kind names;
+mechanism for passing layout rules to the skill without a copy; skill reference structure;
+exactly how agent work is saved at points 4–5.

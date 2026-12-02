@@ -1,94 +1,94 @@
-# conductor срез 1, часть B — действия и приёмка. Implementation Plan
+# conductor slice 1, part B — actions and acceptance. Implementation Plan
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** пять действий среза 1 (`owner_queue`, `notify_satisfied`, `nudge`, `pr_nudge`, `close_shipped`) планируются из результата ядра и исполняются исполнителем части A; ступени включения измеримы, приёмка в песочнице подготовлена.
+**Goal:** five actions of slice 1 (`owner_queue`, `notify_satisfied`, `nudge`, `pr_nudge`, `close_shipped`) are planned from the core result and executed by the part A executor; inclusion stages are measurable, acceptance in the sandbox is prepared.
 
-**Architecture:** часть B опирается на часть A (`2026-10-01-conductor-slice-1-plan-a.md`) — она должна быть влита первой. Дополнительные чтения (комментарии с `id`/`updated_at`, timeline и `closedByPullRequestsReferences` открытых issues, активность PR, факты по first-parent истории git, очередь владельца) включаются только флагом `--config`: прогоны среза 0 и их тесты не меняются. Планировщики — чистые функции в `conductor/actions/` над `Result` ядра и `Inputs`; повторная проверка основания перед каждым шагом — замыкания `revalidate(m) -> str | None` по действиям через `conductor/fresh.py` (App-клиент и свежий git): ревизия, доказательство, период, ответ, движение (ревью P1-1); уровень позиции — `authority` по свежему роадмапу (P1-2). До планирования CLI ищет эффекты незавершённых попыток (`conductor/reconcile.py`, P2-3). В профиле `acceptance` зонтик — песочница: мини-флот не читает настоящий зонтик (P2-4). Показатели ступеней — команда `stage-report` над снимками прогонов.
+**Architecture:** part B depends on part A (`2026-10-01-conductor-slice-1-plan-a.md`) — it must be merged first. Additional reads (comments with `id`/`updated_at`, timeline and `closedByPullRequestsReferences` for open issues, PR activity, facts from first-parent git history, owner queue) are only enabled with the `--config` flag: slice 0 runs and their tests are not changed. Planners are pure functions in `conductor/actions/` over the core `Result` and `Inputs`; re-checking the basis before each step — `revalidate(m) -> str | None` closures per action via `conductor/fresh.py` (App-client and fresh git): revision, proof, period, answer, movement (review P1-1); position level — `authority` from fresh roadmap (P1-2). Before planning, CLI searches for effects of unfinished attempts (`conductor/reconcile.py`, P2-3). In the `acceptance` profile, the umbrella is the sandbox: the mini-fleet does not read the real umbrella (P2-4). Stage metrics — the `stage-report` command over run snapshots.
 
-**Tech Stack:** как в части A; git ≥ 2.31 (`--first-parent` подразумевает `--diff-merges=first-parent`).
+**Tech Stack:** same as part A; git ≥ 2.31 (`--first-parent` implies `--diff-merges=first-parent`).
 
-**Spec:** `docs/superpowers/specs/2026-09-30-conductor-slice-1-design.md` (rev 17) и общая `2026-09-29-conductor-design.md` (rev 12). «§N» — спека среза, «О §N» — общая.
+**Spec:** `docs/superpowers/specs/2026-09-30-conductor-slice-1-design.md` (rev 17) and the general `2026-09-29-conductor-design.md` (rev 12). "§N" — slice spec, "O §N" — general spec.
 
 ## Global Constraints
 
-- Всё из Global Constraints части A.
-- Новые чтения выполняются только при `collect(..., slice1=True)` (CLI передаёт его при `--config`); без него `Inputs` и поведение — как в срезе 0.
-- Собственные записи conductor (автор = `ctx.bot_login`) никогда не считаются движением; `updated_at` issue/PR движением не считается (§7.1, §7.3).
-- Граф `partial` → планировщики не выдают записей (только заметку `partial`) (О §2.4).
-- В ключи маркеров и `effect_key` входит `fact_id`, а не SHA снимка: пункт — первый коммит first-parent, где он стал `[x]`; issue — id события `closed` из timeline (`ClosedEvent.id` = REST `node_id`; решение владельца 2, 2026-10-01: `closedAt` — только для отображения, время не обещает уникальности последовательных закрытий); PR — merge SHA; `date>=D` — `date:D`; `exists` — коммит последнего появления пути (§7.1).
-- Шаг 8 каждой записи — `revalidate` своего действия по свежим чтениям; сбой чтения — снятие, не запись (ревью P1-1).
-- Адрес доставки — только открытый тред; тредов нет — «канал доставки — срез 1b» (TODO-only), все закрыты — «нет открытого адреса доставки» (решение 5); нумерация и интервал пинка — по маркерам во всех тредах продюсера (решение 4); отредактированный маркер — находка `MK-EDITED` в выдаче, без вопроса владельцу (решение 3).
-- Значения маркеров — только через `markers.h1` (часть A).
-- Пинок и вопрос — только по позициям с рангом (`rank.rank_of` не `None`); уведомление — без требования ранга (§7.2–7.3, О §5.7).
-- `n` маркера пинка — следующий после наибольшего действительного `n` того же `wait`/`p` (или `pr`) (§7.3–7.4).
+- Everything from Global Constraints of part A.
+- New reads are only performed when `collect(..., slice1=True)` (CLI passes it with `--config`); without it, `Inputs` and behavior are as in slice 0.
+- Conductor's own records (author = `ctx.bot_login`) are never counted as movement; `updated_at` of issue/PR is not counted as movement (§7.1, §7.3).
+- `partial` graph → planners produce no records (only a `partial` note) (O §2.4).
+- Marker keys and `effect_key` include `fact_id`, not the snapshot SHA: item — first first-parent commit where it became `[x]`; issue — `closed` timeline event id (`ClosedEvent.id` = REST `node_id`; owner decision 2, 2026-10-01: `closedAt` — display only, time does not guarantee uniqueness for consecutive closures); PR — merge SHA; `date>=D` — `date:D`; `exists` — commit of last path appearance (§7.1).
+- Step 8 of each record — `revalidate` of its action from fresh reads; read failure — drop, not write (review P1-1).
+- Delivery address — only an open thread; no threads — "delivery channel is slice 1b" (TODO-only), all closed — "no open delivery address" (decision 5); nudge numbering and interval — from markers across all producer threads (decision 4); edited marker — `MK-EDITED` finding in output, no question to owner (decision 3).
+- Marker values — only via `markers.h1` (part A).
+- Nudge and question — only for positions with a rank (`rank.rank_of` not `None`); notification — no rank required (§7.2–7.3, O §5.7).
+- `n` of nudge marker — next after the highest valid `n` of the same `wait`/`p` (or `pr`) (§7.3–7.4).
 
 ## Review Focus
 
-1. **Комментарий с маркером, отредактированный человеком** — не считается доставкой: планировщик снова предлагает запись (новая доставка), находка `MK-EDITED` в заметках. Тест — в Task B6 (`test_edited_marker_is_not_delivery`).
-2. **Ответ владельца, данный номером варианта, а не именем** (`Q-ab12cd34: 2`) — переводится в имя по порядку вариантов; номер вне диапазона — ответ не учитывается. Тест — Task B4.
-3. **Пункт, ставший `[x]`, затем снятый и снова отмеченный** — новый `fact_id`, новое уведомление; повторный прогон без изменений — без дубля. Тест — Task B2 и B6.
-4. **PR снова переведён в драфт после пинка** — пинков нет, пока драфт. Тест — Task B7 (`test_draft_and_fresh_red_pr_are_not_nudged`).
-5. **Очередь владельца, закрытая самим владельцем** — не переоткрывается, вопросов в неё не пишется, заметка `GR-QUEUE-CLOSED`. Тест — Task B5.
-6. **Основание изменилось между планированием и шагом или между двумя шагами** (удалён/конфликтует ответ, переоткрытие, снятая `[x]`, снятый тег, новое движение) — мутаций после изменения нет. Тесты — `test_revalidate_*.py` (B5–B8).
-7. **Обрыв после отправки** — следующий процесс находит эффект и закрывает попытку `ok`, без повторной мутации. Тесты — `test_reconcile.py` (B3), `test_cli_slice1.py` (B9).
+1. **A marker comment edited by a human** — not counted as delivery: planner proposes the record again (new delivery), `MK-EDITED` finding in notes. Test — in Task B6 (`test_edited_marker_is_not_delivery`).
+2. **Owner answer given by option number, not name** (`Q-ab12cd34: 2`) — translated to name by option order; number out of range — answer not counted. Test — Task B4.
+3. **Item that became `[x]`, then unchecked and re-checked** — new `fact_id`, new notification; repeated run without changes — no duplicate. Test — Task B2 and B6.
+4. **PR converted back to draft after a nudge** — no nudges while draft. Test — Task B7 (`test_draft_and_fresh_red_pr_are_not_nudged`).
+5. **Owner queue closed by the owner themselves** — not reopened, no questions written to it, `GR-QUEUE-CLOSED` note. Test — Task B5.
+6. **Basis changed between planning and a step or between two steps** (answer deleted/conflicted, reopening, unchecked `[x]`, removed tag, new movement) — no mutations after change. Tests — `test_revalidate_*.py` (B5–B8).
+7. **Interruption after delivery** — the next process finds the effect and closes the attempt `ok`, without repeated mutation. Tests — `test_reconcile.py` (B3), `test_cli_slice1.py` (B9).
 
-## Ревью владельца 2026-10-01: где закрыто в части B
+## Owner review 2026-10-01: where closed in part B
 
-| Пункт | Что изменено | Тест, краснеющий на прежнем коде плана |
+| Item | What changed | Test that fails on the old plan code |
 |---|---|---|
-| P1-1 | `revalidate` по действиям: `close_check` (открыт, период, основание (а) — влит и закрывает, (б) — ответ И пересчитанное основание вопроса; комментарий — маркера нет, закрытие — подтверждение есть), `notify_check` (адрес, маркер, тег, факт), `nudge_check` (pending, период `P`, движение), `pr_nudge_check` (свежая потребность PR и упавшие проверки), `queue_check` (очередь, свежие ответы, маркер). Повторное ревью: F1 — `question_basis`, F2 — `marker_check` перед закрытием, F3 — `pr_facts`/`pr_need` | `test_revalidate_close.py` (в т. ч. `test_legacy_basis_rechecked_*`, `test_close_needs_valid_confirmation`, `test_close_completion_from_previous_run_needs_confirmation` — оба воспроизведения владельца), `test_revalidate_notify.py`, `test_revalidate_nudge.py` (в т. ч. `test_pr_nudge_removed_when_need_changes`), `test_revalidate_queue.py` — изменение до первого шага и между шагами, с двойниками |
-| P1-2 | `authority(...)` у каждой записи (`ranked` у пинков и закрытия по основанию (а)), уровень субъекта у вопроса очереди | `test_writer.py` (A) + `revalidate`-миры через настоящий `Writer` |
-| P2-2 | очередь — одна запись: тело/создание → закрепление (`optional`) → вопросы | `test_owner_queue.py::test_create_pin_and_question_comments`; механизм — `test_writer.py` (A) |
-| P2-3 | `reconcile.py` (поиск по `op`/`expected`), вызов в CLI до планирования | `test_reconcile.py`, `test_cli_slice1.py::test_run_settles_found_effects` |
-| P2-4 | `umbrella_dir` в `fleet_repos`/`read_manifest`/`read_epics`/`_roadmap`/`collect`, `umbrella_name(cfg)` в CLI; песочница — один клон | `test_collect_slice1.py::test_acceptance_collect_reads_only_sandbox` |
-| Решение 2 | `closed_event` (B1), `Inputs.closed_events` (B2), `fact_of`/`fresh_fact` (B3) | `test_sources_gh_slice1.py::test_closed_event_is_last_closed_node_id`, `test_collect_slice1.py::test_closed_issue_records_get_closed_event_ids`, `test_notify.py::test_issue_prerequisite_fact_is_closed_event_id` |
-| Решение 3 | `edited_findings` во всех действиях | `test_notify.py::test_edited_marker_is_not_delivery` |
-| Решение 4 | `_prior` по всем тредам продюсера | `test_nudge.py::test_prior_nudge_in_closed_address_keeps_interval`, `test_prior_nudge_numbering_continues_in_new_address` |
-| Решение 5 | `threads`/`addresses`/`no_address_reason` | `test_notify.py::test_closed_addresses_are_not_channel_1b`, `test_nudge.py::test_all_addresses_closed_is_named` |
-| п. 4 ревью | мутационная проверка удаляет настоящие проверки | Task B9 шаг 6, `tools/mutate_check.py`: 47 условий, 0 выживших |
+| P1-1 | `revalidate` per action: `close_check` (open, period, basis (a) — merged and closes, (b) — answer AND recomputed question basis; comment — no marker, closure — confirmation present), `notify_check` (address, marker, tag, fact), `nudge_check` (pending, period `P`, movement), `pr_nudge_check` (fresh PR need and failed checks), `queue_check` (queue, fresh answers, marker). Re-review: F1 — `question_basis`, F2 — `marker_check` before closure, F3 — `pr_facts`/`pr_need` | `test_revalidate_close.py` (incl. `test_legacy_basis_rechecked_*`, `test_close_needs_valid_confirmation`, `test_close_completion_from_previous_run_needs_confirmation` — both owner reproductions), `test_revalidate_notify.py`, `test_revalidate_nudge.py` (incl. `test_pr_nudge_removed_when_need_changes`), `test_revalidate_queue.py` — change before first step and between steps, with duplicates |
+| P1-2 | `authority(...)` on each record (`ranked` on nudges and closure by basis (a)), subject level on queue question | `test_writer.py` (A) + `revalidate`-worlds via real `Writer` |
+| P2-2 | queue — one record: body/create → pin (`optional`) → questions | `test_owner_queue.py::test_create_pin_and_question_comments`; mechanism — `test_writer.py` (A) |
+| P2-3 | `reconcile.py` (search by `op`/`expected`), call in CLI before planning | `test_reconcile.py`, `test_cli_slice1.py::test_run_settles_found_effects` |
+| P2-4 | `umbrella_dir` in `fleet_repos`/`read_manifest`/`read_epics`/`_roadmap`/`collect`, `umbrella_name(cfg)` in CLI; sandbox — one clone | `test_collect_slice1.py::test_acceptance_collect_reads_only_sandbox` |
+| Decision 2 | `closed_event` (B1), `Inputs.closed_events` (B2), `fact_of`/`fresh_fact` (B3) | `test_sources_gh_slice1.py::test_closed_event_is_last_closed_node_id`, `test_collect_slice1.py::test_closed_issue_records_get_closed_event_ids`, `test_notify.py::test_issue_prerequisite_fact_is_closed_event_id` |
+| Decision 3 | `edited_findings` in all actions | `test_notify.py::test_edited_marker_is_not_delivery` |
+| Decision 4 | `_prior` across all producer threads | `test_nudge.py::test_prior_nudge_in_closed_address_keeps_interval`, `test_prior_nudge_numbering_continues_in_new_address` |
+| Decision 5 | `threads`/`addresses`/`no_address_reason` | `test_notify.py::test_closed_addresses_are_not_channel_1b`, `test_nudge.py::test_all_addresses_closed_is_named` |
+| review item 4 | mutation check deletes real checks | Task B9 step 6, `tools/mutate_check.py`: 47 conditions, 0 survivors |
 
 ---
 
-## Файлы части B
+## Part B Files
 
-| Файл | Ответственность |
+| File | Responsibility |
 |---|---|
-| `conductor/sources_gh.py` (изм.) | `id`/`updated_at` комментариев, `closedAt` (отображение), merge SHA, драфт, активность PR, упавшие проверки; `issue_extras`, `queue_records`, `closed_event` |
-| `conductor/facts.py` | факты и периоды по first-parent истории |
-| `conductor/inputs.py` (изм.) | поля `done_facts`, `edge_periods`, `path_added`, `issue_extras`, `closed_events`, `queue_records`, `umbrella_full` |
-| `conductor/collect.py`, `conductor/manifest.py` (изм.) | `slice1=True`: факты, extras, id событий закрытия, очередь; `umbrella_dir` — зонтик профиля |
-| `conductor/fresh.py` | свежие чтения через App и git для `revalidate` и поиска эффектов |
-| `conductor/reconcile.py` | поиск результата незавершённых попыток до планирования (§5.3) |
-| `conductor/actions/common.py` | треды и адреса, ключ ожидания, `fact_id` и свежий факт, уровень позиции, движение, маркеры треда |
-| `conductor/actions/answers.py` | ответы владельца, канонический набор, производный вопрос |
-| `conductor/actions/shipped.py` | основание `close_shipped`, период открытия |
-| `conductor/actions/owner_queue.py` | вопросы очереди и записи очереди |
+| `conductor/sources_gh.py` (mod.) | `id`/`updated_at` of comments, `closedAt` (display), merge SHA, draft, PR activity, failed checks; `issue_extras`, `queue_records`, `closed_event` |
+| `conductor/facts.py` | facts and periods from first-parent history |
+| `conductor/inputs.py` (mod.) | fields `done_facts`, `edge_periods`, `path_added`, `issue_extras`, `closed_events`, `queue_records`, `umbrella_full` |
+| `conductor/collect.py`, `conductor/manifest.py` (mod.) | `slice1=True`: facts, extras, closure event ids, queue; `umbrella_dir` — profile umbrella |
+| `conductor/fresh.py` | fresh reads via App and git for `revalidate` and effect search |
+| `conductor/reconcile.py` | search for results of unfinished attempts before planning (§5.3) |
+| `conductor/actions/common.py` | threads and addresses, wait key, `fact_id` and fresh fact, position level, movement, thread markers |
+| `conductor/actions/answers.py` | owner answers, canonical set, derived question |
+| `conductor/actions/shipped.py` | `close_shipped` basis, open period |
+| `conductor/actions/owner_queue.py` | queue questions and queue records |
 | `conductor/actions/notify.py` | `notify_satisfied` |
 | `conductor/actions/nudge.py` | `nudge`, `pr_nudge` |
 | `conductor/actions/close.py` | `close_shipped` |
-| `conductor/actions/__init__.py` (изм.) | `PlanContext` с клиентом и заметками, сборка плана |
-| `conductor/stage_report.py` | показатели ступени |
-| `conductor/__main__.py` (изм.) | `--trigger`, `slice1` и зонтик профиля при `--config`, свежий git для шага 8, поиск эффектов до плана, `stage-report`, заметки в снимок |
-| `deploy/conductor/*` | примеры конфигов, drop-in тени, `acceptance.sh`, `acceptance_dump.py`, README |
-| `docs/conductor/acceptance/*` | песочница и шаблон квитанции |
-| `tests/conductor/slice1_fixtures.py` | общие фикстуры части B |
-| `tests/conductor/slice1_world.py` | мир тестов последовательностей: планировщик → `Writer` → фейк GitHub и git |
+| `conductor/actions/__init__.py` (mod.) | `PlanContext` with client and notes, plan assembly |
+| `conductor/stage_report.py` | stage metrics |
+| `conductor/__main__.py` (mod.) | `--trigger`, `slice1` and profile umbrella with `--config`, fresh git for step 8, effect search before plan, `stage-report`, notes to snapshot |
+| `deploy/conductor/*` | example configs, drop-in shadows, `acceptance.sh`, `acceptance_dump.py`, README |
+| `docs/conductor/acceptance/*` | sandbox and receipt template |
+| `tests/conductor/slice1_fixtures.py` | common fixtures for part B |
+| `tests/conductor/slice1_world.py` | sequence test world: planner → `Writer` → fake GitHub and git |
 
 ---
-### Task B1: дочитывания GitHub для среза 1
+### Task B1: GitHub supplementary reads for slice 1
 
 **Files:**
 - Modify: `conductor/sources_gh.py`
 - Test: `tests/conductor/test_sources_gh_slice1.py`
 
 **Interfaces:**
-- Produces (в записях `gh_records`): у комментариев — `id: int`, `updated_at: str`; у issue — `closed_at: str | None` (только для отображения); у PR — `merge_sha: str | None`, `is_draft: bool`, `created_at: str`, `red_checks: list[{"name", "url"}]`, `ready_at: str | None`, `last_commit_at: str | None`, `reviews: list[{"author", "submitted_at"}]`. Новые функции: `red_checks(rollup) -> list[dict[str, str]]`; `issue_extras(owner: str, name: str, runner: Runner) -> dict[int, dict] | None` (на номер открытого issue: `created_at`, `period` — id последнего `ReopenedEvent` или `"0"`, `period_start`, `closed_by: list[{"repo", "number", "merged", "merged_at", "merge_sha", "base_is_default"}]`); `queue_records(owner: str, name: str, runner: Runner) -> list[dict] | None` (записи issue с меткой `owner-queue` в любом состоянии, с полями `pinned: bool`, `repo_full: str`); `closed_event(owner: str, name: str, number: int, runner: Runner) -> str | None` — `node_id` последнего события `closed` timeline (= GraphQL `ClosedEvent.id`): `fact_id` закрытия issue (решение владельца 2, 2026-10-01: не `closedAt`); нет события — `""`, сбой — `None`.
+- Produces (in `gh_records`): comments — `id: int`, `updated_at: str`; issues — `closed_at: str | None` (display only); PRs — `merge_sha: str | None`, `is_draft: bool`, `created_at: str`, `red_checks: list[{"name", "url"}]`, `ready_at: str | None`, `last_commit_at: str | None`, `reviews: list[{"author", "submitted_at"}]`. New functions: `red_checks(rollup) -> list[dict[str, str]]`; `issue_extras(owner: str, name: str, runner: Runner) -> dict[int, dict] | None` (by open issue number: `created_at`, `period` — id of last `ReopenedEvent` or `"0"`, `period_start`, `closed_by: list[{"repo", "number", "merged", "merged_at", "merge_sha", "base_is_default"}]`); `queue_records(owner: str, name: str, runner: Runner) -> list[dict] | None` (issue records with `owner-queue` label in any state, with fields `pinned: bool`, `repo_full: str`); `closed_event(owner: str, name: str, number: int, runner: Runner) -> str | None` — `node_id` of last `closed` timeline event (= GraphQL `ClosedEvent.id`): `fact_id` of issue closure (owner decision 2, 2026-10-01: not `closedAt`); no event — `""`, failure — `None`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Дочитывания GitHub для среза 1 (спека среза 1, §6.1, §7.3–7.5)."""
+"""Supplementary GitHub reads for slice 1 (slice 1 spec, §6.1, §7.3–7.5)."""
 
 import json
 
@@ -102,7 +102,7 @@ from conductor.sources_gh import (
 
 
 def fake(responses: dict[str, list[tuple[int, str, str]]]):
-    """Ответы по префиксу команды; список расходуется по порядку."""
+    """Responses by command prefix; list consumed in order."""
     calls: list[str] = []
 
     def run(args: list[str]) -> tuple[int, str, str]:
@@ -314,7 +314,7 @@ def test_issue_extras_truncated_is_unread() -> None:
 
 ISSUE_VIEW = json.dumps(
     {
-        "title": "Очередь",
+        "title": "Queue",
         "body": "b",
         "state": "CLOSED",
         "stateReason": "COMPLETED",
@@ -348,7 +348,7 @@ def test_queue_records_any_state_with_pinned() -> None:
 
 
 def test_closed_event_is_last_closed_node_id() -> None:
-    """fact_id закрытия — id события closed (решение владельца 2), не closedAt."""
+    """fact_id of closure — id of the closed event (owner decision 2), not closedAt."""
     timeline = json.dumps(
         [
             [
@@ -371,7 +371,7 @@ Expected: FAIL — `ImportError: cannot import name 'issue_extras'`.
 
 - [ ] **Step 3: Write minimal implementation**
 
-Применить к `conductor/sources_gh.py` (поля `closedAt`/`mergeCommit`/`isDraft`/`createdAt`, расширенный `PR_EXTRA`, `id`/`updated_at` комментариев, `red_checks`, активность PR, `issue_extras`, `queue_records`, `closed_event`):
+Apply to `conductor/sources_gh.py` (fields `closedAt`/`mergeCommit`/`isDraft`/`createdAt`, extended `PR_EXTRA`, `id`/`updated_at` of comments, `red_checks`, PR activity, `issue_extras`, `queue_records`, `closed_event`):
 
 ```diff
 diff --git a/conductor/sources_gh.py b/conductor/sources_gh.py
@@ -422,7 +422,7 @@ index fc3a710..3e725a7 100644
  
  
 +def red_checks(rollup: list[dict[str, Any]] | None) -> list[dict[str, str]]:
-+    """Упавшие проверки head SHA: имя и ссылка (лог не читается, §7.4)."""
++    """Failed head SHA checks: name and link (log not read, §7.4)."""
 +    out = []
 +    for c in rollup or []:
 +        state = (
@@ -442,7 +442,7 @@ index fc3a710..3e725a7 100644
 +
 +
  def _json(out: str | None, default: str = "null") -> Any:
-     """JSON ответа gh; битый ответ при коде 0 — None (сбой чтения, не падение)."""
+     """JSON of gh response; malformed response at code 0 — None (read failure, not a crash)."""
      try:
 @@ -156,9 +194,11 @@ def _comments(
          return None
@@ -501,14 +501,14 @@ index fc3a710..3e725a7 100644
      return record
 @@ -332,3 +388,105 @@ def collect_gh(
      return GhResult(
-         list(records.values()), "error", f"ссылки не сошлись за {max_hops} шага"
+         list(records.values()), "error", f"links did not converge in {max_hops} steps"
      )
 +
 +
 +def _extras_node(node: dict[str, Any]) -> dict[str, Any] | None:
 +    refs = node["closedByPullRequestsReferences"]
 +    if refs["totalCount"] > len(refs["nodes"]):
-+        return None  # усечено — основание не доказано (§7.5)
++        return None  # truncated — basis not proven (§7.5)
 +    reopened = node["timelineItems"]["nodes"]
 +    return {
 +        "created_at": node["createdAt"],
@@ -534,7 +534,7 @@ index fc3a710..3e725a7 100644
 +def issue_extras(
 +    owner: str, name: str, runner: Runner
 +) -> dict[int, dict[str, Any]] | None:
-+    """Открытые issues репо: период открытия и закрывающие PR (§7.5); сбой — None."""
++    """Open repo issues: open period and closing PRs (§7.5); failure — None."""
 +    extras: dict[int, dict[str, Any]] = {}
 +    cursor: str | None = None
 +    for _ in range(50):
@@ -557,7 +557,7 @@ index fc3a710..3e725a7 100644
 +
 +
 +def queue_records(owner: str, name: str, runner: Runner) -> list[dict[str, Any]] | None:
-+    """Issues очереди владельца в любом состоянии (§6.1); сбой — None."""
++    """Owner queue issues in any state (§6.1); failure — None."""
 +    items, _ = _search(owner, f"repo:{owner}/{name} label:owner-queue is:issue", runner)
 +    if items is None:
 +        return None
@@ -584,9 +584,9 @@ index fc3a710..3e725a7 100644
 +
 +
 +def closed_event(owner: str, name: str, number: int, runner: Runner) -> str | None:
-+    """id (node_id) последнего события `closed` timeline issue — fact_id
-+    закрытия (§7.1, решение владельца 2026-10-01: не `closedAt`); нет
-+    события — "", сбой — None."""
++    """id (node_id) of the last `closed` timeline event of an issue — fact_id
++    of closure (§7.1, owner decision 2026-10-01: not `closedAt`); no
++    event — "", failure — None."""
 +    code, out, _ = runner(
 +        [
 +            "api",
@@ -610,18 +610,18 @@ index fc3a710..3e725a7 100644
 - [ ] **Step 4: Run tests**
 
 Run: `uv run pytest tests/conductor/test_sources_gh_slice1.py tests/conductor/test_sources_gh.py tests/conductor/test_collect.py -q`
-Expected: PASS (новые и прежние тесты источника).
+Expected: PASS (new and existing source tests).
 
 - [ ] **Step 5: Commit**
 
 ```bash
 git add conductor/sources_gh.py tests/conductor/test_sources_gh_slice1.py
-git commit -m "conductor: дочитывания GitHub среза 1 — активность PR, периоды, очередь (§6.1, §7.3–7.5)"
+git commit -m "conductor: GitHub slice 1 supplementary reads — PR activity, periods, queue (§6.1, §7.3–7.5)"
 ```
 
 ---
 
-### Task B2: факты по first-parent истории и сбор `slice1`
+### Task B2: facts from first-parent history and `slice1` collection
 
 **Files:**
 - Create: `conductor/facts.py`
@@ -630,12 +630,12 @@ git commit -m "conductor: дочитывания GitHub среза 1 — акт�
 
 **Interfaces:**
 - Consumes: `sources_git.git`, `sources_git.GitError`, `sources_git._bounded`; `issue_extras`, `queue_records` (B1).
-- Produces: `facts.first_done_commit(repo_dir: Path, ref: str, repo: str, item: str) -> str | None`; `facts.edge_period(repo_dir: Path, ref: str, repo: str, item: str, raw: str) -> tuple[str, str] | None` (sha, ISO-дата коммита); `facts.path_added(repo_dir: Path, ref: str, path: str) -> str | None`; все при сбое git — `GitError`; `facts.ItemState(done, blocked_by: frozenset[str], trigger)` и `facts.item_state(text, repo, item) -> ItemState | None` — пункт `todo://<repo>/<item>` ТЕМ ЖЕ каноническим парсером `plan_fields`, что строит узлы ядра (раунд 3 ревью: `@id` в бэктиках или прозе — не пункт); история фактов и все свежие перепроверки пункта идут только через него, regex-разбора строки пункта нет; дубликат `@id` (`PF-ID-DUPLICATE`) — `facts.AmbiguousItem`: ни выполненным, ни ребром не считается, свежая проверка отказывает (раунд 4, R4-1); история перебирает ВСЕ версии TODO.md first-parent (`_log`/`_transitions`), без отбора коммитов по тексту `@id` — отбор не полон относительно грамматики (`@id:"…"`, раунд 4, R4-2); читает лениво до найденного перехода, голова фиксируется по SHA, журнал и тексты версий кэшируются по SHA, разбор — по тексту (раунд 5, R5-1: 10 запросов к 41 версии — 13 вызовов git); `facts.TODO`. Новые поля `Inputs` (по умолчанию пустые): `done_facts: dict[str, str]` (node_id пункта → sha), `edge_periods: dict[str, list[str]]` (`"<src>|<raw>"` → `[sha, date]`), `path_added: dict[str, str]` (текст `@trigger` → sha), `issue_extras: dict[str, dict]` (`"<repo-key>#<N>"` → extras), `closed_events: dict[str, str]` (`"<repo-key>#<N>"` закрытого issue → id события `closed`), `queue_records: list[dict]`, `umbrella_full: str`. `collect(..., slice1: bool = False, umbrella_dir: str = UMBRELLA)`; зонтик профиля (ревью P2-4) — параметр `umbrella_dir` у `manifest.fleet_repos(text, umbrella)`, `collect.read_manifest`, `read_epics`, `_roadmap`, `umbrella_full`: в `acceptance` мини-флот читает только песочницу, настоящий зонтик не добавляется и не читается.
+- Produces: `facts.first_done_commit(repo_dir: Path, ref: str, repo: str, item: str) -> str | None`; `facts.edge_period(repo_dir: Path, ref: str, repo: str, item: str, raw: str) -> tuple[str, str] | None` (sha, ISO commit date); `facts.path_added(repo_dir: Path, ref: str, path: str) -> str | None`; all on git failure — `GitError`; `facts.ItemState(done, blocked_by: frozenset[str], trigger)` and `facts.item_state(text, repo, item) -> ItemState | None` — item `todo://<repo>/<item>` using THE SAME canonical parser `plan_fields` as the core node builder (review round 3: `@id` in backticks or prose — not an item); fact history and all fresh item re-checks go only through it, no regex parsing of item line; duplicate `@id` (`PF-ID-DUPLICATE`) — `facts.AmbiguousItem`: not counted as done or as an edge, fresh check refuses (round 4, R4-1); history iterates ALL TODO.md first-parent versions (`_log`/`_transitions`), without filtering commits by `@id` text — filtering is incomplete relative to grammar (`@id:"…"`, round 4, R4-2); reads lazily until found transition, head fixed by SHA, log and version texts cached by SHA, parsing by text (round 5, R5-1: 10 queries to 41 versions — 13 git calls); `facts.TODO`. New `Inputs` fields (default empty): `done_facts: dict[str, str]` (item node_id → sha), `edge_periods: dict[str, list[str]]` (`"<src>|<raw>"` → `[sha, date]`), `path_added: dict[str, str]` (`@trigger` text → sha), `issue_extras: dict[str, dict]` (`"<repo-key>#<N>"` → extras), `closed_events: dict[str, str]` (`"<repo-key>#<N>"` of closed issue → `closed` event id), `queue_records: list[dict]`, `umbrella_full: str`. `collect(..., slice1: bool = False, umbrella_dir: str = UMBRELLA)`; profile umbrella (review P2-4) — parameter `umbrella_dir` for `manifest.fleet_repos(text, umbrella)`, `collect.read_manifest`, `read_epics`, `_roadmap`, `umbrella_full`: in `acceptance` the mini-fleet reads only the sandbox, the real umbrella is not added or read.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Факты по first-parent истории (спека среза 1, §7.1, §7.3)."""
+"""Facts from first-parent history (slice 1 spec, §7.1, §7.3)."""
 
 import subprocess
 from pathlib import Path
@@ -679,7 +679,7 @@ def commit(repo: Path, todo: str, msg: str, extra: dict[str, str] | None = None)
 def test_first_done_commit_is_latest_transition(repo: Path) -> None:
     commit(repo, "- [ ] x @id:x\n", "open")
     done1 = commit(repo, "- [x] x @id:x\n", "done")
-    commit(repo, "- [x] x правка заголовка @id:x\n", "title")
+    commit(repo, "- [x] x title edit @id:x\n", "title")
     assert first_done_commit(repo, "master", "a", "x") == done1
     commit(repo, "- [ ] x @id:x\n", "reopen")
     done2 = commit(repo, "- [x] x @id:x\n", "done again")
@@ -696,7 +696,7 @@ def test_first_done_ignores_other_items(repo: Path) -> None:
 def test_edge_period_survives_title_edit_and_resets_on_readd(repo: Path) -> None:
     commit(repo, "- [ ] c @id:c\n", "no edge")
     added = commit(repo, "- [ ] c @id:c @blocked_by:todo://p/y\n", "edge")
-    commit(repo, "- [ ] c новый заголовок @id:c @blocked_by:todo://p/y\n", "title")
+    commit(repo, "- [ ] c new title @id:c @blocked_by:todo://p/y\n", "title")
     period = edge_period(repo, "master", "a", "c", "todo://p/y")
     assert period is not None and period[0] == added
     commit(repo, "- [ ] c @id:c\n", "drop")
@@ -716,18 +716,18 @@ def test_edge_period_ignores_prefix_collision(repo: Path) -> None:
 
 def test_path_added_last_appearance(repo: Path) -> None:
     commit(repo, "x\n", "base")
-    first = commit(repo, "x\n", "add", {"docs/путь.md": "1"})
-    assert path_added(repo, "master", "docs/путь.md") == first
-    (repo / "docs" / "путь.md").unlink()
+    first = commit(repo, "x\n", "add", {"docs/path.md": "1"})
+    assert path_added(repo, "master", "docs/path.md") == first
+    (repo / "docs" / "path.md").unlink()
     _git(repo, "commit", "-qam", "rm")
-    again = commit(repo, "x\n", "readd", {"docs/путь.md": "2"})
-    assert path_added(repo, "master", "docs/путь.md") == again
+    again = commit(repo, "x\n", "readd", {"docs/path.md": "2"})
+    assert path_added(repo, "master", "docs/path.md") == again
     assert path_added(repo, "master", "absent.md") is None
 
 
 def test_backticked_id_is_not_an_item(repo: Path) -> None:
-    """Канонический разбор (как узлы ядра): `@id` в бэктиках — не пункт,
-    ни в истории фактов, ни в свежей перепроверке (раунд 3 ревью, F1)."""
+    """Canonical parsing (as core nodes): `@id` in backticks is not an item,
+    neither in fact history nor in fresh re-check (review round 3, F1)."""
     commit(repo, "- [ ] x @id:x\n", "open")
     commit(repo, "- [x] x `@id:x`\n", "quoted, done")
     assert first_done_commit(repo, "master", "a", "x") is None
@@ -737,8 +737,8 @@ def test_backticked_id_is_not_an_item(repo: Path) -> None:
 
 
 def test_history_covers_quoted_id_and_refuses_duplicates(repo: Path) -> None:
-    """Раунд 4 (R4-2, R4-1): история перебирает ВСЕ версии TODO (не отбор по
-    `@id:x`): квотированный id находит новый факт; дубликат id — не факт."""
+    """Round 4 (R4-2, R4-1): history iterates ALL TODO versions (not filtered by
+    `@id:x`): quoted id finds a new fact; duplicate id is not a fact."""
     commit(repo, "- [ ] x @id:x\n", "open")
     commit(repo, "- [x] x @id:x\n", "done")
     commit(repo, '- [x] x @id:"x"\n', "quote")
@@ -746,18 +746,18 @@ def test_history_covers_quoted_id_and_refuses_duplicates(repo: Path) -> None:
     latest = commit(repo, '- [x] x @id:"x"\n', "done again")
     assert first_done_commit(repo, "master", "a", "x") == latest
     commit(repo, '- [x] x @id:"x"\n- [ ] x @id:x\n', "duplicate")
-    assert first_done_commit(repo, "master", "a", "x") == latest  # не новый факт
+    assert first_done_commit(repo, "master", "a", "x") == latest  # not a new fact
     with pytest.raises(AmbiguousItem):
         item_state("- [x] x @id:x\n- [ ] x @id:x\n", "a", "x")
 
 
 def test_history_reads_are_lazy_and_cached(repo: Path, monkeypatch) -> None:
-    """Раунд 5 (Codex, R5-1): полнота истории без повторного чтения всех
-    версий — голова фиксируется по SHA, журнал и тексты кэшируются, версии
-    читаются до найденного перехода. 40 версий, 10 запросов к той же голове."""
+    """Round 5 (Codex, R5-1): full history without re-reading all versions —
+    head is pinned by SHA, log and texts are cached, versions are
+    read until the found transition. 40 versions, 10 queries to the same head."""
     for k in range(40):
-        commit(repo, f"# заголовок {k}\n", f"title {k}")
-    done = commit(repo, "# заголовок\n- [x] done @id:goal\n", "done")
+        commit(repo, f"# heading {k}\n", f"title {k}")
+    done = commit(repo, "# heading\n- [x] done @id:goal\n", "done")
     calls: list[tuple[str, ...]] = []
     real = facts.git
 
@@ -768,8 +768,8 @@ def test_history_reads_are_lazy_and_cached(repo: Path, monkeypatch) -> None:
     monkeypatch.setattr(facts, "git", counted)
     for _ in range(10):
         assert first_done_commit(repo, "master", "a", "goal") == done
-    assert sum(a[0] == "log" for a in calls) == 1  # журнал — один раз
-    assert sum(a[0] == "show" for a in calls) <= 2  # HEAD и его родитель
+    assert sum(a[0] == "log" for a in calls) == 1  # log — once
+    assert sum(a[0] == "show" for a in calls) <= 2  # HEAD and its parent
     assert len(calls) <= 13
 ```
 
@@ -781,15 +781,15 @@ Expected: FAIL — `ModuleNotFoundError: No module named 'conductor.facts'`.
 - [ ] **Step 3: Write `conductor/facts.py`**
 
 ```python
-"""Идентичность фактов и периодов по first-parent истории (спека среза 1, §7.1, §7.3).
+"""Fact identity and periods from first-parent history (slice 1 spec, §7.1, §7.3).
 
-Факт выполнения пункта — последний коммит first-parent истории, в котором
-пункт стал `[x]`; период ожидания — последний коммит, в котором ребро
-появилось. Правка заголовка их не меняет. Требует git ≥ 2.31.
+Completion fact of an item — the last first-parent history commit in which
+the item became `[x]`; wait period — the last commit in which the edge
+appeared. Title edits do not change them. Requires git ≥ 2.31.
 
-Пункт и его теги читаются ТЕМ ЖЕ каноническим парсером `plan-fields`, что
-строит узлы ядра (`item_state`): упоминание `@id` в бэктиках или прозе — не
-пункт, ни в истории, ни в свежей перепроверке перед записью.
+Item and its tags are read with THE SAME canonical `plan-fields` parser that
+builds core nodes (`item_state`): `@id` mention in backticks or prose is not
+an item, neither in history nor in fresh re-check before writing.
 """
 
 from __future__ import annotations
@@ -810,7 +810,7 @@ TODO = "TODO.md"
 
 @dataclass(frozen=True)
 class ItemState:
-    """Пункт TODO по каноническому разбору: выполнен, рёбра, триггер."""
+    """TODO item by canonical parsing: done, edges, trigger."""
 
     done: bool
     blocked_by: frozenset[str]
@@ -826,7 +826,7 @@ def _checked(repo_dir: Path, *args: str) -> str:
 
 @cache
 def _index(repo: str) -> Any:
-    """Индекс манифеста из одного репо: разбору пунктов этого TODO хватает."""
+    """Manifest index from one repo: enough for parsing items in this TODO."""
     return manifest_index(
         f'[cores.{repo}]\nrepo_url = "git@github.com:x/{repo}.git"\n'
         f'git_dir = "{repo}"\n'
@@ -834,8 +834,8 @@ def _index(repo: str) -> Any:
 
 
 class AmbiguousItem(Exception):
-    """`@id` пункта встречается в TODO больше одного раза (PF-ID-DUPLICATE):
-    состояние пункта не доказано — ни выполненным, ни ребром его не считать."""
+    """`@id` of an item appears in TODO more than once (PF-ID-DUPLICATE):
+    item state is not proven — cannot be counted as done or as an edge."""
 
 
 AMBIGUOUS = object()
@@ -843,8 +843,8 @@ AMBIGUOUS = object()
 
 @cache
 def _items(text: str, repo: str) -> dict[str, Any]:
-    """Все пункты версии TODO каноническим разбором: node_id → ItemState или
-    AMBIGUOUS (дубликат id). Кэш по тексту: одна версия разбирается один раз."""
+    """All items of a TODO version by canonical parsing: node_id → ItemState or
+    AMBIGUOUS (duplicate id). Cache by text: one version parsed once."""
     snapshot = pf.parse_fleet(
         [pf.RepoInput(repo, todo_text=text, commit="fresh", available=True)],
         _index(repo),
@@ -866,18 +866,18 @@ def _items(text: str, repo: str) -> dict[str, Any]:
 
 
 def item_state(text: str | None, repo: str, item: str) -> ItemState | None:
-    """Пункт `todo://<repo>/<item>` в тексте TODO.md — каноническим разбором
-    `plan_fields` (как узлы ядра); нет такого пункта — None; дубликат id —
-    AmbiguousItem (ядро взяло бы последний узел молча — писать по нему нельзя)."""
+    """Item `todo://<repo>/<item>` in TODO.md text — by canonical `plan_fields`
+    parsing (as core nodes); no such item — None; duplicate id —
+    AmbiguousItem (core would silently take the last node — cannot write to it)."""
     state = _items(text or "", repo).get(f"todo://{repo}/{item}")
     if state is AMBIGUOUS:
-        raise AmbiguousItem(f"todo://{repo}/{item}: @id встречается дважды")
+        raise AmbiguousItem(f"todo://{repo}/{item}: @id appears twice")
     return state
 
 
 def _state(text: str | None, repo: str, item: str) -> ItemState | None:
-    """Для истории: неоднозначный пункт — как отсутствующий (то же правило,
-    что у свежей проверки: ни выполненным, ни ребром не считается)."""
+    """For history: ambiguous item — same as absent (same rule as
+    fresh check: counted as neither done nor an edge)."""
     try:
         return item_state(text, repo, item)
     except AmbiguousItem:
@@ -885,7 +885,7 @@ def _state(text: str | None, repo: str, item: str) -> ItemState | None:
 
 
 def _file_at(repo_dir: Path, rev: str) -> str | None:
-    """TODO.md в ревизии; ревизии нет (корневой коммит) или файла нет — None."""
+    """TODO.md at revision; revision missing (root commit) or file missing — None."""
     if git(repo_dir, "rev-parse", "-q", "--verify", f"{rev}^{{commit}}")[0] != 0:
         return None
     code, out, _ = git(repo_dir, "show", f"{rev}:{TODO}")
@@ -894,16 +894,16 @@ def _file_at(repo_dir: Path, rev: str) -> str | None:
 
 @cache
 def _blob(repo_dir: Path, sha: str) -> str | None:
-    """TODO.md в коммите sha (неизменяем — кэш по SHA); файла нет — None."""
+    """TODO.md at commit sha (immutable — cache by SHA); file missing — None."""
     code, out, _ = git(repo_dir, "show", f"{sha}:{TODO}")
     return out if code == 0 else None
 
 
 @cache
 def _log(repo_dir: Path, head: str) -> tuple[tuple[str, str], ...]:
-    """(sha, дата) всех first-parent коммитов, менявших TODO.md, от head
-    (SHA — неизменяемый ключ кэша), новые первыми. Без отбора по тексту
-    `@id`: отбор не полон относительно грамматики парсера (кавычки и т. п.)."""
+    """(sha, date) of all first-parent commits that changed TODO.md, from head
+    (SHA — immutable cache key), newest first. Without filtering by `@id` text:
+    filtering is incomplete relative to parser grammar (quotes etc.)."""
     out = _checked(
         repo_dir, "log", "--first-parent", "--format=%H %cI", head, "--", TODO
     )
@@ -915,17 +915,17 @@ def _log(repo_dir: Path, head: str) -> tuple[tuple[str, str], ...]:
 def _transitions(
     repo_dir: Path, ref: str, holds: Callable[[str | None], bool]
 ) -> tuple[str, str] | None:
-    """Последний коммит, в котором holds(текст TODO.md) стало истинным (в его
-    первом родителе — ложно): (sha, дата) или None. Перебираются ВСЕ версии
-    файла, но лениво — до найденного перехода; ref фиксируется в SHA, журнал и
-    тексты версий кэшируются по SHA (повторный запрос к той же голове не
-    повторяет чтений git)."""
+    """Last commit in which holds(TODO.md text) became true (in its first
+    parent — false): (sha, date) or None. ALL file versions are iterated,
+    but lazily — until the found transition; ref is pinned to SHA, log and
+    version texts are cached by SHA (repeated query to the same head does not
+    repeat git reads)."""
     head = _checked(repo_dir, "rev-parse", "--verify", f"{ref}^{{commit}}").strip()
     rows = _log(repo_dir, head)
     for k, (sha, date) in enumerate(rows):
         if k + 1 < len(rows):
-            before = _blob(repo_dir, rows[k + 1][0])  # TODO.md первого родителя
-        else:  # самая старая версия: в родителе файла не было (или корень)
+            before = _blob(repo_dir, rows[k + 1][0])  # TODO.md of first parent
+        else:  # oldest version: file was absent in parent (or root)
             before = _file_at(repo_dir, f"{sha}^")
         if holds(_blob(repo_dir, sha)) and not holds(before):
             return sha, date
@@ -933,7 +933,7 @@ def _transitions(
 
 
 def first_done_commit(repo_dir: Path, ref: str, repo: str, item: str) -> str | None:
-    """Последний коммит, где пункт стал [x]; None — переход не найден."""
+    """Last commit where item became [x]; None — transition not found."""
 
     def done(text: str | None) -> bool:
         state = _state(text, repo, item)
@@ -946,7 +946,7 @@ def first_done_commit(repo_dir: Path, ref: str, repo: str, item: str) -> str | N
 def edge_period(
     repo_dir: Path, ref: str, repo: str, item: str, raw: str
 ) -> tuple[str, str] | None:
-    """Период ожидания: последнее появление ребра (sha, дата коммита)."""
+    """Wait period: last appearance of the edge (sha, commit date)."""
 
     def edge(text: str | None) -> bool:
         state = _state(text, repo, item)
@@ -956,7 +956,7 @@ def edge_period(
 
 
 def path_added(repo_dir: Path, ref: str, path: str) -> str | None:
-    """Последний коммит first-parent истории, добавивший путь; нет — None."""
+    """Last first-parent history commit that added the path; none — None."""
     out = _checked(
         repo_dir,
         "log",
@@ -978,7 +978,7 @@ Expected: PASS.
 
 - [ ] **Step 5: Extend `Inputs` and `collect`**
 
-Применить к `conductor/inputs.py`, `conductor/collect.py`, `conductor/manifest.py` (поля `Inputs`, `_slice1` с id событий закрытия, параметр `umbrella_dir` по цепочке чтения зонтика; локальная `facts` в `collect` переименована в `trigger_facts`, чтобы не затенять модуль):
+Apply to `conductor/inputs.py`, `conductor/collect.py`, `conductor/manifest.py` (fields `Inputs`, `_slice1` with closure event ids, `umbrella_dir` parameter along the umbrella read chain; local `facts` in `collect` renamed to `trigger_facts` to avoid shadowing the module):
 
 ```diff
 diff --git a/conductor/collect.py b/conductor/collect.py
@@ -1025,11 +1025,11 @@ index b2bbe5a..78aa2b4 100644
 -    root: Path,
 +    root: Path, umbrella_dir: str = UMBRELLA
  ) -> tuple[dict[str, dict[str, Any]], SourceState, str, str | None]:
-     """epics.toml зонтика с origin/<default>; ошибки реестра → error."""
+     """epics.toml from umbrella origin/<default>; registry errors → error."""
 -    umbrella = root / UMBRELLA
 +    umbrella = root / umbrella_dir
      if not (umbrella / ".git").exists():
-         return {}, "error", f"нет клона {umbrella}", None
+         return {}, "error", f"no clone {umbrella}", None
      text, sha, state, detail = read_file_at_origin(umbrella, "epics.toml")
 @@ -75,21 +84,21 @@ def read_epics(
  
@@ -1038,10 +1038,10 @@ index b2bbe5a..78aa2b4 100644
 -    root: Path, do_fetch: bool
 +    root: Path, do_fetch: bool, umbrella_dir: str = UMBRELLA
  ) -> tuple[str | None, tuple[str, str | None], list[str]]:
-     """Манифест с origin зонтика; fetch — ДО чтения, иначе состав флота устарел.
+     """Manifest from umbrella origin; fetch — BEFORE reading, otherwise fleet composition is stale.
  
-     Сбой fetch — деградация (ошибка в источнике history), а не отказ: читается
-     последний известный origin, и граф будет partial.
+     Fetch failure — degradation (error in history source), not a refusal: the
+     last known origin is read, and the graph will be partial.
      """
 -    umbrella = root / UMBRELLA
 +    umbrella = root / umbrella_dir
@@ -1055,7 +1055,7 @@ index b2bbe5a..78aa2b4 100644
 +        errors.append(f"{umbrella_dir}: fetch: {problem}")
      text, sha, state, detail = read_file_at_origin(umbrella, "workspace-manifest.toml")
      if state != "read":
-         return None, ("origin", sha), [f"манифест не прочитан: {detail}"]
+         return None, ("origin", sha), [f"manifest not read: {detail}"]
 @@ -206,7 +215,7 @@ def _human_merge(
  
  
@@ -1067,7 +1067,7 @@ index b2bbe5a..78aa2b4 100644
          source = f"file:{roadmap_path}"
 @@ -214,7 +223,7 @@ def _roadmap(
              return roadmap_path.read_text(encoding="utf-8"), None, "read", source
-         except OSError as exc:  # нет файла, каталог, права — состояние, не падение
+         except OSError as exc:  # no file, directory, permissions — state, not crash
              return None, None, "error", f"{source}: {exc.strerror or exc}"
 -    umbrella = root / UMBRELLA
 +    umbrella = root / umbrella_dir
@@ -1079,7 +1079,7 @@ index b2bbe5a..78aa2b4 100644
  
  
 +def umbrella_full(root: Path, owner: str, umbrella_dir: str = UMBRELLA) -> str:
-+    """owner/name зонтика по remote клона (в acceptance зонтик — песочница)."""
++    """owner/name of umbrella from clone remote (in acceptance the umbrella is a sandbox)."""
 +    code, url, _ = git(root / umbrella_dir, "remote", "get-url", "origin")
 +    match = _URL_RE.search(url.strip()) if code == 0 else None
 +    if match:
@@ -1098,8 +1098,8 @@ index b2bbe5a..78aa2b4 100644
 +    umbrella_dir: str = UMBRELLA,
 +    records: list[dict[str, Any]] | None = None,
 +) -> dict[str, Any]:
-+    """Чтения среза 1: периоды рёбер, факты выполнения, появления путей,
-+    extras открытых issues, очередь владельца. Сбой — ошибка источника."""
++    """Slice 1 reads: edge periods, done facts, path appearances,
++    extras of open issues, owner queue. Failure — source error."""
 +    out: dict[str, Any] = {
 +        "done_facts": {},
 +        "edge_periods": {},
@@ -1140,7 +1140,7 @@ index b2bbe5a..78aa2b4 100644
 +    for name, key in {r.github_name: r.key for r in repos.values()}.items():
 +        extras = issue_extras(owner, name, runner)
 +        if extras is None:
-+            errors.append(f"{name}: extras открытых issues не прочитаны")
++            errors.append(f"{name}: extras of open issues not read")
 +            continue
 +        out["issue_extras"].update({f"{key}#{n}": v for n, v in extras.items()})
 +    names = {r.key: r.github_name for r in repos.values()}
@@ -1150,13 +1150,13 @@ index b2bbe5a..78aa2b4 100644
 +        name = names.get(rec["repo"], rec["repo"])
 +        event = closed_event(owner, name, rec["number"], runner)
 +        if event is None:
-+            errors.append(f"{name}#{rec['number']}: timeline закрытия не прочитан")
++            errors.append(f"{name}#{rec['number']}: closure timeline not read")
 +        elif event:
 +            out["closed_events"][f"{rec['repo']}#{rec['number']}"] = event
 +    umbrella_owner, _, umbrella_name = out["umbrella_full"].partition("/")
 +    queue = queue_records(umbrella_owner, umbrella_name, runner)
 +    if queue is None:
-+        errors.append("очередь владельца не прочитана")
++        errors.append("owner queue not read")
 +    else:
 +        out["queue_records"] = queue
 +    return out
@@ -1172,11 +1172,11 @@ index b2bbe5a..78aa2b4 100644
 +    slice1: bool = False,
 +    umbrella_dir: str = UMBRELLA,
  ) -> Inputs:
--    """Прочитать флот; сбои — состояния источников, не исключения."""
+-    """Read fleet; failures — source states, not exceptions."""
 -    repos = {r.key: r for r in fleet_repos(manifest_text)}
-+    """Прочитать флот; сбои — состояния источников, не исключения.
++    """Read fleet; failures — source states, not exceptions.
 +
-+    umbrella_dir — зонтик профиля: в acceptance — песочница (§9.1).
++    umbrella_dir — profile umbrella: in acceptance — sandbox (§9.1).
 +    """
 +    repos = {r.key: r for r in fleet_repos(manifest_text, umbrella_dir)}
      todos = [read_todo(r, root, do_fetch) for r in repos.values()]
@@ -1273,9 +1273,9 @@ index b43059c..35c88be 100644
  
  
 -def fleet_repos(text: str) -> list[FleetRepo]:
--    """Не-member записи с repo_url, уникальные по git_dir, + зонтик."""
+-    """Non-member entries with repo_url, unique by git_dir, + umbrella."""
 +def fleet_repos(text: str, umbrella: str = UMBRELLA) -> list[FleetRepo]:
-+    """Не-member записи с repo_url, уникальные по git_dir, + зонтик профиля."""
++    """Non-member entries with repo_url, unique by git_dir, + profile umbrella."""
      repos: dict[str, FleetRepo] = {}
      for key, entry in _entries(text):
          url, git_dir = entry.get("repo_url"), entry.get("git_dir")
@@ -1290,11 +1290,11 @@ index b43059c..35c88be 100644
  
 ```
 
-Создать `tests/conductor/test_collect_slice1.py` (регрессия P2-4: рядом лежит настоящий зонтик — ни одного чтения и вызова о нём; решение 2: id событий закрытия только для закрытых issues, сбой — ошибка источника):
+Create `tests/conductor/test_collect_slice1.py` (regression P2-4: the real umbrella is next to it — not a single read or call about it; decision 2: closure event ids only for closed issues, failure — source error):
 
 ```python
-"""Чтения среза 1 в collect: зонтик профиля (§9.1; ревью P2-4) и id событий
-закрытия (§7.1; решение владельца 2)."""
+"""Slice 1 reads in collect: profile umbrella (§9.1; review P2-4) and
+closure event ids (§7.1; owner decision 2)."""
 
 from pathlib import Path
 
@@ -1329,7 +1329,7 @@ def test_acceptance_collect_reads_only_sandbox(tmp_path: Path) -> None:
         },
     )
     _repo(tmp_path / f"{SANDBOX}-outside", {"TODO.md": ""})
-    # настоящий зонтик рядом есть, и его чтение было бы заметно
+    # the real umbrella is nearby, and reading it would be noticeable
     _repo(tmp_path / UMBRELLA, {"TODO.md": "- [ ] real @owner:TBD @id:real\n"})
     calls: list[str] = []
 
@@ -1382,43 +1382,43 @@ def test_closed_issue_records_get_closed_event_ids(tmp_path: Path) -> None:
         tmp_path, repos, snapshot, set(), "own", runner, errors, SANDBOX, records
     )
     assert out["closed_events"] == {f"{SANDBOX}#7": "CE_9"}
-    assert any("#8: timeline закрытия не прочитан" in e for e in errors)
+    assert any("#8: closure timeline not read" in e for e in errors)
 ```
 
 - [ ] **Step 6: Run collect tests**
 
 Run: `uv run pytest tests/conductor -q`
-Expected: PASS — `slice1` и `umbrella_dir` по умолчанию — поведение среза 0, прежние тесты сбора не меняются.
+Expected: PASS — `slice1` and `umbrella_dir` default to slice 0 behavior, existing collect tests unchanged.
 
 - [ ] **Step 7: Commit**
 
 ```bash
 git add conductor/facts.py conductor/inputs.py conductor/collect.py conductor/manifest.py \
     tests/conductor/test_facts.py tests/conductor/test_collect_slice1.py
-git commit -m "conductor: факты и периоды по first-parent истории, сбор slice1 (§7.1, §7.3)"
+git commit -m "conductor: facts and periods from first-parent history, slice1 collection (§7.1, §7.3)"
 ```
 
 ---
-### Task B3: свежие чтения, поиск эффектов и общие помощники планировщиков
+### Task B3: fresh reads, effect search, and common planner helpers
 
 **Files:**
 - Create: `conductor/fresh.py`, `conductor/reconcile.py`, `conductor/actions/common.py`, `tests/conductor/slice1_fixtures.py`, `tests/conductor/slice1_world.py`
 - Test: `tests/conductor/test_fresh.py`, `tests/conductor/test_actions_common.py`, `tests/conductor/test_reconcile.py`
 
 **Interfaces:**
-- Consumes: `markers.{Marker, classify, h1, parse_body, render}` (A3), `opstate.{parse_ts, OpState}` (A5), `gh_app.{Blocked, JournalLost}` (A8), `gh_write.{Mutation, PINNED_QUERY}` (A10), `writer.*` (A11), `graph.{Graph, FROM_ORIGIN}`, `waits.{Wait, DATE_RE, EXISTS_RE}`, `policy.position_level`, `rank._entry`, `rank._reverse`, `analysis.dependency_adjacency`, `facts.*` (B2), фейк `FakeClient` (A10).
-- Produces (`conductor/fresh.py`): `GitRepo = Callable[[str], tuple[Path, str] | None]` (ключ репо → свежий клон после `fetch` и ref по умолчанию); `FreshReader(client, git_repo=None)` с `.comments(repo, number)`, `.issue(repo, number)`, `.pull(repo, number)`, `.last_event(repo, number, kind) -> str | None` (`node_id` последнего события timeline; нет — `""`), `.pinned(repo, number) -> bool | None`, `.pr_facts(repo, number) -> dict | None` (одно GraphQL-чтение: открыт/влит/драфт, head, merge SHA, проверки head → `ci` и `red`, одобрение head, закрывающие ссылки; усечение или сбой — None), `.marker_found(repo, number, rendered, bot) -> bool | None`, `.marker_absent(...) -> bool`, `.queue_found(repo, bot) -> bool | None`, `.git(repo_key)`; `valid(m) -> None`; `pr_need(facts) -> str` (ветви `policy._pr_need`, от которых зависит текст пинка); `comment_check(fresh, m, bot) -> str | None`; `marker_check(fresh, m, rendered, bot) -> str | None` (действительный неотредактированный маркер App с полным ключом есть); `open_check(fresh, repo, number) -> str | None`; `first_reason(*checks) -> str | None`. Сбой чтения в проверке — причина снятия («при сомнении шаг снимается»).
-- Produces (`conductor/reconcile.py`, ревью P2-3): `found(fresh, attempt, bot) -> bool | None` и `reconcile(state, fresh, bot, now) -> list[dict]` — до планирования каждая незавершённая попытка (`OpState.open_attempts()`) ищется в GitHub по идентичности эффекта (`op`/`expected` попытки: маркер комментария, sha256 тела, `closed`+`completed`, `isPinned`, найденная очередь); найдена — `OpState.settle(effect_key)` (`ok`), задержка эффекта снята; не найдена или чтение не удалось — без изменений; запрет по лимиту — поиск прекращается. Найденный эффект не даёт права писать (I7).
-- Produces (`conductor/actions/common.py`): `WaitRef(src, raw, consumer, prereq)`; `wait_refs(graph, waits)`; `wait_id(ref)`; `fact_of(graph, inputs, ref) -> str | None` (issue — `closed:<id события closed>` из `inputs.closed_events`, решение 2); `threads(graph, node_id) -> list[str]` (все треды, открытые и закрытые); `addresses(graph, node_id) -> list[str]` (только открытые, решение 5); `no_address_reason(graph, node_id) -> str` («канал доставки — срез 1b» без тредов / «нет открытого адреса доставки» — все закрыты); `edited_findings(graph, threads, bot, action) -> list[dict]` (`MK-EDITED` — находка, решение 3); `authority(result, inputs, node_id, ranked=False) -> Callable[[Roadmap, int], int]` (уровень позиции по свежему роадмапу, О §2.4; `ranked` — без ранга 0); `node_repo_item(node_id)`; `fresh_item(fresh, node_id) -> tuple[ItemState | None, clone, problem]` (пункт на свежем origin каноническим разбором; `None` — пункта нет; неоднозначный `@id` — причина отказа «идентичность пункта неоднозначна»); `fresh_accepted(fresh, graph, inputs, subject) -> tuple[str | None, str | None]` (куда склеена заявка по свежей записи — меткам и телу — ТЕМИ ЖЕ правилами `accepted_as`, что у ядра: `graph._gh_edges`, метка `inbox` или распознанная шапка протокола; одна реализация на ядро и перепроверку); `fresh_fact(fresh, graph, inputs, ref) -> tuple[str | None, str | None]` (факт по свежим чтениям, как `fact_of`; закрыт не `completed` — `closed-not-completed`); `thread_events`, `pr_activity`, `movement`, `target`, `entry_rank`, `due` — как прежде.
+- Consumes: `markers.{Marker, classify, h1, parse_body, render}` (A3), `opstate.{parse_ts, OpState}` (A5), `gh_app.{Blocked, JournalLost}` (A8), `gh_write.{Mutation, PINNED_QUERY}` (A10), `writer.*` (A11), `graph.{Graph, FROM_ORIGIN}`, `waits.{Wait, DATE_RE, EXISTS_RE}`, `policy.position_level`, `rank._entry`, `rank._reverse`, `analysis.dependency_adjacency`, `facts.*` (B2), fake `FakeClient` (A10).
+- Produces (`conductor/fresh.py`): `GitRepo = Callable[[str], tuple[Path, str] | None]` (repo key → fresh clone after `fetch` and default ref); `FreshReader(client, git_repo=None)` with `.comments(repo, number)`, `.issue(repo, number)`, `.pull(repo, number)`, `.last_event(repo, number, kind) -> str | None` (`node_id` of last timeline event; none — `""`), `.pinned(repo, number) -> bool | None`, `.pr_facts(repo, number) -> dict | None` (one GraphQL read: open/merged/draft, head, merge SHA, head checks → `ci` and `red`, head approval, closing references; truncation or failure — None), `.marker_found(repo, number, rendered, bot) -> bool | None`, `.marker_absent(...) -> bool`, `.queue_found(repo, bot) -> bool | None`, `.git(repo_key)`; `valid(m) -> None`; `pr_need(facts) -> str` (branches of `policy._pr_need` that the nudge text depends on); `comment_check(fresh, m, bot) -> str | None`; `marker_check(fresh, m, rendered, bot) -> str | None` (valid unedited App marker with full key present); `open_check(fresh, repo, number) -> str | None`; `first_reason(*checks) -> str | None`. Read failure in a check — drop reason ("when in doubt, drop the step").
+- Produces (`conductor/reconcile.py`, review P2-3): `found(fresh, attempt, bot) -> bool | None` and `reconcile(state, fresh, bot, now) -> list[dict]` — before planning each unfinished attempt (`OpState.open_attempts()`) is searched in GitHub by effect identity (`op`/`expected` of attempt: comment marker, sha256 body, `closed`+`completed`, `isPinned`, found queue); found — `OpState.settle(effect_key)` (`ok`), effect delay removed; not found or read failed — no change; limit hit — search stopped. Found effect does not grant write permission (I7).
+- Produces (`conductor/actions/common.py`): `WaitRef(src, raw, consumer, prereq)`; `wait_refs(graph, waits)`; `wait_id(ref)`; `fact_of(graph, inputs, ref) -> str | None` (issue — `closed:<closed event id>` from `inputs.closed_events`, decision 2); `threads(graph, node_id) -> list[str]` (all threads, open and closed); `addresses(graph, node_id) -> list[str]` (open only, decision 5); `no_address_reason(graph, node_id) -> str` ("delivery channel is slice 1b" with no threads / "no open delivery address" — all closed); `edited_findings(graph, threads, bot, action) -> list[dict]` (`MK-EDITED` — finding, decision 3); `authority(result, inputs, node_id, ranked=False) -> Callable[[Roadmap, int], int]` (position level from fresh roadmap, O §2.4; `ranked` — 0 without rank); `node_repo_item(node_id)`; `fresh_item(fresh, node_id) -> tuple[ItemState | None, clone, problem]` (item on fresh origin using canonical parser; `None` — item not present; ambiguous `@id` — drop reason "item identity is ambiguous"); `fresh_accepted(fresh, graph, inputs, subject) -> tuple[str | None, str | None]` (where request is merged by fresh record — labels and body — using THE SAME `accepted_as` rules as the core: `graph._gh_edges`, `inbox` label or recognized protocol header; one implementation for core and re-check); `fresh_fact(fresh, graph, inputs, ref) -> tuple[str | None, str | None]` (fact from fresh reads, as `fact_of`; closed not `completed` — `closed-not-completed`); `thread_events`, `pr_activity`, `movement`, `target`, `entry_rank`, `due` — as before.
 - `tests/conductor/slice1_fixtures.py`: `BOT`, `NOW`, `TODOS`, `REQUESTS`, `world(**overrides)`, `comment(...)`.
-- `tests/conductor/slice1_world.py`: `World(tmp)` — `FakeClient`, состояние, `FreshReader` с локальными git-репо `tmp/<ключ>` и `.run(records, action, between=None)` через настоящий `Writer` (`between` — изменение мира перед ВТОРЫМ шагом); `commit(repo, todo, msg)`, `roadmap(*actions)`, `outcomes(reports)`, константы `GOAL`, `GOAL_FREE`, `B_OPEN`, `B_DONE`, `UMB`.
+- `tests/conductor/slice1_world.py`: `World(tmp)` — `FakeClient`, state, `FreshReader` with local git repos `tmp/<key>` and `.run(records, action, between=None)` via real `Writer` (`between` — world change before the SECOND step); `commit(repo, todo, msg)`, `roadmap(*actions)`, `outcomes(reports)`, constants `GOAL`, `GOAL_FREE`, `B_OPEN`, `B_DONE`, `UMB`.
 
 - [ ] **Step 1: Write the shared fixtures**
 
 `tests/conductor/slice1_fixtures.py`:
 
 ```python
-"""Мир для планировщиков среза 1: цель фокуса ждёт фоновый пункт."""
+"""World for slice 1 planners: focus goal awaits a background item."""
 
 from __future__ import annotations
 
@@ -1435,7 +1435,7 @@ TODOS = {
     "a": "- [ ] g @owner:github:own @id:goal @epic:eco.focus1 @blocked_by:todo://b/b\n",
     "b": "- [ ] b @owner:TBD @id:b @epic:eco.bg\n",
 }
-# заявка a#3 склеена с целью (адрес потребителя), b#4 — с предпосылкой (адрес продюсера)
+# request a#3 linked to goal (consumer address), b#4 — to prerequisite (producer address)
 REQUESTS = [
     record("a", 3, labels=["inbox"], body="slug: goal\nfrom: devtools\n"),
     record("b", 4, labels=["inbox"], body="slug: b\nfrom: devtools\n"),
@@ -1445,7 +1445,7 @@ REQUESTS = [
 def comment(
     author: str, body: str, created: str, cid: int, updated: str | None = None
 ) -> dict[str, Any]:
-    """Комментарий в форме записи gh_records."""
+    """Comment in gh_records record form."""
     return {
         "id": cid,
         "author": author,
@@ -1460,20 +1460,20 @@ def world(
     records: list[dict[str, Any]] | None = None,
     **extra: Any,
 ) -> tuple[Result, Inputs]:
-    """Result ядра и Inputs с полями среза 1 (extra)."""
+    """Core Result and Inputs with slice 1 fields (extra)."""
     inp = inputs(todos or TODOS, records if records is not None else REQUESTS, **extra)
     return evaluate(inp, 0), inp
 ```
 
-`tests/conductor/slice1_world.py` (мир тестов последовательностей §11: планировщик → `Writer` → фейк GitHub и git):
+`tests/conductor/slice1_world.py` (test world for sequence tests §11: planner → `Writer` → fake GitHub and git):
 
 ```python
-"""Мир для тестов последовательностей среза 1: планировщик → настоящий
-Writer → фейковый GitHub и локальные git-репо (спека среза 1, §11).
+"""World for slice 1 sequence tests: planner → real Writer → fake GitHub
+and local git repos (slice 1 spec, §11).
 
-Повторная проверка основания (§5.1 шаг 8, регрессия P1-1 ревью планов):
-между планированием и отправкой, а также между двумя шагами меняется
-ответ, период, факт, тег или движение — мутаций после изменения нет.
+Basis re-check (§5.1 step 8, regression P1-1 of plan review):
+between planning and sending, and between two steps, the answer, period,
+fact, tag or movement changes — no mutations after the change.
 """
 
 from __future__ import annotations
@@ -1511,14 +1511,14 @@ B_DONE = "- [x] b @owner:TBD @id:b @epic:eco.bg\n"
 
 
 def git(repo: Path, *args: str) -> str:
-    """git в репо теста; ошибка — исключение."""
+    """git in test repo; error — exception."""
     return subprocess.run(
         ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True
     ).stdout.strip()
 
 
 def commit(repo: Path, todo: str, msg: str = "c") -> str:
-    """Коммит TODO.md (репо создаётся при первом вызове); вернуть SHA."""
+    """Commit TODO.md (repo created on first call); return SHA."""
     if not (repo / ".git").exists():
         repo.mkdir(parents=True, exist_ok=True)
         git(repo, "init", "-q", "-b", "master")
@@ -1531,7 +1531,7 @@ def commit(repo: Path, todo: str, msg: str = "c") -> str:
 
 
 def roadmap(*actions: str):
-    """Роадмап autonomy=1 с включёнными actions."""
+    """Roadmap with autonomy=1 and enabled actions."""
     text = ROADMAP.replace(
         "autonomy = 0", f"autonomy = 1\nenabled_actions = {json.dumps(list(actions))}"
     )
@@ -1541,7 +1541,7 @@ def roadmap(*actions: str):
 
 
 class World:
-    """FakeClient, git-репо a и b, состояние и исполнитель."""
+    """FakeClient, git repos a and b, state and executor."""
 
     def __init__(self, tmp: Path) -> None:
         self.tmp = tmp
@@ -1562,7 +1562,7 @@ class World:
         action: str,
         between: Callable[[], None] | None = None,
     ) -> list[StepReport]:
-        """Исполнить; between — изменение мира перед ВТОРЫМ шагом."""
+        """Execute; between — world change before the SECOND step."""
         calls = {"n": 0}
 
         def load():
@@ -1588,16 +1588,16 @@ class World:
 
 
 def outcomes(reports: list[StepReport]) -> list[tuple[str, str]]:
-    """(исход, причина) по шагам."""
+    """(outcome, reason) per step."""
     return [(r.outcome, r.reason) for r in reports]
 ```
 
-`tests/conductor/test_item_forms.py` (в B3: опирается на `slice1_fixtures`) — таблица форм записи пункта (раунды 3–4 ревью: класс «свежая проекция пункта расходится с ядром» закрыт механизмом): для каждой формы (`[x]`/`[X]`, `*`, вложенность, `@id:"…"`, бэктики, прилипший `x@id:`, хвостовая точка, блок кода, HTML-комментарий, переименование, удаление, дубликат `@id` в обоих порядках) `item_state` совпадает с узлом ядра (дубликат — `AmbiguousItem`), а история находит факт выполнения ровно тогда, когда ядро видит выполненный однозначный пункт:
+`tests/conductor/test_item_forms.py` (in B3: depends on `slice1_fixtures`) — table of item record forms (review rounds 3–4: class "fresh item projection diverges from core" closed by mechanism): for each form (`[x]`/`[X]`, `*`, nesting, `@id:"…"`, backticks, stuck `x@id:`, trailing period, code block, HTML comment, rename, deletion, duplicate `@id` in both orders) `item_state` matches the core node (duplicate — `AmbiguousItem`), and the history finds the completion fact exactly when the core sees a completed unambiguous item:
 
 ```python
-"""Таблица форм записи пункта: проекция `facts.item_state` и история фактов
-совпадают с узлом ядра для любой формы (раунды 3–4 ревью: класс «свежая
-проекция пункта расходится с ядром» закрывается механизмом, не случаем).
+"""Table of item record forms: `facts.item_state` projection and fact history
+match the core node for any form (review rounds 3–4: class "fresh item
+projection diverges from core" closed by mechanism, not by case).
 """
 
 from __future__ import annotations
@@ -1623,7 +1623,7 @@ FORMS = {
     "code-fence": "```\n- [x] g @owner:TBD @id:goal\n```\n",
     "html-comment": "<!-- - [x] g @owner:TBD @id:goal -->\n",
     "renamed": "- [x] g @owner:TBD @id:other\n",
-    "deleted": "# пунктов нет\n",
+    "deleted": "# no items\n",
     "dup-done-open": "- [x] g @owner:TBD @id:goal\n- [ ] g @owner:TBD @id:goal\n",
     "dup-open-done": "- [ ] g @owner:TBD @id:goal\n- [x] g @owner:TBD @id:goal\n",
 }
@@ -1641,7 +1641,7 @@ def _duplicate(text: str) -> bool:
 
 @pytest.mark.parametrize("form", sorted(FORMS))
 def test_projection_matches_core(form: str) -> None:
-    """Есть ли пункт и выполнен ли он — как у ядра; дубликат — отказ."""
+    """Whether item exists and is done — same as core; duplicate — refusal."""
     text = FORMS[form]
     node = _core_node(text)
     if form.startswith("dup-"):
@@ -1662,9 +1662,9 @@ def _git(repo: Path, *args: str) -> str:
 
 @pytest.mark.parametrize("form", sorted(FORMS))
 def test_history_sees_exactly_core_transitions(tmp_path: Path, form: str) -> None:
-    """Переход open → форма: факт выполнения находится тогда и только тогда,
-    когда ядро на новой версии видит выполненный однозначный пункт; правка
-    формы без смены состояния не меняет факт."""
+    """Transition open → form: completion fact is found if and only if
+    the core sees a completed unambiguous item in the new version; editing
+    the form without changing state does not change the fact."""
     _git(tmp_path, "init", "-q", "-b", "master")
     _git(tmp_path, "config", "user.email", "t@t")
     _git(tmp_path, "config", "user.name", "t")
@@ -1677,7 +1677,7 @@ def test_history_sees_exactly_core_transitions(tmp_path: Path, form: str) -> Non
     sees_done = node is not None and not node.is_open and not form.startswith("dup-")
     expected = head if sees_done else None
     assert first_done_commit(tmp_path, "master", "a", "goal") == expected, form
-    if sees_done:  # переписать форму обратно в bare — тот же факт, нового нет
+    if sees_done:  # rewrite form back to bare — same fact, no new one
         (tmp_path / "TODO.md").write_text(FORMS["bare-done"], encoding="utf-8")
         _git(tmp_path, "commit", "-q", "--allow-empty", "-am", "respell")
         assert first_done_commit(tmp_path, "master", "a", "goal") == head, form
@@ -1688,7 +1688,7 @@ def test_history_sees_exactly_core_transitions(tmp_path: Path, form: str) -> Non
 `tests/conductor/test_fresh.py`:
 
 ```python
-"""Свежие чтения (спека среза 1, §5.1 шаг 8, §5.3)."""
+"""Fresh reads (slice 1 spec, §5.1 step 8, §5.3)."""
 
 from conductor.fresh import FreshReader, comment_check, open_check, pr_need
 from conductor.gh_write import Mutation
@@ -1707,12 +1707,12 @@ def test_marker_found_absent_and_unreadable() -> None:
     assert comment_check(fresh, COMMENT, BOT) is None
     client.add_comment("o/r", 1, BOT, with_marker("x", M))
     assert fresh.marker_found("o/r", 1, render(M), BOT) is True
-    assert comment_check(fresh, COMMENT, BOT) == "маркер уже есть"
+    assert comment_check(fresh, COMMENT, BOT) == "marker already present"
     client.override[("GET", "/repos/o/r/issues/1/comments?per_page=100&page=1")] = ok(
         {"x": 1}
     )
     assert fresh.marker_found("o/r", 1, render(M), BOT) is None
-    assert comment_check(fresh, COMMENT, BOT) == "тред не прочитан"
+    assert comment_check(fresh, COMMENT, BOT) == "thread not read"
 
 
 def test_foreign_or_edited_marker_is_not_found() -> None:
@@ -1727,14 +1727,14 @@ def test_open_check_and_last_event_and_pinned() -> None:
     fresh = FreshReader(client)
     assert open_check(fresh, "o/r", 1) is None
     client.issue("o/r", 1, state="closed")
-    assert open_check(fresh, "o/r", 1) == "субъект закрыт"
+    assert open_check(fresh, "o/r", 1) == "subject closed"
     assert fresh.last_event("o/r", 1, "reopened") == ""
     client.issue("o/r", 1, timeline=[{"event": "reopened", "node_id": "RE_1"}])
     assert fresh.last_event("o/r", 1, "reopened") == "RE_1"
     assert fresh.pinned("o/r", 1) is False
     client.issue("o/r", 1, pinned=True)
     assert fresh.pinned("o/r", 1) is True
-    assert client.sent == []  # чтения GraphQL — не мутации
+    assert client.sent == []  # GraphQL reads — not mutations
 
 
 def test_queue_found_and_git_without_reader() -> None:
@@ -1765,7 +1765,7 @@ def test_pr_facts_and_need() -> None:
     assert pr_need(fresh.pr_facts("o/r", 7) or {}) == "merge"
     client.pull("o/r", 7, checks=[{**red, "conclusion": None, "status": "IN_PROGRESS"}])
     assert pr_need(fresh.pr_facts("o/r", 7) or {}) == "wait_ci"
-    assert fresh.pr_facts("o/r", 8) is None  # PR нет
+    assert fresh.pr_facts("o/r", 8) is None  # PR not found
     assert client.sent == []
 
 
@@ -1784,7 +1784,7 @@ def test_pr_facts_truncated_contexts_unread() -> None:
 `tests/conductor/test_actions_common.py`:
 
 ```python
-"""Общие помощники планировщиков (спека среза 1, §5.7, §7.1, §7.3)."""
+"""Common planner helpers (slice 1 spec, §5.7, §7.1, §7.3)."""
 
 from datetime import timedelta
 
@@ -1855,8 +1855,8 @@ def test_movement_excludes_bot_and_updated_at() -> None:
             body="slug: b\nfrom: devtools\n",
             updated_at="2026-10-09T00:00:00Z",
             comments=[
-                comment(BOT, "пинок", "2026-10-08T00:00:00Z", 1),
-                comment("dev", "работаю", "2026-10-05T00:00:00Z", 2),
+                comment(BOT, "nudge", "2026-10-08T00:00:00Z", 1),
+                comment("dev", "working on it", "2026-10-05T00:00:00Z", 2),
             ],
         ),
     ]
@@ -1877,30 +1877,30 @@ def test_due_branches() -> None:
     assert due(NOW, start, NOW - 4 * D, None, [], stale, renudge) == 1
     assert (
         due(NOW, NOW - 2 * D, NOW - 2 * D, None, [], stale, renudge) is None
-    )  # молодо
+    )  # too young
     assert (
         due(NOW, start, NOW - 1 * D, NOW - 1 * D, [], stale, renudge) is None
-    )  # тишины мало
+    )  # not enough silence
     prior = [(1, NOW - 8 * D)]
     assert (
         due(NOW, start, NOW - 9 * D, None, prior, stale, renudge) == 2
-    )  # движения не было
+    )  # no movement
     assert (
         due(NOW, start, NOW - 2 * D, NOW - 2 * D, prior, stale, renudge) is None
-    )  # было, тишина < stale
+    )  # was, silence < stale
     assert due(NOW, start, NOW - 4 * D, NOW - 4 * D, prior, stale, renudge) == 2
     assert (
         due(NOW, start, NOW - 9 * D, None, [(1, NOW - 6 * D)], stale, renudge) is None
     )
 ```
 
-`tests/conductor/test_reconcile.py` (регрессия P2-3: обрыв `after_send` → новый процесс находит маркер → попытка `ok`, повторного комментария нет, закрытие идёт сразу; двойник без поиска — задержка):
+`tests/conductor/test_reconcile.py` (regression P2-3: interrupt `after_send` → new process finds marker → attempt `ok`, no duplicate comment, close proceeds immediately; duplicate without search — delay):
 
 ```python
-"""Поиск результата незавершённых попыток (спека среза 1, §5.3; регрессия P2-3).
+"""Search for results of unfinished attempts (slice 1 spec, §5.3; regression P2-3).
 
-Обрыв `after_send` → новый процесс находит эффект по идентичности →
-попытке дописан `ok`, задержка эффекта снята, повторной мутации нет.
+Interruption at `after_send` → new process finds effect by identity →
+attempt gets `ok`, effect delay removed, no repeated mutation.
 """
 
 from __future__ import annotations
@@ -1943,7 +1943,7 @@ COMMENT = Step(
     Mutation("comment", "own/a", 1, text=with_marker("ok", MARKER)), render(MARKER)
 )
 CLOSE = Step(Mutation("close", "own/a", 1), "close")
-BODY = Step(Mutation("body", "own/a", 1, text="тело очереди"), "body")
+BODY = Step(Mutation("body", "own/a", 1, text="queue body"), "body")
 
 
 def _roadmap():
@@ -1982,7 +1982,7 @@ def _interrupted(tmp: Path, steps: tuple[Step, ...]) -> tuple[FakeClient, OpStat
     with pytest.raises(StopPoint):
         _writer(tmp, ACC, client, state, "r1").execute([record])
     assert [a["status"] for a in state.attempts.values()] == ["in_flight"]
-    return client, open_state(tmp / "state", NOW).state  # новый процесс
+    return client, open_state(tmp / "state", NOW).state  # new process
 
 
 def test_after_send_comment_found_settled_and_close_proceeds(tmp_path: Path) -> None:
@@ -1994,15 +1994,15 @@ def test_after_send_comment_found_settled_and_close_proceeds(tmp_path: Path) -> 
     assert notes == [{"settled": "own/a#1", "op": "comment"}]
     assert [a["status"] for a in state.attempts.values()] == ["ok"]
     assert not state.delayed(eff, NOW)
-    # планировщик видит маркер — в плане только закрытие; оно идёт сразу
+    # planner sees marker — plan has only close; it proceeds immediately
     record = PlanRecord("close_shipped", "a#1", "r", 1, (CLOSE,))
     reports = _writer(tmp_path, FLEET, client, state, "r2").execute([record])
     assert [r.outcome for r in reports] == ["success"]
-    assert [s[0] for s in client.sent] == ["POST", "PATCH"]  # без второго POST
+    assert [s[0] for s in client.sent] == ["POST", "PATCH"]  # no second POST
 
 
 def test_without_reconcile_the_comment_stays_delayed(tmp_path: Path) -> None:
-    """Двойник: без поиска эффекта повтор комментария задержан (in_flight)."""
+    """Twin: without effect search, comment repeat is delayed (in_flight)."""
     client, state = _interrupted(tmp_path, (COMMENT, CLOSE))
     assert state is not None
     record = PlanRecord("close_shipped", "a#1", "r", 1, (COMMENT, CLOSE))
@@ -2012,7 +2012,7 @@ def test_without_reconcile_the_comment_stays_delayed(tmp_path: Path) -> None:
 
 def test_invisible_effect_is_not_settled(tmp_path: Path) -> None:
     client = FakeClient()
-    client.apply = False  # GitHub принял, но в чтении эффекта нет
+    client.apply = False  # GitHub accepted, but effect is absent in reads
     state = _state(tmp_path)
     record = PlanRecord("close_shipped", "a#1", "r", 1, (COMMENT,))
     with pytest.raises(StopPoint):
@@ -2024,9 +2024,9 @@ def test_invisible_effect_is_not_settled(tmp_path: Path) -> None:
 def test_body_identity_and_close_state(tmp_path: Path) -> None:
     client, state = _interrupted(tmp_path, (BODY,))
     assert state is not None
-    client.issue("own/a", 1, body="другая проекция")
-    assert reconcile(state, FreshReader(client), BOT, NOW) == []  # не наше тело
-    client.issue("own/a", 1, body="тело очереди")
+    client.issue("own/a", 1, body="different body")
+    assert reconcile(state, FreshReader(client), BOT, NOW) == []  # not our body
+    client.issue("own/a", 1, body="queue body")
     assert reconcile(state, FreshReader(client), BOT, NOW) == [
         {"settled": "own/a#1", "op": "body"}
     ]
@@ -2051,7 +2051,7 @@ def test_attempt_row_keeps_effect_identity(tmp_path: Path) -> None:
 def test_blocked_reader_stops(tmp_path: Path) -> None:
     class Boom(FakeClient):
         def call(self, *a, **k):
-            raise Blocked("лимит")
+            raise Blocked("limit")
 
     _, state = _interrupted(tmp_path, (COMMENT,))
     assert state is not None
@@ -2061,17 +2061,17 @@ def test_blocked_reader_stops(tmp_path: Path) -> None:
 - [ ] **Step 3: Run tests to verify they fail**
 
 Run: `uv run pytest tests/conductor/test_fresh.py tests/conductor/test_actions_common.py tests/conductor/test_reconcile.py -q`
-Expected: FAIL — `ImportError` (`FreshReader` без `pull`/`last_event`, нет `conductor.reconcile`).
+Expected: FAIL — `ImportError` (`FreshReader` missing `pull`/`last_event`, no `conductor.reconcile`).
 
 - [ ] **Step 4: Write `conductor/fresh.py`**
 
 ```python
-"""Свежие чтения: шаг 8 §5.1 и поиск эффектов §5.3 (спека среза 1).
+"""Fresh reads: step 8 §5.1 and effect search §5.3 (slice 1 spec).
 
-App-чтения идут через клиента App (класс service); git — `fetch` и
-`origin/<default>` учётными данными чтения хоста. Ошибка чтения при
-повторной проверке — «недействительно» (шаг снимается, а не пишется); при
-поиске эффекта — «не найден» (действует задержка §5.3).
+App reads go through the App client (service class); git — `fetch` and
+`origin/<default>` with host read credentials. Read error on
+revalidation — "invalid" (step is dropped, not written); on
+effect search — "not found" (delay §5.3 applies).
 """
 
 from __future__ import annotations
@@ -2100,7 +2100,7 @@ GitRepo = Callable[[str], tuple[Path, str] | None]
 
 
 def valid(m: Any) -> str | None:
-    """revalidate без свежего чтения (тесты планировщиков без клиента)."""
+    """revalidate without a fresh read (planner tests without a client)."""
     return None
 
 
@@ -2115,10 +2115,10 @@ def _comment(c: dict[str, Any]) -> dict[str, Any]:
 
 
 class FreshReader:
-    """GET через клиента App; git-чтения — через git_repo(ключ репо).
+    """GET through the App client; git reads — through git_repo(repo key).
 
-    git_repo делает fetch и возвращает (каталог клона, ref по умолчанию);
-    None — чтение не удалось. Без git_repo git-проверки недействительны.
+    git_repo does fetch and returns (clone directory, default ref);
+    None — read failed. Without git_repo git checks are invalid.
     """
 
     def __init__(self, client: Any, git_repo: GitRepo | None = None) -> None:
@@ -2143,24 +2143,24 @@ class FreshReader:
         return None
 
     def comments(self, repo: str, number: int) -> list[dict[str, Any]] | None:
-        """Все комментарии треда; сбой или усечение — None."""
+        """All thread comments; failure or truncation — None."""
         raw = self._pages(f"/repos/{repo}/issues/{number}/comments")
         return None if raw is None else [_comment(c) for c in raw]
 
     def issue(self, repo: str, number: int) -> dict[str, Any] | None:
-        """Issue или PR как issue; сбой — None."""
+        """Issue or PR as issue; failure — None."""
         data = self._get(f"/repos/{repo}/issues/{number}")
         return data if isinstance(data, dict) else None
 
     def pull(self, repo: str, number: int) -> dict[str, Any] | None:
-        """PR (REST pulls); сбой — None."""
+        """PR (REST pulls); failure — None."""
         data = self._get(f"/repos/{repo}/pulls/{number}")
         return data if isinstance(data, dict) else None
 
     def pr_facts(self, repo: str, number: int) -> dict[str, Any] | None:
-        """Свежие основания потребности PR (GraphQL-чтение): состояние, head,
-        проверки head, одобрение head, закрывающие ссылки. Усечение или
-        сбой — None (основание не прочитано — не писать)."""
+        """Fresh PR need basis (GraphQL read): state, head,
+        head checks, head approval, closing references. Truncation or
+        failure — None (basis not read — do not write)."""
         owner, _, name = repo.partition("/")
         result = self._client.call(
             "service",
@@ -2181,7 +2181,7 @@ class FreshReader:
             return None
 
     def last_event(self, repo: str, number: int, kind: str) -> str | None:
-        """node_id последнего события kind timeline; нет — "", сбой — None."""
+        """node_id of the last event of kind in timeline; none — "", failure — None."""
         events = self._pages(f"/repos/{repo}/issues/{number}/timeline")
         if events is None:
             return None
@@ -2189,7 +2189,7 @@ class FreshReader:
         return found[-1] if found else ""
 
     def pinned(self, repo: str, number: int) -> bool | None:
-        """Закреплён ли issue (GraphQL-чтение); сбой — None."""
+        """Whether the issue is pinned (GraphQL read); failure — None."""
         issue = self.issue(repo, number)
         if issue is None:
             return None
@@ -2210,7 +2210,7 @@ class FreshReader:
     def marker_found(
         self, repo: str, number: int, rendered: str, bot: str
     ) -> bool | None:
-        """Есть ли действительный маркер события rendered; сбой — None."""
+        """Whether there is a valid event marker rendered; failure — None."""
         comments = self.comments(repo, number)
         if comments is None:
             return None
@@ -2220,11 +2220,11 @@ class FreshReader:
         )
 
     def marker_absent(self, repo: str, number: int, rendered: str, bot: str) -> bool:
-        """Действительного маркера в треде нет (сбой чтения — False)."""
+        """No valid marker in the thread (read failure — False)."""
         return self.marker_found(repo, number, rendered, bot) is False
 
     def queue_found(self, repo: str, bot: str) -> bool | None:
-        """Есть ли очередь бота (открытая или закрытая); сбой — None."""
+        """Whether the bot's queue exists (open or closed); failure — None."""
         data = self._get(f"/search/issues?q=repo:{repo}+label:owner-queue+is:issue")
         if not isinstance(data, dict) or data.get("incomplete_results"):
             return None
@@ -2233,7 +2233,7 @@ class FreshReader:
         )
 
     def git(self, repo_key: str) -> tuple[Path, str] | None:
-        """Свежий клон репо флота (после fetch); нет или сбой — None."""
+        """Fresh fleet repo clone (after fetch); absent or failure — None."""
         return self._git_repo(repo_key) if self._git_repo is not None else None
 
 
@@ -2247,7 +2247,7 @@ def _pr_facts(pr: dict[str, Any]) -> dict[str, Any] | None:
         or reviews["totalCount"] > len(reviews["nodes"])
         or contexts["totalCount"] > len(contexts["nodes"])
     ):
-        return None  # усечено — основание не доказано
+        return None  # truncated — basis not proven
     head = pr["headRefOid"]
     approved = any(
         r["state"] == "APPROVED" and (r.get("commit") or {}).get("oid") == head
@@ -2270,8 +2270,8 @@ def _pr_facts(pr: dict[str, Any]) -> dict[str, Any] | None:
 
 
 def pr_need(facts: dict[str, Any]) -> str:
-    """Потребность PR по свежим основаниям — ветви policy._pr_need, от
-    которых зависит текст пинка (мерж — одна ветвь: текст один)."""
+    """PR need by fresh basis — branches of policy._pr_need on which
+    the nudge text depends (merge — one branch: one text)."""
     if facts["ci"] == "red":
         return "fix_pr"
     if not facts["approved"]:
@@ -2282,35 +2282,35 @@ def pr_need(facts: dict[str, Any]) -> str:
 
 
 def comment_check(fresh: FreshReader, m: Any, bot: str) -> str | None:
-    """Комментарий: маркера этого события в треде ещё нет (свежее чтение)."""
+    """Comment: no marker for this event in the thread yet (fresh read)."""
     marker = parse_body(m.text)
     if marker is None:
-        return "в тексте нет маркера"
+        return "no marker in text"
     found = fresh.marker_found(m.repo, m.number, render(marker), bot)
     if found is None:
-        return "тред не прочитан"
-    return "маркер уже есть" if found else None
+        return "thread not read"
+    return "marker already present" if found else None
 
 
 def marker_check(fresh: FreshReader, m: Any, rendered: str, bot: str) -> str | None:
-    """Шаг, опирающийся на подтверждение: действительный маркер события App
-    с полным ключом rendered в треде есть (свежее чтение, без правок)."""
+    """Step that relies on confirmation: a valid App event marker
+    with full key rendered is present in the thread (fresh read, no edits)."""
     found = fresh.marker_found(m.repo, m.number, rendered, bot)
     if found is None:
-        return "тред не прочитан"
-    return None if found else "подтверждения в треде нет"
+        return "thread not read"
+    return None if found else "no confirmation in thread"
 
 
 def open_check(fresh: FreshReader, repo: str, number: int) -> str | None:
-    """Субъект всё ещё открыт (свежее чтение)."""
+    """Subject is still open (fresh read)."""
     data = fresh.issue(repo, number)
     if data is None:
-        return "субъект не прочитан"
-    return None if data.get("state") == "open" else "субъект закрыт"
+        return "subject not read"
+    return None if data.get("state") == "open" else "subject closed"
 
 
 def first_reason(*checks: Callable[[], str | None]) -> str | None:
-    """Первая причина снятия среди проверок (ленивых: чтения по порядку)."""
+    """First removal reason among checks (lazy: reads in order)."""
     for check in checks:
         if (reason := check()) is not None:
             return reason
@@ -2320,7 +2320,7 @@ def first_reason(*checks: Callable[[], str | None]) -> str | None:
 - [ ] **Step 5: Write `conductor/actions/common.py`**
 
 ```python
-"""Общие помощники планировщиков среза 1 (§5.7, §7.1, §7.3)."""
+"""Common planner helpers for slice 1 (§5.7, §7.1, §7.3)."""
 
 from __future__ import annotations
 
@@ -2346,7 +2346,7 @@ from conductor.waits import DATE_RE, EXISTS_RE, Wait
 
 @dataclass(frozen=True)
 class WaitRef:
-    """Ребро ожидания: исходный src и ссылка (raw) — идентичность §7.3."""
+    """Wait edge: source src and reference (raw) — identity §7.3."""
 
     src: str
     raw: str
@@ -2355,7 +2355,7 @@ class WaitRef:
 
 
 def wait_refs(graph: Graph, waits: list[Wait]) -> list[tuple[WaitRef, Wait]]:
-    """Ожидания ядра с их рёбрами (та же канонизация, что evaluate_waits)."""
+    """Core waits with their edges (same canonicalization as evaluate_waits)."""
     by_pair = {(w.consumer, w.prereq): w for w in waits}
     out: list[tuple[WaitRef, Wait]] = []
     seen: set[tuple[str, str | None]] = set()
@@ -2377,12 +2377,12 @@ def wait_refs(graph: Graph, waits: list[Wait]) -> list[tuple[WaitRef, Wait]]:
 
 
 def wait_id(ref: WaitRef) -> str:
-    """Идентичность ожидания: (src, ссылка); правка заголовка её не меняет."""
+    """Wait identity: (src, reference); editing the title does not change it."""
     return h1("wait", ref.src, ref.raw)
 
 
 def fact_of(graph: Graph, inputs: Inputs, ref: WaitRef) -> str | None:
-    """Идентичность факта выполнения предпосылки (§7.1); неизвестно — None."""
+    """Identity of the prerequisite completion fact (§7.1); unknown — None."""
     if ref.prereq is None:
         text = ref.raw.removeprefix("trigger:")
         if m := DATE_RE.match(text):
@@ -2398,16 +2398,16 @@ def fact_of(graph: Graph, inputs: Inputs, ref: WaitRef) -> str | None:
         return f"item:{sha}" if sha else None
     rec = graph.records.get(node.node_id) or {}
     if node.kind == "issue":
-        # id события closed (решение владельца 2026-10-01), не closedAt:
-        # время не обещает уникальности последовательных закрытий
+        # id of the closed event (owner decision 2026-10-01), not closedAt:
+        # time does not guarantee uniqueness of sequential closures
         event = inputs.closed_events.get(node.node_id)
         return f"closed:{event}" if event else None
     return f"merged:{rec['merge_sha']}" if rec.get("merge_sha") else None
 
 
 def threads(graph: Graph, node_id: str) -> list[str]:
-    """Все треды узла (О §5.7), открытые и закрытые: issue/PR — свой;
-    пункт — заявки, склеенные с ним или исходящие от него."""
+    """All node threads (O §5.7), open and closed: issue/PR — its own;
+    item — requests glued to it or originating from it."""
     node = graph.nodes.get(node_id)
     if node is None:
         return []
@@ -2423,23 +2423,23 @@ def threads(graph: Graph, node_id: str) -> list[str]:
 
 
 def addresses(graph: Graph, node_id: str) -> list[str]:
-    """Адреса доставки — только открытые треды (решение владельца 5)."""
+    """Delivery addresses — only open threads (owner decision 5)."""
     return [m for m in threads(graph, node_id) if graph.nodes[m].is_open]
 
 
 def no_address_reason(graph: Graph, node_id: str) -> str:
-    """Почему адреса нет: тредов нет вовсе (TODO-only — канал среза 1b) или
-    все закрыты («нет открытого адреса»: не доставка и не 1b)."""
+    """Why there is no address: no threads at all (TODO-only — slice 1b channel) or
+    all closed ("no open delivery address": not delivery and not 1b)."""
     if threads(graph, node_id):
-        return "нет открытого адреса доставки"
-    return "канал доставки — срез 1b"
+        return "no open delivery address"
+    return "delivery channel — slice 1b"
 
 
 def edited_findings(
     graph: Graph, thread_ids: list[str], bot: str, action: str
 ) -> list[dict[str, Any]]:
-    """MK-EDITED: отредактированный маркер — находка в выдаче (решение
-    владельца 3), маркер недействителен, доставкой не считается."""
+    """MK-EDITED: an edited marker — a finding in the output (owner
+    decision 3), marker is invalid, not counted as delivery."""
     return [
         {"finding": "MK-EDITED", "action": action, "thread": t}
         for t in thread_ids
@@ -2450,7 +2450,7 @@ def edited_findings(
 def thread_events(
     graph: Graph, node_id: str, bot: str
 ) -> tuple[list[tuple[Marker, dict[str, Any]]], int]:
-    """Действительные маркеры треда и число отредактированных (MK-EDITED)."""
+    """Valid thread markers and count of edited ones (MK-EDITED)."""
     events: list[tuple[Marker, dict[str, Any]]] = []
     edited = 0
     for c in (graph.records.get(node_id) or {}).get("comments", []):
@@ -2463,7 +2463,7 @@ def thread_events(
 
 
 def pr_activity(rec: dict[str, Any], bot: str) -> list[str]:
-    """Движение PR не от App: коммиты, ready, ревью, комментарии (§7.4)."""
+    """PR movement not from App: commits, ready, reviews, comments (§7.4)."""
     stamps = [rec.get("last_commit_at") or "", rec.get("ready_at") or ""]
     stamps += [
         r["submitted_at"] for r in rec.get("reviews", []) if r.get("author") != bot
@@ -2475,7 +2475,7 @@ def pr_activity(rec: dict[str, Any], bot: str) -> list[str]:
 
 
 def movement(graph: Graph, inputs: Inputs, node_id: str, bot: str) -> datetime | None:
-    """Последнее движение по узлу работы не от App; updated_at — не движение."""
+    """Last movement on a work node not from App; updated_at — not movement."""
     stamps: list[str] = []
     for member in graph.members(node_id):
         stamps.append(inputs.movement.get(member) or "")
@@ -2494,11 +2494,11 @@ def movement(graph: Graph, inputs: Inputs, node_id: str, bot: str) -> datetime |
 def authority(
     result: Result, inputs: Inputs, node_id: str, ranked: bool = False
 ) -> Callable[[Roadmap, int], int]:
-    """Уровень позиции по свежему роадмапу (О §2.4) для исполнителя.
+    """Position level by fresh roadmap (O §2.4) for executor.
 
-    Граф — прогона; класс, ранг, фокус и `focus.autonomy` — из роадмапа,
-    перечитанного перед шагом. ranked — действие требует ранга (§7.3–7.5):
-    позиция без ранга по свежему роадмапу — уровень 0.
+    Graph — from run; class, rank, focus and `focus.autonomy` — from roadmap,
+    re-read before the step. ranked — action requires rank (§7.3–7.5):
+    position without rank by fresh roadmap — level 0.
     """
     graph, waits = result.graph, result.waits
     rev = _reverse(dependency_adjacency(graph))
@@ -2515,7 +2515,7 @@ def authority(
 
 
 def node_repo_item(node_id: str) -> tuple[str, str] | None:
-    """todo://<repo>/<item> → (repo, item); иначе None."""
+    """todo://<repo>/<item> → (repo, item); otherwise None."""
     if not node_id.startswith("todo://"):
         return None
     repo, _, item = node_id.removeprefix("todo://").partition("/")
@@ -2525,31 +2525,31 @@ def node_repo_item(node_id: str) -> tuple[str, str] | None:
 def fresh_item(
     fresh: FreshReader, node_id: str
 ) -> tuple[facts.ItemState | None, tuple[Any, str] | None, str | None]:
-    """Пункт на свежем origin — каноническим разбором ядра (`facts.item_state`):
-    (состояние | None — пункта нет, (каталог, ref), причина отказа: сбой
-    чтения или неоднозначный `@id` — запись по нему не разрешается)."""
+    """Item on fresh origin — by canonical core parsing (`facts.item_state`):
+    (state | None — no item, (directory, ref), failure reason: read failure
+    or ambiguous `@id` — record cannot be resolved by it)."""
     parts = node_repo_item(node_id)
     if parts is None:
-        return None, None, "не пункт TODO"
+        return None, None, "not a TODO item"
     clone = fresh.git(parts[0])
     if clone is None:
-        return None, None, f"{parts[0]}: git не прочитан"
+        return None, None, f"{parts[0]}: git not read"
     repo_dir, ref = clone
     code, text, _ = facts.git(repo_dir, "show", f"{ref}:{facts.TODO}")
     if code != 0:
-        return None, None, f"{parts[0]}: TODO.md не прочитан"
+        return None, None, f"{parts[0]}: TODO.md not read"
     try:
         return facts.item_state(text, parts[0], parts[1]), clone, None
     except facts.AmbiguousItem:
-        return None, clone, "идентичность пункта неоднозначна (@id дважды)"
+        return None, clone, "item identity is ambiguous (@id twice)"
 
 
 def fresh_fact(
     fresh: FreshReader, graph: Graph, inputs: Inputs, ref: WaitRef
 ) -> tuple[str | None, str | None]:
-    """Факт выполнения предпосылки по свежим чтениям (как fact_of).
+    """Prerequisite completion fact by fresh reads (like fact_of).
 
-    (fact_id | None — не выполнена, причина сбоя чтения | None).
+    (fact_id | None — not completed, read failure reason | None).
     """
     try:
         return _fresh_fact(fresh, graph, inputs, ref)
@@ -2567,12 +2567,12 @@ def _fresh_fact(
         m = EXISTS_RE.match(text)
         clone = fresh.git(m.group(1)) if m else None
         if m is None or clone is None:
-            return None, "условие не перепроверяется"
+            return None, "condition is not re-verified"
         sha = facts.path_added(clone[0], clone[1], m.group(2))
         return (f"path:{sha}" if sha else None), None
     node = graph.nodes.get(ref.prereq)
     if node is None:
-        return None, "предпосылка вне графа"
+        return None, "prerequisite outside graph"
     if node.kind == "item":
         state, clone, problem = fresh_item(fresh, node.node_id)
         if problem is not None or clone is None:
@@ -2586,18 +2586,18 @@ def _fresh_fact(
     if node.kind == "issue":
         issue = fresh.issue(repo, number)
         if issue is None:
-            return None, "предпосылка не прочитана"
+            return None, "prerequisite not read"
         if issue.get("state") != "closed":
             return None, None
         if issue.get("state_reason") != "completed":
             return "closed-not-completed", None
         event = fresh.last_event(repo, number, "closed")
         if event is None:
-            return None, "timeline не прочитан"
+            return None, "timeline not read"
         return (f"closed:{event}" if event else None), None
     pull = fresh.pull(repo, number)
     if pull is None:
-        return None, "PR не прочитан"
+        return None, "PR not read"
     sha = pull.get("merge_commit_sha") if pull.get("merged") else None
     return (f"merged:{sha}" if sha else None), None
 
@@ -2605,13 +2605,13 @@ def _fresh_fact(
 def fresh_accepted(
     fresh: FreshReader, graph: Graph, inputs: Inputs, subject: str
 ) -> tuple[str | None, str | None]:
-    """Куда склеена заявка subject по СВЕЖЕЙ записи (метки, тело) — теми же
-    правилами `accepted_as`, что у ядра (`graph._gh_edges`: метка inbox или
-    распознанная шапка протокола). (пункт | None, причина сбоя чтения | None)."""
+    """Where the request subject is glued to by FRESH record (labels, body) — with the same
+    `accepted_as` rules as the core (`graph._gh_edges`: inbox label or
+    recognized protocol header). (item | None, read failure reason | None)."""
     repo, number = target(inputs, subject)
     issue = fresh.issue(repo, number)
     if issue is None:
-        return None, "заявка не прочитана"
+        return None, "request not read"
     rec = {
         "repo": subject.partition("#")[0],
         "number": number,
@@ -2633,7 +2633,7 @@ def target(inputs: Inputs, node_id: str) -> tuple[str, int]:
 
 
 def entry_rank(result: Result, node_id: str) -> int | None:
-    """Ранг позиции очереди (у PR — через узлы, которые он реализует)."""
+    """Rank of a queue position (for PR — through nodes it implements)."""
     for e in result.queue + result.attention:
         if e.node_id == node_id:
             return e.rank
@@ -2649,7 +2649,7 @@ def due(
     stale: timedelta,
     renudge: timedelta,
 ) -> int | None:
-    """Номер следующего пинка или None (§7.3: первый и две ветки повтора)."""
+    """Number of the next nudge or None (§7.3: first and two repeat branches)."""
     if not prior:
         if now - age_start >= stale and now - silent_since >= stale:
             return 1
@@ -2665,15 +2665,14 @@ def due(
 - [ ] **Step 6: Write `conductor/reconcile.py`**
 
 ```python
-"""Поиск результата незавершённых попыток по идентичности (спека среза 1, §5.3).
+"""Search for results of unfinished attempts by identity (slice 1 spec, §5.3).
 
-До планирования: каждая попытка `in_flight`/`uncertain` ищется в GitHub по
-сохранённой идентичности эффекта (маркер комментария, sha256 тела, состояние
-закрытия, закрепление, найденная очередь). Нашлась — попытке дописывается
-`ok`, и задержка её эффекта снимается. Не нашлась или чтение не удалось —
-ничего не меняется (действует задержка). Найденный эффект НЕ даёт права
-писать (I7): планировщики заново читают удалённые объекты, исполнитель
-проходит все проверки §5.1.
+Before planning: each `in_flight`/`uncertain` attempt is searched in GitHub by
+the saved effect identity (comment marker, sha256 of body, closed state,
+pinning, found queue). Found — attempt gets `ok` written, and its effect delay
+is removed. Not found or read failed — nothing changes (delay applies). Found
+effect does NOT grant write rights (I7): planners re-read remote objects,
+executor passes all checks §5.1.
 """
 
 from __future__ import annotations
@@ -2697,7 +2696,7 @@ def _sha(text: str) -> str:
 
 
 def found(fresh: FreshReader, attempt: dict[str, Any], bot: str) -> bool | None:
-    """Виден ли эффект попытки; None — чтение не удалось."""
+    """Whether the attempt's effect is visible; None — read failed."""
     op = attempt.get("op")
     repo, number = _split(attempt["target"])
     if op == "create":
@@ -2722,10 +2721,10 @@ def found(fresh: FreshReader, attempt: dict[str, Any], bot: str) -> bool | None:
 def reconcile(
     state: OpState, fresh: FreshReader, bot: str, now: datetime
 ) -> list[dict[str, Any]]:
-    """Сверить незавершённые попытки; вернуть заметки о найденных эффектах.
+    """Reconcile unfinished attempts; return notes about found effects.
 
-    Запрет по лимиту или потеря журнала установки прекращают поиск: без
-    вызовов App состояние попыток не меняется.
+    Rate limit ban or installation journal loss stop the search: without
+    App calls attempt state does not change.
     """
     notes: list[dict[str, Any]] = []
     for attempt in state.open_attempts():
@@ -2751,23 +2750,23 @@ git add conductor/fresh.py conductor/reconcile.py conductor/actions/common.py \
     tests/conductor/slice1_fixtures.py tests/conductor/slice1_world.py \
     tests/conductor/test_fresh.py tests/conductor/test_actions_common.py \
     tests/conductor/test_reconcile.py tests/conductor/test_item_forms.py
-git commit -m "conductor: свежие чтения, поиск эффектов, помощники планировщиков (§5.1, §5.3, §7)"
+git commit -m "conductor: fresh reads, effect search, planner helpers (§5.1, §5.3, §7)"
 ```
 
 ---
-### Task B4: ответы владельца и производный вопрос
+### Task B4: owner answers and derived question
 
 **Files:**
 - Create: `conductor/actions/answers.py`
 - Test: `tests/conductor/test_answers.py`
 
 **Interfaces:**
-- Produces: `Answer(comment_id: int, question_id: str, value: str)`; `parse_answers(comments: list[dict], owner_login: str, questions: dict[str, dict]) -> dict[str, list[Answer]]`; `canonical(answers: list[Answer]) -> list[str]`; `derived_question(question: dict, answers: list[Answer]) -> dict`; `Resolution(question_id, chosen: str | None, derived: dict | None, blocked: bool)`; `resolve(question: dict, by_question: dict[str, list[Answer]]) -> Resolution`; `answers_and_resolutions(comments, owner_login, questions) -> tuple[dict[str, Resolution], list[dict]]` (второе — открытые производные вопросы для проекции). Вопрос — словарь формы `owner_questions` среза 0: `question_id`, `subject`, `reason`, `evidence`, `question`, `options`, `default`.
+- Produces: `Answer(comment_id: int, question_id: str, value: str)`; `parse_answers(comments: list[dict], owner_login: str, questions: dict[str, dict]) -> dict[str, list[Answer]]`; `canonical(answers: list[Answer]) -> list[str]`; `derived_question(question: dict, answers: list[Answer]) -> dict`; `Resolution(question_id, chosen: str | None, derived: dict | None, blocked: bool)`; `resolve(question: dict, by_question: dict[str, list[Answer]]) -> Resolution`; `answers_and_resolutions(comments, owner_login, questions) -> tuple[dict[str, Resolution], list[dict]]` (second — open derived questions for projection). Question — a dict in `owner_questions` slice 0 form: `question_id`, `subject`, `reason`, `evidence`, `question`, `options`, `default`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Ответы владельца и производный вопрос (спека среза 1, §6.2; О §5.10)."""
+"""Owner answers and derived question (slice 1 spec, §6.2; O §5.10)."""
 
 from conductor.actions.answers import (
     answers_and_resolutions,
@@ -2782,7 +2781,7 @@ Q = {
     "subject": "a#1",
     "reason": "GR-SHIPPED-OPEN",
     "evidence": "e",
-    "question": "a#1: закрыть?",
+    "question": "a#1: close?",
     "options": ["close", "keep"],
     "default": "keep",
 }
@@ -2803,9 +2802,9 @@ def test_parse_name_number_foreign_and_stale() -> None:
     comments = [
         c(1, "Q-ab12cd34: close"),
         c(2, "Q-ab12cd34: 2"),
-        c(3, "Q-ab12cd34: 9"),  # номер вне диапазона
+        c(3, "Q-ab12cd34: 9"),  # number out of range
         c(4, "Q-ab12cd34: close", author="someone"),
-        c(5, "Q-ffffffff: close"),  # вопроса нет — устарел
+        c(5, "Q-ffffffff: close"),  # question does not exist — stale
     ]
     got = parse_answers(comments, OWNER, {"ab12cd34": Q})
     assert [(a.comment_id, a.value) for a in got["ab12cd34"]] == [
@@ -2828,7 +2827,7 @@ def test_conflict_makes_derived_question() -> None:
     )
     res = resolve(Q, by_q)
     assert res.chosen is None and res.derived is not None
-    assert res.derived["options"] == ["close", "keep"]  # keep не дублируется
+    assert res.derived["options"] == ["close", "keep"]  # keep not duplicated
 
 
 def test_derived_id_changes_on_any_new_answer_even_same_value() -> None:
@@ -2878,11 +2877,11 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""Ответы владельца и производный вопрос подтверждения (§6.2; О §5.10).
+"""Owner answers and derived confirmation question (§6.2; O §5.10).
 
-Ответ — комментарий владельца `Q-<id>: <имя | номер>`; учитывается текст на
-момент чтения. Идентичность ответа — (comment-id, значение); `id'`
-производного вопроса — функция текущего набора ответов.
+Answer — an owner comment `Q-<id>: <name | number>`; text at time of read
+is used. Answer identity — (comment-id, value); `id'`
+of the derived question — function of the current answer set.
 """
 
 from __future__ import annotations
@@ -2898,7 +2897,7 @@ PROTOCOL = "v1"
 
 @dataclass(frozen=True)
 class Answer:
-    """Действительный ответ на вопрос."""
+    """Valid answer to a question."""
 
     comment_id: int
     question_id: str
@@ -2907,7 +2906,7 @@ class Answer:
 
 @dataclass(frozen=True)
 class Resolution:
-    """Итог по вопросу: выбранное значение, производный вопрос, блокировка."""
+    """Outcome for a question: chosen value, derived question, blocked."""
 
     question_id: str
     chosen: str | None
@@ -2928,7 +2927,7 @@ def parse_answers(
     owner_login: str,
     questions: dict[str, dict[str, Any]],
 ) -> dict[str, list[Answer]]:
-    """Ответы владельца на известные вопросы; чужие и устаревшие — нет."""
+    """Owner answers to known questions; foreign and stale — excluded."""
     out: dict[str, list[Answer]] = {}
     for c in sorted(comments, key=lambda c: c.get("id") or 0):
         if c.get("author") != owner_login:
@@ -2947,14 +2946,14 @@ def parse_answers(
 
 
 def canonical(answers: list[Answer]) -> list[str]:
-    """Канонический набор: comment-id:значение по возрастанию comment-id."""
+    """Canonical set: comment-id:value in ascending comment-id order."""
     return [
         f"{a.comment_id}:{a.value}" for a in sorted(answers, key=lambda a: a.comment_id)
     ]
 
 
 def derived_question(question: dict[str, Any], answers: list[Answer]) -> dict[str, Any]:
-    """Производный вопрос подтверждения Q-<id'> (§6.2)."""
+    """Derived confirmation question Q-<id'> (§6.2)."""
     chosen = {a.value for a in answers}
     options = [o for o in question["options"] if o in chosen]
     if "keep" not in options:
@@ -2969,8 +2968,8 @@ def derived_question(question: dict[str, Any], answers: list[Answer]) -> dict[st
         "reason": "confirm",
         "evidence": question["question_id"],
         "question": (
-            f"{question['subject']}: на Q-{question['question_id']} разные "
-            "ответы — какой исполнить?"
+            f"{question['subject']}: Q-{question['question_id']} has conflicting "
+            "answers — which to execute?"
         ),
         "options": options,
         "default": "keep",
@@ -2980,7 +2979,7 @@ def derived_question(question: dict[str, Any], answers: list[Answer]) -> dict[st
 def resolve(
     question: dict[str, Any], by_question: dict[str, list[Answer]]
 ) -> Resolution:
-    """Итог по вопросу с учётом подтверждения."""
+    """Outcome for a question taking confirmation into account."""
     qid = question["question_id"]
     mine = by_question.get(qid, [])
     values = {a.value for a in mine}
@@ -2992,7 +2991,7 @@ def resolve(
     confirms = {a.value for a in by_question.get(derived["question_id"], [])}
     if not confirms:
         return Resolution(qid, None, derived, False)
-    if len(confirms) > 1:  # конфликт на подтверждении: новых вопросов нет
+    if len(confirms) > 1:  # conflict on confirmation: no new questions
         return Resolution(qid, None, derived, True)
     value = confirms.pop()
     return Resolution(qid, None if value == "keep" else value, derived, False)
@@ -3001,7 +3000,7 @@ def resolve(
 def answers_and_resolutions(
     comments: list[dict[str, Any]], owner_login: str, questions: list[dict[str, Any]]
 ) -> tuple[dict[str, Resolution], list[dict[str, Any]]]:
-    """Итоги по вопросам и открытые производные вопросы (два прохода)."""
+    """Outcomes for questions and open derived questions (two passes)."""
     known = {q["question_id"]: q for q in questions}
     first = parse_answers(comments, owner_login, known)
     derived = [
@@ -3027,11 +3026,11 @@ Expected: PASS.
 
 ```bash
 git add conductor/actions/answers.py tests/conductor/test_answers.py
-git commit -m "conductor: ответы владельца и производный вопрос подтверждения (§6.2)"
+git commit -m "conductor: owner answers and derived confirmation question (§6.2)"
 ```
 
 ---
-### Task B5: основание закрытия и очередь владельца
+### Task B5: closure basis and owner queue
 
 **Files:**
 - Create: `conductor/actions/shipped.py`, `conductor/actions/owner_queue.py`
@@ -3039,13 +3038,13 @@ git commit -m "conductor: ответы владельца и производн�
 
 **Interfaces:**
 - Consumes: B3 (`common`, `fresh`), B4 (`answers`), `snapshot.{owner_questions, question_id}`, `rank.rank_of`, `opstate.OpState.episodes` (A5), `writer.{PlanRecord, Step}` (A11), `markers` (A3), `gh_write.Mutation` (A10).
-- Produces (`shipped.py`): `Shipped(subject, period, basis_a: dict | None, old_basis: bool)`; `shipped_state(inputs, subject) -> Shipped | None`; `reopened_with_old_basis(result, inputs) -> list[Shipped]` (только с рангом).
-- Produces (`owner_queue.py`): `QUEUE_TITLE`; `make_question(subject, reason, evidence, text, options) -> dict`; `op_failure_questions(episodes) -> list[dict]`; `queue_questions(result, inputs, episodes) -> list[dict]`; `projection(questions) -> str`; `queue_issue(inputs, bot) -> tuple[dict | None, str | None]` (запись очереди или находка); `plan_owner_queue(questions, derived, inputs, umbrella, owner_login, bot, fresh, notes, levels=None) -> list[PlanRecord]` — ОДНА запись `owner_queue` (ревью P2-2): шаги тело (или создание) → закрепление (`optional`: сбой не блокирует вопросы) → комментарий на каждый новый вопрос (`Step.revision` = id вопроса, `Step.authority` — уровень позиции субъекта вопроса); сбой или неопределённость тела/создания блокирует вопросы этого плана; `revalidate` — `queue_check`: создание — очереди всё ещё нет; прочее — очередь открыта и открытые производные вопросы по свежим комментариям те же; комментарий — и маркера нет. `question_levels(result, inputs, questions) -> dict[subject, authority]`; `queue_check(fresh, base, derived_ids, owner_login, bot)`.
+- Produces (`shipped.py`): `Shipped(subject, period, basis_a: dict | None, old_basis: bool)`; `shipped_state(inputs, subject) -> Shipped | None`; `reopened_with_old_basis(result, inputs) -> list[Shipped]` (ranked only).
+- Produces (`owner_queue.py`): `QUEUE_TITLE`; `make_question(subject, reason, evidence, text, options) -> dict`; `op_failure_questions(episodes) -> list[dict]`; `queue_questions(result, inputs, episodes) -> list[dict]`; `projection(questions) -> str`; `queue_issue(inputs, bot) -> tuple[dict | None, str | None]` (queue record or finding); `plan_owner_queue(questions, derived, inputs, umbrella, owner_login, bot, fresh, notes, levels=None) -> list[PlanRecord]` — ONE `owner_queue` record (review P2-2): steps body (or create) → pin (`optional`: failure does not block questions) → comment for each new question (`Step.revision` = question id, `Step.authority` — position level of question subject); body/create failure or uncertainty blocks questions of this plan; `revalidate` — `queue_check`: create — queue still absent; other — queue is open and open derived questions match fresh comments; comment — and no marker yet. `question_levels(result, inputs, questions) -> dict[subject, authority]`; `queue_check(fresh, base, derived_ids, owner_login, bot)`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Очередь владельца и вопросы (спека среза 1, §5.4, §6.1, §7.5)."""
+"""Owner queue and questions (slice 1 spec, §5.4, §6.1, §7.5)."""
 
 from conductor.actions.owner_queue import (
     op_failure_questions,
@@ -3066,7 +3065,7 @@ Q1 = {
     "subject": "a#1",
     "reason": "cancelled",
     "evidence": "e",
-    "question": "a#1: предпосылка отменена?",
+    "question": "a#1: prerequisite cancelled?",
     "options": ["drop-wait", "keep"],
     "default": "keep",
 }
@@ -3109,20 +3108,20 @@ def test_no_queue_no_questions_nothing() -> None:
 
 def test_create_pin_and_question_comments() -> None:
     recs, _ = _plan([Q1], [])
-    # одна запись: сбой создания блокирует вопросы, сбой закрепления — нет
+    # one record: create failure blocks questions, pin failure does not
     assert ops(recs) == [["create", "pin", "comment"]]
     assert flags(recs) == [False, True, False]
     create, pin, question = (s.mutation for s in recs[0].steps)
     assert create.labels == ("owner-queue",) and create.repo == UMB
-    assert pin.number is None and question.number is None  # номер — из создания
+    assert pin.number is None and question.number is None  # number — from create
     assert "Q-11111111" in question.text and "@own" in question.text
     assert recs[0].steps[2].revision == "11111111"
 
 
 def test_open_queue_rewrites_body_pins_and_skips_known_questions() -> None:
     marker = make("q", id=h1("q", "11111111"))
-    asked = comment(BOT, with_marker("старый", marker), "2026-10-01T00:00:00Z", 1)
-    recs, _ = _plan([Q1], [_queue(body="старое", pinned=False, comments=[asked])])
+    asked = comment(BOT, with_marker("old", marker), "2026-10-01T00:00:00Z", 1)
+    recs, _ = _plan([Q1], [_queue(body="old body", pinned=False, comments=[asked])])
     assert ops(recs) == [["body", "pin"]]
 
 
@@ -3208,10 +3207,10 @@ def test_shipped_question_carries_period_and_basis_a_drops_it() -> None:
     )
 ```
 
-`tests/conductor/test_revalidate_queue.py` (регрессия P1-1/P2-2 через настоящий `Writer`: ответы владельца изменились — ни тела, ни вопросов; очередь появилась — создания нет; двойники пишут):
+`tests/conductor/test_revalidate_queue.py` (regression P1-1/P2-2 via real `Writer`: owner answers changed — no body, no questions; queue appeared — no create; duplicates write):
 
 ```python
-"""owner_queue: свежая сверка очереди и ответов (§5.1 шаг 8, §6.1)."""
+"""owner_queue: fresh queue and answers reconciliation (§5.1 step 8, §6.1)."""
 
 from __future__ import annotations
 
@@ -3235,7 +3234,7 @@ QQ = {
     "subject": "a#1",
     "reason": "cancelled",
     "evidence": "e",
-    "question": "a#1: предпосылка отменена?",
+    "question": "a#1: prerequisite cancelled?",
     "options": ["drop-wait", "keep"],
     "default": "keep",
 }
@@ -3245,12 +3244,12 @@ def queue_world(tmp: Path, exists: bool) -> tuple[World, list[PlanRecord]]:
     w = World(tmp)
     queue = []
     if exists:
-        w.client.issue(UMB, 9, labels=["owner-queue"], user=BOT, body="старое")
+        w.client.issue(UMB, 9, labels=["owner-queue"], user=BOT, body="old body")
         queue = [
             record(
                 "ai-orchestrators-workspace",
                 9,
-                body="старое",
+                body="old body",
                 author=BOT,
                 labels=["owner-queue"],
                 comments=[],
@@ -3272,13 +3271,13 @@ def test_queue_twin_writes(tmp_path: Path, exists: bool) -> None:
 
 
 def test_queue_removed_when_owner_answers_change(tmp_path: Path) -> None:
-    """Ответы владельца изменились (конфликт → новый производный вопрос):
-    проекция плана устарела — ни тела, ни вопросов."""
+    """Owner answers changed (conflict → new derived question):
+    plan projection is stale — neither body nor questions."""
     w, recs = queue_world(tmp_path, exists=True)
     w.client.add_comment(UMB, 9, "own", "Q-11111111: drop-wait")
     w.client.add_comment(UMB, 9, "own", "Q-11111111: keep")
     reports = w.run(recs, "owner_queue")
-    assert outcomes(reports)[0] == ("removed", "ответы владельца изменились")
+    assert outcomes(reports)[0] == ("removed", "owner answers changed")
     assert w.client.sent == []
 
 
@@ -3286,7 +3285,7 @@ def test_queue_create_removed_when_queue_appeared(tmp_path: Path) -> None:
     w, recs = queue_world(tmp_path, exists=False)
     w.client.issue(UMB, 50, labels=["owner-queue"], user=BOT)
     reports = w.run(recs, "owner_queue")
-    assert outcomes(reports)[0] == ("removed", "очередь уже есть")
+    assert outcomes(reports)[0] == ("removed", "queue already exists")
     assert w.client.sent == []
 ```
 
@@ -3298,10 +3297,10 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write `conductor/actions/shipped.py`**
 
 ```python
-"""Основание close_shipped и период открытия (спека среза 1, §7.5).
+"""close_shipped basis and open period (slice 1 spec, §7.5).
 
-Период — от последнего reopened (любого автора, после любого закрытия) или
-от создания. (а) — PR, влитый в ветку по умолчанию ПОСЛЕ начала периода.
+Period — from the last reopened (any author, after any closure) or
+from creation. (a) — PR merged into the default branch AFTER period start.
 """
 
 from __future__ import annotations
@@ -3317,7 +3316,7 @@ from conductor.snapshot import Result
 
 @dataclass(frozen=True)
 class Shipped:
-    """Состояние основания закрытия issue."""
+    """State of the issue closure basis."""
 
     subject: str
     period: str
@@ -3326,7 +3325,7 @@ class Shipped:
 
 
 def shipped_state(inputs: Inputs, subject: str) -> Shipped | None:
-    """Основание для открытого issue; extras нет — None (неизвестно)."""
+    """Basis for an open issue; no extras — None (unknown)."""
     ext = inputs.issue_extras.get(subject)
     if ext is None:
         return None
@@ -3347,7 +3346,7 @@ def shipped_state(inputs: Inputs, subject: str) -> Shipped | None:
 
 
 def reopened_with_old_basis(result: Result, inputs: Inputs) -> list[Shipped]:
-    """Переоткрытые issues с рангом, у которых (а) осталось в прежнем периоде."""
+    """Reopened issues with rank whose (a) remained in the previous period."""
     out = []
     for subject in sorted(inputs.issue_extras):
         node = result.graph.nodes.get(subject)
@@ -3364,12 +3363,12 @@ def reopened_with_old_basis(result: Result, inputs: Inputs) -> list[Shipped]:
 - [ ] **Step 4: Write `conductor/actions/owner_queue.py`**
 
 ```python
-"""Очередь владельца: вопросы и записи (спека среза 1, §5.4, §6.1).
+"""Owner queue: questions and records (slice 1 spec, §5.4, §6.1).
 
-Тело — проекция и ничего не доказывает; события — в треде. Закрытую
-владельцем очередь не переоткрываем; больше одной — записей нет. Все шаги
-очереди — ОДНА запись плана: сбой или неопределённость тела (создания)
-блокирует вопросы этого плана; сбой закрепления — нет (§6.1 шаг 2).
+Body — projection and proves nothing; events — in thread. Closed
+owner queue is not reopened; more than one — no records. All queue steps
+— ONE plan record: failure or uncertainty of body (create)
+blocks questions of this plan; pin failure does not (§6.1 step 2).
 """
 
 from __future__ import annotations
@@ -3396,14 +3395,14 @@ from conductor.roadmap import Roadmap
 from conductor.snapshot import Result, owner_questions, question_id
 from conductor.writer import PlanRecord, Step
 
-QUEUE_TITLE = "Очередь владельца (conductor)"
+QUEUE_TITLE = "Owner queue (conductor)"
 SHIPPED = "GR-SHIPPED-OPEN"
 
 
 def make_question(
     subject: str, reason: str, evidence: str, text: str, options: tuple[str, ...]
 ) -> dict[str, Any]:
-    """Вопрос в форме owner_questions среза 0."""
+    """Question in the owner_questions slice 0 form."""
     return {
         "question_id": question_id(reason, subject, evidence, options),
         "subject": subject,
@@ -3416,7 +3415,7 @@ def make_question(
 
 
 def op_failure_questions(episodes: list[Episode]) -> list[dict[str, Any]]:
-    """Один вопрос на эпизод сбоя; id — ключ серии и первый прогон (§5.4)."""
+    """One question per failure episode; id — series key and first run (§5.4)."""
     out = []
     for ep in episodes:
         raw = "\x1f".join(("op-failure", ep.mutation_id, ep.first_run, "retry", "keep"))
@@ -3428,8 +3427,8 @@ def op_failure_questions(episodes: list[Episode]) -> list[dict[str, Any]]:
                 "reason": "op-failure",
                 "evidence": ep.mutation_id,
                 "question": (
-                    f"{target}: операционный сбой {ep.detail.get('op', '?')} "
-                    f"в прогонах {', '.join(ep.runs)} ({ep.error})"
+                    f"{target}: operation failure {ep.detail.get('op', '?')} "
+                    f"in runs {', '.join(ep.runs)} ({ep.error})"
                 ),
                 "options": ["retry", "keep"],
                 "default": "keep",
@@ -3441,8 +3440,8 @@ def op_failure_questions(episodes: list[Episode]) -> list[dict[str, Any]]:
 def queue_questions(
     result: Result, inputs: Inputs, episodes: list[Episode]
 ) -> list[dict[str, Any]]:
-    """Вопросы очереди: среза 0 (GR-SHIPPED-OPEN — с периодом, без (а)),
-    переоткрытые с прежним основанием, эпизоды сбоев."""
+    """Queue questions: slice 0 (GR-SHIPPED-OPEN — with period, without (a)),
+    reopened with old basis, failure episodes."""
     out: list[dict[str, Any]] = []
     for q in owner_questions(result):
         if q["reason"] != SHIPPED:
@@ -3450,7 +3449,7 @@ def queue_questions(
             continue
         state = shipped_state(inputs, q["subject"])
         if state is not None and state.basis_a is not None:
-            continue  # (а): исполняется без вопроса
+            continue  # (a): executed without a question
         period = state.period if state is not None else "0"
         text = q["question"].split(": ", 1)[-1]
         out.append(
@@ -3470,7 +3469,7 @@ def queue_questions(
                     state.subject,
                     SHIPPED,
                     f"reopened|period:{state.period}",
-                    "переоткрыт после закрытия влитым PR: закрыть снова?",
+                    "reopened after closure by merged PR: close again?",
                     ("close", "keep"),
                 )
             )
@@ -3479,21 +3478,21 @@ def queue_questions(
 
 
 def projection(questions: list[dict[str, Any]]) -> str:
-    """Текст тела очереди (без маркера)."""
-    lines = [f"# {QUEUE_TITLE}", "", "Отвечайте комментарием `Q-<id>: <вариант>`.", ""]
+    """Queue body text (without marker)."""
+    lines = [f"# {QUEUE_TITLE}", "", "Reply with a comment `Q-<id>: <option>`.", ""]
     if not questions:
-        lines.append("Вопросов нет.")
+        lines.append("No questions.")
     for q in questions:
         opts = ", ".join(q["options"])
         lines.append(
-            f"- Q-{q['question_id']} — {q['question']} — варианты: {opts} "
-            f"(по умолчанию {q['default']})"
+            f"- Q-{q['question_id']} — {q['question']} — options: {opts} "
+            f"(default {q['default']})"
         )
     return "\n".join(lines)
 
 
 def queue_issue(inputs: Inputs, bot: str) -> tuple[dict[str, Any] | None, str | None]:
-    """Запись очереди бота или находка (GR-QUEUE-CLOSED / GR-QUEUE-AMBIGUOUS)."""
+    """Bot's queue record or finding (GR-QUEUE-CLOSED / GR-QUEUE-AMBIGUOUS)."""
     mine = [r for r in inputs.queue_records if r.get("author") == bot]
     if len(mine) > 1:
         return None, "GR-QUEUE-AMBIGUOUS"
@@ -3508,7 +3507,7 @@ def _question_text(q: dict[str, Any], owner_login: str) -> str:
     opts = ", ".join(q["options"])
     return (
         f"@{owner_login} Q-{q['question_id']}: {q['question']}\n"
-        f"Варианты: {opts} (по умолчанию {q['default']})."
+        f"Options: {opts} (default {q['default']})."
     )
 
 
@@ -3519,24 +3518,24 @@ def queue_check(
     owner_login: str,
     bot: str,
 ) -> Callable[[Mutation], str | None]:
-    """Шаг 8 очереди: создание — очереди всё ещё нет; прочее — очередь
-    открыта, а открытые производные вопросы по свежим комментариям те же
-    (ответ владельца изменился → проекция и вопросы устарели); комментарий —
-    ещё и маркера вопроса нет."""
+    """Queue step 8: create — queue still absent; other — queue is
+    open and open derived questions by fresh comments are the same
+    (owner answers changed → projection and questions stale); comment —
+    also no question marker yet."""
 
     def no_queue(m: Mutation) -> str | None:
         found = fresh.queue_found(m.repo, bot)
         if found is None:
-            return "очередь не прочитана"
-        return "очередь уже есть" if found else None
+            return "queue not read"
+        return "queue already exists" if found else None
 
     def same_answers(m: Mutation) -> str | None:
         comments = fresh.comments(m.repo, m.number or 0)
         if comments is None:
-            return "ответы не прочитаны"
+            return "answers not read"
         _, derived = answers_and_resolutions(comments, owner_login, base)
         ids = {d["question_id"] for d in derived}
-        return None if ids == derived_ids else "ответы владельца изменились"
+        return None if ids == derived_ids else "owner answers changed"
 
     def check(m: Mutation) -> str | None:
         if m.op == "create":
@@ -3564,11 +3563,11 @@ def plan_owner_queue(
     notes: list[dict[str, Any]],
     levels: dict[str, Callable[[Roadmap, int], int]] | None = None,
 ) -> list[PlanRecord]:
-    """Запись очереди по таблице §6.1: тело (создание) → закрепление →
-    новые вопросы, одной записью с зависимостями шагов.
+    """Queue record per §6.1 table: body (create) → pin →
+    new questions, as one record with step dependencies.
 
-    questions — вопросы ядра и эпизодов; derived — открытые производные.
-    levels — уровень позиции субъекта вопроса (О §2.4) для его комментария.
+    questions — core and episode questions; derived — open derived.
+    levels — position level of question subject (O §2.4) for its comment.
     """
     queue, finding = queue_issue(inputs, bot)
     if finding is not None:
@@ -3650,7 +3649,7 @@ def plan_owner_queue(
 def question_levels(
     result: Result, inputs: Inputs, questions: list[dict[str, Any]]
 ) -> dict[str, Callable[[Roadmap, int], int]]:
-    """Уровень позиции субъекта каждого вопроса, если субъект — узел графа."""
+    """Position level of each question subject, if the subject is a graph node."""
     return {
         q["subject"]: authority(result, inputs, q["subject"])
         for q in questions
@@ -3661,7 +3660,7 @@ def question_levels(
 def thread_events_of(
     rec: dict[str, Any], bot: str
 ) -> tuple[list[tuple[Any, dict[str, Any]]], int]:
-    """thread_events для записи вне графа (очередь читается отдельно)."""
+    """thread_events for a record outside the graph (queue read separately)."""
     from conductor.graph import Graph
 
     graph = Graph(nodes={}, edges=[], records={"queue": rec})
@@ -3677,7 +3676,7 @@ Expected: PASS.
 
 ```bash
 git add conductor/actions/shipped.py conductor/actions/owner_queue.py tests/conductor/test_owner_queue.py tests/conductor/test_revalidate_queue.py
-git commit -m "conductor: очередь владельца — вопросы, эпизоды сбоев, записи §6.1"
+git commit -m "conductor: owner queue — questions, failure episodes, records §6.1"
 ```
 
 ---
@@ -3690,12 +3689,12 @@ git commit -m "conductor: очередь владельца — вопросы, 
 
 **Interfaces:**
 - Consumes: B3 (`common`, `fresh`), A3, A10, A11.
-- Produces: `plan_notify(result, inputs, bot, fresh, notes) -> list[PlanRecord]` — по записи на каждый ОТКРЫТЫЙ адрес (решение 5: тредов нет — «канал доставки — срез 1b», все закрыты — «нет открытого адреса доставки»; `MK-EDITED` — находка); `holds_edge(fresh, graph, inputs, ref) -> str | None`; `notify_check(fresh, graph, inputs, ref, fact, bot)` — `revalidate`: адрес открыт, маркера нет, потребитель открыт и держит тег (`@blocked_by` или `@trigger`) на свежем origin, `fresh_fact` равен факту плана; уровень — `authority(consumer)`.
+- Produces: `plan_notify(result, inputs, bot, fresh, notes) -> list[PlanRecord]` — one record per OPEN address (decision 5: no threads — "delivery channel is slice 1b", all closed — "no open delivery address"; `MK-EDITED` — finding); `holds_edge(fresh, graph, inputs, ref) -> str | None`; `notify_check(fresh, graph, inputs, ref, fact, bot)` — `revalidate`: address open, no marker, consumer open and holds tag (`@blocked_by` or `@trigger`) on fresh origin, `fresh_fact` equals plan fact; level — `authority(consumer)`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""notify_satisfied (спека среза 1, §7.2)."""
+"""notify_satisfied (slice 1 spec, §7.2)."""
 
 from conductor.actions.common import wait_id, wait_refs
 from conductor.actions.notify import plan_notify
@@ -3717,7 +3716,7 @@ def test_one_record_per_address_with_stable_key() -> None:
     recs, _, _ = _plan(records=[*REQUESTS, SECOND], done_facts={"todo://b/b": "s1"})
     assert [r.subject for r in recs] == ["a#3", "a#6"]
     keys = {r.steps[0].event_key for r in recs}
-    assert len(keys) == 1  # одна тройка (ожидание, доказательство) — разные адреса
+    assert len(keys) == 1  # one triple (wait, proof) — different addresses
 
 
 def test_existing_marker_no_duplicate_and_new_fact_new_marker() -> None:
@@ -3780,19 +3779,19 @@ def test_edited_marker_is_not_delivery() -> None:
 def test_todo_only_consumer_reports_channel() -> None:
     recs, notes, _ = _plan(records=[REQUESTS[1]], done_facts={"todo://b/b": "s1"})
     assert recs == [] and any(
-        n.get("reason") == "канал доставки — срез 1b" for n in notes
+        n.get("reason") == "delivery channel — slice 1b" for n in notes
     )
 
 
 def test_unknown_fact_no_write() -> None:
     recs, notes, _ = _plan()
     assert recs == [] and any(
-        n.get("reason") == "факт выполнения неизвестен" for n in notes
+        n.get("reason") == "completion fact unknown" for n in notes
     )
 
 
 def test_closed_addresses_are_not_channel_1b() -> None:
-    """Решение владельца 5: все заявки закрыты — «нет открытого адреса»."""
+    """Owner decision 5: all requests closed — 'no open delivery address'."""
     closed = record(
         "a", 3, state="closed", labels=["inbox"], body="slug: goal\nfrom: devtools\n"
     )
@@ -3800,12 +3799,12 @@ def test_closed_addresses_are_not_channel_1b() -> None:
         records=[closed, REQUESTS[1]], done_facts={"todo://b/b": "s1"}
     )
     reasons = {n.get("reason") for n in notes}
-    assert recs == [] and "нет открытого адреса доставки" in reasons
-    assert "канал доставки — срез 1b" not in reasons
+    assert recs == [] and "no open delivery address" in reasons
+    assert "delivery channel — slice 1b" not in reasons
 
 
 def test_issue_prerequisite_fact_is_closed_event_id() -> None:
-    """Решение владельца 2: fact_id issue — id события closed, не closedAt."""
+    """Owner decision 2: issue fact_id — id of the closed event, not closedAt."""
     todos = {
         "a": "- [ ] g @owner:github:own @id:goal @epic:eco.focus1 @blocked_by:b#7\n"
     }
@@ -3819,18 +3818,18 @@ def test_issue_prerequisite_fact_is_closed_event_id() -> None:
     goal_req = record("a", 3, labels=["inbox"], body="slug: goal\nfrom: devtools\n")
     no_event, notes, _ = _plan(todos, [goal_req, closed])
     assert no_event == [] and any(
-        n.get("reason") == "факт выполнения неизвестен" for n in notes
+        n.get("reason") == "completion fact unknown" for n in notes
     )
     [rec] = _plan(todos, [goal_req, closed], closed_events={"b#7": "CE_1"})[0]
     [again] = _plan(todos, [goal_req, closed], closed_events={"b#7": "CE_2"})[0]
-    assert rec.steps[0].event_key != again.steps[0].event_key  # новое закрытие
+    assert rec.steps[0].event_key != again.steps[0].event_key  # new closure
     assert "closed:CE_1" in rec.steps[0].mutation.text
 ```
 
-`tests/conductor/test_revalidate_notify.py` (регрессия P1-1: снятая отметка `[x]`, повторная отметка (новый факт), снятый тег ожидания, закрытый адрес между планированием и отправкой — снято, мутаций нет; двойник пишет):
+`tests/conductor/test_revalidate_notify.py` (regression P1-1: unchecked `[x]`, re-checked (new fact), removed wait tag, closed address between planning and delivery — dropped, no mutations; duplicate writes):
 
 ```python
-"""notify_satisfied: свежая сверка перед отправкой (§5.1 шаг 8, §7.2)."""
+"""notify_satisfied: fresh reconciliation before delivery (§5.1 step 8, §7.2)."""
 
 from __future__ import annotations
 
@@ -3873,22 +3872,22 @@ def test_notify_twin_sends(tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        (lambda w: commit(w.tmp / "b", B_OPEN, "reopen"), "доказательство изменилось"),
-        (lambda w: commit(w.tmp / "a", GOAL_FREE, "untag"), "тег ожидания снят"),
-        (lambda w: w.client.issue("own/a", 3, state="closed"), "субъект закрыт"),
-        # канонический разбор: `@id` предпосылки в бэктиках — пункта нет
+        (lambda w: commit(w.tmp / "b", B_OPEN, "reopen"), "proof changed"),
+        (lambda w: commit(w.tmp / "a", GOAL_FREE, "untag"), "wait tag removed"),
+        (lambda w: w.client.issue("own/a", 3, state="closed"), "subject closed"),
+        # canonical parsing: `@id` of prerequisite in backticks — no item
         (
             lambda w: commit(w.tmp / "b", B_DONE.replace("@id:b", "`@id:b`"), "q"),
-            "доказательство изменилось",
+            "proof changed",
         ),
-        # тег ожидания в бэктиках — ребра нет
+        # wait tag in backticks — no edge
         (
             lambda w: commit(
                 w.tmp / "a",
                 GOAL.replace("@blocked_by:todo://b/b", "`@blocked_by:todo://b/b`"),
                 "q",
             ),
-            "тег ожидания снят",
+            "wait tag removed",
         ),
     ],
 )
@@ -3900,25 +3899,25 @@ def test_notify_removed_when_basis_changes(tmp_path: Path, change, reason) -> No
 
 
 def test_notify_removed_when_fact_redone(tmp_path: Path) -> None:
-    """Снятие и повторная отметка [x] — новый факт: старая запись снята."""
+    """Unchecking and re-checking [x] — new fact: old record removed."""
     w, recs = notify_world(tmp_path)
     commit(tmp_path / "b", B_OPEN, "reopen")
     commit(tmp_path / "b", B_DONE, "done again")
     assert outcomes(w.run(recs, "notify_satisfied")) == [
-        ("removed", "доказательство изменилось")
+        ("removed", "proof changed")
     ]
 
 
 def test_notify_quoted_id_redone_fact_is_new(tmp_path: Path) -> None:
-    """Раунд 4 (R4-2): `@id:"b"` — тот же пункт для ядра; повторная отметка
-    после переписывания id — новый факт, старая запись снята."""
+    """Round 4 (R4-2): `@id:"b"` — same item for core; re-checking
+    after rewriting id — new fact, old record removed."""
     w, recs = notify_world(tmp_path)
     quoted = B_DONE.replace("@id:b", '@id:"b"')
     commit(tmp_path / "b", quoted, "quote id")
     commit(tmp_path / "b", quoted.replace("[x]", "[ ]"), "reopen")
     commit(tmp_path / "b", quoted, "done again")
     assert outcomes(w.run(recs, "notify_satisfied")) == [
-        ("removed", "доказательство изменилось")
+        ("removed", "proof changed")
     ]
     assert w.client.sent == []
 ```
@@ -3931,13 +3930,13 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""notify_satisfied (спека среза 1, §7.2).
+"""notify_satisfied (slice 1 spec, §7.2).
 
-Идентичность — (ожидание, доказательство, адрес); маркер ищется в треде
-этого адреса. TODO-only потребитель тредов не имеет — канал среза 1b; треды
-есть, но все закрыты — «нет открытого адреса» (решение владельца 5).
-Перед отправкой (шаг 8 §5.1) — свежая сверка: адрес открыт и маркера нет,
-потребитель держит ребро, факт выполнения тот же.
+Identity — (wait, proof, address); marker is searched in the thread
+of that address. TODO-only consumer has no threads — slice 1b channel; threads
+exist, but all closed — "no open address" (owner decision 5).
+Before delivery (step 8 §5.1) — fresh reconciliation: address open and no marker,
+consumer holds the edge, completion fact is the same.
 """
 
 from __future__ import annotations
@@ -3978,7 +3977,7 @@ from conductor.writer import PlanRecord, Step
 def holds_edge(
     fresh: FreshReader, graph: Graph, inputs: Inputs, ref: WaitRef
 ) -> str | None:
-    """Потребитель открыт и всё ещё держит тег ожидания (свежее чтение)."""
+    """Consumer is open and still holds the wait tag (fresh read)."""
     node = graph.nodes.get(ref.src)
     if node is not None and node.kind != "item":
         repo, number = target(inputs, ref.src)
@@ -3987,12 +3986,12 @@ def holds_edge(
     if problem is not None:
         return problem
     if state is None or state.done:
-        return "потребитель закрыт"
+        return "consumer closed"
     if ref.prereq is None:
         held = state.trigger == ref.raw.removeprefix("trigger:")
     else:
         held = ref.raw in state.blocked_by
-    return None if held else "тег ожидания снят"
+    return None if held else "wait tag removed"
 
 
 def notify_check(
@@ -4003,13 +4002,13 @@ def notify_check(
     fact: str,
     bot: str,
 ) -> Callable[[Mutation], str | None]:
-    """Шаг 8: адрес открыт, маркера нет, ребро на месте, факт тот же."""
+    """Step 8: address open, no marker, edge in place, same fact."""
 
     def same_fact() -> str | None:
         now, problem = fresh_fact(fresh, graph, inputs, ref)
         if problem is not None:
             return problem
-        return None if now == fact else "доказательство изменилось"
+        return None if now == fact else "proof changed"
 
     def check(m: Mutation) -> str | None:
         return first_reason(
@@ -4029,7 +4028,7 @@ def plan_notify(
     fresh: FreshReader | None,
     notes: list[dict[str, Any]],
 ) -> list[PlanRecord]:
-    """Уведомления о выполненных предпосылках по каждому открытому адресу."""
+    """Notifications about completed prerequisites for each open address."""
     graph = result.graph
     records: list[PlanRecord] = []
     for ref, wait in wait_refs(graph, result.waits):
@@ -4050,15 +4049,15 @@ def plan_notify(
                 {
                     "action": "notify_satisfied",
                     "wait": where,
-                    "reason": "факт выполнения неизвестен",
+                    "reason": "completion fact unknown",
                 }
             )
             continue
         wid = wait_id(ref)
         marker = make("sat", wait=wid, evidence=h1("evidence", fact))
         text = (
-            f"Предпосылка выполнена: {ref.prereq or ref.raw} ({fact}). "
-            f"Ждал: {ref.consumer}."
+            f"Prerequisite completed: {ref.prereq or ref.raw} ({fact}). "
+            f"Waited: {ref.consumer}."
         )
         notes += edited_findings(
             graph, threads(graph, ref.consumer), bot, "notify_satisfied"
@@ -4095,11 +4094,11 @@ Expected: PASS.
 
 ```bash
 git add conductor/actions/notify.py tests/conductor/test_notify.py tests/conductor/test_revalidate_notify.py
-git commit -m "conductor: notify_satisfied по тройке (ожидание, доказательство, адрес) (§7.2)"
+git commit -m "conductor: notify_satisfied by triple (wait, proof, address) (§7.2)"
 ```
 
 ---
-### Task B7: `nudge` и `pr_nudge`
+### Task B7: `nudge` and `pr_nudge`
 
 **Files:**
 - Create: `conductor/actions/nudge.py`
@@ -4107,12 +4106,12 @@ git commit -m "conductor: notify_satisfied по тройке (ожидание, 
 
 **Interfaces:**
 - Consumes: B3, A3, A10, A11, `rank.rank_of`, `snapshot.PR_NEEDS`.
-- Produces: `plan_nudges(result, inputs, bot, now, fresh, notes) -> list[PlanRecord]`; `plan_pr_nudges(result, inputs, bot, now, fresh, notes) -> list[PlanRecord]`; `pr_text(need: str, rec: dict) -> str`; `moved_since(fresh, graph, inputs, node_id, since, bot) -> str | None`; `nudge_check(...)` — `revalidate` пинка: адрес открыт, маркера нет, ожидание всё ещё pending (`fresh_fact` = None), тег на месте и период `P` тот же (`edge_period`), нового движения нет (комментарии не от App во всех тредах, коммиты с `@id`, `updated_at` реализующих PR); `pr_nudge_check(fresh, rec, need, bot)` — маркера нет; свежие основания PR (`pr_facts`): открыт, не драфт, head прежний, потребность `pr_need` та же, для `fix_pr` — тот же набор упавших проверок (имена и ссылки текста), иначе снято; не прочитано или усечено — не писать; `updated_at` — дополнительный консервативный запрет (повторное ревью F3). Пинок идёт в первый ОТКРЫТЫЙ адрес, но прошлые маркеры `nudge` ищутся во ВСЕХ тредах продюсера, включая закрытые (решение 4: смена адреса не сбрасывает нумерацию и интервал); все треды закрыты — «нет открытого адреса доставки» (решение 5). Уровень — `authority(prereq | PR, ranked=True)`.
+- Produces: `plan_nudges(result, inputs, bot, now, fresh, notes) -> list[PlanRecord]`; `plan_pr_nudges(result, inputs, bot, now, fresh, notes) -> list[PlanRecord]`; `pr_text(need: str, rec: dict) -> str`; `moved_since(fresh, graph, inputs, node_id, since, bot) -> str | None`; `nudge_check(...)` — `revalidate` for nudge: address open, no marker, wait still pending (`fresh_fact` = None), tag in place and period `P` the same (`edge_period`), no new movement (comments not from App across all threads, commits with `@id`, `updated_at` of implementing PRs); `pr_nudge_check(fresh, rec, need, bot)` — no marker; fresh PR facts (`pr_facts`): open, not draft, same head, same `pr_need`, for `fix_pr` — same set of failed checks (names and URLs in text), otherwise dropped; unread or truncated — do not write; `updated_at` — additional conservative guard (re-review F3). Nudge goes to the first OPEN address, but past `nudge` markers are searched in ALL producer threads including closed (decision 4: address change does not reset numbering and interval); all threads closed — "no open delivery address" (decision 5). Level — `authority(prereq | PR, ranked=True)`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""nudge и pr_nudge (спека среза 1, §7.3–7.4)."""
+"""nudge and pr_nudge (slice 1 spec, §7.3–7.4)."""
 
 from datetime import timedelta
 
@@ -4152,7 +4151,7 @@ def test_first_nudge_to_producer_address() -> None:
 
 def test_no_age_no_nudge() -> None:
     recs, notes, _ = _nudges(edge_periods={})
-    assert recs == [] and any(n.get("reason") == "возраст неизвестен" for n in notes)
+    assert recs == [] and any(n.get("reason") == "age unknown" for n in notes)
 
 
 def test_recent_movement_blocks_first_nudge() -> None:
@@ -4161,7 +4160,7 @@ def test_recent_movement_blocks_first_nudge() -> None:
         4,
         labels=["inbox"],
         body="slug: b\nfrom: devtools\n",
-        comments=[comment("dev", "делаю", (NOW - D).strftime("%Y-%m-%dT%H:%M:%SZ"), 2)],
+        comments=[comment("dev", "working on it", (NOW - D).strftime("%Y-%m-%dT%H:%M:%SZ"), 2)],
     )
     recs, _, _ = _nudges([REQUESTS[0], moving])
     assert recs == []
@@ -4169,7 +4168,7 @@ def test_recent_movement_blocks_first_nudge() -> None:
 
 def test_bot_comments_are_not_movement_and_repeat_after_renudge() -> None:
     _, _, result = _nudges()
-    first = with_marker("пинок", _marker(result, 1))
+    first = with_marker("nudge", _marker(result, 1))
     at = (NOW - 8 * D).strftime("%Y-%m-%dT%H:%M:%SZ")
     thread = record(
         "b",
@@ -4189,7 +4188,7 @@ def test_no_rank_no_nudge() -> None:
         "b": "- [ ] b @owner:TBD @id:b @epic:eco.bg\n",
     }
     recs, notes, _ = _nudges(todos=todos)
-    assert recs == [] and any(n.get("reason") == "нет ранга" for n in notes)
+    assert recs == [] and any(n.get("reason") == "no rank" for n in notes)
 
 
 PR_TODOS = {"a": "- [ ] g @owner:github:own @id:goal @epic:eco.focus1\n"}
@@ -4220,16 +4219,16 @@ def _pr_nudges(pr):
 def test_red_pr_nudge_names_checks_without_log() -> None:
     [rec], _ = _pr_nudges(_pr())
     text = rec.steps[0].mutation.text
-    assert "test" in text and "https://ci/1" in text and "лог не прочитан" in text
+    assert "test" in text and "https://ci/1" in text and "log not read" in text
     assert rec.steps[0].mutation.number == 7
 
 
 def test_draft_and_fresh_red_pr_are_not_nudged() -> None:
     recs, notes = _pr_nudges(_pr(is_draft=True))
-    assert recs == [] and any(n.get("reason") == "драфт" for n in notes)
+    assert recs == [] and any(n.get("reason") == "draft" for n in notes)
     recent = (NOW - D).strftime("%Y-%m-%dT%H:%M:%SZ")
     recs, _ = _pr_nudges(_pr(ready_at=recent, last_commit_at=recent))
-    assert recs == []  # красный CI сам пинка не даёт
+    assert recs == []  # red CI alone does not cause nudge
 
 
 SECOND_B = record("b", 5, labels=["inbox"], body="slug: b\nfrom: devtools\n")
@@ -4247,34 +4246,34 @@ def _closed_first(comments):
 
 
 def test_prior_nudge_in_closed_address_keeps_interval() -> None:
-    """Решение владельца 4: смена адреса не сбрасывает историю и интервал."""
+    """Owner decision 4: address change does not reset history and interval."""
     _, _, result = _nudges()
     at = (NOW - 2 * D).strftime("%Y-%m-%dT%H:%M:%SZ")
-    first = comment(BOT, with_marker("пинок", _marker(result, 1)), at, 1)
+    first = comment(BOT, with_marker("nudge", _marker(result, 1)), at, 1)
     recs, _, _ = _nudges([REQUESTS[0], _closed_first([first]), SECOND_B])
-    assert recs == []  # пинок был 2 дня назад в закрытом b#4: renudge 7 дней
+    assert recs == []  # nudge was 2 days ago in closed b#4: renudge is 7 days
 
 
 def test_prior_nudge_numbering_continues_in_new_address() -> None:
     _, _, result = _nudges()
     at = (NOW - 8 * D).strftime("%Y-%m-%dT%H:%M:%SZ")
-    first = comment(BOT, with_marker("пинок", _marker(result, 1)), at, 1)
+    first = comment(BOT, with_marker("nudge", _marker(result, 1)), at, 1)
     [rec] = _nudges([REQUESTS[0], _closed_first([first]), SECOND_B])[0]
     assert rec.subject == "b#5"
     assert render(_marker(result, 2)) in rec.steps[0].mutation.text
 
 
 def test_all_addresses_closed_is_named() -> None:
-    """Решение владельца 5: треды есть, но все закрыты — не «нет адреса»."""
+    """Owner decision 5: threads exist, but all closed — not 'no address'."""
     recs, notes, _ = _nudges([REQUESTS[0], _closed_first([])])
     assert recs == []
-    assert any(n.get("reason") == "нет открытого адреса доставки" for n in notes)
+    assert any(n.get("reason") == "no open delivery address" for n in notes)
 ```
 
-`tests/conductor/test_revalidate_nudge.py` (регрессия P1-1: новое движение не от App, выполненная предпосылка, снятый или заново добавленный тег (новый период) — снято; комментарий App движением не считается; F3 — `pr_nudge` при CI red→green и green→red на том же head и `updated_at`, снятом одобрении, другом наборе упавших проверок, драфте, новом head, ошибке чтения — мутаций нет):
+`tests/conductor/test_revalidate_nudge.py` (regression P1-1: new movement not from App, fulfilled prerequisite, removed or re-added tag (new period) — dropped; App comment not counted as movement; F3 — `pr_nudge` when CI red→green and green→red on same head and `updated_at`, removed approval, different set of failed checks, draft, new head, read error — no mutations):
 
 ```python
-"""nudge: свежая сверка ожидания, периода и движения (§5.1 шаг 8, §7.3)."""
+"""nudge: fresh reconciliation of wait, period and movement (§5.1 step 8, §7.3)."""
 
 from __future__ import annotations
 
@@ -4322,26 +4321,26 @@ def test_nudge_twin_sends(tmp_path: Path) -> None:
     [
         (
             lambda w: w.client.add_comment(
-                "own/b", 4, "dev", "делаю", created_at="2026-10-10T11:00:00Z"
+                "own/b", 4, "dev", "working on it", created_at="2026-10-10T11:00:00Z"
             ),
-            "новое движение",
+            "new movement",
         ),
-        (lambda w: commit(w.tmp / "b", B_DONE, "done"), "ожидание больше не pending"),
-        (lambda w: commit(w.tmp / "a", GOAL_FREE, "untag"), "тег ожидания снят"),
+        (lambda w: commit(w.tmp / "b", B_DONE, "done"), "wait no longer pending"),
+        (lambda w: commit(w.tmp / "a", GOAL_FREE, "untag"), "wait tag removed"),
         (
             lambda w: commit(
                 w.tmp / "a",
                 GOAL.replace("@blocked_by:todo://b/b", "`@blocked_by:todo://b/b`"),
                 "quote",
             ),
-            "тег ожидания снят",
+            "wait tag removed",
         ),
         (
             lambda w: (
                 commit(w.tmp / "a", GOAL_FREE, "untag"),
                 commit(w.tmp / "a", GOAL, "retag"),
             ),
-            "период изменился",
+            "period changed",
         ),
     ],
 )
@@ -4354,11 +4353,11 @@ def test_nudge_removed_when_wait_changes(tmp_path: Path, change, reason) -> None
 
 def test_nudge_bot_comment_is_not_movement(tmp_path: Path) -> None:
     w, recs = nudge_world(tmp_path)
-    w.client.add_comment("own/b", 4, BOT, "наш", created_at="2026-10-10T11:00:00Z")
+    w.client.add_comment("own/b", 4, BOT, "ours", created_at="2026-10-10T11:00:00Z")
     assert outcomes(w.run(recs, "nudge")) == [("success", "")]
 
 
-# --- pr_nudge: свежая потребность PR (F3 повторного ревью) -------------------
+# --- pr_nudge: fresh PR need (F3 re-review) -------------------
 
 PR_TODOS = {"a": "- [ ] g @owner:github:own @id:goal @epic:eco.focus1\n"}
 RED = {
@@ -4377,7 +4376,7 @@ APPROVED = {"state": "APPROVED", "commit": {"oid": "h"}}
 
 
 def pr_world(tmp: Path, ci: str, approved: bool) -> tuple[World, list[PlanRecord]]:
-    """PR a!7 реализует цель фокуса; план — по CI ci и одобрению head."""
+    """PR a!7 implements the focus goal; plan — by CI ci and head approval."""
     w = World(tmp)
     red = [{"name": "test", "url": "https://ci/1"}] if ci == "red" else []
     pr = record(
@@ -4416,21 +4415,21 @@ def test_pr_nudge_twin_sends(tmp_path: Path, ci: str, approved: bool) -> None:
 @pytest.mark.parametrize(
     ("ci", "approved", "change", "reason"),
     [
-        # тот же head и updated_at: CI перезапущен и позеленел — «CI красный» устарел
-        ("red", False, {"checks": [GREEN]}, "потребность PR изменилась"),
-        # и обратно: готовый к мержу PR покраснел
-        ("green", True, {"checks": [RED]}, "потребность PR изменилась"),
-        # одобрение снято — уже не «готов к мержу»
-        ("green", True, {"reviews": []}, "потребность PR изменилась"),
-        # красный, но упала другая проверка — текст называет не те имена
+        # same head and updated_at: CI restarted and went green — "CI red" is stale
+        ("red", False, {"checks": [GREEN]}, "PR need changed"),
+        # and back: merge-ready PR went red
+        ("green", True, {"checks": [RED]}, "PR need changed"),
+        # approval removed — no longer "ready to merge"
+        ("green", True, {"reviews": []}, "PR need changed"),
+        # red, but different check failed — text names wrong items
         (
             "red",
             False,
             {"checks": [{**RED, "name": "lint", "detailsUrl": "https://ci/2"}]},
-            "набор упавших проверок изменился",
+            "failed checks set changed",
         ),
-        ("red", False, {"draft": True}, "PR закрыт или драфт"),
-        ("red", False, {"head": {"sha": "h2"}}, "новая голова PR"),
+        ("red", False, {"draft": True}, "PR closed or draft"),
+        ("red", False, {"head": {"sha": "h2"}}, "new PR head"),
     ],
 )
 def test_pr_nudge_removed_when_need_changes(
@@ -4446,19 +4445,19 @@ def test_pr_nudge_unreadable_checks_do_not_write(tmp_path: Path) -> None:
     w, recs = pr_world(tmp_path, "red", False)
     w.client.override[("POST", "/graphql")] = CallResult("uncertain", None)
     assert outcomes(w.run(recs, "pr_nudge")) == [
-        ("removed", "основания PR не прочитаны")
+        ("removed", "PR basis not read")
     ]
     assert w.client.sent == []
 
 
 def test_nudge_quoted_id_readded_edge_is_new_period(tmp_path: Path) -> None:
-    """Раунд 4 (R4-2): ребро снято и добавлено при `@id:"goal"` — новый период."""
+    """Round 4 (R4-2): edge removed and re-added with `@id:"goal"` — new period."""
     w, recs = nudge_world(tmp_path)
     quote = '@id:"goal"'
     commit(tmp_path / "a", GOAL.replace("@id:goal", quote), "quote id")
     commit(tmp_path / "a", GOAL_FREE.replace("@id:goal", quote), "drop edge")
     commit(tmp_path / "a", GOAL.replace("@id:goal", quote), "readd edge")
-    assert outcomes(w.run(recs, "nudge")) == [("removed", "период изменился")]
+    assert outcomes(w.run(recs, "nudge")) == [("removed", "period changed")]
     assert w.client.sent == []
 ```
 
@@ -4470,14 +4469,14 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""nudge и pr_nudge (спека среза 1, §7.3–7.4).
+"""nudge and pr_nudge (slice 1 spec, §7.3–7.4).
 
-Возраст — от периода P (ребро) или от последнего ready_for_review (PR);
-тишина — от max(начало возраста, последнее движение не от App). Пинок —
-только по позициям с рангом; красный CI пинка сам не даёт. Пинок идёт в
-первый открытый адрес, а нумерация и интервал — по ожиданию и периоду во
-ВСЕХ тредах продюсера (решение владельца 4): смена адреса их не сбрасывает.
-Перед отправкой — свежая сверка ожидания, периода и движения (шаг 8 §5.1).
+Age — from period P (edge) or from the last ready_for_review (PR);
+silence — from max(age start, last non-App movement). Nudge —
+only for items with rank; red CI alone does not trigger a nudge. Nudge goes to
+the first open address, while numbering and interval — from the wait and period in
+ALL producer threads (owner decision 4): address change does not reset them.
+Before sending — fresh reconciliation of wait, period and movement (step 8 §5.1).
 """
 
 from __future__ import annotations
@@ -4534,7 +4533,7 @@ def _limits(result: Result) -> tuple[timedelta, timedelta]:
 def _prior(
     graph: Any, addrs: list[str], bot: str, kind: str, **match: str
 ) -> list[tuple[int, datetime]]:
-    """Действительные маркеры пинка во всех тредах addrs (открытых и закрытых)."""
+    """Valid nudge markers in all addrs threads (open and closed)."""
     return [
         (int(m.get("n")), parse_ts(c["created_at"]))
         for addr in addrs
@@ -4555,11 +4554,11 @@ def moved_since(
     since: datetime | None,
     bot: str,
 ) -> str | None:
-    """Новое движение по узлу работы после since (свежие чтения, §7.3).
+    """New movement on the work node after since (fresh reads, §7.3).
 
-    Комментарии не от App во всех тредах, коммиты с `@id`, открытые PR с
-    `implements` (по `updated_at` PR — консервативно: изменение снимает пинок
-    до следующего прогона, который посчитает движение заново).
+    Non-App comments in all threads, commits with `@id`, open PRs with
+    `implements` (by PR `updated_at` — conservative: a change removes the nudge
+    until the next run, which will re-count movement).
     """
     for member in sorted(graph.members(node_id)):
         node = graph.nodes.get(member)
@@ -4569,20 +4568,20 @@ def moved_since(
             parts = node_repo_item(member)
             clone = fresh.git(parts[0]) if parts else None
             if parts is None or clone is None:
-                return "история не прочитана"
+                return "history not read"
             try:
                 when = last_commit_mentioning(clone[0], clone[1], f"@id:{parts[1]}")
             except GitError:
-                return "история не прочитана"
+                return "history not read"
             if _newer(when, since):
-                return "новое движение"
+                return "new movement"
             continue
         repo, number = target(inputs, member)
         comments = fresh.comments(repo, number)
         if comments is None:
-            return "тред не прочитан"
+            return "thread not read"
         if any(c["author"] != bot and _newer(c["created_at"], since) for c in comments):
-            return "новое движение"
+            return "new movement"
     for member in sorted(graph.members(node_id)):
         for edge in graph.into(member, "implements"):
             pr = graph.nodes.get(edge.src)
@@ -4592,7 +4591,7 @@ def moved_since(
             pull = fresh.pull(repo, number)
             planned = (graph.records.get(edge.src) or {}).get("updated_at")
             if pull is None or pull.get("updated_at") != planned:
-                return "новое движение по PR"
+                return "new PR movement"
     return None
 
 
@@ -4605,27 +4604,27 @@ def nudge_check(
     moved: datetime | None,
     bot: str,
 ) -> Callable[[Mutation], str | None]:
-    """Шаг 8: адрес открыт, маркера нет, ожидание pending, период тот же,
-    движения после планирования нет."""
+    """Step 8: address open, no marker, wait pending, same period,
+    no movement since planning."""
 
     def pending() -> str | None:
         fact, problem = fresh_fact(fresh, graph, inputs, ref)
         if problem is not None:
             return problem
-        return None if fact is None else "ожидание больше не pending"
+        return None if fact is None else "wait no longer pending"
 
     def same_period() -> str | None:
         state, clone, problem = fresh_item(fresh, ref.src)
         if problem is not None or clone is None:
-            return problem or "период не прочитан"
+            return problem or "period not read"
         if state is None or ref.raw not in state.blocked_by:
-            return "тег ожидания снят"
+            return "wait tag removed"
         repo_key, item = node_repo_item(ref.src) or ("", "")
         try:
             period = facts.edge_period(clone[0], clone[1], repo_key, item, ref.raw)
         except GitError:
-            return "период не прочитан"
-        return None if period and period[0] == p_sha else "период изменился"
+            return "period not read"
+        return None if period and period[0] == p_sha else "period changed"
 
     def check(m: Mutation) -> str | None:
         return first_reason(
@@ -4647,7 +4646,7 @@ def plan_nudges(
     fresh: FreshReader | None,
     notes: list[dict[str, Any]],
 ) -> list[PlanRecord]:
-    """Пинки продюсерам по ожиданиям pending (§7.3)."""
+    """Nudges to producers on pending waits (§7.3)."""
     graph = result.graph
     stale, renudge = _limits(result)
     records: list[PlanRecord] = []
@@ -4656,17 +4655,17 @@ def plan_nudges(
             continue
         where = f"{ref.src}|{ref.raw}"
         if rank_of(graph, result.roadmap, ref.prereq) is None:
-            notes.append({"action": "nudge", "wait": where, "reason": "нет ранга"})
+            notes.append({"action": "nudge", "wait": where, "reason": "no rank"})
             continue
         addrs, every = addresses(graph, ref.prereq), threads(graph, ref.prereq)
         if not addrs:
-            reason = "нет открытого адреса доставки" if every else "нет адреса"
+            reason = "no open delivery address" if every else "no address"
             notes.append({"action": "nudge", "wait": where, "reason": reason})
             continue
         period = inputs.edge_periods.get(where)
         if period is None:
             notes.append(
-                {"action": "nudge", "wait": where, "reason": "возраст неизвестен"}
+                {"action": "nudge", "wait": where, "reason": "age unknown"}
             )
             continue
         p_sha, p_date = period
@@ -4681,8 +4680,8 @@ def plan_nudges(
             continue
         marker = make("nudge", wait=wid, p=p, n=str(n))
         text = (
-            f"Ждём {ref.prereq}: от него зависит {ref.consumer} с {p_date[:10]}. "
-            f"Следующий шаг — довести {ref.prereq} или ответить в этом треде."
+            f"Waiting for {ref.prereq}: {ref.consumer} depends on it since {p_date[:10]}. "
+            f"Next step — complete {ref.prereq} or reply in this thread."
         )
         repo, number = target(inputs, addr)
         m = Mutation("comment", repo, number, text=with_marker(text, marker))
@@ -4703,21 +4702,21 @@ def plan_nudges(
 
 
 def pr_text(need: str, rec: dict[str, Any]) -> str:
-    """Текст пинка PR: что ждёт и следующий шаг; для красного — имена проверок."""
+    """PR nudge text: what is waiting and next step; for red — check names."""
     if need == "fix_pr":
         checks = "; ".join(
             f"{c['name']} — {c['url']}" for c in rec.get("red_checks", [])
         )
         return (
-            f"CI красный на head: {checks or 'проверки не названы'}; "
-            "лог не прочитан conductor — нужен разбор автором."
+            f"CI red on head: {checks or 'log not read'}; "
+            "log not read by conductor — author review needed."
         )
     if need == "review":
-        return "PR ждёт ревью на текущем head."
+        return "PR is waiting for review on current head."
     if need == "wait_ci":
-        return "PR ждёт завершения проверок на текущем head."
+        return "PR is waiting for checks to complete on current head."
     return (
-        "PR готов к мержу по данным conductor; мерж — за контуром мержа или владельцем."
+        "PR is ready to merge per conductor data; merge — by merge circuit or owner."
     )
 
 
@@ -4728,25 +4727,25 @@ def _red(checks: list[dict[str, str]]) -> set[tuple[str, str]]:
 def pr_nudge_check(
     fresh: FreshReader, rec: dict[str, Any], need: str, bot: str
 ) -> Callable[[Mutation], str | None]:
-    """Шаг 8: свежие основания потребности PR на head (проверки, одобрение)
-    дают ту же потребность и, для красного CI, те же упавшие проверки, что в
-    тексте плана; PR открыт, не драфт, head прежний; маркера нет.
-    `updated_at` — дополнительный консервативный запрет, не замена чтения."""
+    """Step 8: fresh PR need basis on head (checks, approval)
+    yields the same need and, for red CI, the same failed checks as in
+    the plan text; PR open, not draft, same head; no marker.
+    `updated_at` — additional conservative guard, not a replacement for reading."""
 
     def same_need(m: Mutation) -> str | None:
         facts = fresh.pr_facts(m.repo, m.number or 0)
         if facts is None:
-            return "основания PR не прочитаны"
+            return "PR basis not read"
         if not facts["open"] or facts["draft"]:
-            return "PR закрыт или драфт"
+            return "PR closed or draft"
         if facts["head"] != rec.get("head_sha"):
-            return "новая голова PR"
+            return "new PR head"
         if pr_need(facts) != need:
-            return "потребность PR изменилась"
+            return "PR need changed"
         if need == "fix_pr" and _red(facts["red"]) != _red(rec.get("red_checks", [])):
-            return "набор упавших проверок изменился"
+            return "failed checks set changed"
         if facts["updated_at"] != rec.get("updated_at"):
-            return "новое движение по PR"
+            return "new PR movement"
         return None
 
     def check(m: Mutation) -> str | None:
@@ -4763,7 +4762,7 @@ def plan_pr_nudges(
     fresh: FreshReader | None,
     notes: list[dict[str, Any]],
 ) -> list[PlanRecord]:
-    """Пинки по застоявшимся PR позиций с рангом (§7.4)."""
+    """Nudges for stale PRs of ranked items (§7.4)."""
     graph = result.graph
     stale, renudge = _limits(result)
     records: list[PlanRecord] = []
@@ -4775,12 +4774,12 @@ def plan_pr_nudges(
             continue
         if entry_rank(result, node.node_id) is None:
             notes.append(
-                {"action": "pr_nudge", "pr": node.node_id, "reason": "нет ранга"}
+                {"action": "pr_nudge", "pr": node.node_id, "reason": "no rank"}
             )
             continue
         rec = graph.records.get(node.node_id) or {}
         if rec.get("is_draft"):
-            notes.append({"action": "pr_nudge", "pr": node.node_id, "reason": "драфт"})
+            notes.append({"action": "pr_nudge", "pr": node.node_id, "reason": "draft"})
             continue
         start_raw = rec.get("ready_at") or rec.get("created_at")
         if not start_raw:
@@ -4788,7 +4787,7 @@ def plan_pr_nudges(
                 {
                     "action": "pr_nudge",
                     "pr": node.node_id,
-                    "reason": "возраст неизвестен",
+                    "reason": "age unknown",
                 }
             )
             continue
@@ -4833,7 +4832,7 @@ Expected: PASS.
 
 ```bash
 git add conductor/actions/nudge.py tests/conductor/test_nudge.py tests/conductor/test_revalidate_nudge.py
-git commit -m "conductor: nudge и pr_nudge — возраст, тишина, две ветки повтора (§7.3–7.4)"
+git commit -m "conductor: nudge and pr_nudge — age, silence, two repeat branches (§7.3–7.4)"
 ```
 
 ---
@@ -4846,12 +4845,12 @@ git commit -m "conductor: nudge и pr_nudge — возраст, тишина, д
 
 **Interfaces:**
 - Consumes: B3, B5 (`shipped_state`), A3, A10, A11, `rank.rank_of`.
-- Produces: `QueueRef(repo, number, owner)`; `plan_close(result, inputs, bot, close_answers: dict[str, dict], fresh, notes, queue: QueueRef | None = None) -> list[PlanRecord]` (`close_answers`: subject → вопрос, на который исполнимый ответ `close`); `close_check(fresh, graph, inputs, subject, period, basis, question, queue, rendered, bot)` — `revalidate` ПЕРЕД КАЖДЫМ шагом: issue открыт, период тот же (последний `reopened` timeline или `0`), основание в силе — (а) PR влит с тем же merge SHA и всё ещё закрывает issue; (б) ответ `close` действителен по свежим комментариям очереди И основание самого вопроса пересчитано (`question_basis`: сначала пункт на свежем origin каноническим разбором — есть и выполнен (`fresh_item`), затем склейка заявки с ним по свежей записи правилами ядра (`fresh_accepted`); снимок графа прогона существования пункта не доказывает; влитый и закрывающий PR; переоткрытие) с той же идентичностью вопроса — ответ не заменяет доказательство (повторное ревью F1); комментарий — маркера ещё нет; закрытие — действительный маркер подтверждения с полным текущим ключом `rendered` есть, в том числе при доведении из прошлого прогона (F2). Уровень — `authority(subject, ranked=вопроса нет)`.
+- Produces: `QueueRef(repo, number, owner)`; `plan_close(result, inputs, bot, close_answers: dict[str, dict], fresh, notes, queue: QueueRef | None = None) -> list[PlanRecord]` (`close_answers`: subject → question for which the executable answer is `close`); `close_check(fresh, graph, inputs, subject, period, basis, question, queue, rendered, bot)` — `revalidate` BEFORE EACH step: issue open, period the same (last `reopened` timeline or `0`), basis valid — (a) PR merged with the same merge SHA and still closes issue; (b) `close` answer valid per fresh queue comments AND the question's own basis recomputed (`question_basis`: first the item from fresh origin by canonical parse — exists and completed (`fresh_item`), then issue-to-item join by fresh record via core rules (`fresh_accepted`); run graph snapshot does not prove item existence; merged and closing PR; reopening) with the same question identity — answer does not replace proof (re-review F1); comment — no marker yet; close — valid confirmation marker with full current key `rendered` present, including when completing from a previous run (F2). Level — `authority(subject, ranked=no question)`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""close_shipped (спека среза 1, §7.5)."""
+"""close_shipped (slice 1 spec, §7.5)."""
 
 from conductor.actions.close import plan_close
 from conductor.markers import h1, make, with_marker
@@ -4962,10 +4961,10 @@ def test_unranked_issue_is_not_closed() -> None:
     assert plan_close(result, inp, BOT, {}, None, []) == []
 ```
 
-`tests/conductor/test_revalidate_close.py` (регрессия P1-1: удалённый или конфликтующий ответ, переоткрытие (новый период), не подтверждённый или больше не закрывающий PR, закрытый субъект, появившийся маркер; F1 — снятая `[x]`, исчезновение пункта по каноническому разбору (удалён, переименован, `@id` в бэктиках — раунд 3, Codex) для заявки с меткой и для шапки без метки, смена slug и снятие распознавания заявки (метка `inbox` и `from:` сняты, `slug` остался — ядро склейку больше не видит) при ответе `close`, двойники — заявка с меткой, шапка без метки, снятие одной метки при целой шапке; F2 — удалённое, отредактированное или другое подтверждение перед закрытием, в том числе при доведении; до первого шага и между шагами — закрытия нет):
+`tests/conductor/test_revalidate_close.py` (regression P1-1: removed or conflicting answer, reopening (new period), unconfirmed or no-longer-closing PR, closed subject, appeared marker; F1 — unchecked `[x]`, disappearance of item by canonical parse (deleted, renamed, `@id` in backticks — round 3, Codex) for issue with label and for header without label, slug change and removal of issue recognition (label `inbox` and `from:` removed, `slug` remained — core no longer sees the join) on `close` answer, duplicates — issue with label, header without label, removing one label with full header intact; F2 — deleted, edited or different confirmation before closing, including during completion; before the first step and between steps — no close):
 
 ```python
-"""close_shipped: свежая сверка периода и основания перед каждым шагом (§7.5)."""
+"""close_shipped: fresh reconciliation of period and basis before each step (§7.5)."""
 
 from __future__ import annotations
 
@@ -4990,8 +4989,8 @@ from tests.conductor.slice1_world import (
 CLOSE_TODOS = {
     "a": "- [ ] g @owner:github:own @id:goal @epic:eco.focus1 @blocked_by:a#1\n"
 }
-# вопрос о PR, влитом не в ветку по умолчанию: основание (б) — ответ владельца
-Q = make_question("a#1", SHIPPED, "a!5 влит|period:0", "закрыть?", ("close", "keep"))
+# question about PR merged not into the default branch: basis (b) — owner answer
+Q = make_question("a#1", SHIPPED, "a!5 merged|period:0", "close?", ("close", "keep"))
 
 
 def extras(closed_by: list[dict[str, Any]]) -> dict[str, Any]:
@@ -5059,17 +5058,17 @@ def _unlink_pr(w: World) -> None:
 @pytest.mark.parametrize(
     ("by_answer", "change", "reason"),
     [
-        (True, _drop_answer, "ответ изменился"),
-        (True, _conflict, "ответ изменился"),
-        (True, _reopen, "период изменился"),
-        (False, _reopen, "период изменился"),
+        (True, _drop_answer, "answer changed"),
+        (True, _conflict, "answer changed"),
+        (True, _reopen, "period changed"),
+        (False, _reopen, "period changed"),
         (
             False,
             lambda w: w.client.pulls.clear(),
-            "основание (а): PR основания не прочитан",
+            "basis (a): basis PR not read",
         ),
-        (False, _unlink_pr, "основание (а): PR больше не закрывает issue"),
-        (True, _unlink_pr, "PR больше не закрывает issue"),
+        (False, _unlink_pr, "basis (a): PR no longer closes issue"),
+        (True, _unlink_pr, "PR no longer closes issue"),
     ],
 )
 def test_close_removed_before_first_step(
@@ -5085,15 +5084,15 @@ def test_close_removed_before_first_step(
 @pytest.mark.parametrize(
     ("by_answer", "change", "reason"),
     [
-        (True, _drop_answer, "ответ изменился"),
-        (True, _reopen, "период изменился"),
-        (False, _reopen, "период изменился"),
+        (True, _drop_answer, "answer changed"),
+        (True, _reopen, "period changed"),
+        (False, _reopen, "period changed"),
     ],
 )
 def test_close_removed_between_steps(
     tmp_path: Path, by_answer: bool, change, reason
 ) -> None:
-    """Комментарий отправлен, затем основание изменилось — закрытия нет."""
+    """Comment sent, then basis changed — no close."""
     w, recs = close_world(tmp_path, by_answer)
     reports = w.run(recs, "close_shipped", between=lambda: change(w))
     assert outcomes(reports) == [("success", ""), ("removed", reason)]
@@ -5105,17 +5104,17 @@ def test_close_removed_when_issue_closed_meanwhile(tmp_path: Path) -> None:
     w, recs = close_world(tmp_path, by_answer=False)
     w.client.issue("own/a", 1, state="closed", state_reason="completed")
     reports = w.run(recs, "close_shipped")
-    assert outcomes(reports)[0] == ("removed", "субъект закрыт")
+    assert outcomes(reports)[0] == ("removed", "subject closed")
     assert w.client.sent == []
 
 
 def test_close_comment_removed_when_marker_appeared(tmp_path: Path) -> None:
-    """Маркер уже есть по свежему чтению — комментарий снят (и закрытие —
-    до следующего прогона, который спланирует только шаг 2)."""
+    """Marker already present in fresh read — comment removed (and close —
+    until next run, which will plan only step 2)."""
     w, recs = close_world(tmp_path, by_answer=False)
     w.client.add_comment("own/a", 1, BOT, recs[0].steps[0].mutation.text)
     reports = w.run(recs, "close_shipped")
-    assert outcomes(reports)[0] == ("removed", "маркер уже есть")
+    assert outcomes(reports)[0] == ("removed", "marker already present")
     assert w.client.sent == []
 
 
@@ -5132,19 +5131,19 @@ def _edit_confirmation(w: World) -> None:
 def test_close_needs_valid_confirmation(
     tmp_path: Path, by_answer: bool, change
 ) -> None:
-    """F2: подтверждение удалено или отредактировано после шага 1 — закрытия нет."""
+    """F2: confirmation deleted or edited after step 1 — no close."""
     w, recs = close_world(tmp_path, by_answer)
     reports = w.run(recs, "close_shipped", between=lambda: change(w))
     assert outcomes(reports) == [
         ("success", ""),
-        ("removed", "подтверждения в треде нет"),
+        ("removed", "no confirmation in thread"),
     ]
     assert w.client.issue("own/a", 1)["state"] == "open"
 
 
 def test_close_completion_from_previous_run_needs_confirmation(tmp_path: Path) -> None:
-    """F2, доведение: маркер был при планировании (план — только шаг 2), но
-    исчез до отправки или в треде маркер другого доказательства."""
+    """F2, completion: marker was present during planning (plan — only step 2), but
+    disappeared before sending or thread has marker of different evidence."""
     w, recs = close_world(tmp_path, by_answer=False)
     text = recs[0].steps[0].mutation.text
     only_close = PlanRecord(
@@ -5162,11 +5161,11 @@ def test_close_completion_from_previous_run_needs_confirmation(tmp_path: Path) -
         "close",
         node=planned.get("node"),
         period=planned.get("period"),
-        evidence=h1("evidence", "merged:другой"),
+        evidence=h1("evidence", "merged:other"),
     )
     w.client.add_comment("own/a", 1, BOT, with_marker("x", other))
     assert outcomes(w.run([only_close], "close_shipped")) == [
-        ("removed", "подтверждения в треде нет")
+        ("removed", "no confirmation in thread")
     ]
     w.client.add_comment("own/a", 1, BOT, text)
     assert outcomes(w.run([only_close], "close_shipped")) == [("success", "")]
@@ -5181,9 +5180,9 @@ HEADER = "slug: goal\nfrom: devtools\n"
 def legacy_world(
     tmp: Path, labels: tuple[str, ...] = ("inbox",)
 ) -> tuple[World, list[PlanRecord]]:
-    """Legacy-заявка a#1 склеена со slug goal (метка inbox или распознанная
-    шапка протокола без метки — правила ядра); пункт выполнен — ядро задаёт
-    GR-SHIPPED-OPEN, владелец ответил close (основание (б))."""
+    """Legacy request a#1 glued to slug goal (inbox label or recognized
+    protocol header without label — core rules); item done — core sets
+    GR-SHIPPED-OPEN, owner answered close (basis (b))."""
     w = World(tmp)
     commit(tmp / "a", DONE)
     body = HEADER
@@ -5205,20 +5204,20 @@ def legacy_world(
 
 @pytest.mark.parametrize("labels", [("inbox",), ()])
 def test_legacy_twin_closes(tmp_path: Path, labels: tuple[str, ...]) -> None:
-    """Двойники: заявка с меткой inbox и корректная шапка без метки."""
+    """Twins: request with inbox label and correct header without label."""
     w, recs = legacy_world(tmp_path, labels)
     assert outcomes(w.run(recs, "close_shipped")) == [("success", "")] * 2
 
 
 def test_label_removed_but_header_kept_still_closes(tmp_path: Path) -> None:
-    """Ядро признаёт и шапку без метки: снятие одной метки склейку не снимает."""
+    """Core also recognizes header without label: removing one label does not unglue."""
     w, recs = legacy_world(tmp_path)
     w.client.issue("own/a", 1, labels=[])
     assert outcomes(w.run(recs, "close_shipped")) == [("success", "")] * 2
 
 
 def _unrecognize(w: World) -> None:
-    """Метка inbox и поле from сняты, slug остался — ядро склейку не видит."""
+    """inbox label and from field removed, slug remained — core no longer sees the glue."""
     w.client.issue("own/a", 1, body="slug: goal\n", labels=[])
 
 
@@ -5239,16 +5238,16 @@ def _relink(w: World) -> None:
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        (_retract, "пункт больше не выполнен"),
-        (_relink, "склейка заявки с пунктом снята"),
-        (_unrecognize, "склейка заявки с пунктом снята"),
+        (_retract, "item no longer done"),
+        (_relink, "request-to-item glue removed"),
+        (_unrecognize, "request-to-item glue removed"),
     ],
 )
 def test_legacy_basis_rechecked_before_first_step(
     tmp_path: Path, change, reason
 ) -> None:
-    """F1: ответ close не заменяет доказательство — снятие [x] или склейки
-    до отправки снимает запись (воспроизведение владельца)."""
+    """F1: close answer does not replace proof — removing [x] or glue
+    before sending removes the record (owner reproduction)."""
     w, recs = legacy_world(tmp_path)
     change(w)
     assert outcomes(w.run(recs, "close_shipped"))[0] == ("removed", reason)
@@ -5258,9 +5257,9 @@ def test_legacy_basis_rechecked_before_first_step(
 @pytest.mark.parametrize(
     ("change", "reason"),
     [
-        (_retract, "пункт больше не выполнен"),
-        (_relink, "склейка заявки с пунктом снята"),
-        (_unrecognize, "склейка заявки с пунктом снята"),
+        (_retract, "item no longer done"),
+        (_relink, "request-to-item glue removed"),
+        (_unrecognize, "request-to-item glue removed"),
     ],
 )
 def test_legacy_basis_rechecked_between_steps(tmp_path: Path, change, reason) -> None:
@@ -5271,7 +5270,7 @@ def test_legacy_basis_rechecked_between_steps(tmp_path: Path, change, reason) ->
 
 
 CHANGED = {
-    "delete": "# пунктов нет\n",
+    "delete": "# no items\n",
     "rename": DONE.replace("@id:goal", "@id:other"),
     "backtick": DONE.replace("@id:goal", "`@id:goal`"),
 }
@@ -5283,9 +5282,9 @@ CHANGED = {
 def test_item_identity_rechecked_canonically(
     tmp_path: Path, labels: tuple[str, ...], between: bool, change: str
 ) -> None:
-    """Раунд 3 (Codex): пункт исчез по каноническому разбору — удалён,
-    переименован или `@id` в бэктиках; снимок прогона его помнит, но ядро
-    на свежем TODO не видит ни пункта, ни склейки — записи нет."""
+    """Round 3 (Codex): item disappeared by canonical parse — deleted,
+    renamed or `@id` in backticks; run snapshot remembers it, but core
+    sees neither item nor glue in fresh TODO — no record."""
     w, recs = legacy_world(tmp_path, labels)
     text = CHANGED[change]
     rebuilt, _ = world({"a": text}, [record("a", 1, labels=list(labels), body=HEADER)])
@@ -5298,7 +5297,7 @@ def test_item_identity_rechecked_canonically(
     if not between:
         remove()
     reports = w.run(recs, "close_shipped", between=remove if between else None)
-    assert ("removed", "пункта больше нет") in outcomes(reports)
+    assert ("removed", "item no longer exists") in outcomes(reports)
     assert w.client.issue("own/a", 1)["state"] == "open"
     assert [s[0] for s in w.client.sent] == (["POST"] if between else [])
 
@@ -5307,24 +5306,24 @@ def test_item_identity_rechecked_canonically(
     "body",
     [
         "slug: goal\n",
-        "описание\nslug: goal\nfrom: devtools\n",
+        "description\nslug: goal\nfrom: devtools\n",
         "slug: goal\nfrom: unknown-repo\n",
     ],
 )
 def test_header_without_label_must_be_valid(tmp_path: Path, body: str) -> None:
-    """Без метки ядро требует полную шапку с известным отправителем."""
+    """Without label core requires a complete header with a known sender."""
     w, recs = legacy_world(tmp_path)
     w.client.issue("own/a", 1, body=body, labels=[])
     rebuilt, _ = world({"a": DONE}, [record("a", 1, body=body, labels=[])])
     assert not rebuilt.graph.out("a#1", "accepted_as")
     assert outcomes(w.run(recs, "close_shipped"))[0] == (
         "removed",
-        "склейка заявки с пунктом снята",
+        "request-to-item glue removed",
     )
 
 
 def test_inbox_label_does_not_require_header(tmp_path: Path) -> None:
-    """С меткой inbox ядро склеивает и по одному slug — двойник."""
+    """With inbox label core glues even by slug alone — twin."""
     w, recs = legacy_world(tmp_path)
     w.client.issue("own/a", 1, body="slug: goal\n", labels=["inbox"])
     assert outcomes(w.run(recs, "close_shipped")) == [("success", "")] * 2
@@ -5335,8 +5334,8 @@ def test_inbox_label_does_not_require_header(tmp_path: Path) -> None:
 def test_duplicate_id_refuses_write(
     tmp_path: Path, labels: tuple[str, ...], between: bool
 ) -> None:
-    """Раунд 4 (Codex, R4-1): `@id` дважды — ядро берёт последний (открытый)
-    узел; неоднозначная идентичность снимает запись, а не выбирает первый."""
+    """Round 4 (Codex, R4-1): `@id` twice — core takes the last (open)
+    node; ambiguous identity removes the record, not picks the first."""
     w, recs = legacy_world(tmp_path, labels)
     text = DONE + DONE.replace("[x]", "[ ]")
     rebuilt, _ = world({"a": text}, [record("a", 1, labels=list(labels), body=HEADER)])
@@ -5348,7 +5347,7 @@ def test_duplicate_id_refuses_write(
     if not between:
         change()
     reports = w.run(recs, "close_shipped", between=change if between else None)
-    assert ("removed", "идентичность пункта неоднозначна (@id дважды)") in outcomes(
+    assert ("removed", "item identity ambiguous (@id twice)") in outcomes(
         reports
     )
     assert w.client.issue("own/a", 1)["state"] == "open"
@@ -5362,18 +5361,18 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write minimal implementation**
 
 ```python
-"""close_shipped (спека среза 1, §7.5).
+"""close_shipped (slice 1 spec, §7.5).
 
-Основание действует только в своём периоде открытия. Маркер — с полным
-ключом (node, period, evidence); маркер другого доказательства не считается.
-Перед КАЖДЫМ шагом (шаг 8 §5.1) — свежая сверка: issue открыт, период тот
-же, основание в силе — PR (а) влит с тем же merge SHA и всё ещё закрывает
-issue, либо (б) ответ `close` по свежим комментариям очереди действителен И
-основание самого вопроса пересчитано по свежим данным (склейка с пунктом и
-его выполненность, влитый PR, переоткрытие) с той же идентичностью вопроса:
-ответ разрешает закрытие, но не заменяет доказательство. Перед закрытием —
-действительный маркер подтверждения с полным текущим ключом в треде.
-Никогда: переоткрывать, закрывать not_planned, закрывать PR.
+Basis is valid only in its own opening period. Marker — with full
+key (node, period, evidence); a marker of different evidence does not count.
+Before EACH step (step 8 §5.1) — fresh reconciliation: issue open, same period,
+basis valid — PR (a) merged with the same merge SHA and still closes
+the issue, or (b) `close` answer valid per fresh queue comments AND
+the question's own basis recomputed from fresh data (request-to-item glue and
+its completion, merged PR, reopening) with the same question identity:
+the answer permits closing, but does not replace proof. Before closing —
+valid confirmation marker with full current key in the thread.
+Never: reopen, close as not_planned, close a PR.
 """
 
 from __future__ import annotations
@@ -5409,12 +5408,12 @@ from conductor.snapshot import Result, question_id
 from conductor.writer import PlanRecord, Step
 
 SHIPPED = "GR-SHIPPED-OPEN"
-DONE, MERGED, REOPENED = " выполнен", " влит", "reopened"
+DONE, MERGED, REOPENED = " done", " merged", "reopened"
 
 
 @dataclass(frozen=True)
 class QueueRef:
-    """Где читать ответы владельца: тред очереди и логин владельца."""
+    """Where to read owner answers: queue thread and owner login."""
 
     repo: str
     number: int
@@ -5427,14 +5426,14 @@ def _same(
     pr: tuple[str, int],
     merge_sha: str | None,
 ) -> str | None:
-    """PR влит (тем же merge SHA, если он задан) и всё ещё закрывает issue."""
+    """PR merged (with the same merge SHA if given) and still closes the issue."""
     facts = fresh.pr_facts(*pr)
     if facts is None:
-        return "PR основания не прочитан"
+        return "basis PR not read"
     if not facts["merged"] or (merge_sha and facts["merge_sha"] != merge_sha):
-        return "PR основания не влит"
+        return "basis PR not merged"
     issue = f"{subject[0]}#{subject[1]}"
-    return None if issue in facts["closing"] else "PR больше не закрывает issue"
+    return None if issue in facts["closing"] else "PR no longer closes issue"
 
 
 def question_basis(
@@ -5445,38 +5444,38 @@ def question_basis(
     question: dict[str, Any],
     period: str,
 ) -> str | None:
-    """Основание вопроса GR-SHIPPED-OPEN по свежим данным; его идентичность
-    (question-id из свежего доказательства) должна совпасть с планом."""
+    """GR-SHIPPED-OPEN question basis from fresh data; its identity
+    (question-id from fresh evidence) must match the plan."""
     head = question["evidence"].rsplit("|period:", 1)[0]
     repo, number = target(inputs, subject)
-    if head.endswith(DONE):  # склейка заявки с выполненным пунктом
+    if head.endswith(DONE):  # request glued to completed item
         item = head.removesuffix(DONE)
-        # пункт — каноническим разбором свежего origin ДО склейки: склейка
-        # ядра опирается на существование пункта, а снимок прогона его помнит
+        # item — by canonical parse of fresh origin BEFORE glue: core glue
+        # relies on item existence, and run snapshot remembers it
         state, _, problem = fresh_item(fresh, item)
         if problem is not None:
             return problem
         if state is None:
-            return "пункта больше нет"
+            return "item no longer exists"
         if not state.done:
-            return "пункт больше не выполнен"
+            return "item no longer done"
         accepted, problem = fresh_accepted(fresh, graph, inputs, subject)
         if problem is not None:
             return problem
         if accepted != item:
-            return "склейка заявки с пунктом снята"
+            return "request-to-item glue removed"
     elif head.endswith(MERGED):
         problem = _same(
             fresh, (repo, number), target(inputs, head.removesuffix(MERGED)), None
         )
         if problem is not None:
             return problem
-    elif head != REOPENED:  # прежний период: влитый PR неизменен, период — ниже
-        return "основание вопроса не распознано"
+    elif head != REOPENED:  # previous period: merged PR unchanged, period — below
+        return "question basis not recognized"
     evidence = f"{head}|period:{period}"
     fresh_id = question_id(SHIPPED, subject, evidence, tuple(question["options"]))
     return (
-        None if fresh_id == question["question_id"] else "основание вопроса изменилось"
+        None if fresh_id == question["question_id"] else "question basis changed"
     )
 
 
@@ -5492,24 +5491,24 @@ def close_check(
     rendered: str,
     bot: str,
 ) -> Callable[[Mutation], str | None]:
-    """Шаг 8 для обоих шагов: открыт, период, основание; комментарий — маркера
-    ещё нет; закрытие — подтверждение с полным ключом есть."""
+    """Step 8 for both steps: open, period, basis; comment — no marker yet;
+    close — confirmation with full key present."""
 
     def same_period(m: Mutation) -> str | None:
         event = fresh.last_event(m.repo, m.number or 0, "reopened")
         if event is None:
-            return "timeline не прочитан"
-        return None if (event or "0") == period else "период изменился"
+            return "timeline not read"
+        return None if (event or "0") == period else "period changed"
 
     def answer_holds() -> str | None:
         if queue is None or question is None:
-            return "очередь не найдена"
+            return "queue not found"
         comments = fresh.comments(queue.repo, queue.number)
         if comments is None:
-            return "ответы не прочитаны"
+            return "answers not read"
         results, _ = answers_and_resolutions(comments, queue.owner, [question])
         res = results[question["question_id"]]
-        return None if res.chosen == "close" and not res.blocked else "ответ изменился"
+        return None if res.chosen == "close" and not res.blocked else "answer changed"
 
     def basis_holds(m: Mutation) -> str | None:
         if question is None:
@@ -5519,7 +5518,7 @@ def close_check(
                 (basis["repo_full"], basis["number"]),
                 basis["merge_sha"],
             )
-            return None if problem is None else f"основание (а): {problem}"
+            return None if problem is None else f"basis (a): {problem}"
         return first_reason(
             answer_holds,
             lambda: question_basis(fresh, graph, inputs, subject, question, period),
@@ -5549,7 +5548,7 @@ def plan_close(
     notes: list[dict[str, Any]],
     queue: QueueRef | None = None,
 ) -> list[PlanRecord]:
-    """Записи закрытия по основанию (а) текущего периода или ответу close."""
+    """Closing records by basis (a) of current period or close answer."""
     graph = result.graph
     records: list[PlanRecord] = []
     for subject in sorted(set(inputs.issue_extras) | set(close_answers)):
@@ -5567,7 +5566,7 @@ def plan_close(
                 {
                     "action": "close_shipped",
                     "subject": subject,
-                    "reason": "период не прочитан",
+                    "reason": "period not read",
                 }
             )
             continue
@@ -5577,7 +5576,7 @@ def plan_close(
             pr = state.basis_a
             fact = f"merged:{pr['merge_sha']}"
             how = (
-                f"влит PR {pr['repo']}!{pr['number']} ({(pr['merge_sha'] or '')[:12]})"
+                f"merged PR {pr['repo']}!{pr['number']} ({(pr['merge_sha'] or '')[:12]})"
             )
             basis = {
                 "repo_full": f"{inputs.owner}/{pr['repo']}",
@@ -5588,8 +5587,8 @@ def plan_close(
             question = close_answers[subject]
             fact = f"answer:{question['question_id']}"
             how = (
-                f"ответ владельца Q-{question['question_id']}: close "
-                f"(основание: {question['evidence']})"
+                f"owner answer Q-{question['question_id']}: close "
+                f"(basis: {question['evidence']})"
             )
         else:
             if state.old_basis:
@@ -5606,7 +5605,7 @@ def plan_close(
         repo, number = target(inputs, subject)
         steps: list[Step] = []
         if not any(m == marker for m, _ in events):
-            text = f"Выполнение подтверждено: {how}. Закрываю как completed."
+            text = f"Completion confirmed: {how}. Closing as completed."
             steps.append(
                 Step(
                     Mutation("comment", repo, number, text=with_marker(text, marker)),
@@ -5635,7 +5634,7 @@ def plan_close(
                 )
                 if fresh
                 else valid,
-                # ответ владельца — основание и без ранга (§7.5 (б)); иначе ранг
+                # owner answer — basis even without rank (§7.5 (b)); otherwise rank
                 authority(result, inputs, subject, ranked=question is None),
             )
         )
@@ -5651,11 +5650,11 @@ Expected: PASS.
 
 ```bash
 git add conductor/actions/close.py tests/conductor/test_close.py tests/conductor/test_revalidate_close.py
-git commit -m "conductor: close_shipped по периоду открытия и полному ключу маркера (§7.5)"
+git commit -m "conductor: close_shipped by opening period and full marker key (§7.5)"
 ```
 
 ---
-### Task B9: сборка плана и CLI
+### Task B9: plan assembly and CLI
 
 **Files:**
 - Modify: `conductor/actions/__init__.py`, `conductor/__main__.py`
@@ -5663,14 +5662,14 @@ git commit -m "conductor: close_shipped по периоду открытия и 
 
 **Interfaces:**
 - Consumes: B1–B8, A5, A11, A12.
-- Produces: `PlanContext` (не frozen) с полями `cfg, umbrella, bot_login, state, client=None, git_repo: GitRepo | None = None, owner_login="", now=<UTC now>, notes: list[dict]=[]`; `plan_records(result, inputs, ctx) -> list[PlanRecord]` (порядок: очередь → закрытие → уведомления → пинки → пинки PR; `FreshReader(ctx.client, ctx.git_repo)` для `revalidate`; очередь — одна запись с производными вопросами отдельно; закрытие по ответу получает `QueueRef` для свежей сверки ответа). CLI: `--trigger {timer,manual}` (в снимке `trigger`), `collect(..., slice1=True, umbrella_dir=umbrella_name(cfg))` при `--config` (P2-4: в `acceptance` мини-флот читает только песочницу), `_git_repo(root, inputs, umbrella_dir) -> GitRepo` (свежий `fetch` + `origin/<default>` для шага 8), `reconcile(...)` ДО планирования (P2-3; сбой записи состояния — `OPSTATE-WRITE`, записей нет), заметки планировщиков и найденные эффекты — в `snapshot["writer"]["notes"]`.
+- Produces: `PlanContext` (not frozen) with fields `cfg, umbrella, bot_login, state, client=None, git_repo: GitRepo | None = None, owner_login="", now=<UTC now>, notes: list[dict]=[]`; `plan_records(result, inputs, ctx) -> list[PlanRecord]` (order: queue → close → notifications → nudges → PR nudges; `FreshReader(ctx.client, ctx.git_repo)` for `revalidate`; queue — one record with derived questions separately; close by answer gets `QueueRef` for fresh answer re-check). CLI: `--trigger {timer,manual}` (in snapshot `trigger`), `collect(..., slice1=True, umbrella_dir=umbrella_name(cfg))` with `--config` (P2-4: in `acceptance` profile mini-fleet reads only the sandbox), `_git_repo(root, inputs, umbrella_dir) -> GitRepo` (fresh `fetch` + `origin/<default>` for step 8), `reconcile(...)` BEFORE planning (P2-3; state write failure — `OPSTATE-WRITE`, no records), planner notes and found effects — in `snapshot["writer"]["notes"]`.
 
 - [ ] **Step 1: Write the failing tests**
 
 `tests/conductor/test_plan_records.py`:
 
 ```python
-"""Сборка плана и сквозной прогон через исполнитель (срез 1)."""
+"""Plan assembly and end-to-end run through executor (slice 1)."""
 
 import json
 from datetime import timedelta
@@ -5709,7 +5708,7 @@ def test_partial_graph_plans_nothing(tmp_path: Path) -> None:
     result, inp = world(gh_state="error")
     ctx = _ctx(tmp_path)
     assert plan_records(result, inp, ctx) == []
-    assert ctx.notes == [{"note": "граф partial — записей нет"}]
+    assert ctx.notes == [{"note": "graph partial — no records"}]
 
 
 def test_end_to_end_with_writer(tmp_path: Path) -> None:
@@ -5744,10 +5743,10 @@ def test_end_to_end_with_writer(tmp_path: Path) -> None:
     assert any(p.endswith("/issues/3/comments") for _, p, _ in client.sent)
 ```
 
-`tests/conductor/test_cli_slice1.py` (регрессия P2-3 на пути CLI: найденный маркер незавершённой попытки закрывает её `ok` до планирования; `trigger` и заметки в снимке):
+`tests/conductor/test_cli_slice1.py` (regression P2-3 on the CLI path: found marker of an unfinished attempt closes it as `ok` before planning; `trigger` and notes in snapshot):
 
 ```python
-"""CLI среза 1: поиск эффектов до плана (регрессия P2-3), заметки, trigger."""
+"""CLI slice 1: effect search before plan (regression P2-3), notes, trigger."""
 
 from datetime import UTC, datetime, timedelta
 
@@ -5756,11 +5755,11 @@ from tests.conductor.test_cli_writer import _live_world, _snap, env  # noqa: F40
 
 
 def test_run_settles_found_effects(env, monkeypatch) -> None:  # noqa: F811
-    """Регрессия P2-3: CLI ищет эффекты незавершённых попыток до плана."""
+    """Regression P2-3: CLI searches effects of unfinished attempts before plan."""
     tmp, cfg, rep = _live_world(env, monkeypatch)
     client = cli.AppClient(None, None)
     marker = "<!-- conductor:v1 q id=h1-0123456789abcdef -->"
-    client.add_comment("own/a", 1, client.bot_login, f"вопрос\n{marker}")
+    client.add_comment("own/a", 1, client.bot_login, f"question\n{marker}")
     opened = cli.open_state(tmp / "state", datetime.now(UTC))
     assert opened.state is not None
     opened.state.begin_attempt(
@@ -5807,12 +5806,12 @@ def test_snapshot_carries_trigger_and_notes(env, monkeypatch) -> None:  # noqa: 
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `uv run pytest tests/conductor/test_plan_records.py tests/conductor/test_cli_slice1.py -q`
-Expected: FAIL — `TypeError` (в `PlanContext` нет `owner_login`) или пустой план; `--trigger` не разобран.
+Expected: FAIL — `TypeError` (`PlanContext` missing `owner_login`) or empty plan; `--trigger` not parsed.
 
 - [ ] **Step 3: Replace `conductor/actions/__init__.py`**
 
 ```python
-"""Планировщики действий среза 1 (спека среза 1, §6–7)."""
+"""Action planners for slice 1 (slice 1 spec, §6–7)."""
 
 from __future__ import annotations
 
@@ -5845,7 +5844,7 @@ def _utcnow() -> datetime:
 
 @dataclass
 class PlanContext:
-    """Что планировщикам нужно сверх результата ядра; notes — в снимок."""
+    """What planners need beyond the core result; notes — into snapshot."""
 
     cfg: HostConfig
     umbrella: str
@@ -5863,7 +5862,7 @@ def _close_answers(
     resolutions: dict[str, Any],
     notes: list[dict[str, Any]],
 ) -> dict[str, dict[str, Any]]:
-    """Исполняется только close на GR-SHIPPED-OPEN; прочие ответы — заметка."""
+    """Only close on GR-SHIPPED-OPEN is executed; other answers — note."""
     close: dict[str, dict[str, Any]] = {}
     for q in questions:
         res = resolutions[q["question_id"]]
@@ -5871,7 +5870,7 @@ def _close_answers(
             notes.append(
                 {
                     "question": q["question_id"],
-                    "status": "конфликт на подтверждении: оставьте один ответ",
+                    "status": "conflict on confirmation: leave one answer",
                 }
             )
         elif res.chosen is None or res.chosen == "keep":
@@ -5883,16 +5882,16 @@ def _close_answers(
                 {
                     "question": q["question_id"],
                     "answer": res.chosen,
-                    "status": "ответ принят; исполнение недоступно в текущем срезе",
+                    "status": "answer accepted; execution not available in current slice",
                 }
             )
     return close
 
 
 def plan_records(result: Result, inputs: Inputs, ctx: PlanContext) -> list[PlanRecord]:
-    """Записи плана прогона; граф partial — ни одной (О §2.4)."""
+    """Run plan records; partial graph — none (O §2.4)."""
     if result.graph_state == "partial":
-        ctx.notes.append({"note": "граф partial — записей нет"})
+        ctx.notes.append({"note": "graph partial — no records"})
         return []
     fresh = FreshReader(ctx.client, ctx.git_repo) if ctx.client is not None else None
     bot = ctx.bot_login
@@ -5926,7 +5925,7 @@ def plan_records(result: Result, inputs: Inputs, ctx: PlanContext) -> list[PlanR
 
 - [ ] **Step 4: Wire CLI**
 
-Применить к `conductor/__main__.py`:
+Apply to `conductor/__main__.py`:
 
 ```diff
 diff --git a/conductor/__main__.py b/conductor/__main__.py
@@ -5978,7 +5977,7 @@ index 91df227..87218c3 100644
 +def _inputs(args: argparse.Namespace, umbrella_dir: str) -> Inputs | None:
      if args.replay is not None:
          replayed = load_inputs(args.replay)
-         if args.roadmap is not None:  # черновик роадмапа проверяется на записи
+         if args.roadmap is not None:  # roadmap draft is checked on records
 @@ -92,7 +96,7 @@ def _inputs(args: argparse.Namespace) -> Inputs | None:
          text: str | None = args.manifest.read_text(encoding="utf-8")
          origin: tuple[str, str | None] = (f"file:{args.manifest}", None)
@@ -6002,7 +6001,7 @@ index 91df227..87218c3 100644
  
  
 +def _git_repo(root: Path, inputs: Inputs, umbrella_dir: str) -> GitRepo:
-+    """Свежий клон репо флота для шага 8: fetch, затем origin/<default>."""
++    """Fresh clone of fleet repos for step 8: fetch, then origin/<default>."""
 +    dirs = {r.key: r.git_dir for r in fleet_repos(inputs.manifest_text, umbrella_dir)}
 +
 +    def clone(key: str) -> tuple[Path, str] | None:
@@ -6018,7 +6017,7 @@ index 91df227..87218c3 100644
 +
 +
  def _start_checks(client: Any, umbrella: str) -> str | None:
-     """О §8.2 на старте: ключ, установка владельца, покрытие зонтика профиля."""
+     """O §8.2 at startup: key, owner installation, umbrella profile coverage."""
      try:
 @@ -236,6 +258,13 @@ def _write_phase(
          reason = ", ".join([*findings, problem])
@@ -6026,7 +6025,7 @@ index 91df227..87218c3 100644
      umbrella_dir = umbrella_name(cfg)
 +    git_repo = _git_repo(args.root, inputs, umbrella_dir)
 +    bot = client.bot_login or ""
-+    try:  # §5.3: найденный эффект закрывает попытку ДО планирования и задержки
++    try:  # §5.3: found effect closes attempt BEFORE planning and delay
 +        settled = reconcile(opened.state, FreshReader(client, git_repo), bot, now)
 +    except OSError:
 +        opened.state.end_run(now)
@@ -6053,16 +6052,16 @@ index 91df227..87218c3 100644
      try:
          reports = writer.execute(plan_records(result, inputs, ctx))
      except StopPoint as stop:
--        block = {"is_writer": True, "reason": f"точка остановки {stop.name}"}
+-        block = {"is_writer": True, "reason": f"stop point {stop.name}"}
 +        block = {
 +            "is_writer": True,
-+            "reason": f"точка остановки {stop.name}",
++            "reason": f"stop point {stop.name}",
 +            "notes": ctx.notes,
 +        }
          return EXIT_STOP, block, [{"stop_point": stop.name}]
      block = {
          "is_writer": True,
-         "reason": "тень" if cfg.shadow else "запись",
+         "reason": "shadow" if cfg.shadow else "write",
          "level_cap": level_cap(args, inputs),
          "findings": findings,
 +        "notes": ctx.notes,
@@ -6091,36 +6090,36 @@ index 91df227..87218c3 100644
 - [ ] **Step 5: Run tests**
 
 Run: `uv run pytest tests/conductor -q`
-Expected: PASS (включая `test_cli_writer.py` части A, `test_plan_records.py`, `test_cli_slice1.py`).
+Expected: PASS (including `test_cli_writer.py` from part A, `test_plan_records.py`, `test_cli_slice1.py`).
 
-- [ ] **Step 6: Mutation check of the real checks (ревью п. 4)**
+- [ ] **Step 6: Mutation check of the real checks (review item 4)**
 
-Удаление настоящей проверки основания — не lambda-заглушки — должно ронять хотя бы один тест. По одному удалите каждое условие `revalidate` планировщиков (`close`: открыт, период, основание, маркер, склейка и выполненность пункта, основание вопроса, PR закрывает issue, подтверждение перед закрытием; `pr_nudge`: потребность, набор упавших проверок, драфт, head; `notify`: адрес открыт, ребро, факт; `nudge`: pending, период, движение, «бот — не движение»; очередь: ответы, создание), решения 2/4/5 (`closed_events`, prior по всем тредам, причины без адреса), механизмы части A (`run_level`, `min` с потолком, `position_level`, `optional`, verify), lock в `run`/`init-state`, поиск эффектов (`reconcile` в CLI, `settle`), `lost` в `init_host`, зонтик профиля в `collect` — и прогоните `uv run pytest tests/conductor -q -x`. Автоматизировано: из корня worktree `python3 <_cowork_output>/2026-09-30-conductor-slice1/tools/mutate_check.py` — печатает `убит`/`ЖИВ` по каждому из 47 условий, код 1 при выжившем. Выжил — добавить тест и повторить (на коде плана: 0 выживших, 2026-10-01).
+Removing a real check condition — not a lambda stub — must fail at least one test. One by one, delete each `revalidate` condition in the planners (`close`: open, period, basis, marker, item join and completion, question basis, PR closing issue, confirmation before close; `pr_nudge`: need, set of failed checks, draft, head; `notify`: address open, edge, fact; `nudge`: pending, period, movement, "bot is not movement"; queue: answers, creation), decisions 2/4/5 (`closed_events`, prior across all threads, no-address reasons), part A mechanisms (`run_level`, `min` with cap, `position_level`, `optional`, verify), lock in `run`/`init-state`, effect search (`reconcile` in CLI, `settle`), `lost` in `init_host`, umbrella profile in `collect` — and run `uv run pytest tests/conductor -q -x`. Automated: from the worktree root `python3 <_cowork_output>/2026-09-30-conductor-slice1/tools/mutate_check.py` — prints `killed`/`ALIVE` for each of 47 conditions, exit code 1 on survivor. Survivor — add a test and repeat (on plan code: 0 survivors, 2026-10-01).
 
 - [ ] **Step 7: Commit**
 
 ```bash
 git add conductor/actions/__init__.py conductor/__main__.py \
     tests/conductor/test_plan_records.py tests/conductor/test_cli_slice1.py
-git commit -m "conductor: сборка плана среза 1, поиск эффектов до плана, --trigger, зонтик профиля"
+git commit -m "conductor: slice 1 plan assembly, effect search before plan, --trigger, umbrella profile"
 ```
 
 ---
 
-### Task B10: показатели ступени
+### Task B10: stage metrics
 
 **Files:**
 - Create: `conductor/stage_report.py`
-- Modify: `conductor/__main__.py` (команда `stage-report`)
+- Modify: `conductor/__main__.py` (command `stage-report`)
 - Test: `tests/conductor/test_stage_report.py`
 
 **Interfaces:**
-- Produces: `stage_report(out: Path, since: datetime, until: datetime) -> dict` с ключами `timer_runs`, `partial_share`, `availability`, `verdict` (`"не проверено"` | `"не пройдена"` | `"показатели в норме"`), `successes`, `to_review`, `shadow_proposals`; CLI `stage-report --out DIR --since ISO --until ISO` печатает JSON, код 0.
+- Produces: `stage_report(out: Path, since: datetime, until: datetime) -> dict` with keys `timer_runs`, `partial_share`, `availability`, `verdict` (`"not checked"` | `"not passed"` | `"metrics within norms"`), `successes`, `to_review`, `shadow_proposals`; CLI `stage-report --out DIR --since ISO --until ISO` prints JSON, exit code 0.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Показатели ступени (спека среза 1, §10.2)."""
+"""Stage metrics (slice 1 spec, §10.2)."""
 
 import json
 from datetime import UTC, datetime, timedelta
@@ -6157,7 +6156,7 @@ def test_owner_example_72_slots_fails(tmp_path: Path) -> None:
     )
     rep = stage_report(tmp_path, T0, T0 + 72 * H)
     assert rep["partial_share"] == 0.75 and rep["availability"] == 4 / 72
-    assert rep["verdict"] == "не пройдена"
+    assert rep["verdict"] == "not passed"
 
 
 def test_manual_runs_do_not_help(tmp_path: Path) -> None:
@@ -6165,7 +6164,7 @@ def test_manual_runs_do_not_help(tmp_path: Path) -> None:
     for i in range(1, 72):
         _run(tmp_path, T0 + i * H + timedelta(minutes=5), "complete", trigger="manual")
     rep = stage_report(tmp_path, T0, T0 + 72 * H)
-    assert rep["availability"] == 1 / 72 and rep["verdict"] == "не пройдена"
+    assert rep["availability"] == 1 / 72 and rep["verdict"] == "not passed"
 
 
 def test_healthy_stage_and_counts(tmp_path: Path) -> None:
@@ -6175,12 +6174,12 @@ def test_healthy_stage_and_counts(tmp_path: Path) -> None:
             journal = [{"action": "nudge", "outcome": "uncertain"}]
         _run(tmp_path, T0 + i * H, "complete", journal=journal)
     rep = stage_report(tmp_path, T0, T0 + 72 * H)
-    assert rep["verdict"] == "показатели в норме"
+    assert rep["verdict"] == "metrics within norms"
     assert rep["successes"] == {"nudge": 1} and rep["to_review"] == {"uncertain": 1}
 
 
 def test_empty_is_not_verified(tmp_path: Path) -> None:
-    assert stage_report(tmp_path, T0, T0 + 72 * H)["verdict"] == "не проверено"
+    assert stage_report(tmp_path, T0, T0 + 72 * H)["verdict"] == "not checked"
 ```
 
 - [ ] **Step 2: Run test to verify it fails**
@@ -6191,11 +6190,11 @@ Expected: FAIL — `ModuleNotFoundError`.
 - [ ] **Step 3: Write `conductor/stage_report.py`**
 
 ```python
-"""Показатели ступени включения (спека среза 1, §10.2).
+"""Stage onboarding metrics (slice 1 spec, §10.2).
 
-Полнота — partial / (complete + partial) по прогонам ТАЙМЕРА; доступность —
-часовые слоты с прогоном таймера / слоты периода. Ручные прогоны не входят
-ни туда, ни туда. Переход ступени решает владелец правкой роадмапа.
+Completeness — partial / (complete + partial) over TIMER runs; availability —
+hourly slots with a timer run / period slots. Manual runs count toward neither.
+Stage transition is decided by the owner by editing the roadmap.
 """
 
 from __future__ import annotations
@@ -6238,7 +6237,7 @@ def _journal(snaps: list[dict[str, Any]]) -> list[dict[str, Any]]:
 
 
 def stage_report(out: Path, since: datetime, until: datetime) -> dict[str, Any]:
-    """Показатели ступени за [since, until)."""
+    """Stage metrics for [since, until)."""
     snaps = _snapshots(out, since, until)
     graphs = [
         s
@@ -6258,11 +6257,11 @@ def stage_report(out: Path, since: datetime, until: datetime) -> dict[str, Any]:
     )
     availability = len(covered) / slots if slots else None
     if partial is None or availability is None:
-        verdict = "не проверено"
+        verdict = "not checked"
     elif partial > MAX_PARTIAL or availability < MIN_AVAILABILITY:
-        verdict = "не пройдена"
+        verdict = "not passed"
     else:
-        verdict = "показатели в норме"
+        verdict = "metrics within norms"
     journal = _journal(snaps)
     return {
         "since": since.isoformat(),
@@ -6285,7 +6284,7 @@ def stage_report(out: Path, since: datetime, until: datetime) -> dict[str, Any]:
 
 - [ ] **Step 4: Wire the command**
 
-Применить к `conductor/__main__.py` (`COMMANDS` + `stage-report`, `--since`/`--until`, ветка в `main()` сразу после `init-state`):
+Apply to `conductor/__main__.py` (`COMMANDS` + `stage-report`, `--since`/`--until`, branch in `main()` immediately after `init-state`):
 
 ```diff
 diff --git a/conductor/__main__.py b/conductor/__main__.py
@@ -6310,7 +6309,7 @@ index 87218c3..177387c 100644
  EXIT_OK, EXIT_ARGS, EXIT_NO_SOURCE, EXIT_CONFIG, EXIT_STOP = 0, 2, 3, 4, 5
 -COMMANDS = ("status", "why", "plan", "run", "record", "init-state")
 +COMMANDS = ("status", "why", "plan", "run", "record", "init-state", "stage-report")
- # ежечасный таймер: неделя прогонов (~3 МБ каждый) — не растить диск общего VPS
+ # hourly timer: a week of runs (~3 MB each) — don't grow the shared VPS disk
  KEEP_RUNS = 168
  
 @@ -66,6 +68,8 @@ def _parser() -> argparse.ArgumentParser:
@@ -6346,25 +6345,25 @@ Expected: PASS.
 
 ```bash
 git add conductor/stage_report.py conductor/__main__.py tests/conductor/test_stage_report.py
-git commit -m "conductor: stage-report — полнота и доступность по прогонам таймера (§10.2)"
+git commit -m "conductor: stage-report — partial share and availability by timer runs (§10.2)"
 ```
 
 ---
-### Task B11: деплой, песочница и квитанция приёмки
+### Task B11: deploy, sandbox, and acceptance receipt
 
 **Files:**
 - Create: `deploy/conductor/conductor.toml.example`, `deploy/conductor/acceptance.toml.example`, `deploy/conductor/writer.conf`, `deploy/conductor/acceptance.sh`, `deploy/conductor/acceptance_dump.py`, `docs/conductor/acceptance/sandbox.md`, `docs/conductor/acceptance/TEMPLATE-slice1.md`
-- Modify: `deploy/conductor/conductor.service` (`--trigger timer`), `deploy/conductor/README.md` (раздел «Срез 1») — диффом
+- Modify: `deploy/conductor/conductor.service` (`--trigger timer`), `deploy/conductor/README.md` (section "Slice 1") — via diff
 - Test: `tests/conductor/test_deploy_slice1.py`
 
 **Interfaces:**
 - Consumes: `load_host_config` (A2), `markers.parse_body` (A3).
-- Produces: `acceptance_dump.dump(repo: str, runner) -> dict` (issues/PR песочницы в любом состоянии: номер, состояние, причина, метки, закреплено, комментарии с автором, временем и разобранным маркером); `acceptance.sh <owner>/conductor-sandbox <autonomy> <a,b|->`.
+- Produces: `acceptance_dump.dump(repo: str, runner) -> dict` (sandbox issues/PRs in any state: number, state, reason, labels, pinned, comments with author, timestamp and parsed marker); `acceptance.sh <owner>/conductor-sandbox <autonomy> <a,b|->`.
 
 - [ ] **Step 1: Write the failing test**
 
 ```python
-"""Деплой среза 1: примеры конфигов, тень, скрипты приёмки (§8–§10)."""
+"""Slice 1 deploy: config examples, shadow, acceptance scripts (§8–§10)."""
 
 import json
 import subprocess
@@ -6392,9 +6391,9 @@ def test_timer_marks_trigger_and_writer_dropin_adds_config() -> None:
         "--config /srv/conductor/conductor.toml" in dropin
         and "--trigger timer" in dropin
     )
-    # lock берёт сам run --config (P1-3); внешний flock на тот же файл помешал бы
+    # lock is taken by run --config itself (P1-3); external flock on same file would interfere
     assert "flock" not in dropin.split("[Service]")[1]
-    # без явного потолка ручной и таймерный run — уровень 0 (P1-2)
+    # without an explicit cap manual and timer run — level 0 (P1-2)
     assert "--level 3" in dropin
 
 
@@ -6464,15 +6463,15 @@ def test_dump_parses_markers() -> None:
 - [ ] **Step 2: Run test to verify it fails**
 
 Run: `uv run pytest tests/conductor/test_deploy_slice1.py -q`
-Expected: FAIL — нет файлов примеров.
+Expected: FAIL — no example files.
 
 - [ ] **Step 3: Write the files**
 
 `deploy/conductor/conductor.toml.example`:
 
 ```toml
-# /srv/conductor/conductor.toml — конфиг хоста-писателя (спека среза 1, §4.2).
-# Владелец: пользователь conductor, права 0600. Ключ App — только на этом хосте.
+# /srv/conductor/conductor.toml — writer host config (slice 1 spec, §4.2).
+# Owner: conductor user, permissions 0600. App key — only on this host.
 [app]
 app_id          = 123456
 installation_id = 7890123
@@ -6480,14 +6479,14 @@ private_key     = "/srv/conductor/keys/conductor.pem"
 
 [run]
 profile   = "fleet"
-shadow    = true                      # неделя тени: всё, кроме отправки
-state_dir = "/srv/conductor/opstate"  # не state/: там runs/ и lock среза 0
+shadow    = true                      # shadow week: everything except sending
+state_dir = "/srv/conductor/opstate"  # not state/: runs/ and slice 0 lock are there
 ```
 
 `deploy/conductor/acceptance.toml.example`:
 
 ```toml
-# /srv/conductor/acceptance.toml — профиль приёмки в песочнице (спека среза 1, §9).
+# /srv/conductor/acceptance.toml — acceptance profile in sandbox (slice 1 spec, §9).
 [app]
 app_id          = 123456
 installation_id = 7890123
@@ -6507,13 +6506,13 @@ stop_points = []                      # after_comment | before_close | after_int
 `deploy/conductor/writer.conf`:
 
 ```ini
-# systemd drop-in: включает фазу записи (тень или ступени) — шаг владельца.
+# systemd drop-in: enables write phase (shadow or stages) — owner's step.
 #   sudo install -D -m 0644 deploy/conductor/writer.conf \
 #     /etc/systemd/system/conductor.service.d/writer.conf && sudo systemctl daemon-reload
-# Откат: удалить drop-in и daemon-reload (служба вернётся к срезу 0).
-# Lock хоста (/srv/conductor/state/conductor.lock) берёт сам `run --config`
-# (как и init-state и ручной run) — внешний flock здесь занял бы тот же файл.
-# --level 3: таймер ограничивает только роадмап (О §2.4, §7.3); без него — 0.
+# Rollback: delete drop-in and daemon-reload (service returns to slice 0).
+# Host lock (/srv/conductor/state/conductor.lock) is taken by `run --config` itself
+# (as well as init-state and manual run) — an external flock here would take the same file.
+# --level 3: timer is limited only by roadmap (O §2.4, §7.3); without it — 0.
 [Service]
 ExecStart=
 ExecStart=/usr/local/bin/uv run --frozen python -m conductor run --root /srv/conductor/workspace --out /srv/conductor/state/runs --trigger timer --level 3 --config /srv/conductor/conductor.toml
@@ -6524,21 +6523,21 @@ ExecStart=/usr/local/bin/uv run --frozen python -m conductor run --root /srv/con
 
 ```bash
 #!/usr/bin/env bash
-# Правка приёмочного roadmap.toml песочницы ПОЛНОМОЧИЯМИ ВЛАДЕЛЬЦА (спека среза 1, §9.1).
-# Запускает владелец на своей машине своей git-учёткой — не conductor и не App.
+# Edit acceptance roadmap.toml of sandbox WITH OWNER CREDENTIALS (slice 1 spec, §9.1).
+# Run by owner on their machine with their git account — not conductor and not App.
 #   deploy/conductor/acceptance.sh <owner>/conductor-sandbox <autonomy 0..3> <action,action | ->
 set -euo pipefail
 REPO="${1:?<owner>/conductor-sandbox}"
 AUTONOMY="${2:?autonomy 0..3}"
-ACTIONS="${3:?список действий через запятую или -}"
-case "$REPO" in */conductor-sandbox) ;; *) echo "только <owner>/conductor-sandbox" >&2; exit 2 ;; esac
+ACTIONS="${3:?comma-separated action list or -}"
+case "$REPO" in */conductor-sandbox) ;; *) echo "only <owner>/conductor-sandbox" >&2; exit 2 ;; esac
 case "$AUTONOMY" in [0-3]) ;; *) echo "autonomy 0..3" >&2; exit 2 ;; esac
 LIST=""
 if [ "$ACTIONS" != "-" ]; then
     for a in ${ACTIONS//,/ }; do
         case "$a" in
             owner_queue | notify_satisfied | nudge | pr_nudge | close_shipped) ;;
-            *) echo "неизвестное действие: $a" >&2; exit 2 ;;
+            *) echo "unknown action: $a" >&2; exit 2 ;;
         esac
         LIST="$LIST\"$a\", "
     done
@@ -6563,17 +6562,17 @@ open(path, "w", encoding="utf-8").write(text)
 PY
 git -C "$TMP/s" commit -qam "acceptance: autonomy=$AUTONOMY enabled_actions=[$LIST]"
 git -C "$TMP/s" push -q origin HEAD
-echo "опубликовано: autonomy=$AUTONOMY enabled_actions=[$LIST]"
+echo "published: autonomy=$AUTONOMY enabled_actions=[$LIST]"
 ```
 
 `deploy/conductor/acceptance_dump.py`:
 
 ```python
-"""Снимок удалённого состояния песочницы до/после сценария (спека среза 1, §9.4).
+"""Remote state snapshot of sandbox before/after a scenario (slice 1 spec, §9.4).
 
-Запускает владелец своей учёткой gh: `python3 deploy/conductor/acceptance_dump.py
-<owner>/conductor-sandbox > before.json`. Тела комментариев не сохраняются —
-только автор, время и разобранный маркер; токенов в выводе нет.
+Run by owner with their gh account: `python3 deploy/conductor/acceptance_dump.py
+<owner>/conductor-sandbox > before.json`. Comment bodies are not saved —
+only author, timestamp and parsed marker; no tokens in output.
 """
 
 from __future__ import annotations
@@ -6592,7 +6591,7 @@ Runner = Callable[[list[str]], tuple[int, str, str]]
 
 
 def run_gh(args: list[str]) -> tuple[int, str, str]:
-    """gh с учёткой владельца."""
+    """gh with the owner's account."""
     done = subprocess.run(["gh", *args], capture_output=True, text=True, check=False)
     return done.returncode, done.stdout, done.stderr
 
@@ -6605,7 +6604,7 @@ def _pages(runner: Runner, path: str) -> list[dict[str, Any]]:
 
 
 def dump(repo: str, runner: Runner = run_gh) -> dict[str, Any]:
-    """Issues и PR в любом состоянии с комментариями и маркерами."""
+    """Issues and PRs in any state with comments and markers."""
     items = []
     for issue in _pages(runner, f"repos/{repo}/issues?state=all&per_page=100"):
         comments = []
@@ -6641,21 +6640,21 @@ if __name__ == "__main__":
     print(json.dumps(dump(sys.argv[1]), ensure_ascii=False, indent=1))
 ```
 
-`docs/conductor/acceptance/sandbox.md` — содержимое песочницы и прогон сценариев (полный текст):
+`docs/conductor/acceptance/sandbox.md` — sandbox contents and scenario run (full text):
 
 ````markdown
-# Песочница conductor, срез 1 (спека среза 1, §9)
+# conductor sandbox, slice 1 (slice 1 spec, §9)
 
-## Что создаёт владелец
+## What the owner creates
 
-1. Репо `<owner>/conductor-sandbox` (приватное) и `<owner>/conductor-sandbox-outside`.
-2. GitHub App `conductor`: права `issues: write`, `pull_requests: write`, `contents: write`,
-   `checks: read`, `statuses: read`, `metadata: read`; установка **только** на
-   `conductor-sandbox`. Ключ App — на VPS в `/srv/conductor/keys/conductor.pem`
-   (владелец `conductor`, `0600`).
-3. Учётные данные чтения хоста (`/srv/conductor/gh/hosts.yml`) видят оба репо.
+1. Repos `<owner>/conductor-sandbox` (private) and `<owner>/conductor-sandbox-outside`.
+2. GitHub App `conductor`: permissions `issues: write`, `pull_requests: write`, `contents: write`,
+   `checks: read`, `statuses: read`, `metadata: read`; installation **only** on
+   `conductor-sandbox`. App key — on VPS at `/srv/conductor/keys/conductor.pem`
+   (owner `conductor`, `0600`).
+3. Host read credentials (`/srv/conductor/gh/hosts.yml`) see both repos.
 
-## Содержимое `conductor-sandbox` (он же зонтик и единственный репо-цель)
+## Contents of `conductor-sandbox` (also the umbrella and sole target repo)
 
 - `workspace-manifest.toml`:
 
@@ -6668,40 +6667,40 @@ if __name__ == "__main__":
   git_dir = "conductor-sandbox-outside"
   ```
 
-- `epics.toml`: эпики `acc.focus` (active) и `acc.bg` (active).
+- `epics.toml`: epics `acc.focus` (active) and `acc.bg` (active).
 - `roadmap.toml`: `schema_version = 1`, `autonomy = 0`, `writer_host = "vmi3423913"`,
-  `writer_since` — момент установки ключа, `[[focus]] epic = "acc.focus"`,
+  `writer_since` — moment of key installation, `[[focus]] epic = "acc.focus"`,
   `[limits] stale_after_days = 1`, `renudge_after_days = 1`.
-- `TODO.md` (каждая строка — под свой сценарий):
+- `TODO.md` (each line — for its own scenario):
 
   ```
-  - [ ] Цель A4 @owner:github:<owner> @id:goal-a4 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a4
-  - [ ] Предпосылка A4 @owner:TBD @id:pre-a4 @epic:acc.bg
-  - [ ] Цель A5 @owner:github:<owner> @id:goal-a5 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a5
-  - [ ] Предпосылка A5 @owner:TBD @id:pre-a5 @epic:acc.bg
-  - [ ] Цель A10 @owner:github:<owner> @id:goal-a10 @epic:acc.focus @blocked_by:conductor-sandbox-outside#1
+  - [ ] Goal A4 @owner:github:<owner> @id:goal-a4 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a4
+  - [ ] Prerequisite A4 @owner:TBD @id:pre-a4 @epic:acc.bg
+  - [ ] Goal A5 @owner:github:<owner> @id:goal-a5 @epic:acc.focus @blocked_by:todo://conductor-sandbox/pre-a5
+  - [ ] Prerequisite A5 @owner:TBD @id:pre-a5 @epic:acc.bg
+  - [ ] Goal A10 @owner:github:<owner> @id:goal-a10 @epic:acc.focus @blocked_by:conductor-sandbox-outside#1
   ```
 
-- Issues (метка `inbox`, тело начинается шапкой `slug:`/`from:`):
-  - `#1 slug: goal-a4` и `#2 slug: goal-a4` — два адреса цели A4 (A4);
-  - `#3 slug: pre-a5` — адрес продюсера A5 (A5);
-  - `#4`, `#5`, `#6` — issues для A3a/A3b/A3d, к каждому заранее влит PR в `master`
-    с `Fixes #N`, после чего issue **переоткрыт** владельцем (основание — только ответ);
-- PR `#7` с нарочно красной проверкой (workflow `exit 1`), реализует `@id:goal-a4`,
-  открыт за сутки до прогона (A6).
-- `conductor-sandbox-outside#1` — открытый issue (A10: адрес вне забора).
+- Issues (label `inbox`, body starts with header `slug:`/`from:`):
+  - `#1 slug: goal-a4` and `#2 slug: goal-a4` — two delivery addresses for goal A4 (A4);
+  - `#3 slug: pre-a5` — A5 producer address (A5);
+  - `#4`, `#5`, `#6` — issues for A3a/A3b/A3d, each with a PR merged into `master`
+    with `Fixes #N` beforehand, after which the issue was **reopened** by owner (basis — answer only);
+- PR `#7` with an intentionally red check (workflow `exit 1`), implements `@id:goal-a4`,
+  opened a day before the run (A6).
+- `conductor-sandbox-outside#1` — open issue (A10: address outside the fence).
 
-Изоляция (ревью P2-4): в профиле `acceptance` зонтик — сама песочница (`umbrella_name(cfg)`):
-манифест, роадмап, эпики, очередь и состав флота читаются только из неё, настоящий зонтик
-владельца в граф не добавляется и не читается (`test_collect_slice1.py`). Внешние чтения
-приёмки — только `conductor-sandbox` и объявленный `conductor-sandbox-outside`.
+Isolation (review P2-4): in `acceptance` profile umbrella is the sandbox itself (`umbrella_name(cfg)`):
+manifest, roadmap, epics, queue and fleet composition are read only from it, the owner's real umbrella
+is not added to the graph and not read (`test_collect_slice1.py`). External acceptance reads —
+only `conductor-sandbox` and the declared `conductor-sandbox-outside`.
 
-## Выдержка времени
+## Time delay
 
-За сутки до прогона: коммит рёбер `goal-a5 → pre-a5` и последнее движение по `#3`
-(комментарий владельца); открытие PR `#7`. К моменту прогона — полные 24 часа.
+A day before the run: commit edges `goal-a5 → pre-a5` and last movement on `#3`
+(owner comment); opening PR `#7`. By run time — full 24 hours.
 
-## Клон на VPS
+## Clone on VPS
 
 ```bash
 sudo -u conductor git clone https://github.com/<owner>/conductor-sandbox.git /srv/conductor/acceptance/workspace/conductor-sandbox
@@ -6709,34 +6708,34 @@ sudo -u conductor git clone https://github.com/<owner>/conductor-sandbox-outside
 sudo -u conductor uv run --frozen python -m conductor init-state --config /srv/conductor/acceptance.toml
 ```
 
-Прогон сценария (после 65 минут карантина; без `--level` потолок прогона — 0 и записей нет):
+Scenario run (after 65-minute quarantine; without `--level` the run cap is 0 and no records):
 
 ```bash
 sudo -u conductor uv run --frozen python -m conductor run --root /srv/conductor/acceptance/workspace --out /srv/conductor/acceptance/runs --level 3 --config /srv/conductor/acceptance.toml
 ```
 
-`init-state` и `run --config` берут lock хоста `/srv/conductor/state/conductor.lock` — тот
-же, что у прогона флота: приёмка и таймер не идут одновременно (занят — прогон пропущен,
-повторить позже).
+`init-state` and `run --config` take host lock `/srv/conductor/state/conductor.lock` — the same
+one used by the fleet run: acceptance and timer do not run simultaneously (busy — run skipped,
+retry later).
 
-## Сценарии
+## Scenarios
 
-Таблица A1–A13 — спека среза 1, §9.3. Для каждого: `acceptance_dump.py` до,
-`acceptance.sh` (если сценарий меняет роадмап), прогон, `acceptance_dump.py` после,
-выдержка `runs/<id>/calls.jsonl` и `journal.jsonl`; всё — в квитанцию.
+Table A1–A13 — slice 1 spec, §9.3. For each: `acceptance_dump.py` before,
+`acceptance.sh` (if the scenario changes the roadmap), run, `acceptance_dump.py` after,
+excerpt from `runs/<id>/calls.jsonl` and `journal.jsonl`; all — into the receipt.
 ````
 
 `docs/conductor/acceptance/TEMPLATE-slice1.md`:
 
 ````markdown
-# Квитанция приёмки conductor, срез 1 — <дата>
+# conductor acceptance receipt, slice 1 — <date>
 
-Хост: vmi3423913. Профиль: acceptance. Коммит devtools: <sha>.
+Host: vmi3423913. Profile: acceptance. devtools commit: <sha>.
 
-| # | Роадмап (autonomy, enabled_actions) | run_id | До (`dump`) | После (`dump`) | Учёт мутаций (`calls.jsonl`) завершён и согласован с `attempts.jsonl` | Итог |
+| # | Roadmap (autonomy, enabled_actions) | run_id | Before (`dump`) | After (`dump`) | Mutation accounting (`calls.jsonl`) complete and consistent with `attempts.jsonl` | Result |
 |---|---|---|---|---|---|---|
 | A1a | 0, [] | | | | | |
-| A1b | 1, все | | | | | |
+| A1b | 1, all | | | | | |
 | A2 | | | | | | |
 | A3a | | | | | | |
 | A3b | | | | | | |
@@ -6757,12 +6756,12 @@ sudo -u conductor uv run --frozen python -m conductor run --root /srv/conductor/
 | A12 | | | | | | |
 | A13 | | | | | | |
 
-Отрицательный результат («вызов не отправлялся») принимается только по
-завершённому учёту мутаций (`run-end`, у каждого `intent` есть `result`).
-Без токенов, JWT и заголовков. Принял: <владелец>, <дата>.
+Negative result ("call was not sent") is accepted only after
+complete mutation accounting (`run-end`, each `intent` has a `result`).
+No tokens, JWT or headers. Accepted by: <owner>, <date>.
 ````
 
-Применить к `deploy/conductor/conductor.service` (`--trigger timer`; служба среза 0 остаётся под внешним `flock` и без `--config`) и `deploy/conductor/README.md` (раздел «Срез 1»):
+Apply to `deploy/conductor/conductor.service` (`--trigger timer`; the slice 0 service remains under external `flock` and without `--config`) and `deploy/conductor/README.md` (section "Slice 1"):
 
 ```diff
 diff --git a/deploy/conductor/README.md b/deploy/conductor/README.md
@@ -6770,33 +6769,33 @@ index dbf26d6..61d4d31 100644
 --- a/deploy/conductor/README.md
 +++ b/deploy/conductor/README.md
 @@ -30,3 +30,27 @@
-    используется только для отчёта; писать начнёт срез 1).
+    used only for reporting; writing starts with slice 1).
  
- Обновление кода: `sudo -u conductor git -C /srv/conductor/devtools pull --ff-only`.
+ Code update: `sudo -u conductor git -C /srv/conductor/devtools pull --ff-only`.
 +
-+## Срез 1 — запись (шаги владельца)
++## Slice 1 — write (owner steps)
 +
-+1. Создать GitHub App и ключ (права — `docs/conductor/acceptance/sandbox.md`, п. 2),
-+   положить ключ в `/srv/conductor/keys/conductor.pem` (`conductor:conductor`, `0600`).
-+2. Пройти приёмку в песочнице (`docs/conductor/acceptance/sandbox.md`), заполнить
-+   квитанцию по шаблону `docs/conductor/acceptance/TEMPLATE-slice1.md`.
-+3. Установить App на репо флота; скопировать `deploy/conductor/conductor.toml.example`
-+   в `/srv/conductor/conductor.toml` (`0600`), вписать `app_id` и `installation_id`.
++1. Create GitHub App and key (permissions — `docs/conductor/acceptance/sandbox.md`, item 2),
++   put the key at `/srv/conductor/keys/conductor.pem` (`conductor:conductor`, `0600`).
++2. Run acceptance in sandbox (`docs/conductor/acceptance/sandbox.md`), fill in
++   the receipt using template `docs/conductor/acceptance/TEMPLATE-slice1.md`.
++3. Install App on fleet repos; copy `deploy/conductor/conductor.toml.example`
++   to `/srv/conductor/conductor.toml` (`0600`), fill in `app_id` and `installation_id`.
 +4. `sudo -u conductor uv run --frozen python -m conductor init-state --config /srv/conductor/conductor.toml`
-+   (запускать из `/srv/conductor/devtools`; карантин записей — 65 минут).
-+   `init-state`, `run --config` и `--recover` сами берут lock хоста
-+   `/srv/conductor/state/conductor.lock` (`[run] lock` в конфиге): занят — команда
-+   не выполняется (`run` — пропуск прогона с кодом 0, `init-state` — код 4).
-+5. Тень: установить drop-in `deploy/conductor/writer.conf` (команда — в его шапке).
-+   Он запускает `run --level 3 --config …` без внешнего `flock` (lock берёт сам
-+   процесс). Без `--level` потолок прогона — 0 (О §2.4): ручной прогон для записи —
-+   тоже с `--level`. Неделя ежечасных прогонов с `shadow = true`, `autonomy = 0`.
-+6. Ступени: снять тень (`shadow = false`), затем правками `roadmap.toml` зонтика:
++   (run from `/srv/conductor/devtools`; write quarantine — 65 minutes).
++   `init-state`, `run --config` and `--recover` take host lock themselves
++   `/srv/conductor/state/conductor.lock` (`[run] lock` in config): busy — command
++   does not execute (`run` — skips run with code 0, `init-state` — code 4).
++5. Shadow: install drop-in `deploy/conductor/writer.conf` (command — in its header).
++   It runs `run --level 3 --config …` without external `flock` (lock is taken by
++   the process itself). Without `--level` run cap is 0 (O §2.4): manual run for writing —
++   also with `--level`. Week of hourly runs with `shadow = true`, `autonomy = 0`.
++6. Stages: lift shadow (`shadow = false`), then by editing umbrella `roadmap.toml`:
 +   `autonomy = 1`, `enabled_actions` = `["owner_queue"]` → `+ notify_satisfied` →
-+   `+ nudge, pr_nudge` → `+ close_shipped`. Перед каждой — показатели:
++   `+ nudge, pr_nudge` → `+ close_shipped`. Before each — metrics:
 +   `uv run --frozen python -m conductor stage-report --out /srv/conductor/state/runs --since <ISO> --until <ISO>`.
-+7. Откат: убрать действие или `autonomy = 0` (правка роадмапа), либо удалить drop-in,
-+   либо удалить ключ App. Сделанные записи не отменяются.
++7. Rollback: remove action or `autonomy = 0` (roadmap edit), or delete drop-in,
++   or delete App key. Records already made are not undone.
 diff --git a/deploy/conductor/conductor.service b/deploy/conductor/conductor.service
 index e360fd2..b0412c6 100644
 --- a/deploy/conductor/conductor.service
@@ -6817,21 +6816,21 @@ Expected: PASS.
 - [ ] **Step 5: Full suite, lint, types**
 
 Run: `uv run pytest -q && uv run --group selfcheck ruff format conductor tests/conductor deploy/conductor && uv run --group selfcheck ruff check --fix conductor tests/conductor deploy/conductor && uv run --group selfcheck pyrefly check conductor tests/conductor`
-Expected: всё зелёное; ruff `--fix` правит только сортировку импортов и форматирование; pyrefly — 0 ошибок в `conductor/` и `tests/conductor/`.
+Expected: all green; ruff `--fix` fixes only import sorting and formatting; pyrefly — 0 errors in `conductor/` and `tests/conductor/`.
 
-Примечание (проверено сборкой кода частей A и B `tools/build_plan.py` в чистый клон devtools, 2026-10-01: база `57ad631`, повторно — на `179f9b8`; conductor, `pyproject.toml` и `uv.lock` между ними не менялись, кроме пина steward): `tests/conductor` — 499 passed, pyrefly по `conductor tests/conductor` — 0 ошибок, ruff — чисто; мутационная проверка (Task B9, шаг 6) — 47 условий, 0 выживших.
+Note (verified by building parts A and B code with `tools/build_plan.py` into a clean devtools clone, 2026-10-01: base `57ad631`, re-verified at `179f9b8`; conductor, `pyproject.toml` and `uv.lock` unchanged between them except steward pin): `tests/conductor` — 499 passed, pyrefly over `conductor tests/conductor` — 0 errors, ruff — clean; mutation check (Task B9, step 6) — 47 conditions, 0 survivors.
 
 - [ ] **Step 6: Commit**
 
 ```bash
 git add deploy/conductor docs/conductor tests/conductor/test_deploy_slice1.py
-git commit -m "conductor: деплой среза 1 — примеры конфигов, drop-in тени, приёмка в песочнице"
+git commit -m "conductor: slice 1 deploy — config examples, shadow drop-in, sandbox acceptance"
 ```
 
 ---
 
-## Что часть B доказывает и чего не делает
+## What part B proves and what it does not do
 
-- Доказывает (фейк GitHub, локальные git-репо, настоящий `Writer`): пять действий по таблицам §6–§7, повторную проверку основания перед каждым шагом (изменение между планированием и шагом и между шагами — мутаций нет), поиск эффекта после обрыва без повторной мутации, вопросы с периодом открытия и эпизодами сбоев, производный вопрос, отсутствие дублей по маркерам, стабильность `fact_id` (id события `closed` для issue), изоляцию мини-флота приёмки, показатели ступени.
-- Остаточная гонка (О §5.0): только между последним свежим чтением всех оснований шага и самой мутацией — API условной записи не даёт. Намеренно не прочитанное основание к ней не относится: потребность PR, выполненность пункта и подтверждение закрытия перечитываются перед шагом.
-- Не делает: живую приёмку (это шаг владельца по `docs/conductor/acceptance/sandbox.md`), включение тени и ступеней на VPS (drop-in и правки роадмапа — владелец).
+- Proves (fake GitHub, local git repos, real `Writer`): five actions per §6–§7 tables, basis re-check before each step (change between planning and step and between steps — no mutations), effect search after interrupt without repeated mutation, questions with open period and failure episodes, derived question, absence of duplicates by markers, `fact_id` stability (id of `closed` event for issue), acceptance mini-fleet isolation, stage metrics.
+- Residual race (O §5.0): only between the last fresh read of all step bases and the mutation itself — the API does not provide conditional writes. An intentionally unread basis does not apply here: PR need, item completion and close confirmation are re-read before the step.
+- Does not do: live acceptance (that is the owner's step per `docs/conductor/acceptance/sandbox.md`), enabling shadow and stages on VPS (drop-in and roadmap edits — owner).

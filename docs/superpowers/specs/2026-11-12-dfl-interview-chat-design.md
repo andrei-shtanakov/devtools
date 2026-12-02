@@ -1,232 +1,226 @@
-# Интервью `dfl` разговором в терминале — дизайн
+# `dfl` interview as a terminal conversation — design
 
-Дата: 2026-11-12. Статус: черновик, ждёт одобрения владельца. Проверен
-свежим агентом-исполнителем; его вопросы закрыты решениями автора дизайна
+Date: 2026-11-12. Status: draft awaiting owner approval. Reviewed
+by a fresh implementer agent; their questions are closed by decisions from the design author
 (§4, §5, §7, §8).
 
-## 1. Зачем
+## 1. Why
 
-Сейчас коллега отвечает на каждый вопрос интервью YAML-файлом
-(`dfl answer --file answer.yaml`): открыть редактор, вспомнить формат, разложить
-ответ по пунктам `G-`/`J-`/`FR-` с `traces`, `Priority`, `Acceptance`,
-сохранить, запустить. Ошибка структуры — отказ `discovery` и новый круг. Вопросов
-десятки; по оценке владельца, интервью, которое должно занимать час, растягивается
-на дни. Раскладка ответа по пунктам — работа аналитика, которую агент делает лучше
-человека. Плюс вывод раннера подсказывает коллеге неверную команду
-(`discovery answer --session … --role …` — её у коллеги нет в `PATH`).
+Currently a colleague answers each interview question via a YAML file
+(`dfl answer --file answer.yaml`): open an editor, recall the format, lay out
+the answer into `G-`/`J-`/`FR-` items with `traces`, `Priority`, `Acceptance`,
+save, run. A structure error — a `discovery` failure and a new round. There are
+dozens of questions; by the owner's estimate, an interview that should take an hour stretches
+into days. Laying out the answer into items is analyst work that an agent does better
+than a person. Plus the runner output suggests the wrong command to the colleague
+(`discovery answer --session … --role …` — they don't have it in their `PATH`).
 
-Цель — **интервью как один разговор в терминале**: вопрос на экране, ответ
-текстом, следующий вопрос.
+Goal — **the interview as one terminal conversation**: a question on screen, a text answer,
+the next question.
 
-## 2. Решения владельца (2026-11-12)
+## 2. Owner decisions (2026-11-12)
 
-1. Вопрос показывается на экране, человек **отвечает текстом**; файлов и YAML нет.
-2. **Агент раскладывает** ответ на пункты сам; раскладку после каждого ответа
-   **не показывает**.
-3. Нужна **команда просмотра текущего состояния интервью**: что покрыто, какие
-   пункты собраны.
-4. Исправление — **поправкой текстом** («не раз в неделю, а раз в месяц»).
-5. **Гибрид:** агент извлекает смысл в заданную форму, всё остальное (id,
-   ссылки, обязательные поля, YAML, отправка, проверка) делает скрипт. Платный
-   вызов `claude` на каждый ответ, уточнение и поправку — принят.
-6. Отдельно (вне этого дизайна, §9): баннер режима test — одна строка;
-   служебная информация и состояние — отдельной командой.
+1. The question is shown on screen, the person **answers with text**; no files or YAML.
+2. **The agent lays out** the answer into items on its own; it **doesn't show** the breakdown after each answer.
+3. A **command to view the current interview state** is needed: what is covered, which
+   items are collected.
+4. Correction — **by text** ("not once a week, but once a month").
+5. **Hybrid:** the agent extracts meaning into the specified form, everything else (ids,
+   references, required fields, YAML, submission, verification) is done by a script. A paid
+   `claude` call per answer, clarification and correction — accepted.
+6. Separately (outside this design, §9): test mode banner — one line;
+   service info and state — via a separate command.
 
-## 3. Как устроен `discovery` (факты, пин `c7961b9`)
+## 3. How `discovery` works (facts, pin `c7961b9`)
 
-Это определяет, что должен делать наш агент.
+This determines what our agent must do.
 
-- **Вопросы не адаптивные.** Следующий вопрос — первый неотвеченный из банка
-  `contract/frames/<frame>.md` по порядку; LLM в `discovery` нет
-  (`lifecycle.py:38-58`, `bank.py:149-170`). `next_action` несёт `session_id`,
+- **Questions are not adaptive.** The next question is the first unanswered one from the bank
+  `contract/frames/<frame>.md` in order; no LLM in `discovery`
+  (`lifecycle.py:38-58`, `bank.py:149-170`). `next_action` carries `session_id`,
   `question_id` (`<frame>.<coverage_key>.NN`), `coverage_key`, `question_text`.
-- **Тема покрыта**, если среди действующих пунктов есть хотя бы один с префиксом
-  темы (`render.py:154-173`); карта тема → префикс — `FRAMES` в
+- **A topic is covered** if among the active items there is at least one with the topic's prefix
+  (`render.py:154-173`); topic → prefix map — `FRAMES` in
   `contract/gate_check.py:18-45` (customer: goals `G`, personas `P`, jobs `J`,
   functions `FR`, nfr `NFR`, constraints `CON`, success_metrics `M`,
-  out_of_scope `OUT`, risks `RK` — опц.; engineer: systems `S`, interfaces `IF`,
+  out_of_scope `OUT`, risks `RK` — optional; engineer: systems `S`, interfaces `IF`,
   constraints `CON`, arch_preferences `AP`, risks `RK`, feasibility_review —
-  покрыт фактом ответа).
-- **Ответ без пункта нужного префикса тему не покрывает**, и `discovery` об этом
-  не переспросит: вопрос считается отвеченным, интервью уходит дальше и в конце
-  останавливается неготовым (живой Linux-прогон: 19 ответов текстом, 8 тем не
-  покрыты). Значит, **уточнять по недостающему обязан наш агент**, до отправки.
-- **Приём ответа** (`payload.py`): обязателен `text`; `entries` — список, `id`
-  по `^[A-Z]+-\d+$`, `traces` — YAML-список; дубль id в одном ответе — отказ;
-  невалидный файл отклоняется целиком (exit 1, `operation.status=unknown`).
-- **Обязательные поля пунктов** проверяются не при приёме, а линтером брифа
-  (`gate_check.py:286-330`): `FR` — `traces` на существующий `G`/`J`, `Priority`
-  (Must|Should|Could|Won't) и `Acceptance`; `NFR` — `Acceptance` или `Target`;
-  `M` — `traces` на `G`; `Q` — `owner_role`, `blocking`; `X` — `status`. Ошибка
-  всплывает только в конце, на брифе.
-- **Действующие пункты**: последний ответ на каждый вопрос; последняя декларация
-  каждого id побеждает целиком (`render.py:88-105`). Поправить пункт можно
-  повторной декларацией его id; если он объявлен в ответе на тот же вопрос — ответ
-  переотправляется целиком с `--question <id> --supersede` (иначе
-  `answer_conflict`).
-- **Состояние сессии** — `$DISCOVERY_HOME/sessions/<id>/journal.jsonl`
-  (по умолчанию `~/.discovery/…`). Публичной команды «покажи собранное» нет;
-  есть функции `discovery.render.effective_entries(events)` и
+  covered by the fact of an answer).
+- **An answer without an item of the required prefix doesn't cover the topic**, and `discovery` won't
+  ask again: the question is considered answered, the interview moves on and at the end
+  stops as not ready (live Linux run: 19 text answers, 8 topics not
+  covered). This means **our agent must clarify about what's missing**, before submitting.
+- **Answer receipt** (`payload.py`): `text` is required; `entries` — a list, `id`
+  per `^[A-Z]+-\d+$`, `traces` — YAML list; duplicate id in one answer — failure;
+  invalid file is rejected entirely (exit 1, `operation.status=unknown`).
+- **Required item fields** are verified not at receipt, but by the brief linter
+  (`gate_check.py:286-330`): `FR` — `traces` on existing `G`/`J`, `Priority`
+  (Must|Should|Could|Won't) and `Acceptance`; `NFR` — `Acceptance` or `Target`;
+  `M` — `traces` on `G`; `Q` — `owner_role`, `blocking`; `X` — `status`. The error
+  surfaces only at the end, on the brief.
+- **Active items**: the last answer to each question; the last declaration
+  of each id wins entirely (`render.py:88-105`). To fix an item, re-declare its id;
+  if it was declared in an answer to the same question — the answer is re-submitted
+  entirely with `--question <id> --supersede` (otherwise `answer_conflict`).
+- **Session state** — `$DISCOVERY_HOME/sessions/<id>/journal.jsonl`
+  (default `~/.discovery/…`). No public command "show collected"; there are
+  functions `discovery.render.effective_entries(events)` and
   `readiness(events, frame)`.
 
-## 4. Поток для коллеги
+## 4. Colleague flow
 
 ```
-$ dfl run --subject 'экспорт отчётов в CSV'
-Вопрос 1 из ~N (цели): Зачем это нужно? Какой результат считаем успехом?
-> Бухгалтерии раз в месяц нужна выгрузка операций, чтобы сверять платежи
-> без ручного копирования.
->                                   ← пустая строка — ответ закончен
-Уточнение: как поймём, что цель достигнута — что изменится для бухгалтерии?
-> Сверка за месяц занимает полчаса вместо дня.
+$ dfl run --subject 'export reports to CSV'
+Question 1 of ~N (goals): Why is this needed? What result counts as success?
+> Accounting needs an operations export once a month to reconcile payments
+> without manual copying.
+>                                   ← empty line — answer finished
+Clarification: how will we know the goal is achieved — what changes for accounting?
+> Reconciliation for a month takes half an hour instead of a day.
 >
-Вопрос 2 из ~N (пользователи): …
+Question 2 of ~N (users): …
 ```
 
-- `dfl run` (и `dfl answer` без `--file`), когда прогон ждёт ответа и **stdin —
-  терминал**, входит в цикл интервью: вопрос → ответ → (уточнения) → отправка →
-  следующий вопрос — до конца интервью; затем обычный следующий шаг конвейера.
-- Ввод ответа — несколько строк, конец — пустая строка. `Ctrl-D` или `/стоп` —
-  выйти из цикла; состояние сохранено, `dfl run` продолжает с текущего вопроса.
-- Уточнения агента — не больше **2 на вопрос**. Человек может ответить «не знаю»
-  / «пропустить» — тогда отправляется то, что есть (тема может остаться
-  непокрытой; это видно в команде просмотра, §6).
-- Цикл ведёт **оба интервью**: customer (до брифа) и engineer (после мержа брифа
-  — отдельный прогон со своей сессией; цикл стартует при следующем `dfl run`).
-  Роль отвечающего — та, с которой идёт прогон (`--stakeholder`, по умолчанию
-  `customer`). Тема без префикса (engineer `feasibility_review`) покрывается
-  самим ответом: пунктов не требуется, отправляется `text`.
-- После последнего ответа цикл делает тот же следующий шаг, что сейчас делает
-  `dfl answer` после ответа (`run` — например, публикация PR брифа); отдельный
-  `dfl run` не нужен.
-- Текущий вопрос цикл берёт у `discovery` (`discovery status` сессии — без
-  изменений журнала), а не из вывода раннера.
-- Без терминала (stdin не tty) поведение прежнее: печать вопроса и подсказки
-  `dfl answer --file answer.yaml`. **`dfl answer --file` сохраняется** — для
-  скриптов и тех, кто хочет писать YAML сам. `--file` у `dfl answer`
-  становится необязательным: без него — цикл интервью (только в терминале);
-  `--question`/`--supersede` по-прежнему только вместе с `--file`.
-- На экране — только вопрос, уточнения и следующий шаг. Подсказки раннера
-  `discovery answer …`/`make …` в пути `dfl` не печатаются (§8).
+- `dfl run` (and `dfl answer` without `--file`), when the run is waiting for an answer and **stdin is
+  a terminal**, enters an interview loop: question → answer → (clarifications) → submit →
+  next question — until the end of the interview; then the usual next pipeline step.
+- Answer input — multiple lines, end — empty line. `Ctrl-D` or `/stop` —
+  exit the loop; state is saved, `dfl run` continues from the current question.
+- Agent clarifications — no more than **2 per question**. The person can answer "don't know"
+  / "skip" — then whatever is there is submitted (the topic may remain
+  uncovered; visible in the view command, §6).
+- The loop runs **both interviews**: customer (before the brief) and engineer (after brief merge —
+  a separate run with its own session; the loop starts on the next `dfl run`).
+  The answerer's role — the one the run is going with (`--stakeholder`, default
+  `customer`). A topic without a prefix (engineer `feasibility_review`) is covered by
+  the answer itself: no items required, `text` is submitted.
+- After the last answer the loop takes the same next step as `dfl answer` currently does after an answer
+  (`run` — e.g., publishing a brief PR); no separate `dfl run` needed.
+- The current question is taken from `discovery` by the loop (`discovery status` for the session — without
+  journal changes), not from the runner output.
+- Without a terminal (stdin not tty) behavior is as before: printing the question and hint
+  `dfl answer --file answer.yaml`. **`dfl answer --file` is preserved** — for
+  scripts and those who want to write YAML themselves. `--file` on `dfl answer`
+  becomes optional: without it — the interview loop (terminal only);
+  `--question`/`--supersede` still only together with `--file`.
+- On screen — only the question, clarifications and next step. Runner hints
+  `discovery answer …`/`make …` are not printed in the `dfl` path (§8).
 
-## 5. Раскладка ответа (гибрид)
+## 5. Answer layout (hybrid)
 
-На каждый ответ:
+For each answer:
 
-1. **Агент** (один вызов `claude -p`) получает: текст вопроса, `coverage_key` и
-   требуемый префикс (из `FRAMES`), ответ человека (с уточнениями), действующие
-   пункты сессии (id, тема, текст — чтобы ссылаться на `G`/`J` и не дублировать)
-   и правила полей (§3). Пункты могут быть **любых префиксов темы фрейма**
-   (ответ про цели нередко называет и задачи, и функции — тема засчитывается по
-   любому пункту её префикса); служебные `Q`/`X` агент не создаёт. Возвращает
-   **строгий JSON** по схеме, например:
+1. **Agent** (one `claude -p` call) receives: question text, `coverage_key` and
+   required prefix (from `FRAMES`), person's answer (with clarifications), active
+   session items (id, topic, text — to reference `G`/`J` and avoid duplicates)
+   and field rules (§3). Items can be of **any prefix of the frame topic**
+   (an answer about goals often names jobs and functions too — the topic is credited for
+   any item of its prefix); service `Q`/`X` items are not created by the agent. Returns
+   **strict JSON** per schema, e.g.:
    `{"items": [{"prefix": "FR", "body": "...", "traces": ["G-01"],
-   "priority": "Must", "acceptance": "..."}], "ask": "уточняющий вопрос или null"}`.
-   Агент пишет пункты **только из сказанного**; чего нет в ответе — не выдумывает,
-   а просит через `ask`.
-2. **Скрипт** проверяет и собирает:
-   - JSON по схеме (иначе — одна повторная попытка агента с текстом ошибки;
-     вторая неудача — сообщение человеку «не удалось разобрать ответ,
-     переформулируйте», без YAML и трассировки);
-   - есть хотя бы один пункт требуемого префикса (иначе — уточнение);
-   - обязательные поля по префиксу (§3) и что `traces` ведут на существующие
-     id (иначе — уточнение у человека, если не хватает смысла, или повтор агента,
-     если нарушена форма);
-   - назначает id: следующий номер префикса после **всех когда-либо объявленных**
-     в журнале сессии (не только действующих) — заменённые id не переиспользуются;
-   - собирает YAML (`text` — ответ человека дословно, с уточнениями;
-     `entries` — пункты) и отправляет `discovery answer` (как сейчас
-     `_discovery_answer`). Отказ `discovery` — повтор агента с причиной; человеку
-     — только если причина в смысле.
-**Отправка и повторы.** Ответ всегда уходит с `--question <id текущего
-вопроса>`. Если цикл прервался после отправки (обрыв, `Ctrl-D`), при
-продолжении `discovery status` покажет уже следующий вопрос — повтор не
-нужен. `--supersede` — только для поправок (§7).
+   "priority": "Must", "acceptance": "..."}], "ask": "clarifying question or null"}`.
+   The agent writes items **only from what was said**; what's not in the answer — doesn't invent,
+   but asks via `ask`.
+2. **Script** verifies and assembles:
+   - JSON per schema (otherwise — one retry of the agent with the error text;
+     a second failure — a message to the person "failed to parse the answer,
+     please rephrase", without YAML or traceback);
+   - there is at least one item of the required prefix (otherwise — clarification);
+   - required fields by prefix (§3) and that `traces` point to existing
+     ids (otherwise — clarification from the person if meaning is missing, or agent retry if
+     the form is violated);
+   - assigns ids: the next number of the prefix after **all ever declared**
+     in the session journal (not just active) — replaced ids are not reused;
+   - assembles YAML (`text` — person's answer verbatim, with clarifications;
+     `entries` — items) and submits `discovery answer` (as currently
+     `_discovery_answer`). `discovery` failure — agent retry with reason; to the person —
+     only if the reason is in meaning.
+**Submission and retries.** The answer is always sent with `--question <id of the current
+question>`. If the loop interrupted after submission (disconnect, `Ctrl-D`), on
+continuation `discovery status` will show the next question already — no retry
+needed. `--supersede` — only for corrections (§7).
 
-3. Если агент вернул `ask` — показать вопрос человеку, добавить ответ к тексту,
-   повторить шаг 1 (лимит уточнений — §4).
+3. If the agent returned `ask` — show the question to the person, add the answer to the text,
+   repeat step 1 (clarification limit — §4).
 
-**Вызов агента** — тот же `claude`, что у коллеги, неинтерактивно:
-`--safe-mode`, без инструментов (только ответ текстом), модель из `[harness]`
-конфига (`model`); `harness.author` не `claude` — отказ с подсказкой
-`dfl answer --file`. Вход — промпт в stdin, выход — JSON в stdout. Этот вызов —
-не авторинг узла бандла: он не пишет файлов, не идёт через `author_launch` и
-живёт в `lite/` (вне `governance/`, вне перечня мест порождения процессов
-песочницы). `dfl` работает только в режиме test, где автор и так — обычный
-процесс пользователя; strict этот путь не затрагивает.
+**Agent call** — the same `claude` as the colleague has, non-interactively:
+`--safe-mode`, no tools (text answer only), model from `[harness]`
+config (`model`); `harness.author` not `claude` — failure with hint
+`dfl answer --file`. Input — prompt via stdin, output — JSON in stdout. This call —
+not authoring a bundle node: it doesn't write files, doesn't go through `author_launch` and
+lives in `lite/` (outside `governance/`, outside the sandbox process spawn site list).
+`dfl` works only in test mode, where the author is already a plain user process; strict is not affected by this path.
 
-## 6. Просмотр состояния интервью
+## 6. Interview state view
 
-Команда `dfl interview` (имя — §10) печатает для текущего прогона:
+Command `dfl interview` (name — §10) prints for the current run:
 
-- тему и номер текущего вопроса;
-- темы: покрыта / не покрыта (обязательные и необязательные);
-- собранные пункты человеческим текстом по темам:
-  `FR-01 выгрузка операций за месяц в CSV — Must; критерий: файл открывается в
-  Excel, строка на операцию; → G-01`;
-- что мешает готовности (`readiness_findings` по-человечески).
+- topic and number of the current question;
+- topics: covered / not covered (required and optional);
+- collected items in human text by topic:
+  `FR-01 monthly operations export to CSV — Must; criterion: file opens in
+  Excel, one row per operation; → G-01`;
+- what blocks readiness (`readiness_findings` in human terms).
 
-Источник — сам `discovery` на закреплённой версии: небольшой скрипт devtools
-исполняется интерпретатором окружения `discovery` (`uv run --frozen --project
-<discovery> python -I <скрипт devtools>`; код соседа только читается, не
-правится) и возвращает JSON из `effective_entries`/`readiness` и
-`FRAMES`. Это внутренний API `discovery` (публичной команды нет) — связь держит
-пин и тест на нём; в `discovery` заводится inbox-просьба о публичной команде
-(§9).
+Source — `discovery` itself at the pinned version: a small devtools script
+runs in the `discovery` environment's interpreter (`uv run --frozen --project
+<discovery> python -I <devtools script>`; neighbor's code is only read, not
+changed) and returns JSON from `effective_entries`/`readiness` and
+`FRAMES`. This is the internal `discovery` API (no public command) — the link is held by
+a pin and a test on it; an inbox request for a public session view command is
+filed in `discovery` (§9).
 
-## 7. Поправки
+## 7. Corrections
 
-`dfl correct '<текст>'` (имя — §10), например
-`dfl correct 'не раз в неделю, а раз в месяц'`:
+`dfl correct '<text>'` (name — §10), e.g.
+`dfl correct 'not once a week, but once a month'`:
 
-1. Агент получает действующие пункты и поправку, возвращает изменённые пункты
-   (с их id) в той же JSON-схеме.
-2. Скрипт находит **держателя** каждого пункта — ответ, чья декларация id
-   сейчас действует (`entry_holders`, `render.py:127-138`), пересобирает этот
-   ответ **целиком** (неизменённые пункты — как были, изменённые — новые) и
-   отправляет `discovery answer --question <id> --supersede`.
-3. Печатает одну строку: что изменено (`FR-01: «раз в неделю» → «раз в
-   месяц»`). Не понял, что менять, — переспрашивает.
+1. The agent receives active items and the correction, returns changed items
+   (with their ids) in the same JSON schema.
+2. The script finds the **holder** of each item — the answer whose declaration of id
+   is currently active (`entry_holders`, `render.py:127-138`), reassembles that
+   answer **entirely** (unchanged items — as they were, changed ones — new) and
+   submits `discovery answer --question <id> --supersede`.
+3. Prints one line: what changed (`FR-01: "once a week" → "once a month"`). Didn't understand
+   what to change — asks again.
 
-## 8. Вывод раннера в пути `dfl`
+## 8. Runner output in the `dfl` path
 
-Минимум, без которого разговор не сложится: в пути `dfl` раннер не печатает
-`ответьте вне spec-loop … discovery answer --session …` и подсказки `make …`;
-вопрос интервью показывает `dfl`. Подсказка `discovery answer` печатается в
-`governance/runner.py` из `_print_answer_hint` и ещё трёх мест (около строк
-2126, 2419, 2453) — глушить нужно все. Способ (флаг/режим вызова раннера из
-`dfl`) — решение исполнителя; `governance/runner.py` вне authority-root. Остальная чистка вывода — §9.
+The minimum without which the conversation won't work: in the `dfl` path the runner doesn't print
+`answer outside spec-loop … discovery answer --session …` and `make …` hints;
+the interview question is shown by `dfl`. The `discovery answer` hint is printed by
+`governance/runner.py` from `_print_answer_hint` and three other places (around lines
+2126, 2419, 2453) — all must be silenced. The method (flag/runner call mode from
+`dfl`) — implementer's decision; `governance/runner.py` is outside authority-root. The rest of output cleanup — §9.
 
-## 9. Не цели и смежное
+## 9. Non-goals and related
 
-- **Чистый вывод `dfl`** — отдельный дизайн по решению владельца: баннер test —
-  одна строка; служебное и состояние — отдельной командой. Здесь только §8.
-- Правка `discovery` — нет. Просьба о публичной команде просмотра сессии — inbox
-  issue в `discovery` (кросс-репный канал, ADR-ECO-006), не блокирует.
-- Адаптивный выбор вопросов (`discovery` задаёт их по порядку банка) — не меняем.
-- Показ раскладки после каждого ответа — нет (решение владельца 2).
+- **Clean `dfl` output** — a separate design per owner decision: test banner —
+  one line; service info and state — via a separate command. Only §8 here.
+- Changes to `discovery` — no. Request for a public session view command — inbox
+  issue in `discovery` (cross-repo channel, ADR-ECO-006), doesn't block.
+- Adaptive question selection (`discovery` asks them in bank order) — not changing.
+- Showing breakdown after each answer — no (owner decision 2).
 
-**Анти-цели:** агент приписывает человеку то, чего тот не говорил; ошибка формата
-доходит до человека; человек видит YAML или трассировку; ломается
-`dfl answer --file`.
+**Anti-goals:** agent attributes to the person what they didn't say; format error
+reaches the person; person sees YAML or traceback; `dfl answer --file` breaks.
 
-## 10. Оставлено исполнителю
+## 10. Left for the implementer
 
-- Имена команд просмотра и поправки (`dfl interview`, `dfl correct` — рабочие).
-- Точная JSON-схема ответа агента и текст промпта (с тестами на правила §3).
-- Номер вопроса «N из ~M» — из банка, если доступен, иначе без «из».
-- Как раннер в пути `dfl` молчит про `discovery answer`/`make` (§8).
+- Names of the view and correction commands (`dfl interview`, `dfl correct` — working names).
+- Exact JSON schema of the agent's answer and prompt text (with tests for §3 rules).
+- Question number "N of ~M" — from the bank if available, otherwise without "of".
+- How the runner in the `dfl` path stays silent about `discovery answer`/`make` (§8).
 
-## 11. Проверка
+## 11. Verification
 
-- Тесты с поддельным агентом: ответ → YAML с правильными префиксом, id,
-  `traces`, полями; ответ без пункта нужного префикса → уточнение; лимит
-  уточнений; «пропустить»; битый JSON → одна повторная попытка → сообщение;
-  отказ `discovery` → повтор агента; поправка → `--supersede` с целым ответом
-  и сохранёнными чужими пунктами; без tty — прежний путь; `dfl answer --file` —
-  как было.
-- Тест связи с `discovery` на пине: скрипт просмотра читает настоящий журнал
-  сессии (локальный `discovery`, без сети).
-- Живая проверка на сервере: интервью темы от начала до брифа разговором;
-  поправка; `dfl interview` на середине и в конце. Мерило — бриф готов без
-  единого YAML-файла, руками.
+- Tests with fake agent: answer → YAML with correct prefix, id,
+  `traces`, fields; answer without required prefix item → clarification; clarification
+  limit; "skip"; broken JSON → one retry → message; `discovery` failure → agent
+  retry; correction → `--supersede` with full answer and preserved other items; without
+  tty — previous path; `dfl answer --file` — as before.
+- Link test with `discovery` at pin: view script reads a real session journal
+  (local `discovery`, no network).
+- Live verification on the server: interview topic from start to brief as a conversation;
+  correction; `dfl interview` in the middle and at the end. Measure — brief ready without
+  a single YAML file, by hand.

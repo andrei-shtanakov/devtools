@@ -1,64 +1,64 @@
-# Часть A плана approval-act-review — итог исполнения и заметки для части B
+# Part A of the approval-act-review plan — execution summary and notes for Part B
 
-> Спутник плана `2026-10-12-approval-act-review.md` (спека rev 15). Фиксирует, где реализация
-> части A отошла от кода плана и что обязана обеспечить часть B. Читать перед детализацией
-> задач 11–17 (ворота части B).
+> Companion to plan `2026-10-12-approval-act-review.md` (spec rev 15). Records where Part A
+> implementation diverged from the plan code and what Part B must ensure. Read before detailing
+> tasks 11–17 (Part B gates).
 
-## Исполнение
+## Execution
 
-Subagent-driven (решение владельца 13.10): на каждую из задач 1–10, 5a — свежий исполнитель и
-независимый ревьюер; круги исправлений — в задачах 4, 5a, 8, 9; итоговый интеграционный обзор
-части A и одна волна исправлений по нему, затем адресный повторный обзор этой волны.
+Subagent-driven (owner decision 13.10): a fresh implementer and
+independent reviewer for each of tasks 1–10, 5a; fix rounds in tasks 4, 5a, 8, 9; a final Part A
+integration review and one fix wave against it, then a targeted re-review of that wave.
 
-## Отступления от кода плана (решения контроллера)
+## Deviations from plan code (controller decisions)
 
-| Задача | Что изменено против кода плана | Основание |
+| Task | What was changed from plan code | Basis |
 |---|---|---|
-| 1 | `tests/test_governance_authority_root.py` — ожидаемый набор префиксов дополнен `governance/act_` | тест закрепляет точный набор SSOT |
-| 1 | README v2: ключ `POLICY_ADMINS` = `policy_admins` спеки; закрывающие метки журнала — ISO-строки в кавычках | конвенция `source.env`; YAML превращает метку без кавычек в `datetime` |
-| 4 | `classify`: логин с суффиксом `[bot]` или подсказкой `Bot` никогда не сравнивается со списком людей | код плана снимал `[bot]` безусловно: бот `alice[bot]` классифицировался человеком `alice` (D1/D3) |
-| 5a | маркер `approval_act` нестрокового или пустого значения → `ProjectionError` | отказ до хеша (§7) |
-| 6 | `Refused.reason` — `compare=False` | неоднозначность по вердикту (§8.2, §10 п. 5) |
-| 7 | акт авторизуется по `review.login`, а не по ключу словаря; расхождение ключа и логина → `Unavailable` | итоговый обзор: ревью бота под ключом человека засчитывалось |
-| 7 | неустановленный факт доставки (`merge_commit`, `merged_at`, `merged_by`, `merged_by_type_hint`, `head_at_merge`, `in_base`, путь вне `blobs`/`self_hashes`) → `Unavailable`, не `Rejected`/`Accepted` | правило «Unavailable не превращается в Rejected» (§5.5) |
-| 3 | `Clock` отвергает ненормализованные метки (доли секунды, без зоны) | иначе правило равной секунды молча пропускалось |
-| 8 | разбор конверта и остановки — строгая проверка ключей и типов, ошибки YAML → `EnvelopeError` | код плана распаковывал словарь без проверки (`generation: 2.0` проходил) |
-| 9 | `permissions_refusal` → `Violation \| Unavailable \| None` вместо `str \| None` | нарушение (маркер) и неустановленный факт (без маркера) — разные исходы §6.2 б / §6.3 |
-| 2 | `valid_until` проверяется как ISO-метка с зоной; пустой `prev` в `check_transition` → `JournalError` | итоговый обзор |
-| 10 | `tests/test_act_*` и `tests/act_cases` — в authority-root и `_HARNESS_PREFIXES` | ревью #613: тесты ядра не были защищены |
-| 5a | `governance/node_approval` и `stale_adapter` в authority-root **не** добавлены | расширение authority-root меняет, кто мержит посторонние PR; нужно только с `act_premerge` (п. 8 ниже) |
+| 1 | `tests/test_governance_authority_root.py` — expected prefix set extended with `governance/act_` | test pins the exact SSOT set |
+| 1 | README v2: key `POLICY_ADMINS` = `policy_admins` from the spec; closing journal labels — ISO strings in quotes | `source.env` convention; YAML turns an unquoted label into `datetime` |
+| 4 | `classify`: a login with `[bot]` suffix or `Bot` hint is never compared against the humans list | plan code stripped `[bot]` unconditionally: bot `alice[bot]` was classified as human `alice` (D1/D3) |
+| 5a | non-string or empty `approval_act` marker → `ProjectionError` | reject before hashing (§7) |
+| 6 | `Refused.reason` — `compare=False` | ambiguity by verdict (§8.2, §10 p. 5) |
+| 7 | act is authorized by `review.login`, not by dictionary key; key-login mismatch → `Unavailable` | integration review: a bot's review under a human's key was being counted |
+| 7 | unestablished delivery fact (`merge_commit`, `merged_at`, `merged_by`, `merged_by_type_hint`, `head_at_merge`, `in_base`, path outside `blobs`/`self_hashes`) → `Unavailable`, not `Rejected`/`Accepted` | rule "Unavailable does not become Rejected" (§5.5) |
+| 3 | `Clock` rejects non-normalized labels (fractional seconds, no timezone) | otherwise the equal-second rule was silently skipped |
+| 8 | envelope parsing and stops — strict key and type check, YAML errors → `EnvelopeError` | plan code unpacked the dict without checking (`generation: 2.0` passed) |
+| 9 | `permissions_refusal` → `Violation \| Unavailable \| None` instead of `str \| None` | violation (marker) and unestablished fact (no marker) are different outcomes §6.2 b / §6.3 |
+| 2 | `valid_until` checked as ISO label with timezone; empty `prev` in `check_transition` → `JournalError` | integration review |
+| 10 | `tests/test_act_*` and `tests/act_cases` — in authority-root and `_HARNESS_PREFIXES` | review #613: core tests were not protected |
+| 5a | `governance/node_approval` and `stale_adapter` NOT added to authority-root | extending authority-root changes who merges unrelated PRs; only needed with `act_premerge` (item 8 below) |
 
-## Что обязана обеспечить часть B
+## What Part B must ensure
 
-1. `act_facts.effective` ключует ревью по `review.login` и переводит `Unavailable` steward в
-   `act_time.Unavailable` (ядро дополнительно проверяет совпадение ключа и логина).
-2. Каждая метка — через `parse_ts`; `group` и `Clock` видят одинаково нормализованные
-   `datetime` (ядро теперь падает на ненормализованной).
-3. `_requires` содержит все правила порядка внутри группы: ревью → его отзыв, активации по
-   first-parent, порядок событий одного объекта; активации режима в одну секунду — тоже по
+1. `act_facts.effective` keys reviews by `review.login` and converts steward `Unavailable` to
+   `act_time.Unavailable` (core additionally checks key-login coincidence).
+2. Every label — via `parse_ts`; `group` and `Clock` see identically normalized
+   `datetime` values (core now fails on non-normalized ones).
+3. `_requires` contains all ordering rules within a group: review → its withdrawal, activations by
+   first-parent, event order for a single object; mode activations in one second — also by
    first-parent.
-4. `mode_history` строится из `ACT_MODE` **продукта доставки**, включая `""` при удалении
-   записи (№38, Q8/Q9).
-5. Адаптер фактов передаёт удаление пути в merge-коммите явным значением. ВЫПОЛНЕНО в
-   части A: `DeliveryView.blobs: Mapping[str, tuple[str | None, str]]`; отсутствующий ключ —
-   «не прочитано» (`Unavailable`), `(None, sha)` — установленное удаление →
-   `Rejected(I_BYTES)`. Также `in_base: bool | None` и `merged_by_type_hint` — факты
-   доставки: `None` → `Unavailable`; адаптер обязан передавать `False`/тип явно.
-6. `load_trust`: `source.env` и история журнала — с `origin/master`, не через `load_source`
-   (тот читает рабочее дерево); трёхзначный `permissions_refusal`; `PerimeterError` →
-   `Unavailable`; маркер — только для `Violation` / `HistoryViolation`; все файлы политики —
-   из одного коммита.
-7. Сверка манифеста с фактической доставкой: `product`, `ws_id` и путь манифеста — того репо
-   и пути, что доставил PR (ни часть A, ни код Task 12 этого не сравнивают).
-8. `node_approval` и `stale_adapter` входят в authority-root и `_HARNESS_PREFIXES`, когда
-   `act_premerge` становится харнесс-входом (Task 15).
-9. **Решение владельца до записи остановок (Task 13):** одна доставленная остановка с номером
-   не действующего поколения или неубывающее поколение навсегда блокирует узел — историю не
-   переписать. Для полномочий это безопасно, но это риск живучести и отказа в обслуживании.
-   Варианты: остановку чужого поколения считать no-op (она может только отзывать) либо
-   оставить блокировку и описать выход.
-10. Сквозной тест №27a поверх **всего** решения (admission + вердикт читателя, `resolve`
-    оборачивает `_decide`), Review Focus 3 — векторами M0.
-11. discovery и devtools одинаково разрешают `$XDG_CONFIG_HOME` для `act.toml`.
-12. Повреждённый маркер периметра блокирует и после новой эпохи (номер неизвестен);
-    выход — проверка человеком и ручное удаление (описано в `act_perimeter`).
+4. `mode_history` is built from `ACT_MODE` of the **delivery product**, including `""` on record
+   deletion (№38, Q8/Q9).
+5. The facts adapter passes path deletion in a merge-commit as an explicit value. DONE in
+   Part A: `DeliveryView.blobs: Mapping[str, tuple[str | None, str]]`; missing key —
+   "not read" (`Unavailable`), `(None, sha)` — established deletion →
+   `Rejected(I_BYTES)`. Also `in_base: bool | None` and `merged_by_type_hint` — delivery
+   facts: `None` → `Unavailable`; adapter must pass `False`/type explicitly.
+6. `load_trust`: `source.env` and journal history — from `origin/master`, not through `load_source`
+   (that reads the working tree); three-value `permissions_refusal`; `PerimeterError` →
+   `Unavailable`; marker — only for `Violation` / `HistoryViolation`; all policy files —
+   from one commit.
+7. Manifest cross-check with actual delivery: `product`, `ws_id` and manifest path — of the repo
+   and path that the PR delivered (neither Part A nor Task 12 code compares these).
+8. `node_approval` and `stale_adapter` go into authority-root and `_HARNESS_PREFIXES` when
+   `act_premerge` becomes a harness entry point (Task 15).
+9. **Owner decision before recording stops (Task 13):** one delivered stop with a non-current
+   generation number, or non-decreasing generation, permanently blocks the node — history cannot
+   be rewritten. For authorization this is safe, but it is a liveness and denial-of-service risk.
+   Options: treat a stop for a foreign generation as no-op (it can only revoke), or keep the
+   block and describe the exit.
+10. End-to-end test №27a over the **entire** solution (admission + reader verdict, `resolve`
+    wraps `_decide`), Review Focus 3 — with M0 vectors.
+11. discovery and devtools resolve `$XDG_CONFIG_HOME` for `act.toml` identically.
+12. A corrupted perimeter marker blocks even after a new epoch (the number is unknown);
+    exit — human check and manual deletion (described in `act_perimeter`).

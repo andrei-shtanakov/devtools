@@ -1,221 +1,209 @@
-# dfl run: продолжение прогона и сиротские тест-файлы (#767)
+# dfl run: run continuation and orphan test files (#767)
 
-Статус: дизайн, одобрен владельцем в обсуждении 16.11 (текст — на ревью).
-Issue: devtools#767. Источник — живой прогон sdd-runer 14–15.11.
+Status: design, approved by owner in discussion 16.11 (text — under review).
+Issue: devtools#767. Source — live sdd-runner run 14–15.11.
 
-## 1. Зачем
+## 1. Why
 
-В живом прогоне spec-runner сделал TASK-001…014 на ветке
-`spec-runner/run-20261114-173445`. На TASK-015/016 он остановился: у
-verify-задач в `**Verifies:**` стояли тест-файлы, которые ни одна задача
-реализации не создаёт. Повторный `dfl run` создал новую ветку от `main`,
-работы 001–014 в ней не было, и spec-runner отказал
-(`_refuse_rerun_of_success`). Выйти удалось только тем, что человек вручную
-влил ветку прогона в `main`.
+In the live run spec-runner did TASK-001…014 on branch
+`spec-runner/run-20261114-173445`. On TASK-015/016 it stopped: the
+verify-tasks had `**Verifies:**` entries pointing to test files that no
+implementation task creates. A repeat `dfl run` created a new branch from `main`,
+work 001–014 wasn't there, and spec-runner refused
+(`_refuse_rerun_of_success`). The only way out was the person manually
+merging the run branch into `main`.
 
-Это два разных дефекта:
+These are two different defects:
 
-1. **Продолжение.** Повторный запуск не продолжает начатую ветку.
-2. **Сиротские тест-файлы.** Гейт декомпозиции видит такой файл, но выдаёт
-   только предупреждение. Ошибка обнаруживается лишь на исполнении, после
-   трёх оплаченных попыток.
+1. **Continuation.** A repeat launch doesn't continue the started branch.
+2. **Orphan test files.** The decomposition gate sees such a file, but only issues
+   a warning. The error is discovered only on execution, after three paid attempts.
 
-## 2. Цели, не-цели, анти-цели
+## 2. Goals, non-goals, anti-goals
 
-**Цели**
-- Повторный `dfl run` после остановки посреди реализации продолжает ту же
-  ветку прогона без ручного мержа. Оба пути: личный и enterprise.
-- Перед продолжением владелец видит, какой проект и какая ветка
-  продолжаются и сколько задач уже сделано.
-- Декомпозиция с тест-файлом, который никто не создаёт, не доходит до
-  исполнения: её исправляет автор.
+**Goals**
+- A repeat `dfl run` after stopping mid-implementation continues the same
+  run branch without a manual merge. Both paths: personal and enterprise.
+- Before continuing, the owner sees which project and which branch is
+  being continued and how many tasks are already done.
+- A decomposition with a test file that no one creates doesn't reach
+  execution: the author fixes it.
 
-**Не-цели**
-- Новая команда `dfl` для продолжения. Владелец решил, что продолжает
-  обычный повтор `dfl run`.
-- Выбор ветки из нескольких кандидатов в интерактиве.
-- Правка spec-runner из этого репо (соседний репо, только issue).
+**Non-goals**
+- A new `dfl` command for continuation. The owner decided that continuation
+  is a normal repeat `dfl run`.
+- Selecting a branch from multiple candidates interactively.
+- Fixing spec-runner from this repo (neighbor repo, only issue).
 
-**Анти-цели** (провал, даже если «работает»)
-- Повтор молча создаёт новую ветку и выбрасывает сделанную работу.
-- Частичный integration-PR принимается как готовый результат.
-- Продолжение ветки, о которой dfl не знает наверняка, что это ветка этого
-  прогона.
+**Anti-goals** (failure, even if "it works")
+- Repeat silently creates a new branch and throws away done work.
+- A partial integration-PR is accepted as a finished result.
+- Continuing a branch that dfl doesn't know for certain belongs to this run.
 
-## 3. Дефект 1: продолжение ветки прогона
+## 3. Defect 1: run branch continuation
 
-### 3.1 Что известно сейчас
+### 3.1 What is known now
 
-- spec-runner при `--integration-pr` всегда создаёт новую
-  `spec-runner/run-<время>` от main (`create_integration_branch`). Режима
-  продолжения существующей ветки нет.
-- При ненулевом коде spec-runner непустую ветку всё равно пушит и
-  открывает по ней PR (`finalize_integration_branch`). Поэтому после
-  остановки на фордже есть открытый частичный PR, и его head — это ветка
-  прогона.
-- dfl уже записывает этот PR как новый относительно `before`:
+- spec-runner on `--integration-pr` always creates a new
+  `spec-runner/run-<time>` branch from main (`create_integration_branch`). No
+  mode for continuing an existing branch.
+- On non-zero code spec-runner still pushes a non-empty branch and
+  opens a PR on it (`finalize_integration_branch`). So after a stop
+  there's an open partial PR on the forge, and its head is the run branch.
+- dfl already records this PR as new relative to `before`:
   enterprise — `state.ops["spec-run"]["failed_prs"]`
-  (`governance/auto_tasks.py::_record_run_failure`); личный путь —
-  `run.before_prs` и `run.run_exit != 0` (`lite/personal/flow.py::_step_code_run`).
-  Сейчас этот PR просто добавляется в `before` и игнорируется.
+  (`governance/auto_tasks.py::_record_run_failure`); personal path —
+  `run.before_prs` and `run.run_exit != 0` (`lite/personal/flow.py::_step_code_run`).
+  Currently this PR is just added to `before` and ignored.
 
-### 3.2 spec-runner (issue, не правка)
+### 3.2 spec-runner (issue, not a fix)
 
-Issue заведён: spec-runner#678 (ai-prosto). Просьба: способ запустить
-`run --all --integration-pr` на **существующей** ветке прогона, например
-флаг `--integration-branch=<ветка>`. Ожидаемое поведение:
-- ветка берётся как есть (локально или с remote), новая не создаётся;
-- задачи, отмеченные done в tasks.md этой ветки, не выполняются заново;
-  отказ `_refuse_rerun_of_success` при этом не срабатывает, потому что
-  tasks.md читается с этой ветки;
-- в конце ветка пушится и используется **уже открытый** PR по ней, а не
-  открывается второй;
-- ветка, которой нет, — отказ с понятной причиной, без форка.
+Issue filed: spec-runner#678 (ai-prosto). Request: a way to launch
+`run --all --integration-pr` on an **existing** run branch, e.g.
+flag `--integration-branch=<branch>`. Expected behavior:
+- branch is taken as-is (locally or from remote), no new one is created;
+- tasks marked done in that branch's tasks.md are not re-executed;
+  the `_refuse_rerun_of_success` refusal doesn't trigger because
+  tasks.md is read from this branch;
+- at the end the branch is pushed and the **already-open** PR on it is used, not
+  a second one opened;
+- a branch that doesn't exist — refusal with a clear reason, without forking.
 
-Точный интерфейс решает spec-runner. dfl потребляет его, когда он выйдет.
+The exact interface is for spec-runner to decide. dfl consumes it when it's out.
 
-### 3.3 dfl: обнаружение и плашка
+### 3.3 dfl: detection and banner
 
-На повторе шага запуска spec-runner (оба пути) dfl ищет незавершённую
-ветку прогона:
-- кандидат — открытый `spec-runner/run-*` PR, которого нет в записанном
-  `before` прошлой попытки, при записанном ненулевом коде этой попытки.
-  Одно правило для обоих путей (общий помощник): на личном пути это
-  `run.before_prs` + `run.run_exit`, на enterprise — `before` + `exit` записи
-  `ops["spec-run"]`. На `failed_prs` не опираемся: между записью `exit` и
-  `failed_prs` возможен обрыв. Запись прошлой попытки не перетирается,
-  потому что при найденном кандидате раннер не запускается (`op_start` не
-  зовётся);
-- ветка прогона = head этого PR; принимается, только если начинается с
+On repeat of the spec-runner launch step (both paths) dfl looks for an unfinished
+run branch:
+- candidate — an open `spec-runner/run-*` PR that's not in the recorded
+  `before` of the previous attempt, with a recorded non-zero code for that attempt.
+  One rule for both paths (shared helper): on the personal path this is
+  `run.before_prs` + `run.run_exit`, on enterprise — `before` + `exit` of the
+  `ops["spec-run"]` record. Not relying on `failed_prs`: between recording `exit` and
+  `failed_prs` there can be an interruption. The previous attempt record is not overwritten
+  because with a found candidate the runner isn't launched (`op_start` is not called);
+- run branch = this PR's head; accepted only if starts with
   `spec-runner/run-`;
-- кандидатов больше одного — стоп с перечнем, без выбора за владельца
-  (из одной попытки новый PR один, так что это аномалия, а не штатный
-  случай);
-- PR закрыт — это решение человека начать заново (так велят и нынешние
-  тексты остановок: «закройте его и повторите»): продолжения нет, обычный
-  запуск, как сейчас;
-- код прошлой попытки не наблюдён (`exit` не записан) — прежнее поведение
-  без изменений: стоп «PR может быть частичным, закройте и повторите».
+- more than one candidate — stop with a list, without choosing for the owner
+  (from one attempt a new PR is one, so this is an anomaly, not normal);
+- PR is closed — this is the person's decision to start over (which current
+  stop texts also say: "close it and retry"): no continuation, normal
+  launch, as now;
+- previous attempt code not observed (`exit` not recorded) — previous behavior
+  without changes: stop "PR may be partial, close and retry".
 
-Чтение tasks.md для счётчика — через `Ops.show_file` по ref ветки PR
-(remote-tracking, после `fetch` этой ветки). Путь tasks.md — тот же, по
-которому его находит остальной код прогона. Не прочитан по любой причине,
-включая сбой `fetch`, — плашка без счётчика.
+Reading tasks.md for the counter — through `Ops.show_file` by the PR branch ref
+(remote-tracking, after `fetch` of that branch). tasks.md path — same as
+the rest of the run code uses. Failed to read for any reason, including `fetch`
+failure — banner without counter.
 
-Найдя ветку, dfl печатает плашку (форма — решение владельца):
+Finding the branch, dfl prints the banner (form — owner's decision):
 
 ```
-▶ продолжаю проект «<subject>» · <repo_slug>
-  ветка <ветка> · сделано N из M задач
+▶ continuing project "<subject>" · <repo_slug>
+  branch <branch> · N of M tasks done
 ```
 
-- `subject` и `repo_slug` берутся из состояния прогона (они есть в обоих:
+- `subject` and `repo_slug` come from run state (they exist in both:
   `RunState`, `PersonalRun`).
-- N из M считается по tasks.md на этой ветке: M — все задачи, N —
-  отмеченные done. Если tasks.md не прочитан, строка выходит без счётчика
-  («ветка … · счётчик задач не прочитан»), прогон из-за этого не стоит.
+- N of M counted from tasks.md on this branch: M — all tasks, N —
+  marked done. If tasks.md not read, the line comes without a counter
+  ("branch … · task counter not read"), the run doesn't stop because of this.
 
-### 3.4 dfl: что делает после плашки
+### 3.4 dfl: what it does after the banner
 
-- **spec-runner умеет продолжать** (вышел интерфейс из 3.2): dfl передаёт
-  ему ветку. Результатом считается тот же PR: при коде 0 он принимается
-  как integration-PR прогона, при ненулевом коде — запись и стоп, как
-  сейчас.
-- **Пока не умеет** (сейчас): dfl после плашки останавливается и объясняет:
-  продолжить ветку пока нельзя, новую ветку он не создаёт, чтобы не
-  потерять сделанное. В тексте — что сделать вручную (влить ветку прогона
-  в main и повторить `dfl run`; либо закрыть PR, чтобы начать заново) и
-  ссылка на spec-runner#678. Механизм и код выхода — существующие
-  остановки путей (`ctx.stop` на личном, `_stop` на enterprise), нового
-  кода нет.
+- **spec-runner can continue** (interface from 3.2 is out): dfl passes
+  it the branch. The same PR is taken as the result: on code 0 it's accepted
+  as the run's integration-PR, on non-zero — record and stop, as now.
+- **Can't yet** (now): dfl after the banner stops and explains:
+  the branch can't be continued yet, it won't create a new one to avoid
+  losing work. The text — what to do manually (merge the run branch
+  into main and retry `dfl run`; or close the PR to start over) and
+  link to spec-runner#678. Mechanism and exit code — existing path
+  stops (`ctx.stop` on personal, `_stop` on enterprise), no new code.
 
-Как dfl узнаёт, что spec-runner умеет продолжать (проверка версии, флага в
-`--help` или пин), — решает исполнитель, когда интерфейс будет известен.
-Пока его нет, сделана только ветка «не умеет».
+How dfl knows spec-runner can continue (version check, flag in
+`--help` or pin) — decided by the implementer when the interface is known.
+Until it's available, only the "can't" branch is built.
 
-## 4. Дефект 2: сиротские тест-файлы
+## 4. Defect 2: orphan test files
 
-### 4.1 Что сейчас
+### 4.1 What now
 
-`decomposition_guard._orphan_verifies_findings` находит элемент `verifies`,
-который не является целью `checked_by` ни одной задачи. Сейчас это
-non-fatal находка: `non_fatal_findings` → `warning GC-DT-GRAPH` в
-gate-findings.txt (`governance/runner.py` ~4235), прогон не останавливается.
-Фатальная проверка замыкания (`graph_findings`) покрывает только файлы, у
-которых владелец есть. Сирота останавливает гейт только косвенно — когда у
-задачи не остаётся ни одной исполнимой цели («группа наблюдения не
-выводится»). Если рядом есть другие цели, как у DT-15/DT-16, сирота
-проходит.
+`decomposition_guard._orphan_verifies_findings` finds a `verifies` element
+that is not a `checked_by` target of any task. Currently this is a
+non-fatal finding: `non_fatal_findings` → `warning GC-DT-GRAPH` in
+gate-findings.txt (`governance/runner.py` ~4235), the run doesn't stop.
+The fatal closure check (`graph_findings`) only covers files that have an owner.
+An orphan stops the gate only indirectly — when a task has no executable
+targets left ("observability group not derived"). If there are other targets nearby,
+like DT-15/DT-16, the orphan passes.
 
-Предупреждением это сделали ради старых бандлов, где у файла есть цель
-`checked_by`, но нет `verifies`. К сироте этот довод не относится: такой
-файл не появится никогда.
+This was made a warning for old bundles where a file has a `checked_by` target
+but no `verifies`. That argument doesn't apply to an orphan: such a
+file will never appear.
 
-### 4.2 Решение (владелец 16.11)
+### 4.2 Solution (owner 16.11)
 
-- Сиротский путь в `verifies` — **ошибка гейта** в `graph_findings`. Так
-  он ловится на обоих путях: enterprise (`_step_gate`, `task_bridge.deliver`)
-  и личном (`lite/personal/check.py` → круг `_fix_invariants`).
-- Текст ошибки называет задачу, файл и оба исправления: дать файл задаче
-  реализации через `checked_by` её сценария или убрать его из `verifies`.
-- **Исправляет автор сразу**, как другие ошибки графа, без вопроса
-  владельцу: enterprise-прогон стоит на гейте и переписывает узел, личный
-  путь — тем же кругом `_fix_invariants`.
-- Срез `::`-селектора перед сверкой сохраняется.
-- Второй вызывающий `graph_findings` — `task_bridge.deliver`: повторная
-  доставка старого бандла с сиротой теперь тоже откажет. Это верно: такой
-  бандл всё равно упал бы на исполнении. Довод «старые бандлы» в
-  комментариях относился к `checked_by` без `verifies` — его не трогаем,
-  комментарии про предупреждение о сироте поправить.
-- Личный путь зовёт `graph_findings(checks, whole)` с разделом «## Проверки»
-  в роли текста поведения. Привязки `checked_by` должны разбираться из него
-  так же; это проверяет тест личного пути из 4.3, а не предположение.
-- `non_fatal_findings` и вывод `warning GC-DT-GRAPH` после этого не нужны;
-  убрать их или оставить пустыми — решает исполнитель (меньше кода лучше).
+- An orphan path in `verifies` — **gate error** in `graph_findings`. This
+  way it's caught on both paths: enterprise (`_step_gate`, `task_bridge.deliver`)
+  and personal (`lite/personal/check.py` → `_fix_invariants` loop).
+- The error text names the task, file and both fixes: give the file to an
+  implementation task via `checked_by` of its scenario, or remove it from `verifies`.
+- **The author fixes it immediately**, like other graph errors, without asking
+  the owner: enterprise run stops at the gate and rewrites the node, personal
+  path — same `_fix_invariants` loop.
+- The `::` selector slice before the comparison is preserved.
+- Second caller of `graph_findings` — `task_bridge.deliver`: re-delivery of an old
+  bundle with an orphan will now also fail. This is correct: such a bundle
+  would have failed on execution anyway. The "old bundles" argument in
+  comments was about `checked_by` without `verifies` — that's not touched, comments
+  about the orphan warning should be updated.
+- Personal path calls `graph_findings(checks, whole)` with section "## Checks"
+  in the role of behavior text. `checked_by` bindings should be parsed from it
+  the same way; the personal path test from 4.3 verifies this, not an assumption.
+- `non_fatal_findings` and `warning GC-DT-GRAPH` output are no longer needed;
+  remove them or leave empty — decided by the implementer (less code is better).
 
-### 4.3 Тесты
+### 4.3 Tests
 
-- Регрессия на форме sdd-runer: verify-задача (как DT-15/DT-16) с файлами в
-  `verifies`, которых нет ни в одном `checked_by` → `graph_findings` не
-  пуст, текст содержит задачу и путь.
-- Файл с `::test`-селектором, владелец которого в бандле есть, —
-  находки нет.
-- Личный путь: сирота уходит в `_fix_invariants`, а не в исполнение.
+- Regression on sdd-runner form: a verify-task (like DT-15/DT-16) with files in
+  `verifies` that exist in no `checked_by` → `graph_findings` is not empty, text
+  contains the task and path.
+- File with `::test` selector whose owner is in the bundle —
+  no finding.
+- Personal path: orphan goes to `_fix_invariants`, not to execution.
 
-## 5. Порядок работ
+## 5. Work order
 
-1. Issue в spec-runner (3.2), от ai-prosto.
-2. PR дефекта 2 (раздел 4) — независим, идёт первым.
-3. PR дефекта 1 на стороне dfl: обнаружение, плашка, стоп с объяснением
-   (3.3, 3.4 «пока не умеет»).
-4. После выхода интерфейса spec-runner — PR с передачей ветки (3.4
-   «умеет»).
+1. Issue in spec-runner (3.2), from ai-prosto.
+2. PR for defect 2 (section 4) — independent, goes first.
+3. PR for defect 1 on dfl side: detection, banner, stop with explanation
+   (3.3, 3.4 "can't yet").
+4. After spec-runner interface is out — PR with branch passing (3.4
+   "can").
 
-Authority-root файлов среди затронутых нет (governance/decomposition_guard.py,
-governance/auto_tasks.py, governance/runner.py, lite/personal/*). Если
-исполнитель найдёт, что нужен `df_config.py` или `profiles/`, — отдельный
-маленький PR с мержем человеком.
+No authority-root files among those affected (governance/decomposition_guard.py,
+governance/auto_tasks.py, governance/runner.py, lite/personal/*). If the
+implementer finds that `df_config.py` or `profiles/` are needed — a separate
+small PR merged by person.
 
-## 6. Решения, принятые мной (проверьте)
+## 6. Decisions I made (verify)
 
-- Кандидат на продолжение — только PR, который dfl сам записал как
-  частичный в этом прогоне; ветки, найденные иначе (по префиксу на
-  фордже), не продолжаются. Причина — анти-цель «не продолжать чужую
-  ветку».
-- Если tasks.md на ветке не прочитан, плашка выходит без счётчика, а не
-  останавливает прогон.
-- Несколько кандидатов — стоп, а не выбор последнего.
-- Кандидат — по записанному `before` и коду прошлой попытки, не по
-  `failed_prs`.
-- Закрытый частичный PR = решение человека начать заново.
-- Старый бандл с сиротой при повторной доставке тоже откажет.
+- Continuation candidate — only a PR that dfl itself recorded as partial in this run;
+  branches found otherwise (by prefix on forge) are not continued. Reason —
+  anti-goal "don't continue a foreign branch".
+- If tasks.md on the branch wasn't read, banner comes without counter, run doesn't stop.
+- Multiple candidates — stop, not selecting the latest.
+- Candidate — by recorded `before` and previous attempt code, not by `failed_prs`.
+- Closed partial PR = person's decision to start over.
+- Old bundle with an orphan on re-delivery will also fail.
 
-## 7. Решения владельца (16.11)
+## 7. Owner decisions (16.11)
 
-- Продолжает обычный повтор `dfl run`, отдельной команды нет.
-- Плашка — и тема, и репо, в форме из 3.3.
-- Сирота в `verifies` — ошибка гейта; исправляет автор сразу, без вопроса.
-- Остановка при открытом частичном PR — **всегда**, без порога «сделана
-  хотя бы одна задача». Начать заново — закрыть PR. Это заменяет нынешнее
-  «повтор перезапустит раннер» для случая ненулевого кода с частичным PR;
-  тексты и тесты, которые это утверждают, меняются.
+- Continuation is a normal repeat `dfl run`, no separate command.
+- Banner — both topic and repo, in the form from 3.3.
+- Orphan in `verifies` — gate error; author fixes immediately, without asking.
+- Stop on open partial PR — **always**, without threshold "at least one task done".
+  Starting over — close the PR. This replaces the current "repeat will restart the runner"
+  for the case of non-zero code with a partial PR; texts and tests asserting this change.

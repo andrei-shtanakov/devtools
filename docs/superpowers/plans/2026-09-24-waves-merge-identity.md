@@ -1,43 +1,43 @@
-# Волновой прогон помнит SHA своего мержа — план (prerequisite к #391)
+# Wave run remembers its merge SHA — plan (prerequisite to #391)
 
 **Spec:** `docs/superpowers/specs/2026-09-24-waves-merge-identity-design.md`
-— не согласована на момент написания; Task 0 это фиксирует.
+— not agreed at time of writing; Task 0 fixes that.
 
-### Task 0: Согласование контракта поля и источника
+### Task 0: Contract field and source alignment
 
-- [ ] **Step 1** — D1–D4: источник `head` = **SHA мержа FINALIZE**
-  заявки последней волны, подтверждённый форджей и записываемый ДО
-  `complete_request` (сегодня его в леджере нет — это добавление, а не
-  чтение). `merge_commit` candidate — доказательство акта одобрения,
-  источником `head` он НЕ является. Отдельное поле `tree_sha` у
-  `gate-authoritative` — SHA КОММИТА чекаута. Исторические `head=None`
-  не чинятся подстановкой.
+- [ ] **Step 1** — D1–D4: `head` source = **SHA of the FINALIZE merge**
+  of the last wave's request, confirmed by the forge and recorded BEFORE
+  `complete_request` (currently absent from the ledger — this is an addition, not a
+  read). `merge_commit` candidate — proof of the approval act,
+  it is NOT the source of `head`. Separate `tree_sha` field in
+  `gate-authoritative` — SHA of the checkout COMMIT. Historical `head=None`
+  values are not fixed by substitution.
 
-### Task 1: Запись `head` в волновом пути
+### Task 1: Writing `head` in the wave path
 
-- [ ] **Step 1: Failing test** — НАСТОЯЩИЙ путь `candidate → finalize →
-  S8`: `head` равен SHA мержа FINALIZE последней заявки и НЕ равен
-  `merge_commit` candidate. Разные SHA в фикстуре обязательны — иначе
-  тест не отличит происхождение от непустоты.
-- [ ] **Step 1a: Реализация записи finalize-SHA** — подтверждённый
-  форджей, фиксируется в заявке ДО `complete_request`: после завершения
-  заявка терминальна.
-- [ ] **Step 2: Failing test** — продвижение базы между фиксацией и
-  повторным заходом `head` не меняет.
-- [ ] **Step 3: Реализация** — фиксация при переходе последней волны в
-  S8, до `_step_s8`; источник — леджер, не форджа.
+- [ ] **Step 1: Failing test** — REAL path `candidate → finalize →
+  S8`: `head` equals the SHA of the FINALIZE merge of the last request and does NOT equal
+  `merge_commit` candidate. Different SHAs in the fixture are mandatory — otherwise
+  the test cannot distinguish origin from non-emptiness.
+- [ ] **Step 1a: Finalize-SHA write implementation** — confirmed by
+  the forge, recorded in the request BEFORE `complete_request`: after completion
+  the request is terminal.
+- [ ] **Step 2: Failing test** — advancing the base between recording and
+  a repeated entry does not change `head`.
+- [ ] **Step 3: Implementation** — recording at the last wave transition to
+  S8, before `_step_s8`; source — the ledger, not the forge.
 - [ ] **Step 4: Run + Commit.**
 
-### Task 2: `tree_sha` — дерево прогона отдельно
+### Task 2: `tree_sha` — run tree separately
 
-- [ ] **Step 1: Failing test** — `gate-authoritative` несёт `tree_sha`
-  (SHA КОММИТА чекаута, не git-tree), и он отличается от `head`, когда
-  база уехала. Плюс: повтор завершённого гейта его НЕ перезаписывает.
-- [ ] **Step 2: Реализация + Run + Commit.**
+- [ ] **Step 1: Failing test** — `gate-authoritative` carries `tree_sha`
+  (SHA of the checkout COMMIT, not git-tree), and it differs from `head` when
+  the base has moved. Plus: repeating a completed gate does NOT overwrite it.
+- [ ] **Step 2: Implementation + Run + Commit.**
 
-### Task 3: Хвост
+### Task 3: Tail
 
-- [ ] **Step 1** — исторические леджеры сверены байтами до и после.
-- [ ] **Step 2** — #391 снимается с ожидания: проверка `head` до
-  создания потомка и тест отказа делаются ТАМ, не здесь (в первой
-  редакции плана были запланированы дважды).
+- [ ] **Step 1** — historical ledgers verified byte-by-byte before and after.
+- [ ] **Step 2** — #391 is removed from waiting: the `head` check before
+  creating the child and the failure test are done THERE, not here (they were
+  planned twice in the first draft of the plan).

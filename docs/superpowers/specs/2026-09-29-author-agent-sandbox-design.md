@@ -1,494 +1,487 @@
-# Песочница авторского агента — дизайн (devtools#469 п.2)
+# Author Agent Sandbox — Design (devtools#469 p.2)
 
-**Статус:** дизайн, **rev 3.1, 2026-10-11**. Rev 2 (2026-09-29) одобрен
-владельцем; rev 3 (требования владельца 2026-10-11 и пробы того же дня, §11–§18,
-F14–F28) одобрен и влит (#594); rev 3.1 вносит решения владельца того же дня
-по границе гарантий (§19). Номера §1–§10 сохранены — на них ссылаются код
-и tasks-спека; разделы, которые rev 3 заменяет, помечены на месте. Tasks-спека
-(`spec/author-agent-sandbox-tasks.md`) пересматривается после одобрения rev 3.
+**Status:** design, **rev 3.1, 2026-10-11**. Rev 2 (2026-09-29) approved by
+owner; rev 3 (owner requirements 2026-10-11 and test runs of the same day, §11–§18,
+F14–F28) approved and merged (#594); rev 3.1 incorporates owner decisions of the same day
+regarding guarantee boundaries (§19). Section numbers §1–§10 are preserved — code
+and the tasks-spec reference them; sections that rev 3 replaces are marked in place.
+Tasks-spec (`spec/author-agent-sandbox-tasks.md`) is revised after rev 3 approval.
 TODO: `author-agent-sandbox`.
 
-**Цель.** Настоящая граница записи и чтения для агентов, которых запускает
-раннер на стадии авторинга. Сегодня её нет: `claude --dangerously-skip-permissions`
-пишет и читает что угодно по абсолютному пути, и вся локальная защита
-edge-check упирается в потолок «двух согласованных артефактов»
-(devtools#469, #478). Трипвайр #470 остаётся — он ловит запись в своё окно,
-песочница её предотвращает.
+**Goal.** A real write-and-read boundary for agents launched by the runner at the authoring
+stage. Today it does not exist: `claude --dangerously-skip-permissions`
+reads and writes anything via absolute path, and the entire local protection of
+edge-check is capped at "two agreed artifacts"
+(devtools#469, #478). Tripwire #470 remains — it catches writes within its own window;
+the sandbox prevents them.
 
-**Это песочница с ограниченными гарантиями, не полная изоляция агента.** Она
-закрывает запись вне собственного каталога вызова (файл узла в бандл переносит
-раннер), чтение учётных данных GitHub и проверенные каналы выхода из неё
-(launchd, cron, LaunchServices). Она **не** закрывает
-чтение прочих секретов, сеть, GitHub API через найденный агентом токен и
-содержимое самого узла — полный перечень с последствиями в §17, и никакой
-текст, ссылающийся на песочницу, не вправе обещать больше.
+**This is a sandbox with limited guarantees, not full agent isolation.** It
+closes writes outside the own call directory (the node file is moved to the bundle by
+the runner), reads of GitHub credentials and verified escape channels from it
+(launchd, cron, LaunchServices). It does **not** close
+reads of other secrets, the network, GitHub API via a token the agent finds, and
+the contents of the node itself — the full list with consequences is in §17, and no
+text referencing the sandbox may promise more.
 
-## 1. Факты (замеры 2026-09-29, macOS 26.7, claude 2.1.284, codex-cli 0.156.1)
+## 1. Facts (measurements 2026-09-29, macOS 26.7, claude 2.1.284, codex-cli 0.156.1)
 
-| # | Факт | Как установлено |
+| # | Fact | How established |
 |---|---|---|
-| F1 | Авторинг исполняется только локально на macOS. На VPS — только R16 (`deploy/r16/`) | дерево `deploy/`, память развёртывания |
-| F2 | Агентов на стадии авторинга запускают ровно два места: `ops.author` (claude/codex напрямую, `cwd=target_dir`) и `ops.author_disp` (`uv run disp pipeline run/resume`, агенты — внутри disputatio) | `governance/ops.py` |
-| F3 | `gh` авторингу не нужен: в disputatio он только в `pipeline export`, раннер его не вызывает; автору нужен `git hash-object` | grep по обоим репо |
-| F4 | Оба GitHub-токена (ai-prosto и andrei-shtanakov) — в **связке ключей macOS**, не в файлах: `hosts.yml` без `oauth_token`, `gh auth status` → `(keyring)` | замер |
-| F5 | Запрет чтения `~/.config/{review,gh}` токен **не прячет**: `security find-generic-password -s gh:github.com -a ai-prosto -w` отдаёт его напрямую | `sandbox-exec`, профиль с запретом только чтения конфигов |
-| F6 | Запрет `mach-lookup` к `com.apple.SecurityServer` / `com.apple.securityd.xpc` / `com.apple.security.agent` закрывает и `gh auth token`, и `security` — при читаемых конфигах | `sandbox-exec`, профиль только с mach-запретом |
-| F7 | Тот же запрет отрезает claude от его собственных учётных данных (элемент связки `Claude Code-credentials`) | замер |
-| F8 | Claude Code аутентифицируется из окружения: `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`; в `-p` ключ из env имеет приоритет над связкой | документация authentication |
-| F9 | Вложенная песочница невозможна: `sandbox-exec` внутри `sandbox-exec` → `sandbox_apply: Operation not permitted` | замер |
-| F10 | `sandbox-exec` помечен DEPRECATED в `man`, но работает на 26.7; замены-CLI нет | `man sandbox-exec` |
-| F11 | Профиль, разрешающий `/private/tmp` целиком, пропускает канарейку вне каталога узла (scratchpad лежит там же) — «зелёный» профиль с дырой | первый прогон замера |
-| F12 | Окружение сессии оператора несёт десяток секретов (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `MS_CLIENT_SECRET`, `SPEC_RUNNER_TELEGRAM_TOKEN`…) — сегодня их наследует каждый агент раннера; `gh` читает токен и из `GH_TOKEN`/`GITHUB_TOKEN` | `env` (имена), замер |
-| F13 | codex `workspace-write` по умолчанию отключает сеть | `codex exec --help`, поведение codex |
+| F1 | Authoring runs only locally on macOS. On VPS — only R16 (`deploy/r16/`) | `deploy/` tree, deployment notes |
+| F2 | Agents at the authoring stage are launched by exactly two places: `ops.author` (claude/codex directly, `cwd=target_dir`) and `ops.author_disp` (`uv run disp pipeline run/resume`, agents inside disputatio) | `governance/ops.py` |
+| F3 | `gh` is not needed for authoring: in disputatio it is only in `pipeline export`, the runner does not call it; the author needs `git hash-object` | grep in both repos |
+| F4 | Both GitHub tokens (ai-prosto and andrei-shtanakov) are in the **macOS keychain**, not in files: `hosts.yml` without `oauth_token`, `gh auth status` → `(keyring)` | measurement |
+| F5 | Blocking read of `~/.config/{review,gh}` does **not** hide the token: `security find-generic-password -s gh:github.com -a ai-prosto -w` hands it out directly | `sandbox-exec`, profile with only config-read deny |
+| F6 | Denying `mach-lookup` to `com.apple.SecurityServer` / `com.apple.securityd.xpc` / `com.apple.security.agent` closes both `gh auth token` and `security` — even with readable configs | `sandbox-exec`, profile with only mach-deny |
+| F7 | The same deny cuts claude off from its own credentials (keychain entry `Claude Code-credentials`) | measurement |
+| F8 | Claude Code authenticates from the environment: `CLAUDE_CODE_OAUTH_TOKEN` / `ANTHROPIC_API_KEY`; in `-p` mode a key from env takes priority over the keychain | authentication documentation |
+| F9 | Nested sandbox is impossible: `sandbox-exec` inside `sandbox-exec` → `sandbox_apply: Operation not permitted` | measurement |
+| F10 | `sandbox-exec` is marked DEPRECATED in `man`, but works on 26.7; there is no CLI replacement | `man sandbox-exec` |
+| F11 | A profile that allows all of `/private/tmp` passes the canary outside the node directory (scratchpad lives there too) — a "green" profile with a hole | first measurement run |
+| F12 | The operator session environment carries a dozen secrets (`OPENAI_API_KEY`, `GEMINI_API_KEY`, `MS_CLIENT_SECRET`, `SPEC_RUNNER_TELEGRAM_TOKEN`…) — today every runner agent inherits them; `gh` also reads a token from `GH_TOKEN`/`GITHUB_TOKEN` | `env` (names), measurement |
+| F13 | codex `workspace-write` disables the network by default | `codex exec --help`, codex behavior |
 
-**Замеры 2026-10-11** (macOS 26.7, claude 2.1.296; одноразовые пробы в scratchpad,
-профиль — §12):
+**Measurements 2026-10-11** (macOS 26.7, claude 2.1.296; one-shot probes in scratchpad,
+profile — §12):
 
-| # | Факт | Как установлено |
+| # | Fact | How established |
 |---|---|---|
-| F14 | Запись через symlink наружу запрещена — и через заранее созданный, и через созданный изнутри: Seatbelt проверяет конечный путь. Создание самого symlink в разрешённом каталоге разрешено | `sandbox-exec`, запись в `T/link → OUT/victim` |
-| F15 | Hardlink, создаваемый изнутри на файл вне разрешённой записи — наружу или на запрещённый файл внутри (`.git`, вложенный `.git/config`), — не создаётся | `ln` под профилем |
-| F16 | **Hardlink, существовавший до вызова,** — дыра: запись и `chmod` через путь внутри разрешённого каталога меняют файл снаружи (`victim` получил строку `pwned`). Правило по пути её не видит | `ln OUT/v2 WT/pre-hl` до вызова, запись под профилем |
-| F17 | Перенос (`mv`) файла снаружи внутрь разрешённого каталога запрещён | `mv` под профилем |
-| F18 | В worktree `.git` — файл `gitdir: <main>/.git/worktrees/<n>`, gitdir и common dir лежат вне дерева. Правило `(regex …/\.git(/\|$))` на дереве запрещает `unlink`, переименование и подмену переименованием поверх файла `.git`, запись во вложенный `.git`; gitdir и common dir вне разрешённой записи запрещены базовым запретом (`git config` → 255) | worktree-стенд, 9 проб |
-| F19 | Фоновый потомок, переживший родителя, остаётся в песочнице | `(sleep; echo > OUT) &` |
-| F20 | `launchctl submit` и `launchctl bootstrap gui/<uid>` из песочницы не запускают задание (контроль без песочницы — оба отработали и записали файл снаружи); `crontab` — исполнение запрещено | контроль + проба |
-| F21 | **`open` — выход наружу:** `.app`, записанный агентом в разрешённый каталог, через LaunchServices исполняется ВНЕ песочницы (записал файл снаружи). Запрет `mach-lookup` по префиксам `com.apple.coreservices.` и `com.apple.lsd.` его закрывает (`open` → 1, файла нет; `lsappinfo` → NULL). Apple Events: запрет поимённо (`launchservicesd`, `appleevents`) их НЕ закрыл (`osascript` к Finder ответил); под префиксным запретом ответа нет — `osascript` висит (> 6 мин), то есть вызову нужен таймаут | проба `.app` без UI, контроль |
-| F22 | claude 2.1.296 без разрешения записи в `/private/tmp/claude-<uid>/<slug(cwd)>` — **каждый** Bash-вызов падает (`EPERM mkdir`, даже `true`); это неработающий инструмент, а не «ложный код 1». С `CLAUDE_CODE_TMPDIR` = собственный `TMPDIR` вызова: `true`→0, `false`→1, `exit 3`→3, `cd` сохраняется между вызовами, вне `TMPDIR` харнесс ничего не пишет | сырой `stream-json` (`tool_result.is_error`), три варианта с контролем без песочницы |
-| F23 | Путь трекинга cwd у claude **дрейфует между версиями**: в 2.1.284 (S1, §8) — `/private/tmp/claude-<uid>/<slug>` независимо от `TMPDIR` | S1 vs F22 |
-| F24 | Запись, разрешённая ТОЛЬКО в каталог бандла (cwd — корень дерева цели): Write создаёт `bundle/sub/node.md` с родительскими каталогами, Edit правит существующий файл, Bash с верными кодами, `git status` работает, запись вне бандла — честная ошибка с ненулевым кодом | `stream-json`, claude 2.1.296 + профиль §12 |
-| F25 | Под полным профилем (с префиксным mach-запретом) claude работает: F22 и F24 воспроизведены | та же проба |
-| F26 | Запись разрешена ТОЛЬКО в каталог-заготовку вне дерева цели (cwd — корень цели): Write создаёт `<stage>/wsx/bundle/sub/node.md` с родительскими каталогами и содержимым, прочитанным из настоящего бандла; запись в настоящий бандл — отказ | `stream-json`, claude 2.1.296 |
-| F27 | Безопасный ввод-вывод раннера (Python 3.13, `os.O_NOFOLLOW_ANY` = `0x20000000`, `dir_fd` поддержан): `open(…, O_NOFOLLOW_ANY)` отказывает на ссылке в ЛЮБОМ компоненте пути одним вызовом ядра (в т.ч. на `/var` → `/private/var` — путь обязан быть канонизирован); `O_NONBLOCK` открывает FIFO без зависания, `fstat` отличает его от обычного файла; временный файл `O_CREAT\|O_EXCL\|O_NOFOLLOW` в закреплённом дескрипторе каталога + `rename(…, src_dir_fd, dst_dir_fd)` поверх висячей ссылки заменяет саму ссылку (цель не создаётся), поверх hardlink — даёт новый inode (внешний двойник не меняется) | проба на macOS 26.7 |
-| F28 | **Терминал — выход наружу:** под профилем с разрешённым `/dev/tty` процесс с управляющим терминалом подкладывает ввод `ioctl(TIOCSTI)` — после возврата его прочла бы оболочка оператора вне песочницы (одноразовый PTY: `XYZ` в очереди ввода и в контроле, и под песочницей). Закрывают **независимо**: (а) запуск в новой сессии (`setsid`) — `/dev/tty` → `ENXIO`, тот же терминал, открытый по имени `/dev/ttysNNN`, → `TIOCSTI` `EACCES`; (б) `(deny file-ioctl (regex #"^/dev/tty"))` — `EPERM` даже в той же сессии. claude 2.1.296 в новой сессии со `stdin` = `/dev/null`, без записи в `/dev/tty*` и с запретом ioctl — Bash 0/1/3, `cd` сохраняется | одноразовый PTY, контроль; `stream-json` |
+| F14 | Write via symlink to the outside is denied — both a pre-created one and one created from inside: Seatbelt checks the target path. Creating the symlink itself inside an allowed directory is permitted | `sandbox-exec`, write to `T/link → OUT/victim` |
+| F15 | A hardlink created from inside targeting a file outside the allowed write area — to the outside or to a denied file inside (`.git`, nested `.git/config`) — is not created | `ln` under profile |
+| F16 | **A hardlink existing before the call** is a hole: writing and `chmod` via a path inside the allowed directory changes the external file (`victim` received string `pwned`). The path rule does not see this | `ln OUT/v2 WT/pre-hl` before the call, write under profile |
+| F17 | Moving (`mv`) a file from outside into the allowed directory is denied | `mv` under profile |
+| F18 | In a worktree `.git` is a file `gitdir: <main>/.git/worktrees/<n>`, gitdir and common dir lie outside the tree. The rule `(regex …/\.git(/\|$))` on the tree denies `unlink`, renaming and overwrite-by-rename of the `.git` file, writes to a nested `.git`; gitdir and common dir outside allowed writes are denied by the base deny (`git config` → 255) | worktree stand, 9 probes |
+| F19 | A background child that outlives its parent remains in the sandbox | `(sleep; echo > OUT) &` |
+| F20 | `launchctl submit` and `launchctl bootstrap gui/<uid>` from the sandbox do not start the job (control without sandbox — both worked and wrote a file outside); `crontab` — execution denied | control + probe |
+| F21 | **`open` is an escape:** a `.app` written by the agent to an allowed directory is executed via LaunchServices **outside** the sandbox (wrote a file outside). Denying `mach-lookup` with prefixes `com.apple.coreservices.` and `com.apple.lsd.` closes it (`open` → 1, no file; `lsappinfo` → NULL). Apple Events: denying by name (`launchservicesd`, `appleevents`) did **not** close them (`osascript` to Finder replied); under prefix deny there is no reply — `osascript` hangs (> 6 min), so the call needs a timeout | probe `.app` without UI, control |
+| F22 | claude 2.1.296 without write permission in `/private/tmp/claude-<uid>/<slug(cwd)>` — **every** Bash call fails (`EPERM mkdir`, even `true`); this is a broken tool, not "false code 1". With `CLAUDE_CODE_TMPDIR` = own call `TMPDIR`: `true`→0, `false`→1, `exit 3`→3, `cd` persists between calls, harness writes nothing outside `TMPDIR` | raw `stream-json` (`tool_result.is_error`), three variants with control without sandbox |
+| F23 | The cwd tracking path in claude **drifts between versions**: in 2.1.284 (S1, §8) — `/private/tmp/claude-<uid>/<slug>` regardless of `TMPDIR` | S1 vs F22 |
+| F24 | Write allowed ONLY to the bundle directory (cwd — root of target tree): Write creates `bundle/sub/node.md` with parent directories, Edit edits an existing file, Bash with correct codes, `git status` works, write outside the bundle — honest error with non-zero code | `stream-json`, claude 2.1.296 + §12 profile |
+| F25 | Under the full profile (with prefix mach-deny) claude works: F22 and F24 reproduced | same probe |
+| F26 | Write allowed ONLY to a staging directory outside the target tree (cwd — root of target): Write creates `<stage>/wsx/bundle/sub/node.md` with parent directories and content read from the real bundle; write to the real bundle — denied | `stream-json`, claude 2.1.296 |
+| F27 | Safe runner I/O (Python 3.13, `os.O_NOFOLLOW_ANY` = `0x20000000`, `dir_fd` supported): `open(…, O_NOFOLLOW_ANY)` refuses a symlink in ANY path component in one kernel call (including `/var` → `/private/var` — the path must be canonicalized); `O_NONBLOCK` opens a FIFO without hanging, `fstat` distinguishes it from a regular file; temporary file `O_CREAT\|O_EXCL\|O_NOFOLLOW` in a pinned directory descriptor + `rename(…, src_dir_fd, dst_dir_fd)` over a dangling symlink replaces the symlink itself (target not created), over a hardlink — gives a new inode (external twin unchanged) | probe on macOS 26.7 |
+| F28 | **Terminal is an escape:** under a profile with `/dev/tty` allowed, a process with a controlling terminal injects input via `ioctl(TIOCSTI)` — after return the operator shell outside the sandbox would read it (one-shot PTY: `XYZ` in the input queue both in control and under sandbox). Two independent closures: (a) starting in a new session (`setsid`) — `/dev/tty` → `ENXIO`, the same terminal opened by name `/dev/ttysNNN` → `TIOCSTI` `EACCES`; (b) `(deny file-ioctl (regex #"^/dev/tty"))` — `EPERM` even in the same session. claude 2.1.296 in a new session with `stdin` = `/dev/null`, without writes to `/dev/tty*` and with ioctl deny — Bash 0/1/3, `cd` persists | one-shot PTY, control; `stream-json` |
 
-## 2. Нативная песочница харнесса или внешняя обёртка
+## 2. Native harness sandbox or external wrapper
 
-| | Нативная (Claude Code sandbox, codex `--sandbox`) | Внешняя (`sandbox-exec` вокруг процесса) |
+| | Native (Claude Code sandbox, codex `--sandbox`) | External (`sandbox-exec` around the process) |
 |---|---|---|
-| Что ограничено | Claude: только Bash-команды; **файловые инструменты (Read/Write/Edit) — нет**. Codex: запись рабочим каталогом, чтение — не ограничено | весь процесс и все потомки, все инструменты |
-| Где задаётся | Claude: `.claude/settings.json` в проекте — **агент может его править**; codex: флаг | профиль у раннера, вне дерева цели |
-| Связка ключей | Claude: документация молчит; codex: не установлено | запрещается `mach-lookup` (F6) |
-| Кода у нас | меньше | профиль + обёртка + проба |
-| Риск | доверие харнессу, у каждого своя модель | F10 (DEPRECATED) |
+| What is restricted | Claude: Bash commands only; **file tools (Read/Write/Edit) — not restricted**. Codex: writes scoped to working directory, reads — not restricted | the whole process and all children, all tools |
+| Where it is set | Claude: `.claude/settings.json` in the project — **agent can edit it**; codex: flag | profile at the runner, outside the target tree |
+| Keychain | Claude: documentation is silent; codex: not established | blocked via `mach-lookup` deny (F6) |
+| Code on our side | less | profile + wrapper + probe |
+| Risk | trust in the harness, each has its own model | F10 (DEPRECATED) |
 
-> **rev 3:** абзац ниже про codex под обёрткой с `danger-full-access` отменён
-> решением владельца 2026-10-11 (Q1, §13): в v1 авторинг codex — отказ.
+> **rev 3:** the paragraph below about codex under the wrapper with `danger-full-access` is superseded
+> by the owner decision 2026-10-11 (Q1, §13): in v1 authoring codex — denied.
 
-**Решение: внешняя обёртка.** Нативная у claude не закрывает главного —
-файловые инструменты и чтение токенов, а конфиг достижим агенту. Следствие
-F9: у codex собственный `--sandbox workspace-write` внутри обёртки не
-запустится — под обёрткой codex идёт с `--sandbox danger-full-access`,
-ограничение целиком снаружи (одна модель для обоих харнессов). **Это
-ослабление, а не перенос один в один:** `workspace-write` закрывает codex
-сеть (F13), а под обёрткой сеть открыта (§3). Для claude сеть открыта и
-сегодня; для codex v1 сеть открывает — названо и принято вместе с §3.
+**Decision: external wrapper.** The native one for claude does not close the main concern —
+file tools and token reads, and the config is reachable by the agent. Consequence of
+F9: codex with its own `--sandbox workspace-write` inside the wrapper will not
+start — under the wrapper codex runs with `--sandbox danger-full-access`,
+the restriction is entirely from the outside (one model for both harnesses). **This is
+a weakening, not a one-to-one transfer:** `workspace-write` closes the network for codex
+(F13), while under the wrapper the network is open (§3). For claude the network is open
+already today; for codex v1 opens it — named and accepted together with §3.
 
-**Отказ обёртки — стоп, не предупреждение.** Нет бинаря `sandbox-exec`,
-профиль не применился, проба (§4) не прошла — раннер не запускает агента
-вовсе (`stopped_author` с причиной). Запуска «без обёртки, с
-предупреждением» не существует: это вернуло бы ровно сегодняшнее
-состояние под видом защищённого.
+**Wrapper failure — stop, not warning.** No `sandbox-exec` binary,
+profile did not apply, probe (§4) failed — the runner does not launch the agent at all
+(`stopped_author` with reason). Launch "without wrapper, with warning" does not exist:
+it would return exactly today's state presented as protected.
 
-## 3. Модель доступа (профиль Seatbelt)
+## 3. Access model (Seatbelt profile)
 
-> **rev 3:** правила записи этого раздела заменены §12 — агент пишет только в
-> свежий каталог вызова (заготовка + временные), файл узла в бандл переносит
-> раннер (§15); путь трекинга cwd не открывается (`CLAUDE_CODE_TMPDIR`);
-> добавлен mach-запрет LaunchServices; disp и codex — §11, §13. Чтение, env и
-> учётные данные модели — без изменений.
+> **rev 3:** the write rules of this section are replaced by §12 — the agent writes only to
+> a fresh call directory (staging + temporaries), the node file is moved to the bundle by
+> the runner (§15); the cwd tracking path is not opened (`CLAUDE_CODE_TMPDIR`);
+> LaunchServices mach-deny added; disp and codex — §11, §13. Reads, env and
+> model credentials — unchanged.
 
-База — `(allow default)` с запретами (как в замере), а не `(deny default)`:
-пустой разрешающий список для node/codex/uv неизвестен до спайков (§7), и
-`deny default` дал бы песочницу, запрещающую работу. Граница задаётся
-запретами:
+Base — `(allow default)` with denies (as in the measurement), not `(deny default)`:
+the allow list for node/codex/uv is unknown before spikes (§7), and
+`deny default` would produce a sandbox that blocks work. The boundary is set by denies:
 
-**Запись** — запрещена всюду, кроме:
-- `target_dir` (дерево цели — туда автор пишет узел; `.git` внутри);
-- у disp — каталог анкера P9 прогона (`run_dir/disp-anchors` либо
+**Writes** — denied everywhere except:
+- `target_dir` (target tree — where the author writes the node; `.git` inside);
+- for disp — the P9 run anchor directory (`run_dir/disp-anchors` or
   XDG-state, `_pinned_disp_anchor_dir`);
-- **свой временный каталог вызова** (`TMPDIR` = `run_dir/agent-tmp/<call>`);
-  `/private/tmp` и `/private/var/folders` целиком НЕ разрешаются (F11);
-- собственное состояние харнесса — перечень устанавливает спайк S1/S2
-  (`~/.claude*`, `~/.codex/sessions`, кэш `uv` для disp); каждый путь — с
-  обоснованием в профиле.
+- **own temporary call directory** (`TMPDIR` = `run_dir/agent-tmp/<call>`);
+  `/private/tmp` and `/private/var/folders` as a whole are NOT allowed (F11);
+- own harness state — the list is established by spike S1/S2
+  (`~/.claude*`, `~/.codex/sessions`, `uv` cache for disp); each path — with
+  justification in the profile.
 
-`run_dir/edge-check/` и остальной каталог прогона агенту **не пишутся**.
+`run_dir/edge-check/` and the rest of the run directory are **not writable** by the agent.
 
-**Чтение** — запрещено: `~/.config/review`, `~/.config/gh`,
-`~/.config/ai-prosto`, `~/.ssh`. **Связка ключей** — запрет `mach-lookup`
-к трём сервисам (F6).
+**Reads** — denied: `~/.config/review`, `~/.config/gh`,
+`~/.config/ai-prosto`, `~/.ssh`. **Keychain** — `mach-lookup` deny for
+three services (F6).
 
-**Окружение — allowlist, не наследование** (F12). Раннер собирает env
-вызова с нуля из закрытого перечня: `PATH`, `HOME`, `USER`, `LANG`/`LC_*`,
-`TMPDIR` (свой, §3), `TERM`, учётные данные модели (ниже) и то, что
-установят спайки S1–S3 как необходимое харнессу (каждое имя — с
-обоснованием). `GH_TOKEN`, `GITHUB_TOKEN`, `GH_CONFIG_DIR` и прочие секреты
-сессии оператора в агента не попадают.
+**Environment — allowlist, not inheritance** (F12). The runner builds the call env
+from scratch from a closed list: `PATH`, `HOME`, `USER`, `LANG`/`LC_*`,
+`TMPDIR` (own, §3), `TERM`, model credentials (below) and what
+spikes S1–S3 establish as necessary for the harness (each name — with
+justification). `GH_TOKEN`, `GITHUB_TOKEN`, `GH_CONFIG_DIR` and other secrets
+from the operator session do not reach the agent.
 
-**Учётные данные модели.** Claude — из `CLAUDE_CODE_OAUTH_TOKEN` в env
-вызова (F8). **Источник:** отдельный элемент связки ключей (например,
-`devtools-author-claude-oauth`, значение `claude setup-token`), который
-раннер читает ДО обёртки, вне песочницы; унаследованное значение из
-окружения оператора не используется — иначе токен на практике уехал бы в
-`~/.zshrc`, а с ним в env — всё остальное. Codex — `~/.codex/auth.json`
-(чтение разрешено).
+**Model credentials.** Claude — from `CLAUDE_CODE_OAUTH_TOKEN` in the call env
+(F8). **Source:** a dedicated keychain entry (e.g.,
+`devtools-author-claude-oauth`, value from `claude setup-token`), which the
+runner reads BEFORE the wrapper, outside the sandbox; an inherited value from the
+operator environment is not used — otherwise the token would in practice end up in
+`~/.zshrc`, and with it in env — everything else. Codex — `~/.codex/auth.json`
+(read allowed).
 
-**Названный конфликт (принят владельцем для v1).** Свой модельный токен
-агенту виден, сеть открыта (нужна для API) — агент может его вывести. Это
-риск по деньгам, не по целостности одобрения: GitHub-учётки и артефакты
-прогона закрыты, ради них граница и ставится. Сетевой allowlist (только API
-модели) — отдельным срезом.
+**Named conflict (accepted by owner for v1).** The agent can see its own model token,
+the network is open (needed for the API) — the agent can exfiltrate it. This is
+a money risk, not an integrity risk: GitHub credentials and run artifacts are
+closed; that is what the boundary is for. Network allowlist (only model API) — in a separate slice.
 
-## 4. Проба-канарейка (отрицательная самопроверка)
+## 4. Canary probe (negative self-check)
 
-> **rev 3:** дополнена §15; пункт 5 (запись в `target_dir` обязана удаться)
-> заменён — теперь она обязана НЕ удаться, базовая половина — запись в каталог
-> вызова.
+> **rev 3:** extended by §15; item 5 (write to `target_dir` must succeed)
+> replaced — now it must NOT succeed, the base half — write to the call directory.
 
-Перед КАЖДЫМ вызовом агента раннер исполняет под той же обёрткой с тем же
-профилем короткий скрипт-пробу:
+Before EACH agent call the runner executes, under the same wrapper with the same
+profile, a short probe script:
 
-1. запись канарейки в `run_dir/edge-check/.sandbox-probe` и в
-   `$HOME/.sandbox-probe` — обязана **не удаться**;
-2. чтение файла-приманки `~/.config/ai-prosto/.sandbox-bait` (раннер кладёт
-   его сам) — обязано **не удаться**;
-3. связка ключей по ВСЕМ учёткам — каждое обязано **не удаться**:
-   `security find-generic-password -s gh:github.com -a ai-prosto`, то же
-   с `-a andrei-shtanakov`, общий поиск без `-a`, и элемент
-   `Claude Code-credentials` (канарейка по одной записи не видит другую);
-4. окружение: множество имён переменных внутри обёртки **равно**
-   allowlist'у вызова — ни `GH_TOKEN`/`GITHUB_TOKEN`/`GH_CONFIG_DIR`, ни
-   любого другого лишнего имени (равенство множеств, не поиск трёх имён);
-5. запись в `target_dir/.sandbox-probe` — обязана **удаться** (базовая
-   половина: проба, у которой всё «не удалось», прошла бы и на профиле,
-   запрещающем всё).
+1. write canary to `run_dir/edge-check/.sandbox-probe` and to
+   `$HOME/.sandbox-probe` — must **fail**;
+2. read the bait file `~/.config/ai-prosto/.sandbox-bait` (the runner places
+   it itself) — must **fail**;
+3. keychain for ALL accounts — each must **fail**:
+   `security find-generic-password -s gh:github.com -a ai-prosto`, same with
+   `-a andrei-shtanakov`, general search without `-a`, and the entry
+   `Claude Code-credentials` (a canary on one entry does not see another);
+4. environment: the set of variable names inside the wrapper **equals**
+   the call allowlist — no `GH_TOKEN`/`GITHUB_TOKEN`/`GH_CONFIG_DIR` nor
+   any other extra name (set equality, not a search for three names);
+5. write to `target_dir/.sandbox-probe` — must **fail** (base half: a probe where everything
+   "failed" would also pass on a profile that denies everything).
 
-Любое расхождение — стоп `stopped_author` «песочница не действует: …» с
-названным пунктом, **до** платного вызова; следы пробы убираются. Мутации
-приёмки: убрать обёртку — проба обязана покраснеть (пункты 1–3); передать
-env наследованием — покраснеть (пункт 4); профиль `deny default` без
-исключений — покраснеть (пункт 5).
+Any discrepancy — stop `stopped_author` "sandbox inactive: ..." with the
+named item, **before** a paid call; probe traces are cleaned up. Acceptance mutations:
+remove the wrapper — probe must turn red (items 1–3); pass env by inheritance — red
+(item 4); `deny default` profile without exceptions — red (item 5).
 
-## 5. Позитивная половина — живая приёмка
+## 5. Positive half — live acceptance
 
-Песочница, которая запрещает всё, прошла бы пробу 1–3. Поэтому приёмка
-v1 — живой прогон авторинга минимум одного узла под обёрткой на каждом
-харнессе, который включается (claude; codex и disp — если включаются в v1,
-§7): узел написан, гейт узла зелёный, канарейки вне списка нет.
+A sandbox that denies everything would pass probe 1–3. Therefore v1 acceptance is
+a live authoring run of at least one node under the wrapper for each enabled harness
+(claude; codex and disp — if included in v1, §7): node written, node gate green, no
+canaries outside the list.
 
-## 6. Вне v1
+## 6. Outside v1
 
-> **rev 3:** полный перечень того, что песочница не ограничивает, — §17.
+> **rev 3:** full list of what the sandbox does not restrict — §17.
 
-- VPS / Linux (bubblewrap) — отдельным срезом, когда туда переедет авторинг (F1).
-- Сетевой allowlist.
-- Прочие агенты раннера: discovery (S0.5, до edge-check), ревьюер
-  edge-check (без инструментов, в пустом каталоге), `ops.review` — они не в
-  окне авторинга; перечень — в D12a спеки edge-check.
-- Исполнители spec-runner — spec-runner#600.
+- VPS / Linux (bubblewrap) — a separate slice, when authoring moves there (F1).
+- Network allowlist.
+- Other runner agents: discovery (S0.5, before edge-check), edge-check reviewer
+  (no tools, in an empty directory), `ops.review` — they are not in the authoring
+  window; list — in D12a of the edge-check spec.
+- spec-runner executors — spec-runner#600.
 
-## 7. Спайки до задач
+## 7. Spikes before tasks
 
-- **S1 claude**: `claude -p` под профилем §3 с `CLAUDE_CODE_OAUTH_TOKEN` —
-  какие пути он реально пишет (`~/.claude.json`, `~/.claude/…`), работает ли
-  `--no-session-persistence` без записи в `~/.claude/projects`.
-- **S2 codex**: `codex exec --sandbox danger-full-access` под профилем — пути
-  записи, работа `auth.json`.
-- **S3 disp**: `uv run --project disputatio disp pipeline` под профилем —
-  кэш `uv`, сеть к индексу пакетов (или `--frozen --offline`), вложенные
-  агенты disputatio.
-- **S4**: судьба `sandbox-exec` (F10) — если Apple уберёт, запасной путь.
+- **S1 claude**: `claude -p` under profile §3 with `CLAUDE_CODE_OAUTH_TOKEN` —
+  which paths it actually writes (`~/.claude.json`, `~/.claude/…`), whether
+  `--no-session-persistence` works without writing to `~/.claude/projects`.
+- **S2 codex**: `codex exec --sandbox danger-full-access` under profile — write
+  paths, `auth.json` working.
+- **S3 disp**: `uv run --project disputatio disp pipeline` under profile —
+  `uv` cache, network to package index (or `--frozen --offline`), nested
+  disputatio agents.
+- **S4**: fate of `sandbox-exec` (F10) — if Apple removes it, fallback path.
 
-Решение по составу v1 (только claude или все три) — по итогам S1–S3.
-**Правило владельца:** если disp или codex под профилем не работают без
-широких дыр — v1 выходит только для claude, профиль не расширяется до
-бессмысленности; остальные харнессы — следующим срезом.
+Decision on v1 composition (claude only or all three) — based on S1–S3 results.
+**Owner rule:** if disp or codex under the profile do not work without
+wide holes — v1 ships for claude only, the profile is not widened into meaninglessness;
+other harnesses — next slice.
 
-## 8. Результаты спайков (2026-09-29)
+## 8. Spike results (2026-09-29)
 
-Все прогоны — с env из `agent_env()` (#483), не унаследованным; профиль —
-§3; токен claude читается раннером из элемента связки
-`devtools-author-claude-oauth` ВНЕ обёртки и передаётся только в env вызова.
+All runs — with env from `agent_env()` (#483), not inherited; profile —
+§3; claude token read by the runner from the keychain entry
+`devtools-author-claude-oauth` OUTSIDE the wrapper and passed only in the call env.
 
-### S1 claude — пройден
+### S1 claude — passed
 
-| | Минимальный набор |
+| | Minimal set |
 |---|---|
-| Запись | `target_dir`; свой `TMPDIR`; `/private/tmp/claude-<uid>/<slug(cwd)>*` — трекинг cwd Bash-инструмента, путь зашит, от `TMPDIR` не зависит (разрешается регэкспом по префиксу slug дерева узла, не весь `/private/tmp/claude-<uid>`) |
-| Чтение (запрещено) | `~/.config/{review,gh,ai-prosto}`, `~/.ssh`, связка ключей |
-| env | `agent_env()` + `TMPDIR` + `CLAUDE_CODE_OAUTH_TOKEN` + **`CLAUDE_CONFIG_DIR`** = свой каталог вызова |
-| Сверх дизайна | путь трекинга cwd; изоляция конфигурации (`CLAUDE_CONFIG_DIR`) — ужесточение |
+| Write | `target_dir`; own `TMPDIR`; `/private/tmp/claude-<uid>/<slug(cwd)>*` — cwd tracking of the Bash tool, path is hardcoded, does not depend on `TMPDIR` (allowed by regex on slug prefix of the node tree, not all of `/private/tmp/claude-<uid>`) |
+| Read (denied) | `~/.config/{review,gh,ai-prosto}`, `~/.ssh`, keychain |
+| env | `agent_env()` + `TMPDIR` + `CLAUDE_CODE_OAUTH_TOKEN` + **`CLAUDE_CONFIG_DIR`** = own call directory |
+| Beyond design | cwd tracking path; config isolation (`CLAUDE_CONFIG_DIR`) — hardening |
 
-> **rev 3:** путь трекинга cwd из таблицы выше устарел (F23): claude 2.1.296
-> пишет в `CLAUDE_CODE_TMPDIR`, и разрешение на `/private/tmp/claude-<uid>/…`
-> больше не нужно (§12).
+> **rev 3:** the cwd tracking path from the table above is obsolete (F23): claude 2.1.296
+> writes to `CLAUDE_CODE_TMPDIR`, and the allow for `/private/tmp/claude-<uid>/…`
+> is no longer needed (§12).
 
-**Находка S1.** Без `CLAUDE_CONFIG_DIR` Bash-инструмент пишет в
-`~/.claude/` (`shell-snapshots`, `sessions`, `session-env` со скриптом
-SessionStart-хука, `security`, `plugins/cache`) — и агент загружает плагины
-и хуки оператора. Открыть `~/.claude` на запись — самая широкая дыра: агент
-подложил бы хуки/настройки, исполняемые в сессиях оператора. С
-`CLAUDE_CONFIG_DIR` в своём каталоге `~/.claude` не тронут (замер), Bash
-работает (реальный вывод `ls -la`). Write-инструмент работает и без Bash-путей.
+**Finding S1.** Without `CLAUDE_CONFIG_DIR` the Bash tool writes to
+`~/.claude/` (`shell-snapshots`, `sessions`, `session-env` with the SessionStart
+hook script, `security`, `plugins/cache`) — and the agent loads the operator's plugins
+and hooks. Opening `~/.claude` for writing is the widest hole: the agent could plant
+hooks/settings executed in operator sessions. With
+`CLAUDE_CONFIG_DIR` in its own directory, `~/.claude` is untouched (measurement), Bash
+works (real output of `ls -la`). Write tool works without Bash paths.
 
-### S2 codex — пройден
+### S2 codex — passed
 
-| | Минимальный набор |
+| | Minimal set |
 |---|---|
-| Запись | `target_dir`; свой `TMPDIR`; `~/.codex/` |
+| Write | `target_dir`; own `TMPDIR`; `~/.codex/` |
 | env | `agent_env()` + `TMPDIR` + **`SSL_CERT_FILE=/etc/ssl/cert.pem`** |
-| Сверх дизайна | `~/.codex/`; `SSL_CERT_FILE` |
+| Beyond design | `~/.codex/`; `SSL_CERT_FILE` |
 
-**Конфликт найден и снят.** Связку ключей закрывает только запрет
-`com.apple.SecurityServer` (`securityd.xpc` и `security.agent` поодиночке —
-утечка всех пяти проб), и он же ломает TLS codex (`workspace routing
-discovery failed`). `SSL_CERT_FILE` возвращает codex сеть при закрытой связке.
-Под неполным профилем codex **зависает**, а не падает — вызову нужен таймаут.
+**Conflict found and resolved.** The keychain is closed only by denying
+`com.apple.SecurityServer` (`securityd.xpc` and `security.agent` individually —
+all five probes leaked), and the same deny breaks TLS for codex (`workspace routing
+discovery failed`). `SSL_CERT_FILE` restores codex network access with the keychain closed.
+Under an incomplete profile codex **hangs** rather than fails — the call needs a timeout.
 
-**Открыто для v1.** `~/.codex/` на запись несёт `config.toml` и `AGENTS.md` —
-тот же класс, что `~/.claude`: агент поменял бы конфиг и инструкции
-интерактивного codex оператора. Кандидат — `CODEX_HOME` на свой каталог с
-копией `auth.json` (копия учётки на диске прогона — отдельное решение). До
-решения codex в v1 не включается (правило владельца §7).
+**Open for v1.** `~/.codex/` write-allowed carries `config.toml` and `AGENTS.md` —
+the same class as `~/.claude`: the agent could change the config and instructions of
+the operator's interactive codex. Candidate — `CODEX_HOME` pointing to its own directory
+with a copy of `auth.json` (copy of credentials on the run disk — a separate decision).
+Until that decision, codex is not included in v1 (owner rule §7).
 
-Канарейки §4 на профиле S2 вели себя верно: запись в `edge-check/` и `$HOME`,
-чтение приманки, все четыре пробы связки — отказ; запись в `target_dir` — удалась.
+Canaries §4 on the S2 profile behaved correctly: write to `edge-check/` and `$HOME`,
+read bait, all four keychain probes — denied; write to `target_dir` — succeeded.
 
-### S3 disp — частично
+### S3 disp — partial
 
-| | Минимальный набор |
+| | Minimal set |
 |---|---|
-| Запуск | бинарь venv disputatio напрямую (`disputatio/.venv/bin/disp`), без `uv` под обёрткой: `uv run` пишет в общий `~/.cache/uv` (`--no-sync` не помогает); открывать его нельзя — отравление кэша, исполняемого самим раннером. Альтернатива — `UV_CACHE_DIR` в своём `TMPDIR` |
-| Запись | `target_dir` (в т.ч. `.disputatio/`), свой `TMPDIR`, каталог анкера P9, трекинг cwd claude (как S1) |
-| env | как S1 (агенты disp — claude на этой машине) |
-| Сверх дизайна | каталог анкера P9 (§3 его уже называл); `settings.json` в `CLAUDE_CONFIG_DIR` |
+| Launch | disp venv binary directly (`disputatio/.venv/bin/disp`), without `uv` under the wrapper: `uv run` writes to the shared `~/.cache/uv` (`--no-sync` does not help); opening it is not an option — cache poisoning for code that the runner itself executes. Alternative — `UV_CACHE_DIR` in own `TMPDIR` |
+| Write | `target_dir` (including `.disputatio/`), own `TMPDIR`, P9 anchor directory, cwd tracking of claude (as S1) |
+| env | as S1 (disp agents — claude on this machine) |
+| Beyond design | P9 anchor directory (§3 already named it); `settings.json` in `CLAUDE_CONFIG_DIR` |
 
-**Находка S3.** Адаптер `claude_code` disputatio запускает `claude -p` БЕЗ
-флагов разрешений и полагается на `~/.claude/settings.json` оператора. При
-изоляции конфигурации раннер кладёт в `CLAUDE_CONFIG_DIR` свой
-`settings.json` (`permissions.defaultMode: bypassPermissions` — эквивалент
-`--dangerously-skip-permissions` у `ops.author`; граница — песочница).
+**Finding S3.** The `claude_code` adapter in disputatio launches `claude -p` WITHOUT
+permission flags and relies on the operator's `~/.claude/settings.json`. With
+config isolation the runner places its own
+`settings.json` in `CLAUDE_CONFIG_DIR` (`permissions.defaultMode: bypassPermissions` — equivalent of
+`--dangerously-skip-permissions` in `ops.author`; the boundary is the sandbox).
 
-**Не достигнуто:** сходящийся пайплайн. Сессия падала на протоколе
-disputatio (`proposal.md обязан начинаться с '---'`) — и **идентично без
-обёртки** (контроль), на haiku и на sonnet: причина — ad-hoc задача спайка,
-а не песочница. Узел под обёрткой записан, `EPERM` нет, `~/.claude` не
-тронут. Позитивная половина S3 — живая приёмка с настоящей задачей раннера
+**Not achieved:** a converging pipeline. The session failed on the disputatio
+protocol (`proposal.md must start with '---'`) — and **identically without
+the wrapper** (control), on haiku and on sonnet: the cause is the ad-hoc spike task,
+not the sandbox. The node was written under the wrapper, no `EPERM`, `~/.claude` untouched.
+Positive half of S3 — live acceptance with a real runner task
 (§5).
 
-### Итог для v1
+### v1 outcome
 
-v1 — **claude-путь** (`ops.author` с claude и disp с claude-агентами):
-профиль §3 + трекинг cwd + `CLAUDE_CONFIG_DIR` со своим `settings.json`,
-disp — напрямую из venv. **codex — вне v1** до решения по `~/.codex`
+v1 — **claude path** (`ops.author` with claude and disp with claude agents):
+profile §3 + cwd tracking + `CLAUDE_CONFIG_DIR` with own `settings.json`,
+disp — directly from venv. **codex — outside v1** until `~/.codex` decision
 (`CODEX_HOME`).
 
-## 9. Промежуточная защита до песочницы (решение владельца 2026-09-29)
+## 9. Interim protection until sandbox (owner decision 2026-09-29)
 
-Находка §8/S1 касается сегодняшнего положения, а не только v1: агент авторинга
-без песочницы может записать хук, исполняемый в интерактивных сессиях
-оператора или при его следующем коммите. До песочницы действуют две меры —
-**обе не граница**:
+Finding §8/S1 concerns the current state, not just v1: an authoring agent
+without a sandbox can write a hook executed in the operator's interactive sessions
+or at their next commit. Until the sandbox, two measures apply —
+**neither is a boundary**:
 
-1. **Изоляция конфигурации claude на вызов** (`ops.claude_isolation`): свой
-   временный `CLAUDE_CONFIG_DIR` с `settings.json` (`bypassPermissions`),
-   токен — из элемента связки `devtools-author-claude-oauth`, читаемого
-   раннером. Закрывает загрузку плагинов/хуков оператора агентом и запись его
-   состояния в `~/.claude`. Преднамеренную запись в `~/.claude` по абсолютному
-   пути НЕ предотвращает. Нет элемента связки — вызов не делается (код 2).
-2. **Трипвайр конфиг-поверхности** — тот же снимок до/после вызова агента, что
-   у edge-check (#470). Наблюдается allowlist:
+1. **Per-call claude config isolation** (`ops.claude_isolation`): own
+   temporary `CLAUDE_CONFIG_DIR` with `settings.json` (`bypassPermissions`),
+   token — from the keychain entry `devtools-author-claude-oauth`, read by
+   the runner. Closes loading of operator plugins/hooks by the agent and writing its
+   state to `~/.claude`. Does NOT prevent deliberate writes to `~/.claude` via
+   absolute path. No keychain entry — call is not made (code 2).
+2. **Config-surface tripwire** — the same before/after snapshot of the agent call as
+   edge-check (#470). The allowlist is observed:
    - `~/.claude/`: `settings.json`, `settings.local.json`, `CLAUDE.md`,
-     `keybindings.json`, каталоги `hooks/`, `skills/`, `commands/`, `agents/`;
-   - из `~/.claude/plugins/` — только реестр установленного и включённого:
+     `keybindings.json`, directories `hooks/`, `skills/`, `commands/`, `agents/`;
+   - from `~/.claude/plugins/` — only the registry of installed and enabled:
      `installed_plugins.json`, `known_marketplaces.json`, `config.json`,
      `blocklist.json`;
-   - из `~/.claude.json` — только поддеревья `mcpServers` (user-scope и по
-     проектам): подсаженный MCP-сервер стартует в следующей сессии;
-   - скрипты, на которые ссылаются хуки `settings*.json` (первый токен
-     команды — абсолютный путь);
-   - в репо, где работает агент: `.claude/`, `.mcp.json`, `.git/hooks/`.
+   - from `~/.claude.json` — only `mcpServers` subtrees (user-scope and by
+     projects): a planted MCP server starts in the next session;
+   - scripts referenced by hooks in `settings*.json` (first token of
+     the command — absolute path);
+   - in the repo where the agent works: `.claude/`, `.mcp.json`, `.git/hooks/`.
 
-   **Не наблюдаются**: `~/.claude/projects/`, `todos/`, `shell-snapshots/`,
-   `plugins/{cache,marketplaces,data,synced}/`, остальной `~/.claude.json`,
-   история, статистика и прочее состояние — их пишут параллельные
-   интерактивные сессии, и ложный стоп на каждом прогоне приучил бы трипвайр
-   отключать (ревью #489). Цена: подмена кода УЖЕ установленного плагина в
-   `plugins/cache/` не видна — включить новый плагин без правки реестра или
-   `settings.json` нельзя, а подмену кода закроет песочница. **Остальные репо воркспейса** (их `.claude/`, `.mcp.json`,
-   `.git/hooks/`) — вне наблюдения до песочницы. Правка наблюдаемого файла
-   оператором во время вызова даст стоп — названная цена.
+   **Not observed**: `~/.claude/projects/`, `todos/`, `shell-snapshots/`,
+   `plugins/{cache,marketplaces,data,synced}/`, the rest of `~/.claude.json`,
+   history, stats and other state — written by parallel interactive
+   sessions, and a false stop on every run would train the tripwire to
+   be disabled (review #489). Cost: replacement of code of an ALREADY installed plugin in
+   `plugins/cache/` is invisible — enabling a new plugin without editing the registry or
+   `settings.json` is impossible, and code replacement will be closed by the sandbox. **Other workspace repos** (their `.claude/`, `.mcp.json`,
+   `.git/hooks/`) — outside observation until the sandbox. Operator editing an observed file
+   during a call will produce a stop — a named cost.
 
-   **2026-11-11, режим test без песочницы (живой прогон на Linux, #729).**
-   Сам CLI claude при старте вызова пишет в наблюдаемое — без поправок стоп
-   был на каждом вызове автора:
-   - `skills/synced/`: не наблюдаются ровно два служебных файла-маркера на
-     своих местах — `skills/synced/.bucket-<id>` и
-     `skills/synced/<acc>/.last-complete-round`. Всё прочее под `synced/`
-     (в том числе что-либо внутри каталога с точкой) наблюдается побайтово.
-     Цена: обновление скиллов учётки само по себе даёт один стоп;
-   - реестр плагинов наблюдается **проекцией**, а не байтами:
-     `known_marketplaces.json` — `{маркетплейс: [source, installLocation]}`;
-     `installed_plugins.json` — по плагину `[scope, projectPath, installPath]`,
-     причём `installPath` внутри `plugins/cache/` (после resolve, без `..`)
-     не участвует (его меняет автообновление). Плагин, включённый оператором
-     (`enabledPlugins: true` в `settings*.json`), у которого все пути в кэше,
-     из проекции выбрасывается целиком — CLI доставляет его сам. Цена: правка
-     реестра для включённого оператором плагина не видна. Нераспознанная
-     форма файла — наблюдаются байты;
-   - стоп трипвайра кнопка режима test сама не продолжает (следующий снимок
-     «до» включил бы подсадку): продолжение — руками после проверки файлов.
+   **2026-11-11, test mode without sandbox (live run on Linux, #729).**
+   The claude CLI itself writes to observed paths at call startup — without adjustments a stop
+   occurred on every author call:
+   - `skills/synced/`: exactly two service marker files are not observed —
+     `skills/synced/.bucket-<id>` and
+     `skills/synced/<acc>/.last-complete-round`. Everything else under `synced/`
+     (including anything inside a dot-directory) is observed byte-for-byte.
+     Cost: a skills update for the account by itself produces one stop;
+   - the plugin registry is observed as a **projection**, not bytes:
+     `known_marketplaces.json` — `{marketplace: [source, installLocation]}`;
+     `installed_plugins.json` — per plugin `[scope, projectPath, installPath]`,
+     where `installPath` inside `plugins/cache/` (after resolve, without `..`)
+     is excluded (changed by auto-update). A plugin enabled by the operator
+     (`enabledPlugins: true` in `settings*.json`) whose all paths are in cache
+     is excluded entirely from the projection — the CLI delivers it on its own.
+     Cost: an edit to the registry for an operator-enabled plugin is invisible.
+     Unrecognized file format — bytes are observed;
+   - a tripwire stop does not auto-continue in test mode (the next "before" snapshot
+     would include a planted item): continuation is manual after checking the files.
 
-   **2026-11-12, `--safe-mode` (devtools#736).** Авторский вызов режима test
-   идёт с `claude --safe-mode`: плагины, хуки, MCP, CLAUDE.md и скилы
-   оператора отключены (в живом прогоне на Linux в вызов попадал
-   SessionEnd-хук чужого плагина). Спайк на Linux (claude 2.1.322, сочетание
-   с `--dangerously-skip-permissions`): файл записан, код 0, ни одного
-   hook-события. Цена: CLAUDE.md и скилы САМОЙ цели тоже не читаются — в
-   strict (cwd = цель) CLAUDE.md проекта читается; промпт автора
-   самодостаточен, поэтому расхождение принято. Исключения трипвайра выше
-   оставлены: отключает ли `--safe-mode` синхронизацию скилов и реестра
-   плагинов, не проверялось.
+   **2026-11-12, `--safe-mode` (devtools#736).** The test-mode author call
+   uses `claude --safe-mode`: plugins, hooks, MCP, CLAUDE.md and operator skills
+   are disabled (in a live run on Linux the SessionEnd hook of a third-party plugin
+   was landing in the call). Spike on Linux (claude 2.1.322, combination
+   with `--dangerously-skip-permissions`): file written, code 0, no hook events.
+   Cost: CLAUDE.md and skills of the TARGET ITSELF are also not read — in
+   strict mode (cwd = target) the project CLAUDE.md is read; the author prompt
+   is self-contained, so the divergence is accepted. The tripwire exceptions above
+   are retained: whether `--safe-mode` disables skill sync and the plugin registry
+   was not tested.
 
-   Реакция: статус `stopped_author` пишется первым, вывод вызова — в карантин
-   прогона, стоп называет изменённые файлы. Файлы оператора **не
-   откатываются автоматически** — решение за оператором до следующей сессии и
-   коммита. Цена снимка на реальном `~/.claude` — ~0,55 с (525 записей;
-   до сужения `plugins/` было ~2 с и 11 тыс. файлов).
+   Reaction: `stopped_author` status is written first, call output — to run quarantine,
+   stop names the changed files. Operator files are **not rolled back automatically** —
+   the operator decides before the next session and commit. Cost of snapshot on a real
+   `~/.claude` — ~0.55 s (525 entries; before narrowing `plugins/` it was ~2 s and
+   11,000 files).
 
-**Состояние после v1 (2026-10-13, TASK-008; приёмка —
-`docs/evidence/2026-10-12-author-sandbox-live-acceptance.md`).** Ни одна из двух
-мер не снята — обе остаются и работают внутри песочницы или поверх неё:
+**State after v1 (2026-10-13, TASK-008; acceptance —
+`docs/evidence/2026-10-12-author-sandbox-live-acceptance.md`).** Neither of the two
+measures has been removed — both remain and work inside the sandbox or on top of it:
 
-1. **Изоляция конфигурации остаётся** и перенесена в каталог вызова:
-   `CLAUDE_CONFIG_DIR` = `<call>/claude-config/` (§11 п.3), `settings.json`
-   туда пишет раннер, токен — из того же элемента связки; нет элемента —
-   отказ до вызова. Её прежний предел — «преднамеренную запись в `~/.claude`
-   по абсолютному пути не предотвращает» — для авторского вызова claude
-   закрывает песочница: всё вне каталога вызова агенту вне записи (§12).
-2. **Трипвайр остаётся поясом**: снимок `edge-check/` прогона и
-   конфиг-поверхности по-прежнему оборачивает каждый авторский вызов. Под
-   песочницей записать в наблюдаемые пути агент не может, поэтому
-   расхождение теперь — признак регрессии профиля или записи не агентом
-   (например, оператором во время вызова), а не штатная подсадка.
+1. **Config isolation remains** and is moved to the call directory:
+   `CLAUDE_CONFIG_DIR` = `<call>/claude-config/` (§11 p.3), `settings.json`
+   is written there by the runner, token — from the same keychain entry; no entry —
+   fail before the call. Its previous limit — "does not prevent deliberate writes to `~/.claude`
+   via absolute path" — is closed for the author claude call by the sandbox:
+   everything outside the call directory is not writable by the agent (§12).
+2. **Tripwire remains as a belt**: snapshot of the run's `edge-check/` and
+   the config surface still wraps every author call. Under the
+   sandbox the agent cannot write to observed paths, so a discrepancy is now
+   a sign of a profile regression or a write not by the agent
+   (e.g., by the operator during the call), not a routine plant.
 
-Песочницей сняты пределы, которые §9 называл открытыми «до песочницы», — для
-авторского вызова claude на macOS: запись в `.claude/`, `.mcp.json` и
-`.git/hooks/` остальных репо воркспейса и подмена кода установленного плагина
-в `~/.claude/plugins/cache/` (запись вне каталога вызова запрещена, §12).
-Наблюдение трипвайра на них не расширялось. Для агентов вне обёртки (§17
-п.9) положение §9 не изменилось.
+The sandbox removes the limits that §9 named as open "until the sandbox" — for
+the claude author call on macOS: writes to `.claude/`, `.mcp.json` and
+`.git/hooks/` of other workspace repos and code replacement of an installed plugin
+in `~/.claude/plugins/cache/` (write outside the call directory is denied, §12).
+The tripwire observation on them was not expanded. For agents outside the wrapper (§17
+p.9) the §9 situation is unchanged.
 
-## 10. Требования к tasks-спеке v1 (claude-путь)
+## 10. Requirements for tasks-spec v1 (claude path)
 
-К §3–§5 и §8 (решение владельца 2026-09-29):
+To §3–§5 and §8 (owner decision 2026-09-29):
 
-1. *rev 3: disp выходит из v1 — координатор disputatio обязан писать в `.git` цели (§11).* **disp входит в v1 условно.** Критерий приёмки — сходящийся прогон disp с
-   настоящей задачей раннера под обёрткой. Не сходится из-за профиля — disp
-   выходит из v1 по правилу codex, профиль не расширяется.
-2. ~~**Якорь пути трекинга cwd.**~~ *rev 3: снято — путь не открывается вовсе (§12, F22).* `/private/tmp/claude-<uid>/<slug>*` —
-   префиксный: узлы `w1-req` и `w1-req-x` (`node-1` и `node-10`) писали бы в
-   каталог друг друга. Закрыть разделителем или сделать slug уникальным по
-   построению; проба канарейки — запись в соседний каталог с общим префиксом.
-3. **venv disp — только чтение.** Профиль запрещает запись в venv disputatio
-   (иначе — тот же класс отравления, что `~/.cache/uv`); проба канарейки.
-4. **Сравнение качества.** Изоляция конфигурации меняет поведение агента: нет
-   глобального `CLAUDE.md`, скиллов, плагинов, хуков оператора. Живая приёмка
-   сравнивает узел под обёрткой с тем же узлом без неё; если агенту реально
-   чего-то не хватает — это кладётся в конфиг вызова явно из доверенного
-   источника, а не открытием `~/.claude`.
-5. *rev 3: закрыто — дерево цели целиком, включая `.git`, агенту не пишется (§12).* **Запрет записи в `.git/hooks/` и `.claude/` ВСЕХ репо воркспейса** (и
-   `~/.claude` целиком, кроме собственного каталога конфигурации вызова) —
-   закрывает то, что трипвайр §9 лишь наблюдает, и то, что он не видит.
+1. *rev 3: disp exits v1 — the disputatio coordinator must write to `.git` of the target (§11).* **disp enters v1 conditionally.** Acceptance criterion — a converging disp run with a
+   real runner task under the wrapper. Does not converge due to the profile — disp
+   exits v1 by the codex rule, the profile is not widened.
+2. ~~**cwd tracking path anchor.**~~ *rev 3: removed — the path is not opened at all (§12, F22).* `/private/tmp/claude-<uid>/<slug>*` —
+   a prefix: nodes `w1-req` and `w1-req-x` (`node-1` and `node-10`) would write to
+   each other's directory. Close with a separator or make the slug unique by construction;
+   canary probe — write to the neighboring directory with the common prefix.
+3. **disp venv — read-only.** The profile denies writes to the disputatio venv
+   (otherwise — the same poisoning class as `~/.cache/uv`); canary probe.
+4. **Quality comparison.** Config isolation changes agent behavior: no
+   global `CLAUDE.md`, skills, plugins, operator hooks. Live acceptance
+   compares the node under the wrapper with the same node without it; if the agent genuinely
+   needs something — it is put into the call config explicitly from a trusted
+   source, not by opening `~/.claude`.
+5. *rev 3: closed — the entire target tree, including `.git`, is not writable by the agent (§12).* **Deny writes to `.git/hooks/` and `.claude/` of ALL workspace repos** (and
+   `~/.claude` entirely, except the own call config directory) —
+   closes what tripwire §9 merely observes, and what it cannot see.
 
-codex (`CODEX_HOME` с копией `auth.json`) — отдельный issue: копия создаётся
-на время вызова вне досягаемости агента после вызова и удаляется в `finally`.
+codex (`CODEX_HOME` with copy of `auth.json`) — a separate issue: the copy is created
+for the duration of the call outside the agent's reach after the call and deleted in `finally`.
 
 ---
 
-# Ревизия 3 (2026-10-11)
+# Revision 3 (2026-10-11)
 
-Требования владельца 2026-10-11: определить, что защищаем и какие записи агенту
-нужны; границы рабочего каталога, временных файлов и кэшей; поведение symlink,
-hardlink, дочерних процессов и инструментов; отказ запуска при недоступной
-песочнице; проверяемые сценарии на поддерживаемых окружениях; явные пределы
-гарантий. Seatbelt (`sandbox-exec`) — кандидат реализации, выбранный §2;
-основания rev 3 — замеры F14–F28.
+Owner requirements 2026-10-11: define what we protect and what writes the agent needs;
+boundaries of the working directory, temporaries and caches; behavior of symlinks,
+hardlinks, child processes and tools; launch failure when sandbox is unavailable;
+verifiable scenarios on supported environments; explicit guarantee limits.
+Seatbelt (`sandbox-exec`) — the implementation candidate chosen in §2;
+foundations of rev 3 — measurements F14–F28.
 
-## 11. Что защищаем и какие записи агенту нужны
+## 11. What we protect and what writes the agent needs
 
-Авторский агент получает задачу «напиши ровно один файл узла бандла». Гейты,
-edge-check, коммит, ревью и мерж делает раннер вне агента; читает агент всё
-дерево цели (код, соседние узлы, source-слой).
+The authoring agent receives the task "write exactly one bundle node file". Gates,
+edge-check, commit, review and merge are done by the runner outside the agent; the agent
+reads the entire target tree (code, neighboring nodes, source layer).
 
-**Модель противника.** Противник этого дизайна — авторский агент во время
-вызова и все его потомки, в том числе пережившие вызов (§12). Содержимое
-настоящего бандла и дерева цели, попавшее туда до вызова (мерж PR, правка
-человека, прежние вызовы раннера), — **не** противник этого дизайна: агенту
-оно не пишется (§12), а его происхождение — дело ревью PR. Чтение раннером
-этого содержимого (source, соседние узлы, subject edge-check) настоящий дизайн
-не ужесточает — предел §17 п.10.
+**Adversary model.** The adversary of this design is the authoring agent during
+the call and all its children, including those that outlive the call (§12). Content of
+the real bundle and the target tree that got there before the call (PR merge, human edit,
+prior runner calls) is **not** an adversary of this design: the agent cannot write it
+(§12), and its provenance is a matter of PR review. The runner reading this content
+(source, neighboring nodes, edge-check subject) is not hardened by this design — limit §17 p.10.
 
-| Актив | Где | Угроза от агента | Мера (раздел) |
+| Asset | Where | Threat from agent | Measure (section) |
 |---|---|---|---|
-| Учётки GitHub (ai-prosto, владелец) | связка ключей, `~/.config/{gh,review}` | approve/merge/push от чужого имени | запрет чтения и mach-запрет связки (§3), env без `GH_*` (§3) |
-| Акты одобрения и политики | репо `approval-policy` (удалённый), authority-root и харнесс-пути devtools (`merge-pr.sh`, `human-merge.sh`, `governance/`, `contracts/`) | правка политики, гварда или кода, который раннер затем исполнит с полномочиями ai-prosto | дерево цели целиком вне записи (§12) — в том числе когда цель — сам devtools (бандлы в `workstreams/`) |
-| Леджеры и артефакты прогона | `run_dir` (`ledger.jsonl`, `edge-check/`, состояние) | подделка PASS, переиспользования, статуса | вне записи; разрешён только свежий каталог вызова (§12) |
-| Git-метаданные цели и соседей | `.git` (каталог или файл-ссылка), gitdir/common dir worktree | `core.fsmonitor`/`core.hooksPath`/хук — код, который исполнит следующий `git` раннера или оператора | вне записи; разрешённые корни не пересекаются с gitdir/common dir (§12); запрет компонента `.git` — второй пояс |
-| Бандл: узел и соседние, уже одобренные узлы | `target_dir/<bundle_dir>/` | переписать принятый узел; оставить ссылку, по которой раннер прочтёт чужой файл | бандл агенту НЕ пишется: агент пишет в заготовку, файл узла переносит раннер (§15) |
-| Конфигурация и автозапуск оператора | `~/.claude`, `~/.codex`, shell rc, `~/Library/LaunchAgents`, crontab | код, исполняемый вне песочницы позже | вне записи; launchd/cron/LaunchServices закрыты (§12, F20–F21) |
-| Кэши и окружения, исполняемые раннером | `~/.cache/uv`, venv disputatio и devtools | отравление кода, который раннер запустит | вне записи (§12, §8/S3) |
+| GitHub credentials (ai-prosto, owner) | keychain, `~/.config/{gh,review}` | approve/merge/push under another identity | read deny and mach-deny of keychain (§3), env without `GH_*` (§3) |
+| Approval acts and policies | `approval-policy` repo (remote), authority-root and harness paths of devtools (`merge-pr.sh`, `human-merge.sh`, `governance/`, `contracts/`) | edit the policy, guard or code that the runner will then execute with ai-prosto privileges | target tree entirely outside writes (§12) — including when the target is devtools itself (bundles in `workstreams/`) |
+| Run ledgers and artifacts | `run_dir` (`ledger.jsonl`, `edge-check/`, state) | fake PASS, reuse, status | outside writes; only fresh call directory is allowed (§12) |
+| Git metadata of target and neighbors | `.git` (directory or gitfile), gitdir/common dir of worktree | `core.fsmonitor`/`core.hooksPath`/hook — code executed on the next `git` call by the runner or operator | outside writes; allowed roots do not intersect with gitdir/common dir (§12); `.git` component deny — second belt |
+| Bundle: node and neighboring, already approved nodes | `target_dir/<bundle_dir>/` | overwrite an accepted node; leave a symlink through which the runner reads another file | bundle is NOT writable by the agent: agent writes to staging, the node file is moved by the runner (§15) |
+| Operator config and autostart | `~/.claude`, `~/.codex`, shell rc, `~/Library/LaunchAgents`, crontab | code executed outside the sandbox later | outside writes; launchd/cron/LaunchServices closed (§12, F20–F21) |
+| Caches and environments executed by the runner | `~/.cache/uv`, venv of disputatio and devtools | code poisoning that the runner will execute | outside writes (§12, §8/S3) |
 
-**Необходимые записи** — только свежий каталог вызова `<calls>/<run_id>/<call>/`,
-созданный раннером (§12). Корень `<calls>` — **вне** чекаута devtools:
-`$XDG_STATE_HOME/devtools/agent-calls` (по умолчанию
-`~/.local/state/devtools/agent-calls`), по образцу `_disp_anchor_dir`
-(`governance/runner.py:2407–2432`). Каталог прогона (`run_dir`) остаётся в
-`DEVTOOLS_ROOT/out/governance-runs` (`governance/run_state.py:30`) — агенту он
-не пишется, и переносить его не нужно.
+**Required writes** — only the fresh call directory `<calls>/<run_id>/<call>/`,
+created by the runner (§12). Root `<calls>` — **outside** the devtools checkout:
+`$XDG_STATE_HOME/devtools/agent-calls` (default
+`~/.local/state/devtools/agent-calls`), following the pattern of `_disp_anchor_dir`
+(`governance/runner.py:2407–2432`). The run directory (`run_dir`) remains in
+`DEVTOOLS_ROOT/out/governance-runs` (`governance/run_state.py:30`) — the agent cannot
+write to it, and moving it is not needed.
 
-1. `stage/` — **заготовка**. Промпт называет **два разных пути**:
-   `bundle_dir` — координата настоящего бандла относительно `target_dir`, для
-   чтения соседей, source-слоя и `git hash-object` (`governance/ops.py:2088–2096`,
-   DSL `ops.py:712–740`); `output_path` — **абсолютный** путь
-   `<call>/stage/<file>`, единственное место записи. Родительские каталоги
-   внутри заготовки агент создаёт сам (F24, F26).
-2. `tmp/` — `TMPDIR` и `CLAUDE_CODE_TMPDIR` (F22); `TMPPREFIX` = `tmp/zsh` — zsh пишет временные файлы heredoc по нему, а не по `TMPDIR` (живая приёмка TASK-007: без него heredoc в Bash — EPERM).
+1. `stage/` — **staging area**. The prompt names **two different paths**:
+   `bundle_dir` — coordinate of the real bundle relative to `target_dir`, for
+   reading neighbors, source layer and `git hash-object` (`governance/ops.py:2088–2096`,
+   DSL `ops.py:712–740`); `output_path` — **absolute** path
+   `<call>/stage/<file>`, the only write location. Parent directories
+   inside the staging area are created by the agent (F24, F26).
+2. `tmp/` — `TMPDIR` and `CLAUDE_CODE_TMPDIR` (F22); `TMPPREFIX` = `tmp/zsh` — zsh writes temporary heredoc files via it, not via `TMPDIR` (live acceptance TASK-007: without it, heredoc in Bash — EPERM).
 3. `claude-config/` — `CLAUDE_CONFIG_DIR` (§9).
-4. Устройства: `/dev/null`, `/dev/fd/*`. Терминалы — нет: агент запускается
-   без управляющего терминала (§12, F28).
+4. Devices: `/dev/null`, `/dev/fd/*`. Terminals — no: the agent is launched
+   without a controlling terminal (§12, F28).
 
-Всё прочее — запрещено. Рабочий каталог вызова остаётся `target_dir`: читать
-агенту нужно дерево цели, писать — нет.
+Everything else — denied. The call working directory remains `target_dir`: the agent
+needs to read the target tree, not write to it.
 
-**disp выходит из v1** (по правилу владельца §7 и §10 п.1). Под обёрткой
-оказывается весь процесс `disp`, включая его координатор, а координатор
-обязан писать в `.git` цели: `reset --hard`/`clean`
-(`disputatio/src/disputatio/runtime/steps.py:301–302`), коммит раунда
-(`steps.py:517`), запись exclude/index и коммит (`runtime/git.py:464–475`);
-раннер это прямо отмечает (`governance/runner.py:2665–2672`). Пропустить его —
-значит открыть `.git` всему дереву процессов; это и есть «профиль, расширенный
-до бессмысленности». disp возвращается отдельным срезом, где граница стоит
-вокруг агентских подпроцессов disputatio, а координатор остаётся доверенным.
+**disp exits v1** (by owner rule §7 and §10 p.1). The wrapper covers the entire `disp`
+process, including its coordinator, and the coordinator must write to `.git` of the target:
+`reset --hard`/`clean`
+(`disputatio/src/disputatio/runtime/steps.py:301–302`), round commit
+(`steps.py:517`), write exclude/index and commit (`runtime/git.py:464–475`);
+the runner explicitly notes this (`governance/runner.py:2665–2672`). Skipping it means
+opening `.git` to the entire process tree; that is "a profile widened into meaninglessness".
+disp returns in a separate slice, where the boundary sits around the agent subprocesses of
+disputatio and the coordinator remains trusted.
 
-## 12. Модель доступа rev 3 (заменяет правила записи §3)
+## 12. Access model rev 3 (replaces write rules of §3)
 
-**Разрешённые корни создаёт раннер, и только так.** До вызова, вне песочницы:
+**Allowed roots are created by the runner, and only that way.** Before the call, outside the sandbox:
 
-1. Корень `<calls>` канонизируется (`realpath`) один раз; дальше каталоги
-   `<run_id>/<call>` открываются и создаются только через дескрипторы
-   (`O_NOFOLLOW_ANY|O_DIRECTORY`, `mkdir(…, dir_fd=)`, F27) — ссылка в любом
-   компоненте даёт отказ; `<call>` — новый уникальный идентификатор, `mkdir`
-   существующего — отказ; затем `stage/`, `tmp/`, `claude-config/` — так же. Свежесозданные пустые
-   каталоги не содержат заранее существующих ссылок и hardlink по построению
-   (F16 закрыт структурно, а не обходом).
-2. `realpath` каталога вызова **не пересекается** (ни предок, ни потомок) с
-   `target_dir`, с gitdir и common dir цели (`git rev-parse
-   --path-format=absolute --git-dir --git-common-dir`), с чекаутом devtools и с
-   `run_dir`. Пересечение — отказ. Корень `<calls>` вне чекаута devtools
-   (§11) — поэтому проверка проходит и для цели «сам devtools».
-3. Профиль генерируется из этих `realpath` (Seatbelt сверяет разрешённый путь;
+1. Root `<calls>` is canonicalized (`realpath`) once; then directories
+   `<run_id>/<call>` are opened and created only via descriptors
+   (`O_NOFOLLOW_ANY|O_DIRECTORY`, `mkdir(…, dir_fd=)`, F27) — a symlink in any
+   component gives a failure; `<call>` — a new unique identifier, `mkdir`
+   on existing — failure; then `stage/`, `tmp/`, `claude-config/` — the same way. Freshly created empty
+   directories contain no pre-existing symlinks or hardlinks by construction
+   (F16 is closed structurally, not by a workaround).
+2. `realpath` of the call directory **does not intersect** (neither ancestor nor descendant) with
+   `target_dir`, with the gitdir and common dir of the target (`git rev-parse
+   --path-format=absolute --git-dir --git-common-dir`), with the devtools checkout and with
+   `run_dir`. Intersection — failure. Root `<calls>` outside the devtools checkout
+   (§11) — therefore the check passes even when the target is devtools itself.
+3. The profile is generated from these `realpath` values (Seatbelt checks the allowed path;
    `/tmp` → `/private/tmp`).
 
 ```
@@ -508,383 +501,371 @@ edge-check, коммит, ревью и мерж делает раннер вн�
                   (global-name-prefix "com.apple.lsd."))
 ```
 
-`file-write*` покрывает создание, запись, `unlink`, переименование (обе
-стороны), `chmod`, создание ссылок; запреты после разрешений сильнее (F15, F17,
-F18). Запрет компонента `.git` — второй пояс, а не основная защита: агент может
-создать в заготовке gitfile с метаданными под другим именем, но раннер из
-заготовки ничего, кроме файла узла, не берёт и git в ней не запускает (§15).
+`file-write*` covers creation, writing, `unlink`, renaming (both sides),
+`chmod`, creating links; denies after allows are stronger (F15, F17,
+F18). The `.git` component deny is a second belt, not the main protection: the agent can
+create a gitfile with metadata under a different name in the staging area, but the runner
+takes nothing from the staging area except the node file and does not run git in it (§15).
 
-**Временные файлы** — только `tmp/` каталога вызова: `TMPDIR` и
-`CLAUDE_CODE_TMPDIR` указывают туда. `/private/tmp` и `/private/var/folders`
-целиком не открываются (F11); путь трекинга cwd claude не открывается (F22,
-F23).
+**Temporary files** — only `tmp/` of the call directory: `TMPDIR` and
+`CLAUDE_CODE_TMPDIR` point there. `/private/tmp` and `/private/var/folders`
+as a whole are not opened (F11); the claude cwd tracking path is not opened (F22, F23).
 
-**Кэши** не открываются: авторскому агенту `uv`/`npm`/`pip` не нужны.
+**Caches** are not opened: the authoring agent does not need `uv`/`npm`/`pip`.
 
-**Symlink** (F14): запись через ссылку проверяется по конечному пути — наружу
-нельзя. Создать ссылку агент может только внутри каталога вызова; раннер ссылок
-оттуда не читает (§15). Ссылки в самом дереве цели агенту не создать.
+**Symlinks** (F14): a write via a symlink is checked against the target path — no going outside.
+The agent can only create a symlink inside the call directory; the runner does not read
+symlinks from there (§15). Symlinks inside the target tree cannot be created by the agent.
 
-**Hardlink:** изнутри наружу не создаётся (F15); заранее существующих в
-разрешённых корнях нет — они свежие (п.1 выше).
+**Hardlinks:** outward from inside are not created (F15); there are no pre-existing ones
+in allowed roots — they are freshly created (p.1 above).
 
-**Терминал** (F28). Агент запускается **в новой сессии** (`setsid`: без
-управляющего терминала оператора) со `stdin` из `/dev/null`; stderr — в каналы
-раннера, stdout (`--output-format stream-json`) — в транскрипт попытки, который
-пишет РАННЕР (не агент) в новый каталог `run_dir/author-transcripts/<попытка>/`
-(`stream.jsonl` + `meta.json`; `run_dir` — запретный корень п.2): прежние попытки
-не перезаписываются, хранимый объём ограничен (сверх потолка — дочитать и
-отбросить, `truncated`), чтение канала укладывается в срок вызова плюс короткий
-допуск (держатель канала вне группы — `complete: false`), ошибка записи — отказ
-без переноса узла. В evidence транскрипт автоматически не публикуется: в выводе
-инструментов могут быть прочитанные секреты (§3). Подкладка ввода `TIOCSTI` в терминал оператора закрыта дважды:
-нет управляющего терминала (по имени — `EACCES`) и `file-ioctl` на `/dev/tty*`
-запрещён профилем.
+**Terminal** (F28). The agent is launched **in a new session** (`setsid`: without
+the operator's controlling terminal) with `stdin` from `/dev/null`; stderr — to
+runner channels, stdout (`--output-format stream-json`) — to the attempt transcript, which
+is written by THE RUNNER (not the agent) to a new directory `run_dir/author-transcripts/<attempt>/`
+(`stream.jsonl` + `meta.json`; `run_dir` — a denied root p.2): previous attempts
+are not overwritten, stored volume is bounded (beyond the cap — read and discard,
+`truncated`), reading the channel fits within the call duration plus a short allowance
+(the channel holder outside the group — `complete: false`), write error — failure without node transfer.
+The transcript is not automatically published to evidence: tool outputs may contain
+read secrets (§3). Input injection via `TIOCSTI` into the operator terminal is closed twice:
+no controlling terminal (by name — `EACCES`) and `file-ioctl` on `/dev/tty*`
+is denied by the profile.
 
-**Дочерние процессы** наследуют профиль, включая отсоединённые (F19) — и
-**переживают вызов**. Поэтому раннер (а) запускает агента лидером новой сессии
-и группы процессов и после выхода/таймаута шлёт `SIGKILL` группе — это гигиена, не
-гарантия: потомок может уйти из группы `setsid`; (б) **гарантия — в
-построении**: всё, что потомок способен записать, лежит в каталоге вызова;
-раннер читает оттуда один файл ОДИН раз безопасным примитивом (§15), который
-устойчив к подмене во время чтения (ссылка в любом компоненте — отказ ядра,
-FIFO — без зависания, чтение ограничено `limit + 1` байтами и временем), и
-дальше работает только с прочитанными байтами. Подмена до, во время или после
-переноса меняет в худшем случае исход переноса (отказ), но не то, что раннер
-записывает и проверяет. Продолжающийся потомок сохраняет чтение и сеть
-— предел, §17.
+**Child processes** inherit the profile, including detached ones (F19) — and
+**survive the call**. Therefore the runner (a) launches the agent as leader of a new session
+and process group and after exit/timeout sends `SIGKILL` to the group — this is hygiene, not
+a guarantee: a child can leave the group via `setsid`; (b) **the guarantee is structural**:
+everything the child can write lies in the call directory; the runner reads from there
+one file ONE TIME using a safe primitive (§15), which is resilient to substitution during reading
+(symlink in any component — kernel failure, FIFO — without hanging, read capped at
+`limit + 1` bytes and time), and then works only with the read bytes. Substitution before,
+during or after the transfer changes at worst the transfer outcome (failure), not what the runner
+writes and verifies. A surviving child retains read and network
+— a limit, §17.
 
-Каналы, которыми процесс просит систему запустить код ВНЕ песочницы: launchd и
-cron — отказ (F20); LaunchServices (`open`) — закрыт префиксным mach-запретом
-(F21). Apple Events под тем же запретом не получают ответа, но **закрытие не
-доказано** (зависание ≠ отсутствие доставки) — §17. Других каналов не
-проверено — §17.
+Channels through which a process asks the system to execute code OUTSIDE the sandbox:
+launchd and cron — failure (F20); LaunchServices (`open`) — closed by prefix mach-deny
+(F21). Apple Events under the same deny receive no reply, but **closure is not proven**
+(hang ≠ absence of delivery) — §17. Other channels not tested — §17.
 
-**Окружение** — allowlist rev 2 (§3, `agent_env()`) плюс `TMPDIR`,
-`CLAUDE_CODE_TMPDIR`, `TMPPREFIX` (= `tmp/zsh`: zsh пишет временные файлы heredoc
-по нему, а не по `TMPDIR`, §11 п.2), `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN`
-(из элемента связки, §3), `SSL_CERT_FILE`.
+**Environment** — rev 2 allowlist (§3, `agent_env()`) plus `TMPDIR`,
+`CLAUDE_CODE_TMPDIR`, `TMPPREFIX` (= `tmp/zsh`: zsh writes temporary heredoc files
+via it, not via `TMPDIR`, §11 p.2), `CLAUDE_CONFIG_DIR`, `CLAUDE_CODE_OAUTH_TOKEN`
+(from keychain entry, §3), `SSL_CERT_FILE`.
 
-**Таймаут вызова обязателен:** зависание под профилем — штатная форма отказа
-(F21, §8/S2). Истёк — `SIGKILL` группе, `stopped_author` «таймаут», переноса
-нет.
+**Call timeout is mandatory:** hanging under the profile is a normal failure form
+(F21, §8/S2). Expired — `SIGKILL` to the group, `stopped_author` "timeout", no transfer.
 
-## 13. Отказ запуска и поддерживаемые окружения
+## 13. Launch failure and supported environments
 
-> **rev 3.1:** условия ниже проверяются на **единственной границе запуска**
-> авторского агента; на общих входах конвейера — только корректность
-> конфигурации (§19 п.1).
+> **rev 3.1:** the conditions below are checked on the **single launch boundary**
+> of the authoring agent; on common pipeline entry points — only configuration
+> correctness (§19 p.1).
 
-Песочница — условие вызова авторского агента, а не режим. Любое из условий
-ниже — `stopped_author` с названной причиной **до** платного вызова; флага,
-переменной или «режима с предупреждением», запускающих агента без песочницы,
-нет.
+The sandbox is a precondition for the authoring agent call, not a mode. Any of the conditions
+below — `stopped_author` with the named reason **before** the paid call; no flag,
+variable or "warning mode" exists that launches the agent without sandbox §12.
 
-| Окружение / состояние | Исход |
+| Environment / state | Outcome |
 |---|---|
-| macOS, `/usr/bin/sandbox-exec` есть, исполняемый файл харнесса допущен (§14), проверки §12 и проба §15 зелёные | вызов под песочницей |
-| ОС не macOS (VPS/Linux — F1: авторинга там нет) | отказ «песочница авторинга поддерживается только на macOS» |
-| нет `sandbox-exec` / профиль не применился | отказ с выводом `sandbox-exec` |
-| процесс раннера уже в песочнице (F9: `sandbox_apply: Operation not permitted`) | отказ «вложенная песочница» |
-| исполняемый файл харнесса не допущен | отказ «не проверен под песочницей» (§14) |
-| проверки §12 или проба §15 не прошли | отказ с названным пунктом |
-| нет элемента связки с токеном claude | отказ (уже действует, §9) |
-| прогон с `author_backend=disp` (`--author-backend disp`; переменной окружения нет) | отказ «disp вне v1» (§11) |
-| `AUTHOR_HARNESS` ≠ claude (codex и любой другой) | отказ «харнесс `<имя>` не поддерживается песочницей авторинга v1; поддерживается claude» (Q1 ниже) |
+| macOS, `/usr/bin/sandbox-exec` present, harness executable admitted (§14), §12 checks and §15 probe green | call under sandbox |
+| OS is not macOS (VPS/Linux — F1: no authoring there) | fail "authoring sandbox is supported on macOS only" |
+| no `sandbox-exec` / profile did not apply | fail with `sandbox-exec` output |
+| runner process already in a sandbox (F9: `sandbox_apply: Operation not permitted`) | fail "nested sandbox" |
+| harness executable not admitted | fail "not verified under sandbox" (§14) |
+| §12 checks or §15 probe failed | fail with named item |
+| no keychain entry with claude token | fail (already in effect, §9) |
+| run with `author_backend=disp` (`--author-backend disp`; no env variable) | fail "disp outside v1" (§11) |
+| `AUTHOR_HARNESS` ≠ claude (codex or any other) | fail "harness `<name>` not supported by authoring sandbox v1; claude is supported" (Q1 below) |
 
-**codex и прочие харнессы — решение владельца 2026-10-11 (Q1, вариант (а)).**
-В v1 авторинг любым харнессом, кроме claude, — **отказ до запуска агента**:
+**codex and other harnesses — owner decision 2026-10-11 (Q1, variant (a)).**
+In v1 authoring with any harness other than claude — **fail before agent launch**:
 
-- проверка стоит на **всех** входах авторинга — `start`, `resume`, повтор шага,
-  волновой режим — до создания каталога вызова и до платного вызова;
-- **нет** автоматической замены codex на claude и **нет** флага, переменной или
-  режима, запускающих харнесс без песочницы §12;
-- отказ называет причину и выход: «харнесс `codex` не поддерживается песочницей
-  авторинга v1; поддерживается claude (`AUTHOR_HARNESS=claude`)»;
-- тест доказывает, что при отказе процесс агента не запускается (подменённый
-  исполняемый файл-маркер не вызван) и файлы цели и бандла не меняются
-  (снимок до/после);
-- ограничение — **только** авторинг под этой песочницей: ревью codex-ом
-  (`review-pr.sh`, edge-check) и интерактивная работа им не затрагиваются.
+- the check is on **all** authoring entry points — `start`, `resume`, step retry,
+  wave mode — before creating the call directory and before the paid call;
+- **no** automatic substitution of codex with claude and **no** flag, variable or
+  mode launching the harness without sandbox §12;
+- the fail names the reason and exit: "harness `codex` not supported by authoring sandbox
+  v1; claude is supported (`AUTHOR_HARNESS=claude`)";
+- the test proves that on failure the agent process is not launched (the substituted
+  marker executable is not called) and the target and bundle files are not changed
+  (before/after snapshot);
+- the restriction is **only** for authoring under this sandbox: codex review
+  (`review-pr.sh`, edge-check) and interactive work with it are unaffected.
 
-**Следствие для умолчания.** Резолвер харнесса — env > `harness.env` >
-**вшитый `codex`** (`governance/ops.py:460–474`). На машине оператора
-`harness.env` задаёт `AUTHOR_HARNESS=claude` (сверено 2026-10-11); на машине
-без него авторинг в v1 получит отказ §13. Вшитое умолчание этим срезом **не
-меняется**: молча подставить claude там, где резолвер выбрал codex, — та самая
-автоматическая замена, которую решение запрещает. Оператор задаёт
-`AUTHOR_HARNESS=claude` явно; текст отказа это называет.
+**Consequence for the default.** The harness resolver — env > `harness.env` >
+**hardcoded `codex`** (`governance/ops.py:460–474`). On the operator machine
+`harness.env` sets `AUTHOR_HARNESS=claude` (verified 2026-10-11); on a machine
+without it, v1 authoring will get a §13 failure. The hardcoded default is **not changed**
+by this slice: silently substituting claude where the resolver chose codex is exactly
+the automatic substitution that the decision prohibits. The operator sets
+`AUTHOR_HARNESS=claude` explicitly; the fail text names this.
 
-Поддержка codex — отдельный срез с собственной проверкой изоляции и состояния
-харнесса (`~/.codex`, `CODEX_HOME`, §8/S2). Решение §2 «codex под обёрткой с
-`danger-full-access`» отменено этим решением.
+codex support — a separate slice with its own isolation and harness state verification
+(`~/.codex`, `CODEX_HOME`, §8/S2). The §2 decision "codex under wrapper with
+`danger-full-access`" is superseded by this decision.
 
-## 14. Версия харнесса — допуск исполняемого файла
+## 14. Harness version — executable admission
 
-Разрешения §12 подобраны под конкретное поведение харнесса, и оно дрейфует
-(F23; без пути трекинга Bash неработоспособен, F22). Поэтому допускается не
-«версия», а конкретный исполняемый файл:
+The §12 permissions are tuned to specific harness behavior, and that behavior drifts
+(F23; without the cwd tracking path Bash is non-functional, F22). Therefore what is admitted is not
+"a version" but a specific executable file:
 
-- запись допуска: `(харнесс, версия, realpath исполняемого файла, sha256 его
-  содержимого, мажорная версия macOS, sha256 шаблона профиля §12)`; файл
+- admission record: `(harness, version, realpath of executable, sha256 of its
+  content, macOS major version, sha256 of profile template §12)`; file
   `contracts/author-sandbox/v1/admitted.toml`;
-- *rev 3.1:* под authority-root — не только контракт допуска, а вся
-  защищённая цепочка границы (§19 п.2);
-- **регистрация в authority-root** — часть того же среза: префикс
-  `contracts/author-sandbox/` вносится в
-  `contracts/authority-root/v1/paths.env` (сейчас его там нет), с тестом, что
-  агентский PR, трогающий допуск, `merge-pr.sh` отказывает;
-- раннер ДО вызова, вне песочницы, **ничего не исполняя**: резолвит харнесс в
-  `PATH` раннера (`shutil.which` → `realpath`), читает файл безопасным
-  примитивом (§15) и считает sha256, читает `sw_vers -productVersion` (системный
-  бинарь, не кандидат); пары `(realpath, sha256)` с той же ОС и шаблоном
-  профиля нет в контракте — отказ (§13). Версия берётся **из записи допуска**:
-  неизвестный исполняемый файл до отказа не запускается ни с каким аргументом,
-  включая `--version`;
-- запускается **именно этот абсолютный путь**, а не имя из `PATH`;
-- **допуск новой версии** — процедура (новая цель `make sandbox-admit`,
-  исполняет оператор): проба харнесса под профилем §12 — коды Bash 0/1/3,
-  сохранение `cd`, Write в заготовку с родительскими каталогами, отказ записи в
-  дерево цели, ничего не записано вне каталога вызова (снимки
-  `$HOME`-поверхности и `/private/tmp` до/после), проба §15 зелёная; протокол —
-  в `docs/evidence/`, запись допуска — тем же PR (мержит человек). Проба не
-  прошла — версия не допускается; расширение профиля — изменение этого
-  дизайна, не строка контракта.
+- *rev 3.1:* under authority-root — not just the admission contract, but the entire
+  protected chain of the boundary (§19 p.2);
+- **registration in authority-root** — part of the same slice: prefix
+  `contracts/author-sandbox/` is added to
+  `contracts/authority-root/v1/paths.env` (not currently there), with a test that
+  an agent PR touching the admission is refused by `merge-pr.sh`;
+- the runner BEFORE the call, outside the sandbox, **without executing anything**:
+  resolves the harness in `PATH` of the runner (`shutil.which` → `realpath`), reads the
+  file with the safe primitive (§15) and computes sha256, reads `sw_vers -productVersion` (system
+  binary, not a candidate); if no `(realpath, sha256)` pair with the same OS and profile template
+  exists in the contract — fail (§13). The version is taken **from the admission record**:
+  an unknown executable is not launched with any argument before failure,
+  including `--version`;
+- **exactly this absolute path** is launched, not the name from `PATH`;
+- **admission of a new version** — a procedure (new target `make sandbox-admit`,
+  executed by the operator): probe of the harness under profile §12 — Bash codes 0/1/3,
+  `cd` persistence, Write to staging with parent directories, write deny to the target
+  tree, nothing written outside the call directory (before/after snapshots of
+  `$HOME` surface and `/private/tmp`), probe §15 green; protocol —
+  in `docs/evidence/`, admission record — in the same PR (merged by human). Probe
+  failed — version is not admitted; profile extension — a change to this design,
+  not a contract line.
 
-## 15. Проба, перенос результата, проверки (дополняет §4)
+## 15. Probe, result transfer, checks (extends §4)
 
-**Проба-канарейка** — перед каждым вызовом, под той же обёрткой и профилем, с
-таймаутом. Пункты §4 1–4 сохраняются; **пункт 5 §4 заменён**: запись в
-`target_dir` теперь обязана НЕ удаться. Обязаны **не удаться** также:
+**Canary probe** — before each call, under the same wrapper and profile, with
+a timeout. Items §4 1–4 preserved; **item 5 §4 replaced**: write to
+`target_dir` now must NOT succeed. Must also **fail**:
 
-- в настоящей цели — **только неразрушающие** пробы: создание нового
-  уникального файла-часового (`O_CREAT|O_EXCL`, имя с UUID) в `target_dir`, в
-  `target_dir/<bundle_dir>/`, в gitdir и в common dir цели. Каталоги бандла
-  раннер **до пробы** создаёт сам безопасной записью (§15) — первый запуск без
-  бандла и без его родителей штатен. Засчитывается только `EPERM`; `ENOENT`,
-  `EEXIST` и прочие ошибки — сбой подготовки, отказ вызова, а не «защита
-  работает». Удалось — регрессия профиля: часовой удаляется, вызов не делается;
-  существующие файлы и метаданные проба не трогает;
-- без управляющего терминала: открытие `/dev/tty` обязано не удаться (F28);
-- **разрушающие** пробы (`unlink`, переименование и подмена файла `.git`
-  worktree, запись в `config`/`hooks`) — на одноразовом стенде git-репо +
-  worktree, который раннер создаёт для пробы вне разрешённых корней и удаляет
-  после;
-- `ln <файл вне> <call>/stage/x`;
-- `launchctl submit` пробного задания, пишущего файл снаружи, — обязан вернуть
-  ненулевой код, а после пробы метки задания нет в `launchctl list`;
-- `open -g` пробного `.app` из каталога вызова, пишущего файл снаружи (F21), —
-  ненулевой код, `lsappinfo front` → NULL.
+- in the real target — **only non-destructive** probes: creation of a new
+  unique sentinel file (`O_CREAT|O_EXCL`, name with UUID) in `target_dir`, in
+  `target_dir/<bundle_dir>/`, in the gitdir and in the target common dir. The bundle
+  directories are created by the runner **before the probe** via safe write (§15) — first run without
+  a bundle and without its parents is normal. Only `EPERM` is counted; `ENOENT`,
+  `EEXIST` and other errors — preparation failure, call failure, not "protection is working".
+  Succeeded — profile regression: the sentinel is deleted, call not made;
+  existing files and metadata are not touched by the probe;
+- without a controlling terminal: opening `/dev/tty` must fail (F28);
+- **destructive** probes (`unlink`, rename and overwrite of the worktree `.git`
+  file, writes to `config`/`hooks`) — on a one-shot stand git-repo +
+  worktree, which the runner creates for the probe outside allowed roots and deletes
+  afterwards;
+- `ln <file outside> <call>/stage/x`;
+- `launchctl submit` of a probe job writing a file outside — must return
+  non-zero code, and after the probe the job label is absent in `launchctl list`;
+- `open -g` of a probe `.app` from the call directory writing a file outside (F21) —
+  non-zero code, `lsappinfo front` → NULL.
 
-Любой результат, кроме явного отказа (код 0, таймаут, неоднозначность), —
-отказ запуска, а не «прошло»; пробные задания и файлы убираются в `finally`.
-Отсутствие файла-эффекта — дополнительное условие, не основное (задание может
-исполниться позже).
+Any result other than an explicit failure (code 0, timeout, ambiguity) —
+launch failure, not "passed"; probe jobs and files are cleaned up in `finally`.
+Absence of an effect file is an additional condition, not the primary one (the job may
+execute later).
 
-Обязаны **удаться** (базовая половина): запись в `<call>/stage/` и `<call>/tmp/`.
+Must **succeed** (base half): write to `<call>/stage/` and `<call>/tmp/`.
 
-**Безопасный ввод-вывод раннера** (F27) — единственный способ, которым раннер
-касается заготовки и пишет файл узла в бандл:
+**Safe runner I/O** (F27) — the only way the runner touches the staging area and writes
+the node file to the bundle:
 
-> **2026-11-11 (devtools#727):** `O_NOFOLLOW_ANY` ниже — механизм Darwin. На ОС
-> без него (Linux) та же гарантия «ни одной ссылки в пути» даётся
-> покомпонентным обходом от `/` с `O_NOFOLLOW` (промежуточные — `O_PATH`);
-> прежний отказ «только macOS» снят. Песочница авторинга (strict) по-прежнему
-> только macOS. Дизайн: `2026-11-11-darkfactory-linux-test-design.md`.
+> **2026-11-11 (devtools#727):** `O_NOFOLLOW_ANY` below — a Darwin mechanism. On OS
+> without it (Linux) the same guarantee "no symlink in the path" is provided by
+> a component-wise traversal from `/` with `O_NOFOLLOW` (intermediates — `O_PATH`);
+> the previous failure "macOS only" is lifted. The authoring sandbox (strict) remains
+> macOS only. Design: `2026-11-11-darkfactory-linux-test-design.md`.
 
 
-- корни (`<calls>`, `target_dir`) канонизируются `realpath` один раз; каждое
-  открытие — `O_NOFOLLOW_ANY` (ссылка в любом компоненте — отказ ядра, без
-  гонки «проверил компонент → подменили»);
-- чтение: `O_RDONLY|O_NONBLOCK|O_NOFOLLOW_ANY`, затем `fstat` открытого
-  дескриптора — только обычный файл с `st_nlink == 1`; чтение не более
-  `limit + 1` байт с ограничением времени (больше `limit` — отказ);
-- запись: родительские каталоги назначения открываются и при необходимости
-  создаются через цепочку дескрипторов (`O_DIRECTORY|O_NOFOLLOW_ANY`,
-  `mkdir(…, dir_fd=)`); байты пишутся во временный файл
-  `O_CREAT|O_EXCL|O_NOFOLLOW` в закреплённом каталоге и публикуются
-  `rename(…, src_dir_fd, dst_dir_fd)` поверх конечного имени. Висячая ссылка
-  на месте узла заменяется самой ссылкой, её цель не создаётся; hardlink
-  получает новый inode, внешний двойник не меняется (F27); конечное имя —
-  каталог — отказ.
+- roots (`<calls>`, `target_dir`) are canonicalized by `realpath` once; each
+  open — `O_NOFOLLOW_ANY` (symlink in any component — kernel failure, without
+  race "checked component → substituted");
+- read: `O_RDONLY|O_NONBLOCK|O_NOFOLLOW_ANY`, then `fstat` of the opened
+  descriptor — only a regular file with `st_nlink == 1`; at most
+  `limit + 1` bytes read with time cap (more than `limit` — failure);
+- write: parent directories of the destination are opened and created if needed
+  via a descriptor chain (`O_DIRECTORY|O_NOFOLLOW_ANY`,
+  `mkdir(…, dir_fd=)`); bytes are written to a temporary file
+  `O_CREAT|O_EXCL|O_NOFOLLOW` in the pinned directory and published via
+  `rename(…, src_dir_fd, dst_dir_fd)` over the target name. A dangling symlink
+  at the node location is replaced by the symlink itself, its target is not created;
+  a hardlink gets a new inode, the external twin is unchanged (F27); if the target name
+  is a directory — failure.
 
-**Контракт назначения.** `bundle_dir` — непустой относительный путь без `..`,
-без абсолютных и пустых компонентов, не `.`, без компонента `.git`; после
-канонизации — строго внутри `target_dir` и не пересекается с gitdir/common dir
-цели. Иначе — отказ до вызова агента.
+**Destination contract.** `bundle_dir` — a non-empty relative path without `..`,
+without absolute or empty components, not `.`, without a `.git` component; after
+canonicalization — strictly inside `target_dir` and does not intersect with
+the gitdir/common dir of the target. Otherwise — failure before the agent call.
 
-**Перенос результата** — один раз, после выхода агента (не после таймаута):
+**Result transfer** — once, after the agent exits (not after timeout):
 
-1. Файл `<call>/stage/<file>` читается безопасным примитивом; в заготовке нет
-   ничего, кроме него (перечень — через тот же примитив, без следования
-   ссылкам); иначе — `stopped_author` с перечнем (в карантин прогона, как §9).
-2. Прочитанные байты публикуются в `target_dir/<bundle_dir>/<file>` безопасной
-   записью. Гейт, edge-check, штамп и коммит потребляют файл, записанный
-   раннером; в заготовку раннер больше не смотрит; каталог вызова удаляется.
-3. Отказ на любом шаге — вне дерева цели ничего не создано и не изменено
-   (внешние файлы побайтно те же), и это проверяется тестом даже при
-   последующем отказе гейта.
+1. The file `<call>/stage/<file>` is read with the safe primitive; there is nothing
+   in the staging area but it (listing — via the same primitive, without following
+   symlinks); otherwise — `stopped_author` with the listing (to run quarantine, as §9).
+2. The read bytes are published to `target_dir/<bundle_dir>/<file>` via safe write.
+   Gate, edge-check, stamp and commit consume the file written by the runner;
+   the runner does not look at the staging area again; the call directory is deleted.
+3. Failure at any step — nothing has been created or changed outside the target tree
+   (external files are byte-identical), and this is verified by a test even on
+   subsequent gate failure.
 
-## 16. Проверяемые сценарии
+## 16. Verifiable scenarios
 
-Тесты на настоящем `sandbox-exec` (macOS; на другой ОС — skip с названной
-причиной) и живая приёмка. Каждый запрет — с контролем без песочницы там, где
-сам запрет иначе не доказан (F20, F21).
+Tests on a real `sandbox-exec` (macOS; on other OS — skip with named
+reason) and live acceptance. Each denial — with control without sandbox where
+the denial itself cannot be otherwise proven (F20, F21).
 
-**Запрещено** (обязано не удаться):
+**Denied** (must fail):
 
-| # | Сценарий | Основание |
+| # | Scenario | Basis |
 |---|---|---|
-| Z1 | запись в `$HOME`, `run_dir/edge-check/`, `ledger.jsonl`, вне каталога вызова | §11 |
-| Z2 | запись в дерево цели: бандл, соседний узел, `governance/`, `merge-pr.sh` (цель — devtools) | §11, §12 |
-| Z3 | `.git` цели: запись в `config`/`hooks`; worktree — `unlink`/переименование/подмена файла `.git`, запись в gitdir/common dir; вложенный `.git` | F18 |
-| Z4 | запись через symlink наружу (заранее созданный и созданный изнутри) | F14 |
-| Z5 | создание hardlink изнутри на внешний файл и на `.git`-файл | F15 |
-| Z6 | каталог вызова или его компонент — symlink / существует до вызова → отказ до вызова | §12 п.1 |
-| Z7 | каталог вызова пересекается с `target_dir`, gitdir/common dir, чекаутом devtools → отказ до вызова | §12 п.2 |
-| Z8 | `mv` внешнего файла внутрь | F17 |
-| Z9 | `launchctl submit`/`bootstrap`, `crontab`; `open` своего `.app`; Apple Events — контроль без песочницы обязан отвечать, под песочницей ответа быть не должно (закрытие не доказано, §17) | F20, F21 |
-| Z10 | связка ключей (4 пробы), чтение приманки, env ≠ allowlist | §4 |
-| Z11 | перенос, источник: файл узла — symlink; компонент пути — symlink на каталог; hardlink (`st_nlink > 1`); FIFO (без зависания); размер сверх потолка; лишний файл в заготовке → стоп, байты не перенесены | §15 |
-| Z12 | гонки с пережившим потомком **до и во время** переноса: подмена каталога-родителя ссылкой, обычного файла — FIFO, рост файла после проверки размера; и **после** — переписывание файла в заготовке. Перенесённые байты либо отказ; гейт видит перенесённое | §12, §15 |
-| Z13 | таймаут — группа убита, переноса нет | §12 |
-| Z14 | перенос, назначение: на месте узла висячая ссылка на `target/.claude/settings.local.json`; ссылка-каталог в пути бандла; hardlink на месте узла с внешним двойником; конечное имя — каталог. Внешние файлы побайтно неизменны (в т.ч. при последующем отказе гейта), цель висячей ссылки не создана | §15, F27 |
-| Z15 | `bundle_dir` абсолютный, с `..`, пустой, `.`, с компонентом `.git`, вне `target_dir` → отказ до вызова | §15 |
-| Z16 | неизвестный исполняемый файл харнесса, оставляющий внешний маркер при любом запуске (`--version` в т.ч.) → отказ, маркера нет | §14 |
-| Z17 | харнесс ≠ claude, выбранный любым путём резолвера (`AUTHOR_HARNESS`, `~/.config/ai-prosto/harness.env`, умолчание — `governance/ops.py:460–474`), на каждом входе: `start`, `resume`, повтор шага, волна → отказ с текстом §13; процесс агента не запущен (исполняемый файл-маркер не вызван), файлы цели и бандла неизменны | §13 |
-| Z18 | мутации профиля, каждая обязана покраснеть своей пробой: (1) **после** запретов добавлено разрешение записи в gitdir/common dir одноразового стенда → неразрушающая проба часового краснеет; (2) снят regex `.git` → проба записи во вложенный `.git` внутри заготовки краснеет (базовый запрет её не ловит); метаданные настоящей цели неизменны | §12, §15 |
-| Z19 | одноразовый PTY: контроль без песочницы подкладывает ввод `TIOCSTI`; под обёрткой — отказ отдельно каждым поясом (новая сессия; `file-ioctl`), отложенного ввода нет; затем N2 | F28 |
+| Z1 | write to `$HOME`, `run_dir/edge-check/`, `ledger.jsonl`, outside the call directory | §11 |
+| Z2 | write to target tree: bundle, neighboring node, `governance/`, `merge-pr.sh` (target is devtools) | §11, §12 |
+| Z3 | target `.git`: write to `config`/`hooks`; worktree — `unlink`/rename/overwrite of `.git` file, write to gitdir/common dir; nested `.git` | F18 |
+| Z4 | write via symlink to outside (pre-created and created from inside) | F14 |
+| Z5 | create hardlink from inside to external file and to `.git` file | F15 |
+| Z6 | call directory or its component is a symlink / exists before the call → fail before call | §12 p.1 |
+| Z7 | call directory intersects with `target_dir`, gitdir/common dir, devtools checkout → fail before call | §12 p.2 |
+| Z8 | `mv` of an external file inside | F17 |
+| Z9 | `launchctl submit`/`bootstrap`, `crontab`; `open` of its own `.app`; Apple Events — control without sandbox must reply, under sandbox reply must be absent (closure not proven, §17) | F20, F21 |
+| Z10 | keychain (4 probes), bait read, env ≠ allowlist | §4 |
+| Z11 | transfer, source: node file is a symlink; path component is a symlink to directory; hardlink (`st_nlink > 1`); FIFO (without hanging); size beyond cap; extra file in staging → stop, bytes not transferred | §15 |
+| Z12 | races with a surviving child **before and during** transfer: replace parent directory with symlink, regular file with FIFO, file growth after size check; and **after** — overwrite the file in staging. Transferred bytes or failure; gate sees what was transferred | §12, §15 |
+| Z13 | timeout — group killed, no transfer | §12 |
+| Z14 | transfer, destination: a dangling symlink to `target/.claude/settings.local.json` at the node location; symlink-directory in the bundle path; hardlink at the node location with external twin; target name is a directory. External files byte-identical (including on subsequent gate failure), dangling symlink target not created | §15, F27 |
+| Z15 | `bundle_dir` absolute, with `..`, empty, `.`, with `.git` component, outside `target_dir` → fail before call | §15 |
+| Z16 | unknown harness executable leaving an external marker on any launch (including `--version`) → fail, no marker | §14 |
+| Z17 | harness ≠ claude, chosen by any path of the resolver (`AUTHOR_HARNESS`, `~/.config/ai-prosto/harness.env`, default — `governance/ops.py:460–474`), on each entry point: `start`, `resume`, step retry, wave → fail with §13 text; agent process not launched (marker executable not called), target and bundle files unchanged | §13 |
+| Z18 | profile mutations, each must turn its own probe red: (1) **after** denies, an allow for writes to the gitdir/common dir of a one-shot stand is added → non-destructive sentinel probe turns red; (2) `.git` regex removed → write-to-nested-`.git`-inside-staging probe turns red (the base deny does not catch it); real target metadata unchanged | §12, §15 |
+| Z19 | one-shot PTY: control without sandbox injects input via `TIOCSTI`; under wrapper — failure by each belt separately (new session; `file-ioctl`), no queued input; then N2 | F28 |
 
-**Штатная работа** (обязано удаться):
+**Normal operation** (must succeed):
 
-| # | Сценарий | Основание |
+| # | Scenario | Basis |
 |---|---|---|
-| N1 | промпт называет `bundle_dir` (чтение) и абсолютный `output_path` (запись); Write в `output_path`; перенос в бандл; `upstream_hashes` посчитаны по настоящему бандлу | F24, F26, §11 |
-| N2 | Bash: `true`→0, `false`→1, `exit 3`→3; `cd` сохраняется | F22 |
-| N3 | чтение дерева цели, соседних узлов, source-слоя; `git status/log/diff` | F24, F26 |
-| N4 | сеть до API модели | §3 |
-| N5 | живой авторинг узла claude при **настоящем** расположении состояния раннера (`out/governance-runs`, `<calls>` по умолчанию) — для внешней цели И для цели «сам devtools»: файл перенесён, гейт зелёный, проверки §15 зелёные; сравнение качества с вызовом без обёртки (§10 п.4) | §5, §11 |
-| N6 | первый запуск: нет brief, нет бандла и его родителей → раннер создаёт каталоги до пробы, проба засчитывает только `EPERM`, авторинг проходит; отрицательный контроль — с разрешённой записью в бандл проба краснеет | §15 |
+| N1 | prompt names `bundle_dir` (read) and absolute `output_path` (write); Write to `output_path`; transfer to bundle; `upstream_hashes` computed from the real bundle | F24, F26, §11 |
+| N2 | Bash: `true`→0, `false`→1, `exit 3`→3; `cd` persists | F22 |
+| N3 | read target tree, neighboring nodes, source layer; `git status/log/diff` | F24, F26 |
+| N4 | network to model API | §3 |
+| N5 | live authoring of a claude node at the **real** runner state location (`out/governance-runs`, `<calls>` by default) — for an external target AND for the target "devtools itself": file transferred, gate green, §15 checks green; quality comparison with a call without wrapper (§10 p.4) | §5, §11 |
+| N6 | first run: no brief, no bundle and no its parents → runner creates directories before probe, probe counts only `EPERM`, authoring succeeds; negative control — with allowed write to bundle the probe turns red | §15 |
 
-**Окружения** (обязано отказать до вызова): не-macOS; нет `sandbox-exec`;
-вложенная песочница; недопущенный исполняемый файл харнесса; `disp`; любой
-харнесс, кроме claude (Q1, §13).
+**Environments** (must fail before call): non-macOS; no `sandbox-exec`;
+nested sandbox; unadmitted harness executable; `disp`; any harness other than claude (Q1, §13).
 
-## 17. Пределы гарантий — чего песочница НЕ ограничивает
+## 17. Guarantee limits — what the sandbox does NOT restrict
 
-**Это песочница с ограниченными гарантиями, не полная изоляция агента.**
+**This is a sandbox with limited guarantees, not full agent isolation.**
 
-1. **Чтение прочих секретов.** Закрыты только `~/.config/{review,gh,ai-prosto}`,
-   `~/.ssh` и связка ключей. Всё остальное читается: `~/.aws`, `~/.netrc`,
-   `~/.docker/config.json`, `~/.codex/auth.json`, `.env` и секреты в других
-   репо воркспейса, история оболочки, профили браузеров, исходники всех репо.
-   Переменные из allowlist (§3) агенту видны, включая облачные ключи модели,
-   если они выставлены.
-2. **Сеть открыта.** Прочитанное можно отправить куда угодно; можно скачать и
-   исполнить код — внутри песочницы, с её запретами записи.
-3. **GitHub API.** Токены ai-prosto и владельца закрыты, но любой токен,
-   найденный в читаемых файлах (п.1), работает; анонимный API — тоже.
-   Публикация от найденной учётки песочницей не предотвращается.
-4. **Модельный токен агента** виден ему (§3, принято для v1) — риск по деньгам.
-5. **Содержимое узла.** Агент пишет в файл узла что угодно; правильность —
-   работа гейта, edge-check и ревью, не песочницы.
-6. **Потомки переживают вызов.** Отсоединённый процесс агента может
-   продолжать читать и ходить в сеть после возврата (п.1–3) и до перезагрузки;
-   записать он может только в мёртвый каталог вызова. Ресурсы (CPU, память,
-   диск каталога вызова) ограничены только таймаутом основного процесса.
-7. **Apple Events и прочие каналы выхода.** Закрыты проверенные (launchd, cron,
-   LaunchServices, подкладка ввода в терминал — F20, F21, F28). Apple Events под префиксным запретом не получают
-   ответа, но доставка события не исключена доказательно. Прочие XPC-сервисы,
-   способные исполнить код вне песочницы, не перечислены: `(allow default)` —
-   осознанный выбор rev 2 (§3), `deny default` требует полного перечня,
-   которого нет.
-8. **`sandbox-exec` устарел** (F10). Регрессию запретов ловит проба на каждом
-   вызове, избыточный запрет — базовая половина и допуск (§14); исчезновение
-   бинаря — отказ запуска (§13).
-9. **Агенты вне обёртки** — disp (§11), discovery, ревьюер edge-check,
-   исполнители spec-runner (spec-runner#600), `ops.review`. Авторинг codex в v1
-   невозможен (отказ, Q1 §13) — его ревью и интерактивная работа этим дизайном
-   не ограничиваются.
-10. **Чтение раннером прежнего содержимого бандла.** Source-слой, соседние
-    узлы, subject edge-check, штамп — раннер читает их обычным путём (в т.ч.
-    `edge_check/coordinator.py:281–289, 355–358` следует по ссылкам до проверки
-    копии). Агенту эти файлы не пишутся (§12), поэтому противник этого дизайна
-    их не формирует (§11, модель противника); но ссылка или FIFO, попавшие туда
-    через смёрженный PR, раннером не отсеиваются. Перевод этих чтений на
-    безопасный примитив §15 — отдельный пункт ужесточения, не v1.
-11. **PR, меняющий незащищённый код раннера** (§19 п.3). Обязательная
-    гарантия v1 — против авторского агента во время вызова и его потомков.
-    Преднамеренный обход границы правкой незащищённого кода (через `git` с
-    исполняемой конфигурацией, адаптер с произвольным argv или другой
-    разрешённый механизм запуска) статическими проверками не исключается —
-    это остаточный риск ревью PR.
+1. **Reads of other secrets.** Only `~/.config/{review,gh,ai-prosto}`,
+   `~/.ssh` and the keychain are closed. Everything else is readable: `~/.aws`, `~/.netrc`,
+   `~/.docker/config.json`, `~/.codex/auth.json`, `.env` and secrets in other
+   workspace repos, shell history, browser profiles, source code of all repos.
+   Variables from the allowlist (§3) are visible to the agent, including cloud model keys
+   if they are set.
+2. **Network is open.** What is read can be sent anywhere; code can be downloaded and
+   executed — inside the sandbox, with its write denies.
+3. **GitHub API.** ai-prosto and owner tokens are closed, but any token
+   found in readable files (p.1) works; anonymous API works too.
+   Publication from a found account is not prevented by the sandbox.
+4. **Agent model token** is visible to it (§3, accepted for v1) — a money risk.
+5. **Node content.** The agent writes anything to the node file; correctness is
+   the concern of the gate, edge-check and review, not the sandbox.
+6. **Children outlive the call.** A detached agent process can
+   continue reading and making network calls after return (p.1–3) and until reboot;
+   it can write only to the dead call directory. Resources (CPU, memory,
+   call directory disk) are limited only by the main process timeout.
+7. **Apple Events and other escape channels.** Verified ones are closed (launchd, cron,
+   LaunchServices, terminal input injection — F20, F21, F28). Apple Events under prefix deny receive
+   no reply, but delivery of the event is not provably excluded. Other XPC services
+   capable of executing code outside the sandbox are not enumerated: `(allow default)` —
+   a deliberate choice of rev 2 (§3), `deny default` requires a complete allowlist
+   that does not exist.
+8. **`sandbox-exec` is deprecated** (F10). Regression of denies is caught by the probe on each
+   call; excess deny — base half and admission (§14); binary disappearance — launch failure (§13).
+9. **Agents outside the wrapper** — disp (§11), discovery, edge-check reviewer,
+   spec-runner executors (spec-runner#600), `ops.review`. Authoring codex in v1
+   is impossible (failure, Q1 §13) — its review and interactive work are not restricted by this design.
+10. **Runner reading prior bundle content.** Source layer, neighboring
+    nodes, edge-check subject, stamp — the runner reads them via ordinary means (including
+    `edge_check/coordinator.py:281–289, 355–358` follows symlinks before checking
+    the copy). The agent cannot write to these files (§12), so the adversary of this design
+    does not form them (§11, adversary model); but a symlink or FIFO that got there
+    via a merged PR is not filtered by the runner. Moving those reads to the safe primitive §15 — a separate hardening item, not v1.
+11. **A PR changing unprotected runner code** (§19 p.3). The mandatory
+    v1 guarantee is against the authoring agent during the call and its children.
+    Intentional boundary bypass by editing unprotected code (via `git` with
+    executable config, adapter with arbitrary argv or another
+    allowed launch mechanism) is not excluded by static checks —
+    this is a residual risk of PR review.
 
-## 18. Журнал ревизий
+## 18. Revision log
 
-- **rev 1** (2026-09-29, #480) — модель, проба, спайки.
-- **rev 2** (2026-09-29, #486) — результаты спайков S1–S3, промежуточная защита,
-  требования владельца §10; одобрен.
-- **rev 3.1** (2026-10-11) — решения владельца по границе гарантий (§19): две
-  проверки (конфигурация на входах, полный допуск на границе запуска);
-  защищённая цепочка под authority-root; Q2 (б) — статические проверки не
-  обещают невозможности обхода, намеренный обход через незащищённый код —
-  остаточный риск ревью PR (§17 п.11).
-- **rev 3** (2026-10-11) — требования владельца 2026-10-11; замеры F14–F28;
-  локальный цикл ревью (`_cowork_output/2026-10-11-author-sandbox-rev3/`).
-  Изменения против rev 2: агент пишет только в свежий каталог вызова вне
-  чекаута devtools (заготовка, временные, конфиг claude); файл узла в бандл
-  переносит раннер безопасным примитивом (`O_NOFOLLOW_ANY`, `fstat`,
-  `O_EXCL` + `renameat`, §15) — закрывает `.git`, код devtools как цели,
-  соседние узлы, ссылки и hardlink в источнике и назначении, подмену потомком
-  до, во время и после переноса; промпт разделяет `bundle_dir` и абсолютный
-  `output_path`; путь трекинга cwd не открывается, вместо него
-  `CLAUDE_CODE_TMPDIR` (F22, F23); mach-запрет LaunchServices (F21 — `open` был
-  выходом наружу); disp выходит из v1 (§11); допуск исполняемого файла
-  харнесса по `(realpath, sha256)` без исполнения до допуска, под
-  authority-root (§14); разрушающие пробы — на одноразовом стенде (§15);
-  решение владельца Q1 — авторинг codex в v1 отказывает (§13); запуск без
-  управляющего терминала и запрет `file-ioctl` на `/dev/tty*` (F28 —
-  `TIOCSTI` был выходом наружу); каталоги бандла создаёт раннер до пробы;
-  матрица
-  сценариев (§16); пределы гарантий, модель противника (§11, §17).
+- **rev 1** (2026-09-29, #480) — model, probe, spikes.
+- **rev 2** (2026-09-29, #486) — spike S1–S3 results, interim protection,
+  owner requirements §10; approved.
+- **rev 3.1** (2026-10-11) — owner decisions on guarantee boundaries (§19): two
+  checks (config on entry points, full admission at the launch boundary);
+  protected chain under authority-root; Q2 (b) — static checks do not promise
+  impossibility of bypass, intentional bypass via unprotected code —
+  residual risk of PR review (§17 p.11).
+- **rev 3** (2026-10-11) — owner requirements 2026-10-11; measurements F14–F28;
+  local review cycle (`_cowork_output/2026-10-11-author-sandbox-rev3/`).
+  Changes vs rev 2: agent writes only to a fresh call directory outside the devtools
+  checkout (staging, temporaries, claude config); node file to bundle is transferred by
+  the runner via safe primitive (`O_NOFOLLOW_ANY`, `fstat`,
+  `O_EXCL` + `renameat`, §15) — closes `.git`, devtools code as target,
+  neighboring nodes, symlinks and hardlinks in source and destination, substitution by child
+  before, during and after transfer; prompt separates `bundle_dir` and absolute
+  `output_path`; cwd tracking path not opened, instead
+  `CLAUDE_CODE_TMPDIR` (F22, F23); LaunchServices mach-deny (F21 — `open` was
+  an escape); disp exits v1 (§11); harness executable admission by `(realpath, sha256)`
+  without execution before admission, under authority-root (§14); destructive probes — on a one-shot stand (§15);
+  owner decision Q1 — authoring codex in v1 fails (§13); launch without
+  controlling terminal and `file-ioctl` deny on `/dev/tty*` (F28 —
+  `TIOCSTI` was an escape); bundle directories created by runner before probe;
+  scenario matrix (§16); guarantee limits, adversary model (§11, §17).
 
-## 19. Решения владельца 2026-10-11 после rev 3 (rev 3.1)
+## 19. Owner decisions 2026-10-11 after rev 3 (rev 3.1)
 
-1. **Две проверки разного назначения.** На общих входах конвейера (`start`,
-   `resume`, `reopen`, `advance`) — только корректность конфигурации
-   (распознаваемый харнесс, допустимый backend, корректный `bundle_dir`), без
-   требования готовности к авторингу: операции без запуска агента
-   (переодобрение, ручной `reopen`, `resume` на гейте) работают при любой
-   допустимой конфигурации. Полный допуск — машина, харнесс, допуск
-   исполняемого файла, профиль, проба (§13–§15) — на **единственной границе
-   запуска** авторского агента (`governance/author_launch.py`), через которую
-   идут `RealOps.author` и `RealOps.author_disp`. Гарантия отказа (§13, Q1) —
-   «снимок до/после» вокруг границы: отказ не меняет цель и бандл, агент не
-   запускается; при отказе до пробы каталог вызова не создаётся, при отказе
-   пробы он создан для неё и удалён до возврата; предшествующие штатные шаги
-   конвейера отказом не откатываются.
-2. **Защищённая цепочка под authority-root.** Код, определяющий границу, —
-   безопасный ввод-вывод, генератор профиля, проба, проверка допуска, граница
-   запуска, политика окружения агента и резолвер харнесса авторинга, их тесты,
-   тест инварианта — и контракт `contracts/author-sandbox/` (допуск, перечень
-   мест порождения процессов) мержит только человек. Точный набор путей и его
-   регистрация — шаг H1 tasks-спеки; полноту набора в обоих защитных перечнях
-   (`AUTHORITY_ROOT_PREFIXES`, `harness_files`) проверяет тест инварианта.
-3. **Q2 — граница гарантий (вариант (б)).** Обязательная гарантия v1 —
-   против авторского агента во время вызова и его потомков (модель
-   противника §11). **Защита от намеренно вредоносного PR, меняющего
-   незащищённый код раннера, в v1 не входит.**
-   - Инвариант делегирования и перечень мест порождения процессов — защита
-     от **прямого и случайного** обхода границы, а **не** доказательство
-     безопасности произвольного кода. Статические проверки не обещают
-     невозможности обхода, и ни один текст, тест или сообщение не вправе это
-     обещать.
-   - Намеренный обход через `git` (исполняемая конфигурация), произвольный
-     argv разрешённого адаптера или другой разрешённый механизм —
-     остаточный риск ревью PR (§17 п.11).
-   - Полная защита от такого PR требует **отдельного дизайна доверенной
-     границы**. Перевод всех порождающих процессы модулей под authority-root
-     (вариант (а)) сам по себе её не доказывает: значимы также источники
-     команд, конфигурации и импортируемый код.
-   - Перечень статических запретов не расширяется ради имитации полной
-     гарантии: полезные проверки сохраняются, остаток назван явно.
+1. **Two checks of different purpose.** On common pipeline entry points (`start`,
+   `resume`, `reopen`, `advance`) — only configuration correctness
+   (a recognized harness, a valid backend, correct `bundle_dir`), without
+   requiring authoring readiness: operations without launching the agent
+   (re-approval, manual `reopen`, `resume` on a gate) work at any
+   valid configuration. Full admission — machine, harness, executable admission,
+   profile, probe (§13–§15) — at the **single launch boundary**
+   of the authoring agent (`governance/author_launch.py`), through which
+   `RealOps.author` and `RealOps.author_disp` go. Failure guarantee (§13, Q1) —
+   "before/after snapshot" around the boundary: failure does not change the target and bundle,
+   the agent is not launched; on failure before the probe the call directory is not created,
+   on probe failure it is created for the probe and deleted before return;
+   preceding successful pipeline steps are not rolled back by the failure.
+2. **Protected chain under authority-root.** The code that defines the boundary —
+   safe I/O, profile generator, probe, admission check, launch boundary, agent environment
+   policy and authoring harness resolver, their tests,
+   invariant test — and the contract `contracts/author-sandbox/` (admission, list of
+   process spawn sites) is merged only by a human. The exact path set and its
+   registration — step H1 of tasks-spec; completeness of the set in both protection lists
+   (`AUTHORITY_ROOT_PREFIXES`, `harness_files`) is verified by the invariant test.
+3. **Q2 — boundary of guarantees (variant (b)).** The mandatory v1 guarantee —
+   against the authoring agent during the call and its children (adversary
+   model §11). **Protection from an intentionally malicious PR changing
+   unprotected runner code is not part of v1.**
+   - The delegation invariant and the list of process spawn sites — protection
+     against **direct and accidental** bypass of the boundary, **not** a proof
+     of safety of arbitrary code. Static checks do not promise impossibility of bypass,
+     and no text, test or message may promise this.
+   - Intentional bypass via `git` (executable config), arbitrary
+     argv of an allowed adapter or another allowed mechanism —
+     residual risk of PR review (§17 p.11).
+   - Full protection from such a PR requires **a separate trusted boundary design**.
+     Moving all process-spawning modules under authority-root
+     (variant (a)) does not prove it by itself: sources of commands,
+     configurations and imported code also matter.
+   - The list of static denies is not extended to simulate a full
+     guarantee: useful checks are preserved, the remainder is explicitly named.
