@@ -301,13 +301,13 @@ def test_binding_parse_agrees_with_installer() -> None:
 @pytest.mark.parametrize(
     ("text", "match"),
     [
-        (BINDING_TOML.replace('"public"', '"private"'), "только transport"),
-        (BINDING_TOML + "extra = 1\n", "ключи"),
+        (BINDING_TOML.replace('"public"', '"private"'), "only transport"),
+        (BINDING_TOML + "extra = 1\n", "keys"),
         (
             BINDING_TOML.replace(
                 "df_trust_repository_id = 11", "df_trust_repository_id = 0"
             ),
-            "положительные целые",
+            "positive integers",
         ),
     ],
     ids=["transport", "keys", "ids"],
@@ -330,7 +330,9 @@ def test_binding_symlink_or_foreign_owner_refused(tmp_path: Path) -> None:
     link.symlink_to(real)
     assert isinstance(act_trust.load_binding(link, owner_uid=os.getuid()), Unavailable)
     foreign = act_trust.load_binding(real, owner_uid=os.getuid() + 1)
-    assert isinstance(foreign, Unavailable) and "не файл root" in foreign.reason
+    assert (
+        isinstance(foreign, Unavailable) and "not a root-owned file" in foreign.reason
+    )
     assert isinstance(
         act_trust.load_binding(real, owner_uid=os.getuid()), act_trust.Binding
     )
@@ -341,7 +343,7 @@ def test_binding_oversize_refused(tmp_path: Path) -> None:
     big = tmp_path / "trust.toml"
     big.write_text(BINDING_TOML + "#" * act_trust.MAX_BINDING + "\n", encoding="utf-8")
     got = act_trust.load_binding(big, owner_uid=os.getuid())
-    assert isinstance(got, Unavailable) and "больше" in got.reason
+    assert isinstance(got, Unavailable) and ": over " in got.reason
 
 
 @pytest.mark.parametrize("mode", [0o664, 0o646], ids=["group", "world"])
@@ -351,7 +353,7 @@ def test_binding_writable_by_others_refused(tmp_path: Path, mode: int) -> None:
     path.write_text(BINDING_TOML, encoding="utf-8")
     path.chmod(mode)
     got = act_trust.load_binding(path, owner_uid=os.getuid())
-    assert isinstance(got, Unavailable) and "без записи группы/всех" in got.reason
+    assert isinstance(got, Unavailable) and "closed to group/other write" in got.reason
 
 
 # --- снимок df-trust (§6.1 п. 1, §6.5, №45) --------------------------------
@@ -373,18 +375,19 @@ def test_rewritten_closed_epoch_in_history_unavailable() -> None:
     broken = J2.replace(f"anchor: {BOOT}\n    last", f"anchor: {'d' * 40}\n    last")
     snap = act_trust.read_trust_snapshot(Anon(trust_routes(J1, broken)), binding())
     assert (
-        isinstance(snap, Unavailable) and "недопустимый переход журнала" in snap.reason
+        isinstance(snap, Unavailable)
+        and "journal transition not allowed" in snap.reason
     )
 
 
 def test_first_version_must_be_bootstrap() -> None:
     snap = act_trust.read_trust_snapshot(Anon(trust_routes(J2)), binding())
-    assert isinstance(snap, Unavailable) and "не bootstrap" in snap.reason
+    assert isinstance(snap, Unavailable) and "is not a bootstrap" in snap.reason
 
 
 def test_journal_deleted_after_appearing_unavailable() -> None:
     snap = act_trust.read_trust_snapshot(Anon(trust_routes(J1, None)), binding())
-    assert isinstance(snap, Unavailable) and "epochs.yaml удалён" in snap.reason
+    assert isinstance(snap, Unavailable) and "epochs.yaml deleted" in snap.reason
 
 
 @pytest.mark.parametrize(
@@ -397,11 +400,11 @@ def test_journal_deleted_after_appearing_unavailable() -> None:
                     {"full_name": "evil/df-trust", "private": False},
                 )
             },
-            "привязка —",
+            "the binding says",
         ),
         (
             {"repositories/11": (200, {"full_name": DT, "private": True})},
-            "только публичные",
+            "only public",
         ),
         (
             {
@@ -410,7 +413,7 @@ def test_journal_deleted_after_appearing_unavailable() -> None:
                     {"full_name": "evil/approval-policy", "private": False},
                 )
             },
-            "привязка —",
+            "the binding says",
         ),
     ],
     ids=["df_trust_name", "private_root", "policy_name"],
@@ -436,7 +439,7 @@ def test_branch_head_not_named_is_unavailable() -> None:
         f"repos/{DT}/branches/main": (200, {"commit": {}}),
     }
     got = act_trust.read_trust_snapshot(Anon(routes), binding())
-    assert isinstance(got, Unavailable) and "голова main не прочитана" in got.reason
+    assert isinstance(got, Unavailable) and "head of main not read" in got.reason
 
 
 def test_commit_answer_for_other_sha_unavailable() -> None:
@@ -446,7 +449,10 @@ def test_commit_answer_for_other_sha_unavailable() -> None:
     assert isinstance(body, dict)  # дерево коммита остаётся: source.env читается
     routes[f"repos/{DT}/commits/{C1}"] = (200, {**body, "sha": C0, "parents": []})
     got = act_trust.read_trust_snapshot(Anon(routes), binding())
-    assert isinstance(got, Unavailable) and "ответ не о том коммите" in got.reason
+    assert (
+        isinstance(got, Unavailable)
+        and "the response is about another commit" in got.reason
+    )
 
 
 def test_branch_reader_reports_history_fault_as_unavailable() -> None:
@@ -457,7 +463,7 @@ def test_branch_reader_reports_history_fault_as_unavailable() -> None:
     routes[f"repos/{DT}/commits/{C0}"] = (404, {"message": "Not Found"})
     got = act_trust.read_trust_snapshot(Anon(routes), binding())
     assert isinstance(got, Unavailable)
-    assert got.reason == f"{DT}@{C0[:12]}: коммит не читается (HTTP 404)"
+    assert got.reason == f"{DT}@{C0[:12]}: commit not readable (HTTP 404)"
 
 
 def test_rebase_role_picks_repo() -> None:
@@ -492,7 +498,10 @@ def test_gh_get_failures_are_unavailable(monkeypatch) -> None:
     )
     monkeypatch.setattr(act_trust.subprocess, "run", lambda *a, **k: Done(0, out="{"))
     garbled = act_trust.gh_get(cred, "repos/o/p")
-    assert garbled.outcome is Outcome.UNAVAILABLE and "ответ не JSON" in garbled.detail
+    assert (
+        garbled.outcome is Outcome.UNAVAILABLE
+        and "the response is not JSON" in garbled.detail
+    )
 
 
 def test_unreadable_history_version_unavailable() -> None:
@@ -511,7 +520,7 @@ def test_history_version_absent_only_by_full_tree() -> None:
     tree = body["commit"]["tree"]["sha"]
     routes[f"repos/{DT}/git/trees/{tree}"] = (200, {"tree": [], "truncated": True})
     got = act_trust.read_trust_snapshot(Anon(routes), binding())
-    assert isinstance(got, Unavailable) and "прочитано не полностью" in got.reason
+    assert isinstance(got, Unavailable) and "not read completely" in got.reason
 
 
 def test_load_source_not_called(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -535,7 +544,7 @@ def test_clean_trust_carries_root_and_premise() -> None:
 def test_blocked_journal_blocks() -> None:
     """Приёмка №36: событие периметра сохраняет блокировку."""
     got = load(trust_routes(None, J1), Journal(["blocked"]))
-    assert isinstance(got, Unavailable) and "периметр заблокирован" in got.reason
+    assert isinstance(got, Unavailable) and "perimeter blocked" in got.reason
 
 
 def test_stale_snapshot_reloads() -> None:
@@ -552,10 +561,10 @@ def test_token_with_push_records_and_blocks() -> None:
     answers = {("env:GH_TOKEN", f"repos/{AP}"): Fact(Outcome.FOUND, _perms(True), "ok")}
     got = load(trust_routes(None, J1), journal, creds=(AGENT, tok), answers=answers)
     assert isinstance(got, Unavailable) and got.reason.startswith(
-        "нарушение периметра: "
+        "perimeter violation: "
     )
     assert journal.records[0][0] == "approval-policy"
-    assert journal.records[0][1].startswith("env:GH_TOKEN на ")
+    assert journal.records[0][1].startswith("env:GH_TOKEN on ")
 
 
 def test_merge_profile_with_push_on_df_trust() -> None:
@@ -567,7 +576,7 @@ def test_merge_profile_with_push_on_df_trust() -> None:
     }
     got = load(trust_routes(None, J1), journal, creds=(AGENT, merge), answers=answers)
     assert isinstance(got, Unavailable) and journal.records[0][0] == "df-trust"
-    assert journal.records[0][1].startswith("profile:merge на ")
+    assert journal.records[0][1].startswith("profile:merge on ")
 
 
 def test_violation_wins_over_other_unavailable() -> None:
@@ -586,7 +595,7 @@ def test_self_report_404_is_unavailable_without_record() -> None:
     answers = {("profile:agent", f"repos/{DT}"): unavailable("HTTP 404")}
     got = load(trust_routes(None, J1), journal, answers=answers)
     assert isinstance(got, Unavailable) and journal.records == []
-    assert got.reason.startswith("самоотчёт profile:agent")
+    assert got.reason.startswith("self-report of profile:agent")
 
 
 def test_ruleset_without_pull_request_is_violation() -> None:
@@ -595,7 +604,7 @@ def test_ruleset_without_pull_request_is_violation() -> None:
     assert (
         isinstance(got, Unavailable)
         and journal.records
-        and "нет правил" in journal.records[0][1]
+        and "missing rules" in journal.records[0][1]
     )
 
 
@@ -746,7 +755,7 @@ def test_history_violation_records_event(name: str) -> None:
         journal,
     )
     assert isinstance(got, Unavailable) and journal.records[0][0] == "approval-policy"
-    assert got.reason.startswith("нарушение периметра")
+    assert got.reason.startswith("perimeter violation")
 
 
 def test_single_commit_rebase_merge_not_detected(monkeypatch) -> None:
@@ -807,7 +816,7 @@ def test_unknown_anchor_time_makes_range_unavailable(monkeypatch) -> None:
         Journal(),
     )
     assert isinstance(got[0][1], Unavailable)
-    assert got[0][1].reason == "якорь эпохи 1: object_missing"
+    assert got[0][1].reason == "anchor of epoch 1: object_missing"
 
 
 # --- режим продукта сейчас (§10; ревизия b1, B1-5) ----------------------------------
@@ -870,7 +879,7 @@ def test_current_activation_is_last_of_open_epoch_or_unavailable() -> None:
     empty = act_trust.current_activation(trust, {1: (v0, v1), 2: ()})
     assert (
         isinstance(empty, Unavailable)
-        and empty.reason == "в открытой эпохе нет активаций"
+        and empty.reason == "no activations in the open epoch"
     )
     assert isinstance(
         act_trust.current_activation(trust, {1: (v0, v1), 2: Unavailable("x")}),
@@ -886,9 +895,9 @@ def test_mode_current_values() -> None:
 @pytest.mark.parametrize(
     ("modes", "reason"),
     [
-        (["merge", None], "удалён после первой записи"),
-        (["review", None], "удалён после первой записи"),
-        (["merge", "review", "merge"], "обратное переключение review → merge"),
+        (["merge", None], "deleted after the first entry"),
+        (["review", None], "deleted after the first entry"),
+        (["merge", "review", "merge"], "switched back review → merge"),
     ],
     ids=["merge_removed", "review_removed", "rolled_back"],
 )
@@ -909,7 +918,7 @@ def test_mode_history_with_unread_set_is_unavailable() -> None:
         parse_ts("2026-10-12T12:00:00Z"),
     )
     assert isinstance(got, Unavailable) and got.reason.startswith(
-        f"набор {views[1].merge_commit[:12]}"
+        f"policy set {views[1].merge_commit[:12]}"
     )
 
 
@@ -924,7 +933,7 @@ def test_mode_needs_prior_epoch_unless_review() -> None:
     gone = {1: Unavailable("object_missing"), 2: (v2,)}
     got = act_trust.product_mode(_trust(epochs), gone, sets, "owner/p", now)
     assert isinstance(got, Unavailable) and got.reason.startswith(
-        "история режима, эпоха 1"
+        "mode history, epoch 1"
     )
     full = {1: (v1,), 2: (v2,)}
     assert isinstance(
@@ -1008,7 +1017,7 @@ def test_policy_bytes_not_matching_activation_is_mixing() -> None:
         _trust((Epoch(1, BOOT),)).source,
         _fact(POLICY),
     )
-    assert isinstance(got, Unavailable) and got.reason.startswith("смешение версий")
+    assert isinstance(got, Unavailable) and got.reason.startswith("version mix")
 
 
 def test_activation_without_actors_file_unavailable() -> None:
@@ -1020,7 +1029,7 @@ def test_activation_without_actors_file_unavailable() -> None:
         _fact(partial),
     )
     assert isinstance(got, Unavailable) and got.reason.endswith(
-        ": нет policy/actors.yaml"
+        ": no policy/actors.yaml"
     )
 
 
@@ -1028,7 +1037,7 @@ def test_chain_longer_than_max_unavailable(monkeypatch) -> None:
     """M3: first-parent обход ограничен `MAX_CHAIN`."""
     monkeypatch.setattr(act_trust, "MAX_CHAIN", 1)
     got = act_trust.read_trust_snapshot(Anon(trust_routes(J1, J1)), binding())
-    assert isinstance(got, Unavailable) and "цепочка длиннее 1" in got.reason
+    assert isinstance(got, Unavailable) and "chain longer than 1" in got.reason
 
 
 def test_credentials_list_distinct_merge_profile(tmp_path: Path) -> None:
@@ -1065,7 +1074,7 @@ def test_load_trust_without_credentials_unavailable() -> None:
         creds=(),
         open_url=wire,
     )
-    assert isinstance(got, Unavailable) and "ни одного credential" in got.reason
+    assert isinstance(got, Unavailable) and "named no credential" in got.reason
     assert [p for p, _ in wire.calls] == []
 
 
@@ -1115,7 +1124,7 @@ def test_binding_history_key_optional() -> None:
 )
 def test_binding_history_key_must_be_absolute_path(value: str) -> None:
     with pytest.raises(
-        act_trust.TrustError, match="history_gh_config_dir — абсолютный путь"
+        act_trust.TrustError, match="history_gh_config_dir must be an absolute path"
     ):
         act_trust.parse_binding(BINDING_TOML + f"history_gh_config_dir = {value}\n")
 
@@ -1162,22 +1171,22 @@ SECRET = "ghp_Leak0secret"
 @pytest.mark.parametrize(
     ("case", "answer", "reason"),
     [
-        ("missing", None, "профиль токена истории"),
-        ("no_hosts", None, "профиль токена истории"),
+        ("missing", None, "history token profile"),
+        ("no_hosts", None, "history token profile"),
         (
             "exit",
             _Done(1, out=SECRET, err=f"bad {SECRET}"),
-            "gh auth token (profile:history): код выхода 1",
+            "gh auth token (profile:history): exit code 1",
         ),
         (
             "empty",
             _Done(0, out="\n", err=SECRET),
-            "gh auth token (profile:history): пустой вывод",
+            "gh auth token (profile:history): empty output",
         ),
         (
             "form",
             _Done(0, out=f"{SECRET} extra\n"),
-            "gh auth token (profile:history): вывод не в форме токена",
+            "gh auth token (profile:history): the output is not in token form",
         ),
         (
             "oserror",
@@ -1297,7 +1306,7 @@ def test_call_dir_created_and_removed_per_call(tmp_path: Path) -> None:
         assert act_trust.history_token_at(profile, gh=gh, role_home=home) == TOKEN
     failing, flog = _fake_gh(tmp_path, "exit 1", name="failing")
     got = act_trust.history_token_at(profile, gh=failing, role_home=home)
-    assert got == Unavailable("gh auth token (profile:history): код выхода 1")
+    assert got == Unavailable("gh auth token (profile:history): exit code 1")
     calls = log.read_text().split() + flog.read_text().split()
     assert len(set(calls)) == 3
     assert all(Path(c).parent == home and not Path(c).exists() for c in calls)
@@ -1311,7 +1320,7 @@ def test_call_dir_unavailable_is_unavailable(tmp_path: Path) -> None:
         _profile(tmp_path), gh=gh, role_home=tmp_path / "absent"
     )
     assert got == Unavailable(
-        "gh auth token (profile:history): каталог вызова: FileNotFoundError"
+        "gh auth token (profile:history): call directory: FileNotFoundError"
     )
     assert not log.exists()
 
@@ -1331,7 +1340,7 @@ def test_missing_gh_refused_no_path_fallback(
         assert got == Unavailable("gh auth token (profile:history): FileNotFoundError")
     else:
         assert got == Unavailable(
-            "gh auth token (profile:history): путь gh не абсолютный"
+            "gh auth token (profile:history): the gh path is not absolute"
         )
     assert not log.exists()
     assert list(home.iterdir()) == []
@@ -1377,7 +1386,7 @@ def test_history_token_error_absent_from_final_reason(
         creds=(AGENT,),
         open_url=wire,
     )
-    assert isinstance(got, Unavailable) and "токен истории: gh auth token" in got.reason
+    assert isinstance(got, Unavailable) and "history token: gh auth token" in got.reason
     assert SECRET not in got.reason and wire.calls == []
 
 
@@ -1393,7 +1402,7 @@ def test_gh_get_refuses_history_profile(monkeypatch) -> None:
     )
     got = act_trust.gh_get(cred, "repos/o/p")
     assert got.outcome is Outcome.UNAVAILABLE
-    assert "только через транспорт истории" in got.detail
+    assert "only through the history transport" in got.detail
 
 
 def test_transport_fact_failure_is_unavailable() -> None:
@@ -1594,10 +1603,10 @@ def test_history_self_report_push_is_violation(
     journal = Journal()
     got = history_world(routes, journal)
     assert isinstance(got, Unavailable) and got.reason.startswith(
-        "нарушение периметра: "
+        "perimeter violation: "
     )
     assert len(journal.records) == 1 and journal.records[0][0] == role
-    assert journal.records[0][1].startswith(f"profile:history на {repo}: ")
+    assert journal.records[0][1].startswith(f"profile:history on {repo}: ")
 
 
 @pytest.mark.parametrize("repo", [AP, DT])
@@ -1619,7 +1628,7 @@ def test_history_self_report_unreadable_is_unavailable(
     journal = Journal()
     got = history_world(routes, journal)
     assert isinstance(got, Unavailable) and journal.records == []
-    assert f"самоотчёт profile:history на {repo}: " in got.reason
+    assert f"self-report of profile:history on {repo}: " in got.reason
     assert got.reason.endswith(tail)
 
 
@@ -1651,7 +1660,7 @@ def test_broken_history_token_no_anonymous_fallback(tmp_path, why: str) -> None:
         trust_routes(None, J1),
         tokens=_Tokens(Unavailable(why)),
     )
-    assert isinstance(got, Unavailable) and got.reason == f"токен истории: {why}"
+    assert isinstance(got, Unavailable) and got.reason == f"history token: {why}"
     assert wire.calls == []
 
 
@@ -1753,12 +1762,12 @@ def test_self_report_matrix_cell(
     ):  # маршрутизация: самоотчёт этого credential дошёл до gh_get
         assert any(c.label == kind and p == f"repos/{repo}" for c, p in seen)
     if state == "push":
-        assert got.reason.startswith("нарушение периметра: ")
+        assert got.reason.startswith("perimeter violation: ")
         assert journal.records == [(ROLE[repo], journal.records[0][1])]
-        assert journal.records[0][1].startswith(f"{kind} на {repo}: ")
+        assert journal.records[0][1].startswith(f"{kind} on {repo}: ")
     else:
         assert journal.records == []
-        assert f"самоотчёт {kind} на {repo}: " in got.reason
+        assert f"self-report of {kind} on {repo}: " in got.reason
 
 
 def test_history_violation_wins_over_passed_credential_gap(history_world) -> None:
@@ -1777,8 +1786,8 @@ def test_history_violation_wins_over_passed_credential_gap(history_world) -> Non
         open_url=_Wire(routes),
         token_source=_Tokens(TOKEN),
     )
-    assert isinstance(got, Unavailable) and got.reason.startswith("нарушение периметра")
-    assert journal.records[0][1].startswith(f"profile:history на {DT}: ")
+    assert isinstance(got, Unavailable) and got.reason.startswith("perimeter violation")
+    assert journal.records[0][1].startswith(f"profile:history on {DT}: ")
 
 
 @pytest.mark.parametrize(
@@ -1791,7 +1800,7 @@ def test_token_source_value_not_token_form_refused(tmp_path, value: object) -> N
         _with_history(tmp_path), trust_routes(None, J1), tokens=_Tokens(value)
     )
     assert isinstance(got, Unavailable)
-    assert got.reason == "токен истории: значение не в форме токена"
+    assert got.reason == "history token: the value is not in token form"
     assert wire.calls == []
 
 

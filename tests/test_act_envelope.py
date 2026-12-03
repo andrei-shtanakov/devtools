@@ -84,26 +84,26 @@ def test_valid_envelope_accepted() -> None:
 def test_missing_envelope_not_approved_without_fallback() -> None:
     """Приёмка №23."""
     reason = envelope_refusal(None, [OLD, NEW], "req", "h" * 40, PINS, "21")
-    assert reason and "нет конверта" in reason
+    assert reason and "no envelope" in reason
 
 
 def test_previous_generation_same_bytes_refused() -> None:
     """Приёмка №31."""
     reason = envelope_refusal(_env(OLD), [OLD, NEW], "req", "h" * 40, PINS, "21")
-    assert reason and "поколени" in reason
+    assert reason and "generation" in reason
 
 
 def test_other_node_envelope_refused() -> None:
     """Приёмка №17."""
     other = dataclasses.replace(_env(NEW), node="design")
     reason = envelope_refusal(other, [OLD, NEW], "req", "h" * 40, PINS, "21")
-    assert reason and "подставлен" in reason
+    assert reason and "substituted" in reason
 
 
 def test_reopen_with_unchanged_content_stops_approval() -> None:
     """Приёмка №25: остановка — явное действие; прежний конверт не действует."""
     reason = envelope_refusal(_env(NEW), [OLD, NEW, STOP2], "req", "h" * 40, PINS, "21")
-    assert reason and "останов" in reason
+    assert reason and "stopped" in reason
 
 
 def test_new_generation_after_stop_approved() -> None:
@@ -119,7 +119,9 @@ def test_non_monotonic_request_ignored() -> None:
     state = node_history([OLD, NEW, stale], "req")
     assert state.current is NEW and state.generation == 2
     assert len(state.ignored) == 1
-    assert state.ignored[0].reason == "узел req: поколение 2 не больше прежнего 2"
+    assert (
+        state.ignored[0].reason == "node req: generation 2 is not above the previous 2"
+    )
     assert (
         envelope_refusal(_env(NEW), [OLD, NEW, stale], "req", "h" * 40, PINS, "21")
         is None
@@ -222,7 +224,7 @@ def test_no_delivered_request_not_approved() -> None:
     """Узел без доставленной заявки review/v1 — «не одобрен»."""
     for history in ([], [OLD]):
         reason = envelope_refusal(_env(NEW), history, "design", "h" * 40, PINS, "21")
-        assert reason and "нет доставленной заявки" in reason
+        assert reason and "no delivered review/v1 request" in reason
 
 
 def test_stop_of_other_generation_is_noop() -> None:
@@ -231,7 +233,7 @@ def test_stop_of_other_generation_is_noop() -> None:
     state = node_history([OLD, NEW, stale], "req")
     assert state.current is NEW
     assert len(state.ignored) == 1
-    assert state.ignored[0].reason == "узел req: остановка поколения 1, действует 2"
+    assert state.ignored[0].reason == "node req: stop of generation 1, in effect 2"
     assert (
         envelope_refusal(_env(NEW), [OLD, NEW, stale], "req", "h" * 40, PINS, "21")
         is None
@@ -245,7 +247,7 @@ def test_stop_before_any_request_ignored() -> None:
     state = node_history([stray], "req")
     assert state.current is None and state.generation == 0
     assert len(state.ignored) == 1
-    assert state.ignored[0].reason == "узел req: остановка поколения 1, действует 0"
+    assert state.ignored[0].reason == "node req: stop of generation 1, in effect 0"
     assert next_generation([stray], "req") == 2
 
 
@@ -298,10 +300,10 @@ def test_history_consumers_agree(history: list) -> None:
     assert next_generation(history, "req") == state.top + 1
     reason = envelope_refusal(_env(NEW), history, "req", "h" * 40, PINS, "21")
     if state.current is None:
-        assert reason == "узел req: нет доставленной заявки review/v1"
+        assert reason == "node req: no delivered review/v1 request"
     elif isinstance(state.current, DeliveredStop):
         gen = state.current.stop.generation
-        assert reason == f"узел req: одобрение поколения {gen} остановлено"
+        assert reason == f"node req: approval of generation {gen} is stopped"
     else:
         assert (reason is None) is (state.current is NEW)
 
@@ -312,5 +314,5 @@ def test_stop_generation_zero_before_request_ignored() -> None:
     zero = DeliveredStop("3" * 40, StopRecord("req", 0, "нулевое поколение"))
     state = node_history([zero], "req")
     assert state.current is None and len(state.ignored) == 1
-    assert state.ignored[0].reason == "узел req: остановка поколения 0, действует 0"
+    assert state.ignored[0].reason == "node req: stop of generation 0, in effect 0"
     assert node_history([zero, OLD], "req").current is OLD

@@ -53,7 +53,7 @@ class ForgeEpochs:
 
     def head(self, root: tuple[str, int, str]) -> store.Snapshot | store.Unavailable:
         if self._transport is None:
-            return store.Unavailable("транспорт решения не передан")
+            return store.Unavailable("decision transport not passed")
         snap = read_trust_snapshot(self._transport, self._binding)
         if isinstance(snap, Unavailable):
             return store.Unavailable(f"df-trust: {snap.reason}")
@@ -73,12 +73,12 @@ def _status_of(resp: preq.Response, snap: TrustSnapshot) -> str | Unavailable:
     result = resp.result
     state = result.get("state")
     if state not in ("blocked", "clear"):
-        return Unavailable(f"периметр: {result.get('reason') or resp.reason}")
+        return Unavailable(f"perimeter: {result.get('reason') or resp.reason}")
     if (result.get("snapshot_sha"), result.get("last_epoch")) != (
         snap.root.snapshot_sha,
         snap.epochs[-1].epoch,
     ):
-        return Unavailable("периметр: ответ не о снимке решения")
+        return Unavailable("perimeter: the response is not about the decision snapshot")
     return str(state)
 
 
@@ -109,7 +109,9 @@ class DevJournal:
             )  # created | present; lost/integrity — исключение
             return store.open_db(self.layout)
         except (store.Unavailable, OSError) as exc:
-            return Unavailable(f"журнал периметра (dev): {getattr(exc, 'reason', exc)}")
+            return Unavailable(
+                f"perimeter journal (dev): {getattr(exc, 'reason', exc)}"
+            )
 
     def _request(self, op: str, fields: Mapping[str, object]) -> preq.Request:
         data = {
@@ -136,7 +138,7 @@ class DevJournal:
             try:
                 store.admit(db, self.epochs, snap.root.id_tuple)
             except store.Unavailable as exc:
-                return Unavailable(f"журнал периметра (dev): {exc.reason}")
+                return Unavailable(f"perimeter journal (dev): {exc.reason}")
             resp = store.perimeter_status(db.conn, req, self.epochs)
         return _status_of(resp, snap)
 
@@ -177,7 +179,7 @@ class DevJournal:
                     binding,
                 )
             except store.Unavailable as exc:
-                return Unavailable(f"журнал периметра (dev): {exc.reason}")
+                return Unavailable(f"perimeter journal (dev): {exc.reason}")
         return None
 
 
@@ -193,7 +195,7 @@ class InstalledJournal:
 
         def reload() -> perimeter_client.TrustView:
             moved.append(True)
-            raise RuntimeError("снимок df-trust сдвинулся — перечитать доверие")
+            raise RuntimeError("the df-trust snapshot moved — reread the trust")
 
         got = perimeter_client.status(
             self.run_id,
@@ -205,7 +207,7 @@ class InstalledJournal:
         if moved:
             return STALE
         if got.state == "unavailable":
-            return Unavailable(f"периметр: {got.reason}")
+            return Unavailable(f"perimeter: {got.reason}")
         return got.state
 
     def record(
@@ -247,10 +249,10 @@ def journal_for(
         df_run = env.get("DF_RUN_ID")
         if not df_run:
             return Unavailable(
-                "периметр: установка df без контекста прогона (DF_RUN_ID)"
+                "perimeter: df installation without a run context (DF_RUN_ID)"
             )
         return InstalledJournal(df_run)
     try:
         return DevJournal(state_home, run_id, binding, policy_repository_id)
     except OSError as exc:
-        return Unavailable(f"журнал периметра (dev): {exc}")
+        return Unavailable(f"perimeter journal (dev): {exc}")

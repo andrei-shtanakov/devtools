@@ -92,7 +92,7 @@ def test_oversized_response_refused(kw: dict, monkeypatch) -> None:
     monkeypatch.setattr(act_anon, "MAX_BODY", 8)
     fake = _Fake({act_anon.API + "repos/o/r": (200, {"x": "0123456789"}, None)})
     resp = act_anon.AnonTransport(open_url=fake, **kw).send(_get("repos/o/r"))
-    assert resp.status is None and resp.error == "anon: ответ больше 8 байт"
+    assert resp.status is None and resp.error == "anon: response over 8 bytes"
 
 
 def test_transport_failure_is_status_none() -> None:
@@ -115,7 +115,7 @@ def test_transport_failure_is_status_none() -> None:
 )
 def test_only_relative_get(kw: dict, request_: v3.Request) -> None:
     resp = act_anon.AnonTransport(open_url=_Fake({}), **kw).send(request_)
-    assert resp.status is None and "только GET относительного пути" in resp.error
+    assert resp.status is None and "only GET of a relative path" in resp.error
 
 
 @KW
@@ -232,7 +232,7 @@ def test_contents_bytes_bound_to_tree_blob_oid(kw: dict) -> None:
     )
     got = act_anon.contents_bytes(t, "o/r", "policy/modes.yaml", REF)
     assert isinstance(got, Unavailable)
-    assert "blob дерева" in got.reason
+    assert "tree blob" in got.reason
 
 
 @KW
@@ -252,7 +252,10 @@ def test_contents_bytes_checked_against_blob_oid(kw: dict) -> None:
         **kw,
     )
     got = act_anon.contents_bytes(bad, "o/r", "policy/modes.yaml", REF)
-    assert isinstance(got, Unavailable) and "содержимое не равно blob" in got.reason
+    assert (
+        isinstance(got, Unavailable)
+        and "the content is not the tree blob" in got.reason
+    )
 
 
 @KW
@@ -278,7 +281,7 @@ def test_truncated_tree_is_unavailable_not_absent(kw: dict) -> None:
         _world(**{f"git/trees/{ROOT}": (200, _tree(truncated=True), None)}), **kw
     )
     got = act_anon.contents_bytes(t, "o/r", "epochs.yaml", REF)
-    assert isinstance(got, Unavailable) and "не полностью" in got.reason
+    assert isinstance(got, Unavailable) and "not read completely" in got.reason
 
 
 @KW
@@ -299,7 +302,10 @@ def test_tree_blob_oid_not_sha_is_unavailable(kw: dict) -> None:
         **kw,
     )
     got = act_anon.contents_bytes(t, "o/r", "policy/modes.yaml", REF)
-    assert isinstance(got, Unavailable) and "blob-oid 'modes.yaml' не SHA" in got.reason
+    assert (
+        isinstance(got, Unavailable)
+        and "blob-oid 'modes.yaml' is not a SHA" in got.reason
+    )
 
 
 @KW
@@ -311,7 +317,7 @@ def test_tree_entry_of_other_type_is_unavailable(kw: dict) -> None:
     )
     got = act_anon.contents_bytes(t, "o/r", "policy/modes.yaml", REF)
     assert isinstance(got, Unavailable)
-    assert "запись дерева 'policy' типа 'commit'" in got.reason
+    assert "tree entry 'policy' of type 'commit'" in got.reason
 
 
 @KW
@@ -322,7 +328,7 @@ def test_contents_not_a_file_is_unavailable(kw: dict) -> None:
         _world(**{f"contents/policy/modes.yaml?ref={REF}": (200, body, None)}), **kw
     )
     got = act_anon.contents_bytes(t, "o/r", "policy/modes.yaml", REF)
-    assert isinstance(got, Unavailable) and "не файл base64" in got.reason
+    assert isinstance(got, Unavailable) and "not a base64 file" in got.reason
 
 
 @KW
@@ -333,7 +339,7 @@ def test_contents_not_base64_is_unavailable(kw: dict) -> None:
         _world(**{f"contents/policy/modes.yaml?ref={REF}": (200, body, None)}), **kw
     )
     got = act_anon.contents_bytes(t, "o/r", "policy/modes.yaml", REF)
-    assert isinstance(got, Unavailable) and "содержимое не base64" in got.reason
+    assert isinstance(got, Unavailable) and "the content is not base64" in got.reason
 
 
 @KW

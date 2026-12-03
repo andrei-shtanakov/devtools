@@ -91,21 +91,21 @@ def render_manifest(req: NodeRequest) -> str:
 
 def _node(name: str, raw: object) -> NodeEntry:
     if not isinstance(raw, dict):
-        raise RequestError(f"узел {name}: неизвестная форма")
+        raise RequestError(f"node {name}: unknown form")
     path = raw.get("path")
     digest = raw.get("content_hash")
     gen = raw.get("generation")
     if not (isinstance(path, str) and path and isinstance(digest, str) and digest):
-        raise RequestError(f"узел {name}: нет path/content_hash")
+        raise RequestError(f"node {name}: no path/content_hash")
     # bool — подкласс int: `generation: true` обязан быть отказом (C11).
     if type(gen) is not int or gen < 1:
-        raise RequestError(f"узел {name}: generation — целое ≥ 1")
+        raise RequestError(f"node {name}: generation must be an integer ≥ 1")
     return NodeEntry(path, digest, gen)
 
 
 def _pin(raw: object) -> PolicyPin:
     if not isinstance(raw, dict):
-        raise RequestError("policy: нет пина")
+        raise RequestError("policy: no pin")
     files = raw.get("files_sha256")
     repo = raw.get("repo")
     branch = raw.get("branch")
@@ -119,7 +119,7 @@ def _pin(raw: object) -> PolicyPin:
         and commit
         and isinstance(files, dict)
     ):
-        raise RequestError("policy: неполный пин")
+        raise RequestError("policy: incomplete pin")
     return PolicyPin(repo, branch, commit, dict(files))
 
 
@@ -134,7 +134,7 @@ def _identity(data: dict[object, object]) -> tuple[str, str, str]:
         and isinstance(product, str)
         and product
     ):
-        raise RequestError("нет request_id/ws_id/product")
+        raise RequestError("no request_id/ws_id/product")
     return request_id, ws_id, product
 
 
@@ -143,22 +143,22 @@ def parse_manifest(text: str) -> NodeRequest:
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise RequestError(f"манифест не читается: {exc}") from exc
+        raise RequestError(f"manifest not readable: {exc}") from exc
     if not isinstance(data, dict):
-        raise RequestError("манифест не отображение")
+        raise RequestError("the manifest is not a mapping")
     if data.get("act") != ACT_REVIEW_V1:
-        raise RequestError(f"неизвестная версия акта: {data.get('act')!r}")
+        raise RequestError(f"unknown act version: {data.get('act')!r}")
     if data.get("schema") != SCHEMA:
-        raise RequestError(f"схема манифеста не {SCHEMA}")
+        raise RequestError(f"manifest schema is not {SCHEMA}")
     nodes_raw = data.get("nodes")
     if not isinstance(nodes_raw, dict) or not nodes_raw:
-        raise RequestError("в заявке нет ни одного узла")
+        raise RequestError("the request has no nodes")
     request_id, ws_id, product = _identity(data)
     pins = data.get("upstream_pins")
     if not isinstance(pins, dict) or set(pins) != set(nodes_raw):
-        raise RequestError("upstream_pins обязан перечислять каждый узел заявки")
+        raise RequestError("upstream_pins must list every node of the request")
     if not all(isinstance(p, dict) for p in pins.values()):
-        raise RequestError("upstream_pins: значение узла — отображение")
+        raise RequestError("upstream_pins: a node value must be a mapping")
     return NodeRequest(
         request_id,
         ws_id,
@@ -197,16 +197,16 @@ def mirror_mismatch(
 ) -> str | None:
     """Первое расхождение зеркал (`run.json`, тело PR) с манифестом либо `None`."""
     if request_key != req.request_id:
-        return f"ключ заявки {request_key} ≠ request_id манифеста {req.request_id}"
+        return f"request key {request_key} ≠ manifest request_id {req.request_id}"
     for field, value in ledger_view(req).items():
         got = ledger_op.get(field)
         if field == "nodes":
             # Агентские данные: сортировать можно только проверенные строки.
             if not isinstance(got, list) or not all(isinstance(n, str) for n in got):
-                return "run.json: nodes расходится с манифестом"
+                return "run.json: nodes differs from the manifest"
             got = sorted(got)
         if got != value:
-            return f"run.json: {field} расходится с манифестом"
+            return f"run.json: {field} differs from the manifest"
     expected = {
         "act": ACT_REVIEW_V1,
         "policy-activation": req.policy.activation_commit,
@@ -215,7 +215,6 @@ def mirror_mismatch(
         found = _body_values(pr_body, key)
         if found != [value]:
             return (
-                f"тело PR: {key} — ожидалась ровно одна строка {value!r}, "
-                f"есть {found!r}"
+                f"PR body: {key} — expected exactly one line {value!r}, found {found!r}"
             )
     return None

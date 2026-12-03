@@ -686,7 +686,7 @@ def test_approve_before_evidence_not_counted(
     candidate.approve_on = "d" * 40
     verdict, _ = run(tmp_path / "home", merge_req(profile), gh)
     assert verdict["outcome"] == "refuse"
-    assert verdict["reason"] == f"нет approve человека на {HEAD[:12]}"
+    assert verdict["reason"] == f"no human approve on {HEAD[:12]}"
 
 
 def test_candidate_foreign_file_refused(
@@ -724,7 +724,7 @@ def test_merger_substitution_changes_digest_and_refuses(
     assert request_digest(honest) != request_digest(swapped)
     verdict, _ = run(tmp_path / "home", swapped, gh)
     assert verdict["outcome"] == "refuse"
-    assert verdict["reason"] == "мержер stranger не пройдёт D3"
+    assert verdict["reason"] == "merger stranger will not pass D3"
     assert verdict["request_digest"] == request_digest(swapped)
 
 
@@ -799,7 +799,7 @@ def test_stale_snapshot_adapter() -> None:
         creds=act_trust.COVERED_BY_KEY_HOLDER,
         snapshot=lambda transport, b: moved,
     )
-    assert got == Unavailable("журнал периметра: stale_snapshot")
+    assert got == Unavailable("perimeter journal: stale_snapshot")
     # a violation without its kind is not kept: fail closed
     kindless = adapter.record(snap, "df-trust", "x")
     assert isinstance(kindless, Unavailable)
@@ -812,7 +812,7 @@ def test_derived_credential_mode_not_empty_creds(wire: _Wire) -> None:
     credentials is still a refusal."""
     readers = act_trust.Readers(lambda c, p: pytest.fail("self-report of creds"))
     empty = act_trust.load_trust(readers, _binding(), _Clear(), creds=())
-    assert empty == Unavailable("самоотчёт: процесс не назвал ни одного credential")
+    assert empty == Unavailable("self-report: the process named no credential")
     routes = trust_routes()
     routes[f"repos/{DT}/branches/main"] = (200, {"commit": {"sha": X}})
     wire.routes.update(routes)
@@ -1555,7 +1555,9 @@ def test_long_reason_clipped_whole_in_diagnostics(
     payload = merge_req(profile, merger_login=login, merger_type="User")
     verdict, text = run(tmp_path / "home", payload, gh)
     assert len(verdict["reason"].encode()) <= 512
-    assert verdict["diagnostics"] == f"reason: мержер {'m' * 900}[token] не пройдёт D3"
+    assert (
+        verdict["diagnostics"] == f"reason: merger {'m' * 900}[token] will not pass D3"
+    )
     assert PRODUCT_TOKEN not in text
 
 

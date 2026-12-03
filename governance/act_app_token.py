@@ -132,18 +132,18 @@ def _page_ids(
         status, data = http("GET", f"{path}?per_page={PER_PAGE}&page={page}", auth)
         chunk = data if field is None else _field(data, field)
         if status != 200 or not isinstance(chunk, list):
-            return Unavailable(f"GET {path} (стр. {page}): HTTP {status}")
+            return Unavailable(f"GET {path} (page {page}): HTTP {status}")
         if field is not None:
             total = _field(data, "total_count")
         ids = [_field(entry, "id") for entry in chunk]
         if any(type(ident) is not int for ident in ids):
-            return Unavailable(f"GET {path} (стр. {page}): запись без целого id")
+            return Unavailable(f"GET {path} (page {page}): entry without an integer id")
         items.extend(ids)
         if len(chunk) < PER_PAGE:
             if field is not None and (type(total) is not int or total != len(items)):
-                return Unavailable(f"GET {path}: {len(items)} из total_count={total!r}")
+                return Unavailable(f"GET {path}: {len(items)} of total_count={total!r}")
             return items
-    return Unavailable(f"GET {path}: больше {MAX_PAGES} страниц")
+    return Unavailable(f"GET {path}: over {MAX_PAGES} pages")
 
 
 def _open_no_link(name: str, flags: int, parent: int, key: Path) -> int | Unavailable:
@@ -158,8 +158,10 @@ def _open_no_link(name: str, flags: int, parent: int, key: Path) -> int | Unavai
         except OSError:
             link = False
         if link:
-            return Unavailable(f"ключ App {key}: путь после {KEY_ANCHOR} через ссылку")
-        return Unavailable(f"ключ App {key} не прочитан")
+            return Unavailable(
+                f"App key {key}: the path after {KEY_ANCHOR} goes through a link"
+            )
+        return Unavailable(f"App key {key} not read")
 
 
 def _read_key(key: Path) -> bytes | Unavailable:
@@ -172,11 +174,11 @@ def _read_key(key: Path) -> bytes | Unavailable:
         None,
     )
     if anchor is None or anchor >= len(parts) or ".." in parts[anchor:]:
-        return Unavailable(f"ключ App {key} вне каталога {KEY_ANCHOR}")
+        return Unavailable(f"App key {key} is outside the {KEY_ANCHOR} directory")
     try:
         fd = os.open(Path(*parts[:anchor]), os.O_RDONLY | os.O_DIRECTORY)
     except OSError:
-        return Unavailable(f"ключ App {key} не прочитан")
+        return Unavailable(f"App key {key} not read")
     try:
         for name in parts[anchor:-1]:
             step = _open_no_link(name, os.O_RDONLY | os.O_DIRECTORY, fd, key)
@@ -191,11 +193,11 @@ def _read_key(key: Path) -> bytes | Unavailable:
         return leaf
     with os.fdopen(leaf, "rb") as handle:
         if not stat.S_ISREG(os.fstat(handle.fileno()).st_mode):
-            return Unavailable(f"ключ App {key} не обычный файл")
+            return Unavailable(f"App key {key} is not a regular file")
         try:
             return handle.read()
         except OSError:
-            return Unavailable(f"ключ App {key} не прочитан")
+            return Unavailable(f"App key {key} not read")
 
 
 def _bearer(app_id: int, key: Path, now: int | None) -> str | Unavailable:
@@ -211,7 +213,7 @@ def _bearer(app_id: int, key: Path, now: int | None) -> str | Unavailable:
     try:
         return "Bearer " + jwt.encode(claims, data, algorithm="RS256")
     except Exception:  # noqa: BLE001 — разбор ключа: текст исключения не выводим
-        return Unavailable(f"ключ App {key} не подписывает JWT (RS256)")
+        return Unavailable(f"App key {key} does not sign a JWT (RS256)")
 
 
 def _token(
@@ -221,7 +223,7 @@ def _token(
     status, data = http("POST", path, bearer, body)
     token = _field(data, "token")
     if status != 201 or not isinstance(token, str) or TOKEN.fullmatch(token) is None:
-        return Unavailable(f"токен установки {installation}: HTTP {status}")
+        return Unavailable(f"installation token {installation}: HTTP {status}")
     return token
 
 
@@ -230,7 +232,7 @@ def app_identity(
 ) -> tuple[str, str] | Unavailable:
     """`(<slug>[bot], токен установки на repo)` — личность без `gh api user` (403)."""
     if REPO_SLUG.fullmatch(repo) is None:
-        return Unavailable(f"репо {repo!r} — не owner/name")
+        return Unavailable(f"repo {repo!r} is not owner/name")
     bearer = _bearer(app_id, key, now)
     if isinstance(bearer, Unavailable):
         return bearer
@@ -241,7 +243,7 @@ def app_identity(
     status, data = http("GET", f"/repos/{repo}/installation", bearer)
     installation = _field(data, "id")
     if status != 200 or type(installation) is not int:
-        return Unavailable(f"установка App на {repo}: HTTP {status}")
+        return Unavailable(f"App installation on {repo}: HTTP {status}")
     # Токен сужен до целевого репо и полномочий мержа (ревью Task 15a, m1).
     narrow = {"repositories": [repo.split("/", 1)[1]], "permissions": MERGE_PERMISSIONS}
     token = _token(http, bearer, installation, narrow)
@@ -254,10 +256,10 @@ def revoke(token: str, *, http: Http = _http) -> Unavailable | None:
     """Отзыв токена установки (`DELETE /installation/token`, 204); `None` — отозван.
     Токен не той формы — отказ без запроса; текст отказа токена не несёт."""
     if TOKEN.fullmatch(token) is None:
-        return Unavailable("токен установки не той формы")
+        return Unavailable("installation token is malformed")
     status, _data = http("DELETE", "/installation/token", f"token {token}")
     if status != 204:
-        return Unavailable(f"отзыв токена установки: HTTP {status}")
+        return Unavailable(f"installation token revocation: HTTP {status}")
     return None
 
 
@@ -285,10 +287,10 @@ def installations_refusal(
         auth = f"token {token}"
         repos = _page_ids(http, "/installation/repositories", auth, "repositories")
         if isinstance(repos, Unavailable):
-            return Unavailable(f"репо установки {ident}: {repos.reason}")
+            return Unavailable(f"repos of installation {ident}: {repos.reason}")
         for role, repo_id in trust_repos.items():
             if repo_id in repos:
-                return role, f"установка App {ident} видит {role} ({repo_id})"
+                return role, f"App installation {ident} reaches {role} ({repo_id})"
     return None
 
 
@@ -304,17 +306,17 @@ def main(argv: list[str] | None = None) -> int:
     # повторяется в stderr (ревью Task 9, nit 6).
     args, extra = p.parse_known_args(argv)
     if extra:
-        p.error("лишние аргументы (токен — только stdin)")
+        p.error("extra arguments (the token comes only from stdin)")
     if args.revoke:
         if (args.app_id, args.key, args.repo) != (None, None, None):
-            p.error("--revoke: токен только из stdin, без --app-id/--key/--repo")
+            p.error("--revoke: token only from stdin, without --app-id/--key/--repo")
         failed = revoke(sys.stdin.read().removesuffix("\n"))
         if failed is not None:
             print(f"act_app_token: {failed.reason}", file=sys.stderr)
             return 2
         return 0
     if args.app_id is None or args.key is None or args.repo is None:
-        p.error("нужны --app-id, --key и --repo")
+        p.error("--app-id, --key and --repo are required")
     got = app_identity(args.app_id, args.key, args.repo)
     if isinstance(got, Unavailable):
         print(f"act_app_token: {got.reason}", file=sys.stderr)

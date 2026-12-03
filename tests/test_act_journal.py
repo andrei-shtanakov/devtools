@@ -113,7 +113,7 @@ def test_corrupted_store_blocks(tmp_path: Path, journal) -> None:
     db.write_bytes(b"not a database")
     got = j.status(snap(1))
     assert isinstance(got, Unavailable) and got.reason.startswith(
-        "журнал периметра (dev): "
+        "perimeter journal (dev): "
     )
     head.current = snap(2, "2" * 40)
     assert isinstance(j.status(snap(2, "2" * 40)), Unavailable)
@@ -128,14 +128,15 @@ def test_status_answer_about_other_snapshot_unavailable() -> None:
         got = act_journal._status_of(preq.Response("done", None, result), snap(1))
         assert (
             isinstance(got, Unavailable)
-            and got.reason == "периметр: ответ не о снимке решения"
+            and got.reason
+            == "perimeter: the response is not about the decision snapshot"
         )
     clear = {"state": "clear", "snapshot_sha": "1" * 40, "last_epoch": 1}
     assert (
         act_journal._status_of(preq.Response("done", None, clear), snap(1)) == "clear"
     )
     odd = act_journal._status_of(preq.Response("done", "x", {"state": "odd"}), snap(1))
-    assert isinstance(odd, Unavailable) and odd.reason == "периметр: x"
+    assert isinstance(odd, Unavailable) and odd.reason == "perimeter: x"
 
 
 def test_forge_epochs_refuse_other_root(monkeypatch) -> None:
@@ -170,7 +171,7 @@ def test_forge_epochs_without_transport_unavailable(monkeypatch, passed: bool) -
         epochs.via(None)
     got = epochs.head(ROOT.id_tuple)
     assert isinstance(got, act_journal.store.Unavailable)
-    assert got.reason == "транспорт решения не передан"
+    assert got.reason == "decision transport not passed"
 
 
 def test_dev_record_refused_by_store_is_unavailable(
@@ -187,7 +188,7 @@ def test_dev_record_refused_by_store_is_unavailable(
     got = j.record(snap(1), "df-trust", "x")
     assert (
         isinstance(got, Unavailable)
-        and got.reason == "журнал периметра (dev): integrity"
+        and got.reason == "perimeter journal (dev): integrity"
     )
 
 
@@ -315,7 +316,7 @@ def test_installed_status_unavailable(monkeypatch) -> None:
         preq.perimeter_result("unavailable", "no_binding", None, None),
     )
     got = act_journal.InstalledJournal("run-7").status(snap(1))
-    assert isinstance(got, Unavailable) and got.reason == "периметр: no_binding"
+    assert isinstance(got, Unavailable) and got.reason == "perimeter: no_binding"
 
 
 def test_installed_status_passes_clear_and_blocked(monkeypatch) -> None:
@@ -338,7 +339,7 @@ def test_dev_journal_mkdir_failure_is_unavailable(tmp_path: Path, monkeypatch) -
         policy_repository_id=POLICY_ID,
     )
     assert isinstance(got, Unavailable) and got.reason.startswith(
-        "журнал периметра (dev): "
+        "perimeter journal (dev): "
     )
 
 

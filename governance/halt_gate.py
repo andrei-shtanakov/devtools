@@ -138,7 +138,7 @@ def refusal(slug: str) -> HaltedError | None:
     if admit:
         return None
     return HaltedError(
-        f"стоп-кран DarkFactory ({code}): {reason}", unread=code == "refuse_unknown"
+        f"DarkFactory halt gate ({code}): {reason}", unread=code == "refuse_unknown"
     )
 
 

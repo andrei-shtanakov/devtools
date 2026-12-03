@@ -55,7 +55,7 @@ def pr_for_merge(ops: HistoryOps, slug: str, merge_commit: str) -> int | Unavail
     try:
         prs = ops.prs_containing_commit(slug, merge_commit)
     except OPS_FAILURES as exc:
-        return Unavailable(f"PR merge-коммита {merge_commit[:12]}: {exc}")
+        return Unavailable(f"PR of merge commit {merge_commit[:12]}: {exc}")
     found = [
         p["number"]
         for p in prs
@@ -63,7 +63,7 @@ def pr_for_merge(ops: HistoryOps, slug: str, merge_commit: str) -> int | Unavail
     ]
     if len(found) != 1:
         return Unavailable(
-            f"merge-коммит {merge_commit[:12]}: PR {found} (нужен ровно один)"
+            f"merge commit {merge_commit[:12]}: PR {found} (exactly one is required)"
         )
     return int(found[0])
 
@@ -72,15 +72,15 @@ def _pr_head(ops: HistoryOps, state: HistoryScope, pr: int) -> str | Unavailable
     try:
         head = ops.pr_facts(state.repo_slug, pr).get("headRefOid")
     except OPS_FAILURES as exc:
-        return Unavailable(f"голова PR #{pr}: {exc}")
+        return Unavailable(f"head of PR #{pr}: {exc}")
     if not isinstance(head, str) or len(head) != 40:
-        return Unavailable(f"голова PR #{pr} не названа")
+        return Unavailable(f"head of PR #{pr} not named")
     if ops.rev_parse(state.target_dir, f"{head}^{{commit}}") is None:
         # squash: голова вне базы — догрузить её из refs/pull/N/head
         ops.fetch_branch(state.target_dir, f"refs/pull/{pr}/head")
         if ops.rev_parse(state.target_dir, f"{head}^{{commit}}") is None:
             return Unavailable(
-                f"голова PR #{pr} {head[:12]} не догружена (refs/pull/{pr}/head)"
+                f"head of PR #{pr} {head[:12]} not fetched (refs/pull/{pr}/head)"
             )
     return head
 
@@ -94,7 +94,7 @@ def _request_event(
     except RequestError as exc:
         return Unavailable(f"{where}: {exc}")
     if req.ws_id != state.ws_id or manifest_path(req.ws_id, req.request_id) != path:
-        return Unavailable(f"{where}: манифест лежит не по своему пути")
+        return Unavailable(f"{where}: the manifest is not at its own path")
     # голова одобренного коммита — из фактов PR доставки (merge и squash, B1-9)
     pr = pr_for_merge(ops, state.repo_slug, commit)
     if isinstance(pr, Unavailable):
@@ -114,12 +114,10 @@ def _event(
         return None  # конверты и прочее — не события истории
     where = f"{commit[:12]}:{path}"
     if status != "A":
-        return Unavailable(
-            f"{where}: запись истории изменена после доставки ({status})"
-        )
+        return Unavailable(f"{where}: history record changed after delivery ({status})")
     text = ops.show_file(state.target_dir, commit, path)
     if text is None:
-        return Unavailable(f"{where}: не читается")
+        return Unavailable(f"{where}: not readable")
     if path.startswith(requests_dir):
         return _request_event(ops, state, commit, path, text)
     try:
@@ -127,7 +125,7 @@ def _event(
     except EnvelopeError as exc:
         return Unavailable(f"{where}: {exc}")
     if stop_path(state.ws_id, stop.node, stop.generation) != path:
-        return Unavailable(f"{where}: остановка лежит не по своему пути")
+        return Unavailable(f"{where}: the stop is not at its own path")
     return DeliveredStop(commit, stop)
 
 
@@ -140,7 +138,7 @@ def load_history(
     записи истории после доставки — `Unavailable` (Р-8, сужено b1)."""
     rows = ops.first_parent_changes(scope.target_dir, base_ref)
     if rows is None:
-        return Unavailable(f"история {base_ref}: first-parent не прочитан")
+        return Unavailable(f"history of {base_ref}: first-parent not read")
     events: list[DeliveredRequest | DeliveredStop] = []
     for commit, _parents, changes in rows:
         for status, path in changes:

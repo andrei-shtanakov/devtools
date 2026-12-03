@@ -51,7 +51,7 @@ def test_unknown_act_refused_before_anything_else() -> None:
 def test_manifest_without_nodes_refused() -> None:
     """Review Focus 4: пустая заявка не проходит D2 вакуумно."""
     empty = NodeRequest(REQ.request_id, REQ.ws_id, REQ.product, {}, {}, PIN)
-    with pytest.raises(RequestError, match="узл"):
+    with pytest.raises(RequestError, match="no nodes"):
         parse_manifest(render_manifest(empty))
 
 

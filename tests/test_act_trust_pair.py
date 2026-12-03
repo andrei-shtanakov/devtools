@@ -110,7 +110,7 @@ def test_pair_rollback_is_not_descendant() -> None:
     assert isinstance(got, act_trust_pair.PairResult)
     assert got.relation == "not_descendant"
     assert [(f.kind, f.role) for f in got.findings] == [("not_descendant", "df-trust")]
-    assert "не потомок принятой" in got.findings[0].detail
+    assert "not a first-parent descendant of the accepted" in got.findings[0].detail
     # the journal of H is still verified (cold): H can be accepted with the finding
     assert got.snapshot is not None
     assert [e.epoch for e in got.snapshot.epochs] == [1]
@@ -158,7 +158,7 @@ def test_validation_change_goes_cold() -> None:
     assert isinstance(cold, act_trust_pair.PairResult)
     assert warm.findings == () and warm.relation == "descendant"
     assert [f.kind for f in cold.findings] == ["bootstrap_mismatch"]
-    assert "не bootstrap" in cold.findings[0].detail
+    assert "is not a bootstrap" in cold.findings[0].detail
     assert cold.relation == "descendant"
 
 
@@ -185,7 +185,7 @@ def test_unreadable_head_objects_history_unverifiable(status: int) -> None:
     assert [(f.kind, f.role) for f in got.findings] == [
         ("history_unverifiable", "df-trust")
     ]
-    assert got.findings[0].detail.endswith(f"коммит не читается (HTTP {status})")
+    assert got.findings[0].detail.endswith(f"commit not readable (HTTP {status})")
     assert got.snapshot is None and got.source is None
     assert got.relation == "not_descendant"
 
@@ -207,7 +207,7 @@ def test_journal_unreadable_is_unavailable_not_finding() -> None:
 
 @pytest.mark.parametrize(
     "text,expected",
-    [(None, "нет source.env"), ("APPROVAL_POLICY_REPO=x\n", "ожидалась ровно одна")],
+    [(None, "no source.env"), ("APPROVAL_POLICY_REPO=x\n", "ожидалась ровно одна")],
     ids=["absent", "invalid"],
 )
 def test_source_env_invalid_finding(text: str | None, expected: str) -> None:
@@ -234,7 +234,7 @@ def test_journal_parse_and_transition_findings() -> None:
     got, _anon = pair(world(deleted), base(C0), C1)
     assert isinstance(got, act_trust_pair.PairResult)
     assert [f.kind for f in got.findings] == ["journal_transition"]
-    assert "epochs.yaml удалён" in got.findings[0].detail
+    assert "epochs.yaml deleted" in got.findings[0].detail
 
 
 def test_pair_source_descriptor_from_findings_module() -> None:
@@ -251,13 +251,13 @@ def test_pair_root_identity_checked() -> None:
     routes["repositories/11"] = (200, {"full_name": "evil/df-trust", "private": False})
     got, _anon = pair(routes, base(C1), C2)
     assert isinstance(got, Unavailable)
-    assert "привязка —" in got.reason
+    assert "the binding says" in got.reason
 
 
 def test_pair_refuses_non_sha() -> None:
     got, anon = pair(world(LINEAR), base(C1), "main")
     assert isinstance(got, Unavailable)
-    assert got.reason == "пара df-trust: A и H — полные SHA"
+    assert got.reason == "df-trust pair: A and H must be full SHAs"
     assert anon.sent == []
 
 
@@ -306,7 +306,7 @@ def test_pair_private_repo_is_not_public_finding(repo_id: str, role: str) -> Non
     got, _anon = pair(routes, base(C1), C2)
     assert isinstance(got, act_trust_pair.PairResult)
     assert [(f.kind, f.role) for f in got.findings] == [("not_public", role)]
-    assert got.findings[0].detail == f"{name}: репо не публичный (private = true)"
+    assert got.findings[0].detail == f"{name}: the repo is not public (private = true)"
     # the read went on: the history is verified as usual
     assert got.relation == "descendant" and got.snapshot is not None
 
@@ -327,7 +327,7 @@ def test_load_trust_still_refuses_private_repo() -> None:
     routes["repositories/22"] = (200, {"full_name": AP, "private": True})
     got = act_trust.read_trust_snapshot(Anon(routes), binding())
     assert isinstance(got, Unavailable)
-    assert "только публичные" in got.reason
+    assert "only public" in got.reason
 
 
 # --- settings --------------------------------------------------------------------
@@ -474,7 +474,7 @@ def test_settings_keyed_unreadable_self_report_is_unavailable() -> None:
         )
     got = settings(routes)
     assert isinstance(got, Unavailable)
-    assert got.reason.startswith("самоотчёт profile:history")
+    assert got.reason.startswith("self-report of profile:history")
 
 
 def test_settings_unkeyed_anonymous_with_warning(
@@ -513,7 +513,7 @@ def test_pair_unsupported_host_refused() -> None:
     other = replace(binding(), host="gitlab.example")
     got = act_trust_pair.read_pair(anon, other, base(C1), C2, validation=V1)
     assert isinstance(got, Unavailable)
-    assert got.reason == "привязка: хост 'gitlab.example' не поддерживается v1"
+    assert got.reason == "binding: host 'gitlab.example' is not supported by v1"
     assert anon.sent == []
 
 
@@ -522,7 +522,7 @@ def test_pair_visibility_unread_is_unavailable() -> None:
     routes["repositories/22"] = (200, {"full_name": AP})
     got, _anon = pair(routes, base(C1), C2)
     assert isinstance(got, Unavailable)
-    assert got.reason == "owner/approval-policy: видимость не прочитана (None)"
+    assert got.reason == "owner/approval-policy: visibility not read (None)"
 
 
 def test_settings_gap_without_finding_names_the_read() -> None:

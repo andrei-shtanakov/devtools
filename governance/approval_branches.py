@@ -54,7 +54,7 @@ def _read_key(key: str) -> str:
     значение — исключение, а не вшитый дефолт. Молчаливый дефолт означал бы,
     что имена веток снова живут в двух местах, причём второе — невидимое.
     """
-    return ssot_env.read_key(PATTERNS_PATH, key, "SSOT имён веток одобрения")
+    return ssot_env.read_key(PATTERNS_PATH, key, "approval branch names SSOT")
 
 
 def candidate_template() -> str:
@@ -76,8 +76,8 @@ def stop_template() -> str:
     template = _read_key(_STOP_KEY)
     if sorted(_PLACEHOLDER.findall(template)) != sorted(_STOP_PLACEHOLDERS):
         raise RuntimeError(
-            f"в {PATTERNS_PATH} {_STOP_KEY}={template!r}: ожидались плейсхолдеры "
-            "{ws_id}, {node}, {generation} ровно по одному разу"
+            f"in {PATTERNS_PATH} {_STOP_KEY}={template!r}: expected the placeholders "
+            "{ws_id}, {node}, {generation} exactly once each"
         )
     return template
 

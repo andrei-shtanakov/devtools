@@ -232,7 +232,7 @@ def test_boundary_unparsed_stamp_is_unset() -> None:
         reviews=[SimpleNamespace(submitted_at="не-метка")], dismissals=[]
     )
     with pytest.raises(
-        act_premerge_core._Stop, match="метка события не разобрана"
+        act_premerge_core._Stop, match="event timestamp not parsed"
     ) as got:
         act_premerge_core._boundary(facts, [])
     assert got.value.code == act_premerge.EXIT_UNSET
@@ -245,13 +245,13 @@ def test_wait_of_exactly_ten_seconds_is_allowed(world: World) -> None:
 
 def test_clock_skew_beyond_ten_seconds_unset(world: World, capsys) -> None:
     world.approve_at = "2026-10-12T12:00:09Z"
-    assert world.run() == 2 and "часы расходятся" in capsys.readouterr().err
+    assert world.run() == 2 and "the clocks disagree" in capsys.readouterr().err
     assert world.slept == []
 
 
 def test_unparsable_stamp_is_unset(world: World, capsys) -> None:
     world.approve_at = "2026-10-12 12:00"
-    assert world.run() == 2 and "метка события" in capsys.readouterr().err
+    assert world.run() == 2 and "event timestamp" in capsys.readouterr().err
 
 
 def test_stale_pin_refused(world: World, capsys) -> None:
@@ -269,12 +269,12 @@ def test_manifest_of_other_identity_refused(world: World, capsys, field: str) ->
 
 def test_malformed_manifest_refused(world: World, capsys) -> None:
     world.manifest = "schema: something-else\n"
-    assert world.run() == 3 and "манифест: " in capsys.readouterr().err
+    assert world.run() == 3 and "manifest: " in capsys.readouterr().err
 
 
 def test_manifest_unreadable_is_unset(world: World, capsys) -> None:
     world.manifest = Unavailable("HTTP 502")
-    assert world.run() == 2 and "манифест: HTTP 502" in capsys.readouterr().err
+    assert world.run() == 2 and "manifest: HTTP 502" in capsys.readouterr().err
 
 
 def test_review_facts_head_differs_refused(world: World, capsys) -> None:
@@ -287,7 +287,7 @@ def test_review_facts_head_differs_refused(world: World, capsys) -> None:
 
 def test_review_facts_unreadable_is_unset(world: World, capsys) -> None:
     world.reads = [Unavailable("GraphQL: 502")]
-    assert world.run() == 2 and "ревью PR #7: GraphQL" in capsys.readouterr().err
+    assert world.run() == 2 and "review of PR #7: GraphQL" in capsys.readouterr().err
 
 
 def test_effective_unavailable_is_unset(world: World, monkeypatch, capsys) -> None:
@@ -299,7 +299,7 @@ def test_effective_unavailable_is_unset(world: World, monkeypatch, capsys) -> No
 
 def test_no_approve_refused(world: World, capsys) -> None:
     world.reads = [v3.ReviewFacts(SLUG, 7, HEAD, "master", "OPEN", (), ())]
-    assert world.run() == 3 and "нет approve человека" in capsys.readouterr().err
+    assert world.run() == 3 and "no human approve" in capsys.readouterr().err
 
 
 def test_reread_sees_dismissal_unset(world: World, capsys) -> None:
@@ -311,9 +311,7 @@ def test_reread_sees_dismissal_unset(world: World, capsys) -> None:
         dismissals=(v3.Dismissal("11", "carol", "2026-10-12T12:00:01Z", "APPROVED"),),
     )
     world.reads = [first, dismissed]
-    assert (
-        world.run() == 2 and "изменились за время ожидания" in capsys.readouterr().err
-    )
+    assert world.run() == 2 and "changed during the wait" in capsys.readouterr().err
 
 
 def test_reread_sees_new_activation_unset(world: World, monkeypatch, capsys) -> None:
@@ -327,14 +325,12 @@ def test_reread_sees_new_activation_unset(world: World, monkeypatch, capsys) -> 
         return World.ranges(world)
 
     monkeypatch.setattr(act_trust, "load_ranges", lambda *a: ranges())
-    assert (
-        world.run() == 2 and "изменились за время ожидания" in capsys.readouterr().err
-    )
+    assert world.run() == 2 and "changed during the wait" in capsys.readouterr().err
 
 
 def test_merger_outside_allowlist_refused(world: World, capsys) -> None:
     assert world.run("--merger", "stranger", "--merger-type", "User") == 3
-    assert "не пройдёт D3" in capsys.readouterr().err
+    assert "will not pass D3" in capsys.readouterr().err
 
 
 def test_merger_allowed_is_decide_predicate() -> None:
@@ -348,7 +344,7 @@ def test_merger_allowed_is_decide_predicate() -> None:
 
 def test_no_manifest_refused(world: World, capsys) -> None:
     world.manifest = None
-    assert world.run() == 3 and "нет манифеста" in capsys.readouterr().err
+    assert world.run() == 3 and "no manifest" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -356,7 +352,7 @@ def test_no_manifest_refused(world: World, capsys) -> None:
     [
         (act_trust.PRE_MIGRATION, 3),
         ("merge", 3),
-        (Unavailable("ACT_MODE: обратное переключение review → merge"), 2),
+        (Unavailable("ACT_MODE: switched back review → merge"), 2),
     ],
     ids=["pre_migration", "merge", "unset"],
 )
@@ -364,28 +360,28 @@ def test_product_mode_gate(world: World, monkeypatch, capsys, mode, code: int) -
     """B1-5: режим — по истории; неустановленный (удаление, откат) — 2, не отказ-legacy."""
     monkeypatch.setattr(act_trust, "product_mode", lambda *a: mode)
     assert world.run() == code
-    reason = "режим продукта: " if code == 2 else "— не review"
+    reason = "product mode: " if code == 2 else "— not review"
     assert reason in capsys.readouterr().err
 
 
 def test_policy_history_unavailable_is_unset(world: World, monkeypatch, capsys) -> None:
     monkeypatch.setattr(act_trust, "load_ranges", lambda *a: Unavailable("history"))
-    assert world.run() == 2 and "история источника политики" in capsys.readouterr().err
+    assert world.run() == 2 and "policy source history" in capsys.readouterr().err
 
 
 def test_current_activation_unavailable_is_unset(world, monkeypatch, capsys) -> None:
     monkeypatch.setattr(
         act_trust, "current_activation", lambda *a: Unavailable("пусто")
     )
-    assert world.run() == 2 and "текущая активация: пусто" in capsys.readouterr().err
+    assert world.run() == 2 and "current activation: пусто" in capsys.readouterr().err
 
 
 def test_current_policy_set_unavailable_is_unset(world, monkeypatch, capsys) -> None:
-    world.sets = {ACT: Unavailable("смешение версий")}
+    world.sets = {ACT: Unavailable("version mix")}
     monkeypatch.setattr(
         act_trust, "load_ranges", lambda *a: (World.ranges(world)[0], world.sets)
     )
-    assert world.run() == 2 and "смешение версий" in capsys.readouterr().err
+    assert world.run() == 2 and "version mix" in capsys.readouterr().err
 
 
 def test_existing_block_stops_premerge(world: World, capsys) -> None:
@@ -394,7 +390,7 @@ def test_existing_block_stops_premerge(world: World, capsys) -> None:
     world.creds = (TOKEN_CRED,)
     world.journal = Journal("blocked")
     assert world.run() == 2
-    assert "заблокирован" in capsys.readouterr().err
+    assert "perimeter blocked" in capsys.readouterr().err
 
 
 def test_detected_violation_registered_and_blocks_restart(world: World, capsys) -> None:
@@ -407,7 +403,7 @@ def test_detected_violation_registered_and_blocks_restart(world: World, capsys) 
     capsys.readouterr()
     world.perms = {}
     assert world.run() == 2
-    assert "заблокирован" in capsys.readouterr().err
+    assert "perimeter blocked" in capsys.readouterr().err
 
 
 def test_real_perimeter_clean_passes(world: World) -> None:
@@ -418,20 +414,25 @@ def test_real_perimeter_clean_passes(world: World) -> None:
 
 
 def test_journal_unavailable_is_unset(world: World, capsys) -> None:
-    world.journal = Unavailable("журнал периметра (dev): integrity")
-    assert world.run() == 2 and "журнал периметра: " in capsys.readouterr().err
+    world.journal = Unavailable("perimeter journal (dev): integrity")
+    assert world.run() == 2 and "perimeter journal: " in capsys.readouterr().err
 
 
 def test_binding_unreadable_is_unset(world: World, capsys) -> None:
-    assert world.run(binding=Unavailable("привязка: не файл root")) == 2
-    assert "не файл root" in capsys.readouterr().err
+    assert world.run(binding=Unavailable("binding: not a root-owned file")) == 2
+    assert "not a root-owned file" in capsys.readouterr().err
 
 
 def test_app_installation_violation_recorded(world: World, capsys) -> None:
     """B1-11: установка App на репо доверия — у держателя ключа; событие журнала, 2."""
-    world.installations = lambda binding: ("df-trust", "установка App 9 видит df-trust")
+    world.installations = lambda binding: (
+        "df-trust",
+        "App installation 9 reaches df-trust",
+    )
     assert world.run() == 2
-    assert world.journal.recorded == [("df-trust", "установка App 9 видит df-trust")]
+    assert world.journal.recorded == [
+        ("df-trust", "App installation 9 reaches df-trust")
+    ]
     assert act_premerge.REGISTERED in capsys.readouterr().err
 
 
@@ -441,16 +442,16 @@ def test_app_installation_registration_failure_named(world: World, capsys) -> No
             return Unavailable("журнал занят")
 
     world.journal = Failing()
-    world.installations = lambda binding: ("df-trust", "установка видит df-trust")
+    world.installations = lambda binding: ("df-trust", "installation reaches df-trust")
     assert world.run() == 2
     err = capsys.readouterr().err
-    assert "регистрация: журнал занят" in err and act_premerge.REGISTERED not in err
+    assert "registration: журнал занят" in err and act_premerge.REGISTERED not in err
 
 
 def test_app_installations_unknown_is_unset(world: World, capsys) -> None:
     world.installations = lambda binding: Unavailable("GET /app/installations: 502")
     assert world.run() == 2 and world.journal.recorded == []
-    assert "установки App: " in capsys.readouterr().err
+    assert "App installations: " in capsys.readouterr().err
 
 
 def test_app_installations_clean_passes(world: World) -> None:
@@ -459,8 +460,8 @@ def test_app_installations_clean_passes(world: World) -> None:
 
 
 def test_no_binding_refused(world: World, capsys) -> None:
-    assert world.run(binding=None, journal=Unavailable("нет привязки")) == 3
-    assert "без корня доверия" in capsys.readouterr().err
+    assert world.run(binding=None, journal=Unavailable("no binding")) == 3
+    assert "without a trust root" in capsys.readouterr().err
 
 
 def test_unverified_premise_printed_but_not_blocking(world, capsys) -> None:
@@ -472,7 +473,7 @@ def test_unverified_premise_printed_but_not_blocking(world, capsys) -> None:
 def test_non_candidate_branch_refused(world: World, capsys) -> None:
     """Глоб обвязки (`spec/*-approve-*`) шире формы: остаток — отказ здесь."""
     assert world.run(branch="spec/ws-7-approve-x") == 3
-    assert "не форма candidate" in capsys.readouterr().err
+    assert "is not of candidate form" in capsys.readouterr().err
 
 
 def test_broken_branch_ssot_is_unset(world: World, monkeypatch, tmp_path, capsys):
@@ -561,7 +562,7 @@ def test_premerge_runs_as_isolated_file(tmp_path: Path) -> None:
         (b"schema: x\n", "schema: x\n"),
         (None, None),
         (Unavailable("HTTP 502"), Unavailable("HTTP 502")),
-        (b"\xff\xfe", Unavailable("m.yaml: не UTF-8")),
+        (b"\xff\xfe", Unavailable("m.yaml: not UTF-8")),
     ],
     ids=["bytes", "absent", "unavailable", "not_utf8"],
 )
@@ -592,14 +593,14 @@ def test_real_deps_without_binding_refuses(capsys) -> None:
         "--merge-profile", "/x/merge", "--merger", "m", "--merger-type", "User",
     ]  # fmt: skip
     assert act_premerge.main(argv) == 3
-    assert "без корня доверия" in capsys.readouterr().err
+    assert "without a trust root" in capsys.readouterr().err
 
 
 def test_merger_type_reaches_d3(world: World, capsys) -> None:
     """`--merger-type` — часть D3: человек из approvers с типом Bot — не человек."""
     assert world.run("--merger", "alice", "--merger-type", "User") == 0
     assert world.run("--merger", "alice", "--merger-type", "Bot") == 3
-    assert "не пройдёт D3" in capsys.readouterr().err
+    assert "will not pass D3" in capsys.readouterr().err
 
 
 def test_real_deps_holds_agent_and_merge_profiles(tmp_path: Path) -> None:
@@ -641,7 +642,7 @@ def test_approve_in_current_second_is_unset(world: World, monkeypatch, capsys):
     «не установлено» (2, повтор уместен), а не отказ 3."""
     _real_clock(world, monkeypatch, _approve("2026-10-12T12:00:00Z"))
     assert world.run() == 2
-    assert "в текущей секунде" in capsys.readouterr().err
+    assert "is in the current second" in capsys.readouterr().err
 
 
 def test_approve_one_second_ago_is_the_act(world: World, monkeypatch) -> None:
@@ -663,7 +664,7 @@ def test_no_act_without_same_second_approve_refused(
 ):
     _real_clock(world, monkeypatch, *reviews)
     assert world.run() == 3
-    assert "нет approve человека" in capsys.readouterr().err
+    assert "no human approve" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -677,7 +678,7 @@ def test_app_half_pair_is_usage_error(world: World, capsys, extra) -> None:
     `merge-pr.sh` читает 2 как «повтор уместен», а расхождение версий обвязки
     повтор не лечит."""
     assert world.run(*extra) == act_premerge.EXIT_REFUSED
-    assert "нужны оба --app-id и --app-key" in capsys.readouterr().err
+    assert "both --app-id and --app-key are required" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(

@@ -55,34 +55,34 @@ def _closing_values(raw: dict[str, object], position: int) -> list[str | None]:
     for key, value in zip(_CLOSING, values, strict=True):
         if isinstance(value, (datetime.datetime, datetime.date)):
             raise JournalError(
-                f"эпоха #{position}: {key} — YAML разобрал его как время; "
+                f"epoch #{position}: {key} — YAML parsed it as a time; "
                 "closing timestamps must be quoted ISO strings"
             )
     if any(v is not None for v in values) and not all(
         isinstance(v, str) and v for v in values
     ):
-        raise JournalError(f"эпоха #{position}: закрыта частично")
+        raise JournalError(f"epoch #{position}: partially closed")
     valid_until = values[_CLOSING.index("valid_until")]
     if isinstance(valid_until, str):
         try:
             parse_ts(valid_until)
         except ValueError as exc:
             raise JournalError(
-                f"эпоха #{position}: valid_until {valid_until!r} — "
-                "не ISO-метка с часовым поясом"
+                f"epoch #{position}: valid_until {valid_until!r} is "
+                "not an ISO timestamp with a time zone"
             ) from exc
     return [v if isinstance(v, str) else None for v in values]
 
 
 def _epoch(raw: object, position: int) -> Epoch:
     if not isinstance(raw, dict) or set(raw) - {"epoch", "anchor", *_CLOSING}:
-        raise JournalError(f"эпоха #{position}: неизвестная форма {raw!r}")
+        raise JournalError(f"epoch #{position}: unknown form {raw!r}")
     number = raw.get("epoch")
     if type(number) is not int or number != position:
-        raise JournalError(f"эпоха #{position}: номер {number!r} ≠ позиции (int)")
+        raise JournalError(f"epoch #{position}: number {number!r} ≠ position (int)")
     anchor = raw.get("anchor")
     if not isinstance(anchor, str) or len(anchor) != 40:
-        raise JournalError(f"эпоха #{position}: anchor обязан быть полным SHA")
+        raise JournalError(f"epoch #{position}: anchor must be a full SHA")
     last_confirmed, valid_until, closed_reason = _closing_values(raw, position)
     return Epoch(position, anchor, last_confirmed, valid_until, closed_reason)
 
@@ -92,15 +92,15 @@ def parse_journal(text: str) -> tuple[Epoch, ...]:
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise JournalError(f"журнал не разобран как YAML: {exc}") from exc
+        raise JournalError(f"journal not parsed as YAML: {exc}") from exc
     if not isinstance(data, dict) or data.get("schema") != SCHEMA:
-        raise JournalError(f"схема журнала не {SCHEMA}")
+        raise JournalError(f"journal schema is not {SCHEMA}")
     raw = data.get("epochs")
     if not isinstance(raw, list) or not raw:
-        raise JournalError("журнал без эпох")
+        raise JournalError("journal without epochs")
     epochs = tuple(_epoch(item, i) for i, item in enumerate(raw, start=1))
     if any(not e.closed for e in epochs[:-1]) or epochs[-1].closed:
-        raise JournalError("открытой обязана быть ровно последняя эпоха")
+        raise JournalError("exactly the last epoch must be open")
     return epochs
 
 
@@ -111,19 +111,19 @@ def check_transition(prev: tuple[Epoch, ...], new: tuple[Epoch, ...]) -> None:
     проверена); нарушение предусловия — `JournalError`, не падение.
     """
     if not prev or not new:
-        raise JournalError("сверка перехода: журнал без эпох")
+        raise JournalError("transition check: journal without epochs")
     if new == prev:
         return
     if len(new) != len(prev) + 1 or new[: len(prev) - 1] != prev[:-1]:
-        raise JournalError("допустимо только закрытие последней эпохи + новая эпоха")
+        raise JournalError("only closing the last epoch + a new epoch is allowed")
     closed, last = new[len(prev) - 1], prev[-1]
     reopened = replace(
         closed, last_confirmed=None, valid_until=None, closed_reason=None
     )
     if reopened != last or not closed.closed:
-        raise JournalError("закрытие обязано менять только поля закрытия")
+        raise JournalError("a closing must change only the closing fields")
     if new[-1].closed:
-        raise JournalError("добавленная эпоха обязана быть открытой")
+        raise JournalError("the added epoch must be open")
 
 
 class _BaseUnavailable(Exception):
@@ -147,7 +147,7 @@ def _blob(repo: str, rev: str, file: str) -> str | None:
     if not listing.stdout.strip():
         return None
     if not listing.stdout.startswith("100644 blob "):
-        raise JournalError(f"{file} в {rev}: не обычный файл")
+        raise JournalError(f"{file} in {rev}: not a regular file")
     shown = _git(repo, "show", f"{rev}:{file}")
     if shown.returncode != 0:
         raise JournalError(f"git show {rev}:{file}: {shown.stderr.strip()}")
@@ -157,7 +157,7 @@ def _blob(repo: str, rev: str, file: str) -> str | None:
 def _head_blob(repo: str, file: str) -> str:
     text = _blob(repo, "HEAD", file)
     if text is None:
-        raise JournalError(f"{file}: нет в HEAD")
+        raise JournalError(f"{file}: not in HEAD")
     return text
 
 
@@ -168,7 +168,7 @@ def _check_anchor(new: tuple[Epoch, ...], source_text: str) -> None:
     except SourceError as exc:
         raise JournalError(f"source.env: {exc}") from exc
     if new[0].anchor != source.bootstrap_activation:
-        raise JournalError("epochs[0].anchor ≠ BOOTSTRAP_ACTIVATION из source.env")
+        raise JournalError("epochs[0].anchor ≠ BOOTSTRAP_ACTIVATION of source.env")
 
 
 def check_head_against_base(
@@ -176,7 +176,7 @@ def check_head_against_base(
 ) -> None:
     """Допустимость журнала в HEAD репо `repo` относительно коммита `base`."""
     if _git(repo, "rev-parse", "--git-dir").returncode != 0:
-        raise JournalError(f"{repo}: не git-чекаут")
+        raise JournalError(f"{repo}: not a git checkout")
     if _git(repo, "cat-file", "-e", f"{base}^{{commit}}").returncode != 0:
         raise _BaseUnavailable(base)
     prev_text = _blob(repo, base, file)
@@ -184,7 +184,7 @@ def check_head_against_base(
     _check_anchor(new, _head_blob(repo, source_env))
     if prev_text is None:
         if len(new) != 1 or new[0].closed:
-            raise JournalError("bootstrap: нужна ровно одна открытая эпоха 1")
+            raise JournalError("bootstrap: exactly one open epoch 1 is required")
         return
     check_transition(parse_journal(prev_text), new)
 
@@ -196,7 +196,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--file", required=True)
     parser.add_argument("--source-env", required=True)
     parser.add_argument(
-        "--repo", default=".", help="git-чекаут df-trust (по умолч. cwd)"
+        "--repo", default=".", help="git checkout of df-trust (default: cwd)"
     )
     try:
         args = parser.parse_args(argv)
@@ -207,10 +207,10 @@ def main(argv: Sequence[str] | None = None) -> int:
             args.check_transition, args.file, args.source_env, args.repo
         )
     except _BaseUnavailable:
-        print(f"BASE_SHA {args.check_transition!r} не коммит", file=sys.stderr)
+        print(f"BASE_SHA {args.check_transition!r} is not a commit", file=sys.stderr)
         return 2
     except JournalError as exc:
-        print(f"недопустимо: {exc}", file=sys.stderr)
+        print(f"not allowed: {exc}", file=sys.stderr)
         return 1
     return 0
 

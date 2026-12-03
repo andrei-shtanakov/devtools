@@ -107,9 +107,9 @@ def read_pair(
     ``UnsupportedSize`` (a too long policy name or branch).
     """
     if binding.host != SUPPORTED_HOST:
-        return Unavailable(f"привязка: хост {binding.host!r} не поддерживается v1")
+        return Unavailable(f"binding: host {binding.host!r} is not supported by v1")
     if not _SHA.fullmatch(head) or (base is not None and not _SHA.fullmatch(base.sha)):
-        return Unavailable("пара df-trust: A и H — полные SHA")
+        return Unavailable("df-trust pair: A and H must be full SHAs")
     repo = binding.df_trust_full_name
     seen = _visible(transport, binding.df_trust_repository_id, repo, "df-trust")
     if isinstance(seen, Unavailable):
@@ -125,7 +125,8 @@ def read_pair(
     relation = _relation(base, descends)
     if relation == "not_descendant" and base is not None:
         detail = (
-            f"{repo}@{head[:12]}: не потомок принятой {base.sha[:12]} по first-parent"
+            f"{repo}@{head[:12]}: not a first-parent descendant of the accepted "
+            f"{base.sha[:12]}"
         )
         findings = (
             *findings,
@@ -205,7 +206,7 @@ def settings_findings(
                 gap = found
     if snap.source.branch != policy_branch:
         detail = (
-            f"{snap.source.repo}: ветка source.env {snap.source.branch!r} ≠ "
+            f"{snap.source.repo}: source.env branch {snap.source.branch!r} ≠ "
             f"default branch {policy_branch!r}"
         )
         findings.append(
@@ -242,14 +243,16 @@ def _visible(
         return body
     if not isinstance(body, dict) or body.get("full_name") != expected:
         got = body.get("full_name") if isinstance(body, dict) else body
-        return Unavailable(f"repositories/{repo_id}: {got!r}, привязка — {expected!r}")
+        return Unavailable(
+            f"repositories/{repo_id}: {got!r}, the binding says {expected!r}"
+        )
     private = body.get("private")
     if private is True:
-        detail = f"{expected}: репо не публичный (private = true)"
+        detail = f"{expected}: the repo is not public (private = true)"
         return (Finding("not_public", role, clip_detail(detail)),)
     if private is False:
         return ()
-    return Unavailable(f"{expected}: видимость не прочитана ({private!r})")
+    return Unavailable(f"{expected}: visibility not read ({private!r})")
 
 
 def _relation(base: AcceptedBase | None, descends: bool) -> Relation:
