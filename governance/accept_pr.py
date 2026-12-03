@@ -228,7 +228,7 @@ def _review_step(
     if review_exit != 0:
         print(
             f"accept-pr: the terminal review returned {review_exit} — stop; "
-            "handle the findings (fix commits on the PR branch) and run again"
+            "handle the findings (fix commits on the PR branch) and retry"
         )
         return True
     if test is None:

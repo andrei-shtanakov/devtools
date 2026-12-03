@@ -526,9 +526,16 @@ The English answer words are accepted in both modes: `next`/`yes`/`ok`/`done`,
 
 Still Russian in an English run:
 
-- everything printed by `governance/` — the runner and its steps, node approval, the stop
-  reason (the text after "run <id> stopped:"), the reasons why a finding cannot be accepted —
-  and the enterprise artifacts (bundle nodes, PR bodies);
+- from `governance/` (its messages are English in every run, a Russian one included — the
+  runner and its steps, node approval, the stop reason after "run <id> stopped:", gate findings,
+  PR titles, bodies and comments) only this: the refusals of the config loader `df_config`
+  (the text after "DarkFactory config: ", for example «файла нет — конфиг обязателен»); the
+  journal notes of test mode (`проверок нет (test)`, `акт человека не требуется (test)`,
+  `класс актора не применяется (test)`, `утверждение задач человеком не требуется (test)`);
+  and the text of the enterprise artifacts — bundle nodes, `tasks.md`, the closure file with
+  its criteria rows
+  (the same rows appear in `gate-findings.txt` after `error GC-ORPHAN:`), the admission
+  protocol of the authoring sandbox;
 - the category words of the translation table in the brief and in question keys
   (`делать`, `не делать`, `стоить`, `доказывать`, `данные`, `приёмка`, `эксплуатация`,
   `передача`): the discovery gate requires the Russian word, on the screen they are shown translated;

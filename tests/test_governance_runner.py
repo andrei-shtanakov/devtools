@@ -4133,7 +4133,7 @@ def test_hand_fixed_node_without_pipeline_dir_is_accepted_after_pin(
         tmp_path, run_id, ops, monkeypatch, 5, author_backend="disp"
     )
     assert state.status == "stopped_author"
-    assert "to accept the node by hand" in capsys.readouterr().out
+    assert "to accept the node manually" in capsys.readouterr().out
     target_dir, _, _, slug = ops.author_disp_calls[0]
     # Каталог пайплайна сосед не создал (или оператор убрал); файл — руками.
     assert not (Path(target_dir) / ".disputatio" / "pipelines" / slug).exists()
@@ -6059,7 +6059,7 @@ def test_gate_dt_graph_orphan_verifies_stops_gate(
     assert "error GC-DT-GRAPH" in findings
     assert "warning GC-DT-GRAPH" not in findings
     assert "tests/test_typo.py" in findings
-    assert "не создаёт ни одна задача" in findings
+    assert "no task creates this file" in findings
 
 
 def test_gate_dt_graph_finding_stops_on_underivable_group(
@@ -6139,8 +6139,8 @@ def test_gate_dt_graph_finding_stops_on_underivable_group(
     ).read_text()
     assert "error GC-DT-GRAPH" in findings
     assert "warning GC-DT-GRAPH" not in findings
-    assert "не создаёт ни одна задача" in findings
-    assert "группа наблюдения не выводится" in findings
+    assert "no task creates this file" in findings
+    assert "the observation group cannot be derived" in findings
     assert "DT-02" in findings and "verifies" in findings
 
 
@@ -10954,7 +10954,7 @@ def test_boundary_refuses_disp_including_resume_of_started_pipeline(
     assert len(ops.around) == 2
     # выход для ЭТОГО прогона назван: author_backend у него не сменить
     reason = (rs.run_dir("r-disp-v1") / "stop-reason.txt").read_text()
-    assert "node file in place by hand and run resume again" in reason
+    assert "node file in place manually and run resume again" in reason
 
 
 @pytest.mark.parametrize(

@@ -305,9 +305,11 @@ branch or `origin`.
   pull one spot in two directions (devtools#728); resuming a stopped
   implementation on the same branch waits for spec-runner#678; the interface
   is English by default (`--lang ru` / `DFL_LANG=ru` switch to Russian; runs
-  started before the default changed stay Russian), but in an English
-  enterprise run the pipeline text that comes from `governance/` — stop
-  reasons, gate findings, GitHub texts — is still Russian (devtools#769).
+  started before the default changed stay Russian). The pipeline text that
+  comes from `governance/` — stop reasons, gate findings, GitHub texts — is
+  English in every run; a few of its lines are still Russian (the config
+  refusals of `df_config`, artifact text, journal markers of test mode — the
+  list is in [README_FULL.md](README_FULL.md), devtools#769).
 
 Sources: `install.sh`, `lite/components.toml`, `pyproject.toml`,
 `governance/`, `lite/`, `docs/darkfactory-for-colleagues.md`,

@@ -2138,7 +2138,7 @@ def _close_buried_proposals(state: RunState, ops: Ops, key: str) -> None:
     op = state.ops.get(key) or {}
     reason = op.get("reason") or (
         "no reason is recorded in the request journal — the state is older "
-        "than the §I12 rule on reasons or the record was edited by hand"
+        "than the §I12 rule on reasons or the record was edited manually"
     )
     for pr in (op.get("candidate_pr"), op.get("finalize_pr")):
         if pr is not None:

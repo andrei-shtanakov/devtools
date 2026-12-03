@@ -334,7 +334,12 @@ def _run_tui(rows: tuple[cm.RunRow, ...], root: Path) -> None:
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Behaviour console: a read-only view of governance runs — the run "
+            "table and the detail of one run (ops journal, findings, verdict)."
+        )
+    )
     parser.add_argument(
         "--json",
         action="store_true",

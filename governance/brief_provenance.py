@@ -77,7 +77,7 @@ class PolicyOk:
 def _unavailable(detail: str) -> Refusal:
     return Refusal(
         "forge_unavailable",
-        f"forge fact not established — run again: {detail}",
+        f"forge fact not established — retry: {detail}",
         True,
     )
 

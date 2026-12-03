@@ -28,7 +28,6 @@ EN_ONLY_HEADINGS = ("## Output language",)
 #: `governance/` или пишет скил — перевода в каталоге `dfl` у него нет
 RUSSIAN_IN_BOTH = (
     pr_checks.NO_CHECKS_TEST,
-    "вопрос <id>",
     "принято предложение: …",
     "Решение заказчика: … Причина: …",
 )

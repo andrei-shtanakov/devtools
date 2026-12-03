@@ -3209,7 +3209,7 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
                 print(
                     f"_step_authoring: disp returned {exit_code} for slug "
                     f"{slug}. To retry — `resume` (continues pipeline "
-                    f"{pipeline_dir}); to accept the node by hand — remove this "
+                    f"{pipeline_dir}); to accept the node manually — remove this "
                     "directory, put/fix the node file and run resume again: "
                     "the file will be accepted as is. The same way out if "
                     "the pipeline is already terminal (it converged, and the "
@@ -3277,7 +3277,7 @@ def _authored(state: RunState, ops: Ops, result: LaunchOutcome | int) -> bool:
         return True
     body = outcome.reason or f"the author call returned {outcome.code}"
     if outcome.quarantine:
-        body += "\nin the workpiece, besides the node file: " + ", ".join(
+        body += "\nin the stage directory, besides the node file: " + ", ".join(
             outcome.quarantine
         )
     _stop_with_comment(state, ops, "stopped_author", body)
@@ -3714,7 +3714,7 @@ def _guard_edge_results(
     )
     if failed:
         outcome += (
-            f". NOT removed (remove by hand before resume, otherwise the node "
+            f". NOT removed (remove manually before resume, otherwise the node "
             f"will be accepted as ready): {', '.join(failed)}"
         )
     findings = []
@@ -4257,6 +4257,7 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
                 beh_text,
                 decomp_text,
                 selector_policy=selector_policy,
+                lang="en",
                 file_exists=decomposition_guard.files_under(state.target_dir),
             )
         graph = [f"error GC-DT-GRAPH: {finding}" for finding in graph_findings]
@@ -5023,7 +5024,12 @@ def _main(argv: list[str] | None = None) -> int:
     Все команды, кроме `status` (только читает `run.json`), строят `RealOps` —
     единственную точку внешних эффектов (git/gh/codex/gate-check, спека §5/§8).
     """
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Governance runner: the step machine of the behaviour pipeline "
+            "(run, resume, verify); every external effect is a journaled operation."
+        )
+    )
     sub = parser.add_subparsers(dest="command", required=True)
 
     start_p = sub.add_parser("start", help="a new run, advance() at once (S0..)")

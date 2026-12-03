@@ -2957,7 +2957,9 @@ def test_dt_path_skips_merge_featureless(tmp_path: Path) -> None:
             ops=ops,
         )
     message = str(exc_info.value)
-    assert "single-owner" in message
+    assert message.startswith("decomposition: the DT graph is invalid:\n- ")
+    assert "single-owner violated — the checked_by target belongs to" in message
+    assert "нарушен single-owner" not in message
     assert "tests/test_shared.py" in message
     assert not any(c[0] == "ensure_branch" for c in ops.calls)
     assert (bundle / "30-decomposition.md").read_text() == DECOMPOSITION_SHARED_FILE_MD
@@ -9034,7 +9036,7 @@ def test_branch_delete_failure_is_visible_but_does_not_undo_delivery(
     assert "revision v3 (PR #408)" in out
     assert "the delete operation refused" in out
     assert f"the ref is still at {_REPLACED_HEAD[:7]}" in out
-    assert "delete it by hand" in out
+    assert "delete it manually" in out
 
 
 @pytest.mark.parametrize(
@@ -9118,7 +9120,7 @@ def test_branch_replaced_during_failed_delete_is_not_touched(
     assert f"({where}) is kept after a failed deletion" in out
     assert "it is now at ЧУЖОЙ-" in out
     assert "someone else's work is under the same name" in out
-    assert "delete it by hand" not in out
+    assert "delete it manually" not in out
 
 
 @pytest.mark.parametrize(

@@ -1650,7 +1650,7 @@ def _check_stage_profile(target_dir: str, rel: str, text: str) -> None:
     if path.exists() and path.read_text(encoding="utf-8") != text:
         raise RuntimeError(
             f"{path} differs from the bridge's reference — the profile was "
-            "edited by hand; restore the reference (or delete the file, the "
+            "edited manually; restore the reference (or delete the file, the "
             "bridge will write it again), then repeat the delivery"
         )
 
@@ -2185,6 +2185,7 @@ def deliver(
                 behaviour_pre,
                 decomposition_pre,
                 selector_policy=selector_policy,
+                lang="en",
             )
         if graph_errors:
             raise RuntimeError(
@@ -2689,7 +2690,7 @@ def deliver_for_run(
             raise RuntimeError(
                 f"PR #{existing} on branch {branch} is closed without a merge "
                 f"(state={pr_state!r}) — reconciliation is fail-closed: "
-                "decide the fate of the branch/PR by hand, a repeated "
+                "decide the fate of the branch/PR manually, a repeated "
                 "delivery on top of a rejected one is not performed"
             )
         # Решение владельца 01.11 (d1): принять уже доставленный PR — успех
@@ -3139,7 +3140,7 @@ def _check_replacement_target(
             f"replacing PR #{pr}: it has a submitted review "
             f"({', '.join(blocking)}) — that is an audit artifact, and the "
             "mechanics have no right to close the PR together with the "
-            "discussion. Close the PR by hand, with an explanation to the "
+            "discussion. Close the PR manually, with an explanation to the "
             "reviewer, and repeat the replacement with the same "
             "--replace-revision"
         )
@@ -3147,7 +3148,7 @@ def _check_replacement_target(
         raise RuntimeError(
             f"replacing PR #{pr}: there are unresolved review threads (or "
             "their state cannot be learned) — the conversation is waiting "
-            "for an answer. Resolve the threads or close the PR by hand, "
+            "for an answer. Resolve the threads or close the PR manually, "
             "with an explanation, and repeat the replacement with the same "
             "--replace-revision"
         )
@@ -3496,7 +3497,7 @@ def _check_v1_after_replacement(state: RunState, ops: Ops) -> None:
             continue
         raise RuntimeError(
             f"PR #{pr} of the first delivery was merged after the "
-            f"replacement, while revision {n} is alive and carries "
+            f"replacement, while revision {n} is live and carries "
             "supersedes: null / version: 1 — base already holds the spec of "
             "the first delivery, an add/add conflict on the same path is "
             f"guaranteed. Procedure: {procedure}; after it the first delivery "
@@ -3720,7 +3721,7 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
                 f"replacement of revision v{op.get('replaces_revision', '?')} "
                 f"(PR #{op.get('replaces_pr', '?')}): the state of the ref "
                 f"could not be established ({before.detail}); the deletion "
-                "was not performed — check the ref by hand"
+                "was not performed — check the ref manually"
             )
             continue
         if before.outcome is Outcome.ABSENT:
@@ -3751,7 +3752,7 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
                 f"replacement of revision v{op.get('replaces_revision', '?')} "
                 f"(PR #{op.get('replaces_pr', '?')}): the deletion is not "
                 "confirmed — the state of the ref after the operation could "
-                f"not be established ({after.detail}); check the ref by hand"
+                f"not be established ({after.detail}); check the ref manually"
             )
             continue
         after_sha = after.value
@@ -3759,7 +3760,7 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
             print(
                 f"branch {branch} ({where}) was not deleted: unexpected "
                 f"outcome of the repeated read {after.outcome.value}; check "
-                "the ref by hand"
+                "the ref manually"
             )
             continue
         if after_sha != head:
@@ -3775,7 +3776,7 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
             f"of revision v{op.get('replaces_revision', '?')} "
             f"(PR #{op.get('replaces_pr', '?')}): the delete operation "
             f"refused, and the ref is still at {head[:7]}; "
-            "delete it by hand"
+            "delete it manually"
         )
     if removed:
         print(
@@ -4027,7 +4028,7 @@ def _missing_pr(state: RunState) -> RuntimeError:
     обычной доставки и переиздания (devtools#170)."""
     return RuntimeError(
         "op tasks-deliver is completed, but without a PR number — the ledger "
-        f"{state.run_id!r} is damaged or edited by hand; "
+        f"{state.run_id!r} is damaged or edited manually; "
         "fix the op before continuing"
     )
 
@@ -5064,7 +5065,12 @@ def deliver_approve(
 
 def main(argv: list[str] | None = None) -> int:
     """CLI: параметры доставки берутся из леджера прогона (`run.json`)."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Bridge from a merged behaviour-spec bundle to the draft tasks spec "
+            "for spec-runner: renders spec/<ws-id>-tasks.md and delivers it by PR."
+        )
+    )
     parser.add_argument("--run-id", required=True)
     parser.add_argument(
         "--deliver-approve",

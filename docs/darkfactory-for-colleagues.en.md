@@ -53,11 +53,14 @@ guide.
 This guide quotes the English output. Some output is still Russian in an
 English run; below it is quoted as it is printed:
 
-- everything printed by `governance/`: the runner and its steps, node
-  approval, the stop reason (the text after "run <id> stopped:" and the
-  content of `stop-reason.txt`), the reasons why a finding cannot be accepted,
-  the note `проверок нет (test)`, and all enterprise artifacts (the bundle
-  nodes, PR bodies);
+- from `governance/` only a few lines: the refusals of the config loader
+  (the text after "DarkFactory config: "), the test-mode notes such as
+  `проверок нет (test)`, and the text of the enterprise artifacts (the bundle
+  nodes, `tasks.md`, the closure file). Everything else the pipeline prints —
+  the runner and its steps, node approval, the stop reason (the text after
+  "run <id> stopped:" and the content of `stop-reason.txt`), gate findings,
+  PR titles, bodies and comments — is English in every run, a Russian one
+  included;
 - the category words of the discovery gate in the translation table of the
   brief, in question keys and in the brief itself: `делать`, `не делать`,
   `стоить`, `доказывать`, `данные`, `приёмка`, `эксплуатация`, `передача`
@@ -251,7 +254,7 @@ the brief awaits your merge: https://github.com/<owner>/<repo>/pull/7 — after 
 ```
 
 A stop with a reason (a nonzero code; the reason itself comes from the runner
-and is in Russian):
+and is in English in every run):
 
 ```text
 test mode: 11 checks relaxed — list: dfl status -v
@@ -446,8 +449,8 @@ rewritten). If `discovery` did not accept the answer (for example, there is
 no `text:` key), the refusal names the reason — fix the file and repeat
 `dfl answer --file answer.yaml`. To correct an answer already given:
 `dfl answer --question <question id> --supersede --file answer.yaml` (the
-id — from the line `вопрос <id>` of the runner's output, which is in
-Russian); `--question` and `--supersede` work only together with `--file`.
+id — from the line `question <id>` of the runner's output); `--question` and
+`--supersede` work only together with `--file`.
 `dfl status` shows "next: answer: dfl answer --file answer.yaml" while the
 run awaits an answer.
 

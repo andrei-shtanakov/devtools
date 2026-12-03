@@ -2359,7 +2359,7 @@ def test_operator_symlink_read_once(tmp_path, monkeypatch) -> None:  # T33
         ("frame-engineer", "upstream is not acceptable"),
         ("merger-out", "merger_not_in_act_policy"),
         ("bundle-pr", "pr_files"),
-        ("forge-down", "run again"),
+        ("forge-down", "— retry"),
     ],
 )
 def test_engineer_preflight_refusals(tmp_path, monkeypatch, case, needle) -> None:
@@ -2579,7 +2579,7 @@ def test_engineer_main_unavailable_each_fact(  # T31
     )
     out = capsys.readouterr().out
     assert rc == 1 and env.calls == [] and rs.all_run_ids() == []
-    assert "run again" in out
+    assert "— retry" in out
     assert "не одобрено" not in out and "not approved" not in out
 
 

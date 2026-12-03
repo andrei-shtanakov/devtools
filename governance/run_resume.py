@@ -49,8 +49,8 @@ _TEXTS: dict[str, dict[str, str]] = {
         "unread": (
             "the task counter of branch {branch} was not read — integration PR "
             "#{pr} is not accepted as ready; repeat dfl run (a network failure "
-            "will pass), and if the branch has no tasks.md — sort the PR out by "
-            "hand"
+            "will pass), and if the branch has no tasks.md — resolve the PR "
+            "manually"
         ),
         "unread_tail": "task counter not read",
         "done_tail": "{done} of {total} tasks done",

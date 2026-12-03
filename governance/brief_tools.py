@@ -78,7 +78,7 @@ def expected_request(
 
 def _fact(fact, what: str):
     if fact.outcome is Outcome.UNAVAILABLE:
-        raise BriefToolError(f"{what}: {fact.detail} — run again", retry=True)
+        raise BriefToolError(f"{what}: {fact.detail} — retry", retry=True)
     return fact
 
 
@@ -427,7 +427,7 @@ def approve(run_id: str, pr: int, ops) -> Path:
             raise BriefToolError(
                 f"the outcome is not confirmed: the policy changed during approve "
                 f"({before} → {after}); the signature may have been written — "
-                "run again"
+                "retry"
             )
         _judge_approve(reply, target, act)
         print("signed; next step:")

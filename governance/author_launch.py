@@ -367,7 +367,7 @@ DISP_REFUSAL = (
     "authoring backend disp is outside v1 of the authoring sandbox: its "
     "coordinator must write into the target's .git (design §11). This run: "
     "remove the pipeline directory `.disputatio/pipelines/<slug>` of the "
-    "target (if any), put the node file in place by hand and run resume "
+    "target (if any), put the node file in place manually and run resume "
     "again — the file will be accepted as is. "
     "A new run: author_backend=codex with AUTHOR_HARNESS=claude"
 )
