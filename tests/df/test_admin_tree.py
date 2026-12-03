@@ -314,17 +314,17 @@ def _modules(value: str) -> str:
     [
         (f"schema = 1\n{_EMPTY}", "schema"),
         (f'schema = "df/precheck-tree/v2"\n{_EMPTY}', "schema"),
-        (f"{_V1}modules = []\n", "ключи"),
-        (f"{_V1}{_EMPTY}x = 1\n", "ключи"),
-        (_modules("[1]"), "не список строк"),
-        (_modules('"governance"'), "не список строк"),
-        (_modules('["a..b"]'), "недопустимые"),
-        (_modules('["a", "a"]'), "повторённые"),
-        (_contracts('["/etc/passwd"]'), "недопустимые"),
-        (_contracts('["contracts/../x"]'), "недопустимые"),
-        (_contracts('["contracts/./x"]'), "недопустимые"),
-        (_contracts('["contracts/x.pth"]'), "недопустимые"),
-        ("schema = [", "не разбирается"),
+        (f"{_V1}modules = []\n", ": keys "),
+        (f"{_V1}{_EMPTY}x = 1\n", ": keys "),
+        (_modules("[1]"), "not a list of strings"),
+        (_modules('"governance"'), "not a list of strings"),
+        (_modules('["a..b"]'), "invalid or repeated names"),
+        (_modules('["a", "a"]'), "invalid or repeated names"),
+        (_contracts('["/etc/passwd"]'), "invalid or repeated names"),
+        (_contracts('["contracts/../x"]'), "invalid or repeated names"),
+        (_contracts('["contracts/./x"]'), "invalid or repeated names"),
+        (_contracts('["contracts/x.pth"]'), "invalid or repeated names"),
+        ("schema = [", "cannot be parsed"),
     ],
 )
 def test_tree_list_refusals(tmp_path: Path, text: str, why: str) -> None:
@@ -337,7 +337,7 @@ def test_tree_list_link_refused(tmp_path: Path) -> None:
     (tmp_path / "df").mkdir()
     (tmp_path / "real.toml").write_text((ROOT / TREE_LIST).read_text())
     (tmp_path / TREE_LIST).symlink_to(tmp_path / "real.toml")
-    with pytest.raises(TreeError, match="не открывается"):
+    with pytest.raises(TreeError, match="cannot be opened"):
         load_tree_list(tmp_path)
 
 
@@ -358,7 +358,7 @@ def test_installer_refuses_pin_with_unlisted_import(fl: FakeLayout, where: str) 
     (ref / "governance" / "act_precheck.py").write_text(source)
     problems = closure_problems(ref, load_tree_list(ref))
     assert problems == [
-        f"governance.act_unlisted (governance/act_unlisted.py) не в {TREE_LIST}"
+        f"governance.act_unlisted (governance/act_unlisted.py) is not in {TREE_LIST}"
     ]
     with pytest.raises(StepFailed, match=r"governance\.act_unlisted") as exc:
         admin.install_admin(lay, ID, devtools_ref=ref, git=SYSTEM_GIT)
@@ -400,8 +400,8 @@ def test_installer_requires_2b_files_of_the_pin(
 @pytest.mark.parametrize(
     "source,needle",
     [
-        ("from . import act_time\n", "относительный импорт"),
-        ("def (:\n", "не разбирается"),
+        ("from . import act_time\n", "relative import"),
+        ("def (:\n", "cannot be parsed"),
         ("import df.cli\n", "df ("),
     ],
 )
@@ -422,7 +422,7 @@ def test_listed_module_resolving_to_another_file_named(tmp_path: Path) -> None:
     (tmp_path / "governance" / "act_precheck.py").write_text("import governance.x\n")
     listing = TreeList(("governance", "governance.act_precheck", "governance.x"), ())
     assert closure_problems(tmp_path, listing) == [
-        f"governance.x: в {TREE_LIST} governance/x.py, в пине governance/x/__init__.py"
+        f"governance.x: {TREE_LIST} has governance/x.py, the pin has governance/x/__init__.py"
     ]
 
 
@@ -578,17 +578,17 @@ def test_fetch_url_https_only(served: Served) -> None:
     refused; a redirect to `https` is followed."""
     assert served.fetch(f"{served.base}/to-https") == served.body
     http_url = served.url.replace("https://", "http://")
-    with pytest.raises(TreeError, match="не https"):
+    with pytest.raises(TreeError, match="not https"):
         served.fetch(http_url)
     for path in ("/to-http", "/to-ftp"):
-        with pytest.raises(TreeError, match="перенаправление не на https"):
+        with pytest.raises(TreeError, match="redirect to non-https"):
             served.fetch(f"{served.base}{path}")
 
 
 def test_fetch_url_whole_download_deadline(served: Served) -> None:
     """A server trickling bytes (each read inside the socket timeout) is
     cut by the deadline of the whole download."""
-    with pytest.raises(TreeError, match="срок"):
+    with pytest.raises(TreeError, match="timed out after"):
         served.fetch(f"{served.base}/slow", deadline=0.3)
 
 
@@ -631,16 +631,16 @@ def _tar_info(
     return info, None if data is None else io.BytesIO(data)
 
 
-NOT_REGULAR = "не файл и не каталог"
-DOTDOT = "'..' в архиве"
-FORBIDDEN_NAME = "запрещённое имя"
+NOT_REGULAR = "not a file or a directory"
+DOTDOT = "'..' in the archive"
+FORBIDDEN_NAME = "forbidden name"
 #: Hostile sdist members and the refusal each must get (`match`).
 HOSTILE = {
     "symlink": ((f"{SDIST_TOP}/lib/yaml/evil.py", None, 0o644, "sym"), NOT_REGULAR),
     "hardlink": ((f"{SDIST_TOP}/lib/yaml/hard.py", None, 0o644, "hard"), NOT_REGULAR),
     "dotdot": ((f"{SDIST_TOP}/lib/yaml/../../../evil.py", b"x", 0o644, "reg"), DOTDOT),
     "dotdot-outside": ((f"{SDIST_TOP}/../evil.py", b"x", 0o644, "reg"), DOTDOT),
-    "absolute": (("/tmp/evil.py", b"x", 0o644, "reg"), "абсолютное имя"),
+    "absolute": (("/tmp/evil.py", b"x", 0o644, "reg"), "absolute name"),
     "native": (
         (f"{SDIST_TOP}/lib/yaml/_yaml.cpython-312-darwin.so", b"x", 0o755, "reg"),
         FORBIDDEN_NAME,
@@ -742,7 +742,7 @@ def test_steward_archive_stalled_mid_stream_is_bounded(
     )
     dest = tmp_path / "site"
     started = time.monotonic()
-    with pytest.raises(TreeError, match="срок 5 с истёк"):
+    with pytest.raises(TreeError, match="timed out after 5 s"):
         install_site(
             dest,
             local_pins(world, served),
@@ -773,7 +773,7 @@ def test_steward_cache_never_read_through_a_parent_repo(
     (cache(lay) / f"pyyaml-{world.sha256}.tar.gz").write_bytes(world.sdist)
     (cache(lay) / STEWARD_REPO).mkdir()
     pins = SitePins(YAML_URL, world.sha256, world.pins().steward_url, parent)
-    with pytest.raises(TreeError, match="без сети"):
+    with pytest.raises(TreeError, match=r"\(offline\)"):
         admin_tree.site_sources(pins, layout=lay, fetch=None, git=SYSTEM_GIT)
     got = admin_tree.site_sources(
         world.pins(),
@@ -791,7 +791,7 @@ def test_malformed_sdist_refused(fl: FakeLayout, tmp_path: Path, body: bytes) ->
     world = site_world()
     sha = hashlib.sha256(body).hexdigest()
     pins = SitePins(YAML_URL, sha, world.pins().steward_url, world.commit)
-    with pytest.raises(TreeError, match="архив отказан"):
+    with pytest.raises(TreeError, match="archive refused"):
         install_site(
             tmp_path / "site",
             pins,
@@ -831,7 +831,7 @@ def test_steward_cache_without_the_commit_is_fetched(
     cache(fl.layout).mkdir(mode=0o700)
     git("init", "-q", "--bare", "--template=", str(repo))
     (cache(fl.layout) / f"pyyaml-{world.sha256}.tar.gz").write_bytes(world.sdist)
-    with pytest.raises(TreeError, match="без сети"):
+    with pytest.raises(TreeError, match=r"\(offline\)"):
         admin_tree.site_sources(
             world.pins(), layout=fl.layout, fetch=None, git=wrapper(tmp_path, world)
         )
@@ -925,7 +925,7 @@ def test_native_extension_refused(fl: FakeLayout, suffix: str, where: str) -> No
     assert admin.admin_code_problems(fl.layout, ID) == []
     (tree / where / f"_x.cpython-312{suffix}").write_bytes(b"\x7fELF")
     problems = admin.admin_code_problems(fl.layout, ID)
-    assert len(problems) == 1 and "нативный модуль" in problems[0]
+    assert len(problems) == 1 and "native module" in problems[0]
 
 
 @pytest.mark.parametrize("where", ["site", "site/yaml", "governance"])
@@ -955,7 +955,7 @@ def test_digest_covers_site(fl: FakeLayout) -> None:
     assert admin.admin_digest(lay, ID) != digest
     sdist = cache(lay) / f"pyyaml-{site_world().sha256}.tar.gz"
     sdist.write_bytes(b"tampered")
-    with pytest.raises(TreeError, match="без сети"):
+    with pytest.raises(TreeError, match=r"\(offline\)"):
         admin.expected_admin_digest(ref, layout=lay, git=SYSTEM_GIT)
     assert not sdist.exists()  # a bad artifact is dropped, never trusted
 
@@ -1236,7 +1236,7 @@ def test_partial_closure_refused(fl: FakeLayout, missing: str) -> None:
     lay = fl.layout
     ref = devtools_ref(fl)
     (ref / missing).unlink()
-    with pytest.raises(TreeError, match=f"нет: {re.escape(missing)}"):
+    with pytest.raises(TreeError, match=f"missing: {re.escape(missing)}"):
         admin_tree.release_has_precheck(ref)
     with pytest.raises(StepFailed, match=re.escape(missing)) as exc:
         admin.install_admin(lay, ID, devtools_ref=ref, git=SYSTEM_GIT)
@@ -1263,7 +1263,7 @@ def test_expected_admin_digest_raises_only_tree_error(
     prime_cache(lay)
     if case == "no-df":
         shutil.rmtree(ref / "df")
-        why = "не каталог"
+        why = "not a directory"
     else:
         if os.geteuid() == 0:
             pytest.skip("root reads a 0000 file")

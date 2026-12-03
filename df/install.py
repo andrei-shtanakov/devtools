@@ -109,9 +109,11 @@ class InstallRun:
 
     def __post_init__(self) -> None:
         if self.install_digest != self.pending.install_digest:
-            raise StepFailed("pending", "install_digest не равен конфигурации")
+            raise StepFailed(
+                "pending", "install_digest does not equal the configuration"
+            )
         if dump_install(self.cfg) != self.pending.install_text:
-            raise StepFailed("pending", "install_text не равен конфигурации")
+            raise StepFailed("pending", "install_text does not equal the configuration")
         rid = self.release_id
         if (self.plan.release_id, self.plan.release_dir) != (
             rid,
@@ -288,8 +290,8 @@ def rollback_calls(
             parent, name = where(layout, release_id, target)
             raise StepFailed(
                 "rollback",
-                f"{parent / name}: учётка df-build не готова — очистка дерева "
-                f"сборщика невозможна: {'; '.join(problems)}",
+                f"{parent / name}: the df-build account is not ready — the builder "
+                f"tree cannot be cleaned up: {'; '.join(problems)}",
             )
         cleanup(target)
 
@@ -356,7 +358,7 @@ def _registered_python(layout: Layout, release_id: str) -> str:
     """
     entry = accept.registry_entry(layout, release_id)
     if entry is None:
-        raise StepFailed(_LAUNCHER_STEP, f"{release_id}: нет в releases.toml")
+        raise StepFailed(_LAUNCHER_STEP, f"{release_id}: not in releases.toml")
     return entry.admin_python
 
 
@@ -374,7 +376,7 @@ def release_record(run: InstallRun) -> ReleaseRecord:
     lay, rid = run.layout, run.release_id
     mark = accept.load_mark(lay, rid, install_digest=run.install_digest)
     if mark is None or mark.stage != "admin":
-        raise StepFailed(_REGISTER_STEP, f"{rid}: нет отметки admin")
+        raise StepFailed(_REGISTER_STEP, f"{rid}: no admin mark")
     tree = lay.release_dir(rid)
     try:
         have = release_digest(tree)
@@ -382,7 +384,7 @@ def release_record(run: InstallRun) -> ReleaseRecord:
         raise StepFailed(_REGISTER_STEP, f"{tree}: {exc}") from exc
     if have != mark.tree_digest:
         raise StepFailed(
-            _REGISTER_STEP, f"{tree}: digest {have}, отметка {mark.tree_digest}"
+            _REGISTER_STEP, f"{tree}: digest {have}, mark {mark.tree_digest}"
         )
     if mark.admin_digest is None or mark.admin_python is None:
         raise AssertionError("an admin mark carries its admin fields")
@@ -408,7 +410,7 @@ def release_record(run: InstallRun) -> ReleaseRecord:
 def _repo_record(run: InstallRun, pin: RepoPin) -> RepoRecord:
     ref = run.refs.get(pin.name)
     if ref is None:
-        raise StepFailed(_REGISTER_STEP, f"{pin.name}: нет доверенного чекаута")
+        raise StepFailed(_REGISTER_STEP, f"{pin.name}: no trusted checkout")
     try:
         lock = lock_digest(ref / "uv.lock", pin.name)
     except StepFailed as exc:
@@ -551,7 +553,7 @@ def _trusted_ready(layout: Layout, cfg: InstallConfig, platform: PlatformName) -
             if _repairable_own(st, mode):
                 missing = True
             elif path in exact and have != mode:
-                problems.append(f"{path}: права {have:04o}, нужны {mode:04o}")
+                problems.append(f"{path}: mode {have:04o}, expected {mode:04o}")
     if problems:
         raise StepFailed(_TRUST_STEP, "; ".join(dict.fromkeys(problems)))
     return not missing
@@ -596,7 +598,7 @@ def policy_problems(path: Path) -> list[str]:
     if st is None:
         return plat.trusted_path_problems(_existing_ancestor(path))
     if not stat.S_ISDIR(st.st_mode):
-        return [f"{path}: не каталог"]
+        return [f"{path}: not a directory"]
     return plat.trusted_path_problems(path)
 
 
@@ -667,11 +669,11 @@ def _build_user_problems(layout: Layout) -> list[str]:
         return problems
     account = build_account(layout)
     if account is None:
-        return [f"нет записи {plat.BUILD_USER} в accounts.toml"]
+        return [f"{plat.BUILD_USER}: no entry in accounts.toml"]
     got = build_mod.whoami_as(plat.BUILD_USER)
     want = (account.uid, account.gid)
     if got != want:
-        return [f"whoami {plat.BUILD_USER}: {got}, в записи {want}"]
+        return [f"whoami {plat.BUILD_USER}: {got}, the entry has {want}"]
     return []
 
 
@@ -732,11 +734,11 @@ def _checkout_file(path: Path, *, required: bool) -> bytes | None:
         fd = os.open(path, _DATA_FLAGS)
     except FileNotFoundError:
         if required:
-            raise OSError(f"{path.name}: нет файла") from None
+            raise OSError(f"{path.name}: no file") from None
         return None
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise OSError(f"{path.name}: не обычный файл")
+            raise OSError(f"{path.name}: not a regular file")
         with os.fdopen(fd, "rb", closefd=False) as fh:
             return fh.read()
     finally:
@@ -777,7 +779,7 @@ def read_pending(layout: Layout) -> Pending | None:
         or dump_install(cfg) != pending.install_text
     ):
         raise StepFailed(
-            _PENDING_STEP, f"{layout.pending}: install_text и install_digest разошлись"
+            _PENDING_STEP, f"{layout.pending}: install_text and install_digest disagree"
         )
     return pending
 
@@ -785,14 +787,17 @@ def read_pending(layout: Layout) -> Pending | None:
 # ---------- I9: a damaged release under an unfinished install ----------
 
 #: How bootstrap is started (`df/bootstrap.py`); the refusals name it.
-BOOTSTRAP = "sudo <python ≥ 3.12> -I -B -S <чекаут devtools>/df/bootstrap.py"
+BOOTSTRAP = "sudo <python ≥ 3.12> -I -B -S <devtools checkout>/df/bootstrap.py"
 _DAMAGED_STEP = "damaged"
-_V1_LIMIT = "до ручного восстановления согласованного состояния (ограничение v1)"
+_V1_LIMIT = "until a consistent state is restored by hand (v1 limitation)"
 _KEEP = (
-    "current не переключайте, поколение не правьте, releases/, admin/ и "
-    "releases.toml не трогайте"
+    "do not switch current, do not edit the generation, do not touch releases/, "
+    "admin/ and releases.toml"
 )
-_PREVIOUS_CONFIG = " (конфигурация прежней попытки — install_text в копии pending.toml)"
+_PREVIOUS_CONFIG = (
+    " (the configuration of the previous attempt is install_text in the copy "
+    "of pending.toml)"
+)
 
 DamageKind = Literal["switched", "unclosed", "pending"]
 
@@ -886,41 +891,41 @@ def damaged_refusal(layout: Layout, damage: Damage) -> str:
     generation only as a prohibition.
     """
     pending, journal_, current = layout.pending, layout.journal, layout.current
-    outside = f"вне {layout.opt}, {layout.etc} и {layout.var}"
+    outside = f"outside {layout.opt}, {layout.etc} and {layout.var}"
     rid, run_id = damage.release_id, damage.run_id
-    then = f"затем {_next_command(damage)}. {_KEEP}"
+    then = f"then {_next_command(damage)}. {_KEEP}"
     if damage.kind == "unclosed":
         return (
-            f"релиз {rid}: повреждён (§3.8), current указывает на него, а "
-            f"{_disagreement(damage)}: незавершённая установка закрыта вручную "
-            f"не полностью; новая установка запрещена {_V1_LIMIT}. Под root: "
-            f"1) сохраните копию {journal_} {outside}; 2) удалите ссылку: "
+            f"release {rid}: damaged (§3.8), current points to it, but "
+            f"{_disagreement(damage)}: the unfinished install was closed by hand "
+            f"incompletely; a new install is forbidden {_V1_LIMIT}. As root: "
+            f"1) save a copy of {journal_} {outside}; 2) remove the link: "
             f"unlink {current}; {then}"
         )
     steps = (
-        f"Под root: 1) сохраните копии {pending} и {journal_} {outside}; "
-        f"2) удалите {pending}; "
+        f"As root: 1) save copies of {pending} and {journal_} {outside}; "
+        f"2) remove {pending}; "
     )
     if damage.kind == "pending":
         return (
-            f"релиз {rid} незавершённой установки (run_id {run_id}) повреждён "
-            f"(§3.8), current = {damage.current or 'нет'} — прежний; продолжить "
-            f"установку нельзя (ограничение v1). {steps}{then}"
+            f"release {rid} of the unfinished install (run_id {run_id}) is damaged "
+            f"(§3.8), current = {damage.current or 'none'} — the previous one; the "
+            f"install cannot be continued (v1 limitation). {steps}{then}"
         )
-    unlink = "" if damage.agrees else f"3) удалите ссылку: unlink {current}; "
+    unlink = "" if damage.agrees else f"3) remove the link: unlink {current}; "
     return (
-        f"релиз {rid}: повреждён (§3.8), а незавершённая установка (run_id "
-        f"{run_id}) уже переключила на него current; автоматическое продолжение "
-        f"и новая установка запрещены {_V1_LIMIT}. {steps}{unlink}{then}"
+        f"release {rid}: damaged (§3.8), and the unfinished install (run_id "
+        f"{run_id}) has already switched current to it; automatic continuation "
+        f"and a new install are forbidden {_V1_LIMIT}. {steps}{unlink}{then}"
     )
 
 
 def _disagreement(damage: Damage) -> str:
     if not damage.registered:
-        return "релиза нет в releases.toml"
+        return "the release is not in releases.toml"
     if not damage.install:
-        return "install.toml нет"
-    return "install.toml не согласован с ним"
+        return "there is no install.toml"
+    return "install.toml does not agree with it"
 
 
 def _next_command(damage: Damage) -> str:
@@ -932,7 +937,7 @@ def _next_command(damage: Damage) -> str:
         hint = "" if damage.run_id is None else _PREVIOUS_CONFIG
         return f"{BOOTSTRAP} init …{hint}"
     if damage.kind == "pending" and damage.current is not None:
-        return f"darkfactory install (если команда отказывает — {BOOTSTRAP} install)"
+        return f"darkfactory install (if the command refuses — {BOOTSTRAP} install)"
     return f"{BOOTSTRAP} install"
 
 
@@ -964,15 +969,15 @@ def recover_pending(
                 pending.run_id,
                 "pending",
                 "warn",
-                f"{pending.release_id} уже активен: запрошенная конфигурация "
-                "не применяется, установка продолжается",
+                f"{pending.release_id} is already active: the requested configuration "
+                "is not applied, the install continues",
             )
         return "resume"
     if current != pending.previous_current:
         raise StepFailed(
             _PENDING_STEP,
-            f"current = {current}: ни {pending.release_id}, ни прежний "
-            f"{pending.previous_current} — решает человек",
+            f"current = {current}: neither {pending.release_id} nor the previous "
+            f"{pending.previous_current} — a human decides",
         )
     if same:
         _refuse_damaged_pending(layout, snap, pending)
@@ -1117,7 +1122,7 @@ def run_install(
     except StepFailed as exc:
         if exc.step == _DAMAGED_STEP or _now_damaged(run):
             text = damaged_refusal(layout, _backstop(layout, snap, pend))
-            raise StepFailed(_DAMAGED_STEP, f"{text} (остановлено: {exc})") from exc
+            raise StepFailed(_DAMAGED_STEP, f"{text} (stopped: {exc})") from exc
         raise
     journal.generation_end(layout)
     return pend.release_id
@@ -1199,4 +1204,4 @@ def _journal_failure(layout: Layout, run_id: str, exc: Exception) -> None:
     try:
         _journal(layout, run_id, step, "failed", f"{type(exc).__name__}: {exc}")
     except Exception as log_exc:  # noqa: BLE001 - the original failure wins
-        exc.add_note(f"журнал: не записано failed: {log_exc}")
+        exc.add_note(f"journal: failed not written: {log_exc}")

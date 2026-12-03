@@ -85,9 +85,9 @@ def list_processes(*, timeout: float = PS_TIMEOUT) -> list[ProcInfo]:
         return _proc_processes(Path("/proc"))
     result = plat.run_command([PS, "-A", "-o", PS_COLUMNS], timeout=timeout)
     if result.timed_out:
-        raise ListingError(f"ps: срок {timeout:g} с истёк")
+        raise ListingError(f"ps: timed out after {timeout:g} s")
     if not result.launched or result.returncode != 0:
-        raise ListingError(f"ps: код {result.returncode}")
+        raise ListingError(f"ps: exit code {result.returncode}")
     return parse_ps(result.stdout.decode("ascii", "replace"))
 
 
@@ -100,12 +100,12 @@ def parse_ps(text: str) -> list[ProcInfo]:
         if not words:
             continue
         if len(words) != 5 or not all(w.isdigit() for w in words[:3]):
-            raise ListingError(f"ps: строка {line[:120]!r}")
+            raise ListingError(f"ps: line {line[:120]!r}")
         age = _etime_seconds(words[3])
         pid, ppid, ruid = (int(w) for w in words[:3])
         found.append(ProcInfo(pid, ppid, ruid, age, words[4].startswith("Z")))
     if not found:
-        raise ListingError("ps: пустой вывод")
+        raise ListingError("ps: empty output")
     return found
 
 
@@ -154,7 +154,7 @@ def _proc_info(pid: int, stat: str, status: str, uptime: float, ticks: int) -> P
         (ln.split()[1:2] for ln in status.splitlines() if ln.startswith("Uid:")), []
     )
     if match is None or not uid or not uid[0].isdigit():
-        raise ListingError(f"/proc/{pid}: неизвестная форма")
+        raise ListingError(f"/proc/{pid}: unknown format")
     state, ppid, start = match.groups()
     age = uptime - int(start) / ticks
     return ProcInfo(pid, int(ppid), int(uid[0]), age, state == "Z")
@@ -220,7 +220,7 @@ def reap(
         old = leftovers(uid, lister(), own=own)
         again = {p.pid: p for p in lister()} if old else {}
     except Exception as exc:  # noqa: BLE001 - the fence: any listing failure
-        return [], [f"процессы не прочитаны: {type(exc).__name__}: {exc}"]
+        return [], [f"processes not read: {type(exc).__name__}: {exc}"]
     killed, problems = [], []
     for proc in old:
         now = again.get(proc.pid)
@@ -239,12 +239,12 @@ def reap(
         try:
             alive = {p.pid for p in lister() if not p.zombie} & set(killed)
         except Exception as exc:  # noqa: BLE001 - the fence, as above
-            problems.append(f"процессы не прочитаны: {type(exc).__name__}: {exc}")
+            problems.append(f"processes not read: {type(exc).__name__}: {exc}")
             break
         if not alive:
             break
         if time.monotonic() >= deadline:
-            problems.append(f"не завершились: {sorted(alive)}")
+            problems.append(f"did not exit: {sorted(alive)}")
             break
         time.sleep(0.05)
     return killed, problems

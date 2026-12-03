@@ -165,7 +165,7 @@ def test_no_progress_bounded(fl: FakeLayout) -> None:
     with pytest.raises(StepFailed) as exc:
         run(fl, world, max_iter=3)
     assert exc.value.step == "drive"
-    assert "нет продвижения" in exc.value.detail
+    assert "no progress" in exc.value.detail
     assert world.called == ["build-dir", "build", "seal"]
     assert events(fl)[-1][:2] == ("drive", "failed")
 

@@ -387,7 +387,7 @@ def test_route_guard_refuses_foreign_parent(
 ) -> None:
     prepare(fl, monkeypatch, DEFAULT | {"S": "tree"})
     fl.set_owner(fl.layout.staging_dir(ID), fl.build_uid)
-    with pytest.raises(StepFailed, match="не root"):
+    with pytest.raises(StepFailed, match="not root"):
         route_guard(fl.layout, ID, "S=tree", build_uid=BUILD_UID)
 
 
@@ -545,7 +545,7 @@ def test_route_action_refuses_outside_its_phase(fl: FakeLayout) -> None:
     )
     with pytest.raises(StepFailed) as exc:
         act(_facts_of("building"))
-    assert (exc.value.step, str(exc.value.detail)) == ("seal", "не в своей фазе")
+    assert (exc.value.step, str(exc.value.detail)) == ("seal", "not in its phase")
     assert fl.events == []
     assert not fl.layout.staging_dir(ID).exists()
 
@@ -695,7 +695,7 @@ def test_reap_leftovers_are_a_warning(
     """F28: leftovers after the reap are journaled, acceptance continues."""
     monkeypatch.setattr(plat, "reap_user_processes", lambda name: left)
     make_calls(fl)["reap_user_processes"]("df-build")
-    want = [("seal", "warn", "процессы df-build остались: [4242]")] if left else []
+    want = [("seal", "warn", "processes of df-build remain: [4242]")] if left else []
     assert _journal(fl) == want
 
 
@@ -830,9 +830,9 @@ def test_distribution_problems_leaf_lists_every_repo(fl: FakeLayout) -> None:
     assert exc.value.step == "verify"
     detail = str(exc.value)
     assert DECLARED_LIMIT in detail
-    assert "r1: лишнее: b 2.0" in detail
-    assert "r2: неподдерживаемый lock" in detail
-    assert "r3: нет доверенного чекаута" in detail
+    assert "r1: extra: b 2.0" in detail
+    assert "r2: unsupported lock" in detail
+    assert "r3: no trusted checkout" in detail
     assert ctx.installed == {}
     assert _journal(fl) == []
 
@@ -896,8 +896,8 @@ def test_boundary_leaves_list_every_problem(
     with pytest.raises(StepFailed) as exc:
         calls[leaf]("releases/<id>")
     assert exc.value.step == "verify"
-    assert "r2: инвентарь entrypoints" in exc.value.detail
-    assert "r3: нет доверенного чекаута" in exc.value.detail
+    assert "r2: entrypoints inventory" in exc.value.detail
+    assert "r3: no trusted checkout" in exc.value.detail
     if leaf == "static_problems":
         assert "venv/r1: плохо" in exc.value.detail
     ctx_refs = {"r1": refs["r1"]}

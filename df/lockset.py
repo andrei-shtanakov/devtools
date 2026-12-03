@@ -64,8 +64,8 @@ LOCK_MANIFEST_KEYS = frozenset(
 )
 #: The named limit of the comparison (owner decision 22.10).
 DECLARED_LIMIT = (
-    "метаданные распределений согласованы с lock (заявлено); не доказывает "
-    "отсутствия лишнего кода и происхождения файлов релиза"
+    "distribution metadata agree with the lock (declared); this does not prove "
+    "the absence of extra code or the origin of the release files"
 )
 
 _DEP_KEYS = frozenset({"name", "version", "source", "marker", "extra"})
@@ -135,7 +135,7 @@ def expected_distributions(
     resolved (probe 22.10: a symlinked parent and `/tmp` stay as spelled).
     """
     if not root_dir.is_absolute() or ".." in root_dir.parts:
-        raise ValueError(f"root_dir не абсолютный нормальный путь: {root_dir}")
+        raise ValueError(f"root_dir is not an absolute normalized path: {root_dir}")
     data = _load_lock(lock)
     _check_header(data)
     packages = _packages(data)
@@ -161,7 +161,7 @@ def distribution_problems(
     `sitecustomize`) are `pth_problems`/`static_problems`. Effects: none.
     """
     names = Counter(d.name for d in installed)
-    problems = [f"{n}: установлено дважды" for n, c in names.items() if c > 1]
+    problems = [f"{n}: installed twice" for n, c in names.items() if c > 1]
     have = {(d.name, d.version, d.source) for d in installed}
     want = {(e.name, e.version, _declared(e.source)) for e in expected}
     extra, missing = have - want, want - have
@@ -172,16 +172,16 @@ def distribution_problems(
     for (name, version), (got, need) in by_key.items():
         if len(got) == 1 and len(need) == 1:
             problems.append(
-                f"{name} {version}: заявлено {_describe(got[0])}, "
-                f"ожидается {_describe(need[0])}"
+                f"{name} {version}: declared {_describe(got[0])}, "
+                f"expected {_describe(need[0])}"
             )
             continue
         problems += [
-            f"лишнее: {name} {version} {_describe(s)} (заявлено метаданными)"
+            f"extra: {name} {version} {_describe(s)} (declared by metadata)"
             for s in got
         ]
         problems += [
-            f"нет: {name} {version} {_describe(s)} (не заявлено метаданными)"
+            f"missing: {name} {version} {_describe(s)} (not declared by metadata)"
             for s in need
         ]
     return sorted(problems)
@@ -202,12 +202,12 @@ def uv_config_problems(
     """
     problems: list[str] = []
     if uv_toml is not None:
-        problems.append("uv.toml: настройки uv в репо не поддерживаются")
+        problems.append("uv.toml: uv settings in the repo are not supported")
     problems += _tool_uv_problems(pyproject)
     try:
         data = _toml(lock)
     except ValueError as exc:
-        return [*problems, f"uv.lock: не читается как TOML UTF-8: {exc}"]
+        return [*problems, f"uv.lock: unreadable as TOML UTF-8: {exc}"]
     return problems + lock_layout_problems(data)
 
 
@@ -222,7 +222,7 @@ def lock_layout_problems(data: Mapping[str, Any]) -> list[str]:
         elif key == "manifest":
             problems += _table_problems(value, "uv.lock [manifest]", LOCK_MANIFEST_KEYS)
         elif key not in LOCK_TOP_KEYS:
-            problems.append(f"uv.lock {key}: ключ вне поддерживаемых")
+            problems.append(f"uv.lock {key}: key outside the supported set")
     return problems
 
 
@@ -230,9 +230,9 @@ def _table_problems(value: object, where: str, allowed: frozenset[str]) -> list[
     """One problem per key outside `allowed`; an empty table (`[options]`
     with no key) has none, in both checks alike."""
     if not isinstance(value, dict):
-        return [f"{where}: не таблица"]
+        return [f"{where}: not a table"]
     return [
-        f"{where} {k}: ключ вне поддерживаемых"
+        f"{where} {k}: key outside the supported set"
         for k in sorted(value)
         if k not in allowed
     ]
@@ -242,15 +242,15 @@ def _tool_uv_problems(pyproject: bytes) -> list[str]:
     try:
         tool = _toml(pyproject).get("tool", {})
     except ValueError as exc:
-        return [f"pyproject.toml: не читается как TOML UTF-8: {exc}"]
+        return [f"pyproject.toml: unreadable as TOML UTF-8: {exc}"]
     if not isinstance(tool, dict):
-        return ["pyproject.toml [tool]: не таблица"]
+        return ["pyproject.toml [tool]: not a table"]
     uv = tool.get("uv", {})
     if not isinstance(uv, dict):
-        return ["pyproject.toml [tool.uv]: не таблица"]
+        return ["pyproject.toml [tool.uv]: not a table"]
     return [
-        f"pyproject.toml [tool.uv] {key}: настройка uv вне списка поддерживаемых "
-        f"для uv {UV_PINNED_VERSION}"
+        f"pyproject.toml [tool.uv] {key}: uv setting outside the supported list "
+        f"for uv {UV_PINNED_VERSION}"
         for key in sorted(uv)
         if key not in UV_PROJECT_KEYS_0_11_23
     ]
@@ -261,7 +261,7 @@ def _toml(data: bytes) -> dict[str, Any]:
     try:
         return tomllib.loads(data.decode("utf-8"))
     except RecursionError as exc:
-        raise ValueError("слишком глубокая вложенность") from exc
+        raise ValueError("nesting too deep") from exc
 
 
 def _declared(source: SourceId) -> SourceId:
@@ -291,14 +291,14 @@ class _Package:
 
 
 def _refuse(why: str) -> UnsupportedLock:
-    return UnsupportedLock(f"неподдерживаемый lock: {why}")
+    return UnsupportedLock(f"unsupported lock: {why}")
 
 
 def _load_lock(lock: bytes) -> dict[str, Any]:
     try:
         return _toml(lock)
     except ValueError as exc:
-        raise _refuse(f"не читается как TOML UTF-8: {exc}") from exc
+        raise _refuse(f"unreadable as TOML UTF-8: {exc}") from exc
 
 
 def _is_int(value: object, want: int) -> bool:
@@ -309,7 +309,7 @@ def _check_header(data: Mapping[str, Any]) -> None:
     if not (_is_int(data.get("version"), 1) and _is_int(data.get("revision"), 3)):
         raise _refuse(
             f"version {data.get('version')!r}, revision {data.get('revision')!r}; "
-            "поддерживается version = 1, revision = 3"
+            "supported: version = 1, revision = 3"
         )
     problems = lock_layout_problems(data)
     if problems:
@@ -319,19 +319,19 @@ def _check_header(data: Mapping[str, Any]) -> None:
 def _packages(data: Mapping[str, Any]) -> list[_Package]:
     raw = data.get("package")
     if not isinstance(raw, list):
-        raise _refuse("нет [[package]]")
+        raise _refuse("no [[package]]")
     packages: list[_Package] = []
     for table in raw:
         if not isinstance(table, dict):
-            raise _refuse("[[package]] не таблица")
+            raise _refuse("[[package]] is not a table")
         unknown = sorted(set(table) - _PACKAGE_KEYS)
         if unknown:
-            raise _refuse(f"{table.get('name')!r}: ключи пакета {unknown}")
+            raise _refuse(f"{table.get('name')!r}: package keys {unknown}")
         name, version, source = (table.get(k) for k in ("name", "version", "source"))
         if not isinstance(name, str) or not isinstance(source, dict):
-            raise _refuse(f"пакет без name/source: {name!r}")
+            raise _refuse(f"package without name/source: {name!r}")
         if version is not None and not isinstance(version, str):
-            raise _refuse(f"{name}: version не строка")
+            raise _refuse(f"{name}: version is not a string")
         packages.append(_Package(normalize_name(name), version, source, table))
     return packages
 
@@ -346,7 +346,7 @@ def _root(packages: list[_Package]) -> int:
     roots = [i for i, p in enumerate(packages) if _is_root(p)]
     if len(roots) != 1:
         names = [packages[i].name for i in roots]
-        raise _refuse(f"корней проекта {len(roots)}, нужен один: {names}")
+        raise _refuse(f"project roots: {len(roots)}, expected one: {names}")
     return roots[0]
 
 
@@ -358,28 +358,28 @@ def _entry_lists(package: _Package) -> list[tuple[str, object]]:
     for table in ("optional-dependencies", "dev-dependencies"):
         groups = package.table.get(table, {})
         if not isinstance(groups, dict):
-            raise _refuse(f"{package.name}: {table} не таблица")
+            raise _refuse(f"{package.name}: {table} is not a table")
         lists += [(f"{table}.{g}", entries) for g, entries in groups.items()]
     return lists
 
 
 def _check_entry(entry: object, where: str, env: Mapping[str, str]) -> None:
     if not isinstance(entry, dict) or not isinstance(entry.get("name"), str):
-        raise _refuse(f"{where}: запись без name")
+        raise _refuse(f"{where}: entry without name")
     unknown = sorted(set(entry) - _DEP_KEYS)
     if unknown:
-        raise _refuse(f"{where}: ключи записи {unknown}")
+        raise _refuse(f"{where}: entry keys {unknown}")
     marker, extra = entry.get("marker"), entry.get("extra", [])
     if marker is not None:
         if not isinstance(marker, str):
-            raise _refuse(f"{where}: marker не строка")
+            raise _refuse(f"{where}: marker is not a string")
         evaluate(marker, env)
     if not isinstance(extra, list) or not all(isinstance(e, str) for e in extra):
-        raise _refuse(f"{where}: extra не список строк")
+        raise _refuse(f"{where}: extra is not a list of strings")
     if not isinstance(entry.get("version", ""), str):
-        raise _refuse(f"{where}: version не строка")
+        raise _refuse(f"{where}: version is not a string")
     if not isinstance(entry.get("source", {}), dict):
-        raise _refuse(f"{where}: source не таблица")
+        raise _refuse(f"{where}: source is not a table")
 
 
 def _check_all(
@@ -399,14 +399,14 @@ def _check_all(
             source_from_lock(package.source, root_dir=root_dir)
         for label, entries in _entry_lists(package):
             if not isinstance(entries, list):
-                raise _refuse(f"{package.name}: {label} не список")
+                raise _refuse(f"{package.name}: {label} is not a list")
             for entry in entries:
                 _check_entry(entry, f"{package.name} {label}", env)
                 target = packages[_select(packages, by_name, entry)]
                 optional = target.table.get("optional-dependencies", {})
                 for extra in entry.get("extra", []):
                     if extra not in optional:
-                        raise _refuse(f"{target.name}: нет extra {extra!r}")
+                        raise _refuse(f"{target.name}: no extra {extra!r}")
 
 
 def _index(packages: list[_Package]) -> dict[str, list[int]]:
@@ -427,7 +427,7 @@ def _select(
         and entry.get("source", packages[i].source) == packages[i].source
     ]
     if len(found) != 1:
-        raise _refuse(f"запись {dict(entry)!r}: кандидатов {len(found)}")
+        raise _refuse(f"entry {dict(entry)!r}: {len(found)} candidates")
     return found[0]
 
 
@@ -450,11 +450,11 @@ class _Walk:
         raw_groups = root.table.get("dev-dependencies", {})
         dev = {normalize_name(g): e for g, e in raw_groups.items()}
         if len(dev) != len(raw_groups):
-            raise _refuse(f"{root.name}: группы совпадают после нормализации")
+            raise _refuse(f"{root.name}: groups coincide after normalization")
         start = list(root.table.get("dependencies", []))
         for group in groups:
             if normalize_name(group) not in dev:
-                raise _refuse(f"{root.name}: нет группы {group!r}")
+                raise _refuse(f"{root.name}: no group {group!r}")
             start += dev[normalize_name(group)]
         visited = {(self.root, None)}
         queue: deque[tuple[int, str | None]] = deque(self._targets(start))
@@ -471,7 +471,7 @@ class _Walk:
         ]
         twice = sorted(n for n, c in Counter(d.name for d in dists).items() if c > 1)
         if twice:
-            raise _refuse(f"одно имя в составе дважды: {twice}")
+            raise _refuse(f"one name in the set twice: {twice}")
         return frozenset(dists)
 
     def _entries(self, index: int, extra: str | None) -> list[Any]:
@@ -495,6 +495,6 @@ class _Walk:
     def _dist(self, index: int) -> ExpectedDist:
         package = self.packages[index]
         if package.version is None:
-            raise _refuse(f"{package.name}: нет version")
+            raise _refuse(f"{package.name}: no version")
         source = source_from_lock(package.source, root_dir=self.root_dir)
         return ExpectedDist(package.name, package.version, source)

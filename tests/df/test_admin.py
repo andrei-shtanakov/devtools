@@ -244,8 +244,8 @@ def test_unconfirmed_uv_refused(
     with pytest.raises(StepFailed) as exc:
         install_python(fl)
     assert exc.value.step == "admin"
-    assert "uv 0.9.2: сверка загрузки Python не подтверждена" in exc.value.detail
-    assert "перенос Python не подтверждён" in exc.value.detail
+    assert "uv 0.9.2: Python download verification not confirmed" in exc.value.detail
+    assert "Python transfer not confirmed" in exc.value.detail
     assert [argv[1:] for argv, _env in runs] == [["--version"]]
     assert not os.path.lexists(fl.layout.admin_python / ".staging")
 
@@ -257,8 +257,8 @@ def test_pinned_uv_is_confirmed() -> None:
 @pytest.mark.parametrize(
     "extra,why",
     [
-        ("exit 3", "код 3"),
-        ('rm -rf "$T"', "uv не создал интерпретатор"),
+        ("exit 3", "exit code 3"),
+        ('rm -rf "$T"', "uv did not create the interpreter"),
     ],
 )
 def test_uv_failure_refused(fl: FakeLayout, extra: str, why: str) -> None:
@@ -269,14 +269,14 @@ def test_uv_failure_refused(fl: FakeLayout, extra: str, why: str) -> None:
 
 
 TREE_PROBLEMS = [
-    pytest.param(f'chmod g+w "$T/bin/python{SHORT}"', "запись для группы", id="g+w"),
-    pytest.param('chmod o+w "$T/bin"', "запись для группы", id="o+w-dir"),
+    pytest.param(f'chmod g+w "$T/bin/python{SHORT}"', "writable by group", id="g+w"),
+    pytest.param('chmod o+w "$T/bin"', "writable by group", id="o+w-dir"),
     pytest.param(
-        f'ln -s "$T/bin/python{SHORT}" "$T/bin/python"', "абсолютная ссылка", id="abs"
+        f'ln -s "$T/bin/python{SHORT}" "$T/bin/python"', "absolute link", id="abs"
     ),
     pytest.param('ln -s ../../../.. "$T/up"', "up:", id="escaping"),
     pytest.param('ln -s missing "$T/bin/dangling"', "dangling", id="dangling"),
-    pytest.param('mkfifo "$T/pipe"', "не файл, не каталог", id="fifo"),
+    pytest.param('mkfifo "$T/pipe"', "not a file, a directory", id="fifo"),
     pytest.param(f'chmod u+s "$T/bin/python{SHORT}"', "setuid", id="setuid"),
 ]
 
@@ -319,7 +319,7 @@ def test_admin_tree_foreign_owner_refused(
     monkeypatch.setattr(plat, "run_command", run_command)
     with pytest.raises(StepFailed) as exc:
         install_python(fl)
-    assert f"владелец uid {BUILD_UID}" in exc.value.detail
+    assert f"owner uid {BUILD_UID}" in exc.value.detail
 
 
 def test_umask_is_set_not_inherited(fl: FakeLayout) -> None:
@@ -578,7 +578,7 @@ def test_install_admin_without_devtools_ref(fl: FakeLayout) -> None:
     with pytest.raises(StepFailed) as exc:
         calls["install_admin"](ADMIN)
     assert exc.value.step == "admin"
-    assert "профиль без devtools" in exc.value.detail
+    assert "profile without devtools" in exc.value.detail
     assert not os.path.lexists(lay.admin_dir(ID))
 
 

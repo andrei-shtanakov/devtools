@@ -275,10 +275,10 @@ def test_action_refuses_outside_its_phase(fl: FakeLayout) -> None:
     fl.clear()
     with pytest.raises(StepFailed) as exc:
         drive_once(fl, "miswired", cleanup="seal")
-    assert (exc.value.step, str(exc.value.detail)) == ("seal", "не в своей фазе")
+    assert (exc.value.step, str(exc.value.detail)) == ("seal", "not in its phase")
     assert journal(fl, "miswired") == [
         ("cleanup", "start", "building"),
-        ("cleanup", "failed", "StepFailed: seal: не в своей фазе"),
+        ("cleanup", "failed", "StepFailed: seal: not in its phase"),
     ]
     # Only the reads of the facts and the settles ran: no call, no change.
     events = without_journal_creation(fl.events)

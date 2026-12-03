@@ -276,7 +276,7 @@ def test_oversize_key_refused(w: W) -> None:
     body = b"QUFB" * 16 + b"\n"
     big = KEY.replace(b"-----END", body * 300 + b"-----END")
     assert len(big) > setup_agent.KEY_CAP
-    with pytest.raises(StepFailed, match="больше"):
+    with pytest.raises(StepFailed, match="larger than"):
         setup_agent.install_app_key(w.lay, APP_ID, w.source(big))
     assert os.listdir(w.lay.secrets_dir) == []
 

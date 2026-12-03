@@ -102,7 +102,7 @@ def parse_snapshot(raw: RawSnapshot, layout: Layout, *, mode: Mode) -> Snapshot:
     reader `Transitional` then, §3.3): one that does is refused here too.
     """
     if mode == "reader" and raw.pending_present:
-        raise StepFailed(_STEP, "pending.toml у читателя: переходное состояние")
+        raise StepFailed(_STEP, "pending.toml seen by a reader: state is changing")
     try:
         release_id = raw.current_id
         if release_id is not None:
@@ -145,7 +145,7 @@ def _decode(text: bytes | None, name: str) -> str | None:
     try:
         return text.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise ConfigError(f"{name}: не UTF-8: {exc}") from exc
+        raise ConfigError(f"{name}: not UTF-8: {exc}") from exc
 
 
 def _read_bytes(path: Path) -> bytes | None:
@@ -162,9 +162,9 @@ def _current_id(layout: Layout) -> str | None:
     except FileNotFoundError:
         return None
     except OSError as exc:
-        raise StepFailed(_STEP, f"{layout.current}: не ссылка: {exc}") from exc
+        raise StepFailed(_STEP, f"{layout.current}: not a link: {exc}") from exc
     release_id = text.removeprefix(_CURRENT_PREFIX)
     if not text.startswith(_CURRENT_PREFIX):
-        raise StepFailed(_STEP, f"{layout.current}: чужая цель {text!r}")
+        raise StepFailed(_STEP, f"{layout.current}: foreign target {text!r}")
     layout.release_dir(release_id)  # a valid id, else ConfigError
     return release_id

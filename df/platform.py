@@ -124,8 +124,8 @@ LD_SO_PRELOAD = Path("/etc/ld.so.preload")
 #: A Mach-O linking it is an xcode-select shim (`/usr/bin/git` and friends).
 XCSELECT_LIB = "/usr/lib/libxcselect.dylib"
 _NESTED_SHIM = (
-    "обёртка xcode-select, передающая запуск другому инструменту "
-    "(например make → gnumake); как утверждённый CLI не поддерживается"
+    "an xcode-select shim that passes the launch to another tool "
+    "(e.g. make → gnumake); not supported as an approved CLI"
 )
 #: Free UID/GID are chosen from these ranges (macOS: 400-499, spec 3.3).
 ID_RANGE: Mapping[PlatformName, range] = {
@@ -190,7 +190,7 @@ MACHO_MAGIC = frozenset(
 )
 ELF_MAGIC = b"\x7fELF"
 _INSTALL_HINT = (
-    "поддерживаемый способ — системный CLI или "
+    "the supported way is a system CLI or "
     "`sudo install -o root -m 0755 <src> /usr/local/libexec/darkfactory/bin/{name}`"
 )
 
@@ -476,10 +476,10 @@ def role_argv(
 
 def _env_argv(argv: Sequence[str], env: Mapping[str, str]) -> list[str]:
     if not argv or not argv[0].startswith("/") or "=" in argv[0]:
-        raise StepFailed("run-as", f"команда должна быть абсолютным путём: {argv!r}")
+        raise StepFailed("run-as", f"the command must be an absolute path: {argv!r}")
     for key in env:
         if not key or "=" in key:
-            raise StepFailed("run-as", f"недопустимое имя переменной: {key!r}")
+            raise StepFailed("run-as", f"invalid variable name: {key!r}")
     return [_ENV, "-i", *(f"{k}={v}" for k, v in env.items()), *argv]
 
 
@@ -624,18 +624,18 @@ def _id_as(user: str, flag: str) -> int:
     )
     text = result.stdout.strip()
     if not result.launched or result.returncode != 0 or not text:
-        raise StepFailed("whoami", f"id {flag} от {user} не выполнен: {_brief(result)}")
+        raise StepFailed("whoami", f"id {flag} as {user} failed: {_brief(result)}")
     try:
         return int(text)
     except ValueError:
-        raise StepFailed("whoami", f"id {flag} от {user}: {text!r}") from None
+        raise StepFailed("whoami", f"id {flag} as {user}: {text!r}") from None
 
 
 def _brief(result: RunResult) -> str:
     err = result.stderr.decode("utf-8", "replace").strip()
-    state = "не стартовал" if not result.launched else f"код {result.returncode}"
+    state = "did not start" if not result.launched else f"exit code {result.returncode}"
     if result.timed_out:
-        state = "срок истёк"
+        state = "timed out"
     return f"{state}: {err}" if err else state
 
 
@@ -749,7 +749,7 @@ def spawn_as(
             start_new_session=True,
         )
     except OSError as exc:
-        raise StepFailed("run-as", f"запуск от {user} не стартовал: {exc}") from exc
+        raise StepFailed("run-as", f"launch as {user} did not start: {exc}") from exc
     producer = SpawnedProducer(proc, user, reap_seconds)
     _check_launch(proc, producer, user)
     return producer
@@ -771,7 +771,7 @@ def _check_launch(
     except TreeError:
         pass  # the launch failure below is the reported refusal
     detail = tail.decode("utf-8", "replace").strip()
-    raise StepFailed("run-as", f"запуск от {user} не стартовал: {detail}")
+    raise StepFailed("run-as", f"launch as {user} did not start: {detail}")
 
 
 def _launch_outcome(
@@ -976,7 +976,7 @@ def _read_dscl(kind: RecordKind, name: str) -> dict[str, str] | None:
         return parse_dscl(result.stdout, _step(name))
     if result.launched and _DSCL_NOT_FOUND in result.stdout + result.stderr:
         return None
-    raise StepFailed(_step(name), f"чтение записи {kind} {name}: {_brief(result)}")
+    raise StepFailed(_step(name), f"reading the {kind} entry {name}: {_brief(result)}")
 
 
 def parse_dscl(output: bytes, step: str) -> dict[str, str]:
@@ -992,9 +992,9 @@ def parse_dscl(output: bytes, step: str) -> dict[str, str]:
     try:
         data = plistlib.loads(output, fmt=plistlib.FMT_XML)
     except (plistlib.InvalidFileException, ValueError, ExpatError) as exc:
-        raise StepFailed(step, f"неразборный вывод dscl: {exc}") from exc
+        raise StepFailed(step, f"unparsable dscl output: {exc}") from exc
     if not isinstance(data, dict):
-        raise StepFailed(step, "неразборный вывод dscl: не словарь")
+        raise StepFailed(step, "unparsable dscl output: not a dictionary")
     intended = {op.attr for op in ACCOUNT_ATTRS["macos-arm64"]}
     record: dict[str, str] = {}
     for key, values in data.items():
@@ -1002,10 +1002,10 @@ def parse_dscl(output: bytes, step: str) -> dict[str, str]:
         if name is None:
             continue
         if not isinstance(values, list) or not all(isinstance(v, str) for v in values):
-            raise StepFailed(step, f"неразборное значение dscl {key}: {values!r}")
+            raise StepFailed(step, f"unparsable dscl value {key}: {values!r}")
         value = ", ".join(values)
         if record.setdefault(name, value) != value:
-            raise StepFailed(step, f"dscl: два разных значения {name}")
+            raise StepFailed(step, f"dscl: two different values of {name}")
     return record
 
 
@@ -1024,7 +1024,9 @@ def _read_getent(kind: RecordKind, name: str) -> dict[str, str] | None:
     if result.launched and result.returncode == _GETENT_NOT_FOUND:
         return None
     if not result.launched or result.returncode != 0:
-        raise StepFailed(_step(name), f"чтение записи {kind} {name}: {_brief(result)}")
+        raise StepFailed(
+            _step(name), f"reading the {kind} entry {name}: {_brief(result)}"
+        )
     return parse_getent(kind, name, result.stdout)
 
 
@@ -1038,7 +1040,7 @@ def parse_getent(kind: RecordKind, name: str, output: bytes) -> dict[str, str]:
     want = 4 if kind == "group" else 7
     ids = parts[2:3] if kind == "group" else parts[2:4]
     if len(parts) != want or parts[0] != name or not all(map(_is_number, ids)):
-        raise StepFailed(_step(name), f"неразборный вывод getent: {output!r}")
+        raise StepFailed(_step(name), f"unparsable getent output: {output!r}")
     if kind == "group":
         return {"gid": parts[2]}
     return {"uid": parts[2], "gid": parts[3], "home": parts[5], "shell": parts[6]}
@@ -1070,44 +1072,44 @@ def account_problems(account: Account, home: Path | None = None) -> list[str]:
     try:
         entry = pwd.getpwnam(account.name)
     except KeyError:
-        return [f"пользователя {account.name} нет"]
+        return [f"no user {account.name}"]
     problems = _uid_problems(account, entry)
     problems += _group_problems(account, entry)
     if entry.pw_shell not in NOLOGIN_SHELLS:
-        problems.append(f"оболочка {entry.pw_shell} разрешает вход")
+        problems.append(f"shell {entry.pw_shell} allows login")
     if home is not None and Path(entry.pw_dir) != home:
-        problems.append(f"домашний каталог {entry.pw_dir}, в намерении {home}")
+        problems.append(f"home directory {entry.pw_dir}, intended {home}")
     return problems + _home_problems(account, Path(entry.pw_dir))
 
 
 def _uid_problems(account: Account, entry: pwd.struct_passwd) -> list[str]:
     problems: list[str] = []
     if entry.pw_uid != account.uid:
-        problems.append(f"uid {entry.pw_uid}, записан {account.uid}")
+        problems.append(f"uid {entry.pw_uid}, recorded {account.uid}")
     if entry.pw_uid == 0:
         problems.append("uid 0")
     others = sorted(
         {p.pw_name for p in pwd.getpwall() if p.pw_uid == entry.pw_uid} - {account.name}
     )
     if others:
-        problems.append(f"uid {entry.pw_uid} есть и у {', '.join(others)}")
+        problems.append(f"uid {entry.pw_uid} also belongs to {', '.join(others)}")
     return problems
 
 
 def _group_problems(account: Account, entry: pwd.struct_passwd) -> list[str]:
     problems: list[str] = []
     if entry.pw_gid != account.gid:
-        problems.append(f"основная группа gid {entry.pw_gid}, записан {account.gid}")
+        problems.append(f"primary group gid {entry.pw_gid}, recorded {account.gid}")
     try:
         primary = grp.getgrgid(entry.pw_gid).gr_name
     except KeyError:
         primary = None
     if primary != account.name:
-        problems.append(f"основная группа {primary}, не {account.name}")
+        problems.append(f"primary group {primary}, not {account.name}")
     groups = set(_getgrouplist(account.name, entry.pw_gid))
     admin = sorted(g for g in groups if g == 0 or _group_name(g) in ADMIN_GROUPS)
     if admin:
-        problems.append(f"административные группы: {admin}")
+        problems.append(f"administrative groups: {admin}")
     return problems
 
 
@@ -1122,14 +1124,14 @@ def _home_problems(account: Account, home: Path) -> list[str]:
     try:
         st = os.lstat(home)
     except OSError as exc:
-        return [f"домашний каталог {home}: {exc.strerror or exc}"]
+        return [f"home directory {home}: {exc.strerror or exc}"]
     if not stat.S_ISDIR(st.st_mode):
-        return [f"домашний каталог {home}: не каталог"]
+        return [f"home directory {home}: not a directory"]
     problems: list[str] = []
     if fsutil.owner_uid(st) != account.uid:
-        problems.append(f"домашний каталог {home}: владелец uid {fsutil.owner_uid(st)}")
+        problems.append(f"home directory {home}: owner uid {fsutil.owner_uid(st)}")
     if stat.S_IMODE(st.st_mode) != 0o700:
-        problems.append(f"домашний каталог {home}: {stat.S_IMODE(st.st_mode):04o}")
+        problems.append(f"home directory {home}: {stat.S_IMODE(st.st_mode):04o}")
     return problems
 
 
@@ -1170,7 +1172,7 @@ def verify_service_user(layout: Layout, name: str) -> list[str]:
     except ConfigError as exc:
         return [f"accounts.toml: {exc}"]
     if account is None:
-        return [f"нет записи {name} в accounts.toml"]
+        return [f"{name}: no entry in accounts.toml"]
     problems = [] if account.state == "ready" else [f"state = {account.state}"]
     return problems + account_problems(account, layout.role_home(name))
 
@@ -1216,14 +1218,14 @@ def _write_intent(
     if any(record is not None for record in records):
         raise StepFailed(
             _step(name),
-            f"пользователь {name} существует, но создан не darkfactory: "
-            "удалите или переименуйте",
+            f"user {name} exists but was not created by darkfactory: "
+            "remove or rename it",
         )
     home = layout.role_home(name)
     for path in (home, home.parent / home_tmp_name(name)):
         if _exists(path):
             raise StepFailed(
-                _step(name), f"каталог {path} существует, создан не darkfactory"
+                _step(name), f"directory {path} exists, not created by darkfactory"
             )
     uid = _free_id(platform, name, layout)
     created = datetime.now(UTC).isoformat(timespec="seconds")
@@ -1263,7 +1265,7 @@ def _free_id(platform: PlatformName, name: str, layout: Layout) -> int:
     for n in ID_RANGE[platform]:
         if n not in used:
             return n
-    raise StepFailed(_step(name), f"нет свободного UID/GID в {ID_RANGE[platform]}")
+    raise StepFailed(_step(name), f"no free UID/GID in {ID_RANGE[platform]}")
 
 
 def _complete(platform: PlatformName, layout: Layout, account: Account) -> None:
@@ -1298,7 +1300,7 @@ def _refuse_conflict(
         if have is not None and have != want:
             raise StepFailed(
                 _step(account.name),
-                f"{op.kind} {account.name}: {attr} = {have}, в намерении {want}",
+                f"{op.kind} {account.name}: {attr} = {have}, intended {want}",
             )
 
 
@@ -1311,7 +1313,7 @@ def _refuse_shared_ids(account: Account) -> None:
             value = account.uid if kind == "uid" else account.gid
             raise StepFailed(
                 _step(account.name),
-                f"{kind} {value} занят именем {', '.join(others)}",
+                f"{kind} {value} is taken by the name {', '.join(others)}",
             )
 
 
@@ -1352,9 +1354,9 @@ def group_problems(layout: Layout, name: str, members: Sequence[str]) -> list[st
     except ConfigError as exc:
         return [f"groups.toml: {exc}"]
     if record is None:
-        return [f"нет записи группы {name} в groups.toml"]
+        return [f"group {name}: no entry in groups.toml"]
     problems = (
-        [] if record.state == "ready" else [f"группа {name}: state = {record.state}"]
+        [] if record.state == "ready" else [f"group {name}: state = {record.state}"]
     )
     return problems + _os_group_problems(name, members, record.gid)
 
@@ -1363,18 +1365,18 @@ def _os_group_problems(name: str, members: Sequence[str], want: int) -> list[str
     gid = group_gid(name)
     have = group_members(name)
     if gid is None or have is None:
-        return [f"группы {name} нет"]
+        return [f"no group {name}"]
     problems: list[str] = []
     if gid != want:
-        problems.append(f"группа {name}: gid {gid}, записан {want}")
+        problems.append(f"group {name}: gid {gid}, recorded {want}")
     others = sorted({g.gr_name for g in grp.getgrall() if g.gr_gid == gid} - {name})
     if gid == 0 or others:
-        problems.append(f"группа {name}: gid {gid} не свой ({', '.join(others)})")
+        problems.append(f"group {name}: gid {gid} is not its own ({', '.join(others)})")
     extra, missing = sorted(have - set(members)), sorted(set(members) - have)
     if extra:
-        problems.append(f"группа {name}: лишние члены {extra}")
+        problems.append(f"group {name}: extra members {extra}")
     if missing:
-        problems.append(f"группа {name}: нет членов {missing}")
+        problems.append(f"group {name}: missing members {missing}")
     return problems
 
 
@@ -1397,9 +1399,7 @@ def ensure_group(layout: Layout, name: str, members: Sequence[str]) -> None:
             record = _group_intent(platform, layout, groups, name)
         gid = group_gid(name)
         if gid is not None and gid != record.gid:
-            raise StepFailed(
-                step, f"группа {name}: gid {gid}, в намерении {record.gid}"
-            )
+            raise StepFailed(step, f"group {name}: gid {gid}, intended {record.gid}")
         made = None if gid is not None else record.gid
         for argv in group_argv(platform, name, members, gid=made):
             _run_checked(argv, step)
@@ -1423,7 +1423,7 @@ def _group_intent(
     if group_gid(name) is not None or read_record("group", name) is not None:
         raise StepFailed(
             f"group:{name}",
-            f"группа {name} существует, но создана не darkfactory: удалите её",
+            f"group {name} exists but was not created by darkfactory: remove it",
         )
     created = datetime.now(UTC).isoformat(timespec="seconds")
     record = GroupRecord(name, _free_id(platform, name, layout), "creating", created)
@@ -1465,7 +1465,7 @@ def _home_absent(layout: Layout, account: Account) -> bool:
         or stat.S_IMODE(st.st_mode) != 0o700
     ):
         raise StepFailed(
-            _step(account.name), f"каталог {home} существует, создан не darkfactory"
+            _step(account.name), f"directory {home} exists, not created by darkfactory"
         )
     return False
 
@@ -1491,7 +1491,7 @@ def _clear_reserved(parent: Path, account: Account) -> None:
         ):
             raise StepFailed(
                 _step(account.name),
-                f"каталог {path} существует, создан не darkfactory",
+                f"directory {path} exists, not created by darkfactory",
             )
         _remove_reserved(parent_fd, path, _step(account.name))
     finally:
@@ -1528,7 +1528,7 @@ def _remove_reserved(parent_fd: int, path: Path, step: str) -> None:
     except OSError as exc:
         if exc.errno in (errno.ENOTEMPTY, errno.EEXIST):
             raise StepFailed(
-                step, f"каталог {path} существует, создан не darkfactory"
+                step, f"directory {path} exists, not created by darkfactory"
             ) from exc
         raise
     fsutil.fault_point("unlinked", path)
@@ -1554,14 +1554,16 @@ def rename_noreplace(dir_fd: int, src: str, dst: str) -> None:
     """
     func = _rename_function()
     if func is None:
-        raise StepFailed("rename-noreplace", "переименование без замены недоступно")
+        raise StepFailed(
+            "rename-noreplace", "rename without replacement is unavailable"
+        )
     flag = _RENAME_EXCL if _IS_DARWIN else _RENAME_NOREPLACE
     ctypes.set_errno(0)
     if func(dir_fd, os.fsencode(src), dir_fd, os.fsencode(dst), flag) == 0:
         return
     err = ctypes.get_errno() or errno.EIO
     if err == errno.EEXIST:
-        raise StepFailed("rename-noreplace", f"{dst} уже существует")
+        raise StepFailed("rename-noreplace", f"{dst} already exists")
     raise StepFailed("rename-noreplace", f"{src} -> {dst}: {os.strerror(err)}")
 
 
@@ -1707,7 +1709,7 @@ def _exists_at(dir_fd: int, name: str) -> bool:
 
 def _check_name(name: str, step: str) -> None:
     if not name or name in (".", "..") or "/" in name or "\0" in name:
-        raise StepFailed(step, f"недопустимое имя: {name!r}")
+        raise StepFailed(step, f"invalid name: {name!r}")
 
 
 def _open_dir(path: Path, step: str) -> int:
@@ -1728,7 +1730,7 @@ def cleanup_build_home(
     """
     _check_name(rel, "verify")
     if any(c in rel for c in _GLOB_CHARS):
-        raise StepFailed("verify", f"имя с метасимволом find -name: {rel!r}")
+        raise StepFailed("verify", f"name with a find -name metacharacter: {rel!r}")
     deadline = time.monotonic() + budget
     home = layout.build_home
     target = home / rel
@@ -1741,17 +1743,17 @@ def cleanup_build_home(
         timeout=budget,
     )
     if not found.launched or found.timed_out or found.returncode != 0:
-        raise StepFailed("verify", f"поиск {target}: {_brief(found)}")
+        raise StepFailed("verify", f"search for {target}: {_brief(found)}")
     if found.stdout == b"":
         return "absent"
     if found.stdout != f"{target}\n".encode():
         raise StepFailed(
-            "verify", f"поиск {target}: неожиданный вывод {found.stdout!r}"
+            "verify", f"search for {target}: unexpected output {found.stdout!r}"
         )
     commands = CLEANER_ARGV(target)
     commands[2] = [_FIND, str(target), "-delete"]
     if not _run_cleaner(layout, commands, deadline):
-        raise StepFailed("verify", f"очистка {target} от {BUILD_USER} не удалась")
+        raise StepFailed("verify", f"cleanup of {target} as {BUILD_USER} failed")
     return "removed"
 
 
@@ -1816,8 +1818,8 @@ _READELF_INTERP = re.compile(r"\s*\[Requesting program interpreter: (.+)\]")
 _XCRUN = "/usr/bin/xcrun"
 _XCRUN_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C", "LC_ALL": "C"}
 _NO_CLT = (
-    "Command Line Tools не установлены (нужен otool): "
-    "установите командой `xcode-select --install`"
+    "Command Line Tools are not installed (otool is required): "
+    "install them with `xcode-select --install`"
 )
 
 
@@ -1867,7 +1869,7 @@ def xcrun_find(name: str) -> str:
     the minimal environment (never `DEVELOPER_DIR`); one absolute line."""
     _require_trusted_tool(_XCRUN)
     if not name or "/" in name:
-        raise StepFailed("cli", f"недопустимое имя инструмента: {name!r}")
+        raise StepFailed("cli", f"invalid tool name: {name!r}")
     result = run_command([_XCRUN, "--find", name], env=_XCRUN_ENV)
     if not result.launched or result.returncode != 0:
         if name == "otool":
@@ -1886,10 +1888,10 @@ def _require_trusted_tool(tool: str) -> None:
     problems, target = _walk(Path(tool))
     final = _component(target) if target is not None else None
     if final is None or not stat.S_ISREG(final[0].st_mode):
-        problems = [*problems, f"{target or tool}: не обычный файл"]
+        problems = [*problems, f"{target or tool}: not a regular file"]
     if problems:
         detail = "; ".join(problems)
-        raise StepFailed("cli", f"инструмент {tool} не доверен: {detail}")
+        raise StepFailed("cli", f"tool {tool} is not trusted: {detail}")
 
 
 def _read_regular(path: Path, limit: int) -> bytes:
@@ -1901,7 +1903,7 @@ def _read_regular(path: Path, limit: int) -> bytes:
         raise StepFailed("cli", f"{path}: {exc.strerror or exc}") from exc
     try:
         if not stat.S_ISREG(os.fstat(fd).st_mode):
-            raise StepFailed("cli", f"{path}: не обычный файл")
+            raise StepFailed("cli", f"{path}: not a regular file")
         data = bytearray()
         while len(data) < limit:
             chunk = os.read(fd, limit - len(data))
@@ -1924,11 +1926,11 @@ def _tool_output(argv: list[str]) -> str:
     try:
         return result.stdout.decode("utf-8")
     except UnicodeDecodeError as exc:
-        raise StepFailed("cli", f"{' '.join(argv)}: вывод не UTF-8") from exc
+        raise StepFailed("cli", f"{' '.join(argv)}: output is not UTF-8") from exc
 
 
 def _unparsable(tool: str, line: str) -> StepFailed:
-    return StepFailed("cli", f"неразборный вывод {tool}: {line!r}")
+    return StepFailed("cli", f"unparsable {tool} output: {line!r}")
 
 
 def parse_otool_deps(text: str) -> tuple[str, ...]:
@@ -1959,7 +1961,7 @@ def parse_otool_loads(text: str) -> dict[str, tuple[str, ...]]:
         words = line.split()
         if words[:1] == ["cmd"] or words[:2] == ["Load", "command"]:
             if pending is not None:
-                raise _unparsable("otool -l", f"{pending} без пути")
+                raise _unparsable("otool -l", f"{pending} without a path")
             pending = words[1] if words[:1] == ["cmd"] else None
             pending = pending if pending in _OTOOL_PATH_CMDS else None
             continue
@@ -1973,7 +1975,7 @@ def parse_otool_loads(text: str) -> dict[str, tuple[str, ...]]:
             values.append(match.group(1))
         pending = None
     if pending is not None:
-        raise _unparsable("otool -l", f"{pending} без пути")
+        raise _unparsable("otool -l", f"{pending} without a path")
     return {k: tuple(v) for k, v in found.items()}
 
 
@@ -2006,7 +2008,7 @@ def parse_readelf_interp(text: str) -> str | None:
             raise _unparsable("readelf -l", line)
         found.append(match.group(1))
     if len(set(found)) > 1:
-        raise _unparsable("readelf -l", f"несколько интерпретаторов {found}")
+        raise _unparsable("readelf -l", f"several interpreters {found}")
     return found[0] if found else None
 
 
@@ -2027,11 +2029,11 @@ def _walk(path: Path, *, missing_ok: bool = False) -> tuple[list[str], Path | No
     existing parent was checked, so only a trusted owner could create it.
     """
     if not path.is_absolute():
-        return [f"{path}: путь не абсолютный"], None
+        return [f"{path}: path is not absolute"], None
     current = Path("/")
     root = _component(current)
     if root is None:
-        return [f"{current}: не удалось прочитать"], None
+        return [f"{current}: unreadable"], None
     problems = root[1]
     pending = list(path.parts[1:])
     hops = 0
@@ -2045,14 +2047,14 @@ def _walk(path: Path, *, missing_ok: bool = False) -> tuple[list[str], Path | No
         if found is None:
             if missing_ok and not _exists(candidate):
                 return problems, None
-            return [*problems, f"{candidate}: не существует или не читается"], None
+            return [*problems, f"{candidate}: missing or unreadable"], None
         problems += found[1]
         if not stat.S_ISLNK(found[0].st_mode):
             current = candidate
             continue
         hops += 1
         if hops > _MAX_HOPS:
-            return [*problems, f"{path}: больше {_MAX_HOPS} переходов по ссылкам"], None
+            return [*problems, f"{path}: more than {_MAX_HOPS} link hops"], None
         try:
             target = Path(_readlink(candidate))
         except OSError as exc:
@@ -2073,14 +2075,14 @@ def _component(path: Path) -> tuple[os.stat_result, list[str]] | None:
         return None
     problems: list[str] = []
     if fsutil.owner_uid(st) != ROOT_UID:
-        problems.append(f"{path}: владелец uid {fsutil.owner_uid(st)}, не root")
+        problems.append(f"{path}: owner uid {fsutil.owner_uid(st)}, not root")
     if not stat.S_ISLNK(st.st_mode) and st.st_mode & _NO_WRITE_OTHERS:
-        problems.append(f"{path}: запись для группы или всех")
+        problems.append(f"{path}: writable by group or others")
     try:
         if acl_present_path(path):
-            problems.append(f"{path}: есть ACL")
+            problems.append(f"{path}: has an ACL")
     except OSError as exc:
-        problems.append(f"{path}: ACL не установлен ({exc.strerror or exc})")
+        problems.append(f"{path}: ACL not determined ({exc.strerror or exc})")
     return st, problems
 
 
@@ -2114,7 +2116,7 @@ def approved_cli_problems(cli: Mapping[str, Path], platform: PlatformName) -> li
     subdirectories of the loader directories, and `ld.so.cache` entries that
     are not in `ld.so.conf`. Each refused CLI gets the supported way.
     """
-    problems = [f"загрузчик ОС: {p}" for p in _host_loader_problems(platform)]
+    problems = [f"OS loader: {p}" for p in _host_loader_problems(platform)]
     for name, path in sorted(cli.items()):
         found = _cli_problems(path, platform, 0)
         problems += [f"{name}: {p}" for p in found]
@@ -2138,12 +2140,12 @@ def gh_version_problems(gh: Path) -> list[str]:
         }
         result = run_command([str(gh), "--version"], timeout=30.0, env=env)
     if not result.launched or result.timed_out or result.returncode != 0:
-        return [f"gh: {gh} --version: не выполнен ({_brief(result)})"]
+        return [f"gh: {gh} --version: failed ({_brief(result)})"]
     found = _GH_VERSION.match(result.stdout.decode("utf-8", "replace"))
-    version = found.group(1) if found else "не распознана"
+    version = found.group(1) if found else "not recognized"
     if version == GH_PINNED_VERSION:
         return []
-    return [f"gh: {gh}: версия {version}, нужна закреплённая {GH_PINNED_VERSION}"]
+    return [f"gh: {gh}: version {version}, expected the pinned {GH_PINNED_VERSION}"]
 
 
 def file_sha256(path: Path) -> str:
@@ -2161,7 +2163,7 @@ def _cli_problems(
         return problems
     final = _component(target)
     if final is None or not stat.S_ISREG(final[0].st_mode):
-        return [*problems, f"{target}: не обычный файл"]
+        return [*problems, f"{target}: not a regular file"]
     try:
         problems += _binary_problems(path.name, target, platform, depth, in_shim)
         problems += _shebang_problems(target, platform, depth)
@@ -2177,13 +2179,15 @@ def _binary_problems(
     if deps is None:  # not Mach-O or ELF: only a `#!` script is known
         if _read_regular(target, 2).startswith(b"#!"):
             return []
-        return [f"{target}: неизвестный формат исполняемого файла"]
+        return [f"{target}: unknown executable format"]
     problems = [
-        f"{target}: LC_DYLD_ENVIRONMENT {e} запрещён" for e in deps.dyld_environment
+        f"{target}: LC_DYLD_ENVIRONMENT {e} forbidden" for e in deps.dyld_environment
     ]
     if deps.loader is not None and not is_system_path(Path(deps.loader), platform):
-        problems.append(f"{target}: загрузчик {deps.loader} вне системных каталогов")
-    problems += [f"{target}: путь поиска {r!r} запрещён" for r in deps.rpaths]
+        problems.append(
+            f"{target}: loader {deps.loader} outside the system directories"
+        )
+    problems += [f"{target}: search path {r!r} forbidden" for r in deps.rpaths]
     for dep in deps.needed:
         problems += dependency_problems(target, dep, platform)
     if platform != "macos-arm64" or XCSELECT_LIB not in deps.needed:
@@ -2198,18 +2202,18 @@ def dependency_problems(target: Path, dep: str, platform: PlatformName) -> list[
     system library by absolute path (macOS: on disk or in dyld's shared
     cache), or an ELF soname in `LOADER_DIRS`; search tokens are refused."""
     if dep.startswith("@") or "$" in dep:
-        return [f"{target}: зависимость {dep}: пути поиска не поддерживаются"]
+        return [f"{target}: dependency {dep}: search paths are not supported"]
     if platform == "macos-arm64" and "/" not in dep:
-        return [f"{target}: зависимость {dep}: относительное имя, ищется от cwd"]
+        return [f"{target}: dependency {dep}: a relative name, looked up from cwd"]
     if "/" in dep:
         if not dep.startswith("/") or not is_system_path(Path(dep), platform):
-            return [f"{target}: зависимость {dep} вне системных каталогов"]
+            return [f"{target}: dependency {dep} outside the system directories"]
         if platform == "macos-arm64" and not _exists(Path(dep)):
             return _shared_cache_problems(target, dep)
         return []
     if any(_exists(Path(d) / dep) for d in LOADER_DIRS[platform]):
         return []
-    return [f"{target}: зависимость {dep} не найдена в системных каталогах"]
+    return [f"{target}: dependency {dep} not found in the system directories"]
 
 
 def _shared_cache_problems(target: Path, dep: str) -> list[str]:
@@ -2217,10 +2221,10 @@ def _shared_cache_problems(target: Path, dep: str) -> list[str]:
     dyld would fall back to other directories (`DYLD_FALLBACK_LIBRARY_PATH`)."""
     contains = _shared_cache_function()
     if contains is None:
-        return [f"{target}: зависимость {dep}: нельзя проверить кеш dyld"]
+        return [f"{target}: dependency {dep}: the dyld cache cannot be checked"]
     if contains(os.fsencode(dep)):
         return []
-    return [f"{target}: зависимость {dep} отсутствует (fallback dyld)"]
+    return [f"{target}: dependency {dep} is missing (dyld fallback)"]
 
 
 @functools.cache
@@ -2246,10 +2250,10 @@ def _shim_problems(
     path's own name: a link named differently from its target is refused.
     """
     if invoked != target.name:
-        why = f"выбирает инструмент по имени {invoked!r}, а не {target.name!r}"
+        why = f"selects the tool by the name {invoked!r}, not {target.name!r}"
         return [f"{target}: xcode-select {why}"]
     if depth >= _MAX_SHEBANG_DEPTH:
-        return [f"{target}: слишком длинная цепочка xcode-select"]
+        return [f"{target}: xcode-select chain too long"]
     try:
         resolved = xcrun_find(target.name)
     except StepFailed as exc:
@@ -2289,10 +2293,10 @@ def _read_conf_text(path: Path, problems: list[str]) -> str | None:
         data = _read_regular(path, _CONF_LIMIT + 1)
         text = data.decode("utf-8")
     except (StepFailed, UnicodeDecodeError) as exc:
-        problems.append(f"{path}: не прочитан ({exc})")
+        problems.append(f"{path}: not read ({exc})")
         return None
     if len(data) > _CONF_LIMIT:
-        problems.append(f"{path}: слишком большой")
+        problems.append(f"{path}: too large")
         return None
     return text
 
@@ -2304,7 +2308,7 @@ def _read_ld_conf(
         return
     seen.add(path)
     if depth > _MAX_CONF_DEPTH:
-        problems.append(f"{path}: слишком глубокие include")
+        problems.append(f"{path}: include nesting too deep")
         return
     text = _read_conf_text(path, problems)
     if text is None:
@@ -2325,7 +2329,7 @@ def _read_ld_conf(
             continue
         for item in re.split(r"[\s,:]+", line):
             if not item.startswith("/") or "=" in item or "$" in item:
-                problems.append(f"{path}: строка не разобрана: {raw!r}")
+                problems.append(f"{path}: line not parsed: {raw!r}")
                 break
             dirs.append(Path(item))
 
@@ -2349,7 +2353,7 @@ def _preload_problems() -> list[str]:
         return problems
     for item in re.split(r"[\s:]+", text.strip()) if text.strip() else []:
         if not item.startswith("/") or "$" in item:
-            problems.append(f"{LD_SO_PRELOAD}: запись не разобрана: {item!r}")
+            problems.append(f"{LD_SO_PRELOAD}: entry not parsed: {item!r}")
             continue
         problems += trusted_path_problems(Path(item))
     return problems
@@ -2361,13 +2365,15 @@ def _shebang_problems(target: Path, platform: PlatformName, depth: int) -> list[
         return []
     words = os.fsdecode(head[2:].split(b"\n", 1)[0]).split()
     if not words:
-        return [f"{target}: пустая строка #!"]
+        return [f"{target}: empty #! line"]
     interpreter = words[0]
     if os.path.basename(interpreter) == "env":
-        return [f"{target}: #!{interpreter} запрещён (интерпретатор ищется по PATH)"]
+        return [
+            f"{target}: #!{interpreter} forbidden (the interpreter is found via PATH)"
+        ]
     if not interpreter.startswith("/"):
-        return [f"{target}: интерпретатор {interpreter} не абсолютный"]
+        return [f"{target}: interpreter {interpreter} is not absolute"]
     if depth >= _MAX_SHEBANG_DEPTH:
-        return [f"{target}: слишком длинная цепочка #!"]
+        return [f"{target}: #! chain too long"]
     nested = _cli_problems(Path(interpreter), platform, depth + 1)
-    return [f"{target}: интерпретатор {p}" for p in nested]
+    return [f"{target}: interpreter {p}" for p in nested]

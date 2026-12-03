@@ -393,9 +393,9 @@ def test_sudo_rules_real(root_world: RootWorld, controls: Controls) -> None:
 
 #: Case -> the problem `approved_cli_problems` must name (format of `_component`).
 UNTRUSTED_CLI = {
-    "builder-owned-parent": "владелец uid",
-    "intermediate-link": "владелец uid",
-    "acl-write": "есть ACL",
+    "builder-owned-parent": "owner uid",
+    "intermediate-link": "owner uid",
+    "acl-write": "has an ACL",
 }
 
 

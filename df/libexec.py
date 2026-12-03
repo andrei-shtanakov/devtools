@@ -48,7 +48,7 @@ _SUBCOMMANDS = {
 }
 _FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC
 _STEP = "libexec"
-TEXT_MISMATCH = "текст не совпадает с ожидаемым"
+TEXT_MISMATCH = "text does not match the expected"
 
 
 def wrapper_path(layout: Layout, name: str) -> Path:
@@ -73,7 +73,7 @@ def admin_python_of(layout: Layout, snap: Snapshot) -> Path:
     """The admin Python of the `current` record; none is `StepFailed`."""
     entry: ReleaseEntry | None = snap.entry
     if snap.release_id is None or entry is None:
-        raise StepFailed("release", "нет активного релиза: сначала darkfactory install")
+        raise StepFailed("release", "no active release: run darkfactory install first")
     return admin.admin_python_path(layout, entry.admin_python, plat.detect_platform())
 
 
@@ -133,19 +133,19 @@ def root_file_problems(path: Path, text: str, mode: int) -> list[str]:
     try:
         fd = os.open(path, _FLAGS)
     except FileNotFoundError:
-        return [f"{path}: нет файла"]
+        return [f"{path}: no file"]
     except OSError as exc:
-        return [f"{path}: {exc.strerror or exc} (не обычный файл)"]
+        return [f"{path}: {exc.strerror or exc} (not a regular file)"]
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
-            return [f"{path}: не обычный файл"]
+            return [f"{path}: not a regular file"]
         problems = []
         if fsutil.owner_uid(st) != plat.ROOT_UID:
-            problems.append(f"{path}: владелец uid {fsutil.owner_uid(st)}, не root")
+            problems.append(f"{path}: owner uid {fsutil.owner_uid(st)}, not root")
         if stat.S_IMODE(st.st_mode) != mode:
             problems.append(
-                f"{path}: права {stat.S_IMODE(st.st_mode):04o}, нужны {mode:04o}"
+                f"{path}: mode {stat.S_IMODE(st.st_mode):04o}, expected {mode:04o}"
             )
         want = text.encode("utf-8")
         if os.read(fd, len(want) + 1) != want:

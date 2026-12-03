@@ -156,7 +156,7 @@ def test_foreign_shebang_refused(
 ) -> None:
     rel = make_release(tmp_path)
     _write(rel / "venv/r1/bin/tool", f"{shebang}\nimport sys\n".encode())
-    only(problems(rel), "venv/r1/bin/tool", "интерпретатор")
+    only(problems(rel), "venv/r1/bin/tool", ": interpreter ")
 
 
 def test_uv_trampoline_accepted(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
@@ -206,7 +206,7 @@ def test_other_executable_refused(tmp_path: Path, deps: dict[Path, LibDeps]) -> 
     rel = make_release(tmp_path)
     _write(rel / "venv/r1/bin/blob", b"PK\x03\x04zip")
     _write(rel / "venv/r1/bin/notes", b"text, not executable", 0o644)
-    only(problems(rel), "venv/r1/bin/blob", "ни нативный, ни скрипт")
+    only(problems(rel), "venv/r1/bin/blob", "neither native nor a #! script")
 
 
 @pytest.mark.parametrize("name", ["python", "python3", "python3.12"])
@@ -220,13 +220,13 @@ def test_foreign_interpreter_link_refused(
     link.unlink()
     os.symlink(f"{rel}/other/py", link)
     found = problems(rel)
-    assert any(f"venv/r1/bin/{name}: текст ссылки" in p for p in found), found
+    assert any(f"venv/r1/bin/{name}: link text" in p for p in found), found
 
 
 def test_stray_link_in_bin_refused(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
     rel = make_release(tmp_path)
     os.symlink("tool", rel / "venv/r1/bin/tool2")
-    only(problems(rel), "venv/r1/bin/tool2", "посторонняя ссылка")
+    only(problems(rel), "venv/r1/bin/tool2", "foreign link")
 
 
 def test_base_interpreter_as_link_refused(
@@ -241,7 +241,7 @@ def test_base_interpreter_as_link_refused(
     real.unlink()
     os.symlink(f"{rel}/other/py", real)
     found = problems(rel)
-    assert any("venv/r1/bin/python: ведёт в other/py" in p for p in found), found
+    assert any("venv/r1/bin/python: leads to other/py" in p for p in found), found
 
 
 @pytest.mark.parametrize("name", ["python", "python3", "python3.12"])
@@ -255,7 +255,7 @@ def test_python_copy_instead_of_link_refused(
     (rel / "venv/r1/bin" / name).unlink()
     _write(rel / "venv/r1/bin" / name, MACHO)
     found = problems(rel)  # `python3*` links to a copied `python` lead to it too
-    assert f"venv/r1/bin/{name}: не ссылка на интерпретатор релиза" in found, found
+    assert f"venv/r1/bin/{name}: not a link to the release interpreter" in found, found
 
 
 @pytest.mark.parametrize("name", ["python3.13", "PYTHON3", "pythonw", "Python"])
@@ -274,7 +274,7 @@ def test_other_python_names_in_venv_bin_refused(
     _write(rel / "venv/r1/bin/fastbin", MACHO)  # a wheel's native tool: fine
     found = problems(rel)
     assert (
-        f"venv/r1/bin/{name}: посторонний интерпретатор python* (uv их не пишет)"
+        f"venv/r1/bin/{name}: foreign python* interpreter (uv does not write them)"
         in (found)
     ), found
     assert not any("fastbin" in p for p in found), found
@@ -285,7 +285,7 @@ def test_missing_python_link_refused(tmp_path: Path, deps: dict[Path, LibDeps]) 
     (rel / "venv/r1/bin/python3").unlink()
     (rel / "venv/r1/bin/python3.12").unlink()
     (rel / "venv/r1/bin/python").unlink()
-    only(problems(rel), "venv/r1/bin/python", "нет интерпретатора")
+    only(problems(rel), "venv/r1/bin/python", "no environment interpreter")
 
 
 # ---------- (б) pyvenv.cfg ----------
@@ -299,7 +299,9 @@ def test_pyvenv_home_outside_refused(tmp_path: Path, deps: dict[Path, LibDeps]) 
     rel = make_release(tmp_path)
     _cfg(rel, PYVENV.format(home="/opt/homebrew/bin", repo="r1"))
     found = problems(rel)
-    assert any("venv/r1: pyvenv.cfg: home вне релиза" in p for p in found), found
+    assert any(
+        "venv/r1: pyvenv.cfg: home is outside the release" in p for p in found
+    ), found
 
 
 @pytest.mark.parametrize(
@@ -373,7 +375,7 @@ def test_pyvenv_cfg_line_break_differential_refused(
         f"home = {home}\n", f"home = {home}{joint}home = /opt/elsewhere/bin\n"
     )
     cfg.write_bytes(text.encode("utf-8"))
-    only(problems(rel), "venv/r1: pyvenv.cfg", "недопустимые символы")
+    only(problems(rel), "venv/r1: pyvenv.cfg", "invalid characters")
 
 
 def test_pyvenv_cfg_crlf_accepted(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
@@ -392,7 +394,7 @@ def test_pyvenv_duplicate_key_refused(
     cfg = rel / "venv/r1/pyvenv.cfg"
     value = f"{rel}/python/{ALIAS}/bin" if key == "home" else "false"
     cfg.write_text(cfg.read_text() + f"{key.upper()} = {value}\n")
-    only(problems(rel), "venv/r1", "ровно по 1")
+    only(problems(rel), "venv/r1", "exactly 1 of each")
 
 
 @pytest.mark.parametrize("name", ["pyvenv.cfg", "PyVenv.CFG"])
@@ -419,7 +421,7 @@ def test_environments_on_different_pythons_refused(
     _cfg_r2.write_text(PYVENV.format(home=home, repo="r2"))
     expected = {"r1": frozenset({"tool"}), "r2": frozenset()}
     found = static_problems(rel, PLATFORM, expected)
-    assert any("разные Python" in p for p in found), found
+    assert any("different Pythons" in p for p in found), found
 
 
 def test_python_of_another_platform_refused(
@@ -427,7 +429,7 @@ def test_python_of_another_platform_refused(
 ) -> None:
     rel = make_release(tmp_path)
     found = static_problems(rel, "linux-x86_64", EXPECTED)
-    assert any("не для платформы" in p for p in found), found
+    assert any("is not for platform" in p for p in found), found
 
 
 # ---------- (в) native files ----------
@@ -501,19 +503,22 @@ def test_executable_path_outside_python_bin_refused(
     so = rel / "venv/r1/lib/python3.12/site-packages/_x.so"
     _write(so, MACHO, 0o644)
     deps[so] = libdeps
-    only(problems(rel), "_x.so", "@executable_path только у python")
+    only(problems(rel), "_x.so", "@executable_path only at python")
 
 
 @pytest.mark.parametrize(
     "libdeps,needle",
     [
         (LibDeps((), (), None, ("DYLD_LIBRARY_PATH=/tmp",)), "LC_DYLD_ENVIRONMENT"),
-        (LibDeps((), (), "/opt/build/ld.so"), "загрузчик"),
-        (LibDeps((), ("/opt/homebrew/lib",)), "путь поиска"),
-        (LibDeps((), ("",)), "путь поиска"),
-        (LibDeps((), ("$LIB/x",)), "путь поиска"),
-        (LibDeps((), ("lib",)), "путь поиска"),
-        (LibDeps(("@rpath/libmissing.dylib",), ("@loader_path",)), "не найдена"),
+        (LibDeps((), (), "/opt/build/ld.so"), ": loader "),
+        (LibDeps((), ("/opt/homebrew/lib",)), ": search path "),
+        (LibDeps((), ("",)), ": search path "),
+        (LibDeps((), ("$LIB/x",)), ": search path "),
+        (LibDeps((), ("lib",)), ": search path "),
+        (
+            LibDeps(("@rpath/libmissing.dylib",), ("@loader_path",)),
+            "not found on its own search paths",
+        ),
         (LibDeps(("@loader_path/../../../../../../x.dylib",), ()), "escapes"),
         (LibDeps(("libfoo.dylib",), ()), "libfoo.dylib"),
     ],
@@ -570,7 +575,7 @@ def test_missing_expected_entrypoint_refused(
 ) -> None:
     rel = make_release(tmp_path)
     found = problems(rel, {"r1": frozenset({"tool", "other"})})
-    only(found, "venv/r1/bin/other", "нет ожидаемого entrypoint")
+    only(found, "venv/r1/bin/other", "expected entrypoint is missing")
 
 
 def test_entrypoint_in_wrong_case_refused(
@@ -578,7 +583,7 @@ def test_entrypoint_in_wrong_case_refused(
 ) -> None:
     """F12: a case-only match is not the expected name (APFS opens it)."""
     rel = make_release(tmp_path, {"r1": ("Tool",)})
-    only(problems(rel), "venv/r1/bin/tool", "регистре")
+    only(problems(rel), "venv/r1/bin/tool", "not in the expected case")
 
 
 def test_entrypoint_must_be_an_executable_script(
@@ -586,9 +591,9 @@ def test_entrypoint_must_be_an_executable_script(
 ) -> None:
     rel = make_release(tmp_path)
     (rel / "venv/r1/bin/tool").chmod(0o644)
-    only(problems(rel), "venv/r1/bin/tool", "не исполняемый")
+    only(problems(rel), "venv/r1/bin/tool", "not an executable regular file")
     _write(rel / "venv/r1/bin/tool", MACHO)
-    only(problems(rel), "venv/r1/bin/tool", "не скрипт")
+    only(problems(rel), "venv/r1/bin/tool", "is not a #! script")
 
 
 def test_stray_pth_refused(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
@@ -610,7 +615,7 @@ def test_unexpected_environment_refused(
     tmp_path: Path, deps: dict[Path, LibDeps]
 ) -> None:
     rel = make_release(tmp_path, {"r1": ("tool",), "stray": ()})
-    only(problems(rel), "venv/stray", "вне профиля")
+    only(problems(rel), "venv/stray", "outside the profile")
 
 
 def test_missing_environment_refused(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
@@ -683,7 +688,7 @@ def test_pyvenv_cfg_lone_cr_refused(tmp_path: Path, deps: dict[Path, LibDeps]) -
     cfg.write_bytes(
         cfg.read_bytes() + b"prompt = r1\rinclude-system-site-packages = true\n"
     )
-    only(problems(rel), "venv/r1: pyvenv.cfg", "одиночный")
+    only(problems(rel), "venv/r1: pyvenv.cfg", "a lone")
 
 
 #: Each refused/absent `STARTUP_FILES` entry, at its place in the fixture.
@@ -711,7 +716,7 @@ def test_every_refused_startup_file_is_refused(
         (path / "Setup.local").write_text("")
     else:
         _write(path, b"../../evil\n", 0o644)
-    only(problems(rel), str(path.relative_to(rel)), "запрещён")
+    only(problems(rel), str(path.relative_to(rel)), "forbidden")
 
 
 def test_startup_table_names_the_probed_build_markers() -> None:
@@ -735,7 +740,7 @@ def test_prefix_walk_out_of_the_key_dir_refused(
     lib = rel / where / "lib"
     _write(lib / "python312.zip", b"", 0o644)
     _write(lib / "python3.12" / "sitecustomize.py", b"print('EVIL')\n", 0o644)
-    only(problems(rel), f"{where + '/' if where else ''}lib: запрещён")
+    only(problems(rel), f"{where + '/' if where else ''}lib: forbidden")
 
 
 @pytest.mark.parametrize("name", ["os.py", "lib-dynload"])
@@ -759,7 +764,7 @@ def test_base_bin_allowlist(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
             _write(bin_dir / name, b"#!/bin/sh\n")
     assert problems(rel) == []
     _write(bin_dir / "python3.12-gdb.py", b"", 0o644)
-    only(problems(rel), "bin/python3.12-gdb.py", "вне белого списка")
+    only(problems(rel), "bin/python3.12-gdb.py", "outside the allowlist")
 
 
 CHAIN = {
@@ -809,7 +814,7 @@ def test_chain_listing_refuses_anything_else(
     directory = rel / CHAIN[where]
     name = CASE_TWIN[where] if form == "case" else "stray"
     _plant_kind(directory / name, "file" if form == "case" else form, rel)
-    only(problems(rel), f"{name}: вне белого списка")
+    only(problems(rel), f"{name}: outside the allowlist")
 
 
 @pytest.mark.parametrize(
@@ -831,11 +836,11 @@ def test_chain_listing_fixes_each_type(
         os.rename(rel / "venv", rel / "venv.real")
         os.symlink(f"{rel}/venv.real", rel / "venv")
         found = problems(rel)
-        assert any(p.startswith("venv: ожидался тип dir") for p in found), found
+        assert any(p.startswith("venv: expected type dir") for p in found), found
         return
     _plant_kind(rel / path, form, rel)
     found = problems(rel)
-    assert any(p.startswith(f"{path}: ожидался тип") for p in found), found
+    assert any(p.startswith(f"{path}: expected type") for p in found), found
 
 
 @pytest.mark.parametrize(
@@ -858,7 +863,7 @@ def test_minor_alias_text_is_pinned(
     alias.unlink()
     os.symlink(text.format(rel=rel, key=KEY), alias)
     found = problems(rel)
-    assert any(f"python/{ALIAS}: текст ссылки" in p for p in found), found
+    assert any(f"python/{ALIAS}: link text" in p for p in found), found
 
 
 def _evil_dynload(base: Path) -> None:
@@ -885,7 +890,7 @@ def test_link_target_through_unlisted_dir_refused(
     link.unlink()
     os.symlink(f"{base}/b/python3.12", link)
     found = problems(rel)
-    assert any("venv/r1/bin/python: текст ссылки" in p for p in found), found
+    assert any("venv/r1/bin/python: link text" in p for p in found), found
 
 
 @pytest.mark.parametrize(
@@ -903,7 +908,7 @@ def test_interpreter_link_text_is_pinned(
     link = rel / "venv/r1/bin/python"
     link.unlink()
     os.symlink(text.format(rel=rel, alias=ALIAS, key=KEY), link)
-    only(problems(rel), "venv/r1/bin/python: текст ссылки")
+    only(problems(rel), "venv/r1/bin/python: link text")
 
 
 @pytest.mark.parametrize(
@@ -947,7 +952,7 @@ def test_required_landmark_type(
     else:
         os.symlink(moved.name, path)
     found = problems(rel)
-    assert any(f"{landmark}: ожидался тип" in p for p in found), found
+    assert any(f"{landmark}: expected type" in p for p in found), found
 
 
 def test_usercustomize_is_a_reference_row() -> None:
@@ -1150,7 +1155,7 @@ def test_direct_shebang_script_is_run(runner: FakeRunAs, tmp_path: Path) -> None
     """A direct `#!<release>/…/python` script runs; `--help` code 1 refuses."""
     runner.help["tool"] = RunResult(1, b"", b"ModuleNotFoundError: anyio", True)
     result = run(runner, tmp_path)
-    only(result.problems, "tool --help", "код 1", "anyio")
+    only(result.problems, "tool --help", "exit code 1", "anyio")
 
 
 def test_trampoline_script_is_run(runner: FakeRunAs, tmp_path: Path) -> None:
@@ -1162,7 +1167,7 @@ def test_trampoline_script_is_run(runner: FakeRunAs, tmp_path: Path) -> None:
 @pytest.mark.parametrize(
     "outcome,needle",
     [
-        (RunResult(-9, b"", b"", True, timed_out=True), "срок 60 с"),
+        (RunResult(-9, b"", b"", True, timed_out=True), "timed out after 60 s"),
         (RunResult(-9, b"", b"", True, stdout_truncated=True), "stdout"),
         (RunResult(127, b"", b"sudo: x", False), "infrastructure"),
     ],
@@ -1214,7 +1219,7 @@ def test_runtime_sys_path_outside_checked_dirs_refused(
         VERSION,
     ]
     found = run(runner, tmp_path).problems
-    assert len(found) == 2 and all("не проверенный каталог" in p for p in found)
+    assert len(found) == 2 and all("not a checked directory" in p for p in found)
 
 
 @pytest.mark.parametrize("item", ["relative/dir", "{rel}/venv/r1/missing"])
@@ -1290,7 +1295,7 @@ def test_find_failure_is_infrastructure_and_nothing_runs(
 ) -> None:
     runner.find = RunResult(1, b"", b"find: permission denied", True)
     result = run(runner, tmp_path)
-    only(result.problems, "infrastructure", "код 1")
+    only(result.problems, "infrastructure", "exit code 1")
     assert len(runner.runs) == 1
 
 
@@ -1298,7 +1303,7 @@ def test_leftovers_stop_before_any_run(runner: FakeRunAs, tmp_path: Path) -> Non
     home = Layout(tmp_path / "root").build_home
     runner.find = RunResult(0, f"{home}/cache\n".encode(), b"", True)
     result = run(runner, tmp_path)
-    only(result.problems, "остатки build_home")
+    only(result.problems, "build_home leftovers")
     assert len(runner.runs) == 1
 
 
@@ -1313,7 +1318,7 @@ def _refuses_leftovers(
     result = check(lay.root / "rel", lay, user="df-build", expected=EXPECTED)
     runs = [e for e in fake_layout.events if e[0] == "run_as"]
     return (
-        any("остатки build_home" in p for p in result.problems)
+        any("build_home leftovers" in p for p in result.problems)
         and (lay.build_home / "cache" / "x").is_dir()
         and [argv[0] for _k, _u, argv in runs] == ["/usr/bin/find"]  # type: ignore[index]
     )

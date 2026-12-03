@@ -358,7 +358,7 @@ def test_metadata_symlink_fifo_oversize_missing_refused(tmp_path: Path) -> None:
         installed_distributions(venv)
     (info / "METADATA").unlink()
     (info / "METADATA").write_text("Name: a\nVersion: 1\n" + "x" * inputs.METADATA_CAP)
-    with pytest.raises(TreeError, match="больше"):
+    with pytest.raises(TreeError, match="larger than"):
         installed_distributions(venv)
 
 
@@ -371,7 +371,7 @@ def test_direct_url_symlink_and_oversize_refused(tmp_path: Path) -> None:
         installed_distributions(tmp_path / "venv")
     du.unlink()
     du.write_text(" " * (inputs.DIRECT_URL_CAP + 1))
-    with pytest.raises(TreeError, match="больше"):
+    with pytest.raises(TreeError, match="larger than"):
         installed_distributions(tmp_path / "venv")
 
 
@@ -466,7 +466,7 @@ def test_metadata_case_variant_refused(tmp_path: Path) -> None:
     venv = lower_venv(tmp_path)
     meta = next(venv.rglob("METADATA"))
     meta.rename(meta.with_name("Metadata"))
-    with pytest.raises(TreeError, match="нет METADATA|Metadata"):
+    with pytest.raises(TreeError, match="no METADATA|Metadata"):
         installed_distributions(venv)
 
 
@@ -485,7 +485,7 @@ def test_names_matching_only_after_casefold_refused(
     target = next(venv.rglob(old))
     target.rename(target.with_name(new))
     assert new in os.listdir(target.parent)
-    with pytest.raises(TreeError, match="регистре") as err:
+    with pytest.raises(TreeError, match="not in the expected case") as err:
         installed_distributions(venv)
     assert new in str(err.value)
 

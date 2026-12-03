@@ -48,9 +48,9 @@ def canonical_repo_url(url: str) -> str:
     """
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "https" or not parts.hostname:
-        raise TreeError(f"репозиторий не https-URL: {url!r}")
+        raise TreeError(f"repository is not an https URL: {url!r}")
     if parts.username is not None or parts.password is not None:
-        raise TreeError(f"в URL репозитория учётные данные: {url!r}")
+        raise TreeError(f"credentials in the repository URL: {url!r}")
     head, _, last = parts.path.rstrip("/").rpartition("/")
     if last != ".git":
         last = last.removesuffix(".git")
@@ -72,7 +72,7 @@ def source_from_lock(source: Mapping[str, str], *, root_dir: Path) -> SourceId:
             return SourceId("directory", path=str(root_dir), editable=False)
         if "registry" in source:
             return SourceId("registry", url=source["registry"])
-    raise UnsupportedLock(f"неподдерживаемый источник в lock: {dict(source)!r}")
+    raise UnsupportedLock(f"unsupported source in lock: {dict(source)!r}")
 
 
 def source_from_direct_url(data: Mapping[str, object] | None) -> SourceId:
@@ -80,37 +80,37 @@ def source_from_direct_url(data: Mapping[str, object] | None) -> SourceId:
     if data is None:
         return SourceId("registry")
     if "archive_info" in data:
-        raise TreeError("direct_url.json: archive_info не поддерживается")
+        raise TreeError("direct_url.json: archive_info not supported")
     vcs, info = data.get("vcs_info"), data.get("dir_info")
     if isinstance(vcs, dict) and info is None:
         return _git_from_direct_url(data, vcs)
     if isinstance(info, dict) and vcs is None:
         return _directory_from_direct_url(data, info)
-    raise TreeError("direct_url.json: нет vcs_info/dir_info или оба сразу")
+    raise TreeError("direct_url.json: neither vcs_info nor dir_info, or both at once")
 
 
 def _git_from_lock(value: str) -> SourceId:
     """Parse `<url>?subdirectory=…&rev=…#<commit>`."""
     base, _, commit = value.partition("#")
     if not _COMMIT.fullmatch(commit):
-        raise UnsupportedLock(f"commit в lock не 40 hex: {value!r}")
+        raise UnsupportedLock(f"commit in lock is not 40 hex: {value!r}")
     url, _, query = base.partition("?")
     try:
         pairs = urllib.parse.parse_qsl(
             query, keep_blank_values=True, strict_parsing=bool(query)
         )
     except ValueError as exc:
-        raise UnsupportedLock(f"запрос git-источника: {value!r}") from exc
+        raise UnsupportedLock(f"git source query: {value!r}") from exc
     if any(not v for _, v in pairs):
-        raise UnsupportedLock(f"пустое значение в запросе: {value!r}")
+        raise UnsupportedLock(f"empty value in the query: {value!r}")
     keys = [k for k, _ in pairs]
     if len(set(keys)) != len(keys) or not set(keys) <= _QUERY_KEYS:
-        raise UnsupportedLock(f"ключи запроса git-источника: {keys!r}")
+        raise UnsupportedLock(f"git source query keys: {keys!r}")
     subdirectory = dict(pairs).get("subdirectory")
     try:
         repo = canonical_repo_url(url)
     except TreeError as exc:
-        raise UnsupportedLock(f"URL git-источника в lock: {exc}") from exc
+        raise UnsupportedLock(f"git source URL in lock: {exc}") from exc
     return SourceId("git", url=repo, subdirectory=subdirectory, commit=commit)
 
 
@@ -120,11 +120,11 @@ def _git_from_direct_url(
     url, commit = data.get("url"), vcs.get("commit_id")
     subdirectory = data.get("subdirectory")
     if vcs.get("vcs") != "git" or not isinstance(url, str):
-        raise TreeError("direct_url.json: не git или нет url")
+        raise TreeError("direct_url.json: not git or no url")
     if not isinstance(commit, str) or not _COMMIT.fullmatch(commit):
         raise TreeError(f"direct_url.json: commit_id {commit!r}")
     if subdirectory is not None and not isinstance(subdirectory, str):
-        raise TreeError("direct_url.json: subdirectory не строка")
+        raise TreeError("direct_url.json: subdirectory is not a string")
     return SourceId(
         "git",
         url=canonical_repo_url(url),
@@ -138,12 +138,14 @@ def _directory_from_direct_url(
 ) -> SourceId:
     url, editable = data.get("url"), info.get("editable", False)
     if not isinstance(url, str) or not isinstance(editable, bool):
-        raise TreeError("direct_url.json: dir_info без url или editable не bool")
+        raise TreeError(
+            "direct_url.json: dir_info without url, or editable is not bool"
+        )
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "file" or parts.netloc not in _FILE_HOSTS:
-        raise TreeError(f"direct_url.json: не file-URL без хоста: {url!r}")
+        raise TreeError(f"direct_url.json: not a host-less file URL: {url!r}")
     path = urllib.parse.unquote(parts.path)
     names = path.split("/")
     if not path.startswith("/") or any(n in ("", ".", "..") for n in names[1:]):
-        raise TreeError(f"direct_url.json: путь не нормален: {path!r}")
+        raise TreeError(f"direct_url.json: path is not normalized: {path!r}")
     return SourceId("directory", path=path, editable=editable)

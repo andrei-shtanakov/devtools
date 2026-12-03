@@ -539,7 +539,7 @@ def test_open_root_dir_refuses_a_swapped_object(
     monkeypatch.setattr(os, "open", open_)
     with pytest.raises(StepFailed) as exc:
         leaves.seal(lay, ID)
-    assert exc.value.step == "seal" and "подменён" in exc.value.detail
+    assert exc.value.step == "seal" and "was replaced" in exc.value.detail
     assert lay.release_dir(ID).is_dir()
 
 

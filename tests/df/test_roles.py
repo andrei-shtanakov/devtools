@@ -68,7 +68,7 @@ def test_create_service_user_refuses_foreign_record(
     layout: Layout, role_world: World
 ) -> None:
     role_world.users["df-exec"] = {"RecordName": "df-exec", "UniqueID": "600"}
-    with pytest.raises(StepFailed, match="создан не darkfactory") as info:
+    with pytest.raises(StepFailed, match="not created by darkfactory") as info:
         plat.create_service_user(layout, "df-exec")
     assert info.value.step == "user:df-exec"
     assert role_world.commands == []
@@ -198,5 +198,5 @@ def test_resume_from_partial_record(
 
 def test_verify_service_user_reports_missing_record(layout: Layout) -> None:
     assert plat.verify_service_user(layout, "df-exec") == [
-        "нет записи df-exec в accounts.toml"
+        "df-exec: no entry in accounts.toml"
     ]

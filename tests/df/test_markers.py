@@ -113,5 +113,5 @@ def test_unsupported_marker(marker: str) -> None:
 
 def test_deep_marker_nesting_is_refused() -> None:
     marker = "(" * 5000 + "sys_platform == 'darwin'" + ")" * 5000
-    with pytest.raises(UnsupportedLock, match="вложенность"):
+    with pytest.raises(UnsupportedLock, match="nesting too deep"):
         evaluate(marker, MACOS_312)

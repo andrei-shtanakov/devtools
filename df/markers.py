@@ -72,7 +72,7 @@ def evaluate(marker: str, env: Mapping[str, str]) -> bool:
         return _Parser(marker).parse().value(env)
     except RecursionError as exc:
         raise UnsupportedLock(
-            f"неподдерживаемый маркер {marker!r}: слишком глубокая вложенность"
+            f"unsupported marker {marker!r}: nesting too deep"
         ) from exc
 
 
@@ -122,7 +122,7 @@ class _Parser:
         self.pos = 0
 
     def fail(self, why: str) -> UnsupportedLock:
-        return UnsupportedLock(f"неподдерживаемый маркер {self.marker!r}: {why}")
+        return UnsupportedLock(f"unsupported marker {self.marker!r}: {why}")
 
     def _tokenize(self, marker: str) -> list[tuple[str, str]]:
         tokens: list[tuple[str, str]] = []
@@ -130,7 +130,7 @@ class _Parser:
         while marker[pos:].strip():
             match = _TOKEN.match(marker, pos)
             if match is None or match.lastgroup is None:
-                raise self.fail(f"нераспознанный текст с позиции {pos}")
+                raise self.fail(f"unrecognized text at position {pos}")
             tokens.append((match.lastgroup, match.group(match.lastgroup)))
             pos = match.end()
         return tokens
@@ -138,7 +138,7 @@ class _Parser:
     def parse(self) -> _Node:
         node = self._or()
         if self.pos != len(self.tokens):
-            raise self.fail(f"лишний токен {self.tokens[self.pos][1]!r}")
+            raise self.fail(f"extra token {self.tokens[self.pos][1]!r}")
         return node
 
     def _peek(self) -> tuple[str, str] | None:
@@ -147,7 +147,7 @@ class _Parser:
     def _next(self) -> tuple[str, str]:
         token = self._peek()
         if token is None:
-            raise self.fail("неожиданный конец")
+            raise self.fail("unexpected end")
         self.pos += 1
         return token
 
@@ -169,7 +169,7 @@ class _Parser:
             self.pos += 1
             node = self._or()
             if self._next() != ("paren", ")"):
-                raise self.fail("нет закрывающей скобки")
+                raise self.fail("no closing parenthesis")
             return node
         return self._compare()
 
@@ -177,17 +177,17 @@ class _Parser:
         left = self._operand()
         kind, op = self._next()
         if kind != "op" or op not in _OPS:
-            raise self.fail(f"оператор {op!r}")
+            raise self.fail(f"operator {op!r}")
         right = self._operand()
         variables = [s[1] for s in (left, right) if s[0] == "var"]
         if len(variables) != 1:
-            raise self.fail("сравнение не «переменная и строка»")
+            raise self.fail("comparison is not 'variable and string'")
         literal = right[1] if left[0] == "var" else left[1]
         if variables[0] in _PYTHON_VARS:
             if not _RELEASE.fullmatch(literal):
-                raise self.fail(f"версия {literal!r} не вида N(.N)*")
+                raise self.fail(f"version {literal!r} is not of the form N(.N)*")
         elif op not in ("==", "!="):
-            raise self.fail(f"порядковое сравнение {variables[0]}")
+            raise self.fail(f"ordering comparison of {variables[0]}")
         return _Compare(left, op, right)
 
     def _operand(self) -> tuple[str, str]:
@@ -196,4 +196,4 @@ class _Parser:
             return "str", text[1:-1]
         if kind == "word" and text in _PYTHON_VARS | _STRING_VARS:
             return "var", text
-        raise self.fail(f"операнд {text!r}")
+        raise self.fail(f"operand {text!r}")

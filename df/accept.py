@@ -204,18 +204,18 @@ def write_mark(layout: Layout, release_id: str, mark: AcceptMark) -> None:
     The carried fields must equal the recorded ones. Effects: `write_atomic()`.
     """
     if not is_real_dir(layout.marks_dir):
-        raise StepFailed("mark", f"нет каталога отметок {layout.marks_dir}")
+        raise StepFailed("mark", f"no marks directory {layout.marks_dir}")
     old = load_mark(layout, release_id, install_digest=mark.install_digest)
     if old is not None:
         if STAGE_ORDER.index(mark.stage) < STAGE_ORDER.index(old.stage):
             raise StepFailed(
-                "mark", f"отметка не понижается: {old.stage} → {mark.stage}"
+                "mark", f"the mark cannot be lowered: {old.stage} → {mark.stage}"
             )
         for key in ("built_boot_id", "uv_version_declared"):
             if getattr(mark, key) != getattr(old, key):
-                raise StepFailed("mark", f"{key} отметки не меняется")
+                raise StepFailed("mark", f"{key} of the mark cannot change")
         if old.python_declared not in (None, mark.python_declared):
-            raise StepFailed("mark", "python_declared отметки не меняется")
+            raise StepFailed("mark", "python_declared of the mark cannot change")
     fsutil.write_atomic(layout.mark_file(release_id), dump_mark(mark), MARK_MODE)
 
 
@@ -311,14 +311,14 @@ def root_state(layout: Layout, release_id: str, *, build_uid: int) -> RootState:
     except FileNotFoundError:
         return "absent"
     if not stat.S_ISDIR(st.st_mode):
-        raise StepFailed("facts", f"{path}: не каталог")
+        raise StepFailed("facts", f"{path}: not a directory")
     owner = fsutil.owner_uid(st)
     if owner == ROOT_UID:
         mode = stat.S_IMODE(st.st_mode)
         return {0o700: "root-700", 0o755: "root-755"}.get(mode, "root-x")
     if owner == build_uid:
         return "b-full" if builder_tree_nonempty(layout, path) else "b-empty"
-    raise StepFailed("facts", f"{path}: владелец {owner} — ни root, ни df-build")
+    raise StepFailed("facts", f"{path}: owner {owner} is neither root nor df-build")
 
 
 def read_facts(
@@ -444,7 +444,7 @@ def _digest_equals(tree: Path, expected: str) -> bool:
     except TreeError:
         return False
     except OSError as exc:
-        raise StepFailed("facts", f"{tree}: не читается: {exc}") from exc
+        raise StepFailed("facts", f"{tree}: unreadable: {exc}") from exc
 
 
 def is_real_dir(path: Path) -> bool:
@@ -464,7 +464,7 @@ def current_is(layout: Layout, release_id: str) -> bool:
     except FileNotFoundError:
         return False
     except OSError as exc:
-        raise StepFailed("facts", f"{layout.current}: не ссылка: {exc}") from exc
+        raise StepFailed("facts", f"{layout.current}: not a link: {exc}") from exc
     return target == f"releases/{release_id}"
 
 
@@ -623,7 +623,7 @@ def drive(
         try:
             _journal_sync_notes(log)
         except Exception as log_exc:  # noqa: BLE001 - the original failure wins
-            exc.add_note(f"журнал: не записано sync-note: {log_exc}")
+            exc.add_note(f"journal: sync-note not written: {log_exc}")
         raise
     _journal_sync_notes(log)
 
@@ -646,13 +646,13 @@ def _drive(
     _facts, row = _observe(layout, release_id, read, log)
     if _terminal(row, log):
         return
-    _fail(log, StepFailed("drive", f"нет продвижения за {max_iter} итераций"))
+    _fail(log, StepFailed("drive", f"no progress in {max_iter} iterations"))
 
 
 def _terminal(row: table.Row, log: Callable[..., None]) -> bool:
     """`committed` is True; a `stop` row (damaged) raises; otherwise False."""
     if row.action == "stop":
-        _fail(log, StepFailed(row.phase, "релиз повреждён (§3.8)"))
+        _fail(log, StepFailed(row.phase, "release is damaged (§3.8)"))
     return row.phase == "committed"
 
 
@@ -714,7 +714,7 @@ def _fail(log: Callable[..., None], exc: Exception, step: str = "") -> NoReturn:
     try:
         log(name, "failed", f"{type(exc).__name__}: {exc}")
     except Exception as log_exc:  # noqa: BLE001 - the original failure wins
-        exc.add_note(f"журнал: не записано failed: {log_exc}")
+        exc.add_note(f"journal: failed not written: {log_exc}")
     raise exc
 
 

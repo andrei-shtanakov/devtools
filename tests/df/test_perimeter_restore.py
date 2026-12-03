@@ -852,7 +852,7 @@ def test_cli_restore_oversize_copy_refused(
     before = files(rw.w)
     argv = ["perimeter", "restore", "--from", str(rw.copy_path)]
     assert rw.w.writer(argv) == 2
-    assert f"больше {size - 1} байт" in capsys.readouterr().err
+    assert f"larger than {size - 1} bytes" in capsys.readouterr().err
     assert rw.calls == []
     assert files(rw.w) == before
     assert admission_of(rw.lay) == "ready"

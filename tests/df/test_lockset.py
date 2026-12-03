@@ -380,25 +380,25 @@ REASONS: dict[str, str] = {
     "manifest-members": "[manifest] members",
     "unknown-top-key": "frobnicate",
     "dep-extra-marker": "extra == 'x'",
-    "ambiguous-duplicate": "кандидатов 2",
-    "zero-candidates": "кандидатов 0",
-    "version-mismatch": "кандидатов 0",
-    "missing-group": "нет группы 'dev'",
-    "missing-extra": "нет extra 'x'",
-    "two-roots": "корней проекта 2",
-    "no-root": "корней проекта 0",
+    "ambiguous-duplicate": ": 2 candidates",
+    "zero-candidates": ": 0 candidates",
+    "version-mismatch": ": 0 candidates",
+    "missing-group": "no group 'dev'",
+    "missing-extra": "no extra 'x'",
+    "two-roots": "project roots: 2",
+    "no-root": "project roots: 0",
     "unknown-dependency-key": "flavour",
     "unreached-bad-marker": "os_name < 'x'",
     "unreached-bad-source": "z.whl",
     "unreached-bad-optional": "platform_release",
-    "unreached-ambiguous": "кандидатов 2",
-    "unreached-missing-target": "кандидатов 0",
-    "unreached-missing-extra": "нет extra 'absent'",
-    "unknown-package-key": "ключи пакета ['flavour']",
+    "unreached-ambiguous": ": 2 candidates",
+    "unreached-missing-target": ": 0 candidates",
+    "unreached-missing-extra": "no extra 'absent'",
+    "unknown-package-key": "package keys ['flavour']",
     "version-bool": "version True",
     "revision-float": "revision 3.0",
-    "name-twice-in-result": "одно имя в составе дважды: ['a']",
-    "deep-nesting": "вложенность",
+    "name-twice-in-result": "one name in the set twice: ['a']",
+    "deep-nesting": "nesting too deep",
     "not-toml": "TOML",
     "not-utf8": "utf-8",
 }
@@ -467,8 +467,8 @@ def test_missing_and_extra_installed_both_reported() -> None:
     have = [*INSTALLED[:2], installed("b", "2.0", SourceId("registry"))]
     problems = distribution_problems(have, EXPECTED)
     assert len(problems) == 2
-    assert any(p.startswith("нет: a 1.0") for p in problems)
-    assert any(p.startswith("лишнее: b 2.0") for p in problems)
+    assert any(p.startswith("missing: a 1.0") for p in problems)
+    assert any(p.startswith("extra: b 2.0") for p in problems)
     assert problems == sorted(problems)
 
 
@@ -483,9 +483,9 @@ def test_git_commit_mismatch_reported_as_declared() -> None:
     have = [installed("plan-fields", "0.1.0", other), *INSTALLED[1:]]
     problems = distribution_problems(have, EXPECTED)
     assert len(problems) == 1
-    assert problems[0].startswith("plan-fields 0.1.0: заявлено ")
+    assert problems[0].startswith("plan-fields 0.1.0: declared ")
     assert "0" * 40 in problems[0] and PLAN_FIELDS_COMMIT in problems[0]
-    assert "проверено" not in problems[0]
+    assert "verified" not in problems[0]
 
 
 @pytest.mark.parametrize(
@@ -521,7 +521,7 @@ def test_source_identity_mismatch_reported(change: str) -> None:
         )
     problems = distribution_problems(have, EXPECTED)
     assert len(problems) == 1
-    assert "заявлено" in problems[0]
+    assert "declared" in problems[0]
 
 
 def test_same_name_version_different_source_distinguished() -> None:
@@ -533,7 +533,7 @@ def test_same_name_version_different_source_distinguished() -> None:
 def test_duplicate_installed_name_reported() -> None:
     have = [*INSTALLED, installed("a", "1.0", SourceId("registry"))]
     problems = distribution_problems(have, EXPECTED)
-    assert problems == ["a: установлено дважды"]
+    assert problems == ["a: installed twice"]
 
 
 # ---------- uv_config_problems ----------

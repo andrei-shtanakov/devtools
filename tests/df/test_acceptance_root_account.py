@@ -216,10 +216,7 @@ def _assert_home_at_stop(account: Account, layout: Layout, stop: str) -> None:
 
 #: `_write_intent`'s refusal of records it did not make (spec 3.2: «отказ с
 #: инструкцией (удалить или переименовать)»).
-FOREIGN = (
-    f"пользователь {NAME} существует, но создан не darkfactory: "
-    "удалите или переименуйте"
-)
+FOREIGN = f"user {NAME} exists but was not created by darkfactory: remove or rename it"
 #: The attribute of the group's GID in `_refuse_conflict`'s text.
 GID_ATTR = "PrimaryGroupID" if MACOS else "gid"
 
@@ -245,7 +242,7 @@ def test_conflicting_record_not_adopted(
         intent = _account(lay)
         assert intent is not None
         gid = next(i for i in _free_ids(2) if i != intent.gid)
-        text = f"group {NAME}: {GID_ATTR} = {gid}, в намерении {intent.gid}"
+        text = f"group {NAME}: {GID_ATTR} = {gid}, intended {intent.gid}"
     else:
         text = FOREIGN
     if case == "user-before-intent":
@@ -277,7 +274,7 @@ def test_foreign_home_dir_not_adopted(
     (home / "keep").write_text("operator\n")
     before = os.lstat(home)
     spy = _spy(monkeypatch)
-    with pytest.raises(StepFailed, match="создан не darkfactory"):
+    with pytest.raises(StepFailed, match="not created by darkfactory"):
         root_world.prepare_build_user()
     after = os.lstat(home)
     assert (after.st_ino, after.st_mode, after.st_uid) == (
@@ -297,9 +294,9 @@ def test_foreign_home_dir_not_adopted(
 #: Case -> what `verify_build_user` names.
 DECOYS = {
     "uid0": "uid 0",
-    "admin-group": "административные группы",
-    "foreign-home": "владелец uid 0",
-    "not-in-accounts": "нет записи",
+    "admin-group": "administrative groups",
+    "foreign-home": "owner uid 0",
+    "not-in-accounts": "no entry in accounts.toml",
 }
 
 

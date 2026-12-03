@@ -78,11 +78,11 @@ def test_zombies_spared() -> None:
 
 def test_unparseable_listing_is_a_problem_not_a_crash() -> None:
     def broken() -> list[ProcInfo]:
-        raise ListingError("ps: строка 'x'")
+        raise ListingError("ps: line 'x'")
 
     killed, problems = reap(UID, lister=broken, killer=Host([]).killer, own=1)
     assert killed == [] and problems == [
-        "процессы не прочитаны: ListingError: ps: строка 'x'"
+        "processes not read: ListingError: ps: line 'x'"
     ]
 
 
@@ -99,7 +99,7 @@ def test_survivor_named_after_wait() -> None:
     killed, problems = reap(
         UID, lister=host.lister, killer=lambda p, s: None, own=1, wait=0.1
     )
-    assert killed == [50] and problems == ["не завершились: [50]"]
+    assert killed == [50] and problems == ["did not exit: [50]"]
 
 
 @pytest.mark.parametrize(
@@ -190,7 +190,7 @@ def test_list_processes_dispatch(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(
         plat, "run_command", lambda *_a, **_k: plat.RunResult(1, b"", b"x", True)
     )
-    with pytest.raises(ListingError, match="ps: код 1"):
+    with pytest.raises(ListingError, match="ps: exit code 1"):
         lister()
     calls: list[Path] = []
     monkeypatch.setattr(plat, "detect_platform", lambda: "linux-x86_64")
@@ -213,14 +213,14 @@ def test_ps_bounded_by_a_short_timeout(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(plat, "detect_platform", lambda: "macos-arm64")
     monkeypatch.setattr(plat, "run_command", hung)
     assert 0 < precheck_reap.PS_TIMEOUT <= 5.0
-    with pytest.raises(ListingError, match=r"^ps: срок 3 с истёк$"):
+    with pytest.raises(ListingError, match=r"^ps: timed out after 3 s$"):
         REAL_LIST()
     killed, problems = reap(UID, lister=REAL_LIST, killer=Host([]).killer, own=1)
     assert killed == []
-    assert problems == ["процессы не прочитаны: ListingError: ps: срок 3 с истёк"]
+    assert problems == ["processes not read: ListingError: ps: timed out after 3 s"]
     assert timeouts == [precheck_reap.PS_TIMEOUT] * 2
     timeouts.clear()
-    with pytest.raises(ListingError, match=r"^ps: срок 30 с истёк$"):
+    with pytest.raises(ListingError, match=r"^ps: timed out after 30 s$"):
         REAL_LIST(timeout=30.0)
     assert timeouts == [30.0]
 
@@ -251,7 +251,7 @@ def test_listing_oserror_is_a_problem() -> None:
         raise OSError(5, "Input/output error")
 
     killed, problems = reap(UID, lister=broken, killer=Host([]).killer, own=1)
-    assert killed == [] and problems[0].startswith("процессы не прочитаны:")
+    assert killed == [] and problems[0].startswith("processes not read:")
 
 
 def test_cli_reap_reports_on_stderr(
@@ -294,7 +294,7 @@ def test_any_listing_failure_is_a_problem(error: Exception) -> None:
         raise error
 
     killed, problems = reap(UID, lister=broken, killer=Host([]).killer, own=1)
-    assert killed == [] and problems[0].startswith("процессы не прочитаны:")
+    assert killed == [] and problems[0].startswith("processes not read:")
 
 
 def test_serve_runs_when_the_reap_raises(

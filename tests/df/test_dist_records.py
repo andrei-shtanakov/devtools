@@ -49,25 +49,28 @@ def test_by_distribution_attributes_problems_to_the_longest_native() -> None:
     owners = {"a/x.so": "alpha", "a/x.so.1/y.so": "beta"}
     natives = ["a/x.so", "a/x.so.1/y.so", "loose/z.so"]
     problems = [
-        "a/x.so: зависимость libfoo.so.1: не найдена в /usr/lib",
-        "a/x.so: зависимость libbar.so.2: не найдена в /lib64",
-        "a/x.so.1/y.so: путь поиска '$ORIGIN/../lib': вне релиза и системных каталогов",
-        "loose/z.so: загрузчик /opt/ld.so вне системных каталогов",
-        "обход релиза: Permission denied",
+        "a/x.so: dependency libfoo.so.1: not found in /usr/lib",
+        "a/x.so: dependency libbar.so.2: not found in /lib64",
+        (
+            "a/x.so.1/y.so: search path '$ORIGIN/../lib': "
+            "outside the release and the system directories"
+        ),
+        "loose/z.so: loader /opt/ld.so outside the system directories",
+        "release walk: Permission denied",
     ]
     grouped = by_distribution(natives, problems, owners)
     assert grouped["alpha"]["natives"] == ["a/x.so"]
     assert len(grouped["alpha"]["problems"]) == 2
-    assert grouped["alpha"]["classes"] == ["зависимость *: не найдена в *"]
+    assert grouped["alpha"]["classes"] == ["dependency *: not found in *"]
     assert grouped["beta"]["classes"] == [
-        "путь поиска *: вне релиза и системных каталогов"
+        "search path *: outside the release and the system directories"
     ]
     assert grouped[NO_RECORD]["natives"] == ["loose/z.so"]
-    assert grouped[NO_RECORD]["classes"] == ["загрузчик * вне системных каталогов"]
+    assert grouped[NO_RECORD]["classes"] == ["loader * outside the system directories"]
     assert grouped[NO_FILE] == {
         "natives": [],
-        "problems": ["обход релиза: Permission denied"],
-        "classes": ["обход релиза: Permission denied"],
+        "problems": ["release walk: Permission denied"],
+        "classes": ["release walk: Permission denied"],
     }
 
 

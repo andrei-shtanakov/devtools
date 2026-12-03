@@ -284,7 +284,7 @@ def _open_dir(name: str | Path, dir_fd: int | None, path: Path) -> int | None:
     owner = fsutil.owner_uid(os.fstat(fd))
     if owner != accept.ROOT_UID:
         os.close(fd)
-        raise StepFailed(_GUARD_STEP, f"{path}: владелец uid {owner}, не root")
+        raise StepFailed(_GUARD_STEP, f"{path}: owner uid {owner}, not root")
     return fd
 
 
@@ -304,8 +304,10 @@ def _root_kind(layout: Layout, release_id: str, build_uid: int | None) -> str:
         return "root"
     if build_uid is not None and owner == build_uid:
         return "builder"
-    who = "df-build" if build_uid is not None else "записи df-build нет"
-    raise StepFailed(_GUARD_STEP, f"{path}: владелец uid {owner} — ни root, ни {who}")
+    who = "df-build" if build_uid is not None else "df-build (no df-build entry)"
+    raise StepFailed(
+        _GUARD_STEP, f"{path}: owner uid {owner} is neither root nor {who}"
+    )
 
 
 Guard = Callable[[Layout, str, str | None, int | None], bool]
@@ -362,7 +364,7 @@ def _refuse_registered(layout: Layout, release_id: str) -> None:
     """F13: what is registered is never removed (`StepFailed("registered")`,
     one name whichever route asks — Task 7 final M5)."""
     if accept.registry_entry(layout, release_id) is not None:
-        raise StepFailed("registered", f"{release_id} в releases.toml: не удаляется")
+        raise StepFailed("registered", f"{release_id} is in releases.toml: not removed")
 
 
 #: Checks a route makes before its first step (F13).
@@ -411,12 +413,12 @@ def route_action(
     """The action of `drive` for a row: its route, run only in its own phase.
 
     The facts `drive` classified must give a row with this action, else
-    `StepFailed(action, "не в своей фазе")` before any step (F14).
+    `StepFailed(action, "not in its phase")` before any step (F14).
     """
 
     def act(facts: Facts) -> None:
         if table.row_of(accept.classify(facts)).action != action:
-            raise StepFailed(action, "не в своей фазе")
+            raise StepFailed(action, "not in its phase")
         run_route(
             layout,
             release_id,
@@ -587,7 +589,7 @@ class _Leaves:
                 self.install_digest, "built", fsutil.boot_id(), None, None, None, uv
             )
         if old is None:
-            raise StepFailed("mark", f"нет действующей отметки для {stage}")
+            raise StepFailed("mark", f"no valid mark for {stage}")
         if at_least and STAGE_ORDER.index(old.stage) > STAGE_ORDER.index(stage):
             return old
         tree = _take(self.ctx, "copied_digest") if stage == "copied" else None
@@ -612,7 +614,7 @@ class _Leaves:
             return None
         declared = self.ctx.python_declared
         if declared is None:
-            raise StepFailed("mark", "нет значения python_declared от transfer_check")
+            raise StepFailed("mark", "no python_declared value from transfer_check")
         return accept.dump_declared(declared)
 
     def _admin_digest(self) -> str:
@@ -631,7 +633,7 @@ class _Leaves:
         ref = self.refs.get("devtools")
         if ref is None:
             raise StepFailed(
-                "admin", "профиль без devtools: нет административного кода"
+                "admin", "profile without devtools: no administrative code"
             )
         admin.install_admin(
             self.layout, self.release_id, devtools_ref=ref, git=self.plan.git
@@ -646,7 +648,7 @@ class _Leaves:
                 run_id=self.run_id,
                 step="seal",
                 event="warn",
-                detail=f"процессы {target} остались: {left}",
+                detail=f"processes of {target} remain: {left}",
             )
 
     def check_links(self, target: str) -> None:
@@ -684,7 +686,7 @@ class _Leaves:
         for pin in self.profile.repos:
             ref = self.refs.get(pin.name)
             if ref is None:
-                problems.append(f"{pin.name}: нет доверенного чекаута")
+                problems.append(f"{pin.name}: no trusted checkout")
                 continue
             try:
                 have = installed_distributions(tree / "venv" / pin.name)
@@ -720,12 +722,12 @@ class _Leaves:
         for pin in self.profile.repos:
             ref = self.refs.get(pin.name)
             if ref is None:
-                problems.append(f"{pin.name}: нет доверенного чекаута")
+                problems.append(f"{pin.name}: no trusted checkout")
                 continue
             try:
                 expected[pin.name] = expected_entrypoints(ref)
             except (TreeError, OSError, ValueError) as exc:
-                problems.append(f"{pin.name}: инвентарь entrypoints: {exc}")
+                problems.append(f"{pin.name}: entrypoints inventory: {exc}")
         return expected, problems
 
     def static_problems(self, target: str) -> None:
@@ -766,7 +768,7 @@ class _Leaves:
         want = None if mark is None else mark.tree_digest
         have = release_digest(tree)
         if want is None or have != want:
-            raise StepFailed("verify", f"{tree}: digest {have}, отметка {want}")
+            raise StepFailed("verify", f"{tree}: digest {have}, mark {want}")
 
 
 def removal_calls(
@@ -793,7 +795,7 @@ def removal_calls(
         parent, name = path(target)
         outcome = plat.cleanup_tree(layout, parent, name, quarantine_label=release_id)
         if outcome == "failed":
-            raise StepFailed("cleanup", f"{parent / name}: очистка не удалась")
+            raise StepFailed("cleanup", f"{parent / name}: cleanup failed")
 
     def remove_durably(target: str) -> None:
         """Protocol `remove_durably` (targets without a wrapper)."""
@@ -813,7 +815,7 @@ def _take(ctx: RouteContext, name: str) -> str:
     """A context value handed by an earlier step of the route, then cleared."""
     value = getattr(ctx, name)
     if not isinstance(value, str):
-        raise StepFailed("mark", f"нет значения {name} от предыдущего шага маршрута")
+        raise StepFailed("mark", f"no {name} value from the previous route step")
     setattr(ctx, name, None)
     return value
 

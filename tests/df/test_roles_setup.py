@@ -605,7 +605,7 @@ def test_operator_refusals_change_nothing(setup: Setup, operator: str) -> None:
 
 def test_no_active_release_is_refused(setup: Setup) -> None:
     setup.snap = Snapshot(None, None, setup.snap.install, None, False, 0)
-    with pytest.raises(StepFailed, match="релиз") as info:
+    with pytest.raises(StepFailed, match="no active release") as info:
         setup.run()
     assert info.value.step == "release"
     assert setup.calls.ensure == 0
@@ -912,7 +912,7 @@ def test_roles_setup_history_group_exact(
     monkeypatch.setattr(plat, "run_command", spy)
     name = roles.HISTORY_GROUP
     assert plat.group_problems(lay, name, MEMBERS) == [
-        f"нет записи группы {name} в groups.toml"
+        f"group {name}: no entry in groups.toml"
     ]
     plat.ensure_group(lay, name, MEMBERS)
     assert seen and set(seen) == {"creating"}  # the intent came first
@@ -924,8 +924,8 @@ def test_roles_setup_history_group_exact(
     fake_groups.commands.clear()
     fake_groups.groups[name] = (400, ["mallory"])
     assert plat.group_problems(lay, name, MEMBERS) == [
-        f"группа {name}: лишние члены ['mallory']",
-        f"группа {name}: нет членов ['alice', 'df-precheck', 'df-publisher']",
+        f"group {name}: extra members ['mallory']",
+        f"group {name}: missing members ['alice', 'df-precheck', 'df-publisher']",
     ]
     plat.ensure_group(lay, name, MEMBERS)  # our own group: the members only
     assert len(_mutations(fake_groups)) == 1
@@ -944,22 +944,22 @@ def test_history_group_not_ours_refused(
     lay.install_dir.mkdir(parents=True)
     name = roles.HISTORY_GROUP
     fake_groups.groups[name] = (401, list(MEMBERS))
-    with pytest.raises(StepFailed, match="создана не darkfactory: удалите"):
+    with pytest.raises(StepFailed, match="was not created by darkfactory: remove it"):
         plat.ensure_group(lay, name, MEMBERS)
     assert _mutations(fake_groups) == [] and load_groups(lay.groups) == {}
     assert plat.group_problems(lay, name, MEMBERS) == [
-        f"нет записи группы {name} в groups.toml"
+        f"group {name}: no entry in groups.toml"
     ]
     del fake_groups.groups[name]
     plat.ensure_group(lay, name, MEMBERS)
     fake_groups.groups[name] = (401, list(MEMBERS))  # replaced behind our back
-    with pytest.raises(StepFailed, match="gid 401, в намерении 400"):
+    with pytest.raises(StepFailed, match="gid 401, intended 400"):
         plat.ensure_group(lay, name, MEMBERS)
     fake_groups.groups[name] = (400, list(MEMBERS))
     fake_groups.groups["other"] = (400, [])
-    assert any("не свой" in p for p in plat.group_problems(lay, name, MEMBERS))
+    assert any("is not its own" in p for p in plat.group_problems(lay, name, MEMBERS))
     fake_groups.primary["eve"] = 400
-    assert "лишние члены ['eve']" in "; ".join(plat.group_problems(lay, name, MEMBERS))
+    assert "extra members ['eve']" in "; ".join(plat.group_problems(lay, name, MEMBERS))
 
 
 def test_history_group_resumes_own_intent(

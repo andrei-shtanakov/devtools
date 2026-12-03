@@ -85,14 +85,14 @@ def test_install_wrappers_modes_and_clean_verdict(fake: FakeLayout) -> None:
 
 def test_wrapper_problems_missing(fake: FakeLayout) -> None:
     problems = libexec.wrapper_problems(fake.layout, PYTHON)
-    assert len(problems) == 5 and all("нет файла" in p for p in problems)
+    assert len(problems) == 5 and all("no file" in p for p in problems)
 
 
 def test_wrapper_problems_foreign_owner(fake: FakeLayout) -> None:
     lay = written(fake)
     fake.set_owner(lay.opt / "libexec/df-publish", 4242)
     (problem,) = libexec.wrapper_problems(lay, PYTHON)
-    assert "df-publish" in problem and "владелец uid 4242" in problem
+    assert "df-publish" in problem and "owner uid 4242" in problem
 
 
 @pytest.mark.parametrize("mode", [0o775, 0o700, 0o4755])
@@ -107,7 +107,7 @@ def test_wrapper_problems_other_text(fake: FakeLayout) -> None:
     lay = written(fake)
     (lay.opt / "libexec/df-launch").write_text("#!/bin/sh\nexit 0\n")
     (problem,) = libexec.wrapper_problems(lay, PYTHON)
-    assert "df-launch" in problem and "текст" in problem
+    assert "df-launch" in problem and "text does not match the expected" in problem
 
 
 def test_wrapper_problems_symlink_instead_of_file(fake: FakeLayout) -> None:
@@ -117,13 +117,15 @@ def test_wrapper_problems_symlink_instead_of_file(fake: FakeLayout) -> None:
     path.rename(target)
     path.symlink_to(target)
     (problem,) = libexec.wrapper_problems(lay, PYTHON)
-    assert "df-launch" in problem and "не обычный файл" in problem
+    assert "df-launch" in problem and "not a regular file" in problem
 
 
 def test_wrapper_problems_stale_python(fake: FakeLayout) -> None:
     lay = written(fake)
     problems = libexec.wrapper_problems(lay, OTHER_PYTHON)
-    assert len(problems) == 5 and all("текст" in p for p in problems)
+    assert len(problems) == 5 and all(
+        "text does not match the expected" in p for p in problems
+    )
 
 
 def test_wrapper_problems_untrusted_chain(

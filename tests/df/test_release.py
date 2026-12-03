@@ -412,7 +412,7 @@ def test_install_actions_cover_rows(fl: FakeLayout) -> None:
     for name, act in actions.items():
         if name == "build-dir":
             continue
-        with pytest.raises(StepFailed, match="не в своей фазе"):
+        with pytest.raises(StepFailed, match="not in its phase"):
             act(none)
     assert fl.events == []
 
@@ -899,7 +899,7 @@ def test_python_declared_survives_a_new_process_after_verified(
 
     with monkeypatch.context() as m:
         m.setattr(routes, "transfer_check", transfer)
-        with pytest.raises(StepFailed, match="нет продвижения"):
+        with pytest.raises(StepFailed, match="no progress"):
             accept.drive(
                 fl.layout,
                 ID,

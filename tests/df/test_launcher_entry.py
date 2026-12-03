@@ -1562,7 +1562,7 @@ def test_bootstrap_allows_only_init_install(tmp_path: Path, argv: list[str]) -> 
     script = _checkout(tmp_path)
     done = _boot(script, *argv)
     assert done.returncode == bootstrap.EXIT_REFUSED
-    assert "MAIN" not in done.stdout and "init или install" in done.stderr
+    assert "MAIN" not in done.stdout and "init or install" in done.stderr
 
 
 @pytest.mark.parametrize("flags", ["", "-I", "-IB", "-IS"])
@@ -1587,7 +1587,7 @@ def test_bootstrap_parses_under_python39() -> None:
 
 def test_bootstrap_refuses_old_python(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(sys, "version_info", (3, 11, 9))
-    assert bootstrap.refusal(["install"]) == "нужен Python >= 3.12"
+    assert bootstrap.refusal(["install"]) == "Python >= 3.12 required"
 
 
 SYSTEM_PY = "/usr/bin/python3"

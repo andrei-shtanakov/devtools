@@ -186,7 +186,7 @@ def test_mark_monotonic_and_drop(fl: FakeLayout) -> None:
     write_mark(fl.layout, ID, mark("copied"))  # same stage: allowed
     write_mark(fl.layout, ID, mark("admin"))
     for lower in ("built", "copied", "verified"):
-        with pytest.raises(StepFailed, match="не понижается") as exc:
+        with pytest.raises(StepFailed, match="cannot be lowered") as exc:
             write_mark(fl.layout, ID, mark(lower))
         assert exc.value.step == "mark"
     assert load_mark(fl.layout, ID, install_digest=INSTALL) == mark("admin")
@@ -318,7 +318,7 @@ def test_malformed_mark_is_absent(fl: FakeLayout, shape: str) -> None:
 
 
 def test_write_mark_refuses_missing_marks_dir(fake_layout: FakeLayout) -> None:
-    with pytest.raises(StepFailed, match="нет каталога отметок"):
+    with pytest.raises(StepFailed, match="no marks directory"):
         write_mark(fake_layout.layout, ID, mark("built"))
 
 

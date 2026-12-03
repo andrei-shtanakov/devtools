@@ -63,8 +63,8 @@ TREE_LIST_CAP = 64 << 10
 MODULE_CAP = 4 << 20
 #: Why `precheck serve` cannot serve v2 on a tree (`doctor` names it).
 INCOMPLETE_TREE = (
-    "дерево предпроверки собрано установщиком старше перечня "
-    f"{TREE_LIST} (запросы v2 отказаны) — переустановите релиз"
+    "the precheck tree was built by an installer older than the list "
+    f"{TREE_LIST} (v2 requests are refused) — reinstall the release"
 )
 _MODULE_NAME = re.compile(r"[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*")
 #: Never in the admin tree: native code, startup hooks, bytecode.
@@ -178,11 +178,11 @@ def load_tree_list(devtools_ref: Path) -> TreeList:
     try:
         data = tomllib.loads(read_capped(path, TREE_LIST_CAP).decode("utf-8"))
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise TreeError(f"{path}: не разбирается: {exc}") from exc
+        raise TreeError(f"{path}: cannot be parsed: {exc}") from exc
     if set(data) != {"schema", "modules", "contract_files"}:
-        raise TreeError(f"{path}: ключи {sorted(data)}")
+        raise TreeError(f"{path}: keys {sorted(data)}")
     if data["schema"] != TREE_SCHEMA:
-        raise TreeError(f"{path}: schema {data['schema']!r}, нужна {TREE_SCHEMA}")
+        raise TreeError(f"{path}: schema {data['schema']!r}, expected {TREE_SCHEMA}")
     modules = _names(path, data["modules"], _MODULE_NAME.fullmatch)
     contracts = _names(path, data["contract_files"], _contract_rel)
     return TreeList(modules, contracts)
@@ -192,10 +192,10 @@ def _names(
     path: Path, value: object, valid: Callable[[str], object]
 ) -> tuple[str, ...]:
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-        raise TreeError(f"{path}: не список строк: {value!r}")
+        raise TreeError(f"{path}: not a list of strings: {value!r}")
     bad = [v for v in value if not valid(v)]
     if bad or len(set(value)) != len(value):
-        raise TreeError(f"{path}: недопустимые или повторённые имена: {value!r}")
+        raise TreeError(f"{path}: invalid or repeated names: {value!r}")
     return tuple(value)
 
 
@@ -218,9 +218,11 @@ def closure_problems(devtools_ref: Path, listing: TreeList) -> list[str]:
     found, problems = _closure(devtools_ref)
     for name, rel in sorted(found.items()):
         if name not in listed:
-            problems.append(f"{name} ({rel}) не в {TREE_LIST}")
+            problems.append(f"{name} ({rel}) is not in {TREE_LIST}")
         elif listed[name] != rel:
-            problems.append(f"{name}: в {TREE_LIST} {listed[name]}, в пине {rel}")
+            problems.append(
+                f"{name}: {TREE_LIST} has {listed[name]}, the pin has {rel}"
+            )
     return problems
 
 
@@ -242,14 +244,14 @@ def _closure(root: Path) -> tuple[dict[str, str], list[str]]:
         try:
             tree = ast.parse(read_capped(root / rel, MODULE_CAP), filename=rel)
         except (TreeError, SyntaxError, ValueError) as exc:
-            problems.append(f"{rel}: не разбирается: {exc}")
+            problems.append(f"{rel}: cannot be parsed: {exc}")
             continue
         for node in ast.walk(tree):
             if isinstance(node, ast.Import):
                 todo += [a.name for a in node.names]
             elif isinstance(node, ast.ImportFrom):
                 if node.level != 0 or not node.module:
-                    problems.append(f"{rel}: относительный импорт")
+                    problems.append(f"{rel}: relative import")
                     continue
                 todo += [node.module, *(f"{node.module}.{a.name}" for a in node.names)]
     return found, problems
@@ -287,13 +289,13 @@ def release_has_precheck(devtools_ref: Path) -> bool:
     unlisted = [rel for rel in LEGACY_2B.files() if rel not in listing.files()]
     if unlisted:
         raise TreeError(
-            f"{devtools_ref}: {TREE_LIST} без файлов предпроверки 2b: "
+            f"{devtools_ref}: {TREE_LIST} lacks precheck 2b files: "
             + ", ".join(unlisted)
         )
     missing = tree_problems(devtools_ref, listing)
     if missing:
         raise TreeError(
-            f"{devtools_ref}: неполное замыкание предпроверки, нет: "
+            f"{devtools_ref}: incomplete precheck closure, missing: "
             + ", ".join(missing)
         )
     return True
@@ -310,27 +312,31 @@ def locked_pins(uv_lock: bytes) -> SitePins:
     try:
         data = tomllib.loads(uv_lock.decode("utf-8"))
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise TreeError(f"uv.lock не разбирается: {exc}") from exc
+        raise TreeError(f"uv.lock cannot be parsed: {exc}") from exc
     packages = [p for p in data.get("package", []) if isinstance(p, dict)]
     yaml = _one_package(packages, YAML_PACKAGE)
     steward = _one_package(packages, STEWARD_PACKAGE)
     sdist = yaml.get("sdist")
     if not isinstance(sdist, dict):
-        raise TreeError(f"uv.lock: у {YAML_PACKAGE} нет sdist")
+        raise TreeError(f"uv.lock: {YAML_PACKAGE} has no sdist")
     url, digest = sdist.get("url"), sdist.get("hash")
     if not isinstance(url, str) or urllib.parse.urlsplit(url).scheme != "https":
-        raise TreeError(f"uv.lock: sdist {YAML_PACKAGE} не https: {url!r}")
+        raise TreeError(f"uv.lock: sdist {YAML_PACKAGE} is not https: {url!r}")
     if not isinstance(digest, str) or not _is_sha256(digest.removeprefix("sha256:")):
-        raise TreeError(f"uv.lock: hash sdist {YAML_PACKAGE} не sha256: {digest!r}")
+        raise TreeError(
+            f"uv.lock: sdist hash of {YAML_PACKAGE} is not sha256: {digest!r}"
+        )
     source = steward.get("source")
     try:
         sid = source_from_lock(
             source if isinstance(source, dict) else {}, root_dir=Path("/")
         )
     except UnsupportedLock as exc:
-        raise TreeError(f"uv.lock: источник {STEWARD_PACKAGE}: {exc}") from exc
+        raise TreeError(f"uv.lock: source of {STEWARD_PACKAGE}: {exc}") from exc
     if sid.kind != "git" or sid.subdirectory is not None:
-        raise TreeError(f"uv.lock: {STEWARD_PACKAGE} не git-источник корня репо")
+        raise TreeError(
+            f"uv.lock: {STEWARD_PACKAGE} is not a git source at the repo root"
+        )
     assert sid.url is not None and sid.commit is not None
     return SitePins(url, digest.removeprefix("sha256:"), sid.url, sid.commit)
 
@@ -338,7 +344,7 @@ def locked_pins(uv_lock: bytes) -> SitePins:
 def _one_package(packages: list[dict[str, object]], name: str) -> dict[str, object]:
     found = [p for p in packages if p.get("name") == name]
     if len(found) != 1:
-        raise TreeError(f"uv.lock: пакетов {name}: {len(found)}, нужен один")
+        raise TreeError(f"uv.lock: packages {name}: {len(found)}, expected one")
     return found[0]
 
 
@@ -359,7 +365,7 @@ class _HttpsOnlyRedirect(urllib.request.HTTPRedirectHandler):
         newurl: str,
     ) -> urllib.request.Request | None:
         if urllib.parse.urlsplit(newurl).scheme != "https":
-            raise urllib.error.URLError(f"перенаправление не на https: {newurl}")
+            raise urllib.error.URLError(f"redirect to non-https: {newurl}")
         return super().redirect_request(req, fp, code, msg, headers, newurl)
 
 
@@ -375,7 +381,7 @@ def fetch_url(
     socket operation `FETCH_TIMEOUT`); anything else is `TreeError`.
     `context` is the TLS context (default: the system's verification)."""
     if urllib.parse.urlsplit(url).scheme != "https":
-        raise TreeError(f"{url}: не https")
+        raise TreeError(f"{url}: not https")
     opener = urllib.request.OpenerDirector()
     for handler in (
         urllib.request.ProxyHandler({}),
@@ -392,11 +398,11 @@ def fetch_url(
             while len(data) <= SDIST_CAP and (chunk := response.read(CHUNK)):
                 data += chunk
                 if time.monotonic() > end:
-                    raise TreeError(f"{url}: срок {deadline} с истёк")
+                    raise TreeError(f"{url}: timed out after {deadline} s")
     except OSError as exc:
         raise TreeError(f"{url}: {exc}") from exc
     if len(data) > SDIST_CAP:
-        raise TreeError(f"{url}: больше {SDIST_CAP} байт")
+        raise TreeError(f"{url}: larger than {SDIST_CAP} bytes")
     return data
 
 
@@ -434,7 +440,7 @@ def site_sources(
     env = git_env(layout, git)
     if not _has_commit(git, repo, pins.steward_commit, env):
         if fetch is None:
-            raise TreeError(f"{repo}: нет коммита {pins.steward_commit} (без сети)")
+            raise TreeError(f"{repo}: no commit {pins.steward_commit} (offline)")
         _fetch_steward(git, repo, pins, env)
     return SiteSources(sdist, repo, pins.steward_commit, env)
 
@@ -457,7 +463,7 @@ def _ensure_cache_dir(cache: Path) -> None:
         pass
     st = os.lstat(cache)
     if not stat.S_ISDIR(st.st_mode):
-        raise TreeError(f"{cache}: не каталог")
+        raise TreeError(f"{cache}: not a directory")
 
 
 def _sdist(cache: Path, pins: SitePins, fetch: Fetch | None) -> bytes:
@@ -468,11 +474,13 @@ def _sdist(cache: Path, pins: SitePins, fetch: Fetch | None) -> bytes:
     if cached is not None:
         os.unlink(path)
     if fetch is None:
-        raise TreeError(f"{path}: нет в кэше или не сходится (без сети)")
+        raise TreeError(f"{path}: not in the cache or does not match (offline)")
     data = fetch(pins.yaml_url)
     got = _sha256(data)
     if got != pins.yaml_sha256:
-        raise TreeError(f"{pins.yaml_url}: sha256 {got}, в uv.lock {pins.yaml_sha256}")
+        raise TreeError(
+            f"{pins.yaml_url}: sha256 {got}, uv.lock has {pins.yaml_sha256}"
+        )
     _write_cache(path, data)
     return data
 
@@ -538,9 +546,9 @@ def _fetch_steward(git: Path, repo: Path, pins: SitePins, env: dict[str, str]) -
     head = _checked(_git(git, [where, "rev-parse", "FETCH_HEAD"], env), "rev-parse")
     got = head.decode("utf-8", "replace").strip()
     if got != commit:
-        raise TreeError(f"steward: FETCH_HEAD {got!r}, в uv.lock {commit!r}")
+        raise TreeError(f"steward: FETCH_HEAD {got!r}, uv.lock has {commit!r}")
     if not _has_commit(git, repo, commit, env):
-        raise TreeError(f"steward: нет дерева коммита {commit}")
+        raise TreeError(f"steward: no tree of commit {commit}")
 
 
 def _ok(result: plat.RunResult) -> bool:
@@ -555,7 +563,7 @@ def _checked(result: plat.RunResult, label: str) -> bytes:
     if _ok(result):
         return result.stdout
     tail = result.stderr[-STDERR_REPORT_BYTES:].decode("utf-8", "replace").strip()
-    state = "срок истёк" if result.timed_out else f"код {result.returncode}"
+    state = "timed out" if result.timed_out else f"exit code {result.returncode}"
     raise TreeError(f"git {label} (steward): {state}: {tail}")
 
 
@@ -583,7 +591,7 @@ def write_site(dest: Path, sources: SiteSources, *, git: Path) -> None:
         ):
             _extract(tar, dest / "steward", _steward_rel)
     except (tarfile.TarError, EOFError) as exc:
-        raise TreeError(f"{dest}: архив отказан: {exc}") from exc
+        raise TreeError(f"{dest}: archive refused: {exc}") from exc
 
 
 def _sdist_rel(parts: tuple[str, ...]) -> tuple[str, ...] | None:
@@ -615,29 +623,29 @@ def _extract(
         if any(
             name.casefold() == "__pycache__" or forbidden_name(name) for name in rel
         ):
-            raise TreeError(f"{member.name}: запрещённое имя в site/")
+            raise TreeError(f"{member.name}: forbidden name in site/")
         target = dest.joinpath(*rel)
         if member.isdir():
             _make_parents(dest, rel)
             continue
         if not member.isreg():
-            raise TreeError(f"{member.name}: не файл и не каталог")
+            raise TreeError(f"{member.name}: not a file or a directory")
         _make_parents(dest, rel[:-1])
         source = tar.extractfile(member)
         if source is None:
-            raise TreeError(f"{member.name}: не читается")
+            raise TreeError(f"{member.name}: unreadable")
         _write_member(target, source, 0o755 if member.mode & 0o111 else 0o644)
         written += 1
     if written == 0:
-        raise TreeError(f"{dest}: в архиве нет файлов пакета")
+        raise TreeError(f"{dest}: no package files in the archive")
 
 
 def _member_parts(name: str) -> tuple[str, ...]:
     if name.startswith("/") or "\\" in name:
-        raise TreeError(f"{name!r}: абсолютное имя в архиве")
+        raise TreeError(f"{name!r}: absolute name in the archive")
     parts = tuple(p for p in PurePosixPath(name).parts if p != ".")
     if ".." in parts:
-        raise TreeError(f"{name!r}: '..' в архиве")
+        raise TreeError(f"{name!r}: '..' in the archive")
     return parts
 
 
@@ -649,7 +657,7 @@ def _make_parents(dest: Path, rel: tuple[str, ...]) -> None:
             make_tree_dir(current)
         except FileExistsError:
             if not stat.S_ISDIR(os.lstat(current).st_mode):
-                raise TreeError(f"{current}: не каталог") from None
+                raise TreeError(f"{current}: not a directory") from None
 
 
 def make_tree_dir(path: Path) -> None:
@@ -700,7 +708,7 @@ class _TimedStream(io.RawIOBase):
         ready = remaining > 0 and select.select([self._fd], [], [], remaining)[0]
         if not ready:
             _kill_group(self._proc)
-            raise TreeError(f"git archive (steward): срок {GIT_TIMEOUT:g} с истёк")
+            raise TreeError(f"git archive (steward): timed out after {GIT_TIMEOUT:g} s")
         data = os.read(self._fd, len(buffer))
         buffer[: len(data)] = data
         return len(data)
@@ -744,7 +752,7 @@ def _archive(git: Path, sources: SiteSources) -> Iterator[IO[bytes]]:
             _kill_group(proc)
         code = _wait(proc)
     if code != 0:
-        raise TreeError(f"git archive (steward): код {code}")
+        raise TreeError(f"git archive (steward): exit code {code}")
 
 
 def _kill_group(proc: subprocess.Popen[bytes]) -> None:

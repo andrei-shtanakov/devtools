@@ -195,7 +195,9 @@ def write_release_json(release_dir: Path, rec: ReleaseRecord) -> None:
     `StepFailed("register")` (m5). Effects: `write_atomic()`.
     """
     if release_dir.name != rec.id or not accept.is_real_dir(release_dir):
-        raise StepFailed(_REGISTER_STEP, f"{release_dir}: не каталог релиза {rec.id}")
+        raise StepFailed(
+            _REGISTER_STEP, f"{release_dir}: not the directory of release {rec.id}"
+        )
     _write(release_dir / RELEASE_JSON, release_json(rec))
 
 
@@ -213,7 +215,7 @@ def register(layout: Layout, rec: ReleaseRecord) -> None:
     except ConfigError as exc:
         raise StepFailed(_REGISTER_STEP, str(exc)) from exc
     if any(e.id == rec.id for e in entries):
-        raise StepFailed(_REGISTER_STEP, f"{rec.id} уже в releases.toml")
+        raise StepFailed(_REGISTER_STEP, f"{rec.id} is already in releases.toml")
     _write(path, dump_releases(ReleasesConfig((*entries, rec.entry()))))
 
 
@@ -243,13 +245,13 @@ def activate(layout: Layout, release_id: str) -> None:
     """
     entry = accept.registry_entry(layout, release_id)
     if entry is None:
-        raise StepFailed(_ACTIVATE_STEP, f"{release_id}: нет в releases.toml")
+        raise StepFailed(_ACTIVATE_STEP, f"{release_id}: not in releases.toml")
     if entry.status != "allowed":
-        raise StepFailed(_ACTIVATE_STEP, f"{release_id}: статус {entry.status}")
+        raise StepFailed(_ACTIVATE_STEP, f"{release_id}: status {entry.status}")
     if not accept.entry_intact(
         layout, release_id, entry, admin_ready=admin.admin_ready
     ):
-        raise StepFailed(_ACTIVATE_STEP, f"{release_id}: дерево или admin не целы")
+        raise StepFailed(_ACTIVATE_STEP, f"{release_id}: tree or admin is not intact")
     _switch_current(layout, f"releases/{release_id}")
 
 

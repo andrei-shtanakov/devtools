@@ -289,7 +289,7 @@ def test_stale_lock_failure_names_repo(plan: BuildPlan, layout: Layout) -> None:
         run_build(plan, layout, runner=stub)
     assert err.value.step == "sync:steward"
     assert "lockfile needs update" in err.value.detail
-    assert "код 2" in err.value.detail
+    assert "exit code 2" in err.value.detail
     assert len(err.value.detail) < 4096 + 100
     assert stub.label_of(stub.calls[-1]["argv"]) == "sync:steward"
 
@@ -297,9 +297,9 @@ def test_stale_lock_failure_names_repo(plan: BuildPlan, layout: Layout) -> None:
 @pytest.mark.parametrize(
     ("result", "text"),
     [
-        (RunResult(-9, b"", b"", launched=True, timed_out=True), "срок"),
+        (RunResult(-9, b"", b"", launched=True, timed_out=True), "timed out after"),
         (RunResult(0, b"", b"", launched=True, stdout_truncated=True), "stdout"),
-        (RunResult(127, b"", b"sudo: boom", launched=False), "не стартовал"),
+        (RunResult(127, b"", b"sudo: boom", launched=False), "did not start"),
     ],
 )
 def test_abnormal_outcomes_stop_the_build(
@@ -456,7 +456,7 @@ def test_strip_failure_stops_the_build_before_sync(
         run_build(plan, layout, runner=stub)
     assert err.value.step == "strip-tcltk" and "tk9.0" in err.value.detail
     assert err.value.detail.endswith(build.STRIP_DRIFT_HINT)
-    assert "перемерить перечень" in build.STRIP_DRIFT_HINT
+    assert "re-measure the list" in build.STRIP_DRIFT_HINT
     assert stub.label_of(stub.calls[-1]["argv"]) == "strip-tcltk"
 
 
@@ -469,7 +469,10 @@ def test_unmeasured_python_refused_before_any_command(
         run_build(bad, layout, runner=stub)
     assert err.value.step == "build"
     assert "3.12.12" in err.value.detail and "Tcl/Tk" in err.value.detail
-    assert "укажите в профиле" in err.value.detail and "3.12.13" in err.value.detail
+    assert (
+        "set one of these versions in the profile" in err.value.detail
+        and "3.12.13" in err.value.detail
+    )
     assert stub.calls == []
     with pytest.raises(StepFailed):
         build_commands(bad, layout)

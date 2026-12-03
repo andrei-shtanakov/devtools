@@ -91,7 +91,7 @@ PHASES = ("d1", "sync", "deep", "deep-other")
 #: The marker the upgrade's entry code carries (`L` false: `launcher` runs).
 NEXT_RELEASE = "# the next release\n"
 #: The I9 refusal (`install.damaged_refusal`), in every one of its forms.
-I9_TEXT = "повреждён (§3.8)"
+I9_TEXT = "damaged (§3.8)"
 
 #: Innermost frame -> the protocol it implements (`install_table.PROTOCOLS`).
 PROTOCOL_FRAMES: Mapping[tuple[str, str], str] = {

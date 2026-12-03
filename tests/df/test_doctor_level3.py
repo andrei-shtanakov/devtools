@@ -285,10 +285,10 @@ def test_history_group_extra_member_broken(l3: L3) -> None:
     l3.members = frozenset({*history_members(OPERATOR), "df-exec"})
     c = l3.checks()["trust.history"]
     assert c.status == "broken"
-    assert any("лишние члены ['df-exec']" in p for p in c.problems), c.problems
+    assert any("extra members ['df-exec']" in p for p in c.problems), c.problems
     l3.members = frozenset({"df-publisher", "df-precheck"})
     c = l3.checks()["trust.history"]
-    assert any(f"нет членов ['{OPERATOR}']" in p for p in c.problems), c.problems
+    assert any(f"missing members ['{OPERATOR}']" in p for p in c.problems), c.problems
 
 
 def test_history_gid_other_than_recorded_broken(l3: L3) -> None:
@@ -298,7 +298,7 @@ def test_history_gid_other_than_recorded_broken(l3: L3) -> None:
     c = l3.checks()["trust.history"]
     assert c.status == "broken"
     assert c.problems == (
-        f"группа {HISTORY_GROUP}: gid {l3.gid}, записан {l3.gid - 1}",
+        f"group {HISTORY_GROUP}: gid {l3.gid}, recorded {l3.gid - 1}",
     )
     record = GroupRecord(HISTORY_GROUP, l3.gid, "ready", "2026-11-05T00:00:00Z")
     fsutil.write_atomic(l3.w.lay.groups, dump_groups({HISTORY_GROUP: record}))

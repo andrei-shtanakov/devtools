@@ -50,7 +50,7 @@ from tests.df.route_world import BOOT
 REINSTALL = f"{SHA[:12]}-{PLATFORM}-2"
 THIRD = f"{SHA[:12]}-{PLATFORM}-3"
 #: How the refusals name bootstrap (the command line of `df/bootstrap.py`).
-BOOTSTRAP = "sudo <python ≥ 3.12> -I -B -S <чекаут devtools>/df/bootstrap.py"
+BOOTSTRAP = "sudo <python ≥ 3.12> -I -B -S <devtools checkout>/df/bootstrap.py"
 #: Calls of steps 1-3, the checkouts and the build: none before a refusal.
 NOT_BEFORE_REFUSAL = (
     "fetch_manifest",
@@ -149,8 +149,8 @@ def assert_no_bad_advice(text: str) -> None:
     """Never `doctor`, never «return current», the generation only as a
     prohibition."""
     assert "doctor" not in text
-    assert "верните" not in text and "generation" not in text
-    assert text.count("поколение") == text.count("поколение не правьте")
+    assert "return" not in text
+    assert text.count("generation") == text.count("do not edit the generation")
 
 
 def boot(cmd: str) -> str:
@@ -158,7 +158,7 @@ def boot(cmd: str) -> str:
 
 
 def unlink_step(lay: Layout) -> str:
-    return f"удалите ссылку: unlink {lay.current}"
+    return f"remove the link: unlink {lay.current}"
 
 
 # ---------- 5.1 refusals ----------
@@ -194,9 +194,9 @@ def test_i9_switched_damaged_refused(
             "bootstrap-init-other": w.init_argv(OTHER_SHA),
         }[path]
         err = refused(w, capsys, run, argv)
-        assert f"релиз {rid}: повреждён" in err, path
-        assert f"(run_id {run_id(w)}) уже переключила на него current" in err, path
-        assert f"2) удалите {lay.pending}" in err, path
+        assert f"release {rid}: damaged" in err, path
+        assert f"(run_id {run_id(w)}) has already switched current to it" in err, path
+        assert f"2) remove {lay.pending}" in err, path
         assert (unlink_step(lay) in err) is first_unlinked, path
         assert (boot("init") in err) is first_unlinked, path
         assert (boot("install") in err) is not first_unlinked, path
@@ -220,7 +220,7 @@ def test_i9_switched_damaged_admin_entry_then_bootstrap(
     finally:
         os.close(fd)
     err = refused(w, capsys, w.bootstrap, ["install"])
-    assert "уже переключила на него current" in err
+    assert "has already switched current to it" in err
 
 
 @pytest.mark.parametrize("pending", [True, False])
@@ -236,10 +236,10 @@ def test_i9_switched_unregistered(
     err = refused(w, capsys, w.bootstrap, ["install"])
     assert unlink_step(w.lay) in err and boot("install") in err
     if pending:
-        assert "уже переключила на него current" in err
+        assert "has already switched current to it" in err
     else:
-        assert f"релиз {rid}: повреждён (§3.8), current указывает на него" in err
-        assert "а релиза нет в releases.toml" in err
+        assert f"release {rid}: damaged (§3.8), current points to it" in err
+        assert "but the release is not in releases.toml" in err
         assert str(w.lay.pending) not in err
 
 
@@ -261,7 +261,7 @@ def test_i9_bare_pending_deletion_first_install_refused(
         journal, "generation_end", lambda lay: ends.append(lay) or real_end(lay)
     )
     err = refused(w, capsys, w.bootstrap, w.init_argv(sha))
-    assert "а install.toml нет" in err
+    assert "but there is no install.toml" in err
     assert unlink_step(w.lay) in err and boot("init") in err
     assert ends == [] and journal.read_generation(w.lay) == gen
     rows = read_journal(w.lay.journal)
@@ -302,14 +302,14 @@ def test_i9_switch_back_only_refused_early(
     damage(w, rid)
     argv = ["install"] if state.startswith("reinstall") else w.init_argv()
     err = refused(w, capsys, w.bootstrap, argv)
-    assert f"релиз {rid} незавершённой установки (run_id {run_id(w)})" in err
-    assert f"2) удалите {w.lay.pending}" in err
+    assert f"release {rid} of the unfinished install (run_id {run_id(w)})" in err
+    assert f"2) remove {w.lay.pending}" in err
     assert unlink_step(w.lay) not in err
     if state.startswith("reinstall"):
-        assert f"current = {FIRST} — прежний" in err
-        assert "затем darkfactory install (если команда отказывает — " in err
+        assert f"current = {FIRST} — the previous one" in err
+        assert "then darkfactory install (if the command refuses — " in err
     else:
-        assert "current = нет — прежний" in err and boot("init") in err
+        assert "current = none — the previous one" in err and boot("init") in err
 
 
 def test_i9_registered_damaged_before_activate_refused_early(
@@ -321,7 +321,7 @@ def test_i9_registered_damaged_before_activate_refused_early(
     interrupt(w, w.writer, ["install"], "activate")
     damage(w, REINSTALL)
     err = refused(w, capsys, w.writer, ["install"])
-    assert f"релиз {REINSTALL} незавершённой установки" in err
+    assert f"release {REINSTALL} of the unfinished install" in err
 
 
 def test_i9_models_set_refused_first(
@@ -331,7 +331,7 @@ def test_i9_models_set_refused_first(
     rid = switched(w, "first-A2")
     damage(w, rid)
     err = refused(w, capsys, w.writer, MODELS_SET)
-    assert "уже переключила на него current" in err
+    assert "has already switched current to it" in err
     assert "finish with" not in err and "Task 10" not in err
 
 
@@ -363,8 +363,8 @@ def test_i9_backstop_uses_fresh_current(
     assert w.bootstrap(w.init_argv()) == 2
     err = capsys.readouterr().err
     assert err.startswith("darkfactory: damaged: ")
-    assert f"релиз {FIRST}: повреждён" in err
-    assert "уже переключила на него current" in err
+    assert f"release {FIRST}: damaged" in err
+    assert "has already switched current to it" in err
     assert unlink_step(w.lay) in err and boot("init") in err
     assert_no_bad_advice(err)
 
@@ -379,8 +379,8 @@ def test_i9_backstop_damage_during_resume(
     assert w.writer(["install"]) == 2
     err = capsys.readouterr().err
     assert err.startswith("darkfactory: damaged: ")
-    assert f"(run_id {run_id(w)}) уже переключила на него current" in err
-    assert "(остановлено: launcher: active → damaged)" in err  # nit 3
+    assert f"(run_id {run_id(w)}) has already switched current to it" in err
+    assert "(stopped: launcher: active → damaged)" in err  # nit 3
     assert_no_bad_advice(err)
 
 
@@ -389,15 +389,15 @@ def test_i9_backstop_before_activate_names_g2(
 ) -> None:
     """G4, the other branch: the run's release damaged right after
     `register`, before `activate` -- `current` is not it, so G2's text
-    (`current = нет`, no `unlink`)."""
+    (`current = none`, no `unlink`)."""
     damage_after(w, "register", lambda: FIRST)
     assert w.bootstrap(w.init_argv()) == 2
     err = capsys.readouterr().err
     assert err.startswith("darkfactory: damaged: ")
-    assert f"релиз {FIRST} незавершённой установки (run_id {run_id(w)})" in err
-    assert "current = нет — прежний" in err and boot("init") in err
-    assert "уже переключила" not in err and unlink_step(w.lay) not in err
-    assert "(остановлено: " in err
+    assert f"release {FIRST} of the unfinished install (run_id {run_id(w)})" in err
+    assert "current = none — the previous one" in err and boot("init") in err
+    assert "has already switched" not in err and unlink_step(w.lay) not in err
+    assert "(stopped: " in err
     assert_no_bad_advice(err)
 
 
@@ -462,7 +462,7 @@ def test_i9_bare_deletion_first_install_other_config_refused(
     w.lay.pending.unlink()
     (w.lay.etc / "install.toml").write_text(dump_install(w.cfg(OTHER_SHA)))
     err = refused(w, capsys, w.bootstrap, ["install"])
-    assert "а install.toml не согласован с ним" in err
+    assert "but install.toml does not agree with it" in err
     assert unlink_step(w.lay) in err and boot("install") in err
 
 
@@ -533,7 +533,7 @@ def test_i9_procedure_reentrant(w: World, capsys: pytest.CaptureFixture[str]) ->
     rid = switched(w, "first-A2")
     damage(w, rid)
     err = refused(w, capsys, w.bootstrap, w.init_argv())
-    assert f"удалите {w.lay.pending}" in err and unlink_step(w.lay) in err
+    assert f"remove {w.lay.pending}" in err and unlink_step(w.lay) in err
     w.lay.pending.unlink()
     err = refused(w, capsys, w.bootstrap, w.init_argv())
     assert str(w.lay.pending) not in err and unlink_step(w.lay) in err
@@ -664,10 +664,10 @@ def test_i9_rollback_other_config_unaffected(w: World) -> None:
 LAY = Layout(Path("/"))
 BOOT_INIT = f"{BOOTSTRAP} init …"
 TAIL = (
-    "current не переключайте, поколение не правьте, releases/, admin/ и "
-    "releases.toml не трогайте"
+    "do not switch current, do not edit the generation, do not touch releases/, "
+    "admin/ and releases.toml"
 )
-SAVE = "вне /opt/df, /etc/df и /var/lib/df"
+SAVE = "outside /opt/df, /etc/df and /var/lib/df"
 P = "/var/lib/df/install/pending.toml"
 J = "/var/lib/df/install/journal.jsonl"
 R = f"{SHA[:12]}-{PLATFORM}-2"
@@ -691,79 +691,85 @@ def refusal(fields: tuple[object, ...]) -> str:
 
 
 SWITCHED_HEAD = (
-    f"релиз {R}: повреждён (§3.8), а незавершённая установка (run_id abc) уже "
-    "переключила на него current; автоматическое продолжение и новая "
-    "установка запрещены до ручного восстановления согласованного состояния "
-    f"(ограничение v1). Под root: 1) сохраните копии {P} и {J} {SAVE}; "
-    f"2) удалите {P}; "
+    f"release {R}: damaged (§3.8), and the unfinished install (run_id abc) has "
+    "already switched current to it; automatic continuation and a new "
+    "install are forbidden until a consistent state is restored by hand "
+    f"(v1 limitation). As root: 1) save copies of {P} and {J} {SAVE}; "
+    f"2) remove {P}; "
 )
-UNCLOSED_HEAD = f"релиз {R}: повреждён (§3.8), current указывает на него, а "
+UNCLOSED_HEAD = f"release {R}: damaged (§3.8), current points to it, but "
 UNCLOSED_TAIL = (
-    ": незавершённая установка закрыта вручную не полностью; новая установка "
-    "запрещена до ручного восстановления согласованного состояния "
-    f"(ограничение v1). Под root: 1) сохраните копию {J} {SAVE}; "
-    "2) удалите ссылку: unlink /opt/df/current; затем "
+    ": the unfinished install was closed by hand incompletely; a new install "
+    "is forbidden until a consistent state is restored by hand "
+    f"(v1 limitation). As root: 1) save a copy of {J} {SAVE}; "
+    "2) remove the link: unlink /opt/df/current; then "
 )
-PENDING_HEAD = f"релиз {R} незавершённой установки (run_id abc) повреждён (§3.8), "
+PENDING_HEAD = f"release {R} of the unfinished install (run_id abc) is damaged (§3.8), "
 PENDING_MID = (
-    "продолжить установку нельзя (ограничение v1). Под root: "
-    f"1) сохраните копии {P} и {J} {SAVE}; 2) удалите {P}; затем "
+    "the install cannot be continued (v1 limitation). As root: "
+    f"1) save copies of {P} and {J} {SAVE}; 2) remove {P}; then "
 )
-HINT = " (конфигурация прежней попытки — install_text в копии pending.toml)"
+HINT = (
+    " (the configuration of the previous attempt is install_text in the copy "
+    "of pending.toml)"
+)
 
 TEXTS = {
     "switched-agrees": (
         d("switched"),
-        SWITCHED_HEAD + f"затем {BOOTSTRAP} install. {TAIL}",
+        SWITCHED_HEAD + f"then {BOOTSTRAP} install. {TAIL}",
     ),
     "switched-no-install": (
         d("switched", install_=False, agrees=False),
         SWITCHED_HEAD
-        + "3) удалите ссылку: unlink /opt/df/current; "
-        + f"затем {BOOT_INIT}{HINT}. {TAIL}",
+        + "3) remove the link: unlink /opt/df/current; "
+        + f"then {BOOT_INIT}{HINT}. {TAIL}",
     ),
     "switched-disagrees": (
         d("switched", agrees=False),
         SWITCHED_HEAD
-        + "3) удалите ссылку: unlink /opt/df/current; "
-        + f"затем {BOOTSTRAP} install. {TAIL}",
+        + "3) remove the link: unlink /opt/df/current; "
+        + f"then {BOOTSTRAP} install. {TAIL}",
     ),
     "switched-unregistered": (
         d("switched", registered=False, agrees=False),
         SWITCHED_HEAD
-        + "3) удалите ссылку: unlink /opt/df/current; "
-        + f"затем {BOOTSTRAP} install. {TAIL}",
+        + "3) remove the link: unlink /opt/df/current; "
+        + f"then {BOOTSTRAP} install. {TAIL}",
     ),
     "unclosed-no-install": (
         d("unclosed", run=None, install_=False, agrees=False),
-        UNCLOSED_HEAD + "install.toml нет" + UNCLOSED_TAIL + f"{BOOT_INIT}. {TAIL}",
+        UNCLOSED_HEAD
+        + "there is no install.toml"
+        + UNCLOSED_TAIL
+        + f"{BOOT_INIT}. {TAIL}",
     ),
     "unclosed-disagrees": (
         d("unclosed", run=None, agrees=False),
         UNCLOSED_HEAD
-        + "install.toml не согласован с ним"
+        + "install.toml does not agree with it"
         + UNCLOSED_TAIL
         + f"{BOOTSTRAP} install. {TAIL}",
     ),
     "unclosed-unregistered": (
         d("unclosed", run=None, registered=False, agrees=False),
         UNCLOSED_HEAD
-        + "релиза нет в releases.toml"
+        + "the release is not in releases.toml"
         + UNCLOSED_TAIL
         + f"{BOOTSTRAP} install. {TAIL}",
     ),
     "pending-previous": (
         d("pending", current=FIRST),
         PENDING_HEAD
-        + f"current = {FIRST} — прежний; "
+        + f"current = {FIRST} — the previous one; "
         + PENDING_MID
-        + "darkfactory install (если команда отказывает — "
+        + "darkfactory install (if the command refuses — "
         + f"{BOOTSTRAP} install). {TAIL}",
     ),
     "pending-no-previous": (
         d("pending", current=None, install_=False, agrees=False),
         PENDING_HEAD
-        + "current = нет — прежний; "
+        + "current = none — the previous one; "
         + PENDING_MID
         + f"{BOOT_INIT}{HINT}. {TAIL}",
     ),

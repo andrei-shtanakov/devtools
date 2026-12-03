@@ -537,7 +537,7 @@ def test_cli_set_gh_requires_pinned_version(
     before = files(w)
     assert w.writer(set_gh(gh)) == 2
     err = capsys.readouterr().err
-    assert f"нужна закреплённая {plat.GH_PINNED_VERSION}" in err
+    assert f"expected the pinned {plat.GH_PINNED_VERSION}" in err
     assert files(w) == before
 
 

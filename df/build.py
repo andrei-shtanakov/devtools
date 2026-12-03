@@ -179,9 +179,9 @@ def unmeasured_python(python: str) -> str | None:
         return None
     measured = ", ".join(sorted(TCLTK_REMOVED))
     return (
-        f"Python {python}: список удаляемых компонентов Tcl/Tk не измерен "
-        f"(измерен для {measured}); укажите в профиле одну из этих версий "
-        "или измерьте список для этой версии заново (спека §3.4)"
+        f"Python {python}: the list of removed Tcl/Tk components is not measured "
+        f"(measured for {measured}); set one of these versions in the profile "
+        "or measure the list for this version anew (spec §3.4)"
     )
 
 
@@ -234,8 +234,8 @@ def _check_plan(plan: BuildPlan, layout: Layout) -> None:
     if plan.release_dir != expected:
         raise StepFailed(
             "build",
-            f"release_dir {plan.release_dir}, для {plan.release_id} "
-            f"ожидается {expected}",
+            f"release_dir {plan.release_dir}, for {plan.release_id} "
+            f"expected {expected}",
         )
     refusal = unmeasured_python(plan.profile.python)
     if refusal is not None:
@@ -296,15 +296,15 @@ def _check_user(layout: Layout) -> None:
     if actual != (account.uid, account.gid):
         raise StepFailed(
             "build",
-            f"{BUILD_USER} стартует как uid/gid {actual}, "
-            f"в accounts.toml {(account.uid, account.gid)}",
+            f"{BUILD_USER} starts as uid/gid {actual}, "
+            f"accounts.toml has {(account.uid, account.gid)}",
         )
 
 
 #: Remedy appended to a failed `strip-tcltk` (spec 3.4: list drift).
 STRIP_DRIFT_HINT = (
-    "дрейф списка Tcl/Tk: установленный Python не совпадает с измеренным "
-    "TCLTK_REMOVED; перемерить перечень (спека §3.4)"
+    "Tcl/Tk list drift: the installed Python does not match the measured "
+    "TCLTK_REMOVED; re-measure the list (spec §3.4)"
 )
 
 
@@ -314,13 +314,13 @@ def _check_result(label: str, result: RunResult) -> None:
     ):
         return
     if not result.launched:
-        state = "не стартовал"
+        state = "did not start"
     elif result.timed_out:
-        state = f"срок {COMMAND_TIMEOUT} с истёк"
+        state = f"timed out after {COMMAND_TIMEOUT} s"
     elif result.stdout_truncated:
-        state = "stdout переполнен"
+        state = "stdout truncated"
     else:
-        state = f"код {result.returncode}"
+        state = f"exit code {result.returncode}"
     tail = result.stderr[-STDERR_REPORT_BYTES:].decode("utf-8", "replace").strip()
     detail = f"{state}: {tail}" if tail else state
     if label == "strip-tcltk":
@@ -333,4 +333,4 @@ def _check_head(label: str, plan: BuildPlan, result: RunResult) -> None:
     want = next(r.sha for r in plan.profile.repos if r.name == name)
     have = result.stdout.decode("utf-8", "replace").strip()
     if have != want:
-        raise StepFailed(label, f"FETCH_HEAD {have!r}, в профиле {want!r}")
+        raise StepFailed(label, f"FETCH_HEAD {have!r}, profile has {want!r}")

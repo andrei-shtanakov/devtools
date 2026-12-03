@@ -111,107 +111,107 @@ STARTUP_FILES: tuple[StartupFile, ...] = (
     StartupFile(
         "{venv}",
         "pyvenv.cfg",
-        "getpath (первый `home`) и site.py (последние значения); правило (б)",
+        "getpath (the first `home`) and site.py (the last values); rule (б)",
         "required",
         "file",
     ),
     StartupFile(
         "{venv}/bin",
         "pyvenv.cfg",
-        "site.py и getpath ищут его сначала в каталоге исполняемого файла",
+        "site.py and getpath look for it first in the directory of the executable",
         "refused",
     ),
     StartupFile(
-        "{py}", "pyvenv.cfg", "getpath/site.py при запуске базового Python", "refused"
+        "{py}", "pyvenv.cfg", "getpath/site.py when the base Python starts", "refused"
     ),
     StartupFile(
         "{venv}/bin",
         "*._pth",
-        "getpath: `<исполняемый>._pth` заменяет sys.path",
+        "getpath: `<executable>._pth` replaces sys.path",
         "refused",
     ),
     StartupFile(
-        "{py}/bin", "*._pth", "getpath: `._pth` базового исполняемого файла", "refused"
+        "{py}/bin", "*._pth", "getpath: `._pth` of the base executable", "refused"
     ),
-    StartupFile("{py}/lib", "*._pth", "getpath: `._pth` рядом с libpython", "refused"),
+    StartupFile("{py}/lib", "*._pth", "getpath: `._pth` next to libpython", "refused"),
     StartupFile(
         "{py}/lib",
         "python3{minor}.zip",
-        "getpath: ZIP_LANDMARK, всегда в sys.path",
+        "getpath: ZIP_LANDMARK, always in sys.path",
         "absent",
     ),
     StartupFile(
         "{py}/bin",
         "pybuilddir.txt",
-        "getpath: каталог сборки рядом с `home` подменяет lib-dynload (проба 22.10)",
+        "getpath: a build directory next to `home` replaces lib-dynload (probe 22.10)",
         "refused",
     ),
     StartupFile(
         "{py}/bin",
         "modules",
-        "getpath: `Modules/Setup.local` у `home` — раскладка дерева сборки (проба)",
+        "getpath: `Modules/Setup.local` at `home` — a build-tree layout (probe)",
         "refused",
     ),
     StartupFile(
         "{py}/bin",
         "lib",
-        "getpath: оба обхода (`search_up`) начинаются с `python/<ключ>/bin`",
+        "getpath: both walks (`search_up`) start from `python/<key>/bin`",
         "refused",
     ),
     StartupFile(
         "python",
         "lib",
-        "getpath: `search_up` — `python/lib/python3XY.zip`, stdlib (проба)",
+        "getpath: `search_up` — `python/lib/python3XY.zip`, stdlib (probe)",
         "refused",
     ),
     StartupFile(
         ".",
         "lib",
-        "getpath: `search_up` — `<релиз>/lib/python3XY.zip` (проба)",
+        "getpath: `search_up` — `<release>/lib/python3XY.zip` (probe)",
         "refused",
     ),
     StartupFile(
         "{py}/lib",
         "lib",
-        "getpath: при известной libpython (Linux) `search_up` от её каталога",
+        "getpath: with a known libpython (Linux) `search_up` from its directory",
         "refused",
     ),
     StartupFile(
         "{stdlib}",
         "os.py",
-        "getpath: STDLIB_LANDMARK, задаёт prefix",
+        "getpath: STDLIB_LANDMARK, sets prefix",
         "required",
         "file",
     ),
     StartupFile(
         "{stdlib}",
         "lib-dynload",
-        "getpath: PLATSTDLIB_LANDMARK, в sys.path",
+        "getpath: PLATSTDLIB_LANDMARK, in sys.path",
         "required",
         "dir",
     ),
     StartupFile(
-        "цепочка `search_up` в релизе",
+        "the `search_up` chain in the release",
         "*",
-        "getpath: каталоги обоих обходов от закреплённых стартов до корня — `chain_dirs`",
+        "getpath: directories of both walks, pinned starts to the root — `chain_dirs`",
         "rule",
     ),
     StartupFile(
         "{venv}/lib/python3.{minor}/site-packages",
         "*.pth",
-        "site.py исполняет строки import; правило (е)",
+        "site.py executes import lines; rule (е)",
         "rule",
     ),
     StartupFile(
-        "каталоги sys.path",
+        "sys.path directories",
         "sitecustomize",
-        "site.py импортирует при старте; правило (ё)",
+        "site.py imports it at startup; rule (ё)",
         "rule",
     ),
     StartupFile(
-        "каталоги sys.path",
+        "sys.path directories",
         "usercustomize",
-        "site.py — только при ENABLE_USER_SITE; выключен (б), проверен (ж)",
+        "site.py — only with ENABLE_USER_SITE; disabled by (б), checked by (ж)",
         "rule",
     ),
 )
@@ -283,26 +283,28 @@ def expected_entrypoints(ref_dir: Path) -> frozenset[str]:
     project = _table(data, "project")
     package = _table(_table(data, "tool"), "uv").get("package")
     if package is not None and not isinstance(package, bool):
-        raise ValueError(f"tool.uv.package не bool: {package!r}")
+        raise ValueError(f"tool.uv.package is not bool: {package!r}")
     if not (package if package is not None else "build-system" in data):
         return frozenset()
     dynamic = project.get("dynamic", [])
     if not isinstance(dynamic, list) or not all(isinstance(d, str) for d in dynamic):
-        raise ValueError(f"project.dynamic не список строк: {dynamic!r}")
+        raise ValueError(f"project.dynamic is not a list of strings: {dynamic!r}")
     if "scripts" in dynamic:
-        raise ValueError("project.scripts объявлен dynamic: состав не задан данными")
+        raise ValueError(
+            "project.scripts is declared dynamic: the set is not given by data"
+        )
     scripts = _table(project, "scripts")
     for name, value in scripts.items():
         check_name(name.encode("utf-8"))
         if not isinstance(value, str):
-            raise ValueError(f"project.scripts.{name}: не строка")
+            raise ValueError(f"project.scripts.{name}: not a string")
     return frozenset(scripts)
 
 
 def _table(data: Mapping[str, object], key: str) -> Mapping[str, object]:
     value = data.get(key, {})
     if not isinstance(value, dict):
-        raise ValueError(f"{key}: не таблица")
+        raise ValueError(f"{key}: not a table")
     return value
 
 
@@ -398,16 +400,16 @@ def env_paths(release_dir: Path, repo: str) -> EnvPaths:
 
 def _env_paths(release_dir: Path, venv: PurePosixPath) -> EnvPaths:
     if not _is_real_dir(release_dir / venv):
-        raise TreeError("не каталог")
+        raise TreeError("not a directory")
     if not _is_real_dir(release_dir / venv / "bin"):
-        raise TreeError("bin: не каталог")
+        raise TreeError("bin: not a directory")
     cfg = _pyvenv_cfg(release_dir / venv)
     home = cfg.get("home", [])
     system = cfg.get("include-system-site-packages", [])
     if len(home) != 1 or len(system) != 1:
         raise TreeError(
-            f"{_PYVENV}: home {len(home)} раз, "
-            f"include-system-site-packages {len(system)} раз (нужно ровно по 1)"
+            f"{_PYVENV}: home {len(home)} times, include-system-site-packages "
+            f"{len(system)} times (exactly 1 of each required)"
         )
     if system[0].lower() != "false":
         raise TreeError(f"{_PYVENV}: include-system-site-packages = {system[0]}")
@@ -416,23 +418,23 @@ def _env_paths(release_dir: Path, venv: PurePosixPath) -> EnvPaths:
     site = PurePosixPath("lib", f"python3.{minor}", "site-packages")
     for path in (site.parent.parent, site.parent, site):
         if not _is_real_dir(release_dir / venv / path):
-            raise TreeError(f"{path}: не каталог")
+            raise TreeError(f"{path}: not a directory")
     return EnvPaths(venv.name, python, minor, venv / "bin", venv / site)
 
 
 def _pyvenv_cfg(venv: Path) -> dict[str, list[str]]:
     found = select_names(venv, exact=_PYVENV)
     if not found:
-        raise TreeError(f"нет {_PYVENV}")
+        raise TreeError(f"no {_PYVENV}")
     text = read_capped(found[0], PYVENV_CAP).decode("utf-8")
     odd = sorted({c for c in text if _is_odd_char(c)})
     if odd:
-        raise TreeError(f"{_PYVENV}: недопустимые символы {odd!r}")
+        raise TreeError(f"{_PYVENV}: invalid characters {odd!r}")
     values: dict[str, list[str]] = {}
     for raw in text.split("\n"):
         line = raw.removesuffix("\r")
         if "\r" in line:
-            raise TreeError(f"{_PYVENV}: одиночный \\r — site.py видит лишнюю строку")
+            raise TreeError(f"{_PYVENV}: a lone \\r — site.py sees an extra line")
         key, sep, value = line.partition("=")
         if sep:
             values.setdefault(key.strip().lower(), []).append(value.strip())
@@ -461,10 +463,10 @@ def _home_key(release_dir: Path, home: str) -> PurePosixPath:
     try:
         parts = canonical_root(home)
     except TreeError as exc:
-        raise TreeError(f"{_PYVENV}: home не канонический: {home!r}") from exc
+        raise TreeError(f"{_PYVENV}: home is not canonical: {home!r}") from exc
     root = canonical_root(str(release_dir))
     if parts[: len(root)] != root:
-        raise TreeError(f"{_PYVENV}: home вне релиза: {home!r}")
+        raise TreeError(f"{_PYVENV}: home is outside the release: {home!r}")
     rest = parts[len(root) :]
     if (
         len(rest) != 3
@@ -473,11 +475,12 @@ def _home_key(release_dir: Path, home: str) -> PurePosixPath:
         or not _ALIAS.fullmatch(rest[1])
     ):
         raise TreeError(
-            f"{_PYVENV}: home {home!r} не `<релиз>/python/<алиас>/bin` (как пишет uv)"
+            f"{_PYVENV}: home {home!r} is not `<release>/python/<alias>/bin` "
+            "(as uv writes it)"
         )
     key = _alias_target(release_dir, rest[1])
     if not _is_real_dir(release_dir / "python" / key):
-        raise TreeError(f"python/{key}: не каталог")
+        raise TreeError(f"python/{key}: not a directory")
     return PurePosixPath("python", key)
 
 
@@ -485,7 +488,7 @@ def _alias_target(release_dir: Path, alias: str) -> str:
     """The key the alias link names by its exact text `<release>/python/<key>`."""
     link = release_dir / "python" / alias
     if not stat.S_ISLNK(os.lstat(link).st_mode):
-        raise TreeError(f"python/{alias}: не ссылка")
+        raise TreeError(f"python/{alias}: not a link")
     text = os.readlink(link)
     prefix = f"{release_dir}/python/"
     key = text.removeprefix(prefix)
@@ -495,7 +498,7 @@ def _alias_target(release_dir: Path, alias: str) -> str:
         or _alias_of(key) != alias
     ):
         raise TreeError(
-            f"python/{alias}: текст ссылки {text!r} не `<релиз>/python/<ключ>`"
+            f"python/{alias}: link text {text!r} is not `<release>/python/<key>`"
         )
     return key
 
@@ -509,12 +512,12 @@ def _alias_of(key: str) -> str:
 def _minor(release_dir: Path, python: PurePosixPath) -> str:
     match = _KEY.fullmatch(python.name)
     if match is None:
-        raise TreeError(f"{python}: не ключ Python")
+        raise TreeError(f"{python}: not a Python key")
     lib = release_dir / python / "lib"
     found = [p.name for p in select_names(lib, prefix="python3.")]
     stdlib = [n for n in found if _STDLIB.fullmatch(n)]
     if stdlib != [f"python3.{match.group(1)}"]:
-        raise TreeError(f"{python}/lib: каталоги python3.X {found}, ключ {python.name}")
+        raise TreeError(f"{python}/lib: python3.X dirs {found}, key {python.name}")
     return match.group(1)
 
 
@@ -540,7 +543,7 @@ def static_problems(
     (е) `.pth`; (ё) `sitecustomize`, `._pth` and `python3XY.zip`. Not closed
     by them: code without distribution metadata (`DECLARED_LIMIT`).
     """
-    problems = _guard("ссылки", lambda: check_links(release_dir, str(release_dir)))
+    problems = _guard("links", lambda: check_links(release_dir, str(release_dir)))
     envs: dict[str, EnvPaths] = {}
     problems += _venv_set(release_dir, expected)
     for repo in sorted(expected):
@@ -575,7 +578,7 @@ def _venv_set(release_dir: Path, expected: Mapping[str, frozenset[str]]) -> list
     except OSError as exc:
         return [f"venv: {exc.strerror or exc}"]
     return [
-        f"venv/{n}: окружение вне профиля не проверяется"
+        f"venv/{n}: an environment outside the profile is not checked"
         for n in sorted(names - set(expected))
     ]
 
@@ -586,13 +589,13 @@ def _one_python(
     """The one managed Python every environment names (F19)."""
     keys = sorted({env.python for env in envs.values()})
     if len(keys) > 1:
-        problems.append(f"окружения ссылаются на разные Python: {keys}")
+        problems.append(f"environments refer to different Pythons: {keys}")
         return None
     if not keys:
         return None
     triple = PYTHON_TRIPLES[platform]
     if not keys[0].name.endswith(f"-{triple}"):
-        problems.append(f"{keys[0]}: Python не для платформы {platform}")
+        problems.append(f"{keys[0]}: Python is not for platform {platform}")
         return None
     return next(iter(envs.values()))
 
@@ -656,12 +659,12 @@ def _startup(
     if entry.rule == "required":
         found = select_names(release_dir / where, exact=name)
         if not found:
-            return [f"{where / name}: нет ({entry.reader})"]
+            return [f"{where / name}: missing ({entry.reader})"]
         if not _has_kind(found[0], entry.kind):
-            return [f"{where / name}: ожидался тип {entry.kind} ({entry.reader})"]
+            return [f"{where / name}: expected type {entry.kind} ({entry.reader})"]
         return []
     return [
-        f"{where / p.name}: запрещён ({name}) — {entry.reader}"
+        f"{where / p.name}: forbidden ({name}) — {entry.reader}"
         for p in _startup_matches(release_dir / where, name)
     ]
 
@@ -689,9 +692,11 @@ def _chain_listing(
         kind = allowed.get(path.name)
         if kind is None:
             if not any(_startup_hit(path.name, r) for r in refused):
-                problems.append(f"{rel}: вне белого списка цепочки поиска getpath")
+                problems.append(
+                    f"{rel}: outside the allowlist of the getpath search chain"
+                )
         elif not _has_kind(path, kind):
-            problems.append(f"{rel}: ожидался тип {kind}")
+            problems.append(f"{rel}: expected type {kind}")
     return problems
 
 
@@ -728,7 +733,7 @@ def _sitecustomize(release_dir: Path, directory: PurePosixPath) -> list[str]:
     """Any top-level `sitecustomize` module, extension or package (casefold)."""
     found = select_names(release_dir / directory, prefix=_SITECUSTOMIZE, strict=False)
     return [
-        f"{directory / p.name}: sitecustomize исполняется при старте Python"
+        f"{directory / p.name}: sitecustomize runs at Python startup"
         for p in found
         if p.name.casefold() == _SITECUSTOMIZE
         or p.name.casefold().startswith(f"{_SITECUSTOMIZE}.")
@@ -750,7 +755,7 @@ def _bin_problems(release_dir: Path, env: EnvPaths) -> list[str]:
                 str(rel), lambda r=rel: _exec_problems(release_dir, env, r)
             )
     if not os.path.lexists(release_dir / env.bin / "python"):
-        problems.append(f"{env.bin}/python: нет интерпретатора окружения")
+        problems.append(f"{env.bin}/python: no environment interpreter")
     return problems
 
 
@@ -769,8 +774,8 @@ def _interpreter_name_problem(env: EnvPaths, name: str) -> str:
     `home`, so the pins would be moot), any other is not uv's."""
     rel = env.bin / name
     if name in _link_names(env):
-        return f"{rel}: не ссылка на интерпретатор релиза"
-    return f"{rel}: посторонний интерпретатор python* (uv их не пишет)"
+        return f"{rel}: not a link to the release interpreter"
+    return f"{rel}: foreign python* interpreter (uv does not write them)"
 
 
 def _link_names(env: EnvPaths) -> frozenset[str]:
@@ -790,19 +795,19 @@ def _link_text(release_dir: Path, env: EnvPaths, name: str) -> str:
 def _link_problem(release_dir: Path, env: EnvPaths, name: str) -> list[str]:
     rel = env.bin / name
     if name not in _link_names(env):
-        return [f"{rel}: посторонняя ссылка в bin"]
+        return [f"{rel}: foreign link in bin"]
     text = os.readlink(release_dir / rel)
     if text != _link_text(release_dir, env, name):
         want = _link_text(release_dir, env, name)
-        return [f"{rel}: текст ссылки {text!r}, uv пишет {want!r}"]
+        return [f"{rel}: link text {text!r}, uv writes {want!r}"]
     try:
         target = resolve_in_tree(release_dir, str(release_dir), rel)
     except TreeError as exc:
         return [f"{rel}: {exc}"]
     if target != env.interpreter:
-        return [f"{rel}: ведёт в {target}, а не в {env.interpreter}"]
+        return [f"{rel}: leads to {target}, not to {env.interpreter}"]
     if classify_bin(release_dir / target) != "native":
-        return [f"{rel}: {target} не нативный исполняемый файл"]
+        return [f"{rel}: {target} is not a native executable"]
     return []
 
 
@@ -823,13 +828,13 @@ def _exec_problems(release_dir: Path, env: EnvPaths, rel: PurePosixPath) -> list
     if kind == "native":
         return []  # rule (в) checks it with every Mach-O/ELF of the release
     if kind == "other":
-        return [f"{rel}: исполняемый файл ни нативный, ни скрипт с #!"]
+        return [f"{rel}: the executable is neither native nor a #! script"]
     heads = script_heads(release_dir, env.repo)
     head = _head(release_dir / rel, max(len(h) for h in heads))
     if any(head.startswith(h) for h in heads):
         return []
     line = head.split(b"\n", 1)[0][:200]
-    return [f"{rel}: интерпретатор {line!r} не python своего окружения"]
+    return [f"{rel}: interpreter {line!r} is not the python of its own environment"]
 
 
 def _entrypoint_problems(
@@ -844,13 +849,13 @@ def _entrypoint_problems(
             problems.append(f"{env.bin / name}: {exc}")
             continue
         if not found:
-            problems.append(f"{env.bin / name}: нет ожидаемого entrypoint")
+            problems.append(f"{env.bin / name}: expected entrypoint is missing")
             continue
         st = os.lstat(found[0])
         if not stat.S_ISREG(st.st_mode) or not st.st_mode & 0o111:
-            problems.append(f"{env.bin / name}: не исполняемый обычный файл")
+            problems.append(f"{env.bin / name}: not an executable regular file")
         elif classify_bin(found[0]) != "script":
-            problems.append(f"{env.bin / name}: entrypoint не скрипт с #!")
+            problems.append(f"{env.bin / name}: entrypoint is not a #! script")
     return problems
 
 
@@ -869,7 +874,7 @@ class _NativeCheck:
         try:
             files = list(_regular_files(self.tree, PurePosixPath()))
         except OSError as exc:
-            return [f"обход релиза: {exc}"]
+            return [f"release walk: {exc}"]
         problems: list[str] = []
         for rel in files:
             try:
@@ -883,26 +888,26 @@ class _NativeCheck:
     def file(self, rel: PurePosixPath, macho: bool) -> list[str]:
         deps = plat.linked_libraries(self.tree / rel)
         if deps is None:
-            return [f"{rel}: не разобран как Mach-O/ELF"]
+            return [f"{rel}: not parsed as Mach-O/ELF"]
         out = [
-            f"{rel}: LC_DYLD_ENVIRONMENT {e} запрещён" for e in deps.dyld_environment
+            f"{rel}: LC_DYLD_ENVIRONMENT {e} forbidden" for e in deps.dyld_environment
         ]
         if deps.loader is not None and not plat.is_system_path(
             Path(deps.loader), self.platform
         ):
-            out.append(f"{rel}: загрузчик {deps.loader} вне системных каталогов")
+            out.append(f"{rel}: loader {deps.loader} outside the system directories")
         inside: list[PurePosixPath] = []
         system: list[str] = []
         for entry in deps.rpaths:
             try:
                 found = self.rpath(rel, entry, macho)
             except TreeError as exc:
-                out.append(f"{rel}: путь поиска {entry!r}: {exc}")
+                out.append(f"{rel}: search path {entry!r}: {exc}")
                 continue
             (inside if isinstance(found, PurePosixPath) else system).append(found)
         for dep in deps.needed:
             out += [
-                f"{rel}: зависимость {dep}: {p}"
+                f"{rel}: dependency {dep}: {p}"
                 for p in self.dependency(rel, dep, macho, inside, system)
             ]
         return out
@@ -913,10 +918,10 @@ class _NativeCheck:
         if text is None:
             if plat.is_system_path(Path(entry), self.platform):
                 return entry.rstrip("/")
-            raise TreeError("вне релиза и системных каталогов")
+            raise TreeError("outside the release and the system directories")
         resolved = self.resolve(text)
         if not _is_real_dir(self.tree / resolved):
-            raise TreeError(f"{resolved}: не каталог")
+            raise TreeError(f"{resolved}: not a directory")
         return resolved
 
     def dependency(
@@ -967,7 +972,7 @@ class _NativeCheck:
                 return []
         if loader:
             return _strip(plat.dependency_problems(target, dep, self.platform))
-        return ["не найдена по своим путям поиска внутри релиза"]
+        return ["not found on its own search paths inside the release"]
 
     def substitute(self, rel: PurePosixPath, text: str, macho: bool) -> str | None:
         """`text` as an in-tree path (relative to the tree, or absolute under
@@ -975,10 +980,10 @@ class _NativeCheck:
         for token in _MACHO_TOKENS if macho else _ELF_TOKENS:
             if text == token or text.startswith(f"{token}/"):
                 if token == "@executable_path" and rel.parent != self.py_bin:
-                    raise TreeError("@executable_path только у python/<ключ>/bin")
+                    raise TreeError("@executable_path only at python/<key>/bin")
                 return f"{rel.parent}{text[len(token) :]}"
         if text.startswith("@") or "$" in text or not text.startswith("/"):
-            raise TreeError("не поддерживается: подстановка или относительный путь")
+            raise TreeError("not supported: a substitution or a relative path")
         root = str(self.tree)
         return text if text == root or text.startswith(f"{root}/") else None
 
@@ -988,7 +993,7 @@ class _NativeCheck:
     def regular(self, text: str) -> None:
         resolved = self.resolve(text)
         if not stat.S_ISREG(os.lstat(self.tree / resolved).st_mode):
-            raise TreeError(f"{resolved}: не обычный файл")
+            raise TreeError(f"{resolved}: not a regular file")
 
 
 def _strip(problems: list[str]) -> list[str]:
@@ -1086,12 +1091,12 @@ class _Runner:
         argv = [_FIND, str(home), "-mindepth", "1", "-maxdepth", "1"]
         argv += ["(", "-name", "tmp", "-o", "-name", "cache", ")", "-print"]
         result = self.run(argv)
-        failed = _outcome(f"поиск остатков в {home}", result)
+        failed = _outcome(f"search for leftovers in {home}", result)
         if failed is not None:  # any failure of the find is infrastructure
             return [f"{_INFRA}{failed.removeprefix(_INFRA)}"]
         if result.stdout:
             found = result.stdout.decode("utf-8", "replace").split()
-            return [f"остатки build_home: {found}; проверка переноса недоказательна"]
+            return [f"build_home leftovers: {found}; the transfer check proves nothing"]
         return []
 
     def sys_path(self, env: EnvPaths, problems: list[str]) -> str | None:
@@ -1108,14 +1113,16 @@ class _Runner:
             try:
                 path, user_site, version = _parse_probe(result.stdout)
             except ValueError as exc:
-                problems.append(f"{label}: ответ не разобран: {exc}")
+                problems.append(f"{label}: answer not parsed: {exc}")
                 continue
             if user_site is not False:
                 problems.append(f"{label}: ENABLE_USER_SITE={user_site}")
             problems += [f"{label}: {p}" for p in self.path_problems(env, path)]
             versions.add(version)
         if len(versions) > 1:
-            problems.append(f"{python}: разные sys.version с -I и без: {versions}")
+            problems.append(
+                f"{python}: different sys.version with and without -I: {versions}"
+            )
             return None
         return versions.pop() if versions else None
 
@@ -1124,7 +1131,7 @@ class _Runner:
         problems: list[str] = []
         for item in path:
             if not item.startswith("/"):
-                problems.append(f"sys.path {item!r}: не абсолютный путь")
+                problems.append(f"sys.path {item!r}: path is not absolute")
                 continue
             try:
                 resolved = resolve_in_tree(
@@ -1136,7 +1143,7 @@ class _Runner:
                 continue
             if resolved not in allowed:
                 problems.append(
-                    f"sys.path {item!r} → {resolved}: не проверенный каталог"
+                    f"sys.path {item!r} → {resolved}: not a checked directory"
                 )
         return problems
 
@@ -1167,13 +1174,13 @@ def _outcome(label: str, result: RunResult) -> str | None:
     """One rule for every run: `None` means it ran and exited 0."""
     tail = result.stderr[-2048:].decode("utf-8", "replace").strip()
     if not result.launched:
-        return f"{_INFRA}{label}: запуск не состоялся: {tail}"
+        return f"{_INFRA}{label}: did not start: {tail}"
     if result.timed_out:
-        return f"{label}: срок {RUN_TIMEOUT:g} с истёк"
+        return f"{label}: timed out after {RUN_TIMEOUT:g} s"
     if result.stdout_truncated:
-        return f"{label}: stdout переполнен"
+        return f"{label}: stdout truncated"
     if result.returncode != 0:
-        return f"{label}: код {result.returncode}: {tail}"
+        return f"{label}: exit code {result.returncode}: {tail}"
     return None
 
 
@@ -1181,10 +1188,10 @@ def _parse_probe(stdout: bytes) -> tuple[list[str], object, str]:
     """`[sys.path, ENABLE_USER_SITE, sys.version]` exactly, else `ValueError`."""
     data = json.loads(stdout.decode("utf-8"))
     if not isinstance(data, list) or len(data) != 3:
-        raise ValueError("не список из трёх элементов")
+        raise ValueError("not a list of three items")
     path, user_site, version = data
     if not isinstance(path, list) or not all(isinstance(p, str) for p in path):
-        raise ValueError("sys.path не список строк")
+        raise ValueError("sys.path is not a list of strings")
     if not isinstance(user_site, bool) or not isinstance(version, str):
-        raise ValueError("ENABLE_USER_SITE не bool или sys.version не строка")
+        raise ValueError("ENABLE_USER_SITE is not bool or sys.version is not a string")
     return path, user_site, version

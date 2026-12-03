@@ -130,7 +130,7 @@ def install_admin_python(
     final = layout.admin_python / key
     for path in (staging, final):
         if os.path.lexists(path):
-            raise StepFailed(_STEP, f"{path}: уже есть")
+            raise StepFailed(_STEP, f"{path}: already exists")
     env = admin_env(layout)
     try:
         _ensure_admin_home(layout)
@@ -145,7 +145,7 @@ def install_admin_python(
         fsutil.fault_point("renamed", final)
         fsutil.sync_dir(layout.admin_python)
     except (OSError, TreeError) as exc:
-        raise StepFailed(_STEP, f"административный Python: {exc}") from exc
+        raise StepFailed(_STEP, f"administrative Python: {exc}") from exc
     interpreter = admin_python_path(layout, python, platform)
     problems = plat.trusted_path_problems(interpreter)
     if problems:
@@ -156,11 +156,11 @@ def install_admin_python(
 def _require_floor(python: str) -> None:
     m = _PYTHON.fullmatch(python)
     if m is None:
-        raise StepFailed(_STEP, f"версия Python {python!r}: не X.Y.Z")
+        raise StepFailed(_STEP, f"Python version {python!r}: not X.Y.Z")
     if (int(m.group(1)), int(m.group(2))) < ADMIN_PYTHON_FLOOR:
         floor = ".".join(map(str, ADMIN_PYTHON_FLOOR))
         raise StepFailed(
-            _STEP, f"Python {python}: административному коду нужен ≥ {floor}"
+            _STEP, f"Python {python}: administrative code requires ≥ {floor}"
         )
 
 
@@ -184,7 +184,7 @@ def _ensure_admin_home(layout: Layout) -> None:
     is_dir = stat.S_ISDIR(st.st_mode)
     if not is_dir or owner != plat.ROOT_UID or stat.S_IMODE(st.st_mode) != 0o700:
         mode = oct(stat.S_IMODE(st.st_mode))
-        raise StepFailed(_STEP, f"{home}: владелец uid {owner}, режим {mode}")
+        raise StepFailed(_STEP, f"{home}: owner uid {owner}, mode {mode}")
 
 
 def _require_confirmed_uv(uv: Path, env: dict[str, str]) -> None:
@@ -194,8 +194,8 @@ def _require_confirmed_uv(uv: Path, env: dict[str, str]) -> None:
     if version not in UV_ADMIN_CONFIRMED:
         raise StepFailed(
             _STEP,
-            f"uv {version}: сверка загрузки Python не подтверждена; "
-            "перенос Python не подтверждён",
+            f"uv {version}: Python download verification not confirmed; "
+            "Python transfer not confirmed",
         )
 
 
@@ -215,7 +215,7 @@ def _run_uv(
     if result.launched and not result.timed_out and result.returncode == 0:
         return result.stdout
     tail = result.stderr[-STDERR_REPORT_BYTES:].decode("utf-8", "replace")
-    state = "срок истёк" if result.timed_out else f"код {result.returncode}"
+    state = "timed out" if result.timed_out else f"exit code {result.returncode}"
     raise StepFailed(_STEP, f"uv {' '.join(args)}: {state}: {tail}")
 
 
@@ -234,9 +234,9 @@ def admin_tree_problems(tree: Path, final: Path) -> list[str]:
     try:
         st = os.lstat(tree)
     except FileNotFoundError:
-        return [f"{tree}: uv не создал интерпретатор"]
+        return [f"{tree}: uv did not create the interpreter"]
     if not stat.S_ISDIR(st.st_mode):
-        return [f"{tree}: не каталог"]
+        return [f"{tree}: not a directory"]
     problems = _object_problems(tree, st)
     for dirpath, dirs, files in os.walk(tree, onerror=_raise):
         for name in sorted([*dirs, *files]):
@@ -244,9 +244,9 @@ def admin_tree_problems(tree: Path, final: Path) -> list[str]:
             st = os.lstat(path)
             problems += _object_problems(path, st)
             if not stat.S_ISLNK(st.st_mode) and acl.acl_present_path(path):
-                problems.append(f"{path}: есть ACL")
+                problems.append(f"{path}: has an ACL")
             if stat.S_ISLNK(st.st_mode) and os.readlink(path).startswith("/"):
-                problems.append(f"{path}: абсолютная ссылка {os.readlink(path)!r}")
+                problems.append(f"{path}: absolute link {os.readlink(path)!r}")
     problems += [f"{tree}/{p}" for p in check_links(tree, PurePosixPath(final))]
     return problems
 
@@ -254,15 +254,15 @@ def admin_tree_problems(tree: Path, final: Path) -> list[str]:
 def _object_problems(path: Path, st: os.stat_result) -> list[str]:
     mode = st.st_mode
     if not (stat.S_ISREG(mode) or stat.S_ISDIR(mode) or stat.S_ISLNK(mode)):
-        return [f"{path}: не файл, не каталог и не ссылка"]
+        return [f"{path}: not a file, a directory or a link"]
     problems: list[str] = []
     owner = fsutil.owner_uid(st)
     if owner != plat.ROOT_UID:
-        problems.append(f"{path}: владелец uid {owner}, не root")
+        problems.append(f"{path}: owner uid {owner}, not root")
     if not stat.S_ISLNK(mode) and mode & _NO_WRITE_OTHERS:
-        problems.append(f"{path}: запись для группы или всех")
+        problems.append(f"{path}: writable by group or others")
     if not stat.S_ISLNK(mode) and mode & _SPECIAL_BITS:
-        problems.append(f"{path}: бит setuid или setgid")
+        problems.append(f"{path}: setuid or setgid bit")
     return problems
 
 
@@ -334,9 +334,9 @@ def chain_link_problems(path: Path) -> list[str]:
         try:
             st = os.lstat(current)
         except (FileNotFoundError, NotADirectoryError):
-            return [*problems, f"{current}: нет"]
+            return [*problems, f"{current}: missing"]
         if stat.S_ISLNK(st.st_mode):
-            problems.append(f"{current}: ссылка на пути (не поддерживается в v1)")
+            problems.append(f"{current}: link on the path (not supported in v1)")
     return problems
 
 
@@ -365,18 +365,18 @@ def admin_code_problems(layout: Layout, release_id: str) -> list[str]:
         for name in sorted([*dirs, *files]):
             path = Path(dirpath) / name
             if is_bytecode(name):
-                problems.append(f"{path}: байт-код в административном коде")
+                problems.append(f"{path}: bytecode in the administrative code")
             elif admin_tree.forbidden_name(name):
                 problems.append(
-                    f"{path}: нативный модуль или .pth в административном коде"
+                    f"{path}: native module or .pth in the administrative code"
                 )
             st = _tree_lstat(path)
             if stat.S_ISLNK(st.st_mode):
-                problems.append(f"{path}: ссылка в административном коде")
+                problems.append(f"{path}: link in the administrative code")
                 continue
             problems += _object_problems(path, st)
             if acl.acl_present_path(path):
-                problems.append(f"{path}: есть ACL")
+                problems.append(f"{path}: has an ACL")
     return problems
 
 
@@ -425,16 +425,16 @@ def install_admin(
     """
     dest = layout.admin_dir(release_id)
     if os.path.lexists(dest):
-        raise StepFailed(_STEP, f"{dest}: уже есть")
+        raise StepFailed(_STEP, f"{dest}: already exists")
     if not accept.is_real_dir(devtools_ref / "df"):
-        raise StepFailed(_STEP, f"{devtools_ref / 'df'}: не каталог")
+        raise StepFailed(_STEP, f"{devtools_ref / 'df'}: not a directory")
     try:
         sources = _precheck_sources(devtools_ref, layout=layout, fetch=fetch, git=git)
         make_tree_dir(dest)
         fsutil.fault_point("created", dest)
         _fill_admin(dest, devtools_ref, sources, git)
     except (OSError, TreeError) as exc:
-        raise StepFailed(_STEP, f"административный код: {exc}") from exc
+        raise StepFailed(_STEP, f"administrative code: {exc}") from exc
     fsutil.fault_point("created", dest)
     fsutil.sync_tree(dest)
     fsutil.sync_dir(layout.admin)
@@ -465,7 +465,7 @@ def _precheck_sources(
     problems = admin_tree.closure_problems(devtools_ref, listing)
     if problems:
         raise TreeError(
-            f"{devtools_ref}: замыкание {admin_tree.PRECHECK_FILE} вне перечня: "
+            f"{devtools_ref}: closure of {admin_tree.PRECHECK_FILE} outside the list: "
             + "; ".join(problems)
         )
     pins = _site_pins(devtools_ref)
@@ -491,7 +491,7 @@ def _fill_admin(
     legacy release (`sources` is `None`) -- the listed files, `site/`."""
     src = devtools_ref / "df"
     if not accept.is_real_dir(src):
-        raise StepFailed(_STEP, f"{src}: не каталог")
+        raise StepFailed(_STEP, f"{src}: not a directory")
     _copy_dir(src, dest / "df")
     if sources is None:
         return
@@ -515,13 +515,13 @@ def _copy_dir(src: Path, dst: Path) -> None:
         if is_bytecode(entry.name):
             continue  # sources at the pin only (n-5)
         if entry.is_symlink():
-            raise StepFailed(_STEP, f"{path}: ссылка в административном коде")
+            raise StepFailed(_STEP, f"{path}: link in the administrative code")
         if entry.is_dir(follow_symlinks=False):
             _copy_dir(path, dst / entry.name)
         elif entry.is_file(follow_symlinks=False):
             _copy_file(path, dst / entry.name)
         else:
-            raise StepFailed(_STEP, f"{path}: не файл и не каталог")
+            raise StepFailed(_STEP, f"{path}: not a file or a directory")
 
 
 def _copy_file(src: Path, dst: Path) -> None:
@@ -571,7 +571,7 @@ def admin_ready(
     except TreeError:
         return False
     except OSError as exc:
-        raise StepFailed(_FACTS_STEP, f"{admin}: не читается: {exc}") from exc
+        raise StepFailed(_FACTS_STEP, f"{admin}: unreadable: {exc}") from exc
     interpreter = admin_python_path(layout, expected_python, plat.detect_platform())
     try:
         st = os.lstat(interpreter)

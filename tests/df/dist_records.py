@@ -24,8 +24,8 @@ NO_FILE = "<no file>"
 #: Variable parts of a rule (в) reason, in order: dependency, search path,
 #: then anything path-like left.
 _CLASS_SUBS = (
-    (re.compile(r"^зависимость [^:]+: "), "зависимость *: "),
-    (re.compile(r"^путь поиска '[^']*': "), "путь поиска *: "),
+    (re.compile(r"^dependency [^:]+: "), "dependency *: "),
+    (re.compile(r"^search path '[^']*': "), "search path *: "),
     (re.compile(r"(?:@rpath|@loader_path|\$\{?ORIGIN\}?|/)[^\s:,;)]*"), "*"),
 )
 

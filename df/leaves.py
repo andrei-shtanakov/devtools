@@ -76,7 +76,7 @@ def _build_ids(layout: Layout) -> tuple[int, int]:
         raise StepFailed(_PREPARE_STEP, f"accounts.toml: {exc}") from exc
     if account is None or account.state != "ready":
         raise StepFailed(
-            _PREPARE_STEP, f"нет готовой записи {plat.BUILD_USER} в accounts.toml"
+            _PREPARE_STEP, f"{plat.BUILD_USER}: no ready entry in accounts.toml"
         )
     return account.uid, account.gid
 
@@ -122,14 +122,14 @@ def seal(layout: Layout, release_id: str) -> None:
         if not stat.S_ISDIR(
             os.stat(tree.name, dir_fd=top, follow_symlinks=False).st_mode
         ):
-            raise StepFailed(_SEAL_STEP, f"{tree}: не каталог")
+            raise StepFailed(_SEAL_STEP, f"{tree}: not a directory")
         new = not _exists_at(staging, box.name)
         if new:
             os.mkdir(box.name, 0o711, dir_fd=staging)
         box_fd = _open_root_dir_at(staging, box, _SEAL_STEP)
         try:
             if not new and os.listdir(box_fd):
-                raise StepFailed(_SEAL_STEP, f"{box} не пуст")
+                raise StepFailed(_SEAL_STEP, f"{box}: not empty")
             os.fchmod(box_fd, 0o711)
             if new:
                 fsutil.fault_point("created", box)
@@ -209,7 +209,7 @@ def _open_dir(path: Path, step: str) -> Iterator[int]:
     try:
         fd = os.open(path, _DIR_FLAGS)
     except OSError as exc:
-        raise StepFailed(step, f"нет каталога {path}: {exc.strerror}") from exc
+        raise StepFailed(step, f"no directory {path}: {exc.strerror}") from exc
     try:
         yield fd
     finally:
@@ -232,7 +232,7 @@ def _open_root_dir_at(dir_fd: int, path: Path, step: str) -> int:
     after = os.fstat(fd)
     if (after.st_dev, after.st_ino) != (before.st_dev, before.st_ino):
         os.close(fd)
-        raise StepFailed(step, f"{path} подменён")
+        raise StepFailed(step, f"{path} was replaced")
     return fd
 
 
@@ -240,8 +240,8 @@ def _root_dir_at(dir_fd: int, path: Path, step: str) -> os.stat_result:
     """`fstatat` of `path.name`: a directory of root, else `StepFailed`."""
     st = os.stat(path.name, dir_fd=dir_fd, follow_symlinks=False)
     if not stat.S_ISDIR(st.st_mode):
-        raise StepFailed(step, f"{path}: не каталог")
+        raise StepFailed(step, f"{path}: not a directory")
     owner = fsutil.owner_uid(st)
     if owner != accept.ROOT_UID:
-        raise StepFailed(step, f"{path}: владелец uid {owner}, не root")
+        raise StepFailed(step, f"{path}: owner uid {owner}, not root")
     return st

@@ -641,16 +641,16 @@ def _ready_world(
     "case,needle",
     [
         ("uid0", "uid 0"),
-        ("uid-shared", "есть и у"),
-        ("admin-group", "административные"),
-        ("wrong-primary-group", "основная группа"),
-        ("login-shell", "оболочка"),
+        ("uid-shared", "also belongs to"),
+        ("admin-group", "administrative groups"),
+        ("wrong-primary-group", "primary group"),
+        ("login-shell", "allows login"),
         ("home-0755", "0755"),
-        ("home-foreign-owner", "владелец"),
+        ("home-foreign-owner", ": owner uid "),
         ("sudo-unknown", "sudo -l"),
-        ("not-in-accounts", "нет записи"),
+        ("not-in-accounts", "no entry in accounts.toml"),
         ("state-creating", "state"),
-        ("home-elsewhere", "в намерении"),
+        ("home-elsewhere", ", intended "),
     ],
 )
 def test_verify_build_user_problems(
@@ -785,7 +785,7 @@ def test_create_refuses_preexisting_foreign_user(
 ) -> None:
     world = account_world(monkeypatch)
     world.users["df-build"] = {"RecordName": "df-build", "UniqueID": "77"}
-    with pytest.raises(StepFailed, match="создан не darkfactory"):
+    with pytest.raises(StepFailed, match="not created by darkfactory"):
         plat.create_build_user(layout)
     assert world.commands == []
     assert _account(layout) is None
@@ -919,7 +919,7 @@ def test_create_never_adopts_foreign_home(
             home.mkdir(mode=0o700)
             target = home
     before = os.lstat(target)
-    with pytest.raises(StepFailed, match="создан не darkfactory"):
+    with pytest.raises(StepFailed, match="not created by darkfactory"):
         plat.create_build_user(layout)
     after = os.lstat(target)
     assert (before.st_ino, before.st_mode, before.st_uid) == (
@@ -948,7 +948,7 @@ def test_rename_noreplace_refuses_existing_empty_dir(tmp_path: Path) -> None:
     (tmp_path / "dst").mkdir()
     fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        with pytest.raises(StepFailed, match="существует"):
+        with pytest.raises(StepFailed, match="already exists"):
             plat.rename_noreplace(fd, "src", "dst")
         assert (tmp_path / "src" / "marker").exists()
         assert os.listdir(tmp_path / "dst") == []
@@ -966,7 +966,7 @@ def test_rename_noreplace_missing_call_refuses(
     monkeypatch.setattr(plat, "_rename_function", lambda: None)
     fd = os.open(tmp_path, os.O_RDONLY | os.O_DIRECTORY)
     try:
-        with pytest.raises(StepFailed, match="недоступно"):
+        with pytest.raises(StepFailed, match="is unavailable"):
             plat.rename_noreplace(fd, "src", "dst")
     finally:
         os.close(fd)
@@ -990,7 +990,7 @@ def test_create_refuses_mismatch_with_intent(
 @pytest.mark.parametrize(
     "case,needle",
     [
-        ("record-before-intent", "создан не darkfactory"),
+        ("record-before-intent", "not created by darkfactory"),
         ("partial-with-conflicting-gid", "gid|GroupID"),
         ("partial-with-login-shell", "hell"),
         ("other-name-same-uid", "uid"),
@@ -1177,7 +1177,7 @@ def test_parse_dscl_captured_records() -> None:
     ids=["text", "empty", "not-a-dict", "not-a-list", "not-strings"],
 )
 def test_parse_dscl_unparsable_is_refusal(output: bytes) -> None:
-    with pytest.raises(StepFailed, match="неразборн"):
+    with pytest.raises(StepFailed, match="unparsable"):
         plat.parse_dscl(output, "build-user")
 
 
@@ -1194,7 +1194,7 @@ def test_human_df_build_refused_with_instruction(
         return real_run(argv, **kw)
 
     monkeypatch.setattr(plat, "run_command", run)
-    with pytest.raises(StepFailed, match="удалите или переименуйте"):
+    with pytest.raises(StepFailed, match="remove or rename it"):
         plat.create_build_user(layout)
     assert world.commands == []
 
@@ -1204,7 +1204,7 @@ def test_human_df_build_refused_with_instruction(
     [b"df-build:x:abc:20::/h:/bin/sh\n", b"df-build:x:1:2::/h:/bin/sh\nx\n", b"\xff"],
 )
 def test_parse_getent_unparsable_is_refusal(output: bytes) -> None:
-    with pytest.raises(StepFailed, match="неразборн"):
+    with pytest.raises(StepFailed, match="unparsable"):
         plat.parse_getent("user", "df-build", output)
 
 
@@ -1638,24 +1638,24 @@ def test_trusted_path_owner_write_acl(monkeypatch: pytest.MonkeyPatch) -> None:
     assert plat.trusted_path_problems(tool) == []
     fs.nodes["/usr/local/bin"] = (DIR | 0o755, 501, None)
     assert plat.trusted_path_problems(tool) == [
-        "/usr/local/bin: владелец uid 501, не root"
+        "/usr/local/bin: owner uid 501, not root"
     ]
     fs.nodes["/usr/local/bin"] = (DIR | 0o775, 0, None)
     assert plat.trusted_path_problems(tool) == [
-        "/usr/local/bin: запись для группы или всех"
+        "/usr/local/bin: writable by group or others"
     ]
     fs.nodes["/usr/local/bin"] = (DIR | 0o755, 0, None)
     fs.acl["/usr/local"] = True
-    assert plat.trusted_path_problems(tool) == ["/usr/local: есть ACL"]
+    assert plat.trusted_path_problems(tool) == ["/usr/local: has an ACL"]
     fs.acl["/usr/local"] = OSError(5, "Input/output error")
     problems = plat.trusted_path_problems(tool)
-    assert len(problems) == 1 and "ACL не установлен" in problems[0]
+    assert len(problems) == 1 and "ACL not determined" in problems[0]
     fs.acl.clear()
     assert plat.trusted_path_problems(Path("/usr/local/bin/missing")) == [
-        "/usr/local/bin/missing: не существует или не читается"
+        "/usr/local/bin/missing: missing or unreadable"
     ]
     assert plat.trusted_path_problems(Path("relative")) == [
-        "relative: путь не абсолютный"
+        "relative: path is not absolute"
     ]
 
 
@@ -1673,11 +1673,11 @@ def test_trusted_path_follows_intermediate_link(
     )
     fs.install(monkeypatch)
     assert plat.trusted_path_problems(Path("/a/tool")) == [
-        "/b: владелец uid 501, не root"
+        "/b: owner uid 501, not root"
     ]
     assert plat.trusted_path_problems(Path("/c/tool")) == [
-        "/b: владелец uid 501, не root",
-        "/b: владелец uid 501, не root",
+        "/b: owner uid 501, not root",
+        "/b: owner uid 501, not root",
     ]
     fs.nodes["/b"] = (DIR | 0o755, 0, None)
     assert plat.trusted_path_problems(Path("/a/tool")) == []
@@ -1693,7 +1693,7 @@ def test_trusted_path_link_loop_is_a_problem(monkeypatch: pytest.MonkeyPatch) ->
         }
     ).install(monkeypatch)
     problems = plat.trusted_path_problems(Path("/x"))
-    assert problems and "больше 40" in problems[-1]
+    assert problems and "more than 40 link hops" in problems[-1]
 
 
 def test_approved_cli_env_shebang_refused(tmp_path: Path) -> None:
@@ -1719,24 +1719,24 @@ def test_approved_cli_policy(monkeypatch: pytest.MonkeyPatch) -> None:
     cli = {"tool": Path("/usr/local/bin/tool"), "script": Path("/usr/local/bin/script")}
     assert plat.approved_cli_problems(cli, "macos-arm64") == []
     assert plat.approved_cli_problems({"r": Path("tool")}, "macos-arm64")[0] == (
-        "r: tool: путь не абсолютный"
+        "r: tool: path is not absolute"
     )
     dir_problems = plat.approved_cli_problems(
         {"d": Path("/usr/local/bin/dir")}, "macos-arm64"
     )
-    assert dir_problems[0] == "d: /usr/local/bin/dir: не обычный файл"
+    assert dir_problems[0] == "d: /usr/local/bin/dir: not a regular file"
     heads["/usr/local/bin/script"] = b"#!python3\n"
     problems = plat.approved_cli_problems({"s": cli["script"]}, "macos-arm64")
     assert (
-        problems[0] == "s: /usr/local/bin/script: интерпретатор python3 не абсолютный"
+        problems[0] == "s: /usr/local/bin/script: interpreter python3 is not absolute"
     )
     # the interpreter goes through the same checks
     heads["/usr/local/bin/script"] = b"#!/usr/local/bin/tool\n"
     fs.nodes["/usr/local/bin/tool"] = (REG | 0o777, 0, None)
     problems = plat.approved_cli_problems({"s": cli["script"]}, "macos-arm64")
     assert (
-        "s: /usr/local/bin/script: интерпретатор /usr/local/bin/tool: "
-        "запись для группы или всех"
+        "s: /usr/local/bin/script: interpreter /usr/local/bin/tool: "
+        "writable by group or others"
     ) in problems, problems
 
 
@@ -1836,7 +1836,7 @@ LIB = REG | 0o644
 def test_tool_output_unparsable_is_refusal(
     parser: Callable[[str], object], text: str
 ) -> None:
-    with pytest.raises(StepFailed, match="неразборный"):
+    with pytest.raises(StepFailed, match="unparsable"):
         parser(text)
 
 
@@ -1922,7 +1922,7 @@ def _with_files(
     def read(path: Path, limit: int) -> bytes:
         mode = fs.lstat(path).st_mode
         if not stat.S_ISREG(mode):
-            raise StepFailed("cli", f"{path}: не обычный файл")
+            raise StepFailed("cli", f"{path}: not a regular file")
         return files.get(str(path), b"\0\0\0\0")[:limit]
 
     def globber(pattern: str) -> list[str]:
@@ -1951,9 +1951,7 @@ def test_unparsable_ld_so_conf_is_a_problem(
         lambda p: LibDeps((), ()) if str(p) == "/usr/local/bin/tool" else None,
     )
     problems = plat.approved_cli_problems(TOOL, "linux-x86_64")
-    assert any(p.startswith("загрузчик ОС: /etc/ld.so.conf:") for p in problems), (
-        problems
-    )
+    assert any(p.startswith("OS loader: /etc/ld.so.conf:") for p in problems), problems
 
 
 def test_untrusted_ld_so_conf_include_is_a_problem(
@@ -1983,7 +1981,7 @@ def test_untrusted_ld_so_conf_include_is_a_problem(
     )
     problems = plat.approved_cli_problems(TOOL, "linux-x86_64")
     assert (
-        "загрузчик ОС: /etc/ld.so.conf.d/x.conf: запись для группы или всех" in problems
+        "OS loader: /etc/ld.so.conf.d/x.conf: writable by group or others" in problems
     )
 
 
@@ -1994,7 +1992,7 @@ def test_read_regular_refuses_dir_and_fifo(tmp_path: Path, kind: str) -> None:
         target.mkdir()
     else:
         os.mkfifo(target)
-    with pytest.raises(StepFailed, match="не обычный файл"):
+    with pytest.raises(StepFailed, match="not a regular file"):
         plat.linked_libraries(target)
 
 
@@ -2021,7 +2019,7 @@ def test_untrusted_inspection_tools_refused(monkeypatch: pytest.MonkeyPatch) -> 
     monkeypatch.setattr(plat, "run_command", run)
     for magic in (b"\xcf\xfa\xed\xfe", b"\x7fELF"):
         monkeypatch.setattr(plat, "_read_regular", lambda _p, _n, m=magic: m)
-        with pytest.raises(StepFailed, match="не доверен"):
+        with pytest.raises(StepFailed, match="is not trusted"):
             plat.linked_libraries(Path("/x"))
     assert seen == [["/usr/bin/xcrun", "--find", "otool"]]  # nothing inspected
 
@@ -2063,7 +2061,7 @@ def test_parse_dscl_native_intended_attribute() -> None:
         "UniqueID": "401",
     }
     data["dsAttrTypeStandard:IsHidden"] = ["0"]
-    with pytest.raises(StepFailed, match="два разных значения IsHidden"):
+    with pytest.raises(StepFailed, match="two different values of IsHidden"):
         plat.parse_dscl(plistlib.dumps(data), "build-user")
 
 
@@ -2099,11 +2097,11 @@ def _fake_cache(path: bytes) -> bool:
     return b"nope" not in path
 
 
-RPATH_PROBLEM = "tool: /usr/local/bin/tool: путь поиска '/usr/lib' запрещён"
+RPATH_PROBLEM = "tool: /usr/local/bin/tool: search path '/usr/lib' forbidden"
 
 
 def _spelled(prefix: str) -> str:
-    return f"tool: /usr/local/bin/tool: зависимость {prefix}/libz.dylib: пути поиска не поддерживаются"
+    return f"tool: /usr/local/bin/tool: dependency {prefix}/libz.dylib: search paths are not supported"
 
 
 def _tool(deps: LibDeps) -> dict[str, LibDeps]:
@@ -2122,7 +2120,7 @@ def test_r26_program_must_be_trusted(
     problems = _policy(monkeypatch, _tool(MAC_OK), "macos-arm64", nodes)
     assert bool(problems) is bad
     if bad:
-        assert "tool: /usr/local/bin/tool: владелец uid 501, не root" in problems
+        assert "tool: /usr/local/bin/tool: owner uid 501, not root" in problems
 
 
 @pytest.mark.parametrize(
@@ -2132,13 +2130,13 @@ def test_r26_program_must_be_trusted(
         (
             replace(ELF_OK, loader="/usr/local/lib/ld.so"),
             "linux-x86_64",
-            "tool: /usr/local/bin/tool: загрузчик /usr/local/lib/ld.so вне системных каталогов",
+            "tool: /usr/local/bin/tool: loader /usr/local/lib/ld.so outside the system directories",
         ),
         (MAC_OK, "macos-arm64", None),
         (
             replace(MAC_OK, dyld_environment=("DYLD_X=1",)),
             "macos-arm64",
-            "tool: /usr/local/bin/tool: LC_DYLD_ENVIRONMENT DYLD_X=1 запрещён",
+            "tool: /usr/local/bin/tool: LC_DYLD_ENVIRONMENT DYLD_X=1 forbidden",
         ),
     ],
     ids=["elf-system-loader", "elf-foreign-loader", "macho-plain", "macho-dyld-env"],
@@ -2176,12 +2174,12 @@ def test_r26_loader_must_be_system(
         (
             LibDeps(("$ORIGIN/libz.so.1",), ()),
             "linux-x86_64",
-            "tool: /usr/local/bin/tool: зависимость $ORIGIN/libz.so.1: пути поиска не поддерживаются",
+            "tool: /usr/local/bin/tool: dependency $ORIGIN/libz.so.1: search paths are not supported",
         ),
         (
             LibDeps(("libz.dylib",), ()),
             "macos-arm64",
-            "tool: /usr/local/bin/tool: зависимость libz.dylib: относительное имя, ищется от cwd",
+            "tool: /usr/local/bin/tool: dependency libz.dylib: a relative name, looked up from cwd",
         ),
         (MAC_OK, "macos-arm64", None),
         (ELF_OK, "linux-x86_64", None),
@@ -2240,7 +2238,7 @@ def test_r26_linux_soname_in_loader_dirs(
     )
     assert bool(problems) is bad, problems
     if bad:
-        assert f"зависимость {soname} не найдена в системных каталогах" in problems[0]
+        assert f"dependency {soname} not found in the system directories" in problems[0]
 
 
 CONF_NODES = {
@@ -2259,7 +2257,7 @@ def test_r26_ld_so_conf_directory_trusted(
     problems = _policy(monkeypatch, _tool(ELF_OK), "linux-x86_64", nodes, files)
     assert bool(problems) is bad, problems
     if bad:
-        assert problems[0] == "загрузчик ОС: /opt/libs: владелец uid 501, не root"
+        assert problems[0] == "OS loader: /opt/libs: owner uid 501, not root"
 
 
 @pytest.mark.parametrize("owner,bad", [(0, False), (501, True)])
@@ -2279,17 +2277,17 @@ def test_r26_include_glob_prefix_checked_without_matches(
         (
             b"/opt/evil/libhook.so\n",
             0,
-            "загрузчик ОС: /opt/evil: владелец uid 501, не root",
+            "OS loader: /opt/evil: owner uid 501, not root",
         ),
         (
             b"/usr/lib/x86_64-linux-gnu/libz.so.1\n",
             501,
-            "загрузчик ОС: /etc/ld.so.preload: владелец uid 501, не root",
+            "OS loader: /etc/ld.so.preload: owner uid 501, not root",
         ),
         (
             b"libhook.so\n",
             0,
-            "загрузчик ОС: /etc/ld.so.preload: запись не разобрана: 'libhook.so'",
+            "OS loader: /etc/ld.so.preload: entry not parsed: 'libhook.so'",
         ),
     ],
     ids=["system-entry", "untrusted-entry", "untrusted-file", "relative-entry"],
@@ -2320,7 +2318,7 @@ def test_r26_refusal_names_supported_way(monkeypatch: pytest.MonkeyPatch) -> Non
         monkeypatch, _tool(LibDeps(("@rpath/x.dylib",), ())), "macos-arm64"
     )
     assert problems[-1] == (
-        "tool: поддерживаемый способ — системный CLI или "
+        "tool: the supported way is a system CLI or "
         "`sudo install -o root -m 0755 <src> /usr/local/libexec/darkfactory/bin/tool`"
     )
 
@@ -2397,7 +2395,7 @@ def test_n6_shim_resolving_to_foreign_tool_refused(
     problems = _policy(monkeypatch, table, "macos-arm64", CLT_NODES)
     assert (
         "tool: /usr/local/bin/tool: xcode-select → /Applications/Xcode.app: "
-        "владелец uid 501, не root"
+        "owner uid 501, not root"
     ) in problems
 
 
@@ -2409,7 +2407,7 @@ def test_n6_shim_resolving_to_bad_closure_refused(
     problems = _policy(monkeypatch, table, "macos-arm64", CLT_NODES)
     assert (
         f"tool: /usr/local/bin/tool: xcode-select → {CLT}: "
-        "зависимость @rpath/x.dylib: пути поиска не поддерживаются"
+        "dependency @rpath/x.dylib: search paths are not supported"
     ) in problems, problems
 
 
@@ -2584,7 +2582,7 @@ def test_o1_shared_cache_real_paths() -> None:
     assert plat._shared_cache_problems(target, "/usr/lib/libSystem.B.dylib") == []
     problems = plat._shared_cache_problems(target, "/usr/lib/libnope-df.dylib")
     assert problems == [
-        "/usr/bin/x: зависимость /usr/lib/libnope-df.dylib отсутствует (fallback dyld)"
+        "/usr/bin/x: dependency /usr/lib/libnope-df.dylib is missing (dyld fallback)"
     ]
 
 
@@ -2592,8 +2590,8 @@ def test_o1_shared_cache_real_paths() -> None:
     "dep,cache,needle",
     [
         ("/usr/lib/libSystem.B.dylib", "fake", None),
-        ("/usr/lib/libnope.dylib", "fake", "fallback dyld"),
-        ("/usr/lib/libSystem.B.dylib", "missing", "нельзя проверить кеш dyld"),
+        ("/usr/lib/libnope.dylib", "fake", "dyld fallback"),
+        ("/usr/lib/libSystem.B.dylib", "missing", "the dyld cache cannot be checked"),
     ],
 )
 def test_o1_absent_system_dependency_needs_shared_cache(
@@ -2643,8 +2641,8 @@ def test_o3_nested_shim_refused_with_clear_message(
     _shim_world(monkeypatch, f"{CLT}\n".encode())
     table = {"/usr/local/bin/tool": SHIM, CLT: SHIM}  # CLT tool is a wrapper too
     problems = _policy(monkeypatch, table, "macos-arm64", CLT_NODES)
-    assert any("обёртка xcode-select" in p and "make → gnumake" in p for p in problems)
-    assert not any("указывает на сам shim" in p for p in problems)
+    assert any("an xcode-select shim" in p and "make → gnumake" in p for p in problems)
+    assert not any("points to the shim itself" in p for p in problems)
 
 
 @pytest.mark.parametrize("name,bad", [("foo", True), ("tool", False)])
@@ -2659,7 +2657,7 @@ def test_s7_shim_link_with_other_name_refused(
     problems = _policy(monkeypatch, table, "macos-arm64", nodes, cli=cli)
     assert bool(problems) is bad, problems
     if bad:
-        assert any("по имени 'foo'" in p for p in problems)
+        assert any("by the name 'foo'" in p for p in problems)
 
 
 @MACOS_ONLY
@@ -2677,7 +2675,7 @@ def test_o3_real_make_verdict_follows_clt() -> None:
         {"make": Path("/usr/bin/make")}, "macos-arm64"
     )
     if plat.XCSELECT_LIB in deps.needed:
-        assert any("обёртка xcode-select" in p for p in problems), problems
+        assert any("an xcode-select shim" in p for p in problems), problems
     else:
         assert problems == [], problems
 
@@ -2777,7 +2775,7 @@ def test_unknown_executable_format_is_a_problem(
         lambda p: LibDeps((), ()) if str(p) == "/bin/sh" else None,
     )
     problems = plat.approved_cli_problems(TOOL, "macos-arm64")
-    expected = "tool: /usr/local/bin/tool: неизвестный формат исполняемого файла"
+    expected = "tool: /usr/local/bin/tool: unknown executable format"
     assert (expected in problems) is unknown, problems
     if not unknown:
         assert problems == []

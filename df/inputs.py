@@ -97,13 +97,13 @@ def verify_sources(
     for pin in profile.repos:
         ref = refs.get(pin.name)
         if ref is None:
-            raise StepFailed(_VERIFY_STEP, f"{pin.name}: нет доверенного чекаута")
+            raise StepFailed(_VERIFY_STEP, f"{pin.name}: no trusted checkout")
         want = tree_digest(ref, exclude=frozenset())
         have = tree_digest(release_dir / "src" / pin.name, exclude=frozenset())
         if have != want:
             raise StepFailed(
                 _VERIFY_STEP,
-                f"{pin.name}: исходники релиза {have}, в чекауте {want}",
+                f"{pin.name}: release sources {have}, checkout has {want}",
             )
         locks[pin.name] = lock_digest(ref / "uv.lock", pin.name)
     return locks
@@ -135,16 +135,16 @@ def pth_problems(venv: Path) -> list[str]:
         for pth in select_names(site, suffix=".pth", strict=False):
             if pth.name == _VIRTUALENV_PTH and _is_virtualenv_pth(pth):
                 continue
-            problems.append(f"{pth.relative_to(venv)}: .pth исполняет код при старте")
+            problems.append(f"{pth.relative_to(venv)}: .pth runs code at startup")
     return problems
 
 
 def _check_dest(dest: Path, layout: Layout) -> None:
     root = layout.verify_dir
     if dest.parent != root or ".." in dest.parts or dest.name in ("", "."):
-        raise StepFailed(_FETCH_STEP, f"{dest} не внутри {root}")
+        raise StepFailed(_FETCH_STEP, f"{dest} is not inside {root}")
     if not _is_real_dir(root):
-        raise StepFailed(_FETCH_STEP, f"{root} нет или не каталог")
+        raise StepFailed(_FETCH_STEP, f"{root} is missing or not a directory")
 
 
 def _cleanup(dest: Path, work: Path, *, raising: bool) -> None:
@@ -197,7 +197,7 @@ def _fetch(pin: RepoPin, work: Path, git: Path) -> None:
             if head != pin.sha:
                 raise StepFailed(
                     f"rev-parse:{pin.name}",
-                    f"FETCH_HEAD {head!r}, в профиле {pin.sha!r}",
+                    f"FETCH_HEAD {head!r}, profile has {pin.sha!r}",
                 )
 
 
@@ -206,11 +206,11 @@ def _check_result(label: str, result: RunResult) -> None:
         result.timed_out or result.stdout_truncated or result.returncode != 0
     ):
         return
-    state = "не стартовал" if not result.launched else f"код {result.returncode}"
+    state = "did not start" if not result.launched else f"exit code {result.returncode}"
     if result.timed_out:
-        state = f"срок {GIT_TIMEOUT} с истёк"
+        state = f"timed out after {GIT_TIMEOUT} s"
     elif result.stdout_truncated:
-        state = "stdout переполнен"
+        state = "stdout truncated"
     tail = result.stderr[-STDERR_REPORT_BYTES:].decode("utf-8", "replace").strip()
     raise StepFailed(label, f"{state}: {tail}" if tail else state)
 
@@ -220,7 +220,7 @@ def _unpack(archive: Path, dest: Path) -> None:
         with tarfile.open(archive) as tar:
             tar.extractall(dest, filter="data")
     except (tarfile.TarError, OSError) as exc:
-        raise TreeError(f"архив чекаута отказан: {exc}") from exc
+        raise TreeError(f"checkout archive refused: {exc}") from exc
 
 
 def lock_digest(lock: Path, repo: str) -> str:
@@ -232,7 +232,7 @@ def lock_digest(lock: Path, repo: str) -> str:
     try:
         data = lock.read_bytes()
     except OSError as exc:
-        raise StepFailed(_VERIFY_STEP, f"{repo}: uv.lock не читается: {exc}") from exc
+        raise StepFailed(_VERIFY_STEP, f"{repo}: uv.lock unreadable: {exc}") from exc
     return f"sha256:{hashlib.sha256(data).hexdigest()}"
 
 
@@ -252,11 +252,11 @@ def _listing(directory: Path) -> list[str]:
     try:
         names = sorted(os.listdir(directory))
     except OSError as exc:
-        raise TreeError(f"{directory}: не читается: {exc}") from exc
+        raise TreeError(f"{directory}: unreadable: {exc}") from exc
     folded: dict[str, str] = {}
     for name in names:
         if folded.setdefault(name.casefold(), name) != name:
-            raise TreeError(f"{directory}: {folded[name.casefold()]!r} и {name!r}")
+            raise TreeError(f"{directory}: {folded[name.casefold()]!r} and {name!r}")
     return names
 
 
@@ -283,7 +283,7 @@ def select_names(
             hit = key.startswith(prefix) and key.endswith(suffix)
             same = name.startswith(prefix) and name.endswith(suffix)
         if hit and strict and not same:
-            raise TreeError(f"{directory / name}: имя не в ожидаемом регистре")
+            raise TreeError(f"{directory / name}: name is not in the expected case")
         if hit:
             found.append(directory / name)
     return found
@@ -294,7 +294,7 @@ def _real_subdirs(directory: Path, **match: str) -> list[Path]:
     found = select_names(directory, **match)
     for child in found:
         if not _is_real_dir(child):
-            raise TreeError(f"{child}: ожидался настоящий каталог")
+            raise TreeError(f"{child}: expected a real directory")
     return found
 
 
@@ -310,7 +310,7 @@ def _lib_dirs(venv: Path) -> list[Path]:
         if _is_lib64_link(child, has_lib=has_lib):
             continue
         if not _is_real_dir(child):
-            raise TreeError(f"{child}: ожидался настоящий каталог")
+            raise TreeError(f"{child}: expected a real directory")
         dirs.append(child)
     return dirs
 
@@ -321,7 +321,7 @@ def _is_lib64_link(child: Path, *, has_lib: bool) -> bool:
             return False
         target = os.readlink(child)
     except OSError as exc:
-        raise TreeError(f"{child}: не читается: {exc}") from exc
+        raise TreeError(f"{child}: unreadable: {exc}") from exc
     return child.name == "lib64" and target == "lib" and has_lib
 
 
@@ -331,7 +331,7 @@ def _site_packages(venv: Path) -> list[Path]:
         for python in _real_subdirs(lib, prefix="python"):
             sites.extend(_real_subdirs(python, exact="site-packages"))
     if not sites:
-        raise TreeError(f"{venv}: нет site-packages")
+        raise TreeError(f"{venv}: no site-packages")
     for site in sites:
         _refuse_eggs(site)
     return sites
@@ -346,7 +346,7 @@ def _refuse_eggs(site: Path) -> None:
     for suffix in _EGG_SUFFIXES:
         found = select_names(site, suffix=suffix, strict=False)
         if found:
-            raise TreeError(f"{found[0]}: egg-метаданные не допускаются")
+            raise TreeError(f"{found[0]}: egg metadata is not allowed")
 
 
 def normalize_name(name: str) -> str:
@@ -370,7 +370,7 @@ def read_capped(
     try:
         fd = open_regular(path)
     except OSError as exc:
-        raise TreeError(f"{path}: не открывается: {exc}") from exc
+        raise TreeError(f"{path}: cannot be opened: {exc}") from exc
     try:
         if check is not None:
             check(os.fstat(fd))
@@ -381,24 +381,24 @@ def read_capped(
                 break
             data += chunk
     except OSError as exc:
-        raise TreeError(f"{path}: не читается: {exc}") from exc
+        raise TreeError(f"{path}: unreadable: {exc}") from exc
     finally:
         os.close(fd)
     if len(data) > cap:
-        raise TreeError(f"{path}: больше {cap} байт")
+        raise TreeError(f"{path}: larger than {cap} bytes")
     return data
 
 
 def _read_dist(info: Path) -> InstalledDist:
     found = select_names(info, exact="METADATA")
     if not found:
-        raise TreeError(f"{info}: нет METADATA")
+        raise TreeError(f"{info}: no METADATA")
     headers = email.parser.BytesParser().parsebytes(
         read_capped(found[0], METADATA_CAP), headersonly=True
     )
     name, version = headers.get("Name"), headers.get("Version")
     if not name or not version:
-        raise TreeError(f"{info}: в METADATA нет Name/Version")
+        raise TreeError(f"{info}: METADATA has no Name/Version")
     source = source_from_direct_url(_read_direct_url(info))
     return InstalledDist(normalize_name(name), version, source)
 
@@ -411,9 +411,9 @@ def _read_direct_url(info: Path) -> Mapping[str, object] | None:
     try:
         data = json.loads(read_capped(path, DIRECT_URL_CAP))
     except ValueError as exc:
-        raise TreeError(f"{path}: не JSON: {exc}") from exc
+        raise TreeError(f"{path}: not JSON: {exc}") from exc
     if not isinstance(data, dict):
-        raise TreeError(f"{path}: не объект")
+        raise TreeError(f"{path}: not an object")
     return data
 
 

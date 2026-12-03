@@ -33,11 +33,11 @@ def checkout_root(path: str) -> str:
 def refusal(argv: list[str]) -> str | None:
     """Why bootstrap refuses to run, or None."""
     if sys.version_info < MIN_PYTHON:
-        return "нужен Python >= 3.12"
+        return "Python >= 3.12 required"
     if not (sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode):
-        return "запустите как: sudo <python> -I -B -S <чекаут>/df/bootstrap.py ..."
+        return "run as: sudo <python> -I -B -S <checkout>/df/bootstrap.py ..."
     if not argv or argv[0] not in COMMANDS:
-        return "bootstrap принимает только init или install"
+        return "bootstrap accepts only init or install"
     return None
 
 

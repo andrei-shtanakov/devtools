@@ -501,9 +501,9 @@ def test_damaged_under_resume_is_refused_with_a_way_out(
     assert w.writer(["install"]) == 2
     err = capsys.readouterr().err
     for text in (
-        f"damaged: релиз {FIRST}: повреждён",
-        "уже переключила на него current",
-        f"удалите {w.lay.pending}",
+        f"damaged: release {FIRST}: damaged",
+        "has already switched current to it",
+        f"remove {w.lay.pending}",
         f"unlink {w.lay.current}",
     ):
         assert text in err
@@ -640,7 +640,7 @@ def test_step2_refusal_stops_before_any_execution(
     want = {
         "cli": "git: не root",
         "opt": f"{w.lay.opt}: untrusted",
-        "staging-mode": f"{w.lay.staging}: права 0755, нужны 0711",
+        "staging-mode": f"{w.lay.staging}: mode 0755, expected 0711",
     }[bad]
     assert want in err
     assert [
@@ -664,7 +664,7 @@ def test_unmeasured_python_refused_at_manifest_before_any_host_change(
     assert w.bootstrap(w.init_argv()) == 2
     err = capsys.readouterr().err
     assert "manifest" in err and "Python 3.12.12" in err
-    assert "укажите в профиле" in err and "§3.4" in err
+    assert "set one of these versions in the profile" in err and "§3.4" in err
     names = {c[0] for c in w.calls}
     assert names.isdisjoint({"approved_cli_problems", "run_as", "run_command"})
     assert not os.path.lexists(w.lay.opt) and not os.path.lexists(w.lay.staging)
@@ -722,7 +722,7 @@ def test_build_user_refusal_names_whoami_mismatch(w: World) -> None:
     step = install.install_steps(lay, w.cfg(), install.Prepared())[2]
     with pytest.raises(StepFailed) as exc:
         journal.run_steps([step], lay.journal, run_id="r")
-    want = f"whoami {plat.BUILD_USER}: (0, 0), в записи ({BUILD_UID}, {BUILD_UID})"
+    want = f"whoami {plat.BUILD_USER}: (0, 0), the entry has ({BUILD_UID}, {BUILD_UID})"
     assert exc.value.detail == f"postcondition not met: {want}"
 
 
@@ -743,7 +743,7 @@ def test_uv_config_refused_before_build_lists_all_repos(
     assert w.bootstrap(w.init_argv()) == 2
     err = capsys.readouterr().err
     assert "build: r1: pyproject.toml [tool.uv] exclude-newer" in err, err
-    assert "r2: uv.toml: настройки uv в репо не поддерживаются" in err
+    assert "r2: uv.toml: uv settings in the repo are not supported" in err
     assert drives == []
     assert not [e for e in w.fl.events if e[0] == "run_as"]
 
@@ -762,7 +762,7 @@ def test_unreadable_checkout_file_is_a_problem(w: World) -> None:
     with pytest.raises(StepFailed) as exc:
         install.uv_config_refusal(profile, refs)
     assert exc.value.step == "build"
-    assert "r1:" in exc.value.detail and "r2: uv.lock: нет файла" in exc.value.detail
+    assert "r1:" in exc.value.detail and "r2: uv.lock: no file" in exc.value.detail
 
 
 # ---------- the rollback ----------
@@ -1154,7 +1154,7 @@ def test_step2_refuses_a_linked_dir(
     shutil.rmtree(w.lay.staging)
     os.symlink(elsewhere, w.lay.staging)
     assert w.bootstrap(w.init_argv()) == 2
-    assert f"trusted-paths: {w.lay.staging}: не каталог" in capsys.readouterr().err
+    assert f"trusted-paths: {w.lay.staging}: not a directory" in capsys.readouterr().err
 
 
 def test_bootstrap_proceeds_over_a_revoked_release(w: World) -> None:
@@ -1192,8 +1192,8 @@ def test_damaged_first_install_names_pending_then_current(
     (w.lay.release_dir(FIRST) / "injected").write_text("x\n")
     assert w.writer(["install"]) == 2
     err = capsys.readouterr().err
-    assert "прежний релиз" not in err and "верните" not in err
-    pending_at = err.index(f"удалите {w.lay.pending}")
+    assert "the previous release" not in err and "return" not in err
+    pending_at = err.index(f"remove {w.lay.pending}")
     assert pending_at < err.index(f"unlink {w.lay.current}")
 
 

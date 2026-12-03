@@ -511,7 +511,7 @@ def test_sudoers_installed_text_differs_broken(l2: L2) -> None:
     path.chmod(0o440)
     status, reason = status_of(l2, "roles.sudoers")
     assert status == "broken"
-    assert "текст не совпадает" in reason
+    assert "text does not match the expected" in reason
 
 
 def test_sudoers_validate_and_policy_problems_broken(
@@ -606,7 +606,7 @@ def test_libexec_broken(l2: L2) -> None:
     wrapper = l2.lay.libexec / "df-launch"
     wrapper.write_text("#!/bin/sh\nexec /bin/sh\n")
     status, reason = status_of(l2, "roles.libexec")
-    assert status == "broken" and "текст не совпадает" in reason
+    assert status == "broken" and "text does not match the expected" in reason
 
 
 # --- 4: isolation ---
@@ -910,7 +910,7 @@ def test_incomplete_tree_doctor_names_reinstall(l2: L2) -> None:
     l2.precheck = plat.RunResult(doctor.PRECHECK_EXIT, b"", stderr.encode(), True)
     got, reason = status_of(l2, "publisher.precheck")
     assert got == "broken"
-    assert line in reason and "переустановите релиз" in reason
+    assert line in reason and "reinstall the release" in reason
 
 
 def test_precheck_chain_truncated_stderr_not_ok(l2: L2) -> None:
@@ -1448,7 +1448,7 @@ def test_corrupt_file_of_the_same_operator_is_broken(l2: L2) -> None:
     path.write_text(text.replace(" merge,", " merge-any,", 1))
     path.chmod(0o440)
     status, reason = status_of(l2, "roles.sudoers")
-    assert status == "broken" and "текст не совпадает" in reason
+    assert status == "broken" and "text does not match the expected" in reason
 
 
 # --- fix round 3: recheck minors ---
@@ -1486,7 +1486,7 @@ def test_planted_rule_is_broken_not_another_operator(
     _rewrite_sudoers(head + _planted(l2.lay, "mallory") + sep + rest)
     status, reason = status_of(l2, "roles.sudoers", operator=caller)
     assert status == "broken"
-    assert "mallory" not in reason and "текст не совпадает" in reason
+    assert "mallory" not in reason and "text does not match the expected" in reason
 
 
 def test_other_operator_keeps_operator_free_problems(
