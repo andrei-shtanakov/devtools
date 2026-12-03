@@ -161,6 +161,9 @@ to correct a given answer: dfl answer --question <question id> --supersede --fil
     "dfl {argv} уровень {level}": "dfl {argv} level {level}",
     "лог не пишется: {err}": "the log cannot be written: {err}",
     "лог не дописан: {err}": "the log was not completed: {err}",
+    "язык прогона {run_id} не записан: {err}": (
+        "the language of run {run_id} was not saved: {err}"
+    ),
     "запись сбоя не удалась: {err}": "the failure record was not written: {err}",
     "файл ответа не прочитан: {exc}": "the answer file was not read: {exc}",
     # --- итог шага ---

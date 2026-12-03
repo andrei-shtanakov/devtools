@@ -183,6 +183,28 @@ def test_failed_step_still_stores_language(
     assert run_language.read(rs.run_dir("WS-1-a")) == ("en", False)
 
 
+def test_language_write_failure_keeps_step_failure(
+    env: Env,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Язык не записался — причина сбоя шага не подменяется (ревью #859)."""
+
+    def spec_main(argv: list[str]) -> int:
+        _run("WS-1-a", "WS-1", "customer", "running", subject="t")
+        raise RuntimeError("сбой шага")
+
+    def broken(run_dir: object, lang: str) -> None:
+        raise OSError("диск только для чтения")
+
+    monkeypatch.setattr(dfl.spec_loop, "main", spec_main)
+    monkeypatch.setattr(run_language, "store", broken)
+    with pytest.raises(RuntimeError, match="сбой шага"):
+        env.run("run", "--subject", "t")
+    err = capsys.readouterr().err
+    assert "язык прогона WS-1-a не записан: диск только для чтения" in err
+
+
 # --- сохранённый язык сильнее окружения ---
 
 

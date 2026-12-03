@@ -1035,11 +1035,19 @@ def _run_dir_language(run_dir: Path) -> None:
 def _store_language(known: frozenset[str], repo: str | None) -> None:
     """Запоминает язык прогонов репо, созданных шагом (их не было в `known`):
     новому customer-прогону — язык вызова, engineer-прогону — язык его
-    конвейера (текущий в обоих случаях). Уже записанный язык не меняется."""
+    конвейера (текущий в обоих случаях). Уже записанный язык не меняется.
+
+    Запись — вспомогательный эффект: её сбой — одна строка в stderr, а не
+    исключение, иначе из `finally` он подменил бы причину сбоя шага."""
     for run_id in sorted(set(rs.all_run_ids()) - known):
         state = _load_run(run_id)
-        if state is not None and state.repo == repo:
+        if state is None or state.repo != repo:
+            continue
+        try:
             run_language.store(rs.run_dir(run_id), i18n.current())
+        except OSError as err:
+            message = t("язык прогона {run_id} не записан: {err}")
+            say(message.format(run_id=run_id, err=err), 0, err=True)
 
 
 def _pending_dir(cwd: Path, subject: str | None, *, register: bool) -> Path | None:
