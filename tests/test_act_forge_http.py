@@ -125,7 +125,7 @@ def test_body_over_limit(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setattr(act_anon, "MAX_BODY", 8)
     t, _ = _t(_Answer(b"[" + b"1," * 10 + b"1]"))
     resp = t.send(Request("GET", "x"))
-    assert resp.status is None and "больше" in resp.error
+    assert resp.status is None and "response over" in resp.error
 
 
 def test_env_proxy_ignored(monkeypatch: pytest.MonkeyPatch) -> None:

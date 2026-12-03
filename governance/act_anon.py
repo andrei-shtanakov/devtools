@@ -91,7 +91,7 @@ def _response(
 ) -> Any:
     raw = stream.read(MAX_BODY + 1) if left is None else _read_bounded(stream, left)
     if len(raw) > MAX_BODY:
-        return cls(None, error=f"{who}: ответ больше {MAX_BODY} байт")
+        return cls(None, error=f"{who}: response over {MAX_BODY} bytes")
     try:
         body = json.loads(raw) if raw else None
     except ValueError:
@@ -131,9 +131,7 @@ class AnonTransport:
             or not path
             or _UNSAFE_PATH.search(path)
         ):
-            return Response(
-                None, error=f"anon: только GET относительного пути: {path!r}"
-            )
+            return Response(None, error=f"anon: only GET of a relative path: {path!r}")
         if path in self._memo:
             return copy.deepcopy(self._memo[path])
         resp = self._fetch(path, Response)
@@ -187,10 +185,10 @@ def _tree_entry(transport: Any, repo: str, tree: str, name: str, where: str) -> 
     resp = transport.send(Request("GET", f"repos/{repo}/git/trees/{tree}"))
     body = resp.body
     if resp.status != 200 or not isinstance(body, dict):
-        return Unavailable(f"{where}: дерево {tree[:12]}: HTTP {resp.status}")
+        return Unavailable(f"{where}: tree {tree[:12]}: HTTP {resp.status}")
     entries = body.get("tree")
     if body.get("truncated") is not False or not isinstance(entries, list):
-        return Unavailable(f"{where}: дерево {tree[:12]} прочитано не полностью")
+        return Unavailable(f"{where}: tree {tree[:12]} not read completely")
     for entry in entries:
         if isinstance(entry, dict) and entry.get("path") == name:
             return entry
@@ -206,7 +204,7 @@ def _locate(transport: Any, repo: str, parts: list[str], ref: str, where: str) -
     tree = commit.get("tree") if isinstance(commit, dict) else None
     sha = tree.get("sha") if isinstance(tree, dict) else None
     if resp.status != 200 or not isinstance(sha, str) or not _SHA.fullmatch(sha):
-        return Unavailable(f"{where}: коммит не прочитан: HTTP {resp.status}")
+        return Unavailable(f"{where}: commit not read: HTTP {resp.status}")
     for depth, name in enumerate(parts):
         entry = _tree_entry(transport, repo, sha, name, where)
         if entry is None or isinstance(entry, Unavailable):
@@ -215,12 +213,12 @@ def _locate(transport: Any, repo: str, parts: list[str], ref: str, where: str) -
         kind, sha = entry.get("type"), str(entry.get("sha"))
         if kind == "blob" and last:
             if not _SHA.fullmatch(sha):
-                return Unavailable(f"{where}: blob-oid {name!r} не SHA")
+                return Unavailable(f"{where}: blob-oid {name!r} is not a SHA")
             return sha
         if kind == "blob":
             return None
         if kind != "tree" or last or not _SHA.fullmatch(sha):
-            return Unavailable(f"{where}: запись дерева {name!r} типа {kind!r}")
+            return Unavailable(f"{where}: tree entry {name!r} of type {kind!r}")
     return None
 
 
@@ -238,7 +236,9 @@ def contents_bytes(
     where = f"{repo}@{ref[:12]}:{path}"
     parts = path.split("/")
     if not _REPO.fullmatch(repo) or not _SHA.fullmatch(ref) or not all(parts):
-        return Unavailable(f"{where}: repo/path/ref не в форме owner/name, путь, SHA")
+        return Unavailable(
+            f"{where}: repo/path/ref not in the form owner/name, path, SHA"
+        )
     found = _locate(transport, repo, parts, ref, where)
     if not isinstance(found, str):
         return found
@@ -248,15 +248,15 @@ def contents_bytes(
     if resp.status != 200 or not isinstance(body, dict):
         return Unavailable(f"{where}: HTTP {resp.status} {resp.error or ''}".rstrip())
     if body.get("type") != "file" or body.get("encoding") != "base64":
-        return Unavailable(f"{where}: не файл base64 (type={body.get('type')!r})")
+        return Unavailable(f"{where}: not a base64 file (type={body.get('type')!r})")
     try:
         raw = base64.b64decode(
             str(body.get("content", "")).replace("\n", ""), validate=True
         )
     except (binascii.Error, ValueError):
-        return Unavailable(f"{where}: содержимое не base64")
+        return Unavailable(f"{where}: the content is not base64")
     # Привязка к коммиту `ref` — blob-oid записи дерева, не самоотчёт ответа contents.
     oid = hashlib.sha1(b"blob %d\x00" % len(raw) + raw).hexdigest()
     if oid != found or body.get("sha") != found:
-        return Unavailable(f"{where}: содержимое не равно blob дерева {found!r}")
+        return Unavailable(f"{where}: the content is not the tree blob {found!r}")
     return raw

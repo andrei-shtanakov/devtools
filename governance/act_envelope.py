@@ -93,9 +93,9 @@ def _load(text: str, schema: str) -> dict[str, object]:
     try:
         data = yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise EnvelopeError(f"не YAML: {exc}") from exc
+        raise EnvelopeError(f"not YAML: {exc}") from exc
     if not isinstance(data, dict) or data.pop("schema", None) != schema:
-        raise EnvelopeError(f"схема не {schema}")
+        raise EnvelopeError(f"schema is not {schema}")
     return data
 
 
@@ -103,36 +103,36 @@ def _keys(data: Iterable[object], expected: set[str], what: str) -> None:
     if set(data) != expected:
         # Ключи агентского YAML могут быть разных типов: сортируем их repr.
         got = sorted(map(repr, data))
-        raise EnvelopeError(f"{what}: ключи {got}, нужны {sorted(expected)}")
+        raise EnvelopeError(f"{what}: keys {got}, expected {sorted(expected)}")
 
 
 def _str(data: Mapping[str, object], key: str) -> str:
     value = data[key]
     if type(value) is not str:
-        raise EnvelopeError(f"поле {key}: ожидалась строка")
+        raise EnvelopeError(f"field {key}: expected a string")
     return value
 
 
 def _int(data: Mapping[str, object], key: str) -> int:
     value = data[key]
     if type(value) is not int:
-        raise EnvelopeError(f"поле {key}: ожидалось целое")
+        raise EnvelopeError(f"field {key}: expected an integer")
     return value
 
 
 def _str_map(data: Mapping[str, object], key: str) -> dict[str, str]:
     value = data[key]
     if not isinstance(value, dict):
-        raise EnvelopeError(f"поле {key}: ожидался словарь")
+        raise EnvelopeError(f"field {key}: expected a mapping")
     if not all(type(k) is str and type(v) is str for k, v in value.items()):
-        raise EnvelopeError(f"поле {key}: ожидался словарь строк")
+        raise EnvelopeError(f"field {key}: expected a mapping of strings")
     return dict(value)
 
 
 def _policy(data: Mapping[str, object]) -> dict[str, object]:
     value = data["policy"]
     if not isinstance(value, dict):
-        raise EnvelopeError("поле policy: ожидался словарь")
+        raise EnvelopeError("field policy: expected a mapping")
     _keys(value, set(POLICY_KEYS), "policy")
     record: dict[str, object] = {k: _str(value, k) for k in POLICY_KEYS[:3]}
     record["files_sha256"] = _str_map(value, "files_sha256")
@@ -150,7 +150,7 @@ def render_envelope(env: Envelope) -> str:
 def parse_envelope(text: str) -> Envelope:
     """Разбор конверта; любое отклонение от формы — `EnvelopeError`."""
     data = _load(text, ENVELOPE_SCHEMA)
-    _keys(data, {f.name for f in fields(Envelope)}, "конверт")
+    _keys(data, {f.name for f in fields(Envelope)}, "envelope")
     return Envelope(
         node=_str(data, "node"),
         request_id=_str(data, "request_id"),
@@ -173,7 +173,7 @@ def render_stop(rec: StopRecord) -> str:
 def parse_stop(text: str) -> StopRecord:
     """Разбор записи остановки; любое отклонение — `EnvelopeError`."""
     data = _load(text, STOP_SCHEMA)
-    _keys(data, {"node", "generation", "reason"}, "запись остановки")
+    _keys(data, {"node", "generation", "reason"}, "stop record")
     return StopRecord(
         node=_str(data, "node"),
         generation=_int(data, "generation"),
@@ -229,11 +229,11 @@ def node_history(history: History, node: str) -> NodeHistory:
         gen = _generation(event, node)
         top = max(top, gen)
         if isinstance(event, DeliveredStop) and (gen != last or last == 0):
-            reason = f"узел {node}: остановка поколения {gen}, действует {last}"
+            reason = f"node {node}: stop of generation {gen}, in effect {last}"
             ignored.append(Ignored(event, reason))
             continue
         if isinstance(event, DeliveredRequest) and gen <= last:
-            reason = f"узел {node}: поколение {gen} не больше прежнего {last}"
+            reason = f"node {node}: generation {gen} is not above the previous {last}"
             ignored.append(Ignored(event, reason))
             continue
         if isinstance(event, DeliveredRequest):
@@ -284,21 +284,21 @@ def envelope_refusal(
     """Причина «не одобрен» либо `None` (§9.1 п. 0a, 1, 2; §8 остановка)."""
     current = current_event(history, node)
     if current is None:
-        return f"узел {node}: нет доставленной заявки review/v1"
+        return f"node {node}: no delivered review/v1 request"
     if isinstance(current, DeliveredStop):
         gen = current.stop.generation
-        return f"узел {node}: одобрение поколения {gen} остановлено"
+        return f"node {node}: approval of generation {gen} is stopped"
     if env is None:
-        return f"узел {node}: нет конверта — не одобрен"
+        return f"node {node}: no envelope — not approved"
     expected = _expected(current, node, review_id)
     if env.node != node:
-        return f"конверт узла {env.node} подставлен для {node}"
+        return f"envelope of node {env.node} substituted for {node}"
     if env.generation != expected.generation or env.request_id != expected.request_id:
-        return f"узел {node}: конверт другого поколения ({env.generation})"
+        return f"node {node}: envelope of another generation ({env.generation})"
     if env != expected:
-        return f"узел {node}: конверт не совпадает с манифестом заявки"
+        return f"node {node}: the envelope does not match the request manifest"
     if node_self_hash != expected.self_hash:
-        return f"узел {node}: байты узла изменились после одобрения"
+        return f"node {node}: the node bytes changed after approval"
     if dict(upstream_pins) != expected.upstream_pins:
-        return f"узел {node}: upstream-пины изменились после одобрения"
+        return f"node {node}: the upstream pins changed after approval"
     return None

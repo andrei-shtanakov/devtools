@@ -99,12 +99,12 @@ def test_runner_start_under_a_halt_refuses_before_anything(
 
     def gate(slug: str) -> halt_gate.HaltedError | None:
         asked.append(slug)
-        return halt_gate.HaltedError("стоп-кран DarkFactory (refuse_on): on")
+        return halt_gate.HaltedError("DarkFactory halt gate (refuse_on): on")
 
     monkeypatch.setattr(runner, "_HALT_GATE", gate)
     assert runner.main(_START) == halt_gate.EXIT_HALTED
     assert asked == ["owner/alpha"]
-    assert "стоп-кран" in capsys.readouterr().err
+    assert "halt gate" in capsys.readouterr().err
     assert not runs_root.exists()
 
 
@@ -112,7 +112,7 @@ def test_a_direct_start_is_gated_too(monkeypatch, runs_root, tmp_path) -> None:
     """Ревью devtools#531: spec_loop зовёт locked_runner.start() напрямую, мимо
     main() — гейт обязан стоять в самой функции."""
     monkeypatch.setattr(
-        runner, "_HALT_GATE", lambda slug: halt_gate.HaltedError("стоп-кран: on")
+        runner, "_HALT_GATE", lambda slug: halt_gate.HaltedError("halt gate: on")
     )
     with pytest.raises(halt_gate.HaltedError):
         locked_runner.start(
@@ -147,6 +147,6 @@ def test_an_unread_halt_exits_2_from_the_runner(monkeypatch, runs_root) -> None:
     monkeypatch.setattr(
         runner,
         "_HALT_GATE",
-        lambda slug: halt_gate.HaltedError("стоп-кран: не прочитан", unread=True),
+        lambda slug: halt_gate.HaltedError("halt gate: not read", unread=True),
     )
     assert runner.main(_START) == halt_gate.EXIT_UNREAD

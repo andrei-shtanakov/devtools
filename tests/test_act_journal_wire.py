@@ -60,7 +60,7 @@ def test_same_directory_as_full_journal(tmp_path: Path, pair) -> None:
 def test_missing_store_is_unavailable(tmp_path: Path, pair) -> None:
     _, narrow = pair(tmp_path, Head(snap()))
     got = narrow.status(snap())
-    assert isinstance(got, Unavailable) and got.reason.endswith("не создан")
+    assert isinstance(got, Unavailable) and got.reason.endswith("not created")
     assert isinstance(narrow.record(snap(), "df-trust", "x"), Unavailable)
 
 
@@ -166,7 +166,7 @@ def test_wire_stale_and_foreign_snapshot() -> None:
     got = foreign.status(snap())
     assert (
         isinstance(got, Unavailable)
-        and got.reason == "периметр: ответ не о снимке решения"
+        and got.reason == "perimeter: the response is not about the decision snapshot"
     )
 
 
@@ -183,7 +183,9 @@ def test_wire_garbled_or_refused_answers_unavailable() -> None:
 
     garbled = act_journal_wire.WireJournal("r", run=Garbled({}))
     got = garbled.status(snap())
-    assert isinstance(got, Unavailable) and "ответ издателя не разобран" in got.reason
+    assert (
+        isinstance(got, Unavailable) and "publisher response not parsed" in got.reason
+    )
     refused = act_journal_wire.WireJournal(
         "r", run=Run({**_resp("refused", {}), "reason": "busy"})
     )
@@ -215,7 +217,7 @@ def test_record_insert_failure_is_unavailable(
         narrow, "_open", lambda: (os.open(os.devnull, os.O_RDONLY), Refusing())
     )
     got = narrow.record(snap(), "df-trust", "x")
-    assert isinstance(got, Unavailable) and "событие не записано" in got.reason
+    assert isinstance(got, Unavailable) and "event not recorded" in got.reason
 
 
 def test_premerge_selection_follows_publisher_presence(
@@ -256,7 +258,7 @@ def test_publish_refuses_anything_but_the_publisher(monkeypatch) -> None:
         [*prefix, "perimeter-status", "extra"],
         prefix,
     ):
-        with pytest.raises(OSError, match="не вызов издателя"):
+        with pytest.raises(OSError, match="not a publisher call"):
             act_journal_wire._publish(argv)
 
 
@@ -277,7 +279,9 @@ def test_missing_lock_with_database_named_exactly(tmp_path: Path, pair) -> None:
     full.status(snap())
     (narrow.base / "db.lock").unlink()
     got = narrow.status(snap())
-    assert isinstance(got, Unavailable) and got.reason.endswith("нет db.lock при базе")
+    assert isinstance(got, Unavailable) and got.reason.endswith(
+        "no db.lock next to the database"
+    )
 
 
 def test_open_checks_are_the_publishers() -> None:

@@ -165,7 +165,8 @@ def test_installation_unreadable_is_unavailable(key) -> None:
     http = Http({**IDENTITY_OK, ("GET", "/repos/o/p/installation"): (404, None)})
     got = act_app_token.app_identity(1, key[0], "o/p", http=http, now=0)
     assert (
-        isinstance(got, Unavailable) and got.reason == "установка App на o/p: HTTP 404"
+        isinstance(got, Unavailable)
+        and got.reason == "App installation on o/p: HTTP 404"
     )
 
 
@@ -175,7 +176,7 @@ def test_installation_id_not_int_is_unavailable(key, ident) -> None:
         {**IDENTITY_OK, ("GET", "/repos/o/p/installation"): (200, {"id": ident})}
     )
     got = act_app_token.app_identity(1, key[0], "o/p", http=http, now=0)
-    assert isinstance(got, Unavailable) and "установка App на o/p" in got.reason
+    assert isinstance(got, Unavailable) and "App installation on o/p" in got.reason
 
 
 @pytest.mark.parametrize(
@@ -205,7 +206,7 @@ def test_identity_token_refused_is_unavailable(key, answer) -> None:
     routes = {**IDENTITY_OK, ("POST", "/app/installations/9/access_tokens"): answer}
     got = act_app_token.app_identity(1, key[0], "o/p", http=Http(routes), now=0)
     assert isinstance(got, Unavailable)
-    assert got.reason == f"токен установки 9: HTTP {answer[0]}"
+    assert got.reason == f"installation token 9: HTTP {answer[0]}"
 
 
 @pytest.mark.parametrize("repo", ["o", "o/p/q", "../o/p", "o/p?x=1", "o /p"])
@@ -219,7 +220,7 @@ def test_identity_bad_repo_no_request(key, repo) -> None:
 def test_installation_on_trust_repo_is_violation(key) -> None:
     http = Http({**_installs([{"id": 9}]), **_repos([7, 22])})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert got == ("approval-policy", "установка App 9 видит approval-policy (22)")
+    assert got == ("approval-policy", "App installation 9 reaches approval-policy (22)")
 
 
 def test_installations_clean(key) -> None:
@@ -247,7 +248,9 @@ def test_installation_token_refused_is_unavailable(key) -> None:
     """b4: токен метаданных установки не выдан — список не проверен, не «чисто»."""
     http = Http({("GET", INST.format(1)): (200, [{"id": 9}])})  # POST → 502
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert isinstance(got, Unavailable) and got.reason == "токен установки 9: HTTP 502"
+    assert (
+        isinstance(got, Unavailable) and got.reason == "installation token 9: HTTP 502"
+    )
 
 
 def test_violation_on_second_installations_page(key) -> None:
@@ -255,14 +258,14 @@ def test_violation_on_second_installations_page(key) -> None:
     first = [{"id": 1000 + n} for n in range(100)]
     http = Http(_installs(first, [{"id": 9}]), visible={9: [11]})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert got == ("df-trust", "установка App 9 видит df-trust (11)")
+    assert got == ("df-trust", "App installation 9 reaches df-trust (11)")
 
 
 def test_violation_after_clean_installation(key) -> None:
     """Чистая первая установка не завершает проверку: смотрятся все."""
     http = Http(_installs([{"id": 8}, {"id": 9}]), visible={8: [7], 9: [22]})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert got == ("approval-policy", "установка App 9 видит approval-policy (22)")
+    assert got == ("approval-policy", "App installation 9 reaches approval-policy (22)")
 
 
 def test_full_last_page_requires_empty_next(key) -> None:
@@ -270,7 +273,7 @@ def test_full_last_page_requires_empty_next(key) -> None:
     page = [{"id": n} for n in range(1, 101)]
     http = Http(_installs(page))  # страница 2 не отвечает (502)
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert isinstance(got, Unavailable) and "стр. 2" in got.reason
+    assert isinstance(got, Unavailable) and "page 2" in got.reason
     http = Http({**_installs(page), ("GET", INST.format(2)): (200, [])})
     assert (
         act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0) is None
@@ -289,7 +292,7 @@ def test_repositories_second_page_violation(key) -> None:
         }
     )
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert got == ("df-trust", "установка App 9 видит df-trust (11)")
+    assert got == ("df-trust", "App installation 9 reaches df-trust (11)")
 
 
 @pytest.mark.parametrize(
@@ -311,7 +314,7 @@ def test_too_many_installation_pages_is_unavailable(key, monkeypatch) -> None:
         {("GET", INST.format(1)): (200, full), ("GET", INST.format(2)): (200, full)}
     )
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert isinstance(got, Unavailable) and "больше 2 страниц" in got.reason
+    assert isinstance(got, Unavailable) and "over 2 pages" in got.reason
 
 
 BAD_ENTRIES = [{"id": "9"}, {"id": True}, {}, {"id": None}, 9, "owner/df-trust"]
@@ -321,7 +324,9 @@ BAD_ENTRIES = [{"id": "9"}, {"id": True}, {}, {"id": None}, 9, "owner/df-trust"]
 def test_installation_without_int_id_is_unavailable(key, item) -> None:
     http = Http({("GET", INST.format(1)): (200, [item])})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert got == Unavailable("GET /app/installations (стр. 1): запись без целого id")
+    assert got == Unavailable(
+        "GET /app/installations (page 1): entry without an integer id"
+    )
 
 
 @pytest.mark.parametrize("item", BAD_ENTRIES, ids=str)
@@ -333,8 +338,8 @@ def test_repository_entry_without_int_id_is_unavailable(key, item) -> None:
     http = Http({**_installs([{"id": 9}]), ("GET", REPOS.format(1)): (200, body)})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
     assert got == Unavailable(
-        "репо установки 9: GET /installation/repositories (стр. 1): "
-        "запись без целого id"
+        "repos of installation 9: GET /installation/repositories (page 1): "
+        "entry without an integer id"
     )
 
 
@@ -345,7 +350,7 @@ def test_bad_entry_on_full_page_is_unavailable(key) -> None:
         {("GET", INST.format(1)): (200, first), ("GET", INST.format(2)): (200, [])}
     )
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert isinstance(got, Unavailable) and "стр. 1" in got.reason
+    assert isinstance(got, Unavailable) and "page 1" in got.reason
 
 
 @pytest.mark.parametrize(
@@ -355,7 +360,7 @@ def test_installations_list_unreadable_is_unavailable(key, answer) -> None:
     got = act_app_token.installations_refusal(
         1, key[0], TRUST, http=Http({("GET", INST.format(1)): answer}), now=0
     )
-    assert isinstance(got, Unavailable) and "стр. 1" in got.reason
+    assert isinstance(got, Unavailable) and "page 1" in got.reason
 
 
 # --- секреты не уходят в тексты отказов -------------------------------------
@@ -364,7 +369,7 @@ def test_installations_list_unreadable_is_unavailable(key, answer) -> None:
 def test_repos_failure_reason_has_no_token(key) -> None:
     http = Http({**_installs([{"id": 9}]), ("GET", REPOS.format(1)): (502, None)})
     got = act_app_token.installations_refusal(1, key[0], TRUST, http=http, now=0)
-    assert isinstance(got, Unavailable) and "репо установки 9" in got.reason
+    assert isinstance(got, Unavailable) and "repos of installation 9" in got.reason
     assert "ghs_" not in got.reason
 
 
@@ -378,7 +383,7 @@ def test_bad_key_reason_has_no_key_bytes(tmp_path: Path) -> None:
         act_app_token.app_identity(1, bad, "o/p", http=http, now=0),
         act_app_token.installations_refusal(1, bad, TRUST, http=http, now=0),
     ):
-        assert isinstance(got, Unavailable) and "не подписывает JWT" in got.reason
+        assert isinstance(got, Unavailable) and "does not sign a JWT" in got.reason
         assert "U0VDUkVU" not in got.reason and "BEGIN" not in got.reason
     assert http.seen == []
 
@@ -387,7 +392,7 @@ def test_missing_key_is_unavailable(tmp_path: Path) -> None:
     got = act_app_token.app_identity(
         1, _apps(tmp_path) / "nope.pem", "o/p", http=Http({}), now=0
     )
-    assert isinstance(got, Unavailable) and "не прочитан" in got.reason
+    assert isinstance(got, Unavailable) and "not read" in got.reason
 
 
 # --- ключ без ссылок после `darkfactory/apps` (Task 9, п. 9c) -----------------
@@ -422,8 +427,8 @@ def test_key_swapped_to_link_after_shell_check_refused(tmp_path: Path, swap) -> 
         (apps / "team").rmdir()
         (apps / "team").symlink_to(other)
     reason = _identity_refused(key)
-    assert "путь после darkfactory/apps через ссылку" in reason
-    assert reason.startswith(f"ключ App {key}:")
+    assert "the path after darkfactory/apps goes through a link" in reason
+    assert reason.startswith(f"App key {key}:")
 
 
 def test_key_in_real_subdir_is_read(tmp_path: Path, key) -> None:  # двойник
@@ -448,13 +453,13 @@ def test_key_link_before_anchor_is_allowed(tmp_path: Path, key) -> None:  # дв
 def test_key_outside_anchor_refused(tmp_path: Path, key, rel: str) -> None:
     (tmp_path / "app.pem").write_bytes(key[0].read_bytes())
     reason = _identity_refused(tmp_path / rel)
-    assert "вне каталога darkfactory/apps" in reason
+    assert "is outside the darkfactory/apps directory" in reason
 
 
 def test_key_not_regular_file_refused(tmp_path: Path) -> None:
     fifo = _apps(tmp_path) / "fifo.pem"
     os.mkfifo(fifo)
-    assert "не обычный файл" in _identity_refused(fifo)
+    assert "is not a regular file" in _identity_refused(fifo)
 
 
 # --- HTTP-шов и CLI ----------------------------------------------------------
@@ -571,7 +576,7 @@ def test_main_failure_is_2_without_secrets(key, monkeypatch, capsys, failure) ->
     assert act_app_token.main(argv) == 2
     out = capsys.readouterr()
     assert out.out == ""
-    assert out.err == "act_app_token: токен установки 9: HTTP 0\n"
+    assert out.err == "act_app_token: installation token 9: HTTP 0\n"
     assert "PRIVATE" not in out.err and "Bearer" not in out.err
 
 
@@ -595,7 +600,7 @@ def test_revoke_refused_is_unavailable_without_token() -> None:
     http = Http({("DELETE", "/installation/token"): (401, None)})
     got = act_app_token.revoke("ghs_tok", http=http)
     assert isinstance(got, Unavailable)
-    assert got.reason == "отзыв токена установки: HTTP 401"
+    assert got.reason == "installation token revocation: HTTP 401"
     assert "ghs_tok" not in got.reason
 
 
@@ -604,7 +609,7 @@ def test_revoke_malformed_token_no_request(token: str) -> None:
     http = Http({})
     got = act_app_token.revoke(token, http=http)
     assert isinstance(got, Unavailable)
-    assert got.reason == "токен установки не той формы"
+    assert got.reason == "installation token is malformed"
     assert http.seen == []
 
 
@@ -641,7 +646,7 @@ def test_revoke_failure_is_2_without_token(monkeypatch, capsys) -> None:
     assert act_app_token.main(["--revoke"]) == 2
     out = capsys.readouterr()
     assert out.out == ""
-    assert out.err == "act_app_token: отзыв токена установки: HTTP 404\n"
+    assert out.err == "act_app_token: installation token revocation: HTTP 404\n"
 
 
 def test_identity_args_still_required(capsys) -> None:
@@ -670,7 +675,7 @@ def test_runs_as_isolated_file_with_jwt_in_governance(tmp_path: Path, key) -> No
         cwd=root, env=env, capture_output=True, text=True, check=False, timeout=600,
     )  # fmt: skip
     assert done.returncode == 2, done.stderr
-    assert done.stdout == "" and "act_app_token: репо 'o/p q'" in done.stderr
+    assert done.stdout == "" and "act_app_token: repo 'o/p q'" in done.stderr
     probe = subprocess.run(
         [*form[:-1], "-c", f"import jwt; jwt.encode({{}}, {key[0].read_bytes()!r}, 'RS256')"],
         cwd=root, env=env, capture_output=True, text=True, check=False, timeout=600,
@@ -708,7 +713,7 @@ def test_app_token_leaked_into_env_is_unset(monkeypatch, key, capsys) -> None:
     world = _app_world(monkeypatch, key, {"GH_TOKEN": "ghs_inst"}, {9: [7]})
     assert world.run() == 2 and world.journal.recorded == []
     err = capsys.readouterr().err
-    assert "самоотчёт env:GH_TOKEN" in err and "ghs_inst" not in err
+    assert "self-report of env:GH_TOKEN" in err and "ghs_inst" not in err
 
 
 def test_app_installation_on_policy_repo_registered(monkeypatch, key) -> None:

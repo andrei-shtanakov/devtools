@@ -55,14 +55,14 @@ def test_pr_head_failure_is_unavailable(exc: BaseException) -> None:
     ops = SimpleNamespace(pr_facts=_raise(exc))
     state = SimpleNamespace(repo_slug=SLUG, target_dir="/nonexistent")
     got = _outcome(lambda: act_status._pr_head(ops, state, 7))  # type: ignore[arg-type]
-    assert isinstance(got, Unavailable) and "голова PR #7" in got.reason
+    assert isinstance(got, Unavailable) and "head of PR #7" in got.reason
 
 
 @pytest.mark.parametrize("exc", FAILURES, ids=lambda e: type(e).__name__)
 def test_pr_for_merge_failure_is_unavailable(exc: BaseException) -> None:
     ops = SimpleNamespace(prs_containing_commit=_raise(exc))
     got = _outcome(lambda: act_status.pr_for_merge(ops, SLUG, "m" * 40))  # type: ignore[arg-type]
-    assert isinstance(got, Unavailable) and "PR merge-коммита" in got.reason
+    assert isinstance(got, Unavailable) and "PR of merge commit" in got.reason
 
 
 def _probe(ops: object) -> act_status.LegacyProbe:

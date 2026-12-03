@@ -157,7 +157,7 @@ def test_wiring_site_decides_with_history_token(
         readers, with_key, Journal(), creds=creds, open_url=wire, token_source=tokens
     )
     assert isinstance(got, Unavailable)
-    assert got.reason.startswith("нарушение периметра: profile:history на ")
+    assert got.reason.startswith("perimeter violation: profile:history on ")
     # Task 16 (M1, M3): транспорт — из привязки, токен истории прочитан ровно раз и
     # уходит в каждом запросе решения
     assert tokens.calls == [with_key.history_gh_config_dir]

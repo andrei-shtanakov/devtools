@@ -105,7 +105,7 @@ def real_deps(
     home = Path.home()
     agent = df_config.agent_gh_config_dir(env)
     binding = act_trust.load_binding()
-    journal: Any = Unavailable("нет привязки")
+    journal: Any = Unavailable("no binding")
     if isinstance(binding, act_trust.Binding):
         journal = act_journal_wire.journal_for_premerge(
             env=env,
@@ -137,7 +137,7 @@ def main(argv: Sequence[str] | None = None, deps: PremergeDeps | None = None) ->
     try:
         args = parser.parse_args(argv)
         if (args.app_id is None) != (args.app_key is None):
-            parser.error("App-режим: нужны оба --app-id и --app-key")
+            parser.error("App mode: both --app-id and --app-key are required")
     except SystemExit:
         # argparse (и `--help`): предпроверки не было — отказ 3, «не мержить и не
         # повторять»; 2 `merge-pr.sh` читает как «повтор уместен», а расхождение

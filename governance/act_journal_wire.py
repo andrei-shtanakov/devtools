@@ -206,7 +206,7 @@ def _publish(argv: list[str], **kwargs: Any) -> subprocess.CompletedProcess[byte
     только `sudo -n -u df-publisher …/df-publish <операция>`."""
     prefix = [SUDO, "-n", "-u", PUBLISHER, str(PUBLISH)]
     if argv[:5] != prefix or len(argv) != 6 or argv[5] not in OPERATIONS:
-        raise OSError(f"не вызов издателя: {argv}")
+        raise OSError(f"not a publisher call: {argv}")
     return subprocess.run(argv, **kwargs)  # noqa: PLW1510 — check=False у вызывающего
 
 
@@ -238,7 +238,7 @@ class WireJournal:
                 check=False,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
-            return Unavailable(f"{op}: вызов издателя не состоялся: {exc}")
+            return Unavailable(f"{op}: the publisher call failed: {exc}")
         lines = done.stdout.decode("utf-8", "replace").splitlines()
         try:
             resp = json.loads(lines[0]) if len(lines) == 1 else None
@@ -246,7 +246,7 @@ class WireJournal:
             resp = None
         if not isinstance(resp, dict) or resp.get("schema") != RESPONSE_SCHEMA:
             return Unavailable(
-                f"{op}: ответ издателя не разобран (код {done.returncode})"
+                f"{op}: publisher response not parsed (code {done.returncode})"
             )
         return resp
 
@@ -268,12 +268,14 @@ class WireJournal:
             reason = (
                 result.get("reason") if isinstance(result, dict) else resp.get("reason")
             )
-            return Unavailable(f"периметр: {reason}")
+            return Unavailable(f"perimeter: {reason}")
         if (result.get("snapshot_sha"), result.get("last_epoch")) != (
             snap.root.snapshot_sha,
             snap.epochs[-1].epoch,
         ):
-            return Unavailable("периметр: ответ не о снимке решения")
+            return Unavailable(
+                "perimeter: the response is not about the decision snapshot"
+            )
         return str(state)
 
     def record(
@@ -309,21 +311,23 @@ class DevStoreJournal:
 
     def _open(self) -> tuple[int, sqlite3.Connection] | Unavailable:
         if os.path.lexists(self.base / RESTORE_INTENT):
-            return Unavailable("журнал периметра (dev): restore_incomplete")
+            return Unavailable("perimeter journal (dev): restore_incomplete")
         db = self.base / DB_NAME
         try:
             if not stat.S_ISREG(os.lstat(db).st_mode):
-                return Unavailable("журнал периметра (dev): integrity")
+                return Unavailable("perimeter journal (dev): integrity")
             fd = os.open(self.base / LOCK, _LOCK_FLAGS)
         except FileNotFoundError as exc:
             if Path(exc.filename or "") == self.base / LOCK:
-                return Unavailable(f"журнал периметра (dev): нет {LOCK} при базе")
+                return Unavailable(
+                    f"perimeter journal (dev): no {LOCK} next to the database"
+                )
             lost = os.path.lexists(self.base / MARKER)
             return Unavailable(
-                f"журнал периметра (dev): {'lost' if lost else 'не создан'}"
+                f"perimeter journal (dev): {'lost' if lost else 'not created'}"
             )
         except OSError as exc:
-            return Unavailable(f"журнал периметра (dev): {exc}")
+            return Unavailable(f"perimeter journal (dev): {exc}")
         deadline = time.monotonic() + LOCK_WAIT
         while True:
             try:
@@ -332,7 +336,7 @@ class DevStoreJournal:
             except BlockingIOError:
                 if time.monotonic() >= deadline:
                     os.close(fd)
-                    return Unavailable("журнал периметра (dev): busy")
+                    return Unavailable("perimeter journal (dev): busy")
                 time.sleep(0.02)
         conn: sqlite3.Connection | None = None
         try:
@@ -350,7 +354,7 @@ class DevStoreJournal:
             if conn is not None:
                 conn.close()
             os.close(fd)
-            return Unavailable(f"журнал периметра (dev): {exc}")
+            return Unavailable(f"perimeter journal (dev): {exc}")
         return fd, conn
 
     def status(self, snap: TrustSnapshot) -> str | Unavailable:
@@ -363,7 +367,7 @@ class DevStoreJournal:
                 _BLOCKING, (*snap.root.id_tuple, snap.epochs[-1].epoch)
             ).fetchall()
         except sqlite3.Error as exc:
-            return Unavailable(f"журнал периметра (dev): {exc}")
+            return Unavailable(f"perimeter journal (dev): {exc}")
         finally:
             conn.close()
             os.close(fd)
@@ -414,7 +418,7 @@ class DevStoreJournal:
             )
             conn.execute("COMMIT")
         except sqlite3.Error as exc:
-            return Unavailable(f"журнал периметра (dev): событие не записано: {exc}")
+            return Unavailable(f"perimeter journal (dev): event not recorded: {exc}")
         finally:
             conn.close()
             os.close(fd)
@@ -429,7 +433,7 @@ def journal_for_premerge(
         df_run = env.get("DF_RUN_ID")
         if not df_run:
             return Unavailable(
-                "периметр: установка df без контекста прогона (DF_RUN_ID)"
+                "perimeter: df installation without a run context (DF_RUN_ID)"
             )
         return WireJournal(df_run)
     return DevStoreJournal(state_home, run_id, policy_repository_id)

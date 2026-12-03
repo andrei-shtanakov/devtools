@@ -77,5 +77,5 @@ def test_stop_template_of_wrong_shape_is_refused(
         lambda: ab.stop_branch("ws", "n", 1),
         lambda: ab.parse_stop_branch("stop/ws-n-g1", "ws"),
     ):
-        with pytest.raises(RuntimeError, match="плейсхолдеры"):
+        with pytest.raises(RuntimeError, match="placeholders"):
             call()

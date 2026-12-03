@@ -177,7 +177,7 @@ def test_previous_generation_envelope_with_same_bytes_refused() -> None:
         {"behaviour-spec": (H_BEH, 2)},
         {"behaviour-spec": {"requirements": "blob-req"}},
     )
-    assert "конверт другого поколения" in statuses((r1, r2, r3), snap).of(
+    assert "envelope of another generation" in statuses((r1, r2, r3), snap).of(
         "behaviour-spec"
     )
     snap.files[envelope_path(WS, "behaviour-spec")] = envelope(r3, "behaviour-spec")
@@ -222,7 +222,9 @@ def test_ignored_record_then_next_generation_approves() -> None:
     gen = next_generation(history, "behaviour-spec")
     r4 = _beh("approve-4-1-1", "e" * 40, gen)
     history = (*history, r4)
-    assert "конверт другого поколения" in statuses(history, snap).of("behaviour-spec")
+    assert "envelope of another generation" in statuses(history, snap).of(
+        "behaviour-spec"
+    )
     snap.files[envelope_path(WS, "behaviour-spec")] = envelope(r4, "behaviour-spec")
     assert statuses(history, snap).of("behaviour-spec") == "approved"
 
@@ -269,7 +271,7 @@ def test_cascade_by_pins_without_a_history_record() -> None:
     history, snap = both_approved()
     snap.blobs["behaviour-spec"] = {"requirements": "blob-req-v2"}
     assert statuses(history, snap).of("behaviour-spec") == (
-        "not_approved:узел behaviour-spec: upstream-пины изменились после одобрения"
+        "not_approved:node behaviour-spec: the upstream pins changed after approval"
     )
 
 
@@ -364,11 +366,11 @@ def test_envelope_component_substituted_not_approved(field: str) -> None:
     )
     snap.files[path] = render_envelope(replace(env, **{field: value}))
     reason = (
-        "подставлен"
+        "substituted"
         if field == "node"
-        else "другого поколения"
+        else "of another generation"
         if field in ("generation", "request_id")
-        else "не совпадает с манифестом"
+        else "does not match the request manifest"
     )
     got = statuses(history, snap).of("requirements")
     assert (
@@ -382,7 +384,7 @@ def test_envelope_of_other_workstream_not_used() -> None:
     snap.files[envelope_path("ws-8", "requirements")] = snap.files.pop(
         envelope_path(WS, "requirements")
     )
-    assert "нет конверта" in statuses(history, snap).of("requirements")
+    assert "no envelope" in statuses(history, snap).of("requirements")
 
 
 @pytest.mark.parametrize(
@@ -397,7 +399,7 @@ def test_statuses_memo_is_per_node(order) -> None:
     st = statuses(history, snap)
     got = {node: st.of(node) for node in order}
     assert got["requirements"] == "approved"
-    assert "нет конверта" in got["behaviour-spec"]
+    assert "no envelope" in got["behaviour-spec"]
 
 
 def test_provider_twin_changed_candidate_bytes_not_approved() -> None:
@@ -405,7 +407,7 @@ def test_provider_twin_changed_candidate_bytes_not_approved() -> None:
     history, snap = both_approved()
     snap.files["spec/15-behaviour-spec.md"] = node_text("behaviour-spec", body="другое")
     assert statuses(history, snap).of("behaviour-spec") == (
-        "not_approved:узел behaviour-spec: байты узла изменились после одобрения"
+        "not_approved:node behaviour-spec: the node bytes changed after approval"
     )
 
 
@@ -763,7 +765,7 @@ def test_history_fetches_squash_head_absent_locally(
         assert got == (DeliveredRequest(sq, head, req),)
         _git(clone, "cat-file", "-e", f"{head}^{{commit}}")
     else:
-        assert isinstance(got, Unavailable) and "не догружена" in got.reason
+        assert isinstance(got, Unavailable) and "not fetched" in got.reason
 
 
 def test_history_manifest_commit_without_pr_unavailable(repo: Path) -> None:
@@ -771,7 +773,7 @@ def test_history_manifest_commit_without_pr_unavailable(repo: Path) -> None:
     _branch(repo, "cand", {manifest_path(WS, req.request_id): render_manifest(req)})
     _squash(repo, "cand")
     got = act_status.load_history(GitOps({}), _state(repo), "master")
-    assert isinstance(got, Unavailable) and "нужен ровно один" in got.reason
+    assert isinstance(got, Unavailable) and "exactly one is required" in got.reason
 
 
 def test_manifest_edited_after_delivery_unavailable(repo: Path) -> None:
@@ -784,7 +786,7 @@ def test_manifest_edited_after_delivery_unavailable(repo: Path) -> None:
     got = act_status.load_history(GitOps({m1: (7, head)}), _state(repo), "master")
     assert (
         isinstance(got, Unavailable)
-        and "запись истории изменена после доставки" in got.reason
+        and "history record changed after delivery" in got.reason
     )
 
 
@@ -805,7 +807,7 @@ def test_history_manifest_off_its_path_unavailable(repo: Path, component: str) -
     got = act_status.load_history(GitOps({m1: (7, head)}), _state(repo), "master")
     assert (
         isinstance(got, Unavailable)
-        and "манифест лежит не по своему пути" in got.reason
+        and "the manifest is not at its own path" in got.reason
     )
 
 
@@ -822,8 +824,7 @@ def test_history_stop_off_its_path_unavailable(repo: Path, component: str) -> No
     _merge(repo, "stop")
     got = act_status.load_history(GitOps({}), _state(repo), "master")
     assert (
-        isinstance(got, Unavailable)
-        and "остановка лежит не по своему пути" in got.reason
+        isinstance(got, Unavailable) and "the stop is not at its own path" in got.reason
     )
 
 
@@ -837,7 +838,7 @@ def test_history_stop_edited_after_delivery_unavailable(repo: Path) -> None:
     got = act_status.load_history(GitOps({}), _state(repo), "master")
     assert (
         isinstance(got, Unavailable)
-        and "запись истории изменена после доставки" in got.reason
+        and "history record changed after delivery" in got.reason
     )
 
 
@@ -853,7 +854,7 @@ def test_history_unreadable_base_unavailable() -> None:
     )
     assert (
         isinstance(got, Unavailable)
-        and got.reason == "история master: first-parent не прочитан"
+        and got.reason == "history of master: first-parent not read"
     )
 
 
@@ -886,7 +887,7 @@ def test_pr_for_merge_needs_exactly_one() -> None:
         == 7
     )
     got = act_status.pr_for_merge(_Ops([]), "o/p", m)
-    assert isinstance(got, Unavailable) and "нужен ровно один" in got.reason
+    assert isinstance(got, Unavailable) and "exactly one is required" in got.reason
 
 
 def test_config_home_resolution() -> None:

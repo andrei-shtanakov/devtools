@@ -1549,7 +1549,7 @@ def test_pr_body_mirror_mismatch_invalidates(world: World, stand: Stand) -> None
         f"policy-activation: {ACT}", "policy-activation: x"
     )
     stand.approve_head(pr)
-    with pytest.raises(RuntimeError, match="тело PR: policy-activation"):
+    with pytest.raises(RuntimeError, match="PR body: policy-activation"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
     assert world.forge.merge_calls == []

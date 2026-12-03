@@ -120,27 +120,27 @@ BYPASS: dict[str, tuple[str, str]] = {
         "return 200, items",
     ),
     "act_anon._locate:commit_unreadable": (
-        'return Unavailable(f"{where}: коммит не прочитан: HTTP {resp.status}")',
+        'return Unavailable(f"{where}: commit not read: HTTP {resp.status}")',
         'sha = "1" * 40',
     ),
     "act_anon.contents_bytes:base64": (
-        'return Unavailable(f"{where}: содержимое не base64")',
+        'return Unavailable(f"{where}: the content is not base64")',
         'raw = b""',
     ),
     "act_app_token._bearer:key_unread": (
-        'return Unavailable(f"ключ App {key} не прочитан")',
+        'return Unavailable(f"App key {key} not read")',
         'return "Bearer x"',
     ),
     "act_app_token._bearer:key_unsigned": (
-        'return Unavailable(f"ключ App {key} не подписывает JWT (RS256)")',
+        'return Unavailable(f"App key {key} does not sign a JWT (RS256)")',
         'return "Bearer x"',
     ),
     "act_app_token._page_ids:completeness": (
-        'return Unavailable(f"GET {path} (стр. {page}): HTTP {status}")',
+        'return Unavailable(f"GET {path} (page {page}): HTTP {status}")',
         "return items",
     ),
     "act_app_token._page_ids:pages_limit": (
-        'return Unavailable(f"GET {path}: больше {MAX_PAGES} страниц")',
+        'return Unavailable(f"GET {path}: over {MAX_PAGES} pages")',
         "return items",
     ),
     "act_barrier._listing:list_failed": (
@@ -236,11 +236,11 @@ BYPASS: dict[str, tuple[str, str]] = {
         "return got",
     ),
     "act_journal.DevJournal.record:store_refused": (
-        'return Unavailable(f"журнал периметра (dev): {exc.reason}")',
+        'return Unavailable(f"perimeter journal (dev): {exc.reason}")',
         "return None",
     ),
     "act_journal_wire.DevStoreJournal.record:insert_failed": (
-        'return Unavailable(f"журнал периметра (dev): событие не записано: {exc}")',
+        'return Unavailable(f"perimeter journal (dev): event not recorded: {exc}")',
         "return None",
     ),
     "act_journal_wire.DevStoreJournal.status:blocking": (
@@ -248,7 +248,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         '"clear"',
     ),
     "act_journal_wire.WireJournal._call:garbled": (
-        'return Unavailable(\n                f"{op}: ответ издателя не разобран (код {done.returncode})"\n            )',
+        'return Unavailable(\n                f"{op}: publisher response not parsed (code {done.returncode})"\n            )',
         "return {}",
     ),
     "act_node._delivery_outcome:context": (
@@ -272,19 +272,19 @@ BYPASS: dict[str, tuple[str, str]] = {
         "False",
     ),
     "act_premerge_core._boundary:stamp": (
-        'raise _Stop(EXIT_UNSET, f"метка события не разобрана: {exc}") from exc',
+        'raise _Stop(EXIT_UNSET, f"event timestamp not parsed: {exc}") from exc',
         'return parse_ts("2026-10-12T12:00:00Z")',
     ),
     "act_premerge_core._manifest_text:utf8": (
-        'return Unavailable(f"{path}: не UTF-8")',
+        'return Unavailable(f"{path}: not UTF-8")',
         'return ""',
     ),
     "act_premerge_core._check:manifest_present": (
-        'raise _Stop(\n            EXIT_REFUSED, f"в {args.head[:12]} нет манифеста {ident.request_id}"\n        )',
+        'raise _Stop(EXIT_REFUSED, f"no manifest {ident.request_id} in {args.head[:12]}")',
         "return",
     ),
     "act_premerge_core._trust:app_unknown": (
-        'raise _Stop(EXIT_UNSET, f"установки App: {found.reason}")',
+        'raise _Stop(EXIT_UNSET, f"App installations: {found.reason}")',
         "found = None",
     ),
     "act_premerge_core.request_of_branch:form": (
@@ -328,7 +328,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         '            verdict = Accepted(current.merge_commit, "x", "11", "alice")',
     ),
     "act_status.Statuses._envelope:ws_id": (
-        'return f"узел {node}: нет конверта — не одобрен"',
+        'return f"node {node}: no envelope — not approved"',
         "return None",
     ),
     "act_status.Statuses.is_review:no_event": (
@@ -408,11 +408,11 @@ BYPASS: dict[str, tuple[str, str]] = {
     ),
     "act_trust._journal_versions:journal_deleted": ("if versions:", "if False:"),
     "act_trust._modes:unread_set": (
-        'return Unavailable(f"набор {a.merge_commit[:12]}: {policy.reason}")',
+        'return Unavailable(f"policy set {a.merge_commit[:12]}: {policy.reason}")',
         "continue",
     ),
     "act_trust._register:violation_event": (
-        'return Unavailable(f"нарушение периметра: {detail}")',
+        'return Unavailable(f"perimeter violation: {detail}")',
         "return None",
     ),
     "act_trust._self_reports:violation_wins": (
@@ -424,27 +424,27 @@ BYPASS: dict[str, tuple[str, str]] = {
         'return "ghp_mutant"',
     ),
     "act_trust.history_token_at:call_dir": (
-        'return Unavailable(f"{where}: каталог вызова: {type(exc).__name__}")',
+        'return Unavailable(f"{where}: call directory: {type(exc).__name__}")',
         'call = tempfile.mkdtemp(prefix="gh-call-")',
     ),
     "act_trust.current_activation:open_epoch": (
-        '    if not span:\n        return Unavailable("в открытой эпохе нет активаций")',
+        '    if not span:\n        return Unavailable("no activations in the open epoch")',
         "    if not span:\n        span = next(s for s in ranges.values() if isinstance(s, tuple) and s)",
     ),
     "act_trust.gh_get:not_json": (
-        'return unavailable(f"gh api {path} ({cred.label}): ответ не JSON")',
+        'return unavailable(f"gh api {path} ({cred.label}): the response is not JSON")',
         'return Fact(Outcome.FOUND, None, "ok")',
     ),
     "act_trust.load_binding:absent": (
         "    except FileNotFoundError:\n        return None\n",
-        '    except FileNotFoundError as exc:\n        return Unavailable(f"привязка {path}: {exc}")\n',
+        '    except FileNotFoundError as exc:\n        return Unavailable(f"binding {path}: {exc}")\n',
     ),
     "act_trust.load_ranges:history_violation": (
         'return _register(journal, trust.snapshot, found, "policy_history_break")',
         "got = ()",
     ),
     "act_trust.load_ranges:unknown_anchor": (
-        'ranges[epoch.epoch] = Unavailable(f"якорь эпохи {epoch.epoch}: {at.reason}")\n            continue',
+        'ranges[epoch.epoch] = Unavailable(\n                f"anchor of epoch {epoch.epoch}: {at.reason}"\n            )\n            continue',
         "at = t",
     ),
     "act_trust.product_mode:never_entered": (
@@ -452,11 +452,11 @@ BYPASS: dict[str, tuple[str, str]] = {
         'if not entered:\n        return "merge"',
     ),
     "act_trust.product_mode:prior_epoch": (
-        'return Unavailable(f"история режима, эпоха {epoch.epoch}: {span.reason}")',
+        'return Unavailable(f"mode history, epoch {epoch.epoch}: {span.reason}")',
         "continue",
     ),
     "act_trust.read_trust_snapshot:head_named": (
-        'return Unavailable(f"{repo}: голова {binding.df_trust_branch} не прочитана")',
+        'return Unavailable(f"{repo}: head of {binding.df_trust_branch} not read")',
         'head = "0" * 40',
     ),
     "approve_node._legacy_verdict:old_pin_missing": (
@@ -552,7 +552,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         '    if act is None:\n        act = type("Act", (), {"login": "nobody"})()\n    if False:\n        return an.ApprovalOutcome(',
     ),
     "act_app_token.installations_refusal:repos_unreadable": (
-        'return Unavailable(f"репо установки {ident}: {repos.reason}")',
+        'return Unavailable(f"repos of installation {ident}: {repos.reason}")',
         "repos = []",
     ),
     "runner._step_gate#act_mode_unset:mode": (

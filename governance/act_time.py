@@ -25,7 +25,7 @@ def parse_ts(value: str) -> datetime:
     """Метка форджа → aware UTC с отброшенными долями секунды."""
     stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
     if stamp.tzinfo is None:
-        raise ValueError(f"метка без часового пояса: {value!r}")
+        raise ValueError(f"timestamp without a time zone: {value!r}")
     return stamp.astimezone(UTC).replace(microsecond=0)
 
 
@@ -36,7 +36,7 @@ def _require_normalised(stamp: datetime, what: str) -> None:
     событие той же секунды тихо выпало бы из группы §8.2.
     """
     if stamp.tzinfo is None or stamp.microsecond != 0:
-        raise ValueError(f"{what}: метка не нормализована parse_ts: {stamp!r}")
+        raise ValueError(f"{what}: timestamp not normalised by parse_ts: {stamp!r}")
 
 
 @dataclass(frozen=True)
@@ -83,7 +83,7 @@ class Clock:
 
         Ненормализованная метка (naive или с долями секунды) — `ValueError`.
         """
-        _require_normalised(stamp, f"событие {key}")
+        _require_normalised(stamp, f"event {key}")
         return stamp < self.t or (stamp == self.t and key in self.before)
 
 

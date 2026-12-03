@@ -318,7 +318,7 @@ def test_squash_head_without_pull_ref_unavailable(
     sq = product.squash("cand")
     product.publish({}, drop=("cand",))
     got = load_history(_snapshot(tmp_path, server, _forge(sq, head)), SCOPE, MASTER)
-    assert isinstance(got, Unavailable) and "не догружена" in got.reason
+    assert isinstance(got, Unavailable) and "not fetched" in got.reason
 
 
 @needs_steward
@@ -340,7 +340,7 @@ def test_direct_commit_is_not_delivery(
     got = load_history(
         _snapshot(tmp_path, server, _forge(direct, direct, listed)), SCOPE, MASTER
     )
-    assert isinstance(got, Unavailable) and "нужен ровно один" in got.reason
+    assert isinstance(got, Unavailable) and "exactly one is required" in got.reason
 
 
 def test_unlisted_method_raises(tmp_path: Path) -> None:
@@ -360,7 +360,7 @@ def test_history_unreadable_base_is_unavailable(
 ) -> None:
     product.publish({})
     got = load_history(_snapshot(tmp_path, server, Forge({})), SCOPE, "refs/heads/x")
-    assert got == Unavailable("история refs/heads/x: first-parent не прочитан")
+    assert got == Unavailable("history of refs/heads/x: first-parent not read")
 
 
 # --- авторизация git и токен ------------------------------------------------------

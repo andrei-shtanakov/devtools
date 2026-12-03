@@ -90,8 +90,10 @@ _BINDING_KEYS = (
 )
 HISTORY_KEY = "history_gh_config_dir"
 HISTORY_LABEL = "profile:history"
-HISTORY_NOT_WIRED = "самоотчёт: credential не из закрытого набора credentials()"
-HISTORY_PROFILE_SHARED = "самоотчёт: профиль credential совпадает с профилем истории"
+HISTORY_NOT_WIRED = "self-report: credential is not from the closed set credentials()"
+HISTORY_PROFILE_SHARED = (
+    "self-report: the credential profile is the same as the history profile"
+)
 _TOKEN_FORM = re.compile(r"[A-Za-z0-9_]+")
 #: Закрытый набор форм `credentials()`: метка → (есть gh_config_dir, есть token).
 _CRED_SHAPES = {
@@ -259,27 +261,27 @@ def parse_binding(text: str) -> Binding:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
-        raise TrustError(f"trust.toml не TOML: {exc}") from exc
+        raise TrustError(f"trust.toml is not TOML: {exc}") from exc
     if data.get("schema") != BINDING_SCHEMA:
-        raise TrustError(f"trust.toml: схема не {BINDING_SCHEMA}")
+        raise TrustError(f"trust.toml: schema is not {BINDING_SCHEMA}")
     keys = set(data) - {"schema"}
     if not set(_BINDING_KEYS) <= keys <= set(_BINDING_KEYS) | {HISTORY_KEY}:
         raise TrustError(
-            f"trust.toml: ключи {sorted(data)}, нужны {list(_BINDING_KEYS)}"
+            f"trust.toml: keys {sorted(data)}, expected {list(_BINDING_KEYS)}"
         )
     ids = ("df_trust_repository_id", "approval_policy_repository_id")
     if any(type(data[k]) is not int or data[k] <= 0 for k in ids):
-        raise TrustError("trust.toml: repository_id — положительные целые")
+        raise TrustError("trust.toml: repository_id must be positive integers")
     texts = ("host", "df_trust_full_name", "df_trust_branch")
     if any(not isinstance(data[k], str) or not data[k] for k in texts):
-        raise TrustError("trust.toml: host/имя/ветка — непустые строки")
+        raise TrustError("trust.toml: host/name/branch must be non-empty strings")
     if data["transport"] != "public":
-        raise TrustError('trust.toml: v1 поддерживает только transport = "public"')
+        raise TrustError('trust.toml: v1 supports only transport = "public"')
     history = data.get(HISTORY_KEY)
     if history is not None and (
         not isinstance(history, str) or not Path(history).is_absolute()
     ):
-        raise TrustError(f"trust.toml: {HISTORY_KEY} — абсолютный путь")
+        raise TrustError(f"trust.toml: {HISTORY_KEY} must be an absolute path")
     return Binding(
         **{k: data[k] for k in _BINDING_KEYS},
         history_gh_config_dir=None if history is None else Path(history),
@@ -302,22 +304,24 @@ def load_binding(
     except FileNotFoundError:
         return None
     except OSError as exc:
-        return Unavailable(f"привязка {path}: {exc}")
+        return Unavailable(f"binding {path}: {exc}")
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode) or st.st_uid != owner_uid or st.st_mode & 0o022:
-            return Unavailable(f"привязка {path}: не файл root без записи группы/всех")
+            return Unavailable(
+                f"binding {path}: not a root-owned file closed to group/other write"
+            )
         raw = os.read(fd, MAX_BINDING + 1)
     except OSError as exc:
-        return Unavailable(f"привязка {path}: {exc}")
+        return Unavailable(f"binding {path}: {exc}")
     finally:
         os.close(fd)
     if len(raw) > MAX_BINDING:
-        return Unavailable(f"привязка {path}: больше {MAX_BINDING} байт")
+        return Unavailable(f"binding {path}: over {MAX_BINDING} bytes")
     try:
         return parse_binding(raw.decode("utf-8"))
     except (TrustError, UnicodeDecodeError) as exc:
-        return Unavailable(f"привязка {path}: {exc}")
+        return Unavailable(f"binding {path}: {exc}")
 
 
 # --- снимок df-trust --------------------------------------------------------------
@@ -343,9 +347,11 @@ def _named(anon: Any, repo_id: int, expected: str) -> str | Unavailable:
         return body
     if not isinstance(body, dict) or body.get("full_name") != expected:
         got = body.get("full_name") if isinstance(body, dict) else body
-        return Unavailable(f"repositories/{repo_id}: {got!r}, привязка — {expected!r}")
+        return Unavailable(
+            f"repositories/{repo_id}: {got!r}, the binding says {expected!r}"
+        )
     if body.get("private") is not False:
-        return Unavailable(f"{expected}: v1 читает только публичные источники доверия")
+        return Unavailable(f"{expected}: v1 reads only public trust sources")
     return expected
 
 
@@ -363,7 +369,7 @@ def _commit(anon: Any, repo: str, sha: str) -> dict | Unavailable | HistoryFault
     if resp.status in GONE:
         return HistoryFault(
             "history_unverifiable",
-            f"{repo}@{sha[:12]}: коммит не читается (HTTP {resp.status})",
+            f"{repo}@{sha[:12]}: commit not readable (HTTP {resp.status})",
         )
     if resp.status != 200 or not isinstance(resp.body, dict):
         return Unavailable(f"{path}: HTTP {resp.status} {resp.error or ''}".rstrip())
@@ -390,13 +396,15 @@ def _walk(
     sha: str | None = head
     while sha is not None:
         if len(chain) == limit:
-            return Unavailable(f"{repo}: цепочка длиннее {MAX_CHAIN}")
+            return Unavailable(f"{repo}: chain longer than {MAX_CHAIN}")
         body = _commit(anon, repo, sha)
         if not isinstance(body, dict):
             return body
         parents = body.get("parents")
         if body.get("sha") != sha or not isinstance(parents, list):
-            return Unavailable(f"{repo}@{sha[:12]}: ответ не о том коммите")
+            return Unavailable(
+                f"{repo}@{sha[:12]}: the response is about another commit"
+            )
         chain.append(sha)
         first = (
             parents[0].get("sha") if parents and isinstance(parents[0], dict) else None
@@ -425,7 +433,7 @@ def _journal_versions(
         if raw is None:
             if versions:
                 return HistoryFault(
-                    "journal_transition", f"{repo}@{sha[:12]}: {JOURNAL_FILE} удалён"
+                    "journal_transition", f"{repo}@{sha[:12]}: {JOURNAL_FILE} deleted"
                 )
             continue
         if raw == last:
@@ -445,7 +453,7 @@ def _checked_epochs(
     accepted one (incremental path from A, spec §6.1) and is not checked against
     `BOOTSTRAP_ACTIVATION`."""
     if not versions:
-        return HistoryFault("journal_parse", f"в снимке нет {JOURNAL_FILE}")
+        return HistoryFault("journal_parse", f"no {JOURNAL_FILE} in the snapshot")
     first = versions[0]
     if bootstrap and (
         len(first) != 1
@@ -454,14 +462,14 @@ def _checked_epochs(
     ):
         return HistoryFault(
             "bootstrap_mismatch",
-            "первая версия журнала — не bootstrap с BOOTSTRAP_ACTIVATION",
+            "the first journal version is not a bootstrap with BOOTSTRAP_ACTIVATION",
         )
     try:
         for prev, new in pairwise(versions):
             check_transition(prev, new)
     except JournalError as exc:
         return HistoryFault(
-            "journal_transition", f"недопустимый переход журнала: {exc}"
+            "journal_transition", f"journal transition not allowed: {exc}"
         )
     return versions[-1]
 
@@ -476,7 +484,7 @@ def _source_at(
         return raw
     if raw is None:
         return HistoryFault(
-            "source_env_invalid", f"{repo}@{head[:12]}: нет {SOURCE_FILE}"
+            "source_env_invalid", f"{repo}@{head[:12]}: no {SOURCE_FILE}"
         )
     try:
         source = parse_source(raw.decode("utf-8"))
@@ -493,7 +501,7 @@ def _refusal(got: Unavailable | HistoryFault) -> Unavailable:
 def read_trust_snapshot(anon: Any, binding: Binding) -> TrustSnapshot | Unavailable:
     """Снимок закреплённой ветки `df-trust` (§6.1 п. 1): всё — из одного SHA."""
     if binding.host != SUPPORTED_HOST:
-        return Unavailable(f"привязка: хост {binding.host!r} не поддерживается v1")
+        return Unavailable(f"binding: host {binding.host!r} is not supported by v1")
     repo = _named(anon, binding.df_trust_repository_id, binding.df_trust_full_name)
     if isinstance(repo, Unavailable):
         return repo
@@ -504,7 +512,7 @@ def read_trust_snapshot(anon: Any, binding: Binding) -> TrustSnapshot | Unavaila
     commit = body.get("commit") if isinstance(body, dict) else None
     head = commit.get("sha") if isinstance(commit, dict) else None
     if not isinstance(head, str) or len(head) != 40:
-        return Unavailable(f"{repo}: голова {binding.df_trust_branch} не прочитана")
+        return Unavailable(f"{repo}: head of {binding.df_trust_branch} not read")
     found = _source_at(anon, repo, head)
     if not isinstance(found, tuple):
         return _refusal(found)
@@ -538,16 +546,16 @@ def history_transport(
 ) -> AnonTransport | Unavailable:
     """Единственное место построения транспорта источников доверия (С-1, C6):
     ключа нет — анонимный; ключ `D` — токен `(token_source or history_token)(D)`
-    ровно один раз; сбой — `Unavailable(f"токен истории: {причина}")` без
+    ровно один раз; сбой — `Unavailable(f"history token: {причина}")` без
     анонимного отката (R5)."""
     config_dir = binding.history_gh_config_dir
     if config_dir is None:
         return AnonTransport(open_url=open_url)
     token = (token_source or history_token)(config_dir)
     if isinstance(token, Unavailable):
-        return Unavailable(f"токен истории: {token.reason}")
+        return Unavailable(f"history token: {token.reason}")
     if not isinstance(token, str) or not _TOKEN_FORM.fullmatch(token):
-        return Unavailable("токен истории: значение не в форме токена")
+        return Unavailable("history token: the value is not in token form")
     return AnonTransport(open_url=open_url, token=token)
 
 
@@ -571,11 +579,11 @@ def history_token_at(
     Причины — в формате `_auth_token`."""
     where = f"gh auth token ({HISTORY_LABEL})"
     if not gh.is_absolute():
-        return Unavailable(f"{where}: путь gh не абсолютный")
+        return Unavailable(f"{where}: the gh path is not absolute")
     try:
         call = tempfile.mkdtemp(prefix="gh-call-", dir=role_home)
     except OSError as exc:
-        return Unavailable(f"{where}: каталог вызова: {type(exc).__name__}")
+        return Unavailable(f"{where}: call directory: {type(exc).__name__}")
     env = {
         "PATH": "/usr/bin:/bin",
         "HOME": call,
@@ -594,12 +602,12 @@ def _auth_token(config_dir: Path, gh: str, env: dict[str, str]) -> str | Unavail
     `<config_dir>/hosts.yml` не файл — `Unavailable` ДО запуска `gh` (Р-20).
 
     Безопасный формат причин (C1-02): только фиксированные строки
-    `f"gh auth token ({HISTORY_LABEL}): " + <хвост>`, где хвост — `код выхода
-    {rc}` | `пустой вывод` | `вывод не в форме токена` | `{type(exc).__name__}`
+    `f"gh auth token ({HISTORY_LABEL}): " + <хвост>`, где хвост — `exit code
+    {rc}` | `empty output` | `the output is not in token form` | `{type(exc).__name__}`
     (`OSError`, `TimeoutExpired`). stdout, stderr и `str(exc)` в причину не
     попадают никогда — ни целиком, ни срезом."""
     if not (config_dir / "hosts.yml").is_file():
-        return Unavailable(f"профиль токена истории {config_dir}: нет hosts.yml")
+        return Unavailable(f"history token profile {config_dir}: no hosts.yml")
     where = f"gh auth token ({HISTORY_LABEL})"
     try:
         done = subprocess.run(
@@ -613,12 +621,12 @@ def _auth_token(config_dir: Path, gh: str, env: dict[str, str]) -> str | Unavail
     except (OSError, subprocess.TimeoutExpired) as exc:
         return Unavailable(f"{where}: {type(exc).__name__}")
     if done.returncode != 0:
-        return Unavailable(f"{where}: код выхода {done.returncode}")
+        return Unavailable(f"{where}: exit code {done.returncode}")
     token = done.stdout.strip()
     if not token:
-        return Unavailable(f"{where}: пустой вывод")
+        return Unavailable(f"{where}: empty output")
     if not _TOKEN_FORM.fullmatch(token):
-        return Unavailable(f"{where}: вывод не в форме токена")
+        return Unavailable(f"{where}: the output is not in token form")
     return token
 
 
@@ -646,8 +654,8 @@ def gh_get(cred: Credential, path: str, *, gh: str = "gh") -> Fact[object]:
     (`partial(gh_get, gh=...)`, договор запуска, спека B §3.10 rev 11)."""
     if cred.label == HISTORY_LABEL:
         return unavailable(
-            f"gh api {path} ({HISTORY_LABEL}): самоотчёт токена истории — "
-            "только через транспорт истории"
+            f"gh api {path} ({HISTORY_LABEL}): the history token self-report goes "
+            "only through the history transport"
         )
     env = {k: v for k, v in os.environ.items() if k not in _GH_ENV_DROPPED}
     if cred.token is not None:
@@ -670,7 +678,7 @@ def gh_get(cred: Credential, path: str, *, gh: str = "gh") -> Fact[object]:
     try:
         return Fact(Outcome.FOUND, json.loads(done.stdout), "ok")
     except ValueError:
-        return unavailable(f"gh api {path} ({cred.label}): ответ не JSON")
+        return unavailable(f"gh api {path} ({cred.label}): the response is not JSON")
 
 
 def credentials(
@@ -777,10 +785,10 @@ def _report_of(
     perms = body.get("permissions") if isinstance(body, dict) else None
     verdict = permissions_refusal(perms if isinstance(perms, dict) else None)
     if isinstance(verdict, Violation):
-        return role, f"{cred.label} на {repo}: {verdict.detail}"
+        return role, f"{cred.label} on {repo}: {verdict.detail}"
     if isinstance(verdict, Unavailable):
         why = verdict.reason if fact.outcome is Outcome.FOUND else fact.detail
-        return Unavailable(f"самоотчёт {cred.label} на {repo}: {why}")
+        return Unavailable(f"self-report of {cred.label} on {repo}: {why}")
     return None
 
 
@@ -801,10 +809,10 @@ def _ruleset_of(anon: Any, snap: TrustSnapshot, role: Role) -> Found:
     if isinstance(body, Unavailable):
         return body
     if not isinstance(body, list):
-        return Unavailable(f"{repo}: правила ветки — не список")
+        return Unavailable(f"{repo}: the branch rules are not a list")
     kinds = {r.get("type") for r in body if isinstance(r, dict)}
     if missing := sorted(REQUIRED_RULES - kinds):
-        return role, f"{repo}@{pinned}: нет правил {missing}"
+        return role, f"{repo}@{pinned}: missing rules {missing}"
     return None
 
 
@@ -822,7 +830,7 @@ def _rebase(
     if isinstance(body, Unavailable):
         return body
     if not isinstance(body, dict):
-        return Unavailable(f"{repo}: ответ не объект")
+        return Unavailable(f"{repo}: the response is not an object")
     value = body.get("allow_rebase_merge")
     if value is None:
         return REBASE_PREMISE
@@ -846,9 +854,9 @@ def _register(
         failed = journal.record(snap, role, detail)
     if failed is not None:
         return Unavailable(
-            f"нарушение периметра ({detail}); регистрация: {failed.reason}"
+            f"perimeter violation ({detail}); registration: {failed.reason}"
         )
-    return Unavailable(f"нарушение периметра: {detail}")
+    return Unavailable(f"perimeter violation: {detail}")
 
 
 def _snapshot_for_decision(
@@ -865,13 +873,11 @@ def _snapshot_for_decision(
         if state == STALE:
             continue
         if isinstance(state, Unavailable):
-            return Unavailable(f"журнал периметра: {state.reason}")
+            return Unavailable(f"perimeter journal: {state.reason}")
         if state != "clear":
-            return Unavailable(
-                f"корень {snap.root.id_tuple}: периметр заблокирован (§6.3)"
-            )
+            return Unavailable(f"root {snap.root.id_tuple}: perimeter blocked (§6.3)")
         return snap
-    return Unavailable("снимок df-trust сдвигается быстрее проверки периметра")
+    return Unavailable("the df-trust snapshot moves faster than the perimeter check")
 
 
 def _self_reports(
@@ -914,7 +920,7 @@ def load_trust(
     if isinstance(creds, KeyHolderCovered):
         held: Sequence[Credential] = ()
     elif not creds:
-        return Unavailable("самоотчёт: процесс не назвал ни одного credential")
+        return Unavailable("self-report: the process named no credential")
     else:
         held = creds
     refused = _creds_refusal(held) or _shared_profile_refusal(held, binding)
@@ -977,19 +983,19 @@ def policy_set(
     for name in POLICY_FILES:
         digest = activation.files_sha256.get(name)
         if digest is None:
-            return Unavailable(f"активация {activation.merge_commit[:12]}: нет {name}")
+            return Unavailable(f"activation {activation.merge_commit[:12]}: no {name}")
         raw = contents_bytes(anon, source.repo, name, activation.merge_commit)
         if not isinstance(raw, bytes):
             return raw or Unavailable(
-                f"{name} в {activation.merge_commit[:12]} не найден"
+                f"{name} not found in {activation.merge_commit[:12]}"
             )
         if hashlib.sha256(raw).hexdigest() != digest:
-            return Unavailable(f"смешение версий: {name} ≠ files_sha256 активации")
+            return Unavailable(f"version mix: {name} ≠ files_sha256 of the activation")
         files[name] = raw
     try:
         return parse_policy_set(activation.merge_commit, files)
     except PolicyError as exc:
-        return Unavailable(f"набор {activation.merge_commit[:12]}: {exc}")
+        return Unavailable(f"policy set {activation.merge_commit[:12]}: {exc}")
 
 
 def load_ranges(
@@ -1013,9 +1019,11 @@ def load_ranges(
     ranges: dict[int, Span | Unavailable] = {}
     sets: dict[str, PolicySet | Unavailable] = {}
     for epoch in trust.epochs:
-        at = anchor_at.get(epoch.anchor, Unavailable("время якоря не загружено"))
+        at = anchor_at.get(epoch.anchor, Unavailable("anchor time not loaded"))
         if isinstance(at, Unavailable):
-            ranges[epoch.epoch] = Unavailable(f"якорь эпохи {epoch.epoch}: {at.reason}")
+            ranges[epoch.epoch] = Unavailable(
+                f"anchor of epoch {epoch.epoch}: {at.reason}"
+            )
             continue
         if at > t:
             continue
@@ -1053,9 +1061,11 @@ def _modes(
     for a in span:
         if a.at > now:
             continue
-        policy = sets.get(a.merge_commit, Unavailable("набор активации не загружен"))
+        policy = sets.get(
+            a.merge_commit, Unavailable("activation policy set not loaded")
+        )
         if isinstance(policy, Unavailable):
-            return Unavailable(f"набор {a.merge_commit[:12]}: {policy.reason}")
+            return Unavailable(f"policy set {a.merge_commit[:12]}: {policy.reason}")
         found.append(mode_for(policy, product) or "")
     return found
 
@@ -1077,10 +1087,10 @@ def product_mode(
     (e7); иначе нужна история всех эпох.
     """
     open_span = ranges.get(
-        trust.epochs[-1].epoch, Unavailable("диапазон открытой эпохи нет")
+        trust.epochs[-1].epoch, Unavailable("no range of the open epoch")
     )
     if isinstance(open_span, Unavailable):
-        return Unavailable(f"история режима: {open_span.reason}")
+        return Unavailable(f"mode history: {open_span.reason}")
     current = _modes(open_span, sets, product, now)
     if isinstance(current, Unavailable):
         return current
@@ -1092,7 +1102,7 @@ def product_mode(
         if span is None:
             continue  # якорь эпохи позже now — эпоха не наступила
         if isinstance(span, Unavailable):
-            return Unavailable(f"история режима, эпоха {epoch.epoch}: {span.reason}")
+            return Unavailable(f"mode history, epoch {epoch.epoch}: {span.reason}")
         got = _modes(span, sets, product, now)
         if isinstance(got, Unavailable):
             return got
@@ -1102,9 +1112,11 @@ def product_mode(
         return PRE_MIGRATION
     tail = history[entered[0] :]
     if tail[-1] == "":
-        return Unavailable(f"ACT_MODE[{product}] удалён после первой записи (§10 п. 2)")
+        return Unavailable(
+            f"ACT_MODE[{product}] deleted after the first entry (§10 item 2)"
+        )
     if "review" in tail:
-        return Unavailable(f"ACT_MODE[{product}]: обратное переключение review → merge")
+        return Unavailable(f"ACT_MODE[{product}]: switched back review → merge")
     return "merge"
 
 
@@ -1113,10 +1125,10 @@ def current_activation(
 ) -> ActivationView | Unavailable:
     """Последняя активация открытой эпохи — для живой заявки (§6)."""
     span = ranges.get(
-        trust.epochs[-1].epoch, Unavailable("диапазон открытой эпохи не прочитан")
+        trust.epochs[-1].epoch, Unavailable("range of the open epoch not read")
     )
     if isinstance(span, Unavailable):
         return span
     if not span:
-        return Unavailable("в открытой эпохе нет активаций")
+        return Unavailable("no activations in the open epoch")
     return span[-1]
