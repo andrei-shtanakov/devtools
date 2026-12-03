@@ -20,7 +20,45 @@ CLASSES: frozenset[str] = frozenset(
 
 #: (файл от корня репо, литерал) -> (класс, причина). Запись, которой не
 #: соответствует литерал в файле, роняет тест: список не гниёт.
-EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {}
+EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {
+    # --- группа «репо и установка» ---
+    ("lite/report.py", "да"): (
+        "answer-word",
+        "ответ «да» на вопрос об отправке отчёта; y/yes принимаются в обоих режимах",
+    ),
+    ("lite/report.py", "д"): (
+        "answer-word",
+        "краткое «да» на вопрос об отправке отчёта; y/yes принимаются в обоих режимах",
+    ),
+    ("lite/failure_log.py", "  причина:"): (
+        "read-back",
+        (
+            "строка блока отказа в хвосте вывода dfl; читается и английская "
+            "(`CAUSE_PREFIXES`), запись сбоя переживает вызов"
+        ),
+    ),
+    ("lite/failure_log.py", "подробно:"): (
+        "read-back",
+        (
+            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
+            "форма — в `ALL_HINT_PREFIXES`"
+        ),
+    ),
+    ("lite/failure_log.py", "отчёт разработчикам:"): (
+        "read-back",
+        (
+            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
+            "форма — в `ALL_HINT_PREFIXES`"
+        ),
+    ),
+    ("lite/failure_log.py", "дальше:"): (
+        "read-back",
+        (
+            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
+            "форма — в `ALL_HINT_PREFIXES`"
+        ),
+    ),
+}
 
 #: Модули, чьи литералы ещё не разобраны. Существует только на время среза:
 #: каждый следующий PR убирает свои модули, последний удаляет список. Модуль
@@ -32,11 +70,8 @@ PENDING_MODULES: frozenset[str] = frozenset(
         "lite/edge_memory.py",
         "lite/edge_resolve.py",
         "lite/edge_triage.py",
-        "lite/failure_log.py",
         "lite/gate_repair.py",
         "lite/gate_repair_v13.py",
-        "lite/init_repo.py",
-        "lite/install.py",
         "lite/interview_chat.py",
         "lite/interview_remote.py",
         "lite/interview_state.py",
@@ -52,10 +87,8 @@ PENDING_MODULES: frozenset[str] = frozenset(
         "lite/personal/state.py",
         "lite/personal/tasks.py",
         "lite/pipeline.py",
-        "lite/report.py",
         "lite/review_pause.py",
         "lite/runlog.py",
-        "lite/stop_findings.py",
         "lite/structure.py",
     }
 )
