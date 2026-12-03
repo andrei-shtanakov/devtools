@@ -213,7 +213,7 @@ to correct a given answer: dfl answer --question <question id> --supersede --fil
         "конвейер репо не закончен ({names}) — новая тема не "
         "начинается; dfl run без --subject продолжит его, {abandon}"
     ): (
-        "the repo's pipeline is not finished ({names}) — a new subject does not "
+        "the pipeline of the repo is not finished ({names}) — a new subject does not "
         "start; dfl run without --subject continues it, {abandon}"
     ),
     (
@@ -324,7 +324,7 @@ to correct a given answer: dfl answer --question <question id> --supersede --fil
         "открытые PR конвейера (бриф, задачи) не тронуты — закройте их сами; "
         "вернуть прогон — перенести каталог обратно в {root}"
     ): (
-        "the pipeline's open PRs (brief, tasks) are left untouched — close them "
+        "the open PRs of the pipeline (brief, tasks) are left untouched — close them "
         "yourself; to restore the run, move the directory back to {root}"
     ),
     # --- lite/pipeline.py ---

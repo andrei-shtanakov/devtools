@@ -23,12 +23,13 @@ import pytest
 from governance import run_state as rs
 from governance import spec_loop
 from governance.discovery_contract import gate_check
-from lite import dfl, i18n, pending, run_language
+from lite import dfl, i18n, i18n_en, pending, run_language
 from lite import failure_log as fl
 from lite import gate_repair as gr
 from lite import interview_chat as ic
 from lite import interview_remote as ir
 from lite import interview_view as iview
+from lite.output import split_refusal
 from lite.structure import prompt_template
 from tests import test_lite_interview_chat as chat_fixtures
 from tests.test_lite_dfl import (  # noqa: F401
@@ -149,6 +150,21 @@ def test_next_hint_prefix_is_a_hint_line() -> None:
         hint = i18n.t("дальше: {hint}").format(hint="dfl run")
     assert hint.startswith(fl.ALL_HINT_PREFIXES)
     assert "дальше: dfl run".startswith(fl.ALL_HINT_PREFIXES)
+
+
+# --- весь каталог: отказ по-английски делится так же, как по-русски ---
+
+
+def test_translations_keep_the_refusal_split() -> None:
+    """`output.split_refusal` делит отказ по первому « — » вне кавычек, а
+    кавычкой считает и апостроф: «the run's … — repeat» осталось бы без
+    строки «что сделать». Правило группы «репо» — на весь каталог."""
+    broken = [
+        en
+        for ru, en in i18n_en.EN.items()
+        if split_refusal(ru)[1] and " — " in en and not split_refusal(en)[1]
+    ]
+    assert broken == []
 
 
 # --- язык вызова не переживает вызов `dfl` ---

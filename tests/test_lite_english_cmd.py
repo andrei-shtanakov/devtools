@@ -139,7 +139,7 @@ def test_new_subject_while_unfinished(env: Env, capsys) -> None:  # noqa: F811
     _en_run("WS-1-a", "WS-1", "customer", "brief_ready")
     assert env.run("run", "--subject", "other") == 2
     text = _clean(_all(capsys))
-    assert "the repo's pipeline is not finished (WS-1-a)" in text
+    assert "the pipeline of the repo is not finished (WS-1-a)" in text
     assert "dfl abandon abandons it" in text
 
 
@@ -482,7 +482,7 @@ def test_abandon(env: Env, capsys) -> None:  # noqa: F811
     assert env.run("abandon") == 0
     text = _clean(_all(capsys))
     assert "abandoned: WS-1-a → " in text
-    assert "the pipeline's open PRs (brief, tasks) are left untouched" in text
+    assert "the open PRs of the pipeline (brief, tasks) are left untouched" in text
 
 
 def test_abandon_unknown_subject(env: Env, capsys) -> None:  # noqa: F811

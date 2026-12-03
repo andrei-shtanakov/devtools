@@ -138,7 +138,7 @@ EN: dict[str, str] = {
         "spec/{ws_id}-personal и файлы {bundle_dir} в репо не тронуты — "
         "уберите их сами; вернуть прогон — перенести каталог обратно в {root}"
     ): (
-        "the run's open PRs (spec PR, integration PR), the branch "
+        "the open PRs of the run (spec PR, integration PR), the branch "
         "spec/{ws_id}-personal and the files {bundle_dir} in the repo are left "
         "untouched — remove them yourself; to restore the run, move the directory "
         "back to {root}"
@@ -147,14 +147,14 @@ EN: dict[str, str] = {
         "незаконченный enterprise-конвейер репо не тронут — бросить и его: "
         "повторите dfl abandon"
     ): (
-        "the repo's unfinished enterprise pipeline is untouched — to abandon it "
+        "the unfinished enterprise pipeline of the repo is untouched — to abandon it "
         "too: repeat dfl abandon"
     ),
     (
         "enterprise-конвейеры репо не проверены — журнал прогона не читается "
         "(dfl status назовёт его)"
     ): (
-        "the repo's enterprise pipelines were not checked — a run journal is "
+        "the enterprise pipelines of the repo were not checked — a run journal is "
         "unreadable (dfl status names it)"
     ),
     # слова и подсказки ответа (Task 3)
@@ -280,7 +280,7 @@ EN: dict[str, str] = {
     "пустая реплика не записывается": "an empty line is not recorded",
     "роль реплики: agent или human": "the line role: agent or human",
     "у реплики человека вариантов нет — --option только у agent": (
-        "a person's line has no options — --option is for agent only"
+        "a line of the person has no options — --option is for agent only"
     ),
     # ввод в терминале (lite/interview_chat.py)
     "(пустая строка — отправить)": "(empty line — send)",
@@ -539,7 +539,7 @@ EN: dict[str, str] = {
     ),
     "integration-PR #{pr} открыт": "integration PR #{pr} opened",
     "integration-PR прогона не известен — повторите dfl run": (
-        "the run's integration PR is unknown — repeat dfl run"
+        "the integration PR of the run is unknown — repeat dfl run"
     ),
     "integration-PR #{pr} вмержен — конвейер закончен": (
         "integration PR #{pr} merged — the pipeline is finished"
