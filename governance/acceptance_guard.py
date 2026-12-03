@@ -56,8 +56,8 @@ def parse_ac_criteria(text: str) -> tuple[list[AcCriterion], list[str]]:
     for near in _AC_NEAR_RE.finditer(text):
         if near.start() not in strict:
             findings.append(
-                f"{near.group(1)}: заголовок не соответствует машинной "
-                "грамматике AC (`#### AC-NN: <название> · verification: "
+                f"{near.group(1)}: the heading does not match the AC machine "
+                "grammar (`#### AC-NN: <title> · verification: "
                 "test|manual|metric`)"
             )
     matches = list(_AC_HEAD_RE.finditer(text))
@@ -75,13 +75,13 @@ def parse_ac_criteria(text: str) -> tuple[list[AcCriterion], list[str]]:
         scenarios = _list_field(block, "scenarios") or ()
         if not traces:
             findings.append(
-                f"{ac_id}: строка traces отсутствует или пуста (каждый "
-                "критерий обязан покрывать хотя бы одно требование)"
+                f"{ac_id}: the traces line is missing or empty (every "
+                "criterion must cover at least one requirement)"
             )
         if m.group(3) == "test" and not scenarios:
             findings.append(
-                f"{ac_id}: verification: test без непустого scenarios — "
-                "тестовый критерий обязан называть свои сценарии"
+                f"{ac_id}: verification: test without non-empty scenarios — "
+                "a test criterion must name its scenarios"
             )
         crits.append(
             AcCriterion(
@@ -94,7 +94,7 @@ def parse_ac_criteria(text: str) -> tuple[list[AcCriterion], list[str]]:
         )
     for ac_id, count in seen.items():
         if count > 1:
-            findings.append(f"{ac_id}: объявлен {count} раза (ожидается ровно один)")
+            findings.append(f"{ac_id}: declared {count} times (exactly one expected)")
     return crits, findings
 
 
@@ -117,8 +117,8 @@ def _parse_requirements(req_text: str) -> tuple[dict[str, str], list[str]]:
     for near in _REQ_NEAR_RE.finditer(req_text):
         if near.start() not in strict:
             findings.append(
-                f"{near.group(1)}: заголовок requirements не соответствует "
-                "машинной грамматике — входное множество недостоверно"
+                f"{near.group(1)}: the requirements heading does not match "
+                "the machine grammar — the input set is unreliable"
             )
     heads = list(_REQ_HEAD_RE.finditer(req_text))
     priorities: dict[str, str] = {}
@@ -134,20 +134,20 @@ def _parse_requirements(req_text: str) -> tuple[dict[str, str], list[str]]:
         pr = _PRIORITY_RE.search(block)
         if pr is None:
             findings.append(
-                f"{rid}: строка **Priority**: не распознана — "
-                "входное множество недостоверно"
+                f"{rid}: the **Priority**: line is not recognised — "
+                "the input set is unreliable"
             )
             continue
         if pr.group(1) not in ("Must", "Should", "Could", "Won't"):
             findings.append(
-                f"{rid}: значение **Priority**: {pr.group(1)} вне "
-                "словаря Must|Should|Could|Won't — входное множество недостоверно"
+                f"{rid}: the **Priority**: value {pr.group(1)} is outside the "
+                "vocabulary Must|Should|Could|Won't — the input set is unreliable"
             )
             continue
         priorities[rid] = pr.group(1)
     for rid, count in seen.items():
         if count > 1:
-            findings.append(f"{rid}: объявлен {count} раза (ожидается ровно один)")
+            findings.append(f"{rid}: declared {count} times (exactly one expected)")
     return priorities, findings
 
 
@@ -169,11 +169,13 @@ def coverage_findings(req_text: str, beh_text: str, acc_text: str) -> list[str]:
     for c in crits:
         for ref in c.traces:
             if ref not in priorities:
-                findings.append(f"{c.ac_id}: ссылка на несуществующее требование {ref}")
+                findings.append(
+                    f"{c.ac_id}: reference to a non-existent requirement {ref}"
+                )
         for beh in c.scenarios:
             if beh not in beh_ids:
                 findings.append(
-                    f"{c.ac_id}: сценарий {beh} отсутствует в behaviour-spec"
+                    f"{c.ac_id}: scenario {beh} is missing from the behaviour-spec"
                 )
 
     covered: set[str] = set()
@@ -186,11 +188,11 @@ def coverage_findings(req_text: str, beh_text: str, acc_text: str) -> list[str]:
         )
         if declared is None:
             findings.append(
-                "acceptance: множество Must-требований пусто, но "
-                f"строка-декларация «{EMPTY_MUST_DECLARATION}» отсутствует"
+                "acceptance: the set of Must requirements is empty, but the "
+                f"declaration line «{EMPTY_MUST_DECLARATION}» is missing"
             )
         return findings
     for rid in must:
         if rid not in covered:
-            findings.append(f"{rid}: Must-требование не покрыто ни одним AC")
+            findings.append(f"{rid}: Must requirement is not covered by any AC")
     return findings

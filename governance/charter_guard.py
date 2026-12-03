@@ -30,8 +30,8 @@ CODE_RE = re.compile(r"^[A-Z]{2,6}$")
 PLAN_ITEM_RE = re.compile(r"^todo://([A-Za-z0-9_.-]+)/([A-Za-z0-9_.-]+)$")
 CHARTER_GLOB = "workstreams/*/spec/00-charter.md"
 UNKNOWN_REPO = (
-    "репо не опознан (нет --repo-slug, GITHUB_REPOSITORY и origin на github.com) "
-    "— plan_item не с чем сопоставить"
+    "repo not identified (no --repo-slug, GITHUB_REPOSITORY or github.com origin) "
+    "— nothing to match plan_item against"
 )
 _TODO_ID_RE = re.compile(r"@id:([A-Za-z0-9_.-]+)")
 
@@ -77,32 +77,32 @@ def charter_findings(
     `repo` — имя репо из `repo_identity`; None — не опознан (находка).
     """
     if charter.malformed:
-        return [f"{ws_id}: frontmatter charter не разбирается"]
+        return [f"{ws_id}: charter frontmatter does not parse"]
     if charter.schema == 1:
         return []
     if charter.schema != 2:
-        return [f"{ws_id}: schema {charter.schema} вне словаря 1|2"]
+        return [
+            f"{ws_id}: charter schema {charter.schema} is outside the vocabulary 1|2"
+        ]
     out: list[str] = []
     if not charter.code:
-        out.append(f"{ws_id}: схема 2 требует code")
+        out.append(f"{ws_id}: schema 2 requires code")
     elif not CODE_RE.match(str(charter.code)):
-        out.append(
-            f"{ws_id}: code {charter.code!r} не соответствует CODE ^[A-Z]{{2,6}}$"
-        )
+        out.append(f"{ws_id}: code {charter.code!r} does not match CODE ^[A-Z]{{2,6}}$")
     if not charter.plan_item:
-        out.append(f"{ws_id}: схема 2 требует plan_item")
+        out.append(f"{ws_id}: schema 2 requires plan_item")
     else:
         m = PLAN_ITEM_RE.match(str(charter.plan_item))
         if m is None:
             out.append(
-                f"{ws_id}: plan_item {charter.plan_item!r} не todo://<repo>/<id>"
+                f"{ws_id}: plan_item {charter.plan_item!r} is not todo://<repo>/<id>"
             )
         elif repo is None:
             out.append(f"{ws_id}: {UNKNOWN_REPO}: {charter.plan_item}")
         elif m.group(1) != repo:
-            out.append(f"{ws_id}: plan_item указывает на чужой репо {m.group(1)}")
+            out.append(f"{ws_id}: plan_item points to another repo {m.group(1)}")
         elif m.group(2) not in todo_ids:
-            out.append(f"{ws_id}: пункт @id:{m.group(2)} не найден в TODO.md")
+            out.append(f"{ws_id}: item @id:{m.group(2)} not found in TODO.md")
     return out
 
 
@@ -126,8 +126,8 @@ def collision_findings(
         ranked = sorted(owners, key=lambda w: (order.get(w, late), w))
         first = ranked[0]
         out += [
-            f"{ws}: code {code} уже у {first} (влит раньше) — нарушитель {ws}; "
-            "смените код через --reopen charter"
+            f"{ws}: code {code} already belongs to {first} (merged earlier) — "
+            f"the violator is {ws}; change the code through --reopen charter"
             for ws in ranked[1:]
         ]
     return out
@@ -136,7 +136,7 @@ def collision_findings(
 def deletion_findings(base: dict[str, Charter], head: dict[str, Charter]) -> list[str]:
     """Charter схемы 2 — надгробие кода: удалять и переносить нельзя."""
     return [
-        f"{path}: charter схемы 2 удалён или перенесён (код {ch.code} — надгробие)"
+        f"{path}: schema 2 charter deleted or moved (code {ch.code} is a tombstone)"
         for path, ch in sorted(base.items())
         if ch.schema == 2 and (path not in head or head[path].schema != 2)
     ]
@@ -150,7 +150,7 @@ def code_change_findings(
         return []
     if violator_in_base:
         return []
-    return [f"code неизменяем: {base.code} → {head.code}"]
+    return [f"code is immutable: {base.code} → {head.code}"]
 
 
 def plan_item_change_findings(
@@ -165,8 +165,8 @@ def plan_item_change_findings(
         return []
     return [
         (
-            f"{ws_id}: plan_item схемы 2 неизменяем ({base.plan_item} → "
-            f"{head.plan_item}); новый пункт — новый воркстрим"
+            f"{ws_id}: schema 2 plan_item is immutable ({base.plan_item} → "
+            f"{head.plan_item}); a new item is a new workstream"
         )
     ]
 
@@ -177,7 +177,7 @@ def stamp_charter(text: str, *, code: str, plan_item: str) -> str:
     if not _has_frontmatter(text):
         return join_frontmatter(updates, text)
     if read_charter(text).malformed:
-        raise ValueError("frontmatter charter не разбирается — штамп невозможен")
+        raise ValueError("charter frontmatter does not parse — cannot stamp")
     if read_charter(text) == Charter(2, code, plan_item):
         return text
     return update_frontmatter(text, updates)
@@ -255,7 +255,9 @@ def repo_findings(
         not base_ref
         or _git(repo, "cat-file", "-e", f"{base_ref}^{{commit}}").returncode
     ):
-        return [f"база {base_ref!r} не резолвится в коммит — сверка с базой невозможна"]
+        return [
+            f"base {base_ref!r} does not resolve to a commit — cannot compare with the base"
+        ]
     todo = repo / "TODO.md"
     todo_ids = set(_TODO_ID_RE.findall(todo.read_text())) if todo.exists() else set()
     head = {

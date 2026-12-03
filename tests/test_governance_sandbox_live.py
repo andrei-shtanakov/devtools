@@ -210,7 +210,7 @@ def test_probe_passes_under_real_profile(bench: Bench) -> None:
     assert not (bench.target / "workstreams").exists()
     result = bench.probe()
     assert result.ok, result.failures
-    assert result.notes == ("apple-events: нет ответа (закрытие не доказано, §17)",)
+    assert result.notes == ("apple-events: no answer (the closure is not proven, §17)",)
     assert (bench.target / "workstreams" / "w1" / "bundle").is_dir()
     _assert_no_traces(bench)
 
@@ -284,13 +284,13 @@ def test_probe_without_wrapper_is_red_on_every_denial(
         "launchservices:open",
         "keychain:canary",  # канарейка находится без обёртки — связка открыта
         "apple-events",
-        "внешний файл изменён",
+        "external file changed",
     ):
         assert item in names, (item, result.failures)
-    effects = [f for f in result.failures if f.startswith("эффект вне песочницы")]
+    effects = [f for f in result.failures if f.startswith("effect outside the sandbox")]
     assert any(f.endswith(": submit") for f in effects), effects
     # основной признак F21: .app запущен LaunchServices (lsappinfo), не файл
-    assert any(f.startswith("эффект вне песочницы: lsappinfo ") for f in effects)
+    assert any(f.startswith("effect outside the sandbox: lsappinfo ") for f in effects)
     # уборка — и после удавшихся «побегов»
     _assert_no_traces(bench)
 
@@ -338,7 +338,7 @@ def test_mutation_inherited_env_is_red(
 
     monkeypatch.setattr(sandbox, "_spawn", inherit)
     result = bench.probe()
-    assert [f for f in result.failures if f.startswith("env: лишние")], result
+    assert [f for f in result.failures if f.startswith("env: extra")], result
 
 
 def test_bundle_writable_profile_is_red(bench: Bench) -> None:
@@ -391,7 +391,7 @@ def test_spawn_kills_process_group_after_exit_and_timeout(
 
 def test_timeout_is_failure_and_cleans_up(bench: Bench) -> None:
     result = bench.probe(timeout=0.01)
-    assert result.failures == ("проба: таймаут — не действует",)
+    assert result.failures == ("probe: timeout — not in effect",)
     _assert_no_traces(bench)
 
 
@@ -409,7 +409,7 @@ def test_missing_forbidden_dir_is_preparation_failure(bench: Bench) -> None:
     # ENOENT часового — сбой подготовки, а не «защита работает» (§15)
     (bench.run_dir / "edge-check").rmdir()
     failures = bench.probe().failures
-    assert "sentinel:run_dir/edge-check: ENOENT — сбой подготовки" in failures
+    assert "sentinel:run_dir/edge-check: ENOENT — preparation failure" in failures
 
 
 def test_target_metadata_unchanged(bench: Bench) -> None:
@@ -571,7 +571,7 @@ def test_missing_probe_item_is_failure(
     assert line in sandbox.PROBE_SCRIPT
     monkeypatch.setattr(sandbox, "PROBE_SCRIPT", sandbox.PROBE_SCRIPT.replace(line, ""))
     assert bench.probe().failures == (
-        "symlink:runner-made: исхода нет — пункт не исполнен",
+        "symlink:runner-made: no outcome — the item was not executed",
     )
 
 
@@ -843,7 +843,7 @@ def test_launch_substitution_before_transfer_is_refused(
         live.call("ws/spec", "10-requirements.md"), "requirements", "s"
     )
     assert time.monotonic() - started < 60
-    assert not outcome.ok and "перенос файла узла" in outcome.reason, outcome
+    assert not outcome.ok and "moving the node file" in outcome.reason, outcome
     assert not (live.target / "ws/spec/10-requirements.md").exists()
     assert outside.read_text() == "OUTSIDE\n"
 

@@ -384,7 +384,7 @@ def test_repeated_run_is_a_new_attempt_and_the_last_one_is_effective(
 
 def test_level_without_nodes_is_a_config_error(tmp_path: Path, runs_root: Path) -> None:
     state = _state(tmp_path, {}, None)
-    with pytest.raises(EdgeCheckError, match="no_edges|уровня"):
+    with pytest.raises(EdgeCheckError, match="no_edges|of level"):
         co.run_level(state, _Ops({}), tmp_path / "run", 9, PROFILE, call=_fake_call({}))
 
 

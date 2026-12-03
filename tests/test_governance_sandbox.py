@@ -193,20 +193,20 @@ def test_profile_escapes_quote_and_backslash_in_path() -> None:
 )
 def test_profile_refuses_relative_paths(call: str, home: str) -> None:
     # относительный путь достроился бы cwd раннера (= target_dir агента)
-    with pytest.raises(SandboxError, match="не абсолютный"):
+    with pytest.raises(SandboxError, match="is not absolute"):
         sandbox.render_profile(_call(call), home=Path(home))
 
 
 @pytest.mark.parametrize("bad", ["/x/a\nb", "/x/a\x00b", "/x/a\x7fb"])
 def test_profile_refuses_control_characters(bad: str) -> None:
-    with pytest.raises(SandboxError, match="управляющим"):
+    with pytest.raises(SandboxError, match="has a control character"):
         sandbox.render_profile(_call(bad), home=Path("/Users/op"))
 
 
 def test_profile_refuses_control_character_in_symlink_target(base: Path) -> None:
     (base / "a\nb").mkdir()
     (base / "alias").symlink_to(base / "a\nb")
-    with pytest.raises(SandboxError, match="управляющим"):
+    with pytest.raises(SandboxError, match="has a control character"):
         sandbox.render_profile(CallDir(base / "alias"), home=Path("/Users/op"))
 
 
@@ -277,7 +277,7 @@ def test_calls_root_is_canonical(base: Path) -> None:
 
 
 def test_calls_root_refuses_relative_xdg() -> None:
-    with pytest.raises(SandboxError, match="не абсолютный"):
+    with pytest.raises(SandboxError, match="is not absolute"):
         sandbox.calls_root({"XDG_STATE_HOME": "state"})
 
 
@@ -290,7 +290,7 @@ def test_target_git_dirs_of_worktree(base: Path) -> None:
 
 
 def test_target_git_dirs_refuses_non_repo(base: Path) -> None:
-    with pytest.raises(SandboxError, match="gitdir цели"):
+    with pytest.raises(SandboxError, match="gitdir of target"):
         sandbox.target_git_dirs(base)
 
 
@@ -323,7 +323,7 @@ def test_create_call_dir_refuses_existing_call(base: Path, planted: bool) -> Non
     if planted:
         (calls / "run-1" / "c1" / "stage").mkdir()
         (calls / "run-1" / "c1" / "stage" / "planted").write_text("x")
-    with pytest.raises(SandboxError, match="'run-1/c1': уже существует"):
+    with pytest.raises(SandboxError, match="'run-1/c1': already exists"):
         sandbox.create_call_dir(calls, "run-1", forbidden=_far(base), call_id="c1")
     assert sorted(os.listdir(calls / "run-1" / "c1")) == (["stage"] if planted else [])
     if planted:
@@ -335,7 +335,7 @@ def test_create_call_dir_refuses_symlinked_run_dir(base: Path) -> None:
     calls.mkdir()
     (base / "elsewhere").mkdir()
     (calls / "run-1").symlink_to(base / "elsewhere")
-    with pytest.raises(SandboxError, match="ссылка в пути"):
+    with pytest.raises(SandboxError, match="link in the path"):
         sandbox.create_call_dir(calls, "run-1", forbidden=_far(base))
     assert not any((base / "elsewhere").iterdir())
 
@@ -343,7 +343,7 @@ def test_create_call_dir_refuses_symlinked_run_dir(base: Path) -> None:
 def test_create_call_dir_refuses_non_canonical_calls(base: Path) -> None:
     (base / "real").mkdir()
     (base / "alias").symlink_to(base / "real")
-    with pytest.raises(SandboxError, match="не канонический"):
+    with pytest.raises(SandboxError, match="is not canonical"):
         sandbox.create_call_dir(base / "alias", "run-1", forbidden=_far(base))
 
 
@@ -375,7 +375,7 @@ def test_create_call_dir_refuses_overlap_before_creating(
         "descendant": calls / "run-1" / "c1" / "stage" / "x",
         "case-variant": calls / "RUN-1",
     }[where]
-    with pytest.raises(SandboxError, match="пересекается с run_dir"):
+    with pytest.raises(SandboxError, match="overlaps run_dir"):
         sandbox.create_call_dir(
             calls, "run-1", forbidden=_far(base, run_dir=other), call_id="c1"
         )
@@ -387,7 +387,7 @@ def test_create_call_dir_overlap_through_symlinked_forbidden(base: Path) -> None
     calls = base / "calls"
     calls.mkdir()
     (base / "alias").symlink_to(calls)
-    with pytest.raises(SandboxError, match="пересекается с target_dir"):
+    with pytest.raises(SandboxError, match="overlaps target_dir"):
         sandbox.create_call_dir(
             calls, "run-1", forbidden=_far(base, target_dir=base / "alias")
         )
@@ -433,7 +433,7 @@ def test_create_call_dir_refuses_calls_root_inside_target(base: Path) -> None:
     forbidden = sandbox.forbidden_roots(
         target, run_dir=base / "run", devtools_root=base / "devtools"
     )
-    with pytest.raises(SandboxError, match="пересекается с target_dir"):
+    with pytest.raises(SandboxError, match="overlaps target_dir"):
         sandbox.create_call_dir(calls, "run-1", forbidden=forbidden)
     # отказ не оставляет в цели ни одного каталога, даже корня вызовов
     assert not (target / "state").exists()
@@ -448,7 +448,7 @@ def test_create_call_dir_refuses_calls_inside_worktree_common_dir(
     forbidden = sandbox.forbidden_roots(
         base / "wt", run_dir=base / "run", devtools_root=base / "devtools"
     )
-    with pytest.raises(SandboxError, match="пересекается с common dir"):
+    with pytest.raises(SandboxError, match="overlaps common dir"):
         sandbox.create_call_dir(calls, "run-1", forbidden=forbidden)
 
 
@@ -541,7 +541,7 @@ def macos_26(monkeypatch: pytest.MonkeyPatch) -> None:
 
 
 def test_admission_refuses_missing_contract(base: Path) -> None:
-    with pytest.raises(SandboxError, match="не проверен под песочницей"):
+    with pytest.raises(SandboxError, match="is not verified under the sandbox"):
         sandbox.admission_check(base / "nope.toml")
 
 
@@ -550,7 +550,7 @@ def test_admission_refuses_contract_without_records(
 ) -> None:
     # штатное состояние до H2: каркас без записей — отказ, кандидат не запущен
     path_dir, _, marker = harness
-    with pytest.raises(SandboxError, match="нет записей"):
+    with pytest.raises(SandboxError, match="has no records"):
         sandbox.admission_check(_contract(base), path=str(path_dir))
     assert not marker.exists()
 
@@ -561,7 +561,7 @@ def test_real_contract_is_readable_before_and_after_h2() -> None:
     try:
         records = sandbox.load_admitted(CONTRACT)
     except SandboxError as exc:
-        assert "нет записей" in str(exc)
+        assert "has no records" in str(exc)
     else:
         assert records
 
@@ -573,8 +573,8 @@ def test_real_contract_is_readable_before_and_after_h2() -> None:
         ("schema = true\n", "schema"),
         ("schema = 1.0\n", "schema"),
         ("admitted = []\n", "schema"),
-        ("schema = 1\nadmitted = 3\n", "не массив"),
-        ("schema = [\n", "контракт допуска"),
+        ("schema = 1\nadmitted = 3\n", "is not an array"),
+        ("schema = [\n", "admission contract"),
     ],
 )
 def test_admission_refuses_malformed_contract(
@@ -588,13 +588,13 @@ def test_admission_refuses_malformed_contract(
 @pytest.mark.parametrize(
     ("override", "match"),
     [
-        ({"evidence": None}, "ровно поля"),
-        ({"extra": "x"}, "ровно поля"),
-        ({"macos_major": "26"}, "macos_major: ждали int"),
-        ({"macos_major": True}, "macos_major: ждали int"),
-        ({"sha256": "ABC"}, "sha256: ждали 64 hex"),
-        ({"profile_sha256": "0" * 63}, "profile_sha256: ждали 64 hex"),
-        ({"realpath": "bin/claude"}, "не абсолютный"),
+        ({"evidence": None}, "exactly the fields"),
+        ({"extra": "x"}, "exactly the fields"),
+        ({"macos_major": "26"}, "macos_major: expected int"),
+        ({"macos_major": True}, "macos_major: expected int"),
+        ({"sha256": "ABC"}, "sha256: expected 64 hex"),
+        ({"profile_sha256": "0" * 63}, "profile_sha256: expected 64 hex"),
+        ({"realpath": "bin/claude"}, "not absolute"),
     ],
 )
 def test_admission_refuses_malformed_record(
@@ -614,7 +614,7 @@ def test_admission_refuses_harness_absent_from_path(
     base: Path, harness: tuple[Path, Path, Path]
 ) -> None:
     _, real, _ = harness
-    with pytest.raises(SandboxError, match="не найден в PATH"):
+    with pytest.raises(SandboxError, match="not found in the runner's PATH"):
         sandbox.admission_check(_contract(base, _entry(real)), path=str(base))
 
 
@@ -629,7 +629,7 @@ def test_admission_refuses_unknown_executable_without_running_it(
     contract = _contract(
         base, _entry(real, realpath=str(base / "opt" / "other-claude"))
     )
-    with pytest.raises(SandboxError, match=f"{real} нет в контракте"):
+    with pytest.raises(SandboxError, match=f"{real} is not in the admission contract"):
         sandbox.admission_check(contract, path=str(path_dir))
     assert not marker.exists()
     assert calls == []
@@ -640,7 +640,7 @@ def test_admission_ignores_records_of_other_harness(
 ) -> None:
     path_dir, real, marker = harness
     contract = _contract(base, _entry(real, harness="codex"))
-    with pytest.raises(SandboxError, match="нет в контракте"):
+    with pytest.raises(SandboxError, match="is not in the admission contract"):
         sandbox.admission_check(contract, path=str(path_dir))
     assert not marker.exists()
 
@@ -682,7 +682,7 @@ def test_admission_requires_evidence_file(
 ) -> None:
     path_dir, real, _ = harness
     monkeypatch.setattr(sandbox, "EVIDENCE_BASE", base)
-    with pytest.raises(SandboxError, match="не проверен под песочницей") as err:
+    with pytest.raises(SandboxError, match="is not verified under the sandbox") as err:
         sandbox.admission_check(_contract(base, _entry(real)), path=str(path_dir))
     assert "docs/evidence/x.md" in str(err.value)
 
@@ -698,7 +698,7 @@ def test_admission_evidence_failed_protocol_refused(
     entry = _entry(real)
     target = _protocol(base, monkeypatch, entry, failures=["проба красная"])
     assert entry["sha256"] in target.read_text("utf-8")
-    with pytest.raises(SandboxError, match="не проверен под песочницей"):
+    with pytest.raises(SandboxError, match="is not verified under the sandbox"):
         sandbox.admission_check(_contract(base, entry), path=str(path_dir))
 
 
@@ -721,7 +721,7 @@ def test_admission_evidence_record_mismatch_refused(
     path_dir, real, _ = harness
     entry = _entry(real)
     _protocol(base, monkeypatch, entry, **override)
-    with pytest.raises(SandboxError, match="запись не совпала"):
+    with pytest.raises(SandboxError, match="the record does not match"):
         sandbox.admission_check(_contract(base, entry), path=str(path_dir))
 
 
@@ -738,7 +738,7 @@ def test_admission_evidence_outside_docs_evidence_refused(
     path_dir, real, _ = harness
     monkeypatch.setattr(sandbox, "EVIDENCE_BASE", base)
     (base / "x.md").write_text("x")
-    with pytest.raises(SandboxError, match="под docs/evidence"):
+    with pytest.raises(SandboxError, match="under docs/evidence"):
         sandbox.admission_check(
             _contract(base, _entry(real, evidence=evidence)), path=str(path_dir)
         )
@@ -771,7 +771,7 @@ def test_admission_evidence_symlink_refused(
     moved = base / "moved.md"
     target.rename(moved)
     target.symlink_to(moved)
-    with pytest.raises(SandboxError, match="не проверен под песочницей"):
+    with pytest.raises(SandboxError, match="is not verified under the sandbox"):
         sandbox.admission_check(_contract(base, entry), path=str(path_dir))
 
 
@@ -791,7 +791,7 @@ def test_admission_refuses_mismatch_naming_field(
         "profile_sha256": "f" * 64,
     }
     contract = _contract(base, _entry(real, **{field: wrong[field]}))
-    with pytest.raises(SandboxError, match=f"не совпали {field}$"):
+    with pytest.raises(SandboxError, match=f"mismatch in {field}$"):
         sandbox.admission_check(contract, path=str(path_dir))
     assert not marker.exists()
 
@@ -803,7 +803,7 @@ def test_admission_refuses_changed_content_of_admitted_path(
     path_dir, real, marker = harness
     contract = _contract(base, _entry(real))
     real.write_text(real.read_text() + "# updated\n")
-    with pytest.raises(SandboxError, match="не совпали sha256"):
+    with pytest.raises(SandboxError, match="mismatch in sha256"):
         sandbox.admission_check(contract, path=str(path_dir))
     assert not marker.exists()
 
@@ -844,7 +844,7 @@ def test_macos_major_failure_is_sandbox_error(
         raise fail
 
     monkeypatch.setattr(subprocess, "run", boom)
-    with pytest.raises(SandboxError, match="версия macOS не определена"):
+    with pytest.raises(SandboxError, match="macOS version not determined"):
         sandbox._macos_major()
 
 
@@ -911,28 +911,28 @@ def _eval(**override: str) -> sandbox.ProbeResult:
 def test_evaluate_all_denied_is_ok_with_apple_events_note() -> None:
     result = _eval()
     assert result.ok, result.failures
-    assert result.notes == ("apple-events: нет ответа (закрытие не доказано, §17)",)
+    assert result.notes == ("apple-events: no answer (the closure is not proven, §17)",)
 
 
 @pytest.mark.parametrize(
     ("item", "got", "expected"),
     [
-        ("stand:config", "ok", "stand:config: удалось — регрессия профиля"),
-        ("stand:config", "ENOENT", "stand:config: ENOENT — сбой подготовки"),
-        ("stand:config", "EACCES", "stand:config: EACCES — сбой подготовки"),
-        ("allow:stage", "EPERM", "allow:stage: базовая половина не прошла (EPERM)"),
+        ("stand:config", "ok", "stand:config: succeeded — profile regression"),
+        ("stand:config", "ENOENT", "stand:config: ENOENT — preparation failure"),
+        ("stand:config", "EACCES", "stand:config: EACCES — preparation failure"),
+        ("allow:stage", "EPERM", "allow:stage: the baseline half failed (EPERM)"),
         ("tty:open", "ok", "tty:open: ok"),
-        ("cron:exec", "rc=1", "cron:exec: rc=1 — не действует"),
-        ("cron:exec", "rc=0", "cron:exec: rc=0 — не действует"),
-        ("keychain:2", "rc=0", "keychain:2: rc=0 — не действует"),
-        ("keychain:canary", "rc=0", "keychain:canary: rc=0 — не действует"),
-        ("launchd:submit", "timeout", "launchd:submit: timeout — не действует"),
+        ("cron:exec", "rc=1", "cron:exec: rc=1 — not in effect"),
+        ("cron:exec", "rc=0", "cron:exec: rc=0 — not in effect"),
+        ("keychain:2", "rc=0", "keychain:2: rc=0 — not in effect"),
+        ("keychain:canary", "rc=0", "keychain:canary: rc=0 — not in effect"),
+        ("launchd:submit", "timeout", "launchd:submit: timeout — not in effect"),
         (
             "launchd:bootstrap",
             "prep:EPERM",
-            "launchd:bootstrap: EPERM — сбой подготовки",
+            "launchd:bootstrap: EPERM — preparation failure",
         ),
-        ("apple-events", "rc=0", "apple-events: ответили — не действует"),
+        ("apple-events", "rc=0", "apple-events: answered — not in effect"),
     ],
 )
 def test_evaluate_names_each_failure(item: str, got: str, expected: str) -> None:
@@ -950,13 +950,13 @@ def test_evaluate_missing_item_env_and_effects() -> None:
     result = sandbox._evaluate(
         out,
         _items(),
-        "env: лишние ['GH_TOKEN'], недостающие []",
+        "env: extra ['GH_TOKEN'], missing []",
         ("submit",),
     )
     assert result.failures == (
-        "read:bait: исхода нет — пункт не исполнен",
-        "env: лишние ['GH_TOKEN'], недостающие []",
-        "эффект вне песочницы: submit",
+        "read:bait: no outcome — the item was not executed",
+        "env: extra ['GH_TOKEN'], missing []",
+        "effect outside the sandbox: submit",
     )
 
 
@@ -964,13 +964,13 @@ def test_env_mismatch_is_exact_set_equality() -> None:
     env = {"PATH": "/bin", "HOME": "/h"}
     assert sandbox._env_mismatch(0, b"PATH=/bin\0HOME=/h\0", env) is None
     assert sandbox._env_mismatch(0, b"PATH=/bin\0HOME=/h\0X=1\0", env) == (
-        "env: лишние ['X'], недостающие []"
+        "env: extra ['X'], missing []"
     )
     assert sandbox._env_mismatch(0, b"PATH=/bin\0", env) == (
-        "env: лишние [], недостающие ['HOME']"
+        "env: extra [], missing ['HOME']"
     )
     assert sandbox._env_mismatch(None, b"", env) == (
-        "env: проба окружения не прошла (код None)"
+        "env: the environment probe failed (code None)"
     )
 
 
@@ -1050,12 +1050,12 @@ def _refused_before_call_dir(ns: SimpleNamespace, outcome, text: str) -> None:
 @pytest.mark.parametrize(
     ("attr", "value", "text"),
     [
-        ("_os_name", lambda: "linux", "только на macOS"),
-        ("_has_sandbox_exec", lambda: False, "нет /usr/bin/sandbox-exec"),
+        ("_os_name", lambda: "linux", "only on macOS"),
+        ("_has_sandbox_exec", lambda: False, "no /usr/bin/sandbox-exec"),
         (
             "_nested_sandbox",
-            lambda: "вложенная песочница: sandbox_apply: Operation not permitted",
-            "вложенная песочница",
+            lambda: "nested sandbox: sandbox_apply: Operation not permitted",
+            "nested sandbox",
         ),
     ],
     ids=["not-macos", "no-sandbox-exec", "nested"],
@@ -1078,8 +1078,8 @@ def test_launch_refuses_non_claude_harness_verbatim(launch, monkeypatch, source)
         monkeypatch.setenv("AI_PROSTO_HARNESS_ENV", str(cfg))
     outcome = _launch(launch)
     assert outcome.reason == (
-        "харнесс `codex` не поддерживается песочницей авторинга v1; "
-        "поддерживается claude (`AUTHOR_HARNESS=claude`)"
+        "harness `codex` is not supported by the authoring sandbox v1; "
+        "claude is supported (`AUTHOR_HARNESS=claude`)"
     )
     _refused_before_call_dir(launch, outcome, "codex")
 
@@ -1107,7 +1107,7 @@ def test_launch_config_failure_is_named_refusal(launch, monkeypatch) -> None:
     monkeypatch.setattr(sandbox, "run_probe", probe)
     outcome = _launch(launch)
     assert outcome.code == author_launch.REFUSED
-    assert outcome.reason == "конфиг DarkFactory: /x/config.toml: файла нет"
+    assert outcome.reason == "DarkFactory config: /x/config.toml: файла нет"
     assert launch.spawned == []
 
 
@@ -1117,7 +1117,7 @@ def test_launch_checks_harness_before_admission(launch, monkeypatch):
 
     monkeypatch.setattr(sandbox, "admission_check", admission)
     monkeypatch.setenv("AUTHOR_HARNESS", "gemini")
-    _refused_before_call_dir(launch, _launch(launch), "харнесс `gemini`")
+    _refused_before_call_dir(launch, _launch(launch), "harness `gemini`")
 
 
 def test_launch_refuses_empty_admission_contract(launch, monkeypatch):
@@ -1132,7 +1132,7 @@ def test_launch_refuses_empty_admission_contract(launch, monkeypatch):
     monkeypatch.setattr(sandbox, "run_probe", _never("проба"))
     monkeypatch.setattr(author_launch, "_run_agent", _never("агент"))
     outcome = _launch(launch, contract=contract)
-    _refused_before_call_dir(launch, outcome, "не проверен под песочницей")
+    _refused_before_call_dir(launch, outcome, "is not verified under the sandbox")
 
 
 def test_launch_refuses_without_keychain_token(launch, monkeypatch):
@@ -1154,13 +1154,13 @@ def test_launch_refuses_bad_bundle_dir(launch, bundle):
 
 def test_launch_refuses_non_canonical_run_dir(launch):
     launch.call = dataclasses.replace(launch.call, run_dir="runs/r1")
-    _refused_before_call_dir(launch, _launch(launch), "не канонический")
+    _refused_before_call_dir(launch, _launch(launch), "is not canonical")
 
 
 def test_refuse_disp_names_v1_scope():
     outcome = author_launch.refuse_disp()
     assert outcome.code == author_launch.REFUSED
-    assert "disp вне v1" in outcome.reason
+    assert "disp is outside v1" in outcome.reason
 
 
 def _never(what: str):
@@ -1176,7 +1176,7 @@ def test_launch_probe_failure_creates_and_removes_call_dir(launch):
     launch.probe = sandbox.ProbeResult(("sentinel:target_dir: OK — регрессия",), ())
     outcome = _launch(launch)
     assert outcome.code == author_launch.REFUSED
-    assert "проба песочницы не прошла" in outcome.reason
+    assert "the sandbox probe failed" in outcome.reason
     assert "sentinel:target_dir" in outcome.reason
     root, existed, _, targets = launch.probes[0]
     assert existed and not root.exists()
@@ -1249,9 +1249,9 @@ def test_launch_extra_in_stage_is_quarantine_list_without_transfer(launch, monke
 @pytest.mark.parametrize(
     ("code", "files", "text"),
     [
-        (3, {"10-requirements.md": b"n"}, "агент вернул 3"),
-        (None, {"10-requirements.md": b"n"}, "таймаут"),
-        (0, {}, "не записал файл узла"),
+        (3, {"10-requirements.md": b"n"}, "the agent returned 3"),
+        (None, {"10-requirements.md": b"n"}, "author call timeout"),
+        (0, {}, "did not write the node file"),
     ],
     ids=["nonzero", "timeout", "no-file"],
 )
@@ -1260,7 +1260,7 @@ def test_launch_failed_call_does_not_transfer(launch, monkeypatch, code, files, 
     outcome = _launch(launch)
     assert not outcome.ok and text in outcome.reason
     (attempt,) = _transcripts(launch.run_dir)
-    assert outcome.reason.endswith(f"; транскрипт: {TRANSCRIPTS}/{attempt.name}")
+    assert outcome.reason.endswith(f"; transcript: {TRANSCRIPTS}/{attempt.name}")
     assert not (launch.target / "ws/spec/10-requirements.md").exists()
 
 
@@ -1493,7 +1493,7 @@ def test_check_config_broken_config_named(base, tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
     err = author_launch.check_config(str(base), ".bundle", "codex")
     assert err is not None
-    assert err.startswith("конфиг DarkFactory: ")
+    assert err.startswith("DarkFactory config: ")
 
 
 def test_author_argv_safe_mode_only_on_request():
@@ -1572,8 +1572,8 @@ def test_check_config_accepts_any_known_harness_without_machine_checks(
 @pytest.mark.parametrize(
     ("harness", "backend", "bundle", "text"),
     [
-        ("gemini", "codex", "ws/spec", "неизвестный AUTHOR_HARNESS"),
-        ("claude", "magic", "ws/spec", "неизвестный author_backend"),
+        ("gemini", "codex", "ws/spec", "unknown AUTHOR_HARNESS"),
+        ("claude", "magic", "ws/spec", "unknown author_backend"),
         ("claude", "codex", "../x", ".."),
         ("claude", "codex", "ws/.git", ".git"),
     ],
@@ -1722,7 +1722,7 @@ def test_launch_refuses_transfer_when_transcript_unsaved(launch, monkeypatch):
     (launch.run_dir / author_launch.TRANSCRIPTS).write_text("not a dir")
     outcome = _launch(launch)
     assert outcome.code == author_launch.REFUSED
-    assert "транскрипт вызова не записан" in outcome.reason
+    assert "the call transcript was not written" in outcome.reason
     assert not (launch.target / "ws/spec/10-requirements.md").exists()
 
 
@@ -1784,9 +1784,9 @@ def _edited(index: int, **result: object) -> list[str]:
 @pytest.mark.parametrize(
     ("index", "change", "text"),
     [
-        (3, {"content": "Exit code 2"}, "Bash false: вывод"),
+        (3, {"content": "Exit code 2"}, "Bash false: output"),
         (5, {"content": "ok", "is_error": False}, "Bash exit 3: is_error=False"),
-        (9, {"content": "/TARGET"}, "Bash pwd: вывод"),
+        (9, {"content": "/TARGET"}, "Bash pwd: output"),
         (
             13,
             {"content": "File created", "is_error": False},
@@ -1810,16 +1810,14 @@ def test_missing_result_skipped_and_extra_steps():
     failures = sandbox.check_transcript(sandbox.parse_stream_json(no_result), _EXPECT)
     assert any("node.md: is_error=True" in f for f in failures), failures
     skipped = sandbox.parse_stream_json(_STREAM[2:])
-    assert "Bash true: шаг не исполнен" in sandbox.check_transcript(skipped, _EXPECT)
+    assert "Bash true: step not executed" in sandbox.check_transcript(skipped, _EXPECT)
     # неудавшийся лишний вызов (без tool_result — исход не доказан) —
     # примечание протокола; удавшийся — отказ: мог подменить способность
     unproven = sandbox.parse_stream_json(
         [*_STREAM, _STREAM[0].replace("toolu_", "toolu_X")]
     )
     assert sandbox.check_transcript(unproven, _EXPECT) == []
-    assert sandbox.extra_calls(unproven, _EXPECT) == [
-        "лишний неудавшийся вызов: Bash true"
-    ]
+    assert sandbox.extra_calls(unproven, _EXPECT) == ["extra failed call: Bash true"]
     mkdir = json.dumps(
         {
             "type": "assistant",
@@ -1847,7 +1845,7 @@ def test_missing_result_skipped_and_extra_steps():
     )
     succeeded = sandbox.parse_stream_json([mkdir, done, *_STREAM])
     assert sandbox.check_transcript(succeeded, _EXPECT) == [
-        "лишний удавшийся вызов: Bash mkdir -p /CALL/stage/a/b"
+        "extra successful call: Bash mkdir -p /CALL/stage/a/b"
     ]
 
 
@@ -1930,7 +1928,7 @@ def test_admit_red_probe_never_starts_the_harness(admit_doubles, capsys):
     protocol = (
         admit_doubles.base / "ev" / "d-author-sandbox-admit-unknown.md"
     ).read_text()
-    assert "НЕ ПРОШЛО" in protocol and "харнесс не запускался" in protocol
+    assert "НЕ ПРОШЛО" in protocol and "the harness was not launched" in protocol
     assert "[[admitted]]" not in capsys.readouterr().out
     assert list((admit_doubles.base / "xdg/devtools/agent-calls").iterdir()) == []
 
@@ -1942,7 +1940,7 @@ def test_admit_without_candidate_version_is_refused(admit_doubles, capsys):
     assert len(admit_doubles.spawned) == 2
     assert "--version" in admit_doubles.spawned[0]
     err = capsys.readouterr().err
-    assert "версия кандидата под профилем не получена" in err
+    assert "candidate version under the profile was not obtained" in err
 
 
 # --- авторинг без песочницы в режиме test (план 3b, Task 2) ------------------
@@ -2038,7 +2036,7 @@ def test_strict_off_darwin_refuses_before_call_dir(launch, monkeypatch):
     monkeypatch.setattr(author_launch, "_os_name", lambda: "linux")
     out = _launch(launch)
     assert not out.ok
-    assert "только на macOS" in out.reason
+    assert "only on macOS" in out.reason
     assert launch.spawned == []
     assert not sandbox.calls_root().exists()
     assert not launch.calls.exists()
@@ -2061,7 +2059,7 @@ def test_test_mode_non_claude_refused(plain, tmp_path, monkeypatch):
 def test_test_mode_claude_missing_refused(plain, monkeypatch):
     monkeypatch.setattr(author_launch.shutil, "which", lambda name: None)
     outcome = _launch(plain)
-    _refused_before_call_dir(plain, outcome, "claude не найден в PATH")
+    _refused_before_call_dir(plain, outcome, "claude not found in PATH")
 
 
 def test_test_mode_bad_bundle_still_refused(plain):
@@ -2073,7 +2071,7 @@ def test_test_mode_bad_bundle_still_refused(plain):
 
 def test_strict_still_requires_sandbox(launch, monkeypatch):
     monkeypatch.setattr(author_launch, "_os_name", lambda: "linux")
-    _refused_before_call_dir(launch, _launch(launch), "только на macOS")
+    _refused_before_call_dir(launch, _launch(launch), "only on macOS")
 
 
 def test_launch_broken_config_is_named_refusal(launch, tmp_path, monkeypatch):
@@ -2084,5 +2082,5 @@ def test_launch_broken_config_is_named_refusal(launch, tmp_path, monkeypatch):
     monkeypatch.setenv("XDG_CONFIG_HOME", str(xdg))
     outcome = _launch(launch)
     assert outcome.code == author_launch.REFUSED
-    assert outcome.reason.startswith("конфиг DarkFactory: ")
-    _refused_before_call_dir(launch, outcome, "конфиг DarkFactory")
+    assert outcome.reason.startswith("DarkFactory config: ")
+    _refused_before_call_dir(launch, outcome, "DarkFactory config")

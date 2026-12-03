@@ -733,13 +733,10 @@ question.
 
 Only a FAIL that the reviewer fully explained with findings can be accepted
 despite. If that is not so, `dfl` names the reason once and does not offer
-the option (these reasons come from `governance/` and are printed in
-Russian): `пункт правил ребра … не оценён — повторите проверку` ("a rule
-item of edge … is not rated — repeat the check"),
-`ребро … без блокирующих замечаний — поправьте узел по замечаниям` ("edge …
-has no blocking findings — fix the node by the findings"),
-`проверка ребра … не состоялась (ERROR) — повторите проверку` ("the check of
-edge … did not take place (ERROR) — repeat the check"). An inapplicable edge
+the option: `a rule item of edge … is not rated — retry the check`,
+`edge … has no blocking findings — fix the node by the findings`,
+`the check of edge … did not take place (ERROR) — retry the check`. An
+inapplicable edge
 (N/A) does not prevent the acceptance: it counts as passed. `dfl` advises
 a repeated check only where it can help.
 

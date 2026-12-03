@@ -153,8 +153,8 @@ def coverage_findings(req_text: str, design_text: str) -> list[str]:
         qid = miss.group(1)
         if qid not in questions:
             findings.append(
-                f"{qid}: буллет не соответствует машинной грамматике Q — "
-                "входное множество недостоверно"
+                f"{qid}: the bullet does not match the Q machine grammar — "
+                "the input set is unreliable"
             )
     # 2. дубли #### Q-NN в design: спека §4 — каждый вопрос присутствует
     #    ровно один раз; «последний побеждает» гасил бы противоречащую пару.
@@ -164,13 +164,13 @@ def coverage_findings(req_text: str, design_text: str) -> list[str]:
     for qid, count in seen.items():
         if count > 1:
             findings.append(
-                f"{qid}: объявлен {count} раза в design (ожидается ровно один)"
+                f"{qid}: declared {count} times in design (exactly one expected)"
             )
     # 3. deferred без reason: — по ВСЕМ резолюциям design, включая Q вне
     #    входного набора (иначе рендер получает justification None).
     for qid, (state, reason) in resolutions.items():
         if state == "deferred" and not reason:
-            findings.append(f"{qid}: resolution: deferred без строки reason:")
+            findings.append(f"{qid}: resolution: deferred without a reason: line")
 
     if not architects_qs:
         if (
@@ -178,15 +178,15 @@ def coverage_findings(req_text: str, design_text: str) -> list[str]:
             is None
         ):
             findings.append(
-                "design: входной набор архитектурных вопросов пуст, но "
-                f"строка-декларация «{_EMPTY_DECLARATION}» отсутствует"
+                "design: the input set of architecture questions is empty, but "
+                f"the declaration line «{_EMPTY_DECLARATION}» is missing"
             )
         return findings
 
     for qid in architects_qs:
         if qid not in resolutions:
             findings.append(
-                f"{qid}: не покрыт резолюцией в design "
-                "(owner_role: architects в requirements)"
+                f"{qid}: not covered by a resolution in design "
+                "(owner_role: architects in requirements)"
             )
     return findings

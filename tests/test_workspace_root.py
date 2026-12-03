@@ -244,7 +244,7 @@ def test_author_launch_probe_config_error_is_named_refusal(monkeypatch) -> None:
         str,
         None,  # type: ignore[arg-type]
     )
-    assert "конфиг DarkFactory" in str(out)
+    assert "DarkFactory config" in str(out)
 
 
 def test_accept_pr_target_dir_is_workspace_repo(tmp_path, monkeypatch) -> None:

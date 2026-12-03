@@ -145,7 +145,7 @@ def test_customer_path_trace_is_rejected_before_materialization(
         customer_brief().replace("traces_to: []", "traces_to: [notes/context.md]"),
     )
 
-    with pytest.raises(brief_input.BriefInputError, match="путевыми"):
+    with pytest.raises(brief_input.BriefInputError, match="with path traces_to"):
         brief_input.inspect_brief(path)
 
 
@@ -160,7 +160,7 @@ def test_customer_scalar_path_trace_is_rejected_before_materialization(
         customer_brief().replace("traces_to: []", "traces_to: notes/context.md"),
     )
 
-    with pytest.raises(brief_input.BriefInputError, match="путевыми"):
+    with pytest.raises(brief_input.BriefInputError, match="with path traces_to"):
         brief_input.inspect_brief(path)
 
 
@@ -272,7 +272,7 @@ def test_engineer_rejects_customer_upstream_with_path_traces(
     _write(tmp_path / "customer.md", customer)
     path = _write(tmp_path / "engineer.md", engineer_brief())
 
-    with pytest.raises(brief_input.BriefInputError, match="путевыми"):
+    with pytest.raises(brief_input.BriefInputError, match="with path traces_to"):
         brief_input.inspect_brief(path)
 
 
@@ -284,7 +284,7 @@ def test_engineer_rejects_multiple_path_refs(tmp_path: Path) -> None:
     )
     path = _write(tmp_path / "engineer.md", text)
 
-    with pytest.raises(brief_input.BriefInputError, match="ровно один"):
+    with pytest.raises(brief_input.BriefInputError, match="exactly one"):
         brief_input.inspect_brief(path)
 
 
@@ -350,19 +350,19 @@ def test_requirements_findings_accepts_exact_source_coverage() -> None:
     [
         (
             _requirements().replace("#### NFR-01: Safety\n**Priority**: Should\n", ""),
-            "NFR-01: в requirements найдено 0",
+            "NFR-01: 0 declarations found in requirements",
         ),
         (
             _requirements() + "\n#### FR-01: Duplicate\n**Priority**: Must\n",
-            "FR-01: в requirements найдено 2",
+            "FR-01: 2 declarations found in requirements",
         ),
         (
             _requirements().replace("**Priority**: Must", "**Priority**: Should"),
-            "source Priority Must понижен",
+            "source Priority Must is lowered",
         ),
         (
             _requirements().replace("#### FR-01:", "### FR-01:"),
-            "не соответствует машинной грамматике",
+            "does not match the machine grammar",
         ),
     ],
 )
@@ -379,7 +379,7 @@ def test_requirements_findings_rejects_duplicate_source_id() -> None:
 
     findings = brief_input.requirements_findings(duplicated, _requirements())
 
-    assert any("discovery source объявляет id 2 раза" in item for item in findings)
+    assert any("discovery source declares the id 2 times" in item for item in findings)
 
 
 def test_descriptor_source_paths_narrows_shape() -> None:
@@ -409,5 +409,5 @@ def test_descriptor_source_blobs_narrows_shape() -> None:
 def test_required_missing_key_is_an_error(fn) -> None:
     """Ревью #530: для fail-closed гвардов «ключа нет» — неустановленный факт,
     а не «источников нет»; до сужения типов это был KeyError."""
-    with pytest.raises(ValueError, match="отсутствует"):
+    with pytest.raises(ValueError, match="is missing"):
         fn({}, required=True)

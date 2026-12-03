@@ -82,10 +82,10 @@ def _parts(rel: str | PurePosixPath) -> tuple[str, ...]:
     if text in ("", "."):
         return ()
     if text.startswith("/"):
-        raise SafeIOError(f"путь {text!r} абсолютный")
+        raise SafeIOError(f"path {text!r} is absolute")
     parts = tuple(text.split("/"))
     if any(part in ("", ".", "..") for part in parts):
-        raise SafeIOError(f"путь {text!r} с пустым, `.` или `..` компонентом")
+        raise SafeIOError(f"path {text!r} has an empty, `.` or `..` component")
     return parts
 
 
@@ -113,7 +113,7 @@ def _open(
         return os.open(path, flags | NOFOLLOW_ANY, mode, dir_fd=dir_fd)
     except OSError as exc:
         if exc.errno == errno.ELOOP:
-            raise SafeIOError(f"{path!r}: ссылка в пути") from exc
+            raise SafeIOError(f"{path!r}: link in the path") from exc
         raise SafeIOError(f"{path!r}: {exc.strerror}") from exc
 
 
@@ -147,11 +147,11 @@ def _open_walk(path: str, flags: int, dir_fd: int | None, mode: int) -> int:
     if absolute:
         comps = comps[1:]
     if not comps or any(c in ("", ".", "..") for c in comps):
-        raise SafeIOError(f"{path!r}: путь с пустым, `.` или `..` компонентом")
+        raise SafeIOError(f"{path!r}: path with an empty, `.` or `..` component")
     if absolute:
         fd = os.open("/", os.O_RDONLY | os.O_DIRECTORY)
     elif dir_fd is None:
-        raise SafeIOError(f"{path!r}: относительный путь без dir_fd")
+        raise SafeIOError(f"{path!r}: relative path without dir_fd")
     else:
         fd = dir_fd
     try:
@@ -175,22 +175,22 @@ def read_regular(
     try:
         st = os.fstat(fd)
         if not stat.S_ISREG(st.st_mode):
-            raise SafeIOError(f"{path!r}: не обычный файл")
+            raise SafeIOError(f"{path!r}: not a regular file")
         if st.st_nlink != 1:
-            raise SafeIOError(f"{path!r}: st_nlink={st.st_nlink}, ждали 1")
+            raise SafeIOError(f"{path!r}: st_nlink={st.st_nlink}, expected 1")
         deadline = time.monotonic() + timeout
         chunks: list[bytes] = []
         total = 0
         while total <= limit:
             if time.monotonic() > deadline:
-                raise SafeIOError(f"{path!r}: время чтения истекло ({timeout} с)")
+                raise SafeIOError(f"{path!r}: read timed out ({timeout} s)")
             chunk = os.read(fd, min(_CHUNK, limit + 1 - total))
             if not chunk:
                 break
             chunks.append(chunk)
             total += len(chunk)
         if total > limit:
-            raise SafeIOError(f"{path!r}: больше потолка {limit} байт")
+            raise SafeIOError(f"{path!r}: larger than the limit of {limit} bytes")
         return b"".join(chunks)
     finally:
         os.close(fd)
@@ -267,13 +267,13 @@ def create_dir(root: Path, rel: str | PurePosixPath) -> None:
     """
     parts = _parts(rel)
     if not parts:
-        raise SafeIOError("создание каталога без имени")
+        raise SafeIOError("creating a directory without a name")
     *parents, name = parts
     dir_fd = _dir_chain(root, tuple(parents))
     try:
         os.mkdir(name, 0o755, dir_fd=dir_fd)
     except FileExistsError as exc:
-        raise SafeIOError(f"{'/'.join(parts)!r}: уже существует") from exc
+        raise SafeIOError(f"{'/'.join(parts)!r}: already exists") from exc
     finally:
         os.close(dir_fd)
 
@@ -283,7 +283,7 @@ def publish(root: Path, rel: str | PurePosixPath, data: bytes) -> None:
     """Записать `data` в `root/rel` новым inode поверх конечного имени."""
     parts = _parts(rel)
     if not parts:
-        raise SafeIOError("публикация без имени файла")
+        raise SafeIOError("publishing without a file name")
     *parents, name = parts
     dir_fd = _dir_chain(root, tuple(parents))
     tmp = f".{name}.tmp-{uuid.uuid4().hex}"
@@ -293,7 +293,9 @@ def publish(root: Path, rel: str | PurePosixPath, data: bytes) -> None:
         except FileNotFoundError:
             leaf = None
         if leaf is not None and stat.S_ISDIR(leaf.st_mode):
-            raise SafeIOError(f"{'/'.join(parts)!r}: на месте узла каталог")
+            raise SafeIOError(
+                f"{'/'.join(parts)!r}: a directory is in place of the node"
+            )
         fd = _open(
             tmp,
             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
@@ -349,19 +351,19 @@ def validate_bundle_dir(
     """
     root = str(target_dir)
     if not os.path.isabs(root) or os.path.realpath(root) != root:
-        raise SafeIOError(f"корень цели {root!r} не канонический (realpath)")
+        raise SafeIOError(f"target root {root!r} is not canonical (realpath)")
     if bundle_dir in ("", "."):
-        raise SafeIOError("bundle_dir пустой или `.`")
+        raise SafeIOError("bundle_dir is empty or `.`")
     parts = _parts(bundle_dir)
     if any(_fold(part) == ".git" for part in parts):
-        raise SafeIOError(f"bundle_dir {bundle_dir!r} с компонентом .git")
+        raise SafeIOError(f"bundle_dir {bundle_dir!r} has a .git component")
     full = PurePosixPath(root, *parts)
     if _fold(os.path.realpath(str(full))) != _fold(str(full)):
         raise SafeIOError(
-            f"bundle_dir {bundle_dir!r}: ссылка в существующей части пути"
+            f"bundle_dir {bundle_dir!r}: link in the existing part of the path"
         )
     for git_dir in git_dirs:
         g = PurePosixPath(os.path.realpath(git_dir))
         if paths_overlap(full, g):
-            raise SafeIOError(f"bundle_dir {bundle_dir!r} пересекается с gitdir {g}")
+            raise SafeIOError(f"bundle_dir {bundle_dir!r} overlaps gitdir {g}")
     return PurePosixPath(*parts)

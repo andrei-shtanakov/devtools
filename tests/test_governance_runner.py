@@ -7124,7 +7124,7 @@ def test_gate_passes_legacy_dt_but_says_guarantee_is_absent(
         encoding="utf-8"
     )
     assert "GC-DT-CONTRACT" in findings, findings
-    assert "ГАРАНТИЯ ПЕРЕНОСА" in findings, findings
+    assert "THERE IS NO GUARANTEE THAT deliverables" in findings, findings
 
 
 def test_gate_refuses_a_versionless_bundle_by_default(
@@ -7292,7 +7292,7 @@ def test_gate_index_covers_exactly_the_declared_bundle_composition(
         encoding="utf-8"
     )
     assert "discovery-brief" in findings, findings
-    assert "узел" in findings, findings
+    assert "is missing from the bundle" in findings, findings
 
 
 def test_gate_rejects_an_ambiguous_delivers_source(
@@ -7326,7 +7326,7 @@ def test_gate_rejects_an_ambiguous_delivers_source(
         encoding="utf-8"
     )
     assert "CON-01" in findings, findings
-    assert "неоднозначн" in findings, findings
+    assert "ambiguous" in findings, findings
 
 
 def test_run_json_without_the_compat_field_resumes_strictly(
@@ -9927,7 +9927,7 @@ def test_source_layer_guard_stops_on_incomplete_descriptor(monkeypatch, brief) -
     ops = SimpleNamespace(rev_parse=lambda *a: "h", blob_in_commit=lambda *a: None)
 
     assert runner._source_layer_committed(state, ops) is False
-    assert stops and "отсутствует" in stops[0]
+    assert stops and "is missing" in stops[0]
 
 
 def test_verify_holds_child_lock_through_s8(  # ревью части A, A2
@@ -10821,8 +10821,8 @@ def _assert_refused_at_boundary(state, ops, boundary, text: str) -> None:
 
 
 _HARNESS_TEXT = (
-    "харнесс `codex` не поддерживается песочницей авторинга v1; "
-    "поддерживается claude (`AUTHOR_HARNESS=claude`)"
+    "harness `codex` is not supported by the authoring sandbox v1; "
+    "claude is supported (`AUTHOR_HARNESS=claude`)"
 )
 
 
@@ -10890,12 +10890,12 @@ def test_z17_non_claude_harness_refused_on_reopen(
 
 
 _BREAKS = {
-    "not-macos": ("_os_name", lambda: "linux", "только на macOS"),
+    "not-macos": ("_os_name", lambda: "linux", "only on macOS"),
     "no-sandbox-exec": ("_has_sandbox_exec", lambda: False, "sandbox-exec"),
     "nested": (
         "_nested_sandbox",
-        lambda: "вложенная песочница: sandbox_apply: Operation not permitted",
-        "вложенная песочница",
+        lambda: "nested sandbox: sandbox_apply: Operation not permitted",
+        "nested sandbox",
     ),
 }
 
@@ -10907,7 +10907,7 @@ def test_boundary_refusal_matrix_through_runner(
     """Каждая клетка: `stopped_author` с причиной в состоянии, агент-маркер
     не вызван, каталог вызова не создан, переноса нет, снимок цели вокруг
     границы неизменен."""
-    text = "не проверен под песочницей"
+    text = "is not verified under the sandbox"
     if cell in _BREAKS:
         attr, value, text = _BREAKS[cell]
         monkeypatch.setattr(boundary.launch, attr, value)
@@ -10946,15 +10946,15 @@ def test_boundary_refuses_disp_including_resume_of_started_pipeline(
         tmp_path, "r-disp-v1", ops, monkeypatch, 3, author_backend="disp"
     )
     assert state.wave == 3
-    _assert_refused_at_boundary(state, ops, boundary, "disp вне v1")
+    _assert_refused_at_boundary(state, ops, boundary, "disp is outside v1")
     pipeline = Path(state.target_dir) / ".disputatio" / "pipelines" / state.disp_slug
     pipeline.mkdir(parents=True)  # пайплайн «начат» прежним кодом
     resumed = locked_runner.resume("r-disp-v1", ops)
-    _assert_refused_at_boundary(resumed, ops, boundary, "disp вне v1")
+    _assert_refused_at_boundary(resumed, ops, boundary, "disp is outside v1")
     assert len(ops.around) == 2
     # выход для ЭТОГО прогона назван: author_backend у него не сменить
     reason = (rs.run_dir("r-disp-v1") / "stop-reason.txt").read_text()
-    assert "файл узла руками и повторите resume" in reason
+    assert "node file in place by hand and run resume again" in reason
 
 
 @pytest.mark.parametrize(
@@ -11033,7 +11033,7 @@ def test_manual_reopen_cycle_passes_under_unready_authoring(
 @pytest.mark.parametrize(
     ("harness", "backend", "bundle", "text"),
     [
-        ("gemini", "codex", BUNDLE_DIR, "неизвестный AUTHOR_HARNESS"),
+        ("gemini", "codex", BUNDLE_DIR, "unknown AUTHOR_HARNESS"),
         ("claude", "codex", "../outside", ".."),
         ("claude", "codex", "ws/.git/x", ".git"),
     ],
@@ -11081,7 +11081,7 @@ def test_boundary_refuses_mismatched_admission_through_runner(
     kwargs = _waves_kwargs(tmp_path, "r-cell-mismatch", ops)
     sp.run(["git", "init", "-q", kwargs["target_dir"]], check=True)
     state = locked_runner.start(**kwargs)
-    _assert_refused_at_boundary(state, ops, boundary, "не совпали sha256")
+    _assert_refused_at_boundary(state, ops, boundary, "mismatch in sha256")
 
 
 def test_boundary_probe_failure_through_runner_removes_call_dir(
@@ -11116,7 +11116,7 @@ def test_boundary_probe_failure_through_runner_removes_call_dir(
     state = locked_runner.start(**kwargs)
     assert state.status == "stopped_author"
     reason = (rs.run_dir(state.run_id) / "stop-reason.txt").read_text()
-    assert "проба песочницы не прошла" in reason and "stand:config" in reason
+    assert "the sandbox probe failed" in reason and "stand:config" in reason
     ((root, existed),) = seen
     assert existed and not root.exists()
     assert not boundary.marker.exists()

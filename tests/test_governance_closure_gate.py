@@ -313,7 +313,7 @@ def test_foreign_repo_item_is_not_gated_here(tmp_path):
 def test_unknown_repo_identity_is_red(tmp_path):
     """Slug не установлен — имя каталога не угадывается: находка."""
     errors, _ = gate(make(tmp_path, done=False, closure=None), slug=None)
-    assert any("репо не опознан" in e for e in errors)
+    assert any("repo not identified" in e for e in errors)
 
 
 GREEN_SLICE1 = "closure: traced\nbundle_pin: p"

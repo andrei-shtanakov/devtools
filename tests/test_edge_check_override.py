@@ -150,10 +150,10 @@ def test_overridable_matches_accepted(
     ("record", "words"),
     [
         ({"criteria": [{"id": "R3", "status": "insufficient"}]},
-         ["не оценён", "повторите проверку"]),
-        ({"findings": []}, ["без блокирующих замечаний", "поправьте узел"]),
-        ({"verdict": "ERROR"}, ["ERROR", "повторите проверку"]),
-        ({"subject": []}, ["хэш"]),
+         ["is not rated", "retry the check"]),
+        ({"findings": []}, ["has no blocking findings", "fix the node"]),
+        ({"verdict": "ERROR"}, ["ERROR", "retry the check"]),
+        ({"subject": []}, ["input hashes"]),
     ],
 )  # fmt: skip
 def test_non_overridable_reason_names_cause(record: dict, words: list[str]) -> None:
@@ -161,8 +161,8 @@ def test_non_overridable_reason_names_cause(record: dict, words: list[str]) -> N
     reason = override.non_overridable_reason(records)
     assert reason is not None and EDGE in reason
     assert all(w in reason for w in words)
-    if "повторите проверку" not in words:
-        assert "повторите проверку" not in reason
+    if "retry the check" not in words:
+        assert "retry the check" not in reason
     assert override.overridable(records) is False
     assert override.non_overridable_reason({(NODE, EDGE): _record()}) is None
 

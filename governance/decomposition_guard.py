@@ -1199,9 +1199,9 @@ def graph_findings(
             for declared in runnable_targets:
                 if is_file_target_form(declared):
                     findings.append(
-                        f"{t.dt_id}: {declared} — адаптер "
-                        f"{selector_policy.name} не поддерживает file target; "
-                        "объявите исполняемый селектор "
+                        f"{t.dt_id}: {declared} — adapter "
+                        f"{selector_policy.name} does not support a file target; "
+                        "declare an executable selector "
                         f"{selector_policy.node_id_hint}"
                     )
 
@@ -1580,8 +1580,9 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
         return (
             [
                 (
-                    f"{dt_id}: ключ delivers объявлен дважды ({keys}) — "
-                    f"разбирается только первый, объявленное ниже невидимо"
+                    f"{dt_id}: the delivers key is declared twice ({keys}) — "
+                    f"only the first one is parsed, what is declared below is "
+                    f"invisible"
                 )
             ],
             [],
@@ -1591,9 +1592,9 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
         return (
             [
                 (
-                    f"{dt_id}: поле delivers отсутствует (dt_contract_version: 2 "
-                    f"требует его у каждого DT; `delivers: []` — законное "
-                    f"утверждение «объявленных результатов нет»)"
+                    f"{dt_id}: the delivers field is missing (dt_contract_version: 2 "
+                    f"requires it on every DT; `delivers: []` is a legitimate "
+                    f"statement «there are no declared results»)"
                 )
             ],
             [],
@@ -1601,7 +1602,7 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
     try:
         parsed = yaml.safe_load(region)
     except yaml.YAMLError as exc:
-        return ([f"{dt_id}: поле delivers не разобрано как YAML: {exc}"], [])
+        return ([f"{dt_id}: the delivers field does not parse as YAML: {exc}"], [])
     items = (parsed or {}).get("delivers")
     if items is None:
         # Ключ есть, значения нет — находка формы, а не «поля нет»: тот же
@@ -1609,8 +1610,8 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
         return (
             [
                 (
-                    f"{dt_id}: поле delivers объявлено, но пусто — ожидается "
-                    f"список записей либо явный `delivers: []`"
+                    f"{dt_id}: the delivers field is declared but empty — expected "
+                    f"a list of records or an explicit `delivers: []`"
                 )
             ],
             [],
@@ -1618,7 +1619,7 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
     if items == []:
         return ([], [])
     if not isinstance(items, list):
-        return ([f"{dt_id}: delivers обязан быть списком записей"], [])
+        return ([f"{dt_id}: delivers must be a list of records"], [])
     findings: list[str] = []
     records: list[Deliverable] = []
     # Сценарии читаются из ТОГО ЖЕ блока: связь `covered_by` локальна DT,
@@ -1629,29 +1630,30 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
         where = f"{dt_id}: delivers[{pos}]"
         if not isinstance(item, dict):
             findings.append(
-                f"{where}: ожидается запись с полями id/kind/statement/sources"
+                f"{where}: expected a record with the fields id/kind/statement/sources"
             )
             continue
         for field in ("id", "kind", "statement", "sources"):
             if not item.get(field):
-                findings.append(f"{where}: поле {field} отсутствует или пусто")
+                findings.append(f"{where}: the {field} field is missing or empty")
         del_id = item.get("id")
         if isinstance(del_id, str) and del_id and not _DELIVERABLE_ID_RE.match(del_id):
             findings.append(
-                f"{where}: id {del_id!r} не соответствует контрактной форме "
-                f"`DEL-NN`; по ней результат опознаётся в чек-листе, и id "
-                f"иной формы дал бы отказ доставки с ложной причиной"
+                f"{where}: id {del_id!r} does not match the contract form "
+                f"`DEL-NN`; the result is recognised in the checklist by it, and "
+                f"an id of another form would give a delivery refusal with a "
+                f"false reason"
             )
         kind = item.get("kind")
         if isinstance(kind, str) and kind and kind not in DELIVERABLE_KINDS:
             findings.append(
-                f"{where}: неизвестный kind {kind!r} — словарь закрыт "
-                f"({', '.join(DELIVERABLE_KINDS)}); при открытом видом "
-                f"стало бы любое слово, которое автор счёл подходящим"
+                f"{where}: unknown kind {kind!r} — the vocabulary is closed "
+                f"({', '.join(DELIVERABLE_KINDS)}); with an open one any word "
+                f"the author found fitting would become a kind"
             )
         statement = item.get("statement")
         if isinstance(statement, str) and statement and not statement.strip():
-            findings.append(f"{where}: statement пуст")
+            findings.append(f"{where}: statement is empty")
         elif isinstance(statement, str) and "\n" in statement.strip():
             # Пункт чек-листа — ОДНА физическая строка по построению: и
             # spec-runner разбирает его построчно, и перенос §I11 опознаёт
@@ -1661,9 +1663,9 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
             # (находка ревью PR #295). Судья формы — гвард, и отказ обязан
             # приходить от него: на своей стадии и с верной причиной.
             findings.append(
-                f"{where}: statement занимает несколько строк — "
-                f"обязательство доезжает до исполнителя ОДНОЙ строкой "
-                f"чек-листа, и многострочный текст её разорвал бы"
+                f"{where}: statement takes several lines — "
+                f"the obligation reaches the executor as ONE checklist line, "
+                f"and multi-line text would break it"
             )
         sources = item.get("sources")
         refs: list[str] = []
@@ -1671,22 +1673,22 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
             for ref in sources:
                 if not isinstance(ref, str) or not _SOURCE_REF_RE.match(ref):
                     findings.append(
-                        f"{where}: sources — ожидается `<узел>#<id>` "
-                        f"(например `acceptance#AC-07`), получено {ref!r}; "
-                        f"номер строки и текст заголовка идентификаторами "
-                        f"не считаются"
+                        f"{where}: sources — expected `<node>#<id>` "
+                        f"(for example `acceptance#AC-07`), got {ref!r}; "
+                        f"a line number and heading text do not count as "
+                        f"identifiers"
                     )
                 else:
                     refs.append(ref)
         elif sources is not None:
-            findings.append(f"{where}: sources обязан быть списком ссылок")
+            findings.append(f"{where}: sources must be a list of references")
         covered_by = item.get("covered_by")
         if covered_by is not None and not (
             isinstance(covered_by, str) and covered_by.strip()
         ):
             findings.append(
-                f"{where}: covered_by — ожидается id сценария этого DT "
-                f"(например `BEH-33`), получено {covered_by!r}"
+                f"{where}: covered_by — expected the id of a scenario of this DT "
+                f"(for example `BEH-33`), got {covered_by!r}"
             )
             covered_by = None
         elif isinstance(covered_by, str) and covered_by not in own_scenarios:
@@ -1696,9 +1698,9 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
             # самый дефект, против которого заведён §3b, приобретённый
             # через сам механизм защиты от него. Поэтому не предупреждение.
             findings.append(
-                f"{where}: covered_by {covered_by!r} не входит в scenarios "
-                f"этого DT ({', '.join(own_scenarios) or 'пусто'}) — "
-                f"связь объявлена с пунктом, которого в задаче не будет"
+                f"{where}: covered_by {covered_by!r} is not in the scenarios "
+                f"of this DT ({', '.join(own_scenarios) or 'empty'}) — "
+                f"the link is declared with an item that will not be in the task"
             )
             covered_by = None
         restates = item.get("restates")
@@ -1706,8 +1708,8 @@ def _parse_delivers(dt_id: str, block: str) -> tuple[list[str], list[Deliverable
             isinstance(restates, str) and _DELIVERABLE_ID_RE.match(restates)
         ):
             findings.append(
-                f"{where}: restates — ожидается id результата в форме "
-                f"`DEL-NN`, получено {restates!r}"
+                f"{where}: restates — expected a result id of the form "
+                f"`DEL-NN`, got {restates!r}"
             )
             restates = None
         if isinstance(del_id, str) and del_id:
@@ -1751,24 +1753,24 @@ def _sources_findings(
             node, _, item = ref.partition("#")
             if node not in node_index:
                 findings.append(
-                    f"{dt_id}: delivers {record.id} ссылается на {ref} — "
-                    f"узел {node!r} в бандле отсутствует (известны: "
-                    f"{', '.join(sorted(node_index)) or 'ни одного'})"
+                    f"{dt_id}: delivers {record.id} refers to {ref} — "
+                    f"node {node!r} is missing from the bundle (known: "
+                    f"{', '.join(sorted(node_index)) or 'none'})"
                 )
                 continue
             count = node_index[node].get(item, 0)
             if count == 0:
                 findings.append(
-                    f"{dt_id}: delivers {record.id} ссылается на {ref} — "
-                    f"пункт {item!r} в узле {node!r} не найден; номер "
-                    f"строки и текст заголовка идентификаторами не считаются"
+                    f"{dt_id}: delivers {record.id} refers to {ref} — "
+                    f"item {item!r} not found in node {node!r}; a line number "
+                    f"and heading text do not count as identifiers"
                 )
             elif count > 1:
                 findings.append(
-                    f"{dt_id}: delivers {record.id} ссылается на {ref} — "
-                    f"пункт {item!r} определён в узле {node!r} "
-                    f"{count} раза: ссылка неоднозначна, определение "
-                    f"должно быть ровно одно"
+                    f"{dt_id}: delivers {record.id} refers to {ref} — "
+                    f"item {item!r} is defined in node {node!r} "
+                    f"{count} times: the reference is ambiguous, there must be "
+                    f"exactly one definition"
                 )
     return findings
 
@@ -1806,27 +1808,28 @@ def _restates_findings(
                 continue
             where = f"{dt_id}: delivers {record.id} restates {target}"
             if target not in owner_of:
-                findings.append(f"{where} — такого результата в бандле нет")
+                findings.append(f"{where} — there is no such result in the bundle")
                 continue
             owner = owner_of[target]
             if owner == dt_id:
                 findings.append(
-                    f"{where} — это результат самого {dt_id}: повтор "
-                    f"ссылается на ПРЕДШЕСТВУЮЩУЮ задачу, а ссылка на себя "
-                    f"дала бы проверку без исполнителя"
+                    f"{where} — this is a result of {dt_id} itself: a restatement "
+                    f"refers to a PRECEDING task, and a self-reference would "
+                    f"give a check without an executor"
                 )
                 continue
             if owner not in _transitive_deps(dt_id, edges):
                 findings.append(
-                    f"{where} — {owner} не лежит в транзитивном замыкании "
-                    f"depends_on {dt_id}: без ребра «уже сделано» не "
-                    f"гарантировано, задачи могут идти параллельно"
+                    f"{where} — {owner} is not in the transitive closure of "
+                    f"depends_on {dt_id}: without the edge «already done» is "
+                    f"not guaranteed, the tasks may run in parallel"
                 )
             if any(r.id == target and r.restates for r in records_of[owner]):
                 findings.append(
-                    f"{where} — цепочка повторов: {target} сам объявлен "
-                    f"повтором. Ссылка обязана вести на ИСХОДНОЕ "
-                    f"обязательство, иначе пункт назовёт посредника"
+                    f"{where} — a chain of restatements: {target} is itself "
+                    f"declared a restatement. The reference must lead to the "
+                    f"ORIGINAL obligation, otherwise the item would name an "
+                    f"intermediary"
                 )
     return findings
 
@@ -1868,25 +1871,25 @@ def dt_contract_findings(
     try:
         meta, body = split_frontmatter(decomposition_text)
     except ValueError as exc:
-        return ([f"decomposition: frontmatter не разобран: {exc}"], [])
+        return ([f"decomposition: frontmatter not parsed: {exc}"], [])
     if "dt_contract_version" not in meta:
         if allow_legacy_dt:
             return (
                 [],
                 [
                     (
-                        "decomposition: dt_contract_version не объявлена — старый "
-                        "формат по явному разрешению оператора; ГАРАНТИЯ ПЕРЕНОСА "
-                        "deliverables ОТСУТСТВУЕТ"
+                        "decomposition: dt_contract_version is not declared — the old "
+                        "format by explicit operator permission; THERE IS NO "
+                        "GUARANTEE THAT deliverables ARE CARRIED OVER"
                     )
                 ],
             )
         return (
             [
                 (
-                    "decomposition: требуется версия контракта "
-                    "(`dt_contract_version` во frontmatter); отсутствие поля режим "
-                    "совместимости НЕ включает — его включает оператор"
+                    "decomposition: a contract version is required "
+                    "(`dt_contract_version` in the frontmatter); the absence of the "
+                    "field does NOT enable compatibility mode — the operator does"
                 )
             ],
             [],
@@ -1897,9 +1900,9 @@ def dt_contract_findings(
         return (
             [
                 (
-                    f"decomposition: неизвестная dt_contract_version {version!r} "
-                    f"(поддержана: {', '.join(_DT_CONTRACT_VERSIONS)}); режим "
-                    f"совместимости неизвестную версию не маскирует"
+                    f"decomposition: unknown dt_contract_version {version!r} "
+                    f"(supported: {', '.join(_DT_CONTRACT_VERSIONS)}); "
+                    f"compatibility mode does not mask an unknown version"
                 )
             ],
             [],
@@ -1917,9 +1920,9 @@ def dt_contract_findings(
         for del_id in (r.id for r in records):
             if del_id in seen:
                 errors.append(
-                    f"{dt_id}: delivers id {del_id} уже объявлен в "
-                    f"{seen[del_id]} — id обеспечивает связь, дубль сделал "
-                    f"бы её неоднозначной"
+                    f"{dt_id}: delivers id {del_id} is already declared in "
+                    f"{seen[del_id]} — the id provides the link, a duplicate "
+                    f"would make it ambiguous"
                 )
             else:
                 seen[del_id] = dt_id

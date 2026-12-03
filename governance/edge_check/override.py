@@ -120,7 +120,7 @@ def non_overridable_reason(records: dict[tuple[str, str], dict]) -> str | None:
         if r.get("verdict") not in ("PASS", "N/A")
     ]
     if not failing:
-        return f"{_NO} на уровне нет FAIL"
+        return f"{_NO} the level has no FAIL"
     for edge, record in failing:
         reason = _record_reason(edge, record)
         if reason is not None:
@@ -128,20 +128,22 @@ def non_overridable_reason(records: dict[tuple[str, str], dict]) -> str | None:
     return None
 
 
-_NO = "принять вопреки нельзя:"
-_FIX_NODE = "поправьте узел по замечаниям"
+_NO = "cannot accept despite the findings:"
+_FIX_NODE = "fix the node by the findings"
 
 
 def _record_reason(edge: str, record: dict) -> str | None:
     verdict = record.get("verdict")
     if verdict != "FAIL":
-        return f"проверка ребра {edge} не состоялась ({verdict}) — повторите проверку"
+        return (
+            f"the check of edge {edge} did not take place ({verdict}) — retry the check"
+        )
     if not _blocking(record):
-        return f"ребро {edge} без блокирующих замечаний — {_FIX_NODE}"
+        return f"edge {edge} has no blocking findings — {_FIX_NODE}"
     if not _explained(record):
-        return f"пункт правил ребра {edge} не оценён — повторите проверку"
+        return f"a rule item of edge {edge} is not rated — retry the check"
     if bound_subject(record.get("subject")) is None:
-        return f"у записи ребра {edge} нет хэшей входа — {_FIX_NODE}"
+        return f"the record of edge {edge} has no input hashes — {_FIX_NODE}"
     return None
 
 

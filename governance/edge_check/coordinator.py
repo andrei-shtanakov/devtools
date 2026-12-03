@@ -145,7 +145,7 @@ def run_level(
     edges = edges_for_level(artifacts, level)
     if not edges:
         raise EdgeCheckError(
-            "no_edges", f"профиль {profile_path} не объявляет узлов уровня {level}"
+            "no_edges", f"profile {profile_path} declares no nodes of level {level}"
         )
     out_dir = run_dir / "edge-check" / f"w{wave}"
     out_dir.mkdir(parents=True, exist_ok=True)
@@ -277,7 +277,9 @@ def _check_edge(
     worktree = Path(state.target_dir) / state.bundle_dir
     subject_rel = names.get(edge.node)
     if subject_rel is None:
-        return _config_error(edge, "unknown_node", f"узла {edge.node!r} нет в DAG")
+        return _config_error(
+            edge, "unknown_node", f"node {edge.node!r} is not in the DAG"
+        )
     _copy_if_present(worktree / subject_rel, input_dir / subject_rel)
     bases: list[tuple[str, Path]] = []
     for role, source in edge.bases.items():
@@ -291,7 +293,7 @@ def _check_edge(
             rel = names.get(source)
             if rel is None:
                 return _config_error(
-                    edge, "unknown_node", f"основания {source!r} нет в DAG"
+                    edge, "unknown_node", f"basis {source!r} is not in the DAG"
                 )
             text = ops.show_file(
                 state.target_dir,

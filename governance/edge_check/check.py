@@ -160,7 +160,7 @@ def run_check(
 
     if not prepared.applicable:
         ids = ", ".join(a.rule_id for a in prepared.absences)
-        return finish("N/A", reason=f"основание отсутствует, разрешено правилом {ids}")
+        return finish("N/A", reason=f"basis is missing, allowed by rule {ids}")
 
     try:
         built = prompt_mod.build_prompt(ruleset, prepared, lang=lang)
@@ -204,7 +204,7 @@ def run_check(
         return finish(
             "ERROR",
             code="reviewer_failed",
-            reason=f"ревьюер упал ({type(exc).__name__}): {exc}",
+            reason=f"the reviewer failed ({type(exc).__name__}): {exc}",
         )
 
     try:
@@ -215,7 +215,7 @@ def run_check(
         return finish(
             "ERROR",
             code="invalid_response",
-            reason=f"разбор ответа упал ({type(exc).__name__}): {exc}",
+            reason=f"parsing the response failed ({type(exc).__name__}): {exc}",
         )
 
     record["reviewer"]["model_id"] = parsed.model_id

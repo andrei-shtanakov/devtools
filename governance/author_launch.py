@@ -49,8 +49,7 @@ from governance import df_config, safe_io, sandbox
 DEVTOOLS_ROOT = Path(__file__).resolve().parent.parent
 #: Отказ не-claude харнесса авторинга в режиме test (без песочницы).
 PLAIN_HARNESS_REFUSAL = (
-    'режим test: авторинг поддерживает только harness.author = "claude" '
-    "(сейчас {harness!r})"
+    'test mode: authoring supports only harness.author = "claude" (now {harness!r})'
 )
 #: Контракт допуска исполняемых файлов харнесса (§14; запись — шаг H2).
 ADMITTED_CONTRACT = (
@@ -135,8 +134,8 @@ def harness_for(prefix: str) -> tuple[str, str]:
 def harness_refusal(harness: str) -> str:
     """Текст отказа §13 для харнесса, отличного от claude (дословно)."""
     return (
-        f"харнесс `{harness}` не поддерживается песочницей авторинга v1; "
-        f"поддерживается claude (`AUTHOR_HARNESS={SUPPORTED_HARNESS}`)"
+        f"harness `{harness}` is not supported by the authoring sandbox v1; "
+        f"claude is supported (`AUTHOR_HARNESS={SUPPORTED_HARNESS}`)"
     )
 
 
@@ -273,10 +272,10 @@ def author_claude_token() -> str:
     token = done.stdout.strip()
     if done.returncode != 0 or not token:
         raise AgentIsolationError(
-            f"нет элемента связки ключей {AUTHOR_CLAUDE_TOKEN_ITEM!r} с токеном "
-            "claude (создайте `claude setup-token` + `security "
-            "add-generic-password` в отдельном терминале) — авторский вызов "
-            "claude без изоляции конфигурации не делается"
+            f"no keychain item {AUTHOR_CLAUDE_TOKEN_ITEM!r} with a claude token "
+            "(create it with `claude setup-token` + `security "
+            "add-generic-password` in a separate terminal) — the author call "
+            "of claude is not made without configuration isolation"
         )
     return token
 
@@ -365,11 +364,12 @@ TRANSCRIPT_GRACE = 5.0
 _READ_CHUNK = 1 << 16
 _PUMP_TICK = 0.5
 DISP_REFUSAL = (
-    "авторинг-бэкенд disp вне v1 песочницы авторинга: его координатор "
-    "обязан писать в .git цели (дизайн §11). Этот прогон: уберите каталог "
-    "пайплайна `.disputatio/pipelines/<slug>` цели (если есть), положите "
-    "файл узла руками и повторите resume — файл будет принят как есть. "
-    "Новый прогон: author_backend=codex с AUTHOR_HARNESS=claude"
+    "authoring backend disp is outside v1 of the authoring sandbox: its "
+    "coordinator must write into the target's .git (design §11). This run: "
+    "remove the pipeline directory `.disputatio/pipelines/<slug>` of the "
+    "target (if any), put the node file in place by hand and run resume "
+    "again — the file will be accepted as is. "
+    "A new run: author_backend=codex with AUTHOR_HARNESS=claude"
 )
 
 
@@ -393,11 +393,11 @@ def check_config(target_dir: str, bundle_dir: str, author_backend: str) -> str |
     try:
         harness, _ = harness_for("AUTHOR")
     except df_config.ConfigError as exc:
-        return f"конфиг DarkFactory: {exc}"
+        return f"DarkFactory config: {exc}"
     if harness not in KNOWN_HARNESSES:
-        return f"неизвестный AUTHOR_HARNESS: {harness!r} ({'|'.join(KNOWN_HARNESSES)})"
+        return f"unknown AUTHOR_HARNESS: {harness!r} ({'|'.join(KNOWN_HARNESSES)})"
     if author_backend not in KNOWN_BACKENDS:
-        return f"неизвестный author_backend: {author_backend!r}"
+        return f"unknown author_backend: {author_backend!r}"
     target = Path(os.path.realpath(target_dir))
     try:
         git_dirs: tuple[Path, ...] = sandbox.target_git_dirs(target)
@@ -432,13 +432,15 @@ def _nested_sandbox() -> str | None:
             timeout=10,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return f"профиль не применился: {exc}"
+        return f"the profile was not applied: {exc}"
     if proc.returncode == 0:
         return None
     err = proc.stderr.strip()
     if "Operation not permitted" in err:
-        return f"вложенная песочница: {err}"
-    return f"профиль не применился: sandbox-exec вернул {proc.returncode}: {err}"
+        return f"nested sandbox: {err}"
+    return (
+        f"the profile was not applied: sandbox-exec returned {proc.returncode}: {err}"
+    )
 
 
 @dataclass(frozen=True)
@@ -467,7 +469,7 @@ def _preflight(call: AuthorCall, contract: Path) -> _Ready | str:
         else:
             binary, model, token = _sandbox_binary(contract)
     except df_config.ConfigError as exc:
-        return f"конфиг DarkFactory: {exc}"
+        return f"DarkFactory config: {exc}"
     except (sandbox.SandboxError, AgentIsolationError, _Refusal) as exc:
         return str(exc)
     return _bundle_ready(call, binary, model, token, plain)
@@ -484,16 +486,18 @@ def _plain_binary() -> tuple[str, str, str]:
         raise _Refusal(PLAIN_HARNESS_REFUSAL.format(harness=harness))
     found = shutil.which(SUPPORTED_HARNESS)
     if found is None:
-        raise _Refusal("claude не найден в PATH")
+        raise _Refusal("claude not found in PATH")
     return os.path.realpath(found), model, ""
 
 
 def _sandbox_binary(contract: Path) -> tuple[str, str, str]:
     """(binary, model, token) режима strict: ОС, песочница, допуск, связка."""
     if _os_name() != "darwin":
-        raise _Refusal("песочница авторинга поддерживается только на macOS")
+        raise _Refusal("the authoring sandbox is supported only on macOS")
     if not _has_sandbox_exec():
-        raise _Refusal(f"нет {sandbox.SANDBOX_EXEC}: песочница авторинга недоступна")
+        raise _Refusal(
+            f"no {sandbox.SANDBOX_EXEC}: the authoring sandbox is unavailable"
+        )
     nested = _nested_sandbox()
     if nested is not None:
         raise _Refusal(nested)
@@ -510,7 +514,7 @@ def _bundle_ready(
     """Общие проверки run_dir, git-каталогов цели и `bundle_dir`."""
     run_dir = Path(call.run_dir)
     if not run_dir.is_absolute() or os.path.realpath(run_dir) != str(run_dir):
-        return f"run_dir {call.run_dir!r} не канонический (realpath)"
+        return f"run_dir {call.run_dir!r} is not canonical (realpath)"
     target = Path(os.path.realpath(call.target_dir))
     try:
         git_dir, common_dir = sandbox.target_git_dirs(target)
@@ -652,7 +656,7 @@ def _save_transcript(
             run_dir, f"{rel}/meta.json", (json.dumps(meta, indent=2) + "\n").encode()
         )
     except (safe_io.SafeIOError, OSError) as exc:
-        return rel, f"транскрипт вызова не записан ({rel}): {exc}"
+        return rel, f"the call transcript was not written ({rel}): {exc}"
     return rel, None
 
 
@@ -661,21 +665,23 @@ def _transfer(call: sandbox.CallDir, ready: _Ready, filename: str) -> LaunchOutc
     try:
         entries = safe_io.list_tree(call.root, "stage")
     except safe_io.SafeIOError as exc:
-        return _refuse(f"заготовка не читается: {exc}")
+        return _refuse(f"the stage directory cannot be read: {exc}")
     extra = tuple(f"{e.path} ({e.kind})" for e in entries if e.path != filename)
     if extra:
         return LaunchOutcome(
-            REFUSED, "в заготовке, кроме файла узла, есть лишнее", extra
+            REFUSED,
+            "the stage directory holds extra entries besides the node file",
+            extra,
         )
     if not entries:
-        return _refuse(f"агент не записал файл узла {filename}")
+        return _refuse(f"the agent did not write the node file {filename}")
     try:
         data = safe_io.read_regular(
             call.root, f"stage/{filename}", limit=NODE_LIMIT, timeout=NODE_READ_TIMEOUT
         )
         safe_io.publish(ready.target, ready.bundle / filename, data)
     except safe_io.SafeIOError as exc:
-        return _refuse(f"перенос файла узла: {exc}")
+        return _refuse(f"moving the node file: {exc}")
     return LaunchOutcome(0)
 
 
@@ -708,12 +714,12 @@ def launch_author(
             sandbox.calls_root(), call.run_id, forbidden=forbidden
         )
     except (sandbox.SandboxError, safe_io.SafeIOError) as exc:
-        return _refuse(f"каталог вызова: {exc}")
+        return _refuse(f"call directory: {exc}")
     created = _missing_dirs(ready.target, ready.bundle)
     try:
         outcome = _launch_in(cdir, ready, call, make_prompt, timeout)
     except (sandbox.SandboxError, safe_io.SafeIOError, OSError) as exc:
-        outcome = _refuse(f"подготовка вызова: {exc}")
+        outcome = _refuse(f"call preparation: {exc}")
     finally:
         shutil.rmtree(cdir.root, ignore_errors=True)
     if not outcome.ok:
@@ -749,14 +755,14 @@ def _sandbox_setup(
     try:
         profile = sandbox.render_profile(cdir, home=Path.home())
     except sandbox.SandboxError as exc:
-        return _refuse(f"профиль: {exc}")
+        return _refuse(f"profile: {exc}")
     env = call_env(cdir, ready.token)
     try:
         probe = sandbox.run_probe(cdir, profile, env, _probe_targets(ready))
     except df_config.ConfigError as exc:
-        return _refuse(f"конфиг DarkFactory: {exc}")
+        return _refuse(f"DarkFactory config: {exc}")
     if not probe.ok:
-        return _refuse("проба песочницы не прошла: " + "; ".join(probe.failures))
+        return _refuse("the sandbox probe failed: " + "; ".join(probe.failures))
     safe_io.publish(
         cdir.root, "claude-config/settings.json", ISOLATED_CLAUDE_SETTINGS.encode()
     )
@@ -795,16 +801,16 @@ def _launch_in(
     )
     rel, unsaved = _save_transcript(ready.run_dir, call.filename, run, started)
     if unsaved is not None:
-        return _refuse(unsaved + " — перенос не делается")
-    print(f"транскрипт вызова: {ready.run_dir / rel}", file=sys.stderr)
+        return _refuse(unsaved + " — the node file is not moved")
+    print(f"call transcript: {ready.run_dir / rel}", file=sys.stderr)
     if run.code is None:
-        outcome = _refuse("таймаут авторского вызова — перенос не делается")
+        outcome = _refuse("author call timeout — the node file is not moved")
     elif run.code != 0:
         outcome = LaunchOutcome(
-            run.code, f"агент вернул {run.code} — перенос не делается"
+            run.code, f"the agent returned {run.code} — the node file is not moved"
         )
     else:
         outcome = _transfer(cdir, ready, call.filename)
     if outcome.ok:
         return outcome
-    return dataclasses.replace(outcome, reason=f"{outcome.reason}; транскрипт: {rel}")
+    return dataclasses.replace(outcome, reason=f"{outcome.reason}; transcript: {rel}")
