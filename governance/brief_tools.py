@@ -78,15 +78,17 @@ def expected_request(
 
 def _fact(fact, what: str):
     if fact.outcome is Outcome.UNAVAILABLE:
-        raise BriefToolError(f"{what}: {fact.detail} — повторите", retry=True)
+        raise BriefToolError(f"{what}: {fact.detail} — run again", retry=True)
     return fact
 
 
 def _current_policy(ops) -> str:
     snapshot = approval_facts.policy_snapshot(ops, pinned_sha=None)
-    _fact(snapshot, "политика подписи")
+    _fact(snapshot, "signing policy")
     if snapshot.outcome is not Outcome.FOUND:
-        raise BriefToolError(f"политика подписи не установлена: {snapshot.detail}")
+        raise BriefToolError(
+            f"the signing policy is not established: {snapshot.detail}"
+        )
     return snapshot.value.sha
 
 
@@ -94,22 +96,22 @@ def _ready_brief(state: rs.RunState) -> tuple[bytes, str]:
     """§11.3 п.1: `brief_ready`, blob совпадает, бриф проходит E1, `status: draft`."""
     if state.status != "brief_ready":
         raise BriefToolError(
-            f"прогон {state.run_id} в статусе {state.status}, нужен brief_ready "
-            "(customer --brief-only)"
+            f"run {state.run_id} is in status {state.status}, brief_ready is "
+            "required (customer --brief-only)"
         )
     path = rs.run_dir(state.run_id) / iv.BRIEF_REL
     data = path.read_bytes()
     if blob_sha1_bytes(data) != (state.interview or {}).get("brief_blob"):
         raise BriefToolError(
-            "brief.md прогона ≠ brief_blob — бриф изменён после публикации"
+            "brief.md of the run ≠ brief_blob — the brief was changed after publication"
         )
     try:
         brief_input.inspect_brief(path)
     except brief_input.BriefInputError as exc:
-        raise BriefToolError(f"бриф не проходит inspect_brief: {exc}") from exc
+        raise BriefToolError(f"the brief does not pass inspect_brief: {exc}") from exc
     text = data.decode("utf-8")
     if discovery_approval.verify(text) != discovery_approval.DEBT_STATUS:
-        raise BriefToolError("бриф уже несёт подпись — предлагать нечего")
+        raise BriefToolError("the brief is already signed — nothing to propose")
     return data, text
 
 
@@ -122,33 +124,39 @@ def _matches(
     сравниваются с ожидаемыми; `policy.sha` — версия источника политики.
     """
     if set(files) != _expected_files(dir_) or len(files) != 2:
-        raise BriefToolError(f"найденное предложение меняет {list(files)} — чужое")
+        raise BriefToolError(f"the proposal found changes {list(files)} — not ours")
     brief = _fact(
         ops.repo_file_fact(state.repo_slug, sha, f"{dir_}/{approval_request.BRIEF}"),
-        "бриф предложения",
+        "brief of the proposal",
     )
     req_text = _fact(
         ops.repo_file_fact(
             state.repo_slug, sha, f"{dir_}/{approval_request.FILE_NAME}"
         ),
-        "заявка предложения",
+        "request of the proposal",
     )
     if brief.outcome is not Outcome.FOUND or req_text.outcome is not Outcome.FOUND:
-        raise BriefToolError(f"предложение @{sha} без брифа или заявки — чужое")
+        raise BriefToolError(f"proposal @{sha} has no brief or no request — not ours")
     if brief.value != brief_text:
-        raise BriefToolError("бриф найденного предложения ≠ брифу прогона — чужое")
+        raise BriefToolError(
+            "the brief of the proposal found ≠ the brief of the run — not ours"
+        )
     try:
         req = approval_request.parse(req_text.value)
     except approval_request.RequestError as exc:
-        raise BriefToolError(f"заявка найденного предложения: {exc}") from exc
+        raise BriefToolError(f"request of the proposal found: {exc}") from exc
     if req != expected_request(state, brief_text, req.policy_sha):
-        raise BriefToolError("заявка найденного предложения не про этот прогон — чужое")
+        raise BriefToolError(
+            "the request of the proposal found is not about this run — not ours"
+        )
     repo, ref, path = policy_rule.policy_source()
-    version = _fact(ops.policy_version_fact_at(repo, ref, path, req.policy_sha), "пин")
+    version = _fact(ops.policy_version_fact_at(repo, ref, path, req.policy_sha), "pin")
     if version.value is not True:
         if (repo, ref, path) == policy_rule.TEST_POLICY_SOURCE:
             raise BriefToolError(policy_rule.TEST_APPROVER_CHANGED)
-        raise BriefToolError(f"пин предложения {req.policy_sha} — не версия политики")
+        raise BriefToolError(
+            f"pin of the proposal {req.policy_sha} is not a version of the policy"
+        )
     return req.policy_sha
 
 
@@ -158,20 +166,21 @@ def _existing_pr(ops, state, number: int, brief_text: str, dir_: str) -> int:
     pin = _matches(ops, state, sha, facts.files, brief_text, dir_)
     if facts.state == "CLOSED":
         raise BriefToolError(
-            f"brief-PR #{number} закрыт без мержа — новое предложение: --repropose "
-            "(вне E2)"
+            f"brief-PR #{number} is closed without a merge — a new proposal: "
+            "--repropose (outside E2)"
         )
     if facts.state == "MERGED":
         print(
-            f"brief-PR #{number} уже смержен — следующий шаг: "
+            f"brief-PR #{number} is already merged — next step: "
             f"make brief-approve RUN={state.run_id} PR={number}"
         )
         return number
-    print(f"brief-PR #{number} открыт")
+    print(f"brief-PR #{number} is open")
     if pin != _current_policy(ops):
         print(
-            f"ВНИМАНИЕ: пин политики заявки {pin} ≠ актуальной версии — "
-            "human-merge откажет до мержа; нужен --repropose (вне E2)"
+            f"WARNING: the policy pin of the request {pin} ≠ the current "
+            "version — human-merge will refuse before the merge; --repropose is "
+            "needed (outside E2)"
         )
     return number
 
@@ -189,7 +198,7 @@ def _require_label(ops, state: rs.RunState) -> None:
     Без метки `gh pr create --label` отказывает при каждом повторе: это
     отказ с названной причиной и командой, а не «повторите».
     """
-    fact = _fact(ops.label_fact(state.repo_slug, LABEL), f"метка {LABEL}")
+    fact = _fact(ops.label_fact(state.repo_slug, LABEL), f"label {LABEL}")
     if fact.outcome is not Outcome.FOUND:
         raise _missing_label(state)
 
@@ -197,28 +206,28 @@ def _require_label(ops, state: rs.RunState) -> None:
 def _missing_label(state: rs.RunState) -> BriefToolError:
     """Отказ «нет метки» с действием; поиск метки форджей регистрозависим."""
     return BriefToolError(
-        f"в {state.repo_slug} нет метки {LABEL} — brief-PR без неё не "
-        f"создаётся; создайте её (права на репо цели): gh label create "
-        f"{LABEL} -R {state.repo_slug} (если она есть в другом регистре — "
-        "переименуйте её: gh label edit), затем "
-        f"повторите: make brief-propose RUN={state.run_id}"
+        f"{state.repo_slug} has no label {LABEL} — a brief-PR is not created "
+        f"without it; create it (rights on the target repo): gh label create "
+        f"{LABEL} -R {state.repo_slug} (if it exists in a different case — "
+        "rename it: gh label edit), then "
+        f"run again: make brief-propose RUN={state.run_id}"
     )
 
 
 def _create(ops, state, branch: str, data: bytes, brief_text: str, dir_: str) -> int:
-    default = _fact(
-        ops.default_branch_fact(state.repo_slug), "ветка по умолчанию"
-    ).value
+    default = _fact(ops.default_branch_fact(state.repo_slug), "default branch").value
     for name in (approval_request.BRIEF, approval_request.FILE_NAME):
         present = _fact(
             ops.repo_file_fact(state.repo_slug, default.sha, f"{dir_}/{name}"),
-            f"{dir_}/{name} в базе",
+            f"{dir_}/{name} in the base",
         )
         if present.outcome is Outcome.FOUND:
-            raise BriefToolError(f"в базе уже есть {dir_}/{name} — чужой бриф")
+            raise BriefToolError(
+                f"the base already has {dir_}/{name} — a brief that is not ours"
+            )
     target = Path(state.target_dir)
     if ops.is_dirty(state.target_dir):
-        raise BriefToolError(f"{target} грязный — предложение не создаётся")
+        raise BriefToolError(f"{target} is dirty — the proposal is not created")
     request = expected_request(state, brief_text, _current_policy(ops))
     ops.fetch_branch(state.target_dir, default.name)
     ops.switch_to(state.target_dir, branch, default.sha)
@@ -235,13 +244,13 @@ def _create(ops, state, branch: str, data: bytes, brief_text: str, dir_: str) ->
     # два пути предложения; его SHA — то, что обязан нести будущий PR.
     _, changed = ops.changed_paths(state.target_dir, default.name)
     if sorted(changed) != sorted(paths):
-        raise BriefToolError(f"коммит предложения меняет {changed} — не предложение")
+        raise BriefToolError(f"the proposal commit changes {changed} — not a proposal")
     head = ops.head_sha(state.target_dir, branch)
     try:
         ops.push_branch(state.target_dir, branch)
     except RuntimeError as exc:
         raise BriefToolError(
-            f"push {branch} не прошёл ({exc}) — повторите: make brief-propose "
+            f"push {branch} failed ({exc}) — run again: make brief-propose "
             f"RUN={state.run_id}",
             retry=True,
         ) from exc
@@ -281,17 +290,19 @@ def _open_pr(ops, state, branch: str, default, policy_sha: str, head: str) -> in
         if ops.label_fact(state.repo_slug, LABEL).outcome is Outcome.ABSENT:
             raise _missing_label(state) from exc
         raise BriefToolError(
-            f"PR не создан ({exc}) — повторите: make brief-propose RUN={state.run_id} "
-            "(ветка уже на форджe, повтор создаст только PR)",
+            f"PR not created ({exc}) — run again: make brief-propose "
+            f"RUN={state.run_id} (the branch is already on the forge, the repeat "
+            "creates only the PR)",
             retry=True,
         ) from exc
     created = _fact(ops.brief_pr_fact(state.repo_slug, number), f"PR #{number}").value
     if created.head_sha != head:
         raise BriefToolError(
-            f"brief-PR #{number} создан с головой {created.head_sha}, проверялась "
-            f"{head} — ветку сдвинули; предложение НЕ годно, разберитесь вручную"
+            f"brief-PR #{number} was created with head {created.head_sha}, the "
+            f"checked one was {head} — the branch was moved; the proposal is NOT "
+            "valid, sort it out manually"
         )
-    print(f"brief-PR #{number} создан")
+    print(f"brief-PR #{number} created")
     return number
 
 
@@ -303,19 +314,21 @@ def propose(run_id: str, ops) -> int:
         data, brief_text = _ready_brief(state)
         dir_ = proposal_dir(state)
         branch = brief_branch(state.ws_id)
-        found = _fact(ops.find_brief_pr_fact(state.repo_slug, branch), "PR ветки").value
+        found = _fact(
+            ops.find_brief_pr_fact(state.repo_slug, branch), "PR of the branch"
+        ).value
         if len(found) > 1:
-            raise BriefToolError(f"неоднозначно: у {branch} несколько PR {found}")
+            raise BriefToolError(f"ambiguous: {branch} has several PRs {found}")
         if found:
             return _existing_pr(ops, state, found[0], brief_text, dir_)
         _require_label(ops, state)
         head = ops.remote_branch_head_fact(state.repo_slug, branch)
-        _fact(head, f"ветка {branch}")
+        _fact(head, f"branch {branch}")
         if head.outcome is Outcome.FOUND:
             # Окно «push есть, PR нет»: и список файлов, и содержимое — по
             # ОДНОМУ неизменяемому SHA головы (ревью части B, B3).
             default = _fact(
-                ops.default_branch_fact(state.repo_slug), "ветка по умолчанию"
+                ops.default_branch_fact(state.repo_slug), "default branch"
             ).value
             files = _fact(
                 ops.compare_files_fact(state.repo_slug, default.sha, head.value),
@@ -363,23 +376,31 @@ def approve(run_id: str, pr: int, ops) -> Path:
         if isinstance(act, brief_provenance.Refusal):
             raise BriefToolError(act.detail, retry=act.retry)
         if act.dir != proposal_dir(state):
-            raise BriefToolError(f"PR #{pr} одобряет {act.dir}, не бриф этого прогона")
+            raise BriefToolError(
+                f"PR #{pr} approves {act.dir}, not the brief of this run"
+            )
         own = rs.run_dir(run_id) / iv.BRIEF_REL
         if _file_self_hash(own) != act.brief_self_hash:
-            raise BriefToolError(f"заявка PR #{pr} — не про бриф этого прогона")
+            raise BriefToolError(
+                f"the request of PR #{pr} is not about the brief of this run"
+            )
         before = _policy_or_fail(ops, act)
         target = rs.run_dir(run_id) / APPROVED_REL
         merged = _fact(
             ops.repo_file_fact(
                 state.repo_slug, act.merge_commit, f"{act.dir}/{approval_request.BRIEF}"
             ),
-            "бриф merge-коммита",
+            "brief of the merge commit",
         )
         if merged.outcome is not Outcome.FOUND:
-            raise BriefToolError(f"бриф в merge-коммите не найден: {merged.detail}")
+            raise BriefToolError(
+                f"the brief is not found in the merge commit: {merged.detail}"
+            )
         if target.exists():
             if _file_self_hash(target) != act.brief_self_hash:
-                raise BriefToolError(f"{target}: на месте чужой файл")
+                raise BriefToolError(
+                    f"{target}: a file that is not ours is in its place"
+                )
         else:
             target.parent.mkdir(parents=True, exist_ok=True)
             tmp = target.with_name(".customer-brief.tmp")
@@ -397,17 +418,18 @@ def approve(run_id: str, pr: int, ops) -> Path:
             after = _policy_or_fail(ops, act)
         except BriefToolError as exc:
             raise BriefToolError(
-                f"итог не подтверждён: подпись могла быть записана под "
-                f"неустановленной политикой ({exc})",
+                f"the outcome is not confirmed: the signature may have been "
+                f"written under a policy that is not established ({exc})",
                 retry=exc.retry,
             ) from exc
         if after != before:
             raise BriefToolError(
-                f"итог не подтверждён: политика сменилась во время approve "
-                f"({before} → {after}); подпись могла быть записана — повторите"
+                f"the outcome is not confirmed: the policy changed during approve "
+                f"({before} → {after}); the signature may have been written — "
+                "run again"
             )
         _judge_approve(reply, target, act)
-        print("подписано; следующий шаг:")
+        print("signed; next step:")
         print("  " + _engineer_command(state, pr))
         return target
 
@@ -428,38 +450,46 @@ def _judge_approve(reply, target: Path, act: brief_provenance.Act) -> None:
     """Код вызова — подсказка для текста; истина — перечитанный файл (§11.5 п.5)."""
     reason = reply.envelope.get("operation", {}).get("reason", "")
     if reply.code == 1:
-        raise BriefToolError(f"итог approve неизвестен: {reason}", retry=True)
+        raise BriefToolError(f"the outcome of approve is unknown: {reason}", retry=True)
     if reply.code == 2:
         if reason == "brief_bytes_diverged":
             raise BriefToolError(
-                "approve: байты разошлись со смерженными — файл откатан в draft"
+                "approve: the bytes diverged from the merged ones — the file is rolled "
+                "back to draft"
             )
-        raise BriefToolError(f"approve отказал ({reason}) — файл не тронут")
+        raise BriefToolError(f"approve refused ({reason}) — the file is untouched")
     if reply.code in (10, 11):
-        axis = "линтер отклоняет бриф" if reply.code == 10 else "readiness=incomplete"
+        axis = (
+            "the linter rejects the brief"
+            if reply.code == 10
+            else "readiness=incomplete"
+        )
         raise BriefToolError(
-            f"approve вернул {reply.code}: подпись записана, но {axis} — engineer "
-            "такой upstream не примет"
+            f"approve returned {reply.code}: the signature is written, but {axis} "
+            "— engineer will not accept such an upstream"
         )
     data = target.read_bytes()
     refusal = brief_provenance.check_operator_brief(act, data.decode("utf-8"))
     if refusal is not None:
         raise BriefToolError(
-            f"approve вернул 0, но конверт не зеркалит мерж: {refusal.detail}"
+            f"approve returned 0, but the envelope does not mirror the merge: "
+            f"{refusal.detail}"
         )
     try:
         brief_input.check_customer_upstream(target, data)
     except brief_input.BriefInputError as exc:
-        raise BriefToolError(f"подписанный бриф не годится в upstream: {exc}") from exc
+        raise BriefToolError(
+            f"the signed brief is not fit as an upstream: {exc}"
+        ) from exc
 
 
 def main(argv: list[str] | None = None) -> int:
     """CLI обёрток brief-маршрута."""
     parser = argparse.ArgumentParser(prog="brief_tools")
     sub = parser.add_subparsers(dest="command", required=True)
-    p_propose = sub.add_parser("propose", help="brief-PR из customer-прогона")
+    p_propose = sub.add_parser("propose", help="brief-PR from a customer run")
     p_propose.add_argument("--run", required=True)
-    p_approve = sub.add_parser("approve", help="зеркало мержа brief-PR")
+    p_approve = sub.add_parser("approve", help="mirror of the brief-PR merge")
     p_approve.add_argument("--run", required=True)
     p_approve.add_argument("--pr", required=True, type=int)
     args = parser.parse_args(argv)
@@ -482,7 +512,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"brief-tools: {exc}", file=sys.stderr)
         return 2 if exc.retry else 1
     except df_config.ConfigError as exc:
-        print(f"brief-tools: конфиг DarkFactory: {exc}", file=sys.stderr)
+        print(f"brief-tools: DarkFactory config: {exc}", file=sys.stderr)
         return 2
     except rs.ModeMismatchError as exc:
         print(f"brief-tools: {exc}", file=sys.stderr)

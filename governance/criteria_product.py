@@ -82,7 +82,7 @@ class Tree:
                 path = rel.decode("utf-8")
             except UnicodeDecodeError as exc:
                 raise ProductError(
-                    f"ls-tree {self.sha[:12]}: путь не UTF-8: {exc}"
+                    f"ls-tree {self.sha[:12]}: the path is not UTF-8: {exc}"
                 ) from None
             out[path] = (mode, obj)
         self._cache["entries"] = out
@@ -106,32 +106,34 @@ def _normalise(name: str) -> str:
 
 def _norm_name(raw: object) -> str:
     if not isinstance(raw, str) or not _NAME.fullmatch(raw):
-        raise ProductError(f"имя группы/extra {raw!r} не по PEP 735/685")
+        raise ProductError(f"group/extra name {raw!r} does not follow PEP 735/685")
     return _normalise(raw)
 
 
 def _names(raw: object, what: str) -> tuple[str, ...]:
     if not isinstance(raw, list):
-        raise ProductError(f"criteria.environment.{what} — не список")
+        raise ProductError(f"criteria.environment.{what} is not a list")
     names = [_norm_name(n) for n in raw]
     if len(set(names)) != len(names):
-        raise ProductError(f"criteria.environment.{what}: дубль после нормализации")
+        raise ProductError(
+            f"criteria.environment.{what}: duplicate after normalisation"
+        )
     return tuple(sorted(names))
 
 
 def _norm_root(raw: object) -> str:
     if not isinstance(raw, str) or not raw.strip():
-        raise ProductError(f"product_root {raw!r}: не путь")
+        raise ProductError(f"product_root {raw!r}: not a path")
     stripped = raw.strip()
     if stripped.startswith("/"):
-        raise ProductError(f"product_root {raw!r}: абсолютный путь")
+        raise ProductError(f"product_root {raw!r}: absolute path")
     if stripped.startswith(":"):
-        raise ProductError(f"product_root {raw!r}: git pathspec magic, не путь")
+        raise ProductError(f"product_root {raw!r}: git pathspec magic, not a path")
     # POSIX separators only — a backslash is part of the name, not rewritten,
     # so it fails later as "not tracked at product_sha" like the producer.
     parts = [p for p in stripped.split("/") if p not in ("", ".")]
     if not parts or ".." in parts:
-        raise ProductError(f"product_root {raw!r}: вне репо")
+        raise ProductError(f"product_root {raw!r}: outside the repo")
     return "/".join(parts)
 
 
@@ -143,15 +145,17 @@ def _read_config_text(tree: Tree) -> str:
         try:
             return raw.decode("utf-8")
         except UnicodeDecodeError as exc:
-            raise ProductError(f"{rel}: не UTF-8: {exc}") from None
-    raise ProductError("нет конфига spec-runner на product_sha")
+            raise ProductError(f"{rel}: not UTF-8: {exc}") from None
+    raise ProductError("no spec-runner config at product_sha")
 
 
 def _parse_environment(raw: object) -> tuple[tuple[str, ...] | None, tuple[str, ...]]:
     if raw is None:
         return None, ()
     if not isinstance(raw, dict) or not set(raw) <= _ENV_KEYS:
-        raise ProductError("criteria.environment — не мэппинг с ключами groups/extras")
+        raise ProductError(
+            "criteria.environment is not a mapping with the keys groups/extras"
+        )
     groups = _names(raw["groups"], "groups") if "groups" in raw else None
     extras = _names(raw["extras"], "extras") if "extras" in raw else ()
     return groups, extras
@@ -161,7 +165,7 @@ def _table(parent: dict[str, object], key: str) -> dict[str, object]:
     """`parent[key]` as a table; absent is empty, a non-table is refused."""
     value = parent.get(key, {})
     if not isinstance(value, dict):
-        raise ProductError(f"pyproject.toml: `{key}` — не таблица")
+        raise ProductError(f"pyproject.toml: `{key}` is not a table")
     return value
 
 
@@ -174,12 +178,13 @@ def _check_selection(
     raw = tree.blob("pyproject.toml")
     if raw is None:
         raise ProductError(
-            "criteria.environment объявлено, но pyproject.toml нет на product_sha"
+            "criteria.environment is declared, but there is no pyproject.toml at "
+            "product_sha"
         )
     try:
         pyproject = tomllib.loads(raw.decode("utf-8"))
     except (UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise ProductError(f"pyproject.toml нечитаем: {exc}") from None
+        raise ProductError(f"pyproject.toml is unreadable: {exc}") from None
     groups_table = _table(pyproject, "dependency-groups")
     available_groups = {_normalise(k) for k in groups_table}
     if "dev-dependencies" in _table(_table(pyproject, "tool"), "uv"):
@@ -189,7 +194,7 @@ def _check_selection(
     missing = [f"group {g}" for g in groups or () if g not in available_groups]
     missing += [f"extra {e}" for e in extras if e not in available_extras]
     if missing:
-        raise ProductError(f"не объявлено в pyproject.toml: {', '.join(missing)}")
+        raise ProductError(f"not declared in pyproject.toml: {', '.join(missing)}")
 
 
 def read_declaration(tree: Tree) -> Declaration:
@@ -199,16 +204,16 @@ def read_declaration(tree: Tree) -> Declaration:
     try:
         data = yaml.safe_load(text) or {}
     except yaml.YAMLError as exc:
-        raise ProductError(f"некорректный YAML: {exc}") from None
+        raise ProductError(f"invalid YAML: {exc}") from None
     data = data.get("executor", data) if isinstance(data, dict) else {}
     crit = data.get("criteria") if isinstance(data, dict) else None
     if not isinstance(crit, dict) or not isinstance(crit.get("product_roots"), list):
-        raise ProductError("criteria.product_roots не объявлен")
+        raise ProductError("criteria.product_roots is not declared")
     roots = [_norm_root(r) for r in crit["product_roots"]]
     if not roots:
-        raise ProductError("criteria.product_roots пуст")
+        raise ProductError("criteria.product_roots is empty")
     if len(set(roots)) != len(roots):
-        raise ProductError("criteria.product_roots: дубль после нормализации")
+        raise ProductError("criteria.product_roots: duplicate after normalisation")
     groups, extras = _parse_environment(crit.get("environment"))
     _check_selection(tree, groups, extras)
     return Declaration(tuple(sorted(roots)), groups, extras)
@@ -223,15 +228,15 @@ def resolve_roots(tree: Tree, roots: tuple[str, ...]) -> tuple[str, ...]:
     for root in roots:
         hits = [p for p in entries if p == root or p.startswith(root + "/")]
         if not hits:
-            raise ProductError(f"product_root {root!r} нет на product_sha")
+            raise ProductError(f"product_root {root!r} is absent at product_sha")
         for p in hits:
             mode = entries[p][0]
             if mode == "120000":
-                raise ProductError(f"product_root {root!r}: симлинк {p}")
+                raise ProductError(f"product_root {root!r}: symlink {p}")
             if mode.startswith("100") and p.endswith(".py"):
                 out.add(p)
     if not out:
-        raise ProductError(f"{', '.join(roots)}: ни одного .py файла")
+        raise ProductError(f"{', '.join(roots)}: not a single .py file")
     return tuple(sorted(out))
 
 
@@ -262,7 +267,7 @@ def content_sha256(
     for path in sorted(files, key=lambda p: p.encode()):
         data = tree.blob(path)
         if data is None:
-            raise ProductError(f"{path} нет на product_sha")
+            raise ProductError(f"{path} is absent at product_sha")
         rows.append([path, hashlib.sha256(data).hexdigest()])
     obj = {
         "v": 1,
@@ -309,7 +314,7 @@ def function_body_lines(tree: Tree, files: list[str]) -> dict[str, set[int]]:
             parsed = ast.parse(data)
         except SyntaxError as exc:
             raise ProductError(
-                f"{path}: не разбирается текущим Python: {exc}"
+                f"{path}: not parsed by the current Python: {exc}"
             ) from None
         lines: set[int] = set()
         for node in ast.walk(parsed):

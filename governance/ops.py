@@ -164,10 +164,10 @@ REVIEW_BARRIER_EXIT = 6
 #: существует, чтобы перерасход был решением владельца с названной причиной
 #: (решение владельца 2026-09-20, devtools#258).
 REVIEW_BARRIER_STOP = (
-    "Барьер ревью: бюджет исчерпан либо stop rule (последнее ревью — "
-    "approve). Требуется решение владельца. Для осознанного продолжения "
-    'запустите вручную с --budget-override "<причина>"; точная причина — '
-    "в stderr ручного прогона."
+    "Review barrier: the budget is exhausted or the stop rule fired (the "
+    "last review is an approve). An owner decision is required. To continue "
+    'deliberately, run manually with --budget-override "<reason>"; the exact '
+    "reason is in the stderr of the manual run."
 )
 
 
@@ -648,14 +648,14 @@ def disp_agent(role: str) -> tuple[str, str]:
     try:
         harness, model = author_launch.harness_for(prefix)
     except df_config.ConfigError as exc:
-        raise ValueError(f"конфиг DarkFactory: {exc}") from exc
+        raise ValueError(f"DarkFactory config: {exc}") from exc
     if harness not in _DISP_ADAPTERS:
-        raise ValueError(f"неизвестный {prefix}_HARNESS: {harness!r} (claude|codex)")
+        raise ValueError(f"unknown {prefix}_HARNESS: {harness!r} (claude|codex)")
     if not model:
         if harness != "claude":
             raise ValueError(
-                f"{prefix}_MODEL обязателен для {harness}: disputatio требует "
-                f"agents.{role}.model, дефолта у codex нет"
+                f"{prefix}_MODEL is required for {harness}: disputatio requires "
+                f"agents.{role}.model, codex has no default"
             )
         model = author_launch.DEFAULT_CLAUDE_MODEL
     return _DISP_ADAPTERS[harness], model
@@ -1613,7 +1613,7 @@ class RealOps(BriefFactsMixin):
                 items = page["data"]["repository"]["pullRequests"]["nodes"]
             except (KeyError, TypeError) as exc:
                 raise RuntimeError(
-                    f"prs_by_head_prefix: PR nodes отсутствуют: {page!r}"
+                    f"prs_by_head_prefix: PR nodes are missing: {page!r}"
                 ) from exc
             if not isinstance(items, list):
                 raise RuntimeError(
@@ -1627,7 +1627,7 @@ class RealOps(BriefFactsMixin):
                 head_ref = item.get("headRefName")
                 if not isinstance(head_ref, str):
                     raise RuntimeError(
-                        f"prs_by_head_prefix: PR без headRefName: {item!r}"
+                        f"prs_by_head_prefix: PR without headRefName: {item!r}"
                     )
                 if head_ref.startswith(branch_prefix):
                     found.append(
@@ -1747,8 +1747,8 @@ class RealOps(BriefFactsMixin):
             )
         except subprocess.TimeoutExpired:
             return 124, (
-                f"spec-runner verify --criteria не завершился за "
-                f"{CRITERIA_VERIFY_TIMEOUT_S} с"
+                f"spec-runner verify --criteria did not finish in "
+                f"{CRITERIA_VERIFY_TIMEOUT_S} s"
             )
         except OSError as exc:
             return 127, str(exc)
@@ -2045,7 +2045,7 @@ class RealOps(BriefFactsMixin):
         try:
             profile = review_gh_config_dir()
         except df_config.ConfigError as exc:
-            print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
+            print(f"DarkFactory config: {exc}", file=sys.stderr)
             return None
         if not profile.is_dir():
             return None
@@ -2157,7 +2157,7 @@ class RealOps(BriefFactsMixin):
         вызывающего, не сети: ValueError, не False.
         """
         if f"<!-- {marker} " not in body:
-            raise ValueError(f"тело ревью без маркера {marker!r}")
+            raise ValueError(f"review body without the marker {marker!r}")
         env = {**os.environ, "GH_CONFIG_DIR": str(review_gh_config_dir())}
         done = subprocess.run(
             [
@@ -2209,13 +2209,13 @@ class RealOps(BriefFactsMixin):
         owner, repo = repo_slug.split("/", 1)
         repository = self._graphql_repository(_LABEL_QUERY, o=owner, n=repo, l=name)
         if repository is None or "label" not in repository:
-            return unavailable(f"метка {name} в {repo_slug}: не прочитана")
+            return unavailable(f"label {name} in {repo_slug}: not read")
         label = repository["label"]
         if label is None:
-            return Fact(Outcome.ABSENT, None, f"в {repo_slug} нет метки {name}")
+            return Fact(Outcome.ABSENT, None, f"{repo_slug} has no label {name}")
         if isinstance(label, dict) and label.get("name") == name:
-            return Fact(Outcome.FOUND, True, f"метка {name}")
-        return unavailable(f"метка {name} в {repo_slug}: неожиданная форма {label!r}")
+            return Fact(Outcome.FOUND, True, f"label {name}")
+        return unavailable(f"label {name} in {repo_slug}: unexpected shape {label!r}")
 
     def remote_branch_head_fact(self, repo_slug: str, branch: str) -> Fact[str]:
         """Head удалённой ветки: FOUND / ABSENT / UNAVAILABLE.
@@ -2246,25 +2246,25 @@ class RealOps(BriefFactsMixin):
         )
         if done.returncode != 0:
             detail = done.stderr.strip() or f"gh api rc={done.returncode}"
-            return unavailable(f"head origin/{branch}: запрос не удался ({detail})")
+            return unavailable(f"head origin/{branch}: the request failed ({detail})")
         try:
             repository = json.loads(done.stdout)["data"]["repository"]
         except (json.JSONDecodeError, KeyError, TypeError) as exc:
-            return unavailable(f"head origin/{branch}: неожиданный ответ ({exc})")
+            return unavailable(f"head origin/{branch}: unexpected response ({exc})")
         if not isinstance(repository, dict):
-            return unavailable(f"head origin/{branch}: репозиторий не прочитан")
+            return unavailable(f"head origin/{branch}: the repository was not read")
         if "ref" not in repository:
-            return unavailable(f"head origin/{branch}: в ответе нет поля ref")
+            return unavailable(f"head origin/{branch}: the response has no ref field")
         ref = repository["ref"]
         if ref is None:
-            return Fact(Outcome.ABSENT, None, f"ветки origin/{branch} нет")
+            return Fact(Outcome.ABSENT, None, f"there is no branch origin/{branch}")
         try:
             oid = ref["target"]["oid"]
         except (KeyError, TypeError):
-            return unavailable(f"head origin/{branch}: неожиданная форма ref")
+            return unavailable(f"head origin/{branch}: unexpected shape of ref")
         if not isinstance(oid, str) or not oid:
-            return unavailable(f"head origin/{branch}: пустой SHA")
-        return Fact(Outcome.FOUND, oid, f"ветка origin/{branch} стоит на {oid}")
+            return unavailable(f"head origin/{branch}: empty SHA")
+        return Fact(Outcome.FOUND, oid, f"branch origin/{branch} is at {oid}")
 
     def local_branch_head_fact(self, target_dir: str, branch: str) -> Fact[str]:
         """Head локальной ветки: FOUND / ABSENT / UNAVAILABLE."""
@@ -3244,7 +3244,7 @@ class RealOps(BriefFactsMixin):
             check=False,
         )
         if resolved.returncode != 0 or not resolved.stdout.strip():
-            detail = resolved.stderr.strip() or "ревизия не найдена"
+            detail = resolved.stderr.strip() or "revision not found"
             raise RuntimeError(f"show_file_for_carry: {ref}: {detail}")
 
         listed = subprocess.run(

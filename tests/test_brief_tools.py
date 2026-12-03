@@ -227,7 +227,7 @@ def test_merged_pr_with_our_content_is_reported(
     ops = _ops(monkeypatch, with_pr=True)
     assert bt.propose(RUN_ID, ops) == 7
     assert not any(c[0] in ("create_pr", "push_branch") for c in ops.calls)
-    assert "уже смержен" in capsys.readouterr().out
+    assert "is already merged" in capsys.readouterr().out
 
 
 def test_open_pr_with_drifted_pin_keeps_pin_and_warns(
@@ -241,7 +241,7 @@ def test_open_pr_with_drifted_pin_keeps_pin_and_warns(
     ops.add_policy(C1)  # актуальная версия ушла вперёд
     assert bt.propose(RUN_ID, ops) == 7
     out = capsys.readouterr().out
-    assert "открыт" in out and "--repropose" in out
+    assert "is open" in out and "--repropose" in out
     assert not any(c[0] == "create_pr" for c in ops.calls)
 
 
@@ -255,7 +255,7 @@ def test_open_pr_without_drift_is_reported_without_warning(  # T47
     )
     assert bt.propose(RUN_ID, ops) == 7
     out = capsys.readouterr().out
-    assert "открыт" in out and "ВНИМАНИЕ" not in out
+    assert "is open" in out and "WARNING" not in out
     assert not any(c[0] in ("create_pr", "push_branch") for c in ops.calls)
 
 
@@ -296,7 +296,7 @@ def test_branch_with_foreign_files_refuses(tmp_path, runs_root, monkeypatch) -> 
     ops = _ops(monkeypatch)
     ops.remote_heads[BRANCH] = HEAD
     ops.compare[(BASE, HEAD)] = FILES + (("x.txt", "added"),)
-    with pytest.raises(bt.BriefToolError, match="чужое"):
+    with pytest.raises(bt.BriefToolError, match="not ours"):
         bt.propose(RUN_ID, ops)
 
 
@@ -304,7 +304,7 @@ def test_foreign_file_in_base_refuses(tmp_path, runs_root, monkeypatch) -> None:
     _brief_ready_run(tmp_path)
     ops = _ops(monkeypatch)
     ops.files[(BASE, f"{DIR}/brief.md")] = "чужой бриф"
-    with pytest.raises(bt.BriefToolError, match="чужой"):
+    with pytest.raises(bt.BriefToolError, match="not ours"):
         bt.propose(RUN_ID, ops)
     assert not any(c[0] == "switch_to" for c in ops.calls)
 
@@ -313,7 +313,7 @@ def test_two_prs_on_branch_is_ambiguous(tmp_path, runs_root, monkeypatch) -> Non
     _brief_ready_run(tmp_path)
     ops = _ops(monkeypatch, with_pr=True)
     ops.prs[8] = ops.prs[7]
-    with pytest.raises(bt.BriefToolError, match="неоднозначно"):
+    with pytest.raises(bt.BriefToolError, match="ambiguous"):
         bt.propose(RUN_ID, ops)
 
 
@@ -336,31 +336,35 @@ def _extra_file(ops, sha) -> None:
 
 #: (id, порча содержимого предложения по его SHA, фраза отказа) — T48.
 _FOREIGN = [
-    ("run_id", _request_at(run_id="WS-1-other"), "не про этот прогон"),
-    ("ws_id", _request_at(ws_id="WS-2"), "не про этот прогон"),
-    ("policy_repo", _request_at(policy_repo="o/other"), "не про этот прогон"),
-    ("policy_ref", _request_at(policy_ref="dev"), "не про этот прогон"),
-    ("policy_path", _request_at(policy_path="x.env"), "не про этот прогон"),
+    ("run_id", _request_at(run_id="WS-1-other"), "is not about this run"),
+    ("ws_id", _request_at(ws_id="WS-2"), "is not about this run"),
+    ("policy_repo", _request_at(policy_repo="o/other"), "is not about this run"),
+    ("policy_ref", _request_at(policy_ref="dev"), "is not about this run"),
+    ("policy_path", _request_at(policy_path="x.env"), "is not about this run"),
     (
         "purpose",
         lambda ops, sha: ops.files.__setitem__(
             (sha, _REQ),
             ops.files[(sha, _REQ)].replace("discovery-brief-approval\n", "x\n", 1),
         ),
-        "заявка найденного предложения",
+        "request of the proposal found",
     ),
     (
         "brief_bytes",
         lambda ops, sha: ops.files.__setitem__((sha, _BRIEF), DRAFT + "\n"),
-        "≠ брифу прогона",
+        "≠ the brief of the run",
     ),
-    ("no_request", lambda ops, sha: ops.files.pop((sha, _REQ)), "без брифа или заявки"),
+    (
+        "no_request",
+        lambda ops, sha: ops.files.pop((sha, _REQ)),
+        "has no brief or no request",
+    ),
     (
         "not_a_version",
         lambda ops, sha: ops.policy_versions.__setitem__(P, False),
-        "не версия",
+        "is not a version",
     ),
-    ("extra_file", _extra_file, "чужое"),
+    ("extra_file", _extra_file, "not ours"),
 ]
 #: Пути восстановления §11.3 п.4: (id, SHA, где лежит предложение).
 _PATHS = ["merged-pr", "open-pr", "branch-without-pr"]
@@ -437,7 +441,7 @@ def test_dirty_target_refuses_before_git(tmp_path, runs_root, monkeypatch) -> No
     _brief_ready_run(tmp_path)
     ops = _ops(monkeypatch)
     ops.dirty = True
-    with pytest.raises(bt.BriefToolError, match="грязный"):
+    with pytest.raises(bt.BriefToolError, match="is dirty"):
         bt.propose(RUN_ID, ops)
     assert not any(c[0] == "switch_to" for c in ops.calls)
 
@@ -455,7 +459,7 @@ def test_branch_moved_between_check_and_pr_is_not_success(  # B3
     ops.remote_heads[BRANCH] = HEAD
     ops.compare[(BASE, HEAD)] = FILES
     ops.pr_head = "f0" * 20  # ветку сдвинули на тот же набор путей
-    with pytest.raises(bt.BriefToolError, match="НЕ годно"):
+    with pytest.raises(bt.BriefToolError, match="NOT valid"):
         bt.propose(RUN_ID, ops)
 
 
@@ -573,7 +577,7 @@ def test_local_commit_with_extra_path_refuses_before_push(  # B3 (до push)
     _brief_ready_run(tmp_path)
     ops = _ops(monkeypatch)
     ops.extra_changed = (".pre-commit-generated",)
-    with pytest.raises(bt.BriefToolError, match="не предложение"):
+    with pytest.raises(bt.BriefToolError, match="not a proposal"):
         bt.propose(RUN_ID, ops)
     assert not any(c[0] == "push_branch" for c in ops.calls)
 
@@ -621,15 +625,15 @@ def test_engineer_command_built_from_args(approve_env) -> None:
 @pytest.mark.parametrize(
     ("reply", "phrase"),
     [
-        ((1, None, "boom"), "неизвестен"),
+        ((1, None, "boom"), "is unknown"),
         ((2, DRAFT, "brief_bytes_diverged"), "draft"),
-        ((2, None, "approver_not_authorized"), "не тронут"),
-        ((10, SIGNED, ""), "подпись записана"),
-        ((11, SIGNED, ""), "подпись записана"),
-        ((0, None, ""), "не зеркалит"),
+        ((2, None, "approver_not_authorized"), "is untouched"),
+        ((10, SIGNED, ""), "the signature is written"),
+        ((11, SIGNED, ""), "the signature is written"),
+        ((0, None, ""), "does not mirror the merge"),
         (
             (0, SIGNED.replace("approver: andrei-shtanakov", "approver: someone"), ""),
-            "не зеркалит",
+            "does not mirror the merge",
         ),
     ],
     ids=[
@@ -654,14 +658,14 @@ def test_approve_failures_print_no_engineer_command(  # T45
 def test_policy_moved_during_approve(approve_env) -> None:  # T46
     approve_env.approve_reply = (0, SIGNED, "")
     approve_env.after_approve = lambda: approve_env.add_policy(C1)
-    with pytest.raises(bt.BriefToolError, match="не подтверждён"):
+    with pytest.raises(bt.BriefToolError, match="is not confirmed"):
         bt.approve(RUN_ID, 7, approve_env)
 
 
 def test_policy_unavailable_after_approve(approve_env) -> None:  # T46
     approve_env.approve_reply = (0, SIGNED, "")
     approve_env.after_approve = lambda: approve_env.unavailable_facts.add("policy")
-    with pytest.raises(bt.BriefToolError, match="не подтверждён"):
+    with pytest.raises(bt.BriefToolError, match="is not confirmed"):
         bt.approve(RUN_ID, 7, approve_env)
 
 
@@ -722,7 +726,7 @@ def test_busy_run_exits_1_before_reading_state(  # T37 (brief-propose/brief-appr
 def test_foreign_file_in_place_refuses(approve_env) -> None:
     _signed_path().parent.mkdir(parents=True, exist_ok=True)
     _signed_path().write_text(DRAFT + "\nчужое\n", encoding="utf-8")
-    with pytest.raises(bt.BriefToolError, match="чужой"):
+    with pytest.raises(bt.BriefToolError, match="not ours"):
         bt.approve(RUN_ID, 7, approve_env)
     assert approve_env.approve_calls == 0
 
@@ -737,14 +741,14 @@ def test_non_brief_file_in_place_is_named_refusal(approve_env, junk) -> None:
     target = rs.run_dir(RUN_ID) / bt.APPROVED_REL
     target.parent.mkdir(parents=True, exist_ok=True)
     target.write_bytes(junk)
-    with pytest.raises(bt.BriefToolError, match="чужой файл"):
+    with pytest.raises(bt.BriefToolError, match="a file that is not ours"):
         bt.approve(RUN_ID, 7, approve_env)
     assert approve_env.approve_calls == 0
 
 
 def test_run_brief_not_a_brief_is_named_refusal(approve_env) -> None:
     (rs.run_dir(RUN_ID) / iv.BRIEF_REL).write_bytes(b"not a brief\n")
-    with pytest.raises(bt.BriefToolError, match="не про бриф"):
+    with pytest.raises(bt.BriefToolError, match="is not about the brief"):
         bt.approve(RUN_ID, 7, approve_env)
 
 
@@ -759,7 +763,7 @@ def test_pr_of_another_run_refuses(approve_env) -> None:
         approve_env.files[(MERGE, f"workstreams/WS-9/spec/00-discovery/{name}")] = (
             approve_env.files[(MERGE, f"{DIR}/{name}")]
         )
-    with pytest.raises(bt.BriefToolError, match="не бриф этого прогона"):
+    with pytest.raises(bt.BriefToolError, match="not the brief of this run"):
         bt.approve(RUN_ID, 7, approve_env)
 
 
@@ -787,16 +791,16 @@ def test_policy_switch_to_reconfirmed_version_during_approve(
         approve_env.reconfirm(C1)
 
     approve_env.after_approve = switch
-    with pytest.raises(bt.BriefToolError, match="сменилась во время approve"):
+    with pytest.raises(bt.BriefToolError, match="changed during approve"):
         bt.approve(RUN_ID, 7, approve_env)
 
 
 @pytest.mark.parametrize(
     ("reason", "writes", "phrase"),
     [
-        ("pr_not_merged", None, "не тронут"),
-        ("approver_not_authorized", None, "не тронут"),
-        ("brief_not_in_pr", None, "не тронут"),
+        ("pr_not_merged", None, "is untouched"),
+        ("approver_not_authorized", None, "is untouched"),
+        ("brief_not_in_pr", None, "is untouched"),
         ("brief_bytes_diverged", DRAFT, "draft"),
     ],
 )
@@ -1021,8 +1025,8 @@ def test_unreadable_label_after_create_failure_keeps_original_diagnosis(
     with pytest.raises(bt.BriefToolError) as exc:
         bt.propose(RUN_ID, ops)
     assert exc.value.retry
-    assert "PR не создан (HTTP 502)" in str(exc.value)
-    assert "ветка уже на форджe" in str(exc.value)
+    assert "PR not created (HTTP 502)" in str(exc.value)
+    assert "the branch is already on the forge" in str(exc.value)
 
 
 # --- Режим конфига ≠ режиму прогона (plan 3a, Task 2) ---------------------

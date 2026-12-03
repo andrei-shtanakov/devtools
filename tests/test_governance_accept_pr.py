@@ -218,13 +218,13 @@ def test_moved_base_names_both_shas_and_the_procedure(capsys) -> None:
     )
     assert rc == 1
     out = capsys.readouterr().out
-    assert "база уехала" in out
+    assert "the base moved" in out
     # Названы обе базы — от какой вынесен вердикт и какая сейчас.
     assert "base000"[:7] in out and "base999"[:7] in out
     # Названа процедура и её цена.
     assert "make accept-pr" in out
-    assert "ревью пройдёт заново" in out
-    assert "чеки заново не ждутся" in out
+    assert "the review runs anew" in out
+    assert "the checks are not awaited again" in out
 
 
 def test_moved_base_is_read_from_live_tip_not_pr_snapshot(capsys) -> None:
@@ -248,8 +248,8 @@ def test_moved_base_is_read_from_live_tip_not_pr_snapshot(capsys) -> None:
     )
     assert rc == 1
     out = capsys.readouterr().out
-    assert "база уехала" in out and "base999"[:7] in out
-    assert "не двигалась" not in out
+    assert "the base moved" in out and "base999"[:7] in out
+    assert "did not move" not in out
     assert ("remote_branch_head_fact", "master") in ops.calls
 
 
@@ -273,8 +273,8 @@ def test_unknown_live_tip_is_not_reported_as_unmoved(capsys) -> None:
     )
     assert rc == 1
     out = capsys.readouterr().out
-    assert "не двигалась" not in out
-    assert "верхушк" in out and "не установлен" in out
+    assert "did not move" not in out
+    assert "base tip" in out and "not established" in out
 
 
 def test_guard_refusal_is_not_reported_as_a_moved_base(capsys) -> None:
@@ -303,11 +303,11 @@ def test_guard_refusal_is_not_reported_as_a_moved_base(capsys) -> None:
     )
     assert rc == 1
     out = capsys.readouterr().out
-    assert "база уехала" not in out
+    assert "the base moved" not in out
     # devtools#185: на кодах 2/3/4 база НЕ проверялась — так и говорится,
     # а не «не двигалась» (факт, которого никто не устанавливал).
-    assert "не проверялось" in out
-    assert "не двигалась" not in out
+    assert "was not checked" in out
+    assert "did not move" not in out
     # И лишнего запроса за фактами ПОСЛЕ мержа тоже нет: решать по ним
     # нечего, а гонку они бы только расширили. (В начале приёмки
     # `pr_facts` зовётся законно — проверяется хвост, а не весь журнал.)
@@ -336,9 +336,9 @@ def test_merge_failure_without_base_move_does_not_blame_the_base(
     )
     assert rc == 1
     out = capsys.readouterr().out
-    assert "база уехала" not in out
-    assert "совпадают с проверенными" in out
-    assert "не двигалась" not in out
+    assert "the base moved" not in out
+    assert "match the checked ones" in out
+    assert "did not move" not in out
 
 
 def test_absent_base_branch_is_named_not_reported_as_unmoved(capsys) -> None:
@@ -361,8 +361,8 @@ def test_absent_base_branch_is_named_not_reported_as_unmoved(capsys) -> None:
     )
     assert rc == 1
     out = capsys.readouterr().out
-    assert "не двигалась" not in out
-    assert "ветки нет" in out and "origin/master" in out
+    assert "did not move" not in out
+    assert "the branch is gone" in out and "origin/master" in out
 
 
 def test_review_findings_stop_without_merge(capsys) -> None:
@@ -377,7 +377,7 @@ def test_review_findings_stop_without_merge(capsys) -> None:
     )
     assert rc == 1
     assert not any(c[0] == "merge" for c in ops.calls)
-    assert "ревью" in capsys.readouterr().out
+    assert "terminal review" in capsys.readouterr().out
 
 
 def test_barrier_stop_names_both_causes_and_no_plain_retry(
@@ -403,12 +403,12 @@ def test_barrier_stop_names_both_causes_and_no_plain_retry(
     assert not any(c[0] == "merge" for c in ops.calls)
     out = capsys.readouterr().out
     assert ops_mod.REVIEW_BARRIER_STOP in out
-    assert "отработайте находки" not in out
+    assert "handle the findings" not in out
     # Находка ревью PR #275 (major): код 6 приходит и от stop rule при
     # неисчерпанном бюджете, поэтому текст не вправе утверждать исчерпание
     # как факт — он обязан называть ОБЕ причины барьера.
     assert "stop rule" in out
-    assert not out.startswith("accept-pr: Бюджет исчерпан")
+    assert not out.startswith("accept-pr: The budget is exhausted")
 
 
 def test_red_checks_stop_without_merge(capsys) -> None:
@@ -432,7 +432,7 @@ def test_red_checks_stop_without_merge(capsys) -> None:
     )
     assert rc == 1
     assert not any(c[0] == "merge" for c in ops.calls)
-    assert "красные чеки" in capsys.readouterr().out
+    assert "red checks" in capsys.readouterr().out
 
 
 def test_pending_checks_polled_to_completion() -> None:
@@ -566,7 +566,7 @@ def test_missing_base_branch_stops_before_materialize(capsys) -> None:
     )
     assert rc == 1
     assert not any(c[0] in ("materialize", "review", "merge") for c in ops.calls)
-    assert "base-ветку" in capsys.readouterr().out
+    assert "PR base branch" in capsys.readouterr().out
 
 
 def test_changed_paths_failure_stops_and_restores(capsys) -> None:
@@ -620,7 +620,7 @@ def test_merge_refusal_is_reported(capsys) -> None:
         sleep=_no_sleep,
     )
     assert rc == 1
-    assert "мерж не выполнен" in capsys.readouterr().out
+    assert "merge not performed" in capsys.readouterr().out
 
 
 def test_empty_rollup_is_pending_not_green() -> None:
@@ -659,7 +659,7 @@ def test_head_moved_after_review_stops(capsys) -> None:
     )
     assert rc == 1
     assert not any(c[0] == "merge" for c in ops.calls)
-    assert "уехал" in capsys.readouterr().out
+    assert "PR head moved" in capsys.readouterr().out
 
 
 def test_unknown_mergeability_polls_then_stops(capsys) -> None:
@@ -710,7 +710,7 @@ def test_dirty_tree_stops_before_review(capsys) -> None:
     )
     assert rc == 1
     assert not any(c[0] in ("review", "materialize") for c in ops.calls)
-    assert "грязное" in capsys.readouterr().out
+    assert "is dirty" in capsys.readouterr().out
 
 
 def test_detached_checkout_stops(capsys) -> None:
@@ -779,7 +779,7 @@ def test_materialize_failure_stops_and_restores(capsys) -> None:
     assert rc == 1
     assert not any(c[0] == "review" for c in ops.calls)
     assert ("restore", "master") in ops.calls
-    assert "материализ" in capsys.readouterr().out
+    assert "materialize" in capsys.readouterr().out
 
 
 def test_materialized_head_mismatch_stops_before_paid_review(capsys) -> None:
@@ -807,7 +807,7 @@ def test_materialized_head_mismatch_stops_before_paid_review(capsys) -> None:
     assert not any(c[0] in ("changed_paths", "review") for c in ops.calls)
     assert ("restore", "master") in ops.calls
     out = capsys.readouterr().out
-    assert "не совпал" in out
+    assert "does not match" in out
     assert ("cafe" * 10)[:7] in out
     assert ("dead" * 10)[:7] in out
 
@@ -843,7 +843,7 @@ def test_main_refuses_owner_checkout_mismatch(monkeypatch, capsys) -> None:
         ["--repo", "kapelle", "--pr", "1", "--owner", "andrei-shtanakov"]
     )
     assert rc == 2
-    assert "один репозиторий" in capsys.readouterr().out
+    assert "one repository" in capsys.readouterr().out
 
 
 def test_base_retarget_after_guard_stops(capsys) -> None:
@@ -867,7 +867,7 @@ def test_base_retarget_after_guard_stops(capsys) -> None:
     assert rc == 1
     assert not any(c[0] == "merge" for c in ops.calls)
     assert ("restore", "master") in ops.calls
-    assert "base-ветка" in capsys.readouterr().out
+    assert "PR base branch changed" in capsys.readouterr().out
 
 
 def test_root_review_pr_sh_is_harness_too(capsys) -> None:
@@ -955,7 +955,7 @@ def test_accept_pr_unparsable_origin_without_owner_is_2(monkeypatch, capsys) -> 
 def test_accept_pr_explicit_owner_mismatch_is_2(monkeypatch, capsys) -> None:
     _origin_stub(monkeypatch, "git@github.com:alice/kapelle.git\n")
     rc = accept_pr.main(["--repo", "kapelle", "--pr", "1", "--owner", "bob"])
-    assert rc == 2 and "один репозиторий" in capsys.readouterr().out
+    assert rc == 2 and "one repository" in capsys.readouterr().out
 
 
 def test_accept_pr_origin_repo_name_mismatch_is_2(monkeypatch, capsys) -> None:
@@ -963,7 +963,7 @@ def test_accept_pr_origin_repo_name_mismatch_is_2(monkeypatch, capsys) -> None:
     `alice/other` — стоп, мерж не вызывается."""
     seen = _origin_stub(monkeypatch, "git@github.com:alice/other.git\n")
     assert accept_pr.main(["--repo", "kapelle", "--pr", "1"]) == 2
-    assert "один репозиторий" in capsys.readouterr().out
+    assert "one repository" in capsys.readouterr().out
     assert seen == []
 
 

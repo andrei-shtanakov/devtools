@@ -126,14 +126,14 @@ def _resolved_sha(repo: str | Path, branch: str, *args: str) -> str:
     proc = _git(repo, "rev-parse", *args)
     sha = proc.stdout.strip()
     if proc.returncode != 0 or not _SHA_RE.fullmatch(sha):
-        raise CloseError(f"{branch}: git rev-parse {' '.join(args)} не вернул sha")
+        raise CloseError(f"{branch}: git rev-parse {' '.join(args)} returned no sha")
     return sha
 
 
 def _show(repo: str, ref: str, path: str) -> str:
     proc = _git(repo, "show", f"{ref}:{path}")
     if proc.returncode != 0:
-        raise CloseError(f"{path} недоступен на {ref[:12]}: {proc.stderr.strip()}")
+        raise CloseError(f"{path} is unavailable at {ref[:12]}: {proc.stderr.strip()}")
     return proc.stdout
 
 
@@ -146,7 +146,7 @@ def _fetch_base(state) -> None:
     """`git fetch origin <base>`; сбой — отказ шага."""
     base = state.base_ref or "master"
     if _git(state.target_dir, "fetch", "--quiet", "origin", base).returncode != 0:
-        raise CloseError(f"fetch origin {base} не удался")
+        raise CloseError(f"fetch origin {base} failed")
 
 
 def _verify_product(state, product_sha: str | None) -> str:
@@ -157,17 +157,17 @@ def _verify_product(state, product_sha: str | None) -> str:
     sha = product_sha or tip
     full = _git(state.target_dir, "rev-parse", "--verify", f"{sha}^{{commit}}")
     if full.returncode != 0:
-        raise CloseError(f"product_sha {sha} не коммит")
+        raise CloseError(f"product_sha {sha} is not a commit")
     sha = full.stdout.strip()
     if _git(state.target_dir, "merge-base", "--is-ancestor", sha, tip).returncode != 0:
-        raise CloseError(f"product_sha {sha[:12]} не предок origin/{base}")
+        raise CloseError(f"product_sha {sha[:12]} is not an ancestor of origin/{base}")
     if _git(state.target_dir, "status", "--porcelain").stdout.strip():
-        raise CloseError("рабочее дерево не чистое — измерение невоспроизводимо")
+        raise CloseError(
+            "the working tree is not clean — the measurement is not reproducible"
+        )
     head = _git(state.target_dir, "rev-parse", "HEAD").stdout.strip()
     if head != sha:
-        raise CloseError(
-            f"HEAD {head[:12]} ≠ product_sha {sha[:12]} — выполните checkout"
-        )
+        raise CloseError(f"HEAD {head[:12]} ≠ product_sha {sha[:12]} — do a checkout")
     return sha
 
 
@@ -257,7 +257,7 @@ def _push_closure(state, branch: str, text: str, closure: str) -> str:
         if _git(
             state.target_dir, "worktree", "add", "--detach", str(wt), f"origin/{base}"
         ).returncode:
-            raise CloseError("git worktree add не удался")
+            raise CloseError("git worktree add failed")
         target = wt / state.bundle_dir / CLOSURE_NAME
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
@@ -301,7 +301,7 @@ def _adopt_branch(state, branch: str, text: str) -> str | None:
     if _git(
         state.target_dir, "fetch", "--quiet", "origin", f"+{ref}:{local}", base
     ).returncode:
-        raise CloseError(f"fetch {branch} не удался")
+        raise CloseError(f"fetch {branch} failed")
     rel = f"{state.bundle_dir}/{CLOSURE_NAME}"
     shown = _git(state.target_dir, "show", f"{local}:{rel}")
     names = _git(state.target_dir, "diff", "--name-only", f"{local}^", local)
@@ -329,9 +329,9 @@ def _adopt_branch(state, branch: str, text: str) -> str | None:
         or not parent_ok
     ):
         raise CloseError(
-            f"ветка {branch} на origin — не наш коммит (один коммит поверх "
-            f"origin/{base}, только {rel}, этот текст) — удалите её "
-            f"(`git push origin --delete {branch}`) и повторите"
+            f"branch {branch} on origin is not our commit (one commit on top of "
+            f"origin/{base}, only {rel}, this text) — delete it "
+            f"(`git push origin --delete {branch}`) and run again"
         )
     return _resolved_sha(state.target_dir, branch, local)
 
@@ -364,7 +364,7 @@ def _closure_on_base(state, text: str) -> bool:
     коммит от base был бы пустым. Не прочитан — отказ шага, не «нет»."""
     on_base = _base_closure(state, state.base_ref or "master")
     if on_base is None:
-        raise CloseError("файл закрытия в default-ветке не прочитан")
+        raise CloseError("the closure file in the default branch was not read")
     return on_base == text
 
 
@@ -372,8 +372,8 @@ def _record_on_base(state, run_id: str, key: str, branch: str) -> int:
     """Тот же текст уже в default — публикация завершена (выход 0)."""
     base = state.base_ref or "master"
     print(
-        f"criteria-close: закрытие с этим текстом уже в origin/{base} — "
-        "публикация завершена, факт записан"
+        f"criteria-close: a closure with this text is already in origin/{base} — "
+        "publication is complete, the fact is recorded"
     )
     _record(run_id, key, branch=branch, merged=True)
     return 0
@@ -396,7 +396,7 @@ def _find_closure_pr(ops: Ops, slug: str, branch: str) -> tuple[int | None, str 
         return None, None
     st, _ = _pr_state(ops, slug, pr)
     if st is None:
-        raise CloseError(f"состояние PR #{pr} ветки {branch} не прочитано")
+        raise CloseError(f"the state of PR #{pr} of branch {branch} was not read")
     return pr, st
 
 
@@ -411,7 +411,10 @@ def _publish(state, ops: Ops, run_id: str, key: str, text: str, closure: str) ->
     pr, st = _find_closure_pr(ops, state.repo_slug, branch)
     if pr is not None:
         if st == "MERGED":
-            print(f"criteria-close: PR #{pr} закрытия уже влит — факт записан")
+            print(
+                f"criteria-close: closure PR #{pr} is already merged — the fact "
+                "is recorded"
+            )
             _record(run_id, key, pr=pr, branch=branch, merged=True)
             return 0
         if st == "CLOSED":
@@ -440,8 +443,8 @@ def _publish(state, ops: Ops, run_id: str, key: str, text: str, closure: str) ->
             # повтор её усыновит
             detail = (getattr(exc, "stderr", "") or str(exc)).strip()
             raise CloseError(
-                f"gh pr create не удался для {branch} (метка criteria-close и "
-                f"права в {state.repo_slug}?): {detail[-300:]}"
+                f"gh pr create failed for {branch} (the criteria-close label and "
+                f"rights in {state.repo_slug}?): {detail[-300:]}"
             ) from exc
     _record(run_id, key, pr=pr, branch=branch)
     if ops.review(state.repo, pr) != 0:
@@ -450,7 +453,7 @@ def _publish(state, ops: Ops, run_id: str, key: str, text: str, closure: str) ->
         state.target_dir, "ls-remote", "origin", f"refs/heads/{branch}"
     ).stdout.split()
     if not head:
-        raise CloseError(f"ветка {branch} не найдена на origin")
+        raise CloseError(f"branch {branch} is not found on origin")
     if ops.merge(state.repo, pr, head[0]) != 0:
         return 2
     _record(run_id, key, merged=True)
@@ -486,7 +489,7 @@ def _policy_config_refusal() -> str | None:
     try:
         approval_facts.policy_source()
     except RuntimeError as exc:
-        return f"конфигурация источника политики не читается: {exc}"
+        return f"the policy source configuration is unreadable: {exc}"
     return None
 
 
@@ -508,7 +511,7 @@ def _propose(state, ops: Ops, run_id: str, key: str, text: str, *, human: bool) 
         return entry["proposal"]
     fact = approval_facts.policy_snapshot(ops, pinned_sha=None)
     if fact.outcome is Outcome.UNAVAILABLE:
-        raise CloseError(f"снимок политики не установлен: {fact.detail}")
+        raise CloseError(f"the policy snapshot is not established: {fact.detail}")
     snap = fact.value
     if fact.outcome is not Outcome.FOUND or not isinstance(
         snap, approval_facts.PolicySnapshot
@@ -519,7 +522,7 @@ def _propose(state, ops: Ops, run_id: str, key: str, text: str, *, human: bool) 
             approval_facts.POLICY_REFUSAL_EMPTY,
         )
         raise CloseError(
-            ("wait: policy — " if waiting else "") + f"политика подписи: {fact.detail}"
+            ("wait: policy — " if waiting else "") + f"signing policy: {fact.detail}"
         )
     body = criteria_accept.proposal_text(text, snap.source)
     proposal = {
@@ -586,7 +589,9 @@ def _open_pr(state, ops: Ops, branch: str, title: str, body: str, labels: str) -
     try:
         pr = ops.find_pr(state.repo_slug, branch)
     except (subprocess.CalledProcessError, OSError, RuntimeError) as exc:
-        raise CloseError(f"поиск PR ветки {branch} не удался: {exc}") from exc
+        raise CloseError(
+            f"the search for the PR of branch {branch} failed: {exc}"
+        ) from exc
     if pr is not None:
         return pr
     try:
@@ -596,8 +601,8 @@ def _open_pr(state, ops: Ops, branch: str, title: str, body: str, labels: str) -
     except (subprocess.CalledProcessError, OSError, RuntimeError) as exc:
         detail = (getattr(exc, "stderr", "") or str(exc)).strip()
         raise CloseError(
-            f"gh pr create не удался для {branch} (метки {labels} и права в "
-            f"{state.repo_slug}?): {detail[-300:]}"
+            f"gh pr create failed for {branch} (the labels {labels} and rights "
+            f"in {state.repo_slug}?): {detail[-300:]}"
         ) from exc
 
 
@@ -674,7 +679,7 @@ def _settled(e: dict) -> int | None:
     предложением не доходит до `_publish` (ревью пары B1(в))."""
     acc = e.get("acceptance") or {}
     if acc.get("state") in criteria_accept.TERMINAL:
-        print(f"criteria-close: приёмка {acc['state']}: {acc['reason']}")
+        print(f"criteria-close: acceptance {acc['state']}: {acc['reason']}")
         return criteria_accept.EXIT_TERMINAL
     return None
 
@@ -694,7 +699,7 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
     исходы; «влит ли PR» читается у форджи при каждом вызове (ревью пары B1)."""
     refusal = _policy_config_refusal()
     if refusal is not None:
-        print(f"criteria-close: отказ команды — {refusal}")
+        print(f"criteria-close: command refused — {refusal}")
         return 2
     e = _entry(run_id, key) or {}
     settled = _settled(e)
@@ -710,7 +715,8 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
         st, _ = _pr_state(ops, state.repo_slug, e["slice1_pr"])
         if st is None:
             print(
-                f"criteria-close: отказ шага — PR среза 1 #{e['slice1_pr']} не прочитан"
+                "criteria-close: step refused — slice 1 PR "
+                f"#{e['slice1_pr']} was not read"
             )
             return 2
         if st == "OPEN" and not ops.close_pr(
@@ -721,7 +727,8 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
             # R4-m3: открытый PR среза 1 мог бы влить человек — конфликт с
             # предложением и head-moved; без подтверждённого закрытия — повтор
             print(
-                f"criteria-close: отказ шага — PR среза 1 #{e['slice1_pr']} не закрыт"
+                "criteria-close: step refused — slice 1 PR "
+                f"#{e['slice1_pr']} is not closed"
             )
             return 2
         _record(run_id, key, slice1_done=True)
@@ -746,7 +753,7 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
         e = _entry(run_id, key) or {}
     st, raw = _pr_state(ops, state.repo_slug, e["pr"])
     if st is None:
-        print(f"criteria-close: отказ шага — состояние PR #{e['pr']} не прочитано")
+        print(f"criteria-close: step refused — the state of PR #{e['pr']} was not read")
         return 2
     if st == "OPEN":
         if not e.get("attested"):
@@ -755,25 +762,28 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
             _record(run_id, key, attested=True)
         if p["human"]:
             print(
-                f"criteria-close: PR #{e['pr']} предложения ждёт мержа человеком "
-                f"из снимка политики ({p['policy']['source']})"
+                f"criteria-close: proposal PR #{e['pr']} is waiting for a merge by "
+                f"a human from the policy snapshot ({p['policy']['source']})"
             )
             return criteria_accept.EXIT_WAITING_HUMAN
         if ops.merge(state.repo, e["pr"], p["head"]) != 0:
             return 2
         st, raw = _pr_state(ops, state.repo_slug, e["pr"])
         if st != "MERGED":
-            print(f"criteria-close: отказ шага — PR #{e['pr']} ещё не влит; повторите")
+            print(
+                f"criteria-close: step refused — PR #{e['pr']} is not merged "
+                "yet; run again"
+            )
             return 2
     v = criteria_accept.predicate(
         _proposal_view(p), _accept_facts(state, ops, p, raw, bundle_pin)
     )
     if v.kind in criteria_accept.TERMINAL:
         _record(run_id, key, acceptance={"state": v.kind, "reason": v.reason})
-        print(f"criteria-close: приёмка {v.kind}: {v.reason}")
+        print(f"criteria-close: acceptance {v.kind}: {v.reason}")
         return criteria_accept.EXIT_TERMINAL
     if v.kind != "stamping":
-        print(f"criteria-close: отказ шага — {v.reason}; повторите")
+        print(f"criteria-close: step refused — {v.reason}; run again")
         return 2
     # Предикат вернул stamping только при установленных merged_by/merge_oid
     # (`_act`), а они взяты из этого же `merge_event(raw)` — не None.
@@ -816,11 +826,12 @@ def _check_and_accept(
     check = criteria_accept.check_stamp(expected, _base_closure(state, base))
     if check == "valid":
         _record(run_id, key, acceptance={"state": "accepted", "reason": ""})
-        print("criteria-close: принято — status: accepted")
+        print("criteria-close: accepted — status: accepted")
         return 0
     if check == "unavailable":
         print(
-            "criteria-close: отказ шага — файл закрытия в default не прочитан; повторите"
+            "criteria-close: step refused — the closure file in default was not read; "
+            "run again"
         )
         return 2
     return None
@@ -841,7 +852,8 @@ def _stamp(state, ops: Ops, run_id: str, key: str) -> int:
         st, _ = _pr_state(ops, state.repo_slug, s["pr"])
         if st is None:
             print(
-                f"criteria-close: отказ шага — состояние stamp-PR #{s['pr']} не прочитано"
+                "criteria-close: step refused — the state of stamp-PR "
+                f"#{s['pr']} was not read"
             )
             return 2
         if st in ("MERGED", "CLOSED"):  # влит без штампа в default или закрыт
@@ -870,7 +882,10 @@ def _stamp(state, ops: Ops, run_id: str, key: str) -> int:
     done = _check_and_accept(state, run_id, key, expected, p["base"])
     if done is not None:
         return done
-    print("criteria-close: штамп в default не совпал — повторите: будет новый stamp-PR")
+    print(
+        "criteria-close: the stamp in default does not match — run again: there "
+        "will be a new stamp-PR"
+    )
     return 2
 
 
@@ -938,11 +953,11 @@ def _say_result(key: str, *, reused: bool) -> None:
     текст, а не меряет заново)."""
     if reused:
         print(
-            "criteria-close: повтор публикации ранее измеренного результата "
-            f"(ключ {key}) — без нового измерения"
+            "criteria-close: repeated publication of a previously measured result "
+            f"(key {key}) — no new measurement"
         )
     else:
-        print(f"criteria-close: новый результат (ключ {key})")
+        print(f"criteria-close: new result (key {key})")
 
 
 def _known(run_id: str, keys: list[str]) -> tuple[str, dict] | None:
@@ -1029,21 +1044,22 @@ def _key_measured_message(
     """Отказ «ключ измерен» (код 6). Изменились файлы вне ключа — назвать
     их, не утверждая, что они решали исход (решение владельца по
     `criteria-close-key-outside-helpers`: ограничение v1, ключ не расширяем)."""
-    head = f"criteria-close: ключ измерен ({key}) — §3.1 G6"
+    head = f"criteria-close: the key is measured ({key}) — §3.1 G6"
     changed = _changed_outside_key(root, prev_sha, product_sha) if prev_sha else None
     if changed is None:
         return (
-            f"{head}: новый результат не опубликован; изменения вне ключа "
-            "измерения установить не удалось (прежний product_sha недоступен)"
+            f"{head}: the new result is not published; changes outside the "
+            "measurement key could not be established (the previous product_sha "
+            "is unavailable)"
         )
     if not changed:
-        return f"{head}: новый результат того же содержимого не публикуется"
+        return f"{head}: a new result of the same content is not published"
     return (
-        f"{head}. Изменились файлы вне ключа измерения: {', '.join(changed)}; "
-        "ключ остался прежним. Новый результат не опубликован "
-        "(ограничение v1: ключ не покрывает файлы вне продукта и тестов ответа; "
-        "перечислены .py и конфиги измерения, не-.py данные тестов не "
-        "отслеживаются)"
+        f"{head}. Files outside the measurement key changed: "
+        f"{', '.join(changed)}; the key stayed the same. The new result is not "
+        "published (a v1 limitation: the key does not cover files outside the "
+        "product and the tests of the response; .py files and measurement "
+        "configs are listed, non-.py test data is not tracked)"
     )
 
 
@@ -1175,15 +1191,16 @@ def _measure(
             return settled
         if e.get("merged"):
             print(
-                "criteria-close: это содержимое уже измерено и опубликовано — §3.1 G6"
+                "criteria-close: this content is already measured and published — "
+                "§3.1 G6"
             )
             return 6
         _say_result(k, reused=True)
         return k, e["closure"], e["text"]
     if remote and remote.get("content_key") in cands:
         print(
-            "criteria-close: закрытие этого содержимого уже в default-ветке — §3.1 G6: "
-            "доработайте продукт"
+            "criteria-close: the closure of this content is already in the "
+            "default branch — §3.1 G6: rework the product"
         )
         return 6
 
@@ -1213,7 +1230,7 @@ def _measure(
         # код вне протокола (0/2/3): вывод — не ответ, а диагностика
         # (RealOps отдаёт stderr, таймаут, OSError — #481 M-14)
         detail = out.strip()[-500:] if code not in (0, 2, 3) else ""
-        print(f"criteria-close: отказ шага — {why}" + (f": {detail}" * bool(detail)))
+        print(f"criteria-close: step refused — {why}" + (f": {detail}" * bool(detail)))
         return 2
     resp = parsed.response
     if "request" in resp:
@@ -1222,7 +1239,10 @@ def _measure(
             # чужой/устаревший ответ (product_sha/code/bundle_pin не те) не
             # должен сжигать G6 этого содержимого публикацией blocked под его
             # ключом (review I-1). Ничего не пишется и не публикуется.
-            print("criteria-close: отказ шага — эхо request не совпало с запросом")
+            print(
+                "criteria-close: step refused — the request echo does not match "
+                "the request"
+            )
             return 2
     elif parsed.branch == "error" and not parsed.retryable:
         # §5.3, поправлена этой веткой: эхо обязателен и на ветке ошибки без
@@ -1231,12 +1251,16 @@ def _measure(
         # criteria_measure.py). Без проверки чужой/устаревший exit-3 без эхо
         # сжёг бы G6 правильного содержимого публикацией blocked под его
         # ключом — ровно та дыра, которую должен был закрыть I-1 (review I-2).
-        print("criteria-close: отказ шага — ответ-ошибка (exit 3) без эхо request")
+        print(
+            "criteria-close: step refused — an error response (exit 3) without "
+            "the request echo"
+        )
         return 2
     if parsed.branch == "error" and parsed.retryable:
         e = resp["error"]
         print(
-            f"criteria-close: повторяемый отказ spec-runner — {e['kind']}: {e['detail']}"
+            "criteria-close: retryable refusal of spec-runner — "
+            f"{e['kind']}: {e['detail']}"
         )
         return 2  # ключ не пишется: повтор — не второе измерение (C.4)
     if parsed.branch == "error":
@@ -1273,7 +1297,7 @@ def _measure(
             # fallback снаружи try.
             function_lines = criteria_product.function_body_lines(tree, list(files))
         except criteria_product.ProductError as exc:
-            print(f"criteria-close: ответ spec-runner отвергнут — {exc}")
+            print(f"criteria-close: the spec-runner response is rejected — {exc}")
             return 2
         sources: dict[str, str] = {}
         for p in _owner_candidates(tree, files, resp["test_files"], excluded):
@@ -1283,7 +1307,7 @@ def _measure(
                 # нет» (ls-tree его только что перечислил); отказ шага, не
                 # пустой источник, который тихо теряет владельца (review m-2).
                 raise CloseError(
-                    f"{p}: blob недоступен на {product_sha[:12]} (git show)"
+                    f"{p}: blob is unavailable at {product_sha[:12]} (git show)"
                 )
             sources[p] = blob.decode("utf-8", errors="replace")
         checked = criteria_check.validate_answer(
@@ -1301,7 +1325,7 @@ def _measure(
         )
         if checked.problems:
             print(
-                "criteria-close: ответ spec-runner отвергнут:\n  "
+                "criteria-close: the spec-runner response is rejected:\n  "
                 + "\n  ".join(checked.problems)
             )
             return 2
@@ -1376,7 +1400,7 @@ def run(run_id: str, ops: Ops, *, product_sha: str | None = None) -> int:
     try:
         return _run(run_id, ops, product_sha)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        print(f"criteria-close: отказ шага — {exc}")
+        print(f"criteria-close: step refused — {exc}")
         return 2
 
 
@@ -1386,14 +1410,15 @@ def _run(run_id: str, ops: Ops, product_sha: str | None) -> int:
     try:
         refusal = run_state.mode_refusal(state)
     except df_config.ConfigError as exc:
-        print(f"criteria-close: конфиг DarkFactory: {exc}")
+        print(f"criteria-close: DarkFactory config: {exc}")
         return 2
     if refusal is not None:
         print(f"criteria-close: {refusal}")
         return 2
     if state.status != "completed":
         print(
-            f"criteria-close: прогон {run_id} в статусе {state.status!r}, нужен completed"
+            f"criteria-close: run {run_id} is in status {state.status!r}, "
+            "completed is required"
         )
         return 2
     bundle_pin = runner._verified_result_sha(state)
@@ -1407,7 +1432,7 @@ def _run(run_id: str, ops: Ops, product_sha: str | None) -> int:
     nodes = _bundle_at_pin(state, bundle_pin)
     charter = charter_guard.read_charter(nodes["00-charter.md"])
     if charter.malformed:
-        raise CloseError("frontmatter charter не разбирается")
+        raise CloseError("the charter frontmatter does not parse")
     sha = _verify_product(state, product_sha)
     installed = task_bridge.spec_runner_version()
     host = socket.gethostname()
@@ -1469,14 +1494,13 @@ def _without_identity(state) -> int:
     )
     if text is not None and charter_guard.read_charter(text).schema == 1:
         print(
-            "criteria-close: not-applicable: schema-1 — charter схемы 1, у прогона "
-            "нет идентичности результата (finalize); публиковать нечего: гейт "
-            "схему 1 не потребляет"
+            "criteria-close: not-applicable: schema-1 — a schema 1 charter, the "
+            "run has no result identity (finalize); nothing to publish: the gate "
+            "does not consume schema 1"
         )
         return 0
     print(
-        "criteria-close: у прогона нет идентичности результата (finalize) — "
-        "пин неизвестен"
+        "criteria-close: the run has no result identity (finalize) — the pin is unknown"
     )
     return 2
 

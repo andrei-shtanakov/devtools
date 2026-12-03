@@ -68,7 +68,7 @@ def completeness_findings(
     """
     items_list = response["test_items"]
     out: list[str] = [
-        f"test_items: node_id {n} повторяется ({c} раз)"
+        f"test_items: node_id {n} is repeated ({c} times)"
         for n, c in sorted(_dupes([i["node_id"] for i in items_list]).items())
     ]
     items = {i["node_id"]: _def(i) for i in items_list}
@@ -78,14 +78,14 @@ def completeness_findings(
         selector_ids = [s["node_id"] for s in b["selectors"]]
         got = set(selector_ids)
         for n in sorted(want - got):
-            out.append(f"{bid}: нет селектора {n} (владелец токена собран)")
+            out.append(f"{bid}: no selector {n} (the token owner is collected)")
         for n in sorted(got - want):
-            out.append(f"{bid}: лишний селектор {n}")
+            out.append(f"{bid}: extra selector {n}")
         for n, c in sorted(_dupes(selector_ids).items()):
-            out.append(f"{bid}: селектор {n} повторяется ({c} раз)")
+            out.append(f"{bid}: selector {n} is repeated ({c} times)")
         for s in b["selectors"]:
             if s["node_id"] in items and _def(s) != items[s["node_id"]]:
-                out.append(f"{bid}: определение селектора {s['node_id']} ≠ test_items")
+                out.append(f"{bid}: definition of selector {s['node_id']} ≠ test_items")
     return out
 
 
@@ -225,31 +225,31 @@ def parse_response(
     import jsonschema
 
     if code not in (0, 2, 3):
-        return None, f"код выхода {code} вне 0/2/3"
+        return None, f"exit code {code} is outside 0/2/3"
     if schema is None:
-        return None, "схема ответа не вендорена"
+        return None, "the response schema is not vendored"
     if not stdout.strip():
-        return None, "ответ пуст"
+        return None, "the response is empty"
     try:
         resp = json.loads(stdout)
     except json.JSONDecodeError as exc:
-        return None, f"ответ не JSON: {exc}"
+        return None, f"the response is not JSON: {exc}"
     try:
         jsonschema.validate(resp, schema)
     except jsonschema.ValidationError as exc:
-        return None, f"ответ не по схеме: {exc.message}"
+        return None, f"the response does not match the schema: {exc.message}"
     if "not_applicable" in resp:
-        return None, "not_applicable в v1 не выпускается (дизайн §4)"
+        return None, "not_applicable is not issued in v1 (design §4)"
     if "error" in resp:
         if code == 0:
-            return None, "код выхода 0 при ошибке"
+            return None, "exit code 0 on an error"
         kind = resp["error"]["kind"]
         retry, want = ERROR_KINDS[kind]
         if code != want:
-            return None, f"вид {kind} требует код {want}, получен {code}"
+            return None, f"kind {kind} requires code {want}, got {code}"
         return Parsed(resp, "error", retry), None
     if code != 0:
-        return None, f"код выхода {code} при ответе"
+        return None, f"exit code {code} on an answer"
     return Parsed(resp, "answer", False), None
 
 
@@ -361,27 +361,27 @@ def validate_answer(
     """§5.3: ответ-вердикт сверяется по байтам devtools; статусы — свои."""
     out: list[str] = []
     if response["request"] != request:
-        out.append("эхо request не совпало с запросом")
+        out.append("the request echo does not match the request")
     if response["spec_runner_version"] != installed:
         out.append(
             f"spec_runner_version {response['spec_runner_version']} ≠ {installed}"
         )
     roots, env = response["product_roots"], response["environment"]
     if tuple(roots["declared"]) != declared_roots:
-        out.append("product_roots.declared ≠ декларации на product_sha")
+        out.append("product_roots.declared ≠ the declaration at product_sha")
     if tuple(roots["files"]) != resolved_files:
-        out.append("product_roots.files ≠ развёртке корней на product_sha")
+        out.append("product_roots.files ≠ the expansion of the roots at product_sha")
     want_groups = list(groups) if groups is not None else None
     if env["groups"] != want_groups or env["extras"] != list(extras):
-        out.append("environment.groups/extras ≠ конфигу продукта")
+        out.append("environment.groups/extras ≠ the product config")
     if env["lock_sha256"] != lock_sha:
-        out.append("lock_sha256 ≠ uv.lock на product_sha")
+        out.append("lock_sha256 ≠ uv.lock at product_sha")
     if response["content_sha256"] != content_sha:
-        out.append("content_sha256 ≠ пересчёту §6.1")
+        out.append("content_sha256 ≠ the recomputation §6.1")
     want = sorted(c["id"] for c in request["test_criteria"])
     got = sorted(b["id"] for b in response["beh"])
     if got != want:
-        return Checked([*out, f"множество BEH {got} ≠ запросу {want}"], {})
+        return Checked([*out, f"BEH set {got} ≠ the request {want}"], {})
     tests_side = set(response["test_files"]) | {
         i["definition"]["file"] for i in response["test_items"]
     }
@@ -389,7 +389,7 @@ def validate_answer(
     if (
         overlap
     ):  # §3.4 product-roots-overlap-tests: исполнение теста ≠ исполнение продукта
-        out.append(f"продукт пересекается с тестами: {overlap}")
+        out.append(f"the product overlaps the tests: {overlap}")
     out += completeness_findings(response, owners_map)
     status: dict[str, str] = {}
     reason: dict[str, str] = {}
@@ -402,24 +402,29 @@ def validate_answer(
                     continue
                 if r["collected"] != [s["node_id"]]:
                     out.append(
-                        f"{bid}: прогон {i + 1} собрал {r['collected']} вместо [{s['node_id']}]"
+                        f"{bid}: run {i + 1} collected {r['collected']} instead of "
+                        f"[{s['node_id']}]"
                     )
                 if run_outcome(r["phases"]) != r["outcome"]:
                     out.append(
-                        f"{bid}: outcome прогона {i + 1} ≠ фазам ({s['node_id']})"
+                        f"{bid}: outcome of run {i + 1} ≠ the phases ({s['node_id']})"
                     )
                 if (
                     sum(len(p["lines"]) for p in r["product_lines"])
                     != r["product_line_count"]
                 ):
-                    out.append(f"{bid}: product_line_count ≠ строкам ({s['node_id']})")
+                    out.append(
+                        f"{bid}: product_line_count ≠ the lines ({s['node_id']})"
+                    )
             mine = selector_status(s, function_lines)
             if mine != (s["status"], s.get("reason")):
-                out.append(f"{bid}: статус селектора {s['node_id']} ≠ пересчёту {mine}")
+                out.append(
+                    f"{bid}: selector status {s['node_id']} ≠ the recomputation {mine}"
+                )
             results.append(mine)
         mine_beh = beh_status(results)
         if mine_beh != (b["status"], b.get("reason")):
-            out.append(f"{bid}: статус BEH ≠ пересчёту {mine_beh}")
+            out.append(f"{bid}: BEH status ≠ the recomputation {mine_beh}")
         status[bid] = mine_beh[0]
         if mine_beh[1]:
             reason[bid] = mine_beh[1]

@@ -375,5 +375,5 @@ def test_function_body_lines_refuses_unparseable_syntax(tmp_path):
     молчаливое пустое множество, которое дальше отвергается размытым
     «статус ≠ пересчёту»."""
     tree = _repo(tmp_path, {"pkg/a.py": "def f(\n"})
-    with pytest.raises(cp.ProductError, match="не разбирается текущим Python"):
+    with pytest.raises(cp.ProductError, match="not parsed by the current Python"):
         cp.function_body_lines(tree, ["pkg/a.py"])

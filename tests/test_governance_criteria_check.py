@@ -51,12 +51,12 @@ def test_goldens_parse(code, name, branch, retryable):
 @pytest.mark.parametrize(
     ("code", "name", "why"),
     [
-        (2, "answer", "код выхода 2 при ответе"),
-        (0, "error-blocked", "код выхода 0 при ошибке"),
-        (2, "error-blocked", "вид product-roots-undeclared требует код 3"),
-        (3, "error-retryable", "вид product-sha-absent требует код 2"),
-        (0, "not-applicable", "not_applicable в v1 не выпускается"),
-        (1, "answer", "код выхода 1 вне 0/2/3"),
+        (2, "answer", "exit code 2 on an answer"),
+        (0, "error-blocked", "exit code 0 on an error"),
+        (2, "error-blocked", "kind product-roots-undeclared requires code 3"),
+        (3, "error-retryable", "kind product-sha-absent requires code 2"),
+        (0, "not-applicable", "not_applicable is not issued in v1"),
+        (1, "answer", "exit code 1 is outside 0/2/3"),
     ],
 )
 def test_branch_and_exit_must_agree(code, name, why):
@@ -66,7 +66,7 @@ def test_branch_and_exit_must_agree(code, name, why):
 
 def test_schema_is_required():
     parsed, why = ck.parse_response(0, golden("answer"), None)
-    assert parsed is None and "схема" in why
+    assert parsed is None and "schema is not vendored" in why
 
 
 def _schema_violating_answer() -> str:
@@ -78,9 +78,9 @@ def _schema_violating_answer() -> str:
 @pytest.mark.parametrize(
     ("stdout", "why"),
     [
-        ("", "ответ пуст"),
-        ("   \n\t  ", "ответ пуст"),
-        ("not json", "ответ не JSON"),
+        ("", "the response is empty"),
+        ("   \n\t  ", "the response is empty"),
+        ("not json", "the response is not JSON"),
     ],
 )
 def test_parse_response_refuses_before_schema(stdout, why):
@@ -90,7 +90,7 @@ def test_parse_response_refuses_before_schema(stdout, why):
 
 def test_parse_response_refuses_schema_violation():
     parsed, why = ck.parse_response(0, _schema_violating_answer(), SCHEMA)
-    assert parsed is None and "ответ не по схеме" in why
+    assert parsed is None and "the response does not match the schema" in why
 
 
 def test_orphan_blocks_closure():
@@ -362,7 +362,7 @@ def test_duplicate_test_item_node_id_refused():
     ]
     resp = answer(dup, [])
     findings = ck.completeness_findings(resp, o)
-    assert any("test_a" in f and "повтор" in f for f in findings)
+    assert any("test_a" in f and "is repeated" in f for f in findings)
 
 
 def test_deselected_null_definition_never_blocks_an_owner():
@@ -410,7 +410,7 @@ def test_duplicate_selector_node_id_refused():
         item("tests/test_a.py::test_a"),
     ]
     resp = answer([item("tests/test_a.py::test_a")], dup_selectors)
-    assert any("повтор" in f for f in ck.completeness_findings(resp, o))
+    assert any("is repeated" in f for f in ck.completeness_findings(resp, o))
 
 
 # Task 6: validate_answer — сверка ответа целиком против v1 golden-эталона.
@@ -451,7 +451,7 @@ def ok_request():
 @pytest.mark.parametrize(
     ("mutate", "why"),
     [
-        (lambda r, a: r["request"].update(code="XYZ"), "эхо request"),
+        (lambda r, a: r["request"].update(code="XYZ"), "request echo"),
         (lambda r, a: a.update(declared_roots=("other",)), "product_roots.declared"),
         (lambda r, a: a.update(resolved_files=("pkg/mod.py",)), "product_roots.files"),
         (lambda r, a: a.update(groups=("test",)), "environment.groups"),
@@ -466,7 +466,7 @@ def ok_request():
         ),
         (
             lambda r, a: r["beh"][0].update(status="unconfirmed", reason="not-passed"),
-            "статус",
+            "BEH status",
         ),
         (
             lambda r, a: r["beh"][0]["selectors"][0]["runs"][0].update(
@@ -497,7 +497,7 @@ def test_run_must_collect_exactly_its_selector(run_idx, collected):
     resp = golden_answer()
     resp["beh"][0]["selectors"][0]["runs"][run_idx]["collected"] = collected
     got = ck.validate_answer(ok_request(), resp, **ok_args(resp))
-    assert any("собрал" in p for p in got.problems), got.problems
+    assert any("collected" in p for p in got.problems), got.problems
 
 
 def test_product_overlapping_tests_is_refused():
@@ -506,7 +506,7 @@ def test_product_overlapping_tests_is_refused():
     args["resolved_files"] = ("pkg/__init__.py", "pkg/mod.py", "tests/test_mod.py")
     resp["product_roots"]["files"] = list(args["resolved_files"])
     got = ck.validate_answer(ok_request(), resp, **args)
-    assert any("пересекается с тестами" in p for p in got.problems)
+    assert any("overlaps the tests" in p for p in got.problems)
 
 
 def test_excluded_owner_downgrades_traced():
@@ -591,7 +591,7 @@ def test_error_run_but_producer_claims_traced_is_refused():
         "detail": "boom",
     }
     got = ck.validate_answer(ok_request(), resp, **ok_args(resp))
-    assert any("статус селектора" in p for p in got.problems), got.problems
+    assert any("selector status" in p for p in got.problems), got.problems
 
 
 def test_empty_function_lines_but_producer_claims_traced_is_refused():
@@ -602,7 +602,7 @@ def test_empty_function_lines_but_producer_claims_traced_is_refused():
     args = ok_args(resp)
     args["function_lines"] = {}
     got = ck.validate_answer(ok_request(), resp, **args)
-    assert any("статус селектора" in p for p in got.problems), got.problems
+    assert any("selector status" in p for p in got.problems), got.problems
 
 
 def test_installed_none_is_refused():
@@ -635,7 +635,7 @@ def test_selector_mismatch_refused_even_when_beh_status_agrees():
     sel0["status"] = "unconfirmed"
     sel0["reason"] = "not-passed"
     got = ck.validate_answer(ok_request(), resp, **ok_args(resp))
-    assert any("статус селектора" in p for p in got.problems), got.problems
+    assert any("selector status" in p for p in got.problems), got.problems
 
 
 def test_outcome_lines_carry_the_reason_and_graph_violations_are_named():

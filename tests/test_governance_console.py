@@ -170,7 +170,7 @@ def test_launch_resume_starts_new_session(tmp_path: Path, monkeypatch) -> None:
     shell_cmd = new_session_call[7]
     assert shell_cmd == (
         "make behaviour-run ARGS='resume --run-id r-0001'; echo; "
-        "echo '=== завершено; Enter — закрыть (авто через 60с)'; "
+        "echo '=== finished; Enter to close (auto in 60s)'; "
         "read -t 60 _"
     )
 
@@ -278,7 +278,7 @@ def test_launch_verify_builds_parent_and_run_id_args(
     shell_cmd = new_session_call[-1]
     assert shell_cmd == (
         "make behaviour-run ARGS='verify --parent r-0001 --run-id r-0001-v2'; "
-        "echo; echo '=== завершено; Enter — закрыть (авто через 60с)'; "
+        "echo; echo '=== finished; Enter to close (auto in 60s)'; "
         "read -t 60 _"
     )
 
@@ -327,7 +327,7 @@ def test_launch_verify_without_run_id_omits_run_id_arg(
     shell_cmd = new_session_call[-1]
     assert shell_cmd == (
         "make behaviour-run ARGS='verify --parent r-0010'; "
-        "echo; echo '=== завершено; Enter — закрыть (авто через 60с)'; "
+        "echo; echo '=== finished; Enter to close (auto in 60s)'; "
         "read -t 60 _"
     )
     assert "--run-id" not in shell_cmd
@@ -414,4 +414,4 @@ def test_safe_run_detail_returns_error_string_on_corrupt_run_json(
     result = console._safe_run_detail("r-broken")
     assert isinstance(result, str)
     assert "r-broken" in result
-    assert "битый run.json" in result
+    assert "broken run.json" in result

@@ -75,7 +75,7 @@ def _tmux_launch(session: str, root: Path, make_args: str) -> str:
         return f"exists: tmux attach -t {target}"
     shell_cmd = (
         f"make behaviour-run ARGS={shlex.quote(make_args)}; echo; "
-        "echo '=== завершено; Enter — закрыть (авто через 60с)'; "
+        "echo '=== finished; Enter to close (auto in 60s)'; "
         "read -t 60 _"
     )
     done = subprocess.run(
@@ -142,7 +142,7 @@ def verify_plan(row: cm.RunRow) -> tuple[str, str | None] | str:
     строка-ошибка, не молчаливый отказ.
     """
     if row.status != "merged_unverified":
-        return f"verify: run {row.run_id} не в merged_unverified"
+        return f"verify: run {row.run_id} is not in merged_unverified"
     return row.run_id, None
 
 
@@ -161,7 +161,7 @@ def _safe_run_detail(run_id: str) -> cm.RunDetail | str:
     try:
         return cm.run_detail(run_id)
     except (OSError, ValueError, TypeError, KeyError) as exc:
-        return f"run {run_id}: битый run.json ({exc})"
+        return f"run {run_id}: broken run.json ({exc})"
 
 
 def _bundle_summary_for(run_id: str) -> tuple[tuple[str, str], ...]:
@@ -298,7 +298,7 @@ def _build_app(rows: tuple[cm.RunRow, ...], root: Path):
             # (console_model.list_runs) — не пытаемся открыть деталь, она
             # всё равно её не построит (I-4): статус-строка вместо падения.
             if row.status == "corrupt":
-                self._set_status(f"run {row.run_id}: битый run.json")
+                self._set_status(f"run {row.run_id}: broken run.json")
                 return
             self.push_screen(DetailScreen(row.run_id))
 
@@ -338,21 +338,21 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--json",
         action="store_true",
-        help="печать list_runs как JSON, без TUI (без импорта textual)",
+        help="print list_runs as JSON, no TUI (textual is not imported)",
     )
     parser.add_argument(
         "--run-id",
         default=None,
         help=(
-            "деталь одного прогона (detail_to_json(run_detail(<id>))), "
-            "без TUI; сочетается с --json ради единообразия вызова"
+            "detail of one run (detail_to_json(run_detail(<id>))), "
+            "no TUI; combines with --json for a uniform call"
         ),
     )
     parser.add_argument(
         "--root",
         type=Path,
         default=DEVTOOLS_ROOT,
-        help="корень devtools для tmux -c (cwd resume/verify)",
+        help="devtools root for tmux -c (cwd of resume/verify)",
     )
     args = parser.parse_args(argv)
 

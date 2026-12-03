@@ -92,7 +92,7 @@ def candidate_state(profile_path: Path, bundle_dir: Path) -> BundleState:
         node = _node_of(artifacts, s.artifact)
         stale_nodes.add(node)
         per_node.setdefault(node, []).append(
-            f"error GC-STALE(prospective): {s.artifact} пин {s.upstream} "
+            f"error GC-STALE(prospective): {s.artifact} pin {s.upstream} "
             f"{s.pinned[:8]} != {(s.actual or 'absent')[:8]}"
         )
 
@@ -112,7 +112,7 @@ def candidate_state(profile_path: Path, bundle_dir: Path) -> BundleState:
             if upstream in present and upstream not in pinned_upstreams:
                 per_node.setdefault(artifact.node_id, []).append(
                     f"error GC-UNPINNED(prospective): {artifact.node_id} — "
-                    f"объявленное ребро {upstream} без пина upstream_hashes"
+                    f"declared edge {upstream} has no upstream_hashes pin"
                 )
 
     nodes: list[NodeState] = []
@@ -135,7 +135,7 @@ def candidate_state(profile_path: Path, bundle_dir: Path) -> BundleState:
             missing = ", ".join(u for u in node.upstream if u not in present)
             per_node.setdefault(node_id, []).append(
                 f"error GC-UPSTREAM-ABSENT(prospective): {node_id} — "
-                f"upstream(ы) {missing} отсутствуют в бандле"
+                f"upstream(s) {missing} are absent from the bundle"
             )
             status = "blocked"
         elif node_id in stale_nodes:

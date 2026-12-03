@@ -27,7 +27,7 @@ def read_min_version(path: Path = CONTRACT_DIR / "min-spec-runner.env") -> MinVe
         if key == "MIN_SPEC_RUNNER_VERSION":
             value = value.strip()
             return MinVersion(None if value == "pending" else value)
-    raise ValueError(f"{path}: нет MIN_SPEC_RUNNER_VERSION")
+    raise ValueError(f"{path}: no MIN_SPEC_RUNNER_VERSION")
 
 
 def integrity_findings(contract_dir: Path = CONTRACT_DIR) -> list[str]:
@@ -36,14 +36,14 @@ def integrity_findings(contract_dir: Path = CONTRACT_DIR) -> list[str]:
         return []
     manifest_path = contract_dir / "manifest.json"
     if not manifest_path.exists():
-        return ["criteria-closure/v1: есть PIN, но нет manifest.json"]
+        return ["criteria-closure/v1: PIN is present but manifest.json is missing"]
     out: list[str] = []
     for name, digest in sorted(json.loads(manifest_path.read_text()).items()):
         path = contract_dir / name
         if not path.exists():
-            out.append(f"criteria-closure/v1: {name} из manifest отсутствует")
+            out.append(f"criteria-closure/v1: {name} from the manifest is missing")
         elif hashlib.sha256(path.read_bytes()).hexdigest() != digest:
-            out.append(f"criteria-closure/v1: {name} не совпал с manifest")
+            out.append(f"criteria-closure/v1: {name} does not match the manifest")
     return out
 
 
@@ -101,7 +101,7 @@ def drift_findings(
         return [], []
     sha = (contract_dir / "PIN").read_text().split("@")[-1].strip()
     if upstream is None or not (upstream / ".git").exists():
-        msg = "criteria-closure/v1: апстрим spec-runner недоступен"
+        msg = "criteria-closure/v1: the spec-runner upstream is unavailable"
         return ([msg], []) if ci else ([], [f"{msg} — not-checked"])
     errors: list[str] = []
     manifest = json.loads((contract_dir / "manifest.json").read_text())
@@ -112,10 +112,12 @@ def drift_findings(
             check=False,
         )
         if proc.returncode != 0:
-            errors.append(f"criteria-closure/v1: {name} нет в апстриме @ {sha[:7]}")
+            errors.append(
+                f"criteria-closure/v1: {name} is not in the upstream @ {sha[:7]}"
+            )
         elif proc.stdout != (contract_dir / name).read_bytes():
             errors.append(
-                f"criteria-closure/v1: {name} разошёлся с апстримом @ {sha[:7]}"
+                f"criteria-closure/v1: {name} differs from the upstream @ {sha[:7]}"
             )
     return errors, []
 
