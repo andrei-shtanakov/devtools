@@ -100,19 +100,19 @@ def finalize_merge_policy(target_dir: str, *, mode: str = "strict") -> tuple[str
     """
     authority = build_authority(Path(target_dir), None)
     if authority.effective() != "agent":
-        return "human", "политика authority (экосистема/репо) — человек"
+        return "human", "authority policy (ecosystem/repo) — human"
     try:
         safety = load_safety()
     except df_config.ConfigError as exc:
-        return "human", f"конфиг DarkFactory: {exc}"
+        return "human", f"DarkFactory config: {exc}"
     if safety.agent_merge_allowed is not True:
-        return "human", "safety steward: агентский мерж не разрешён/unknown"
+        return "human", "safety steward: agent merge is not allowed/unknown"
     if mode == "test":
         return "agent", ACTOR_SKIP_TEST
     if safety.actor_class != "agent":
         actor = df_config.agent_login()  # тот же актор, что у load_safety()
         return "human", f"safety steward: {actor} — {safety.actor_class}"
-    return "agent", "ADR-ECO-011 D5: finalize мержит агент"
+    return "agent", "ADR-ECO-011 D5: the agent merges finalize"
 
 
 #: Машинная метка обоих approval-PR. Вешается В САМОМ вызове создания PR
@@ -189,8 +189,8 @@ def _unresolved(detail: str) -> RuntimeError:
     уводит оператора чинить то, что не сломано.
     """
     return RuntimeError(
-        f"факт не установлен, заявка сохранена: {detail}. "
-        "Ничего не закрыто и не удалено; повторите вызов"
+        f"fact not established, the request is kept: {detail}. "
+        "Nothing is closed or deleted; repeat the call"
     )
 
 
@@ -200,7 +200,7 @@ def _base_text(ops: Ops, state: RunState, fname: str) -> str:
         ops, state.target_dir, _base_ref(state), _rel(state, fname)
     )
     if fact.outcome is not Outcome.FOUND or fact.value is None:
-        raise _unresolved(f"байты {fname} в base — {fact.detail}")
+        raise _unresolved(f"bytes of {fname} in base — {fact.detail}")
     return fact.value
 
 
@@ -209,7 +209,7 @@ def _source_text(ops: Ops, state: RunState, source_sha: str, fname: str) -> str:
     fact = af.read_blob_text(ops, state.target_dir, source_sha, _rel(state, fname))
     if fact.outcome is not Outcome.FOUND or fact.value is None:
         raise _unresolved(
-            f"байты {fname} в коммите ветки волны {source_sha[:8]} — {fact.detail}"
+            f"bytes of {fname} in wave branch commit {source_sha[:8]} — {fact.detail}"
         )
     return fact.value
 
@@ -231,7 +231,7 @@ def _pr_facts(state: RunState, ops: Ops, pr: int) -> dict:
     """Факты PR либо отказ без эффектов (заявка остаётся живой)."""
     fact = af.read_pr(ops, state.repo_slug, pr)
     if fact.outcome is not Outcome.FOUND or not isinstance(fact.value, dict):
-        raise _unresolved(f"факты PR #{pr} — {fact.detail}")
+        raise _unresolved(f"facts of PR #{pr} — {fact.detail}")
     return fact.value
 
 
@@ -248,7 +248,7 @@ def _content_hash(text: str, act: str | None) -> str:
     try:
         return self_hash_v(text, act)
     except ProjectionError as exc:
-        raise RuntimeError(f"self-hash узла в проекции {act}: {exc}") from exc
+        raise RuntimeError(f"self-hash of the node in projection {act}: {exc}") from exc
 
 
 def _commit_paths(
@@ -259,14 +259,16 @@ def _commit_paths(
     try:
         ops.commit_paths(target_dir, paths, message, **force)
     except OPS_FAILURES as exc:
-        raise _unresolved(f"коммит {', '.join(paths)} не состоялся ({exc})") from exc
+        raise _unresolved(
+            f"commit of {', '.join(paths)} did not happen ({exc})"
+        ) from exc
 
 
 def _disposition(facts: dict, pr: int) -> Disposition:
     """Состояние PR либо отказ: «наверное открыт» здесь запрещено."""
     where = af.disposition(facts)
     if where.outcome is not Outcome.FOUND or where.value is None:
-        raise _unresolved(f"состояние PR #{pr} — {where.detail}")
+        raise _unresolved(f"state of PR #{pr} — {where.detail}")
     return where.value
 
 
@@ -292,13 +294,13 @@ def _upstream_blobs_at(
     fact = bundle_inputs.direct_blobs(state, ops, dag, node, ref)
     if fact.outcome is Outcome.FORBIDDEN:
         raise RuntimeError(
-            f"direct inputs узла {node} запрещены: {fact.detail}. "
-            "Восстановите исходные discovery source bytes либо создайте "
-            "новый workstream/run с другим ws-id; повтор без исправления "
-            "не поможет"
+            f"direct inputs of node {node} are forbidden: {fact.detail}. "
+            "Restore the original discovery source bytes or create a new "
+            "workstream/run with another ws-id; a retry without a fix will "
+            "not help"
         )
     if fact.outcome is not Outcome.FOUND or fact.value is None:
-        raise _unresolved(f"direct inputs узла {node} в {where} — {fact.detail}")
+        raise _unresolved(f"direct inputs of node {node} in {where} — {fact.detail}")
     return fact.value
 
 
@@ -321,7 +323,7 @@ def _source_upstream_blobs(
         dag,
         node,
         source_sha,
-        f"коммите ветки волны {source_sha[:8]}",
+        f"wave branch commit {source_sha[:8]}",
     )
 
 
@@ -405,11 +407,11 @@ def require_clean_synced_base(
     """
     if ops.is_dirty(state.target_dir):
         raise RuntimeError(
-            f"target_dir {state.target_dir!r} грязный — одобрение не "
-            "начато. Процедура: разберитесь с незакоммиченными правками "
-            "(они могли остаться от упавшего захода — тогда их безопасно "
-            "снять: заявка приводит ветку к своему снимку заново) и "
-            "повторите вызов"
+            f"target_dir {state.target_dir!r} is dirty — the approval is not "
+            "started. Procedure: sort out the uncommitted changes (they may be "
+            "left from a crashed attempt — then it is safe to drop them: the "
+            "request brings the branch to its snapshot again) and repeat the "
+            "call"
         )
     ops.checkout_and_pull(state.target_dir, _base_ref(state))
     mode = "waves" if state.authoring == "waves" else "full"
@@ -425,9 +427,9 @@ def _require_known(
     for node_id in node_ids:
         if node_id not in known:
             raise RuntimeError(
-                f"узел {node_id!r} не входит в активный DAG. Допустимы: "
-                f"{', '.join(known)}. Процедура: назовите node-id из этого "
-                "перечня либо укажите --legacy-bundle с точным составом бандла"
+                f"node {node_id!r} is not in the active DAG. Allowed: "
+                f"{', '.join(known)}. Procedure: name a node-id from this "
+                "list or pass --legacy-bundle with the exact bundle composition"
             )
 
 
@@ -451,7 +453,7 @@ def _propose(
     deps = act_node.DEPS_FACTORY(state)
     live = act_status.mode_probe(state, deps)  # один раз: и статус, и режим создания
     if isinstance(live, Unavailable):  # d1 (D1-1): до любого no-op — режим неизвестен
-        raise _unresolved(f"режим акта продукта (узел {node_id}): {live.reason}")
+        raise _unresolved(f"product act mode (node {node_id}): {live.reason}")
     statuses = (
         act_status.statuses_at_base(state, ops, dag, live, deps)
         if live.mode == "review"
@@ -460,11 +462,11 @@ def _propose(
     if statuses is not None and statuses.is_review(node_id):
         verdict = statuses.of(node_id)
         if verdict == act_status.APPROVED:
-            return ApprovalOutcome(f"{node_id}: честно одобрен (review/v1) — no-op")
+            return ApprovalOutcome(f"{node_id}: honestly approved (review/v1) — no-op")
         if verdict.startswith("unavailable:") and not _supersedes_undecided(
             statuses, node_id, predecessor
         ):
-            raise _unresolved(f"статус узла {node_id}: {verdict}")
+            raise _unresolved(f"status of node {node_id}: {verdict}")
         debt = _review_debt(node_id, text, verdict)
     else:
         debt = na.node_debt(node_id, text, upstream_blobs)
@@ -475,7 +477,7 @@ def _propose(
             verdict = statuses.of(node_id)
             if verdict.startswith("unavailable:"):
                 raise _unresolved(
-                    f"статус узла {node_id} без события review/v1: {verdict}"
+                    f"status of node {node_id} without a review/v1 event: {verdict}"
                 )
             if verdict != act_status.APPROVED:
                 debt = _review_debt(node_id, text, verdict)
@@ -485,7 +487,7 @@ def _propose(
             # узла, его downstream уехал бы в `stale`, и каждый лишний вызов
             # плодил бы долг одобрения на ровном месте.
             return ApprovalOutcome(
-                f"{node_id}: честно одобрен — одобрять нечего (no-op)"
+                f"{node_id}: honestly approved — nothing to approve (no-op)"
             )
         if debt.kind in (na.DEBT_PINS, na.DEBT_UNKNOWN_STATUS):
             # Пункт 6: молчаливая перепиновка здесь означала бы ровно то
@@ -513,10 +515,10 @@ def _propose(
     _require_no_join_for_successor(state, joined, predecessor)
     if joined is not None and joined[1].get("source_sha") is not None:
         raise RuntimeError(
-            f"живая заявка {al.request_key(*joined[0])} шага несёт байты "
-            f"ветки волны ({joined[1]['source_sha'][:8]}), а узел {node_id} "
-            "предлагается по base — в одну заявку они не соединяются; "
-            "дождитесь её терминализации и повторите"
+            f"the live request {al.request_key(*joined[0])} of the step carries "
+            f"bytes of the wave branch ({joined[1]['source_sha'][:8]}), while "
+            f"node {node_id} is proposed from base — they are not joined into "
+            "one request; wait until it becomes terminal and retry"
         )
     _require_same_act(joined, made.act)
     policy_record = _creation_policy(state, ops, joined, node_id, made)
@@ -607,10 +609,10 @@ def _require_same_act(
     """Присоединение — только к живой заявке той же версии акта (b5/b6)."""
     if joined is not None and joined[1].get("act") != act:
         raise RuntimeError(
-            f"живая заявка {al.request_key(*joined[0])} шага — акт "
-            f"{joined[1].get('act') or 'без маркера'}, новая — "
-            f"{act or 'без маркера'}: в одну заявку они не соединяются; дождитесь "
-            "её терминализации"
+            f"the live request {al.request_key(*joined[0])} of the step has act "
+            f"{joined[1].get('act') or 'without a marker'}, the new one — "
+            f"{act or 'without a marker'}: they are not joined into one request; "
+            "wait until it becomes terminal"
         )
 
 
@@ -629,8 +631,9 @@ def _creation_policy(
     record = made.pin.as_record()
     if joined is not None and joined[1].get("policy") != record:
         raise RuntimeError(
-            f"живая заявка {al.request_key(*joined[0])} закрепила другую активацию "
-            "политики — узел не дописан; дождитесь её policy_changed / --repropose"
+            f"the live request {al.request_key(*joined[0])} pinned another policy "
+            "activation — the node is not added; wait for its policy_changed / "
+            "--repropose"
         )
     return record
 
@@ -717,7 +720,7 @@ def read_dag_state(
     # предикат; режим не установлен — факт не установлен (ревизия b1, B1-5).
     live = act_status.mode_probe(state)
     if isinstance(live, Unavailable):
-        return DagState(None, unresolved=f"режим акта продукта: {live.reason}")
+        return DagState(None, unresolved=f"product act mode: {live.reason}")
     statuses = (
         act_status.statuses_at_base(state, ops, dag, live)
         if live.mode == "review"
@@ -777,7 +780,7 @@ def _review_debt(node: str, text: str, verdict: str) -> na.NodeDebt:
         status,
         na.DEBT_REVIEW_V1,
         verdict.removeprefix("not_approved:"),
-        f"--approve-node {node} (заявка review/v1: approve человека по head)",
+        f"--approve-node {node} (review/v1 request: a human approve on the head)",
     )
 
 
@@ -800,11 +803,11 @@ def _intent_of(record: dict, wave: int) -> tuple[list[str], str]:
     fingerprint = intent.get("fingerprint") if isinstance(intent, dict) else None
     if not isinstance(nodes, list) or not fingerprint:
         raise RuntimeError(
-            f"intent волны {wave} повреждён либо неполон ({intent!r}): "
-            "сравнивать не с чем, волна НЕ закрывается и записи не "
-            "меняются. Процедура: поправьте запись волны в run.json "
-            "прогона либо начните новый прогон (--run-id) — запись волны "
-            "механикой не чинится, она неприкосновенна после записи"
+            f"the intent of wave {wave} is damaged or incomplete ({intent!r}): "
+            "there is nothing to compare with, the wave is NOT closed and the "
+            "records do not change. Procedure: fix the wave record in run.json "
+            "of the run or start a new run (--run-id) — the wave record is not "
+            "repaired mechanically, it is untouchable once written"
         )
     return nodes, str(fingerprint)
 
@@ -848,9 +851,9 @@ def reconcile_wave_after_approved_dag(
         current,
         approved.nodes,
         approved.fingerprint,
-        f"состав активного DAG изменился: волна шла по {nodes} "
-        f"({fingerprint}), гейт сошёлся на {list(approved.nodes)} "
-        f"({approved.fingerprint})",
+        f"the composition of the active DAG has changed: the wave went by "
+        f"{nodes} ({fingerprint}), the gate converged on "
+        f"{list(approved.nodes)} ({approved.fingerprint})",
     )
     return al.WAVE_OBSOLETE
 
@@ -869,15 +872,15 @@ def _pinned_policy(
         joined_policy = joined[1].get("policy")
         if not joined_policy:
             raise RuntimeError(
-                f"живая заявка {al.request_key(*joined[0])} не закрепила "
-                "версию политики (старый формат) — присоединиться к ней "
-                "нельзя; дождитесь её терминализации (фаза 2 объявит её "
-                "invalidated) и повторите"
+                f"the live request {al.request_key(*joined[0])} did not pin a "
+                "policy version (old format) — it cannot be joined; wait until "
+                "it becomes terminal (phase 2 will declare it invalidated) and "
+                "retry"
             )
         joined_pin = joined_policy["sha"]
     policy = af.policy_snapshot(ops, pinned_sha=joined_pin)
     if policy.outcome is Outcome.UNAVAILABLE:
-        raise _unresolved(f"политика подписи для {what}: {policy.detail}")
+        raise _unresolved(f"signing policy for {what}: {policy.detail}")
     if policy.outcome is Outcome.FORBIDDEN:
         assert isinstance(policy.value, af.PolicyRefusal)
         raise RuntimeError(_policy_refusal_text(policy.value, joined is not None))
@@ -888,9 +891,9 @@ def _pinned_policy(
         and snapshot.fingerprint != joined[1]["policy"]["fingerprint"]
     ):
         raise RuntimeError(
-            f"политика {snapshot.source}: прочитано не то, что закрепляла "
-            f"заявка {al.request_key(*joined[0])} — узел не дописан, ничего "
-            "не записано"
+            f"policy {snapshot.source}: what was read is not what request "
+            f"{al.request_key(*joined[0])} pinned — the node is not added, "
+            "nothing is written"
         )
     return snapshot
 
@@ -928,7 +931,7 @@ def propose_from_source(
     _require_known(dag, node_ids)
     if ops.rev_parse(state.target_dir, source_sha) is None:
         raise _unresolved(
-            f"коммит ветки волны {source_sha[:8]} недоступен в клоне "
+            f"wave branch commit {source_sha[:8]} is unavailable in clone "
             f"{state.target_dir!r}"
         )
     levels = _levels(dag)
@@ -995,7 +998,7 @@ def propose_from_source(
         )
     _require_same_act(joined, made.act)
     policy_record = _creation_policy(
-        state, ops, joined, f"узлов {', '.join(node_ids)}", made
+        state, ops, joined, f"nodes {', '.join(node_ids)}", made
     )
 
     _close_obsolete_wave(state, nodes, fingerprint)
@@ -1071,8 +1074,8 @@ def _close_obsolete_wave(
         current,
         nodes,
         fingerprint,
-        f"состав активного DAG изменился: волна шла по отпечатку "
-        f"{recorded}, сейчас {fingerprint}",
+        f"the composition of the active DAG has changed: the wave went by "
+        f"fingerprint {recorded}, now {fingerprint}",
     )
 
 
@@ -1121,12 +1124,11 @@ def _join_target(
 def _policy_refusal_text(refusal: af.PolicyRefusal, joining: bool) -> str:
     if refusal.kind == af.POLICY_REFUSAL_SUPERSEDED and joining:
         return (
-            f"{refusal.detail}; живая заявка закреплена на старой версии — "
-            "дождитесь её терминализации фазой 2, затем новый candidate"
+            f"{refusal.detail}; the live request is pinned to the old version — "
+            "wait until phase 2 makes it terminal, then a new candidate"
         )
     return (
-        f"{refusal.detail}. Ничего не создано; повторите вызов после "
-        "исправления источника"
+        f"{refusal.detail}. Nothing is created; repeat the call after fixing the source"
     )
 
 
@@ -1138,6 +1140,16 @@ def _policy_ref(op: dict) -> str:
     if op.get("act") == ACT_REVIEW_V1:
         return f"политики {policy['repo']}@{policy['activation_commit']} (review/v1)"
     return f"политики approval-policy@{policy['sha']}"
+
+
+def _policy_label(op: dict) -> str:
+    """То же, что `_policy_ref`, для сообщений оператору (не для тела PR)."""
+    policy = op.get("policy") or {}
+    if not policy:
+        return "the policy (old-format request)"
+    if op.get("act") == ACT_REVIEW_V1:
+        return f"policy {policy['repo']}@{policy['activation_commit']} (review/v1)"
+    return f"policy approval-policy@{policy['sha']}"
 
 
 def _still_accumulating(state: RunState, ops: Ops, op: dict) -> bool:
@@ -1229,7 +1241,7 @@ def _require_upstream_ready(
 
     live = act_status.mode_probe(state)
     if isinstance(live, Unavailable):
-        raise _unresolved(f"режим акта продукта (upstream {node_id}): {live.reason}")
+        raise _unresolved(f"product act mode (upstream {node_id}): {live.reason}")
     statuses = (
         act_status.statuses_at_base(state, ops, dag, live)
         if live.mode == "review"
@@ -1240,10 +1252,10 @@ def _require_upstream_ready(
         if statuses is not None:
             verdict = statuses.of(up)
             if verdict.startswith("unavailable:"):
-                raise _unresolved(f"upstream {up} узла {node_id}: {verdict}")
+                raise _unresolved(f"upstream {up} of node {node_id}: {verdict}")
             if verdict != act_status.APPROVED:
                 raise RuntimeError(
-                    f"upstream {up} не одобрен (review/v1): "
+                    f"upstream {up} is not approved (review/v1): "
                     f"{_review_debt(up, text, verdict).reason}"
                 )
             continue
@@ -1256,10 +1268,10 @@ def _require_upstream_ready(
         if debt is None:
             continue
         raise RuntimeError(
-            f"upstream {up} узла {node_id} не одобрен в base — "
-            f"{debt.reason}. Процедура: одобрите его первым "
-            f"({debt.procedure}); зависимые уровни DAG одним candidate-PR "
-            "не выносятся"
+            f"upstream {up} of node {node_id} is not approved in base — "
+            f"{debt.reason}. Procedure: approve it first "
+            f"({debt.procedure}); dependent DAG levels are not submitted by "
+            "one candidate PR"
         )
 
 
@@ -1285,11 +1297,11 @@ def _require_no_reopened_pr(state: RunState, ops: Ops, node_id: str) -> None:
                 continue
             if _disposition(_pr_facts(state, ops, pr), pr) is Disposition.OPEN:
                 raise RuntimeError(
-                    f"PR #{pr} терминализированной заявки "
-                    f"{al.request_key(*nums)} (статус {op.get('status')}, "
-                    f"причина: {op.get('reason')!r}) переоткрыт. "
-                    "Процедура: закройте переоткрытый PR, после чего "
-                    "восстановление идёт обычным новым candidate"
+                    f"PR #{pr} of the terminal request "
+                    f"{al.request_key(*nums)} (status {op.get('status')}, "
+                    f"reason: {op.get('reason')!r}) is reopened. "
+                    "Procedure: close the reopened PR, after that recovery "
+                    "goes by an ordinary new candidate"
                 )
 
 
@@ -1337,9 +1349,9 @@ def _invalidate_downstream(
             al.invalidate_request(
                 state,
                 key,
-                f"снята заявкой {by_key} над upstream {node_id}: её "
-                "предложение посчитано против байтов, которых после "
-                "каскада не станет",
+                f"withdrawn by request {by_key} over upstream {node_id}: its "
+                "proposal was computed against bytes that will be gone after "
+                "the cascade",
                 by=by_key,
             )
         _close_buried_proposals(state, ops, key)
@@ -1386,7 +1398,7 @@ def _close_if_open(state: RunState, ops: Ops, pr: int, key: str, reason: str) ->
     )
     if not closed.established:
         raise _unresolved(
-            f"закрытие PR #{pr} — {closed.detail}; candidate НЕ опубликован"
+            f"closing PR #{pr} — {closed.detail}; the candidate is NOT published"
         )
 
 
@@ -1409,9 +1421,10 @@ def _switch_to_request_branch(
     ops.fetch_branch(state.target_dir, branch)
     if ops.rev_parse(state.target_dir, head_sha) is None:
         raise RuntimeError(
-            f"коммит {head_sha[:8]} заявки недоступен в клоне, а ветка "
-            f"{branch} записана за ней. Процедура: подтяните ветку заявки "
-            "(git fetch origin <ветка>) в этот клон и повторите вызов"
+            f"commit {head_sha[:8]} of the request is unavailable in the clone, "
+            f"while branch {branch} is recorded for it. Procedure: fetch the "
+            "request branch (git fetch origin <branch>) into this clone and "
+            "repeat the call"
         )
     ops.switch_to(state.target_dir, branch, head_sha)
 
@@ -1449,9 +1462,9 @@ def _carried_text(
     actual = _content_hash(text, op.get("act"))
     if actual != recorded:
         raise RuntimeError(
-            f"{node}: собственные байты в источнике не те, что вынесла "
-            f"заявка (записано {recorded}, прочитано {actual}) — "
-            "предложение не публикуется"
+            f"{node}: the node's own bytes in the source are not the ones the "
+            f"request submitted (recorded {recorded}, read {actual}) — the "
+            "proposal is not published"
         )
     meta, _body = split_frontmatter(text)
     version = int(meta.get("version") or 1)
@@ -1548,8 +1561,8 @@ def _sync_branch_to_snapshot(
     head = ops.rev_parse(state.target_dir, "HEAD")
     if head is None:
         raise RuntimeError(
-            "коммит фазы 1 не состоялся: HEAD не разрешается — "
-            "предложение не публикуется"
+            "the phase 1 commit did not happen: HEAD does not resolve — "
+            "the proposal is not published"
         )
     al.record_head_sha(state, key, head)
     return tuple(changed)
@@ -1573,7 +1586,7 @@ def _sync_source_layer(state: RunState, ops: Ops, op: dict) -> list[str]:
         fact = af.read_blob_bytes(ops, state.target_dir, source_sha, rel)
         if fact.outcome is not Outcome.FOUND or fact.value is None:
             raise _unresolved(
-                f"source-слой {rel} в коммите ветки волны {source_sha[:8]} — "
+                f"source layer {rel} in wave branch commit {source_sha[:8]} — "
                 f"{fact.detail}"
             )
         path = Path(state.target_dir) / rel
@@ -1744,9 +1757,9 @@ def _publish_candidate(
     if not push:
         head = op.get("head_sha") or ""
         return ApprovalOutcome(
-            f"{', '.join(op['nodes'])}: ветка {op['branch']} приведена к "
-            f"снимку (коммит {head[:8]}); push и candidate-PR отложены "
-            "адаптеру",
+            f"{', '.join(op['nodes'])}: branch {op['branch']} is brought to "
+            f"the snapshot (commit {head[:8]}); push and candidate PR are left "
+            "to the adapter",
             request=key,
             changed=changed,
         )
@@ -1781,17 +1794,18 @@ def _publish_candidate(
         al.record_candidate_pr(state, key, pr, nodes=op["nodes"])
     if op.get("act") == ACT_REVIEW_V1:
         return ApprovalOutcome(
-            f"{', '.join(op['nodes'])}: вынесены на одобрение, candidate-PR "
-            f"#{pr}. Одобрение — approve человека из human_approvers по head "
-            "этого PR; после approve повторите вызов — агент доставит PR",
+            f"{', '.join(op['nodes'])}: submitted for approval, candidate PR "
+            f"#{pr}. The approval is an approve by a human from human_approvers "
+            "on the head of this PR; after the approve repeat the call — the "
+            "agent will deliver the PR",
             request=key,
             changed=changed,
         )
     return ApprovalOutcome(
-        f"{', '.join(op['nodes'])}: вынесены на одобрение, candidate-PR "
-        f"#{pr}. Одобрение совершает МЕРЖ этого PR учёткой из "
-        f"{_policy_ref(op)}; после мержа повторите вызов — он "
-        "запишет подпись финализирующим PR",
+        f"{', '.join(op['nodes'])}: submitted for approval, candidate PR "
+        f"#{pr}. The approval is performed by the MERGE of this PR by an "
+        f"account from {_policy_label(op)}; after the merge repeat the call — "
+        "it will record the signature by a finalize PR",
         request=key,
         changed=changed,
     )
@@ -1887,7 +1901,7 @@ def _adopt_or_create_pr(
     """
     found = af.search_pr(ops, state.repo_slug, branch, any_state=True)
     if found.outcome is Outcome.UNAVAILABLE:
-        raise _unresolved(f"поиск PR на ветке {branch} — {found.detail}")
+        raise _unresolved(f"search for a PR on branch {branch} — {found.detail}")
     if found.outcome is Outcome.ABSENT:
         return ops.create_pr(
             state.target_dir,
@@ -1901,10 +1915,10 @@ def _adopt_or_create_pr(
     head = _pr_facts(state, ops, pr).get("headRefOid")
     if head != head_sha:
         raise RuntimeError(
-            f"на ветке {branch} уже есть PR #{pr}, но его head {head} не "
-            f"совпадает с записанным заявкой {head_sha} — под нашим именем "
-            "чужая работа. Процедура: разберитесь с этим PR вручную "
-            "(закрыть либо принять), заявка не тронута"
+            f"branch {branch} already has PR #{pr}, but its head {head} does "
+            f"not match {head_sha} recorded by the request — someone else's "
+            "work is under our name. Procedure: sort this PR out by hand "
+            "(close or accept), the request is not touched"
         )
     return pr
 
@@ -2108,8 +2122,9 @@ def _terminalize_request_outside_dag(
     al.invalidate_request(
         state,
         key,
-        f"узлы {', '.join(missing)} выпали из состава активного DAG "
-        f"({', '.join(sorted(known))}) — предложение заявки неисполнимо",
+        f"nodes {', '.join(missing)} dropped out of the active DAG "
+        f"({', '.join(sorted(known))}) — the request's proposal cannot be "
+        "carried out",
         by=_OUTSIDE_DAG,
     )
 
@@ -2131,8 +2146,8 @@ def _close_buried_proposals(state: RunState, ops: Ops, key: str) -> None:
     """
     op = state.ops.get(key) or {}
     reason = op.get("reason") or (
-        "причина в журнале заявки не записана — состояние старше правила "
-        "§I12 о причинах либо запись правлена руками"
+        "no reason is recorded in the request journal — the state is older "
+        "than the §I12 rule on reasons or the record was edited by hand"
     )
     for pr in (op.get("candidate_pr"), op.get("finalize_pr")):
         if pr is not None:
@@ -2167,8 +2182,8 @@ def _reconcile_candidate(
     published = _snapshot_is_published(state, ops, dag, op, facts.get("headRefOid"))
     if published is None:
         raise _unresolved(
-            f"состав предложения в голове PR #{pr} — объект недоступен "
-            "либо голова не названа"
+            f"composition of the proposal in the head of PR #{pr} — the object "
+            "is unavailable or the head is not named"
         )
     if _disposition(facts, pr) is Disposition.OPEN:
         if not published:
@@ -2180,26 +2195,27 @@ def _reconcile_candidate(
             # Доигрываем НЕВЫПОЛНЕННЫЙ шаг — ровно как на пути создания.
             _publish_candidate(state, ops, dag, key)
             return ApprovalOutcome(
-                f"предложение заявки {key} допубликовано в PR #{pr}: "
-                f"узлы снимка ({', '.join(op['nodes'])}) не все были в его "
-                f"голове. Дальше — мерж учёткой из {_policy_ref(op)}",
+                f"the proposal of request {key} is published in full to PR "
+                f"#{pr}: not all snapshot nodes ({', '.join(op['nodes'])}) were "
+                f"in its head. Next — a merge by an account from "
+                f"{_policy_label(op)}",
                 request=key,
             )
         return ApprovalOutcome(
-            f"candidate-PR #{pr} открыт — ждём мержа учёткой из "
-            f"{_policy_ref(op)}. Заявка {key} жива, ничего не "
-            "изменено",
+            f"candidate PR #{pr} is open — waiting for a merge by an account "
+            f"from {_policy_label(op)}. Request {key} is alive, nothing is "
+            "changed",
             request=key,
         )
     event = af.merge_event(facts)
     if published and event.outcome is Outcome.ABSENT:
         al.abandon_request(
-            state, key, f"candidate-PR #{pr} закрыт без мержа — не одобрено"
+            state, key, f"candidate PR #{pr} is closed without a merge — not approved"
         )
         return ApprovalOutcome(
-            f"candidate-PR #{pr} закрыт без мержа: одобрения не было, "
-            f"заявка {key} — abandoned. Новый candidate разрешён и является "
-            "штатным восстановлением",
+            f"candidate PR #{pr} is closed without a merge: there was no "
+            f"approval, request {key} is abandoned. A new candidate is allowed "
+            "and is the regular recovery",
             request=key,
         )
     verdict = _legacy_verdict(state, ops, op, key, facts, published)
@@ -2262,20 +2278,20 @@ def _legacy_verdict(
     pr = op["candidate_pr"]
     if published is None:
         return LegacyHalt(
-            f"состав предложения в голове PR #{pr} — объект недоступен "
-            "либо голова не названа"
+            f"composition of the proposal in the head of PR #{pr} — the object "
+            "is unavailable or the head is not named"
         )
     if not published:
         return Rejected(
             _LEGACY_UNPUBLISHED,
-            f"в голове PR #{pr} ({facts.get('headRefOid')}) лежат не все "
-            f"узлы снимка заявки ({', '.join(op['nodes'])}), а PR уже "
-            "закрыт либо вмержен: предъявлено человеку было не то, что "
-            "заявка выносит",
+            f"the head of PR #{pr} ({facts.get('headRefOid')}) does not hold "
+            f"all snapshot nodes of the request ({', '.join(op['nodes'])}), "
+            "and the PR is already closed or merged: what was shown to the "
+            "human is not what the request submits",
         )
     event = af.merge_event(facts)
     if event.outcome is not Outcome.FOUND or event.value is None:
-        return LegacyHalt(f"акт мержа candidate-PR #{pr} — {event.detail}")
+        return LegacyHalt(f"merge act of candidate PR #{pr} — {event.detail}")
     # Политика перечитывается по ПИНУ заявки (спека approval-policy §4.4).
     # Неустановленный факт (сеть) и отказы об инструменте/окружении
     # сохраняют заявку; смена версии — установленный факт о паре версий →
@@ -2284,11 +2300,11 @@ def _legacy_verdict(
     if not pinned:
         return Rejected(
             _LEGACY_UNPINNED,
-            "заявка не закрепила версию политики (старый формат, §4.6)",
+            "the request did not pin a policy version (old format, §4.6)",
         )
     policy = af.policy_snapshot(ops, pinned_sha=pinned["sha"])
     if policy.outcome is Outcome.UNAVAILABLE:
-        return LegacyHalt(f"политика подписи для мержа PR #{pr}: {policy.detail}")
+        return LegacyHalt(f"signing policy for the merge of PR #{pr}: {policy.detail}")
     if policy.outcome is Outcome.FORBIDDEN:
         refusal = policy.value
         assert isinstance(refusal, af.PolicyRefusal)
@@ -2298,18 +2314,18 @@ def _legacy_verdict(
                 f"{af.INVALIDATION_POLICY_CHANGED}: {refusal.detail}",
             )
         return LegacyHalt(
-            f"{refusal.detail}. Заявка {key} жива, факт мержа не записан; "
-            "исправьте источник/окружение и повторите",
+            f"{refusal.detail}. Request {key} is alive, the merge fact is not "
+            "recorded; fix the source/environment and retry",
             wrap=False,
         )
     snapshot = policy.value
     assert isinstance(snapshot, af.PolicySnapshot)
     if snapshot.fingerprint != pinned["fingerprint"]:
         return LegacyHalt(
-            f"политика {snapshot.source}: прочитано не то, что закрепляла "
-            f"заявка {key} (отпечаток {snapshot.fingerprint} ≠ "
-            f"{pinned['fingerprint']}) — подмена или сбой пути чтения; "
-            "заявка жива, ничего не записано",
+            f"policy {snapshot.source}: what was read is not what request "
+            f"{key} pinned (fingerprint {snapshot.fingerprint} ≠ "
+            f"{pinned['fingerprint']}) — a substitution or a failure of the "
+            "read path; the request is alive, nothing is written",
             wrap=False,
         )
     signature = af.authorized_signature(event.value, snapshot)
@@ -2321,15 +2337,16 @@ def _legacy_verdict(
 #: Тексты отказа старого пути — те же, что писал `_reconcile_candidate` до
 #: выделения `_legacy_outcome`.
 _LEGACY_RAISE = {
-    _LEGACY_UNPUBLISHED: "PR #{pr} завершён не на предложении заявки {key} — часть "
-    "её узлов человеку не предъявлялась. Заявка invalidated; восстановление: "
-    "новый candidate над теми же узлами",
-    _LEGACY_UNPINNED: "заявка {key} не закрепила версию политики — invalidated; "
-    "восстановление: новый candidate над теми же узлами",
-    af.INVALIDATION_POLICY_CHANGED: "{detail}. Заявка {key} — invalidated; повторное "
-    "установление авторизации — новый candidate над теми же узлами",
-    _LEGACY_SIGNATURE: "{detail}. Заявка {key} — invalidated; восстановление: новый "
-    "candidate над теми же узлами, мерж учёткой из allowlist даст верную подпись",
+    _LEGACY_UNPUBLISHED: "PR #{pr} did not end on the proposal of request {key} — "
+    "some of its nodes were not shown to the human. The request is invalidated; "
+    "recovery: a new candidate over the same nodes",
+    _LEGACY_UNPINNED: "request {key} did not pin a policy version — invalidated; "
+    "recovery: a new candidate over the same nodes",
+    af.INVALIDATION_POLICY_CHANGED: "{detail}. Request {key} is invalidated; to "
+    "establish the authorization again — a new candidate over the same nodes",
+    _LEGACY_SIGNATURE: "{detail}. Request {key} is invalidated; recovery: a new "
+    "candidate over the same nodes, a merge by an account from the allowlist "
+    "will give a valid signature",
 }
 
 
@@ -2346,7 +2363,7 @@ def _record_finalize_identity(state: RunState, ops: Ops, key: str, pr: int) -> N
     """
     fact = af.merge_event(_pr_facts(state, ops, pr))
     if fact.outcome is not Outcome.FOUND or fact.value is None:
-        raise _unresolved(f"SHA мержа finalize-PR #{pr} — {fact.detail}")
+        raise _unresolved(f"merge SHA of finalize PR #{pr} — {fact.detail}")
     al.record_finalize_merge_commit(state, key, fact.value.commit)
 
 
@@ -2375,8 +2392,8 @@ def _ensure_finalize_identity(state: RunState, ops: Ops, key: str, op: dict) -> 
         branch = op.get("finalize_branch")
         if not branch:
             raise _unresolved(
-                f"заявка {key} не несёт ни finalize_pr, ни finalize_branch — "
-                "идентичность результата восстановить не из чего"
+                f"request {key} carries neither finalize_pr nor finalize_branch "
+                "— there is nothing to restore the identity of the result from"
             )
         try:
             # `any_state=True` обязателен: искомый finalize УЖЕ вмержен,
@@ -2384,13 +2401,13 @@ def _ensure_finalize_identity(state: RunState, ops: Ops, key: str, op: dict) -> 
             pr = ops.find_pr(state.repo_slug, branch, any_state=True)
         except OPS_FAILURES as exc:
             raise _unresolved(
-                f"поиск finalize-PR заявки {key} по ветке {branch}: {exc}"
+                f"search for the finalize PR of request {key} by branch {branch}: {exc}"
             ) from exc
         if pr is None:
             raise _unresolved(
-                f"finalize-PR заявки {key} не найден ни в леджере, ни по "
-                f"ветке {branch} — идентичность результата не установлена, "
-                "и завершать заявку без неё нельзя"
+                f"the finalize PR of request {key} is found neither in the "
+                f"ledger nor by branch {branch} — the identity of the result is "
+                "not established, and the request cannot be completed without it"
             )
         al.record_finalize_pr(state, key, pr)
     _record_finalize_identity(state, ops, key, pr)
@@ -2423,13 +2440,13 @@ def _reconcile_finalize(
                 return _reconcile_finalize(state, ops, dag, op, key)
             advice = " (`make human-merge`)" if reason.human_merge_helps else ""
             return ApprovalOutcome(
-                f"финализирующий PR #{pr} открыт: {reason.reason}"
-                f"{advice}. Заявка {key} жива всегда, пока он открыт",
+                f"finalize PR #{pr} is open: {reason.reason}"
+                f"{advice}. Request {key} stays alive as long as it is open",
                 request=key,
             )
         return ApprovalOutcome(
-            f"финализирующий PR #{pr} открыт — ждём мержа. Заявка {key} "
-            "жива всегда, пока он открыт",
+            f"finalize PR #{pr} is open — waiting for the merge. Request {key} "
+            "stays alive as long as it is open",
             request=key,
         )
     if where is Disposition.MERGED:
@@ -2445,24 +2462,24 @@ def _reconcile_finalize(
             state,
             key,
             not pending,
-            f"финализирующий PR #{pr} вмержен, но узлы {', '.join(pending)} "
-            "в base по-прежнему approval_pending — конверта там нет",
+            f"finalize PR #{pr} is merged, but nodes {', '.join(pending)} "
+            "in base are still approval_pending — the envelope is not there",
         )
         _ensure_finalize_identity(state, ops, key, op)
         al.complete_request(state, key)
         return ApprovalOutcome(
-            f"конверт подписи в base (PR #{pr}): узлы "
-            f"{', '.join(op['nodes'])} честно одобрены, заявка {key} "
-            "завершена",
+            f"the signature envelope is in base (PR #{pr}): nodes "
+            f"{', '.join(op['nodes'])} are honestly approved, request {key} "
+            "is completed",
             request=key,
         )
     al.invalidate_request(
-        state, key, f"финализирующий PR #{pr} закрыт человеком без мержа"
+        state, key, f"finalize PR #{pr} was closed by a human without a merge"
     )
     raise RuntimeError(
-        f"финализирующий PR #{pr} закрыт без мержа — конверт в base не "
-        f"попал, заявка {key} invalidated. Восстановление: новый candidate "
-        "над теми же узлами"
+        f"finalize PR #{pr} is closed without a merge — the envelope did not "
+        f"get into base, request {key} is invalidated. Recovery: a new "
+        "candidate over the same nodes"
     )
 
 
@@ -2507,7 +2524,7 @@ def _finalize(
     pr = op["candidate_pr"]
     event = af.merge_event(facts if facts is not None else _pr_facts(state, ops, pr))
     if event.outcome is not Outcome.FOUND:
-        raise _unresolved(f"акт мержа candidate-PR #{pr} — {event.detail}")
+        raise _unresolved(f"merge act of candidate PR #{pr} — {event.detail}")
     merged = event.value
     assert merged is not None
     if (
@@ -2518,14 +2535,14 @@ def _finalize(
         al.invalidate_request(
             state,
             key,
-            f"идентичность мержа PR #{pr} разошлась с записанной: "
-            f"заявка помнит {op['merged_by']}/{op['merged_at']}/"
-            f"{op['merge_commit']}, форджа отдаёт {merged.login}/"
+            f"the merge identity of PR #{pr} differs from the recorded one: "
+            f"the request remembers {op['merged_by']}/{op['merged_at']}/"
+            f"{op['merge_commit']}, the forge returns {merged.login}/"
             f"{merged.merged_at}/{merged.commit}",
         )
         raise RuntimeError(
-            f"факты мержа PR #{pr} не совпали с записанными — заявка {key} "
-            "invalidated; восстановление: новый candidate"
+            f"the merge facts of PR #{pr} do not match the recorded ones — "
+            f"request {key} is invalidated; recovery: a new candidate"
         )
     auth = op.get("authorization")
     if (
@@ -2536,38 +2553,39 @@ def _finalize(
         al.invalidate_request(
             state,
             key,
-            "решение об авторизации мержа не записано либо относится к "
-            f"другому мержу: в заявке {auth!r} при merged_by "
+            "the merge authorization decision is not recorded or belongs to "
+            f"another merge: the request has {auth!r} with merged_by "
             f"{op['merged_by']!r}",
         )
         raise RuntimeError(
-            f"заявка {key} не несёт целого решения об авторизации своего "
-            "мержа — invalidated; восстановление: новый candidate"
+            f"request {key} does not carry a whole authorization decision for "
+            "its merge — invalidated; recovery: a new candidate"
         )
     in_base = ops.is_ancestor(state.target_dir, op["merge_commit"], _base_ref(state))
     if in_base is None:
         raise _unresolved(
-            f"есть ли merge-коммит {op['merge_commit'][:8]} в истории "
-            f"{_base_ref(state)}"
+            f"whether merge commit {op['merge_commit'][:8]} is in the history "
+            f"of {_base_ref(state)}"
         )
     if not in_base:
         al.invalidate_request(
             state,
             key,
-            f"merge-коммит {op['merge_commit']} PR #{pr} отсутствует в "
-            f"истории {_base_ref(state)}",
+            f"merge commit {op['merge_commit']} of PR #{pr} is absent from "
+            f"the history of {_base_ref(state)}",
         )
         raise RuntimeError(
-            f"merge-коммит PR #{pr} не в истории {_base_ref(state)} — "
-            f"заявка {key} invalidated; восстановление: новый candidate"
+            f"the merge commit of PR #{pr} is not in the history of "
+            f"{_base_ref(state)} — request {key} is invalidated; recovery: a "
+            "new candidate"
         )
     pending = _verify_nodes_in_base(state, ops, dag, op, key)
     if not pending:
         _ensure_finalize_identity(state, ops, key, op)
         al.complete_request(state, key)
         return ApprovalOutcome(
-            f"конверт узлов {', '.join(op['nodes'])} уже в base — заявка "
-            f"{key} завершена",
+            f"the envelope of nodes {', '.join(op['nodes'])} is already in "
+            f"base — request {key} is completed",
             request=key,
         )
     return _publish_envelope(state, ops, dag, key, pending)
@@ -2598,17 +2616,17 @@ def _verify_nodes_in_base(
             state,
             key,
             recomputed == op["content_hashes"][node],
-            f"{node}: self-hash по фактическим байтам в base {recomputed} != "
-            f"вынесенного заявкой {op['content_hashes'][node]} — вмержены не "
-            "те байты",
+            f"{node}: self-hash of the actual bytes in base {recomputed} != "
+            f"the one submitted by the request {op['content_hashes'][node]} — "
+            "the wrong bytes were merged",
         )
         _require(
             state,
             key,
             meta.get(na.SELF_HASH_KEY) == recomputed,
-            f"{node}: поле {na.SELF_HASH_KEY} = "
-            f"{meta.get(na.SELF_HASH_KEY)} != пересчёта {recomputed} — тело "
-            "узла правили после мержа",
+            f"{node}: field {na.SELF_HASH_KEY} = "
+            f"{meta.get(na.SELF_HASH_KEY)} != the recomputed {recomputed} — the "
+            "node body was edited after the merge",
         )
         actual = _base_upstream_blobs(ops, state, dag, node)
         pins = meta.get("upstream_hashes")
@@ -2617,15 +2635,16 @@ def _verify_nodes_in_base(
             state,
             key,
             pins == actual,
-            f"{node}: пины {pins} != фактических блобов upstream в base "
-            f"{actual} — upstream уехал между фазами",
+            f"{node}: pins {pins} != the actual upstream blobs in base "
+            f"{actual} — upstream moved between the phases",
         )
         _require(
             state,
             key,
             pins == dict(op["upstream_pins"][node]),
-            f"{node}: пины {pins} != снимка заявки "
-            f"{dict(op['upstream_pins'][node])} — пины правили после мержа",
+            f"{node}: pins {pins} != the request snapshot "
+            f"{dict(op['upstream_pins'][node])} — the pins were edited after "
+            "the merge",
         )
         status = meta.get("status")
         if status == na.STATUS_APPROVAL_PENDING:
@@ -2637,9 +2656,10 @@ def _verify_nodes_in_base(
             status == na.STATUS_APPROVED
             and meta.get("approved_by") == op["merged_by"]
             and meta.get("approved_at") == op["merged_at"],
-            f"{node}: в base статус {status!r} с подписью "
-            f"{meta.get('approved_by')!r}/{meta.get('approved_at')!r} — "
-            "заявка выносила его на одобрение, а конверт в base стоит не её",
+            f"{node}: in base the status is {status!r} with signature "
+            f"{meta.get('approved_by')!r}/{meta.get('approved_at')!r} — the "
+            "request submitted it for approval, but the envelope in base is "
+            "not its own",
         )
     return pending
 
@@ -2656,9 +2676,10 @@ def _require(state: RunState, key: str, ok: bool, detail: str) -> None:
         return
     al.invalidate_request(state, key, detail)
     raise RuntimeError(
-        f"сверка фазы 3 не сошлась: {detail}. Заявка {key} invalidated; "
-        "восстановление: новый candidate — пересчёт пинов и self-hash по "
-        "актуальному base, мерж правильной учёткой даёт верную подпись"
+        f"the phase 3 check did not converge: {detail}. Request {key} is "
+        "invalidated; recovery: a new candidate — pins and self-hash are "
+        "recomputed from the current base, a merge by the right account gives "
+        "a valid signature"
     )
 
 
@@ -2707,7 +2728,9 @@ def _publish_envelope(
         )
         head = ops.rev_parse(state.target_dir, "HEAD")
         if head is None:
-            raise RuntimeError("коммит конверта не состоялся: HEAD не разрешается")
+            raise RuntimeError(
+                "the envelope commit did not happen: HEAD does not resolve"
+            )
         al.record_finalize_head_sha(state, key, head)
     else:
         _switch_to_request_branch(state, ops, branch, head)
@@ -2739,24 +2762,24 @@ def _publish_envelope(
         if reason is None:
             return _reconcile_finalize(state, ops, dag, state.ops[key], key)
         tail = (
-            " PR остаётся человеку (`make human-merge`), заявка жива"
+            " The PR is left to a human (`make human-merge`), the request is alive"
             if reason.human_merge_helps
-            else " Заявка жива"
+            else " The request is alive"
         )
         return ApprovalOutcome(
-            f"подпись узлов {', '.join(nodes)} вынесена финализирующим PR #{pr} "
-            f"(approved_by = {op['merged_by']}, approved_at = "
+            f"the signature of nodes {', '.join(nodes)} is submitted by "
+            f"finalize PR #{pr} (approved_by = {op['merged_by']}, approved_at = "
             f"{op['merged_at']}); {reason.reason}.{tail}",
             request=key,
             changed=tuple(changed),
         )
     return ApprovalOutcome(
-        f"подпись узлов {', '.join(nodes)} вынесена финализирующим PR #{pr} "
-        f"(approved_by = {op['merged_by']}, approved_at = "
-        f"{op['merged_at']}). Мержит его учётка из "
-        f"{_policy_ref(op)} — человек ({why}; `make human-merge`); "
-        "источником подписи он НЕ является — подпись сформирована фактами "
-        "мержа candidate-PR",
+        f"the signature of nodes {', '.join(nodes)} is submitted by "
+        f"finalize PR #{pr} (approved_by = {op['merged_by']}, approved_at = "
+        f"{op['merged_at']}). It is merged by an account from "
+        f"{_policy_label(op)} — a human ({why}; `make human-merge`); it is "
+        "NOT the source of the signature — the signature is formed by the "
+        "merge facts of the candidate PR",
         request=key,
         changed=tuple(changed),
     )
@@ -2773,17 +2796,18 @@ _MERGE_ATTEMPTS = 3
 _MERGE_RETRY_DELAY = 2.0
 _TRANSIENT_MERGE_CODES = frozenset({2})
 _MERGE_CODE_HINTS = {
-    2: "факт не установлен или сеть — повторный вызов пробует снова",
-    3: "гвард обвязки — мержит человек, повтор не поможет",
+    2: "fact not established or network — a repeated call tries again",
+    3: "harness guard — a human merges, a retry will not help",
     # Не «мержит человек»: одобряющее ревью проверено ДО вызова, и самый
     # частый повод сюда больше не доходит. Проверка предсказывает правило
     # форджи, но решает всегда она — причину называет её ответ.
     4: (
-        "форджа отклонила мерж — решение за ней; одобрение проверено до "
-        "вызова, значит причина в другом правиле репозитория (rulesets)"
+        "the forge rejected the merge — the decision is its own; the approval "
+        "was checked before the call, so the reason is another repository rule "
+        "(rulesets)"
     ),
-    5: "голова или база уехали после проверки — повтор пинует новую верхушку",
-    6: "стоп-кран DarkFactory включён — мерж после снятия стопа",
+    5: "the head or the base moved after the check — a retry pins the new tip",
+    6: "the DarkFactory halt is on — merge after the halt is lifted",
 }
 _SLEEP = time.sleep
 #: Ожидание обязательных проверок ПЕРЕД мержем finalize (devtools#277,
@@ -2854,9 +2878,9 @@ def _missing_approving_review(
     reviews = ops.pr_reviews(state.repo_slug, pr)
     if reviews is None:
         return (
-            f"агентский мерж НЕ выполнен — список ревью {kind} #{pr} "
-            "не получен: «одобрения нет» и «его не видно» неразличимы, "
-            f"fail-closed. Процедура: повторите {retry or 'вызов'}"
+            f"agent merge NOT performed — the review list of {kind} #{pr} "
+            'is not obtained: "no approval" and "it is not visible" are '
+            f"indistinguishable, fail-closed. Procedure: repeat {retry or 'the call'}"
         )
     effective: dict[str, str] = {}
     for review in reviews:
@@ -2867,11 +2891,11 @@ def _missing_approving_review(
     if "APPROVED" in effective.values():
         return None
     return (
-        f"агентский мерж НЕ выполнен — у {kind} #{pr} нет действующего "
-        "одобряющего ревью, которого требует правило репозитория. "
-        f"Процедура: опубликуйте scope-аттестацию (`review-pr.sh {pr}`; для "
-        "PR, подтверждённого как prose-only, она публикуется без вызова "
-        f"модели), затем повторите {retry or 'тот же вызов `--approve-node`'}"
+        f"agent merge NOT performed — {kind} #{pr} has no effective "
+        "approving review, which the repository rule requires. "
+        f"Procedure: publish a scope attestation (`review-pr.sh {pr}`; for a "
+        "PR confirmed as prose-only it is published without a model call), "
+        f"then repeat {retry or 'the same `--approve-node` call'}"
     )
 
 
@@ -2891,27 +2915,27 @@ def _missing_journal_attestation(
         for op in state.ops.values()
         if isinstance(op, dict) and op.get("finalize_pr") == pr and "review_exit" in op
     ]
-    again = retry or "тот же вызов `--approve-node`"
+    again = retry or "the same `--approve-node` call"
     if not attested:
         return (
-            f"агентский мерж НЕ выполнен — в журнале нет scope-аттестации "
-            f"{kind} #{pr} (режим test). Процедура: аттестация "
-            f"(`review-pr.sh {pr}`), затем повторите {again}"
+            f"agent merge NOT performed — the journal has no scope attestation "
+            f"of {kind} #{pr} (test mode). Procedure: attestation "
+            f"(`review-pr.sh {pr}`), then repeat {again}"
         )
     record = attested[-1]
     if record["review_exit"] != 0:
         return (
-            f"агентский мерж НЕ выполнен — scope-аттестация {kind} #{pr} в "
-            f"журнале неуспешна (review-pr.sh вернул {record['review_exit']}, "
-            "режим test)"
+            f"agent merge NOT performed — the scope attestation of {kind} "
+            f"#{pr} in the journal is unsuccessful (review-pr.sh returned "
+            f"{record['review_exit']}, test mode)"
         )
     head = pr_head(state, ops, pr)
     if record.get("head") != head:
         return (
-            f"агентский мерж НЕ выполнен — scope-аттестация {kind} #{pr} "
-            f"записана на голове {str(record.get('head'))[:8]}, а голова PR "
-            f"{str(head)[:8]} (режим test). Процедура: переаттестуйте текущую "
-            f"голову, затем повторите {again}"
+            f"agent merge NOT performed — the scope attestation of {kind} "
+            f"#{pr} is recorded on head {str(record.get('head'))[:8]}, while "
+            f"the PR head is {str(head)[:8]} (test mode). Procedure: attest the "
+            f"current head again, then repeat {again}"
         )
     return None
 
@@ -2944,9 +2968,9 @@ def _try_agent_merge(
         ops.fetch_branch(state.target_dir, op["finalize_branch"])
         if ops.rev_parse(state.target_dir, f"{head}^{{commit}}") is None:
             return MergeRefusal(
-                f"коммит конверта {head[:8]} недоступен в клоне. Процедура: "
-                f"подтяните ветку заявки (git fetch origin "
-                f"{op['finalize_branch']}) и повторите вызов",
+                f"envelope commit {head[:8]} is unavailable in the clone. "
+                f"Procedure: fetch the request branch (git fetch origin "
+                f"{op['finalize_branch']}) and repeat the call",
                 human_merge_helps=False,
             )
     # `form` — проверка формы коммита конверта `review/v1`
@@ -2958,7 +2982,7 @@ def _try_agent_merge(
     )
     if defect is not None:
         return MergeRefusal(
-            f"агентский мерж НЕ выполнен — {defect}", human_merge_helps=True
+            f"agent merge NOT performed — {defect}", human_merge_helps=True
         )
     missing = _missing_approving_review(state, ops, pr, kind=kind, retry=retry)
     if missing is not None:
@@ -2989,7 +3013,7 @@ def _try_agent_merge(
             late = form()
             if late is not None:
                 return MergeRefusal(
-                    f"агентский мерж НЕ выполнен — {late}", human_merge_helps=True
+                    f"agent merge NOT performed — {late}", human_merge_helps=True
                 )
         # `target_dir` — только в test-прогоне: strict-вызов сохраняет прежнюю
         # сигнатуру `ops.merge` (стенды act-тестов её не расширяли).
@@ -3000,9 +3024,9 @@ def _try_agent_merge(
         if code not in _TRANSIENT_MERGE_CODES or attempt == _MERGE_ATTEMPTS - 1:
             break
         _SLEEP(_MERGE_RETRY_DELAY)
-    hint = _MERGE_CODE_HINTS.get(code, "мержит человек")
+    hint = _MERGE_CODE_HINTS.get(code, "a human merges")
     return MergeRefusal(
-        f"агентский мерж отказал кодом {code}: {hint}", human_merge_helps=True
+        f"agent merge refused with code {code}: {hint}", human_merge_helps=True
     )
 
 
@@ -3045,9 +3069,9 @@ def _await_required_checks(
         actual = facts.get("headRefOid")
         if actual != head:
             return MergeRefusal(
-                f"голова {kind} #{pr} уехала за время ожидания "
-                f"проверок: ждали {head[:8]}, на PR {str(actual)[:8]}. "
-                "Агентский мерж не выполнен — повторите вызов",
+                f"the head of {kind} #{pr} moved while waiting for the "
+                f"checks: expected {head[:8]}, the PR has {str(actual)[:8]}. "
+                "Agent merge not performed — repeat the call",
                 human_merge_helps=False,
             )
         verdict = pr_checks.checks_state(facts)
@@ -3056,8 +3080,8 @@ def _await_required_checks(
             workflows = ops.workflow_files(state.repo_slug, head)
             if pr_checks.no_checks(facts, workflows):
                 reason = (
-                    f"{pr_checks.NO_CHECKS_TEST}: у {kind} #{pr} нет проверок и "
-                    f"нет .github/workflows на {head[:8]}"
+                    f"{pr_checks.NO_CHECKS_TEST}: {kind} #{pr} has no checks "
+                    f"and there is no .github/workflows at {head[:8]}"
                 )
                 print(reason)
                 on_no_checks(reason)
@@ -3066,16 +3090,16 @@ def _await_required_checks(
             return None
         if verdict == "red":
             return MergeRefusal(
-                f"обязательные проверки {kind} #{pr} красные "
-                f"({pr_checks.failing_names(facts)}) — агентский мерж не "
-                "выполнен; чинит автор изменения, не мерж",
+                f"required checks of {kind} #{pr} are red "
+                f"({pr_checks.failing_names(facts)}) — agent merge not "
+                "performed; the author of the change fixes it, not a merge",
                 human_merge_helps=False,
             )
         _SLEEP(_CHECKS_POLL_SECONDS)
     return MergeRefusal(
-        f"обязательные проверки {kind} #{pr} не завершились за "
-        f"{int(_CHECKS_POLL_LIMIT * _CHECKS_POLL_SECONDS)} с — агентский "
-        "мерж не выполнен; повторите вызов, когда проверки дойдут",
+        f"required checks of {kind} #{pr} did not finish in "
+        f"{int(_CHECKS_POLL_LIMIT * _CHECKS_POLL_SECONDS)} s — agent merge "
+        "not performed; repeat the call when the checks arrive",
         human_merge_helps=False,
         retry=True,
     )
@@ -3105,32 +3129,32 @@ def _envelope_form_defect(
     expected = {_rel(state, _filename(dag, node)) for node in nodes}
     touched = ops.commit_files(state.target_dir, head)
     if touched is None:
-        return f"коммит конверта {head[:12]} не читается"
+        return f"envelope commit {head[:12]} is unreadable"
     if set(touched) != expected:
         return (
-            f"коммит конверта трогает {sorted(touched)}, ожидались "
-            f"ровно {sorted(expected)}"
+            f"the envelope commit touches {sorted(touched)}, expected "
+            f"exactly {sorted(expected)}"
         )
     for path in sorted(expected):
         before = ops.show_file(state.target_dir, f"{head}~1", path)
         after = ops.show_file(state.target_dir, head, path)
         if before is None or after is None:
-            return f"{path}: версии до/после конверта не читаются"
+            return f"{path}: the versions before/after the envelope are unreadable"
         meta_b, body_b = split_frontmatter(before)
         meta_a, body_a = split_frontmatter(after)
         if body_a != body_b:
-            return f"{path}: конверт трогает тело узла"
+            return f"{path}: the envelope touches the node body"
         if _strip_envelope(meta_a) != _strip_envelope(meta_b):
-            return f"{path}: конверт трогает поля вне {list(_ENVELOPE_KEYS)}"
+            return f"{path}: the envelope touches fields outside {list(_ENVELOPE_KEYS)}"
         if meta_b.get("status") != na.STATUS_APPROVAL_PENDING:
-            return f"{path}: до конверта статус {meta_b.get('status')!r}"
+            return f"{path}: before the envelope the status is {meta_b.get('status')!r}"
         signed = (
             meta_a.get("status"),
             meta_a.get("approved_by"),
             meta_a.get("approved_at"),
         )
         if signed != (na.STATUS_APPROVED, op["merged_by"], op["merged_at"]):
-            return f"{path}: конверт {signed} не равен записи заявки"
+            return f"{path}: envelope {signed} does not equal the request record"
     return None
 
 

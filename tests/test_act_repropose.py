@@ -284,7 +284,7 @@ def test_unconfirmed_close_creates_no_successor(world, stand):
     """Закрытие PR предшественника не подтверждено — преемника нет; повтор доводит."""
     key = approve(world, "charter").request
     world.forge.close_confirms = False
-    with pytest.raises(RuntimeError, match="закрытие PR"):
+    with pytest.raises(RuntimeError, match="closing PR"):
         _repropose(world, key)
     assert al.successor_of(world.state, key) is None
     world.forge.close_confirms = True
@@ -703,7 +703,7 @@ def test_dirty_tree_refused_before_burial(world, stand):
     key = approve(world, "charter").request
     pr = world.state.ops[key]["candidate_pr"]
     (world.target / "stray.txt").write_text("след упавшего захода\n")
-    with pytest.raises(RuntimeError, match="грязный"):
+    with pytest.raises(RuntimeError, match="is dirty"):
         _repropose(world, key)
     _assert_untouched(world, key, pr)
 
@@ -720,7 +720,7 @@ def test_node_outside_active_dag_refused_before_burial(world, stand):
     key = approve(world, "charter").request
     pr = world.state.ops[key]["candidate_pr"]
     world.state.ops[key] = {**world.state.ops[key], "nodes": ["ghost"]}
-    with pytest.raises(RuntimeError, match="не входит в активный DAG"):
+    with pytest.raises(RuntimeError, match="is not in the active DAG"):
         _repropose(world, key)
     _assert_untouched(world, key, pr)
 
@@ -735,7 +735,7 @@ def test_upstream_not_ready_refused_before_burial(world, stand, monkeypatch):
     monkeypatch.setattr(
         act_status.Statuses, "of", lambda self, node: "not_approved:stopped:g1"
     )
-    with pytest.raises(RuntimeError, match="не одобрен"):
+    with pytest.raises(RuntimeError, match="is not approved"):
         _repropose(world, key)
     _assert_untouched(world, key, pr)
 

@@ -1541,9 +1541,7 @@ def test_read_dag_state_mode_unset_unresolved(monkeypatch) -> None:
         act_status, "mode_probe", lambda state, deps=None: Unavailable("нет привязки")
     )
     got = approve_node.read_dag_state(_reader_state(), _BaseOps(BASE_TEXTS), DAG)
-    assert (
-        got.evidence is None and got.unresolved == "режим акта продукта: нет привязки"
-    )
+    assert got.evidence is None and got.unresolved == "product act mode: нет привязки"
 
 
 def test_read_dag_state_review_statuses(monkeypatch) -> None:
@@ -1595,10 +1593,10 @@ def test_require_upstream_ready_in_review(monkeypatch, case: str) -> None:
         _reader_state(), _BaseOps(BASE_TEXTS), DAG, "behaviour-spec"
     )
     reason = {
-        "mode_unset": "режим акта продукта (upstream behaviour-spec): нет привязки",
-        "upstream_unavailable": "upstream requirements узла behaviour-spec: "
+        "mode_unset": "product act mode (upstream behaviour-spec): нет привязки",
+        "upstream_unavailable": "upstream requirements of node behaviour-spec: "
         "unavailable:df-trust: 502",
-        "upstream_not_approved": "upstream requirements не одобрен (review/v1): "
+        "upstream_not_approved": "upstream requirements is not approved (review/v1): "
         "stopped:g1",
     }.get(case)
     if reason is None:
@@ -1681,7 +1679,7 @@ def test_bad_settings_is_a_named_refusal(bad_settings, tmp_path: Path) -> None:
     state = _reader_state()
     got = approve_node.read_dag_state(state, _BaseOps(BASE_TEXTS), DAG)
     assert got.evidence is None
-    assert got.unresolved.startswith("режим акта продукта: настройки акта: ")
+    assert got.unresolved.startswith("product act mode: настройки акта: ")
     refusal = act_status.noop_refusal(state, _BaseOps(BASE_TEXTS), DAG)
     assert refusal is not None
     assert refusal.startswith("режим акта продукта: настройки акта: ")

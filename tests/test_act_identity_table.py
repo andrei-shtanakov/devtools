@@ -1873,7 +1873,7 @@ JUDGMENT = {
             "act_status._settings",
             "except SettingsError as exc",
             f"{S}::test_bad_settings_is_a_named_refusal",
-            '"режим акта продукта: настройки акта: "',
+            '"product act mode: настройки акта: "',
         ),
     ),
     "act_status.Decider._head_hashes": (
@@ -2736,7 +2736,7 @@ JUDGMENT = {
             "act_node.stop_pr_defect",
             "not isinstance(target, str) or not target",
             f"{N}::test_reopen_stop_pr_base_unreadable_unresolved",
-            '"факт не установлен.*база stop-PR"',
+            '"fact not established.*база stop-PR"',
         ),
         r(
             "target",
@@ -3610,14 +3610,14 @@ JUDGMENT = {
             "approve_node._legacy_verdict",
             'snapshot.fingerprint != pinned["fingerprint"]',
             f"{L}::test_old_pin_substituted_is_unavailable",
-            '"unavailable:политика"',
+            '"unavailable:policy"',
         ),
         r(
             "old_pin_unavailable",
             "approve_node._legacy_verdict",
             "policy.outcome is Outcome.UNAVAILABLE",
             f"{L}::test_old_pin_unavailable_is_unavailable",
-            '"unavailable:политика подписи"',
+            '"unavailable:signing policy"',
         ),
         r(
             "old_pin_superseded",
@@ -3681,7 +3681,7 @@ JUDGMENT = {
             "approve_node._require_same_act",
             'joined[1].get("act") != act',
             f"{N}::test_join_live_legacy_request_refused",
-            '"в одну заявку они не соединяются"',
+            '"they are not joined into one request"',
         ),
     ),
     "approve_node._creation_policy": (
@@ -3690,7 +3690,7 @@ JUDGMENT = {
             "approve_node._creation_policy",
             'joined[1].get("policy") != record',
             f"{N}::test_join_request_pinned_to_other_activation_refused",
-            '"закрепила другую активацию"',
+            '"pinned another policy activation"',
         ),
     ),
     "approve_node.require_clean_synced_base": (
@@ -3699,7 +3699,7 @@ JUDGMENT = {
             "approve_node.require_clean_synced_base",
             "if ops.is_dirty(state.target_dir)",
             f"{RP}::test_dirty_tree_refused_before_burial",
-            '"грязный"',
+            '"is dirty"',
         ),
     ),
     "ops.RealOps.first_parent_changes": (
@@ -3716,18 +3716,18 @@ JUDGMENT = {
         r(
             "status",
             "approve_node._propose",
-            "статус узла {node_id}: {verdict}",
+            "status of node {node_id}: {verdict}",
             f"{N}::test_review_status_unavailable_blocks_proposal",
-            '"статус узла charter: unavailable:история"',
+            '"status of node charter: unavailable:история"',
         ),
     ),
     "approve_node.read_dag_state#mode_unset": (
         r(
             "mode",
             "approve_node.read_dag_state",
-            'unresolved=f"режим акта продукта: {live.reason}"',
+            'unresolved=f"product act mode: {live.reason}"',
             f"{N}::test_read_dag_state_mode_unset",
-            '"режим акта продукта: нет привязки корня доверия"',
+            '"product act mode: нет привязки корня доверия"',
         ),
     ),
     "approve_node.read_dag_state#status_unavailable": (
@@ -3752,27 +3752,27 @@ JUDGMENT = {
         r(
             "mode",
             "approve_node._require_upstream_ready",
-            "режим акта продукта (upstream {node_id})",
+            "product act mode (upstream {node_id})",
             f"{N}::test_upstream_readiness_in_review[mode_unset]",
-            "режим акта продукта",
+            "product act mode",
         ),
     ),
     "approve_node._require_upstream_ready#upstream_unavailable": (
         r(
             "status",
             "approve_node._require_upstream_ready",
-            "upstream {up} узла {node_id}: {verdict}",
+            "upstream {up} of node {node_id}: {verdict}",
             f"{N}::test_upstream_readiness_in_review[upstream_unavailable]",
-            "upstream charter узла",
+            "upstream charter of node",
         ),
     ),
     "approve_node._require_upstream_ready#upstream_not_approved": (
         r(
             "debt",
             "approve_node._require_upstream_ready",
-            "не одобрен (review/v1)",
+            "is not approved (review/v1)",
             f"{N}::test_upstream_readiness_in_review[upstream_not_approved]",
-            "не одобрен",
+            "is not approved",
         ),
     ),
     "approve_node._try_agent_merge#form": (
@@ -3966,9 +3966,9 @@ JUDGMENT = {
         r(
             "mode",
             "approve_node._propose",
-            "режим акта продукта (узел {node_id})",
+            "product act mode (node {node_id})",
             f"{N}::test_frontmatter_noop_refused_when_mode_unavailable",
-            '"режим акта продукта .узел charter.: нет привязки"',
+            '"product act mode .node charter.: нет привязки"',
         ),
     ),
     "approve_node._propose#legacy_noop_review": (
@@ -4021,7 +4021,7 @@ JUDGMENT = {
             "act_node._require_head_content",
             "isinstance(hashes, Unavailable)",
             f"{N}::test_open_head_hashes_unreadable_unresolved",
-            '"факт не установлен"',
+            '"fact not established"',
         ),
         r(
             "drift",
@@ -4062,7 +4062,7 @@ JUDGMENT = {
             "approve_node._commit_paths",
             "except OPS_FAILURES",
             f"{OF}::test_commit_paths_failure_unresolved[CalledProcessError]",
-            '"факт не установлен"',
+            '"fact not established"',
         ),
     ),
     "approve_node._content_hash": (
@@ -4078,7 +4078,7 @@ JUDGMENT = {
             "approve_node._content_hash",
             "except ProjectionError",
             f"{N}::test_content_hash_marker_of_other_act_refused",
-            '"self-hash узла в проекции review/v1"',
+            '"self-hash of the node in projection review/v1"',
         ),
     ),
     "runner._deliver_review_candidate": (
@@ -4175,7 +4175,7 @@ JUDGMENT = {
             "approve_node._ensure_finalize_identity",
             "except OPS_FAILURES",
             f"{OF}::test_finalize_identity_find_pr_failure_unresolved[CalledProcessError]",
-            '"факт не установлен"',
+            '"fact not established"',
         ),
     ),
     "approve_node._await_required_checks#pr_facts_failure": (
@@ -4184,7 +4184,7 @@ JUDGMENT = {
             "approve_node._await_required_checks",
             "facts = _pr_facts(state, ops, pr)",
             f"{OF}::test_await_checks_pr_facts_failure_unresolved[CalledProcessError]",
-            '"факт не установлен"',
+            '"fact not established"',
         ),
     ),
     # --- df 3c-1…план 4: test-ветки раннера и approve_node
@@ -4275,7 +4275,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             "if refusal_text is not None:",
             f"{RN}::test_test_mode_candidate_waits_checks_before_merge",
-            '"красные"',
+            '"are red"',
         ),
     ),
     "runner._auto_merge_candidate#merge_refused": (
@@ -4347,7 +4347,7 @@ JUDGMENT = {
             "approve_node._missing_journal_attestation",
             "if not attested:",
             f"{AN}::test_journal_attestation_refusals_named",
-            '"в журнале нет scope-аттестации"',
+            '"the journal has no scope attestation"',
         ),
     ),
     "approve_node._missing_journal_attestation#exit_nonzero": (
@@ -4356,7 +4356,7 @@ JUDGMENT = {
             "approve_node._missing_journal_attestation",
             'if record["review_exit"] != 0:',
             f"{AN}::test_journal_attestation_refusals_named",
-            '"журнале неуспешна (review-pr.sh вернул 6"',
+            '"in the journal is unsuccessful (review-pr.sh returned 6"',
         ),
     ),
     "approve_node._missing_journal_attestation#head_moved": (
@@ -4365,7 +4365,7 @@ JUDGMENT = {
             "approve_node._missing_journal_attestation",
             'if record.get("head") != head:',
             f"{AN}::test_journal_attestation_refusals_named",
-            '"записана на голове"',
+            '"is recorded on head"',
         ),
     ),
     # --- df этап 3a (Tasks 4–6): типы доверия, дескрипторы и бюджет, пара по SHA

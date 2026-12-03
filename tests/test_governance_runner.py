@@ -11862,7 +11862,7 @@ def test_test_mode_candidate_waits_checks_before_merge(
     assert not any(c[0] == "human_merge" for c in ops.calls)
     reason = (rs.run_dir("r-3c3-red") / "stop-reason.txt").read_text()
     assert "ci" in reason and "#777" in reason
-    assert "красные" in reason
+    assert "are red" in reason
 
 
 def test_test_mode_candidate_unreadable_facts_stop_without_merge(

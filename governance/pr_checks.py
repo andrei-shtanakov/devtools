@@ -28,7 +28,7 @@ def _states(pr_facts: dict) -> list[tuple[str, str]]:
     checks = pr_facts.get("statusCheckRollup") or []
     return [
         (
-            str(c.get("name") or c.get("context") or "проверка"),
+            str(c.get("name") or c.get("context") or "check"),
             (c.get("conclusion") or c.get("status") or "").upper(),
         )
         for c in checks
@@ -64,4 +64,4 @@ def failing_names(pr_facts: dict) -> str:
         for name, state in _states(pr_facts)
         if state not in _GREEN and state not in _PENDING
     ]
-    return ", ".join(names) if names else "имя не установлено"
+    return ", ".join(names) if names else "name not established"

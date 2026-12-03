@@ -76,10 +76,10 @@ def search_pr(
     try:
         found = ops.find_pr(repo_slug, branch, any_state=any_state)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        return unavailable(f"PR на ветке {branch}: запрос не удался ({exc})")
+        return unavailable(f"PR on branch {branch}: the request failed ({exc})")
     if found is None:
-        return Fact(Outcome.ABSENT, None, f"PR на ветке {branch} нет")
-    return Fact(Outcome.FOUND, found, f"PR на ветке {branch}: #{found}")
+        return Fact(Outcome.ABSENT, None, f"there is no PR on branch {branch}")
+    return Fact(Outcome.FOUND, found, f"PR on branch {branch}: #{found}")
 
 
 # --- Факт: состояние PR и обстоятельства его мержа -----------------------
@@ -120,10 +120,10 @@ def read_pr(ops: Ops, repo_slug: str, pr: int) -> Fact[dict]:
     try:
         facts = ops.pr_facts(repo_slug, pr)
     except OPS_FAILURES as exc:
-        return unavailable(f"факты PR #{pr}: запрос не удался ({exc})")
+        return unavailable(f"facts of PR #{pr}: the request failed ({exc})")
     if not isinstance(facts, dict) or not facts:
-        return unavailable(f"факты PR #{pr}: пустой либо неожиданный ответ")
-    return Fact(Outcome.FOUND, facts, f"факты PR #{pr} прочитаны")
+        return unavailable(f"facts of PR #{pr}: an empty or unexpected response")
+    return Fact(Outcome.FOUND, facts, f"facts of PR #{pr} are read")
 
 
 def disposition(facts: dict) -> Fact[Disposition]:
@@ -137,12 +137,16 @@ def disposition(facts: dict) -> Fact[Disposition]:
     """
     state = facts.get("state")
     if state == "MERGED":
-        return Fact(Outcome.FOUND, Disposition.MERGED, "PR вмержен")
+        return Fact(Outcome.FOUND, Disposition.MERGED, "the PR is merged")
     if state == "CLOSED":
-        return Fact(Outcome.FOUND, Disposition.CLOSED_UNMERGED, "PR закрыт без мержа")
+        return Fact(
+            Outcome.FOUND,
+            Disposition.CLOSED_UNMERGED,
+            "the PR is closed without a merge",
+        )
     if state == "OPEN":
-        return Fact(Outcome.FOUND, Disposition.OPEN, "PR открыт")
-    return unavailable(f"состояние PR не прочитано: state={state!r}")
+        return Fact(Outcome.FOUND, Disposition.OPEN, "the PR is open")
+    return unavailable(f"the PR state is not read: state={state!r}")
 
 
 def merge_event(facts: dict) -> Fact[MergeEvent]:
@@ -167,9 +171,11 @@ def merge_event(facts: dict) -> Fact[MergeEvent]:
     """
     where = disposition(facts)
     if where.value is Disposition.CLOSED_UNMERGED:
-        return Fact(Outcome.ABSENT, None, "PR закрыт без мержа — акта не было")
+        return Fact(
+            Outcome.ABSENT, None, "the PR is closed without a merge — there was no act"
+        )
     if where.value is not Disposition.MERGED:
-        return unavailable(f"акт мержа не установлен: {where.detail}")
+        return unavailable(f"the merge act is not established: {where.detail}")
     merged_by = facts.get("mergedBy")
     login = merged_by.get("login") if isinstance(merged_by, dict) else None
     merged_at = facts.get("mergedAt")
@@ -186,12 +192,12 @@ def merge_event(facts: dict) -> Fact[MergeEvent]:
     ]
     if missing:
         return unavailable(
-            f"PR вмержен, но факты события неполны: нет {', '.join(missing)}"
+            f"the PR is merged, but the event facts are incomplete: no {', '.join(missing)}"
         )
     return Fact(
         Outcome.FOUND,
         MergeEvent(str(login), str(merged_at), str(oid)),
-        f"мерж от {login} в {merged_at}",
+        f"merged by {login} at {merged_at}",
     )
 
 
@@ -280,9 +286,9 @@ def env_override_refusal() -> str | None:
     if os.environ.get(APPROVER_ALLOWLIST_ENV) is None:
         return None
     return (
-        f"{APPROVER_ALLOWLIST_ENV} выставлена в окружении, но переменная "
-        "больше не источник политики подписи — источник репозиторий "
-        "approval-policy; снимите переменную и повторите"
+        f"{APPROVER_ALLOWLIST_ENV} is set in the environment, but the variable "
+        "is no longer the source of the signing policy — the source is the "
+        "approval-policy repository; unset the variable and retry"
     )
 
 
@@ -305,52 +311,51 @@ def policy_snapshot(ops: Ops, *, pinned_sha: str | None) -> PolicyFact:
     except RuntimeError as exc:
         return _forbidden(
             POLICY_REFUSAL_SOURCE,
-            f"конфигурация источника политики не читается: {exc}",
+            f"the policy source configuration is unreadable: {exc}",
         )
     version = ops.policy_version_fact(repo, ref, path)
     if version.outcome is Outcome.UNAVAILABLE:
         return unavailable(
-            f"версия политики {repo}:{path}@{ref} не установлена: {version.detail}"
+            f"policy version {repo}:{path}@{ref} is not established: {version.detail}"
         )
     if version.outcome is Outcome.ABSENT or not isinstance(version.value, str):
         return _forbidden(
-            POLICY_REFUSAL_ABSENT, f"источник политики пуст: {version.detail}"
+            POLICY_REFUSAL_ABSENT, f"the policy source is empty: {version.detail}"
         )
     sha = version.value
     if pinned_sha is not None and sha != pinned_sha:
         return _forbidden(
             POLICY_REFUSAL_SUPERSEDED,
-            f"политика сменилась: закреплена {pinned_sha}, актуальная {sha}",
+            f"the policy has changed: pinned {pinned_sha}, current {sha}",
             pinned=pinned_sha,
             current=sha,
         )
     content = ops.repo_file_fact(repo, sha, path)
     if content.outcome is Outcome.UNAVAILABLE:
         return unavailable(
-            f"содержимое политики {repo}@{sha}:{path} не прочитано: {content.detail}"
+            f"policy content {repo}@{sha}:{path} is not read: {content.detail}"
         )
     if content.outcome is Outcome.ABSENT or not isinstance(content.value, str):
-        return _forbidden(POLICY_REFUSAL_ABSENT, f"в версии {sha} нет {path}")
+        return _forbidden(POLICY_REFUSAL_ABSENT, f"version {sha} has no {path}")
     lines = ssot_env.definition_lines(content.value, APPROVER_ALLOWLIST_ENV)
     if len(lines) != 1 or not lines[0]:
         reason = (
-            "ключ отсутствует"
+            "the key is missing:"
             if not lines
-            else "дубль ключа"
+            else "a duplicate key:"
             if len(lines) > 1
-            else "пустое значение"
+            else "an empty value of"
         )
         return _forbidden(
             POLICY_REFUSAL_EMPTY,
-            f"{path}@{sha}: {reason} {APPROVER_ALLOWLIST_ENV} — подписать не "
-            "может никто",
+            f"{path}@{sha}: {reason} {APPROVER_ALLOWLIST_ENV} — nobody can sign",
         )
     accounts = frozenset(p.strip() for p in lines[0].split(",") if p.strip())
     if not accounts:
         return _forbidden(
             POLICY_REFUSAL_EMPTY,
-            f"{path}@{sha}: {APPROVER_ALLOWLIST_ENV} без единого логина — "
-            "подписать не может никто",
+            f"{path}@{sha}: {APPROVER_ALLOWLIST_ENV} has no login at all — "
+            "nobody can sign",
         )
     snapshot = PolicySnapshot(
         repo, ref, path, sha, accounts, policy_fingerprint(accounts)
@@ -358,7 +363,7 @@ def policy_snapshot(ops: Ops, *, pinned_sha: str | None) -> PolicyFact:
     return Fact(
         Outcome.FOUND,
         snapshot,
-        f"политика {snapshot.source}, отпечаток {snapshot.fingerprint}",
+        f"policy {snapshot.source}, fingerprint {snapshot.fingerprint}",
     )
 
 
@@ -404,13 +409,13 @@ def authorized_signature(
         return Fact(
             Outcome.FOUND,
             Authorization(event.login, snapshot.fingerprint, snapshot.source),
-            f"{event.login} авторизован политикой {snapshot.source}",
+            f"{event.login} is authorized by policy {snapshot.source}",
         )
     return Fact(
         Outcome.FORBIDDEN,
         None,
-        f"мерж от {event.login}: учётки нет в политике {snapshot.source} — "
-        "подписи этот мерж не создаёт",
+        f"merge by {event.login}: the account is not in policy "
+        f"{snapshot.source} — this merge creates no signature",
     )
 
 
@@ -438,13 +443,13 @@ def read_blob_text(ops: Ops, target_dir: str, ref: str, path: str) -> Fact[str]:
     try:
         text = ops.show_file(target_dir, ref, path)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        return unavailable(f"{ref}:{path}: чтение не удалось ({exc})")
+        return unavailable(f"{ref}:{path}: the read failed ({exc})")
     if text is None:
         return unavailable(
-            f"{ref}:{path}: вывод не удался — «нет ревизии» и «нет файла» "
-            "слой ops не различает (issue #177)"
+            f"{ref}:{path}: the output failed — the ops layer does not tell "
+            '"no revision" from "no file" (issue #177)'
         )
-    return Fact(Outcome.FOUND, text, f"{ref}:{path} прочитан")
+    return Fact(Outcome.FOUND, text, f"{ref}:{path} is read")
 
 
 def read_blob_bytes(ops: Ops, target_dir: str, ref: str, path: str) -> Fact[bytes]:
@@ -452,13 +457,13 @@ def read_blob_bytes(ops: Ops, target_dir: str, ref: str, path: str) -> Fact[byte
     try:
         data = ops.show_file_bytes(target_dir, ref, path)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        return unavailable(f"{ref}:{path}: чтение байтов не удалось ({exc})")
+        return unavailable(f"{ref}:{path}: the byte read failed ({exc})")
     if data is None:
         return unavailable(
-            f"{ref}:{path}: вывод байтов не удался — «нет ревизии» и "
-            "«нет файла» слой ops не различает (issue #177)"
+            f"{ref}:{path}: the byte output failed — the ops layer does not "
+            'tell "no revision" from "no file" (issue #177)'
         )
-    return Fact(Outcome.FOUND, data, f"{ref}:{path} прочитан побайтово")
+    return Fact(Outcome.FOUND, data, f"{ref}:{path} is read as bytes")
 
 
 # --- Факт: закрытие PR подтверждено --------------------------------------
@@ -478,10 +483,10 @@ def confirm_closed(ops: Ops, repo_slug: str, pr: int, comment: str) -> Fact[int]
     try:
         closed = ops.close_pr(repo_slug, pr, comment)
     except (RuntimeError, OSError, subprocess.SubprocessError) as exc:
-        return unavailable(f"закрытие PR #{pr} не удалось ({exc})")
+        return unavailable(f"closing PR #{pr} failed ({exc})")
     if not closed:
         return unavailable(
-            f"закрытие PR #{pr} не подтверждено — «нет прав» и «уже закрыт» "
-            "слой ops не различает (issue #177)"
+            f"closing PR #{pr} is not confirmed — the ops layer does not tell "
+            '"no permission" from "already closed" (issue #177)'
         )
-    return Fact(Outcome.FOUND, pr, f"PR #{pr} закрыт")
+    return Fact(Outcome.FOUND, pr, f"PR #{pr} is closed")

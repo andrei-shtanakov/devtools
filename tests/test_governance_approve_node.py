@@ -580,7 +580,7 @@ def test_find_pr_failure_keeps_the_request_alive(world: World) -> None:
     world.state.ops[key]["candidate_pr"] = None  # крэш-окно: PR ещё не записан
     rs.save(world.state)
     world.forge.mute.add("find_pr")
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         approve(world, "charter")
     assert al.is_live(world.state.ops[key])
     assert len(world.forge.prs) == 1, "второй PR не создан"
@@ -765,7 +765,7 @@ def test_dependent_levels_cannot_share_a_candidate(world: World) -> None:
     ссылался бы на состояние, которого в base никогда не будет.
     """
     approve(world, "charter")  # candidate открыт, в base charter ещё draft
-    with pytest.raises(RuntimeError, match="одним candidate-PR не выносятся"):
+    with pytest.raises(RuntimeError, match="are not submitted by one candidate PR"):
         approve(world, "requirements")
 
 
@@ -807,7 +807,7 @@ def test_two_nodes_of_one_level_share_one_candidate(world: World) -> None:
 
 
 def test_unknown_node_id_lists_the_allowed_ones(world: World) -> None:
-    with pytest.raises(RuntimeError, match="не входит в активный DAG"):
+    with pytest.raises(RuntimeError, match="is not in the active DAG"):
         approve(world, "spec/20-design.md")
 
 
@@ -910,7 +910,7 @@ def test_unavailable_candidate_state_blocks_joining_without_writes(
     before = dict(world.state.ops)
     world.forge.mute.add("pr_facts")
 
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         approve(world, "acceptance")
     assert dict(rs.load("r-approve").ops) == before
 
@@ -953,7 +953,7 @@ def test_resume_republishes_a_joined_node_that_never_reached_the_pr(
     )
 
     outcome = approve(world, "acceptance")
-    assert "допубликовано" in outcome.message
+    assert "published in full" in outcome.message
     assert world.forge.head_of(joined["branch"]) == joined["head_sha"]
     assert len(world.forge.prs) == 7, "второго PR не заведено"
     branch_files = _git(
@@ -1000,10 +1000,10 @@ def test_pr_finished_off_our_commit_invalidates_instead_of_waiting(
         approve(world, "acceptance")
     world.forge.prs[op["candidate_pr"]]["state"] = "CLOSED"
 
-    with pytest.raises(RuntimeError, match="не на предложении заявки"):
+    with pytest.raises(RuntimeError, match="did not end on the proposal of request"):
         approve(world, "acceptance")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
-    assert "лежат не все узлы снимка" in world.state.ops[key]["reason"]
+    assert "does not hold all snapshot nodes" in world.state.ops[key]["reason"]
 
 
 def test_completed_needs_the_envelope_in_base_not_a_merged_pr(
@@ -1024,7 +1024,7 @@ def test_completed_needs_the_envelope_in_base_not_a_merged_pr(
         mergeCommit={"oid": _stray_commit(world)},
     )
 
-    with pytest.raises(RuntimeError, match="конверта там нет"):
+    with pytest.raises(RuntimeError, match="the envelope is not there"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
 
@@ -1108,7 +1108,7 @@ def test_node_that_never_reached_a_commit_is_still_published(
     )
 
     outcome = approve(world, "acceptance")
-    assert "допубликовано" in outcome.message
+    assert "published in full" in outcome.message
     published = _git(
         world.target,
         "show",
@@ -1207,10 +1207,10 @@ def test_dropped_node_makes_the_request_unexecutable_with_a_way_out(
     assert op["nodes"] == ["design", "acceptance"]
     _drop_node(world, "25-acceptance.md")
 
-    with pytest.raises(RuntimeError, match="не входит в активный DAG"):
+    with pytest.raises(RuntimeError, match="is not in the active DAG"):
         approve(world, "acceptance", legacy_bundle=5)
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
-    assert "выпали из состава" in world.state.ops[key]["reason"]
+    assert "dropped out of the active DAG" in world.state.ops[key]["reason"]
 
     # Выход исполним: следующий вызов заводит проход по новому составу.
     approve(world, "design", legacy_bundle=5)
@@ -1253,17 +1253,17 @@ def test_dropped_node_terminalizes_on_composition_not_on_the_close(
     _drop_node(world, "25-acceptance.md")
     world.forge.close_confirms = False
 
-    with pytest.raises(RuntimeError, match="закрытие PR"):
+    with pytest.raises(RuntimeError, match="closing PR"):
         approve(world, "design", legacy_bundle=5)
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
-    assert "выпали из состава" in world.state.ops[key]["reason"]
+    assert "dropped out of the active DAG" in world.state.ops[key]["reason"]
     assert world.forge.prs[op["candidate_pr"]]["state"] == "OPEN"
 
     # Повтор, пока закрытие по-прежнему не подтверждается: вызов снова
     # берётся ЗА ТО ЖЕ закрытие и снова отказывает честно. Проверяется
     # именно это — что путь к недоведённому эффекту существует, а не что
     # оператору называют чужую процедуру.
-    with pytest.raises(RuntimeError, match="закрытие PR") as retry:
+    with pytest.raises(RuntimeError, match="closing PR") as retry:
         approve(world, "design", legacy_bundle=5)
     assert str(op["candidate_pr"]) in str(retry.value)
     assert world.forge.prs[op["candidate_pr"]]["state"] == "OPEN"
@@ -1305,7 +1305,7 @@ def test_request_with_all_nodes_dropped_is_reachable_and_settled(
 
     settled = world.state.ops[doomed_key]
     assert settled["status"] == al.STATUS_INVALIDATED
-    assert "выпали из состава" in settled["reason"]
+    assert "dropped out of the active DAG" in settled["reason"]
     assert world.forge.prs[pr]["state"] == "CLOSED", (
         "мержаемое предложение снято со стола"
     )
@@ -1316,7 +1316,7 @@ def test_request_with_all_nodes_dropped_is_reachable_and_settled(
     # в бандле нет вовсе.
     comment = world.forge.prs[pr]["closed_with"]
     assert settled["reason"] in comment
-    assert "выпали из состава" in comment
+    assert "dropped out of the active DAG" in comment
     assert "upstream выносится на одобрение заново" not in comment
 
 
@@ -1347,7 +1347,7 @@ def test_buried_request_with_all_nodes_dropped_gets_its_close_finished(
 
     # Заход 1: запись хоронится, закрытие не подтверждается, вызов честно
     # отказывает. Предложение остаётся на столе — и это ещё не дефект.
-    with pytest.raises(RuntimeError, match="закрытие PR"):
+    with pytest.raises(RuntimeError, match="closing PR"):
         approve(world, "design", legacy_bundle=5)
     buried = world.state.ops[doomed_key]
     assert buried["status"] == al.STATUS_INVALIDATED
@@ -1443,7 +1443,7 @@ def test_pr_with_a_different_head_is_not_adopted(world: World) -> None:
         "draft": False,
         "state": "OPEN",
     }
-    with pytest.raises(RuntimeError, match="чужая работа"):
+    with pytest.raises(RuntimeError, match="someone else's work"):
         an._adopt_or_create_pr(world.state, world.ops, "master", "dead" * 10, "t", "b")
     assert len(world.forge.prs) == 1, "второго PR не создано"
 
@@ -1454,7 +1454,7 @@ def test_repeat_over_open_candidate_waits_and_creates_nothing(
     approve(world, "charter")
     key, _op = only_request(world)
     outcome = approve(world, "charter")
-    assert "ждём мержа" in outcome.message
+    assert "waiting for a merge" in outcome.message
     assert len(world.forge.prs) == 1
     assert world.state.ops[key]["finalize_pr"] is None
 
@@ -1472,7 +1472,7 @@ def test_crash_between_merge_and_finalize_resumes_the_same_request(
     assert al.is_live(world.state.ops[key])
     # Повтор при открытом финализирующем PR второго не заводит.
     outcome = approve(world, "charter")
-    assert "жива всегда" in outcome.message
+    assert "stays alive as long as" in outcome.message
     assert len(world.forge.prs) == 2
 
 
@@ -1554,10 +1554,10 @@ def test_body_edited_after_the_merge_invalidates(world: World) -> None:
     key, op = only_request(world)
     merge_pr(world, op["candidate_pr"])
     _push_body_edit(world, "00-charter.md", "Тело подменили после мержа.")
-    with pytest.raises(RuntimeError, match="сверка фазы 3 не сошлась"):
+    with pytest.raises(RuntimeError, match="the phase 3 check did not converge"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
-    assert "вмержены не те байты" in world.state.ops[key]["reason"]
+    assert "the wrong bytes were merged" in world.state.ops[key]["reason"]
 
 
 def test_body_edited_with_a_refreshed_field_still_invalidates(
@@ -1575,10 +1575,10 @@ def test_body_edited_with_a_refreshed_field_still_invalidates(
     key, op = only_request(world)
     merge_pr(world, op["candidate_pr"])
     _push_edit(world, "00-charter.md", body="Подменённое тело.", refresh=True)
-    with pytest.raises(RuntimeError, match="сверка фазы 3 не сошлась"):
+    with pytest.raises(RuntimeError, match="the phase 3 check did not converge"):
         approve(world, "charter")
     reason = world.state.ops[key]["reason"]
-    assert "вмержены не те байты" in reason
+    assert "the wrong bytes were merged" in reason
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
 
 
@@ -1596,9 +1596,9 @@ def test_pins_repaired_after_the_merge_still_invalidate(world: World) -> None:
     _push_edit(world, "00-charter.md", body="Апстрим уехал.")
     _repin(world, "10-requirements.md", "charter", "00-charter.md")
 
-    with pytest.raises(RuntimeError, match="сверка фазы 3 не сошлась"):
+    with pytest.raises(RuntimeError, match="the phase 3 check did not converge"):
         approve(world, "requirements")
-    assert "снимка заявки" in world.state.ops[key]["reason"]
+    assert "the request snapshot" in world.state.ops[key]["reason"]
 
 
 def test_phase1_refuses_bytes_other_than_the_request_carried(
@@ -1616,7 +1616,7 @@ def test_phase1_refuses_bytes_other_than_the_request_carried(
         head_sha=None, candidate_pr=None, content_hashes={"charter": "beef" * 10}
     )
     rs.save(world.state)
-    with pytest.raises(RuntimeError, match="не те, что вынесла заявка"):
+    with pytest.raises(RuntimeError, match="are not the ones the request submitted"):
         approve(world, "charter")
 
 
@@ -1627,10 +1627,10 @@ def test_upstream_moved_between_phases_invalidates(world: World) -> None:
     key, op = _request_over(world, "requirements")
     merge_pr(world, op["candidate_pr"])
     _push_body_edit(world, "00-charter.md", "Апстрим уехал вперёд.")
-    with pytest.raises(RuntimeError, match="сверка фазы 3 не сошлась"):
+    with pytest.raises(RuntimeError, match="the phase 3 check did not converge"):
         approve(world, "requirements")
     reason = world.state.ops[key]["reason"]
-    assert "пины" in reason and "фактических блобов upstream" in reason
+    assert "pins" in reason and "the actual upstream blobs" in reason
 
 
 def test_merge_commit_outside_base_history_invalidates(world: World) -> None:
@@ -1646,10 +1646,10 @@ def test_merge_commit_outside_base_history_invalidates(world: World) -> None:
     merge_pr(world, op["candidate_pr"])
     stray = _stray_commit(world)
     world.forge.prs[op["candidate_pr"]]["mergeCommit"] = {"oid": stray}
-    with pytest.raises(RuntimeError, match="не в истории master"):
+    with pytest.raises(RuntimeError, match="is not in the history of master"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
-    assert "отсутствует в истории" in world.state.ops[key]["reason"]
+    assert "is absent from the history" in world.state.ops[key]["reason"]
 
 
 @pytest.mark.parametrize("field", ["mergedBy", "mergedAt", "mergeCommit"])
@@ -1668,7 +1668,7 @@ def test_merge_identity_diverged_on_resume_invalidates(
     key, op = only_request(world)
     merge_pr(world, op["candidate_pr"])
     world.forge.mute.add("pr_facts")
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         approve(world, "charter")  # факты мержа ещё не записаны
     world.forge.mute.clear()
     approve(world, "charter")  # записаны, финализирующий PR создан
@@ -1680,7 +1680,7 @@ def test_merge_identity_diverged_on_resume_invalidates(
         "mergeCommit": {"oid": _stray_commit(world)},
     }[field]
 
-    with pytest.raises(RuntimeError, match="не совпали с записанными"):
+    with pytest.raises(RuntimeError, match="do not match the recorded ones"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
 
@@ -1700,9 +1700,9 @@ def test_self_hash_field_tampered_after_the_merge_invalidates(
     merge_pr(world, op["candidate_pr"])
     _tamper_field(world, "00-charter.md", na.SELF_HASH_KEY, "beef" * 10)
 
-    with pytest.raises(RuntimeError, match="сверка фазы 3 не сошлась"):
+    with pytest.raises(RuntimeError, match="the phase 3 check did not converge"):
         approve(world, "charter")
-    assert "тело узла правили после мержа" in world.state.ops[key]["reason"]
+    assert "node body was edited after the merge" in world.state.ops[key]["reason"]
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
 
 
@@ -1713,7 +1713,7 @@ def test_closed_finalize_pr_invalidates(world: World) -> None:
     merge_pr(world, op["candidate_pr"])
     approve(world, "charter")
     world.forge.prs[world.state.ops[key]["finalize_pr"]]["state"] = "CLOSED"
-    with pytest.raises(RuntimeError, match="закрыт без мержа"):
+    with pytest.raises(RuntimeError, match="is closed without a merge"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
 
@@ -1747,7 +1747,7 @@ def test_unresolved_fact_never_buries_the_request(world: World, what: str) -> No
         world.forge.prs[op["candidate_pr"]]["mergedBy"] = None
     else:
         world.forge.mute.add(what)
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         approve(world, "charter")
     assert al.is_live(world.state.ops[key]), "заявка сохранена"
     assert world.state.ops[key]["reason"] is None, "причины нет — не хоронили"
@@ -1831,7 +1831,7 @@ def test_broken_authorization_record_is_not_accepted(
     world.state.ops[key]["authorization"] = broken
     rs.save(world.state)
 
-    with pytest.raises(RuntimeError, match="целого решения об авторизации"):
+    with pytest.raises(RuntimeError, match="a whole authorization decision"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED, why
 
@@ -2086,7 +2086,7 @@ def test_broken_intent_is_fail_closed_without_terminalizing(
     before = dict(rs.load("r-approve").ops["approve-wave-1"])
     evidence = an.ApprovedDag(("charter",), "v1:любой")
 
-    with pytest.raises(RuntimeError, match="повреждён либо неполон"):
+    with pytest.raises(RuntimeError, match="is damaged or incomplete"):
         an.reconcile_wave_after_approved_dag(world.state, evidence)
     after = rs.load("r-approve").ops["approve-wave-1"]
     assert after == before, "леджер не изменился"
@@ -2188,7 +2188,7 @@ def test_unconfirmed_close_blocks_publication_and_resumes(
     _mutate_body(world, "00-charter.md", "Чартер переодобряется.")
     world.forge.close_confirms = False
 
-    with pytest.raises(RuntimeError, match="candidate НЕ опубликован"):
+    with pytest.raises(RuntimeError, match="the candidate is NOT published"):
         approve(world, "charter")
     assert world.state.ops[doomed_key]["status"] == al.STATUS_INVALIDATED
     assert world.forge.prs[doomed["candidate_pr"]]["state"] == "OPEN"
@@ -2250,7 +2250,7 @@ def test_invalidated_request_recovers_end_to_end(world: World) -> None:
     world.sync()
 
     assert world.state.ops[live_key]["status"] == al.STATUS_COMPLETED
-    assert "no-op" in outcome.message or "завершена" in outcome.message
+    assert "no-op" in outcome.message or "is completed" in outcome.message
     assert na.node_debt("charter", world.base_text("00-charter.md"), {}) is None
 
 
@@ -2262,7 +2262,7 @@ def test_reopened_pr_of_a_terminal_request_refuses(world: World) -> None:
     with pytest.raises(RuntimeError, match="invalidated"):
         approve(world, "charter")
     world.forge.prs[op["candidate_pr"]]["state"] = "OPEN"
-    with pytest.raises(RuntimeError, match="переоткрыт"):
+    with pytest.raises(RuntimeError, match="is reopened"):
         approve(world, "charter")
     assert len(al.requests(world.state)) == 1, "вторая заявка не заведена"
 
@@ -2305,12 +2305,12 @@ def test_changed_discovery_source_is_forbidden_without_retry_advice(
     _git(world.human, "push", "-q", "origin", "master")
     world.sync()
 
-    with pytest.raises(RuntimeError, match="запрещены") as failure:
+    with pytest.raises(RuntimeError, match="are forbidden") as failure:
         approve(world, "charter")
 
     message = str(failure.value)
-    assert "новый workstream/run" in message
-    assert "повторите вызов" not in message
+    assert "new workstream/run" in message
+    assert "repeat the call" not in message
 
 
 def _blob(world: World, fname: str) -> str:
@@ -2586,7 +2586,7 @@ def test_finalize_is_merged_by_agent_in_the_same_call(world: World) -> None:
         (rec["finalize_pr"], rec["finalize_head_sha"])
     ], "мерж — с пином головы конверта"
     assert rec["status"] == al.STATUS_COMPLETED
-    assert "завершена" in outcome.message
+    assert "is completed" in outcome.message
     world.sync()
     meta = world.base_meta("00-charter.md")
     assert meta["status"] == na.STATUS_APPROVED
@@ -2649,9 +2649,9 @@ def test_repo_human_policy_labels_finalize_and_waits(world: World) -> None:
     assert world.forge.prs[finalize_pr]["label"] == an.HUMAN_MERGE_LABEL
     assert world.forge.prs[finalize_pr]["state"] == "OPEN"
     assert world.forge.merge_calls == []
-    assert "Мержит его учётка" in outcome.message
-    assert "человек" in outcome.message
-    assert "ждём мержа" in approve(world, "charter").message
+    assert "It is merged by an account" in outcome.message
+    assert "a human" in outcome.message
+    assert "waiting for the merge" in approve(world, "charter").message
     merge_pr(world, finalize_pr)
     approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_COMPLETED
@@ -2759,14 +2759,14 @@ def test_candidate_pins_the_policy_version(world: World) -> None:
 
 def test_env_variable_refuses_before_any_effect(world: World, monkeypatch) -> None:
     monkeypatch.setenv(af.APPROVER_ALLOWLIST_ENV, HUMAN)
-    with pytest.raises(RuntimeError, match="больше не источник"):
+    with pytest.raises(RuntimeError, match="is no longer the source"):
         approve(world, "charter")
     assert world.state.ops == {} and world.forge.prs == {}
 
 
 def test_unavailable_policy_is_unresolved_and_creates_nothing(world: World) -> None:
     world.forge.mute.add("policy_version")
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         approve(world, "charter")
     assert world.state.ops == {} and world.forge.prs == {}
 
@@ -2777,8 +2777,8 @@ def test_empty_policy_refuses_before_candidate_without_blaming_a_login(
     world.forge.policy_files["p" * 40] = "AUTHORIZED_APPROVER_ACCOUNTS= , ,\n"
     with pytest.raises(RuntimeError) as caught:
         approve(world, "charter")
-    assert "подписать не может никто" in str(caught.value)
-    assert "учётки нет в" not in str(caught.value)
+    assert "nobody can sign" in str(caught.value)
+    assert "the account is not in" not in str(caught.value)
     assert world.state.ops == {}
 
 
@@ -2804,7 +2804,7 @@ def test_policy_change_invalidates_and_new_candidate_pins_the_new_version(
     world.forge.policy_files[POLICY_SHA_2] = f"AUTHORIZED_APPROVER_ACCOUNTS={HUMAN}\n"
     with pytest.raises(RuntimeError) as caught:
         approve(world, "charter")
-    assert "политика сменилась" in str(caught.value)
+    assert "the policy has changed" in str(caught.value)
     record = world.state.ops[key]
     assert record["status"] == al.STATUS_INVALIDATED
     assert record["reason"].startswith("policy_changed:")
@@ -2824,7 +2824,7 @@ def test_substituted_content_under_same_sha_keeps_the_request(world: World) -> N
     key, op = only_request(world)
     merge_pr(world, op["candidate_pr"])
     world.forge.policy_files["p" * 40] = "AUTHORIZED_APPROVER_ACCOUNTS=someone-else\n"
-    with pytest.raises(RuntimeError, match="прочитано не то"):
+    with pytest.raises(RuntimeError, match="what was read is not what"):
         approve(world, "charter")
     assert al.is_live(world.state.ops[key])
     assert world.state.ops[key]["authorization"] is None
@@ -2837,7 +2837,7 @@ def test_env_variable_at_phase_two_refuses_and_keeps_the_request(
     key, op = only_request(world)
     merge_pr(world, op["candidate_pr"])
     monkeypatch.setenv(af.APPROVER_ALLOWLIST_ENV, HUMAN)
-    with pytest.raises(RuntimeError, match="больше не источник"):
+    with pytest.raises(RuntimeError, match="is no longer the source"):
         approve(world, "charter")
     assert al.is_live(world.state.ops[key])
 
@@ -2857,7 +2857,7 @@ def test_legacy_request_without_policy_is_invalidated(world: World) -> None:
     merge_pr(world, op["candidate_pr"])
     world.state.ops[key]["policy"] = None
     rs.save(world.state)
-    with pytest.raises(RuntimeError, match="не закрепила версию"):
+    with pytest.raises(RuntimeError, match="did not pin a policy version"):
         approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_INVALIDATED
 
@@ -2873,7 +2873,7 @@ def test_join_reads_policy_under_the_live_request_pin(world: World) -> None:
     key = al.request_key(*nums)
     world.forge.policy_sha = POLICY_SHA_2
     world.forge.policy_files[POLICY_SHA_2] = f"AUTHORIZED_APPROVER_ACCOUNTS={HUMAN}\n"
-    with pytest.raises(RuntimeError, match="политика сменилась"):
+    with pytest.raises(RuntimeError, match="the policy has changed"):
         approve(world, "acceptance")
     assert world.state.ops[key]["nodes"] == ["design"], "узел не дописан"
     assert al.is_live(world.state.ops[key])
@@ -2892,7 +2892,7 @@ def test_agent_merge_refusal_leaves_finalize_to_human(world: World) -> None:
     assert world.forge.prs[finalize_pr]["state"] == "OPEN"
     assert world.forge.prs[finalize_pr]["label"] == ""
     assert len(world.forge.merge_calls) == 1, "код 4 не повторяется"
-    assert "отказал кодом 4" in outcome.message
+    assert "refused with code 4" in outcome.message
     assert "human-merge" in outcome.message, (
         "отказ самой форджи — повод звать человека; снимается только совет "
         "там, где лечит аттестация"
@@ -2900,7 +2900,7 @@ def test_agent_merge_refusal_leaves_finalize_to_human(world: World) -> None:
     assert al.is_live(world.state.ops[key])
     again = approve(world, "charter")
     assert len(world.forge.merge_calls) == 2, "повтор пробует мерж снова"
-    assert "отказал кодом 4" in again.message
+    assert "refused with code 4" in again.message
     merge_pr(world, finalize_pr)
     approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_COMPLETED
@@ -2926,7 +2926,7 @@ def test_finalize_without_approving_review_names_the_attestation_step(
     assert str(finalize_pr) in outcome.message
     assert "review-pr.sh" in outcome.message
     assert "--approve-node" in outcome.message
-    assert "мержит человек" not in outcome.message
+    assert "a human merges" not in outcome.message
     # Обёртка отказа дописывала совет безусловно, и он противоречил бы
     # инструкции выше: лечит аттестация, а не человеческий мерж.
     assert "human-merge" not in outcome.message
@@ -2967,7 +2967,7 @@ def test_unknown_review_list_is_fail_closed(world: World) -> None:
     merge_pr(world, op["candidate_pr"])
     outcome = approve(world, "charter")
     assert world.forge.merge_calls == []
-    assert "не получен" in outcome.message
+    assert "is not obtained" in outcome.message
     assert al.is_live(world.state.ops[key])
 
 
@@ -3023,12 +3023,12 @@ def test_open_finalize_is_merged_by_agent_on_repeat_call(world: World) -> None:
     key, op = only_request(world)
     merge_pr(world, op["candidate_pr"])
     first = approve(world, "charter")
-    assert "отказал кодом 2" in first.message
-    assert "повторный вызов пробует снова" in first.message
+    assert "refused with code 2" in first.message
+    assert "a repeated call tries again" in first.message
     assert al.is_live(world.state.ops[key])
     second = approve(world, "charter")
     assert world.state.ops[key]["status"] == al.STATUS_COMPLETED
-    assert "завершена" in second.message
+    assert "is completed" in second.message
     assert len(world.forge.merge_calls) == 4
 
 
@@ -3041,9 +3041,9 @@ def test_guard_code_is_not_retried_and_not_promised(world: World) -> None:
     merge_pr(world, op["candidate_pr"])
     outcome = approve(world, "charter")
     assert len(world.forge.merge_calls) == 1
-    assert "отказал кодом 3" in outcome.message
-    assert "повтор не поможет" in outcome.message
-    assert "пробует снова" not in outcome.message
+    assert "refused with code 3" in outcome.message
+    assert "a retry will not help" in outcome.message
+    assert "tries again" not in outcome.message
     assert al.is_live(world.state.ops[key])
 
 
@@ -3167,7 +3167,7 @@ def test_missing_approving_review_test_mode_reads_journal_attestation() -> None:
 
     old = _test_state({"finalize_pr": 801, "review_exit": 0, "head": "a" * 40})
     refusal = an._missing_approving_review(old, _HeadOps(head), 801)  # type: ignore[arg-type]
-    assert refusal is not None and "голов" in refusal and head[:8] in refusal
+    assert refusal is not None and "head" in refusal and head[:8] in refusal
 
     failed = _test_state({"finalize_pr": 801, "review_exit": 6, "head": head})
     refusal = an._missing_approving_review(failed, _HeadOps(head), 801)  # type: ignore[arg-type]
@@ -3175,7 +3175,7 @@ def test_missing_approving_review_test_mode_reads_journal_attestation() -> None:
 
     none = _test_state(None)
     refusal = an._missing_approving_review(none, _HeadOps(head), 801)  # type: ignore[arg-type]
-    assert refusal is not None and "аттестац" in refusal
+    assert refusal is not None and "attestation" in refusal
 
 
 def test_journal_attestation_refusals_named() -> None:
@@ -3183,16 +3183,16 @@ def test_journal_attestation_refusals_named() -> None:
     head = "e" * 40
     none = _test_state(None)
     no_record = an._missing_approving_review(none, _HeadOps(head), 801)  # type: ignore[arg-type]
-    assert no_record is not None and "в журнале нет scope-аттестации" in no_record
+    assert no_record is not None and "the journal has no scope attestation" in no_record
 
     failed = _test_state({"finalize_pr": 801, "review_exit": 6, "head": head})
     exit_nonzero = an._missing_approving_review(failed, _HeadOps(head), 801)  # type: ignore[arg-type]
     assert exit_nonzero is not None
-    assert "журнале неуспешна (review-pr.sh вернул 6" in exit_nonzero
+    assert "in the journal is unsuccessful (review-pr.sh returned 6" in exit_nonzero
 
     old = _test_state({"finalize_pr": 801, "review_exit": 0, "head": "a" * 40})
     moved = an._missing_approving_review(old, _HeadOps(head), 801)  # type: ignore[arg-type]
-    assert moved is not None and "записана на голове" in moved
+    assert moved is not None and "is recorded on head" in moved
 
 
 def test_missing_approving_review_strict_ignores_journal() -> None:
@@ -3225,8 +3225,8 @@ def test_malformed_envelope_is_not_merged_by_agent(world: World, monkeypatch) ->
     finalize_pr = world.state.ops[key]["finalize_pr"]
     assert world.forge.merge_calls == []
     assert world.forge.prs[finalize_pr]["state"] == "OPEN"
-    assert "трогает тело узла" in outcome.message
-    assert "НЕ выполнен" in outcome.message
+    assert "touches the node body" in outcome.message
+    assert "NOT performed" in outcome.message
     assert al.is_live(world.state.ops[key])
 
 
@@ -3248,15 +3248,15 @@ def test_envelope_form_defect_names_each_deviation(world: World) -> None:
     defect = an._envelope_form_defect(
         world.state, world.ops, dag, wrong_sig, ["charter"], head
     )
-    assert defect is not None and "не равен записи заявки" in defect
+    assert defect is not None and "does not equal the request record" in defect
     defect = an._envelope_form_defect(
         world.state, world.ops, dag, rec, ["charter", "requirements"], head
     )
-    assert defect is not None and "ожидались ровно" in defect
+    assert defect is not None and "expected exactly" in defect
     defect = an._envelope_form_defect(
         world.state, world.ops, dag, rec, ["charter"], "0" * 40
     )
-    assert defect is not None and "не читается" in defect
+    assert defect is not None and "is unreadable" in defect
 
 
 def test_no_module_reads_the_allowlist_from_the_environment() -> None:
@@ -3520,7 +3520,7 @@ def test_wave_refuses_reopened_pr_of_a_terminal_request(
     sha = authored_branch(
         w, 1, {"00-charter.md": _node_text("charter", body="v2")}, reopen=1
     )
-    with pytest.raises(RuntimeError, match="переоткрыт"):
+    with pytest.raises(RuntimeError, match="is reopened"):
         an.propose_from_source(w.state, w.ops, ["charter"], sha)
     assert len(al.requests(w.state)) == 1
 
@@ -3547,7 +3547,7 @@ def test_wave_refuses_unreachable_source_sha_without_writes(
     waves_world: World,
 ) -> None:
     w = waves_world
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         an.propose_from_source(w.state, w.ops, ["charter"], "c" * 40)
     assert al.requests(w.state) == []
 
@@ -3949,7 +3949,7 @@ def test_finalize_merge_refuses_on_red_checks_without_trying(
     world.forge.checks = _RED_CHECKS
     outcome = approve(world, "charter")
     assert world.forge.merge_calls == [], "на красных проверках мерж не зовут"
-    assert "проверк" in outcome.message.lower()
+    assert "check" in outcome.message.lower()
     assert "test" in outcome.message, "красная проверка названа поимённо"
     assert al.is_live(world.state.ops[key]), "заявка сохраняется"
 
@@ -3960,7 +3960,7 @@ def test_finalize_merge_stops_by_timeout_naming_the_wait(world: World) -> None:
     world.forge.checks = _PENDING_CHECK
     outcome = approve(world, "charter")
     assert world.forge.merge_calls == [], "мерж не пробуется на незавершённых"
-    assert "проверк" in outcome.message.lower()
+    assert "check" in outcome.message.lower()
     assert al.is_live(world.state.ops[key]), "заявка сохраняется"
 
 
@@ -3993,7 +3993,7 @@ def test_checks_wait_is_pinned_to_the_head_it_started_on(
     monkeypatch.setattr(an, "_SLEEP", _drift)
     outcome = approve(world, "charter")
     assert world.forge.merge_calls == [], "чужую голову не мержим"
-    assert "голов" in outcome.message.lower()
+    assert "head" in outcome.message.lower()
     assert al.is_live(world.state.ops[key])
 
 
@@ -4046,9 +4046,9 @@ def test_finalize_merge_policy_config_error_named(tmp_path: Path, monkeypatch) -
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "cfg"))
     monkeypatch.delenv("REVIEW_LOGIN", raising=False)
     who, why = an.finalize_merge_policy(str(tmp_path))
-    assert who == "human" and why.startswith("конфиг DarkFactory: ")
+    assert who == "human" and why.startswith("DarkFactory config: ")
     who, why = an.finalize_merge_policy(str(tmp_path), mode="test")
-    assert who == "human" and why.startswith("конфиг DarkFactory: ")
+    assert who == "human" and why.startswith("DarkFactory config: ")
 
 
 # --- target_dir доходит до ops.merge только в test-прогоне (план 3c-2) -------
@@ -4204,5 +4204,5 @@ def test_late_check_within_grace_not_skipped(monkeypatch) -> None:
 def test_head_moved_still_refused_before_skip(monkeypatch) -> None:
     ops = _ChecksOps([[]], [], heads=["h" * 40, "x" * 40])
     refusal, skips = _wait_checks(monkeypatch, ops)
-    assert refusal is not None and "уехала" in refusal.reason
+    assert refusal is not None and "moved" in refusal.reason
     assert skips == [] and ops.workflow_calls == []

@@ -303,7 +303,7 @@ def test_review_mode_without_review_v1_refuses(world: World, stand: Stand) -> No
 def test_unset_mode_refuses_creation(world: World, stand: Stand) -> None:
     """B1-5: нет привязки / удалённая запись / откат — не legacy, а отказ создания."""
     stand.mode_unset = "нет привязки корня доверия"
-    with pytest.raises(RuntimeError, match="режим акта"):
+    with pytest.raises(RuntimeError, match="product act mode"):
         approve(world, "charter")
     assert al.requests(world.state) == []
 
@@ -404,7 +404,7 @@ def test_join_live_legacy_request_refused(
     _level_three(world, stand, monkeypatch)
     first = approve(world, "design")  # заявка без маркера над шагом
     stand.mode = "review"
-    with pytest.raises(RuntimeError, match="в одну заявку они не соединяются"):
+    with pytest.raises(RuntimeError, match="they are not joined into one request"):
         approve(world, "acceptance")
     assert world.state.ops[first.request]["status"] == al.STATUS_STARTED
     assert world.state.ops[first.request]["nodes"] == ["design"]
@@ -424,7 +424,7 @@ def test_join_request_pinned_to_other_activation_refused(
         "mode_probe",
         lambda state, deps=None: replace(stand.live(), activation=newer),
     )
-    with pytest.raises(RuntimeError, match="закрепила другую активацию"):
+    with pytest.raises(RuntimeError, match="pinned another policy activation"):
         approve(world, "acceptance")
     assert world.state.ops[first.request]["nodes"] == ["design"]
 
@@ -438,7 +438,9 @@ def test_review_status_unavailable_blocks_proposal(
     monkeypatch.setattr(
         act_status.Statuses, "of", lambda self, node: "unavailable:история"
     )
-    with pytest.raises(RuntimeError, match="статус узла charter: unavailable:история"):
+    with pytest.raises(
+        RuntimeError, match="status of node charter: unavailable:история"
+    ):
         approve(world, "charter")
     assert al.requests(world.state) == []
 
@@ -447,7 +449,7 @@ def test_read_dag_state_mode_unset(world: World, stand: Stand) -> None:
     """b5 (`approve_node.read_dag_state#mode_unset`)."""
     stand.mode_unset = "нет привязки корня доверия"
     got = an.read_dag_state(world.state, world.ops, an.bundle_dag.dag_for(None))
-    assert got.unresolved == "режим акта продукта: нет привязки корня доверия"
+    assert got.unresolved == "product act mode: нет привязки корня доверия"
 
 
 def test_read_dag_state_status_unavailable(
@@ -482,9 +484,12 @@ def test_read_dag_state_review_debt(
 @pytest.mark.parametrize(
     "verdict,match",
     [
-        (None, "режим акта продукта \\(upstream"),
-        ("unavailable:история", "upstream charter узла .*: unavailable:история"),
-        ("not_approved:act:d1_no_act", "upstream charter не одобрен \\(review/v1\\)"),
+        (None, "product act mode \\(upstream"),
+        ("unavailable:история", "upstream charter of node .*: unavailable:история"),
+        (
+            "not_approved:act:d1_no_act",
+            "upstream charter is not approved \\(review/v1\\)",
+        ),
     ],
     ids=["mode_unset", "upstream_unavailable", "upstream_not_approved"],
 )
@@ -621,7 +626,7 @@ def test_frontmatter_noop_refused_when_mode_unavailable(
     drive_to_approved(world, "charter")
     stand.mode_unset = "нет привязки корня доверия"
     with pytest.raises(
-        RuntimeError, match="режим акта продукта .узел charter.: нет привязки"
+        RuntimeError, match="product act mode .node charter.: нет привязки"
     ):
         approve(world, "charter")
 
@@ -639,7 +644,7 @@ def test_frontmatter_noop_in_review_needs_status(
         act_status.Statuses, "of", lambda self, node: act_status.APPROVED
     )
     noop = approve(world, "charter")
-    assert noop.message == "charter: честно одобрен — одобрять нечего (no-op)"
+    assert noop.message == "charter: honestly approved — nothing to approve (no-op)"
     monkeypatch.setattr(
         act_status.Statuses, "of", lambda self, node: "not_approved:legacy_provenance"
     )
@@ -659,7 +664,7 @@ def test_review_noop_needs_current_status(
         act_status.Statuses, "of", lambda self, node: act_status.APPROVED
     )
     noop = approve(world, "charter")
-    assert noop.message == "charter: честно одобрен (review/v1) — no-op"
+    assert noop.message == "charter: honestly approved (review/v1) — no-op"
     monkeypatch.setattr(
         act_status.Statuses, "of", lambda self, node: "not_approved:stopped:g1"
     )
@@ -1158,7 +1163,7 @@ def test_reopen_stop_pr_base_unreadable_unresolved(world: World, stand: Stand) -
     stop_pr = _foreign_stop_pr(world, {stop_path(WS_ID, "charter", 1): _OWN_STOP})
     world.forge.prs[stop_pr]["base"] = None
     calls = len(world.forge.merge_calls)
-    with pytest.raises(RuntimeError, match="факт не установлен.*база stop-PR"):
+    with pytest.raises(RuntimeError, match="fact not established.*база stop-PR"):
         act_node.reopen(world.state, world.ops, an.bundle_dag.dag_for(None), "charter")
     assert len(world.forge.merge_calls) == calls
 
@@ -1285,7 +1290,7 @@ def test_open_head_hashes_unreadable_unresolved(
     monkeypatch.setattr(
         act_node, "_head_hashes", lambda *a: Unavailable("show не ответил")
     )
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         approve(world, "charter")
     assert world.forge.merge_calls == []
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
@@ -1324,7 +1329,9 @@ def test_content_hash_marker_of_other_act_refused() -> None:
     """m-2: маркер `approval_act` узла не равен акту заявки — проекция не
     вычисляется, заявка не создаётся (отказ до записи)."""
     text = "---\nspec_stage: x\napproval_act: review/v9\n---\nтело\n"
-    with pytest.raises(RuntimeError, match="self-hash узла в проекции review/v1"):
+    with pytest.raises(
+        RuntimeError, match="self-hash of the node in projection review/v1"
+    ):
         an._content_hash(text, "review/v1")
 
 
@@ -1521,7 +1528,7 @@ def test_approve_node_audits_late_dismissal(world: World, stand: Stand) -> None:
         v3.Dismissal("11", "alice", "2030-01-01T00:00:00Z", "APPROVED"),
     )
     out = approve(world, "charter")
-    assert out.message == "charter: честно одобрен (review/v1) — no-op"
+    assert out.message == "charter: honestly approved (review/v1) — no-op"
     assert [e["review_id"] for e in al.audit_events(world.state, key)] == ["11"]
     assert world.state.ops[key]["status"] == al.STATUS_COMPLETED
 
@@ -1583,6 +1590,6 @@ def test_reopen_stop_pr_without_approving_review_names_stop_procedure(
         n for n, r in world.forge.prs.items() if r["branch"].startswith("stop/")
     )
     assert f"stop-PR #{stop_pr}" in text and f"review-pr.sh {stop_pr}" in text
-    assert "затем повторите `--reopen charter`" in text
+    assert "then repeat `--reopen charter`" in text
     assert "finalize-PR" not in text and "--approve-node" not in text
     assert len(world.forge.merge_calls) == calls

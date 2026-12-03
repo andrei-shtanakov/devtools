@@ -94,7 +94,7 @@ def test_legacy_finalize_branch_failure_unavailable(exc: BaseException) -> None:
 def test_read_pr_failure_is_unavailable(exc: BaseException) -> None:
     ops = SimpleNamespace(pr_facts=_raise(exc))
     fact = _outcome(lambda: approval_facts.read_pr(ops, SLUG, 7))  # type: ignore[arg-type]
-    assert fact.value is None and "запрос не удался" in fact.detail
+    assert fact.value is None and "the request failed" in fact.detail
 
 
 @pytest.mark.parametrize("exc", FAILURES, ids=lambda e: type(e).__name__)
@@ -103,7 +103,7 @@ def test_finalize_identity_find_pr_failure_unresolved(exc: BaseException) -> Non
     state = SimpleNamespace(repo_slug=SLUG)
     op = {"finalize_branch": "approve/x-final"}
     err = _outcome(lambda: an._ensure_finalize_identity(state, ops, "k", op))  # type: ignore[arg-type]
-    assert isinstance(err, RuntimeError) and "факт не установлен" in str(err)
+    assert isinstance(err, RuntimeError) and "fact not established" in str(err)
 
 
 @pytest.mark.parametrize("exc", FAILURES, ids=lambda e: type(e).__name__)
@@ -111,14 +111,14 @@ def test_await_checks_pr_facts_failure_unresolved(exc: BaseException) -> None:
     ops = SimpleNamespace(pr_facts=_raise(exc))
     state = SimpleNamespace(repo_slug=SLUG)
     err = _outcome(lambda: an._await_required_checks(state, ops, 7, "h" * 40))  # type: ignore[arg-type]
-    assert isinstance(err, RuntimeError) and "факт не установлен" in str(err)
+    assert isinstance(err, RuntimeError) and "fact not established" in str(err)
 
 
 @pytest.mark.parametrize("exc", FAILURES, ids=lambda e: type(e).__name__)
 def test_commit_paths_failure_unresolved(exc: BaseException) -> None:
     ops = SimpleNamespace(commit_paths=_raise(exc))
     err = _outcome(lambda: an._commit_paths(ops, "/x", ["a"], "msg"))  # type: ignore[arg-type]
-    assert isinstance(err, RuntimeError) and "факт не установлен" in str(err)
+    assert isinstance(err, RuntimeError) and "fact not established" in str(err)
 
 
 def test_barrier_pr_facts_failure_is_a_gap() -> None:
