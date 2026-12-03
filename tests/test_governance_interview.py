@@ -144,6 +144,77 @@ def test_attach_rejects_h1_frame_and_traces_mismatch() -> None:
     assert interview.attach_findings(_brief(traces=("[[kb-note]]",)), spec) == []
 
 
+def _brief_with_h1(h1: str, frame: str = "customer", traces=()) -> str:
+    """Бриф с произвольной строкой H1 (остальные координаты — штатные)."""
+    lines = _brief(frame=frame, traces=traces).splitlines(keepends=True)
+    (idx,) = [i for i, ln in enumerate(lines) if ln.startswith("# ")]
+    lines[idx] = h1 + "\n"
+    return "".join(lines)
+
+
+OLD_H1 = "# Discovery Brief — {target} ({frame}-фрейм)"
+NEW_H1 = "# Discovery Brief — {target} ({frame} frame)"
+
+
+def test_h1_line_writes_the_form_discovery_renders_today() -> None:
+    # писатель синтетических брифов держит старую форму до смены рендера
+    # discovery (discovery#94); читатель — `h1_forms`
+    assert interview.h1_line("owner/alpha", "customer") == OLD_H1.format(
+        target="owner/alpha", frame="customer"
+    )
+
+
+@pytest.mark.parametrize("form", [OLD_H1, NEW_H1])
+@pytest.mark.parametrize("frame", ["customer", "engineer"])
+def test_brief_coordinates_accept_both_h1_forms(form: str, frame: str) -> None:
+    # discovery#94: старая форма — навсегда (подписанные брифы хранятся
+    # байтами), новая — рендер discovery после смены
+    engineer = frame == "engineer"
+    spec = _spec(frame="engineer", traces_to="customer.md") if engineer else _spec()
+    brief = _brief_with_h1(
+        form.format(target="owner/alpha", frame=frame),
+        frame,
+        traces=("customer.md",) if engineer else (),
+    )
+    assert interview.brief_coordinate_findings(brief, spec) == []
+    assert interview.attach_findings(brief, spec) == []
+
+
+@pytest.mark.parametrize("form", [OLD_H1, NEW_H1])
+@pytest.mark.parametrize(
+    ("target", "frame"),
+    [("owner/beta", "customer"), ("owner/alpha", "engineer")],
+)
+def test_brief_coordinates_refuse_wrong_target_or_frame_in_both_forms(
+    form: str, target: str, frame: str
+) -> None:
+    # frontmatter штатный (customer): расходится ТОЛЬКО H1
+    brief = _brief_with_h1(form.format(target=target, frame=frame))
+    (finding,) = interview.brief_coordinate_findings(brief, _spec())
+    assert finding.startswith("H1 ")
+
+
+@pytest.mark.parametrize(
+    "h1",
+    [
+        "# Discovery Brief — owner/alpha (customer-frame)",
+        "# Discovery Brief — owner/alpha (customer фрейм)",
+        "# Discovery Brief — owner/alpha (customer frame) ",
+        "# Discovery Brief — owner/alpha (customer frame) (customer-фрейм)",
+        "# Discovery Brief — owner/alpha (customerframe)",
+        "# Discovery Brief — owner/alpha (Customer frame)",
+        "# Discovery Brief - owner/alpha (customer frame)",
+        "# Discovery Brief — owner/alpha",
+    ],
+)
+def test_brief_coordinates_refuse_mixed_h1_forms(h1: str) -> None:
+    (finding,) = interview.brief_coordinate_findings(_brief_with_h1(h1), _spec())
+    assert finding.startswith("H1 ")
+    # в находке названы обе принимаемые формы
+    assert OLD_H1.format(target="owner/alpha", frame="customer") in finding
+    assert NEW_H1.format(target="owner/alpha", frame="customer") in finding
+
+
 def test_brief_coordinates_ignore_roles() -> None:
     spec = _spec()
     assert interview.brief_coordinate_findings(_brief(roles=("qa",)), spec) == []

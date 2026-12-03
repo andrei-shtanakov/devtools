@@ -155,8 +155,25 @@ class InterviewSpec:
 
 
 def h1_line(target: str, frame: str) -> str:
-    """Точная форма H1 рендера discovery (`render.py:371`)."""
+    """Форма H1, которую discovery рендерит СЕЙЧАС (`render.py:465`).
+
+    Только для записи (синтетические брифы тестов). Читатель сверяет с
+    `h1_forms`: discovery#94 меняет рендер на вторую форму.
+    """
     return f"# Discovery Brief — {target} ({frame}-фрейм)"
+
+
+def h1_forms(target: str, frame: str) -> tuple[str, str]:
+    """Обе точные формы H1, которые принимает сверка координат (discovery#94).
+
+    Старая остаётся навсегда: подписанные брифы хранятся байтами
+    (`approved_content_hash`), перерендерить их нельзя. Новая — рендер
+    discovery после смены. Смешанные (`-frame`, ` фрейм`) не принимаются.
+    """
+    return (
+        h1_line(target, frame),
+        f"# Discovery Brief — {target} ({frame} frame)",
+    )
 
 
 def answer_command(session_id: str, role: str, answer_file: str = "answer.yaml") -> str:
@@ -217,9 +234,9 @@ def brief_coordinate_findings(brief_text: str, spec: InterviewSpec) -> list[str]
     """Сверка H1 / frame / traces_to — штатный путь `brief` 0 (ролей нет: D3)."""
     meta, h1 = _parse_brief(brief_text)
     findings: list[str] = []
-    expected_h1 = h1_line(spec.target, spec.frame)
-    if h1 != expected_h1:
-        findings.append(f"H1 {h1!r} ≠ {expected_h1!r}")
+    accepted_h1 = h1_forms(spec.target, spec.frame)
+    if h1 not in accepted_h1:
+        findings.append(f"H1 {h1!r} ∉ {list(accepted_h1)!r}")
     frame = (
         (meta.get("interview") or {}).get("frame")
         if isinstance(meta.get("interview"), dict)
