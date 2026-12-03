@@ -1,39 +1,40 @@
-# edge-check v1 — каталог правил
+# edge-check v1 — the rule catalog
 
-Один файл на сочетание «тип узла + типы оснований». Порядок `items` — часть
-identity: перестановка делает прежние результаты неприменимыми.
+One file per combination of "node type + basis types". The order of `items` is
+part of the identity: reordering makes earlier results inapplicable.
 
-`severity` объявляет классы находок; отнесение находки к классу — суждение
-модели, вычисление итога — механика инструмента. `FAIL` дают блокирующая
-находка, пункт `insufficient` («входа недостаточно»), пункт `fail` без
-находок или без причины, незнакомый статус; пункт `fail`, все находки которого
-совещательные (`advisory`), итог не валит — находки остаются замечаниями при
-`PASS` (devtools#728).
+`severity` declares the classes of findings; assigning a finding to a class is
+the model's judgment, computing the outcome is the tool's mechanics. `FAIL`
+comes from a blocking finding, an `insufficient` item ("the input is not
+enough"), a `fail` item with no findings or with no reason, an unknown status;
+a `fail` item whose findings are all advisory (`advisory`) does not fail the
+outcome — the findings stay as remarks under `PASS` (devtools#728).
 
-`applicability` перечисляет основания, отсутствие которых разрешено, и id
-правила, которым оно разрешено. Пустой список означает: все основания
-обязательны, и отсутствие любого — `ERROR`, а не `N/A`.
+`applicability` lists the bases whose absence is allowed, and the id of the
+rule that allows it. An empty list means: all bases are required, and the
+absence of any of them is `ERROR`, not `N/A`.
 
-Сочетание без файла правил — ошибка конфигурации (`unknown_edge`), не
-молчаливый пропуск проверки.
+A combination with no rule file is a configuration error (`unknown_edge`), not
+a silently skipped check.
 
-## Состав каталога (срез 2 — координатор волны)
+## Catalog contents (slice 2 — the wave coordinator)
 
-| Ребро | Subject | Основания | Отсутствие оснований |
+| Edge | Subject | Bases | Absence of bases |
 |---|---|---|---|
-| `charter-vs-customer-brief` | charter | customer-brief | `ERROR` (у W1 нет других оснований) |
-| `charter-vs-engineer-brief` | charter | engineer-brief | `N/A` по `R0-no-engineer-brief` (customer-маршрут E2) |
+| `charter-vs-customer-brief` | charter | customer-brief | `ERROR` (W1 has no other bases) |
+| `charter-vs-engineer-brief` | charter | engineer-brief | `N/A` by `R0-no-engineer-brief` (the E2 customer route) |
 | `requirements-vs-charter` | requirements | charter | `ERROR` |
 | `behaviour-vs-requirements` | behaviour-spec | requirements | `ERROR` |
 | `design-vs-requirements-behaviour` | design | requirements, behaviour-spec | `ERROR` |
 | `acceptance-vs-requirements-behaviour` | acceptance | requirements, behaviour-spec | `ERROR` |
 | `decomposition-vs-design-acceptance` | decomposition | design, acceptance | `ERROR` |
-| `engineer-brief-vs-customer-brief` | engineer-brief | customer-brief | `N/A` по `A1` |
-| `personal-design-vs-brief` | personal-design | brief | `ERROR` (личный путь `dfl`) |
-| `personal-decomposition-vs-design-brief` | personal-decomposition | design, brief | `ERROR` (личный путь `dfl`) |
+| `engineer-brief-vs-customer-brief` | engineer-brief | customer-brief | `N/A` by `A1` |
+| `personal-design-vs-brief` | personal-design | brief | `ERROR` (the personal path of `dfl`) |
+| `personal-decomposition-vs-design-brief` | personal-decomposition | design, brief | `ERROR` (the personal path of `dfl`) |
 
-Ребро charter разбито на два (по одному основанию), а не одно с двумя:
-загрузчик не поддерживает несколько оснований вместе с `applicability`
-(`multi_basis_applicability_unsupported`), и обходится это составом каталога,
-а не правкой загрузчика. Координатор (`governance/edge_check/coordinator.py`)
-выводит рёбра из `upstream` профиля; для charter — оба ребра всегда.
+The charter edge is split into two (one basis each) rather than being one edge
+with two bases: the loader does not support several bases together with
+`applicability` (`multi_basis_applicability_unsupported`), and this is worked
+around by the contents of the catalog, not by changing the loader. The
+coordinator (`governance/edge_check/coordinator.py`) derives the edges from the
+profile's `upstream`; for charter it is always both edges.
