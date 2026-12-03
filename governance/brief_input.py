@@ -23,10 +23,10 @@ def descriptor_source_paths(
     raw = descriptor.get("source_paths")
     if raw is None:
         if required:
-            raise ValueError("brief descriptor: source_paths отсутствует")
+            raise ValueError("brief descriptor: source_paths is missing")
         return []
     if not isinstance(raw, list) or not all(isinstance(p, str) for p in raw):
-        raise ValueError("brief descriptor: source_paths не список строк")
+        raise ValueError("brief descriptor: source_paths is not a list of strings")
     return list(raw)
 
 
@@ -38,12 +38,12 @@ def descriptor_source_blobs(
     raw = descriptor.get("source_blobs")
     if raw is None:
         if required:
-            raise ValueError("brief descriptor: source_blobs отсутствует")
+            raise ValueError("brief descriptor: source_blobs is missing")
         return {}
     if not isinstance(raw, dict) or not all(
         isinstance(k, str) and isinstance(v, str) for k, v in raw.items()
     ):
-        raise ValueError("brief descriptor: source_blobs не словарь строк")
+        raise ValueError("brief descriptor: source_blobs is not a dict of strings")
     return dict(raw)
 
 
@@ -80,15 +80,15 @@ def _read_bytes(path: Path) -> bytes:
         data.decode("utf-8")
         if b"\r" in data:
             raise BriefInputError(
-                f"discovery-brief {path} использует CR/CRLF; "
-                "source-вход обязан быть UTF-8 с LF, чтобы git eol-"
-                "нормализация не изменила immutable blob после intake"
+                f"discovery-brief {path} uses CR/CRLF; "
+                "the source input must be UTF-8 with LF so that git eol "
+                "normalisation does not change the immutable blob after intake"
             )
         return data
     except BriefInputError:
         raise
     except (OSError, UnicodeError) as exc:
-        raise BriefInputError(f"discovery-brief {path} не читается: {exc}") from exc
+        raise BriefInputError(f"discovery-brief {path} cannot be read: {exc}") from exc
 
 
 def _decode(data: bytes) -> str:
@@ -103,10 +103,10 @@ def _gate(path: Path, text: str) -> gate_check.Brief:
         rendered = "\n".join(
             f"- {finding.rule} [{finding.ref}]: {finding.message}" for finding in errors
         )
-        raise BriefInputError(f"discovery gate отказал для {path}:\n{rendered}")
+        raise BriefInputError(f"discovery gate refused {path}:\n{rendered}")
     parsed = gate_check.parse_brief(text)
     if parsed is None:  # defensive: GC-01 above should already have refused
-        raise BriefInputError(f"discovery-brief {path} не разобран после gate pass")
+        raise BriefInputError(f"discovery-brief {path} was not parsed after gate pass")
     coverage = parsed.meta.get("coverage")
     gate_passed = coverage.get("gate_passed") if isinstance(coverage, dict) else None
     blocking = parsed.meta.get("blocking_open_questions")
@@ -115,10 +115,10 @@ def _gate(path: Path, text: str) -> gate_check.Brief:
     )
     if gate_passed is not True or not blocking_clear:
         raise BriefInputError(
-            f"discovery admission отказал для {path}: "
-            "coverage.gate_passed должен быть true и "
-            "blocking_open_questions — 0; "
-            f"получено gate_passed={gate_passed!r}, "
+            f"discovery admission refused {path}: "
+            "coverage.gate_passed must be true and "
+            "blocking_open_questions must be 0; "
+            f"got gate_passed={gate_passed!r}, "
             f"blocking_open_questions={blocking!r}"
         )
     return parsed
@@ -127,7 +127,7 @@ def _gate(path: Path, text: str) -> gate_check.Brief:
 def _portable_ref(raw: object) -> str:
     refs = [raw] if isinstance(raw, str) else raw
     if not isinstance(refs, list):
-        raise BriefInputError("engineer traces_to должен быть списком путей")
+        raise BriefInputError("engineer traces_to must be a list of paths")
     path_refs = [
         ref
         for ref in refs
@@ -135,7 +135,7 @@ def _portable_ref(raw: object) -> str:
     ]
     if len(path_refs) != 1:
         raise BriefInputError(
-            "engineer brief должен нести ровно один customer *.md в traces_to"
+            "engineer brief must carry exactly one customer *.md in traces_to"
         )
     ref = path_refs[0]
     pure = PurePosixPath(ref)
@@ -147,8 +147,8 @@ def _portable_ref(raw: object) -> str:
         or pure.as_posix() == "brief.md"
     ):
         raise BriefInputError(
-            f"engineer traces_to {ref!r} непереносим: нужен относительный "
-            "*.md без '..' и без коллизии с brief.md"
+            f"engineer traces_to {ref!r} is not portable: a relative *.md "
+            "without '..' and without a collision with brief.md is required"
         )
     return pure.as_posix()
 
@@ -177,8 +177,8 @@ def _reject_customer_path_traces(meta: dict[str, object]) -> None:
         for ref in traces
     ):
         raise BriefInputError(
-            "customer brief с путевыми traces_to не поддерживается: "
-            "source layer переносит только сам brief"
+            "customer brief with path traces_to is not supported: "
+            "the source layer carries only the brief itself"
         )
 
 
@@ -191,22 +191,22 @@ def check_customer_upstream(path: Path, data: bytes) -> None:
     проверяется — это `brief_provenance` (§11.4.2 п.2–7).
     """
     if b"\r" in data:
-        raise BriefInputError(f"upstream {path} использует CR/CRLF; нужен LF")
+        raise BriefInputError(f"upstream {path} uses CR/CRLF; LF is required")
     try:
         text = data.decode("utf-8")
     except UnicodeError as exc:
-        raise BriefInputError(f"upstream {path} не UTF-8: {exc}") from exc
+        raise BriefInputError(f"upstream {path} is not UTF-8: {exc}") from exc
     customer = _gate(path, text)
     interview = customer.meta.get("interview") or {}
     frame = interview.get("frame") if isinstance(interview, dict) else None
     if frame != "customer":
         raise BriefInputError(
-            f"engineer upstream {path.name!r} имеет frame={frame!r}, ожидался customer"
+            f"engineer upstream {path.name!r} has frame={frame!r}, expected customer"
         )
     _reject_customer_path_traces(customer.meta)
     if customer.meta.get("status") != "approved":
         raise BriefInputError(
-            f"engineer upstream {path.name!r} не approved: "
+            f"engineer upstream {path.name!r} is not approved: "
             f"status={customer.meta.get('status')!r}"
         )
 
@@ -232,12 +232,12 @@ def inspect_brief(path: Path) -> BriefSource:
             source_blobs=(("discovery-brief", primary_blob),),
         )
     if frame != "engineer":
-        raise BriefInputError(f"неизвестный interview.frame: {frame!r}")
+        raise BriefInputError(f"unknown interview.frame: {frame!r}")
 
     ref = _portable_ref(primary.meta.get("traces_to") or [])
     customer_path = _resolve_like_gate(ref, path.parent)
     if customer_path is None:
-        raise BriefInputError(f"customer upstream {ref!r} не разрешается")
+        raise BriefInputError(f"customer upstream {ref!r} does not resolve")
     customer_data = _read_bytes(customer_path)
     check_customer_upstream(customer_path, customer_data)
     requirements_rel = f"00-discovery/{ref}"
@@ -270,8 +270,7 @@ def materialize(source: BriefSource, target_dir: Path, bundle_dir: str) -> None:
     actual = _current_blobs(source)
     if actual != expected:
         raise BriefInputError(
-            f"discovery source изменился после intake: ожидалось {expected}, "
-            f"сейчас {actual}"
+            f"discovery source changed after intake: expected {expected}, now {actual}"
         )
     bundle = target_dir / bundle_dir
     pairs = [(source.primary_input, source.primary_rel)]
@@ -303,8 +302,8 @@ def _downstream_requirements(
     for near in _REQ_NEAR_RE.finditer(text):
         if near.start() not in strict_starts:
             findings.append(
-                f"{near.group(1)}: заголовок requirements не соответствует "
-                "машинной грамматике `#### FR-NN:`/`#### NFR-NN:`"
+                f"{near.group(1)}: the requirements heading does not match "
+                "the machine grammar `#### FR-NN:`/`#### NFR-NN:`"
             )
     heads = list(_REQ_HEAD_RE.finditer(text))
     parsed: dict[str, list[str | None]] = {}
@@ -330,7 +329,7 @@ def requirements_findings(source_text: str, requirements_text: str) -> list[str]
     """
     source = gate_check.parse_brief(source_text)
     if source is None:
-        return ["discovery source не разбирается как brief"]
+        return ["discovery source does not parse as a brief"]
     source_entries = [
         entry for entry in source.entries if entry.prefix in ("FR", "NFR")
     ]
@@ -342,15 +341,15 @@ def requirements_findings(source_text: str, requirements_text: str) -> list[str]
     for source_id, count in sorted(source_counts.items()):
         if count != 1:
             findings.append(
-                f"{source_id}: discovery source объявляет id {count} раза "
-                "(ожидается ровно один)"
+                f"{source_id}: discovery source declares the id {count} times "
+                "(exactly one expected)"
             )
             continue
         occurrences = downstream.get(source_id, [])
         if len(occurrences) != 1:
             findings.append(
-                f"{source_id}: в requirements найдено {len(occurrences)} "
-                "объявлений (ожидается ровно одно)"
+                f"{source_id}: {len(occurrences)} declarations found in "
+                "requirements (exactly one expected)"
             )
 
     must_ids = {
@@ -361,9 +360,9 @@ def requirements_findings(source_text: str, requirements_text: str) -> list[str]
     for source_id in sorted(must_ids):
         priorities = downstream.get(source_id, [])
         if len(priorities) == 1 and priorities[0] != "Must":
-            rendered = priorities[0] if priorities[0] is not None else "отсутствует"
+            rendered = priorities[0] if priorities[0] is not None else "missing"
             findings.append(
-                f"{source_id}: source Priority Must понижен; downstream "
+                f"{source_id}: source Priority Must is lowered; downstream "
                 f"Priority={rendered!r}"
             )
     return findings

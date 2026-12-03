@@ -75,7 +75,7 @@ def reviewer_argv(model: str, schema_path: Path, effort: str | None) -> list[str
         schema_text = schema_path.read_text(encoding="utf-8")
     except OSError as exc:
         raise EdgeCheckError(
-            "missing_schema", f"{schema_path}: схема ответа не найдена"
+            "missing_schema", f"{schema_path}: response schema not found"
         ) from exc
     argv = ["claude", "-p", "--model", model]
     if effort:
@@ -132,7 +132,7 @@ def run_reviewer(
     if not workdir.is_dir() or any(workdir.iterdir()):
         raise EdgeCheckError(
             "unsafe_workdir",
-            f"{workdir}: рабочий каталог ревьюера обязан быть пустым",
+            f"{workdir}: the reviewer working directory must be empty",
         )
     try:
         proc = subprocess.run(  # noqa: S603 — argv собран здесь же
@@ -146,18 +146,20 @@ def run_reviewer(
             check=False,
         )
     except subprocess.TimeoutExpired as exc:
-        raise EdgeCheckError("timeout", f"ревьюер не ответил за {timeout} с") from exc
+        raise EdgeCheckError(
+            "timeout", f"the reviewer did not answer within {timeout} s"
+        ) from exc
     except OSError as exc:
         raise EdgeCheckError(
-            "reviewer_failed", f"ревьюер не запустился: {exc}"
+            "reviewer_failed", f"the reviewer did not start: {exc}"
         ) from exc
     except UnicodeDecodeError as exc:
         raise EdgeCheckError(
-            "reviewer_failed", f"вывод ревьюера не в UTF-8: {exc}"
+            "reviewer_failed", f"reviewer output is not UTF-8: {exc}"
         ) from exc
     if proc.returncode != 0:
         raise EdgeCheckError(
             "reviewer_failed",
-            f"ревьюер вернул {proc.returncode}: {proc.stderr.strip()[:400]}",
+            f"the reviewer returned {proc.returncode}: {proc.stderr.strip()[:400]}",
         )
     return proc.stdout

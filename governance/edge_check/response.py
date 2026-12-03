@@ -47,7 +47,7 @@ def parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Respo
         criteria_raw = payload["criteria"]
         findings_raw = payload["findings"]
     except (json.JSONDecodeError, AttributeError, KeyError, TypeError) as exc:
-        raise EdgeCheckError("invalid_response", f"ответ негоден: {exc}") from exc
+        raise EdgeCheckError("invalid_response", f"invalid response: {exc}") from exc
 
     model_id = envelope.get("model") if isinstance(envelope, dict) else None
     if not isinstance(model_id, str) or not model_id:
@@ -61,7 +61,7 @@ def parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Respo
     except (AttributeError, KeyError, TypeError, ValueError) as exc:
         raise EdgeCheckError(
             "invalid_response",
-            f"критерии негодны: {exc}",
+            f"invalid criteria: {exc}",
         ) from exc
 
     declared = [it.id for it in ruleset.items]
@@ -70,7 +70,7 @@ def parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Respo
     if missing:
         raise EdgeCheckError(
             "criteria_incomplete",
-            f"модель не ответила по пунктам: {', '.join(missing)}",
+            f"the model did not answer the items: {', '.join(missing)}",
         )
 
     extra = [rid for rid in got if rid not in declared]
@@ -79,7 +79,7 @@ def parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Respo
     if malformed:
         raise EdgeCheckError(
             "criteria_malformed",
-            f"неправильные пункты: {', '.join(set(malformed))}",
+            f"malformed items: {', '.join(set(malformed))}",
         )
 
     lines_by_path = {f.path: len(f.text.splitlines()) for f in prepared.files}
@@ -92,38 +92,38 @@ def parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Respo
             if path not in lines_by_path:
                 raise EdgeCheckError(
                     "finding_outside_input",
-                    f"находка ссылается вне входа: {path}",
+                    f"finding refers outside the input: {path}",
                 )
             cls = str(f["class"])
             if cls not in ruleset.severity.known():
                 raise EdgeCheckError(
                     "invalid_finding_class",
-                    f"класс находки {cls!r} не объявлен",
+                    f"finding class {cls!r} is not declared",
                 )
             rule_id = str(f["rule_id"])
             if rule_id not in valid_rule_ids:
                 raise EdgeCheckError(
                     "invalid_finding_rule",
-                    f"находка ссылается на неизвестное правило: {rule_id}",
+                    f"finding refers to an unknown rule: {rule_id}",
                 )
 
             lines = f.get("lines")
             if not isinstance(lines, (list, tuple)):
                 raise EdgeCheckError(
                     "invalid_line_range",
-                    f"диапазон должен быть списком, получен {type(lines).__name__}",
+                    f"the range must be a list, got {type(lines).__name__}",
                 )
             if len(lines) != 2:
                 raise EdgeCheckError(
                     "invalid_line_range",
-                    f"диапазон должен содержать 2 элемента, получено {len(lines)}",
+                    f"the range must contain 2 elements, got {len(lines)}",
                 )
 
             for i, elem in enumerate(lines):
                 if not isinstance(elem, int) or isinstance(elem, bool):
                     raise EdgeCheckError(
                         "invalid_line_range",
-                        f"элемент диапазона [{i}] должен быть целым, получен "
+                        f"range element [{i}] must be an integer, got "
                         f"{type(elem).__name__}",
                     )
 
@@ -131,8 +131,8 @@ def parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Respo
             if not 1 <= start <= end <= lines_by_path[path]:
                 raise EdgeCheckError(
                     "invalid_line_range",
-                    f"{path}: строки {start}–{end} вне файла "
-                    f"({lines_by_path[path]} строк)",
+                    f"{path}: lines {start}–{end} are outside the file "
+                    f"({lines_by_path[path]} lines)",
                 )
             findings.append(
                 Finding(
@@ -154,7 +154,7 @@ def parse_response(raw: str, ruleset: RuleSet, prepared: PreparedInput) -> Respo
     ) as exc:
         raise EdgeCheckError(
             "invalid_response",
-            f"находки негодны: {exc}",
+            f"invalid findings: {exc}",
         ) from exc
 
     return Response(criteria, tuple(findings), model_id)

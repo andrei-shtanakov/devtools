@@ -147,7 +147,7 @@ def test_repo_findings_refuses_deleted_charter(tmp_path):
     _git(repo, "rm", "-q", "-r", "workstreams/ws-a")
     _git(repo, "commit", "-qm", "rm")
     out = cg.repo_findings(repo, "HEAD~1", name="devtools")
-    assert any("удал" in f or "перенес" in f for f in out)
+    assert any("deleted or moved" in f for f in out)
 
 
 @pytest.mark.parametrize("base", ["0" * 40, "deadbeef" * 5, ""])
@@ -162,7 +162,7 @@ def test_unresolvable_base_is_a_finding_not_silence(tmp_path, base):
     _git(repo, "add", ".")
     _git(repo, "commit", "-qm", "ws-a")
     out = cg.repo_findings(repo, base, name="devtools")
-    assert any("баз" in f for f in out)
+    assert any("does not resolve to a commit" in f for f in out)
     assert cg.main(["--repo", str(repo), "--base", base]) == 1
 
 
@@ -216,8 +216,8 @@ def test_unknown_repo_identity_is_finding_not_directory_guess(
     repo = _identity_repo(tmp_path, "devtools", None)
     assert cg.repo_identity(repo, None) is None
     assert cg.main(["--repo", str(repo)]) == 1
-    assert "репо не опознан" in capsys.readouterr().out
+    assert "repo not identified" in capsys.readouterr().out
     assert cg.main(["--repo", str(repo), "--repo-slug", "o/devtools"]) == 0
     ch = cg.read_charter(CH2)
     out = cg.charter_findings(ch, ws_id="ws-a", todo_ids={"oracle"}, repo=None)
-    assert any("репо не опознан" in f for f in out)
+    assert any("repo not identified" in f for f in out)

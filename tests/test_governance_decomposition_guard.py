@@ -1416,7 +1416,7 @@ def test_missing_version_without_compat_is_an_error() -> None:
     errors, warnings = dt_contract_findings(
         _NO_FM + DT_OK, allow_legacy_dt=False, node_index=_INDEX
     )
-    assert any("версия" in e.lower() for e in errors), errors
+    assert any("a contract version is required" in e for e in errors), errors
     assert warnings == []
 
 
@@ -1428,7 +1428,7 @@ def test_missing_version_with_compat_is_legacy_with_diagnostic() -> None:
     assert errors == []
     # Регистр не пинуем: предмет проверки — что диагностика есть и
     # называет отсутствие гарантии, а не её типографика.
-    assert any("гарантия переноса" in w.lower() for w in warnings), warnings
+    assert any("there is no guarantee that deliverables" in w.lower() for w in warnings), warnings
 
 
 def test_v2_is_checked_regardless_of_the_compat_switch() -> None:
@@ -1478,7 +1478,7 @@ def test_unknown_or_malformed_version_is_an_error_compat_does_not_mask(
         # неизвестную версию при включённой совместимости, ВЫЖИЛ на прежней
         # редакции — прогон краснел от постороннего «delivers отсутствует»,
         # и тест подтверждал существование чужой находки.
-        assert any("неизвестная dt_contract_version" in e for e in errors), (
+        assert any("unknown dt_contract_version" in e for e in errors), (
             version,
             allow,
             errors,
@@ -1561,7 +1561,7 @@ def test_v2_rejects_a_second_delivers_key_in_the_same_dt() -> None:
     errors, _ = dt_contract_findings(
         _V2_FM + text, allow_legacy_dt=False, node_index=_INDEX
     )
-    assert any("delivers" in e and "дважды" in e for e in errors), errors
+    assert any("delivers" in e and "declared twice" in e for e in errors), errors
 
 
 @pytest.mark.parametrize("kind", ["потому-что-надо", "модуль", ""])
@@ -1685,7 +1685,7 @@ def test_sources_pointing_at_a_missing_node_is_an_error() -> None:
     """
     errors, _ = dt_contract_findings(_V2_FM + _DT_V2, node_index={})
 
-    assert any("acceptance" in e and "узел" in e.lower() for e in errors), errors
+    assert any("acceptance" in e and "is missing from the bundle" in e for e in errors), errors
 
 
 def test_sources_resolved_against_the_index_is_accepted() -> None:
@@ -1798,7 +1798,7 @@ def test_restates_of_own_deliverable_is_an_error() -> None:
 
     errors, _ = dt_contract_findings(_V2_FM + text, node_index=_INDEX)
 
-    assert any("ссылка на себя" in e for e in errors), errors
+    assert any("self-reference" in e for e in errors), errors
 
 
 def test_restates_without_a_dependency_edge_is_an_error() -> None:
@@ -1840,7 +1840,7 @@ def test_chain_of_restates_is_an_error() -> None:
 
     errors, _ = dt_contract_findings(_V2_FM + text, node_index=_INDEX)
 
-    assert any("цепоч" in e.lower() for e in errors), errors
+    assert any("chain of restatements" in e for e in errors), errors
 
 
 def test_multiline_statement_is_rejected_by_the_guard() -> None:
@@ -1862,7 +1862,7 @@ def test_multiline_statement_is_rejected_by_the_guard() -> None:
 
     errors, _ = dt_contract_findings(text, node_index=_INDEX)
 
-    assert any("statement" in e and "строк" in e for e in errors), errors
+    assert any("statement" in e and "several lines" in e for e in errors), errors
 
 
 def test_single_line_statement_stays_accepted() -> None:
@@ -1916,8 +1916,8 @@ def test_missing_charter_item_names_the_item_not_the_node() -> None:
     errors, _ = dt_contract_findings(text, node_index={"charter": {"CON-01": 1}})
 
     assert len(errors) == 1, errors
-    assert "CON-99" in errors[0] and "пункт" in errors[0], errors
-    assert "узел" not in errors[0].lower(), errors
+    assert "item 'CON-99' not found" in errors[0], errors
+    assert "is missing from the bundle" not in errors[0], errors
 
 
 def test_sources_pointing_at_a_twice_defined_item_is_ambiguous() -> None:
@@ -1933,7 +1933,7 @@ def test_sources_pointing_at_a_twice_defined_item_is_ambiguous() -> None:
 
     assert len(errors) == 1, errors
     assert "CON-01" in errors[0], errors
-    assert "неоднозначн" in errors[0], errors
+    assert "ambiguous" in errors[0], errors
 
 
 # --- devtools#833: verify-DT и ненаписанный собственный тест-файл ------------

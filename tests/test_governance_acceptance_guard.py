@@ -35,7 +35,7 @@ def test_near_miss_heading_is_a_finding() -> None:
     bad = "#### AC-03 Без двоеточия · verification: test\n"
     crits, findings = parse_ac_criteria(bad)
     assert crits == []
-    assert any("AC-03" in f and "грамматик" in f for f in findings)
+    assert any("AC-03" in f and "machine grammar" in f for f in findings)
 
 
 def test_unknown_suffix_form_is_a_finding() -> None:
@@ -47,7 +47,7 @@ def test_unknown_suffix_form_is_a_finding() -> None:
 def test_duplicate_ac_id_is_a_finding() -> None:
     dup = AC_OK + ("\n#### AC-01: Дубль · verification: manual\ntraces: [FR-01]\n")
     _crits, findings = parse_ac_criteria(dup)
-    assert any("AC-01" in f and "раза" in f for f in findings)
+    assert any("AC-01" in f and "times" in f for f in findings)
 
 
 def test_test_verification_requires_scenarios() -> None:
@@ -101,7 +101,7 @@ def test_uncovered_must_fr_and_nfr_are_findings() -> None:
         "traces: [FR-01]\nscenarios: [BEH-01]\n"
     )
     findings = coverage_findings(REQ, BEH, acc)
-    assert any("NFR-01" in f and "не покрыт" in f for f in findings)
+    assert any("NFR-01" in f and "not covered" in f for f in findings)
     assert not any("FR-02" in f for f in findings)  # Should — не находка
 
 
@@ -123,7 +123,7 @@ def test_near_miss_requirement_priority_is_a_finding() -> None:
     req = "#### FR-01: Без приоритета\nпроза без строки Priority\n"
     acc = "#### AC-01: X · verification: manual\ntraces: [FR-01]\n"
     findings = coverage_findings(req, BEH, acc)
-    assert any("FR-01" in f and "недостоверн" in f for f in findings)
+    assert any("FR-01" in f and "unreliable" in f for f in findings)
 
 
 def test_out_of_vocabulary_priority_value_is_a_finding() -> None:
@@ -136,11 +136,11 @@ def test_out_of_vocabulary_priority_value_is_a_finding() -> None:
     req = "#### FR-01: Строчный приоритет\n**Priority**: must\nтекст\n"
     acc = "#### AC-01: X · verification: manual\ntraces: []\n"
     findings = coverage_findings(req, BEH, acc)
-    assert any("FR-01" in f and "недостоверн" in f for f in findings)
+    assert any("FR-01" in f and "unreliable" in f for f in findings)
     # Непокрытое FR-01 не должно тихо зеленеть: раз значение вне словаря,
     # оно не попадает в Must и не даёт "не покрыт" находку — единственная
     # находка про недостоверность входного множества.
-    assert not any("не покрыт" in f for f in findings)
+    assert not any("not covered" in f for f in findings)
 
 
 def test_empty_must_set_needs_declaration() -> None:
@@ -148,7 +148,7 @@ def test_empty_must_set_needs_declaration() -> None:
 
     req = "#### FR-01: Только Should\n**Priority**: Should\nтекст\n"
     acc_without = "#### AC-01: X · verification: manual\ntraces: [FR-01]\n"
-    assert any("деклара" in f for f in coverage_findings(req, BEH, acc_without))
+    assert any("declaration line" in f for f in coverage_findings(req, BEH, acc_without))
     acc_with = acc_without + "\nMust-требований во входном наборе нет\n"
     assert coverage_findings(req, BEH, acc_with) == []
 
@@ -168,7 +168,7 @@ def test_requirement_block_does_not_absorb_priority_past_section() -> None:
     )
     acc = "#### AC-01: x · verification: manual\ntraces: [FR-01]\nпроза\n"
     findings = coverage_findings(req, BEH, acc)
-    assert any("NFR-01" in f and "недостоверн" in f for f in findings)
+    assert any("NFR-01" in f and "unreliable" in f for f in findings)
 
 
 def test_empty_must_declaration_prose_mention_is_not_the_declaration() -> None:
@@ -183,7 +183,7 @@ def test_empty_must_declaration_prose_mention_is_not_the_declaration() -> None:
         "Неверно утверждать, что Must-требований во входном наборе нет.\n"
     )
     findings = coverage_findings(req, BEH, acc_prose)
-    assert any("деклара" in f for f in findings)
+    assert any("declaration line" in f for f in findings)
 
     acc_anchored = (
         "#### AC-01: X · verification: manual\ntraces: [FR-01]\n\n"
@@ -203,7 +203,7 @@ def test_duplicate_requirement_id_is_a_finding() -> None:
     )
     acc = "#### AC-01: X · verification: manual\ntraces: []\n"
     findings = coverage_findings(req, BEH, acc)
-    assert any("FR-05" in f and "объявлен 2 раза" in f for f in findings)
+    assert any("FR-05" in f and "declared 2 times" in f for f in findings)
 
 
 def test_requirement_near_miss_at_other_heading_level_is_a_finding() -> None:
@@ -215,4 +215,4 @@ def test_requirement_near_miss_at_other_heading_level_is_a_finding() -> None:
     req = "### NFR-02: Бюджет\n**Priority**: Must\nтекст\n"
     acc = "#### AC-01: X · verification: manual\ntraces: []\n"
     findings = coverage_findings(req, BEH, acc)
-    assert any("NFR-02" in f and "недостоверн" in f for f in findings)
+    assert any("NFR-02" in f and "unreliable" in f for f in findings)

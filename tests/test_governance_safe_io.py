@@ -102,7 +102,7 @@ def test_bundle_dir_rejects_symlinked_target_root(tmp_path: Path) -> None:
     link = base / "link"
     link.symlink_to(real)
     # корень цели обязан быть каноническим: ссылка в нём — отказ
-    with pytest.raises(safe_io.SafeIOError, match="канонич"):
+    with pytest.raises(safe_io.SafeIOError, match="not canonical"):
         safe_io.validate_bundle_dir(link, "bundle", git_dirs=())
 
 
@@ -121,18 +121,18 @@ def test_symlinked_ancestor_of_root_refuses(tmp_path: Path, impl: str) -> None:
     (real / "home" / "u").mkdir(parents=True)
     (real / "home" / "u" / "f").write_bytes(b"x")
     (real / "link").symlink_to(real / "home")
-    with pytest.raises(safe_io.SafeIOError, match="ссылка в пути"):
+    with pytest.raises(safe_io.SafeIOError, match="link in the path"):
         safe_io.read_regular(real / "link" / "u", "f", limit=10)
-    with pytest.raises(safe_io.SafeIOError, match="ссылка в пути"):
+    with pytest.raises(safe_io.SafeIOError, match="link in the path"):
         safe_io.ensure_dirs(real / "link" / "u", "d")
     assert not (real / "home" / "u" / "d").exists()
 
 
 def test_dangling_symlink_mid_path_refuses_as_link(root: Path, impl: str) -> None:
     (root / "gone").symlink_to(root / "nowhere")
-    with pytest.raises(safe_io.SafeIOError, match="ссылка в пути"):
+    with pytest.raises(safe_io.SafeIOError, match="link in the path"):
         safe_io.publish(root, "gone/f", b"x")
-    with pytest.raises(safe_io.SafeIOError, match="ссылка в пути"):
+    with pytest.raises(safe_io.SafeIOError, match="link in the path"):
         safe_io.list_tree(root, "gone")
 
 
@@ -142,7 +142,7 @@ def test_walk_refuses_dotdot_in_root(
     # `Path` сам схлопывает `.` и `//`; `..` он сохраняет — его и проверяем
     monkeypatch.setattr(safe_io, "NOFOLLOW_ANY", None)
     (root / "a").mkdir()
-    with pytest.raises(safe_io.SafeIOError, match="компонент"):
+    with pytest.raises(safe_io.SafeIOError, match="component"):
         safe_io.ensure_dirs(root / "a" / ".." / "a", "x")
     assert not (root / "a" / "x").exists()
 
@@ -186,9 +186,9 @@ def test_non_canonical_root_refuses(root: Path, tmp_path: Path) -> None:
     (root / "f.md").write_bytes(b"x")
     alias = Path(os.path.realpath(tmp_path)) / "alias"
     alias.symlink_to(root)
-    with pytest.raises(safe_io.SafeIOError, match="ссылка"):
+    with pytest.raises(safe_io.SafeIOError, match="link"):
         safe_io.read_regular(alias, "f.md", limit=10)
-    with pytest.raises(safe_io.SafeIOError, match="ссылка"):
+    with pytest.raises(safe_io.SafeIOError, match="link"):
         safe_io.publish(alias, "g.md", b"x")
     assert not (root / "g.md").exists()
 
@@ -247,7 +247,7 @@ def test_read_refuses_fifo_without_hanging(root: Path) -> None:
 def test_read_refuses_over_limit(root: Path) -> None:
     (root / "f.md").write_bytes(b"x" * 11)
     assert safe_io.read_regular(root, "f.md", limit=11) == b"x" * 11
-    with pytest.raises(safe_io.SafeIOError, match="потолк"):
+    with pytest.raises(safe_io.SafeIOError, match="larger than the limit"):
         safe_io.read_regular(root, "f.md", limit=10)
 
 
@@ -267,7 +267,7 @@ def test_read_bounds_bytes_of_growing_file(
         return real_read(fd, n)
 
     monkeypatch.setattr(safe_io.os, "read", growing_read)
-    with pytest.raises(safe_io.SafeIOError, match="потолк"):
+    with pytest.raises(safe_io.SafeIOError, match="larger than the limit"):
         safe_io.read_regular(root, "f.md", limit=16)
     assert sum(reads) <= 17
 
@@ -281,7 +281,7 @@ def test_read_timeout(root: Path, monkeypatch: pytest.MonkeyPatch) -> None:
         return real_read(fd, 1)
 
     monkeypatch.setattr(safe_io.os, "read", slow_read)
-    with pytest.raises(safe_io.SafeIOError, match="время"):
+    with pytest.raises(safe_io.SafeIOError, match="read timed out"):
         safe_io.read_regular(root, "f.md", limit=1000, timeout=0.1)
 
 
@@ -357,7 +357,7 @@ def test_publish_refuses_symlinked_parent(root: Path, tmp_path: Path) -> None:
 
 def test_publish_refuses_directory_leaf(root: Path) -> None:
     (root / "spec" / "00-charter.md").mkdir(parents=True)
-    with pytest.raises(safe_io.SafeIOError, match="каталог"):
+    with pytest.raises(safe_io.SafeIOError, match="a directory is in place"):
         safe_io.publish(root, "spec/00-charter.md", b"x")
     assert sorted(p.name for p in (root / "spec").iterdir()) == ["00-charter.md"]
 
@@ -429,7 +429,7 @@ def test_bundle_dir_with_symlinked_component_refused_before_agent(
     outside = Path(os.path.realpath(tmp_path)) / "outside"
     outside.mkdir()
     (base / "ws2").symlink_to(outside)
-    with pytest.raises(safe_io.SafeIOError, match="ссылк"):
+    with pytest.raises(safe_io.SafeIOError, match="link"):
         safe_io.validate_bundle_dir(base, "ws2/spec", git_dirs=())
 
 
@@ -489,7 +489,7 @@ def test_create_dir_refuses_existing_name(root: Path, kind: str) -> None:
         leaf.write_text("x")
     else:
         leaf.symlink_to(root / "nowhere")
-    with pytest.raises(safe_io.SafeIOError, match="уже существует"):
+    with pytest.raises(safe_io.SafeIOError, match="already exists"):
         safe_io.create_dir(root, "c")
     assert not (root / "nowhere").exists()
 
@@ -498,7 +498,7 @@ def test_create_dir_refuses_symlinked_parent(root: Path, tmp_path: Path) -> None
     outside = Path(os.path.realpath(tmp_path)) / "outside"
     outside.mkdir()
     (root / "p").symlink_to(outside)
-    with pytest.raises(safe_io.SafeIOError, match="ссылка в пути"):
+    with pytest.raises(safe_io.SafeIOError, match="link in the path"):
         safe_io.create_dir(root, "p/c")
     assert not any(outside.iterdir())
 

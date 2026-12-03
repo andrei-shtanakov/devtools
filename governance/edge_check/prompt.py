@@ -127,8 +127,8 @@ def _check_delimiter_collision(delimiter: str, prepared: PreparedInput) -> None:
         if delimiter in f.text:
             raise EdgeCheckError(
                 "data_marker_collision",
-                f"{f.path}: содержит строку разделителя границы данных — "
-                "вход отклонён, а не подставлен новый разделитель",
+                f"{f.path}: contains the data boundary delimiter line — the "
+                "input is rejected rather than a new delimiter substituted",
             )
 
 
@@ -195,8 +195,8 @@ def build_prompt(
     if estimate + reserve_tokens > limit_tokens:
         raise EdgeCheckError(
             "input_too_large",
-            f"вход {estimate} токенов + резерв {reserve_tokens} превышает "
-            f"потолок {limit_tokens}; усечение запрещено",
+            f"input of {estimate} tokens + reserve {reserve_tokens} exceeds "
+            f"the limit {limit_tokens}; truncation is forbidden",
         )
     return Prompt(
         text,

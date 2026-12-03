@@ -199,7 +199,7 @@ def test_duplicate_design_q_blocks_are_a_finding() -> None:
         "#### Q-03 · owner_role: architects · resolution: deferred\n\n"
         "#### Q-03 · owner_role: architects · resolution: resolved\nтекст\n"
     )
-    assert any("Q-03" in f and "раза" in f for f in coverage_findings(REQ, dup))
+    assert any("Q-03" in f and "times" in f for f in coverage_findings(REQ, dup))
 
 
 def test_near_miss_requirements_bullet_is_a_finding() -> None:
@@ -211,4 +211,4 @@ def test_near_miss_requirements_bullet_is_a_finding() -> None:
         "- **Q-04 · owner_role: architects · blocking: true** Чем шардировать?\n"
     )
     findings = coverage_findings(req, DSN_OK)
-    assert any("Q-04" in f and "грамматик" in f for f in findings)
+    assert any("Q-04" in f and "machine grammar" in f for f in findings)

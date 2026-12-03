@@ -46,7 +46,7 @@ def _compute_relative_path(path: Path, bundle_dir: Path) -> str:
     if not resolved_path.is_relative_to(resolved_bundle):
         raise EdgeCheckError(
             "unsafe_input",
-            f"{path}: путь вне каталога бандла {bundle_dir} — вход отклонён",
+            f"{path}: path outside the bundle directory {bundle_dir} — input rejected",
         )
 
     return str(resolved_path.relative_to(resolved_bundle))
@@ -56,7 +56,7 @@ def _read(role: str, path: Path, bundle_dir: Path) -> InputFile:
     # Проверка границы и ссылки ДО чтения
     if path.is_symlink():
         raise EdgeCheckError(
-            "unsafe_input", f"{path}: ссылка, а не обычный файл — вход отклонён"
+            "unsafe_input", f"{path}: a link, not a regular file — input rejected"
         )
     rel = _compute_relative_path(path, bundle_dir)
 
@@ -85,7 +85,7 @@ def _validate_basis_roles(ruleset: RuleSet, bases: list[tuple[str, Path]]) -> No
     if dup:
         raise EdgeCheckError(
             "basis_role_mismatch",
-            f"{ruleset.edge_id}: роль основания продублирована: {', '.join(dup)}",
+            f"{ruleset.edge_id}: basis role duplicated: {', '.join(dup)}",
         )
     expected, got_set = set(ruleset.basis_roles), set(got)
     if got_set != expected:
@@ -93,12 +93,12 @@ def _validate_basis_roles(ruleset: RuleSet, bases: list[tuple[str, Path]]) -> No
         extra = sorted(got_set - expected)
         detail = []
         if missing:
-            detail.append(f"не хватает: {', '.join(missing)}")
+            detail.append(f"missing: {', '.join(missing)}")
         if extra:
-            detail.append(f"лишние: {', '.join(extra)}")
+            detail.append(f"extra: {', '.join(extra)}")
         raise EdgeCheckError(
             "basis_role_mismatch",
-            f"{ruleset.edge_id}: роли оснований не совпадают с набором "
+            f"{ruleset.edge_id}: basis roles do not match the set "
             f"{sorted(expected)}; {'; '.join(detail)}",
         )
 
@@ -118,7 +118,7 @@ def prepare_input(
     for path in subject:
         if not path.exists():
             raise EdgeCheckError(
-                "missing_mandatory_input", f"проверяемый объект отсутствует: {path}"
+                "missing_mandatory_input", f"the checked object is missing: {path}"
             )
         files.append(_read("subject", path, bundle_dir))
 
@@ -130,7 +130,7 @@ def prepare_input(
         if rule_id is None:
             raise EdgeCheckError(
                 "missing_mandatory_input",
-                f"обязательное основание {role!r} отсутствует: {path}",
+                f"mandatory basis {role!r} is missing: {path}",
             )
         rel = _compute_relative_path(path, bundle_dir)
         absences.append(Absence(rel, rule_id))
