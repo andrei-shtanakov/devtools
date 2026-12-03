@@ -128,14 +128,14 @@ def _test_policy(ref: str, path: str) -> policy_rule.TestPolicy | Fact | None:
     try:
         return policy_rule.test_policy()
     except RuntimeError as exc:
-        return unavailable(f"синтетическая политика test: {exc}")
+        return unavailable(f"synthetic test policy: {exc}")
 
 
 def _is_test_repo(repo_slug: str) -> bool:
     return repo_slug == policy_rule.TEST_POLICY_SOURCE[0]
 
 
-_NO_TEST_POLICY = "синтетической политики test нет (режим не test)"
+_NO_TEST_POLICY = "no synthetic test policy (mode is not test)"
 
 
 def synthetic_version_fact(repo_slug: str, ref: str, path: str) -> Fact[str] | None:
@@ -147,7 +147,7 @@ def synthetic_version_fact(repo_slug: str, ref: str, path: str) -> Fact[str] | N
         return policy
     if policy is None:
         return Fact(Outcome.ABSENT, None, _NO_TEST_POLICY)
-    return Fact(Outcome.FOUND, policy.sha, f"синтетическая политика test {policy.sha}")
+    return Fact(Outcome.FOUND, policy.sha, f"synthetic test policy {policy.sha}")
 
 
 def synthetic_version_at_fact(
@@ -164,7 +164,7 @@ def synthetic_version_at_fact(
     return Fact(
         Outcome.FOUND,
         current,
-        f"{sha} {'—' if current else 'не'} текущая синтетическая политика test",
+        f"{sha} {'is' if current else 'is not'} the current synthetic test policy",
     )
 
 
@@ -177,8 +177,8 @@ def synthetic_file_fact(repo_slug: str, sha: str, path: str) -> Fact[str] | None
     if isinstance(policy, Fact):
         return policy
     if policy is None or policy.sha != sha:
-        return Fact(Outcome.ABSENT, None, f"синтетической политики test {sha} нет")
-    return Fact(Outcome.FOUND, policy.content, f"синтетическая политика test {sha}")
+        return Fact(Outcome.ABSENT, None, f"no synthetic test policy {sha}")
+    return Fact(Outcome.FOUND, policy.content, f"synthetic test policy {sha}")
 
 
 def _only_not_found(payload: dict, at: tuple[str, ...]) -> bool:
@@ -257,28 +257,28 @@ class BriefFactsMixin:
             q=f"refs/heads/{branch}",
             p=path,
         )
-        what = f"версия {repo_slug}:{path}@{branch}"
+        what = f"version of {repo_slug}:{path}@{branch}"
         if repository is None or "ref" not in repository:
-            return unavailable(f"{what}: запрос не удался")
+            return unavailable(f"{what}: request failed")
         ref = repository["ref"]
         if ref is None:
-            return Fact(Outcome.ABSENT, None, f"ветки {branch} в {repo_slug} нет")
+            return Fact(Outcome.ABSENT, None, f"no branch {branch} in {repo_slug}")
         try:
             nodes = ref["target"]["history"]["nodes"]
         except (KeyError, TypeError):
-            return unavailable(f"{what}: неожиданная форма ответа")
+            return unavailable(f"{what}: unexpected response shape")
         if not isinstance(nodes, list):
-            return unavailable(f"{what}: неожиданная форма истории")
+            return unavailable(f"{what}: unexpected history shape")
         if not nodes:
             return Fact(
                 Outcome.ABSENT,
                 None,
-                f"{path} в {repo_slug}@{branch} никогда не было",
+                f"{path} never existed in {repo_slug}@{branch}",
             )
         oid = nodes[0].get("oid") if isinstance(nodes[0], dict) else None
         if not isinstance(oid, str) or not oid:
-            return unavailable(f"{what}: пустой SHA")
-        return Fact(Outcome.FOUND, oid, f"{path}: последний коммит {oid}")
+            return unavailable(f"{what}: empty SHA")
+        return Fact(Outcome.FOUND, oid, f"{path}: last commit {oid}")
 
     def repo_file_fact(self, repo_slug: str, sha: str, path: str) -> Fact[str]:
         """Текст `path` в коммите `sha`: FOUND / ABSENT / UNAVAILABLE."""
@@ -296,18 +296,18 @@ class BriefFactsMixin:
         )
         what = f"{repo_slug}@{sha}:{path}"
         if repository is None or "object" not in repository:
-            return unavailable(f"{what}: запрос не удался")
+            return unavailable(f"{what}: request failed")
         commit = repository["object"]
         if commit is None:
-            return Fact(Outcome.ABSENT, None, f"коммита {sha} в {repo_slug} нет")
+            return Fact(Outcome.ABSENT, None, f"no commit {sha} in {repo_slug}")
         # Отсутствующее поле `file` — неполный ответ (или объект не коммит),
         # а не «файла нет»: только явный `file: null` — установленное
         # отсутствие (ревью плана engineer-маршрута, A8).
         if not isinstance(commit, dict) or "file" not in commit:
-            return unavailable(f"{what}: ответ без поля file")
+            return unavailable(f"{what}: response without the file field")
         entry = commit["file"]
         if entry is None:
-            return Fact(Outcome.ABSENT, None, f"в {repo_slug}@{sha} нет {path}")
+            return Fact(Outcome.ABSENT, None, f"no {path} in {repo_slug}@{sha}")
         blob = entry.get("object") if isinstance(entry, dict) else None
         # Полный текст доказан только явными `isBinary: false` и
         # `isTruncated: false` при строковом `text`: отсутствие поля, `null`
@@ -318,9 +318,9 @@ class BriefFactsMixin:
             or blob.get("isBinary") is not False
             or blob.get("isTruncated") is not False
         ):
-            return unavailable(f"{what}: содержимое не прочитано")
+            return unavailable(f"{what}: content not read")
         text = blob["text"]
-        return Fact(Outcome.FOUND, text, f"{path}@{sha} прочитан")
+        return Fact(Outcome.FOUND, text, f"{path}@{sha} read")
 
     def _pr_pages(
         self, query: str, key: str, repo_slug: str, pr: int
@@ -338,22 +338,22 @@ class BriefFactsMixin:
             node = (repository or {}).get("pullRequest")
             block = node.get(key) if isinstance(node, dict) else None
             if not isinstance(block, dict) or not isinstance(block.get("nodes"), list):
-                return "запрос не удался или ответ без списка"
+                return "request failed or response without a list"
             info = block.get("pageInfo")
             if not isinstance(info, dict) or not isinstance(
                 info.get("hasNextPage"), bool
             ):
-                return "страница без pageInfo — полнота не доказана"
+                return "page without pageInfo — completeness not proven"
             if first is None:
                 first = node
             elif node.get("headRefOid") != first.get("headRefOid"):
-                return "голова PR сменилась между страницами"
+                return "PR head changed between pages"
             nodes.extend(block["nodes"])
             if not info["hasNextPage"]:
                 return first, nodes
             nxt = info.get("endCursor")
             if not _nonempty(nxt) or nxt == cursor:
-                return "курсор не продвигается"
+                return "cursor does not advance"
             cursor = nxt
 
     def brief_pr_fact(self, repo_slug: str, pr: int) -> Fact[BriefPrFacts]:
@@ -371,24 +371,24 @@ class BriefFactsMixin:
         )
         merged_by, merge_commit = node.get("mergedBy"), node.get("mergeCommit")
         if not all(v is None or isinstance(v, dict) for v in (merged_by, merge_commit)):
-            return unavailable(f"{what}: mergedBy/mergeCommit не объект")
+            return unavailable(f"{what}: mergedBy/mergeCommit is not an object")
         merged = (
             (merged_by or {}).get("login"),
             node.get("mergedAt"),
             (merge_commit or {}).get("oid"),
         )
         if state not in PR_STATES or not all(_nonempty(v) for v in heads):
-            return unavailable(f"{what}: неожиданная форма (state={state!r})")
+            return unavailable(f"{what}: unexpected shape (state={state!r})")
         if state == "MERGED" and not all(_nonempty(v) for v in merged):
-            return unavailable(f"{what}: MERGED без полного события мержа")
+            return unavailable(f"{what}: MERGED without a complete merge event")
         if state != "MERGED" and any(v is not None for v in merged):
-            return unavailable(f"{what}: {state} с полями мержа")
+            return unavailable(f"{what}: {state} with merge fields")
         pairs: list[tuple[str, str]] = []
         for entry in files:
             path = entry.get("path") if isinstance(entry, dict) else None
             change = entry.get("changeType") if isinstance(entry, dict) else None
             if not _nonempty(path) or not _nonempty(change):
-                return unavailable(f"{what}: битый узел файла")
+                return unavailable(f"{what}: broken file node")
             pairs.append((str(path), str(change).lower()))
         facts = BriefPrFacts(
             number=pr,
@@ -401,11 +401,11 @@ class BriefFactsMixin:
             merged_at=merged[1],
             merge_commit=merged[2],
         )
-        return Fact(Outcome.FOUND, facts, f"{what} прочитан")
+        return Fact(Outcome.FOUND, facts, f"{what} read")
 
     def pr_comments_fact(self, repo_slug: str, pr: int) -> Fact[list[PrComment]]:
         """Все комментарии PR; узел без поля `lastEditedAt` — UNAVAILABLE."""
-        what = f"комментарии {repo_slug}#{pr}"
+        what = f"comments of {repo_slug}#{pr}"
         got = self._pr_pages(_PR_COMMENTS_QUERY, "comments", repo_slug, pr)
         if isinstance(got, str):
             return unavailable(f"{what}: {got}")
@@ -416,19 +416,19 @@ class BriefFactsMixin:
             # `author: null` — учётка удалена (автор неизвестен, такое
             # подтверждение недействительно, но факт о нём установлен).
             if not isinstance(c, dict) or not {"lastEditedAt", "author"} <= set(c):
-                return unavailable(f"{what}: узел без lastEditedAt/author")
+                return unavailable(f"{what}: node without lastEditedAt/author")
             raw_author = c["author"]
             if raw_author is None:
                 author = ""
             elif isinstance(raw_author, dict) and _nonempty(raw_author.get("login")):
                 author = str(raw_author["login"])
             else:
-                return unavailable(f"{what}: автор комментария не прочитан")
+                return unavailable(f"{what}: comment author not read")
             edited = c["lastEditedAt"]
             if not all(_nonempty(c.get(k)) for k in ("id", "body", "createdAt")) or (
                 edited is not None and not _nonempty(edited)
             ):
-                return unavailable(f"{what}: битый узел комментария")
+                return unavailable(f"{what}: broken comment node")
             comments.append(
                 PrComment(
                     id=c["id"],
@@ -438,7 +438,7 @@ class BriefFactsMixin:
                     last_edited_at=edited,
                 )
             )
-        return Fact(Outcome.FOUND, comments, f"{len(comments)} комментариев")
+        return Fact(Outcome.FOUND, comments, f"{len(comments)} comments")
 
     def find_brief_pr_fact(self, repo_slug: str, head_ref: str) -> Fact[list[int]]:
         """Номера PR (любое состояние) с головой `head_ref`."""
@@ -458,18 +458,18 @@ class BriefFactsMixin:
                 str(PR_LIST_LIMIT),
             ]
         )
-        what = f"PR ветки {head_ref}"
+        what = f"PRs of branch {head_ref}"
         try:
             items = json.loads(out or "x")
         except json.JSONDecodeError:
-            return unavailable(f"{what}: запрос не удался")
+            return unavailable(f"{what}: request failed")
         if not isinstance(items, list) or not all(
             isinstance(i, dict) and type(i.get("number")) is int for i in items
         ):
-            return unavailable(f"{what}: неожиданная форма ответа")
+            return unavailable(f"{what}: unexpected response shape")
         numbers = sorted(int(i["number"]) for i in items)
         if len(numbers) >= PR_LIST_LIMIT:
-            return unavailable(f"{what}: упёрлись в лимит {PR_LIST_LIMIT}")
+            return unavailable(f"{what}: hit the limit {PR_LIST_LIMIT}")
         return Fact(Outcome.FOUND, numbers, f"{len(numbers)} PR")
 
     def default_branch_fact(self, repo_slug: str) -> Fact[DefaultBranch]:
@@ -479,8 +479,8 @@ class BriefFactsMixin:
         ref = (repository or {}).get("defaultBranchRef") or {}
         branch, sha = ref.get("name"), (ref.get("target") or {}).get("oid")
         if not _nonempty(branch) or not _nonempty(sha):
-            return unavailable(f"ветка по умолчанию {repo_slug} не прочитана")
-        return Fact(Outcome.FOUND, DefaultBranch(str(branch), str(sha)), "прочитана")
+            return unavailable(f"default branch of {repo_slug} not read")
+        return Fact(Outcome.FOUND, DefaultBranch(str(branch), str(sha)), "read")
 
     def policy_version_fact_at(
         self, repo_slug: str, ref: str, path: str, sha: str
@@ -503,7 +503,9 @@ class BriefFactsMixin:
         if status not in ("ahead", "identical", "behind", "diverged"):
             return self._sha_absent_or_unavailable(owner, name, sha, path, ref)
         if status in ("behind", "diverged"):
-            return Fact(Outcome.FOUND, False, f"{sha} не в истории {ref} ({status})")
+            return Fact(
+                Outcome.FOUND, False, f"{sha} is not in the history of {ref} ({status})"
+            )
         repository = self._graphql_repository(
             _TOUCHED_QUERY, o=owner, n=name, s=sha, p=path
         )
@@ -511,17 +513,19 @@ class BriefFactsMixin:
         try:
             nodes = commit["history"]["nodes"]
         except (KeyError, TypeError):
-            return unavailable(f"история {path} от {sha}: не прочитана")
+            return unavailable(f"history of {path} from {sha}: not read")
         if not isinstance(nodes, list) or (
             nodes
             and not (isinstance(nodes[0], dict) and _nonempty(nodes[0].get("oid")))
         ):
-            return unavailable(f"история {path} от {sha}: неожиданная форма")
+            return unavailable(f"history of {path} from {sha}: unexpected shape")
         touched = (
             bool(nodes) and isinstance(nodes[0], dict) and nodes[0].get("oid") == sha
         )
         return Fact(
-            Outcome.FOUND, touched, f"{sha} {'менял' if touched else 'не менял'} {path}"
+            Outcome.FOUND,
+            touched,
+            f"{sha} {'changed' if touched else 'did not change'} {path}",
         )
 
     def _sha_absent_or_unavailable(
@@ -536,8 +540,8 @@ class BriefFactsMixin:
         )
         if isinstance(repository, dict) and "object" in repository:
             if repository["object"] is None:
-                return Fact(Outcome.FOUND, False, f"{sha}: такого коммита нет")
-        return unavailable(f"compare {sha}...{ref}: не установлено")
+                return Fact(Outcome.FOUND, False, f"{sha}: no such commit")
+        return unavailable(f"compare {sha}...{ref}: not established")
 
     def compare_files_fact(
         self, repo_slug: str, base: str, head: str
@@ -554,13 +558,15 @@ class BriefFactsMixin:
         try:
             rows = json.loads(out or "x")
         except json.JSONDecodeError:
-            return unavailable(f"compare {base}...{head}: не прочитан")
+            return unavailable(f"compare {base}...{head}: not read")
         if not isinstance(rows, list) or not all(
             isinstance(row, list) and len(row) == 2 and all(_nonempty(v) for v in row)
             for row in rows
         ):
-            return unavailable(f"compare {base}...{head}: неожиданная форма")
+            return unavailable(f"compare {base}...{head}: unexpected shape")
         pairs = tuple((str(f), str(s)) for f, s in rows)
         if len(pairs) >= COMPARE_FILES_CAP:
-            return unavailable(f"compare {base}...{head}: потолок {COMPARE_FILES_CAP}")
-        return Fact(Outcome.FOUND, pairs, f"{len(pairs)} файлов")
+            return unavailable(
+                f"compare {base}...{head}: hit the cap {COMPARE_FILES_CAP}"
+            )
+        return Fact(Outcome.FOUND, pairs, f"{len(pairs)} files")

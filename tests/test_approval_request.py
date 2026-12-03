@@ -52,7 +52,7 @@ def test_cli_check_codes(tmp_path) -> None:
     run = [sys.executable, "-m", "governance.approval_request", "check"]
     assert subprocess.run([*run, str(good)], check=False).returncode == 0
     done = subprocess.run([*run, str(bad)], check=False, capture_output=True, text=True)
-    assert done.returncode == 3 and "отклонена" in done.stderr
+    assert done.returncode == 3 and "rejected" in done.stderr
 
 
 @pytest.mark.parametrize(

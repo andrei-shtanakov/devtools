@@ -31,16 +31,16 @@ def split_frontmatter(text: str) -> tuple[dict, str]:
     него проваливались сырым трейсбеком вместо своего fail-closed.
     """
     if not text.startswith("---\n"):
-        raise ValueError("нет YAML-frontmatter (файл не начинается с '---')")
+        raise ValueError("no YAML frontmatter (the file does not start with '---')")
     head, sep, body = text[4:].partition("\n---\n")
     if not sep:
-        raise ValueError("frontmatter не закрыт разделителем '---'")
+        raise ValueError("frontmatter is not closed by the '---' delimiter")
     try:
         meta = yaml.safe_load(head)
     except yaml.YAMLError as exc:
-        raise ValueError(f"frontmatter — невалидный YAML: {exc}") from exc
+        raise ValueError(f"frontmatter is invalid YAML: {exc}") from exc
     if not isinstance(meta, dict):
-        raise ValueError("frontmatter — не YAML-маппинг")
+        raise ValueError("frontmatter is not a YAML mapping")
     return meta, body.lstrip("\n")
 
 
@@ -85,7 +85,7 @@ def update_frontmatter(text: str, updates: Mapping[str, object]) -> str:
     """
     meta, _body = split_frontmatter(text)
     head, sep, rest = text[4:].partition("\n---\n")
-    assert sep, "split_frontmatter уже проверил разделитель"
+    assert sep, "split_frontmatter already checked the delimiter"
     lines = head.split("\n")
     starts = [
         (i, m.group(1).strip())

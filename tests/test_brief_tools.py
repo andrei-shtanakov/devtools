@@ -1141,8 +1141,8 @@ def test_test_mode_approver_changed_after_propose(
     assert act.reason == "test_approver_changed" and not act.retry
     assert act.detail == policy_rule.TEST_APPROVER_CHANGED
     assert policy_rule.TEST_APPROVER_CHANGED == (
-        "утверждающий в конфиге сменился после предложения брифа — сделайте "
-        "новое предложение (brief-propose), при необходимости новый прогон"
+        "the approver in the config changed after the brief proposal — make a "
+        "new proposal (brief-propose), and a new run if needed"
     )
     with pytest.raises(bt.BriefToolError) as exc:
         bt.approve(RUN_ID, 42, ops)

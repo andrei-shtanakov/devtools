@@ -132,12 +132,12 @@ def test_duplicate_key_message_names_the_problem(tmp_path: Path) -> None:
     """Отказ на дубле объясняет, почему выбор не делается за человека."""
     path = tmp_path / "patterns.env"
     path.write_text(f"{KEY}=one\n{KEY}=two\n", encoding="utf-8")
-    with pytest.raises(RuntimeError, match="определён 2 раз"):
+    with pytest.raises(RuntimeError, match="is defined 2 times"):
         ssot_env.read_key(path, KEY, "тестовый SSOT")
 
 
 def test_missing_file_is_refused(tmp_path: Path) -> None:
-    with pytest.raises(RuntimeError, match="недоступен"):
+    with pytest.raises(RuntimeError, match="is not available"):
         ssot_env.read_key(tmp_path / "nope.env", KEY, "тестовый SSOT")
 
 

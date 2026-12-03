@@ -85,7 +85,7 @@ def proposal_dir(files: tuple[tuple[str, str], ...]) -> str | None:
 
 def _fact(fact: Fact, what: str) -> Fact:
     if fact.outcome is Outcome.UNAVAILABLE:
-        raise CheckError(f"{what}: {fact.detail} — повторите", retry=True)
+        raise CheckError(f"{what}: {fact.detail} — retry", retry=True)
     return fact
 
 
@@ -97,53 +97,55 @@ def check_merge(repo: str, pr: int, head: str, facts) -> str:
     """
     pr_facts = _fact(facts.brief_pr_fact(repo, pr), f"PR #{pr}").value
     if pr_facts.state != "OPEN":
-        raise MergeRefused(f"brief-PR #{pr} не открыт ({pr_facts.state})")
+        raise MergeRefused(f"brief-PR #{pr} is not open ({pr_facts.state})")
     if pr_facts.head_sha != head:
         raise CheckError(
-            f"голова PR #{pr} — {pr_facts.head_sha}, проверялась {head}: перепроверьте",
+            f"PR #{pr} head is {pr_facts.head_sha}, the checked one was {head}: "
+            "re-check",
             retry=True,
         )
     if not pr_facts.head_ref.startswith("brief/"):
-        raise MergeRefused(f"PR #{pr} — не brief-PR ({pr_facts.head_ref})")
-    default = _fact(facts.default_branch_fact(repo), "ветка по умолчанию").value
+        raise MergeRefused(f"PR #{pr} is not a brief-PR ({pr_facts.head_ref})")
+    default = _fact(facts.default_branch_fact(repo), "default branch").value
     if pr_facts.base_ref != default.name:
-        raise MergeRefused(f"база PR #{pr} — {pr_facts.base_ref}, не {default.name}")
+        raise MergeRefused(f"PR #{pr} base is {pr_facts.base_ref}, not {default.name}")
     dir_ = proposal_dir(pr_facts.files)
     if dir_ is None:
         raise MergeRefused(
-            f"изменения PR {list(pr_facts.files)} ≠ бриф + заявка в одном …/00-discovery"
+            f"PR changes {list(pr_facts.files)} ≠ brief + request in one …/00-discovery"
         )
     texts = {}
     for name in (approval_request.FILE_NAME, approval_request.BRIEF):
         fact = _fact(facts.repo_file_fact(repo, head, f"{dir_}/{name}"), name)
         if fact.outcome is not Outcome.FOUND:
-            raise MergeRefused(f"в голове PR нет {dir_}/{name}")
+            raise MergeRefused(f"no {dir_}/{name} at the PR head")
         texts[name] = fact.value
     try:
         req = approval_request.parse(texts[approval_request.FILE_NAME])
     except approval_request.RequestError as exc:
-        raise MergeRefused(f"заявка: {exc}") from exc
+        raise MergeRefused(f"request: {exc}") from exc
     source = policy_rule.policy_source()
     if (req.policy_repo, req.policy_ref, req.policy_path) != source:
-        raise MergeRefused("координаты политики заявки ≠ SSOT")
+        raise MergeRefused("policy coordinates of the request ≠ SSOT")
     try:
         own = discovery_approval.self_hash(texts[approval_request.BRIEF])
     except discovery_approval.NotABrief as exc:
-        raise MergeRefused(f"бриф PR: {exc}") from exc
+        raise MergeRefused(f"PR brief: {exc}") from exc
     if own != req.brief_self_hash:
-        raise MergeRefused("brief_self_hash заявки ≠ брифу той же головы")
-    repo_p, ref_p, path_p = source
-    current = _fact(facts.policy_version_fact(repo_p, ref_p, path_p), "политика")
-    if current.outcome is not Outcome.FOUND:
         raise MergeRefused(
-            f"актуальная версия политики не установлена: {current.detail}"
+            "brief_self_hash of the request ≠ the brief at the same head"
         )
+    repo_p, ref_p, path_p = source
+    current = _fact(facts.policy_version_fact(repo_p, ref_p, path_p), "policy")
+    if current.outcome is not Outcome.FOUND:
+        raise MergeRefused(f"current policy version not established: {current.detail}")
     if req.policy_sha != current.value:
         if source == policy_rule.TEST_POLICY_SOURCE:
             raise MergeRefused(policy_rule.TEST_APPROVER_CHANGED)
         raise MergeRefused(
-            f"политика сменилась после предложения (пин {req.policy_sha}, "
-            f"актуальная {current.value}) — мерж не создал бы годного акта; --repropose"
+            f"policy changed after the proposal (pin {req.policy_sha}, "
+            f"current {current.value}) — a merge would not create a valid act; "
+            "--repropose"
         )
     return req.policy_sha
 
@@ -169,7 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     except CheckError as exc:
         print(f"brief-merge-check: {exc}", file=sys.stderr)
         return EXIT_RETRY if exc.retry else EXIT_ERROR
-    print(f"brief-PR #{args.pr}: заявка годна", file=sys.stderr)
+    print(f"brief-PR #{args.pr}: request is valid", file=sys.stderr)
     print(pin)
     return 0
 

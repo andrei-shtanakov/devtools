@@ -3576,7 +3576,7 @@ def test_legacy_mode_still_requires_the_full_composition(world: World) -> None:
     (world.target / BUNDLE / "30-decomposition.md").unlink()
     _git(world.target, "commit", "-qam", "drop terminal node")
     _git(world.target, "push", "-q", "origin", "master")
-    with pytest.raises(RuntimeError, match="не совпадает с заявленным"):
+    with pytest.raises(RuntimeError, match="does not match the declared"):
         approve(world, "charter")
 
 

@@ -161,7 +161,7 @@ class NodeDebt:
         """Одна строка диагностики: узел, статус, причина, процедура."""
         return (
             f"{self.node_id}: status={self.status!r} — {self.reason}. "
-            f"Процедура: {self.procedure}"
+            f"Procedure: {self.procedure}"
         )
 
 
@@ -169,12 +169,12 @@ class NodeDebt:
 #: порядок назван не для красоты: approve узла меняет его байты, поэтому
 #: downstream обязан выноситься на одобрение ПОСЛЕ того, как окончательные
 #: байты upstream окажутся в base.
-APPROVE_PROCEDURE = "--approve-node <node-id> в топологическом порядке"
+APPROVE_PROCEDURE = "--approve-node <node-id> in topological order"
 
 #: Процедура для узла с миграционным долгом. Особого режима, отдельного
 #: флага и массовой миграции по флоту контракт не заводит: долг
 #: предъявляется тем же гейтом и гасится теми же вызовами.
-MIGRATION_PROCEDURE = f"{APPROVE_PROCEDURE} — переодобрение погасит миграционный долг"
+MIGRATION_PROCEDURE = f"{APPROVE_PROCEDURE} — re-approval will clear the migration debt"
 
 
 def debt_procedure(status: object, *, awaiting_merge_pr: int | None = None) -> str:
@@ -192,7 +192,10 @@ def debt_procedure(status: object, *, awaiting_merge_pr: int | None = None) -> s
     механикой): процедура та же, что у `draft`.
     """
     if awaiting_merge_pr is not None:
-        return f"мерж PR #{awaiting_merge_pr} учёткой из authorized_approver_accounts"
+        return (
+            f"merge PR #{awaiting_merge_pr} with an account from "
+            "authorized_approver_accounts"
+        )
     return APPROVE_PROCEDURE
 
 
@@ -269,8 +272,8 @@ def node_debt(
             status,
             DEBT_PINS,
             "approved с разошедшимися пинами — " + "; ".join(diverged),
-            "сперва одобрите изменившийся upstream — его каскад объявит "
-            f"долг этому узлу; затем {APPROVE_PROCEDURE}",
+            "first approve the changed upstream — its cascade will declare "
+            f"a debt for this node; then {APPROVE_PROCEDURE}",
         )
     recorded = meta.get(SELF_HASH_KEY)
     if not recorded:
@@ -290,6 +293,6 @@ def node_debt(
             DEBT_SELF_HASH,
             f"{SELF_HASH_KEY} разошёлся: подписано {recorded}, фактически "
             f"{actual} — собственные байты узла изменились с момента подписи",
-            f"{APPROVE_PROCEDURE} — это явное ПЕРЕОДОБРЕНИЕ",
+            f"{APPROVE_PROCEDURE} — this is an explicit RE-APPROVAL",
         )
     return None

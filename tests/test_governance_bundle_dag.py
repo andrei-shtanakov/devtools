@@ -54,12 +54,12 @@ def test_waves_mode_accepts_level_prefix_and_missing_dir(tmp_path: Path) -> None
 
 def test_waves_mode_refuses_a_hole_in_levels(tmp_path: Path) -> None:
     _bundle(tmp_path, ["00-charter.md", "15-behaviour-spec.md"])
-    with pytest.raises(RuntimeError, match="префикс"):
+    with pytest.raises(RuntimeError, match="prefix"):
         bundle_dag.check_bundle_composition(str(tmp_path), "spec", DAG, mode="waves")
 
 
 def test_full_mode_is_unchanged(tmp_path: Path) -> None:
-    with pytest.raises(RuntimeError, match="каталога бандла"):
+    with pytest.raises(RuntimeError, match="no bundle directory"):
         bundle_dag.check_bundle_composition(str(tmp_path), "spec", DAG)
     _bundle(tmp_path, [f for f, _ in DAG])
     assert bundle_dag.check_bundle_composition(str(tmp_path), "spec", DAG) == 4
@@ -151,7 +151,7 @@ def test_extra_and_missing_node_still_refuse_with_and_without_stray_file(
             (d / fname).write_text("x", encoding="utf-8")
         if with_stray:
             (d / "README.md").write_text("x", encoding="utf-8")
-        with pytest.raises(RuntimeError, match="не совпадает с заявленным"):
+        with pytest.raises(RuntimeError, match="does not match the declared"):
             check(str(tmp_path), d.name, bundle_dag.BUNDLE_DAG_LEGACY5)
 
     # Недостающий узел: заявлен полный DAG (6), в каталоге нет decomposition.
@@ -162,5 +162,5 @@ def test_extra_and_missing_node_still_refuse_with_and_without_stray_file(
             (d / fname).write_text("x", encoding="utf-8")
         if with_stray:
             (d / "README.md").write_text("x", encoding="utf-8")
-        with pytest.raises(RuntimeError, match="не совпадает с заявленным"):
+        with pytest.raises(RuntimeError, match="does not match the declared"):
             check(str(tmp_path), d.name, DAG)

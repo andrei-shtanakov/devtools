@@ -43,7 +43,7 @@ def stamp_text(proposal: str, *, merge_oid: str, pr: int) -> str:
     meta, body = split_frontmatter(proposal)
     if meta.get("status") != STATUS_PROPOSED:
         raise ValueError(
-            f"штамп выпускается из предложения, а не из {meta.get('status')!r}"
+            f"a stamp is issued from a proposal, not from {meta.get('status')!r}"
         )
     return join_frontmatter(
         {
@@ -92,17 +92,19 @@ class Verdict:
 
 
 def _unavailable(what: str) -> Verdict:
-    return Verdict("unavailable", f"не установлено: {what}")
+    return Verdict("unavailable", f"not established: {what}")
 
 
 def predicate(p: Proposal, f: AcceptFacts) -> Verdict:
     """Предикат §3.5: идентичность (1), актуальность оракула (2), акт (3)."""
     if f.state == "OPEN":
-        return Verdict("waiting", "PR предложения open — мержа ещё не было")
+        return Verdict("waiting", "proposal PR is open — not merged yet")
     if f.state == "CLOSED":
-        return Verdict("rejected", "closed — PR предложения закрыт без мержа")
+        return Verdict(
+            "rejected", "closed — the proposal PR was closed without a merge"
+        )
     if f.state != "MERGED":
-        return _unavailable(f"состояние PR ({f.state!r})")
+        return _unavailable(f"PR state ({f.state!r})")
     identity = _identity(p, f)
     if identity is not None:
         return identity
@@ -115,48 +117,56 @@ def predicate(p: Proposal, f: AcceptFacts) -> Verdict:
 def _identity(p: Proposal, f: AcceptFacts) -> Verdict | None:
     """`merged_blob_sha256 == ""` — файла в мерж-коммите нет (установлено)."""
     if p.head is None:
-        return _unavailable("голова предложения не записана")
+        return _unavailable("proposal head not recorded")
     if f.head is not None and f.head != p.head:  # голова первой (ревью круга 2)
-        return Verdict(
-            "rejected", f"head-moved: смержена {f.head}, предложена {p.head}"
-        )
+        return Verdict("rejected", f"head-moved: merged {f.head}, proposed {p.head}")
     if f.head is None or f.base is None or f.merged_blob_sha256 is None:
-        return _unavailable("голова/база PR или файл в мерж-коммите")
+        return _unavailable("PR head/base or the file in the merge commit")
     if f.base != p.base:
-        return Verdict("rejected", f"base: PR в {f.base}, предложение в {p.base}")
+        return Verdict("rejected", f"base: PR into {f.base}, proposal into {p.base}")
     if f.merged_blob_sha256 != p.text_sha256:
-        return Verdict("rejected", "blob: файл в мерж-коммите ≠ предложенному")
+        return Verdict(
+            "rejected", "blob: the file in the merge commit ≠ the proposed one"
+        )
     return None
 
 
 def _freshness(f: AcceptFacts) -> Verdict | None:
     if f.nodes_fresh is None or f.approval_pr_open is None or f.product_on_tip is None:
-        return _unavailable("актуальность оракула (узлы, PR одобрения, product_sha)")
+        return _unavailable("oracle freshness (nodes, approval PR, product_sha)")
     if not f.nodes_fresh:
-        return Verdict("superseded", "bundle: узлы на верхушке ≠ байтам bundle_pin")
+        return Verdict(
+            "superseded", "bundle: nodes at the tip ≠ the bytes of bundle_pin"
+        )
     if f.approval_pr_open:
-        return Verdict("superseded", "approval: открыт PR ветки одобрения воркстрима")
+        return Verdict(
+            "superseded", "approval: a PR of the workstream approval branch is open"
+        )
     if not f.product_on_tip:
-        return Verdict("superseded", "product: product_sha не предок верхушки")
+        return Verdict(
+            "superseded", "product: product_sha is not an ancestor of the tip"
+        )
     return None
 
 
 def _act(p: Proposal, f: AcceptFacts) -> Verdict:
     if f.merged_by is None or f.merge_oid is None:
-        return _unavailable("акт мержа (mergedBy/mergeCommit)")
+        return _unavailable("merge act (mergedBy/mergeCommit)")
     if p.human:
         if f.agent_login is None:
-            return _unavailable("учётка агента (исключить её из подписантов)")
+            return _unavailable("agent account (to exclude it from the signers)")
         if f.merged_by == f.agent_login or f.merged_by not in p.accounts:
             return Verdict(
-                "rejected", f"act: {f.merged_by} — не человек из снимка политики"
+                "rejected", f"act: {f.merged_by} — not a human from the policy snapshot"
             )
         return Verdict("stamping")
     if f.merged_by in p.accounts or f.merged_by == f.agent_login:
         return Verdict("stamping")
     if f.agent_login is None:
-        return _unavailable("учётка агента (мержер вне снимка)")
-    return Verdict("rejected", f"act: {f.merged_by} — ни агент, ни учётка снимка")
+        return _unavailable("agent account (the merger is outside the snapshot)")
+    return Verdict(
+        "rejected", f"act: {f.merged_by} — neither the agent nor a snapshot account"
+    )
 
 
 def check_stamp(expected: str, actual: str | None) -> str:

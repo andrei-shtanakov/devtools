@@ -174,7 +174,7 @@ def dag_for(
         return BUNDLE_DAG_LEGACY5
     if legacy_bundle in (3, 4):
         return BUNDLE_DAG[:legacy_bundle]
-    raise ValueError(f"legacy_bundle: ожидается 3, 4 или 5, получено {legacy_bundle!r}")
+    raise ValueError(f"legacy_bundle: expected 3, 4 or 5, got {legacy_bundle!r}")
 
 
 def check_bundle_composition(
@@ -209,10 +209,10 @@ def check_bundle_composition(
         if mode == "waves":
             return -1
         raise RuntimeError(
-            f"каталога бандла {bundle_dir!r} нет в {target_dir!r}: "
-            "проверьте bundle_dir в run.json и что бандл вмержен "
-            "в base; подбор --legacy-bundle отсутствующий "
-            "каталог не исправит"
+            f"no bundle directory {bundle_dir!r} in {target_dir!r}: "
+            "check bundle_dir in run.json and that the bundle is merged "
+            "into base; picking --legacy-bundle will not fix a missing "
+            "directory"
         )
     declared = {fname for fname, _ in dag}
     actual = bundle_composition(bundle)
@@ -220,11 +220,11 @@ def check_bundle_composition(
         return _level_prefix(dag, actual)
     if actual != declared:
         raise RuntimeError(
-            f"состав бандла {sorted(actual)} не совпадает с заявленным "
-            f"{sorted(declared)}: проверьте bundle_dir и что весь бандл "
-            "вмержен в base; если путь верен, доавторьте "
-            "недостающие узлы либо передайте "
-            "--legacy-bundle=3|4|5 с ТОЧНЫМ фактическим составом"
+            f"bundle composition {sorted(actual)} does not match the declared "
+            f"{sorted(declared)}: check bundle_dir and that the whole bundle "
+            "is merged into base; if the path is right, author the "
+            "missing nodes or pass "
+            "--legacy-bundle=3|4|5 with the EXACT actual composition"
         )
     return max(levels(dag).values(), default=-1)
 
@@ -238,9 +238,9 @@ def _level_prefix(
     prefix = {fname for fname, _ in dag_upto(dag, top)}
     if actual != prefix:
         raise RuntimeError(
-            f"состав бандла {sorted(actual)} не является префиксом DAG по "
-            f"уровням (ожидалось {sorted(prefix)} для уровней ≤ {top}): "
-            "дыра в уровнях — волновой прогон не продолжается"
+            f"bundle composition {sorted(actual)} is not a prefix of the DAG by "
+            f"levels (expected {sorted(prefix)} for levels ≤ {top}): "
+            "a gap in the levels — the wave run does not continue"
         )
     return top
 

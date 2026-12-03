@@ -25,11 +25,11 @@ GOOD = ar.ApprovalRequest(
 Mutation = Callable[[str], str]
 
 DEFECTS: list[tuple[str, Mutation, str]] = [
-    ("dup-top", lambda t: t + "purpose: discovery-brief-approval\n", "дубл"),
-    ("dup-policy", lambda t: t.replace("  sha:", "  ref: main\n  sha:"), "дубл"),
-    ("second-doc", lambda t: t + "---\nschema: x\n", "документ"),
-    ("extra-key", lambda t: t + "extra: '1'\n", "ключ"),
-    ("missing-key", lambda t: t.replace('run_id: "WS-1-abc123"\n', ""), "ключ"),
+    ("dup-top", lambda t: t + "purpose: discovery-brief-approval\n", "duplicate"),
+    ("dup-policy", lambda t: t.replace("  sha:", "  ref: main\n  sha:"), "duplicate"),
+    ("second-doc", lambda t: t + "---\nschema: x\n", "document"),
+    ("extra-key", lambda t: t + "extra: '1'\n", "keys"),
+    ("missing-key", lambda t: t.replace('run_id: "WS-1-abc123"\n', ""), "keys"),
     ("short-sha", lambda t: t.replace(POLICY_SHA, POLICY_SHA[:39]), "40 hex"),
     ("crlf", lambda t: t.replace("\n", "\r\n"), "CR"),
     (
@@ -46,9 +46,9 @@ DEFECTS: list[tuple[str, Mutation, str]] = [
     (
         "list-value",
         lambda t: t.replace('run_id: "WS-1-abc123"', "run_id: [1]"),
-        "строк",
+        "string",
     ),
-    ("non-str-key", lambda t: t + "? [a, b]\n: x\n", "скаляр"),
-    ("int-key", lambda t: t + "1: x\n", "строка"),
+    ("non-str-key", lambda t: t + "? [a, b]\n: x\n", "scalar"),
+    ("int-key", lambda t: t + "1: x\n", "is not a string"),
     ("not-yaml", lambda t: t + "policy: [\n", "YAML"),
 ]

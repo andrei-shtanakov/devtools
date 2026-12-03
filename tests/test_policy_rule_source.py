@@ -37,7 +37,7 @@ def test_policy_source_strict_and_no_config_unchanged(monkeypatch, tmp_path) -> 
     assert policy_rule.policy_source() == SSOT
     assert policy_rule.test_policy() is None
     _use_config(monkeypatch, tmp_path / "b", policy_repo="evil/policy", **_STRICT)
-    with pytest.raises(RuntimeError, match="расходится с authority-root SSOT"):
+    with pytest.raises(RuntimeError, match="diverges from the authority-root SSOT"):
         policy_rule.policy_source()
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "empty"))
     assert policy_rule.policy_source() == SSOT

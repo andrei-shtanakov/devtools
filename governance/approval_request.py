@@ -52,12 +52,12 @@ def _strict_mapping(loader: _StrictLoader, node: yaml.MappingNode) -> dict:
     seen: set[str] = set()
     for key_node, _ in node.value:
         if not isinstance(key_node, yaml.ScalarNode):
-            raise RequestError("ключ — не скаляр")
+            raise RequestError("key is not a scalar")
         key = loader.construct_object(key_node)
         if not isinstance(key, str):
-            raise RequestError(f"ключ {key!r} — не строка")
+            raise RequestError(f"key {key!r} is not a string")
         if key in seen:
-            raise RequestError(f"дублирующийся ключ {key!r}")
+            raise RequestError(f"duplicate key {key!r}")
         seen.add(key)
     return loader.construct_mapping(node)
 
@@ -94,36 +94,36 @@ def render(req: ApprovalRequest) -> str:
 def _string(mapping: dict, key: str) -> str:
     value = mapping.get(key)
     if not isinstance(value, str) or not value:
-        raise RequestError(f"{key}: ожидалась непустая строка, получено {value!r}")
+        raise RequestError(f"{key}: expected a non-empty string, got {value!r}")
     return value
 
 
 def _exact_keys(mapping: object, keys: tuple[str, ...], where: str) -> dict:
     if not isinstance(mapping, dict):
-        raise RequestError(f"{where}: ожидался mapping")
+        raise RequestError(f"{where}: expected a mapping")
     if set(mapping) != set(keys):
-        raise RequestError(f"{where}: ключи {sorted(mapping)} ≠ схеме {sorted(keys)}")
+        raise RequestError(f"{where}: keys {sorted(mapping)} ≠ schema {sorted(keys)}")
     return mapping
 
 
 def parse(text: str) -> ApprovalRequest:
     """Строгий разбор; `RequestError` на любой некорректности или неоднозначности."""
     if "\r" in text:
-        raise RequestError("CR в заявке: допускается только LF")
+        raise RequestError("CR in the request: only LF is allowed")
     try:
         docs = list(yaml.load_all(text, Loader=_StrictLoader))  # noqa: S506
     except yaml.YAMLError as exc:
-        raise RequestError(f"YAML не разбирается: {exc}") from exc
+        raise RequestError(f"YAML does not parse: {exc}") from exc
     if len(docs) != 1:
-        raise RequestError(f"ожидался ровно один YAML-документ, получено {len(docs)}")
-    top = _exact_keys(docs[0], _TOP, "заявка")
+        raise RequestError(f"expected exactly one YAML document, got {len(docs)}")
+    top = _exact_keys(docs[0], _TOP, "request")
     policy = _exact_keys(top["policy"], _POLICY, "policy")
     for key, expected in (("schema", SCHEMA), ("purpose", PURPOSE), ("brief", BRIEF)):
         if _string(top, key) != expected:
             raise RequestError(f"{key} {top[key]!r} ≠ {expected!r}")
     sha = _string(policy, "sha")
     if not _SHA.match(sha):
-        raise RequestError(f"policy.sha {sha!r}: нужно 40 hex")
+        raise RequestError(f"policy.sha {sha!r}: 40 hex required")
     return ApprovalRequest(
         brief_self_hash=_string(top, "brief_self_hash"),
         policy_repo=_string(policy, "repo"),
@@ -146,7 +146,7 @@ def main(argv: list[str] | None = None) -> int:
         # CR обходился бы именно на файловой границе.
         parse(Path(args.file).read_bytes().decode("utf-8"))
     except (RequestError, OSError, UnicodeError) as exc:
-        print(f"заявка отклонена: {exc}", file=sys.stderr)
+        print(f"request rejected: {exc}", file=sys.stderr)
         return 3
     return 0
 

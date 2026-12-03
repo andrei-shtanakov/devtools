@@ -674,7 +674,7 @@ def test_deliver_missing_bundle_dir_names_configuration_error(
 ) -> None:
     target = tmp_path / "alpha"
     target.mkdir()
-    with pytest.raises(RuntimeError, match="каталога бандла") as failure:
+    with pytest.raises(RuntimeError, match="no bundle directory") as failure:
         task_bridge.deliver(
             target_dir=str(target),
             repo_slug="owner/alpha",
@@ -685,8 +685,8 @@ def test_deliver_missing_bundle_dir_names_configuration_error(
             ops=_StubOps(),
         )
     message = str(failure.value)
-    assert "bundle_dir в run.json" in message
-    assert "вмержен в base" in message
+    assert "bundle_dir in run.json" in message
+    assert "merged into base" in message
     assert "--legacy-bundle" in message
 
 
@@ -699,7 +699,7 @@ def test_deliver_existing_wrong_bundle_dir_names_path_and_base(
     (bundle / "00-charter.md").write_text(CHARTER_MD)
     (bundle / "10-requirements.md").write_text(REQUIREMENTS_MD)
 
-    with pytest.raises(RuntimeError, match="состав бандла") as failure:
+    with pytest.raises(RuntimeError, match="bundle composition") as failure:
         task_bridge.deliver(
             target_dir=str(target),
             repo_slug="owner/alpha",
@@ -711,7 +711,7 @@ def test_deliver_existing_wrong_bundle_dir_names_path_and_base(
         )
     message = str(failure.value)
     assert "bundle_dir" in message
-    assert "весь бандл вмержен в base" in message
+    assert "the whole bundle is merged into base" in message
     assert "15-behaviour-spec.md" in message
 
 
@@ -965,7 +965,7 @@ def test_split_frontmatter_normalizes_yaml_error_to_value_error() -> None:
     PyYAML — мимо `except RuntimeError` в `main`. Разделители здесь
     целые: ветка «нет frontmatter вовсе» тут ни при чём."""
     broken = "---\nspec_stage: tasks\nversion: [1, 2\n---\n\nbody\n"
-    with pytest.raises(ValueError, match="невалидный YAML"):
+    with pytest.raises(ValueError, match="invalid YAML"):
         task_bridge.split_frontmatter(broken)
 
 
@@ -1028,7 +1028,7 @@ def test_dag_for_5_is_the_old_five_node_variant_not_a_slice() -> None:
 
 
 def test_dag_for_invalid_value_raises() -> None:
-    with pytest.raises(ValueError, match="3, 4 или 5"):
+    with pytest.raises(ValueError, match="3, 4 or 5"):
         task_bridge._dag_for(6)
 
 
@@ -1649,7 +1649,7 @@ def test_deliver_approve_legacy_mismatch_refuses_before_ops(
     target = _target(tmp_path)  # полный 5-узловой бандл (с decomposition)
     _stamped_tasks(target)
     ops = _ApproveOps()
-    with pytest.raises(RuntimeError, match="не совпадает"):
+    with pytest.raises(RuntimeError, match="does not match"):
         task_bridge.deliver_approve(
             _approve_state(target, monkeypatch),
             ops,
@@ -1664,11 +1664,11 @@ def test_check_approved_missing_bundle_dir_names_configuration(
     target = tmp_path / "alpha"
     target.mkdir()
 
-    with pytest.raises(RuntimeError, match="каталога бандла") as failure:
+    with pytest.raises(RuntimeError, match="no bundle directory") as failure:
         task_bridge.check_approved(
             str(target), "WS-alpha-7", "workstreams/WS-alpha-7/spec"
         )
-    assert "bundle_dir в run.json" in str(failure.value)
+    assert "bundle_dir in run.json" in str(failure.value)
 
 
 def test_deliver_approve_missing_bundle_dir_refuses_before_ops(
@@ -1678,9 +1678,9 @@ def test_deliver_approve_missing_bundle_dir_refuses_before_ops(
     target.mkdir()
     ops = _ApproveOps()
 
-    with pytest.raises(RuntimeError, match="каталога бандла") as failure:
+    with pytest.raises(RuntimeError, match="no bundle directory") as failure:
         task_bridge.deliver_approve(_approve_state(target, monkeypatch), ops)
-    assert "bundle_dir в run.json" in str(failure.value)
+    assert "bundle_dir in run.json" in str(failure.value)
     assert not ops.calls
 
 
@@ -4823,7 +4823,7 @@ class _SupersedeOps(_ProvOps):
 
 _SKIP_I8_PREFIX = "сверка §I8 не производилась (comparison: unavailable): "
 _REFUSAL_I8 = "это не переиздание, а другая доставка"
-_REFUSAL_COMPOSITION = "доавторьте"
+_REFUSAL_COMPOSITION = "author the missing nodes"
 
 
 def _add_file(name: str, text: str = "# заметка автора\n"):
@@ -5296,7 +5296,7 @@ def test_beh16_missing_bundle_dir_is_still_a_distinct_refusal(
     assert "base" in message
     assert _SKIP_I8_PREFIX not in out
     assert "unavailable" not in message
-    assert "состав бандла" not in message
+    assert "bundle composition" not in message
 
 
 def test_beh18_hermetic_and_uses_real_directories(
@@ -5782,7 +5782,7 @@ def test_forgotten_legacy_flag_refuses_by_composition_not_by_the_gate(
     before = _ledger_bytes()
 
     ops = _SupersedeOps(prs=[_MERGED_PR])
-    with pytest.raises(RuntimeError, match="не совпадает с заявленным") as one:
+    with pytest.raises(RuntimeError, match="does not match the declared") as one:
         tb.deliver_superseded(state, ops)  # --legacy-bundle забыт
     assert "--legacy-bundle" in str(one.value), "названа процедура"
     assert "повторите вызов" not in str(one.value), "повтор не поможет"
@@ -5795,7 +5795,7 @@ def test_forgotten_legacy_flag_refuses_by_composition_not_by_the_gate(
     rs.save(state)
     before = _ledger_bytes()
     plain = _ReconOps()
-    with pytest.raises(RuntimeError, match="не совпадает с заявленным") as two:
+    with pytest.raises(RuntimeError, match="does not match the declared") as two:
         tb.deliver_for_run(state, plain)
     assert "--legacy-bundle" in str(two.value)
     assert "повторите вызов" not in str(two.value)
@@ -10088,7 +10088,7 @@ def test_legacy_5_exact_composition(tmp_path: Path) -> None:
     )
     _composition(target, 5)
 
-    with pytest.raises(RuntimeError, match="не совпадает"):
+    with pytest.raises(RuntimeError, match="does not match"):
         _composition(target, 4)
     with pytest.raises(RuntimeError) as failure:
         _composition(target, None)
@@ -10099,7 +10099,7 @@ def test_legacy_5_exact_composition(tmp_path: Path) -> None:
     (Path(target) / "workstreams/WS-alpha-7/spec/25-acceptance.md").write_text(
         ACCEPTANCE_MD
     )
-    with pytest.raises(RuntimeError, match="не совпадает"):
+    with pytest.raises(RuntimeError, match="does not match"):
         _composition(target, 5)
 
 
@@ -10114,7 +10114,7 @@ def test_legacy_bundle_exact_composition(tmp_path: Path) -> None:
     )
     _composition(target, 4)
 
-    with pytest.raises(RuntimeError, match="не совпадает"):
+    with pytest.raises(RuntimeError, match="does not match"):
         _composition(target, 3)
     with pytest.raises(RuntimeError, match=r"--legacy-bundle=3\|4"):
         _composition(target, None)
@@ -10151,11 +10151,11 @@ def test_composition_missing_directory_is_not_an_empty_bundle(
     target = tmp_path / "alpha"
     target.mkdir()
 
-    with pytest.raises(RuntimeError, match="каталога бандла") as failure:
+    with pytest.raises(RuntimeError, match="no bundle directory") as failure:
         _composition(str(target), None)
     message = str(failure.value)
-    assert "состав бандла []" not in message
-    assert "bundle_dir в run.json" in message
+    assert "bundle composition []" not in message
+    assert "bundle_dir in run.json" in message
 
 
 def test_prospective_anchor_guards_composition_itself(tmp_path: Path) -> None:

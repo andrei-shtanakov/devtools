@@ -58,11 +58,13 @@ def test_config_policy_cannot_redirect_source(monkeypatch, tmp_path) -> None:
     значениями, а не перенаправление: конфиг не выбирает доверие. (В test
     `[policy]` не используется — `tests/test_policy_rule_source.py`.)"""
     _use_config(monkeypatch, tmp_path, policy_repo="evil/policy", **_STRICT)
-    with pytest.raises(RuntimeError, match="расходится с authority-root SSOT") as e:
+    with pytest.raises(
+        RuntimeError, match="diverges from the authority-root SSOT"
+    ) as e:
         policy_rule.policy_source()
     assert "evil/policy" in str(e.value) and SSOT[0] in str(e.value)
     _use_config(monkeypatch, tmp_path, policy_ref="other", **_STRICT)
-    with pytest.raises(RuntimeError, match="расходится"):
+    with pytest.raises(RuntimeError, match="diverges"):
         policy_rule.policy_source()
 
 

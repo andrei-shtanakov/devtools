@@ -52,15 +52,16 @@ def read_key(path: Path, key: str, what: str) -> str:
     try:
         text = path.read_text(encoding="utf-8")
     except OSError as exc:  # noqa: TRY003 — путь важнее классификации
-        raise RuntimeError(f"{what} недоступен: {path} ({exc})") from exc
+        raise RuntimeError(f"{what} is not available: {path} ({exc})") from exc
     found = definition_lines(text, key)
     if len(found) > 1:
         raise RuntimeError(
-            f"в {path} ключ {key} определён {len(found)} раз — файл битый; "
-            "какое значение настоящее, решает человек, не разбор"
+            f"key {key} is defined {len(found)} times in {path} — the file is "
+            "broken; which value is the real one is decided by a human, not by "
+            "parsing"
         )
     if not found:
-        raise RuntimeError(f"в {path} нет {key}")
+        raise RuntimeError(f"no {key} in {path}")
     if not found[0]:
-        raise RuntimeError(f"в {path} нет непустого {key}")
+        raise RuntimeError(f"no non-empty {key} in {path}")
     return found[0]

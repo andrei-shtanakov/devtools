@@ -55,14 +55,14 @@ def load_module(path: Path, expected_digest: str) -> types.ModuleType:
     data = path.read_bytes()
     digest = hashlib.sha256(data).hexdigest()
     if digest != expected_digest:
-        raise VendorError(f"{path.name}: sha256 {digest} ≠ пина {expected_digest}")
+        raise VendorError(f"{path.name}: sha256 {digest} ≠ pin {expected_digest}")
     source = data.decode("utf-8")
     for line, name in _IMPORTS.items():
         imported = line.rsplit(" ", 1)[-1]
         source = source.replace(line, f"from {_alias(name)} import {imported}")
     if _DISCOVERY_IMPORT.search(source):
         raise VendorError(
-            f"{path.name}: неизвестный import discovery — копия не замкнута"
+            f"{path.name}: unknown discovery import — the copy is not closed"
         )
     module = types.ModuleType(_alias(path.stem))
     module.__file__ = str(path)
@@ -75,7 +75,7 @@ def _bootstrap() -> Any:
     expected = pins()
     for name in ("approval.py", "hashing.py", "gate_check.py"):
         if name not in expected:
-            raise VendorError(f"PINNED.txt не пинует {name}")
+            raise VendorError(f"PINNED.txt does not pin {name}")
     render = types.ModuleType(_alias("render"))
     setattr(render, "GENERATED_BY", GENERATED_BY)
     sys.modules[render.__name__] = render

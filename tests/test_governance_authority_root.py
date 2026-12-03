@@ -222,7 +222,7 @@ def test_missing_ssot_raises(monkeypatch: pytest.MonkeyPatch) -> None:
     защиты молчанием.
     """
     monkeypatch.setattr(authority_root, "PATHS_FILE", Path("/no/such/paths.env"))
-    with pytest.raises(RuntimeError, match="недоступен"):
+    with pytest.raises(RuntimeError, match="is not available"):
         authority_root.prefixes()
 
 
@@ -251,7 +251,7 @@ def test_authority_root_rejects_duplicate_key(
         "AUTHORITY_ROOT_PREFIXES=.github/\nAUTHORITY_ROOT_PREFIXES=profiles/\n"
     )
     monkeypatch.setattr(authority_root, "PATHS_FILE", broken)
-    with pytest.raises(RuntimeError, match="определён 2 раз"):
+    with pytest.raises(RuntimeError, match="is defined 2 times"):
         authority_root.prefixes()
 
 
