@@ -753,7 +753,7 @@ def test_approved_with_diverged_pins_is_fail_closed(world: World) -> None:
     drive_to_approved(world, "requirements")
     world.sync()
     _mutate_body(world, "00-charter.md", "Чартер уехал мимо контракта.")
-    with pytest.raises(RuntimeError, match="diverged pins"):
+    with pytest.raises(RuntimeError, match="разошедшимися пинами"):
         approve(world, "requirements")
 
 

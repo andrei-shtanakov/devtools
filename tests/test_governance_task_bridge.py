@@ -3524,7 +3524,7 @@ def test_gate_refusal_on_debt_leaves_the_ledger_byte_identical(
     with pytest.raises(RuntimeError, match="не одобрен целиком") as failure:
         task_bridge.deliver_for_run(state, ops)
     assert "charter" in str(failure.value)
-    assert "never approved" in str(failure.value), "назван статус узла"
+    assert "не одобрялось" in str(failure.value), "назван статус узла"
     assert _ledger_bytes() == before, "леджер не тронут"
     assert not _effects(ops), "ни одного delivery-эффекта"
 
@@ -5977,8 +5977,8 @@ def test_traceless_noop_names_the_debt_nodes(tmp_path, monkeypatch, capsys):
     # в этом входе (ревью #194). Множество ловит и недосказанное, и
     # лишнее.
     assert _debt_nodes(out) == expected
-    assert "without a signature" in out, "назван класс 1 — вырезанное"
-    assert "diverged pins" in out, "назван класс 2 — подменённое"
+    assert "без подписи" in out, "назван класс 1 — вырезанное"
+    assert "разошедшимися пинами" in out, "назван класс 2 — подменённое"
     assert _ledger_bytes() == before, "no-op остался бесследным"
     assert not _effects(ops), "диагностика не завела эффектов"
 
