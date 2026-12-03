@@ -26,14 +26,17 @@ from lite.interview_state import SessionView
 from lite.output import say
 from lite.structure import (
     FAILED_TEXT,
-    TOPIC_LABELS,
+    QUESTION_HEAD,
     Agent,
     Ask,
     Failed,
     Question,
     Ready,
+    failed_message,
     structure_answer,
     to_payload,
+    top_up_question,
+    topic_label,
 )
 from lite.term_input import read_line
 
@@ -102,7 +105,7 @@ def chat(
     `send(question_id, yaml)` — ответ на вопрос, `resend` — замена ответа
     (`--supersede`, для добора тем), `upstream` — текст customer-брифа
     (для engineer-интервью; находки GC-05), `lang` — язык прогона для
-    приписки к промпту раскладки. Агент недоступен — `ChatError`. Ctrl-C
+    промптов агенту. Агент недоступен — `ChatError`. Ctrl-C
     во время работы агента или `discovery` — выход (`STOPPED`), как и на
     вопросе: отправленное уже записано."""
     session = str((state.interview or {}).get("session_id"))
@@ -127,6 +130,7 @@ def chat(
                 resend=resend,
                 load=load,
                 upstream=upstream,
+                lang=lang,
             )
     except _Stop:
         return ChatResult.STOPPED
@@ -157,10 +161,8 @@ def _answer_question(
 ) -> None:
     """Один вопрос: ответ, уточнения, отправка. Неудача — молча вернуться:
     цикл снова спросит `status` и покажет тот же вопрос."""
-    label = t(TOPIC_LABELS.get(q.coverage_key, q.coverage_key))
-    header = t("Вопрос {n} ({label}): {text}").format(
-        n=len(view.answers) + 1, label=label, text=q.text
-    )
+    label = topic_label(q.coverage_key)
+    header = t(QUESTION_HEAD).format(n=len(view.answers) + 1, label=label, text=q.text)
     text = _ask_human(header, read)
     _settle(q, text, view, read, agent, lambda payload: send(q.id, payload), lang)
 
@@ -202,8 +204,8 @@ def _top_up_topic(
     qid = _holder_question(view, key)
     if qid is None:
         return
-    label = t(TOPIC_LABELS.get(key, key))
-    q = Question(qid, key, t("Расскажите про тему «{label}».").format(label=label))
+    label = topic_label(key)
+    q = Question(qid, key, top_up_question(key, lang))
     header = t("Не хватает: {label} — {hint}").format(label=label, hint=t(TOP_UP_HINT))
     text = _ask_human(header, read)
     if is_skip(text):
@@ -242,13 +244,12 @@ def _settle(
     while True:
         may_ask = not skip and follow_ups < MAX_FOLLOW_UPS
         noted = _with_note(agent, refusal, lang)
-        result = _structured(q, text, view, noted, may_ask)
+        result = _structured(q, text, view, noted, may_ask, lang)
         if isinstance(result, Failed):
-            # текст сбоя раскладки сравнивается в обеих формах: его мог
-            # перевести и сам `lite.structure`
-            if result.message not in (FAILED_TEXT, t(FAILED_TEXT)):
+            # `Failed` несёт русский шаблон-признак; перевод — при показе
+            if result.message != FAILED_TEXT:
                 raise ChatError(result.message)
-            say(t(FAILED_TEXT))
+            say(failed_message(result))
             return
         if isinstance(result, Ask):
             follow_ups += 1
@@ -270,13 +271,18 @@ def _settle(
 
 
 def _structured(
-    q: Question, text: str, view: SessionView, agent: Agent, may_ask: bool
+    q: Question,
+    text: str,
+    view: SessionView,
+    agent: Agent,
+    may_ask: bool,
+    lang: str = "ru",
 ) -> Ready | Ask | Failed:
     """Раскладка ответа; голый пропуск (другого текста нет) — только `text`,
     без агента: раскладывать нечего, а агенту незачем что-то додумывать."""
     if is_skip(text):
         return Ready(to_payload(text, [], view))
-    return structure_answer(q, text, view, agent, may_ask=may_ask)
+    return structure_answer(q, text, view, agent, may_ask=may_ask, lang=lang)
 
 
 def _with_note(agent: Agent, refusal: str, lang: str = "ru") -> Agent:

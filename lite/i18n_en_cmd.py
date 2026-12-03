@@ -314,8 +314,6 @@ to correct a given answer: dfl answer --question <question id> --supersede --fil
     "у вопроса нет ответа-держателя — dfl run поставит его заново": (
         "the question has no holder answer — dfl run will post it again"
     ),
-    "Критерий для «{body}»: {shown}": "Criterion for “{body}”: {shown}",
-    "Уточнение к «{body}»: {words}": "Clarification to “{body}”: {words}",
     "незаконченного конвейера с темой {subject!r} нет": (
         "there is no unfinished pipeline with the subject {subject!r}"
     ),
@@ -372,9 +370,6 @@ to correct a given answer: dfl answer --question <question id> --supersede --fil
         "You already decided on this finding, it blocks again. What do we do?"
     ),
     # --- lite/interview_chat.py ---
-    "Вопрос {n} ({label}): {text}": "Question {n} ({label}): {text}",
-    "Расскажите про тему «{label}».": "Tell about the topic “{label}”.",
-    "Не хватает: {label} — {hint}": "Missing: {label} — {hint}",
     "Уточнение: {question}": "Clarification: {question}",
     # --- lite/output.py ---
     "{name}={raw!r} не целое число ≥ 0 — использую уровень 0": (

@@ -6,10 +6,6 @@
 
 Названные источники русского текста:
 
-- `TOPIC_LABELS` (`lite/structure.py`) — названия тем интервью, группа
-  «интервью» того же среза: здесь они только проходят через `t()`;
-- `failure_log.NO_CAUSE` — «причина не записана», группа «репо»: здесь
-  она проходит через `t()` и сравнивается в обеих формах;
 - `runlog.EXIT_PREFIX` — последняя строка лога, которую читают обратно;
 - подделки агента/discovery и слова человека в самих тестах.
 """
@@ -37,11 +33,9 @@ from lite import (
     runlog,
 )
 from lite import edge_resolve as er
-from lite import failure_log as fl
 from lite import interview_chat as ic
 from lite.personal import nodes
 from lite.personal import state as personal_state
-from lite.structure import TOPIC_LABELS
 from tests import test_lite_interview_chat as chat_fixtures
 from tests.test_lite_dfl import (  # noqa: F401
     SLUG,
@@ -70,18 +64,15 @@ from tests.test_lite_dfl_owner_review import (
 URL = "https://github.com/o/alpha/pull/9"
 #: название решения D-02 из узла-фикстуры (текст артефакта, не `dfl`)
 D02_TITLE = DESIGN.split("#### D-02", 1)[1].splitlines()[0].strip(" —:")
-#: чужие ключи каталога, которые до слияния групп остаются без перевода
-FOREIGN_LABELS = frozenset({*TOPIC_LABELS.values(), fl.NO_CAUSE})
 
 
 @pytest.fixture(autouse=True)
 def _english(env: Env, monkeypatch: pytest.MonkeyPatch) -> Iterator[None]:  # noqa: F811
-    """Вызов по-английски; после теста — ни одного промаха, кроме названий
-    тем интервью (ключи группы «интервью»)."""
+    """Вызов по-английски; после теста — ни одного промаха каталога."""
     monkeypatch.setenv(i18n.ENV_VAR, "en")
     i18n.reset_misses()
     yield
-    missed = i18n.misses() - FOREIGN_LABELS
+    missed = i18n.misses()
     i18n.set_language("ru")
     i18n.reset_misses()
     assert not missed, missed
@@ -460,9 +451,8 @@ def test_interview_json_label_goes_through_catalog(env: Env, monkeypatch) -> Non
     reply = dfl.iv.DiscoveryReply(20, {"next_action": action}, "")
     with i18n.language("en"):
         data = dfl._interview_data(state, _session_view(), reply)
-    # название темы — ключ каталога группы «интервью»: до слияния — промах
-    assert data["question"]["label"] in {"goals", TOPIC_LABELS["goals"]}
-    assert i18n.misses() <= FOREIGN_LABELS
+    assert data["question"]["label"] == "goals"
+    assert i18n.misses() == frozenset()
 
 
 def test_correct_asks_to_clarify(env: Env, monkeypatch, capsys) -> None:  # noqa: F811
@@ -610,8 +600,8 @@ def test_chat_headers_and_follow_up(capsys) -> None:
     assert result is ic.ChatResult.FINISHED
     out = capsys.readouterr().out
     question = chat_fixtures.QUESTIONS[0][2]  # текст вопроса — подделка discovery
-    _clean(out, question, TOPIC_LABELS["goals"])
-    assert "Question 1 (" in out and "Clarification: How will we know?" in out
+    _clean(out, question)
+    assert "Question 1 (goals): " in out and "Clarification: How will we know?" in out
     assert "Clarification: How will we know?\nHalf an hour" in agent.prompts[1]
 
 

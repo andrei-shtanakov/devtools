@@ -12,7 +12,7 @@ import pytest
 from governance import run_state as rs
 from lite import dfl, i18n, i18n_en
 from lite.personal import state
-from tests.lite_i18n_exceptions import CLASSES, EXCEPTIONS, PENDING_MODULES
+from tests.lite_i18n_exceptions import CLASSES, EXCEPTIONS
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -179,24 +179,18 @@ def _problems(
     literals: dict[str, set[str]],
     catalog: set[str],
     exceptions: dict[tuple[str, str], tuple[str, str]],
-    pending: frozenset[str],
 ) -> list[str]:
     """Нарушения полноты: непокрытый литерал, лишнее исключение, исключение
-    без класса или причины, модуль в `pending` без непокрытых литералов."""
+    без класса или причины."""
     problems: list[str] = []
     for (rel, literal), (cls, reason) in sorted(exceptions.items()):
         if literal not in literals.get(rel, set()):
             problems.append(f"исключение без литерала: {rel}: {literal!r}")
         if cls not in CLASSES or not reason.strip():
             problems.append(f"исключение без класса или причины: {rel}: {literal!r}")
-    for rel in sorted(pending - literals.keys()):
-        problems.append(f"PENDING_MODULES: нет модуля {rel}")
     for rel, found in sorted(literals.items()):
         left = sorted(x for x in found - catalog if (rel, x) not in exceptions)
-        if rel in pending and not left:
-            problems.append(f"PENDING_MODULES: {rel} закончен — уберите из списка")
-        if rel not in pending:
-            problems += [f"нет в каталоге: {rel}: {x!r}" for x in left]
+        problems += [f"нет в каталоге: {rel}: {x!r}" for x in left]
     return problems
 
 
@@ -221,39 +215,31 @@ def test_cyrillic_literals_skip_docstrings_and_see_fstrings():
 def test_completeness_rules():
     literals = {"lite/a.py": {"ключ", "слово", "текст"}, "lite/b.py": set()}
     exceptions = {("lite/a.py", "слово"): ("answer-word", "слово ответа")}
-    ok = _problems(literals, {"ключ", "текст"}, exceptions, frozenset())
+    ok = _problems(literals, {"ключ", "текст"}, exceptions)
     assert ok == []
-    uncovered = _problems(literals, {"ключ"}, exceptions, frozenset())
+    uncovered = _problems(literals, {"ключ"}, exceptions)
     assert uncovered == ["нет в каталоге: lite/a.py: 'текст'"]
-    waiting = _problems(literals, {"ключ"}, exceptions, frozenset({"lite/a.py"}))
-    assert waiting == []
 
 
 def test_completeness_rejects_stale_entries():
     literals = {"lite/a.py": {"ключ"}}
     stale = {("lite/a.py", "нет такого"): ("read-back", "метка файла")}
-    assert _problems(literals, {"ключ"}, stale, frozenset()) == [
+    assert _problems(literals, {"ключ"}, stale) == [
         "исключение без литерала: lite/a.py: 'нет такого'"
     ]
     other_file = {("lite/b.py", "ключ"): ("read-back", "метка файла")}
-    assert len(_problems(literals, {"ключ"}, other_file, frozenset())) == 1
-    done = _problems(literals, {"ключ"}, {}, frozenset({"lite/a.py"}))
-    assert done == ["PENDING_MODULES: lite/a.py закончен — уберите из списка"]
-    gone = _problems(literals, {"ключ"}, {}, frozenset({"lite/zz.py"}))
-    assert gone == ["PENDING_MODULES: нет модуля lite/zz.py"]
+    assert len(_problems(literals, {"ключ"}, other_file)) == 1
 
 
 @pytest.mark.parametrize("entry", [("нет-класса", "причина"), ("read-back", " ")])
 def test_completeness_rejects_unexplained_exception(entry):
     literals = {"lite/a.py": {"слово"}}
-    problems = _problems(literals, set(), {("lite/a.py", "слово"): entry}, frozenset())
+    problems = _problems(literals, set(), {("lite/a.py", "слово"): entry})
     assert problems == ["исключение без класса или причины: lite/a.py: 'слово'"]
 
 
 def test_lite_cyrillic_is_catalog_or_exception():
-    problems = _problems(
-        _lite_literals(), set(i18n_en.EN), EXCEPTIONS, frozenset(PENDING_MODULES)
-    )
+    problems = _problems(_lite_literals(), set(i18n_en.EN), EXCEPTIONS)
     assert not problems, "\n".join(problems)
 
 

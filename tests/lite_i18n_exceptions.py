@@ -1,14 +1,15 @@
 """Русские литералы `lite/`, которые не сообщения `dfl` (#769, срез 2).
 
 Тест полноты (`tests/test_lite_i18n.py`) требует, чтобы каждый строковый
-литерал с кириллицей вне докстрингов в `lite/**/*.py` был ключом каталога,
-записью `EXCEPTIONS` или лежал в модуле из `PENDING_MODULES`.
+литерал с кириллицей вне докстрингов в `lite/**/*.py` был ключом каталога
+или записью `EXCEPTIONS`.
 """
 
 from __future__ import annotations
 
 from tests.lite_i18n_exceptions_cmd import EXCEPTIONS_CMD
 from tests.lite_i18n_exceptions_interview import EXCEPTIONS_INTERVIEW
+from tests.lite_i18n_exceptions_repo import EXCEPTIONS_REPO
 
 #: Классы исключений — из таблицы «What is not a message» дизайна среза 2.
 CLASSES: frozenset[str] = frozenset(
@@ -31,46 +32,5 @@ CLASSES: frozenset[str] = frozenset(
 EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {
     **EXCEPTIONS_CMD,
     **EXCEPTIONS_INTERVIEW,
-    # --- группа «репо и установка» ---
-    ("lite/report.py", "да"): (
-        "answer-word",
-        "ответ «да» на вопрос об отправке отчёта; y/yes принимаются в обоих режимах",
-    ),
-    ("lite/report.py", "д"): (
-        "answer-word",
-        "краткое «да» на вопрос об отправке отчёта; y/yes принимаются в обоих режимах",
-    ),
-    ("lite/failure_log.py", "  причина:"): (
-        "read-back",
-        (
-            "строка блока отказа в хвосте вывода dfl; читается и английская "
-            "(`CAUSE_PREFIXES`), запись сбоя переживает вызов"
-        ),
-    ),
-    ("lite/failure_log.py", "подробно:"): (
-        "read-back",
-        (
-            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
-            "форма — в `ALL_HINT_PREFIXES`"
-        ),
-    ),
-    ("lite/failure_log.py", "отчёт разработчикам:"): (
-        "read-back",
-        (
-            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
-            "форма — в `ALL_HINT_PREFIXES`"
-        ),
-    ),
-    ("lite/failure_log.py", "дальше:"): (
-        "read-back",
-        (
-            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
-            "форма — в `ALL_HINT_PREFIXES`"
-        ),
-    ),
+    **EXCEPTIONS_REPO,
 }
-
-#: Модули, чьи литералы ещё не разобраны. Существует только на время среза:
-#: каждый следующий PR убирает свои модули, последний удаляет список. Модуль
-#: без непокрытых литералов в списке роняет тест — список обязан сокращаться.
-PENDING_MODULES: frozenset[str] = frozenset()

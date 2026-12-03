@@ -300,21 +300,27 @@ def cli(argv: list[str] | None = None) -> int:
     Неперехваченное исключение печатается traceback'ом, как прежде, с кодом 1,
     и последней строкой — подсказка `dfl report`. Ctrl-C — одна строка
     «прервано», код 130, без трассировки и записи сбоя. Запись сбоя — после
-    выхода из `tee_output`: только тогда вывод дочитан целиком."""
+    выхода из `tee_output`: только тогда вывод дочитан целиком. Хвост
+    (строка «прервано», подсказка, запись сбоя) — на языке вызова; затем
+    язык процесса возвращается прежний."""
     pending: list[Callable[[list[str]], None]] = []
-    with tee_output() as tail:
-        try:
-            code = main(argv, defer=pending)
-        except KeyboardInterrupt:
-            print(f"\n{t(INTERRUPTED)}", file=sys.stderr)
-            code = 130
-        except Exception:  # noqa: BLE001 — верхний уровень: traceback, код 1
-            traceback.print_exc()
-            print(t(REPORT_HINT), file=sys.stderr)
-            code = 1
-    for job in pending:
-        job(tail.lines())
-    return code
+    previous = i18n.current()
+    try:
+        with tee_output() as tail:
+            try:
+                code = _main(argv, defer=pending)
+            except KeyboardInterrupt:
+                print(f"\n{t(INTERRUPTED)}", file=sys.stderr)
+                code = 130
+            except Exception:  # noqa: BLE001 — верхний уровень: traceback, код 1
+                traceback.print_exc()
+                print(t(REPORT_HINT), file=sys.stderr)
+                code = 1
+        for job in pending:
+            job(tail.lines())
+        return code
+    finally:
+        i18n.set_language(previous)
 
 
 def main(
@@ -331,9 +337,25 @@ def main(
     записи, ни подсказок. Ненулевой код печатает `подробно: dfl log` (вызов писал лог) и подсказку
     `dfl report` (уровень ≥ 1 или без лога). С
     `defer` запись откладывается: `cli` выполнит её с полным хвостом вывода;
-    без него — пишется сразу с пустым хвостом."""
+    без него — пишется сразу с пустым хвостом. Язык вызова не переживает
+    вызов: на выходе возвращается прежний язык процесса; отложенная запись
+    выполняется на языке вызова."""
+    previous = i18n.current()
+    try:
+        return _main(argv, defer=defer)
+    finally:
+        i18n.set_language(previous)
+
+
+def _main(
+    argv: list[str] | None = None,
+    *,
+    defer: list[Callable[[list[str]], None]] | None = None,
+) -> int:
+    """Тело `main`; язык вызова после выхода остаётся установленным — его
+    возвращают `main` и `cli`."""
     global _LOG_PATH
-    i18n.set_language(i18n.DEFAULT_LANG)  # состояние не переживает вызов
+    i18n.set_language(i18n.DEFAULT_LANG)  # язык прошлого вызова не наследуется
     raw = list(sys.argv[1:] if argv is None else argv)
     with i18n.language(_help_language(raw, os.environ)):
         parser = _parser()  # строки справки переводятся при сборке парсера
@@ -354,7 +376,7 @@ def main(
         if defer is None:
             job([])
         else:
-            defer.append(job)
+            defer.append(_in_language(i18n.current(), job))
 
     code = 1
     try:
@@ -372,6 +394,19 @@ def main(
         return code
     finally:
         _close_log(code)
+
+
+def _in_language(
+    lang: str, job: Callable[[list[str]], None]
+) -> Callable[[list[str]], None]:
+    """Отложенная работа `job` на языке `lang` — языке вызова в момент,
+    когда её отложили."""
+
+    def run(lines: list[str]) -> None:
+        with i18n.language(lang):
+            job(lines)
+
+    return run
 
 
 def run_log(cwd: Path, *, list_only: bool, nth: int) -> int:
@@ -2084,7 +2119,9 @@ def _remote_pass(state: rs.RunState) -> tuple[pending.Question | None, bool]:
             gv.send_derived(session_id, resend, load_session)
             ir.mark(rd, ir.TABLE_AUTO, "done")
             continue
-        found = ir.next_question(reply, view, ir.load_marks(rd), **where)
+        found = ir.next_question(
+            reply, view, ir.load_marks(rd), **where, lang=i18n.current()
+        )
         if found is None:
             rec = pending.load(rd)  # вопрос, которого проход больше не ставит
             if rec is not None and rec.get("kind") in pending.INTERVIEW_KINDS:
@@ -3152,7 +3189,7 @@ def _v13_part(
     if how == "nfr" and not gv.with_category(doc, arg):
         raise DflError(t(gv.NO_REQUIREMENT).format(label=t(gv.NUMERIC_LABELS[arg])))
     if how == "table" and not gv.with_row(doc, arg, text):
-        raise DflError(t(gv.NO_CONSTRAINT).format(category=arg))
+        raise DflError(t(gv.NO_CONSTRAINT).format(category=t(arg)))
     entries = list(doc.get("entries") or [])
     return holder, text, entries, list(doc.get("translations") or [])
 
@@ -3187,13 +3224,9 @@ def _criterion_part(
     entries = yaml.safe_load(st.to_payload("", items, view))["entries"]
     if agreed:
         shown, _research = gr.shown_hypothesis(entries[0], entries[1:], view)
-        note = t("Критерий для «{body}»: {shown}").format(
-            body=record["body"], shown=shown
-        )
+        note = t(gr.CRITERION_NOTE).format(body=record["body"], shown=shown)
     else:
-        note = t("Уточнение к «{body}»: {words}").format(
-            body=record["body"], words=words
-        )
+        note = t(gr.WORDS_NOTE).format(body=record["body"], words=words)
     return view.holders[eid], note, entries, []
 
 
@@ -3386,7 +3419,7 @@ def _interview_data(
         else {
             "id": q.id,
             "topic": q.coverage_key,
-            "label": t(st.TOPIC_LABELS.get(q.coverage_key, q.coverage_key)),
+            "label": st.topic_label(q.coverage_key),
             "text": q.text,
         }
     )
@@ -3427,6 +3460,7 @@ def correct(cwd: Path, text: str, subject: str | None) -> int:
             agent=agent,
             load=load_session,
             send=_sender(state, supersede=True),
+            lang=i18n.current(),
         )
     except (iview.CorrectError, InterviewStateError) as exc:
         raise DflError(str(exc)) from exc
