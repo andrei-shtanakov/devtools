@@ -691,7 +691,7 @@ def test_real_ops_author_disp_always_refuses_without_spawning(monkeypatch):
     monkeypatch.setattr(ops_mod.subprocess, "Popen", boom)
     result = RealOps().author_disp("/t", "task", "/cfg.toml", "beh-x", resume=True)
     assert result == ops_mod.author_launch.refuse_disp()
-    assert not result.ok and "disp вне v1" in result.reason
+    assert not result.ok and "disp is outside v1" in result.reason
 
 
 def test_author_prompt_names_two_paths_dsl_and_filenames():

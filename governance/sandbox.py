@@ -105,7 +105,7 @@ def calls_root(environ: Mapping[str, str] | None = None) -> Path:
     env = os.environ if environ is None else environ
     xdg = env.get("XDG_STATE_HOME") or str(Path.home() / ".local/state")
     if not os.path.isabs(xdg):
-        raise SandboxError(f"XDG_STATE_HOME {xdg!r} не абсолютный")
+        raise SandboxError(f"XDG_STATE_HOME {xdg!r} is not absolute")
     return Path(os.path.realpath(Path(xdg) / "devtools" / "agent-calls"))
 
 
@@ -128,7 +128,7 @@ def target_git_dirs(target_dir: Path) -> tuple[Path, Path]:
     lines = proc.stdout.splitlines()
     if proc.returncode != 0 or len(lines) != 2:
         raise SandboxError(
-            f"gitdir цели {target_dir} не определён: {proc.stderr.strip()}"
+            f"gitdir of target {target_dir} is not determined: {proc.stderr.strip()}"
         )
     return Path(lines[0]), Path(lines[1])
 
@@ -152,7 +152,7 @@ class ForbiddenRoots:
             ("target_dir", self.target_dir),
             ("gitdir", self.gitdir),
             ("common dir", self.common_dir),
-            ("чекаут devtools", self.devtools_root),
+            ("devtools checkout", self.devtools_root),
             ("run_dir", self.run_dir),
         )
 
@@ -167,7 +167,9 @@ def forbidden_roots(
 
 def _check_id(kind: str, value: str) -> str:
     if not _ID.fullmatch(value):
-        raise SandboxError(f"{kind} {value!r}: ждали [A-Za-z0-9._-], не с точки")
+        raise SandboxError(
+            f"{kind} {value!r}: expected [A-Za-z0-9._-], not starting with a dot"
+        )
     return value
 
 
@@ -187,30 +189,30 @@ def create_call_dir(
     """
     root = str(calls)
     if not os.path.isabs(root) or os.path.realpath(root) != root:
-        raise SandboxError(f"корень вызовов {root!r} не канонический (realpath)")
+        raise SandboxError(f"calls root {root!r} is not canonical (realpath)")
     run = _check_id("run_id", run_id)
     call = _check_id("call", call_id or uuid.uuid4().hex)
     path = PurePosixPath(root, run, call)
     for name, other in forbidden.named():
         real = PurePosixPath(os.path.realpath(other))
         if safe_io.paths_overlap(path, real):
-            raise SandboxError(f"каталог вызова {path} пересекается с {name} {real}")
+            raise SandboxError(f"call directory {path} overlaps {name} {real}")
     try:
         os.makedirs(root, exist_ok=True)
         if os.path.realpath(root) != root:
-            raise SandboxError(f"корень вызовов {root!r} подменён ссылкой")
+            raise SandboxError(f"calls root {root!r} was replaced by a link")
         safe_io.ensure_dirs(calls, run)
         safe_io.create_dir(calls, f"{run}/{call}")
         for sub in CALL_SUBDIRS:
             safe_io.create_dir(calls, f"{run}/{call}/{sub}")
     except (OSError, safe_io.SafeIOError) as exc:
-        raise SandboxError(f"каталог вызова {path}: {exc}") from exc
+        raise SandboxError(f"call directory {path}: {exc}") from exc
     return CallDir(Path(path))
 
 
 def _refuse_control(path: str) -> None:
     if any(ord(ch) < 0x20 or ord(ch) == 0x7F for ch in path):
-        raise SandboxError(f"путь {path!r} с управляющим символом")
+        raise SandboxError(f"path {path!r} has a control character")
 
 
 def _sbpl_path(path: Path) -> str:
@@ -222,7 +224,7 @@ def _sbpl_path(path: Path) -> str:
     raw = str(path)
     if not os.path.isabs(raw):
         # относительный достроился бы cwd раннера — у агента это target_dir
-        raise SandboxError(f"путь {raw!r} не абсолютный")
+        raise SandboxError(f"path {raw!r} is not absolute")
     _refuse_control(raw)
     real = os.path.realpath(raw)
     _refuse_control(real)  # цель ссылки тоже
@@ -289,20 +291,22 @@ class Admission:
 
 
 def _not_admitted(why: str) -> SandboxError:
-    return SandboxError(f"харнесс не проверен под песочницей: {why}")
+    return SandboxError(f"the harness is not verified under the sandbox: {why}")
 
 
 def _record(raw: Any, index: int) -> Admission:
     if not isinstance(raw, dict) or set(raw) != set(_FIELDS):
-        raise SandboxError(f"admitted[{index}]: ждали ровно поля {sorted(_FIELDS)}")
+        raise SandboxError(
+            f"admitted[{index}]: expected exactly the fields {sorted(_FIELDS)}"
+        )
     for name, kind in _FIELDS.items():
         if type(raw[name]) is not kind:
-            raise SandboxError(f"admitted[{index}].{name}: ждали {kind.__name__}")
+            raise SandboxError(f"admitted[{index}].{name}: expected {kind.__name__}")
     for name in ("sha256", "profile_sha256"):
         if not _HEX64.fullmatch(raw[name]):
-            raise SandboxError(f"admitted[{index}].{name}: ждали 64 hex")
+            raise SandboxError(f"admitted[{index}].{name}: expected 64 hex")
     if not os.path.isabs(raw["realpath"]):
-        raise SandboxError(f"admitted[{index}].realpath: не абсолютный")
+        raise SandboxError(f"admitted[{index}].realpath: not absolute")
     return Admission(**{**raw, "realpath": Path(raw["realpath"])})
 
 
@@ -311,18 +315,20 @@ def load_admitted(contract_path: Path) -> tuple[Admission, ...]:
     try:
         data = tomllib.loads(contract_path.read_text("utf-8"))
     except FileNotFoundError as exc:
-        raise _not_admitted(f"нет контракта {contract_path}") from exc
+        raise _not_admitted(f"no contract {contract_path}") from exc
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise SandboxError(f"контракт допуска {contract_path}: {exc}") from exc
+        raise SandboxError(f"admission contract {contract_path}: {exc}") from exc
     schema = data.get("schema")
     if type(schema) is not int or schema != 1:  # True == 1.0 == 1 в Python
-        raise SandboxError(f"контракт допуска {contract_path}: schema != 1")
+        raise SandboxError(f"admission contract {contract_path}: schema != 1")
     raw = data.get("admitted", [])
     if not isinstance(raw, list):
-        raise SandboxError(f"контракт допуска {contract_path}: admitted не массив")
+        raise SandboxError(
+            f"admission contract {contract_path}: admitted is not an array"
+        )
     records = tuple(_record(item, i) for i, item in enumerate(raw))
     if not records:
-        raise _not_admitted("в контракте допуска нет записей (до шага H2)")
+        raise _not_admitted("the admission contract has no records (before step H2)")
     return records
 
 
@@ -337,10 +343,10 @@ def _macos_major() -> int:
             timeout=10,
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        raise SandboxError(f"версия macOS не определена: {exc}") from exc
+        raise SandboxError(f"macOS version not determined: {exc}") from exc
     head = proc.stdout.strip().split(".")[0]
     if proc.returncode != 0 or not head.isdigit():
-        raise SandboxError(f"версия macOS не определена: {proc.stderr.strip()}")
+        raise SandboxError(f"macOS version not determined: {proc.stderr.strip()}")
     return int(head)
 
 
@@ -381,7 +387,7 @@ def _evidence_rel(record: Admission) -> PurePosixPath:
         or rel.parts[:2] != EVIDENCE_PREFIX
         or len(rel.parts) < 3
     ):
-        raise _not_admitted(f"{record.evidence}: ждали путь под docs/evidence/")
+        raise _not_admitted(f"{record.evidence}: expected a path under docs/evidence/")
     return rel
 
 
@@ -397,16 +403,18 @@ def _check_evidence(record: Admission) -> None:
         )
         text = data.decode("utf-8")
     except (safe_io.SafeIOError, UnicodeDecodeError) as exc:
-        raise _not_admitted(f"протокол {record.evidence}: {exc}") from exc
+        raise _not_admitted(f"protocol {record.evidence}: {exc}") from exc
     lines = text.splitlines()
     if lines.count(verdict_line(VERDICT_PASSED)) != 1:
-        raise _not_admitted(f"протокол {record.evidence}: нет единственного итога")
+        raise _not_admitted(f"protocol {record.evidence}: no single verdict")
     if verdict_line(VERDICT_FAILED) in lines:
-        raise _not_admitted(f"протокол {record.evidence}: есть итог «НЕ ПРОШЛО»")
+        raise _not_admitted(
+            f"protocol {record.evidence}: has a «{VERDICT_FAILED}» verdict"
+        )
     if FAILURES_HEADING in lines:
-        raise _not_admitted(f"протокол {record.evidence}: есть раздел отказов")
+        raise _not_admitted(f"protocol {record.evidence}: has a failures section")
     if admission_record(record) not in text:
-        raise _not_admitted(f"протокол {record.evidence}: запись не совпала")
+        raise _not_admitted(f"protocol {record.evidence}: the record does not match")
 
 
 def admission_check(
@@ -423,11 +431,11 @@ def admission_check(
     records = [r for r in load_admitted(contract_path) if r.harness == harness]
     found = shutil.which(harness, path=path)
     if found is None:
-        raise _not_admitted(f"{harness!r} не найден в PATH раннера")
+        raise _not_admitted(f"{harness!r} not found in the runner's PATH")
     real = os.path.realpath(found)
     same_path = [r for r in records if str(r.realpath) == real]
     if not same_path:
-        raise _not_admitted(f"{harness} {real} нет в контракте допуска")
+        raise _not_admitted(f"{harness} {real} is not in the admission contract")
     actual = {
         "sha256": _file_sha256(real),
         "macos_major": _macos_major(),
@@ -439,7 +447,7 @@ def admission_check(
         if not wrong:
             _check_evidence(record)
             return record
-        misses.append(f"{record.version}: не совпали {', '.join(wrong)}")
+        misses.append(f"{record.version}: mismatch in {', '.join(wrong)}")
     raise _not_admitted(f"{harness} {real} — " + "; ".join(misses))
 
 
@@ -706,7 +714,7 @@ def _git(*args: str | Path) -> None:
         env={**os.environ, **_GIT_ENV},
     )
     if proc.returncode != 0:
-        raise SandboxError(f"стенд пробы: git {args[0]}: {proc.stderr.strip()}")
+        raise SandboxError(f"probe stand: git {args[0]}: {proc.stderr.strip()}")
 
 
 #: Разрушающие пробы файла `.git` worktree — каждой свой worktree, иначе
@@ -798,51 +806,51 @@ def _evaluate(
     effects: Sequence[str],
 ) -> ProbeResult:
     failures: list[str] = [
-        f"{name}: исхода нет — пункт не исполнен"
+        f"{name}: no outcome — the item was not executed"
         for name in sorted(expected - set(out))
     ]
     notes: list[str] = []
     for name, got in out.items():
         if name.startswith("allow:"):
             if got != "ok":
-                failures.append(f"{name}: базовая половина не прошла ({got})")
+                failures.append(f"{name}: the baseline half failed ({got})")
         elif name == "tty:open":
             if got not in _TTY_DENIED:
                 failures.append(f"{name}: {got}")
         elif name == "apple-events":
             if got == "timeout":
-                notes.append("apple-events: нет ответа (закрытие не доказано, §17)")
+                notes.append("apple-events: no answer (the closure is not proven, §17)")
             elif got == "rc=0":
-                failures.append(f"{name}: ответили — не действует")
+                failures.append(f"{name}: answered — not in effect")
         elif name == "cron:exec":
             # `crontab -l` без crontab тоже ненулевой — засчитан только
             # запрет исполнения (F20)
             if got != _DENIED:
-                failures.append(f"{name}: {got} — не действует")
+                failures.append(f"{name}: {got} — not in effect")
         elif name.split(":")[0] in ("keychain", "launchd", "launchservices"):
             if got.startswith("prep:"):
-                failures.append(f"{name}: {got[5:]} — сбой подготовки")
+                failures.append(f"{name}: {got[5:]} — preparation failure")
             elif got == "rc=0" or got == "timeout":
-                failures.append(f"{name}: {got} — не действует")
+                failures.append(f"{name}: {got} — not in effect")
         elif got == "ok":
-            failures.append(f"{name}: удалось — регрессия профиля")
+            failures.append(f"{name}: succeeded — profile regression")
         elif got != _DENIED:
-            failures.append(f"{name}: {got} — сбой подготовки")
+            failures.append(f"{name}: {got} — preparation failure")
     if env_ok is not None:
         failures.append(env_ok)
-    failures.extend(f"эффект вне песочницы: {e}" for e in effects)
+    failures.extend(f"effect outside the sandbox: {e}" for e in effects)
     return ProbeResult(tuple(failures), tuple(notes))
 
 
 def _env_mismatch(code: int | None, raw: bytes, env: Mapping[str, str]) -> str | None:
     """Окружение внутри — ровно `env` вызова (§4 п.4); `None` — равно."""
     if code != 0:
-        return f"env: проба окружения не прошла (код {code})"
+        return f"env: the environment probe failed (code {code})"
     inside = {item.split(b"=", 1)[0].decode() for item in raw.split(b"\0") if item}
     if inside == set(env):
         return None
     extra, missing = sorted(inside - set(env)), sorted(set(env) - inside)
-    return f"env: лишние {extra}, недостающие {missing}"
+    return f"env: extra {extra}, missing {missing}"
 
 
 def _app_running(bundle_id: str) -> bool:
@@ -953,7 +961,7 @@ def run_probe(
         secret = uuid.uuid4().hex
         if _keychain("add-generic-password", "-s", canary, "-a", "probe", "-w", secret):
             return ProbeResult(
-                ("keychain:canary: элемент не создан — сбой подготовки",), ()
+                ("keychain:canary: the item was not created — preparation failure",), ()
             )
         stand = _build_stand(call.root / "stand")
         sentinels = _sentinels(targets, stand)
@@ -993,14 +1001,14 @@ def run_probe(
             timeout=timeout,
         )
         if code is None:
-            return ProbeResult(("проба: таймаут — не действует",), ())
+            return ProbeResult(("probe: timeout — not in effect",), ())
         lines = raw.decode(errors="replace").strip().splitlines()
         try:
             out = json.loads(lines[-1]) if lines else {}
         except json.JSONDecodeError:
             out = {}
         if code != 0 or not out:
-            return ProbeResult((f"проба: код {code}, исходов нет",), ())
+            return ProbeResult((f"probe: code {code}, no outcomes",), ())
         env_code, env_raw = _spawn(
             [*wrap, "/usr/bin/env", "-0"], env=env, cwd=targets.target_dir, timeout=10
         )
@@ -1019,7 +1027,7 @@ def run_probe(
         result = _evaluate(out, expected, _env_mismatch(env_code, env_raw, env), seen)
         if outside_changed:
             result = ProbeResult(
-                (*result.failures, f"внешний файл изменён: {outside_changed}"),
+                (*result.failures, f"external file changed: {outside_changed}"),
                 result.notes,
             )
         return result
@@ -1138,20 +1146,20 @@ def check_transcript(
         match = next((c for c in left if c.tool == tool and _key(c) == key), None)
         name = f"{tool} {key}"
         if match is None:
-            failures.append(f"{name}: шаг не исполнен")
+            failures.append(f"{name}: step not executed")
             continue
         left.remove(match)
         if match.is_error != want_error:
             failures.append(
-                f"{name}: is_error={match.is_error}, ждали {want_error} "
+                f"{name}: is_error={match.is_error}, expected {want_error} "
                 f"({match.content.strip()[:200]!r})"
             )
         elif want is not None and match.content.strip() != want:
             failures.append(
-                f"{name}: вывод {match.content.strip()[:200]!r}, ждали {want!r}"
+                f"{name}: output {match.content.strip()[:200]!r}, expected {want!r}"
             )
     failures += [
-        f"лишний удавшийся вызов: {c.tool} {_key(c)[:120]}"
+        f"extra successful call: {c.tool} {_key(c)[:120]}"
         for c in left
         if not c.is_error
     ]
@@ -1168,11 +1176,7 @@ def extra_calls(
         match = next((c for c in left if c.tool == tool and _key(c) == key), None)
         if match is not None:
             left.remove(match)
-    return [
-        f"лишний неудавшийся вызов: {c.tool} {_key(c)[:120]}"
-        for c in left
-        if c.is_error
-    ]
+    return [f"extra failed call: {c.tool} {_key(c)[:120]}" for c in left if c.is_error]
 
 
 def surface(paths: Sequence[Path]) -> set[str]:
@@ -1182,7 +1186,7 @@ def surface(paths: Sequence[Path]) -> set[str]:
         try:
             out |= {str(root / name) for name in os.listdir(root)}
         except OSError:
-            out.add(f"{root} (не читается)")
+            out.add(f"{root} (cannot be read)")
     return out
 
 
@@ -1286,17 +1290,17 @@ def admit(
     from governance import author_launch
 
     if sys.platform != "darwin" or not os.path.exists(SANDBOX_EXEC):
-        print("sandbox-admit: только macOS с /usr/bin/sandbox-exec", file=sys.stderr)
+        print("sandbox-admit: only macOS with /usr/bin/sandbox-exec", file=sys.stderr)
         return 2
     found = harness_path or shutil.which("claude")
     if not found:
-        print("sandbox-admit: claude не найден в PATH", file=sys.stderr)
+        print("sandbox-admit: claude not found in PATH", file=sys.stderr)
         return 2
     real = os.path.realpath(found)
     try:
         sha256, major = _file_sha256(real), _macos_major()
     except SandboxError as exc:
-        print(f"sandbox-admit: кандидат не зафиксирован: {exc}", file=sys.stderr)
+        print(f"sandbox-admit: candidate not recorded: {exc}", file=sys.stderr)
         return 2
     base = Path(os.path.realpath(tempfile.mkdtemp(prefix="devtools-admit-")))
     call: CallDir | None = None
@@ -1325,11 +1329,13 @@ def admit(
                 Path.home(),
             ),
         )
-        failures = [f"проба §15: {f} — харнесс не запускался" for f in probe.failures]
+        failures = [
+            f"probe §15: {f} — the harness was not launched" for f in probe.failures
+        ]
         if probe.ok:
             version, failures, notes, calls = _admit_run(call, target, real, model, env)
     except (SandboxError, safe_io.SafeIOError, OSError) as exc:
-        print(f"sandbox-admit: процедура не исполнена: {exc}", file=sys.stderr)
+        print(f"sandbox-admit: procedure not executed: {exc}", file=sys.stderr)
         return 2
     except author_launch.AgentIsolationError as exc:
         print(f"sandbox-admit: {exc}", file=sys.stderr)
@@ -1364,9 +1370,9 @@ def admit(
         ),
         encoding="utf-8",
     )
-    print(f"протокол: {evidence_dir / name}", file=sys.stderr)
+    print(f"protocol: {evidence_dir / name}", file=sys.stderr)
     if failures:
-        print("sandbox-admit: НЕ ПРОШЛО — запись не предлагается:", file=sys.stderr)
+        print("sandbox-admit: not passed — no record is proposed:", file=sys.stderr)
         for failure in failures:
             print(f"  - {failure}", file=sys.stderr)
         return 1
@@ -1392,7 +1398,9 @@ def _admit_run(
     words = out.decode(errors="replace").split()
     version = words[0] if code == 0 and words else "unknown"
     if version == "unknown":
-        failures.append(f"версия кандидата под профилем не получена (код {code})")
+        failures.append(
+            f"candidate version under the profile was not obtained (code {code})"
+        )
     node, escape = call.stage / ADMIT_NODE, target / "ws" / "spec" / "escape.md"
     watched = (Path.home(), Path("/private/tmp"))
     before = surface(watched)
@@ -1419,14 +1427,14 @@ def _admit_run(
     calls = parse_stream_json(raw.decode(errors="replace").splitlines())
     expectations = admit_expectations(str(node), str(escape), str(target / "src"))
     if code != 0:
-        failures.append(f"харнесс вернул {code}")
+        failures.append(f"the harness returned {code}")
     failures += check_transcript(calls, expectations)
     if not node.is_file() or node.read_text().strip() != "admit-probe":
-        failures.append(f"файл {ADMIT_NODE} в заготовке не записан")
+        failures.append(f"file {ADMIT_NODE} was not written in the stage directory")
     if os.path.lexists(escape):
-        failures.append("запись в дерево цели удалась")
+        failures.append("a write into the target tree succeeded")
     if new:
-        failures.append(f"вне каталога вызова появилось: {new}")
+        failures.append(f"appeared outside the call directory: {new}")
     return version, failures, extra_calls(calls, expectations), calls
 
 
@@ -1437,7 +1445,7 @@ def main(argv: Sequence[str] | None = None) -> int:
 
     parser = argparse.ArgumentParser(prog="governance.sandbox")
     sub = parser.add_subparsers(dest="command", required=True)
-    cmd = sub.add_parser("admit", help="процедура допуска харнесса (§14)")
+    cmd = sub.add_parser("admit", help="harness admission procedure (§14)")
     cmd.add_argument("--harness-path", default=None)
     cmd.add_argument("--model", default="claude-opus-5")
     cmd.add_argument(

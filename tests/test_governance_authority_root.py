@@ -607,7 +607,7 @@ def test_author_sandbox_admission_records_are_valid_and_evidenced() -> None:
     data = _tomllib().loads(contract.read_text("utf-8"))
     assert data["schema"] == 1
     if not data.get("admitted"):
-        with pytest.raises(sandbox.SandboxError, match="не проверен"):
+        with pytest.raises(sandbox.SandboxError, match="is not verified"):
             sandbox.load_admitted(contract)
         return
     passed = "**Итог: ПРОШЛО — запись допуска предложена.**"
