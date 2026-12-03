@@ -18,6 +18,7 @@ from governance.discovery_contract.gate_check import (
     REQUIRED_CATEGORIES,
 )
 from lite.gate_repair import _agrees
+from lite.i18n import t
 from lite.interview_state import SessionView
 
 DOMAIN_LABELS = {
@@ -30,27 +31,48 @@ NUMERIC_QUESTIONS = {
     "perf": "Есть ли ожидания по скорости ответа и объёму работы?",
     "cost": "Есть ли ожидания по стоимости и бюджету?",
 }
+# Английские основы — рядом с русскими, действуют в обоих режимах (#769).
 CATEGORY_STEMS = {
-    "perf": ("скорост", "быстр", "секунд", "задержк", "ожидан", "объём", "нагрузк"),
-    "cost": ("стоим", "бюджет", "цен", "расход", "денег", "дорог", "дороже", "₽"),
-    "security": ("безопасн", "доступ", "парол", "шифр", "утечк"),
-    "compliance": ("регламент", "закон", "аудит", "соответств"),
-    "safety": ("вред", "опасн"),
-    "availability": ("доступност", "простой", "отказ"),
-    "quality": ("качеств",),
-}
+    "perf": (
+        "скорост", "быстр", "секунд", "задержк", "ожидан", "объём", "нагрузк",
+        "speed", "fast", "slow", "latenc", "delay", "throughput", "performan",
+    ),
+    "cost": (
+        "стоим", "бюджет", "цен", "расход", "денег", "дорог", "дороже", "₽",
+        "cost", "budget", "pric", "expens", "spend", "money", "cheap", "$",
+    ),
+    "security": (
+        "безопасн", "доступ", "парол", "шифр", "утечк",
+        "secur", "password", "encrypt", "leak", "breach",
+    ),
+    "compliance": (
+        "регламент", "закон", "аудит", "соответств",
+        "complian", "regulat", "legal", "audit",
+    ),
+    "safety": ("вред", "опасн", "harm", "danger", "injur", "safety", "unsafe"),
+    "availability": (
+        "доступност", "простой", "отказ",
+        "availab", "uptime", "downtime", "outage",
+    ),
+    "quality": ("качеств", "quality"),
+}  # fmt: skip
 # В слове побеждает самая длинная основа: «доступность» — availability, не
 # security («доступ»); «безопасность» — security, не safety («опасн»).
 UNKNOWN_WORDS = frozenset({
     "неизвестно", "никто", "нет", "не назначен", "не назначено",
     "пока нет", "пока не решили", "не решили",
+    "unknown", "nobody", "no one", "none", "no", "not assigned", "not yet",
+    "not decided", "tbd", "n/a",
 })  # fmt: skip
 UNKNOWN_MAX_WORDS = 4
 UNKNOWN_MARKERS = frozenset({
     "нет", "нету", "никто", "никого", "некому", "никаких", "пока",
+    "no", "none", "nobody", "tbd", "unassigned", "undecided",
 })  # слово целиком; «Покатилов», «Нетребко» — имена  # fmt: skip
 UNKNOWN_PREFIX = "неизвест"  # неизвестно, неизвестен, неизвестный
+UNKNOWN_PREFIXES = (UNKNOWN_PREFIX, "unknown")
 _NOT_YET_RE = re.compile(r"\bне (назнач|определ|решил|знаем)")
+_NOT_YET_EN_RE = re.compile(r"\bnot (assigned|decided|defined|known|set|yet)\b")
 NEED_DATE = "нужна дата: ГГГГ-ММ-ДД или ДД.ММ.ГГГГ"
 PAST_DATE = "дата уже прошла"
 NEED_WHO = "кто подтверждает?"
@@ -133,8 +155,9 @@ def is_unknown(text: str) -> bool:
     words = re.findall(r"\w+", norm)
     if not words or len(words) > UNKNOWN_MAX_WORDS:
         return False
-    return bool(_NOT_YET_RE.search(norm)) or any(
-        w in UNKNOWN_MARKERS or w.startswith(UNKNOWN_PREFIX) for w in words
+    not_yet = _NOT_YET_RE.search(norm) or _NOT_YET_EN_RE.search(norm)
+    return bool(not_yet) or any(
+        w in UNKNOWN_MARKERS or w.startswith(UNKNOWN_PREFIXES) for w in words
     )
 
 
@@ -160,18 +183,18 @@ def owner_entries(domain: str, text: str, view: SessionView) -> list[dict[str, A
     владелец уже назван — `[]`."""
     if has_owner(domain, view):
         return []
-    label = DOMAIN_LABELS[domain]
+    label = t(DOMAIN_LABELS[domain])
     if is_unknown(text):
         return [
             {
                 "id": view.next_id("Q"),
-                "body": f"Кто владелец: {label}?",
+                "body": t("Кто владелец: {label}?").format(label=label),
                 "owns": [domain],
                 "owner_role": "analyst",
                 "blocking": False,
             }
         ]
-    body = f"{text.strip()} — владелец ({label})"
+    body = t("{name} — владелец ({label})").format(name=text.strip(), label=label)
     return [{"id": view.next_id("P"), "body": body, "owns": [domain]}]
 
 

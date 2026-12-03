@@ -10,6 +10,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from governance import df_config
+from lite.i18n import t
 
 Runner = Callable[..., subprocess.CompletedProcess]
 
@@ -107,7 +108,9 @@ def _show_argv(session_id: str) -> list[str]:
     try:
         project = df_config.workspace_dir("discovery")
     except df_config.ConfigError as exc:
-        raise InterviewStateError(f"конфиг DarkFactory: {exc}") from exc
+        raise InterviewStateError(
+            t("конфиг DarkFactory: {error}").format(error=exc)
+        ) from exc
     return [
         "uv", "run", "--frozen", "--project", str(project),
         "discovery", "show", "--session", session_id,
@@ -149,7 +152,7 @@ def _failure_reason(done: subprocess.CompletedProcess) -> str:
         reason = None
     if isinstance(reason, str) and reason.strip():
         return reason.strip()
-    return (done.stderr or "").strip() or f"код {done.returncode}"
+    return (done.stderr or "").strip() or t("код {code}").format(code=done.returncode)
 
 
 def load_session(session_id: str, run: Runner = subprocess.run) -> SessionView:
@@ -158,11 +161,15 @@ def load_session(session_id: str, run: Runner = subprocess.run) -> SessionView:
     try:
         done = run(argv, capture_output=True, text=True, check=False)
     except OSError as exc:
-        raise InterviewStateError(f"discovery show не запущен: {exc}") from exc
+        raise InterviewStateError(
+            t("discovery show не запущен: {error}").format(error=exc)
+        ) from exc
     if done.returncode not in SHOW_OK_CODES:
         reason = _failure_reason(done)
         raise InterviewStateError(f"discovery show {session_id}: {reason}")
     try:
         return _parse(json.loads(done.stdout))
     except (ValueError, KeyError, TypeError) as exc:
-        raise InterviewStateError(f"discovery show вернул не то: {exc!r}") from exc
+        raise InterviewStateError(
+            t("discovery show вернул не то: {error}").format(error=repr(exc))
+        ) from exc

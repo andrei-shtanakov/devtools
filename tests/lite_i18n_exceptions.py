@@ -8,6 +8,7 @@
 from __future__ import annotations
 
 from tests.lite_i18n_exceptions_cmd import EXCEPTIONS_CMD
+from tests.lite_i18n_exceptions_interview import EXCEPTIONS_INTERVIEW
 
 #: Классы исключений — из таблицы «What is not a message» дизайна среза 2.
 CLASSES: frozenset[str] = frozenset(
@@ -29,6 +30,7 @@ CLASSES: frozenset[str] = frozenset(
 #: Записи групп лежат в `tests/lite_i18n_exceptions_<группа>.py`.
 EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {
     **EXCEPTIONS_CMD,
+    **EXCEPTIONS_INTERVIEW,
     # --- группа «репо и установка» ---
     ("lite/report.py", "да"): (
         "answer-word",
@@ -71,14 +73,4 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {
 #: Модули, чьи литералы ещё не разобраны. Существует только на время среза:
 #: каждый следующий PR убирает свои модули, последний удаляет список. Модуль
 #: без непокрытых литералов в списке роняет тест — список обязан сокращаться.
-PENDING_MODULES: frozenset[str] = frozenset(
-    {
-        "lite/brief_v13.py",
-        "lite/gate_repair.py",
-        "lite/gate_repair_v13.py",
-        "lite/interview_remote.py",
-        "lite/interview_state.py",
-        "lite/interview_view.py",
-        "lite/structure.py",
-    }
-)
+PENDING_MODULES: frozenset[str] = frozenset()
