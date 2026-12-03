@@ -27,8 +27,11 @@ CATEGORY_LABELS_EN: dict[str, str] = {
     "эксплуатация": "operations",
     "передача": "handover",
 }
-# находка гейта о недостающей обязательной категории (GC-19)
-_ROW_FINDING_RE = re.compile(r"^GC-19 error \[Translation table\] .*«(.+?)»")
+#: находка гейта о недостающей обязательной категории (GC-19) — единственная
+#: привязка `lite` к этой фразе соседа (читает и `brief_v13`); образец в
+#: тесте строит сам vendored гейт, так что ре-вендор с другой формулировкой
+#: роняет тест, а не молча убирает метку
+ROW_FINDING_RE = re.compile(r"^GC-19 error \[Translation table\] .*«(.+?)»")
 
 
 def shown(category: str, lang: str | None = None) -> str:
@@ -43,7 +46,7 @@ def shown(category: str, lang: str | None = None) -> str:
 def annotated(finding: str) -> str:
     """Строка находки гейта для показа: категория в находке GC-19 — с
     меткой; сама фраза соседа не переводится, прочие строки — как есть."""
-    m = _ROW_FINDING_RE.match(finding)
+    m = ROW_FINDING_RE.match(finding)
     if m is None:
         return finding
     return finding.replace(f"«{m[1]}»", f"«{shown(m[1])}»")

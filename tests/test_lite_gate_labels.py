@@ -12,6 +12,7 @@ import re
 import pytest
 
 from governance.discovery_contract import gate_check
+from lite import brief_v13 as bv
 from lite import dfl, i18n
 from lite import gate_labels as gl
 from lite import gate_repair as gr
@@ -22,7 +23,33 @@ from lite import structure as st
 from lite.interview_state import SessionView
 from tests import test_lite_interview_remote as rt
 
-ROW_FINDING = "GC-19 error [Translation table] нет ни одной строки категории «стоить»"
+
+def _row_finding(missing: str) -> str:
+    """Находка GC-19 — от самого vendored гейта, не литералом: смена её
+    формулировки при ре-вендоре должна ронять тесты `annotated`."""
+    rows = "\n".join(
+        f"| слова | {category} | FR-01 | — | — | — |"
+        for category in gate_check.REQUIRED_CATEGORIES
+        if category != missing
+    )
+    body = (
+        f"{gate_check.TRANSLATION_HEADING}\n\n"
+        "| Слова заказчика | Категория | Ограничение | Допущение | Подтверждает | Срок |\n"
+        "|---|---|---|---|---|---|\n"
+        f"{rows}\n"
+    )
+    found: list[gate_check.Finding] = []
+    gate_check.check_translation_table(
+        gate_check.Brief(meta={}, entries=[], body=body),
+        lambda rule, ref, msg: found.append(
+            gate_check.Finding(rule, "error", ref, msg)
+        ),
+    )
+    [finding] = [str(f) for f in found if f.rule == "GC-19"]
+    return finding
+
+
+ROW_FINDING = _row_finding("стоить")
 OUTSIDE = "GC-18 error [Translation table#1] категория 'цена' вне словаря"
 
 
@@ -49,6 +76,17 @@ def test_shown_follows_language() -> None:
         assert gl.shown("не делать") == "не делать (not do)"
         assert gl.shown("не делать", "ru") == "не делать"
         assert gl.shown("цена") == "цена"  # вне словаря — как есть
+
+
+def test_row_finding_of_the_vendored_gate_is_recognised() -> None:
+    """Каждая обязательная категория: находку настоящего гейта узнаёт общая
+    регулярка `lite` (её же читает `brief_v13`) и достаёт из неё значение."""
+    assert bv._TABLE_CAT_RE is gl.ROW_FINDING_RE
+    for category in gate_check.REQUIRED_CATEGORIES:
+        m = gl.ROW_FINDING_RE.match(_row_finding(category))
+        assert m is not None and m[1] == category
+        with i18n.language("en"):
+            assert f"«{gl.shown(category)}»" in gl.annotated(_row_finding(category))
 
 
 def test_annotated_touches_only_the_category_of_gc19() -> None:
