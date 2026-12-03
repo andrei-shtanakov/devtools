@@ -2894,7 +2894,7 @@ def test_ops_agent_login_config_error_is_none_with_reason(
     calls = _install_fake_run(monkeypatch, stdout="ai-prosto\n")
 
     assert RealOps().agent_login() is None
-    assert capsys.readouterr().err.startswith("конфиг DarkFactory: ")
+    assert capsys.readouterr().err.startswith("DarkFactory config: ")
     assert calls == []
 
 

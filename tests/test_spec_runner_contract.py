@@ -56,9 +56,9 @@ def test_absent_or_inferred_runner_leaves_resolution_to_spec_runner(
 def test_broken_or_unknown_config_refuses_fail_closed(tmp_path: Path) -> None:
     config = tmp_path / "spec-runner.config.yaml"
     config.write_text("tdd_runner: [", encoding="utf-8")
-    with pytest.raises(ValueError, match="не читается"):
+    with pytest.raises(ValueError, match="is unreadable"):
         target_selector_policy(tmp_path)
 
     config.write_text("tdd_runner: future-runner\n", encoding="utf-8")
-    with pytest.raises(ValueError, match="вендоренном словаре"):
+    with pytest.raises(ValueError, match="vendored dictionary"):
         target_selector_policy(tmp_path)

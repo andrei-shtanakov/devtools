@@ -1128,7 +1128,7 @@ def test_production_snapshot_command_is_isolated(tmp_path: Path, monkeypatch) ->
     assert isolation == ("1", os.devnull, "0", str(profile), "", "", "1")
     assert [k for k in env if k.startswith("GIT_") and k not in ISOLATION] == []
     assert not any("origin" in c for c, _e in calls)
-    assert got.detail == "fetch owner/p master: код 128"
+    assert got.detail == "fetch owner/p master: code 128"
 
 
 ISOLATION = {
@@ -1160,7 +1160,7 @@ def test_snapshot_rejects_non_slug_source(
 
     monkeypatch.setattr(ops_mod.subprocess, "run", lambda *a, **k: pytest.fail("git"))
     got = RealOps().snapshot_open(str(tmp_path), slug, "master")
-    assert got.detail == f"repo_slug {slug!r} — не owner/repo"
+    assert got.detail == f"repo_slug {slug!r} is not owner/repo"
 
 
 def test_noop_refusal_refuses_unfetchable_product(tmp_path: Path, monkeypatch) -> None:
@@ -1170,7 +1170,7 @@ def test_noop_refusal_refuses_unfetchable_product(tmp_path: Path, monkeypatch) -
     origin.rename(tmp_path / "owner" / "gone")
     review_live(monkeypatch)
     got = act_status.noop_refusal(clone_state(clone), ops, DAG, ["requirements"])
-    assert got == "fresh base: snapshot owner/p@master: fetch owner/p master: код 128"
+    assert got == "fresh base: snapshot owner/p@master: fetch owner/p master: code 128"
 
 
 def test_interleaved_snapshots_are_independent(tmp_path: Path) -> None:
@@ -1363,7 +1363,7 @@ def test_snapshot_ops_denies_unlisted_methods(tmp_path: Path, name: str) -> None
     `AttributeError` с именем метода; клон не читается."""
     _origin, clone, ops = remote_stop_world(tmp_path)
     with act_status.fresh_base(clone_state(clone), ops) as (_sha, reader):
-        with pytest.raises(AttributeError, match=f"{name!r} не разрешён"):
+        with pytest.raises(AttributeError, match=f"{name!r} is not allowed"):
             getattr(reader, name)
 
 
@@ -1491,7 +1491,7 @@ def test_snapshot_of_non_repository_unavailable(tmp_path: Path) -> None:
     """`target_dir` — не репозиторий: снимок не создаётся, fetch не зовётся."""
     got = RealOps().snapshot_open(str(tmp_path), "owner/p", "master")
     assert got.outcome is Outcome.UNAVAILABLE
-    assert got.detail == "репозиторий продукта не читается"
+    assert got.detail == "the product repository is unreadable"
 
 
 # --- читатели вне act_*: read_dag_state и _require_upstream_ready (Step 5) ------------

@@ -75,7 +75,7 @@ HARNESS_PATHS_FILE = (
 )
 _HARNESS_PREFIXES: tuple[str, ...] = tuple(
     ssot_env.read_key(
-        HARNESS_PATHS_FILE, "HARNESS_PREFIXES", "SSOT харнесс-путей"
+        HARNESS_PATHS_FILE, "HARNESS_PREFIXES", "harness paths SSOT"
     ).split()
 )
 
@@ -140,15 +140,15 @@ def accept(
     # (dispatcher#235, круг 1); к тому же switch мог бы их потерять.
     if ops.is_dirty(target_dir):
         print(
-            f"accept-pr: рабочее дерево {target_dir} грязное — ревью по "
-            "локальному чекауту дало бы ложную фактуру — стоп"
+            f"accept-pr: working tree {target_dir} is dirty — a review of the "
+            "local checkout would judge the wrong content — stop"
         )
         return 1
     branch0 = ops.current_branch(target_dir)
     if branch0 is None:
         print(
-            f"accept-pr: чекаут {target_dir} в detached HEAD — не определить "
-            "ветку возврата — стоп"
+            f"accept-pr: checkout {target_dir} is in detached HEAD — the branch "
+            "to return to cannot be determined — stop"
         )
         return 1
     # Head фиксируется ДО ревью (приёмка PR #109, major): пуш между ревью
@@ -158,11 +158,11 @@ def accept(
     facts0 = ops.pr_facts(repo_slug, pr)
     head0 = facts0.get("headRefOid")
     if not head0:
-        print("accept-pr: не удалось определить head PR — стоп")
+        print("accept-pr: could not determine the PR head — stop")
         return 1
     base_branch = facts0.get("baseRefName")
     if not base_branch:
-        print("accept-pr: не удалось определить base-ветку PR — стоп")
+        print("accept-pr: could not determine the PR base branch — stop")
         return 1
     # Урок 7 (devtools#110): ревью обязано смотреть на дерево именно этого
     # head — detached switch на пинованный sha, а не на ветку PR, чтобы
@@ -170,7 +170,7 @@ def accept(
     try:
         materialized_head = ops.materialize_pr_head(target_dir, pr, head0)
     except RuntimeError as exc:
-        print(f"accept-pr: не удалось материализовать head PR ({exc}) — стоп")
+        print(f"accept-pr: could not materialize the PR head ({exc}) — stop")
         ops.ensure_branch(target_dir, branch0)
         return 1
     # devtools#136: успешный switch — не факт о том, что видит ревьюер.
@@ -179,8 +179,8 @@ def accept(
     # останавливает контур ДО changed_paths и платного вызова review-kit.
     if materialized_head != head0:
         print(
-            "accept-pr: материализованный HEAD не совпал с head PR "
-            f"({materialized_head[:7]} != {head0[:7]}) — стоп до ревью"
+            "accept-pr: the materialized HEAD does not match the PR head "
+            f"({materialized_head[:7]} != {head0[:7]}) — stop before the review"
         )
         ops.ensure_branch(target_dir, branch0)
         return 1
@@ -198,7 +198,7 @@ def accept(
             test,
         )
     except RuntimeError as exc:
-        print(f"accept-pr: {exc} — стоп")
+        print(f"accept-pr: {exc} — stop")
         return 1
     finally:
         ops.ensure_branch(target_dir, branch0)
@@ -227,8 +227,8 @@ def _review_step(
         return True
     if review_exit != 0:
         print(
-            f"accept-pr: терминальное ревью вернуло {review_exit} — стоп; "
-            "отработайте находки (фикс-коммиты на ветку PR) и повторите"
+            f"accept-pr: the terminal review returned {review_exit} — stop; "
+            "handle the findings (fix commits on the PR branch) and run again"
         )
         return True
     if test is None:
@@ -242,16 +242,16 @@ def _record_marker_verdict(
     """Вердикт из маркера ревью (test): нужен `approve` на head0."""
     verdict = parse_marker(ops.latest_review_body(repo_slug, pr))
     if verdict is None:
-        print("accept-pr: в ревью нет маркера вердикта (verdict=) — стоп")
+        print("accept-pr: the review has no verdict marker (verdict=) — stop")
         return True
     if verdict.head != head0:
         print(
-            f"accept-pr: вердикт вынесен по {verdict.head[:7]}, голова PR "
-            f"{head0[:7]} — стоп"
+            f"accept-pr: the verdict is for {verdict.head[:7]}, the PR head is "
+            f"{head0[:7]} — stop"
         )
         return True
     if verdict.verdict != "approve":
-        print(f"accept-pr: вердикт ревью {verdict.verdict} (не approve) — стоп")
+        print(f"accept-pr: review verdict {verdict.verdict} (not approve) — stop")
         return True
     test.record_verdict(verdict)
     return False
@@ -288,9 +288,9 @@ def _accept_on_head(
     harness = [f for f in changed if any(f.startswith(p) for p in _HARNESS_PREFIXES)]
     if harness:
         print(
-            "accept-pr: дифф правит ревью-harness "
-            f"({', '.join(sorted(set(harness))[:5])}…) — ревью и мерж "
-            "только человеком"
+            "accept-pr: the diff changes the review harness "
+            f"({', '.join(sorted(set(harness))[:5])}…) — review and merge "
+            "by a human only"
         )
         return 1
     # Перечень — из SSOT `contracts/authority-root/v1/paths.env`, того же
@@ -299,9 +299,9 @@ def _accept_on_head(
     authority = authority_root.touched(changed)
     if authority:
         print(
-            "accept-pr: дифф трогает authority-root пути "
-            f"({', '.join(sorted(set(authority))[:5])}…) — мерж только "
-            "человеком (ADR-ECO-004 I2)"
+            "accept-pr: the diff touches authority-root paths "
+            f"({', '.join(sorted(set(authority))[:5])}…) — merge by a human "
+            "only (ADR-ECO-004 I2)"
         )
         return 1
     if test is None or not test.known_positive(head0):
@@ -322,8 +322,8 @@ def _accept_on_head(
         polls += 1
         if polls > poll_limit:
             print(
-                "accept-pr: чеки/mergeability не определились за отведённое "
-                "время — стоп"
+                "accept-pr: checks/mergeability did not settle in the allotted "
+                "time — stop"
             )
             return 1
         sleep(_POLL_SECONDS)
@@ -332,21 +332,21 @@ def _accept_on_head(
         if test is not None and not no_ci and empty_polls == _NO_CHECKS_GRACE_POLLS:
             no_ci = no_checks(facts, ops.workflow_files(repo_slug, head0))
     if _checks_state(facts) == "red":
-        print("accept-pr: красные чеки — мержа не будет (урок kapelle#57)")
+        print("accept-pr: red checks — no merge (lesson of kapelle#57)")
         return 1
 
     if facts.get("mergeable") != "MERGEABLE":
         print(
-            f"accept-pr: mergeability = {facts.get('mergeable')!r} — стоп "
-            "(мерж только на явном MERGEABLE)"
+            f"accept-pr: mergeability = {facts.get('mergeable')!r} — stop "
+            "(merge only on an explicit MERGEABLE)"
         )
         return 1
 
     if facts.get("headRefOid") != head0:
         print(
-            "accept-pr: head PR уехал после ревью "
+            "accept-pr: the PR head moved after the review "
             f"({str(facts.get('headRefOid'))[:7]} != {head0[:7]}) — "
-            "повторите приёмку"
+            "run the acceptance again"
         )
         return 1
     # Пин base симметричен пину head (приёмка PR #113, круг 3): ретаргет
@@ -355,9 +355,9 @@ def _accept_on_head(
     # неприменим.
     if facts.get("baseRefName") != base_branch:
         print(
-            "accept-pr: base-ветка PR сменилась после гарда путей "
+            "accept-pr: the PR base branch changed after the path guard "
             f"({facts.get('baseRefName')!r} != {base_branch!r}) — "
-            "повторите приёмку"
+            "run the acceptance again"
         )
         return 1
     head = head0
@@ -408,19 +408,19 @@ def _accept_on_head(
             # заново нужны и чеки. Сказать здесь «голова не менялась» (текст
             # ветки базы) значило бы соврать ровно о том, что разошлось.
             print(
-                "accept-pr: голова уехала за время приёмки — вердикт вынесен "
-                f"по {head[:7]}, сейчас {head_now[:7]}. Повторите "
-                f"`make accept-pr ARGS='--repo {repo} --pr {pr}'`: ревью и "
-                "чеки пройдут заново — проверять надо новый код."
+                "accept-pr: the head moved during the acceptance — the verdict "
+                f"is for {head[:7]}, now {head_now[:7]}. Run "
+                f"`make accept-pr ARGS='--repo {repo} --pr {pr}'` again: the "
+                "review and the checks run anew — the new code must be checked."
             )
         elif base_now and base_now != base0:
             print(
-                "accept-pr: база уехала за время приёмки — вердикт вынесен "
-                f"от {base0[:7]}, сейчас {base_now[:7]}. Повторите "
-                f"`make accept-pr ARGS='--repo {repo} --pr {pr}'`: ревью "
-                "пройдёт заново по НОВОЙ базе (диапазон изменился — вердикт "
-                "обязан относиться к нему), а чеки заново не ждутся — "
-                "голова не менялась."
+                "accept-pr: the base moved during the acceptance — the verdict "
+                f"was made from {base0[:7]}, now {base_now[:7]}. Run "
+                f"`make accept-pr ARGS='--repo {repo} --pr {pr}'` again: the "
+                "review runs anew against the NEW base (the range changed — the "
+                "verdict must apply to it), and the checks are not awaited "
+                "again — the head did not change."
             )
         elif merge_code != 5:
             # devtools#185: на этих кодах база НЕ проверялась — и не должна:
@@ -428,35 +428,36 @@ def _accept_on_head(
             # (4). Говорить «не двигалась» значило бы утверждать факт,
             # которого никто не устанавливал.
             print(
-                "accept-pr: мерж не выполнен — причина названа merge-pr.sh "
-                "выше (гвард обвязки либо правило репо). Движение базы не "
-                "проверялось: на этом коде оно ни на что не влияет. Стоп."
+                "accept-pr: merge not performed — merge-pr.sh named the reason "
+                "above (a harness guard or a repo rule). Base movement was not "
+                "checked: on this code it affects nothing. Stop."
             )
         elif tip_unknown:
             print(
-                "accept-pr: мерж не выполнен — пин разошёлся (код 5), а "
-                f"верхушка базы не установлена ({tip_detail}): сказать, "
-                "двигалась ли база, нечем. Повторите приёмку, когда GitHub "
-                "отвечает."
+                "accept-pr: merge not performed — the pin diverged (code 5), "
+                f"and the base tip is not established ({tip_detail}): there is "
+                "nothing to tell whether the base moved. Run the acceptance "
+                "again when GitHub responds."
             )
         elif tip_absent:
             print(
-                "accept-pr: мерж не выполнен — пин разошёлся (код 5), а "
-                f"ветки нет: origin/{base_branch} ({tip_detail}). Судить о "
-                "движении базы нечего — её больше нет; PR остаётся человеку."
+                "accept-pr: merge not performed — the pin diverged (code 5), "
+                f"and the branch is gone: origin/{base_branch} ({tip_detail}). "
+                "There is no base movement to judge — the base no longer "
+                "exists; the PR is left to a human."
             )
         else:
             print(
-                "accept-pr: мерж не выполнен — пин разошёлся (код 5), но "
-                f"голова ({head[:7]}) и верхушка базы ({base0[:7]}) сейчас "
-                "совпадают с проверенными: расхождение было временным либо "
-                "обвязка сверяла иную величину. Повторите приёмку."
+                "accept-pr: merge not performed — the pin diverged (code 5), "
+                f"but the head ({head[:7]}) and the base tip ({base0[:7]}) now "
+                "match the checked ones: the divergence was temporary or the "
+                "harness compared another value. Run the acceptance again."
             )
         return 1
     print(
-        f"accept-pr: {repo_slug}#{pr} смержен (head {head[:7]}). "
-        f"Дальше в {repo}: `git pull --ff-only`, `spec-runner sync`, "
-        "затем следующий run."
+        f"accept-pr: {repo_slug}#{pr} merged (head {head[:7]}). "
+        f"Next in {repo}: `git pull --ff-only`, `spec-runner sync`, "
+        "then the next run."
     )
     return 0
 
@@ -470,9 +471,9 @@ def _finish_no_merge(
     test.record_result(
         {"pr": pr, "url": url, "head": head, "checks": checks, "merged": False}
     )
-    shown = NO_CHECKS_TEST if no_ci else "проверки зелёные"
+    shown = NO_CHECKS_TEST if no_ci else "checks are green"
     print(
-        f"accept-pr (test): {url} — голова {head[:7]} проверена, {shown}; "
+        f"accept-pr (test): {url} — head {head[:7]} checked, {shown}; "
         f"{ACCEPT_NO_MERGE_TEST}"
     )
     return 0
@@ -501,24 +502,24 @@ def main(argv: list[str] | None = None) -> int:
     смержили другой». Origin чекаута обязан совпасть со слагом.
     """
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--repo", required=True, help="имя репо (kapelle)")
+    parser.add_argument("--repo", required=True, help="repo name (kapelle)")
     parser.add_argument("--pr", required=True, type=int)
-    parser.add_argument("--owner", default=None, help="владелец (иначе из origin)")
+    parser.add_argument("--owner", default=None, help="owner (otherwise from origin)")
     args = parser.parse_args(argv)
     try:
         test_mode = df_config.mode_or_strict() == "test"
         target_dir = _target_dir(args.repo, test_mode)
     except df_config.ConfigError as exc:
-        print(f"accept-pr: конфиг DarkFactory: {exc}")
+        print(f"accept-pr: DarkFactory config: {exc}")
         return 2
     except user_targets.TargetsError as exc:
         print(f"accept-pr: {exc}")
         return 2
     if target_dir is None:
         print(
-            f"accept-pr: репо {args.repo} нет в списке целей "
-            f"{user_targets.targets_path()} — зарегистрируйте чекаут: "
-            "python -m governance.user_targets add <каталог>"
+            f"accept-pr: repo {args.repo} is not in the target list "
+            f"{user_targets.targets_path()} — register the checkout: "
+            "python -m governance.user_targets add <directory>"
         )
         return 2
     origin = subprocess.run(
@@ -531,8 +532,8 @@ def main(argv: list[str] | None = None) -> int:
     if args.owner is None:
         if checkout_slug is None:
             print(
-                f"accept-pr: у чекаута {target_dir} нет разбираемого origin — "
-                "владельца не определить, укажите --owner"
+                f"accept-pr: checkout {target_dir} has no parsable origin — "
+                "the owner cannot be determined, pass --owner"
             )
             return 2
         repo_slug = f"{checkout_slug.split('/')[0]}/{args.repo}".lower()
@@ -540,9 +541,9 @@ def main(argv: list[str] | None = None) -> int:
         repo_slug = f"{args.owner}/{args.repo}".lower()
     if checkout_slug != repo_slug:
         print(
-            f"accept-pr: origin локального чекаута {target_dir} = "
-            f"{checkout_slug!r}, а мерж адресован {repo_slug!r} — стоп "
-            "(ревью и мерж обязаны смотреть в один репозиторий)"
+            f"accept-pr: origin of the local checkout {target_dir} = "
+            f"{checkout_slug!r}, but the merge is addressed to {repo_slug!r} — "
+            "stop (the review and the merge must look at one repository)"
         )
         return 2
     test = (

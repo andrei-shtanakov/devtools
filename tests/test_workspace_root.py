@@ -151,7 +151,11 @@ def test_accept_pr_target_dir_missing(tmp_path, monkeypatch, capsys) -> None:
     _cfg(tmp_path, monkeypatch, tmp_path / "ws", mode="strict")
     rc = accept_pr.main(["--repo", "kapelle", "--pr", "1"])
     out = capsys.readouterr().out
-    assert rc == 2 and "конфиг DarkFactory" in out and "нет каталога kapelle" in out
+    assert (
+        rc == 2
+        and "accept-pr: DarkFactory config" in out
+        and "нет каталога kapelle" in out
+    )
 
 
 def test_spec_loop_workspace_root_lazy(tmp_path, monkeypatch) -> None:
@@ -297,7 +301,7 @@ def test_brief_tools_approve_missing_discovery_publishes_nothing(
     monkeypatch.setattr(brief_tools, "approve", approve)
     assert brief_tools.main(["approve", "--run", "r", "--pr", "1"]) == 2
     err = capsys.readouterr().err
-    assert "brief-tools: конфиг DarkFactory: workspace.root=" in err
+    assert "brief-tools: DarkFactory config: workspace.root=" in err
     assert "нет каталога discovery" in err and "Traceback" not in err
     assert not target.exists()
 
@@ -312,4 +316,4 @@ def test_brief_tools_main_names_config_error_from_ops(
 
     monkeypatch.setattr(brief_tools, "propose", boom)
     assert brief_tools.main(["propose", "--run", "r"]) == 2
-    assert "brief-tools: конфиг DarkFactory: x" in capsys.readouterr().err
+    assert "brief-tools: DarkFactory config: x" in capsys.readouterr().err

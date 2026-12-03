@@ -275,7 +275,7 @@ def test_target_must_be_one_dir_component(repo, targets) -> None:
         MANIFEST
         + f'\n[cores.evil]\nrepo_url = "git@github.com:o/e.git"\ngit_dir = "{repo}"\n'
     )
-    with pytest.raises(spec_loop.SpecLoopError, match="невалиден"):
+    with pytest.raises(spec_loop.SpecLoopError, match="is invalid"):
         spec_loop.resolve_repo_entry(manifest, repo, targets)
 
 
@@ -2312,7 +2312,7 @@ def test_operator_symlink_read_once(tmp_path, monkeypatch) -> None:  # T33
         ("frame-engineer", "upstream не годится"),
         ("merger-out", "merger_not_in_act_policy"),
         ("bundle-pr", "pr_files"),
-        ("forge-down", "повторите"),
+        ("forge-down", "run again"),
     ],
 )
 def test_engineer_preflight_refusals(tmp_path, monkeypatch, case, needle) -> None:
@@ -2529,7 +2529,8 @@ def test_engineer_main_unavailable_each_fact(  # T31
     )
     out = capsys.readouterr().out
     assert rc == 1 and env.calls == [] and rs.all_run_ids() == []
-    assert "повторите" in out and "не одобрено" not in out
+    assert "run again" in out
+    assert "не одобрено" not in out and "not approved" not in out
 
 
 @pytest.mark.parametrize("spoiled", [False, True], ids=["authentic", "merger-out"])

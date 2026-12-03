@@ -37,7 +37,7 @@ def prefixes() -> tuple[str, ...]:
     shell-половина брала последнее: половины расходились на дубле — ровно на
     том, ради чего SSOT и заводился (ревью #183, круг 6).
     """
-    value = ssot_env.read_key(PATHS_FILE, _KEY, "SSOT authority-root путей")
+    value = ssot_env.read_key(PATHS_FILE, _KEY, "authority-root paths SSOT")
     return tuple(value.split())
 
 

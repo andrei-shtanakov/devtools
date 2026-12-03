@@ -76,7 +76,9 @@ class PolicyOk:
 
 def _unavailable(detail: str) -> Refusal:
     return Refusal(
-        "forge_unavailable", f"факт форджа не установлен — повторите: {detail}", True
+        "forge_unavailable",
+        f"a forge fact is not established — run again: {detail}",
+        True,
     )
 
 
@@ -95,7 +97,8 @@ def files_dir(facts: BriefPrFacts) -> str | Refusal:
     if dir_ is None:
         return Refusal(
             "pr_files",
-            f"изменения PR {list(facts.files)} ≠ бриф + заявка в одном …/00-discovery",
+            f"the PR changes {list(facts.files)} ≠ a brief + a request in one "
+            "…/00-discovery",
         )
     return dir_
 
@@ -111,7 +114,9 @@ def _version_refusal(ops, sha: str) -> Refusal | None:
             # Истории у синтетической политики нет: пин ≠ текущей значит
             # «accounts.human сменили после предложения» (план 3a).
             return Refusal("test_approver_changed", policy_rule.TEST_APPROVER_CHANGED)
-        return Refusal("not_policy_version", f"{sha} — не версия {repo}:{path}@{ref}")
+        return Refusal(
+            "not_policy_version", f"{sha} is not a version of {repo}:{path}@{ref}"
+        )
     return None
 
 
@@ -127,7 +132,9 @@ def _accounts(ops, sha: str) -> frozenset[str] | Refusal:
         else None
     )
     if accounts is None:
-        return Refusal("not_policy_version", f"политика {sha}: состав не читается")
+        return Refusal(
+            "not_policy_version", f"policy {sha}: the membership is unreadable"
+        )
     return accounts
 
 
@@ -136,7 +143,7 @@ def _read_merged(ops, repo: str, sha: str, path: str) -> str | Refusal:
     if fact.outcome is Outcome.UNAVAILABLE:
         return _unavailable(fact.detail)
     if fact.outcome is not Outcome.FOUND or not isinstance(fact.value, str):
-        return Refusal("pr_files", f"нет {path}@{sha}")
+        return Refusal("pr_files", f"no {path}@{sha}")
     return fact.value
 
 
@@ -154,7 +161,7 @@ def read_act(ops, repo: str, pr: int) -> Act | Refusal:
     if facts.base_ref != default.value.name:
         return Refusal(
             "pr_wrong_base",
-            f"PR #{pr} смержен в {facts.base_ref}, не в {default.value.name}",
+            f"PR #{pr} is merged into {facts.base_ref}, not into {default.value.name}",
         )
     dir_ = files_dir(facts)
     if isinstance(dir_, Refusal):
@@ -178,13 +185,19 @@ def read_act(ops, repo: str, pr: int) -> Act | Refusal:
         req.policy_ref,
         req.policy_path,
     ) != policy_rule.policy_source():
-        return Refusal("request_coordinates", "координаты политики заявки ≠ SSOT")
+        return Refusal(
+            "request_coordinates", "the policy coordinates of the request ≠ SSOT"
+        )
     try:
         merged_hash = discovery_approval.self_hash(brief_text)
     except discovery_approval.NotABrief as exc:
-        return Refusal("brief_hash", f"бриф в merge-коммите не бриф: {exc}")
+        return Refusal(
+            "brief_hash", f"the brief in the merge commit is not a brief: {exc}"
+        )
     if merged_hash != req.brief_self_hash:
-        return Refusal("brief_hash", "self-hash брифа в коммите ≠ заявке")
+        return Refusal(
+            "brief_hash", "self-hash of the brief in the commit ≠ the request"
+        )
     refusal = _version_refusal(ops, req.policy_sha)
     if refusal is not None:
         return refusal
@@ -194,7 +207,7 @@ def read_act(ops, repo: str, pr: int) -> Act | Refusal:
     if facts.merged_by not in accounts:
         return Refusal(
             "merger_not_in_act_policy",
-            f"{facts.merged_by} ∉ политики акта {req.policy_sha}",
+            f"{facts.merged_by} ∉ the policy of the act {req.policy_sha}",
         )
     return Act(
         repo=repo,
@@ -223,22 +236,24 @@ def _frontmatter(text: str) -> dict:
 def check_operator_brief(act: Act, text: str) -> Refusal | None:
     """§11.4.2 п.1 (CR), п.2 (честный конверт) и п.5–6 (связь с актом)."""
     if "\r" in text:
-        return Refusal("operator_brief", "CR в файле: нужен LF")
+        return Refusal("operator_brief", "CR in the file: LF is required")
     try:
         own = discovery_approval.self_hash(text)
     except discovery_approval.NotABrief as exc:
-        return Refusal("operator_brief", f"не бриф: {exc}")
+        return Refusal("operator_brief", f"not a brief: {exc}")
     debt = discovery_approval.verify(text)
     if debt is not None:
-        return Refusal("operator_brief", f"подпись не честная ({debt})")
+        return Refusal("operator_brief", f"the signature is not honest ({debt})")
     if own != act.brief_self_hash:
-        return Refusal("operator_brief", "self-hash файла ≠ смерженному брифу")
+        return Refusal("operator_brief", "self-hash of the file ≠ the merged brief")
     meta = _frontmatter(text)
     if (
         meta.get("approver") != act.merged_by
         or meta.get("approved_at") != act.merged_at
     ):
-        return Refusal("envelope_mismatch", "конверт не зеркалит событие мержа")
+        return Refusal(
+            "envelope_mismatch", "the envelope does not mirror the merge event"
+        )
     return None
 
 
@@ -293,7 +308,7 @@ def check_policy(ops, act: Act) -> PolicyOk | Refusal:
         return _unavailable(snapshot.detail)
     if snapshot.outcome is not Outcome.FOUND:
         return Refusal(
-            "policy_forbidden", f"политика не установлена: {snapshot.detail}"
+            "policy_forbidden", f"the policy is not established: {snapshot.detail}"
         )
     current = snapshot.value.sha
     working = working_version(ops, act)
@@ -303,12 +318,12 @@ def check_policy(ops, act: Act) -> PolicyOk | Refusal:
         policy_repo = policy_rule.policy_source()[0]
         return Refusal(
             "upstream_policy_drift",
-            f"политика сменилась: акт {act.act_policy_sha}, рабочая {working}, "
-            f"актуальная {current}; подтверждение — комментарий человека из "
-            f"политики в PR #{act.pr}: {reconfirm_line(policy_repo, current)}",
+            f"the policy changed: act {act.act_policy_sha}, working {working}, "
+            f"current {current}; the confirmation is a comment by a human from "
+            f"the policy in PR #{act.pr}: {reconfirm_line(policy_repo, current)}",
         )
     if act.merged_by not in snapshot.value.accounts:
         return Refusal(
-            "merger_not_in_current_policy", f"{act.merged_by} ∉ политики {current}"
+            "merger_not_in_current_policy", f"{act.merged_by} ∉ the policy {current}"
         )
     return PolicyOk(current, working)

@@ -763,7 +763,8 @@ def test_noop_outside_py_edit_after_merged_closure_is_g6(tmp_path, monkeypatch):
 
 
 _OUTSIDE_KEY = (
-    "Изменились файлы вне ключа измерения: tests/helpers.py; ключ остался прежним"
+    "Files outside the measurement key changed: tests/helpers.py; "
+    "the key stayed the same"
 )
 
 
@@ -787,11 +788,11 @@ def test_fixed_helper_outside_key_is_explicit_refusal(tmp_path, monkeypatch, cap
     ops2 = _ops((0, json.dumps(_response(target, fixed, "unconfirmed", pin))))
     assert cc.run("run-1", ops2, product_sha=fixed) == 6
     out = capsys.readouterr().out
-    assert _OUTSIDE_KEY in out and "Новый результат не опубликован" in out
-    assert "решающее" not in out and "доработайте продукт" not in out
+    assert _OUTSIDE_KEY in out and "The new result is not published" in out
+    assert "decisive" not in out and "rework the product" not in out
     assert "--new-attempt" not in out
     # перечисление не выдаёт себя за полное: не-.py данные тестов не видны (#540)
-    assert "не-.py данные тестов не отслеживаются" in out
+    assert "non-.py test data is not tracked" in out
     assert not any(c[0] in ("create_pr", "review") for c in ops2.calls)
     assert cc._entry("run-1", key) == before
 
@@ -814,7 +815,7 @@ def test_fixed_helper_refusal_from_another_machine(tmp_path, monkeypatch, capsys
     ops2 = _ops((0, json.dumps(_response(target, fixed, "unconfirmed", pin))))
     assert cc.run("run-1", ops2, product_sha=fixed) == 6
     out = capsys.readouterr().out
-    assert _OUTSIDE_KEY in out and "Новый результат не опубликован" in out
+    assert _OUTSIDE_KEY in out and "The new result is not published" in out
     assert not any(c[0] in ("create_pr", "review") for c in ops2.calls)
 
 
@@ -967,7 +968,7 @@ def test_product_syntax_devtools_cannot_parse_is_named_refusal(
     new_sha = _git(target, "rev-parse", "HEAD")
     ops = _ops((0, json.dumps(_response(target, new_sha, bundle_pin=pin))))
     assert cc.run("run-1", ops, product_sha=new_sha) == 2
-    assert "не разбирается текущим Python" in capsys.readouterr().out
+    assert "not parsed by the current Python" in capsys.readouterr().out
 
 
 def test_dirty_tree_refused(tmp_path, monkeypatch):
@@ -1452,7 +1453,7 @@ def test_propose_refuses_forbidden_policy(tmp_path, monkeypatch, kind):
 def test_propose_unavailable_policy_is_step_refusal(tmp_path, monkeypatch):
     state, _target, _pin = _env(tmp_path, monkeypatch)
     _oracle_on(monkeypatch, snapshot=Fact(Outcome.UNAVAILABLE, None, "сеть"))
-    with pytest.raises(cc.CloseError, match="не установлен"):
+    with pytest.raises(cc.CloseError, match="is not established"):
         cc._propose(state, _ops(), "run-1", "k", TRACED.format(n=0), human=False)
 
 
@@ -1521,7 +1522,7 @@ def test_human_criterion_waits_for_human_merge(tmp_path, monkeypatch, capsys):
     ) in ops.calls
     assert p["head"] == ops.forge_prs[_proposal_pr(ops)]["facts"]["headRefOid"]
     assert any(c[0] == "review" for c in ops.calls) and not ops.merged
-    assert "человеком" in capsys.readouterr().out
+    assert "a merge by a human" in capsys.readouterr().out
 
 
 def test_human_flag_by_graph_not_ac_status(tmp_path, monkeypatch):
@@ -1705,7 +1706,7 @@ def test_policy_env_refuses_command_in_any_phase(tmp_path, monkeypatch, capsys):
     _forge_merge(ops, _proposal_pr(ops), "owner-human")
     monkeypatch.setenv(af.APPROVER_ALLOWLIST_ENV, "x")
     assert cc.run("run-1", ops) == 2
-    assert "отказ команды" in capsys.readouterr().out
+    assert "command refused" in capsys.readouterr().out
     assert "merge" not in cc._entry("run-1", _key())
 
 
@@ -1909,7 +1910,7 @@ def test_schema1_without_finalize_identity_is_not_applicable(
     ops = _ops()
     assert cc.run("run-1", ops) == 0
     out = capsys.readouterr().out
-    assert "not-applicable: schema-1" in out and "публиковать нечего" in out
+    assert "not-applicable: schema-1" in out and "nothing to publish" in out
     assert not any(c[0] in ("create_pr", "review", "merge") for c in ops.calls)
 
 
@@ -1921,7 +1922,7 @@ def test_schema2_without_finalize_identity_still_refused(
     _env(tmp_path, monkeypatch, charter=charter)
     monkeypatch.setattr(cc.runner, "_verified_result_sha", lambda s: None)
     assert cc.run("run-1", _ops()) == 2
-    assert "нет идентичности результата" in capsys.readouterr().out
+    assert "has no result identity" in capsys.readouterr().out
 
 
 def test_unfetched_finalize_pin_is_fetched_before_reading_bundle(tmp_path, monkeypatch):
@@ -1963,7 +1964,7 @@ def test_merged_but_unrecorded_closure_pr_is_recorded(tmp_path, monkeypatch, cap
     assert sum(1 for c in ops.calls if c[0] == "create_pr") == prs
     (entry,) = cc._load("run-1")["measured"].values()
     assert entry["merged"] is True
-    assert "уже влит" in capsys.readouterr().out
+    assert "is already merged" in capsys.readouterr().out
 
 
 def test_closure_already_on_base_is_recorded_without_branch_or_pr(
@@ -1983,7 +1984,7 @@ def test_closure_already_on_base_is_recorded_without_branch_or_pr(
     assert sum(1 for c in ops.calls if c[0] == "create_pr") == prs
     (entry,) = cc._load("run-1")["measured"].values()
     assert entry["merged"] is True
-    assert "уже в origin/master" in capsys.readouterr().out
+    assert "is already in origin/master" in capsys.readouterr().out
 
 
 def test_open_closure_pr_wins_over_closed_one_on_the_same_branch():
@@ -2013,10 +2014,13 @@ def test_reuse_of_measured_result_is_named(tmp_path, monkeypatch, capsys):
     ops.review_exit = 1
     assert cc.run("run-1", ops) == 2
     first = capsys.readouterr().out
-    assert "повтор публикации" not in first and "новый результат" in first
+    assert "repeated publication" not in first and "new result" in first
     ops.review_exit = 0
     assert cc.run("run-1", ops) == 0
-    assert "повтор публикации ранее измеренного результата" in capsys.readouterr().out
+    assert (
+        "repeated publication of a previously measured result"
+        in capsys.readouterr().out
+    )
 
 
 def test_reuse_of_not_applicable_result_is_named(tmp_path, monkeypatch, capsys):
@@ -2025,10 +2029,13 @@ def test_reuse_of_not_applicable_result_is_named(tmp_path, monkeypatch, capsys):
     ops = _ops()
     ops.review_exit = 1
     assert cc.run("run-1", ops) == 2
-    assert "повтор публикации" not in capsys.readouterr().out
+    assert "repeated publication" not in capsys.readouterr().out
     ops.review_exit = 0
     assert cc.run("run-1", ops) == 0
-    assert "повтор публикации ранее измеренного результата" in capsys.readouterr().out
+    assert (
+        "repeated publication of a previously measured result"
+        in capsys.readouterr().out
+    )
 
 
 def test_forge_runtime_error_is_step_refusal_not_traceback(
@@ -2050,7 +2057,7 @@ def test_off_protocol_verify_exit_names_diagnostic(tmp_path, monkeypatch, capsys
     _oracle_on(monkeypatch)
     assert cc.run("run-1", _ops((1, "Traceback: boom"))) == 2
     out = capsys.readouterr().out
-    assert "вне 0/2/3" in out and "Traceback: boom" in out
+    assert "outside 0/2/3" in out and "Traceback: boom" in out
 
 
 def test_broken_config_is_exit_2_not_traceback(tmp_path, monkeypatch, capsys):
@@ -2059,4 +2066,4 @@ def test_broken_config_is_exit_2_not_traceback(tmp_path, monkeypatch, capsys):
     cfg.write_text("mode = [\n", encoding="utf-8")
 
     assert cc.run("run-1", _ops()) == 2
-    assert "criteria-close: конфиг DarkFactory: " in capsys.readouterr().out
+    assert "criteria-close: DarkFactory config: " in capsys.readouterr().out

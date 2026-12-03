@@ -50,8 +50,8 @@ def validate_id_component(value: str, *, label: str = "run_id") -> None:
     """
     if not _RUN_ID_RE.match(value):
         raise ValueError(
-            f"{label} {value!r} невалиден: разрешены [A-Za-z0-9._-], без "
-            "ведущей точки, без '/', непустой"
+            f"{label} {value!r} is invalid: allowed [A-Za-z0-9._-], no "
+            "leading dot, no '/', non-empty"
         )
 
 
@@ -159,7 +159,7 @@ def validate_mode(mode: str) -> None:
     """Валидирует режим прогона: только `strict`/`test`."""
     if mode not in df_config.MODES:
         raise ValueError(
-            f"mode={mode!r} невалиден: допустимо {' или '.join(df_config.MODES)}"
+            f"mode={mode!r} is invalid: allowed {' or '.join(df_config.MODES)}"
         )
 
 
@@ -188,7 +188,7 @@ def validate_authoring(authoring: str) -> None:
     """Валидирует `authoring` прогона (S13): только `legacy`/`waves`."""
     if authoring not in _ALLOWED_AUTHORING:
         raise ValueError(
-            f"authoring {authoring!r} невалиден: допустимо {_ALLOWED_AUTHORING!r}"
+            f"authoring {authoring!r} is invalid: allowed {_ALLOWED_AUTHORING!r}"
         )
 
 
@@ -199,7 +199,7 @@ def validate_author_backend(author_backend: str) -> None:
     """Валидирует `author_backend` прогона (B2 Task 2): только `codex`/`disp`."""
     if author_backend not in _ALLOWED_AUTHOR_BACKENDS:
         raise ValueError(
-            f"author_backend {author_backend!r} невалиден: допустимо "
+            f"author_backend {author_backend!r} is invalid: allowed "
             f"{_ALLOWED_AUTHOR_BACKENDS!r}"
         )
 
@@ -216,8 +216,8 @@ def validate_merge_authority(merge_authority: str | None) -> None:
     """
     if merge_authority not in _ALLOWED_MERGE_AUTHORITY:
         raise ValueError(
-            "merge_authority прогона может только ужесточать до 'human' "
-            f"(допустимо None или 'human'), получено {merge_authority!r}"
+            "merge_authority of a run can only tighten to 'human' "
+            f"(allowed None or 'human'), got {merge_authority!r}"
         )
 
 

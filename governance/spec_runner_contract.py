@@ -73,17 +73,19 @@ def target_selector_policy(target_dir: str | Path) -> SelectorPolicy | None:
         return None
     if len(existing) > 1:
         names = ", ".join(str(path.relative_to(root)) for path in existing)
-        raise ValueError(f"найдены оба конфига spec-runner ({names})")
+        raise ValueError(f"both spec-runner configs are found ({names})")
     path = existing[0]
     try:
         data = yaml.safe_load(path.read_text(encoding="utf-8")) or {}
     except (OSError, UnicodeDecodeError, yaml.YAMLError) as exc:
-        raise ValueError(f"{path}: конфиг spec-runner не читается ({exc})") from exc
+        raise ValueError(
+            f"{path}: the spec-runner config is unreadable ({exc})"
+        ) from exc
     if not isinstance(data, dict):
-        raise ValueError(f"{path}: корень конфига spec-runner не mapping")
+        raise ValueError(f"{path}: the root of the spec-runner config is not a mapping")
     raw = data.get("executor", data)
     if not isinstance(raw, dict):
-        raise ValueError(f"{path}: executor в конфиге spec-runner не mapping")
+        raise ValueError(f"{path}: executor in the spec-runner config is not a mapping")
     declared = raw.get("tdd_runner")
     if declared is None or not str(declared).strip():
         return None
@@ -92,7 +94,7 @@ def target_selector_policy(target_dir: str | Path) -> SelectorPolicy | None:
     if policy is None:
         known = ", ".join(sorted(SELECTOR_POLICIES))
         raise ValueError(
-            f"{path}: tdd_runner {name!r} отсутствует в вендоренном "
-            f"словаре ({known}); обновите контракт от spec-runner"
+            f"{path}: tdd_runner {name!r} is absent from the vendored "
+            f"dictionary ({known}); update the contract from spec-runner"
         )
     return policy

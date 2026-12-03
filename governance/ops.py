@@ -164,10 +164,10 @@ REVIEW_BARRIER_EXIT = 6
 #: существует, чтобы перерасход был решением владельца с названной причиной
 #: (решение владельца 2026-09-20, devtools#258).
 REVIEW_BARRIER_STOP = (
-    "Барьер ревью: бюджет исчерпан либо stop rule (последнее ревью — "
-    "approve). Требуется решение владельца. Для осознанного продолжения "
-    'запустите вручную с --budget-override "<причина>"; точная причина — '
-    "в stderr ручного прогона."
+    "Review barrier: the budget is exhausted or the stop rule fired (the "
+    "last review is an approve). An owner decision is required. To continue "
+    'deliberately, run manually with --budget-override "<reason>"; the exact '
+    "reason is in the stderr of the manual run."
 )
 
 
@@ -503,8 +503,9 @@ class SnapshotOps:
         if name in SNAPSHOT_FORGE_METHODS:
             return getattr(self._base, name)
         raise AttributeError(
-            f"SnapshotOps: метод {name!r} не разрешён внутри проверки допуска "
-            "(deny-by-default: git — только из снимка, иное — форджа из allowlist)"
+            f"SnapshotOps: method {name!r} is not allowed inside the admission "
+            "check (deny-by-default: git only from the snapshot, anything else "
+            "is the forge from the allowlist)"
         )
 
     def _git(self, *args: str, text: bool = True) -> subprocess.CompletedProcess:
@@ -648,14 +649,14 @@ def disp_agent(role: str) -> tuple[str, str]:
     try:
         harness, model = author_launch.harness_for(prefix)
     except df_config.ConfigError as exc:
-        raise ValueError(f"конфиг DarkFactory: {exc}") from exc
+        raise ValueError(f"DarkFactory config: {exc}") from exc
     if harness not in _DISP_ADAPTERS:
-        raise ValueError(f"неизвестный {prefix}_HARNESS: {harness!r} (claude|codex)")
+        raise ValueError(f"unknown {prefix}_HARNESS: {harness!r} (claude|codex)")
     if not model:
         if harness != "claude":
             raise ValueError(
-                f"{prefix}_MODEL обязателен для {harness}: disputatio требует "
-                f"agents.{role}.model, дефолта у codex нет"
+                f"{prefix}_MODEL is required for {harness}: disputatio requires "
+                f"agents.{role}.model, codex has no default"
             )
         model = author_launch.DEFAULT_CLAUDE_MODEL
     return _DISP_ADAPTERS[harness], model
@@ -1613,7 +1614,7 @@ class RealOps(BriefFactsMixin):
                 items = page["data"]["repository"]["pullRequests"]["nodes"]
             except (KeyError, TypeError) as exc:
                 raise RuntimeError(
-                    f"prs_by_head_prefix: PR nodes отсутствуют: {page!r}"
+                    f"prs_by_head_prefix: PR nodes are missing: {page!r}"
                 ) from exc
             if not isinstance(items, list):
                 raise RuntimeError(
@@ -1627,7 +1628,7 @@ class RealOps(BriefFactsMixin):
                 head_ref = item.get("headRefName")
                 if not isinstance(head_ref, str):
                     raise RuntimeError(
-                        f"prs_by_head_prefix: PR без headRefName: {item!r}"
+                        f"prs_by_head_prefix: PR without headRefName: {item!r}"
                     )
                 if head_ref.startswith(branch_prefix):
                     found.append(
@@ -1747,8 +1748,8 @@ class RealOps(BriefFactsMixin):
             )
         except subprocess.TimeoutExpired:
             return 124, (
-                f"spec-runner verify --criteria не завершился за "
-                f"{CRITERIA_VERIFY_TIMEOUT_S} с"
+                f"spec-runner verify --criteria did not finish in "
+                f"{CRITERIA_VERIFY_TIMEOUT_S} s"
             )
         except OSError as exc:
             return 127, str(exc)
@@ -2008,7 +2009,7 @@ class RealOps(BriefFactsMixin):
             check=False,
         )
         if done.returncode != 0:
-            return unavailable(f"тело PR #{pr}: {done.stderr.strip()[:200]}")
+            return unavailable(f"body of PR #{pr}: {done.stderr.strip()[:200]}")
         return Fact(Outcome.FOUND, done.stdout.rstrip("\n"), "ok")
 
     def pr_closure(self, repo_slug: str, pr: int) -> dict | None:
@@ -2045,7 +2046,7 @@ class RealOps(BriefFactsMixin):
         try:
             profile = review_gh_config_dir()
         except df_config.ConfigError as exc:
-            print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
+            print(f"DarkFactory config: {exc}", file=sys.stderr)
             return None
         if not profile.is_dir():
             return None
@@ -2157,7 +2158,7 @@ class RealOps(BriefFactsMixin):
         вызывающего, не сети: ValueError, не False.
         """
         if f"<!-- {marker} " not in body:
-            raise ValueError(f"тело ревью без маркера {marker!r}")
+            raise ValueError(f"review body without the marker {marker!r}")
         env = {**os.environ, "GH_CONFIG_DIR": str(review_gh_config_dir())}
         done = subprocess.run(
             [
@@ -2209,13 +2210,13 @@ class RealOps(BriefFactsMixin):
         owner, repo = repo_slug.split("/", 1)
         repository = self._graphql_repository(_LABEL_QUERY, o=owner, n=repo, l=name)
         if repository is None or "label" not in repository:
-            return unavailable(f"метка {name} в {repo_slug}: не прочитана")
+            return unavailable(f"label {name} in {repo_slug}: not read")
         label = repository["label"]
         if label is None:
-            return Fact(Outcome.ABSENT, None, f"в {repo_slug} нет метки {name}")
+            return Fact(Outcome.ABSENT, None, f"{repo_slug} has no label {name}")
         if isinstance(label, dict) and label.get("name") == name:
-            return Fact(Outcome.FOUND, True, f"метка {name}")
-        return unavailable(f"метка {name} в {repo_slug}: неожиданная форма {label!r}")
+            return Fact(Outcome.FOUND, True, f"label {name}")
+        return unavailable(f"label {name} in {repo_slug}: unexpected shape {label!r}")
 
     def remote_branch_head_fact(self, repo_slug: str, branch: str) -> Fact[str]:
         """Head удалённой ветки: FOUND / ABSENT / UNAVAILABLE.
@@ -2246,25 +2247,25 @@ class RealOps(BriefFactsMixin):
         )
         if done.returncode != 0:
             detail = done.stderr.strip() or f"gh api rc={done.returncode}"
-            return unavailable(f"head origin/{branch}: запрос не удался ({detail})")
+            return unavailable(f"head origin/{branch}: the request failed ({detail})")
         try:
             repository = json.loads(done.stdout)["data"]["repository"]
         except (json.JSONDecodeError, KeyError, TypeError) as exc:
-            return unavailable(f"head origin/{branch}: неожиданный ответ ({exc})")
+            return unavailable(f"head origin/{branch}: unexpected response ({exc})")
         if not isinstance(repository, dict):
-            return unavailable(f"head origin/{branch}: репозиторий не прочитан")
+            return unavailable(f"head origin/{branch}: the repository was not read")
         if "ref" not in repository:
-            return unavailable(f"head origin/{branch}: в ответе нет поля ref")
+            return unavailable(f"head origin/{branch}: the response has no ref field")
         ref = repository["ref"]
         if ref is None:
-            return Fact(Outcome.ABSENT, None, f"ветки origin/{branch} нет")
+            return Fact(Outcome.ABSENT, None, f"there is no branch origin/{branch}")
         try:
             oid = ref["target"]["oid"]
         except (KeyError, TypeError):
-            return unavailable(f"head origin/{branch}: неожиданная форма ref")
+            return unavailable(f"head origin/{branch}: unexpected shape of ref")
         if not isinstance(oid, str) or not oid:
-            return unavailable(f"head origin/{branch}: пустой SHA")
-        return Fact(Outcome.FOUND, oid, f"ветка origin/{branch} стоит на {oid}")
+            return unavailable(f"head origin/{branch}: empty SHA")
+        return Fact(Outcome.FOUND, oid, f"branch origin/{branch} is at {oid}")
 
     def local_branch_head_fact(self, target_dir: str, branch: str) -> Fact[str]:
         """Head локальной ветки: FOUND / ABSENT / UNAVAILABLE."""
@@ -2284,13 +2285,11 @@ class RealOps(BriefFactsMixin):
         )
         oid = done.stdout.strip()
         if done.returncode == 0 and oid:
-            return Fact(Outcome.FOUND, oid, f"локальная ветка {branch} стоит на {oid}")
+            return Fact(Outcome.FOUND, oid, f"local branch {branch} is at {oid}")
         if done.returncode == 1 and not oid:
-            return Fact(Outcome.ABSENT, None, f"локальной ветки {branch} нет")
+            return Fact(Outcome.ABSENT, None, f"there is no local branch {branch}")
         detail = done.stderr.strip() or f"git rev-parse rc={done.returncode}"
-        return unavailable(
-            f"head локальной ветки {branch}: чтение не удалось ({detail})"
-        )
+        return unavailable(f"head of local branch {branch}: the read failed ({detail})")
 
     def delete_remote_branch(self, repo_slug: str, branch: str) -> bool:
         """DELETE refs/heads/<branch> на origin; rc0->True.
@@ -2541,8 +2540,8 @@ class RealOps(BriefFactsMixin):
             return _interview.DiscoveryReply(
                 1,
                 _interview.synthetic_envelope(
-                    "upstream_path и traces_to вместе — upstream уходит только "
-                    "через --upstream"
+                    "upstream_path and traces_to together — the upstream goes "
+                    "only through --upstream"
                 ),
                 "",
             )
@@ -2589,7 +2588,9 @@ class RealOps(BriefFactsMixin):
         if reply.code == 20:
             return _interview.DiscoveryReply(
                 1,
-                _interview.synthetic_envelope("approve вернул 20 — невозможная форма"),
+                _interview.synthetic_envelope(
+                    "approve returned 20 — an impossible form"
+                ),
                 reply.stderr,
             )
         return reply
@@ -3159,7 +3160,7 @@ class RealOps(BriefFactsMixin):
         влияют. Неудача — `Unavailable`, временный каталог удалён; URL и
         токен в диагностику не попадают."""
         if not _REPO_SLUG.fullmatch(repo_slug):
-            return unavailable(f"repo_slug {repo_slug!r} — не owner/repo")
+            return unavailable(f"repo_slug {repo_slug!r} is not owner/repo")
         root = tempfile.mkdtemp(prefix="act-snapshot-")
         git_dir, home = str(Path(root) / "repo.git"), Path(root) / "home"
         try:
@@ -3179,12 +3180,14 @@ class RealOps(BriefFactsMixin):
                 env=self._snapshot_env(home),
             )
             if common.returncode != 0 or not common.stdout.strip():
-                return unavailable("репозиторий продукта не читается")
+                return unavailable("the product repository is unreadable")
             init = self._snapshot_git(
                 git_dir, "init", "--quiet", "--bare", "--template="
             )
             if init.returncode != 0:
-                return unavailable(f"снимок не создан: код {init.returncode}")
+                return unavailable(
+                    f"the snapshot is not created: code {init.returncode}"
+                )
             alternates = Path(git_dir) / "objects" / "info" / "alternates"
             alternates.parent.mkdir(parents=True, exist_ok=True)
             alternates.write_text(
@@ -3195,12 +3198,14 @@ class RealOps(BriefFactsMixin):
                 git_dir, *_SNAPSHOT_FETCH, url, f"+refs/heads/{branch}:refs/snap/base"
             )
             if done.returncode != 0:
-                return unavailable(f"fetch {repo_slug} {branch}: код {done.returncode}")
+                return unavailable(
+                    f"fetch {repo_slug} {branch}: code {done.returncode}"
+                )
             sha = self._snapshot_git(
                 git_dir, "rev-parse", "--verify", "--quiet", "refs/snap/base^{commit}"
             ).stdout.strip()
             if not sha:
-                return unavailable(f"снимок {repo_slug} {branch} не разрешается")
+                return unavailable(f"snapshot {repo_slug} {branch} does not resolve")
             repo, root = SnapshotRepo(git_dir, sha, url), ""
             return Fact(Outcome.FOUND, repo, "ok")
         finally:
@@ -3244,7 +3249,7 @@ class RealOps(BriefFactsMixin):
             check=False,
         )
         if resolved.returncode != 0 or not resolved.stdout.strip():
-            detail = resolved.stderr.strip() or "ревизия не найдена"
+            detail = resolved.stderr.strip() or "revision not found"
             raise RuntimeError(f"show_file_for_carry: {ref}: {detail}")
 
         listed = subprocess.run(
