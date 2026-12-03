@@ -207,7 +207,9 @@ def test_manifest_shared_git_dir_same_url_is_one_repo() -> None:
 
 
 def test_manifest_zero_matches_fails_closed() -> None:
-    with pytest.raises(spec_loop.SpecLoopError, match="нет ни в манифесте"):
+    with pytest.raises(
+        spec_loop.SpecLoopError, match="is neither in the fleet manifest"
+    ):
         spec_loop.resolve_repo_entry(MANIFEST, "nope", None)
 
 
@@ -245,7 +247,9 @@ def test_fleet_manifest_has_priority_over_acceptance_list() -> None:
 
 @pytest.mark.parametrize("targets", [TARGETS, None, ""])
 def test_unknown_target_refused(targets) -> None:
-    with pytest.raises(spec_loop.SpecLoopError, match="нет ни в манифесте"):
+    with pytest.raises(
+        spec_loop.SpecLoopError, match="is neither in the fleet manifest"
+    ):
         spec_loop.resolve_repo_entry(MANIFEST, "nope", targets)
 
 
@@ -263,7 +267,7 @@ def test_broken_fleet_manifest_never_falls_back(manifest) -> None:
     """Ошибка манифеста не разрешает fallback, даже если цель есть в списке."""
     with pytest.raises(spec_loop.SpecLoopError) as exc:
         spec_loop.resolve_repo_entry(manifest, "polygon", TARGETS)
-    assert "нет ни в манифесте" not in str(exc.value)
+    assert "is neither in the fleet manifest" not in str(exc.value)
 
 
 @pytest.mark.parametrize("repo", ["../polygon", "/abs/polygon", "a/b", ".hidden"])
@@ -357,7 +361,7 @@ def test_manifest_unreadable_is_refused_without_fallback(
     monkeypatch.setattr(spec_loop, "manifest_path", lambda: tmp_path / "missing.toml")
     rc = spec_loop.main(["--subject", "s", "--repo", "polygon"])
     assert rc == 1 and env.calls == []
-    assert "манифест флота" in capsys.readouterr().out
+    assert "fleet manifest" in capsys.readouterr().out
 
 
 def test_review_pause_typo_is_refused_before_side_effects(
@@ -419,7 +423,7 @@ def test_default_target_missing_dir_refuses_before_git(
     rc = spec_loop.main(["--subject", "s", "--repo", "alpha"])
     out = capsys.readouterr().out
     assert rc == 2 and env.calls == []
-    assert f"конфиг DarkFactory: workspace.root={ws}: нет каталога alpha" in out
+    assert f"DarkFactory config: workspace.root={ws}: нет каталога alpha" in out
 
 
 @pytest.mark.no_df_config
@@ -430,7 +434,7 @@ def test_config_failure_is_rc_2(runs_root, tmp_path, monkeypatch, capsys) -> Non
     monkeypatch.setattr(spec_loop, "workspace_root", df_config.workspace_root)
     rc = spec_loop.main(["--subject", "s", "--repo", "alpha"])
     assert rc == 2
-    assert "spec-loop: конфиг DarkFactory" in capsys.readouterr().out
+    assert "spec-loop: DarkFactory config" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("origin_ok", [True, False])
@@ -456,10 +460,10 @@ def test_acceptance_target_keeps_origin_check(
         assert env.calls[0][1]["target_dir"] == str(tmp_path / "polygon")
     else:
         assert rc == 1 and env.calls == []
-        assert "расхождение origin" in out
+        assert "origin mismatch" in out
         # devtools#577: отказ называет fallback и возможный устаревший манифест
-        assert "ожидание взято из списка целей приёмки" in out
-        assert "манифест мог устареть" in out
+        assert "the expected value comes from the acceptance target list" in out
+        assert "the manifest may be stale" in out
 
 
 # --- цель из списка пользователя (режим test, план 3b) ----------------------
@@ -513,7 +517,7 @@ def test_test_mode_user_target_used_without_manifest(
     assert rc == 0 and env.calls[0][0] == "start"
     assert env.calls[0][1]["target_dir"] == str(checkout)
     assert env.calls[0][1]["repo_slug"] == "colleague/mine"
-    assert "цель colleague/mine — из списка целей пользователя" in out
+    assert "target colleague/mine — from the user's target list" in out
 
 
 def test_manifest_wins_over_user_target(runs_root, tmp_path, monkeypatch) -> None:
@@ -539,7 +543,7 @@ def test_strict_ignores_user_targets(runs_root, tmp_path, monkeypatch, capsys) -
     rc = spec_loop.main(["--subject", "s", "--repo", "mine"])
     assert rc == 1 and env.calls == []
     out = capsys.readouterr().out
-    assert "нет ни в манифесте" in out and "targets.toml" not in out
+    assert "is neither in the fleet manifest" in out and "targets.toml" not in out
 
 
 def test_strict_missing_manifest_still_refused(
@@ -550,7 +554,7 @@ def test_strict_missing_manifest_still_refused(
     _user_mode(tmp_path, monkeypatch, "strict", USER_TARGETS)
     rc = spec_loop.main(["--subject", "s", "--repo", "mine"])
     assert rc == 1 and env.calls == []
-    assert "манифест флота" in capsys.readouterr().out
+    assert "fleet manifest" in capsys.readouterr().out
 
 
 def test_user_target_origin_mismatch_named(
@@ -565,7 +569,7 @@ def test_user_target_origin_mismatch_named(
     rc = spec_loop.main(["--subject", "s", "--repo", "mine"])
     out = capsys.readouterr().out
     assert rc == 1 and env.calls == []
-    assert "расхождение origin" in out and "targets.toml" in out
+    assert "origin mismatch" in out and "targets.toml" in out
 
 
 def test_broken_config_is_rc_2(runs_root, tmp_path, monkeypatch, capsys) -> None:
@@ -576,7 +580,7 @@ def test_broken_config_is_rc_2(runs_root, tmp_path, monkeypatch, capsys) -> None
     df_config.canonical_config_path().write_text("это [не toml", encoding="utf-8")
     rc = spec_loop.main(["--subject", "s", "--repo", "alpha"])
     assert rc == 2 and env.calls == []
-    assert "конфиг DarkFactory: " in capsys.readouterr().out
+    assert "DarkFactory config: " in capsys.readouterr().out
 
 
 def test_broken_user_targets_ignored_when_manifest_resolves(
@@ -599,7 +603,7 @@ def test_test_mode_unknown_repo_names_registration(
     rc = spec_loop.main(["--subject", "s", "--repo", "ghost"])
     out = capsys.readouterr().out
     assert rc == 1 and env.calls == []
-    assert "нет ни в манифесте" in out
+    assert "is neither in the fleet manifest" in out
     assert "targets.toml" in out
     assert "python -m governance.user_targets add" in out
 
@@ -615,7 +619,7 @@ def test_target_dir_does_not_widen_the_target_set(
         ["--subject", "s", "--repo", "anything", "--target-dir", str(tmp_path)]
     )
     assert rc == 1 and env.calls == []
-    assert "нет ни в манифесте" in capsys.readouterr().out
+    assert "is neither in the fleet manifest" in capsys.readouterr().out
 
 
 # --- поиск прогона ---------------------------------------------------------
@@ -788,8 +792,8 @@ def test_recover_duplicate_prs_on_same_branch_does_not_suggest_ws_id(
             requested_bundle_dir=None,
             ops=ops,
         )
-    assert "одна head-ветка соответствует нескольким PR" in str(caught.value)
-    assert "задайте --ws-id" not in str(caught.value)
+    assert "one head branch corresponds to several PRs" in str(caught.value)
+    assert "give --ws-id" not in str(caught.value)
 
 
 def test_recover_refuses_missing_run_id_fact(runs_root, tmp_path) -> None:
@@ -1093,7 +1097,7 @@ def test_existing_run_rejects_different_brief(
 
     assert rc == 1
     assert env.calls == []
-    assert "без --need невозможен" in capsys.readouterr().out
+    assert "is impossible without --need" in capsys.readouterr().out
 
 
 def test_repeat_finds_run_without_date_and_resumes(
@@ -1111,7 +1115,7 @@ def test_repeat_finds_run_without_date_and_resumes(
     rc = spec_loop.main(["--subject", "Fleet Inbox", "--repo", "alpha"])
     assert rc == 0
     assert env.calls == [("resume", "fleet-inbox-20260901-abc123")]
-    assert "ждём" in capsys.readouterr().out
+    assert "waiting for" in capsys.readouterr().out
 
 
 def test_resume_completed_delivers_and_stops_at_approve(
@@ -1275,7 +1279,7 @@ def test_origin_mismatch_fails_closed(runs_root, tmp_path, monkeypatch, capsys) 
     out = capsys.readouterr().out
     assert "origin" in out
     # цель из манифеста флота — подсказки про fallback нет (devtools#577)
-    assert "манифест мог устареть" not in out
+    assert "the manifest may be stale" not in out
 
 
 def test_find_runs_ignores_empty_ledger_stub(runs_root) -> None:
@@ -1300,7 +1304,7 @@ def test_find_runs_broken_message_hints_run_id(runs_root) -> None:
 def test_origin_url_on_non_git_dir_fails_closed(tmp_path: Path) -> None:
     """minor терм. ревью #156: не склонированный репо — fail-closed
     сообщение кнопки, не CalledProcessError-traceback."""
-    with pytest.raises(spec_loop.SpecLoopError, match="чекаут"):
+    with pytest.raises(spec_loop.SpecLoopError, match="not a git checkout"):
         spec_loop._origin_url(tmp_path)
 
 
@@ -1454,7 +1458,7 @@ def test_need_without_stakeholder_explains_rule_and_brief_route(
         ["--subject", "s", "--repo", "alpha", "--need", "--frame", "customer"]
     )
     out = capsys.readouterr().out
-    assert "реального стейкхолдера" in out and "--brief" in out
+    assert "a real stakeholder" in out and "--brief" in out
 
 
 def test_need_repeat_with_other_coordinates_refuses(
@@ -1476,7 +1480,7 @@ def test_need_repeat_with_other_coordinates_refuses(
             "qa",
         ]
     )
-    assert rc == 1 and "координаты" in capsys.readouterr().out
+    assert rc == 1 and "interview coordinates" in capsys.readouterr().out
     assert env.calls == []
 
 
@@ -1648,8 +1652,8 @@ def test_waves_flag_starts_a_wave_run_and_names_the_candidate(
     assert kwargs["merge_authority"] == "human"
     out = capsys.readouterr().out
     assert "authoring:" in out and "waves" in out
-    assert "wave=1/5" in out and "candidate-PR #501" in out
-    assert "бандл-PR" not in out
+    assert "wave=1/5" in out and "candidate PR #501" in out
+    assert "bundle PR" not in out
 
 
 def test_default_start_is_waves_after_the_flip(
@@ -1682,7 +1686,7 @@ def test_wave_resume_pause_names_wave_and_pr(
     rc = spec_loop.main(["--subject", "Fleet Inbox", "--repo", "alpha"])
     assert rc == 0 and env.calls == [("resume", "fleet-inbox-20260901-abc123")]
     out = capsys.readouterr().out
-    assert "wave=3/5" in out and "candidate-PR #640" in out
+    assert "wave=3/5" in out and "candidate PR #640" in out
     # finalize остался человеку (аттестация не опубликована) — назван он.
     state.ops["approve-1-2-1"]["finalize_pr"] = 641
     state.ops["finalize-3"] = {
@@ -1692,14 +1696,14 @@ def test_wave_resume_pause_names_wave_and_pr(
     }
     rs.save(state)
     spec_loop.main(["--subject", "Fleet Inbox", "--repo", "alpha"])
-    assert "finalize-PR #641" in capsys.readouterr().out
+    assert "finalize PR #641" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     ("status", "hint"),
     [
-        ("waiting_human_approval", "ждём approve candidate-PR #640"),
-        ("waiting_delivery", "approve есть, candidate-PR #640"),
+        ("waiting_human_approval", "waiting for an approve of candidate PR #640"),
+        ("waiting_delivery", "the approve is there, candidate PR #640"),
     ],
 )
 def test_review_wave_pause_is_continued_with_its_own_hint(
@@ -1722,7 +1726,7 @@ def test_review_wave_pause_is_continued_with_its_own_hint(
     assert rc == 0 and env.calls == [("resume", "fleet-inbox-20260901-abc123")]
     out = capsys.readouterr().out
     assert hint in out and "wave=3/5" in out and "make spec-loop" in out
-    assert "человеческий мерж" not in out and "не продолжает" not in out
+    assert "human merge" not in out and "does not continue" not in out
 
 
 def test_wave_pause_names_finalize_when_its_merge_was_refused(
@@ -1756,8 +1760,8 @@ def test_wave_pause_names_finalize_when_its_merge_was_refused(
     _LoopEnv(monkeypatch, tmp_path, resume_result=state)
     spec_loop.main(["--subject", "Fleet Inbox", "--repo", "alpha"])
     out = capsys.readouterr().out
-    assert "finalize-PR #641" in out
-    assert "candidate-PR #640" not in out, (
+    assert "finalize PR #641" in out
+    assert "candidate PR #640" not in out, (
         "candidate уже влит человеком — звать его мержить снова неверно"
     )
 
@@ -1865,6 +1869,49 @@ def test_historical_bundle_pr_does_not_block_wave_recovery(
     )
 
 
+@pytest.mark.parametrize(
+    "op",
+    [
+        {"nodes": ["charter"]},
+        {"nodes": ["charter"], "policy": {"repo": "o/policy", "sha": "a" * 40}},
+        {
+            "nodes": ["charter"],
+            "act": "review/v1",
+            "policy": {"activation_commit": "b" * 40},
+        },
+    ],
+    ids=["legacy", "legacy-policy", "review-v1"],
+)
+def test_wave_run_id_is_read_from_old_and_new_candidate_bodies(op) -> None:
+    """#769: тело candidate-PR теперь английское, а PR со старым русским телом
+    живут в фордже. Восстановление читает только строку `run-id:` — она одна
+    в обеих формах."""
+    from types import SimpleNamespace
+
+    from governance import approve_node
+
+    run_id = "fleet-inbox-20260901-a1b2c3"
+    state = SimpleNamespace(ws_id="fleet-inbox-20260901", run_id=run_id)
+    today = approve_node._candidate_text(state, op, None)  # type: ignore[arg-type]
+    old = _wave_pr(10, 1, 0, 1)["body"]
+    assert "Предложение об одобрении узлов бандла" in old
+    assert "Proposal to approve the nodes of bundle" in today
+    for body in (old, today):
+        found = spec_loop._WAVE_RUN_ID_RE.search(body)
+        assert found is not None and found.group("run_id") == run_id
+    if "sha" in op.get("policy", {}):
+        # `human-merge.sh` берёт пин первой строкой вида `policy: <repo>@<sha>`.
+        pins = re.findall(r"policy: [^@ ]*@([0-9a-f]{40})", today)
+        assert pins == ["a" * 40]
+    if op.get("act") == "review/v1":
+        # `act_request.mirror_mismatch` ждёт РОВНО одну строку каждого ключа:
+        # английская проза тела не должна дать вторую «act: …».
+        from governance.act_request import _body_values
+
+        assert _body_values(today, "act") == ["review/v1"]
+        assert _body_values(today, "policy-activation") == ["b" * 40]
+
+
 def test_missing_ledger_recovers_wave_run_from_candidate_prs(
     runs_root, tmp_path, monkeypatch, capsys
 ) -> None:
@@ -1907,8 +1954,8 @@ def test_missing_ledger_recovers_wave_run_from_candidate_prs(
     # вовсе — исторический бандл не заслоняет живой волновой прогон.
     assert ops.prefixes == ["spec/fleet-inbox-"]
     out = capsys.readouterr().out
-    assert "восстановлен из candidate-PR волн (последняя — #12, волна 2)" in out
-    assert "wave=3/5" in out and "candidate-PR #14" in out
+    assert "recovered from the wave candidate PRs (the last one — #12, wave 2)" in out
+    assert "wave=3/5" in out and "candidate PR #14" in out
 
 
 @pytest.mark.parametrize(
@@ -1917,9 +1964,9 @@ def test_missing_ledger_recovers_wave_run_from_candidate_prs(
         (
             [_wave_pr(10, 1, 0, 1), _wave_pr(11, 1, 0, 1, final=True)],
             {11: "OPEN"},
-            "в полёте",
+            "in flight",
         ),
-        ([_wave_pr(10, 1, 0, 1)], {}, "finalize-PR волны"),
+        ([_wave_pr(10, 1, 0, 1)], {}, "the finalize PR of wave"),
         (
             [
                 _wave_pr(10, 1, 0, 1, run_id="") | {"body": "без run-id"},
@@ -1936,7 +1983,7 @@ def test_missing_ledger_recovers_wave_run_from_candidate_prs(
                 _wave_pr(13, 1, 1, 1, final=True),
             ],
             {},
-            "разные run-id",
+            "different run-id",
         ),
         (
             [
@@ -1945,7 +1992,7 @@ def test_missing_ledger_recovers_wave_run_from_candidate_prs(
                 _wave_pr(11, 1, 0, 1, final=True),
             ],
             {},
-            "несколько MERGED candidate-PR",
+            "several MERGED candidate PRs",
         ),
     ],
 )
@@ -2309,7 +2356,7 @@ def test_operator_symlink_read_once(tmp_path, monkeypatch) -> None:  # T33
         ("no-hash", "migration"),
         ("edited", "self_hash"),
         ("crlf", "CR"),
-        ("frame-engineer", "upstream не годится"),
+        ("frame-engineer", "upstream is not acceptable"),
         ("merger-out", "merger_not_in_act_policy"),
         ("bundle-pr", "pr_files"),
         ("forge-down", "run again"),
@@ -2510,7 +2557,9 @@ def test_engineer_main_refuses_every_provenance_defect(  # T14–T22, T25–T27
     env, rc = _main_engineer(tmp_path, monkeypatch, spoil, text)
     out = capsys.readouterr().out
     assert rc == 1 and env.calls == [] and rs.all_run_ids() == []
-    assert ("upstream не годится" if case in _GATE_FIRST else f"{reason}:") in out
+    assert (
+        "upstream is not acceptable" if case in _GATE_FIRST else f"{reason}:"
+    ) in out
 
 
 def test_engineer_main_accepts_consistent_world(  # двойник матрицы; T17
@@ -2628,7 +2677,7 @@ def test_engineer_preflight_upstream_gate_refusals(
     forge = consistent_world(monkeypatch)
     text = spoil[1](SIGNED)
     assert text != SIGNED
-    with pytest.raises(spec_loop.SpecLoopError, match="upstream не годится"):
+    with pytest.raises(spec_loop.SpecLoopError, match="upstream is not acceptable"):
         spec_loop.engineer_preflight(_operator(tmp_path, text), 7, ENGINEER_REPO, forge)
 
 
@@ -2783,7 +2832,7 @@ def test_deliver_phase_strict_unchanged(runs_root, monkeypatch, capsys) -> None:
 
     monkeypatch.setattr(spec_loop.auto_tasks, "run_chain", boom)
     assert spec_loop._deliver_phase(state, object()) == 0
-    assert "следующая человеческая граница" in capsys.readouterr().out
+    assert "the next human boundary" in capsys.readouterr().out
 
 
 def test_deliver_phase_test_resume_skips_delivery(runs_root, monkeypatch) -> None:
@@ -2816,7 +2865,7 @@ def test_deliver_phase_test_resume_without_record_stops(
     monkeypatch.setattr(spec_loop.task_bridge, "deliver_for_run", boom)
     monkeypatch.setattr(spec_loop.auto_tasks, "run_chain", boom)
     assert spec_loop._deliver_phase(state, object()) == 1
-    assert "spec-loop (test): tasks-merge завершён" in capsys.readouterr().out
+    assert "spec-loop (test): tasks-merge is completed" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize("status", ["running", "stopped_author", "stopped_gate"])
@@ -2846,7 +2895,7 @@ def test_test_mode_resumes_crashed_running_run(
     rc = spec_loop.main(["--subject", "S", "--repo", "alpha"])
     assert rc == 0
     assert [c[0] for c in env.calls] == ["resume"]
-    assert "продолжаю" in capsys.readouterr().out
+    assert "— continuing" in capsys.readouterr().out
 
 
 def test_strict_running_run_is_not_resumed_silently(
@@ -2950,7 +2999,7 @@ def test_test_mode_resume_prints_previous_stop_reason(
     assert spec_loop.main(["--subject", "S", "--repo", "alpha"]) == 0
     assert [c[0] for c in env.calls] == ["resume"]
     out = capsys.readouterr().out
-    assert "причина прошлой остановки: error EDGE-CHECK(x): R4 minor: y" in out
+    assert "reason of the previous stop: error EDGE-CHECK(x): R4 minor: y" in out
 
 
 def test_recover_with_ws_id_skips_slug(runs_root, tmp_path) -> None:

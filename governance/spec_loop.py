@@ -163,11 +163,11 @@ def _oracle_args_error(code: str | None, plan_item: str | None) -> str | None:
     if code is None and plan_item is None:
         return None
     if code is None or plan_item is None:
-        return "--code и --plan-item задаются вместе (charter схемы 2)"
+        return "--code and --plan-item are given together (charter schema 2)"
     if not charter_guard.CODE_RE.match(code):
-        return f"--code {code!r} не соответствует CODE ^[A-Z]{{2,6}}$"
+        return f"--code {code!r} does not match CODE ^[A-Z]{{2,6}}$"
     if not charter_guard.PLAN_ITEM_RE.match(plan_item):
-        return f"--plan-item {plan_item!r} не plan_item todo://<repo>/<id>"
+        return f"--plan-item {plan_item!r} is not a plan_item todo://<repo>/<id>"
     return None
 
 
@@ -198,7 +198,8 @@ def slug_from_subject(subject: str) -> str:
         return slug
     if not any(ch.isalnum() for ch in subject):  # пустая или из одних знаков
         raise SpecLoopError(
-            f"в subject {subject!r} нет ни букв, ни цифр — задайте тему или --ws-id"
+            f"subject {subject!r} has neither letters nor digits — "
+            "give a subject or --ws-id"
         )
     return "s-" + hashlib.sha256(subject.encode("utf-8")).hexdigest()[:8]
 
@@ -287,9 +288,9 @@ def resolve_repo_entry(
             path=found_user.path,
         )
     raise SpecLoopError(
-        f"репо {repo!r} нет ни в манифесте флота {manifest_path()}, ни в списке "
-        f"целей приёмки {ACCEPTANCE_TARGETS_PATH} — кнопка работает только по "
-        "SSOT" + _user_registration_hint()
+        f"repo {repo!r} is neither in the fleet manifest {manifest_path()} nor in "
+        f"the acceptance target list {ACCEPTANCE_TARGETS_PATH} — the button works "
+        "only from the SSOT" + _user_registration_hint()
     )
 
 
@@ -298,8 +299,9 @@ def _user_registration_hint() -> str:
     if df_config.mode_or_strict() != "test":
         return ""
     return (
-        f"; в режиме test цель берётся и из {user_targets.targets_path()} — "
-        "зарегистрируйте чекаут: python -m governance.user_targets add <каталог>"
+        f"; in test mode the target is also taken from "
+        f"{user_targets.targets_path()} — register the checkout: "
+        "python -m governance.user_targets add <directory>"
     )
 
 
@@ -320,16 +322,16 @@ def _acceptance_origin_hint(entry: RepoEntry, state: rs.RunState | None) -> str:
     настоящая причина не origin, а отставший манифест."""
     if state is None and entry.source == "user":
         return (
-            f"; ожидание взято из списка целей {user_targets.targets_path()} — "
-            "поправьте path/repo_url записи"
+            f"; the expected value comes from the target list "
+            f"{user_targets.targets_path()} — fix path/repo_url of the entry"
         )
     if state is not None or entry.source != "acceptance":
         return ""
     return (
-        f"; ожидание взято из списка целей приёмки {ACCEPTANCE_TARGETS_PATH}, "
-        f"потому что репо {entry.repo!r} нет в манифесте флота {manifest_path()}"
-        " — если это репо флота, манифест мог устареть: обновите его клон "
-        "(git pull) и повторите"
+        f"; the expected value comes from the acceptance target list "
+        f"{ACCEPTANCE_TARGETS_PATH}, because repo {entry.repo!r} is not in the "
+        f"fleet manifest {manifest_path()} — if this is a fleet repo, the manifest "
+        "may be stale: update its clone (git pull) and retry"
     )
 
 
@@ -348,7 +350,7 @@ def _manifest_lookup(text: str, repo: str, path: Path) -> RepoEntry | None:
     try:
         data = tomllib.loads(text)
     except tomllib.TOMLDecodeError as exc:
-        raise SpecLoopError(f"{path} не парсится как TOML: {exc}") from exc
+        raise SpecLoopError(f"{path} does not parse as TOML: {exc}") from exc
     urls: set[str] = set()
 
     def walk(node: object) -> None:
@@ -364,8 +366,8 @@ def _manifest_lookup(text: str, repo: str, path: Path) -> RepoEntry | None:
         return None
     if len(urls) > 1:
         raise SpecLoopError(
-            f"репо {repo!r} в {path} неоднозначен: git_dir делят "
-            f"разные repo_url {sorted(urls)!r} — почините {path.name}"
+            f"repo {repo!r} in {path} is ambiguous: different repo_url "
+            f"{sorted(urls)!r} share the git_dir — fix {path.name}"
         )
     url = urls.pop()
     return RepoEntry(repo=repo, repo_slug=repo_slug_from_url(url), repo_url=url)
@@ -377,7 +379,7 @@ def _read_manifest() -> str:
     path = manifest_path()
     if df_config.mode_or_strict() == "test" and not os.path.lexists(path):
         return ""
-    return _read_ssot(path, "манифест флота")
+    return _read_ssot(path, "fleet manifest")
 
 
 def _read_ssot(path: Path, what: str) -> str:
@@ -385,14 +387,14 @@ def _read_ssot(path: Path, what: str) -> str:
     try:
         return path.read_text(encoding="utf-8")
     except (OSError, UnicodeDecodeError) as exc:
-        raise SpecLoopError(f"{what} {path} не читается: {exc}") from exc
+        raise SpecLoopError(f"{what} {path} cannot be read: {exc}") from exc
 
 
 def _read_targets() -> str | None:
     """Список целей приёмки; нет файла — None, иная ошибка чтения — отказ."""
     if not ACCEPTANCE_TARGETS_PATH.exists():
         return None
-    return _read_ssot(ACCEPTANCE_TARGETS_PATH, "список целей приёмки")
+    return _read_ssot(ACCEPTANCE_TARGETS_PATH, "acceptance target list")
 
 
 def _default_target_dir(entry: RepoEntry) -> str:
@@ -417,9 +419,9 @@ def _origin_url(target_dir: str | Path) -> str:
         # клонов; не склонированный репо — fail-closed сообщение, не
         # traceback.
         raise SpecLoopError(
-            f"{target_dir}: не git-чекаут или репо не склонирован "
-            "(git remote get-url origin отказал) — склонируйте репо "
-            "либо задайте --target-dir"
+            f"{target_dir}: not a git checkout or the repo is not cloned "
+            "(git remote get-url origin failed) — clone the repo "
+            "or give --target-dir"
         ) from exc
     return out.stdout.strip()
 
@@ -434,9 +436,9 @@ NEED_ONLY = (
     "approval_pr",
 )
 STAKEHOLDER_RULE = (
-    "стадия Need запускается только при наличии реального стейкхолдера — "
-    "укажите --stakeholder <role> (декларация, не проверка); без "
-    "стейкхолдера используйте вход из готового брифа: --brief <path>"
+    "the Need stage starts only when there is a real stakeholder — "
+    "give --stakeholder <role> (a declaration, not a check); without a "
+    "stakeholder use the entry from a finished brief: --brief <path>"
 )
 
 
@@ -453,27 +455,29 @@ def build_interview_spec(args, repo_slug: str) -> iv.InterviewSpec | None:
     if not args.need:
         if given:
             flags = [f"--{g.replace('_', '-')}" for g in given]
-            raise SpecLoopError(f"флаги {flags} существуют только вместе с --need")
+            raise SpecLoopError(f"flags {flags} exist only together with --need")
         return None
     if args.brief:
-        raise SpecLoopError("--need и --brief взаимоисключающи")
+        raise SpecLoopError("--need and --brief are mutually exclusive")
     if not args.frame:
-        raise SpecLoopError("--need требует явный --frame customer|engineer")
+        raise SpecLoopError("--need requires an explicit --frame customer|engineer")
     if not args.stakeholder:
         raise SpecLoopError(STAKEHOLDER_RULE)
     if args.new_run and (args.run_id or args.session):
-        raise SpecLoopError("--new-run взаимоисключающ с --run-id и --session")
+        raise SpecLoopError(
+            "--new-run is mutually exclusive with --run-id and --session"
+        )
     if args.new_run and not args.ws_id:
-        raise SpecLoopError("--new-run требует --ws-id <fresh-id>")
+        raise SpecLoopError("--new-run requires --ws-id <fresh-id>")
     if args.brief_only and (args.frame != "customer" or args.session):
         raise SpecLoopError(
-            "--brief-only допустим только с --need --frame customer и без "
-            "--session (§11.2)"
+            "--brief-only is allowed only with --need --frame customer and "
+            "without --session (§11.2)"
         )
     if args.frame == "customer":
         if args.traces_to or args.approval_pr is not None:
             raise SpecLoopError(
-                "customer-фрейм не принимает --traces-to и --approval-pr"
+                "the customer frame does not accept --traces-to and --approval-pr"
             )
         return iv.InterviewSpec(
             "customer",
@@ -485,12 +489,13 @@ def build_interview_spec(args, repo_slug: str) -> iv.InterviewSpec | None:
         )
     if not args.traces_to or args.approval_pr is None:
         raise SpecLoopError(
-            "engineer-фрейм требует --traces-to <подписанный customer-бриф> и "
-            "--approval-pr <номер brief-PR> (§11.4.1)"
+            "the engineer frame requires --traces-to <signed customer brief> and "
+            "--approval-pr <brief-PR number> (§11.4.1)"
         )
     if args.session:
         raise SpecLoopError(
-            "--session для engineer запрещён: id сессии записан до вызова (§11.4.5)"
+            "--session is forbidden for engineer: the session id is recorded "
+            "before the call (§11.4.5)"
         )
     # Соседу уходит `--upstream <durable upstream.md>`; переносимая ссылка
     # итогового брифа — `upstream.md`. `upstream_blob` ставит preflight.
@@ -514,11 +519,11 @@ def engineer_preflight(
     try:
         buffer = Path(path).read_bytes()
     except OSError as exc:
-        raise SpecLoopError(f"{path}: не читается ({exc})") from exc
+        raise SpecLoopError(f"{path}: cannot be read ({exc})") from exc
     try:
         brief_input.check_customer_upstream(Path(path), buffer)
     except brief_input.BriefInputError as exc:
-        raise SpecLoopError(f"upstream не годится: {exc}") from exc
+        raise SpecLoopError(f"upstream is not acceptable: {exc}") from exc
     act = brief_provenance.read_act(ops, repo_slug, approval_pr)
     if isinstance(act, brief_provenance.Refusal):
         raise SpecLoopError(_refusal_text(act))
@@ -562,11 +567,11 @@ def find_runs(repo: str, subject: str) -> list[rs.RunState]:
             matches.append(state)
     if broken:
         raise SpecLoopError(
-            "нечитаемые леджеры под RUNS_ROOT: "
+            "unreadable ledgers under RUNS_ROOT: "
             + ", ".join(broken)
-            + " — почините или уберите их прежде, чем продолжать "
-            "(битый леджер мог быть искомым прогоном); обойти можно "
-            "явным --run-id"
+            + " — fix or remove them before continuing "
+            "(a broken ledger could be the run looked for); an explicit "
+            "--run-id goes around this"
         )
     return matches
 
@@ -628,14 +633,14 @@ def recover_wave_run_from_github(
         discovered = ops.prs_by_head_prefix(repo_slug, prefix)
     except RuntimeError as exc:
         raise SpecLoopError(
-            f"поиск candidate-PR волн для восстановления не удался: {exc}"
+            f"the search for wave candidate PRs for recovery failed: {exc}"
         ) from exc
     triples: dict[tuple[str, int, int, int], dict[str, list[dict]]] = {}
     for item in discovered:
         head = item.get("head")
         branch = head.get("ref") if isinstance(head, dict) else None
         if not isinstance(branch, str):
-            raise SpecLoopError(f"GitHub вернул PR без head.ref: {item!r}")
+            raise SpecLoopError(f"GitHub returned a PR without head.ref: {item!r}")
         match = grammar.fullmatch(branch)
         if match is None:
             continue
@@ -653,8 +658,8 @@ def recover_wave_run_from_github(
     ws_ids = {key[0] for key in triples}
     if len(ws_ids) > 1:
         raise SpecLoopError(
-            f"candidate-PR волн относятся к разным ws-id {sorted(ws_ids)!r}; "
-            "задайте --ws-id"
+            f"wave candidate PRs belong to different ws-id {sorted(ws_ids)!r}; "
+            "give --ws-id"
         )
     facts_of: dict[int, dict] = {}
 
@@ -663,7 +668,9 @@ def recover_wave_run_from_github(
             try:
                 facts_of[number] = ops.pr_facts(repo_slug, number)
             except Exception as exc:
-                raise SpecLoopError(f"факты PR #{number} недоступны: {exc}") from exc
+                raise SpecLoopError(
+                    f"facts of PR #{number} are unavailable: {exc}"
+                ) from exc
         return facts_of[number]
 
     merged: dict[tuple[str, int, int, int], tuple[dict, dict]] = {}
@@ -672,11 +679,13 @@ def recover_wave_run_from_github(
         for item in prs["candidate"] + prs["final"]:
             number = item.get("number")
             if not isinstance(number, int):
-                raise SpecLoopError(f"PR по ветке {item['head']['ref']!r} без number")
+                raise SpecLoopError(
+                    f"PR of branch {item['head']['ref']!r} has no number"
+                )
             if _facts(number).get("state") == "OPEN":
                 raise SpecLoopError(
-                    f"PR #{number} ({item['head']['ref']}) ещё OPEN — одобрение "
-                    "волны в полёте; восстановление после мержа"
+                    f"PR #{number} ({item['head']['ref']}) is still OPEN — the wave "
+                    "approval is in flight; recovery is possible after the merge"
                 )
         cands = [
             c for c in prs["candidate"] if _facts(c["number"]).get("state") == "MERGED"
@@ -685,23 +694,23 @@ def recover_wave_run_from_github(
             continue
         if len(cands) > 1:
             raise SpecLoopError(
-                f"несколько MERGED candidate-PR с одним (W, K, A)={key[1:]!r}: "
-                f"{[c['number'] for c in cands]!r}; восстановите леджер вручную"
+                f"several MERGED candidate PRs with the same (W, K, A)={key[1:]!r}: "
+                f"{[c['number'] for c in cands]!r}; restore the ledger manually"
             )
         finals = [
             f for f in prs["final"] if _facts(f["number"]).get("state") == "MERGED"
         ]
         if not finals:
             raise SpecLoopError(
-                f"candidate-PR #{cands[0]['number']} вмержен, а finalize-PR "
-                f"волны (W, K, A)={key[1:]!r} не вмержен — одобрение в "
-                "полёте; доведите finalize и повторите"
+                f"candidate PR #{cands[0]['number']} is merged, but the finalize PR "
+                f"of wave (W, K, A)={key[1:]!r} is not merged — the approval is in "
+                "flight; complete finalize and retry"
             )
         body_match = _WAVE_RUN_ID_RE.search(cands[0].get("body") or "")
         if body_match is None:
             raise SpecLoopError(
-                f"candidate-PR #{cands[0]['number']} без `run-id:` в теле — "
-                "восстановить нечем"
+                f"candidate PR #{cands[0]['number']} has no `run-id:` in the body — "
+                "nothing to recover from"
             )
         run_ids.add(body_match.group("run_id"))
         merged[key] = (cands[0], finals[-1])
@@ -709,8 +718,8 @@ def recover_wave_run_from_github(
         return None
     if len(run_ids) != 1:
         raise SpecLoopError(
-            f"candidate-PR волн несут разные run-id {sorted(run_ids)!r}; "
-            "восстановите леджер вручную"
+            f"wave candidate PRs carry different run-id {sorted(run_ids)!r}; "
+            "restore the ledger manually"
         )
     run_id = run_ids.pop()
     acquire(run_id)
@@ -725,14 +734,16 @@ def recover_wave_run_from_github(
                 ws_id,
             ):
                 raise SpecLoopError(
-                    f"run-id {run_id!r} из candidate-PR занят другим локальным "
-                    "ledger; автоматическое восстановление запрещено"
+                    f"run-id {run_id!r} from the candidate PR is taken by another "
+                    "local ledger; automatic recovery is forbidden"
                 )
             return existing
     last_cand, _ = merged[max(merged)]
     base_ref = _facts(last_cand["number"]).get("baseRefName")
     if not isinstance(base_ref, str) or not base_ref:
-        raise SpecLoopError(f"candidate-PR #{last_cand['number']} не несёт baseRefName")
+        raise SpecLoopError(
+            f"candidate PR #{last_cand['number']} carries no baseRefName"
+        )
     bundle_dir = requested_bundle_dir or f"workstreams/{ws_id}/spec"
     state = rs.new_run(
         subject=subject,
@@ -778,9 +789,9 @@ def recover_wave_run_from_github(
     }
     rs.save(state)
     print(
-        f"spec-loop: локальный ledger отсутствовал; восстановлен из "
-        f"candidate-PR волн (последняя — #{last_cand['number']}, "
-        f"волна {last_step + 1}), run-id={run_id}"
+        f"spec-loop: the local ledger was missing; recovered from the wave "
+        f"candidate PRs (the last one — #{last_cand['number']}, "
+        f"wave {last_step + 1}), run-id={run_id}"
     )
     return state
 
@@ -821,7 +832,7 @@ def recover_run_from_github(
         discovered = ops.prs_by_head_prefix(repo_slug, prefix)
     except RuntimeError as exc:
         raise SpecLoopError(
-            f"поиск bundle-PR для восстановления не удался: {exc}"
+            f"the search for a bundle PR for recovery failed: {exc}"
         ) from exc
 
     candidates: list[tuple[dict, str]] = []
@@ -829,7 +840,7 @@ def recover_run_from_github(
         head = item.get("head")
         branch = head.get("ref") if isinstance(head, dict) else None
         if not isinstance(branch, str):
-            raise SpecLoopError(f"GitHub вернул PR без head.ref: {item!r}")
+            raise SpecLoopError(f"GitHub returned a PR without head.ref: {item!r}")
         match = pattern.fullmatch(branch)
         if match is None:
             continue
@@ -845,14 +856,12 @@ def recover_run_from_github(
         )
         distinct_ws_ids = {candidate_ws for _item, candidate_ws in candidates}
         hint = (
-            "задайте --ws-id"
+            "give --ws-id"
             if requested_ws_id is None and len(distinct_ws_ids) > 1
-            else "одна head-ветка соответствует нескольким PR; "
-            "восстановите ledger вручную"
+            else "one head branch corresponds to several PRs; "
+            "restore the ledger manually"
         )
-        raise SpecLoopError(
-            f"несколько bundle-PR подходят для восстановления: {rendered}; {hint}"
-        )
+        raise SpecLoopError(f"several bundle PRs fit the recovery: {rendered}; {hint}")
 
     item, ws_id = candidates[0]
     number = item.get("number")
@@ -860,30 +869,30 @@ def recover_run_from_github(
     body = item.get("body")
     branch = item["head"]["ref"]
     if not isinstance(number, int):
-        raise SpecLoopError(f"bundle-PR по ветке {branch!r} не несёт числовой number")
+        raise SpecLoopError(f"bundle PR of branch {branch!r} carries no numeric number")
     expected_title = f"{subject} — behaviour bundle {ws_id}"
     if title != expected_title:
         raise SpecLoopError(
-            f"bundle-PR #{number} по ветке {branch!r} несёт title "
-            f"{title!r}, ожидался {expected_title!r}; связь с subject не "
-            "доказана, новый workstream не создаётся"
+            f"bundle PR #{number} of branch {branch!r} carries title "
+            f"{title!r}, expected {expected_title!r}; the link to the subject is "
+            "not proven, a new workstream is not created"
         )
     body_match = _RUN_BODY_RE.fullmatch(body or "")
     if body_match is None:
         raise SpecLoopError(
-            f"bundle-PR #{number} не несёт канонический run-id в body — "
-            "идентичность прежнего прогона не восстановлена"
+            f"bundle PR #{number} carries no canonical run-id in the body — "
+            "the identity of the former run is not recovered"
         )
     run_id = body_match.group("run_id")
 
     raise SpecLoopError(
-        f"bundle-PR #{number} (ветка {branch!r}, run-id {run_id!r}) — "
-        "прогон прежнего пути авторинга. Его исполнение удалено "
-        "(решение владельца 2026-09-23, S13 спеки sequential-node-approval), "
-        "и восстановление леджера по бандл-PR больше не поддерживается. "
-        "Сам PR и его история в фордже не тронуты; читаются как прежде и "
-        "прогоны в out/governance-runs. Новая работа идёт волнами "
-        "(authoring=waves, дефолт с 2026-09-23)."
+        f"bundle PR #{number} (branch {branch!r}, run-id {run_id!r}) — "
+        "a run of the former authoring path. Its execution is removed "
+        "(owner decision 2026-09-23, S13 of the sequential-node-approval spec), "
+        "and recovery of the ledger from a bundle PR is no longer supported. "
+        "The PR itself and its history on the forge are untouched; the runs in "
+        "out/governance-runs are read as before too. New work goes in waves "
+        "(authoring=waves, the default since 2026-09-23)."
     )
 
 
@@ -907,23 +916,23 @@ def _pause_message(state: rs.RunState) -> str:
     total = bundle_dag.wave_count(bundle_dag.BUNDLE_DAG)
     if state.status == "waiting_human_approval":
         return (
-            f"wave={state.wave}/{total}: ждём approve candidate-PR "
-            f"#{runner.wave_candidate_pr(state)} ({state.repo_slug}) человеком из "
-            "human_approvers по голове PR — это акт одобрения узлов волны "
-            "(review/v1, §9.1); мержить не нужно, candidate доставляет агент; "
-            "после approve повторите make spec-loop"
+            f"wave={state.wave}/{total}: waiting for an approve of candidate PR "
+            f"#{runner.wave_candidate_pr(state)} ({state.repo_slug}) by a human from "
+            "human_approvers on the PR head — this is the act of approving the "
+            "wave nodes (review/v1, §9.1); no merge is needed, the agent delivers "
+            "the candidate; after the approve run make spec-loop again"
         )
     if state.status == "waiting_delivery":
         return (
-            f"wave={state.wave}/{total}: approve есть, candidate-PR "
-            f"#{runner.wave_candidate_pr(state)} ({state.repo_slug}) в доставке "
-            "агентом — повторите make spec-loop (решение по доставке, finalize и "
-            "следующая волна)"
+            f"wave={state.wave}/{total}: the approve is there, candidate PR "
+            f"#{runner.wave_candidate_pr(state)} ({state.repo_slug}) is being "
+            "delivered by the agent — run make spec-loop again (the delivery "
+            "decision, finalize and the next wave)"
         )
     if state.authoring != "waves":
         return (
-            f"ждём мерж бандл-PR #{state.pr} ({state.repo_slug}) — "
-            "после мержа повторите make spec-loop"
+            f"waiting for the merge of bundle PR #{state.pr} ({state.repo_slug}) — "
+            "after the merge run make spec-loop again"
         )
     total = bundle_dag.wave_count(bundle_dag.BUNDLE_DAG)
     finalize = runner.wave_finalize_pr(state)
@@ -937,32 +946,33 @@ def _pause_message(state: rs.RunState) -> str:
     # прогон 2026-09-22, пять раз из пяти.
     if finalize is not None:
         return (
-            f"wave={state.wave}/{total}: finalize-PR #{finalize} "
-            f"({state.repo_slug}) остаётся человеку — после мержа повторите "
-            "make spec-loop"
+            f"wave={state.wave}/{total}: finalize PR #{finalize} "
+            f"({state.repo_slug}) is left to a human — after the merge run "
+            "make spec-loop again"
         )
     return (
-        f"wave={state.wave}/{total}: ждём человеческий мерж candidate-PR "
-        f"#{candidate} ({state.repo_slug}) — это акт одобрения узлов волны "
-        "(§I12); после мержа повторите make spec-loop"
+        f"wave={state.wave}/{total}: waiting for a human merge of candidate PR "
+        f"#{candidate} ({state.repo_slug}) — this is the act of approving the "
+        "wave nodes (§I12); after the merge run make spec-loop again"
     )
 
 
 _APPROVE_NODE_HINT = (
-    "человеческая граница — одобрение узлов DAG (§I12): мерж бандл-PR "
-    "одобрением не является, и штамповать узлы доставке больше нечем "
-    "(в волновом режиме, --waves, узлы одобряются по ходу авторинга — "
-    "candidate-PR каждой волны — и до этой границы прогон не доходит). "
-    "По каждому долговому узлу из отказа выше, в топологическом порядке: "
-    "`make behaviour-tasks ARGS='--run-id {run_id} --approve-node "
-    "<node-id>'` → мерж candidate-PR ЧЕЛОВЕКОМ (это и есть акт) → "
-    "повтор той же команды дописывает подпись. Когда DAG одобрен "
-    "целиком — повторите `make spec-loop`"
+    "the human boundary — approval of the DAG nodes (§I12): a merge of the "
+    "bundle PR is not an approval, and the delivery has nothing left to stamp "
+    "the nodes with (in wave mode, --waves, the nodes are approved as the "
+    "authoring goes — the candidate PR of each wave — and the run does not "
+    "reach this boundary). For each debt node of the refusal above, in "
+    "topological order: `make behaviour-tasks ARGS='--run-id {run_id} "
+    "--approve-node <node-id>'` → a merge of the candidate PR BY A HUMAN (this "
+    "is the act) → the same command again adds the signature. When the whole "
+    "DAG is approved — run `make spec-loop` again"
 )
 
 _APPROVE_HINT = (
-    "следующая человеческая граница — approve tasks-спеки: "
-    "`{approve}` в репо-владельце (stage-профиль едет tasks-PR), затем "
+    "the next human boundary — the approve of the tasks spec: "
+    "`{approve}` in the owning repo (the stage profile travels with the "
+    "tasks PR), then "
     "`make behaviour-tasks ARGS='--run-id {run_id} --deliver-approve'`"
 )
 
@@ -974,7 +984,7 @@ def _deliver_phase(state: rs.RunState, ops) -> int:
     try:
         pr = task_bridge.deliver_for_run(state, ops)
     except RuntimeError as exc:
-        print(f"spec-loop: доставка tasks-спеки отказала: {exc}")
+        print(f"spec-loop: delivery of the tasks spec refused: {exc}")
         # Подсказка про одобрение узлов — ТОЛЬКО на отказе гейта §I12.
         # Отказов у доставки много (грязное дерево, отклонённый PR,
         # уехавшая база), и общая подсказка уводила бы оператора
@@ -983,7 +993,7 @@ def _deliver_phase(state: rs.RunState, ops) -> int:
         if "§I12" in str(exc):
             print(_APPROVE_NODE_HINT.format(run_id=state.run_id))
         return 1
-    print(f"tasks-спека доставлена: PR #{pr} ({state.repo_slug})")
+    print(f"the tasks spec is delivered: PR #{pr} ({state.repo_slug})")
     if state.mode == "test":
         return auto_tasks.run_chain(state, ops, pr)
     print(
@@ -1005,8 +1015,9 @@ def _resume_test_chain(state: rs.RunState, ops) -> int:
     pr = (state.ops.get("tasks-deliver") or {}).get("pr")
     if pr is None:
         print(
-            "spec-loop (test): tasks-merge завершён, но в записи tasks-deliver "
-            "нет номера PR — леджер неполон, разберите run.json вручную"
+            "spec-loop (test): tasks-merge is completed, but the tasks-deliver "
+            "record has no PR number — the ledger is incomplete, resolve run.json "
+            "manually"
         )
         return 1
     return auto_tasks.run_chain(state, ops, pr)
@@ -1032,19 +1043,21 @@ def _report_interview_stop(state: rs.RunState) -> int:
     session_id = (state.interview or {}).get("session_id")
     if session_id is None:
         print(
-            "spec-loop: стадия Need без записанной сессии — "
-            "присоедините её: повторите команду с --session <id>, "
-            "либо новый прогон: --new-run --ws-id <fresh-id>"
+            "spec-loop: the Need stage has no recorded session — "
+            "attach it: run the command again with --session <id>, "
+            "or a new run: --new-run --ws-id <fresh-id>"
         )
         return 1
     findings_path = rs.run_dir(state.run_id) / runner.INTERVIEW_FINDINGS
     if findings_path.exists():
-        print(f"spec-loop: findings: {findings_path} — ответьте и повторите команду")
+        print(
+            f"spec-loop: findings: {findings_path} — answer and run the command again"
+        )
         return 1
     print(
-        "spec-loop: стоп стадии Need: см. причину выше; "
-        f"восстановите ту же сессию {shlex.quote(session_id)} "
-        "и повторите либо --new-run --ws-id <fresh-id>"
+        "spec-loop: the Need stage stopped: see the reason above; "
+        f"restore the same session {shlex.quote(session_id)} "
+        "and retry, or --new-run --ws-id <fresh-id>"
     )
     return 1
 
@@ -1064,30 +1077,30 @@ def _report_state(state: rs.RunState) -> int:
         # В test повтор кнопки продолжает этот статус (`_dispatch`) — звать
         # `make behaviour-run` незачем, у `dfl` его и нет.
         print(
-            f"spec-loop (test): прогон {state.run_id!r} остановлен "
+            f"spec-loop (test): run {state.run_id!r} is stopped "
             f"({state.status!r}); findings: out/governance-runs/"
-            f"{state.run_id}/ — после правки повторите dfl run (или make "
+            f"{state.run_id}/ — after the fix run dfl run again (or make "
             "spec-loop)"
         )
         return 1
     print(
-        f"spec-loop: прогон {state.run_id!r} в статусе {state.status!r} — "
-        "кнопка его не продолжает; без скрытых ретраев."
+        f"spec-loop: run {state.run_id!r} is in status {state.status!r} — "
+        "the button does not continue it; no hidden retries."
     )
     hints = {
         "running": (
-            "прогон, вероятно, оборван — продолжение: "
+            "the run was probably cut off — to continue: "
             f"make behaviour-run ARGS='resume --run-id {state.run_id}'"
         ),
         "merged_unverified": (
-            "терминально; verification-run: "
+            "terminal; verification-run: "
             f"make behaviour-run ARGS='verify --run-id {state.run_id}'"
         ),
     }
     hint = hints.get(state.status)
     if hint is None and state.status.startswith("stopped_"):
         hint = (
-            f"findings: out/governance-runs/{state.run_id}/ — после правки "
+            f"findings: out/governance-runs/{state.run_id}/ — after the fix "
             f"make behaviour-run ARGS='resume --run-id {state.run_id}'"
         )
     if hint:
@@ -1098,7 +1111,7 @@ def _report_state(state: rs.RunState) -> int:
 def _brief_ready(state: rs.RunState) -> int:
     """`brief_ready` (§11.2): терминальный; печать следующего шага, код 0."""
     print(
-        "spec-loop: бриф готов (brief_ready) — следующий шаг: "
+        "spec-loop: the brief is ready (brief_ready) — the next step: "
         f"make brief-propose RUN={state.run_id}"
     )
     return 0
@@ -1107,8 +1120,8 @@ def _brief_ready(state: rs.RunState) -> int:
 def _owner_review_wait(state: rs.RunState) -> int:
     """Пауза просмотра этапа (#768): кнопка не продолжает, ждёт `dfl`."""
     print(
-        f"spec-loop: прогон {state.run_id!r} (волна {state.wave}) ждёт "
-        "просмотра этапа: dfl run"
+        f"spec-loop: run {state.run_id!r} (wave {state.wave}) is waiting for "
+        "the stage review: dfl run"
     )
     return 0
 
@@ -1157,19 +1170,19 @@ def _dispatch(state: rs.RunState, ops, lock: run_lock.RunLock) -> int:
             # Стоп трипвайра: следующий снимок «до» уже включит подсадку,
             # повтор кнопки снял бы стоп молча (ревью #729). Только руками.
             print(
-                f"spec-loop (test): прогон {state.run_id!r} остановлен "
-                f"трипвайром — сам не продолжаю.\n{reason}\nПроверьте названные "
-                "файлы; продолжить после проверки: make -C "
+                f"spec-loop (test): run {state.run_id!r} is stopped by the "
+                f"tripwire — not continuing by itself.\n{reason}\nCheck the named "
+                "files; to continue after the check: make -C "
                 f"{shlex.quote(str(DEVTOOLS_ROOT))} behaviour-run "
                 f"ARGS='resume --run-id {state.run_id}'"
             )
             return 1
         print(
-            f"spec-loop (test): прогон {state.run_id!r} в статусе "
-            f"{state.status!r} (оборван или остановлен) — продолжаю"
+            f"spec-loop (test): run {state.run_id!r} is in status "
+            f"{state.status!r} (cut off or stopped) — continuing"
         )
         if reason:
-            print(f"причина прошлой остановки: {reason}")
+            print(f"reason of the previous stop: {reason}")
         return _after_resume(runner.resume(state.run_id, ops, lock=lock), ops)
     if state.status == "completed":
         return _deliver_phase(state, ops)
@@ -1221,75 +1234,81 @@ def _review_pause(value: str) -> tuple[str, ...]:
 
 def main(argv: list[str] | None = None) -> int:
     """CLI кнопки: `--subject` + `--repo`, остальное выводится."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Operator button `make spec-loop`: one command drives a workstream "
+            "through the pipeline and stops at every human boundary."
+        )
+    )
     parser.add_argument("--subject", required=True)
     parser.add_argument("--repo", required=True)
-    parser.add_argument("--ws-id", help="override деривации slug+дата")
-    parser.add_argument("--run-id", help="явный выбор при неоднозначности")
-    parser.add_argument("--bundle-dir", help="дефолт workstreams/<ws-id>/spec")
-    parser.add_argument(
-        "--brief", help="gate-passed discovery-brief для нового прогона"
-    )
+    parser.add_argument("--ws-id", help="override of the slug+date derivation")
+    parser.add_argument("--run-id", help="explicit choice on ambiguity")
+    parser.add_argument("--bundle-dir", help="default workstreams/<ws-id>/spec")
+    parser.add_argument("--brief", help="gate-passed discovery brief for a new run")
     parser.add_argument(
         "--need",
         action="store_true",
-        help="стадия Need: интервью discovery из прогона (E2)",
+        help="the Need stage: discovery interview from the run (E2)",
     )
     parser.add_argument("--frame", choices=["customer", "engineer"])
     parser.add_argument(
-        "--stakeholder", help="роль реального стейкхолдера (декларация)"
+        "--stakeholder", help="role of the real stakeholder (a declaration)"
     )
     parser.add_argument(
-        "--traces-to", help="engineer: подписанный customer-бриф (файл оператора)"
+        "--traces-to", help="engineer: the signed customer brief (operator's file)"
     )
     parser.add_argument(
         "--approval-pr",
         type=int,
         default=None,
-        help="engineer: номер brief-PR — акта одобрения upstream (§11.4.1)",
+        help="engineer: number of the brief-PR — the upstream approval act (§11.4.1)",
     )
-    parser.add_argument("--session", help="recovery: присоединить сессию discovery")
+    parser.add_argument("--session", help="recovery: attach a discovery session")
     parser.add_argument(
         "--brief-only",
         action="store_true",
-        help="customer: после брифа — терминальный brief_ready, без S1 (§11.2)",
+        help="customer: after the brief — terminal brief_ready, no S1 (§11.2)",
     )
     parser.add_argument(
         "--new-run",
         action="store_true",
-        help="новый прогон при существующем (только до S1), требует --ws-id",
+        help="a new run next to an existing one (before S1 only), needs --ws-id",
     )
     parser.add_argument("--profile", default="profiles/team-exp.yaml")
     parser.add_argument("--author-backend", choices=["codex", "disp"], default="codex")
-    parser.add_argument("--target-dir", help="override деривации из манифеста")
+    parser.add_argument(
+        "--target-dir", help="override of the derivation from the manifest"
+    )
     parser.add_argument(
         "--waves",
         action="store_true",
-        help="волновой авторинг — ДЕФОЛТ с 2026-09-23 (S13, две живых "
-        "приёмки). Флаг принимается и дальше: он в доках, Makefile и "
-        "операторских скриптах, и отказ по нему стоил бы больше, чем no-op",
+        help="wave authoring — the DEFAULT since 2026-09-23 (S13, two live "
+        "acceptances). The flag is still accepted: it is in the docs, the "
+        "Makefile and operator scripts, and refusing it would cost more than "
+        "a no-op",
     )
     parser.add_argument(
         "--legacy",
         action="store_true",
-        help="УДАЛЁН (S13, решение владельца 2026-09-23). Флаг принимается "
-        "парсером и отказывает с причиной: оператор обязан прочитать "
-        "«путь удалён», а не `unrecognized arguments`",
+        help="REMOVED (S13, owner decision 2026-09-23). The flag is accepted "
+        "by the parser and refuses with a reason: the operator must read "
+        "'the path is removed', not `unrecognized arguments`",
     )
     parser.add_argument(
         "--code",
-        help="код воркстрима ^[A-Z]{2,6}$ — charter схемы 2 (спека оракула "
-        "§1.1); задаётся вместе с --plan-item",
+        help="workstream code ^[A-Z]{2,6}$ — charter schema 2 (oracle spec "
+        "§1.1); given together with --plan-item",
     )
     parser.add_argument(
         "--plan-item",
-        help="пункт плана todo://<repo>/<id> — charter схемы 2; вместе с --code",
+        help="plan item todo://<repo>/<id> — charter schema 2; together with --code",
     )
     parser.add_argument(
         "--review-pause",
         default="",
-        help="этапы с паузой на просмотр владельцем через запятую (#768) — "
-        "только для нового прогона; ставит dfl run --review",
+        help="comma-separated stages with a pause for the owner's review "
+        "(#768) — for a new run only; set by dfl run --review",
     )
     # --merge-authority НАМЕРЕННО отсутствует: кнопка всегда передаёт
     # "human" (решение владельца 2026-09-07) — argparse отвергнет попытку.
@@ -1310,12 +1329,12 @@ def main(argv: list[str] | None = None) -> int:
         # evidence. Тот же текст, что у стража `resume` (S13, спека §4):
         # что удалено, когда, чьим решением и что делать вместо.
         print(
-            "--legacy: прежний путь авторинга удалён из исполнения "
-            "(решение владельца 2026-09-23, S13 спеки "
-            "sequential-node-approval). Исторические прогоны читаются как "
-            "прежде — status, консоль, WS-lock. Новая работа идёт волнами "
-            "(authoring=waves, дефолт с 2026-09-23); флаг --waves "
-            "принимается и ничего не меняет.",
+            "--legacy: the former authoring path is removed from execution "
+            "(owner decision 2026-09-23, S13 of the sequential-node-approval "
+            "spec). Historical runs are read as before — status, the console, "
+            "WS-lock. New work goes in waves (authoring=waves, the default "
+            "since 2026-09-23); the flag --waves is accepted and changes "
+            "nothing.",
             file=sys.stderr,
         )
         return 2
@@ -1354,9 +1373,11 @@ def main(argv: list[str] | None = None) -> int:
             user=lambda: _user_target(args.repo),
         )
         if entry.source == "acceptance":
-            print(f"spec-loop: цель {entry.repo_slug} — из списка целей приёмки")
+            print(
+                f"spec-loop: target {entry.repo_slug} — from the acceptance target list"
+            )
         if entry.source == "user":
-            print(f"spec-loop: цель {entry.repo_slug} — из списка целей пользователя")
+            print(f"spec-loop: target {entry.repo_slug} — from the user's target list")
         interview_spec = build_interview_spec(args, entry.repo_slug)
         supplied_brief = (
             brief_input.inspect_brief(Path(args.brief)) if args.brief else None
@@ -1365,10 +1386,10 @@ def main(argv: list[str] | None = None) -> int:
             state = hold(args.run_id)
             if (state.repo, state.subject) != (args.repo, args.subject):
                 print(
-                    f"spec-loop: run {args.run_id!r} несёт "
+                    f"spec-loop: run {args.run_id!r} carries "
                     f"(repo={state.repo!r}, subject={state.subject!r}), "
-                    f"задано (repo={args.repo!r}, "
-                    f"subject={args.subject!r}) — отказ"
+                    f"given (repo={args.repo!r}, "
+                    f"subject={args.subject!r}) — refused"
                 )
                 return 1
             matches: list[rs.RunState] = [state]
@@ -1391,22 +1412,22 @@ def main(argv: list[str] | None = None) -> int:
             ]
             if past_s1:
                 raise SpecLoopError(
-                    "--new-run запрещён: прогон(ы) с этими (repo, subject) "
-                    "уже достигли S1: "
+                    "--new-run is forbidden: run(s) with this (repo, subject) "
+                    "have already reached S1: "
                     + ", ".join(f"--run-id {st.run_id} [{st.status}]" for st in past_s1)
                 )
             for st in matches:
                 print(
-                    f"spec-loop: прежний прогон {st.run_id} остаётся "
-                    f"({st.status}), сессия discovery: "
+                    f"spec-loop: the former run {st.run_id} stays "
+                    f"({st.status}), discovery session: "
                     f"{(st.interview or {}).get('session_id')}"
                 )
             state = None
         else:
             if len(matches) > 1:
                 print(
-                    "spec-loop: несколько прогонов с этими (repo, subject) "
-                    "— выберите явно через --run-id:"
+                    "spec-loop: several runs with this (repo, subject) "
+                    "— choose explicitly with --run-id:"
                 )
                 for st in matches:
                     print(f"  --run-id {st.run_id}  [{st.status}] ws={st.ws_id}")
@@ -1416,11 +1437,11 @@ def main(argv: list[str] | None = None) -> int:
         if state is not None and supplied_brief is not None:
             if state.brief != supplied_brief.as_state():
                 raise SpecLoopError(
-                    "--brief не совпадает с discovery source этого "
-                    "прогона; прогон с этими (repo, subject) уже есть — "
-                    "продолжите его без --brief либо выберите --run-id; "
-                    "новый прогон с тем же subject без --need невозможен, "
-                    "уберите или переименуйте леджер вручную"
+                    "--brief does not match the discovery source of this "
+                    "run; a run with this (repo, subject) already exists — "
+                    "continue it without --brief or choose --run-id; "
+                    "a new run with the same subject is impossible without "
+                    "--need, remove or rename the ledger manually"
                 )
         target_dir = (
             state.target_dir
@@ -1431,9 +1452,9 @@ def main(argv: list[str] | None = None) -> int:
         origin_slug = repo_slug_from_url(_origin_url(target_dir))
         if origin_slug != self_check_slug:
             raise SpecLoopError(
-                f"origin целевого чекаута {target_dir!r} = "
-                f"{origin_slug!r}, манифест/леджер ждёт "
-                f"{self_check_slug!r} — расхождение origin"
+                f"origin of the target checkout {target_dir!r} = "
+                f"{origin_slug!r}, the manifest/ledger expects "
+                f"{self_check_slug!r} — origin mismatch"
                 + _acceptance_origin_hint(entry, state)
             )
 
@@ -1477,24 +1498,24 @@ def main(argv: list[str] | None = None) -> int:
                 state = hold(state.run_id)
         if state is not None and args.review_pause:
             raise SpecLoopError(
-                "--review-pause задаётся только новому прогону: этапы с паузой "
-                f"прогона {state.run_id} зафиксированы стартом "
-                f"({', '.join(state.review_pause) or 'без пауз'}) — уберите "
+                "--review-pause is given only to a new run: the stages with a "
+                f"pause of run {state.run_id} were fixed at the start "
+                f"({', '.join(state.review_pause) or 'no pauses'}) — remove "
                 "--review-pause"
             )
         if recovered and supplied_brief is not None:
             raise SpecLoopError(
-                "восстановленный из GitHub прогон не принимает --brief "
-                "задним числом; прогон с этими (repo, subject) уже есть "
-                "— продолжите его без --brief либо выберите --run-id; "
-                "новый прогон с тем же subject без --need невозможен, "
-                "уберите или переименуйте леджер вручную"
+                "a run recovered from GitHub does not accept --brief "
+                "after the fact; a run with this (repo, subject) already exists "
+                "— continue it without --brief or choose --run-id; "
+                "a new run with the same subject is impossible without "
+                "--need, remove or rename the ledger manually"
             )
         if state is not None and interview_spec is not None:
             if state.interview is None:
                 raise SpecLoopError(
-                    "у прогона нет стадии Need (создан через --brief/legacy "
-                    "или восстановлен из GitHub) — новый: --need … "
+                    "the run has no Need stage (created with --brief/legacy "
+                    "or recovered from GitHub) — a new one: --need … "
                     "--new-run --ws-id <fresh-id>"
                 )
             recorded = iv.InterviewSpec.from_state(state.interview)
@@ -1510,17 +1531,17 @@ def main(argv: list[str] | None = None) -> int:
                 interview_spec.brief_only,
             ):
                 raise SpecLoopError(
-                    "координаты интервью зафиксированы стартом "
+                    "the interview coordinates were fixed at the start "
                     f"(frame={recorded.frame}, "
                     f"stakeholder={recorded.stakeholder_role!r}, "
                     f"traces_to={recorded.traces_to!r}, "
-                    f"brief_only={recorded.brief_only}) — сменить их: "
+                    f"brief_only={recorded.brief_only}) — to change them: "
                     "--new-run --ws-id"
                 )
             if state.interview.get("approval_pr") != args.approval_pr:
                 raise SpecLoopError(
-                    "brief-PR акта зафиксирован стартом (--approval-pr "
-                    f"{state.interview.get('approval_pr')}) — сменить: "
+                    "the brief-PR of the act was fixed at the start (--approval-pr "
+                    f"{state.interview.get('approval_pr')}) — to change: "
                     "--new-run --ws-id"
                 )
 
@@ -1531,8 +1552,8 @@ def main(argv: list[str] | None = None) -> int:
             # _dispatch, чтобы они увидели уже присоединённую сессию.
             if state is None:
                 raise SpecLoopError(
-                    "--session присоединяет сессию к существующему "
-                    "прогону, а прогон с этими (repo, subject) не найден"
+                    "--session attaches a session to an existing run, "
+                    "but no run with this (repo, subject) is found"
                 )
             try:
                 state = runner.attach_session(
@@ -1551,19 +1572,19 @@ def main(argv: list[str] | None = None) -> int:
                 "target-dir": state.target_dir,
                 "bundle-dir": state.bundle_dir,
                 "profile": state.profile,
-                "brief-frame": (state.brief.get("frame") if state.brief else "нет"),
+                "brief-frame": (state.brief.get("frame") if state.brief else "none"),
                 "brief-source": (
-                    state.brief.get("source_paths") if state.brief else "нет"
+                    state.brief.get("source_paths") if state.brief else "none"
                 ),
                 "need-frame": (
-                    state.interview.get("frame") if state.interview else "нет"
+                    state.interview.get("frame") if state.interview else "none"
                 ),
                 "stakeholder": (
                     state.interview.get("stakeholder_role")
                     if state.interview
-                    else "нет"
+                    else "none"
                 ),
-                "действие": f"продолжение ({state.status})",
+                "action": f"continue ({state.status})",
             }
             _print_values(values)
             return _dispatch(state, ops, held[state.run_id])
@@ -1587,9 +1608,9 @@ def main(argv: list[str] | None = None) -> int:
                 continue
         if collisions:
             raise SpecLoopError(
-                f"ws-id {ws_id!r} уже занят прогонами "
-                f"{collisions!r} с другой парой (repo, subject) — "
-                "задайте --ws-id"
+                f"ws-id {ws_id!r} is already taken by runs "
+                f"{collisions!r} with another (repo, subject) pair — "
+                "give --ws-id"
             )
         # run-id материализуется ДО таблицы разрешённых значений.
         run_id = f"{ws_id}-{os.urandom(3).hex()}"
@@ -1603,17 +1624,17 @@ def main(argv: list[str] | None = None) -> int:
             "target-dir": target_dir,
             "bundle-dir": bundle_dir,
             "profile": args.profile,
-            "brief-frame": (supplied_brief.frame if supplied_brief else "нет"),
+            "brief-frame": (supplied_brief.frame if supplied_brief else "none"),
             "brief-source": (
-                list(supplied_brief.source_paths) if supplied_brief else "нет"
+                list(supplied_brief.source_paths) if supplied_brief else "none"
             ),
-            "need-frame": (interview_spec.frame if interview_spec else "нет"),
+            "need-frame": (interview_spec.frame if interview_spec else "none"),
             "stakeholder": (
-                interview_spec.stakeholder_role if interview_spec else "нет"
+                interview_spec.stakeholder_role if interview_spec else "none"
             ),
-            "merge-authority": "human (жёстко, без override)",
+            "merge-authority": "human (fixed, no override)",
             "authoring": "legacy" if args.legacy else "waves",
-            "действие": "start (новый прогон)",
+            "action": "start (new run)",
         }
         _print_values(values)
         acquire(run_id)
@@ -1638,12 +1659,13 @@ def main(argv: list[str] | None = None) -> int:
             lock=held[run_id],
             review_pause=_review_pause(args.review_pause),
         )
-        print(f"статус прогона: {started.status}")
+        print(f"run status: {started.status}")
         if started.status == "waiting_interview":
             if not runner.interview_hints_quiet():
                 print(
-                    "интервью начато — ответьте стейкхолдеру вне spec-loop и "
-                    f"повторите: make spec-loop … ARGS='--need … --run-id "
+                    "the interview has started — answer the stakeholder outside "
+                    "spec-loop and run again: make spec-loop … ARGS='--need … "
+                    f"--run-id "
                     f"{started.run_id}'"
                 )
             return 0
@@ -1663,7 +1685,7 @@ def main(argv: list[str] | None = None) -> int:
         print(f"spec-loop: {exc}")
         return 1
     except df_config.ConfigError as exc:
-        print(f"spec-loop: конфиг DarkFactory: {exc}")
+        print(f"spec-loop: DarkFactory config: {exc}")
         return 2
     except rs.ModeMismatchError as exc:
         print(f"spec-loop: {exc}")

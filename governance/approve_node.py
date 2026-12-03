@@ -1133,17 +1133,7 @@ def _policy_refusal_text(refusal: af.PolicyRefusal, joining: bool) -> str:
 
 
 def _policy_ref(op: dict) -> str:
-    """Как назвать политику заявки в сообщениях оператору."""
-    policy = op.get("policy") or {}
-    if not policy:
-        return "политики (заявка старого формата)"
-    if op.get("act") == ACT_REVIEW_V1:
-        return f"политики {policy['repo']}@{policy['activation_commit']} (review/v1)"
-    return f"политики approval-policy@{policy['sha']}"
-
-
-def _policy_label(op: dict) -> str:
-    """То же, что `_policy_ref`, для сообщений оператору (не для тела PR)."""
+    """Как назвать политику заявки в сообщениях оператору и в теле PR."""
     policy = op.get("policy") or {}
     if not policy:
         return "the policy (old-format request)"
@@ -1394,7 +1384,7 @@ def _close_if_open(state: RunState, ops: Ops, pr: int, key: str, reason: str) ->
         ops,
         state.repo_slug,
         pr,
-        f"Предложение снято (§I12). Причина из журнала заявки {key}: {reason}",
+        f"Proposal withdrawn (§I12). Reason from the ledger of request {key}: {reason}",
     )
     if not closed.established:
         raise _unresolved(
@@ -1554,8 +1544,8 @@ def _sync_branch_to_snapshot(
         ops,
         state.target_dir,
         changed,
-        f"spec: {state.ws_id} — узел(ы) {', '.join(op['nodes'])} вынесены "
-        f"на одобрение (approval_pending), каскад stale (fleet-agent)",
+        f"spec: {state.ws_id} — node(s) {', '.join(op['nodes'])} submitted "
+        f"for approval (approval_pending), stale cascade (fleet-agent)",
         **force,
     )
     head = ops.rev_parse(state.target_dir, "HEAD")
@@ -1804,7 +1794,7 @@ def _publish_candidate(
     return ApprovalOutcome(
         f"{', '.join(op['nodes'])}: submitted for approval, candidate PR "
         f"#{pr}. The approval is performed by the MERGE of this PR by an "
-        f"account from {_policy_label(op)}; after the merge repeat the call — "
+        f"account from {_policy_ref(op)}; after the merge repeat the call — "
         "it will record the signature by a finalize PR",
         request=key,
         changed=changed,
@@ -1812,16 +1802,17 @@ def _publish_candidate(
 
 
 def _candidate_title(state: RunState, op: dict) -> str:
-    return f"spec: {state.ws_id} — одобрение узлов {', '.join(op['nodes'])} (§I12)"
+    return f"spec: {state.ws_id} — approval of nodes {', '.join(op['nodes'])} (§I12)"
 
 
 def _candidate_body(state: RunState, op: dict, debt: na.NodeDebt | None) -> str:
     """Тело candidate-PR волны; применённые замечания владельца на паузе
     просмотра (#768) — разделом в конце, только к узлам этой волны
-    (`op["nodes"]`); без замечаний тело прежнее."""
+    (`op["nodes"]`); без замечаний тело прежнее. Раздел — по-английски, как
+    всё тело (#769): заголовок и названия этапов, текст замечаний — как записан."""
     body = _candidate_text(state, op, debt)
     section = review_remarks.pr_section(
-        rs.run_dir(state.run_id), stages=op.get("nodes") or ()
+        rs.run_dir(state.run_id), stages=op.get("nodes") or (), lang="en"
     )
     return f"{body}\n\n{section.rstrip()}" if section else body
 
@@ -1832,40 +1823,40 @@ def _candidate_text(state: RunState, op: dict, debt: na.NodeDebt | None) -> str:
         return "\n".join(
             [
                 (
-                    f"Предложение об одобрении узлов бандла {state.ws_id} (§I12, "
-                    "акт review/v1)."
+                    f"Proposal to approve the nodes of bundle {state.ws_id} (§I12, "
+                    "act review/v1)."
                 ),
                 "",
                 (
-                    "**Акт одобрения — approve человека из `human_approvers` по "
-                    "head этого PR.** Мерж выполнит агент после акта; мерж "
-                    "человеком подписи не создаёт."
+                    "**The approval act is an approve by a human from "
+                    "`human_approvers` on the head of this PR.** The agent merges "
+                    "after the act; a merge by a human creates no signature."
                 ),
                 "",
-                f"Узлы: {', '.join(op['nodes'])}.",
+                f"Nodes: {', '.join(op['nodes'])}.",
                 f"run-id: {state.run_id}",
                 "act: review/v1",
                 f"policy-activation: {policy['activation_commit']}",
-                *(["", f"Повод: {debt.reason}."] if debt is not None else []),
+                *(["", f"Reason: {debt.reason}."] if debt is not None else []),
             ]
         )
     lines = [
-        f"Предложение об одобрении узлов бандла {state.ws_id} (§I12).",
+        f"Proposal to approve the nodes of bundle {state.ws_id} (§I12).",
         "",
         (
-            "**Мерж этого PR И ЕСТЬ акт одобрения**: подпись узла берётся из "
-            f"`mergedBy`/`mergedAt` этого мержа, поэтому мержит его человек из "
-            f"{_policy_ref(op)}. Агентский мерж подписи не создаёт "
-            "и приведёт к отказу финализации."
+            "**The merge of this PR IS the approval act**: the node signature is "
+            f"taken from `mergedBy`/`mergedAt` of this merge, so it is merged by a "
+            f"human from {_policy_ref(op)}. A merge by the agent creates no "
+            "signature and makes the finalization refuse."
         ),
         "",
-        f"Узлы: {', '.join(op['nodes'])}.",
+        f"Nodes: {', '.join(op['nodes'])}.",
         f"run-id: {state.run_id}",
         (
-            "Изменено: `status → approval_pending`, `version + 1`, пины с "
-            "фактических байтов upstream в base, `approved_content_hash` с "
-            "собственных байтов узла, плюс рекурсивный каскад `stale` вниз по "
-            "DAG. Подпись НЕ записана — акта ещё не было."
+            "Changed: `status → approval_pending`, `version + 1`, pins from the "
+            "actual upstream bytes in base, `approved_content_hash` from the "
+            "node's own bytes, plus the recursive `stale` cascade down the "
+            "DAG. The signature is NOT recorded — the act has not happened yet."
         ),
     ]
     policy = op.get("policy") or {}
@@ -1874,7 +1865,7 @@ def _candidate_text(state: RunState, op: dict, debt: na.NodeDebt | None) -> str:
         # ДО мержа, чтобы смена политики не сжигала человеческий акт.
         lines.append(f"policy: {policy['repo']}@{policy['sha']}")
     if debt is not None:
-        lines += ["", f"Повод: {debt.reason}."]
+        lines += ["", f"Reason: {debt.reason}."]
     return "\n".join(lines)
 
 
@@ -2198,12 +2189,12 @@ def _reconcile_candidate(
                 f"the proposal of request {key} is published in full to PR "
                 f"#{pr}: not all snapshot nodes ({', '.join(op['nodes'])}) were "
                 f"in its head. Next — a merge by an account from "
-                f"{_policy_label(op)}",
+                f"{_policy_ref(op)}",
                 request=key,
             )
         return ApprovalOutcome(
             f"candidate PR #{pr} is open — waiting for a merge by an account "
-            f"from {_policy_label(op)}. Request {key} is live, nothing is "
+            f"from {_policy_ref(op)}. Request {key} is live, nothing is "
             "changed",
             request=key,
         )
@@ -2723,7 +2714,7 @@ def _publish_envelope(
             ops,
             state.target_dir,
             changed,
-            f"spec: {state.ws_id} — конверт подписи узлов "
+            f"spec: {state.ws_id} — signature envelope of nodes "
             f"{', '.join(nodes)} (approved by {op['merged_by']}, §I12)",
         )
         head = ops.rev_parse(state.target_dir, "HEAD")
@@ -2746,7 +2737,7 @@ def _publish_envelope(
         ops,
         branch,
         finalize_head,
-        f"spec: {state.ws_id} — подпись узлов {', '.join(nodes)} (§I12, конверт)",
+        f"spec: {state.ws_id} — signature of nodes {', '.join(nodes)} (§I12, envelope)",
         _finalize_body(state, state.ops[key], nodes),
         HUMAN_MERGE_LABEL if who == "human" else "",
     )
@@ -2777,7 +2768,7 @@ def _publish_envelope(
         f"the signature of nodes {', '.join(nodes)} is submitted by "
         f"finalize PR #{pr} (approved_by = {op['merged_by']}, approved_at = "
         f"{op['merged_at']}). It is merged by an account from "
-        f"{_policy_label(op)} — a human ({why}; `make human-merge`); it is "
+        f"{_policy_ref(op)} — a human ({why}; `make human-merge`); it is "
         "NOT the source of the signature — the signature is formed by the "
         "merge facts of the candidate PR",
         request=key,
@@ -3161,20 +3152,21 @@ def _envelope_form_defect(
 def _finalize_body(state: RunState, op: dict, nodes: list[str]) -> str:
     return "\n".join(
         [
-            f"Конверт подписи узлов бандла {state.ws_id} (§I12, фаза 3).",
+            f"Signature envelope of the nodes of bundle {state.ws_id} (§I12, phase 3).",
             "",
-            f"Узлы: {', '.join(nodes)}.",
+            f"Nodes: {', '.join(nodes)}.",
             (
-                "Изменено РОВНО три поля на узел: `status: approval_pending → "
-                "approved`, `approved_by`, `approved_at`. Ни тела, ни пинов, ни "
-                "`approved_content_hash`, ни `version` этот PR не касается."
+                "EXACTLY three fields per node are changed: `status: "
+                "approval_pending → approved`, `approved_by`, `approved_at`. This "
+                "PR touches neither the body, nor the pins, nor "
+                "`approved_content_hash`, nor `version`."
             ),
             "",
             (
-                f"Подпись взята у мержа candidate-PR #{op['candidate_pr']}: "
-                f"`approved_by = {op['merged_by']}`, `approved_at = "
-                f"{op['merged_at']}`. Этот PR подпись не создаёт, а лишь "
-                "записывает уже состоявшуюся."
+                f"The signature is taken from the merge of candidate PR "
+                f"#{op['candidate_pr']}: `approved_by = {op['merged_by']}`, "
+                f"`approved_at = {op['merged_at']}`. This PR does not create a "
+                "signature, it only records the one that already exists."
             ),
         ]
     )

@@ -354,7 +354,7 @@ def _close_stale(state, ops: Ops, run_id: str, key: str) -> None:
             and not other.get("acceptance")  # исход приёмки — PR уже не «устарел»
         ):
             ops.close_pr(
-                state.repo_slug, other["pr"], f"устарело: новое измерение {branch}"
+                state.repo_slug, other["pr"], f"outdated: new measurement {branch}"
             )
             _record(run_id, other_key, closed=True)
 
@@ -433,7 +433,7 @@ def _publish(state, ops: Ops, run_id: str, key: str, text: str, closure: str) ->
                 state.repo_slug,
                 branch,
                 f"criteria-close: {state.ws_id} — {closure}",
-                f"Файл закрытия воркстрима (срез 1 оракула). closure: {closure}.",
+                f"Workstream closure file (oracle slice 1). closure: {closure}.",
                 "criteria-close",
             )
         except (subprocess.CalledProcessError, OSError, RuntimeError) as exc:
@@ -722,7 +722,7 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
         if st == "OPEN" and not ops.close_pr(
             state.repo_slug,
             e["slice1_pr"],
-            f"заменён предложением приёмки {p['branch']} (срез 2a)",
+            f"replaced by the acceptance proposal {p['branch']} (slice 2a)",
         ):
             # R4-m3: открытый PR среза 1 мог бы влить человек — конфликт с
             # предложением и head-moved; без подтверждённого закрытия — повтор
@@ -741,12 +741,12 @@ def _advance(state, ops: Ops, run_id: str, key: str, bundle_pin: str) -> int:
             state,
             ops,
             p["branch"],
-            f"criteria-close: {state.ws_id} — предложение приёмки",
-            "Предложение приёмки (срез 2a): status: proposed, снимок "
-            f"{p['policy']['source']}. Не нажимайте «Update branch»: новая "
-            "голова — rejected (head-moved), выход только --repropose (2b). "
-            "Пункт плана не отмечать [x] до штампа accepted: гейт красит "
-            "status: proposed.",
+            f"criteria-close: {state.ws_id} — acceptance proposal",
+            "Acceptance proposal (slice 2a): status: proposed, snapshot "
+            f"{p['policy']['source']}. Do not press 'Update branch': a new "
+            "head is rejected (head-moved), the only way out is --repropose "
+            "(2b). Do not mark the plan item [x] before the accepted stamp: "
+            "the gate turns red on status: proposed.",
             labels,
         )
         _record(run_id, key, pr=pr, branch=p["branch"])
@@ -866,8 +866,8 @@ def _stamp(state, ops: Ops, run_id: str, key: str) -> int:
             state,
             ops,
             s["branch"],
-            f"criteria-close: {state.ws_id} — штамп accepted",
-            f"Штамп приёмки (срез 2a): предложение PR #{e['pr']}, мерж "
+            f"criteria-close: {state.ws_id} — accepted stamp",
+            f"Acceptance stamp (slice 2a): proposal PR #{e['pr']}, merge "
             f"{e['merge']['oid']}.",
             criteria_accept.LABEL,
         )

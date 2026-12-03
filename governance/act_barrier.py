@@ -71,19 +71,19 @@ class Unmarked:
     reason: str
 
 
-NOT_REQUEST_FORM = "ветка не формы заявки"
-NO_MANIFEST_FILE = "манифеста нет в голове"
-MANIFEST_UNPARSED = "манифест не разобран"
-MANIFEST_FOREIGN = "манифест чужой заявки"
-NO_MARKER = "маркера миграции нет"
-MARKER_AUTHOR = "маркер не от human_approvers"
-MARKER_EDITED = "маркер правлен"
-MARKER_FOREIGN = "маркер не этой заявки"
-SIGNED_STATUS = "статус узла в базе не approved"
-SIGNED_OTHER = "подпись другого акта"
-NODE_MISSING = "узла нет в базе"
-NO_STAMP_RUN = "нет прогона с interview.approval этого PR"
-NO_STAMP_FILE = "нет файла штампа брифа"
+NOT_REQUEST_FORM = "the branch is not of the request form"
+NO_MANIFEST_FILE = "no manifest in the head"
+MANIFEST_UNPARSED = "the manifest is not parsed"
+MANIFEST_FOREIGN = "the manifest belongs to another request"
+NO_MARKER = "no migration marker"
+MARKER_AUTHOR = "the marker is not from human_approvers"
+MARKER_EDITED = "the marker was edited"
+MARKER_FOREIGN = "the marker is not of this request"
+SIGNED_STATUS = "the node status in the base is not approved"
+SIGNED_OTHER = "signature of another act"
+NODE_MISSING = "the node is not in the base"
+NO_STAMP_RUN = "no run with interview.approval of this PR"
+NO_STAMP_FILE = "no brief stamp file"
 
 
 def _kind(branch: str) -> str | None:
@@ -120,10 +120,10 @@ def _marked(product: str, ops: Any, number: int, branch: str) -> bool | str | Un
         return Unmarked(NOT_REQUEST_FORM)
     head = _head(product, ops, number)
     if head is None:
-        return f"#{number}: голова не прочитана"
+        return f"#{number}: the head was not read"
     fact = ops.repo_file_fact(product, head, ident.manifest_path)
     if fact.outcome is Outcome.UNAVAILABLE:
-        return f"#{number}: манифест не прочитан — {fact.detail}"
+        return f"#{number}: the manifest was not read — {fact.detail}"
     if fact.outcome is not Outcome.FOUND or fact.value is None:
         return Unmarked(NO_MANIFEST_FILE)
     try:
@@ -143,7 +143,7 @@ def _migrated(
     отвергнутый маркер — `Unmarked` с причиной последней отвергнувшей проверки."""
     fact = ops.pr_comments_fact(product, number)
     if fact.outcome is not Outcome.FOUND or fact.value is None:
-        return f"#{number}: комментарии не прочитаны — {fact.detail}"
+        return f"#{number}: the comments were not read — {fact.detail}"
     why = NO_MARKER
     for c in fact.value:
         if "act-migrated" not in c.body:
@@ -193,12 +193,12 @@ def _candidate_nodes(product: str, ops: Any, number: int) -> list[str] | str:
     files = ops.brief_pr_fact(product, number)
     head = _head(product, ops, number)
     if files.outcome is not Outcome.FOUND or files.value is None or head is None:
-        return f"#{number}: состав или голова candidate не прочитаны"
+        return f"#{number}: the files or the head of the candidate were not read"
     nodes: list[str] = []
     for path, _change in files.value.files:
         text = ops.repo_file_fact(product, head, path)
         if text.outcome is Outcome.UNAVAILABLE:
-            return f"#{number}: {path} в голове candidate не прочитан"
+            return f"#{number}: {path} in the head of the candidate was not read"
         found = text.outcome is Outcome.FOUND and text.value and path.endswith(".md")
         if found and _pending(text.value):
             nodes.append(path)
@@ -211,27 +211,29 @@ def _legacy_resolved(
     """MERGED legacy-candidate разобран (`None`), только если смёржен его finalize и
     каждый отданный им узел подписан в базе этим или более поздним актом."""
     if branch + ab.finalize_suffix() not in merged:
-        return f"#{number} candidate MERGED без смёрженного finalize — pending-finalize"
+        return (
+            f"#{number} candidate MERGED without a merged finalize — pending-finalize"
+        )
     nodes = _candidate_nodes(product, ops, number)
     if isinstance(nodes, str):
         return (nodes,)
     if not nodes:
         return (
-            f"#{number} candidate MERGED: узлов на одобрении не найдено "
-            "— разберите вручную"
+            f"#{number} candidate MERGED: no nodes pending approval found "
+            "— resolve manually"
         )
     facts = ops.pr_facts(product, number)
     by = (facts.get("mergedBy") or {}).get("login")
     at = facts.get("mergedAt")
     if not isinstance(by, str) or not isinstance(at, str):
-        return (f"#{number}: кто и когда смёржил candidate — не прочитано",)
+        return (f"#{number}: who merged the candidate and when — not read",)
     tip = ops.default_branch_fact(product)
     if tip.outcome is not Outcome.FOUND or tip.value is None:
-        return (f"#{number}: голова базы не прочитана",)
+        return (f"#{number}: the head of the base was not read",)
     for path in nodes:
         text = ops.repo_file_fact(product, tip.value.sha, path)
         if text.outcome is Outcome.UNAVAILABLE:
-            return (f"#{number}: {path} в базе не прочитан",)
+            return (f"#{number}: {path} in the base was not read",)
         why = (
             NODE_MISSING
             if text.outcome is not Outcome.FOUND or text.value is None
@@ -268,7 +270,7 @@ def _listing(product: str, ops: Any) -> tuple[list[PrRecord], str | None]:
         return [], str(exc) or repr(exc)
     found = [r for r in records if r is not None]
     if len(found) != len(records):
-        return found, f"{len(records) - len(found)} записей неожиданной формы"
+        return found, f"{len(records) - len(found)} records of unexpected form"
     return found, None
 
 
@@ -295,7 +297,8 @@ def _judge(
         if label is None:
             return None
         return (
-            f"#{number} candidate CLOSED без мержа — живая заявка {label} без маркера"
+            f"#{number} candidate CLOSED without a merge — live request {label} "
+            "without a marker"
         )
     ident = _identity(product, branch)
     unmigrated = NO_MARKER
@@ -309,13 +312,13 @@ def _judge(
             unmigrated = migrated.reason
     if kind == "brief":
         if state == "OPEN":
-            return f"#{number} brief-PR OPEN — заявка v1 без маркера"
+            return f"#{number} brief-PR OPEN — a v1 request without a marker"
         stamp = None if number in confirmed else _local_brief_stamp(product, number)
         if stamp is None:
             return None
         return (
-            f"#{number} brief-PR MERGED — штамп не доказан локально ({stamp}); "
-            f"требует подтверждения человека (--confirm-resolved {number})"
+            f"#{number} brief-PR MERGED — the stamp is not proven locally ({stamp}); "
+            f"needs a human confirmation (--confirm-resolved {number})"
         )
     marked = _marked(product, ops, number, branch)
     if isinstance(marked, str):
@@ -324,7 +327,7 @@ def _judge(
         return None
     reason = marked.reason if isinstance(marked, Unmarked) else NOT_REQUEST_FORM
     if state == "OPEN":
-        return f"#{number} {kind} OPEN без маркера: {reason}; {unmigrated}"
+        return f"#{number} {kind} OPEN without a marker: {reason}; {unmigrated}"
     if kind == "finalize":
         return None  # судится вместе со своим candidate
     return _legacy_resolved(product, ops, number, branch, merged)
@@ -362,7 +365,7 @@ def _local_items(
         try:
             state = rs.load(run_id)
         except (OSError, ValueError, TypeError) as exc:
-            gaps.append(f"леджер {run_id} не читается: {exc}")
+            gaps.append(f"ledger {run_id} cannot be read: {exc}")
             continue
         if state.repo_slug != product:
             continue
@@ -370,9 +373,9 @@ def _local_items(
             if op.get("act") == ACT_REVIEW_V1:
                 continue
             pr = op.get("candidate_pr")
-            where = "до PR" if pr is None else f"(candidate #{pr})"
+            where = "before the PR" if pr is None else f"(candidate #{pr})"
             label = f"{run_id}:{al.request_key(*nums)}"
-            items.append((f"{label} — заявка без маркера {where}", label, pr))
+            items.append((f"{label} — a request without a marker {where}", label, pr))
     return items, gaps
 
 
@@ -390,12 +393,14 @@ def live_unmarked(
     items: list[str] = []
     gaps: list[str] = []
     if not draining:
-        gaps.append("draining не включён (act.toml act_migration)")
+        gaps.append("draining is not enabled (act.toml act_migration)")
     if not attested:
-        gaps.append("draining других установок не подтверждён (--attest-drained)")
+        gaps.append(
+            "draining of the other installations is not confirmed (--attest-drained)"
+        )
     prs, broken = _listing(product, ops)
     if broken is not None:
-        gaps.append(f"список PR {product} неполон: {broken}")
+        gaps.append(f"the PR list of {product} is incomplete: {broken}")
     merged = {p.branch for p in prs if p.state == "MERGED"}
     local, local_gaps = _local_items(product, runs)
     live_local = {pr: label for _item, label, pr in local if pr is not None}
@@ -404,7 +409,7 @@ def live_unmarked(
         try:
             verdict = _judge(product, ops, pr, merged, humans, confirmed, live_local)
         except Exception as exc:  # noqa: BLE001 — любой сбой чтения форджи — пробел
-            verdict = (f"#{pr.number}: факты PR не установлены — {exc!r}",)
+            verdict = (f"#{pr.number}: PR facts not established — {exc!r}",)
         if isinstance(verdict, tuple):
             gaps.append(verdict[0])
         elif verdict is not None:
@@ -424,18 +429,18 @@ def live_review_requests(ops_by_product: Mapping[str, Any]) -> BarrierReport:
     for product, ops in ops_by_product.items():
         prs, broken = _listing(product, ops)
         if broken is not None:
-            gaps.append(f"{product}: список PR неполон — {broken}")
+            gaps.append(f"{product}: the PR list is incomplete — {broken}")
         for pr in prs:
             if pr.state != "OPEN" or _kind(pr.branch) != "candidate":
                 continue
             try:
                 marked = _marked(product, ops, pr.number, pr.branch)
             except Exception as exc:  # noqa: BLE001 — сбой чтения форджи — пробел
-                marked = f"#{pr.number}: факты PR не установлены — {exc!r}"
+                marked = f"#{pr.number}: PR facts not established — {exc!r}"
             if isinstance(marked, str):
                 gaps.append(f"{product}{marked}")  # голова/манифест PR не прочитаны
             elif marked is True:
-                items.append(f"{product}#{pr.number} — живая заявка review/v1")
+                items.append(f"{product}#{pr.number} — a live review/v1 request")
     return BarrierReport(tuple(items), not gaps, tuple(gaps))
 
 

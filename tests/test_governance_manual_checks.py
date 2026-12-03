@@ -259,7 +259,7 @@ def test_collect_raises_on_dt_form_problems() -> None:
 
 
 def test_collect_raises_on_no_tasks() -> None:
-    with pytest.raises(ValueError, match="задач"):
+    with pytest.raises(ValueError, match="the decomposition has no tasks"):
         mc.collect(BEH, "## Задачи\n")
 
 

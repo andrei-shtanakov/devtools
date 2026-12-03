@@ -230,7 +230,7 @@ def test_publish_wave_stale_head_after_wait(
     assert publish.publish_wave(state, forge, KEY, PASS_RECORDS) == code
     assert len(reads) == publish._HEAD_SETTLE_TRIES
     assert forge.fetched == ["spec/x"] and forge.published == []
-    lagging = "форджа отстаёт" in capsys.readouterr().out
+    lagging = "the forge is lagging" in capsys.readouterr().out
     assert lagging == (code == publish.CODE_UNRESOLVED), "причина названа верно"
 
 
@@ -259,7 +259,7 @@ def test_publish_override_body_names_override(monkeypatch: pytest.MonkeyPatch) -
     assert code == publish.CODE_OK
     assert forge.published == ["COMMENT"]
     body = forge.body or ""
-    assert "принято человеком вопреки замечаниям" in body
+    assert "accepted by a human despite the findings" in body
     assert "design/requirements/R1" in body
     assert ": OVERRIDE." in body
     verdict = publish.edge_verdict(HEAD, FAIL_RECORDS, overridden={OVR_KEY})

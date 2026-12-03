@@ -300,7 +300,7 @@ def test_spec_loop_review_pause_on_resume_refused(
     argv = ["--subject", "S", "--repo", "alpha", "--review-pause", "design"]
     assert spec_loop.main(argv) == 1
     out = capsys.readouterr().out
-    assert "--review-pause задаётся только новому прогону" in out
+    assert "--review-pause is given only to a new run" in out
     assert loop.calls == []  # ни start, ни resume
 
 

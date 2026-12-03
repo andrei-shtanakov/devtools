@@ -140,9 +140,9 @@ def collect(behaviour_text: str, decomposition_text: str) -> list[ManualCheck]:
     scenarios = {s.beh_id: s for s in parse_behaviour(behaviour_text)}
     dts, problems = parse_dt_tasks(decomposition_text)
     if problems:
-        raise ValueError("декомпозиция не разбирается: " + "; ".join(problems))
+        raise ValueError("the decomposition does not parse: " + "; ".join(problems))
     if not dts:
-        raise ValueError("в декомпозиции нет задач")
+        raise ValueError("the decomposition has no tasks")
     waived = _waived(behaviour_text)
     seen: set[str] = set()
     out: list[ManualCheck] = []

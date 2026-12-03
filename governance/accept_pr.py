@@ -501,7 +501,12 @@ def main(argv: list[str] | None = None) -> int:
     слагу `--owner/--repo`; расхождение означало бы «отревьюили один репо,
     смержили другой». Origin чекаута обязан совпасть со слагом.
     """
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Acceptance of a spec-runner integration PR in one call: terminal "
+            "review, waiting for all checks, guards, the agent merge."
+        )
+    )
     parser.add_argument("--repo", required=True, help="repo name (kapelle)")
     parser.add_argument("--pr", required=True, type=int)
     parser.add_argument("--owner", default=None, help="owner (otherwise from origin)")

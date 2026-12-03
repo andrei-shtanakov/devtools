@@ -148,7 +148,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         "return [], None",
     ),
     "act_barrier.live_unmarked:pr_exception": (
-        'verdict = (f"#{pr.number}: факты PR не установлены — {exc!r}",)',
+        'verdict = (f"#{pr.number}: PR facts not established — {exc!r}",)',
         "verdict = None",
     ),
     "act_barrier.main:crash_incomplete": (
@@ -163,7 +163,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         "    except SystemExit as exc:\n        return int(exc.code or 0)",
     ),
     "act_barrier.live_review_requests:pr_exception": (
-        'marked = f"#{pr.number}: факты PR не установлены — {exc!r}"',
+        'marked = f"#{pr.number}: PR facts not established — {exc!r}"',
         "marked = False",
     ),
     "act_barrier.main:refused": ("return EXIT_REFUSED", "return EXIT_INCOMPLETE"),
@@ -176,7 +176,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         '    if parsed is None:\n        parsed = ("ws-9", "approve-9-9-9")',
     ),
     "act_barrier._legacy_resolved:merger_named": (
-        'return (f"#{number}: кто и когда смёржил candidate — не прочитано",)',
+        'return (f"#{number}: who merged the candidate and when — not read",)',
         'by, at = "alice", "2026-10-01T10:00:00Z"',
     ),
     "act_barrier._legacy_resolved:node_in_base": (
@@ -189,7 +189,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         "True",
     ),
     "act_barrier._local_items:unreadable": (
-        'gaps.append(f"леджер {run_id} не читается: {exc}")',
+        'gaps.append(f"ledger {run_id} cannot be read: {exc}")',
         "pass",
     ),
     "act_barrier._marked:absent": ("return Unmarked(NO_MANIFEST_FILE)", "return True"),
@@ -198,7 +198,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         "return True",
     ),
     "act_barrier._migrated:comments_unread": (
-        'return f"#{number}: комментарии не прочитаны — {fact.detail}"',
+        'return f"#{number}: the comments were not read — {fact.detail}"',
         "return Unmarked(NO_MARKER)",
     ),
     "act_barrier._signed:frontmatter": (
@@ -662,7 +662,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         "label = None",
     ),
     "act_barrier._local_items:live_local": (
-        'items.append((f"{label} — заявка без маркера {where}", label, pr))',
+        'items.append((f"{label} — a request without a marker {where}", label, pr))',
         "pass",
     ),
     "act_barrier._local_items:with_candidate_pr": (
