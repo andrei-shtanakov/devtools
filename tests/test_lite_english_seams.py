@@ -517,3 +517,24 @@ def test_english_enterprise_interview_end_to_end_without_terminal(
     for text in said:
         _clean(text, INCOMPLETE)  # причина остановки — запись `governance`
     assert fakes.calls == []
+
+
+def test_enterprise_keep_note_in_run_language(
+    env: Env,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capfd: pytest.CaptureFixture[str],
+) -> None:
+    """Ревью #860: в английском enterprise-прогоне отказ удалять пункт
+    уходит автору по-английски, как и решения владельца."""
+    from tests import test_lite_dfl_owner_review as review_fixtures
+
+    review_fixtures._setup(env, monkeypatch, "remove D-02", "", "2", "next")
+    review_fixtures._paused(env)  # прогон существует до вызова: язык из файла
+    run_language.store(rs.run_dir(review_fixtures.RUN_ID), "en")
+    kept = review_fixtures.DESIGN + "\nkept\n"
+    calls = review_fixtures._author(monkeypatch, review_fixtures.NO_D02, kept)
+    assert env.run("run", "--subject", "t") == 0
+    capfd.readouterr()
+    assert len(calls) == 2
+    assert "- do not remove D-02" in calls[1][3]
+    assert "не удалять" not in calls[1][3]

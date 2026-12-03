@@ -1679,6 +1679,7 @@ def _owner_node(
         ask=ask,
         store=rd,
         stage=stage,
+        lang=i18n.current(),  # указания автору — на языке прогона (ревью #860)
     )
     if outcome == orv.ACCEPTED:
         _write_pause_op(state, complete=False)  # до «применено»: правка не теряется
