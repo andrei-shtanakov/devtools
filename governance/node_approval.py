@@ -51,9 +51,9 @@ DEBT_STATUSES = (STATUS_DRAFT, STATUS_STALE, STATUS_APPROVAL_PENDING)
 #: цепочка `if`: перечень закрыт `DEBT_STATUSES`, и расходиться этим двум
 #: нельзя (тест лочит).
 _DEBT_MEANING = {
-    STATUS_DRAFT: "не одобрялось",
-    STATUS_STALE: "одобрялось, но upstream сдвинулся",
-    STATUS_APPROVAL_PENDING: "вынесено на одобрение",
+    STATUS_DRAFT: "never approved",
+    STATUS_STALE: "approved, but the upstream moved",
+    STATUS_APPROVAL_PENDING: "submitted for approval",
 }
 
 #: Статусы, которые каскад переводит в `stale`. `approval_pending` здесь
@@ -240,7 +240,8 @@ def node_debt(
             node_id,
             status,
             DEBT_UNKNOWN_STATUS,
-            f"статус не известен контракту (допустимы {', '.join(KNOWN_STATUSES)})",
+            "status is not known to the contract "
+            f"(allowed: {', '.join(KNOWN_STATUSES)})",
             APPROVE_PROCEDURE,
         )
     if status != STATUS_APPROVED:
@@ -256,13 +257,13 @@ def node_debt(
             node_id,
             status,
             DEBT_UNSIGNED,
-            "approved без подписи (approved_by/approved_at пусты)",
+            "approved without a signature (approved_by/approved_at are empty)",
             APPROVE_PROCEDURE,
         )
     pins = meta.get("upstream_hashes")
     pins = dict(pins) if isinstance(pins, dict) else {}
     diverged = [
-        f"{upstream}: ожидался {pins.get(upstream) or 'нет пина'}, фактически {blob}"
+        f"{upstream}: expected {pins.get(upstream) or 'no pin'}, actual {blob}"
         for upstream, blob in sorted(upstream_blobs.items())
         if pins.get(upstream) != blob
     ]
@@ -271,7 +272,7 @@ def node_debt(
             node_id,
             status,
             DEBT_PINS,
-            "approved с разошедшимися пинами — " + "; ".join(diverged),
+            "approved with diverged pins — " + "; ".join(diverged),
             "first approve the changed upstream — its cascade will declare "
             f"a debt for this node; then {APPROVE_PROCEDURE}",
         )
@@ -281,8 +282,8 @@ def node_debt(
             node_id,
             status,
             DEBT_MIGRATION,
-            f"нет {SELF_HASH_KEY}: собственные одобренные байты узла "
-            "непроверяемы — миграционный долг",
+            f"no {SELF_HASH_KEY}: the node's own approved bytes cannot be "
+            "verified — migration debt",
             MIGRATION_PROCEDURE,
         )
     actual = self_hash(text)
@@ -291,8 +292,8 @@ def node_debt(
             node_id,
             status,
             DEBT_SELF_HASH,
-            f"{SELF_HASH_KEY} разошёлся: подписано {recorded}, фактически "
-            f"{actual} — собственные байты узла изменились с момента подписи",
+            f"{SELF_HASH_KEY} diverged: signed {recorded}, actual "
+            f"{actual} — the node's own bytes changed since the signature",
             f"{APPROVE_PROCEDURE} — this is an explicit RE-APPROVAL",
         )
     return None

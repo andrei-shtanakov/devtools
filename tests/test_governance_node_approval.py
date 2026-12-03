@@ -193,9 +193,9 @@ def test_root_node_without_upstream_passes_empty_condition() -> None:
 #: равен себе. Здесь это второй, независимо записанный ответ на тот же
 #: вопрос — из §I12 дословно.
 _MEANINGS = {
-    "draft": "не одобрялось",
-    "stale": "одобрялось, но upstream сдвинулся",
-    "approval_pending": "вынесено на одобрение",
+    "draft": "never approved",
+    "stale": "approved, but the upstream moved",
+    "approval_pending": "submitted for approval",
 }
 
 
@@ -221,7 +221,7 @@ def test_empty_signature_is_not_a_signature() -> None:
     """`approved_by: ""` заводит шаблон бандла — это «не подписано»."""
     node = _sign_own_bytes(_node(approved_by="", approved_at="", pins=_honest_pins()))
     debt = na.node_debt("design", node, _honest_pins())
-    assert debt is not None and "без подписи" in debt.reason
+    assert debt is not None and "without a signature" in debt.reason
 
 
 def test_diverged_pin_names_both_values_and_the_order_of_work() -> None:
@@ -249,7 +249,7 @@ def test_missing_self_hash_is_migration_debt() -> None:
     assert na.SELF_HASH_KEY not in node
     debt = na.node_debt("design", node, _honest_pins())
     assert debt is not None
-    assert "миграционный долг" in debt.reason
+    assert "migration debt" in debt.reason
     assert "re-approval" in debt.procedure
 
 
@@ -278,7 +278,7 @@ def test_unknown_status_is_fail_closed() -> None:
     """
     node = _sign_own_bytes(_node(status="invalidated", pins=_honest_pins()))
     debt = na.node_debt("design", node, _honest_pins())
-    assert debt is not None and "не известен контракту" in debt.reason
+    assert debt is not None and "is not known to the contract" in debt.reason
 
 
 # --- Процедура: статус узла на вопрос не отвечает ------------------------
