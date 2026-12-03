@@ -1153,7 +1153,7 @@ def _dispatch(state: rs.RunState, ops, lock: run_lock.RunLock) -> int:
         # `runner.resume` сам сверяет и сбрасывает шаг стопа. В strict
         # остаётся «без скрытых ретраев» — продолжение руками.
         reason = _stop_reason(state)
-        if runner.CONFIG_SURFACE_STOP in reason:
+        if runner.is_config_surface_stop(reason):
             # Стоп трипвайра: следующий снимок «до» уже включит подсадку,
             # повтор кнопки снял бы стоп молча (ревью #729). Только руками.
             print(

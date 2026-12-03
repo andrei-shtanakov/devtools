@@ -371,7 +371,7 @@ def test_review_pause_typo_is_refused_before_side_effects(
     )
     assert rc == 1 and env.calls == []
     out = capsys.readouterr().out
-    assert "spec-loop: review_pause: неизвестный этап desgin" in out
+    assert "spec-loop: review_pause: unknown stage desgin" in out
     assert not runs_root.exists() or not any(runs_root.iterdir())
 
 
@@ -2696,7 +2696,7 @@ def test_repeat_refuses_when_run_mode_differs_from_config(
     rc = spec_loop.main(["--subject", "Fleet Inbox", "--repo", "alpha"])
     assert rc == 2
     assert env.calls == []
-    assert "режим конфига strict ≠ режиму прогона test" in capsys.readouterr().out
+    assert "config mode strict ≠ run mode test" in capsys.readouterr().out
 
 
 def test_wave_recovery_records_config_mode(runs_root, tmp_path) -> None:
@@ -2915,6 +2915,23 @@ def test_test_mode_does_not_resume_config_surface_stop(
     _test_mode_stopped(
         tmp_path,
         f"{runner.CONFIG_SURFACE_STOP} во время вызова: /h/.claude/hooks/x.sh",
+    )
+    env = _LoopEnv(monkeypatch, tmp_path)
+    rc = spec_loop.main(["--subject", "S", "--repo", "alpha"])
+    out = capsys.readouterr().out
+    assert rc == 1 and env.calls == []
+    assert "/h/.claude/hooks/x.sh" in out and "resume --run-id r-trip" in out
+
+
+def test_test_mode_does_not_resume_legacy_config_surface_stop(
+    runs_root, tmp_path, monkeypatch, capsys
+) -> None:
+    """Стоп трипвайра, записанный до перевода (русская метка), узнаётся так
+    же: иначе повтор кнопки снял бы его молча."""
+    assert runner.CONFIG_SURFACE_STOP_LEGACY != runner.CONFIG_SURFACE_STOP
+    _test_mode_stopped(
+        tmp_path,
+        f"{runner.CONFIG_SURFACE_STOP_LEGACY} во время вызова: /h/.claude/hooks/x.sh",
     )
     env = _LoopEnv(monkeypatch, tmp_path)
     rc = spec_loop.main(["--subject", "S", "--repo", "alpha"])

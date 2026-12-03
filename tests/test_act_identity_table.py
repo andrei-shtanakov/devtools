@@ -3850,7 +3850,7 @@ JUDGMENT = {
         r(
             "mode",
             "runner._step_s8",
-            "S8: режим акта не установлен",
+            "S8: act mode not established",
             "tests/test_governance_runner.py::test_s8_stops_when_act_mode_unset",
         ),
     ),
@@ -4212,7 +4212,7 @@ JUDGMENT = {
             "runner._step_candidate",
             "if lock is None:",
             f"{RN}::test_test_mode_candidate_outside_advance_refuses",
-            '"лок прогона не задан"',
+            '"the run lock is not set"',
         ),
     ),
     "runner._finalize_wave#reattest": (
@@ -4230,7 +4230,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             'verdict.get("verdict") != "PASS"',
             f"{RN}::test_test_mode_without_recorded_edge_pass_does_not_merge",
-            '"edge-вердикт"',
+            '"edge verdict"',
         ),
     ),
     "runner._auto_merge_candidate#edge_unrecorded": (
@@ -4239,7 +4239,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             "not isinstance(verdict, dict)",
             f"{RN}::test_test_mode_unrecorded_edge_verdict_does_not_merge",
-            '"нет записанного edge-вердикта PASS"',
+            '"no recorded edge verdict PASS"',
         ),
     ),
     "runner._auto_merge_candidate#edge_head_unset": (
@@ -4248,7 +4248,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             "or not head",
             f"{RN}::test_test_mode_edge_pass_without_request_head_does_not_merge",
-            '"нет записанного edge-вердикта PASS на голове None"',
+            '"no recorded edge verdict PASS on head None"',
         ),
     ),
     "runner._auto_merge_candidate#edge_head": (
@@ -4257,7 +4257,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             'verdict.get("head") != head',
             f"{RN}::test_test_mode_edge_pass_on_other_head_does_not_merge",
-            '"нет записанного edge-вердикта PASS на голове"',
+            '"no recorded edge verdict PASS on head"',
         ),
     ),
     "runner._auto_merge_candidate#facts_unresolved": (
@@ -4266,7 +4266,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             "except RuntimeError as exc:",
             f"{RN}::test_test_mode_candidate_unreadable_facts_stop_without_merge",
-            '"факты candidate-PR #777 не установлены"',
+            '"the facts of candidate-PR #777 are not established"',
         ),
     ),
     "runner._auto_merge_candidate#checks_refusal": (
@@ -4284,7 +4284,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             "if rc != 0:",
             f"{RN}::test_test_mode_merge_refused_stops_before_finalize",
-            '"human-merge.sh вернул 3"',
+            '"human-merge.sh returned 3"',
         ),
     ),
     "runner._attest_finalize#review_exit": (
@@ -4293,7 +4293,7 @@ JUDGMENT = {
             "runner._attest_finalize",
             "if rc != 0:",
             f"{RN}::test_waves_resume_leaves_finalize_to_human_when_attestation_fails",
-            '"finalize-PR #801 остаётся человеку"',
+            '"finalize-PR #801 is left to a human"',
         ),
     ),
     "runner._finalize_head#head_unresolved": (
@@ -4302,7 +4302,7 @@ JUDGMENT = {
             "runner._finalize_head",
             "if head is not None:",
             f"{RN}::test_test_mode_finalize_unreadable_head_stops_without_review",
-            '"аттестация не запрошена"',
+            '"attestation not requested"',
         ),
     ),
     "runner._attested_head_moved#strict_no_forge": (

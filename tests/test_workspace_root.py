@@ -282,7 +282,7 @@ def test_runner_main_names_config_error(tmp_path, monkeypatch, capsys) -> None:
     monkeypatch.setattr(runner, "_main", boom)
     assert runner.main(["resume", "--run-id", "r"]) == 2
     err = capsys.readouterr().err
-    assert "runner: конфиг DarkFactory: workspace.root=/w" in err
+    assert "runner: DarkFactory config: workspace.root=/w" in err
     assert "Traceback" not in err
 
 

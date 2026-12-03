@@ -109,7 +109,7 @@ def test_register_conflict_refused(home: Path, tmp_path: Path) -> None:
     b = tmp_path / "b"
     b.mkdir()
     ut.register(_checkout(a))
-    with pytest.raises(ut.TargetsError, match="уже зарегистрирован"):
+    with pytest.raises(ut.TargetsError, match="is already registered"):
         ut.register(_checkout(b))
 
 
@@ -182,10 +182,12 @@ def test_stale_entry_is_per_entry(
     with pytest.raises(ut.TargetsError) as exc:
         ut.lookup("stale")
     msg = str(exc.value)
-    assert str(ut.targets_path()) in msg and "stale" in msg and "уберите запись" in msg
+    assert (
+        str(ut.targets_path()) in msg and "stale" in msg and "remove the entry" in msg
+    )
     assert ut.main(["list"]) == 0
     out = capsys.readouterr().out
-    assert "(нет каталога)" in out and "good" in out
+    assert "(no directory)" in out and "good" in out
     fresh = _checkout(tmp_path, "fresh")
     assert ut.register(fresh).repo == "fresh"
     assert set(ut.load()) == {"good", "stale", "fresh"}

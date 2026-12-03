@@ -187,8 +187,8 @@ def _reserve_run_id(run_id: str) -> None:
         (target / "run.json").touch(exist_ok=False)
     except FileExistsError as exc:
         raise ValueError(
-            f"run {run_id!r} уже существует — используйте resume(...), "
-            "не start(...)/verify(...) с тем же run_id"
+            f"run {run_id!r} already exists — use resume(...), "
+            "not start(...)/verify(...) with the same run_id"
         ) from exc
 
 
@@ -410,22 +410,22 @@ def start(
         # Отказ здесь, в группе проверок входа, — ДО `_reserve_run_id` и
         # любого касания целевого репо.
         raise ValueError(
-            f"authoring={authoring!r}: прежний путь авторинга удалён из "
-            f"исполнения (решение владельца {_LEGACY_REMOVED_ON}, S13 "
-            "спеки sequential-node-approval) — новый прогон заводится "
-            "только волновым (authoring='waves'). Умолчание поля в "
-            "леджере остаётся "
-            "'legacy': оно описывает прошлое исторических прогонов, "
-            "которые читаются как прежде."
+            f"authoring={authoring!r}: the former authoring path was removed "
+            f"from execution (owner decision {_LEGACY_REMOVED_ON}, S13 of the "
+            "sequential-node-approval spec) — a new run is started only in "
+            "wave mode (authoring='waves'). The default of the field in the "
+            "ledger stays "
+            "'legacy': it describes the past of historical runs, "
+            "which are read as before."
         )
     if interview_spec is not None and brief_source is not None:
-        raise ValueError("--need и --brief взаимоисключающи")
+        raise ValueError("--need and --brief are mutually exclusive")
     blocker = _blocking_merged_unverified(ws_id)
     if blocker is not None:
         raise ValueError(
-            f"WS-id {ws_id!r} заблокирован merged_unverified-прогоном "
-            f"{blocker!r} без зелёного потомка — создайте verification-run "
-            "(verify(...)) прежде чем начинать новый авторинг-прогон"
+            f"WS-id {ws_id!r} is blocked by merged_unverified run "
+            f"{blocker!r} without a green descendant — create a verification "
+            "run (verify(...)) before starting a new authoring run"
         )
     # Последний отказ до резервирования: локальные проверки дешевле похода
     # в GitHub и отвечают раньше (D2).
@@ -442,7 +442,7 @@ def start(
         brief_descriptor = staged.as_state()
         if brief_descriptor != brief_source.as_state():
             raise brief_input.BriefInputError(
-                "discovery source descriptor изменился при durable intake"
+                "discovery source descriptor changed during durable intake"
             )
     state = new_run(
         subject=subject,
@@ -486,9 +486,9 @@ def _write_engineer_upstream(state: RunState, intake: iv.EngineerIntake) -> None
     из форджа при каждой перепроверке (§11.1.2).
     """
     if state.interview is None or state.interview.get("frame") != "engineer":
-        raise ValueError("engineer_intake без engineer-координат интервью")
+        raise ValueError("engineer_intake without engineer interview coordinates")
     if blob_sha1_bytes(intake.buffer) != state.interview.get("upstream_blob"):
-        raise ValueError("upstream_blob координат ≠ буферу preflight")
+        raise ValueError("upstream_blob of the coordinates ≠ the preflight buffer")
     target = run_dir(state.run_id) / iv.UPSTREAM_REL
     target.parent.mkdir(parents=True, exist_ok=True)
     tmp = target.with_name(".upstream.tmp")
@@ -509,7 +509,7 @@ def _check_author_config(target_dir: str, bundle_dir: str, author_backend: str) 
     """
     reason = author_launch.check_config(target_dir, bundle_dir, author_backend)
     if reason is not None:
-        raise ValueError(f"конфигурация авторинга: {reason}")
+        raise ValueError(f"authoring configuration: {reason}")
 
 
 def advance(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState:
@@ -538,8 +538,8 @@ def advance(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState:
     require_mode(state)
     if state.status == "merged_unverified":
         raise ValueError(
-            f"run {state.run_id!r} — merged_unverified навсегда; создайте "
-            "verification-run через verify(...)"
+            f"run {state.run_id!r} is merged_unverified forever; create a "
+            "verification run with verify(...)"
         )
     if op_status(state, "merge") == "completed":
         _step_s8(state, ops)
@@ -667,9 +667,9 @@ def _decide_wave_mode(
     if all(v == "stale" for v in statuses.values()):
         return "reapprove", None
     return "author", (
-        f"узлы уровня {level} в base уже в статусах "
-        f"{ {k: v for k, v in statuses.items()} } — авторить или переодобрять "
-        "нечего; переписать узел — `--reopen <node>`"
+        f"the nodes of level {level} in base already have statuses "
+        f"{ {k: v for k, v in statuses.items()} } — nothing to author or "
+        "re-approve; to rewrite a node use `--reopen <node>`"
     )
 
 
@@ -707,9 +707,9 @@ def _upstream_ready(
         text = ops.show_file(state.target_dir, base, f"{state.bundle_dir}/{fname}")
         status = split_frontmatter(text)[0].get("status") if text is not None else None
         if text is None:
-            problems.append(f"{node}: нет в base")
+            problems.append(f"{node}: not in base")
         elif status != "approved":
-            problems.append(f"{node}: статус {status!r} в base, нужен approved")
+            problems.append(f"{node}: status {status!r} in base, approved is needed")
     return "; ".join(problems) or None
 
 
@@ -774,12 +774,12 @@ def _drop_wave_branches(state: RunState, ops: Ops) -> None:
             # утверждением, которого у нас нет.
             if not ops.delete_remote_branch(state.repo_slug, branch):
                 print(
-                    f"_drop_wave_branches: снятие {branch} не подтверждено "
-                    "(нет прав либо ветки уже нет) — прогон завершён, "
-                    "ветка без PR ничего не держит"
+                    f"_drop_wave_branches: removal of {branch} is not confirmed "
+                    "(no permission or the branch is already gone) — the run is "
+                    "finished, a branch without a PR holds nothing"
                 )
         except Exception as exc:  # noqa: BLE001 — best-effort, но вслух
-            print(f"_drop_wave_branches: {branch} не удалена: {exc}")
+            print(f"_drop_wave_branches: {branch} not deleted: {exc}")
 
 
 def reset_ops_for(state: RunState) -> tuple[str, ...]:
@@ -909,30 +909,30 @@ def _verification_admission_refusal(state: RunState) -> str | None:
     """
     parent_id = state.remediated_by
     if not parent_id:
-        return "прогон не является verification-потомком"
+        return "the run is not a verification descendant"
     try:
         parent = load(parent_id)
     except Exception as exc:  # noqa: BLE001 — леджер родителя мог исчезнуть
-        return f"родитель {parent_id!r} не читается: {exc}"
+        return f"parent {parent_id!r} is not readable: {exc}"
     if parent.status != "merged_unverified":
         return (
-            f"родитель {parent_id!r} в статусе {parent.status!r}, а не "
-            "merged_unverified — верифицировать нечего"
+            f"parent {parent_id!r} has status {parent.status!r}, not "
+            "merged_unverified — nothing to verify"
         )
     record = state.ops.get("merge") or {}
     if record.get("status") != "completed":
-        return "у потомка нет завершённого op merge — основание не записано"
+        return "the descendant has no completed op merge — the ground is not recorded"
     source = record.get("source")
     if source is None:
         return (
-            "op merge потомка не несёт `source` — основание не предъявлено "
-            "(так выглядит потомок, созданный до devtools#384; домысливать "
-            "его нельзя)"
+            "op merge of the descendant carries no `source` — the ground is not "
+            "presented (this is what a descendant created before devtools#384 "
+            "looks like; it cannot be guessed)"
         )
     if source != parent_id:
         return (
-            f"op merge потомка ссылается на {source!r}, а remediated_by — "
-            f"на {parent_id!r}: связь не доказана"
+            f"op merge of the descendant refers to {source!r}, and remediated_by "
+            f"to {parent_id!r}: the link is not proven"
         )
     return None
 
@@ -960,12 +960,12 @@ def _refuse_legacy_resume(state: RunState) -> None:
     if state.authoring == "waves":
         return
     raise ValueError(
-        f"run {state.run_id!r}: authoring={state.authoring!r} — прежний путь "
-        f"авторинга удалён из исполнения (решение владельца "
-        f"{_LEGACY_REMOVED_ON}, S13 спеки sequential-node-approval), resume "
-        "его не ведёт. Леджер остаётся читаемым: status/консоль/WS-lock "
-        "работают как прежде; merged_unverified лечится verify(...). Новая "
-        "работа — волновым прогоном (authoring=waves, дефолт с "
+        f"run {state.run_id!r}: authoring={state.authoring!r} — the former "
+        f"authoring path was removed from execution (owner decision "
+        f"{_LEGACY_REMOVED_ON}, S13 of the sequential-node-approval spec), "
+        "resume does not drive it. The ledger stays readable: status/console/"
+        "WS-lock work as before; merged_unverified is cured by verify(...). New "
+        "work goes as a wave run (authoring=waves, the default since "
         f"{_LEGACY_REMOVED_ON})."
     )
 
@@ -1042,8 +1042,8 @@ def resume(run_id: str, ops: Ops, *, lock: rl.RunLock) -> RunState:
         return state
     if state.status == "merged_unverified":
         raise ValueError(
-            f"run {run_id!r} — merged_unverified навсегда; создайте "
-            "verification-run через verify(...)"
+            f"run {run_id!r} is merged_unverified forever; create a "
+            "verification run with verify(...)"
         )
     from governance import act_node
 
@@ -1056,8 +1056,8 @@ def resume(run_id: str, ops: Ops, *, lock: rl.RunLock) -> RunState:
         refusal = _verification_admission_refusal(state)
         if refusal is not None:
             raise ValueError(
-                f"run {state.run_id!r}: повтор S8 не допущен — {refusal} "
-                f"(S13/devtools#384, решение владельца {_LEGACY_REMOVED_ON})"
+                f"run {state.run_id!r}: a repeat of S8 is not admitted — {refusal} "
+                f"(S13/devtools#384, owner decision {_LEGACY_REMOVED_ON})"
             )
     else:
         _refuse_legacy_resume(state)
@@ -1079,8 +1079,8 @@ def resume(run_id: str, ops: Ops, *, lock: rl.RunLock) -> RunState:
             # Сирота — координаты стадии Need без сессии: discovery не
             # зовём, оператор присоединяется вручную (спека §5.2).
             print(
-                "resume: стадия Need без записанной сессии — "
-                "присоедините её: --session <id>, либо --new-run "
+                "resume: the Need stage has no recorded session — "
+                "attach it: --session <id>, or --new-run "
                 "--ws-id <fresh-id>"
             )
             return state
@@ -1133,8 +1133,8 @@ def _resume_owner_review(state: RunState) -> None:
     """
     if not review_pause_passed(state):
         raise ValueError(
-            f"run {state.run_id!r}, волна {state.wave}: пауза просмотра не "
-            "пройдена — dfl run"
+            f"run {state.run_id!r}, wave {state.wave}: the review pause is not "
+            "passed — dfl run"
         )
     key = wave_key(state, REVIEW_PAUSE)
     if (state.ops.get(key) or {}).get("revised"):
@@ -1181,9 +1181,9 @@ def _resume_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState | N
             state,
             ops,
             "stopped_review",
-            f"волна {state.wave}: заявка {request} записана в "
-            f"{wave_key(state, 'candidate')}, но в леджере её нет — "
-            "восстановить нечем",
+            f"wave {state.wave}: request {request} is recorded in "
+            f"{wave_key(state, 'candidate')}, but it is not in the ledger — "
+            "nothing to restore it from",
         )
         return state
     status = op.get("status")
@@ -1194,8 +1194,8 @@ def _resume_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState | N
             state,
             ops,
             "stopped_stale",
-            f"волна {state.wave}: заявка {request} терминальна ({status}: "
-            f"{op.get('reason')!r}) — новый candidate заводится через "
+            f"wave {state.wave}: request {request} is terminal ({status}: "
+            f"{op.get('reason')!r}) — a new candidate is started with "
             "--reopen <node>",
         )
         return state
@@ -1214,8 +1214,9 @@ def _resume_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState | N
                 state,
                 ops,
                 "stopped_review",
-                f"волна {state.wave}: факты candidate-PR #{pr} заявки {request} "
-                f"не прочитаны ({exc}) — факт не установлен, повторите resume",
+                f"wave {state.wave}: the facts of candidate-PR #{pr} of request "
+                f"{request} were not read ({exc}) — fact not established, run "
+                "resume again",
             )
             return state
         if facts.get("state") == "OPEN" and op.get("act") == ACT_REVIEW_V1:
@@ -1226,8 +1227,8 @@ def _resume_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState | N
                 return state
         elif facts.get("state") == "OPEN":
             print(
-                f"resume: волна {state.wave} — candidate-PR #{pr} открыт, "
-                "ждём человеческого мержа"
+                f"resume: wave {state.wave} — candidate-PR #{pr} is open, "
+                "waiting for the human merge"
             )
             if state.status != "waiting_human_merge":
                 state.status = "waiting_human_merge"
@@ -1256,7 +1257,11 @@ def _deliver_review_candidate(
         outcome = an.approve_node(state, ops, node)
     except RuntimeError as exc:
         _stop_on_refusal(
-            state, ops, request, exc, f"доставка candidate-PR #{pr} заявки {request}"
+            state,
+            ops,
+            request,
+            exc,
+            f"delivery of candidate-PR #{pr} of request {request}",
         )
         return state
     waiting = next(
@@ -1276,11 +1281,11 @@ def _deliver_review_candidate(
             state,
             ops,
             "stopped_review",
-            f"волна {state.wave}: candidate-PR #{pr} заявки {request} не "
-            f"доставлен — {outcome.message}",
+            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            f"delivered — {outcome.message}",
         )
         return state
-    print(f"resume: волна {state.wave} — {outcome.message}")
+    print(f"resume: wave {state.wave} — {outcome.message}")
     if state.status != waiting:
         state.status = waiting
         save(state)
@@ -1304,16 +1309,16 @@ def _stop_on_refusal(
             state,
             ops,
             "stopped_stale",
-            f"волна {state.wave}: заявка {request} — "
-            f"{op_now.get('status')}: {exc}. Новый candidate — "
-            "через --reopen <node>",
+            f"wave {state.wave}: request {request} — "
+            f"{op_now.get('status')}: {exc}. A new candidate — "
+            "with --reopen <node>",
         )
     else:
         _stop_with_comment(
             state,
             ops,
             "stopped_review",
-            f"волна {state.wave}: {stalled} не продвинулся — {exc}",
+            f"wave {state.wave}: {stalled} did not advance — {exc}",
         )
 
 
@@ -1346,9 +1351,9 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             state,
             ops,
             "stopped_review",
-            f"волна {state.wave}: candidate-PR #{pr} заявки {request} не "
-            "вмержен — нет записанного edge-вердикта PASS на голове "
-            f"{str(head)[:8]} (режим test)",
+            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            "merged — no recorded edge verdict PASS on head "
+            f"{str(head)[:8]} (test mode)",
         )
         return False
     # Write-ahead: отметка пропуска — до мержа; падение после мержа
@@ -1371,7 +1376,8 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
         )
     except RuntimeError as exc:
         refusal_text = (
-            f"факты candidate-PR #{pr} не установлены: {exc} — повторите resume"
+            f"the facts of candidate-PR #{pr} are not established: {exc} — "
+            "run resume again"
         )
     else:
         refusal_text = refusal.reason if refusal is not None else None
@@ -1380,8 +1386,8 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             state,
             ops,
             "stopped_merge_refused",
-            f"волна {state.wave}: candidate-PR #{pr} заявки {request} не "
-            f"вмержен — {refusal_text}",
+            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            f"merged — {refusal_text}",
         )
         return False
     rc = ops.human_merge(state.repo, pr, str(head), target_dir=state.target_dir)
@@ -1390,15 +1396,17 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             state,
             ops,
             "stopped_merge_refused",
-            f"волна {state.wave}: candidate-PR #{pr} заявки {request} не "
-            f"вмержен — human-merge.sh вернул {rc} (--expect-head "
-            f"{str(head)[:8]}). resume повторяет мерж только той же "
-            f"пинованной головы ({state.run_id}); если голова candidate "
-            "уехала (чужой push) — новый candidate через --reopen <node> "
-            "волны либо разбор PR вручную",
+            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            f"merged — human-merge.sh returned {rc} (--expect-head "
+            f"{str(head)[:8]}). resume repeats the merge only of the same "
+            f"pinned head ({state.run_id}); if the candidate head has moved "
+            "(someone else's push) — a new candidate with --reopen <node> "
+            "of the wave, or resolve the PR manually",
         )
         return False
-    print(f"волна {state.wave}: candidate-PR #{pr} вмержен раннером — {ACT_SKIP_TEST}")
+    print(
+        f"wave {state.wave}: candidate-PR #{pr} merged by the runner — {ACT_SKIP_TEST}"
+    )
     return True
 
 
@@ -1425,8 +1433,8 @@ def _finalize_head(state: RunState, ops: Ops, pr: int) -> dict[str, str] | None:
         state,
         ops,
         "stopped_review",
-        f"волна {state.wave}: голова finalize-PR #{pr} не установлена{detail} "
-        "— аттестация не запрошена, повторите resume",
+        f"wave {state.wave}: the head of finalize-PR #{pr} is not "
+        f"established{detail} — attestation not requested, run resume again",
     )
     return None
 
@@ -1460,9 +1468,9 @@ def _attest_finalize(
             state,
             ops,
             pr,
-            f"Волна {state.wave}: finalize-PR #{pr} остаётся "
-            f"человеку — review-pr.sh вернул {rc} (аттестация не "
-            "опубликована). После мержа — resume.",
+            f"Wave {state.wave}: finalize-PR #{pr} is left to "
+            f"a human — review-pr.sh returned {rc} (the attestation is not "
+            "published). After the merge — resume.",
         )
         return False
     return True
@@ -1482,7 +1490,7 @@ def _actor_skip(state: RunState) -> dict[str, str]:
         an.ACTOR_SKIP_TEST
     ):
         return {}
-    print(f"волна {state.wave}: finalize — {an.ACTOR_SKIP_TEST}")
+    print(f"wave {state.wave}: finalize — {an.ACTOR_SKIP_TEST}")
     return {"actor_skip": an.ACTOR_SKIP_TEST}
 
 
@@ -1526,7 +1534,7 @@ def _finalize_wave(
             if isinstance(outcome, an.ApprovalOutcome):
                 print(f"approve-node: {outcome.message}")
         except RuntimeError as exc:
-            _stop_on_refusal(state, ops, request, exc, f"finalize заявки {request}")
+            _stop_on_refusal(state, ops, request, exc, f"finalize of request {request}")
             return False
         return True
 
@@ -1564,8 +1572,9 @@ def _finalize_wave(
         state,
         ops,
         finalize_pr,
-        f"Волна {state.wave}: finalize-PR #{finalize_pr} не вмержен агентом "
-        "(см. причину в выводе approve-node) — мерж человеком, затем resume.",
+        f"Wave {state.wave}: finalize-PR #{finalize_pr} was not merged by the "
+        "agent (see the reason in the approve-node output) — a human merges "
+        "it, then resume.",
     )
     return state
 
@@ -1594,26 +1603,26 @@ def reopen(
     state = load(run_id)
     require_mode(state)
     if _is_legacy_ledger(state):
-        raise ValueError("--reopen — только для прогона с authoring=waves")
+        raise ValueError("--reopen is only for a run with authoring=waves")
     dag = _wave_dag()
     levels = bundle_dag.levels(dag)
     if node not in levels:
         raise ValueError(
-            f"узел {node!r} не входит в DAG; допустимы: {', '.join(levels)}"
+            f"node {node!r} is not in the DAG; allowed: {', '.join(levels)}"
         )
     live = [al.request_key(*nums) for nums, _ in al.live_requests(state)]
     if live:
         raise ValueError(
-            f"живые заявки {', '.join(live)} — дождитесь мержа либо "
-            "закройте их PR, затем повторите --reopen"
+            f"live requests {', '.join(live)} — wait for the merge or "
+            "close their PRs, then run --reopen again"
         )
     if op_status(state, "merge") == "completed":
         raise ValueError(
-            "прогон прошёл последнюю волну — переоткрытие узла делается новым прогоном"
+            "the run has passed the last wave — a node is reopened by a new run"
         )
     _refuse_if_halted(state.repo_slug)  # D2: после локальных отказов
     if ops.is_dirty(state.target_dir):
-        print(f"reopen: target_dir {state.target_dir!r} грязный — не начато")
+        print(f"reopen: target_dir {state.target_dir!r} is dirty — not started")
         state.status = "stopped_dirty"
         save(state)
         return state
@@ -1685,9 +1694,9 @@ def reopen(
     )
     if manual:
         print(
-            f"reopen: узел {node} снят с ветки {state.branch}; положите "
-            f"новый {state.bundle_dir}/{filename} в worktree и выполните "
-            "resume — гейт, edge-check и candidate пойдут над ним"
+            f"reopen: node {node} is removed from branch {state.branch}; put "
+            f"the new {state.bundle_dir}/{filename} into the worktree and run "
+            "resume — the gate, edge-check and the candidate will go over it"
         )
         state.status = "stopped_author"
         save(state)
@@ -1744,9 +1753,9 @@ def _next_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState:
             state,
             ops,
             "stopped_review",
-            f"волна {state.wave}: заявка завершена, но допуск review/v1 не "
-            f"подтверждён — {refusal}; разберите узел (`--reopen`/`--repropose`), "
-            "затем resume",
+            f"wave {state.wave}: the request is finished, but the review/v1 "
+            f"admission is not confirmed — {refusal}; resolve the node "
+            "(`--reopen`/`--repropose`), then resume",
         )
         return state
     total = bundle_dag.wave_count(dag)
@@ -1812,11 +1821,11 @@ def _reconcile_pr_merged_out_of_band(
             state,
             ops,
             state.status,
-            "PR уже смержен вручную, но в target_dir остались "
-            "незакоммиченные правки бандла — переход на S8 (переключение "
-            "дерева на базовую ветку) потерял бы их молча либо отказал бы "
-            "посреди чекаута. Сохраните/закоммитьте правки (в смерженный "
-            "PR они уже не попадут) и повторите resume.",
+            "the PR is already merged manually, but uncommitted bundle edits "
+            "are left in target_dir — the move to S8 (switching the tree to "
+            "the base branch) would lose them silently or refuse in the "
+            "middle of the checkout. Save/commit the edits (they will not get "
+            "into the merged PR any more) and run resume again.",
         )
         return True
     # Ревью #253: реконсиляция может сработать до того, как `_step_verdict`
@@ -1913,17 +1922,17 @@ def verify(
     require_mode(parent)
     if parent.status != "merged_unverified":
         raise ValueError(
-            f"verify: parent-run {parent_run_id!r} не merged_unverified "
-            f"(текущий статус {parent.status!r})"
+            f"verify: parent-run {parent_run_id!r} is not merged_unverified "
+            f"(current status {parent.status!r})"
         )
     if _has_green_child(parent_run_id):
         raise ValueError(
-            f"verify: parent-run {parent_run_id!r} уже верифицирован — "
-            "у него есть завершённый (completed) потомок"
+            f"verify: parent-run {parent_run_id!r} is already verified — "
+            "it has a completed descendant"
         )
     active_child = _active_verify_child(parent_run_id)
     if active_child is not None:
-        raise ValueError(f"verify уже идёт: {active_child} (resume или дождитесь)")
+        raise ValueError(f"verify is already running: {active_child} (resume or wait)")
     # devtools#384, D1: основание `merge=completed` у потомка — ПЕРЕНОС
     # доказанного факта, не допущение. Если у родителя мерж не доказан,
     # переносить нечего. Проверка здесь, в группе входных, — до
@@ -1931,9 +1940,9 @@ def verify(
     # заглушку под несостоявшимся потомком.
     if op_status(parent, "merge") != "completed":
         raise ValueError(
-            f"родитель {parent_run_id!r} не несёт завершённого op merge — "
-            "факт мержа не доказан, и verification-потомку его перенести "
-            "не из чего; восстановите леджер родителя"
+            f"parent {parent_run_id!r} carries no completed op merge — "
+            "the merge fact is not proven, and the verification descendant has "
+            "nothing to carry it over from; restore the parent's ledger"
         )
     if not parent.head:
         # Вторая половина условия 3 (спека #384, §2). Мало знать, ЧТО мерж
@@ -1948,11 +1957,11 @@ def verify(
         # действие из данных исходного finalize-PR, а не подстановка
         # сегодняшнего tip'а.
         raise ValueError(
-            f"родитель {parent_run_id!r} не несёт head — идентичность "
-            "верифицируемого результата не установлена; verification-"
-            "потомку подтверждать нечего. Прогон завершён до devtools#393; "
-            "восстановление идентичности — отдельное действие из данных "
-            "исходного finalize-PR"
+            f"parent {parent_run_id!r} carries no head — the identity of "
+            "the verified result is not established; the verification "
+            "descendant has nothing to confirm. The run finished before "
+            "devtools#393; restoring the identity is a separate action from "
+            "the data of the original finalize-PR"
         )
     if run_id is None:
         run_id = _next_verify_run_id(parent_run_id)
@@ -2123,7 +2132,8 @@ def _interview_of(state: RunState) -> dict:
     """Координаты интервью прогона; без них стадия Need не запускалась."""
     if state.interview is None:
         raise RuntimeError(
-            f"run {state.run_id}: стадия Need вызвана без координат интервью"
+            f"run {state.run_id}: the Need stage is called without interview "
+            "coordinates"
         )
     return state.interview
 
@@ -2147,10 +2157,10 @@ def _print_answer_hint(state: RunState, reply: iv.DiscoveryReply) -> None:
         return
     action = reply.envelope.get("next_action", {})
     print(
-        f"_step_interview: вопрос {action.get('question_id')}: "
+        f"_step_interview: question {action.get('question_id')}: "
         f"{action.get('question_text', '')}"
     )
-    print("ответьте вне spec-loop и повторите команду:")
+    print("answer outside spec-loop and run the command again:")
     interview = _interview_of(state)
     print(
         "  " + iv.answer_command(interview["session_id"], interview["stakeholder_role"])
@@ -2208,7 +2218,9 @@ def _interview_after_reply(
     reason = reply.envelope.get("operation", {}).get("reason", "")
     if reply.code == 20:
         if reply.envelope["next_action"].get("session_id") != session_id:
-            return _interview_stop(state, "next_action.session_id ≠ записанной сессии")
+            return _interview_stop(
+                state, "next_action.session_id ≠ the recorded session"
+            )
         state.ops.pop(INTERVIEW_BRIEF, None)
         state.status = "waiting_interview"
         save(state)
@@ -2227,24 +2239,24 @@ def _interview_after_reply(
             encoding="utf-8",
         )
         if not _QUIET_HINTS.get():
-            print("повторный ответ по findings (question_id подставьте сами):")
+            print("repeated answer by findings (put the question_id in yourself):")
             print("  " + iv.supersede_template(session_id, spec.stakeholder_role))
         return _interview_stop(
-            state, f"{call} вернул {reply.code}: findings в {findings_file}"
+            state, f"{call} returned {reply.code}: findings in {findings_file}"
         )
     if reply.code in (1, 2):
         print(
-            "_step_interview: восстановите ту же сессию "
-            f"{shlex.quote(session_id)} в $DISCOVERY_HOME и повторите, "
-            "либо новый прогон: --new-run --ws-id <fresh-id>"
+            "_step_interview: restore the same session "
+            f"{shlex.quote(session_id)} in $DISCOVERY_HOME and retry, "
+            "or a new run: --new-run --ws-id <fresh-id>"
         )
-        return _interview_stop(state, f"{call} вернул {reply.code}: {reason}")
+        return _interview_stop(state, f"{call} returned {reply.code}: {reason}")
     if reply.code == 0 and call == "status":
         return _interview_publish(state, ops, spec, cwd)
     # `call == "brief"` с кодом 0 сюда не попадает: `_interview_publish`
     # маршрутизирует в эту функцию только НЕнулевые коды brief (Task 7) —
     # остаётся только неизвестный код у любого из вызовов.
-    return _interview_stop(state, f"{call}: неизвестный код {reply.code}")
+    return _interview_stop(state, f"{call}: unknown code {reply.code}")
 
 
 def _interview_publish(
@@ -2283,14 +2295,14 @@ def _interview_publish(
     try:
         text = tmp.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
-        return _interview_stop(state, f"brief tmp нечитаем: {exc}")
+        return _interview_stop(state, f"brief tmp is unreadable: {exc}")
     findings = iv.brief_coordinate_findings(text, spec)
     if findings:
-        return _interview_stop(state, "координаты брифа: " + "; ".join(findings))
+        return _interview_stop(state, "brief coordinates: " + "; ".join(findings))
     try:
         brief_input.inspect_brief(tmp)
     except brief_input.BriefInputError as exc:
-        return _interview_stop(state, f"бриф не проходит inspect_brief: {exc}")
+        return _interview_stop(state, f"the brief does not pass inspect_brief: {exc}")
     # §11.4.3/P4: политика и upstream могли смениться ВО ВРЕМЯ рендера —
     # перепроверка непосредственно перед необратимой публикацией.
     guard = _engineer_guard(state, ops, spec)
@@ -2336,26 +2348,27 @@ def _interview_reconcile_published(
         if reply.code != 0:
             return _interview_stop(
                 state,
-                f"recovery: повторный рендер вернул {reply.code}, "
-                "сессия ушла от опубликованного состояния",
+                f"recovery: the repeated render returned {reply.code}, "
+                "the session has moved away from the published state",
             )
         if not probe.exists():
             return _interview_stop(
-                state, "recovery: повторный рендер не записал артефакт"
+                state, "recovery: the repeated render wrote no artifact"
             )
         if probe.read_bytes() != final.read_bytes():
             return _interview_stop(
-                state, "recovery: повторный рендер не совпадает с durable brief.md"
+                state,
+                "recovery: the repeated render does not match the durable brief.md",
             )
     finally:
         probe.unlink(missing_ok=True)
     try:
         text = final.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
-        return _interview_stop(state, f"recovery: brief.md нечитаем: {exc}")
+        return _interview_stop(state, f"recovery: brief.md is unreadable: {exc}")
     findings = iv.brief_coordinate_findings(text, spec)
     if findings:
-        return _interview_stop(state, "recovery: координаты: " + "; ".join(findings))
+        return _interview_stop(state, "recovery: coordinates: " + "; ".join(findings))
     try:
         source = brief_input.inspect_brief(final)
     except brief_input.BriefInputError as exc:
@@ -2413,17 +2426,18 @@ def attach_session(
     state = load(run_id)
     require_mode(state)
     if state.interview is None:
-        raise ValueError("у прогона нет стадии Need")
+        raise ValueError("the run has no Need stage")
     if state.interview.get("frame") == "engineer":
         raise ValueError(
-            "--session для engineer запрещён: id записан до вызова (§11.4.5)"
+            "--session is forbidden for engineer: the id is recorded before "
+            "the call (§11.4.5)"
         )
     if state.interview.get("session_id") is not None:
-        raise ValueError("session_id уже записан — замена сессии запрещена")
-    if op_status(state, INTERVIEW_START) != "started":
         raise ValueError(
-            "присоединение допустимо только при interview-start == started"
+            "session_id is already recorded — replacing the session is forbidden"
         )
+    if op_status(state, INTERVIEW_START) != "started":
+        raise ValueError("attaching is allowed only when interview-start == started")
     spec = iv.InterviewSpec.from_state(state.interview)
     probe = run_dir(run_id) / "brief-input" / ".attach.tmp"
     probe.parent.mkdir(parents=True, exist_ok=True)
@@ -2436,19 +2450,23 @@ def attach_session(
     # traceback.
     try:
         if reply.code not in (0, 10, 11, 20):
-            raise ValueError(f"рендер сессии {session_id} вернул {reply.code}")
+            raise ValueError(
+                f"the render of session {session_id} returned {reply.code}"
+            )
         if not probe.exists():
-            raise ValueError(f"рендер сессии {session_id} не записал артефакт")
+            raise ValueError(f"the render of session {session_id} wrote no artifact")
         try:
             probe_text = probe.read_text(encoding="utf-8")
         except (OSError, UnicodeError) as exc:
-            raise ValueError(f"рендер сессии {session_id} нечитаем: {exc}") from exc
+            raise ValueError(
+                f"the render of session {session_id} is unreadable: {exc}"
+            ) from exc
         findings = iv.attach_findings(probe_text, spec)
     finally:
         probe.unlink(missing_ok=True)
     if findings:
         raise ValueError(
-            "сессия не совпадает с координатами прогона: " + "; ".join(findings)
+            "the session does not match the run coordinates: " + "; ".join(findings)
         )
     state.interview["session_id"] = session_id
     state.status = "waiting_interview"
@@ -2488,8 +2506,8 @@ def _step_interview(state: RunState, ops: Ops) -> bool:
             state.status = "stopped_interview"
             save(state)
             print(
-                "_step_interview: сессия могла быть создана без записи — "
-                "присоедините её: --session <id>, либо --new-run --ws-id "
+                "_step_interview: the session may have been created without a "
+                "record — attach it: --session <id>, or --new-run --ws-id "
                 "<fresh-id>"
             )
             return False
@@ -2500,7 +2518,7 @@ def _step_interview(state: RunState, ops: Ops) -> bool:
         if reply.code != 20:
             return _interview_stop(
                 state,
-                f"start вернул {reply.code}: "
+                f"start returned {reply.code}: "
                 f"{reply.envelope['operation'].get('reason', '')}",
             )
         state.interview["session_id"] = reply.envelope["next_action"]["session_id"]
@@ -2537,7 +2555,7 @@ def _step_interview_engineer(
     )
     if reply.code != 20 or reply.envelope["next_action"].get("session_id") != sid:
         reason = reply.envelope.get("operation", {}).get("reason", "")
-        return _interview_stop(state, f"start вернул {reply.code}: {reason}")
+        return _interview_stop(state, f"start returned {reply.code}: {reason}")
     state.status = "waiting_interview"
     op_complete(state, INTERVIEW_START, session_id=sid)
     _print_answer_hint(state, reply)
@@ -2553,17 +2571,17 @@ def _engineer_recover(state: RunState, ops: Ops, cwd: str, sid: str) -> bool:
     reply = ops.discovery_status(sid, cwd, lock_fd=_LOCK_FD.get())
     if reply.code in (20, 0, 10, 11):
         print(
-            "_step_interview: сессия с id прогона существует, но её upstream не "
-            "проверить через публичный интерфейс (discovery#63) — продолжение: "
-            "--new-run --ws-id <fresh-id>"
+            "_step_interview: a session with the run id exists, but its upstream "
+            "cannot be checked through the public interface (discovery#63) — "
+            "to continue: --new-run --ws-id <fresh-id>"
         )
         return _interview_stop(state, f"session_unverifiable: status {reply.code}")
     # Повтор команды сюда же и вернётся (write-ahead уже записан): прогон
     # автоматически не восстановить (discovery#63) — путь один (ревью #573).
     print(
-        "_step_interview: состояние сессии неизвестно — прогон автоматически не "
-        "восстановить (discovery#63); проверьте запуск discovery и "
-        "$DISCOVERY_HOME, затем продолжение: --new-run --ws-id <fresh-id>"
+        "_step_interview: the session state is unknown — the run cannot be "
+        "restored automatically (discovery#63); check the discovery launch and "
+        "$DISCOVERY_HOME, then to continue: --new-run --ws-id <fresh-id>"
     )
     reason = reply.envelope.get("operation", {}).get("reason", "")
     return _interview_stop(state, f"session_state_unknown: {reason}")
@@ -2584,23 +2602,23 @@ def _engineer_guard(state: RunState, ops: Ops, spec: iv.InterviewSpec) -> str | 
     # Пустой id допустим только ДО write-ahead первого `start`; после — точно
     # `s-<run_id>-e` (удалённый/обнулённый id не переадресует прогон).
     if recorded is None and op_status(state, INTERVIEW_START) != "new":
-        return "session_id_mismatch: id удалён после write-ahead"
+        return "session_id_mismatch: the id was removed after write-ahead"
     if recorded is not None and recorded != expected:
         return f"session_id_mismatch: {recorded!r} ≠ {expected!r}"
     copy = run_dir(state.run_id) / iv.UPSTREAM_REL
     try:
         data = copy.read_bytes()
     except OSError as exc:
-        return f"upstream_blob_mismatch: upstream.md не читается ({exc})"
+        return f"upstream_blob_mismatch: upstream.md is not readable ({exc})"
     if blob_sha1_bytes(data) != spec.upstream_blob:
         return "upstream_blob_mismatch: durable upstream.md ≠ upstream_blob"
     try:
         text = data.decode("utf-8")
     except UnicodeDecodeError:
-        return "upstream_blob_mismatch: durable upstream.md — не UTF-8"
+        return "upstream_blob_mismatch: the durable upstream.md is not UTF-8"
     approval_pr = interview.get("approval_pr")
     if type(approval_pr) is not int or approval_pr <= 0:
-        return f"approval_pr_invalid: {approval_pr!r} — не номер PR"
+        return f"approval_pr_invalid: {approval_pr!r} is not a PR number"
     act = brief_provenance.read_act(ops, state.repo_slug, approval_pr)
     if isinstance(act, brief_provenance.Refusal):
         return f"{act.reason}: {act.detail}"
@@ -2620,7 +2638,7 @@ def _engineer_source_mismatch(
     if spec.frame != "engineer":
         return None
     if dict(source.source_blobs).get("discovery-customer") != spec.upstream_blob:
-        return "upstream_blob_mismatch: source-слой брифа ≠ upstream_blob"
+        return "upstream_blob_mismatch: the source layer of the brief ≠ upstream_blob"
     return None
 
 
@@ -2654,8 +2672,8 @@ def _resolve_base_ref(state: RunState, ops: Ops) -> str:
     fact = ops.default_branch_fact(state.repo_slug)
     if not fact.established or fact.value is None:
         print(
-            f"_step_branch: ветка по умолчанию не установлена ({fact.detail}) — "
-            "база master (не закрепляется)"
+            f"_step_branch: default branch not established ({fact.detail}) — "
+            "base master (not pinned)"
         )
         return "master"
     state.base_ref = fact.value.name
@@ -2678,8 +2696,8 @@ def _step_wave_branch(state: RunState, ops: Ops) -> bool:
         return True
     if op_status(state, key) == "new" and ops.is_dirty(state.target_dir):
         print(
-            f"_step_branch: target_dir {state.target_dir!r} грязный "
-            f"(git status --porcelain непуст) — волна {state.wave} не начата"
+            f"_step_branch: target_dir {state.target_dir!r} is dirty "
+            f"(git status --porcelain is not empty) — wave {state.wave} not started"
         )
         state.status = "stopped_dirty"
         save(state)
@@ -2689,9 +2707,7 @@ def _step_wave_branch(state: RunState, ops: Ops) -> bool:
     ops.checkout_and_pull(state.target_dir, base)
     mode, refusal = _decide_wave_mode(state, ops, _wave_dag())
     if refusal is not None:
-        _stop_with_comment(
-            state, ops, "stopped_stale", f"волна {state.wave}: {refusal}"
-        )
+        _stop_with_comment(state, ops, "stopped_stale", f"wave {state.wave}: {refusal}")
         return False
     state.branch = _wave_branch(state)
     ops.switch_to(state.target_dir, state.branch, base)
@@ -2725,11 +2741,11 @@ def _step_materialize_brief(state: RunState, ops: Ops) -> bool:
     try:
         source = brief_input.inspect_materialized(intake_root, ".")
     except brief_input.BriefInputError as exc:
-        return _brief_stop(state, f"durable intake не читается: {exc}")
+        return _brief_stop(state, f"durable intake is not readable: {exc}")
     if source.as_state() != state.brief:
         return _brief_stop(
             state,
-            "durable intake bytes не совпадают с descriptor в run.json",
+            "durable intake bytes do not match the descriptor in run.json",
         )
     interview = state.interview or {}
     if interview.get("frame") == "engineer" and dict(source.source_blobs).get(
@@ -2738,7 +2754,8 @@ def _step_materialize_brief(state: RunState, ops: Ops) -> bool:
         # §11.4.4: source-слой несёт ровно закреплённый upstream, и после
         # публикации тоже (Q2: политика больше не перепроверяется, байты — да).
         return _brief_stop(
-            state, "upstream_blob_mismatch: upstream.md source-слоя ≠ upstream_blob"
+            state,
+            "upstream_blob_mismatch: upstream.md of the source layer ≠ upstream_blob",
         )
 
     if op_status(state, key) == "completed":
@@ -2747,11 +2764,11 @@ def _step_materialize_brief(state: RunState, ops: Ops) -> bool:
                 Path(state.target_dir), state.bundle_dir
             )
         except brief_input.BriefInputError as exc:
-            return _brief_stop(state, f"source layer в bundle повреждён: {exc}")
+            return _brief_stop(state, f"source layer in the bundle is damaged: {exc}")
         if destination.as_state() != state.brief:
             return _brief_stop(
                 state,
-                "source layer в bundle не совпадает с descriptor в run.json",
+                "source layer in the bundle does not match the descriptor in run.json",
             )
         return True
 
@@ -2762,10 +2779,10 @@ def _step_materialize_brief(state: RunState, ops: Ops) -> bool:
             Path(state.target_dir), state.bundle_dir
         )
     except brief_input.BriefInputError as exc:
-        return _brief_stop(state, f"materialization отказала: {exc}")
+        return _brief_stop(state, f"materialization refused: {exc}")
     if destination.as_state() != state.brief:
         return _brief_stop(
-            state, "materialized source не совпадает с descriptor в run.json"
+            state, "materialized source does not match the descriptor in run.json"
         )
     op_complete(state, key, source_blobs=state.brief["source_blobs"])
     return True
@@ -3032,9 +3049,9 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
             state,
             ops,
             "stopped_stale",
-            f"волна {state.wave}: авторинг уровня {_wave_level(state)} "
-            f"невозможен — {reason}. Переодобрите нижние уровни "
-            "(resume ведёт их по уровням) и повторите resume",
+            f"wave {state.wave}: authoring of level {_wave_level(state)} "
+            f"is impossible — {reason}. Re-approve the lower levels "
+            "(resume drives them level by level) and run resume again",
         )
         return False
     if _wave_mode(state) == "reapprove":
@@ -3049,7 +3066,7 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
             if not target_profile_declares(state.target_dir, state.profile, node):
                 print(
                     f"_step_authoring: {state.target_dir}/{state.profile} "
-                    f"не декларирует узел {node!r} — "
+                    f"does not declare node {node!r} — "
                     f"{PREFLIGHT_PROCEDURE_HINT}"
                 )
                 state.status = "stopped_preflight"
@@ -3064,7 +3081,7 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
             descriptor = state.brief
             source_rel = descriptor.get("requirements_source")
             if not isinstance(source_rel, str):
-                return _brief_stop(state, "run.json не несёт requirements_source")
+                return _brief_stop(state, "run.json carries no requirements_source")
             bundle = Path(state.target_dir) / state.bundle_dir
             try:
                 source_text = (bundle / source_rel).read_text(encoding="utf-8")
@@ -3072,7 +3089,9 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
                     encoding="utf-8"
                 )
             except (OSError, UnicodeError) as exc:
-                return _brief_stop(state, f"source/requirements не читаются: {exc}")
+                return _brief_stop(
+                    state, f"source/requirements are not readable: {exc}"
+                )
             findings = brief_input.requirements_findings(source_text, requirements_text)
             if findings:
                 (run_dir(state.run_id) / "brief-findings.txt").write_text(
@@ -3109,10 +3128,10 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
             # старт не пинует координаты пайплайна, который не наш. Стоп с
             # подсказкой, решение — оператору.
             print(
-                f"_step_authoring: каталог пайплайна {pipeline_dir} уже "
-                "существует, но этот прогон его не начинал — продолжите "
-                f"его вручную (`disp pipeline resume --slug {slug}`) "
-                "либо уберите каталог и повторите resume"
+                f"_step_authoring: pipeline directory {pipeline_dir} already "
+                "exists, but this run did not start it — continue "
+                f"it manually (`disp pipeline resume --slug {slug}`) "
+                "or remove the directory and run resume again"
             )
             state.status = "stopped_author"
             save(state)
@@ -3133,10 +3152,10 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
             anchor_dir = _pinned_disp_anchor_dir(state)
             if anchor_dir is None:
                 print(
-                    "_step_authoring: анкер P9 некуда положить вне дерева "
-                    f"цели {state.target_dir!r} — ни каталог прогона, ни "
-                    "XDG_STATE_HOME не лежат снаружи; задайте "
-                    "XDG_STATE_HOME вне цели и повторите resume"
+                    "_step_authoring: there is no place for the P9 anchor outside "
+                    f"the target tree {state.target_dir!r} — neither the run "
+                    "directory nor XDG_STATE_HOME lies outside; set "
+                    "XDG_STATE_HOME outside the target and run resume again"
                 )
                 state.status = "stopped_author"
                 save(state)
@@ -3146,7 +3165,7 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
             except ValueError as exc:
                 # Харнесс-слой не даёт adapter/model для disp (например codex
                 # без модели) — стоп с причиной до вызова соседа.
-                print(f"_step_authoring: конфиг disp не собрать: {exc}")
+                print(f"_step_authoring: cannot build the disp config: {exc}")
                 state.status = "stopped_author"
                 save(state)
                 return False
@@ -3167,7 +3186,7 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
                     state,
                     ops,
                     f"docs(governance): behaviour bundle {state.ws_id} — "
-                    f"{state.subject}: узлы до disp-авторинга",
+                    f"{state.subject}: nodes before disp authoring",
                 )
             exit_code = _guard_edge_results(
                 state,
@@ -3188,14 +3207,14 @@ def _step_authoring(state: RunState, ops: Ops) -> bool:
                 # Процедура, а не только факт (ревью #242, круг 3): как
                 # выйти из пинованного состояния руками.
                 print(
-                    f"_step_authoring: disp вернул {exit_code} по слагу "
-                    f"{slug}. Повтор — `resume` (продолжит пайплайн "
-                    f"{pipeline_dir}); принять узел руками — уберите этот "
-                    "каталог, положите/почините файл узла и повторите "
-                    "resume: файл будет принят как есть. Тот же выход, если "
-                    "пайплайн уже терминален (сошёлся, а прогон упал до "
-                    "записи результата): `resume` соседа на терминальном "
-                    "пайплайне отказывает (PipelineNotResumable)"
+                    f"_step_authoring: disp returned {exit_code} for slug "
+                    f"{slug}. To retry — `resume` (continues pipeline "
+                    f"{pipeline_dir}); to accept the node by hand — remove this "
+                    "directory, put/fix the node file and run resume again: "
+                    "the file will be accepted as is. The same way out if "
+                    "the pipeline is already terminal (it converged, and the "
+                    "run fell before recording the result): the neighbour's "
+                    "`resume` refuses on a terminal pipeline (PipelineNotResumable)"
                 )
         else:
             call = AuthorCall(
@@ -3256,9 +3275,11 @@ def _authored(state: RunState, ops: Ops, result: LaunchOutcome | int) -> bool:
     outcome = result if isinstance(result, LaunchOutcome) else LaunchOutcome(result)
     if outcome.ok:
         return True
-    body = outcome.reason or f"авторский вызов вернул {outcome.code}"
+    body = outcome.reason or f"the author call returned {outcome.code}"
     if outcome.quarantine:
-        body += "\nв заготовке, кроме файла узла: " + ", ".join(outcome.quarantine)
+        body += "\nin the workpiece, besides the node file: " + ", ".join(
+            outcome.quarantine
+        )
     _stop_with_comment(state, ops, "stopped_author", body)
     return False
 
@@ -3281,7 +3302,7 @@ def _stamp_charter_schema2(state: RunState, ops: Ops, charter_path: Path) -> boo
             state,
             ops,
             "stopped_preflight",
-            f"профилактика коллизии кода недоступна: {exc} — повторите resume",
+            f"code collision prevention is unavailable: {exc} — run resume again",
         )
         return False
     if state.code in taken:
@@ -3289,9 +3310,9 @@ def _stamp_charter_schema2(state: RunState, ops: Ops, charter_path: Path) -> boo
             state,
             ops,
             "stopped_preflight",
-            f"code {state.code} уже занят воркстримом {taken[state.code]} "
-            "(живая верхушка default-ветки или открытый candidate W1) — "
-            "выберите другой --code для нового прогона",
+            f"code {state.code} is already taken by workstream {taken[state.code]} "
+            "(the live tip of the default branch or an open candidate W1) — "
+            "choose another --code for a new run",
         )
         return False
     try:
@@ -3326,8 +3347,8 @@ class _Suspect:
 def _disp_anchor_hint(state: RunState) -> str:
     anchor = _pinned_disp_anchor_dir(state)
     return (
-        f" Если disp откажет по журналу целостности анкера — уберите {anchor} "
-        "и повторите resume."
+        f" If disp refuses by the anchor integrity journal — remove {anchor} "
+        "and run resume again."
         if anchor is not None
         else ""
     )
@@ -3359,7 +3380,17 @@ _CLAUDE_WATCH_FILES = (
 _CLAUDE_WATCH_DIRS = ("hooks", "skills", "commands", "agents")
 #: Начало причины стопа трипвайра конфиг-поверхности: по нему кнопка в test
 #: отличает этот стоп от прочих и не продолжает его сама (ревью #729).
-CONFIG_SURFACE_STOP = "конфиг-поверхность изменена"
+CONFIG_SURFACE_STOP = "config surface changed"
+#: Прежняя (русская) форма той же метки: `stop-reason.txt` прогона,
+#: остановленного до перевода, читается и после него.
+CONFIG_SURFACE_STOP_LEGACY = "конфиг-поверхность изменена"
+
+
+def is_config_surface_stop(reason: str) -> bool:
+    """Причина стопа — трипвайр конфиг-поверхности (нынешняя или прежняя форма)."""
+    return CONFIG_SURFACE_STOP in reason or CONFIG_SURFACE_STOP_LEGACY in reason
+
+
 #: Синхронизация скиллов учётки claude.ai: CLI при каждом старте пишет в
 #: `skills/synced/` служебные файлы (`.last-complete-round`, `.bucket-*`) —
 #: живой прогон на Linux 11.11, claude 2.1.322: стоп на каждом вызове
@@ -3650,9 +3681,9 @@ def _guard_edge_results(
         path for path in old.keys() | new.keys() if old.get(path) != new.get(path)
     )
     if edge_changed and before is None:
-        changed.insert(0, "(каталог edge-check появился во время вызова)")
+        changed.insert(0, "(the edge-check directory appeared during the call)")
     elif edge_changed and after is None:
-        changed.insert(0, "(каталог edge-check исчез во время вызова)")
+        changed.insert(0, "(the edge-check directory disappeared during the call)")
     root = run_dir(state.run_id) / "edge-check"
     stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     quarantine = root.with_name(f"edge-check.tampered-{stamp}")
@@ -3677,35 +3708,35 @@ def _guard_edge_results(
         except OSError as exc:
             failed.append(f"{path} ({exc})")
     outcome = (
-        f"Вывод вызова перенесён в {evidence.name}: {', '.join(moved)}"
+        f"The call output is moved to {evidence.name}: {', '.join(moved)}"
         if moved
-        else "Вывод вызова снимать нечего"
+        else "There is no call output to remove"
     )
     if failed:
         outcome += (
-            f". НЕ снято (уберите руками до resume, иначе узел примется "
-            f"как готовый): {', '.join(failed)}"
+            f". NOT removed (remove by hand before resume, otherwise the node "
+            f"will be accepted as ready): {', '.join(failed)}"
         )
     findings = []
     if edge_changed:
         findings.append(
-            "результаты edge-check изменены во время вызова авторского агента "
-            f"(devtools#448): {', '.join(changed)}. Каталог перенесён в "
-            f"{quarantine.name} — подсаженное не переиспользуется, рёбра будут "
-            "проверены заново."
+            "edge-check results were changed during the author agent call "
+            f"(devtools#448): {', '.join(changed)}. The directory is moved to "
+            f"{quarantine.name} — what was planted is not reused, the edges "
+            "will be checked again."
         )
     if config_changed:
         findings.append(
-            f"{CONFIG_SURFACE_STOP} во время вызова авторского агента "
-            f"(дизайн песочницы §9): {', '.join(config_changed)}. НЕ "
-            "откатывается автоматически — это файлы оператора: проверьте их до "
-            "следующей интерактивной сессии и следующего коммита."
+            f"{CONFIG_SURFACE_STOP} during the author agent call "
+            f"(sandbox design §9): {', '.join(config_changed)}. NOT "
+            "rolled back automatically — these are the operator's files: check "
+            "them before the next interactive session and the next commit."
         )
     _stop_with_comment(
         state,
         ops,
         "stopped_author",
-        f"{' '.join(findings)} {outcome}; resume авторит узел заново.{suspect.hint}",
+        f"{' '.join(findings)} {outcome}; resume authors the node again.{suspect.hint}",
     )
     return None
 
@@ -3756,7 +3787,7 @@ def _step_commit(state: RunState, ops: Ops) -> bool:
         state,
         ops,
         f"docs(governance): behaviour bundle {state.ws_id} — {state.subject}"
-        + f" (волна {state.wave})",
+        + f" (wave {state.wave})",
     )
     if state.brief is not None and not _source_layer_committed(state, ops):
         return False
@@ -3802,7 +3833,7 @@ def _source_layer_committed(state: RunState, ops: Ops) -> bool:
     assert state.brief is not None
     head = ops.rev_parse(state.target_dir, "HEAD")
     if head is None:
-        return _brief_stop(state, "HEAD не резолвится после коммита S3")
+        return _brief_stop(state, "HEAD does not resolve after the S3 commit")
     try:
         paths = brief_input.descriptor_source_paths(state.brief, required=True)
         blobs = list(
@@ -3812,7 +3843,8 @@ def _source_layer_committed(state: RunState, ops: Ops) -> bool:
         return _brief_stop(state, str(exc))
     if len(paths) != len(blobs):
         return _brief_stop(
-            state, "descriptor brief: source_paths и source_blobs разной длины"
+            state,
+            "descriptor brief: source_paths and source_blobs differ in length",
         )
     for rel, expected in zip(paths, blobs, strict=True):
         full = f"{state.bundle_dir}/{rel}"
@@ -3820,9 +3852,9 @@ def _source_layer_committed(state: RunState, ops: Ops) -> bool:
         if actual != expected:
             return _brief_stop(
                 state,
-                f"source layer не в коммите S3: {full} — в HEAD "
-                f"{actual or 'отсутствует'}, ожидался blob {expected} "
-                "(ignore-правило .gitignore цели? add без -f?)",
+                f"source layer is not in the S3 commit: {full} — in HEAD "
+                f"{actual or 'absent'}, blob {expected} was expected "
+                "(an ignore rule of the target's .gitignore? add without -f?)",
             )
     return True
 
@@ -3892,8 +3924,8 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
         if refusal is None:
             return True
         print(
-            "S4: сохранённый гейт не принят — допуск review/v1 не подтверждён "
-            f"({refusal}); гейт заново"
+            "S4: the saved gate is not accepted — the review/v1 admission is not "
+            f"confirmed ({refusal}); running the gate again"
         )
         op_start(state, key)
     _ensure_started(state, key)
@@ -3910,8 +3942,8 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
     )
     if mismatch:
         (run_dir(state.run_id) / "gate-findings.txt").write_text(
-            "error GC-PROFILE-PROJECTION: проекция профиля не совпала с "
-            f"профилем target: {', '.join(mismatch)}\n",
+            "error GC-PROFILE-PROJECTION: the profile projection does not match "
+            f"the target profile: {', '.join(mismatch)}\n",
             encoding="utf-8",
         )
         state.status = "stopped_gate"
@@ -3937,7 +3969,7 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
     )
     if isinstance(gate, Unavailable):
         (run_dir(state.run_id) / "gate-findings.txt").write_text(
-            "error GC-ACT-UNAVAILABLE(devtools): режим акта не установлен — "
+            "error GC-ACT-UNAVAILABLE(devtools): act mode not established — "
             f"{gate.reason}\n",
             encoding="utf-8",
         )
@@ -3992,8 +4024,8 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
         ) and (in_scope is None or node in in_scope)
         if node_required and not node_paths[node].exists():
             (run_dir(state.run_id) / "gate-findings.txt").write_text(
-                f"error GC-COMPLETENESS({node}): required-узел {node} "
-                f"отсутствует в бандле ({node_file})\n",
+                f"error GC-COMPLETENESS({node}): required node {node} "
+                f"is missing from the bundle ({node_file})\n",
                 encoding="utf-8",
             )
             state.status = "stopped_gate"
@@ -4051,16 +4083,16 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
             # traces_to не входит в prospective-контракт этого гарда.
             if required:
                 local_findings.append(
-                    f"error GC-UNPINNED(prospective): {fname} — ребро "
-                    f"{upstream} не объявлено в traces_to"
+                    f"error GC-UNPINNED(prospective): {fname} — edge "
+                    f"{upstream} is not declared in traces_to"
                 )
             continue
         pin = _upstream_pin(front, upstream)
         if pin is None:
             local_findings.append(
-                f"error GC-UNPINNED(prospective): {fname} — объявленное "
-                f"ребро {upstream} без пина upstream_hashes (пин обязан "
-                "ехать в том же PR)"
+                f"error GC-UNPINNED(prospective): {fname} — declared "
+                f"edge {upstream} has no upstream_hashes pin (the pin must "
+                "travel in the same PR)"
             )
             continue
         upstream_path = Path(state.target_dir) / state.bundle_dir / upstream_fname
@@ -4071,10 +4103,10 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
         )
         if actual != pin:
             local_findings.append(
-                f"error GC-STALE(prospective): {fname} — пин {upstream} "
-                f"({pin[:8]}…) не совпадает с blob-хешем "
-                f"{upstream_fname} в worktree "
-                f"({actual[:8] + '…' if actual else 'файла нет'})"
+                f"error GC-STALE(prospective): {fname} — pin {upstream} "
+                f"({pin[:8]}…) does not match the blob hash of "
+                f"{upstream_fname} in the worktree "
+                f"({actual[:8] + '…' if actual else 'no file'})"
             )
     if state.brief is not None:
         source_inputs = bundle_inputs.direct_blobs(
@@ -4083,7 +4115,7 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
         if source_inputs.outcome is not Outcome.FOUND or source_inputs.value is None:
             local_findings.append(
                 "error GC-BRIEF-SOURCE(prospective): direct inputs charter "
-                f"не установлены — {source_inputs.detail}"
+                f"are not established — {source_inputs.detail}"
             )
         else:
             charter = Path(state.target_dir) / state.bundle_dir / "00-charter.md"
@@ -4098,19 +4130,19 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
                 if not declares:
                     local_findings.append(
                         "error GC-UNPINNED(prospective): 00-charter.md — "
-                        f"source-ребро {source_name} не объявлено в traces_to"
+                        f"source edge {source_name} is not declared in traces_to"
                     )
                     continue
                 pin = _upstream_pin(front, source_name)
                 if pin is None:
                     local_findings.append(
                         "error GC-UNPINNED(prospective): 00-charter.md — "
-                        f"source-ребро {source_name} без upstream_hashes"
+                        f"source edge {source_name} has no upstream_hashes"
                     )
                 elif pin != actual:
                     local_findings.append(
                         "error GC-STALE(prospective): 00-charter.md — source "
-                        f"пин {source_name} ({pin[:8]}…) != blob "
+                        f"pin {source_name} ({pin[:8]}…) != blob "
                         f"({actual[:8]}…)"
                     )
     # Гард вакуумного зелёного (боевой прогон kapelle#47): узел может быть
@@ -4127,30 +4159,30 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
     # реальный парсер УЖЕ признаёт валидным.
     dsl_empty: list[str] = list(local_findings)
     for fname, pattern, label, expected_form in (
-        ("10-requirements.md", r"^#### FR-\d", "FR-требований", "#### FR-NN:"),
+        ("10-requirements.md", r"^#### FR-\d", "FR requirements", "#### FR-NN:"),
         (
             "15-behaviour-spec.md",
             r"^#### BEH-\d",
-            "BEH-сценариев",
+            "BEH scenarios",
             "#### BEH-NN:",
         ),
         (
             "20-design.md",
             r"^####\s+Q-\d+\s*·\s*|^Открытых архитектурных вопросов нет",
-            "резолюций design",
+            "design resolutions",
             "#### Q-NN · owner_role: … · resolution: …",
         ),
         (
             "25-acceptance.md",
             r"^####\s+AC-\d+[a-z]?:|^Must-требований во входном наборе нет",
-            "критериев приёмки",
-            "#### AC-NN: <название> · verification: test|manual|metric",
+            "acceptance criteria",
+            "#### AC-NN: <title> · verification: test|manual|metric",
         ),
         (
             "30-decomposition.md",
             r"^####\s+DT-\d+:",
-            "DT-задач",
-            "#### DT-NN: <название> · type: implement|verify · owner: <роль>",
+            "DT tasks",
+            "#### DT-NN: <title> · type: implement|verify · owner: <role>",
         ),
     ):
         path = Path(state.target_dir) / state.bundle_dir / fname
@@ -4158,8 +4190,8 @@ def _step_gate(state: RunState, ops: Ops) -> bool:
             pattern, path.read_text(encoding="utf-8"), re.MULTILINE
         ):
             dsl_empty.append(
-                f"error GC-DSL-EMPTY(prospective): {fname} — 0 распознаваемых "
-                f"{label} (ожидается DSL `{expected_form}`)"
+                f"error GC-DSL-EMPTY(prospective): {fname} — 0 recognizable "
+                f"{label} (expected DSL `{expected_form}`)"
             )
     if dsl_empty:
         (run_dir(state.run_id) / "gate-findings.txt").write_text(
@@ -4457,8 +4489,8 @@ def validate_review_pause(review_pause: tuple[str, ...]) -> None:
     unknown = [n for n in review_pause if n not in review_remarks.ENTERPRISE_STAGES]
     if unknown:
         raise ValueError(
-            f"review_pause: неизвестный этап {', '.join(unknown)}; "
-            f"допустимы: {', '.join(review_remarks.ENTERPRISE_STAGES)}"
+            f"review_pause: unknown stage {', '.join(unknown)}; "
+            f"allowed: {', '.join(review_remarks.ENTERPRISE_STAGES)}"
         )
 
 
@@ -4499,7 +4531,7 @@ def _wave_pause(
     try:
         ops.comment(state.repo_slug, pr, body)
     except Exception as exc:  # noqa: BLE001 — best-effort
-        print(f"_wave_pause: comment на PR #{pr} не удался: {exc}")
+        print(f"_wave_pause: comment on PR #{pr} failed: {exc}")
 
 
 def _step_candidate(state: RunState, ops: Ops) -> bool:
@@ -4538,7 +4570,7 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
                     state,
                     ops,
                     "stopped_stale",
-                    f"волна {state.wave}: {outcome.message}",
+                    f"wave {state.wave}: {outcome.message}",
                 )
                 return False
             request = outcome.request
@@ -4550,8 +4582,8 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
                 state,
                 ops,
                 "stopped_review",
-                f"волна {state.wave}: ветка {state.branch} не разрешается в "
-                "коммит — candidate не собран",
+                f"wave {state.wave}: branch {state.branch} does not resolve to "
+                "a commit — the candidate is not built",
             )
             return False
         outcome = an.propose_from_source(state, ops, nodes, source_sha, push=False)
@@ -4568,24 +4600,26 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
             state,
             ops,
             "stopped_review",
-            f"волна {state.wave}: публикация candidate заявки {request} не "
-            f"состоялась — {exc}",
+            f"wave {state.wave}: the candidate of request {request} was not "
+            f"published — {exc}",
         )
         return False
     if code != edge_publish.CODE_OK:
         reason = {
-            edge_publish.CODE_CHANGES: "вердикт edge-check не PASS либо у "
-            "человека действующее CHANGES_REQUESTED",
-            edge_publish.CODE_UNRESOLVED: "факт не установлен (ревью/сеть) — "
-            "повторите resume",
-            edge_publish.CODE_HEAD_MOVED: "голова candidate-PR не равна "
-            "записанной заявкой (чужой push) — разберитесь с PR вручную",
-        }.get(code, f"код {code}")
+            edge_publish.CODE_CHANGES: "the edge-check verdict is not PASS or "
+            "the human has an active CHANGES_REQUESTED",
+            edge_publish.CODE_UNRESOLVED: "fact not established (review/network) "
+            "— run resume again",
+            edge_publish.CODE_HEAD_MOVED: "the head of the candidate-PR is not "
+            "the one recorded by the request (someone else's push) — resolve "
+            "the PR manually",
+        }.get(code, f"code {code}")
         _stop_with_comment(
             state,
             ops,
             "stopped_review",
-            f"волна {state.wave}: candidate заявки {request} не опубликован — {reason}",
+            f"wave {state.wave}: the candidate of request {request} is not "
+            f"published — {reason}",
         )
         return False
     pr = state.ops[request]["candidate_pr"]
@@ -4603,8 +4637,8 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
         ),
     )
     head = (
-        f"Волна {state.wave}/{bundle_dag.wave_count(_wave_dag())} прогона "
-        f"`{state.run_id}`: candidate-PR #{pr} над узлами "
+        f"Wave {state.wave}/{bundle_dag.wave_count(_wave_dag())} of run "
+        f"`{state.run_id}`: candidate-PR #{pr} over nodes "
         f"{', '.join(state.ops[request]['nodes'])} "
     )
     if state.ops[request].get("act") == ACT_REVIEW_V1:
@@ -4612,10 +4646,10 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
             state,
             ops,
             pr,
-            head + "ждёт approve человека из human_approvers по голове PR "
-            "(review/v1: approve = акт одобрения, §9.1). Candidate доставляет "
-            "агент; после approve — resume: доставка, finalize агентом и "
-            "следующая волна.",
+            head + "waits for the approve of a human from human_approvers on "
+            "the PR head (review/v1: approve = the act of approval, §9.1). The "
+            "candidate is delivered by the agent; after the approve — resume: "
+            "delivery, finalize by the agent and the next wave.",
             status="waiting_human_approval",
         )
         return False
@@ -4624,7 +4658,9 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
         # дальше — путь resume для вмерженного candidate, тот же вызов и лок.
         lock = _RUN_LOCK.get()
         if lock is None:
-            raise RuntimeError("шаг candidate вне advance: лок прогона не задан")
+            raise RuntimeError(
+                "candidate step outside advance: the run lock is not set"
+            )
         if _auto_merge_candidate(state, ops, request, pr):
             _finalize_wave(state, ops, request, lock=lock)
         return False
@@ -4632,9 +4668,9 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
         state,
         ops,
         pr,
-        head + "ждёт человеческого мержа "
-        "(мерж = акт одобрения, §I12). После мержа — resume: finalize "
-        "агентом и следующая волна.",
+        head + "waits for the human merge "
+        "(the merge = the act of approval, §I12). After the merge — resume: "
+        "finalize by the agent and the next wave.",
     )
     return False
 
@@ -4682,7 +4718,7 @@ def _file_missing_refute_candidates(body: str) -> list[str] | None:
 def _s8_findings_text(exit_code: int | None, output: str) -> str:
     """Текст `s8-findings.txt`, собранный из журнала `gate-authoritative`
     (`exit`/`output`) — файл производный, журнал источник истины (круг 8)."""
-    return f"gate-check (S8, authoritative) завершился с кодом {exit_code}\n\n{output}"
+    return f"gate-check (S8, authoritative) exited with code {exit_code}\n\n{output}"
 
 
 def _step_s8(state: RunState, ops: Ops) -> bool:
@@ -4761,8 +4797,8 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
         refusal = act_status.noop_refusal(state, ops, _wave_dag())
         if refusal is not None:
             print(
-                "S8: сохранённый гейт не принят — допуск review/v1 не "
-                f"подтверждён ({refusal}); гейт заново"
+                "S8: the saved gate is not accepted — the review/v1 admission "
+                f"is not confirmed ({refusal}); running the gate again"
             )
             # d2: допуск утрачен — прогон не завершён; нетерминальный статус
             # сохраняется (`op_start` пишет состояние) ДО любого шага,
@@ -4791,7 +4827,7 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
         try:
             ops.checkout_and_pull(state.target_dir, base_ref)
         except RuntimeError as exc:
-            print(f"_step_s8: checkout_and_pull({base_ref!r}) не удался: {exc}")
+            print(f"_step_s8: checkout_and_pull({base_ref!r}) failed: {exc}")
             return False
         op_complete(state, sync_key)
         # Дерево, на котором S8 ФАКТИЧЕСКИ исполняется (#392, D2). Это НЕ
@@ -4807,12 +4843,12 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
             # дальше с `tree_sha=None` — прогон мог стать `completed` без
             # ответа на вопрос «на чём проверяли». Теперь стоп ДО гейта,
             # статус не меняется: шаг resumable, повтор штатный.
-            print(f"_step_s8: head_sha({base_ref!r}) не удался: {exc}")
+            print(f"_step_s8: head_sha({base_ref!r}) failed: {exc}")
             return False
         if not tree_sha:
             print(
-                f"_step_s8: head_sha({base_ref!r}) вернул пусто — дерево "
-                "прогона не установлено, гейт не запускается"
+                f"_step_s8: head_sha({base_ref!r}) returned nothing — the run "
+                "tree is not established, the gate is not started"
             )
             return False
         _ensure_started(state, key)
@@ -4833,7 +4869,7 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
         )
         if isinstance(gate, Unavailable):
             print(
-                f"S8: режим акта не установлен — {gate.reason}; шаг остановлен "
+                f"S8: act mode not established — {gate.reason}; step stopped "
                 "(resumable)"
             )
             return False
@@ -4863,9 +4899,9 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
             # op_complete — шаг остаётся resumable для разбирательства.
             if not harvested:
                 print(
-                    "_step_s8: gate-check вернул 0, но "
-                    ".steward/gate_verdicts.jsonl не создан — стоп "
-                    "(verdicts — обязательный артефакт S8)"
+                    "_step_s8: gate-check returned 0, but "
+                    ".steward/gate_verdicts.jsonl was not created — stop "
+                    "(verdicts are a mandatory artifact of S8)"
                 )
                 return False
             op_complete(state, key, exit=exit_code, tree_sha=tree_sha)
@@ -4892,7 +4928,7 @@ def _step_s8(state: RunState, ops: Ops) -> bool:
         try:
             existing = ops.find_issue(state.repo_slug, body_prefix)
         except RuntimeError as exc:
-            print(f"_step_s8: реконсиляция find_issue не удалась: {exc}")
+            print(f"_step_s8: find_issue reconciliation failed: {exc}")
             return False
         if existing is not None:
             op_complete(state, issue_key, number=existing)
@@ -4974,7 +5010,7 @@ def main(argv: list[str] | None = None) -> int:
         print(err, file=sys.stderr)
         return err.exit_code
     except df_config.ConfigError as exc:
-        print(f"runner: конфиг DarkFactory: {exc}", file=sys.stderr)
+        print(f"runner: DarkFactory config: {exc}", file=sys.stderr)
         return 2
     except ModeMismatchError as exc:
         print(f"runner: {exc}", file=sys.stderr)
@@ -4990,14 +5026,14 @@ def _main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
-    start_p = sub.add_parser("start", help="новый прогон, сразу advance() (S0..)")
+    start_p = sub.add_parser("start", help="a new run, advance() at once (S0..)")
     start_p.add_argument("--subject", required=True)
     start_p.add_argument("--repo", required=True)
     start_p.add_argument("--repo-slug", required=True)
     start_p.add_argument("--ws-id", required=True)
     start_p.add_argument("--target-dir", required=True)
     start_p.add_argument(
-        "--bundle-dir", default=None, help="дефолт workstreams/<ws-id>/spec"
+        "--bundle-dir", default=None, help="default workstreams/<ws-id>/spec"
     )
     start_p.add_argument("--profile", default="profiles/team-exp.yaml")
     start_p.add_argument("--merge-authority", default=None, choices=["human"])
@@ -5013,50 +5049,50 @@ def _main(argv: list[str] | None = None) -> int:
         "--allow-legacy-dt",
         action=argparse.BooleanOptionalAction,
         default=False,
-        help="принимать decomposition без dt_contract_version (по "
-        "умолчанию выключено: авторинг выпускает версию 2, и её "
-        "отсутствие значит чужой или старый бандл)",
+        help="accept a decomposition without dt_contract_version (off by "
+        "default: authoring emits version 2, and its "
+        "absence means a foreign or old bundle)",
     )
     start_p.add_argument(
-        "--run-id", default=None, help="дефолт <ws-id>-<3 случайных байта hex>"
+        "--run-id", default=None, help="default <ws-id>-<3 random hex bytes>"
     )
     start_p.add_argument(
         "--authoring",
         default="waves",
         choices=["waves"],
-        help="waves — единственный режим (S13, 2026-09-23): узлы бандла "
-        "одобряются волнами по уровням DAG, каждая волна своим "
-        "candidate-PR. Флаг оставлен принимаемым — он в скриптах и "
-        "доках; `legacy` argparse отвергнет перечнем допустимых значений, "
-        "а не молчанием",
+        help="waves is the only mode (S13, 2026-09-23): bundle nodes "
+        "are approved in waves by DAG levels, each wave with its own "
+        "candidate-PR. The flag is still accepted — it is in scripts and "
+        "docs; `legacy` is rejected by argparse with the list of allowed "
+        "values, not silently",
     )
 
-    resume_p = sub.add_parser("resume", help="подхватить сохранённый прогон")
+    resume_p = sub.add_parser("resume", help="pick up a saved run")
     resume_p.add_argument("--run-id", required=True)
 
     reopen_p = sub.add_parser(
-        "reopen", help="переоткрыть одобренный узел волнового прогона (S11)"
+        "reopen", help="reopen an approved node of a wave run (S11)"
     )
     reopen_p.add_argument("--run-id", required=True)
     reopen_p.add_argument("--node", required=True, metavar="NODE-ID")
     reopen_p.add_argument(
         "--manual",
         action="store_true",
-        help="не авторить заново: stopped_author, файл узла кладёт оператор",
+        help="do not author again: stopped_author, the operator puts the node file",
     )
 
     verify_p = sub.add_parser(
-        "verify", help="verification-run для merged_unverified родителя"
+        "verify", help="verification run for a merged_unverified parent"
     )
-    verify_p.add_argument("--parent", required=True, help="run_id родителя")
+    verify_p.add_argument("--parent", required=True, help="run_id of the parent")
     verify_p.add_argument(
         "--run-id",
         default=None,
-        help="run_id потомка; по умолчанию детерминированный "
-        "<parent>-v<N> (round 5) — сериализует конкурентные verify",
+        help="run_id of the descendant; by default the deterministic "
+        "<parent>-v<N> (round 5) — serializes concurrent verify calls",
     )
 
-    status_p = sub.add_parser("status", help="человекочитаемый дамп run.json")
+    status_p = sub.add_parser("status", help="human-readable dump of run.json")
     status_p.add_argument("--run-id", required=True)
 
     args = parser.parse_args(argv)

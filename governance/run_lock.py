@@ -69,6 +69,8 @@ def run_lock(run_id: str) -> Iterator[RunLock]:
 def require(lock: RunLock, run_id: str) -> None:
     """Функция раннера исполняется только под блокировкой своего прогона."""
     if not isinstance(lock, RunLock):
-        raise TypeError("нужен RunLock: функция раннера — только под блокировкой")
+        raise TypeError(
+            "RunLock is required: a runner function runs only under the lock"
+        )
     if lock.run_id != run_id:
-        raise ValueError(f"блокировка {lock.run_id!r} не от прогона {run_id!r}")
+        raise ValueError(f"lock {lock.run_id!r} is not of run {run_id!r}")

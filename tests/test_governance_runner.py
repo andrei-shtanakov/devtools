@@ -1538,7 +1538,7 @@ def test_brief_source_layer_missing_from_commit_stops_before_push(
     findings = (rs.run_dir(state.run_id) / "brief-findings.txt").read_text(
         encoding="utf-8"
     )
-    assert "source layer не в коммите S3" in findings
+    assert "source layer is not in the S3 commit" in findings
     assert source_full in findings
 
 
@@ -1570,7 +1570,7 @@ def test_completed_brief_materialization_detects_destination_tamper_before_autho
     assert result.status == "stopped_author"
     assert len(ops.calls) == calls_before
     findings = rs.run_dir(state.run_id) / "brief-findings.txt"
-    assert "не совпадает" in findings.read_text(encoding="utf-8")
+    assert "does not match" in findings.read_text(encoding="utf-8")
 
 
 def test_brief_materialization_refuses_changed_durable_intake(
@@ -1717,7 +1717,7 @@ def test_brief_source_pin_is_required_by_prospective_gate(
     findings = (rs.run_dir(state.run_id) / "gate-findings.txt").read_text(
         encoding="utf-8"
     )
-    assert "source-ребро discovery-brief без upstream_hashes" in findings
+    assert "source edge discovery-brief has no upstream_hashes" in findings
 
 
 def test_real_candidate_gate_accepts_materialized_brief_source(
@@ -2294,7 +2294,7 @@ def test_resume_after_death_between_create_issue_and_op_complete_reuses_issue(
     # Round 4: slug — от cycle_id (`remediated_by or run_id`); у этого
     # состояния remediated_by ещё None (родитель), cycle_id == run_id.
     body_prefix = f"slug: beh-remediation-{run_id}"
-    findings_text = "gate-check (S8, authoritative) завершился с кодом 1\n\nGC-X\n"
+    findings_text = "gate-check (S8, authoritative) exited with code 1\n\nGC-X\n"
     (run_dir_path / "s8-findings.txt").write_text(findings_text, encoding="utf-8")
     rs.save(state)
     # Issue РЕАЛЬНО создан прошлым (дохлым) вызовом ops.create_issue.
@@ -2456,7 +2456,7 @@ def test_verify_refuses_when_parent_already_has_green_child(
     child = locked_runner.verify(parent_id, ops, "r-s8-child-green")
     assert child.status == "completed"
 
-    with pytest.raises(ValueError, match="уже верифицирован"):
+    with pytest.raises(ValueError, match="is already verified"):
         locked_runner.verify(parent_id, ops, "r-s8-child-second")
 
     # Второй потомок не зарезервирован — отказ ДО _reserve_run_id.
@@ -2523,7 +2523,7 @@ def test_verify_without_run_id_serializes_when_ids_collide(
     winner = locked_runner.verify(parent_id, ops)
     assert winner.run_id == f"{parent_id}-v1"
 
-    with pytest.raises(ValueError, match="уже существует"):
+    with pytest.raises(ValueError, match="already exists"):
         locked_runner.verify(parent_id, ops)  # "проигравший" вычисляет тот же id
 
 
@@ -2619,7 +2619,7 @@ def test_verify_refuses_when_child_is_running(
     rs.save(child_state)
 
     assert runner._active_verify_child(parent_id) == child_id
-    with pytest.raises(ValueError, match="verify уже идёт"):
+    with pytest.raises(ValueError, match="verify is already running"):
         locked_runner.verify(parent_id, ops)
 
 
@@ -2649,7 +2649,7 @@ def test_verify_refuses_when_dangling_reservation_is_fresh(
     (rs.run_dir(dangling_id) / "run.json").touch()  # свежий -> "прямо сейчас"
 
     assert runner._active_verify_child(parent_id) == dangling_id
-    with pytest.raises(ValueError, match="verify уже идёт"):
+    with pytest.raises(ValueError, match="verify is already running"):
         locked_runner.verify(parent_id, ops)
 
 
@@ -3546,7 +3546,7 @@ def test_resume_completes_fail_path_when_status_stuck_running_after_gate_fail(
     run_dir_path = rs.run_dir(run_id)
     run_dir_path.mkdir(parents=True, exist_ok=True)
     (run_dir_path / "s8-findings.txt").write_text(
-        "gate-check (S8, authoritative) завершился с кодом 1\n\nGC-X\n",
+        "gate-check (S8, authoritative) exited with code 1\n\nGC-X\n",
         encoding="utf-8",
     )
     rs.save(state)
@@ -4133,7 +4133,7 @@ def test_hand_fixed_node_without_pipeline_dir_is_accepted_after_pin(
         tmp_path, run_id, ops, monkeypatch, 5, author_backend="disp"
     )
     assert state.status == "stopped_author"
-    assert "принять узел руками" in capsys.readouterr().out
+    assert "to accept the node by hand" in capsys.readouterr().out
     target_dir, _, _, slug = ops.author_disp_calls[0]
     # Каталог пайплайна сосед не создал (или оператор убрал); файл — руками.
     assert not (Path(target_dir) / ".disputatio" / "pipelines" / slug).exists()
@@ -4480,7 +4480,7 @@ def test_gate_stale_draft_pin_stops_locally(
 
     assert state.status == "stopped_gate"
     findings = (runner.run_dir("r-stale-pin") / "gate-findings.txt").read_text()
-    assert "GC-STALE" in findings and "не совпадает" in findings
+    assert "GC-STALE" in findings and "does not match" in findings
     assert f"candidate-{state.wave}" not in state.ops
 
 
@@ -4964,7 +4964,7 @@ def test_gate_design_undeclared_requirements_edge_stops(
         runner.run_dir("r-design-undeclared-req") / "gate-findings.txt"
     ).read_text()
     assert "GC-UNPINNED" in findings and "requirements" in findings
-    assert "не объявлено в traces_to" in findings
+    assert "is not declared in traces_to" in findings
     assert f"candidate-{state.wave}" not in state.ops
 
 
@@ -4982,7 +4982,7 @@ def test_gate_design_undeclared_behaviour_edge_stops(
         runner.run_dir("r-design-undeclared-beh") / "gate-findings.txt"
     ).read_text()
     assert "GC-UNPINNED" in findings and "behaviour-spec" in findings
-    assert "не объявлено в traces_to" in findings
+    assert "is not declared in traces_to" in findings
     assert f"candidate-{state.wave}" not in state.ops
 
 
@@ -5901,7 +5901,7 @@ def test_gate_decomposition_undeclared_design_edge_stops(
         runner.run_dir("r-decomposition-undeclared") / "gate-findings.txt"
     ).read_text()
     assert "GC-UNPINNED" in findings and "design" in findings
-    assert "не объявлено в traces_to" in findings
+    assert "is not declared in traces_to" in findings
     assert f"candidate-{state.wave}" not in state.ops
 
 
@@ -6356,7 +6356,7 @@ def test_gate_acceptance_undeclared_edge_stops(
         runner.run_dir("r-acceptance-undeclared") / "gate-findings.txt"
     ).read_text()
     assert "GC-UNPINNED" in findings
-    assert "не объявлено в traces_to" in findings
+    assert "is not declared in traces_to" in findings
     assert f"candidate-{state.wave}" not in state.ops
 
 
@@ -7508,7 +7508,7 @@ def test_waves_refuse_to_author_level_when_upstream_not_approved(
     result = locked_runner.advance(state, ops)
     assert result.status == "stopped_stale"
     reason = (rs.run_dir("r-w-up") / "stop-reason.txt").read_text()
-    assert "charter: нет в base" in reason
+    assert "charter: not in base" in reason
     assert ops.authored == ["charter"], "requirements не авторился"
     assert result.ops["branch-2"]["status"] == "completed"
 
@@ -7522,7 +7522,7 @@ def test_waves_refuse_to_author_level_when_upstream_not_approved(
     resumed = locked_runner.resume("r-w-up", ops)
     assert resumed.status == "stopped_stale"
     assert (
-        "charter: статус 'stale'"
+        "charter: status 'stale'"
         in (rs.run_dir("r-w-up") / "stop-reason.txt").read_text()
     )
 
@@ -7632,7 +7632,7 @@ def test_waves_candidate_step_pauses_on_the_wave_pr(
     assert cand["candidate_pr"] == 777 and cand["source_sha"] == "fakehead"
     assert state.ops["push-1"]["status"] == "completed"
     assert state.pr is None, "бандл-PR в волнах нет"
-    assert "candidate-PR #777" in ops.comments[-1] and "Волна 1/5" in ops.comments[-1]
+    assert "candidate-PR #777" in ops.comments[-1] and "Wave 1/5" in ops.comments[-1]
     assert ("comment", 777, ops.comments[-1]) in ops.calls
     assert rs.load("r-w-cand").status == "waiting_human_merge"
 
@@ -7654,7 +7654,7 @@ def test_waves_candidate_step_records_request_before_publishing(
         "source_sha": "fakehead",
     }
     reason = (rs.run_dir("r-w-cand-3") / "stop-reason.txt").read_text()
-    assert "approve-1-0-1" in reason and "факт не установлен" in reason
+    assert "approve-1-0-1" in reason and "fact not established" in reason
     assert len([j for j in journal if j.startswith("propose")]) == 1
 
     journal2 = _fake_wave_adapters(monkeypatch, ops, code=0)
@@ -7977,7 +7977,7 @@ def test_unconfirmed_branch_deletion_is_spoken(
 
     out = capsys.readouterr().out
     assert f"spec/{state.ws_id}-behaviour-w1" in out
-    assert "не подтверждено" in out
+    assert "is not confirmed" in out
 
 
 def test_legacy_run_deletes_nothing_on_completion(
@@ -8055,7 +8055,7 @@ def test_waves_resume_leaves_finalize_to_human_when_attestation_fails(
     resumed = locked_runner.resume("r-w-att", ops)
     assert calls == ["charter"], "второго approve-node (агентский мерж) нет"
     assert resumed.status == "waiting_human_merge" and resumed.wave == 1
-    assert "finalize-PR #801 остаётся человеку" in ops.comments[-1]
+    assert "finalize-PR #801 is left to a human" in ops.comments[-1]
     assert ("comment", 801, ops.comments[-1]) in ops.calls
     assert resumed.ops["finalize-1"]["review_exit"] == 6
     # Человек смержил finalize → resume: аттестация не повторяется,
@@ -8188,7 +8188,7 @@ def test_reopen_reauthors_the_node_on_a_new_branch_name(
     _fake_approve_node_full(monkeypatch, ops)
     state = locked_runner.start(**_waves_kwargs(tmp_path, "r-reopen", ops))
     assert state.status == "waiting_human_merge"
-    with pytest.raises(ValueError, match="живые заявки"):
+    with pytest.raises(ValueError, match="live requests"):
         locked_runner.reopen("r-reopen", "requirements", ops)
     # Прогон дошёл до W5 (заявки закрыты), base несёт approved узлы ≤ W4.
     from governance import approval_ledger as al
@@ -8197,7 +8197,7 @@ def test_reopen_reauthors_the_node_on_a_new_branch_name(
     state.wave = 5
     rs.save(state)
     ops.base_files = _all_approved()
-    with pytest.raises(ValueError, match="не входит в DAG"):
+    with pytest.raises(ValueError, match="is not in the DAG"):
         locked_runner.reopen("r-reopen", "tasks", ops)
     (Path(state.target_dir) / BUNDLE_DIR / "10-requirements.md").write_text(
         "старый текст\n", encoding="utf-8"
@@ -9041,7 +9041,7 @@ def test_historical_legacy_ledger_with_completed_merge_is_still_refused(
     # подстрока есть и в отказе допуска потомка, и под наивным предикатом
     # («различаем по merge») тест проходил бы по ЧУЖОЙ причине —
     # исторический прогон уходил бы в ветку потомка и отказывался там.
-    with pytest.raises(ValueError, match="прежний путь авторинга удалён"):
+    with pytest.raises(ValueError, match="the former authoring path was removed"):
         locked_runner.resume("r-384-historical", ops)
 
     assert ledger.read_bytes() == before
@@ -9092,7 +9092,7 @@ def test_verification_child_admission_is_fail_closed(
     # Отказ ИМЕННО допуска, а не стража режима: у потомка волнового
     # родителя страж не срабатывает вовсе, и совпадение по «S13» не
     # отличило бы одно от другого.
-    with pytest.raises(ValueError, match="повтор S8 не допущен"):
+    with pytest.raises(ValueError, match="a repeat of S8 is not admitted"):
         locked_runner.resume("r-384-fc-child", ops)
 
 
@@ -9417,7 +9417,7 @@ def test_edge_tripwire_records_stop_before_moving(
     state = _drive_waves_to(tmp_path, "r-plant-fail", _Plant(), monkeypatch, 1)
     assert rs.load("r-plant-fail").status == "stopped_author"
     reason = (rs.run_dir(state.run_id) / "stop-reason.txt").read_text(encoding="utf-8")
-    assert "НЕ снято" in reason and "00-charter.md" in reason
+    assert "NOT removed" in reason and "00-charter.md" in reason
 
 
 def test_edge_tripwire_status_survives_unexpected_failure(
@@ -9679,6 +9679,19 @@ def test_config_surface_plant_stops_the_run(
     assert state.status == "stopped_author"
     reason = (rs.run_dir(state.run_id) / "stop-reason.txt").read_text(encoding="utf-8")
     assert named in reason
+    # Записанную причину узнаёт кнопка test (`spec_loop._dispatch`): метка
+    # писателя и предикат читателя не расходятся.
+    assert runner.CONFIG_SURFACE_STOP in reason
+    assert runner.is_config_surface_stop(reason)
+
+
+def test_config_surface_stop_predicate_accepts_both_forms() -> None:
+    """Прежняя (русская) метка в `stop-reason.txt` старого прогона — тот же
+    стоп трипвайра; посторонняя причина — нет."""
+    assert runner.is_config_surface_stop("конфиг-поверхность изменена: x")
+    assert runner.is_config_surface_stop("config surface changed during: x")
+    assert not runner.is_config_surface_stop("error EDGE-CHECK(x): R4 minor: y")
+    assert not runner.is_config_surface_stop("")
 
 
 def test_config_surface_ignores_claude_state_dirs(tmp_path, runs_root, monkeypatch):
@@ -10367,7 +10380,7 @@ def test_recovery_unknown_status_is_hard_stop(
     assert _stop_reason("r-eb").startswith("session_state_unknown")
     # Повтор команды сюда же и вернётся — подсказка не обещает его (ревью #573).
     out = capsys.readouterr().out
-    assert "повторите команду" not in out and "--new-run --ws-id" in out
+    assert "run the command again" not in out and "--new-run --ws-id" in out
 
 
 @pytest.mark.parametrize(
@@ -11128,7 +11141,7 @@ def test_s8_stops_when_act_mode_unset(
     before = len(ops.calls)
     assert runner._step_s8(state, ops) is False
     assert (
-        "S8: режим акта не установлен — df-trust: HTTP 403" in capsys.readouterr().out
+        "S8: act mode not established — df-trust: HTTP 403" in capsys.readouterr().out
     )
     assert not any(c[0] == "gate_check_s8" for c in ops.calls[before:])
 
@@ -11227,7 +11240,7 @@ def test_s4_completed_gate_rerun_without_admission(
     with pytest.raises(RuntimeError, match="гейт S4 заново"):
         runner._step_gate(state, ops)
     assert (
-        f"допуск review/v1 не подтверждён (node charter: {verdict})"
+        f"the review/v1 admission is not confirmed (node charter: {verdict})"
         in capsys.readouterr().out
     )
 
@@ -11262,7 +11275,7 @@ def test_s8_completed_gate_rerun_without_admission(
     assert runner._step_s8(state, ops) is False
     assert state.ops["gate-authoritative"]["status"] == "started"
     assert (
-        f"допуск review/v1 не подтверждён (node design: {verdict})"
+        f"the review/v1 admission is not confirmed (node design: {verdict})"
         in capsys.readouterr().out
     )
 
@@ -11464,8 +11477,8 @@ def test_entry_refuses_mode_mismatch(
         _call_entry(entry, run_id, ops)
 
     assert str(exc.value) == (
-        f"конфиг DarkFactory: режим конфига {cfg_mode} ≠ режиму прогона "
-        f"{run_mode} ({run_id}) — начните новый прогон"
+        f"DarkFactory config: config mode {cfg_mode} ≠ run mode "
+        f"{run_mode} ({run_id}) — start a new run"
     )
     assert path.read_bytes() == before
     assert ops.calls == []
@@ -11482,7 +11495,7 @@ def test_cli_resume_mode_mismatch_exits_2(
 
     assert runner.main(["resume", "--run-id", "r-mm-cli"]) == 2
     err = capsys.readouterr().err
-    assert "режим конфига test ≠ режиму прогона strict (r-mm-cli)" in err
+    assert "config mode test ≠ run mode strict (r-mm-cli)" in err
     assert ops.calls == []
 
 
@@ -11614,8 +11627,8 @@ def test_test_mode_finalize_unreadable_head_stops_without_review(
     assert stopped.status == "stopped_review"
     assert not any(c[0] == "review" for c in ops.calls)
     reason = (rs.run_dir("r-3c2-nohead") / "stop-reason.txt").read_text()
-    assert "#801" in reason and "голова" in reason
-    assert "аттестация не запрошена" in reason
+    assert "#801" in reason and "head" in reason
+    assert "attestation not requested" in reason
 
 
 # --- План 3c-2, Task 2: мерж candidate раннером в `test` --------------------
@@ -11746,7 +11759,7 @@ def test_test_mode_waves_run_to_completion_without_a_human(
         assert state.ops[request]["act_skip"] == runner.ACT_SKIP_TEST
         assert state.ops[f"finalize-{wave}"]["review_exit"] == 0
         assert state.ops[f"finalize-{wave}"]["actor_skip"] == runner.an.ACTOR_SKIP_TEST
-    assert not any("ждёт человеческого мержа" in c for c in ops.comments)
+    assert not any("waits for the human merge" in c for c in ops.comments)
     assert rs.load("r-3c2-e2e").status == "completed"
 
 
@@ -11765,8 +11778,8 @@ def test_test_mode_merge_refused_stops_before_finalize(
     # Write-ahead: отметка пропуска стоит ДО вызова обвязки (аудит падения).
     assert state.ops[request]["act_skip"] == runner.ACT_SKIP_TEST
     reason = (rs.run_dir("r-3c2-refused") / "stop-reason.txt").read_text()
-    assert "human-merge.sh вернул 3" in reason and "#777" in reason
-    assert "той же" in reason and "resume" in reason, "resume — только та же голова"
+    assert "human-merge.sh returned 3" in reason and "#777" in reason
+    assert "the same" in reason and "resume" in reason, "resume — только та же голова"
     assert "--reopen" in reason, "уехавшая голова — новый candidate"
 
     ops.human_merge_code = 0
@@ -11875,7 +11888,7 @@ def test_test_mode_candidate_unreadable_facts_stop_without_merge(
     assert state.status == "stopped_merge_refused"
     assert not any(c[0] == "human_merge" for c in ops.calls)
     reason = (rs.run_dir("r-3c3-nofacts") / "stop-reason.txt").read_text()
-    assert "факты candidate-PR #777 не установлены" in reason
+    assert "the facts of candidate-PR #777 are not established" in reason
 
 
 def test_test_mode_candidate_merges_after_green_checks(
@@ -11944,7 +11957,7 @@ def test_test_mode_without_recorded_edge_pass_does_not_merge(
     assert calls == []
     assert not any(c[0] == "human_merge" for c in ops.calls)
     reason = (rs.run_dir("r-3c2-noedge") / "stop-reason.txt").read_text()
-    assert "edge-вердикт" in reason and "PASS" in reason
+    assert "edge verdict" in reason and "PASS" in reason
 
 
 # --- План 3c-H, Task 4: двойники реестра идентичности для test-веток ----------
@@ -11973,7 +11986,7 @@ def test_test_mode_edge_pass_on_other_head_does_not_merge(
     assert calls == []
     assert not any(c[0] == "human_merge" for c in ops.calls)
     reason = (rs.run_dir("r-3ch-edgehead") / "stop-reason.txt").read_text()
-    assert "нет записанного edge-вердикта PASS на голове" in reason
+    assert "no recorded edge verdict PASS on head" in reason
 
 
 class _NoRunLock:
@@ -12003,7 +12016,7 @@ def test_test_mode_candidate_outside_advance_refuses(
     with pytest.raises((RuntimeError, TypeError)) as exc:
         locked_runner.start(**_waves_kwargs(tmp_path, "r-3ch-nolock", ops))
     assert not any(c[0] == "human_merge" for c in ops.calls)
-    assert "лок прогона не задан" in str(exc.value)
+    assert "the run lock is not set" in str(exc.value)
 
 
 def _head_state(mode: str) -> SimpleNamespace:
@@ -12071,7 +12084,7 @@ def test_test_mode_edge_pass_without_request_head_does_not_merge(
     assert len([c for c in ops.calls if c[0] == "human_merge"]) == 1, "только отказ"
     assert calls == []
     reason = (rs.run_dir("r-3ch-nohead") / "stop-reason.txt").read_text()
-    assert "нет записанного edge-вердикта PASS на голове None" in reason
+    assert "no recorded edge verdict PASS on head None" in reason
 
 
 def test_test_mode_unrecorded_edge_verdict_does_not_merge(
@@ -12085,7 +12098,7 @@ def test_test_mode_unrecorded_edge_verdict_does_not_merge(
     assert len([c for c in ops.calls if c[0] == "human_merge"]) == 1, "только отказ"
     assert calls == []
     reason = (rs.run_dir("r-3ch-noverdict") / "stop-reason.txt").read_text()
-    assert "нет записанного edge-вердикта PASS" in reason
+    assert "no recorded edge verdict PASS" in reason
 
 
 def test_attested_head_moved_absent_head_is_not_moved(monkeypatch) -> None:
@@ -12132,18 +12145,18 @@ def test_resolve_base_ref_unavailable_falls_back(
     assert state.base_ref is None
     ops.forge = consistent_world()
     assert runner._resolve_base_ref(state, ops) == "main", "фордж переспрошен"
-    assert "ветка по умолчанию не установлена" in capsys.readouterr().out
+    assert "default branch not established" in capsys.readouterr().out
 
 
 # --- quiet_interview_hints: путь dfl сам показывает вопрос (dfl-interview-chat) ---
 
-_HINT_MARKERS = ("discovery answer", "вопрос Q", "ответьте вне spec-loop")
+_HINT_MARKERS = ("discovery answer", "question Q", "answer outside spec-loop")
 
 
 def _assert_no_hints(out: str) -> None:
     assert not any(m in out for m in _HINT_MARKERS), out
     assert "--supersede" not in out and "make " not in out
-    assert "повторный ответ по findings" not in out
+    assert "repeated answer by findings" not in out
 
 
 def test_quiet_hints_customer_start_stop_on_question(
@@ -12167,7 +12180,7 @@ def test_loud_hints_customer_start_unchanged(
     )
     out = capsys.readouterr().out
     assert "discovery answer --session s-1 --role po" in out
-    assert "ответьте вне spec-loop" in out
+    assert "answer outside spec-loop" in out
 
 
 def test_quiet_hints_status_20_resume(
@@ -12195,6 +12208,11 @@ def test_quiet_hints_findings_keep_stop_reason_and_path(
     out = capsys.readouterr().out
     _assert_no_hints(out)
     assert "_step_interview:" in out and "interview-findings.txt" in out
+    # Писатель и читатель причины не расходятся: `dfl` узнаёт неполное
+    # интервью по этой строке (`lite.dfl.INCOMPLETE_STOP_RE`).
+    from lite import dfl
+
+    assert dfl.INCOMPLETE_STOP_RE.match(_stop_reason(f"r-qf{code}"))
 
 
 def test_quiet_hints_engineer_start(

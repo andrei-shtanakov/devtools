@@ -204,7 +204,7 @@ def test_closed_pr_stops(state, bridge, capsys):
     ops = _ops()
     ops.facts[T] = _facts(T, state="CLOSED")
     assert run_chain(state, ops, T) == 1
-    assert "закрыт без мержа" in capsys.readouterr().out
+    assert "is closed without a merge" in capsys.readouterr().out
     assert ops.calls == []
 
 
@@ -348,8 +348,8 @@ def test_spec_run_prints_tui_hint(state, capsys):
     auto_tasks._spec_run(state, ops)
     out = capsys.readouterr().out
     assert f"spec-runner tui --spec-prefix={state.ws_id}-" in out
-    assert "в другом терминале" not in out  # прогресс уже в окне dfl (#765)
-    assert "необязательно" in out
+    assert "in another terminal" not in out  # прогресс уже в окне dfl (#765)
+    assert "optional" in out
 
 
 def test_spec_run_two_new_prs_stop(state, capsys):
@@ -398,7 +398,7 @@ def test_spec_run_nonzero_exit_stop(state, capsys):
     assert auto_tasks._spec_run(state, ops) is None
     out = capsys.readouterr().out
     assert out.startswith("spec-loop (test):")
-    assert "вернул 2" in out and "#7" in out
+    assert "returned 2" in out and "#7" in out
 
 
 def test_spec_run_nonzero_exit_keeps_op_started(state):
@@ -432,8 +432,13 @@ def test_spec_run_failed_attempt_with_open_partial_pr_stops_with_banner(state, c
     assert _run_calls(ops) == []
     assert ("show", "origin/spec-runner/run-7", "spec/WS-1-tasks.md") in ops.calls
     out = capsys.readouterr().out
-    assert run_resume.banner("s", "o/alpha", "spec-runner/run-7", (14, 16)) in out
-    assert run_resume.resume_stop("spec-runner/run-7", 7) in out
+    assert (
+        run_resume.banner(
+            "s", "o/alpha", "spec-runner/run-7", (14, 16), lang=auto_tasks.LANG
+        )
+        in out
+    )
+    assert run_resume.resume_stop("spec-runner/run-7", 7, lang=auto_tasks.LANG) in out
     assert rs.load(state.run_id).ops["spec-run"] == {
         "status": "started",
         "before": [5],
@@ -455,9 +460,11 @@ def test_spec_run_partial_stop_reaches_screen(state, monkeypatch):
     os.close(w)
     screen = os.read(r, 65536).decode()
     os.close(r)
-    assert "▶ продолжаю проект «s» · o/alpha" in screen
-    assert "сделано 1 из 2 задач" in screen
-    assert run_resume.resume_stop("spec-runner/run-7", 7) in screen
+    assert "▶ continuing project “s” · o/alpha" in screen
+    assert "1 of 2 tasks done" in screen
+    assert (
+        run_resume.resume_stop("spec-runner/run-7", 7, lang=auto_tasks.LANG) in screen
+    )
 
 
 def test_spec_run_banner_without_progress(state, capsys):
@@ -467,8 +474,8 @@ def test_spec_run_banner_without_progress(state, capsys):
     ops.fetched = False
     assert auto_tasks._spec_run(state, ops) is None
     out = capsys.readouterr().out
-    assert "счётчик задач не прочитан" in out
-    assert run_resume.resume_stop("spec-runner/run-7", 7) in out
+    assert "task counter not read" in out
+    assert run_resume.resume_stop("spec-runner/run-7", 7, lang=auto_tasks.LANG) in out
     assert _run_calls(ops) == []
 
 
@@ -478,8 +485,8 @@ def test_spec_run_two_partial_prs_stop(state, capsys):
     ops.prs = [_run_pr(5), _run_pr(7), _run_pr(8)]
     assert auto_tasks._spec_run(state, ops) is None
     out = capsys.readouterr().out
-    assert run_resume.several_stop([7, 8]) in out
-    assert "▶ продолжаю" not in out
+    assert run_resume.several_stop([7, 8], lang=auto_tasks.LANG) in out
+    assert "▶ continuing" not in out
     assert _run_calls(ops) == []
 
 
@@ -506,15 +513,23 @@ def test_spec_run_exit_zero_with_unfinished_tasks_stops_with_banner(state, capsy
     ops.tasks_md = _tasks_md(2, 5)
     assert auto_tasks._spec_run(state, ops) is None
     out = capsys.readouterr().out
-    assert run_resume.banner("s", "o/alpha", "spec-runner/run-9", (2, 5)) in out
-    assert run_resume.resume_stop("spec-runner/run-9", 9) in out
+    assert (
+        run_resume.banner(
+            "s", "o/alpha", "spec-runner/run-9", (2, 5), lang=auto_tasks.LANG
+        )
+        in out
+    )
+    assert run_resume.resume_stop("spec-runner/run-9", 9, lang=auto_tasks.LANG) in out
     record = rs.load(state.run_id).ops["spec-run"]
     assert record["status"] == "started"
     assert record["exit"] == run_resume.INCOMPLETE_EXIT
     calls = len(_run_calls(ops))
     assert auto_tasks._spec_run(state, ops) is None
     assert len(_run_calls(ops)) == calls
-    assert run_resume.resume_stop("spec-runner/run-9", 9) in capsys.readouterr().out
+    assert (
+        run_resume.resume_stop("spec-runner/run-9", 9, lang=auto_tasks.LANG)
+        in capsys.readouterr().out
+    )
 
 
 def test_spec_run_exit_zero_all_tasks_done_completes(state):
@@ -531,7 +546,10 @@ def test_spec_run_unread_task_counter_does_not_complete(state, capsys):
     ops.prs = [_run_pr(5)]
     ops.fetched = False
     assert auto_tasks._spec_run(state, ops) is None
-    assert run_resume.unread_stop("spec-runner/run-9", 9) in capsys.readouterr().out
+    assert (
+        run_resume.unread_stop("spec-runner/run-9", 9, lang=auto_tasks.LANG)
+        in capsys.readouterr().out
+    )
     record = rs.load(state.run_id).ops["spec-run"]
     assert record["status"] == "started" and record["exit"] == 0
     calls = len(_run_calls(ops))
@@ -549,7 +567,7 @@ def test_spec_run_resume_after_crash_does_not_take_pr(state, capsys):
     assert auto_tasks._spec_run(state, ops) is None
     out = capsys.readouterr().out
     assert out.startswith("spec-loop (test):") and "#7" in out
-    assert "не наблюдён" in out and "закройте" in out
+    assert "was not observed" in out and "close it" in out
     assert _run_calls(ops) == []
     assert state.ops["spec-run"] == {"status": "started", "before": [5]}
 
@@ -598,7 +616,7 @@ def test_spec_run_resume_exit_zero_two_prs_stops_without_rerun(state, capsys):
     ops = _ops()
     ops.prs = [_run_pr(5), _run_pr(7), _run_pr(8)]
     assert auto_tasks._spec_run(state, ops) is None
-    assert "закройте лишние" in capsys.readouterr().out
+    assert "close the extra ones" in capsys.readouterr().out
     assert _run_calls(ops) == []
 
 
@@ -779,7 +797,7 @@ def test_code_accept_merged_pr_finishes_without_review(state, capsys):
     assert accepted_url(state.ops) == URL, "признак конца для lite записан"
     assert merged_unreviewed(state.ops)
     out = capsys.readouterr().out
-    assert "конвейер закончен" in out and "проверена; мерж" not in out
+    assert "the pipeline is finished" in out and "checked; мерж" not in out
 
 
 def test_code_accept_merge_after_check_keeps_checked_result(state):
@@ -821,7 +839,7 @@ def test_code_accept_merged_after_review_keeps_verdict_and_prev(state, capsys):
     rec = state.ops["code-accept"]
     assert rec["verdict"]["head"] == H0 and rec["prev"]["head"] == "old"
     assert rec["result"]["reviewed"] is True and rec["result"]["url"] == URL
-    assert "после одобряющего ревью" in capsys.readouterr().out
+    assert "after an approving review" in capsys.readouterr().out
 
 
 def test_code_accept_completed_without_url_is_finished_on_merge(state):
@@ -956,6 +974,14 @@ def test_spec_run_prints_progress_events(state, capsys):
     _progress_tasks(state.target_dir, state.ws_id)
     assert auto_tasks._spec_run(state, ops) == 9
     out = capsys.readouterr().out
-    assert "✓ TASK-001 готова" in out
-    assert "реализация: сделано 1 из 1 · " in out
+    assert "✓ TASK-001 done" in out
+    assert "implementation: 1 of 1 done · " in out
     assert _run_calls(ops) == [("spec_runner", state.target_dir, RUN_ARGS)]
+
+
+def test_enterprise_tui_hint_equals_lite_catalog():
+    """Цепочка enterprise печатает подсказку по-английски: текст тот же, что
+    перевод `TUI_HINT` в каталоге `lite` (governance каталог не импортирует)."""
+    from lite.i18n_en import EN
+
+    assert EN[auto_tasks.TUI_HINT] == auto_tasks.TUI_HINT_EN

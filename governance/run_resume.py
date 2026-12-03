@@ -22,7 +22,7 @@ RUN_BRANCH_PREFIX = "spec-runner/run-"
 #: без упавших задач возвращает 0, и PR без этой сверки приняли бы за готовый
 INCOMPLETE_EXIT = -1
 
-#: тексты экрана по языку (личный путь — язык прогона, #769; enterprise — ru)
+#: тексты экрана по языку (личный путь — язык прогона, #769; enterprise — en)
 _TEXTS: dict[str, dict[str, str]] = {
     "ru": {
         "unread": (
@@ -85,7 +85,7 @@ def _head_ref(pr: dict) -> str:
     head = pr.get("head")
     ref = head.get("ref") if isinstance(head, dict) else None
     if not isinstance(ref, str):
-        raise RuntimeError(f"PR без head.ref: {pr!r}")
+        raise RuntimeError(f"PR without head.ref: {pr!r}")
     return ref
 
 

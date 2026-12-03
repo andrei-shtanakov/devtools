@@ -27,7 +27,7 @@ REQUIRED_FIELDS: tuple[str, ...] = (
     "readiness_findings",
     "operation",
 )
-SYNTHETIC_REASON_PREFIX = "граница discovery:"
+SYNTHETIC_REASON_PREFIX = "discovery boundary:"
 
 
 @dataclass(frozen=True)
@@ -60,17 +60,21 @@ def parse_reply(returncode: int, stdout: str, stderr: str) -> DiscoveryReply:
     try:
         envelope = json.loads(stdout) if stdout.strip() else None
     except json.JSONDecodeError as exc:
-        return DiscoveryReply(1, synthetic_envelope(f"stdout не JSON ({exc})"), stderr)
+        return DiscoveryReply(
+            1, synthetic_envelope(f"stdout is not JSON ({exc})"), stderr
+        )
     if not isinstance(envelope, dict):
-        return DiscoveryReply(1, synthetic_envelope("stdout не JSON-object"), stderr)
+        return DiscoveryReply(
+            1, synthetic_envelope("stdout is not a JSON object"), stderr
+        )
     missing = [f for f in REQUIRED_FIELDS if f not in envelope]
     if missing:
         return DiscoveryReply(
-            1, synthetic_envelope(f"нет обязательных полей {missing}"), stderr
+            1, synthetic_envelope(f"required fields are missing: {missing}"), stderr
         )
     if returncode not in KNOWN_CODES:
         return DiscoveryReply(
-            1, synthetic_envelope(f"неизвестный код {returncode}"), stderr
+            1, synthetic_envelope(f"unknown code {returncode}"), stderr
         )
     if returncode == 20:
         action = envelope.get("next_action")
@@ -80,7 +84,9 @@ def parse_reply(returncode: int, stdout: str, stderr: str) -> DiscoveryReply:
         ):
             return DiscoveryReply(
                 1,
-                synthetic_envelope("код 20 без next_action.session_id/question_id"),
+                synthetic_envelope(
+                    "code 20 without next_action.session_id/question_id"
+                ),
                 stderr,
             )
     return DiscoveryReply(returncode, envelope, stderr)
@@ -229,7 +235,7 @@ def brief_coordinate_findings(brief_text: str, spec: InterviewSpec) -> list[str]
         findings.append(f"interview.frame {frame!r} ≠ {spec.frame!r}")
     paths = [t for t in _traces(meta) if _is_path_ref(t)]
     if spec.frame == "customer" and paths:
-        findings.append(f"customer-бриф с путевыми traces_to {paths!r}")
+        findings.append(f"customer brief with path traces_to {paths!r}")
     if spec.frame == "engineer" and paths != [spec.traces_to]:
         findings.append(f"traces_to {paths!r} ≠ [{spec.traces_to!r}]")
     return findings
@@ -243,7 +249,7 @@ def attach_findings(brief_text: str, spec: InterviewSpec) -> list[str]:
     roles = {s.get("participant_role") for s in sessions if isinstance(s, dict)}
     if not roles <= {spec.stakeholder_role}:
         findings.append(
-            f"роли участников {sorted(r for r in roles if r)!r} ⊄ "
+            f"participant roles {sorted(r for r in roles if r)!r} ⊄ "
             f"{{{spec.stakeholder_role!r}}}"
         )
     return findings
