@@ -314,7 +314,8 @@ runs the full cycle: snapshot → report → a PR to `prograph-vault/derived/fle
 
 A light installation of test mode on your own Mac or Linux machine and repo: `sh install.sh`, then
 `dfl init-repo` and `dfl run`. The step-by-step guide, including what is switched off
-in test mode: [docs/darkfactory-for-colleagues.md](docs/darkfactory-for-colleagues.md).
+in test mode: [docs/darkfactory-for-colleagues.en.md](docs/darkfactory-for-colleagues.en.md)
+(in Russian: [docs/darkfactory-for-colleagues.md](docs/darkfactory-for-colleagues.md)).
 `install.sh` also installs the `darkfactory` skill (`~/.claude/skills/`): the same path
 as a conversation in Claude Code Desktop.
 

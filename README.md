@@ -18,8 +18,9 @@ artifacts live. Status as of 26 November 2026.
   browser; GitHub shows HTML files as source).
 - The full reference for this repository — every tool, the strict
   installation (stages 1–3), the configuration: [README_FULL.md](README_FULL.md).
-- The step-by-step guide for colleagues (Russian for now):
-  [docs/darkfactory-for-colleagues.md](docs/darkfactory-for-colleagues.md).
+- The step-by-step guide for colleagues:
+  [docs/darkfactory-for-colleagues.en.md](docs/darkfactory-for-colleagues.en.md)
+  (in Russian: [docs/darkfactory-for-colleagues.md](docs/darkfactory-for-colleagues.md)).
 
 ## Contents
 

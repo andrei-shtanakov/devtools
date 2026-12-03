@@ -1,5 +1,7 @@
 # DarkFactory для коллег
 
+English version: [darkfactory-for-colleagues.en.md](darkfactory-for-colleagues.en.md).
+
 Памятка для разработчика, который ставит DarkFactory на свой Mac или Linux и
 гоняет его на своём репо. Экосистему знать не нужно.
 
