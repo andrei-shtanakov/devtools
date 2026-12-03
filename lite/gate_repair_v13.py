@@ -25,9 +25,18 @@ from governance.discovery_contract.gate_check import (
 )
 from lite import brief_v13 as bv
 from lite import gate_repair as gr
+from lite.i18n import t
 from lite.interview_state import SessionView
 from lite.output import say
-from lite.structure import Agent, Failed, Question, Ready, structure_answer
+from lite.structure import (
+    Agent,
+    Failed,
+    Question,
+    Ready,
+    failed_message,
+    structure_answer,
+    translated,
+)
 
 V13_FRAME = "customer"
 CATEGORY_LABELS = {
@@ -68,20 +77,22 @@ def repair_v13(
     resend: gr.Send,
     load: gr.Load,
     today: date | None = None,
+    lang: str = "ru",
 ) -> int:
     """Починить GC-18…GC-21 по строкам находок; число неисправленных.
-    Вне фрейма заказчика — ничего, 0."""
+    Вне фрейма заказчика — ничего, 0. `lang` — язык промптов агенту."""
     if load(session).frame != V13_FRAME:
         return 0
     found = bv.gaps(findings)
     left = _fill_categories(found.no_category, session, ask, resend, load)
     left += sum(
-        _fill_numeric(kind, session, ask, agent, resend, load) for kind in found.numeric
+        _fill_numeric(kind, session, ask, agent, resend, load, lang)
+        for kind in found.numeric
     )
     left += sum(
         _fill_owner(domain, session, ask, resend, load) for domain in found.owners
     )
-    left += _fill_table(found.table_categories, session, ask, agent, resend, load)
+    left += _fill_table(found.table_categories, session, ask, agent, resend, load, lang)
     return left + _fill_confirmation(session, ask, resend, load, today or date.today())
 
 
@@ -121,7 +132,7 @@ def _fill_category(
         return False
     categories = bv.parse_categories(answer, hypothesis)
     if categories is None:
-        say(CATEGORY_UNKNOWN)
+        say(t(CATEGORY_UNKNOWN))
         return False
     return _send(qid, category_doc(record, categories), view, resend)
 
@@ -133,20 +144,22 @@ def record_hypothesis(record: dict[str, Any]) -> list[str]:
 
 def category_doc(record: dict[str, Any], categories: list[str]) -> dict[str, Any]:
     """Ответ-дополнение: пункт `record` с категориями и заметка словами."""
-    note = f"Категория «{record['body']}»: {_shown(categories)}"
+    note = t("Категория «{body}»: {shown}").format(
+        body=record["body"], shown=_shown(categories)
+    )
     return {"text": note, "entries": [{**record, "category": categories}]}
 
 
 def category_question(body: str, hypothesis: list[str]) -> str:
     """Вопрос о категории: с гипотезой — на «да», без неё — открытый."""
     if not hypothesis:
-        return gr.CATEGORY_ASK_OPEN.format(body=body)
-    return gr.CATEGORY_ASK.format(body=body, hypothesis=_shown(hypothesis))
+        return t(gr.CATEGORY_ASK_OPEN).format(body=body)
+    return t(gr.CATEGORY_ASK).format(body=body, hypothesis=_shown(hypothesis))
 
 
 def _shown(categories: list[str]) -> str:
     """Категории словами человека."""
-    return ", ".join(CATEGORY_LABELS.get(c, c) for c in categories)
+    return ", ".join(t(CATEGORY_LABELS.get(c, c)) for c in categories)
 
 
 def _record_text(record: dict[str, Any]) -> str:
@@ -165,6 +178,7 @@ def _fill_numeric(
     agent: Agent,
     resend: gr.Send,
     load: gr.Load,
+    lang: str = "ru",
 ) -> int:
     """Ожидания по `kind`: ответ — раскладка в `NFR` этой категории;
     «неизвестно» — `NFR` с целью из нового `Q` исследования. 1 — не
@@ -175,7 +189,7 @@ def _fill_numeric(
     qid = gr.topic_holder(view, "nfr")
     if qid is None:
         return 1
-    q = Question(qid, "nfr", bv.NUMERIC_QUESTIONS[kind])
+    q = Question(qid, "nfr", translated(bv.NUMERIC_QUESTIONS[kind], lang))
     while True:  # без числа — переспрос, как у срока допущений (ревью #820)
         answer = ask(numeric_question(kind))
         if answer is None:
@@ -183,25 +197,25 @@ def _fill_numeric(
         if bv.is_unknown(answer):
             doc = unknown_numeric_doc(kind, answer, view)
             return 0 if _send(qid, doc, view, resend) else 1
-        done = structure_answer(q, answer, view, agent, may_ask=False)
+        done = structure_answer(q, answer, view, agent, may_ask=False, lang=lang)
         if isinstance(done, Failed):
-            say(done.message)
+            say(failed_message(done))
             return 1
         doc = yaml.safe_load(done.payload) if isinstance(done, Ready) else {}
         if with_category(doc, kind):
             return 0 if _send(qid, doc, view, resend) else 1
-        say(NO_REQUIREMENT.format(label=NUMERIC_LABELS[kind]))
+        say(t(NO_REQUIREMENT).format(label=t(NUMERIC_LABELS[kind])))
 
 
 def numeric_question(kind: str) -> str:
     """Вопрос человеку об ожиданиях `kind` (`perf`/`cost`)."""
-    return gr.NUMERIC_ASK.format(question=bv.NUMERIC_QUESTIONS[kind])
+    return t(gr.NUMERIC_ASK).format(question=t(bv.NUMERIC_QUESTIONS[kind]))
 
 
 def unknown_numeric_doc(kind: str, answer: str, view: SessionView) -> dict[str, Any]:
     """Ответ-дополнение на «неизвестно» по `kind`: заметка и `NFR` + `Q`."""
     return {
-        "text": f"{bv.NUMERIC_QUESTIONS[kind]} — {answer.strip()}",
+        "text": f"{t(bv.NUMERIC_QUESTIONS[kind])} — {answer.strip()}",
         "entries": unknown_numeric_entries(kind, view),
     }
 
@@ -240,17 +254,17 @@ def numeric_target(entry: dict[str, Any]) -> bool:
 def unknown_numeric_entries(kind: str, view: SessionView) -> list[dict[str, Any]]:
     """«Неизвестно» по `kind`: `NFR` с целью-ссылкой на новый `Q`
     исследования (значение ищет аналитик)."""
-    q_id, label = view.next_id("Q"), NUMERIC_LABELS[kind]
+    q_id, label = view.next_id("Q"), t(NUMERIC_LABELS[kind])
     return [
         {
             "id": view.next_id("NFR"),
-            "body": f"Ожидания заказчика: {label}",
+            "body": t("Ожидания заказчика: {label}").format(label=label),
             "category": [kind],
-            "Target": f"значение из {q_id}",
+            "Target": t("значение из {ref}").format(ref=q_id),
         },
         {
             "id": q_id,
-            "body": f"Найти ожидания заказчика: {label}",
+            "body": t("Найти ожидания заказчика: {label}").format(label=label),
             "owner_role": "analyst",
             "blocking": False,
         },
@@ -279,13 +293,15 @@ def _fill_owner(
 
 def owner_question(domain: str) -> str:
     """Вопрос человеку о владельце домена."""
-    return gr.OWNER_ASK.format(label=bv.DOMAIN_LABELS[domain])
+    return t(gr.OWNER_ASK).format(label=t(bv.DOMAIN_LABELS[domain]))
 
 
 def owner_doc(domain: str, answer: str, view: SessionView) -> dict[str, Any]:
     """Ответ-дополнение о владельце: заметка и `P`/`Q` с `owns`."""
     return {
-        "text": f"Кто отвечает за {bv.DOMAIN_LABELS[domain]}: {answer.strip()}",
+        "text": t("Кто отвечает за {label}: {answer}").format(
+            label=t(bv.DOMAIN_LABELS[domain]), answer=answer.strip()
+        ),
         "entries": bv.owner_entries(domain, answer, view),
     }
 
@@ -300,6 +316,7 @@ def _fill_table(
     agent: Agent,
     resend: gr.Send,
     load: gr.Load,
+    lang: str = "ru",
 ) -> int:
     """Строки из `Preference` — без вопроса; обязательная категория, которой
     всё ещё нет, — вопрос. Число недостающих категорий после шага."""
@@ -307,7 +324,7 @@ def _fill_table(
         return 0
     send_derived(session, resend, load)
     for category in missing_categories(load(session)):
-        _fill_table_category(category, session, ask, agent, resend, load)
+        _fill_table_category(category, session, ask, agent, resend, load, lang)
     return len(missing_categories(load(session)))
 
 
@@ -318,10 +335,10 @@ def send_derived(session: str, resend: gr.Send, load: gr.Load) -> None:
     for qid, row in bv.derived_rows(load(session)):
         groups.setdefault(qid, []).append(row)
     if groups:
-        say(TABLE_DERIVED)
+        say(t(TABLE_DERIVED))
     for qid, rows in groups.items():
         for row in rows:
-            say(f"  «{row['words']}» → {row['category']}")
+            say(f"  «{row['words']}» → {t(row['category'])}")
         _send(qid, {"text": "", "translations": rows}, load(session), resend)
 
 
@@ -343,6 +360,7 @@ def _fill_table_category(
     agent: Agent,
     resend: gr.Send,
     load: gr.Load,
+    lang: str = "ru",
 ) -> None:
     """Вопрос по категории; ответ — раскладка в пункт и строку таблицы."""
     view = load(session)
@@ -350,25 +368,26 @@ def _fill_table_category(
     qid = gr.topic_holder(view, topic)
     if qid is None:
         return
-    question = table_question(category)
-    answer = ask(question)
+    answer = ask(table_question(category))
     if answer is None:
         return
-    q = Question(qid, topic, question)
-    done = structure_answer(q, answer, view, agent, may_ask=False)
+    q = Question(qid, topic, table_question(category, lang))
+    done = structure_answer(q, answer, view, agent, may_ask=False, lang=lang)
     if isinstance(done, Failed):
-        say(done.message)
+        say(failed_message(done))
         return
     doc = yaml.safe_load(done.payload) if isinstance(done, Ready) else {}
     if not with_row(doc, category, answer):
-        say(NO_CONSTRAINT.format(category=category))
+        say(t(NO_CONSTRAINT).format(category=t(category)))
         return
     _send(qid, doc, view, resend)
 
 
-def table_question(category: str) -> str:
-    """Вопрос человеку по обязательной категории таблицы."""
-    return gr.TABLE_ASK.format(category=category)
+def table_question(category: str, lang: str | None = None) -> str:
+    """Вопрос по обязательной категории таблицы: человеку — на текущем
+    языке, для промпта агенту — на языке `lang`. Категория (слово словаря
+    гейта) показана переводом."""
+    return translated(gr.TABLE_ASK, lang).format(category=translated(category, lang))
 
 
 def with_row(doc: dict[str, Any], category: str, words: str) -> bool:
@@ -406,7 +425,7 @@ def _fill_confirmation(
     pending = unconfirmed(load(session))
     if not pending:
         return 0
-    say(gr.CONFIRM_INTRO)
+    say(t(gr.CONFIRM_INTRO))
     for _qid, row in pending:
         say(f"  «{row['words']}» → {row['assumption']}")
     answer = _confirmer(ask, today)
@@ -425,7 +444,8 @@ def confirmation_doc(view: SessionView, qid: str, who: str, due: str) -> dict[st
     """Ответ-дополнение держателю `qid`: его строки с подтверждающим и сроком."""
     held = view.held_answer(qid)
     rows = bv.confirmed_rows(list(held.get("translations") or []), who, due)
-    return {"text": f"Допущения подтвердит: {who}, срок {due}", "translations": rows}
+    note = t("Допущения подтвердит: {who}, срок {due}").format(who=who, due=due)
+    return {"text": note, "translations": rows}
 
 
 def unconfirmed(view: SessionView) -> list[tuple[str, dict[str, Any]]]:
@@ -444,10 +464,10 @@ def _confirmer(ask: gr.Ask, today: date) -> tuple[str, str] | None:
     """Ответ «кто, дата»: плохая дата или нет кого — причина и переспрос;
     пропуск — `None`."""
     while True:
-        answer = ask(gr.CONFIRM_ASK)
+        answer = ask(t(gr.CONFIRM_ASK))
         if answer is None:
             return None
         parsed = bv.parse_confirmation(answer, today)
         if isinstance(parsed, tuple):
             return parsed
-        say(parsed)
+        say(t(parsed))

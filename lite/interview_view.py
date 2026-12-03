@@ -18,6 +18,7 @@ import yaml
 
 from governance import interview as iv
 from lite import structure as st
+from lite.i18n import t
 from lite.interview_state import Entry, SessionView
 from lite.structure import Agent, Ask, Question
 
@@ -29,6 +30,12 @@ NO_QUESTION = "вопросов больше нет"
 _FIELD_LABELS = {"Priority": "Priority", "Acceptance": "Acceptance",
                  "Target": "Target", "Preference": "Preference",
                  "traces": "Связь"}  # fmt: skip
+#: вставки кода в промпт поправки по языку прогона
+_NO_ENTRIES = {"ru": "- (нет)", "en": "- (none)"}
+_RETRY_NOTES = {
+    "ru": "Твой предыдущий ответ отклонён: {error}. Верни исправленный JSON.",
+    "en": "Your previous answer was rejected: {error}. Return the corrected JSON.",
+}
 _TOPIC_RE = re.compile(r"required topic '(.+)' is not covered")
 _TRACE_RE = re.compile(r"(\S+) has no trace to an existing G/J entry")
 _BLOCKING_RE = re.compile(r"(\S+) is a blocking open question")
@@ -55,7 +62,7 @@ def render_view(
     status`, причина или пусто): вместо «вопросов больше нет»."""
     head = _question_line(view, current)
     if unavailable is not None:
-        head = "текущий вопрос не получен" + (
+        head = t("текущий вопрос не получен") + (
             f" ({unavailable})" if unavailable else ""
         )
     lines = [head, ""]
@@ -63,19 +70,22 @@ def render_view(
     for topics in (view.required, view.optional):
         for key, prefix in topics.items():
             mark = "x" if key in covered else " "
-            lines.append(f"[{mark}] {st.TOPIC_LABELS.get(key, key)}")
+            lines.append(f"[{mark}] {st.topic_label(key)}")
             lines += [f"    {_entry_line(e)}" for e in _topic_entries(view, prefix)]
     findings = [_finding_text(f, view) for f in view.findings]
     if findings:
-        lines += ["", "Мешает готовности:", *(f"  - {f}" for f in findings)]
+        lines += ["", t("Мешает готовности:"), *(f"  - {f}" for f in findings)]
     return "\n".join(lines)
 
 
 def _question_line(view: SessionView, current: Question | None) -> str:
     if current is None:
-        return NO_QUESTION
-    label = st.TOPIC_LABELS.get(current.coverage_key, current.coverage_key)
-    return f"Вопрос {len(view.answers) + 1} ({label}): {current.text}"
+        return t(NO_QUESTION)
+    return t(st.QUESTION_HEAD).format(
+        n=len(view.answers) + 1,
+        label=st.topic_label(current.coverage_key),
+        text=current.text,
+    )
 
 
 def _topic_entries(view: SessionView, prefix: str | None) -> list[Entry]:
@@ -90,11 +100,11 @@ def _entry_line(entry: Entry) -> str:
     f = entry.fields
     parts = [str(f["Priority"])] if f.get("Priority") else []
     if f.get("Acceptance"):
-        parts.append(f"критерий: {f['Acceptance']}")
+        parts.append(t("критерий: {text}").format(text=f["Acceptance"]))
     elif f.get("Target"):
-        parts.append(f"цель: {f['Target']}")
+        parts.append(t("цель: {text}").format(text=f["Target"]))
     if f.get("Preference"):
-        parts.append(f"предпочтение: {f['Preference']}")
+        parts.append(t("предпочтение: {text}").format(text=f["Preference"]))
     if f.get("traces"):
         parts.append("→ " + ", ".join(map(str, f["traces"])))
     tail = f" — {'; '.join(parts)}" if parts else ""
@@ -105,29 +115,38 @@ def _finding_text(finding: str, view: SessionView) -> str:
     """Находка готовности `discovery` простыми словами (неизвестная — как есть)."""
     bodies = {e.id: e.body for e in view.entries}
     if m := _TOPIC_RE.fullmatch(finding):
-        return f"не раскрыта тема: {st.TOPIC_LABELS.get(m[1], m[1])}"
+        return t("не раскрыта тема: {label}").format(label=st.topic_label(m[1]))
     if m := _TRACE_RE.fullmatch(finding):
-        return f"«{bodies.get(m[1], m[1])}» не связано ни с целью, ни с задачей"
+        return t("«{body}» не связано ни с целью, ни с задачей").format(
+            body=bodies.get(m[1], m[1])
+        )
     if m := _BLOCKING_RE.fullmatch(finding):
-        return f"открытый вопрос мешает: «{bodies.get(m[1], m[1])}»"
+        return t("открытый вопрос мешает: «{body}»").format(body=bodies.get(m[1], m[1]))
     return finding
 
 
 def correct(
-    state: Any, text: str, *, agent: Agent, load: Load, send: Send
+    state: Any,
+    text: str,
+    *,
+    agent: Agent,
+    load: Load,
+    send: Send,
+    lang: str = "ru",
 ) -> str | Ask:
     """Применить поправку `text`; вернуть строки «что изменено» или `Ask`.
 
     `Ask` — агент просит уточнение: ничего не отправлено. Непонятая
     поправка, дыра в обязательных полях, отказ `discovery` и недоступный
     агент — `CorrectError`. Пункты держателя пересобираются целиком и уходят
-    `send(question_id, yaml)`; отправитель обязан слать с `--supersede`."""
+    `send(question_id, yaml)`; отправитель обязан слать с `--supersede`.
+    `lang` — язык промпта агенту (язык прогона)."""
     session = str((state.interview or {}).get("session_id"))
     view = load(session)
     try:
-        items, ask = _changed_items(agent, _prompt(text, view), view)
+        items, ask = _changed_items(agent, _prompt(text, view, lang), view, lang)
     except st.AgentUnavailable as exc:
-        raise CorrectError(f"агент недоступен: {exc}") from exc
+        raise CorrectError(t("агент недоступен: {reason}").format(reason=exc)) from exc
     if ask:
         return Ask(ask)
     changes = _changes(items, view)
@@ -138,17 +157,17 @@ def correct(
 
 
 def _changed_items(
-    agent: Agent, prompt: str, view: SessionView
+    agent: Agent, prompt: str, view: SessionView, lang: str = "ru"
 ) -> tuple[list[dict[str, Any]], str | None]:
     """Вызов агента; плохая форма или чужой id — один повтор, затем отказ."""
     try:
         return _ask_once(agent, prompt, view)
     except st.FormError as exc:
-        note = f"Твой предыдущий ответ отклонён: {exc}. Верни исправленный JSON."
+        note = _RETRY_NOTES.get(lang, _RETRY_NOTES["ru"]).format(error=exc)
         try:
             return _ask_once(agent, f"{prompt}\n\n{note}", view)
         except st.FormError as exc2:
-            raise CorrectError(NOT_UNDERSTOOD) from exc2
+            raise CorrectError(t(NOT_UNDERSTOOD)) from exc2
 
 
 def _ask_once(
@@ -167,8 +186,12 @@ def _id_errors(items: list[dict[str, Any]]) -> list[str]:
     """Поправка — только пункты с id (действующие id и повторы проверяет
     `st.form_errors`)."""
     if not items:
-        return ["нет ни одного изменённого пункта"]
-    return [f"пункт {n}: нет id" for n, i in enumerate(items, 1) if "id" not in i]
+        return [t("нет ни одного изменённого пункта")]
+    return [
+        t("пункт {n}: нет id").format(n=n)
+        for n, i in enumerate(items, 1)
+        if "id" not in i
+    ]
 
 
 def _changes(items: list[dict[str, Any]], view: SessionView) -> list[_Change]:
@@ -180,7 +203,7 @@ def _changes(items: list[dict[str, Any]], view: SessionView) -> list[_Change]:
         if new != old:
             changes.append(_Change(old, new))
     if not changes:
-        raise CorrectError(NOT_UNDERSTOOD)
+        raise CorrectError(t(NOT_UNDERSTOOD))
     return changes
 
 
@@ -197,7 +220,7 @@ def _check_required(changes: list[_Change], view: SessionView) -> None:
     сама по себе верна."""
     gaps = [g for c in changes for g in _introduced_gaps(c, view)]
     if gaps:
-        raise CorrectError("поправка оставила пробелы:\n" + "\n".join(gaps))
+        raise CorrectError(t("поправка оставила пробелы:") + "\n" + "\n".join(gaps))
 
 
 def _introduced_gaps(change: _Change, view: SessionView) -> list[str]:
@@ -210,7 +233,9 @@ def _introduced_gaps(change: _Change, view: SessionView) -> list[str]:
 def _remaining_hints(changes: list[_Change], view: SessionView) -> list[str]:
     """«у FR-01 по-прежнему нет: …» — прежние дыры, не закрытые поправкой."""
     return [
-        f"у {c.new['id']} по-прежнему нет: {g} — дополните ответом или dfl correct"
+        t("у {eid} по-прежнему нет: {gap} — дополните ответом или dfl correct").format(
+            eid=c.new["id"], gap=g
+        )
         for c in changes
         for g in _gaps(c.new, view, c.new["body"])
     ]
@@ -250,13 +275,16 @@ def _send_all(
         if reply.code not in (1, 2):
             applied += ids[qid]
             continue
-        reason = reply.envelope.get("operation", {}).get("reason", "") or "отказ"
+        reason = reply.envelope.get("operation", {}).get("reason", "") or t("отказ")
         if not applied:
-            raise CorrectError(f"discovery не принял поправку ({reason})")
+            raise CorrectError(
+                t("discovery не принял поправку ({reason})").format(reason=reason)
+            )
         rest = [i for q in list(answers)[n:] for i in ids[q]]
         raise CorrectError(
-            f"применено: {', '.join(applied)}; "
-            f"не применено: {', '.join(rest)} (discovery: {reason})"
+            t(
+                "применено: {applied}; не применено: {rest} (discovery: {reason})"
+            ).format(applied=", ".join(applied), rest=", ".join(rest), reason=reason)
         )
 
 
@@ -269,7 +297,7 @@ def _describe(change: _Change) -> list[str]:
     for key, label in _FIELD_LABELS.items():
         before, after = change.old.get(key), change.new.get(key)
         if before != after:
-            lines.append(f"{eid} {label}: «{_plain(before)}» → «{_plain(after)}»")
+            lines.append(f"{eid} {t(label)}: «{_plain(before)}» → «{_plain(after)}»")
     return lines
 
 
@@ -279,33 +307,15 @@ def _plain(value: Any) -> str:
     return "" if value is None else str(value)
 
 
-def _prompt(text: str, view: SessionView) -> str:
-    """Промпт агента: действующие пункты, поправка, схема ответа."""
-    prefixes = ", ".join(view.prefixes())
+def _prompt(text: str, view: SessionView, lang: str = "ru") -> str:
+    """Промпт агента: действующие пункты, поправка, схема ответа (шаблон
+    `prompts/correct.md` на языке `lang`)."""
     existing = "\n".join(_prompt_line(e) for e in view.entries)
-    return f"""\
-Человек поправляет уже собранные пункты интервью о требованиях.
-
-Действующие пункты:
-{existing or "- (нет)"}
-
-Поправка человека:
-<<<
-{text}
->>>
-
-Верни только изменённые пункты: каждый с его "id" (из списка выше), тем же
-"prefix", новым "body" и полями; не затронутые поправкой пункты не включай.
-Меняй только то, что сказано в поправке, ничего не выдумывай. Поля как в
-списке: traces — id существующих пунктов, priority — одно из Must, Should,
-Could, Won't, acceptance, target. Допустимые префиксы: {prefixes}.
-Если непонятно, какой пункт или что менять, — items пустой, а в "ask" один
-короткий вопрос простыми словами, без id.
-
-Верни только JSON, без пояснений:
-{{"items": [{{"id": "FR-01", "prefix": "FR", "body": "...", "traces": ["G-01"],
-"priority": "Must", "acceptance": "...", "target": null}}], "ask": null}}
-"""
+    return st.prompt_template("correct", lang).format(
+        existing=existing or _NO_ENTRIES.get(lang, _NO_ENTRIES["ru"]),
+        text=text,
+        prefixes=", ".join(view.prefixes()),
+    )
 
 
 def _prompt_line(entry: Entry) -> str:

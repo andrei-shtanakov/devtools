@@ -30,6 +30,7 @@ import yaml
 
 from governance import interview as iv
 from governance.discovery_contract import gate_check
+from lite import i18n
 from lite.interview_state import SessionView
 from lite.output import say
 from lite.structure import (
@@ -40,6 +41,7 @@ from lite.structure import (
     first_json_object,
     form_errors,
     parse_items,
+    prompt_template,
     retry_note,
     to_payload,
 )
@@ -56,18 +58,25 @@ NO_VERDICT_RE = re.compile(
 # Согласие: первое слово — из YES_WORDS, остальные — из YES_TAIL («ок, давай»,
 # «да, всё верно», «согласна, так и запишите»); регистр, пунктуация и «ё» —
 # не важны. Иные слова — уточнение человека.
+# Английские слова приняты в обоих режимах, рядом с русскими (#769): «yes»,
+# «agreed», «ok, write it down», «yes, that's right». Только однозначные:
+# «correct» первым словом нет («correct it» — просьба исправить).
 YES_WORDS = frozenset({
     "да", "ок", "окей", "ok", "okay", "y", "yes", "верно", "согласен",
     "согласна", "согласны", "подходит", "годится", "ага", "угу", "конечно",
     "хорошо", "точно", "именно",
+    "yep", "yeah", "agree", "agreed", "right", "sure", "fine", "exactly",
+    "confirmed",
 })  # fmt: skip
 YES_TAIL = YES_WORDS | {
     "так", "все", "давай", "давайте", "и", "запиши", "запишите", "записывай",
     "записывайте", "пиши", "пишите", "можно",
+    "that", "s", "is", "it", "all", "so", "and", "correct", "write", "down",
+    "record", "go", "ahead", "please", "do", "this", "then",
 }  # fmt: skip
 # Голое отрицание или отмахивание («нет», «не так», «нет, не то») — как «нет».
-NO_WORDS = frozenset({"нет", "не", "no", "n"})
-NO_TAIL = NO_WORDS | {"так", "то", "это"}
+NO_WORDS = frozenset({"нет", "не", "no", "n", "nope", "not"})
+NO_TAIL = NO_WORDS | {"так", "то", "это", "that", "this", "it", "so", "quite"}
 Q_ID_RE = re.compile(r"\bQ-\d+\b")
 FEASIBILITY_KEY = "feasibility_review"
 
@@ -84,6 +93,11 @@ TRACES_INTRO = (
     "быть связаны с системами (или ограничениями); предлагаю связи:"
 )
 TRACES_NOTE = "Связи с системами уточнены."
+#: заметки в тексте ответа держателя (их же пишет `dfl answer --items`)
+CRITERION_NOTE = "Критерий для «{body}»: {shown}"
+WORDS_NOTE = "Уточнение к «{body}»: {words}"
+#: вердикт «да» по Must-функции — тело записи `X`
+FEASIBLE = "реализуемо как есть"
 TRACES_CONFIRM = "Записать так? («да» — записать, «пропустить» — оставить)"
 VERDICT_INTRO = (
     "бриф не прошёл проверку: по каждой обязательной функции из брифа "
@@ -126,6 +140,29 @@ V13_FINDING_RE = re.compile(r"^GC-(?:18|19|20|21) ")
 GATE_LEFT = (
     "не исправлено пунктов: {n} — бриф не пройдёт проверку; dfl run спросит снова"
 )
+#: вставки кода в промпты починки по языку прогона
+_PROMPT_TEXTS = {
+    "ru": {
+        "redo": (
+            "\nЧеловек отклонил прежнюю гипотезу и уточнил: «{words}» — переведи "
+            "именно это.\n"
+        ),
+        "field_fr": "acceptance",
+        "field_any": "acceptance или target",
+        "no_fields": "(нет)",
+        "none": "- (нет)",
+    },
+    "en": {
+        "redo": (
+            "\nThe person rejected the previous hypothesis and clarified: "
+            "“{words}” — translate exactly this.\n"
+        ),
+        "field_fr": "acceptance",
+        "field_any": "acceptance or target",
+        "no_fields": "(none)",
+        "none": "- (none)",
+    },
+}
 
 
 def repair(
@@ -137,13 +174,17 @@ def repair(
     resend: Send,
     load: Load,
     upstream: Callable[[], str],
+    lang: str = "ru",
 ) -> None:
-    """Починить по находкам `findings` всё, что умеем; итог — человеку."""
+    """Починить по находкам `findings` всё, что умеем; итог — человеку.
+    `lang` — язык промптов агенту (язык прогона)."""
     lines = [str(f) for f in findings]
     left = _fill_criteria(
-        _ids(NO_CRITERION_RE, lines), session, ask, agent, resend, load
+        _ids(NO_CRITERION_RE, lines), session, ask, agent, resend, load, lang
     )
-    left += _fill_traces(_ids(NO_SYSTEM_RE, lines), session, ask, agent, resend, load)
+    left += _fill_traces(
+        _ids(NO_SYSTEM_RE, lines), session, ask, agent, resend, load, lang
+    )
     left += _fill_verdicts(
         _ids(NO_VERDICT_RE, lines), session, ask, resend, load, upstream
     )
@@ -152,10 +193,10 @@ def repair(
         from lite import gate_repair_v13
 
         left += gate_repair_v13.repair_v13(
-            lines, session, ask=ask, agent=agent, resend=resend, load=load
+            lines, session, ask=ask, agent=agent, resend=resend, load=load, lang=lang
         )
     if left:
-        say(GATE_LEFT.format(n=left))
+        say(i18n.t(GATE_LEFT).format(n=left))
 
 
 def appended(held: dict[str, Any], payload: str) -> str:
@@ -225,8 +266,8 @@ def resent_payload(qid: str, payload: str, view: SessionView, resend: Send) -> b
     reply = resend(qid, appended(view.held_answer(qid), payload))
     if reply.code not in (1, 2):
         return True
-    reason = reply.envelope.get("operation", {}).get("reason", "") or "отказ"
-    say(f"не записано: {reason}")
+    reason = reply.envelope.get("operation", {}).get("reason", "") or i18n.t("отказ")
+    say(i18n.t("не записано: {reason}").format(reason=reason))
     return False
 
 
@@ -234,19 +275,32 @@ def resent_payload(qid: str, payload: str, view: SessionView, resend: Send) -> b
 
 
 def _fill_criteria(
-    eids: list[str], session: str, ask: Ask, agent: Agent, resend: Send, load: Load
+    eids: list[str],
+    session: str,
+    ask: Ask,
+    agent: Agent,
+    resend: Send,
+    load: Load,
+    lang: str = "ru",
 ) -> int:
     """Пункты без критерия: гипотезу предлагает агент, человек подтверждает.
     Возвращает число неисправленных."""
     if not eids:
         return 0
-    say(CRITERIA_INTRO)
-    fixed = [_fill_criterion(eid, load(session), ask, agent, resend) for eid in eids]
+    say(i18n.t(CRITERIA_INTRO))
+    fixed = [
+        _fill_criterion(eid, load(session), ask, agent, resend, lang) for eid in eids
+    ]
     return fixed.count(False)
 
 
 def _fill_criterion(
-    eid: str, view: SessionView, ask: Ask, agent: Agent, resend: Send
+    eid: str,
+    view: SessionView,
+    ask: Ask,
+    agent: Agent,
+    resend: Send,
+    lang: str = "ru",
 ) -> bool:
     """Один пункт: «да» — гипотеза записана; иные слова — в `Preference`,
     гипотеза по ним записана без второго вопроса (не вышла — записаны только
@@ -256,29 +310,33 @@ def _fill_criterion(
     if qid is None:
         return False
     record = view.entry_record(eid)
-    first = _proposed_criterion(eid, qid, view, agent, None)
+    first = _proposed_criterion(eid, qid, view, agent, None, lang)
     if first is None:
         return False
     entries, shown, research = first
-    question = CRITERIA_CONFIRM.format(body=record["body"], hypothesis=shown)
+    question = i18n.t(CRITERIA_CONFIRM).format(body=record["body"], hypothesis=shown)
     answer = _confirmation(ask(question), ask)
     if answer is None:
         return False
     if answer is True:
-        note = f"Критерий для «{record['body']}»: {shown}"
+        note = i18n.t(CRITERION_NOTE).format(body=record["body"], shown=shown)
         return _resent(qid, note, entries, view, resend)
     words = _without_ids(answer, research)
-    note = f"Уточнение к «{record['body']}»: {words}"
-    second = _proposed_criterion(eid, qid, view, agent, words)
+    note = i18n.t(WORDS_NOTE).format(body=record["body"], words=words)
+    second = _proposed_criterion(eid, qid, view, agent, words, lang)
     if second is None:
         kept = {**record, "Preference": _preference(record, words)}
         if _resent(qid, note, [kept], view, resend):
-            say(WORDS_KEPT)
+            say(i18n.t(WORDS_KEPT))
         return False
     entries, shown, _research = second
     if not _resent(qid, note, entries, view, resend):
         return False
-    say(f"записано: «{record['body']}»: проверка — {shown}")
+    say(
+        i18n.t("записано: «{body}»: проверка — {shown}").format(
+            body=record["body"], shown=shown
+        )
+    )
     return True
 
 
@@ -294,7 +352,7 @@ def _confirmation(
         return True
     tokens = _tokens(answer)
     if not tokens or (tokens[0] in NO_WORDS and set(tokens) <= NO_TAIL):
-        return _confirmation(ask(WORDS_ASK), ask, False) if again else None
+        return _confirmation(ask(i18n.t(WORDS_ASK)), ask, False) if again else None
     return answer.strip()
 
 
@@ -325,7 +383,12 @@ def _preference(record: dict[str, Any], words: str) -> str:
 
 
 def _proposed_criterion(
-    eid: str, qid: str, view: SessionView, agent: Agent, words: str | None
+    eid: str,
+    qid: str,
+    view: SessionView,
+    agent: Agent,
+    words: str | None,
+    lang: str = "ru",
 ) -> tuple[list[dict[str, Any]], str, dict[str, str]] | None:
     """Гипотеза агента → (записи: пункт и новые `Q`; гипотеза для человека —
     без id; {id: текст} исследований). Слова человека `words` дописываются в
@@ -335,19 +398,23 @@ def _proposed_criterion(
     if words is not None:
         record["Preference"] = _preference(record, words)
     said = view.held_answer(qid).get("text", "")
-    prompt = _criterion_prompt(record, view, said, words)
+    prompt = _criterion_prompt(record, view, said, words, lang)
     try:
         try:
             items = _criterion_items(eid, record, view, agent(prompt))
         except FormError as exc:
-            retry = f"{prompt}\n\n{retry_note(str(exc))}"
+            retry = f"{prompt}\n\n{retry_note(str(exc), lang)}"
             items = _criterion_items(eid, record, view, agent(retry))
     except (AgentUnavailable, FormError) as exc:
-        say(f"критерий для «{record['body']}» не предложен: {exc}")
+        say(
+            i18n.t("критерий для «{body}» не предложен: {reason}").format(
+                body=record["body"], reason=exc
+            )
+        )
         return None
     own, *fresh = yaml.safe_load(to_payload("", items, view))["entries"]
     for q in fresh:
-        say(f"  найти: {q['body']}")
+        say(i18n.t("  найти: {body}").format(body=q["body"]))
     shown, research = shown_hypothesis(own, fresh, view)
     return [own, *fresh], shown, research
 
@@ -361,7 +428,7 @@ def shown_hypothesis(
     research.update((q["id"], q["body"]) for q in fresh)
     hypothesis = "; ".join(own[k] for k in ("Acceptance", "Target") if own.get(k))
     shown = Q_ID_RE.sub(
-        lambda m: f"«{research.get(m.group(0), 'значение исследования')}»",
+        lambda m: f"«{research.get(m.group(0), i18n.t('значение исследования'))}»",
         hypothesis,
     )
     return shown, research
@@ -377,7 +444,9 @@ def _criterion_items(
     own = [i for i in items if i.get("id") == eid]
     fresh = [i for i in items if i.get("id") != eid]
     if len(own) != 1 or any(i["prefix"] != "Q" or "id" in i for i in fresh):
-        raise FormError(f"нужен ровно пункт {eid} и, при нужде, новые Q")
+        raise FormError(
+            i18n.t("нужен ровно пункт {eid} и, при нужде, новые Q").format(eid=eid)
+        )
     kept = {k: own[0][k] for k in ("acceptance", "target") if k in own[0]}
     if record.get("Preference"):
         kept["preference"] = record["Preference"]
@@ -386,7 +455,9 @@ def _criterion_items(
     errors = form_errors([item, *fresh], view) or criterion_errors([item], view)
     criterion = " ".join(kept.get(k, "") for k in ("acceptance", "target"))
     errors += [
-        f"Q «{q['body']}» не упомянут в критерии — сошлись на его ref или убери"
+        i18n.t(
+            "Q «{body}» не упомянут в критерии — сошлись на его ref или убери"
+        ).format(body=q["body"])
         for q in fresh
         if not _mentions(criterion, q.get("ref"))
     ]
@@ -403,53 +474,32 @@ def _mentions(text: str, ref: str | None) -> bool:
 
 
 def _criterion_prompt(
-    record: dict[str, Any], view: SessionView, said: str, words: str | None
+    record: dict[str, Any],
+    view: SessionView,
+    said: str,
+    words: str | None,
+    lang: str = "ru",
 ) -> str:
     """Промпт агента: пункт, слова держащего ответа и уточнение человека,
-    известные `Q`."""
+    известные `Q` (шаблон `prompts/criterion.md` на языке `lang`)."""
+    texts = _PROMPT_TEXTS.get(lang, _PROMPT_TEXTS["ru"])
     eid = str(record["id"])
     fields = "; ".join(
         f"{k}: {v}" for k, v in record.items() if k not in ("id", "body")
     )
-    redo = (
-        f"\nЧеловек отклонил прежнюю гипотезу и уточнил: «{words}» — переведи "
-        "именно это.\n"
-        if words
-        else ""
-    )
     research = "\n".join(
         f"- {e.id}: {e.body}" for e in view.entries if _prefix(e.id) == "Q"
     )
-    field = "acceptance" if _prefix(eid) == "FR" else "acceptance или target"
-    return f"""\
-Ты аналитик-переводчик: у пункта брифа нет критерия проверки. Переведи
-предпочтение человека в проверяемое ограничение — гипотезу, которую человек
-подтвердит. Не выдумывай сути: только из пункта и слов человека.
-
-Пункт {eid}: {record["body"]}
-Поля пункта: {fields or "(нет)"}
-
-Слова человека (ответ, в котором записан пункт):
-<<<
-{said}
->>>
-{redo}
-Правила:
-- верни пункт с "id": "{eid}", "prefix": "{_prefix(eid)}", его body и полем
-  {field} — твоей гипотезой (у человека не спрашивай);
-- если для гипотезы нужно число (порог, baseline), а человек его не назвал, —
-  не выдумывай: заведи в этом же ответе пункт Q (body — какое значение найти,
-  owner_role — analyst или engineer, "ref": "q-1") и сошлись на него в
-  критерии этим ref: «… не хуже значения из q-1»;
-- ссылаться на Q-NN можно только на уже записанные:
-{research or "- (нет)"}
-- других пунктов не возвращай.
-
-Верни только JSON, без пояснений:
-{{"items": [{{"id": "{eid}", "prefix": "{_prefix(eid)}", "body": "...",
-"acceptance": "..."}}, {{"prefix": "Q", "body": "...", "ref": "q-1",
-"owner_role": "analyst"}}]}}
-"""
+    return prompt_template("criterion", lang).format(
+        eid=eid,
+        body=record["body"],
+        fields=fields or texts["no_fields"],
+        said=said,
+        redo=texts["redo"].format(words=words) if words else "",
+        prefix=_prefix(eid),
+        field=texts["field_fr" if _prefix(eid) == "FR" else "field_any"],
+        research=research or texts["none"],
+    )
 
 
 # --- GC-13: связи IF → S, AP → S/CON ---
@@ -458,45 +508,51 @@ _TRACE_TARGETS = {"IF": ("S",), "AP": ("S", "CON")}
 
 
 def _fill_traces(
-    eids: list[str], session: str, ask: Ask, agent: Agent, resend: Send, load: Load
+    eids: list[str],
+    session: str,
+    ask: Ask,
+    agent: Agent,
+    resend: Send,
+    load: Load,
+    lang: str = "ru",
 ) -> int:
     """Связи пунктов с системами: предлагает агент, подтверждает человек."""
     if not eids:
         return 0
     view = load(session)
     try:
-        proposed = _proposed_traces(eids, view, agent)
+        proposed = _proposed_traces(eids, view, agent, lang)
     except (AgentUnavailable, FormError) as exc:
-        say(f"связи не предложены: {exc}")
+        say(i18n.t("связи не предложены: {reason}").format(reason=exc))
         return len(eids)
     bodies = {e.id: e.body for e in view.entries}
-    say(TRACES_INTRO)
+    say(i18n.t(TRACES_INTRO))
     for eid, traces in proposed.items():
         say(f"  «{bodies[eid]}» → " + ", ".join(f"«{bodies[t]}»" for t in traces))
-    answer = ask(TRACES_CONFIRM)
+    answer = ask(i18n.t(TRACES_CONFIRM))
     if answer is None or not _agrees(answer):
         return len(eids)
     left = len(eids) - len(proposed)
     for qid, group in _by_holder(proposed, view).items():
         fresh = load(session)
         entries = [{**fresh.entry_record(e), "traces": proposed[e]} for e in group]
-        if not _resent(qid, TRACES_NOTE, entries, fresh, resend):
+        if not _resent(qid, i18n.t(TRACES_NOTE), entries, fresh, resend):
             left += len(group)
     return left
 
 
 def _proposed_traces(
-    eids: list[str], view: SessionView, agent: Agent
+    eids: list[str], view: SessionView, agent: Agent, lang: str = "ru"
 ) -> dict[str, list[str]]:
     """Ответ агента → {id: [цели]}; только допустимые цели, пустые выпадают.
     Агент не ответил JSON-объектом — `FormError`."""
     by_id = {e.id: e for e in view.entries}
     targets = [e for e in view.entries if _prefix(e.id) in ("S", "CON")]
     items = [by_id[eid] for eid in eids if eid in by_id]
-    raw = first_json_object(agent(_traces_prompt(items, targets)))
+    raw = first_json_object(agent(_traces_prompt(items, targets, lang)))
     links = raw.get("traces")
     if not isinstance(links, dict):
-        raise FormError('нет объекта "traces"')
+        raise FormError(i18n.t('нет объекта "traces"'))
     out: dict[str, list[str]] = {}
     for item in items:
         allowed = _TRACE_TARGETS[_prefix(item.id)]
@@ -511,27 +567,15 @@ def _proposed_traces(
     return out
 
 
-def _traces_prompt(items: list[Any], targets: list[Any]) -> str:
-    """Промпт агента: пункты IF/AP и кандидаты-цели S/CON."""
+def _traces_prompt(items: list[Any], targets: list[Any], lang: str = "ru") -> str:
+    """Промпт агента: пункты IF/AP и кандидаты-цели S/CON (шаблон
+    `prompts/traces.md` на языке `lang`)."""
+    texts = _PROMPT_TEXTS.get(lang, _PROMPT_TEXTS["ru"])
     listed = "\n".join(f"- {e.id}: {e.body}" for e in items)
     known = "\n".join(f"- {e.id}: {e.body}" for e in targets)
-    return f"""\
-Ты связываешь пункты брифа инженера с системами и ограничениями.
-
-Правила: интерфейс (IF) связывается с системами (S), к которым он относится;
-архитектурное предпочтение (AP) — с системами (S) или ограничениями (CON),
-которые оно затрагивает. Только id из списка целей ниже; ничего не выдумывай.
-Если пункт ни к чему не относится — пустой список.
-
-Пункты:
-{listed}
-
-Цели:
-{known or "- (нет)"}
-
-Верни только JSON, без пояснений:
-{{"traces": {{"IF-01": ["S-01"], "AP-01": ["S-01", "CON-02"]}}}}
-"""
+    return prompt_template("traces", lang).format(
+        listed=listed, known=known or texts["none"]
+    )
 
 
 def _by_holder(
@@ -566,12 +610,12 @@ def _fill_verdicts(
     if qid is None:
         return len(frs)
     bodies = must_bodies(upstream())
-    say(VERDICT_INTRO)
+    say(i18n.t(VERDICT_INTRO))
     number = int(view.next_id("X").rsplit("-", 1)[1])
     entries, notes = [], []
     for fr in frs:
         label = bodies.get(fr, fr)
-        text = ask(f"{fr} «{label}» — {VERDICT_HINT}")
+        text = ask(f"{fr} «{label}» — {i18n.t(VERDICT_HINT)}")
         if text is None:
             continue
         entry = verdict_entry(fr, text, number)
@@ -589,7 +633,7 @@ def verdict_entry(fr: str, text: str, number: int) -> dict[str, Any]:
     """Запись `X-NN` вердикта по `fr`: согласие — `resolved` «реализуемо как
     есть», иначе — `open` со словами инженера."""
     ok = _agrees(text)
-    verdict = "реализуемо как есть" if ok else text
+    verdict = i18n.t(FEASIBLE) if ok else text
     return {
         "id": f"X-{number:02d}",
         "body": f"{fr}: {verdict}",
