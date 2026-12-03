@@ -66,7 +66,7 @@ _REFUSAL_NOTE = {
     ),
 }
 #: причина отказа в приписке, когда `discovery` её не назвал
-_NO_REASON = {"ru": "отказ", "en": "refusal"}
+_NO_REASON = {"ru": "отказ", "en": "no reason given"}
 
 
 class ChatResult(enum.Enum):
