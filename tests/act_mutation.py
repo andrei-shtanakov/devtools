@@ -577,35 +577,35 @@ BYPASS: dict[str, tuple[str, str]] = {
     ),
     "runner._step_s8#run_status:status": ('state.status = "running"', "pass"),
     "task_bridge.deliver_for_run#adopted:admission": (
-        '_require_admission(\n            state, ops, legacy_bundle, f"принят существующий PR #{existing}"\n        )',
+        '_require_admission(\n            state, ops, legacy_bundle, f"the existing PR #{existing} was accepted"\n        )',
         "None",
     ),
     "task_bridge.deliver_for_run#completed:admission": (
-        '_require_admission(\n            state, ops, legacy_bundle, f"tasks-спека уже доставлена (PR #{pr_done})"\n        )',
+        '_require_admission(\n            state,\n            ops,\n            legacy_bundle,\n            f"the tasks spec is already delivered (PR #{pr_done})",\n        )',
         "None",
     ),
     "task_bridge.deliver_superseded#redo_intent:admission": (
-        '_require_admission(\n            state, ops, legacy_bundle, f"повтор доставки ревизии {n} из намерения"\n        )',
+        '_require_admission(\n            state,\n            ops,\n            legacy_bundle,\n            f"repeat of the delivery of revision {n} from the intent",\n        )',
         "None",
     ),
     "task_bridge.deliver_superseded#replacement_repeat:admission": (
-        '_require_admission(\n                state,\n                ops,\n                legacy_bundle,\n                f"возврат PR #{repeated.pr} замены первой доставки",\n            )',
+        '_require_admission(\n                state,\n                ops,\n                legacy_bundle,\n                f"return of the replacement PR #{repeated.pr} of the first delivery",\n            )',
         "None",
     ),
     "task_bridge.deliver_superseded#returned_merged:admission": (
-        '_require_admission(\n                state, ops, legacy_bundle, f"возврат вмерженного PR #{pr} ревизии {n}"\n            )',
+        '_require_admission(\n                state,\n                ops,\n                legacy_bundle,\n                f"return of the merged PR #{pr} of revision {n}",\n            )',
         "None",
     ),
     "task_bridge.deliver_superseded#returned_open:admission": (
-        '_require_admission(\n                state, ops, legacy_bundle, f"возврат открытого PR #{pr} ревизии {n}"\n            )',
+        '_require_admission(\n                state,\n                ops,\n                legacy_bundle,\n                f"return of the open PR #{pr} of revision {n}",\n            )',
         "None",
     ),
     "task_bridge.deliver_superseded#returned_pr:admission": (
-        '_require_admission(\n                state, ops, legacy_bundle, f"возврат PR #{pr} ревизии {n}"\n            )',
+        '_require_admission(\n                state, ops, legacy_bundle, f"return of PR #{pr} of revision {n}"\n            )',
         "None",
     ),
     "task_bridge.deliver_superseded#returned_v1:admission": (
-        '_require_admission(\n                    state, ops, legacy_bundle, f"возврат PR #{v1_pr} первой доставки"\n                )',
+        '_require_admission(\n                    state,\n                    ops,\n                    legacy_bundle,\n                    f"return of PR #{v1_pr} of the first delivery",\n                )',
         "None",
     ),
     "task_bridge.deliver_superseded#review_noop:noop": (
