@@ -6,12 +6,12 @@ for good, stage 1 has no uninstall):
 
     python -m tests.df.live_install --out DIR --work DIR
 
-What README «Установка DarkFactory: этап 1» says, as processes:
+What README "DarkFactory installation: stage 1" says, as processes:
 
 1. No state of an earlier install (`df-build`, `/opt/df`, `/etc/df`,
    `/var/lib/df`, `/usr/local/libexec/darkfactory`, the bootstrap Python
    directory, the command link); any is a finding.
-2. «Подготовка»: on macOS the Command Line Tools selected (the workflow's R96
+2. "Preparation": on macOS the Command Line Tools selected (the workflow's R96
    step); the uv 0.11.23 release asset checked against its published
    `.sha256` (and the README's value), its version, then `sudo install` to
    `UV_DIR` root `0755`; the bootstrap Python (Ubuntu `/usr/bin/python3`;
@@ -60,7 +60,7 @@ from tests.df.root_world import (
 )
 from tests.df.test_cli import PYTHON_PLACEHOLDER, SHA_PLACEHOLDER, documented_command
 
-#: README «Утверждённые CLI»: the approved copy of uv.
+#: README "Approved CLIs": the approved copy of uv.
 UV_DIR = Path("/usr/local/libexec/darkfactory/bin")
 UV_RELEASE = f"https://github.com/astral-sh/uv/releases/download/{UV_PINNED_VERSION}"
 #: README: release asset target and its published sha256 (26.10).
@@ -81,7 +81,7 @@ SHA_CHECK: Mapping[str, list[str]] = {
 }
 CLT = "/Library/Developer/CommandLineTools"
 LINUX_PYTHON = "/usr/bin/python3"
-#: README «Подготовка» (owner decision 26.10): the macOS bootstrap Python,
+#: README "Preparation" (owner decision 26.10): the macOS bootstrap Python,
 #: installed by root with the approved uv, outside the df release tree.
 BOOTSTRAP_PYTHON_DIR = Path("/usr/local/libexec/darkfactory-bootstrap/python")
 #: README recipe, run from `/`: `sudo -H` (root's HOME: no root-owned files in
@@ -101,7 +101,7 @@ PYTHON_RECIPE = (
 )
 #: This user's uv directories root must not have written into (recipe).
 USER_UV_DIRS = (".config/uv", ".cache/uv", ".local/bin", ".local/share/uv")
-CHECKOUT_PLACEHOLDER = "<чекаут-devtools>"
+CHECKOUT_PLACEHOLDER = "<devtools-checkout>"
 USER_ENV = {"PATH": "/usr/bin:/bin", "LANG": "C"}
 TAIL = 4000
 
@@ -197,7 +197,7 @@ def leftovers(layout: Layout) -> dict[str, str]:
 
 
 def bootstrap_python(platform: plat.PlatformName, work: Path, facts: dict) -> str:
-    """README «Подготовка» 1: Ubuntu's `/usr/bin/python3`; macOS the root
+    """README "Preparation" 1: Ubuntu's `/usr/bin/python3`; macOS the root
     install by the approved uv. Either must be trusted and >= 3.12."""
     if platform == "linux-x86_64":
         python = LINUX_PYTHON
@@ -284,7 +284,7 @@ def _at_least_312(version: str) -> bool:
 
 
 def prepare_uv(platform: plat.PlatformName, work: Path) -> dict[str, Any]:
-    """README «Утверждённые CLI»: download, check, version, `sudo install`."""
+    """README "Approved CLIs": download, check, version, `sudo install`."""
     target, readme_sha = UV_TARGETS[platform]
     archive = f"uv-{target}.tar.gz"
     for name in (archive, f"{archive}.sha256"):

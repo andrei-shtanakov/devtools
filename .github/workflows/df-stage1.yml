@@ -253,7 +253,7 @@ jobs:
           { echo "after:"; facts; } >> "$record" 2>&1
           cat "$record"
       # Live install of profile `core` in the production layout `/`, as
-      # README «Установка DarkFactory: этап 1» says, every step a process
+      # README_FULL.md "DarkFactory installation: stage 1" says, every step a process
       # (tests/df/live_install.py, as the runner user; root only through
       # `sudo`). After the root run: its worlds need `df-build` absent, and
       # this install leaves `df-build` and `/opt/df` for good (stage 1 has no

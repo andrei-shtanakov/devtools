@@ -1,103 +1,103 @@
 # devtools
 
-Workspace-тулинг экосистемы AI-оркестраторов. Живёт соседним репозиторием в
-корне `all_ai_orchestrators/`; все инструменты работают над **родительским**
-каталогом (workspace) и строго READ-ONLY по отношению к остальным репо —
-любые изменения уходят в них только через PR.
+Workspace tooling of the AI-orchestrator ecosystem. It lives as a sibling repository in
+the root of `all_ai_orchestrators/`; every tool works on the **parent**
+directory (the workspace) and is strictly READ-ONLY towards the other repos —
+any change reaches them only through a PR.
 
-История: вынесен из `_cowork_output/devtools/` (2026-07-10), чтобы тулинг
-версионировался и переезжал на другие машины вместе с проектами
-(`_cowork_output/` — dev-scratch одной машины, у клонов его нет).
+History: moved out of `_cowork_output/devtools/` (2026-07-10) so that the tooling
+is versioned and travels to other machines together with the projects
+(`_cowork_output/` is the dev scratch of one machine; clones do not have it).
 
-## Состав
+## Contents
 
-| Инструмент | Назначение |
+| Tool | Purpose |
 |---|---|
-| `repos.sh` | polyrepo-обёртка: status / fetch / pull / dirty / branches / bootstrap / exec. Репо-список — автодискавери по `*/.git` |
-| `Makefile` | алиасы: `make morning` (fetch+status+inbox), `make drift`, `make conformance` и др. |
-| `check-contract-drift.sh` | diff вендоренных контрактов между репо (obs.py, report_benchmark schema) |
-| `check-agent-id-conformance.py` | инварианты ADR-ECO-003: SSOT agents-catalog ↔ arbiter ↔ Maestro |
-| `check-graph-registry-drift.py` | граф prograph (derived) ↔ карта интеграций registry (authored); allowlist для файловых/runtime-связей |
-| `check-plan-fields.py` | граф `@blocked_by` между `TODO.md` всех репо + ownership/movement totals и матрица (`make plan-check`). **Тонкая обёртка над пакетом `plan-fields`** — grammar/парсинг/резолюция из пакета; **требует `uv` + Python 3.12** (см. ниже) |
-| `inbox.py` | входящие кросс-репные запросы: открытые issues с лейблом `inbox` + вывод принятия по `TODO.md` целевого репо (ADR-ECO-006); разбор пунктов — общий пакет `plan-fields`, поэтому `uv` + Python 3.12, как у `check-plan-fields.py`; `make inbox` |
-| `todo_context.py` | context-pack по ОДНОМУ пункту `TODO.md`: строка и её отступное тело, `goal`/`notes` эпика из `epics.toml`, соседи по `@blocked_by`, предупреждения о пути, на котором строит один открытый пункт и который удаляет другой, доки, названные пунктом или ссылающиеся на его `@id`, правила репо и (по `--issues`) исходный inbox-issue. Каждый источник отчитывается `read`/`absent`/`not_queried`/`error`, непрочитанные названы в `unknown_sources`; `execute_allowed` считается по НАЙДЕННОМУ содержимому (написанное требование, с порогом), а не по состоянию источника — состояние отвечает «смотрели ли», не «есть ли требование». Парсинг и граф — пакет `plan-fields`, поэтому `uv` + Python 3.12; `make todo-context ARGS='--repo <r> --id <id>'` |
-| `todo_worker.py` | прогон ОДНОГО пункта `TODO.md` поверх пака `todo_context.py`: `--mode plan` читает и предлагает, `--mode execute` правит чекаут и гоняет тесты — и только при `execute_allowed` пака, иначе отказ с кодом 4 и печатью причины. Publish-фаз нет by design (ни commit/push/PR/merge), результат — структурированный JSON в `out/todo/<repo>/<id>/`, не в целевом репо. Харнесс — вшитый `codex`, как в `issue_worker.py`; `make todo-work ARGS='--repo <r> --id <id>'` |
-| `issue_console.py` | TUI всех открытых issues: дата, inbox/acceptance, инициатор, тип, группировка и запуск выбранных issues в отдельных `tmux` sessions. Acceptance — через пакет `plan-fields`, поэтому `uv` + Python 3.12, как у `check-plan-fields.py`; `make issues` |
-| `discover_models.py` | discovery моделей провайдеров (ADR-ECO-003a): отчёт + Plane-1 TOML для PR |
-| `discovery/` | offline-манифесты observed-моделей |
-| `governance/` | конвейер behaviour-spec: этап A — пин steward + characterization, merge_gate (оси ADR-ECO-011 × safety steward), prospective stale-адаптер, bundle_state; этап B — `runner.py` (шаговая машина S0–S8), `console_model.py` (read-only view-model), `console.py` (behaviour console TUI, см. ниже); `design_guard.py` — чистый парсер DSL Q requirements/design (резолюции архитектурных вопросов) и покрытие, без git/файловой системы; `acceptance_guard.py` — чистый парсер AC-DSL acceptance-узла (критерии приёмки qa) и покрытие Must-требований FR/NFR входного набора behaviour/requirements, без git/файловой системы; `decomposition_guard.py` — чистый парсер DT-грамматики decomposition-узла (tech-lead-разбивка design на задачи) и инварианты графа (сюръекция BEH, single-owner, verify-контракт, ацикличность, стоки групп), без git/файловой системы; `spec_loop.py` — операторская кнопка `make spec-loop SUBJECT='…' REPO=…`: одна команда ведёт workstream через весь конвейер с остановкой на каждой человеческой границе (мерж бандл-PR, approve tasks-спеки); merge-authority жёстко human, повтор ищет прогон по (repo, subject), неоднозначности — fail-closed; `task_bridge.py` — draft tasks.md-спека из вмерженного бандла PR-ом в репо-владелец (`make behaviour-tasks ARGS='--run-id …'`; approve — человек), на полном DAG (с acceptance и decomposition) — 1 DT = 1 задача через `render_tasks_dt`; легаси-бандлы доставляются через `--legacy-bundle=3` (charter→requirements→behaviour-spec, без design/acceptance/decomposition), `--legacy-bundle=4` (+ design, без acceptance/decomposition) или `--legacy-bundle=5` (+ decomposition, но без acceptance — бандл до раскатки acceptance-узла, decomposition пинует только design) с ТОЧНЫМ фактическим составом бандла; `--approve-node <node-id>` выносит узел активного DAG на одобрение candidate-PR-ом, а после человеческого мержа этого PR записывает подпись финализирующим PR-ом — это ЕДИНСТВЕННАЯ дорога узла в `approved` (§I12); волновой режим (`make spec-loop … ARGS='--waves'`, `make behaviour-run ARGS='start --authoring waves …'`; спека `docs/superpowers/specs/2026-09-22-sequential-node-approval-design.md`): узлы одобряются по ходу авторинга — пять candidate-PR по уровням DAG (W1 charter … W4 design+acceptance одной заявкой, W5 decomposition), заявка волны несёт байты ветки волны (`source_sha`), edge-check (`governance/edge_check/`, координатор + адаптер публикации) обязателен на каждой волне и публикуется в candidate evidence-коммитом и одобряющим ревью, finalize мержит агент на resume, `make behaviour-run ARGS='reopen --run-id … --node <node>'` переоткрывает узел и ведёт `stale` нижние уровни через переодобрение по base; консоль показывает волну и per-wave op'ы; последовательность на узел: candidate-PR → его мерж человеком из allowlist (это и есть акт подписи; ОГОВОРКА: пока источник allowlist контролирует исполнитель — значение читается из окружения запускающего процесса, — независимая авторизация НЕ гарантируется, проверка есть defense-in-depth, `@id:approver-policy-trusted-source`) → `--approve-node` снова, и если у finalize-PR ещё нет действующего одобряющего ревью — отказ с названным шагом (`review-pr.sh <pr>`, бесплатная scope-аттестация для подтверждённо прозаического PR) и повтор `--approve-node`, продолжающий ТОТ ЖЕ finalize-PR, и порядок работы над новым воркстримом теперь такой: сгенерировать DAG → одобрить узлы топологически (`--approve-node`) → доставить; доставка одобренность только ПРОВЕРЯЕТ и подписей не ставит, поэтому её отказ на свежем бандле штатен; `--supersede` переиздаёт tasks-спеку новой ревизией (`tasks-deliver-v<N>`) после correction'а апстрима вместо мутации доставленной v1, `--abandon-revision <n>` (вместе с обязательным `--reason`) переводит незавершённую ревизию переиздания в терминальный `abandoned`, а `--replace-revision <n>` (только вместе с `--supersede` и тем же `--reason`) отзывает НЕЗАМЕРЖЕННОЕ предложение завершённой ревизии: новая ревизия несёт `replaces_revision`/`replaces_pr`/`replacement_reason`, PR отозванной закрывается механикой внутри crash-safe порядка, её ветка удаляется после создания нового PR — запись отозванной ревизии при этом не мутируется, а вмерженный PR не отзывается никогда. Спека: docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md. Тесты: `uv run --frozen --group governance pytest tests/test_governance_*.py` |
+| `repos.sh` | polyrepo wrapper: status / fetch / pull / dirty / branches / bootstrap / exec. The repo list is auto-discovered by `*/.git` |
+| `Makefile` | aliases: `make morning` (fetch+status+inbox), `make drift`, `make conformance` and others |
+| `check-contract-drift.sh` | diff of vendored contracts between repos (obs.py, report_benchmark schema) |
+| `check-agent-id-conformance.py` | ADR-ECO-003 invariants: SSOT agents-catalog ↔ arbiter ↔ Maestro |
+| `check-graph-registry-drift.py` | prograph graph (derived) ↔ registry integration map (authored); an allowlist for file/runtime links |
+| `check-plan-fields.py` | the `@blocked_by` graph between the `TODO.md` files of all repos + ownership/movement totals and the matrix (`make plan-check`). **A thin wrapper over the `plan-fields` package** — grammar/parsing/resolution come from the package; **requires `uv` + Python 3.12** (see below) |
+| `inbox.py` | incoming cross-repo requests: open issues with the `inbox` label + the acceptance verdict derived from the target repo's `TODO.md` (ADR-ECO-006); items are parsed by the shared `plan-fields` package, hence `uv` + Python 3.12, as for `check-plan-fields.py`; `make inbox` |
+| `todo_context.py` | a context pack for ONE `TODO.md` item: the line and its indented body, the epic's `goal`/`notes` from `epics.toml`, the `@blocked_by` neighbours, warnings about a path that one open item builds on and another deletes, the docs named by the item or referring to its `@id`, the repo rules and (with `--issues`) the source inbox issue. Every source reports `read`/`absent`/`not_queried`/`error`, the unread ones are named in `unknown_sources`; `execute_allowed` is computed from the content FOUND (a written requirement, with a threshold), not from the state of the source — the state answers "did we look", not "is there a requirement". Parsing and the graph are the `plan-fields` package, hence `uv` + Python 3.12; `make todo-context ARGS='--repo <r> --id <id>'` |
+| `todo_worker.py` | a run of ONE `TODO.md` item on top of the `todo_context.py` pack: `--mode plan` reads and proposes, `--mode execute` edits the checkout and runs the tests — and only when the pack says `execute_allowed`, otherwise a refusal with exit code 4 and the reason printed. There are no publish phases by design (no commit/push/PR/merge), the result is structured JSON in `out/todo/<repo>/<id>/`, not in the target repo. The harness is the built-in `codex`, as in `issue_worker.py`; `make todo-work ARGS='--repo <r> --id <id>'` |
+| `issue_console.py` | a TUI of all open issues: date, inbox/acceptance, initiator, type, grouping and launch of the selected issues in separate `tmux` sessions. Acceptance goes through the `plan-fields` package, hence `uv` + Python 3.12, as for `check-plan-fields.py`; `make issues` |
+| `discover_models.py` | discovery of provider models (ADR-ECO-003a): a report + Plane-1 TOML for a PR |
+| `discovery/` | offline manifests of observed models |
+| `governance/` | the behaviour-spec pipeline: stage A — the steward pin + characterization, merge_gate (the ADR-ECO-011 axes × steward safety), the prospective stale adapter, bundle_state; stage B — `runner.py` (the S0–S8 step machine), `console_model.py` (a read-only view model), `console.py` (the behaviour console TUI, see below); `design_guard.py` — a pure parser of the Q DSL of requirements/design (resolutions of architecture questions) and coverage, without git or the file system; `acceptance_guard.py` — a pure parser of the AC DSL of the acceptance node (qa acceptance criteria) and coverage of the Must requirements FR/NFR of the behaviour/requirements input set, without git or the file system; `decomposition_guard.py` — a pure parser of the DT grammar of the decomposition node (the tech-lead split of the design into tasks) and the graph invariants (BEH surjection, single owner, verify contract, acyclicity, group sinks), without git or the file system; `spec_loop.py` — the operator button `make spec-loop SUBJECT='…' REPO=…`: one command drives a workstream through the whole pipeline and stops at every human boundary (merging the bundle PR, approving the tasks spec); merge authority is hard-wired to human, a repeat finds the run by (repo, subject), ambiguities fail closed; `task_bridge.py` — a draft tasks.md spec from the merged bundle, as a PR to the owner repo (`make behaviour-tasks ARGS='--run-id …'`; the approval is the human's), on the full DAG (with acceptance and decomposition) — 1 DT = 1 task through `render_tasks_dt`; legacy bundles are delivered through `--legacy-bundle=3` (charter→requirements→behaviour-spec, without design/acceptance/decomposition), `--legacy-bundle=4` (+ design, without acceptance/decomposition) or `--legacy-bundle=5` (+ decomposition, but without acceptance — a bundle from before the acceptance node was rolled out, decomposition pins only design) with the EXACT actual composition of the bundle; `--approve-node <node-id>` puts a node of the active DAG up for approval with a candidate PR and, after a human merges that PR, records the signature with a finalizing PR — this is the ONLY way a node becomes `approved` (§I12); wave mode (`make spec-loop … ARGS='--waves'`, `make behaviour-run ARGS='start --authoring waves …'`; spec `docs/superpowers/specs/2026-09-22-sequential-node-approval-design.md`): nodes are approved as they are authored — five candidate PRs by DAG level (W1 charter … W4 design+acceptance in one request, W5 decomposition), the wave's request carries the bytes of the wave branch (`source_sha`), edge-check (`governance/edge_check/`, a coordinator + a publication adapter) is mandatory on every wave and is published to the candidate as an evidence commit and an approving review, the agent merges finalize on resume, `make behaviour-run ARGS='reopen --run-id … --node <node>'` reopens a node and takes the `stale` lower levels through re-approval by base; the console shows the wave and the per-wave ops; the sequence per node: candidate PR → its merge by a human from the allowlist (this is the act of signing; CAVEAT: while the executor controls the source of the allowlist — the value is read from the environment of the launching process — independent authorization is NOT guaranteed, the check is defense in depth, `@id:approver-policy-trusted-source`) → `--approve-node` again, and if the finalize PR does not yet have a valid approving review — a refusal that names the step (`review-pr.sh <pr>`, a free scope attestation for a PR confirmed to be prose) and a repeat of `--approve-node` that continues THE SAME finalize PR, and the order of work on a new workstream is now: generate the DAG → approve the nodes topologically (`--approve-node`) → deliver; delivery only CHECKS approval and puts no signatures, so its refusal on a fresh bundle is normal; `--supersede` reissues the tasks spec as a new revision (`tasks-deliver-v<N>`) after an upstream correction instead of mutating the delivered v1, `--abandon-revision <n>` (together with the mandatory `--reason`) moves an unfinished reissue revision to the terminal `abandoned`, and `--replace-revision <n>` (only together with `--supersede` and the same `--reason`) withdraws the UNMERGED proposal of a finished revision: the new revision carries `replaces_revision`/`replaces_pr`/`replacement_reason`, the PR of the withdrawn one is closed mechanically inside the crash-safe order, its branch is deleted after the new PR is created — the record of the withdrawn revision is not mutated, and a merged PR is never withdrawn. Spec: docs/superpowers/specs/2026-08-30-behaviour-spec-pipeline-design.md. Tests: `uv run --frozen --group governance pytest tests/test_governance_*.py` |
 | `all-orchestrators.code-workspace` | VSCode workspace |
 
-## Быстрый старт
+## Quick start
 
 ```bash
 cd devtools
-make morning     # fetch + сводка по всем репо + inbox-скан (утренний ритуал)
-make dirty       # только репо с незакоммиченным
-make drift       # рассинхрон вендоренных контрактов
-make conformance # agent-id каталог ↔ потребители
-make graph-drift # граф prograph ↔ карта интеграций
-make inbox       # кросс-репные запросы: что пришло и что ещё не принято
-make issues      # fleet issue TUI (space — выбрать, g — группировать, enter — запустить)
+make morning     # fetch + summary of all repos + inbox scan (the morning ritual)
+make dirty       # only repos with uncommitted changes
+make drift       # vendored contracts out of sync
+make conformance # agent-id catalog ↔ consumers
+make graph-drift # prograph graph ↔ integration map
+make inbox       # cross-repo requests: what arrived and what is not accepted yet
+make issues      # fleet issue TUI (space — select, g — group, enter — launch)
 ```
 
-### Issue console (первый TUI-срез)
+### Issue console (first TUI slice)
 
-`make issues` требует авторизованный `gh`, `tmux` и `uv` (acceptance-колонка
-резолвится через пакет `plan-fields`, как у `check-plan-fields.py` — см. ниже).
-По умолчанию выбранные issues запускаются в безопасном режиме `plan`:
-отдельный Codex worker (`issue_worker.py`) только анализирует issue и пишет
-структурированный результат по JSON Schema в
-`out/issues/<repo>/<number>/result.json` (в `devtools/`, не в целевом репо).
-Клавиша `x` переключает режим на `execute`; в нём worker может менять файлы и
-запускать тесты, но намеренно не делает commit, push, PR или merge. Эти
-publish-фазы будут добавлены после фиксации критериев принятия и review для
-каждого типа. Decision (`accept`/`reject`) — детерминированная policy-политика
-до вызова Codex: внутренний инициатор → accept, внешний → reject; модель может
-только поднять `needs_human`, а не перевернуть политику.
+`make issues` requires an authorized `gh`, `tmux` and `uv` (the acceptance column
+is resolved through the `plan-fields` package, as for `check-plan-fields.py` — see below).
+By default the selected issues are launched in the safe `plan` mode:
+a separate Codex worker (`issue_worker.py`) only analyses the issue and writes
+a structured result, by JSON Schema, to
+`out/issues/<repo>/<number>/result.json` (in `devtools/`, not in the target repo).
+The `x` key switches the mode to `execute`; in it the worker may change files and
+run tests, but deliberately does not commit, push, open a PR or merge. These
+publish phases will be added after the acceptance criteria and the review are fixed for
+each type. The decision (`accept`/`reject`) is a deterministic policy
+applied before Codex is called: an internal initiator → accept, an external one → reject; the model can
+only raise `needs_human`, not overturn the policy.
 
-Клавиши: `space` — выбор, `g` — цикл `date → repo → author → date`, `j/k` или
-стрелки — навигация, `enter` — отдельная tmux-сессия на issue (повтор на уже
-запущенном — подсказка attach), `b` — отправить выбранные issues в
-behaviour-конвейер (`governance/runner.py` S0–S8: tmux-сессия
-`beh-issue-<repo>-<n>`, subject из заголовка + `repo#N`, ws-id
-`WS-<repo>-<N>`, target — локальный клон; только internal-инициатор,
-внешний — сперва человеческий triage), `q` — выход. Колонка acceptance в списке:
-`A`/`N`/`U`/`-` = accepted / not-accepted / unverifiable / n/a (n/a — issue без
-лейбла `inbox`). `*` после логина инициатора = internal (влияет на policy-гейт
-worker'а: internal → accept, external → reject).
-Для CI и диагностики есть нетерминальный режим:
+Keys: `space` — select, `g` — the cycle `date → repo → author → date`, `j/k` or
+the arrows — navigation, `enter` — a separate tmux session per issue (a repeat on one already
+running — an attach hint), `b` — send the selected issues to the
+behaviour pipeline (`governance/runner.py` S0–S8: the tmux session
+`beh-issue-<repo>-<n>`, the subject from the title + `repo#N`, the ws-id
+`WS-<repo>-<N>`, the target — the local clone; internal initiators only,
+an external one — human triage first), `q` — quit. The acceptance column in the list:
+`A`/`N`/`U`/`-` = accepted / not-accepted / unverifiable / n/a (n/a — an issue without
+the `inbox` label). `*` after the initiator's login = internal (it affects the worker's policy
+gate: internal → accept, external → reject).
+For CI and diagnostics there is a non-terminal mode:
 
 ```bash
 uv run --frozen python issue_console.py --json
-uv run --frozen python issue_console.py --input issues.json --json  # полностью offline
+uv run --frozen python issue_console.py --input issues.json --json  # fully offline
 ```
 
-Тип сначала определяется без AI по labels/title/body. Неоднозначность остаётся
-`unknown`, а не угадывается; при запуске отдельный `issue_worker.py` возвращает
-структурированный результат (`decision`, `kind`, `todo`, `next_step`,
-`changed_files`), а не свободный текст.
+The type is first determined without AI, from labels/title/body. An ambiguity stays
+`unknown` and is not guessed; on launch a separate `issue_worker.py` returns
+a structured result (`decision`, `kind`, `todo`, `next_step`,
+`changed_files`), not free text.
 
-Флаг `--classify-ai` доклассифицирует оставшиеся `unknown` батчем через codex
-(`issue_classify.py`): ответы кэшируются в `out/issue-kind-cache.json` по ключу
-`owner/repo#number@updatedAt`, применяются только при confidence ≥ 0.75, кэш
-эволюционирует по факту обновления issue. Без флага Codex не нужен — консоль
-и `--json`/`--input` полностью офлайн. `--internal <login>` (повторяемый флаг)
-**заменяет** дефолтный набор внутренних инициаторов `{andrei-shtanakov,
-ai-prosto}` целиком, а не дополняет его.
+The `--classify-ai` flag classifies the remaining `unknown` ones in a batch through codex
+(`issue_classify.py`): the answers are cached in `out/issue-kind-cache.json` under the key
+`owner/repo#number@updatedAt`, applied only at confidence ≥ 0.75, and the cache
+evolves as issues are updated. Without the flag Codex is not needed — the console
+and `--json`/`--input` are fully offline. `--internal <login>` (a repeatable flag)
+**replaces** the default set of internal initiators `{andrei-shtanakov,
+ai-prosto}` entirely; it does not add to it.
 
-## `plan-check`: общий парсер, Python 3.12
+## `plan-check`: shared parser, Python 3.12
 
-`check-plan-fields.py` больше не несёт собственный парсер `TODO.md` — единственная
-реализация контракта plan-fields живёт в пакете **`plan-fields`** (ADR-ECO-005 PF-7).
-Скрипт оставляет за собой только своё: дискавери воркспейса, severity-политику и
-формат вывода; парсинг, резолюцию ссылок и graph-диагностику берёт из пакета
-(`parse_fleet`/`check_fleet` — канонический граф по `@id`; `check_legacy_fleet` —
-переходный legacy `<repo>#<slug>` граф по ещё-не-`@id`-нутым пунктам, помечается
+`check-plan-fields.py` no longer carries its own `TODO.md` parser — the only
+implementation of the plan-fields contract lives in the **`plan-fields`** package (ADR-ECO-005 PF-7).
+The script keeps only what is its own: workspace discovery, the severity policy and
+the output format; parsing, reference resolution and graph diagnostics come from the package
+(`parse_fleet`/`check_fleet` — the canonical graph by `@id`; `check_legacy_fleet` —
+the transitional legacy `<repo>#<slug>` graph over items that do not have an `@id` yet, marked
 `[legacy source: no @id]`).
 
-**Compat-gate (важно):** пакет требует **Python 3.12**, поэтому запинен как
-зависимость, и ЭТОТ скрипт запускается только через `uv`:
+**Compat gate (important):** the package requires **Python 3.12**, so it is pinned as
+a dependency, and THIS script is run only through `uv`:
 
 ```bash
 make plan-check                      # = uv run --frozen python check-plan-fields.py ...
@@ -105,61 +105,61 @@ uv run --frozen python check-plan-fields.py --root .. \
     --manifest ../ai-orchestrators-workspace/workspace-manifest.toml
 ```
 
-Остальные скрипты devtools остаются **stdlib / Python 3.11** и env пакета не
-трогают — переехал только `plan-check`. `pyproject.toml` + `uv.lock` пинят пакет
-на **неизменяемый коммит dispatcher** (git+subdirectory, не workspace-путь), так
-что сборка воспроизводима и `uv run --frozen --offline` работает после первого
-`uv sync`. Бамп пина — отдельным PR. Если запустить скрипт интерпретатором без
-пакета — он честно скажет об этом и выйдет (код 2), а не отработает вхолостую.
+The other devtools scripts stay **stdlib / Python 3.11** and do not touch the package's
+env — only `plan-check` moved. `pyproject.toml` + `uv.lock` pin the package
+to an **immutable dispatcher commit** (git+subdirectory, not a workspace path), so
+the build is reproducible and `uv run --frozen --offline` works after the first
+`uv sync`. A pin bump is a separate PR. If the script is run by an interpreter without
+the package, it says so honestly and exits (code 2) instead of running to no effect.
 
-Изменения поведения относительно прежней версии (тот же набор из 17 warnings и
-exit-код на текущем флоте): legacy-находки помечаются `[legacy source: no @id]`
-и всегда warning (stale legacy-блокер больше не валит билд — без стабильной
-identity это не error; канонический stale по `@id` — валит); manifest теперь
-авторитет существования репо, поэтому «no TODO / not cloned» уточняются до
-`REPO-UNKNOWN` (plan defect) / `UNRESOLVABLE` / `NO-TODO`; в покрытие добавлен
-счётчик `@id` (backlog PF-2B), плюс строка `canonical: N resolved @id edge(s)`.
+Behaviour changes relative to the previous version (the same set of 17 warnings and
+the same exit code on the current fleet): legacy findings are marked `[legacy source: no @id]`
+and are always warnings (a stale legacy blocker no longer fails the build — without a stable
+identity it is not an error; a canonical stale by `@id` does); the manifest is now
+the authority on repo existence, so "no TODO / not cloned" is refined to
+`REPO-UNKNOWN` (plan defect) / `UNRESOLVABLE` / `NO-TODO`; the coverage gained
+an `@id` counter (backlog PF-2B), plus the line `canonical: N resolved @id edge(s)`.
 
-**`DT-BLOCKER-CYCLE` (error, только fleet-режим).** Цикл в графе `@blocked_by` —
-дедлок: каждый участник ждёт другого, начать не может никто, и валидного прочтения
-у такой конфигурации нет. Правило живёт в devtools, а не в общем пакете, потому что
-цикл — свойство **собранного графа флота**: половина цикла из своего репо не видна,
-и 2026-08-22 взаимное ожидание atp-platform ↔ maestro прошло обе собственные
-проверки и было поймано руками в открытом PR, за один мерж до main. Единица находки —
-компонента сильной связности целиком, а не отдельное обратное ребро: внутри неё
-каждый ждёт каждого транзитивно, и назвать одно ребро значило бы преуменьшить объём
-застрявшего. Участники сортируются, поэтому один и тот же граф всегда рендерится
-одинаково.
+**`DT-BLOCKER-CYCLE` (error, fleet mode only).** A cycle in the `@blocked_by` graph is
+a deadlock: every participant waits for another, nobody can start, and such a configuration
+has no valid reading. The rule lives in devtools, not in the shared package, because
+a cycle is a property of the **assembled fleet graph**: half of a cycle is not visible from one's own repo,
+and on 2026-08-22 a mutual wait atp-platform ↔ maestro passed both repos' own
+checks and was caught by hand in an open PR, one merge away from main. The unit of a finding is
+the whole strongly connected component, not a single back edge: inside it
+everyone waits for everyone transitively, and naming one edge would understate how much
+is stuck. The participants are sorted, so the same graph always renders
+the same way.
 
-ADR-ECO-005a разделяет две независимые оси. Ownership публикуется как
+ADR-ECO-005a separates two independent axes. Ownership is published as
 `human-owned | repo-owned | self-owned | TBD | missing | invalid-owner |
-unknown-repo-owner`; movement — как `actionable | waiting-by-trigger |
+unknown-repo-owner`; movement — as `actionable | waiting-by-trigger |
 waiting-by-blocker | stale-condition | malformed-condition`. `plan-check`
-печатает обе суммы и полную матрицу ownership × movement. Каждая открытая
-строка входит ровно в одну ячейку, включая строки без `@id`; trigger или blocker
-никогда не превращается в owner. При конфликте условий fail-closed приоритет:
+prints both totals and the full ownership × movement matrix. Every open
+line falls into exactly one cell, including lines without an `@id`; a trigger or a blocker
+never turns into an owner. When conditions conflict, the fail-closed priority is:
 `malformed-condition` → `stale-condition` → blocker → trigger → actionable.
-`self-owned` — `@owner:repo:<свой репо>` (devtools#381): пункт не передан
-никакому внешнему принципалу, и каждый такой пункт виден ещё и warning'ом
-`PF-OWNER-REPO-SELF` с адресом `todo://`. Self vs external решает пакет
-(`repo_owner_verdicts`) — поэтому только для пунктов с `@id`: у пункта без
-`@id` вердикта нет, и он классифицируется по ключу манифеста, то есть свой
-репо там считается `repo-owned`. Недосчёт принят, а не скрыт: такой пункт и
-так несёт `PF-ID-MISSING`, а вторая нормализация identity в devtools —
-ровно то, от чего заявка просила уйти.
-Owner grammar не копируется в devtools: даже для строк без `@id` используется
-публичный `plan_fields.parse_owner()` из immutable pin.
+`self-owned` is `@owner:repo:<own repo>` (devtools#381): the item is not handed
+to any external principal, and every such item is also visible as the warning
+`PF-OWNER-REPO-SELF` with a `todo://` address. Self vs external is decided by the package
+(`repo_owner_verdicts`) — therefore only for items with an `@id`: an item without
+an `@id` has no verdict and is classified by the manifest key, that is, its own
+repo counts as `repo-owned` there. The undercount is accepted, not hidden: such an item
+already carries `PF-ID-MISSING`, and a second identity normalization in devtools is
+exactly what the request asked to get away from.
+The owner grammar is not copied into devtools: even for lines without an `@id` the
+public `plan_fields.parse_owner()` from the immutable pin is used.
 
 ## Behaviour runner (governance)
 
-`governance/runner.py` — шаговая машина S0–S8 конвейера behaviour-spec (этап B,
-этап A — governance-ядро выше в таблице). Полная цепочка авторимых узлов —
-шесть: charter → requirements → behaviour-spec → design → acceptance →
-decomposition; за S4-гейт каждого узла отвечает свой чистый гард
-(`design_guard.py`, `acceptance_guard.py`, `decomposition_guard.py` — все три
-выше в таблице). CLI-обвязка строит `RealOps`
-(единственная точка внешних эффектов: git/gh/codex/gate-check) и печатает
-человекочитаемый дамп `RunState` после каждой команды:
+`governance/runner.py` is the S0–S8 step machine of the behaviour-spec pipeline (stage B;
+stage A is the governance core, above in the table). The full chain of authored nodes has
+six: charter → requirements → behaviour-spec → design → acceptance →
+decomposition; the S4 gate of each node is the job of its own pure guard
+(`design_guard.py`, `acceptance_guard.py`, `decomposition_guard.py` — all three
+above in the table). The CLI wrapper builds `RealOps`
+(the single point of external effects: git/gh/codex/gate-check) and prints
+a human-readable dump of `RunState` after every command:
 
 ```bash
 make behaviour-run ARGS="start --subject '...' --repo alpha --repo-slug owner/alpha \
@@ -170,218 +170,221 @@ make behaviour-run ARGS="status --run-id WS-1-a1b2c3"
 # = uv run --frozen --group governance python -m governance.runner ...
 ```
 
-`--bundle-dir` по умолчанию `workstreams/<ws-id>/spec`, `--run-id` по
-умолчанию `<ws-id>-<3 случайных байта hex>`. Прогоны живут вне worktree
-целевого репо, под `devtools/out/governance-runs/<run-id>/run.json`
-(write-ahead журнал, спека §4) — не коммитятся, не публикуются.
+`--bundle-dir` defaults to `workstreams/<ws-id>/spec`, `--run-id` defaults
+to `<ws-id>-<3 random bytes as hex>`. Runs live outside the worktree
+of the target repo, under `devtools/out/governance-runs/<run-id>/run.json`
+(a write-ahead journal, spec §4) — they are not committed and not published.
 
-`--author-backend codex|disp` (дефолт `codex`) выбирает, чем авторится
-behaviour-spec узел: `codex` (дефолт, `ops.author`) или `disp` (opt-in,
-`ops.author_disp`, полируемый документ) — единственная точка входа в
-disp-цикл. charter/requirements авторятся `codex` независимо от значения;
-переключение затрагивает только behaviour-spec (B2 Task 2).
+`--author-backend codex|disp` (default `codex`) chooses what authors
+the behaviour-spec node: `codex` (the default, `ops.author`) or `disp` (opt-in,
+`ops.author_disp`, a polished document) — the single entry point to
+the disp loop. charter/requirements are authored by `codex` whatever the value;
+the switch affects only behaviour-spec (B2 Task 2).
 
-`REPO` — `git_dir` из манифеста флота (`ai-orchestrators-workspace/
-workspace-manifest.toml`). Цели живой приёмки вне флота (сейчас — `spec-loop-sandbox`)
-перечислены в `contracts/acceptance-targets/v1/targets.toml` (authority-root;
-цель обязана быть публичной и проходить стоп-кран — opt-in проба
-`DEVTOOLS_TARGETS_PROBE=1`) и берутся, только
-если репо нет в манифесте, а сам манифест прочитан без ошибок; origin
-целевого чекаута сверяется так же, как для флота.
+`REPO` is the `git_dir` from the fleet manifest (`ai-orchestrators-workspace/
+workspace-manifest.toml`). Live-acceptance targets outside the fleet (currently `spec-loop-sandbox`)
+are listed in `contracts/acceptance-targets/v1/targets.toml` (authority-root;
+a target must be public and pass the stop valve — the opt-in probe
+`DEVTOOLS_TARGETS_PROBE=1`) and are taken only
+if the repo is not in the manifest and the manifest itself was read without errors; the origin
+of the target checkout is verified the same way as for the fleet.
 
-Готовый discovery-brief можно сделать source-входом нового workstream:
+A ready discovery brief can be made the source input of a new workstream:
 
 ```bash
 make spec-loop SUBJECT="Published workflow app" REPO=alpha \
   ARGS="--brief /path/to/brief.md"
 ```
 
-`customer` brief сам является источником FR/NFR. Для `engineer` brief его
-`traces_to` обязан называть ровно один переносимый относительный путь к
-`approved customer` brief; в bundle побайтово попадут оба файла. Source-файлы
-принимаются только как UTF-8 с LF: CR/CRLF отсекаются до авторинга, чтобы eol-
-нормализация целевого Git не могла изменить immutable blob. Source layer
-лежит под `workstreams/<ws-id>/spec/00-discovery/` (в коммит S3 добавляется
-`git add -f` поштучно и сверяется по blob-ам в HEAD — ignore-правила цели его
-не теряют), пинуется charter и входит
-в `content_anchor`. До author-вызовов вход проходит вендоренный discovery
-gate; после requirements отдельный гард проверяет точный перенос каждого
-source FR/NFR и сохранение `Must`.
+A `customer` brief is itself the source of FR/NFR. For an `engineer` brief its
+`traces_to` must name exactly one portable relative path to
+an `approved customer` brief; both files go into the bundle byte for byte. Source files
+are accepted only as UTF-8 with LF: CR/CRLF are rejected before authoring, so that the eol
+normalization of the target Git cannot change the immutable blob. The source layer
+lies under `workstreams/<ws-id>/spec/00-discovery/` (it is added to the S3 commit with
+`git add -f` file by file and verified against the blobs in HEAD — the target's ignore rules
+do not lose it), is pinned by the charter and is part
+of `content_anchor`. Before the author calls the input passes the vendored discovery
+gate; after requirements a separate guard checks the exact carry-over of every
+source FR/NFR and that `Must` is preserved.
 
-E1 принимает уже выпущенный brief и не запускает discovery-интервью. Стадию
-Need (E2) запускает `--need`, когда готового брифа ещё нет — вместо brief-
-входа, взаимоисключающе с `--brief`:
+E1 accepts an already issued brief and does not start a discovery interview. The
+Need stage (E2) is started by `--need`, when there is no ready brief yet — instead of the brief
+input, mutually exclusive with `--brief`:
 
 ```bash
 make spec-loop SUBJECT="Published workflow app" REPO=alpha \
   ARGS="--need --frame customer --stakeholder po"
 ```
 
-`--frame customer|engineer` обязателен вместе с `--need`, `--stakeholder
-<role>` — декларация реального стейкхолдера (не проверка, но без неё стадия
-не стартует). `engineer`-фрейм требует `--traces-to <customer-brief.md>` —
-бриф, подписанный человеческим мержем brief-PR (`make brief-propose` →
-`make human-merge` → `make brief-approve`, последняя печатает готовую
-команду), и `--approval-pr <brief-PR>`; происхождение и политика подписи
-проверяются по фактам форджа (спека need-stage §11). Команда запускает discovery-интервью, прогон паркуется в
-постоянном статусе `waiting_interview` — bundle-ветка и worktree целевого
-репо ещё не создаются — и печатает точную команду ответа вида
+`--frame customer|engineer` is mandatory together with `--need`, `--stakeholder
+<role>` is a declaration of the real stakeholder (not a check, but without it the stage
+does not start). The `engineer` frame requires `--traces-to <customer-brief.md>` —
+a brief signed by a human merge of the brief PR (`make brief-propose` →
+`make human-merge` → `make brief-approve`, the last one prints the ready
+command), and `--approval-pr <brief-PR>`; the provenance and the signing policy
+are checked against forge facts (need-stage spec §11). The command starts a discovery interview, the run is parked in
+the persistent status `waiting_interview` — the bundle branch and the worktree of the target
+repo are not created yet — and prints the exact answer command of the form
 `discovery answer --session <id> --role <role> --file answer.yaml`.
-Стейкхолдер отвечает ЭТОЙ командой вне spec-loop, затем оператор повторяет
-кнопку с тем же `--run-id`:
+The stakeholder answers with THIS command outside spec-loop, then the operator repeats
+the button with the same `--run-id`:
 
 ```bash
 make spec-loop SUBJECT="Published workflow app" REPO=alpha \
   ARGS="--need --frame customer --stakeholder po --run-id <run-id>"
 ```
 
-Стадия останавливается статусом `stopped_interview` двумя способами: если
-discovery отверг ответ — файлом findings рядом с прогоном и подсказкой
-повторного ответа с `--supersede`; если это операционный отказ discovery —
-подсказкой восстановить ту же сессию. Восстановление доступно двумя
-флагами, каждый только в своей ситуации: `--session <id>` присоединяет
-сессию к сироте (interview начат, но `session_id` ещё не записан);
-`--new-run --ws-id <fresh-id>` начинает новый прогон и допустим только
-до стадии S1 (пока стадия Need не продвинулась дальше). Без
-`--brief`/`--need` CLI и исторические ledger работают по прежнему
-classic-пути.
+The stage stops with the status `stopped_interview` in two ways: if
+discovery rejected the answer — with a findings file next to the run and a hint
+to answer again with `--supersede`; if it is an operational failure of discovery —
+with a hint to restore the same session. Recovery is available through two
+flags, each only in its own situation: `--session <id>` attaches
+a session to an orphan (the interview was started, but `session_id` is not recorded yet);
+`--new-run --ws-id <fresh-id>` starts a new run and is allowed only
+before stage S1 (while the Need stage has not advanced further). Without
+`--brief`/`--need` the CLI and the historical ledgers work along the previous
+classic path.
 
-Сегодня S7 (merge_gate) у любого прогона уходит в `waiting_human_merge`: по
-данным вендоренной копии steward-политики (`contracts/steward-actor-policy/v1/`)
-`agent_merge_allowed=false`, а `ai-prosto` не входит в `agent_identities` —
-это факт политики, не баг раннера. Включение агентского мержа — решение
-steward-а (правка политики + bump пина вендоренной копии в этом репо), не
-правка `runner.py`.
+Today S7 (merge_gate) of any run goes to `waiting_human_merge`: according
+to the vendored copy of the steward policy (`contracts/steward-actor-policy/v1/`)
+`agent_merge_allowed=false`, and `ai-prosto` is not in `agent_identities` —
+this is a fact of the policy, not a runner bug. Enabling the agent merge is a decision
+of steward (a policy edit + a bump of the pin of the vendored copy in this repo), not
+an edit of `runner.py`.
 
 ### Behaviour console (TUI)
 
-`make behaviour-console` запускает `governance/console.py` — read-only TUI
-поверх готовых run-журналов из `devtools/out/governance-runs/`
-(`governance.console_model`, Task 3): сам модуль не пишет `run.json` и не
-запускает пайплайн.
+`make behaviour-console` starts `governance/console.py` — a read-only TUI
+over the existing run journals in `devtools/out/governance-runs/`
+(`governance.console_model`, Task 3): the module itself does not write `run.json` and does not
+start the pipeline.
 
-Клавиши: `enter` — открыть деталь выбранного прогона отдельным экраном
-(ops-журнал, findings, verdict reason, срез бандла; `q`/`escape` — назад);
-`r` — resume выбранного прогона; `v` — verify (только для ряда в статусе
-`merged_unverified` — на любом другом статусная строка объясняет отказ,
-TUI не падает); `q` — выход из консоли.
+Keys: `enter` — open the detail of the selected run on a separate screen
+(ops journal, findings, verdict reason, a slice of the bundle; `q`/`escape` — back);
+`r` — resume the selected run; `v` — verify (only for a row in the status
+`merged_unverified` — on any other the status line explains the refusal,
+the TUI does not crash); `q` — quit the console.
 
-**Без TUI:** non-TTY (stdin/stdout не терминал — CI, pipe) без `--json`
-даёт обычную plain-таблицу; `--json` печатает список прогонов JSON'ом на
-ЛЮБОМ терминале (TTY или нет); `--run-id <id>` печатает деталь одного
-прогона (`detail_to_json(run_detail(<id>))`) и тоже не запускает TUI:
+**Without the TUI:** a non-TTY (stdin/stdout is not a terminal — CI, a pipe) without `--json`
+gives an ordinary plain table; `--json` prints the list of runs as JSON on
+ANY terminal (TTY or not); `--run-id <id>` prints the detail of one
+run (`detail_to_json(run_detail(<id>))`) and also does not start the TUI:
 
 ```bash
-make behaviour-console ARGS="--json"          # все прогоны JSON
-make behaviour-console ARGS="--run-id <id>"   # деталь одного прогона
+make behaviour-console ARGS="--json"          # all runs as JSON
+make behaviour-console ARGS="--run-id <id>"   # the detail of one run
 ```
 
-`textual` — тяжёлая опциональная зависимость (uv-группа `governance`),
-импортируется лениво только внутри интерактивной TUI-ветки — обе ветки
-выше работают и без установленного `textual`.
+`textual` is a heavy optional dependency (the uv group `governance`),
+imported lazily only inside the interactive TUI branch — both branches
+above work without `textual` installed too.
 
-**Tmux-интеграция:** `r`/`v` НЕ безэффектны — они поднимают `make
-behaviour-run` в отдельной фоновой tmux-сессии (`tmux new-session -d`):
-`r` — сессию `beh-<run_id>`, `v` — `beh-verify-<parent_run_id>` (имя от
-РОДИТЕЛЯ, не от свежесгенерированного id потомка — иначе повторное
-нажатие `v` на том же ряду поднимало бы вторую сессию и создавало второй
-remediation-issue у уже помеченного родителя). Повторный вызов на уже
-запущенную цель находит существующую сессию (точный `=`-таргет, не
-префиксный матч) и подсказывает `tmux attach -t =<session>` вместо нового
-запуска. Сессия самозакрывается сразу после `make behaviour-run` (Enter —
-закрыть немедленно, автоматически — не позже чем через 60с простоя): она
-не висит вечно, поэтому дедуп по имени защищает только РЕАЛЬНО идущий
-прогон, а не любой когда-либо запущенный — повторное `r`/`v` после
-завершения прогона поднимает новую сессию, а не только даёт attach.
+**Tmux integration:** `r`/`v` are NOT effect-free — they start `make
+behaviour-run` in a separate background tmux session (`tmux new-session -d`):
+`r` — the session `beh-<run_id>`, `v` — `beh-verify-<parent_run_id>` (the name comes from
+the PARENT, not from the freshly generated id of the child — otherwise pressing
+`v` again on the same row would start a second session and create a second
+remediation issue for an already marked parent). A repeated call on an already
+running target finds the existing session (an exact `=` target, not
+a prefix match) and suggests `tmux attach -t =<session>` instead of a new
+launch. The session closes itself right after `make behaviour-run` (Enter —
+close immediately, automatically — no later than after 60 s of idling): it
+does not hang forever, so the dedup by name protects only a run that is REALLY in progress,
+not any run ever started — a repeated `r`/`v` after
+the run has finished starts a new session instead of only offering attach.
 
-## Fleet-агент
+## Fleet agent
 
-Этот репо — дом fleet-агента (наблюдает состояние флота репо и действует
-только через спеки/PR); конституция роли — в `CLAUDE.md`. Границы: dispatcher
-смотрит, Robin отвечает, steward гейтит спеки, fleet-агент управляет.
-Формальное закрепление роли и писателя `prograph-vault/derived/fleet/` —
-отдельным ADR (в работе).
+This repo is the home of the fleet agent (it observes the state of the repo fleet and acts
+only through specs/PRs); the constitution of the role is in `CLAUDE.md`. The boundaries: dispatcher
+watches, Robin answers, steward gates specs, the fleet agent manages.
+The formal establishment of the role and of the writer of `prograph-vault/derived/fleet/` is
+a separate ADR (in progress).
 
-Конвейер проверки флота:
+The fleet check pipeline:
 
     make snapshot      # github-checker snapshot → JSON (git + PRs/issues/alerts)
-    make fleet-report  # то же + fleet_report.py → markdown-отчёт
+    make fleet-report  # the same + fleet_report.py → a markdown report
 
-Скилл `skills/fleet-check/` (установка: скопировать в `.claude/skills/`)
-ведёт полный цикл: снапшот → отчёт → PR в `prograph-vault/derived/fleet/`.
+The `skills/fleet-check/` skill (installation: copy it to `.claude/skills/`)
+runs the full cycle: snapshot → report → a PR to `prograph-vault/derived/fleet/`.
 
-## DarkFactory для коллег
+## DarkFactory for colleagues
 
-Лёгкая установка режима test на свой Mac или Linux и репо: `sh install.sh`, затем
-`dfl init-repo` и `dfl run`. Пошаговая памятка, в том числе что в test
-выключено: [docs/darkfactory-for-colleagues.md](docs/darkfactory-for-colleagues.md).
-`install.sh` ставит и скил `darkfactory` (`~/.claude/skills/`): тот же путь
-разговором в Claude Code Desktop.
+A light installation of test mode on your own Mac or Linux machine and repo: `sh install.sh`, then
+`dfl init-repo` and `dfl run`. The step-by-step guide, including what is switched off
+in test mode: [docs/darkfactory-for-colleagues.md](docs/darkfactory-for-colleagues.md).
+`install.sh` also installs the `darkfactory` skill (`~/.claude/skills/`): the same path
+as a conversation in Claude Code Desktop.
 
-### Личный проект
+The output of `dfl` is Russian by default, so the messages quoted in this chapter are
+given verbatim in Russian, with an English gloss in parentheses.
 
-`dfl run --subject '…'` первым делом спрашивает: «Что это за проект?» — личный
-(для себя, возможно с близким кругом) или enterprise. Ответ номером. Без
-терминала вопрос не задаётся и берётся enterprise; личный путь явно:
-`--track personal` (или `--track enterprise`).
+### Personal project
 
-На личном пути агент ведёт свободный разговор: спрашивает о цели, о том, кто и
-как будет пользоваться, что важно, а что нет; замечает противоречия в ответах и
-переспрашивает. Вопросов не больше 20. В конце он пересказывает бриф сводкой и
-спрашивает «Верно?» — ваше «да» и есть одобрение. В брифе: цели, функции,
-контекст и список «Уточнить» (то, что осталось неясным).
+`dfl run --subject '…'` first of all asks «Что это за проект?» ("What kind of project is this?") — personal
+(for yourself, possibly with a close circle) or enterprise. The answer is a number. Without
+a terminal the question is not asked and enterprise is taken; the personal track explicitly:
+`--track personal` (or `--track enterprise`).
 
-Дальше агент работает сам: пишет дизайн и разбивку на задачи, проверяет каждый
-из них (edge-check) и сам правит замечания; вам задаёт вопрос только если нужно
-решение по существу, и всегда с вариантами. Бриф, дизайн и задачи уходят в spec-PR,
-который агент вмерживает сам (в режиме test). Затем spec-runner реализует задачи
-и открывает итоговый PR — его мержите вы, это единственное действие человека.
-Следить за ходом можно через `dfl log`, а за работой spec-runner — через
-`spec-runner tui` в каталоге проекта. Enterprise-путь не изменился.
+On the personal track the agent holds a free conversation: it asks about the goal, about who will
+use the result and how, what matters and what does not; it notices contradictions in the answers and
+asks again. There are at most 20 questions. At the end it retells the brief as a summary and
+asks «Верно?» ("Correct?") — your «да» ("yes") is the approval. The brief holds: goals, features,
+context and the list «Уточнить» ("To clarify": what remained unclear).
 
-Несколько личных проектов в одном репо: `dfl run --subject '<тема>'` продолжает
-прогон этой темы, `dfl run` без темы — последний. Бросить личный прогон —
-`dfl abandon` (с `--subject` — прогон этой темы): каталог прогона уходит в
-`out/personal-runs-abandoned/<время>/` (обратимо); открытые PR, ветку прогона и
-файлы бандла в репо уберите сами.
+From there the agent works on its own: it writes the design and the split into tasks, checks each
+of them (edge-check) and fixes the remarks itself; it asks you a question only when a decision
+on substance is needed, and always with options. The brief, the design and the tasks go into a spec PR,
+which the agent merges itself (in test mode). Then spec-runner implements the tasks
+and opens the final PR — you merge it, and this is the only human action.
+You can follow the progress through `dfl log`, and the work of spec-runner through
+`spec-runner tui` in the project directory. The enterprise track has not changed.
 
-### Пауза на просмотр этапа
+Several personal projects in one repo: `dfl run --subject '<subject>'` continues
+the run of that subject, `dfl run` without a subject — the latest one. To drop a personal run —
+`dfl abandon` (with `--subject` — the run of that subject): the run directory moves to
+`out/personal-runs-abandoned/<time>/` (reversible); remove the open PRs, the run branch and
+the bundle files in the repo yourself.
 
-По умолчанию `dfl` проходит этапы сам. Чтобы посмотреть результат этапа до того,
-как конвейер пойдёт дальше, включите паузу. Этапы личного пути: бриф, дизайн,
-декомпозиция; enterprise: устав, требования, спецификация поведения, дизайн,
-приёмка, декомпозиция.
+### Pause to review a stage
 
-Включить: `dfl run --review design,decomposition` (имена: `brief`, `charter`,
+By default `dfl` goes through the stages on its own. To look at the result of a stage before
+the pipeline moves on, switch on a pause. The stages of the personal track: brief, design,
+decomposition; enterprise: charter, requirements, behaviour specification, design,
+acceptance, decomposition.
+
+To switch it on: `dfl run --review design,decomposition` (the names: `brief`, `charter`,
 `requirements`, `behaviour-spec`, `design`, `acceptance`, `decomposition`),
-`--review all` — все этапы пути, `--review none` — без пауз. Этап чужого пути
-(`brief` на enterprise, `charter` на личном) во флаге — отказ с перечнем
-допустимых, в конфиге — молча не действует (конфиг общий). Выбор фиксируется
-при старте прогона; на продолжении другой `--review` — отказ (сначала
-`dfl abandon`). То же в конфиге: `[review] pause_after = ["design"]`; флаг
-сильнее конфига. Таблицу `[review]` понимают загрузчик devtools (#775) и
-копия в discovery (discovery#78); на более старом discovery она ломает загрузку
-конфига. Паузы нет на волне переодобрения после `--reopen`:
-она одобряет прежний текст узла, и замечание в него не попало бы.
+`--review all` — all stages of the track, `--review none` — no pauses. A stage of the other track
+(`brief` on enterprise, `charter` on personal) in the flag is a refusal with the list
+of allowed ones, in the config it silently has no effect (the config is shared). The choice is fixed
+when the run starts; a different `--review` on a continuation is a refusal (first
+`dfl abandon`). The same in the config: `[review] pause_after = ["design"]`; the flag
+is stronger than the config. The `[review]` table is understood by the devtools loader (#775) and
+the copy in discovery (discovery#78); on an older discovery it breaks the loading
+of the config. There is no pause on the re-approval wave after `--reopen`:
+it approves the previous text of the node, and a remark would not get into it.
 
-Что видно: «этап готов и прошёл проверку», ссылка `file://` на файл, подсказка.
-«дальше», «да», «ок» или «1» (всей строкой) — идти дальше. Иначе пишите замечания
-своими словами до пустой строки; `/стоп` — поставить на паузу.
+What you see: «этап готов и прошёл проверку» ("the stage is ready and passed the check"), a `file://` link to the file, a hint.
+«дальше», «да», «ок» ("next", "yes", "ok") or «1» (as the whole line) — go on. Otherwise write your remarks
+in your own words up to an empty line; `/стоп` (`/stop`) — put the run on pause.
 
-После замечаний агент переписывает файл, edge-check идёт заново, пауза
-показывается снова. Если правка удаляет пункт, спросит с номером и названием:
-«Удалить D-02 — «Экспорт отчётов в CSV»? 1. удалить · 2. оставить» (без названия —
-начало текста пункта); если снимает Must — «Снять Must с FR-01 — «…»?»; если
-иначе меняет пункт с замечанием проверки — «Принять правку FR-02 — «…»?». На enterprise-пути замечания обрабатываются до PR этапа и перечисляются
-в его описании. Без терминала замечания и ответ на вопрос об удалении принимает
-`dfl reply` (см. «`dfl pending` и `dfl reply`» ниже), в том числе замечания к
-брифу личного пути (см. «Личный путь без терминала»). Замечания принимаются только с автором
-claude; с другим автором пауза не пропускается, `dfl` лишь подсказывает ссылки.
+After the remarks the agent rewrites the file, edge-check runs again, the pause
+is shown again. If the edit removes an item, it asks with the number and the title:
+«Удалить D-02 — «Экспорт отчётов в CSV»? 1. удалить · 2. оставить» ("Remove D-02 — "Export of reports to CSV"? 1. remove · 2. keep"; without a title —
+the beginning of the item text); if it drops Must — «Снять Must с FR-01 — «…»?» ("Drop Must from FR-01 — "…"?"); if
+it changes an item with a check remark in another way — «Принять правку FR-02 — «…»?» ("Accept the edit of FR-02 — "…"?"). On the enterprise track the remarks are processed before the stage PR and are listed
+in its description. Without a terminal the remarks and the answer to the removal question are taken by
+`dfl reply` (see "`dfl pending` and `dfl reply`" below), including remarks on
+the brief of the personal track (see "The personal track without a terminal"). Remarks are accepted only with the author
+claude; with another author the pause is not skipped, `dfl` only suggests the links.
 
-### Прогресс реализации
+### Implementation progress
 
-Пока spec-runner исполняет задачи, `dfl run` показывает каждое событие
-новой строкой, а последней строкой — живой отсчёт текущей задачи:
+While spec-runner executes the tasks, `dfl run` shows every event
+as a new line, and as the last line — a live count for the current task:
 
 ```
 ▶ TASK-004 «Команда find» — начата
@@ -390,18 +393,19 @@ claude; с другим автором пауза не пропускается,
   TASK-005 · 5 из 16 · 03:17
 ```
 
-Отсчёт идёт от старта текущей попытки, пока жив процесс раннера; в конце —
-`реализация: сделано N из M · время` (сделанное до остановки тоже входит).
-Источник — файл состояния spec-runner (`.executor-*state.db`, только на
-чтение) и `tasks.md` прогона. Без терминала (вывод в файл) и на `-vvv`
-живой строки нет, строки событий остаются. Файл состояния не появился за
-30 с — одна строка `прогресс недоступен: нет <путь>`. Подробности по-прежнему
-в `spec-runner tui --spec-prefix=<ws>-` из каталога проекта.
+(«начата» — started, «готова» — done, «попытка 2» — attempt 2, «5 из 16» — 5 of 16.)
+The count runs from the start of the current attempt while the runner process is alive; at the end —
+`реализация: сделано N из M · время` ("implementation: done N of M · time"; what was done before a stop is included too).
+The source is the spec-runner state file (`.executor-*state.db`, read
+only) and the `tasks.md` of the run. Without a terminal (output to a file) and with `-vvv`
+there is no live line, the event lines remain. The state file did not appear within
+30 s — one line `прогресс недоступен: нет <path>` ("progress unavailable: no <path>"). The details are still
+in `spec-runner tui --spec-prefix=<ws>-` from the project directory.
 
-### Ручные проверки в конце прогона
+### Manual checks at the end of a run
 
-Проверки `kind: manual` конвейер не исполняет. Поэтому перед словами «конвейер
-закончен» `dfl` спрашивает по каждой (оба пути, test и strict одинаково):
+The pipeline does not execute `kind: manual` checks. So before the words «конвейер
+закончен» ("the pipeline is finished") `dfl` asks about each one (both tracks, test and strict alike):
 
 ```
 проверяйте код из PR #12: gh pr checkout 12 (назад: git switch -)
@@ -410,505 +414,508 @@ claude; с другим автором пауза не пропускается,
 1. выполнено · 2. не выполнено · 3. принять с оговоркой
 ```
 
-Код прогона живёт в ветке PR — рабочий каталог `dfl` не переключает, и до
-мержа там старый код (и нет файла шагов). Поэтому перед вопросами `dfl`
-подсказывает, как переключиться (влитый PR — «проверяйте на обновлённой
-базе (git pull)»), а если кода PR нет в истории `HEAD` рабочего каталога
-(голова открытого PR, коммит мержа влитого — любой способ мержа) —
-предупреждает «⚠ в рабочем каталоге нет кода PR …». Не блокирует; форджа не
-ответила — без предупреждения. В `dfl pending` подсказка — строкой «ссылка:»
+(In English: "check the code from PR #12: gh pr checkout 12 (back: git switch -)"; "Manual check
+BEH-39 (TASK-018): "reliability threshold NFR-01 ≥ 9/10""; "steps: …"; the options
+"1. passed · 2. failed · 3. accept with a caveat".)
+The code of the run lives in the PR branch — `dfl` does not switch the working directory, and until
+the merge the old code is there (and the steps file is missing). So before the questions `dfl`
+suggests how to switch (a merged PR — «проверяйте на обновлённой
+базе (git pull)», "check on the updated base (git pull)"), and if the PR code is not in the history of the working directory's `HEAD`
+(the head of an open PR, the merge commit of a merged one — any merge method) —
+it warns «⚠ в рабочем каталоге нет кода PR …» ("⚠ the working directory does not have the code of PR …"). It does not block; if the forge did not
+answer — no warning. In `dfl pending` the hint is the line «ссылка:» ("link:")
 (#806).
 
-«С оговоркой» просит текст оговорки; «не выполнено» — необязательный
-комментарий и заводит issue в репо проекта (без меток; одна на проверку).
-Ответы уходят одним комментарием в PR с кодом, а финальная строка называет
-непройденное: `…; ручные проверки — не выполнено: 1 (BEH-39 → issue #24)`.
-Мерж это не блокирует. Ответ окончателен: позже цель достигнута — закройте
-issue, `dfl status -v` покажет «закрыт — выполнено позже». Пока ответы не
-даны, конвейер не закончен (новая тема в репо не начнётся); `/стоп` —
-ответить потом, `dfl run` спросит только оставшиеся; без терминала `dfl`
-останавливается с подсказкой. Прогоны, начатые до этой функции, не
-спрашиваются.
+«принять с оговоркой» ("accept with a caveat") asks for the text of the caveat; «не выполнено» ("failed") — for an optional
+comment, and it opens an issue in the project repo (without labels; one per check).
+The answers go as one comment into the PR with the code, and the final line names
+what did not pass: `…; ручные проверки — не выполнено: 1 (BEH-39 → issue #24)` ("…; manual checks — failed: 1 (…)").
+This does not block the merge. An answer is final: if the goal is reached later — close
+the issue, `dfl status -v` will show «закрыт — выполнено позже» ("closed — done later"). Until the answers are
+given, the pipeline is not finished (a new subject in the repo will not start); `/стоп` (`/stop`) —
+answer later, `dfl run` will ask only about the remaining ones; without a terminal `dfl`
+stops with a hint. Runs started before this feature are not
+asked.
 
-Без терминала вопрос виден в `dfl pending`, ответ — `dfl reply --id <id>
-(--text … | --file …)`, затем `dfl run`. Принимаются: `review` — «дальше» (на
-дизайне и декомпозиции ещё и замечания словами; бриф личного пути — только
-«дальше»); `remarks-confirm` (удалить/снять/принять правку) — `1`/«да»/слово
-вопроса (удалить, снять, принять) или `2`/«оставить»/«нет»; `edge` — номер
-варианта, «своё: …», «не согласен: <почему>»; `manual` — как выше. Ответ
-проверяется сразу. Продолжение не повторяет оплаченное: правка этапа, разбор
-edge-check и ждущий круг сохраняются. Ручная правка файла этапа сбрасывает
-правку; ручная правка узла, пока ждёт вопрос edge-check, сбрасывает разбор на
-личном пути, а в enterprise её ловит перепроверка после переписывания.
+Without a terminal the question is visible in `dfl pending`, the answer is `dfl reply --id <id>
+(--text … | --file …)`, then `dfl run`. Accepted: `review` — «дальше» ("next"; on
+design and decomposition also remarks in words; the brief of the personal track — only
+«дальше»); `remarks-confirm` (remove/drop/accept the edit) — `1`/«да»/the word
+of the question («удалить», «снять», «принять»: remove, drop, accept) or `2`/«оставить»/«нет» ("keep"/"no"); `edge` — the number
+of an option, «своё: …» ("own: …"), «не согласен: <почему>» ("disagree: <why>"); `manual` — as above. The answer
+is checked at once. A continuation does not repeat what was paid for: the stage edit, the edge-check
+analysis and the waiting round are kept. A manual edit of the stage file resets
+the edit; a manual edit of a node while an edge-check question is waiting resets the analysis on
+the personal track, and on enterprise it is caught by the recheck after the rewrite.
 
-Интервью enterprise без терминала (#766): `dfl run` ставит вопрос в
-`dfl pending` по одному — `interview-question` (вопрос discovery),
-`interview-topup` (добор непокрытой темы после неполного конца) и
-`interview-repair` (находки проверки брифа: GC-08, GC-13, GC-05) и
-печатает строку «ждёт ответа» с текстом вопроса (терминальной подсказки
-`dfl answer --file` на этом пути нет). В
-`dfl pending --json` поле `data` несёт `prompt` для раскладки ответа, покрытие
-тем (`coverage`) и находки (`findings`). Ответ по существу — раскладкой скила:
-`dfl answer --items f.json --id <id>` (`{"text": …, "items": […]}`, проверяет
-`dfl`); «пропустить» и вердикт реализуемости GC-05 («да» или что не так
-словами) — `dfl reply`, затем `dfl run`. `dfl interview --json` — вопрос,
-покрытие, находки и готовность данными.
-Во фрейме заказчика `interview-repair` чинит и находки контракта брифа v1.3
-(GC-18…GC-21, #813): категория NFR (`category:NFR-NN`), владелец процесса,
-данных, качества, эксплуатации (`owner:<домен>`) и подтверждающий со сроком
-допущений (`assumptions`) — `dfl reply` текстом («да» на гипотезу категории;
-«никто»/«неизвестно» — открытый вопрос аналитику); ожидания по скорости и
-стоимости (`nfr:perf`, `nfr:cost`; ещё «неизвестно» через `dfl reply`) и
-недостающая категория таблицы перевода (`table:<категория>`) —
-`dfl answer --items`. Строки таблицы из записанных предпочтений `dfl run`
-дописывает сам, без вопроса.
+The enterprise interview without a terminal (#766): `dfl run` puts a question into
+`dfl pending` one at a time — `interview-question` (a discovery question),
+`interview-topup` (topping up an uncovered topic after an incomplete end) and
+`interview-repair` (findings of the brief check: GC-08, GC-13, GC-05) — and
+prints the line «ждёт ответа» ("awaiting an answer") with the text of the question (there is no terminal hint
+`dfl answer --file` on this path). In
+`dfl pending --json` the `data` field carries the `prompt` for laying out the answer, the topic
+coverage (`coverage`) and the findings (`findings`). An answer on substance is given as the skill's layout:
+`dfl answer --items f.json --id <id>` (`{"text": …, "items": […]}`, checked by
+`dfl`); «пропустить» ("skip") and the GC-05 feasibility verdict («да», "yes", or what is wrong,
+in words) — `dfl reply`, then `dfl run`. `dfl interview --json` gives the question,
+the coverage, the findings and the readiness as data.
+In the customer frame `interview-repair` also repairs the findings of the brief contract v1.3
+(GC-18…GC-21, #813): the NFR category (`category:NFR-NN`), the owner of the process,
+the data, the quality, the operation (`owner:<domain>`) and the confirmer with a deadline
+for assumptions (`assumptions`) — `dfl reply` with text («да» to the category hypothesis;
+«никто»/«неизвестно», "nobody"/"unknown" — an open question to the analyst); the expectations on speed and
+cost (`nfr:perf`, `nfr:cost`; also «неизвестно» through `dfl reply`) and
+a missing category of the translation table (`table:<category>`) —
+`dfl answer --items`. The table rows from the recorded preferences are added by `dfl run`
+itself, without a question.
 
-Личный путь без терминала (#766 срез 4): интервью ведёт скил, а не `dfl`, и
-платных вызовов интервью `dfl` не делает. Цикл скила:
-`dfl run` → `dfl pending --json` (вопрос `interview-personal`: тема, путь к
-`interview.jsonl`, `prompt` интервьюера, счётчики) → `dfl note --id <id> --role
-agent|human --text '…' [--option '…']` на каждую реплику (вопросов агента не
-больше `MAX_QUESTIONS`, дальше — «собирайте бриф») → `dfl brief --id <id> --file
-brief.json` (объект брифа без обёртки). Код 1 — в брифе проблемы (выведены
-построчно): скил правит и сдаёт снова; код 2 — отказ. `--accept-uncovered`
-принимает бриф как есть: функции без критерия и все замечания проверки уходят
-в «Уточнить»; так же бриф принимается принудительно после лимита вопросов или
-проверок подряд.
-Принятый бриф `dfl` сам превращает в сводку «Верно?» (`brief-confirm`) — скил
-её не пересказывает и JSON человеку не показывает. `dfl reply --id <id> --text
-да` (или «1»; регистр и точка в конце не важны: «Да.», «1.») подтверждает бриф
-при следующем `dfl run`, если черновик по-прежнему совпадает с показанной
-сводкой (иначе бриф собирается заново); любой другой текст — поправка: она
-попадёт в журнал как «поправить: …» и интервью начнётся снова
-(`interview-personal` → `dfl brief` → «Верно?»). Поправка — только словами:
-голое «2», «2.», «поправить:» или «fix:» без текста `dfl reply` отклоняет.
-Строка ожидания и `dfl pending` на `interview-personal` зовут в `dfl note` и
-`dfl brief`, не в `dfl reply`. Пауза на `brief` (`--review
-brief`) тоже принимает замечания через `dfl reply`: замечание запускает тот же
-круг, после подтверждённого брифа пауза показывается снова. В терминале
-`dfl run` забирает интервью себе и продолжает тот же журнал. `dfl interview
---json` для личного прогона — `track`, тема, счётчики и черновик брифа.
+The personal track without a terminal (#766 slice 4): the interview is led by the skill, not by `dfl`, and
+`dfl` makes no paid interview calls. The skill's cycle:
+`dfl run` → `dfl pending --json` (the question `interview-personal`: the subject, the path to
+`interview.jsonl`, the interviewer's `prompt`, the counters) → `dfl note --id <id> --role
+agent|human --text '…' [--option '…']` for every turn (at most `MAX_QUESTIONS`
+agent questions, after that — «соберите бриф», "assemble the brief") → `dfl brief --id <id> --file
+brief.json` (the brief object without a wrapper). Code 1 — the brief has problems (printed
+line by line): the skill fixes it and submits again; code 2 — a refusal. `--accept-uncovered`
+accepts the brief as is: features without a criterion and all check remarks go
+to «Уточнить»; the brief is accepted in the same forced way after the limit of questions or
+of checks in a row.
+`dfl` itself turns the accepted brief into the «Верно?» summary (`brief-confirm`) — the skill
+does not retell it and does not show the JSON to the person. `dfl reply --id <id> --text
+да` (or «1»; case and a trailing period do not matter: «Да.», «1.») confirms the brief
+at the next `dfl run`, if the draft still matches the summary that was
+shown (otherwise the brief is assembled again); any other text is a correction: it
+goes into the journal as «поправить: …» ("fix: …") and the interview starts again
+(`interview-personal` → `dfl brief` → «Верно?»). A correction is only in words:
+a bare «2», «2.», «поправить:» or «fix:» without text is rejected by `dfl reply`.
+The waiting line and `dfl pending` on `interview-personal` point to `dfl note` and
+`dfl brief`, not to `dfl reply`. The pause on `brief` (`--review
+brief`) also accepts remarks through `dfl reply`: a remark starts the same
+round, and after the brief is confirmed the pause is shown again. In a terminal
+`dfl run` takes the interview over and continues the same journal. `dfl interview
+--json` for a personal run — `track`, the subject, the counters and the draft of the brief.
 
-### `--lang en`: личный путь по-английски
+### `--lang en`: the personal track in English
 
-`dfl run --lang en` на новом прогоне — вопросы, экраны, промпты агентов и
-артефакты (бриф, дизайн, декомпозиция, `tasks.md`, тело PR) по-английски.
-Язык можно задать и переменной `DFL_LANG=en`; `export DFL_LANG=en` делает
-английскими и заголовки `dfl status`. Порядок для нового прогона: `--lang` →
-`DFL_LANG` → `ru`. Язык сохраняется в прогоне, и на продолжении команды
-(`dfl run`, `dfl reply`, `dfl pending`) всегда следуют языку прогона — флаг и
-env его не меняют (расхождение — строка предупреждения). Недопустимое значение —
-отказ с кодом 2. Прогоны без поля языка — русские, русский вывод не изменился.
-Enterprise-прогоны `--lang`/`DFL_LANG` не затрагивают: они всегда по-русски
-(по-английски — лишь отказы и подсказки до начала прогона).
+`dfl run --lang en` on a new run — the questions, the screens, the agent prompts and
+the artifacts (brief, design, decomposition, `tasks.md`, the PR body) in English.
+The language can also be set by the variable `DFL_LANG=en`; `export DFL_LANG=en` makes
+the headers of `dfl status` English too. The order for a new run: `--lang` →
+`DFL_LANG` → `ru`. The language is saved in the run, and on a continuation the commands
+(`dfl run`, `dfl reply`, `dfl pending`) always follow the language of the run — the flag and
+the env do not change it (a mismatch is a warning line). An invalid value is
+a refusal with code 2. Runs without a language field are Russian; the Russian output has not changed.
+Enterprise runs are not affected by `--lang`/`DFL_LANG`: they are always in Russian
+(in English — only the refusals and hints before the run starts).
 
-Английские слова ответа принимаются в обоих режимах: `next`/`yes`/`ok`/`done`,
+The English answer words are accepted in both modes: `next`/`yes`/`ok`/`done`,
 `remove`/`drop`/`accept`/`keep`, `own:`/`disagree:`, `/stop`, `skip`/`don't know`,
-`fix:`, вердикты ручных проверок `passed`/`failed`/`passed with caveat`.
+`fix:`, the manual check verdicts `passed`/`failed`/`passed with caveat`.
 
-Пока не переведено: enterprise-путь, `--help`, документация, вывод самого
-spec-runner, несколько редких веток ошибок.
+Not translated yet: the enterprise track, `--help`, the documentation, the output of
+spec-runner itself, a few rare error branches.
 
-## Конфиг DarkFactory (`config.toml`)
+## DarkFactory config (`config.toml`)
 
-Учётки, профили gh и источник политики берутся из
-`$XDG_CONFIG_HOME/darkfactory/config.toml` (по умолчанию
-`~/.config/darkfactory/config.toml`); зашитых в код значений и fallback нет:
-нет файла или ключа — отказ с названием файла и ключа. Образец со значениями
-владельца — `templates/darkfactory/config.strict.example.toml` (код его не читает).
+The accounts, the gh profiles and the policy source are taken from
+`$XDG_CONFIG_HOME/darkfactory/config.toml` (by default
+`~/.config/darkfactory/config.toml`); there are no values hard-coded in the code and no fallback:
+no file or no key — a refusal naming the file and the key. A sample with the owner's
+values is `templates/darkfactory/config.strict.example.toml` (the code does not read it).
 
-- Ключи: `schema = "darkfactory-config/v1"`, `mode`, `[accounts]` (`human`, `agent`,
+- Keys: `schema = "darkfactory-config/v1"`, `mode`, `[accounts]` (`human`, `agent`,
   `human_gh_config_dir`, `agent_gh_config_dir`), `[policy]` (`repo`, `ref`, `path`),
-  `[workspace] root`, `[harness]` (`author`, `model`), опционально `[app]`.
-- Режимы: `strict` — `[policy]` обязателен, каталоги профилей gh только из перечня
-  `governance/secret_dirs.py`, профили человека и агента различаются; `test` —
-  `[policy]` необязателен, ограничений на каталоги нет.
-- Источник политики всегда `contracts/approval-policy-source/v1/source.env`;
-  `[policy]` конфига, если задан, обязан с ним совпасть.
-- Приоритет: переменные окружения (`REVIEW_LOGIN`, `REVIEW_GH_CONFIG_DIR`, ...)
-  перекрывают конфиг.
-- `human-merge.sh` мержит всегда от `accounts.human_gh_config_dir` (его перекрывает
-  `HUMAN_GH_CONFIG_DIR`); выставленный `GH_CONFIG_DIR` оператора не учитывается.
-- Установка на хост (действие владельца, до мержа PR с чтением конфига):
+  `[workspace] root`, `[harness]` (`author`, `model`), optionally `[app]`.
+- Modes: `strict` — `[policy]` is mandatory, the gh profile directories only from the list in
+  `governance/secret_dirs.py`, the human and agent profiles differ; `test` —
+  `[policy]` is optional, there are no restrictions on the directories.
+- The policy source is always `contracts/approval-policy-source/v1/source.env`;
+  the config's `[policy]`, if set, must match it.
+- Priority: environment variables (`REVIEW_LOGIN`, `REVIEW_GH_CONFIG_DIR`, ...)
+  override the config.
+- `human-merge.sh` always merges as `accounts.human_gh_config_dir` (overridden by
+  `HUMAN_GH_CONFIG_DIR`); the operator's exported `GH_CONFIG_DIR` is not taken into account.
+- Installation on a host (the owner's action, before merging a PR that reads the config):
   `mkdir -p ~/.config/darkfactory && cp templates/darkfactory/config.strict.example.toml ~/.config/darkfactory/config.toml`,
-  проверка: `python3 -I governance/df_config.py get accounts.agent` печатает `ai-prosto`.
-  Скрипты, читающие учётки из конфига (`review-pr.sh`, `df_cfg`), без файла останавливаются на «нет конфига»; источник политики конфига не требует. Системный `python3` хоста должен быть ≥ 3.11 (иначе отказ с названием версии). Страж
-  `tests/test_no_owner_identities.py` не даёт вернуть литералы в код.
+  the check: `python3 -I governance/df_config.py get accounts.agent` prints `ai-prosto`.
+  Scripts that read the accounts from the config (`review-pr.sh`, `df_cfg`) stop without the file at "no config" (the message itself is Russian: «файла нет — конфиг обязателен»); the policy source does not require the config. The host's system `python3` must be ≥ 3.11 (otherwise a refusal naming the version). The guard
+  `tests/test_no_owner_identities.py` does not let the literals come back into the code.
 
-## Установка DarkFactory: этап 1
+## DarkFactory installation: stage 1
 
-Пакет `df/` (спека `docs/superpowers/specs/2026-10-13-df-installer-design.md` §3, план
-`docs/superpowers/plans/2026-10-16-df-installer-stage1.md`) ставит на хост команду
-`darkfactory` и релиз профиля из манифеста зонтика. Этап 1: проверка манифеста, lock-файлов
-членов и утверждённых CLI; учётка сборщика `df-build`; сборка релиза от её имени в
-`/opt/df/releases/<id>`; приём копией root, проверка и активация; административный Python и
-код команды отдельно от релиза (`/opt/df/admin-python/`, `/opt/df/admin/<id>/`); выбор
-моделей ролей (`models`). Рабочих ролей (`df-exec`, `df-review`, `df-publisher`), sudoers и
-запуска агентов здесь нет — это этап 2.
+The `df/` package (spec `docs/superpowers/specs/2026-10-13-df-installer-design.md` §3, plan
+`docs/superpowers/plans/2026-10-16-df-installer-stage1.md`) installs on a host the command
+`darkfactory` and the release of a profile from the umbrella manifest. Stage 1: the check of the manifest, of the members'
+lock files and of the approved CLIs; the builder account `df-build`; the build of the release under that account in
+`/opt/df/releases/<id>`; acceptance by a root copy, verification and activation; the administrative Python and
+the code of the command kept apart from the release (`/opt/df/admin-python/`, `/opt/df/admin/<id>/`); the choice
+of the role models (`models`). There are no working roles (`df-exec`, `df-review`, `df-publisher`), no sudoers and
+no agent launch here — that is stage 2.
 
-Измерено (CI `df-stage1`) на macOS 15 arm64 и Ubuntu 24.04 x86_64; иные хосты, в том числе
-другие выпуски Linux, не измерялись.
-Этап 2 требует классический sudo 1.9 (sudo.ws): sudo-rs (замер: раннер CI Ubuntu 26.04)
-отклоняется с инструкцией переключить альтернативу sudo на sudo.ws
-(`sudo update-alternatives --config sudo`); измерено на Ubuntu 24.04.
+Measured (CI `df-stage1`) on macOS 15 arm64 and Ubuntu 24.04 x86_64; other hosts, including
+other Linux releases, were not measured.
+Stage 2 requires the classic sudo 1.9 (sudo.ws): sudo-rs (measured: the CI runner Ubuntu 26.04)
+is rejected with an instruction to switch the sudo alternative to sudo.ws
+(`sudo update-alternatives --config sudo`); measured on Ubuntu 24.04.
 
-### Подготовка
+### Preparation
 
-1. Цепочки путей к `/opt/df`, `/etc/df` и `/usr/local/libexec/darkfactory` (каждый каталог
-   от `/`, в том числе `/opt`, `/etc`, `/usr/local/libexec`): владелец root, без записи для
-   группы и всех, без ACL. Иначе `darkfactory` отказывает и называет путь. На штатном образе
-   GitHub Ubuntu 24.04 `/opt` открыт на запись группе и всем и несёт ACL — CI `df-stage1`
-   перед установкой выполняет `sudo chmod go-w /opt` и `sudo setfacl -b /opt`.
-2. `git`: на Ubuntu — `sudo apt-get install git` (в минимальном образе `/usr/bin/git` нет);
-   на macOS — Command Line Tools, выбранные root (ниже, «macOS: каталог разработчика»).
-3. `uv` 0.11.23 — копия в каталог root (ниже, «Утверждённые CLI»).
-4. Python ≥ 3.12 для bootstrap. На Ubuntu 24.04 — системный `/usr/bin/python3` (3.12). На
-   macOS системный `/usr/bin/python3` — 3.9; поддерживаемый вариант — Python, поставленный
-   root утверждённым uv из п. 3 в каталог root вне дерева релиза:
+1. The path chains to `/opt/df`, `/etc/df` and `/usr/local/libexec/darkfactory` (every directory
+   from `/`, including `/opt`, `/etc`, `/usr/local/libexec`): owned by root, no write access for
+   group and others, no ACL. Otherwise `darkfactory` refuses and names the path. On the stock
+   GitHub Ubuntu 24.04 image `/opt` is writable by group and others and carries an ACL — the CI `df-stage1`
+   runs `sudo chmod go-w /opt` and `sudo setfacl -b /opt` before the installation.
+2. `git`: on Ubuntu — `sudo apt-get install git` (the minimal image has no `/usr/bin/git`);
+   on macOS — the Command Line Tools selected by root (below, "macOS: the developer directory").
+3. `uv` 0.11.23 — a copy in a root directory (below, "Approved CLIs").
+4. Python ≥ 3.12 for bootstrap. On Ubuntu 24.04 — the system `/usr/bin/python3` (3.12). On
+   macOS the system `/usr/bin/python3` is 3.9; the supported option is a Python installed
+   by root with the approved uv from item 3 into a root directory outside the release tree:
 
    ```sh
    cd / && sudo -H /usr/local/libexec/darkfactory/bin/uv --no-config python install 3.12.13 \
      --no-bin --install-dir /usr/local/libexec/darkfactory-bootstrap/python
    ```
 
-   Интерпретатор для bootstrap:
+   The interpreter for bootstrap:
    `/usr/local/libexec/darkfactory-bootstrap/python/cpython-3.12.13-macos-aarch64-none/bin/python3.12`.
 
-   `sudo` на macOS сохраняет `HOME` человека, а root-овский uv читал бы его настройки. Каждая
-   часть рецепта закрывает своё (тот же класс, что `UV_NO_CONFIG` установщика, решение
-   владельца 22.10):
-   - `--no-config` — не читаются ни пользовательская конфигурация человека
-     (`~/.config/uv/uv.toml`), ни конфигурация проекта (`uv.toml`, `[tool.uv]` в
-     `pyproject.toml`) в каталогах над текущим; любая из них могла бы подменить источник
-     загрузки Python (`python-install-mirror`, `python-downloads-json-url`), и root поставил
-     бы чужой интерпретатор;
-   - `cd /` — текущий каталог вне любого проекта;
-   - `sudo -H` — `HOME` root-а: в кеше человека (`~/.cache/uv`) не появляются файлы root;
-   - `--no-bin` — uv не кладёт ссылку `python3.12` в `~/.local/bin`.
-5. Чекаут этого репо и полный SHA коммита манифеста зонтика.
+   `sudo` on macOS keeps the human's `HOME`, and root's uv would read their settings. Each
+   part of the recipe closes its own gap (the same class as the installer's `UV_NO_CONFIG`, owner
+   decision 22.10):
+   - `--no-config` — neither the human's user configuration
+     (`~/.config/uv/uv.toml`) nor a project configuration (`uv.toml`, `[tool.uv]` in
+     `pyproject.toml`) in the directories above the current one is read; either of them could replace the source
+     of the Python download (`python-install-mirror`, `python-downloads-json-url`), and root would install
+     someone else's interpreter;
+   - `cd /` — the current directory is outside any project;
+   - `sudo -H` — root's `HOME`: no root files appear in the human's cache (`~/.cache/uv`);
+   - `--no-bin` — uv does not put a `python3.12` link into `~/.local/bin`.
+5. A checkout of this repo and the full SHA of the umbrella manifest commit.
 
-### Первая установка
+### First installation
 
 ```sh
-sudo <python-3.12+> -I -B -S <чекаут-devtools>/df/bootstrap.py init \
+sudo <python-3.12+> -I -B -S <devtools-checkout>/df/bootstrap.py init \
   --manifest-repo andrei-shtanakov/ai-orchestrators-workspace \
-  --manifest-sha <sha-манифеста> \
+  --manifest-sha <manifest-sha> \
   --profile core \
   --cli git=/usr/bin/git \
   --cli tar=/usr/bin/tar \
   --cli uv=/usr/local/libexec/darkfactory/bin/uv
 ```
 
-- `<python-3.12+>` — интерпретатор из п. 4 подготовки (на Ubuntu 24.04 — `/usr/bin/python3`);
-  `<sha-манифеста>` — полный SHA коммита манифеста зонтика, 40 **строчных** hex (заглавные —
-  отказ манифеста); `<чекаут-devtools>` — чекаут этого репо.
-- Root исполняет код из чекаута человека: доверие к этому чекауту и к интерпретатору — на
-  совести человека (он и так держит `sudo`). Bootstrap находит корень чекаута по пути
-  самого файла, а не по `cwd` или `PATH`.
-- Флаги `-I -B -S` обязательны, без них bootstrap отказывает; Python < 3.12 — тоже отказ.
-- Python профиля — только `3.12.13`: для иной версии нет измеренного списка удаляемых
-  компонентов Tcl/Tk, и шаг `manifest` отказывает до любого изменения хоста.
-- Профиль `core` описан в манифесте зонтика (`[df.profiles.core]`, коммит
-  `be2c76f20d0ed56565701eb6109557b390162416`); его живая установка этой командой — в CI
-  `df-stage1` (раздел «Приёмка»).
+- `<python-3.12+>` — the interpreter from item 4 of the preparation (on Ubuntu 24.04 — `/usr/bin/python3`);
+  `<manifest-sha>` — the full SHA of the umbrella manifest commit, 40 **lowercase** hex digits (uppercase is
+  a manifest refusal); `<devtools-checkout>` — the checkout of this repo.
+- Root executes code from the human's checkout: trust in that checkout and in the interpreter is
+  the human's responsibility (they hold `sudo` anyway). Bootstrap finds the root of the checkout from the path
+  of the file itself, not from `cwd` or `PATH`.
+- The flags `-I -B -S` are mandatory, without them bootstrap refuses; Python < 3.12 is a refusal too.
+- The Python of the profile is only `3.12.13`: for another version there is no measured list of the
+  Tcl/Tk components to remove, and the `manifest` step refuses before any change to the host.
+- The `core` profile is described in the umbrella manifest (`[df.profiles.core]`, commit
+  `be2c76f20d0ed56565701eb6109557b390162416`); its live installation by this command is in the CI
+  `df-stage1` (section "Acceptance").
 
-Дальше — команда (ссылка `/usr/local/bin/darkfactory`, если `/usr/local/bin` проходит
-политику доверенных путей; иначе установщик печатает полный путь `/opt/df/bin/darkfactory`):
+From then on — the command (the link `/usr/local/bin/darkfactory`, if `/usr/local/bin` passes
+the trusted-path policy; otherwise the installer prints the full path `/opt/df/bin/darkfactory`):
 
 ```sh
 sudo darkfactory doctor
-sudo darkfactory models set <роль> --harness claude|codex --model <модель>
+sudo darkfactory models set <role> --harness claude|codex --model <model>
 darkfactory models list
-sudo darkfactory install    # переустановка по /etc/df/install.toml
+sudo darkfactory install    # reinstallation from /etc/df/install.toml
 ```
 
-Bootstrap нужен только до первой активации и для восстановления, когда команда отказывает;
-при исправной команде он отказывает сам: «используйте `darkfactory`».
+Bootstrap is needed only before the first activation and for recovery, when the command refuses;
+when the command is healthy it refuses itself: "use darkfactory".
 
-### Утверждённые CLI
+### Approved CLIs
 
-`git`, `tar`, `uv` — только пути root (спека §3.10): каждый компонент пути от `/` — владелец
-root, без записи для группы и всех, без ACL; нативные зависимости — только из системных
-каталогов. CLI, которым владеет человек (Homebrew в `/opt/homebrew` и т. п.), политику не
-проходит, и `darkfactory` не меняет владельцев чужих каталогов. Поддерживаются:
+`git`, `tar`, `uv` — root paths only (spec §3.10): every path component from `/` is owned by
+root, has no write access for group and others, no ACL; native dependencies — only from the system
+directories. A CLI owned by a human (Homebrew in `/opt/homebrew` and the like) does not pass
+the policy, and `darkfactory` does not change the owners of other people's directories. Supported:
 
-- системные `/usr/bin/git` и `/usr/bin/tar` (на обеих ОС);
-- `uv` — копия бинарника `uv` 0.11.23 (закреплённая версия; иная — отказ) в каталог root.
-  Homebrew, `pipx` и скрипт установки без версии ставят последнюю версию — брать архив
-  официального релиза [0.11.23](https://github.com/astral-sh/uv/releases/tag/0.11.23):
-  `uv-aarch64-apple-darwin.tar.gz` (macOS arm64) или `uv-x86_64-unknown-linux-gnu.tar.gz`
-  (Linux x86_64). Сверить с опубликованной рядом контрольной суммой (`<архив>.sha256`; на
+- the system `/usr/bin/git` and `/usr/bin/tar` (on both OSes);
+- `uv` — a copy of the `uv` 0.11.23 binary (the pinned version; another one is a refusal) in a root directory.
+  Homebrew, `pipx` and the version-less install script install the latest version — take the archive
+  of the official release [0.11.23](https://github.com/astral-sh/uv/releases/tag/0.11.23):
+  `uv-aarch64-apple-darwin.tar.gz` (macOS arm64) or `uv-x86_64-unknown-linux-gnu.tar.gz`
+  (Linux x86_64). Verify it against the checksum published next to it (`<archive>.sha256`; as of
   26.10 — macOS `71ef9de85db820749b3b12b7585624ee279e9c5afcbc6f8236bc3d628c4305b0`, Linux
-  `e12c4cda2fe8c305510a78380a88f2c32a27e90cdcd123cefd2873388f0ebb5f`), затем версию:
+  `e12c4cda2fe8c305510a78380a88f2c32a27e90cdcd123cefd2873388f0ebb5f`), then the version:
 
   ```sh
-  shasum -a 256 -c uv-<цель>.tar.gz.sha256     # Linux: sha256sum -c …
-  tar -xzf uv-<цель>.tar.gz
-  ./uv-<цель>/uv --version                       # uv 0.11.23
+  shasum -a 256 -c uv-<target>.tar.gz.sha256     # Linux: sha256sum -c …
+  tar -xzf uv-<target>.tar.gz
+  ./uv-<target>/uv --version                       # uv 0.11.23
   sudo install -d -o root -m 0755 /usr/local/libexec/darkfactory/bin
-  sudo install -o root -m 0755 ./uv-<цель>/uv /usr/local/libexec/darkfactory/bin/uv
+  sudo install -o root -m 0755 ./uv-<target>/uv /usr/local/libexec/darkfactory/bin/uv
   ```
 
-Пути закрепляются в `/etc/df/install.toml`.
+The paths are pinned in `/etc/df/install.toml`.
 
-**`gh` (этап 3a, спека §3.7, §3.10 rev 11).** Необязательный утверждённый CLI: токен истории
-(профиль `/etc/df/history-gh`) роль читает только им. Копия бинарника официального релиза
-`gh` [2.102.1](https://github.com/cli/cli/releases/tag/v2.102.1) (закреплённая версия; иная —
-отказ) в каталог root, как `uv`: архив `gh_2.102.1_macOS_arm64.zip` или
-`gh_2.102.1_linux_amd64.tar.gz`, сверенный по `gh_2.102.1_checksums.txt` релиза (macOS
+**`gh` (stage 3a, spec §3.7, §3.10 rev 11).** An optional approved CLI: the role reads the history
+token (the profile `/etc/df/history-gh`) only with it. A copy of the binary of the official release
+`gh` [2.102.1](https://github.com/cli/cli/releases/tag/v2.102.1) (the pinned version; another one is
+a refusal) in a root directory, like `uv`: the archive `gh_2.102.1_macOS_arm64.zip` or
+`gh_2.102.1_linux_amd64.tar.gz`, verified against the release's `gh_2.102.1_checksums.txt` (macOS
 `08bfef98b50c553df122bb34ee8dcf415cae7d3b108891488964a0df07aa2aeb`, Linux
-`77b9e297e94c50336823d0f84de7ef1be60cba704601fa0d98f129f47a94987b`), затем:
+`77b9e297e94c50336823d0f84de7ef1be60cba704601fa0d98f129f47a94987b`), then:
 
 ```sh
-sudo install -o root -m 0755 ./gh_2.102.1_<цель>/bin/gh /usr/local/libexec/darkfactory/bin/gh
+sudo install -o root -m 0755 ./gh_2.102.1_<target>/bin/gh /usr/local/libexec/darkfactory/bin/gh
 sudo darkfactory cli set gh /usr/local/libexec/darkfactory/bin/gh
 ```
 
-`cli set gh` проверяет политику пути, затем версию (`gh --version`) и записывает путь в
-`approved_cli`, а sha256 файла — в `approved_cli_sha256`; sha256 сверяется при каждом запуске.
-Заменили бинарь — повторите `cli set gh`, иначе запуск откажет. `gh` и `git` запускаются только
-по этим путям, без отката к `PATH`; окружение `gh` — только `PATH`, `HOME` (свой каталог
-вызова), `LANG`, `GH_CONFIG_DIR`, `GH_NO_UPDATE_NOTIFIER` (`GH_TOKEN`/`GITHUB_TOKEN` до него не
-доходят). Релиз до 3a файл с `approved_cli_sha256` не разбирает: откат на него после
-`cli set gh` невозможен (спека §7.4).
+`cli set gh` checks the path policy, then the version (`gh --version`) and records the path in
+`approved_cli` and the sha256 of the file in `approved_cli_sha256`; the sha256 is verified at every launch.
+If you replaced the binary, repeat `cli set gh`, otherwise the launch refuses. `gh` and `git` are run only
+by these paths, without falling back to `PATH`; the environment of `gh` is only `PATH`, `HOME` (its own call
+directory), `LANG`, `GH_CONFIG_DIR`, `GH_NO_UPDATE_NOTIFIER` (`GH_TOKEN`/`GITHUB_TOKEN` do not
+reach it). A release from before 3a does not parse a file with `approved_cli_sha256`: a rollback to it after
+`cli set gh` is impossible (spec §7.4).
 
-**macOS: каталог разработчика.** `/usr/bin/git` на macOS — обёртка `xcode-select`: она
-передаёт запуск инструменту из выбранного каталога разработчика, и `darkfactory` проверяет
-по той же политике доверия и этот инструмент, и цепочку путей к нему. Отказ значит:
-выбранный каталог разработчика или его цепочка путей не проходит политику доверия
-(например, каталог принадлежит пользователю или родитель открыт на запись группе). Причина —
-политика пути, а не имя приложения.
+**macOS: the developer directory.** `/usr/bin/git` on macOS is an `xcode-select` wrapper: it
+hands the launch over to the tool from the selected developer directory, and `darkfactory` checks
+both that tool and the path chain to it by the same trust policy. A refusal means:
+the selected developer directory or its path chain does not pass the trust policy
+(for example, the directory belongs to a user or a parent is writable by the group). The reason is
+the path policy, not the name of the application.
 
-Поддерживаемый вариант — отдельно поставленные Command Line Tools
-(`/Library/Developer/CommandLineTools`, каталог root), выбранные root:
+The supported option is the separately installed Command Line Tools
+(`/Library/Developer/CommandLineTools`, a root directory), selected by root:
 
 ```sh
 xcode-select --install
 sudo xcode-select -s /Library/Developer/CommandLineTools
 ```
 
-(так настроены runner-ы CI `df-stage1`). Выбор каталога разработчика — общий для всей
-машины: после него `git`, `make`, `xcodebuild` всех пользователей идут через Command Line
-Tools. Возврат — `sudo xcode-select -s <путь к Xcode>/Contents/Developer`, и тогда
-`darkfactory` снова откажет.
+(this is how the runners of the CI `df-stage1` are set up). The choice of the developer directory is shared by the whole
+machine: after it `git`, `make`, `xcodebuild` of all users go through the Command Line
+Tools. To go back — `sudo xcode-select -s <path to Xcode>/Contents/Developer`, and then
+`darkfactory` refuses again.
 
-### Правила запуска
+### Launch rules
 
-- **Python релиза не запускать от root.** Прежде всего это граница доверия: интерпретатор и
-  код релиза — артефакт сборщика (`df-build` писал это дерево), а root не исполняет ничего,
-  к чему сборщик имел доступ на запись (спека §3.9); у команды свой административный Python.
-  Запись байт-кода — дополнительное последствие: `-I` игнорирует
-  `PYTHONDONTWRITEBYTECODE`, байт-код ложится в `__pycache__` релиза, и `doctor` покажет
-  digest «broken»; `-B` не превращает такой запуск в допустимый.
-- **Рабочий каталог запуска от роли — вне дерева сборщика.** На macOS `sudo` открывает свой
-  рабочий каталог с `euid = 0`, поэтому запуск от роли с рабочим каталогом в дереве сборщика
-  нарушил бы правило «root не открывает источник». Это обеспечивает запускатель, а не
-  оператор: на этапе 1 рабочий каталог запусков от ролей выбирает сам `darkfactory` (у
-  `df-build` — его домашний каталог, родитель источника), на этапе 2 — требование к
-  `df-launch` (спека §3.8).
+- **Do not run the release Python as root.** First of all this is a trust boundary: the interpreter and
+  the code of the release are an artifact of the builder (`df-build` wrote this tree), and root executes nothing
+  that the builder had write access to (spec §3.9); the command has its own administrative Python.
+  Writing bytecode is an additional consequence: `-I` ignores
+  `PYTHONDONTWRITEBYTECODE`, the bytecode lands in the release's `__pycache__`, and `doctor` shows
+  the digest as "broken"; `-B` does not make such a launch acceptable.
+- **The working directory of a launch as a role is outside the builder's tree.** On macOS `sudo` opens its
+  working directory with `euid = 0`, so a launch as a role with the working directory in the builder's tree
+  would break the rule "root does not open the source". This is ensured by the launcher, not by
+  the operator: at stage 1 the working directory of launches as roles is chosen by `darkfactory` itself (for
+  `df-build` — its home directory, the parent of the source), at stage 2 it is a requirement on
+  `df-launch` (spec §3.8).
 
-### Ограничения v1
+### Limitations of v1
 
-- **Повреждение под незавершённой установкой** (спека §3.8): если незавершённая установка
-  уже переключила `current` на повреждённый релиз, `init`, `install` и bootstrap отказывают с
-  шагом `damaged` до любого изменения. Восстановление — вручную, шагами из текста отказа
-  (сохранить копии `pending.toml` и журнала вне `/opt/df`, `/etc/df`, `/var/lib/df`;
-  удалить `pending.toml`; ссылку `current` — только если отказ это называет; затем
-  bootstrap). `current` вручную на прежний релиз не возвращать.
-- **Снятие блокировки переустановки удалением `pending.toml`** (R53, §3.8) допускается после
-  сохранения диагностических данных, но **не подтверждает** завершённость прежней установки:
-  восстановление — новая установка с новым id, повреждённый релиз повторно не принимается.
-  Второе ручное снятие (`current` удалён раньше `pending.toml`, затем `init` с другой
-  конфигурацией) закрывает состояние с уликами — сохранить копии до него.
-- **Root-владелец в карантине** (§3.3): после редкого сочетания сбоев дерево
-  `/opt/df/staging/.quarantine/<id>.<n>` может остаться с владельцем root; каждая установка
-  пишет его имя предупреждением `quarantine` в журнал. Безвредно, но само не исчезает:
-  `sudo rm -rf /opt/df/staging/.quarantine/<id>.<n>` — имя из предупреждения, без `/` на конце
-  и без шаблонов.
-- **Python релиза без Tcl/Tk** (решение владельца 25.10, спека §3.4): `tkinter`, `turtle`,
-  `idlelib` инструментам релиза недоступны.
-- **Загрузчик Linux (R26, принято владельцем 22.10 как ограничение v1):** модель доверия к
-  нативным зависимостям утверждённых CLI не охватывает подкаталоги `glibc-hwcaps`/`tls` и
-  записи `ld.so.cache` вне `ld.so.conf`. Linux: измерено на Ubuntu 24.04 (штатный образ, там
-  их нет); хост с пакетами hwcaps или своим кешем загрузчика — вне измеренного.
-- На пути к `/opt/df` не должно быть символических ссылок (хост с `/opt` — ссылкой не
-  поддерживается, §3.10).
+- **Damage under an unfinished installation** (spec §3.8): if an unfinished installation
+  has already switched `current` to a damaged release, `init`, `install` and bootstrap refuse with
+  the step `damaged` before any change. Recovery is manual, by the steps from the refusal text
+  (save copies of `pending.toml` and of the journal outside `/opt/df`, `/etc/df`, `/var/lib/df`;
+  delete `pending.toml`; the `current` link — only if the refusal names it; then
+  bootstrap). Do not point `current` back to the previous release by hand.
+- **Lifting the reinstallation lock by deleting `pending.toml`** (R53, §3.8) is allowed after
+  the diagnostic data is saved, but it **does not confirm** that the previous installation was completed:
+  recovery is a new installation with a new id, the damaged release is not accepted again.
+  A second manual lift (`current` deleted before `pending.toml`, then `init` with a different
+  configuration) closes a state that holds evidence — save copies before it.
+- **Root owner in quarantine** (§3.3): after a rare combination of failures the tree
+  `/opt/df/staging/.quarantine/<id>.<n>` may be left owned by root; every installation
+  writes its name to the journal as the warning `quarantine`. Harmless, but it does not go away by itself:
+  `sudo rm -rf /opt/df/staging/.quarantine/<id>.<n>` — the name from the warning, without a trailing `/`
+  and without wildcards.
+- **The release Python without Tcl/Tk** (owner decision 25.10, spec §3.4): `tkinter`, `turtle`,
+  `idlelib` are not available to the tools of the release.
+- **The Linux loader (R26, accepted by the owner on 22.10 as a v1 limitation):** the trust model for
+  the native dependencies of the approved CLIs does not cover the `glibc-hwcaps`/`tls` subdirectories and
+  `ld.so.cache` entries outside `ld.so.conf`. Linux: measured on Ubuntu 24.04 (the stock image, which
+  has none of them); a host with hwcaps packages or its own loader cache is outside what was measured.
+- There must be no symbolic links on the path to `/opt/df` (a host where `/opt` is a link is not
+  supported, §3.10).
 
-### Почему не `df`
+### Why not `df`
 
-Имя `df` занято стандартной командой ОС (свободное место на диске), поэтому команда —
-`darkfactory`, в `PATH` нет `df` и псевдонима нет. `df` остаётся внутренним именем пакета,
-путей (`/opt/df`, `/etc/df`) и схем.
+The name `df` is taken by a standard OS command (free disk space), so the command is
+`darkfactory`; there is no `df` in `PATH` and no alias. `df` remains the internal name of the package,
+of the paths (`/opt/df`, `/etc/df`) and of the schemas.
 
-### Приёмка
+### Acceptance
 
-CI `df-stage1` (`.github/workflows/df-stage1.yml`): macOS arm64 и Ubuntu x86_64, root-тесты
-только в одноразовых runner-ах GitHub. Evidence —
-`docs/evidence/2026-10-26-df-stage1-acceptance.md`. Живая установка профиля `core` по
-манифесту зонтика (`be2c76f`) — в двух формах: в root-мире тестов (`<R>`, в процессе,
-`tests/df/test_acceptance_root_live.py`) и в раскладке `/` командой выше как процесс
-(`tests/df/live_install.py`: подготовка по разделу «Подготовка», `sudo darkfactory doctor
---json` — уровень 1, `--help` каждой точки входа от непривилегированного пользователя;
-обе формы читают административное дерево релиза: замыкание предпроверки и `site/`);
-результаты — evidence §9. Evidence §9 записывает прежний манифест `080f15e`; перепин на
-`be2c76f` (devtools `291cb30`) проверен прогонами `df-stage1` 41807376276 и 41813353150
-(PR #691), запись — пункт TODO `df-core-repin-precheck`.
+CI `df-stage1` (`.github/workflows/df-stage1.yml`): macOS arm64 and Ubuntu x86_64, root tests
+only in disposable GitHub runners. Evidence —
+`docs/evidence/2026-10-26-df-stage1-acceptance.md`. The live installation of the `core` profile from
+the umbrella manifest (`be2c76f`) comes in two forms: in the root world of the tests (`<R>`, in-process,
+`tests/df/test_acceptance_root_live.py`) and in the `/` layout by the command above as a process
+(`tests/df/live_install.py`: the preparation by the section "Preparation", `sudo darkfactory doctor
+--json` — level 1, `--help` of every entry point as an unprivileged user;
+both forms read the administrative tree of the release: the precheck closure and `site/`);
+the results are in evidence §9. Evidence §9 records the previous manifest `080f15e`; the re-pin to
+`be2c76f` (devtools `291cb30`) was verified by the `df-stage1` runs 41807376276 and 41813353150
+(PR #691), the record is the TODO item `df-core-repin-precheck`.
 
-## Установка DarkFactory: этап 2
+## DarkFactory installation: stage 2
 
-Четыре роли — `df-exec`, `df-review`, `df-publisher` и `df-precheck` (этап 2b: предпроверка
-мержа без ключа App, спека §4.1) — и их обёртки в `/opt/df/libexec` (у `df-precheck` —
-`/opt/df/libexec/df-precheck`, без аргументов), sudoers ставит
-`darkfactory roles setup` поверх исправной установки этапа 1. Ему нужен утверждённый
-`openssl` (подпись JWT издателем, спека §3.7): на установке этапа 1 его нет, и `roles setup`
-отказывает до любого изменения. Сначала задать путь, затем настроить роли:
+The four roles — `df-exec`, `df-review`, `df-publisher` and `df-precheck` (stage 2b: the merge
+precheck without the App key, spec §4.1) — and their wrappers in `/opt/df/libexec` (for `df-precheck` —
+`/opt/df/libexec/df-precheck`, without arguments) and the sudoers are installed by
+`darkfactory roles setup` on top of a healthy stage 1 installation. It needs an approved
+`openssl` (the publisher signs a JWT, spec §3.7): a stage 1 installation does not have it, and `roles setup`
+refuses before any change. First set the path, then set up the roles:
 
 ```sh
 sudo darkfactory cli set openssl /usr/bin/openssl
 sudo darkfactory roles setup
 ```
 
-Путь должен пройти политику утверждённых CLI (спека §3.10, как `git` и `tar` выше) на этом
-хосте: проверка делается при `cli set`, в `doctor` и при каждой установке; не прошёл — отказ
-с причиной, `install.toml` не меняется. `cli set` задаёт только `openssl` и `gh` (выше); повтор
-с тем же значением ничего не пишет. Оператор `roles setup` — `SUDO_USER`, иначе `--operator <имя>`.
+The path must pass the approved-CLI policy (spec §3.10, like `git` and `tar` above) on this
+host: the check is made at `cli set`, in `doctor` and at every installation; if it does not pass — a refusal
+with the reason, `install.toml` does not change. `cli set` sets only `openssl` and `gh` (above); a repeat
+with the same value writes nothing. The operator of `roles setup` is `SUDO_USER`, otherwise `--operator <name>`.
 
-Если `doctor` говорит «установка не завершена», её завершает только `sudo darkfactory
-install` (остальные писатели при незавершённой установке отказывают). Если он говорит «идёт
-или прервана административная операция», а ничего не идёт: при незавершённой установке —
-`sudo darkfactory install`, иначе повтор прерванной команды-писателя от root
-(`darkfactory install`, `models set` или `cli set`) закрывает её, даже если ей нечего менять.
-`roles setup` её тоже закрывает, но только пройдя свои условия (нужен `openssl`).
+If `doctor` says "installation not complete", only `sudo darkfactory
+install` completes it (the other writers refuse while an installation is not complete). If it says "an
+administrative operation is running or was interrupted", and nothing is running: with an installation not complete —
+`sudo darkfactory install`, otherwise a repeat of the interrupted writer command as root
+(`darkfactory install`, `models set` or `cli set`) closes it, even if it has nothing to change.
+`roles setup` closes it too, but only after passing its own conditions (it needs `openssl`).
 
-### Подготовка (этап 2a)
+### Preparation (stage 2a)
 
-Домашние каталоги ролей — `/home/<роль>` (Linux) и `/Users/<роль>` (macOS); к цепочке их
-путей те же требования, что в п. 1 «Подготовки» этапа 1: владелец root, без записи для группы и
-всех, без ACL. На штатном образе GitHub Ubuntu 24.04 `/home` несёт ACL — CI (`df-stage1`, job
-`stage2a`, и `df-stage2-live`) перед установкой выполняет `sudo chmod go-w /opt /home` и
-`sudo setfacl -b /opt /home`. Поддерживается только классический `sudo` 1.9: с `sudo-rs`
-`roles setup` отказывает при установке sudoers и называет, как переключить альтернативу.
+The home directories of the roles are `/home/<role>` (Linux) and `/Users/<role>` (macOS); the chain of their
+paths has the same requirements as in item 1 of "Preparation" of stage 1: owned by root, no write access for group and
+others, no ACL. On the stock GitHub Ubuntu 24.04 image `/home` carries an ACL — the CI (`df-stage1`, job
+`stage2a`, and `df-stage2-live`) runs `sudo chmod go-w /opt /home` and
+`sudo setfacl -b /opt /home` before the installation. Only the classic `sudo` 1.9 is supported: with `sudo-rs`
+`roles setup` refuses when installing the sudoers and names how to switch the alternative.
 
-### GitHub-учётки: `setup-agent`
+### GitHub accounts: `setup-agent`
 
-Machine user и App продукта создаёт человек (спека §4.3); продукт вносит в
-`/etc/df/products.toml` root вручную (команда записи продукта — этап 3). Затем root ставит
-credentials, которые сделал человек:
+The machine user and the App of a product are created by a human (spec §4.3); root enters the product into
+`/etc/df/products.toml` by hand (the command that records a product is stage 3). Then root installs
+the credentials the human made:
 
 ```sh
-sudo darkfactory setup-agent app-key --app-id <N> --file <ключ App .pem>
-sudo darkfactory setup-agent machine-token --file <файл с токеном machine user>
+sudo darkfactory setup-agent app-key --app-id <N> --file <App key .pem>
+sudo darkfactory setup-agent machine-token --file <file with the machine user token>
 ```
 
-Источник читается как данные (обычный файл, абсолютный путь, ожидаемая форма: PEM без
-шифрования; одна строка `github_pat_…` или `ghp_…`) и не удаляется. Ключ ложится в
-`/etc/df/secrets/app-<N>.pem` (`df-publisher`, `0400`), токен — в
-`~df-exec/.config/df/github-token` (`0600`). После записи — проверки: `self-check` издателя
-(App установлен только на репо продуктов) и `check-github` роли `df-exec` (`GET /user` даёт
-`machine_user` продукта); непрошедшая — код 3. Итог по продукту:
-`sudo darkfactory doctor --product <id> --json` (уровень 2).
+The source is read as data (a regular file, an absolute path, the expected form: PEM without
+encryption; a single line `github_pat_…` or `ghp_…`) and is not deleted. The key goes to
+`/etc/df/secrets/app-<N>.pem` (`df-publisher`, `0400`), the token — to
+`~df-exec/.config/df/github-token` (`0600`). After the write come the checks: the publisher's `self-check`
+(the App is installed only on the product repos) and `check-github` of the role `df-exec` (`GET /user` gives
+the product's `machine_user`); a failed one is exit code 3. The result per product:
+`sudo darkfactory doctor --product <id> --json` (level 2).
 
-### Запуск ролей: `darkfactory launch`, `darkfactory run`
+### Launching the roles: `darkfactory launch`, `darkfactory run`
 
 - `darkfactory launch df-exec check|check-github`, `darkfactory launch df-review check` —
-  без `sudo`: команда сама делает `chdir("/")`, закрывает дескрипторы и исполняет
-  `sudo -n -u <роль> /opt/df/libexec/df-launch <роль> <операция>`.
-- `darkfactory run start --product <id>` и `darkfactory run resume <run_id>
-  [--accept-model-change --from-step N]` — тоже без `sudo` перед командой: она вызывает
-  `sudo /opt/df/bin/df-run-start …`, который записывает прогон (`/var/lib/df/runs/`) и
-  передаёт его `df-exec`. В v1 прогон после записи останавливается на пробах: «изоляция не
-  подтверждена», «доступ к моделям не подтверждён».
-- Прямой `sudo /opt/df/libexec/…` **не поддерживается**: на macOS `sudo` открывает рабочий
-  каталог вызывающего от root раньше любого кода `df` (спека §4.2).
+  without `sudo`: the command itself does `chdir("/")`, closes the descriptors and executes
+  `sudo -n -u <role> /opt/df/libexec/df-launch <role> <operation>`.
+- `darkfactory run start --product <id>` and `darkfactory run resume <run_id>
+  [--accept-model-change --from-step N]` — also without `sudo` before the command: it calls
+  `sudo /opt/df/bin/df-run-start …`, which records the run (`/var/lib/df/runs/`) and
+  hands it to `df-exec`. In v1 the run stops at the probes after it is recorded: "isolation not
+  confirmed", "model access not confirmed".
+- A direct `sudo /opt/df/libexec/…` is **not supported**: on macOS `sudo` opens the caller's working
+  directory as root before any `df` code (spec §4.2).
 
-### Ограничения этапа 2a
+### Limitations of stage 2a
 
-- В 2a `merge` издателя только маршрутизировал PR. С этапа 2b он мержит PR вида stop
-  (предпроверка `df-precheck`, аттестация App, `PUT` со `sha = head_sha`, способ `squash`);
-  candidate и finalize — `refused: kind_unavailable_until_stage3: <вид>`, `brief/…` —
-  `refused: brief_precheck_unavailable`, вне форм — `refused: ambiguous_kind`.
-- Мерж stop — только на релизе, чей пин devtools содержит `governance/act_precheck.py`:
-  административное дерево и код издателя берутся из этого пина. Релиз со старым пином (у
-  профиля `core` до перепина — легаси `335188f`) мерж stop не исполняет: его издатель — этапа 2a
-  и отвечает `refused: ambiguous_kind`; дерево с кодом 2b без программы `precheck serve`
-  отвергает по имени («релиз без предпроверки»), и `doctor --product` называет причину в
-  строке `publisher.precheck`. Эта проба `sudo darkfactory doctor --product` запускает
-  настоящий `precheck serve`, который сначала посылает `SIGKILL` процессам `df-precheck`
-  старше `REAP_AFTER` (230 с); `roles.precheck` перечисляет их до пробы.
-- Журнал периметра без привязки к корню доверия: `perimeter-status` отвечает
-  `unavailable: no_binding` (привязка `df-trust` — этап 3).
-- Одна UID на роль: процесс одного прогона может назвать `run_id` другого (предел гарантии,
-  спека §5.8, не защита).
-- Отзыв релиза в `releases.toml` пишет `darkfactory update` (этап 4); в 2a его делает только
-  фикстура приёмки.
-- Отключение питания для SQLite периметра не испытано (вне v1).
+- In 2a the publisher's `merge` only routed the PR. Since stage 2b it merges PRs of the kind stop
+  (the `df-precheck` precheck, the App attestation, `PUT` with `sha = head_sha`, the `squash` method);
+  candidate and finalize — `refused: kind_unavailable_until_stage3: <kind>`, `brief/…` —
+  `refused: brief_precheck_unavailable`, outside the forms — `refused: ambiguous_kind`.
+- A stop merge is only on a release whose devtools pin contains `governance/act_precheck.py`:
+  the administrative tree and the publisher's code are taken from that pin. A release with an old pin (for
+  the `core` profile before the re-pin — the legacy `335188f`) does not execute a stop merge: its publisher is the stage 2a one
+  and answers `refused: ambiguous_kind`; a tree with the 2b code without the `precheck serve` program
+  is rejected by name ("release without precheck"), and `doctor --product` names the reason in
+  the line `publisher.precheck`. This probe of `sudo darkfactory doctor --product` starts
+  the real `precheck serve`, which first sends `SIGKILL` to `df-precheck` processes
+  older than `REAP_AFTER` (230 s); `roles.precheck` lists them before the probe.
+- The perimeter journal has no binding to the trust root: `perimeter-status` answers
+  `unavailable: no_binding` (the `df-trust` binding is stage 3).
+- One UID per role: a process of one run can name the `run_id` of another (a limit of the guarantee,
+  spec §5.8, not a protection).
+- The revocation of a release in `releases.toml` is written by `darkfactory update` (stage 4); in 2a only
+  the acceptance fixture does it.
+- A power cut for the perimeter SQLite has not been tested (outside v1).
 
-### Издатель: исход `unknown` мержа
+### Publisher: the `unknown` outcome of a merge
 
-Предпосылка гарантии (решение владельца 03.11): для обслуживаемых репозиториев App мержит
-**только через один издатель** с его долговечным журналом; другие скрипты, CI и независимые
-экземпляры издателя App для мержа не используют. `PUT` мержа в операции уходит не больше
-одного раза; окончательного отказа по таймеру нет. При `unknown` владение PR
-(`/var/lib/df/publisher/owners/`) сохраняется. Порядок оператора (спека §5.4):
+The premise of the guarantee (owner decision 03.11): for the repositories it serves, the App merges
+**only through one publisher** with its durable journal; other scripts, CI and independent
+publisher instances do not use the App for merging. The merge `PUT` leaves at most
+once per operation; there is no final refusal on a timer. On `unknown` the ownership of the PR
+(`/var/lib/df/publisher/owners/`) is kept. The operator's procedure (spec §5.4):
 
-1. Посмотреть состояние запроса: `sudo darkfactory doctor --product <id>` (строка
-   `publisher.owners`) перечисляет владения PR без окончательного результата — продукт, PR,
-   `request_id`, последнюю фазу, время; причину называет evidence ответа.
-2. Повторить **тот же** запрос (тот же `request_id` и содержимое): издатель сверяет факты
-   GitHub; мерж ботом App с проверенной головой даёт `done`, и владение снимается.
-3. Если `unknown` сохраняется и PR открыт — не мержить его вручную тем же App и не повторять
-   `PUT` другим инструментом: это нарушило бы предпосылку. PR закрывает производитель или
-   оператор; продолжение — **новым PR** (новый номер не занят владением).
-4. Если причина `attestation_not_confirmed` — повторить операцию с новым `request_id`
-   (вторая аттестация на ту же голову безвредна).
-5. Файлы владения и фаз вручную не удалять: владение без окончательного результата не
-   снимается никем, и это свойство, а не сбой.
+1. Look at the state of the request: `sudo darkfactory doctor --product <id>` (the line
+   `publisher.owners`) lists the PR ownerships without a final result — the product, the PR,
+   the `request_id`, the last phase, the time; the reason is named by the evidence of the answer.
+2. Repeat **the same** request (the same `request_id` and content): the publisher checks the facts
+   on GitHub; a merge by the App bot with the verified head gives `done`, and the ownership is released.
+3. If `unknown` persists and the PR is open — do not merge it by hand with the same App and do not repeat
+   the `PUT` with another tool: that would break the premise. The PR is closed by the producer or
+   the operator; the work continues with **a new PR** (the new number is not held by an ownership).
+4. If the reason is `attestation_not_confirmed` — repeat the operation with a new `request_id`
+   (a second attestation on the same head is harmless).
+5. The ownership and phase files — never delete by hand: an ownership without a final result is
+   released by nobody, and this is a property, not a failure.
 
-Отказ `put_refused: <код>` (ответ 401/403/404 на единственный `PUT`) окончателен: мержа
-не было. Если причина преходящая (лимит запросов, права App), операцию повторяют с новым
-`request_id` — тот же запрос вернёт сохранённый отказ.
+The refusal `put_refused: <code>` (a 401/403/404 answer to the single `PUT`) is final: there was
+no merge. If the reason is transient (a rate limit, the App's permissions), the operation is repeated with a new
+`request_id` — the same request would return the stored refusal.
 
-Повреждённый файл владения (`doctor`: «файл владения PR повреждён», строка «broken»)
-держит только свой PR: запросы к нему получают `refused: pr_busy`, другие PR и операции
-он не затрагивает. Файл не удалять и не править — сохранить для разбора; PR закрыть и
-продолжить **новым PR**, как в п. 3.
+A damaged ownership file (`doctor`: "PR ownership file damaged", the line "broken")
+holds only its own PR: requests to it get `refused: pr_busy`, it does not affect other PRs and
+operations. Do not delete or edit the file — keep it for analysis; close the PR and
+continue with **a new PR**, as in item 3.
 
-### Приёмка этапа 2a
+### Acceptance of stage 2a
 
-Root-приёмка §4.5 без строк мержа — CI `df-stage1`, job `stage2a` (обе ОС). Строки GitHub —
-на живом стенде: `.github/workflows/df-stage2-live.yml`, только `workflow_dispatch` на
-`master` с одобрения владельца (environment `df-stage2-live`: секреты `DF_STAND_APP_KEY`,
-`DF_STAND_MACHINE_TOKEN`, переменные `DF_STAND_REPO_ID`, `DF_STAND_APP_ID`,
-`DF_STAND_INSTALLATION_ID`); сценарий — `tests/df/live_stand.py`. Стенд — личный приватный
-репо без ruleset (тариф Free): контроль «мерж полным токеном App — отказ состояния 405» даёт
-конфликтующий PR. Evidence — `docs/evidence/2026-10-30-df-stage2a-acceptance.md`.
+The root acceptance §4.5 without the merge rows — CI `df-stage1`, job `stage2a` (both OSes). The GitHub rows —
+on the live stand: `.github/workflows/df-stage2-live.yml`, only `workflow_dispatch` on
+`master` with the owner's approval (environment `df-stage2-live`: the secrets `DF_STAND_APP_KEY`,
+`DF_STAND_MACHINE_TOKEN`, the variables `DF_STAND_REPO_ID`, `DF_STAND_APP_ID`,
+`DF_STAND_INSTALLATION_ID`); the scenario is `tests/df/live_stand.py`. The stand is a personal private
+repo without a ruleset (the Free plan): the control "a merge with the full App token — a state refusal 405" is provided by
+a conflicting PR. Evidence — `docs/evidence/2026-10-30-df-stage2a-acceptance.md`.
 
-## Установка DarkFactory: этап 3a (доверие)
+## DarkFactory installation: stage 3a (trust)
 
-Источник доверия подключает `darkfactory setup-trust` (спека §6.2) в две фазы. Проверка
-периметра — от человека **без** `sudo`, с временным fine-grained PAT только на чтение двух репо
-доверия (PAT читается с терминала без эха или из stdin, нигде не хранится); запись привязки —
+The trust source is connected by `darkfactory setup-trust` (spec §6.2) in two phases. The perimeter
+check is run by the human **without** `sudo`, with a temporary fine-grained PAT that only reads the two trust
+repos (the PAT is read from the terminal without echo or from stdin and is stored nowhere); the binding is written by
 root:
 
 ```sh
 darkfactory setup-trust check --templates
 darkfactory setup-trust check --policy-repo-id <id approval-policy> --trust-repo-id <id df-trust> --trust-branch main --out ~/setup-trust-report.json
-sudo darkfactory setup-trust write --policy-repo-id <id approval-policy> --trust-repo-id <id df-trust> --trust-branch main --report ~/setup-trust-report.json --report-digest <digest из check> --history-token-file <файл токена истории>
+sudo darkfactory setup-trust write --policy-repo-id <id approval-policy> --trust-repo-id <id df-trust> --trust-branch main --report ~/setup-trust-report.json --report-digest <digest from check> --history-token-file <history token file>
 ```
 
-`check --templates` показывает публикуемое содержимое (`source.env`, `epochs.yaml`,
-`policy/*`) — точные байты, `<...>` заполняет человек; полный `check` показывает его тоже, затем
-читает периметр обоих репо (коды ответов — в отчёте, 403/404 — «not checked») и печатает
-digest отчёта и команду записи. Стоп — тариф без rulesets, `allow_rebase_merge = true`, ветка
-`source.env` не default branch `approval-policy` (С-2), нет обязательных правил ветки, приватный
-репо. Стоп и `perimeter_principal`: каждый коллаборатор с write/maintain/admin, команда с
-push и выше, deploy key с записью и bypass типа `Integration`/`DeployKey` обязан быть в
-`POLICY_ADMINS` (спека A §6.2 (а)); непроверенное (закрытый ответ, обрезанный список, bypass без
-логина, нестандартная роль) `check` печатает как «not checked» — его подтверждает человек. `write` сверяет digest и аргументы с отчётом (отчёт старше часа не принимается; файл
-токена истории — ваш, `chmod 600`), пишет профиль токена истории
-`/etc/df/history-gh` (`root:df-history`, `0750`/`0640`; группу создаёт повтор
-`sudo darkfactory roles setup`; группа, созданная не darkfactory, — отказ; членство
-оператора в уже открытых сессиях Linux действует с нового входа), затем `/etc/df/trust.toml`, затем спрашивает `trust-status`;
-evidence — `/var/lib/df/evidence/perimeter-<время>.json`. Без `--history-token-file` привязка
-не пишется (O14); `unavailable` после записи — «установка не завершена», код 3. Смена корня —
-обе фазы с `--rebind`. После приёмки PAT проверки отзывается.
+`check --templates` shows the content to be published (`source.env`, `epochs.yaml`,
+`policy/*`) — the exact bytes, `<...>` is filled in by the human; the full `check` shows it too, then
+reads the perimeter of both repos (the response codes are in the report, 403/404 is "not checked") and prints
+the digest of the report and the write command. A stop: a plan without rulesets, `allow_rebase_merge = true`, the branch of
+`source.env` is not the default branch of `approval-policy` (С-2), no mandatory branch rules, a private
+repo. `perimeter_principal` is a stop as well: every collaborator with write/maintain/admin, a team with
+push or higher, a deploy key with write access and a bypass of the type `Integration`/`DeployKey` must be in
+`POLICY_ADMINS` (spec A §6.2 (a)); what could not be verified (a closed answer, a truncated list, a bypass without
+a login, a non-standard role) `check` prints as "not checked" — the human confirms it. `write` verifies the digest and the arguments against the report (a report older than an hour is not accepted; the history
+token file is yours, `chmod 600`), writes the history token profile
+`/etc/df/history-gh` (`root:df-history`, `0750`/`0640`; the group is created by a repeat of
+`sudo darkfactory roles setup`; a group not created by darkfactory is a refusal; the operator's
+membership in already open Linux sessions takes effect from a new login), then `/etc/df/trust.toml`, then asks `trust-status`;
+the evidence is `/var/lib/df/evidence/perimeter-<time>.json`. Without `--history-token-file` the binding
+is not written (O14); `unavailable` after the write is "installation not finished", exit code 3. Changing the root —
+both phases with `--rebind`. After acceptance the check PAT is revoked.

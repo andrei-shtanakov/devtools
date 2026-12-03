@@ -1965,7 +1965,7 @@ def test_readme_documents_unknown_procedure() -> None:
     """Owner decision 03.11: the operator's five steps of spec 5.4 are in the
     README, and the stage-2 section lists the four roles."""
     readme = (Path(__file__).resolve().parents[2] / "README_FULL.md").read_text()
-    head = "### Издатель: исход `unknown` мержа"
+    head = "### Publisher: the `unknown` outcome of a merge"
     assert head in readme
     section = readme.split(head, 1)[1].split("\n### ", 1)[0]
     steps = [
@@ -1977,14 +1977,16 @@ def test_readme_documents_unknown_procedure() -> None:
     for needle in (
         "darkfactory doctor",
         "publisher.owners",
-        "**тот же** запрос",
-        "**новым PR**",
+        "**the same** request",
+        "**a new PR**",
         "attestation_not_confirmed",
-        "вручную не удалять",
-        "**только через один издатель**",
+        "never delete by hand",
+        "**only through one publisher**",
     ):
         assert needle in section, needle
-    stage2 = readme.split("## Установка DarkFactory: этап 2", 1)[1].split("\n## ", 1)[0]
+    stage2 = readme.split("## DarkFactory installation: stage 2", 1)[1].split(
+        "\n## ", 1
+    )[0]
     for role in ("df-exec", "df-review", "df-publisher", "df-precheck"):
         assert f"`{role}`" in stage2.split("### ", 1)[0], role
     assert "/opt/df/libexec/df-precheck" in stage2

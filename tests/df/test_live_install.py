@@ -25,8 +25,8 @@ def test_install_argv_is_the_readme_command() -> None:
     changed = [(a, b) for a, b in zip(tokens, argv, strict=True) if a != b]
     assert changed == [
         ("<python-3.12+>", "/usr/bin/python3"),
-        ("<чекаут-devtools>/df/bootstrap.py", f"{checkout}/df/bootstrap.py"),
-        ("<sha-манифеста>", CORE_MANIFEST[1]),
+        ("<devtools-checkout>/df/bootstrap.py", f"{checkout}/df/bootstrap.py"),
+        ("<manifest-sha>", CORE_MANIFEST[1]),
     ]
     assert argv[argv.index("--cli", argv.index("tar=/usr/bin/tar")) + 1] == (
         f"uv={live_install.UV_DIR}/uv"
@@ -52,7 +52,7 @@ def test_main_refuses_outside_ci(
 
 
 def test_bootstrap_python_recipe_is_the_readme_one() -> None:
-    """The macOS recipe the script runs is the one README «Подготовка» gives,
+    """The macOS recipe the script runs is the one README "Preparation" gives,
     run from `/`, with `sudo -H`, `--no-config` and `--no-bin`."""
     recipe = live_install.PYTHON_RECIPE
     assert recipe[:2] == ("sudo", "-H")

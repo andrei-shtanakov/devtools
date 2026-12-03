@@ -24,9 +24,9 @@ from df.journal import Stable
 from df.paths import Layout
 
 README = Path(__file__).resolve().parents[2] / "README_FULL.md"
-SECTION = "## Установка DarkFactory: этап 1"
+SECTION = "## DarkFactory installation: stage 1"
 #: The one placeholder of the documented argv: the human's manifest commit.
-SHA_PLACEHOLDER = "<sha-манифеста>"
+SHA_PLACEHOLDER = "<manifest-sha>"
 SHA = "0" * 40
 #: The interpreter of the documented command: the human's Python >= 3.12.
 PYTHON_PLACEHOLDER = "<python-3.12+>"
@@ -396,7 +396,7 @@ def test_entry_refuses_roles_setup_before_any_lock(
 
 # --- Task 4a: the stage-2 sequence of the README -----------------------------
 
-SECTION_2 = "## Установка DarkFactory: этап 2"
+SECTION_2 = "## DarkFactory installation: stage 2"
 
 
 def documented_stage2() -> list[list[str]]:
@@ -997,7 +997,7 @@ def test_only_import_module_of_df_outside_df_is_the_precheck() -> None:
 
 # --- stage 3a Task 12: the `setup-trust` sequence of the README ---------------
 
-SECTION_3A = "## Установка DarkFactory: этап 3a (доверие)"
+SECTION_3A = "## DarkFactory installation: stage 3a (trust)"
 
 
 def test_documented_setup_trust_sequence_parses() -> None:
@@ -1007,8 +1007,8 @@ def test_documented_setup_trust_sequence_parses() -> None:
     section = text.split(SECTION_3A, 1)[1].split("\n## ", 1)[0]
     block = re.findall(r"```sh\n(.*?)```", section, re.DOTALL)[0]
     filled = re.sub(r"<id [^>]+>", "7", block)
-    filled = filled.replace("<digest из check>", "sha256:" + "0" * 64)
-    filled = filled.replace("<файл токена истории>", "/t")
+    filled = filled.replace("<digest from check>", "sha256:" + "0" * 64)
+    filled = filled.replace("<history token file>", "/t")
     commands = [shlex.split(line) for line in filled.splitlines() if line.strip()]
     assert [c[:2] for c in commands] == [["darkfactory", "setup-trust"]] * 2 + [
         ["sudo", "darkfactory"]
