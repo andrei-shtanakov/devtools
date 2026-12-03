@@ -939,7 +939,7 @@ def test_cli_repropose_is_a_separate_action(tmp_path, monkeypatch, capsys, extra
     _completed_run(tmp_path, monkeypatch)
     with pytest.raises(SystemExit):
         tb.main(["--run-id", "r-repropose", "--repropose", "approve-1-0-1", *extra])
-    assert "--repropose — отдельное действие" in capsys.readouterr().err
+    assert "--repropose is a separate action" in capsys.readouterr().err
 
 
 def test_cli_repropose_with_approve_node_runs_neither(tmp_path, monkeypatch, capsys):
@@ -1013,4 +1013,4 @@ def test_cli_repropose_with_reason_refused(tmp_path, monkeypatch, capsys):
         tb.main(
             ["--run-id", "r-repropose", "--repropose", "approve-1-0-1", "--reason", "x"]
         )
-    assert "--reason осмыслен только" in capsys.readouterr().err
+    assert "--reason makes sense only" in capsys.readouterr().err

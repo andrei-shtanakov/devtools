@@ -174,8 +174,8 @@ def parse_behaviour(text: str) -> list[Scenario]:
     flush()
     if not scenarios:
         raise ValueError(
-            "behaviour-spec не содержит ни одного `#### BEH-NN` — "
-            "спеку задач генерировать не из чего"
+            "the behaviour-spec contains no `#### BEH-NN` — "
+            "there is nothing to generate the tasks spec from"
         )
     return scenarios
 
@@ -689,8 +689,8 @@ def _assert_delivers_projected(
     meta = [ln for ln in block if ln.startswith("**Delivers:**")]
     if len(meta) != 1:
         raise RuntimeError(
-            f"{task.dt_id}: строк **Delivers:** в задаче {len(meta)}, "
-            "ожидается ровно одна"
+            f"{task.dt_id}: the task has {len(meta)} **Delivers:** lines, "
+            "exactly one is expected"
         )
     meta_ids = [
         part.strip()
@@ -699,8 +699,8 @@ def _assert_delivers_projected(
     ]
     if sorted(meta_ids) != sorted(declared):
         raise RuntimeError(
-            f"{task.dt_id}: состав **Delivers:** {meta_ids} не совпадает с "
-            f"объявленным {declared}"
+            f"{task.dt_id}: the contents of **Delivers:** {meta_ids} do not "
+            f"match the declared {declared}"
         )
     # Пункты берутся В ЛЮБОМ состоянии отметки (находка ревью Copilot на
     # PR #290). Носитель обязательства — один и тот же пункт; перенос §I11
@@ -740,15 +740,15 @@ def _assert_delivers_projected(
                 None,
             )
             because = (
-                " — его statement занимает несколько строк и разорвал пункт"
+                " — its statement spans several lines and broke the item"
                 if multiline is not None and not hits
                 else ""
             )
             raise RuntimeError(
-                f"{task.dt_id}: результат {item_id} встречается в чек-листе "
-                f"{len(hits)} раз(а), ожидается ровно один{because}; "
-                "объявленный результат обязан доехать до исполнителя и "
-                "остаться единственным носителем своего состояния"
+                f"{task.dt_id}: result {item_id} occurs in the checklist "
+                f"{len(hits)} time(s), exactly one is expected{because}; "
+                "a declared result must reach the executor and remain the "
+                "only carrier of its state"
             )
     # Помимо собственных id, в пункте законно стоит ЦЕЛЬ повтора (§3b.6):
     # пункт обязан назвать обязательство, которое он просит проверить.
@@ -762,7 +762,7 @@ def _assert_delivers_projected(
     )
     if stray:
         raise RuntimeError(
-            f"{task.dt_id}: в чек-листе есть результаты, не объявленные в "
+            f"{task.dt_id}: the checklist has results not declared in the "
             f"DT: {sorted(stray)}"
         )
     for d in task.delivers:
@@ -780,13 +780,13 @@ def _assert_delivers_projected(
             # и пункт несёт лишь его первую строку. Отказ верен в обоих
             # случаях, но причина обязана называться своим именем.
             because = (
-                " — его statement занимает несколько строк"
+                " — its statement spans several lines"
                 if "\n" in d.statement.strip()
                 else ""
             )
             raise RuntimeError(
-                f"{task.dt_id}: пункт результата {d.id} не несёт его "
-                f"statement{because} — id доехал, обязательство нет"
+                f"{task.dt_id}: the item of result {d.id} does not carry its "
+                f"statement{because} — the id arrived, the obligation did not"
             )
 
 
@@ -820,8 +820,8 @@ def _assert_delivers_after_carry(
         if block is None:
             if task.delivers:
                 raise RuntimeError(
-                    f"{task.dt_id}: задача не найдена в тексте после "
-                    "переноса состояния — объявленные результаты потеряны"
+                    f"{task.dt_id}: the task was not found in the text after "
+                    "the status carry-over — the declared results are lost"
                 )
             continue
         _assert_delivers_projected(task, block)
@@ -1021,9 +1021,9 @@ def render_tasks_dt(
                 # — живой прогон объявленных целей; молчаливый Mode без
                 # Verifies уехал бы обычным TDD (minor ревью PR #152)
                 raise RuntimeError(
-                    f"{t.dt_id}: type: verify, но ни один сценарий "
-                    f"({', '.join(t.scenarios)}) не несёт checked_by-цели "
-                    "— verify-first нечего прогонять"
+                    f"{t.dt_id}: type: verify, but no scenario "
+                    f"({', '.join(t.scenarios)}) carries a checked_by target "
+                    "— verify-first has nothing to run"
                 )
             lines.append(f"**Verifies:** {', '.join(targets)}")
         elif t.waiver is not None:
@@ -1168,8 +1168,8 @@ def render_tasks_dt(
                 # сюда, молча напечатать пункт без адреса значило бы
                 # отправить исполнителя проверять неизвестно что.
                 raise RuntimeError(
-                    f"{t.dt_id}: delivers {d.id} повторяет {d.restates}, "
-                    "но владелец этого результата в бандле не найден"
+                    f"{t.dt_id}: delivers {d.id} restates {d.restates}, "
+                    "but the owner of that result was not found in the bundle"
                 )
             return texts["restates"].format(
                 id=d.id,
@@ -1326,9 +1326,9 @@ def _canonical_dag_hash(
             data = source_path.read_bytes()
         except OSError as exc:
             raise RuntimeError(
-                f"immutable discovery source {relative!r} не читается: "
-                f"{exc}. Восстановите исходные source bytes либо создайте "
-                "новый workstream/run с другим ws-id"
+                f"immutable discovery source {relative!r} cannot be read: "
+                f"{exc}. Restore the original source bytes or create a "
+                "new workstream/run with a different ws-id"
             ) from exc
         source_blob = blob_sha1_bytes(data)
         lines.append(f"source {relative} {source_blob}")
@@ -1432,21 +1432,25 @@ def _debt_notice(
     verdict = read_dag_state(state, ops, _dag_for(legacy_bundle))
     # Один производитель хвоста вместо двух дословных копий (Q-05):
     # правка одной ветки больше не может молча разойтись со второй.
-    tail = "Переиздание это не затронуло — апстрим не менялся" + (
-        ", и вызов бесследен" if traceless else ""
+    tail = "The reissue did not touch this — the upstream did not change" + (
+        ", and the call is traceless" if traceless else ""
     )
     if verdict.forbidden:
         return (
-            "discovery source активного DAG расходится с intake descriptor: "
-            f"{verdict.forbidden}. Восстановите исходные source bytes либо "
-            f"создайте новый workstream/run с другим ws-id. {tail}"
+            "the discovery source of the active DAG diverges from the intake "
+            f"descriptor: {verdict.forbidden}. Restore the original source "
+            "bytes or create a new workstream/run with a different ws-id. "
+            f"{tail}"
         )
     if verdict.unresolved:
-        return f"долг активного DAG установить не удалось: {verdict.unresolved}. {tail}"
+        return (
+            "the debt of the active DAG could not be established: "
+            f"{verdict.unresolved}. {tail}"
+        )
     if not verdict.debts:
         return ""
     return "\n".join(
-        ["в активном DAG есть долговые узлы (доставка их не пропустит):"]
+        ["the active DAG has debt nodes (a delivery will not let them through):"]
         + [f"- {debt.render()}" for debt in verdict.debts]
     )
 
@@ -1469,10 +1473,10 @@ def _incomparable_reason(recorded: object, current: str) -> str:
     правдоподобно, оставаясь ложным.
     """
     if not isinstance(recorded, str) or not recorded:
-        return "предыдущая доставка не записала content_anchor"
+        return "the previous delivery did not record content_anchor"
     return (
-        "её content_anchor посчитан канонизацией эпохи "
-        f"{_canon_epoch(recorded)}, текущая — {_canon_epoch(current)}"
+        "its content_anchor was computed by the canonicalisation of epoch "
+        f"{_canon_epoch(recorded)}, the current one is {_canon_epoch(current)}"
     )
 
 
@@ -1524,7 +1528,7 @@ def _content_anchor(
         if not isinstance(raw_paths, list) or not all(
             isinstance(path, str) for path in raw_paths
         ):
-            raise ValueError("brief descriptor не несёт source_paths")
+            raise ValueError("the brief descriptor carries no source_paths")
         for path in raw_paths:
             pure = PurePosixPath(path)
             if (
@@ -1534,7 +1538,7 @@ def _content_anchor(
                 or not path.startswith("00-discovery/")
             ):
                 raise ValueError(
-                    f"brief descriptor несёт непереносимый source path {path!r}"
+                    f"the brief descriptor carries a non-portable source path {path!r}"
                 )
         source_paths = tuple(raw_paths)
     return _canonical_dag_hash(target_dir, bundle_dir, dag, source_paths, ws_id=ws_id)
@@ -1601,11 +1605,12 @@ def stage_profile(
     """
     if bundle_dir != f"workstreams/{ws_id}/spec":
         raise RuntimeError(
-            f"bundle_dir={bundle_dir!r}: stage-профиль spec-runner выражает "
-            f"путь узла только как workstreams/{{ws}}/spec, а у этого прогона "
-            "бандл лежит иначе — `spec approve tasks` не нашёл бы узел. "
-            "Tasks-спеку такого прогона мост не доставляет: перезапустите "
-            "прогон с раскладкой по умолчанию (--bundle-dir не задавать)"
+            f"bundle_dir={bundle_dir!r}: the spec-runner stage profile "
+            f"expresses the node path only as workstreams/{{ws}}/spec, and "
+            "this run keeps the bundle elsewhere — `spec approve tasks` would "
+            "not find the node. The bridge does not deliver the tasks spec of "
+            "such a run: restart the run with the default layout (do not set "
+            "--bundle-dir)"
         )
     anchor_filename = _dag_for(legacy_bundle)[-1][0]
     anchor = _node_id(anchor_filename)
@@ -1644,9 +1649,9 @@ def _check_stage_profile(target_dir: str, rel: str, text: str) -> None:
     path = Path(target_dir) / rel
     if path.exists() and path.read_text(encoding="utf-8") != text:
         raise RuntimeError(
-            f"{path} отличается от эталона моста — профиль правили руками; "
-            "верните эталон (или удалите файл, мост положит его заново), "
-            "затем повторите доставку"
+            f"{path} differs from the bridge's reference — the profile was "
+            "edited by hand; restore the reference (or delete the file, the "
+            "bridge will write it again), then repeat the delivery"
         )
 
 
@@ -1686,8 +1691,9 @@ def check_approved(
     meta, _body = split_frontmatter(rel.read_text(encoding="utf-8"))
     if meta.get("status") != "approved":
         raise RuntimeError(
-            f"{rel.name}: status={meta.get('status')!r} — доставляется "
-            f"штамп человеческого approve (инвариант №4), сначала `{command}`"
+            f"{rel.name}: status={meta.get('status')!r} — what is delivered is "
+            "the stamp of a human approve (invariant 4), first run "
+            f"`{command}`"
         )
     anchor = Path(target_dir) / bundle_dir / anchor_filename
     want = {anchor_node_id: blob_sha1_bytes(anchor.read_bytes())}
@@ -1699,9 +1705,9 @@ def check_approved(
         or meta.get("upstream_hashes") != want
     ):
         raise RuntimeError(
-            f"{rel.name}: frontmatter не несёт признаков approve с профилем "
-            f"(traces_to начинается с {anchor_node_id}, upstream_hashes = "
-            f"{want}); повторите `{command}`"
+            f"{rel.name}: the frontmatter carries no signs of an approve with "
+            f"the profile (traces_to starts with {anchor_node_id}, "
+            f"upstream_hashes = {want}); repeat `{command}`"
         )
 
 
@@ -2106,7 +2112,7 @@ def deliver(
     """
     if ops.is_dirty(target_dir):
         raise RuntimeError(
-            f"target_dir {target_dir!r} грязный — доставка спеки не начата"
+            f"target_dir {target_dir!r} is dirty — the spec delivery was not started"
         )
     ops.checkout_and_pull(target_dir, base_ref)
     if expected_base_sha is not None:
@@ -2120,10 +2126,10 @@ def deliver(
         actual = ops.rev_parse(target_dir, base_ref)
         if actual != expected_base_sha:
             raise RuntimeError(
-                f"база {base_ref} уехала между гейтом и доставкой: гейт "
-                f"судил {expected_base_sha}, сейчас {actual}. Ничего не "
-                "создано; повторите вызов — гейт пересчитается по "
-                "актуальной базе"
+                f"base {base_ref} moved between the gate and the delivery: "
+                f"the gate judged {expected_base_sha}, now it is {actual}. "
+                "Nothing was created; repeat the call — the gate will be "
+                "recomputed against the current base"
             )
     # Существование и чтение бандла — строго ПОСЛЕ чекаута базы (приёмка
     # PR #96, major): до него чекаут мог стоять на произвольной ветке, и
@@ -2153,7 +2159,7 @@ def deliver(
                 _node_id(fname) == node for fname, _ in dag
             ) and not target_profile_declares(target_dir, profile, node):
                 raise RuntimeError(
-                    f"{Path(target_dir) / profile} не декларирует узел "
+                    f"{Path(target_dir) / profile} does not declare node "
                     f"'{node}' — {PREFLIGHT_PROCEDURE_HINT}"
                 )
     # Валидация DT-пути (полный DAG, Task 8 плана decomposition-node) —
@@ -2182,7 +2188,7 @@ def deliver(
             )
         if graph_errors:
             raise RuntimeError(
-                "decomposition: граф DT невалиден:\n"
+                "decomposition: the DT graph is invalid:\n"
                 + "\n".join(f"- {e}" for e in graph_errors)
             )
         # verifies: существование пути на диске НЕ проверяется здесь
@@ -2540,21 +2546,21 @@ def _approved_dag_or_refuse(
     if verdict.evidence is None:
         if verdict.forbidden:
             raise RuntimeError(
-                "discovery source активного DAG запрещён — доставка не "
-                f"начата: {verdict.forbidden}. Восстановите исходные "
-                "source bytes либо создайте новый workstream/run с другим "
-                "ws-id; повтор без исправления не поможет"
+                "the discovery source of the active DAG is forbidden — the "
+                f"delivery was not started: {verdict.forbidden}. Restore the "
+                "original source bytes or create a new workstream/run with a "
+                "different ws-id; repeating without a fix will not help"
             )
         if verdict.unresolved:
             raise RuntimeError(
-                "состояние активного DAG не установлено, доставка не "
-                f"начата: {verdict.unresolved}. Ничего не записано; "
-                "повторите вызов"
+                "the state of the active DAG is not established, the delivery "
+                f"was not started: {verdict.unresolved}. Nothing was written; "
+                "repeat the call"
             )
         raise RuntimeError(
-            "активный DAG не одобрен целиком — доставка не начата "
-            "(§I12; одобрение узла совершает человек мержем "
-            "candidate-PR):\n"
+            "the active DAG is not approved as a whole — the delivery was not "
+            "started (§I12; a node is approved by a human merging the "
+            "candidate PR):\n"
             + "\n".join(f"- {debt.render()}" for debt in verdict.debts)
         )
     reconcile_wave_after_approved_dag(state, verdict.evidence)
@@ -2564,9 +2570,9 @@ def _approved_dag_or_refuse(
     judged = ops.rev_parse(state.target_dir, base_ref)
     if judged is None:
         raise RuntimeError(
-            f"rev_parse {base_ref} в {state.target_dir!r} не дал SHA — "
-            "база, которую судил гейт §I12, неизвестна, и запинить "
-            "доставку нечем; доставка не начата"
+            f"rev_parse {base_ref} in {state.target_dir!r} gave no SHA — "
+            "the base judged by the §I12 gate is unknown and there is nothing "
+            "to pin the delivery to; the delivery was not started"
         )
     return judged
 
@@ -2586,7 +2592,8 @@ def _s8_verdicts(state: RunState) -> bytes:
         return verdicts_path.read_bytes()
     except (OSError, ValueError) as exc:
         raise RuntimeError(
-            f"S8 verdicts прогона недоступны: {verdicts_path} — доставка не начата"
+            f"S8 verdicts of the run are unavailable: {verdicts_path} — "
+            "the delivery was not started"
         ) from exc
 
 
@@ -2624,8 +2631,8 @@ def deliver_for_run(
     """
     if state.status != "completed":
         raise RuntimeError(
-            f"run {state.run_id!r} в статусе {state.status!r}, нужен "
-            "'completed' — сперва доведите прогон (resume/verify)"
+            f"run {state.run_id!r} has status {state.status!r}, 'completed' "
+            "is required — finish the run first (resume/verify)"
         )
     # Гард грязного дерева стоит ПЕРЕД pull'ом, а не после (минор ревью
     # #191, круг 2): `checkout_and_pull` по грязному target_dir — сам по
@@ -2636,7 +2643,7 @@ def deliver_for_run(
     # прикрывает.
     if ops.is_dirty(state.target_dir):
         raise RuntimeError(
-            f"target_dir {state.target_dir!r} грязный — доставка не начата"
+            f"target_dir {state.target_dir!r} is dirty — the delivery was not started"
         )
     # База освежается ПЕРЕД гейтом: он читает узлы в base
     # (`git show <base>:<путь>`), и на протухшем клоне судил бы состояние,
@@ -2650,7 +2657,10 @@ def deliver_for_run(
         if pr_done is None:
             raise _missing_pr(state)
         _require_admission(
-            state, ops, legacy_bundle, f"tasks-спека уже доставлена (PR #{pr_done})"
+            state,
+            ops,
+            legacy_bundle,
+            f"the tasks spec is already delivered (PR #{pr_done})",
         )
         # §5 спеки 2026-09-28: при неразряженной замене v1 её закрытый PR
         # не возвращается — до раннего возврата, гейт §I12 ниже не мешает.
@@ -2658,8 +2668,8 @@ def deliver_for_run(
         if replacement_pr is not None:
             return replacement_pr
         print(
-            f"tasks-спека уже доставлена: PR #{pr_done} "
-            f"({state.repo_slug}) — повтор не создаёт PR"
+            f"the tasks spec is already delivered: PR #{pr_done} "
+            f"({state.repo_slug}) — a repeat does not create a PR"
         )
         return pr_done
     # Поиск PR по ветке ВО ВСЕХ состояниях (major терм. ревью #156):
@@ -2676,15 +2686,15 @@ def deliver_for_run(
         pr_state = existing_facts.get("state")
         if pr_state not in ("OPEN", "MERGED"):
             raise RuntimeError(
-                f"PR #{existing} по ветке {branch} закрыт без мержа "
-                f"(state={pr_state!r}) — реконсиляция fail-closed: "
-                "решите судьбу ветки/PR вручную, повторная доставка "
-                "поверх отклонённой не выполняется"
+                f"PR #{existing} on branch {branch} is closed without a merge "
+                f"(state={pr_state!r}) — reconciliation is fail-closed: "
+                "decide the fate of the branch/PR by hand, a repeated "
+                "delivery on top of a rejected one is not performed"
             )
         # Решение владельца 01.11 (d1): принять уже доставленный PR — успех
         # без полного пути; отказ — до записи, сохранённое не меняется.
         _require_admission(
-            state, ops, legacy_bundle, f"принят существующий PR #{existing}"
+            state, ops, legacy_bundle, f"the existing PR #{existing} was accepted"
         )
         op_complete(
             state,
@@ -2696,8 +2706,8 @@ def deliver_for_run(
             ),
         )
         print(
-            f"найден существующий PR #{existing} по ветке {branch} "
-            f"({pr_state}) — принят как доставка, новый не создаётся"
+            f"found the existing PR #{existing} on branch {branch} "
+            f"({pr_state}) — accepted as the delivery, a new one is not created"
         )
         return existing
     # Фактов мержа бандл-PR здесь больше не спрашивают: мерж бандл-PR
@@ -2947,16 +2957,16 @@ def _abandon_revision(state: RunState, n: int, reason: str) -> None:
     """
     key = f"{_REVISION_PREFIX}{n}"
     if key not in state.ops:
-        raise RuntimeError(f"ревизии {n} нет в леджере — нечего абандонить")
+        raise RuntimeError(f"revision {n} is not in the ledger — nothing to abandon")
     op = state.ops[key]
     status = op.get("status")
     if status in _TERMINAL_REVISION_STATUSES:
         detail = (
-            f"завершена (PR #{op.get('pr')})"
+            f"is completed (PR #{op.get('pr')})"
             if status == "completed"
-            else f"уже брошена (причина: {op.get('reason')!r})"
+            else f"is already abandoned (reason: {op.get('reason')!r})"
         )
-        raise RuntimeError(f"ревизия {n} {detail} — терминальная запись не мутируется")
+        raise RuntimeError(f"revision {n} {detail} — a terminal record is not mutated")
     state.ops[key] = {**op, "status": "abandoned", "reason": reason}
     save(state)
 
@@ -3065,16 +3075,17 @@ def _check_replacement_target(
     pr_state = facts.get("state")
     if pr_state == "MERGED":
         exit_hint = (
-            f"сверните ревизию {pending_revision} "
-            f"(--abandon-revision {pending_revision} --reason ...), затем "
-            "переиздайте обычным --supersede"
+            f"Abandon revision {pending_revision} "
+            f"(--abandon-revision {pending_revision} --reason ...), then "
+            "reissue with a plain --supersede"
             if pending_revision is not None
-            else "дефектная вмерженная доставка чинится обычным "
-            "--supersede: он ничего не отзывает, а добавляет"
+            else "A defective merged delivery is fixed with a plain "
+            "--supersede: it revokes nothing, it adds"
         )
         raise RuntimeError(
-            f"PR #{pr} вмержен — вмерженное предложение не отзывается: "
-            f"оно уже часть base, и снимать со стола нечего. {exit_hint}"
+            f"PR #{pr} is merged — a merged proposal is not revoked: it is "
+            "already part of base, and there is nothing to take off the "
+            f"table. {exit_hint}"
         )
     if pr_state != "OPEN":
         return
@@ -3084,33 +3095,35 @@ def _check_replacement_target(
         # никогда — выход только ручной. Сюда доходит PR v1, переоткрытый
         # между валидацией и шагом закрытия.
         raise RuntimeError(
-            f"PR #{pr} первой доставки открыт — механика его не закрывает: "
-            "идентичность предложения первой доставки не проверить (её "
-            "запись не несёт head). Закройте PR сами, с объяснением, и "
-            "повторите --supersede"
+            f"PR #{pr} of the first delivery is open — the mechanics do not "
+            "close it: the identity of the first delivery's proposal cannot "
+            "be verified (its record carries no head). Close the PR yourself, "
+            "with an explanation, and repeat --supersede"
         )
     if not head_sha:
         raise RuntimeError(
-            f"замена PR #{pr}: в записи ревизии нет head_sha — "
-            "идентичность предложения не проверить, закрывать нельзя"
+            f"replacing PR #{pr}: the revision record has no head_sha — the "
+            "identity of the proposal cannot be verified, closing is not "
+            "allowed"
         )
     actual_head = facts.get("headRefOid")
     if not actual_head:
         raise RuntimeError(
-            f"замена PR #{pr}: у него нет headRefOid, а намерение ревизии "
-            f"стоит на {head_sha[:7]} — идентичность не проверить"
+            f"replacing PR #{pr}: it has no headRefOid, while the revision "
+            f"intent is at {head_sha[:7]} — the identity cannot be verified"
         )
     if actual_head != head_sha:
         raise RuntimeError(
-            f"замена PR #{pr}: он стоит на {actual_head[:7]}, а намерение "
-            f"ревизии — на {head_sha[:7]}; в PR вмешались снаружи — "
-            "закройте его сами, с объяснением, и повторите замену"
+            f"replacing PR #{pr}: it is at {actual_head[:7]}, while the "
+            f"revision intent is at {head_sha[:7]}; the PR was interfered "
+            "with from outside — close it yourself, with an explanation, and "
+            "repeat the replacement"
         )
     reviews = ops.pr_reviews(state.repo_slug, pr)
     if reviews is None:
         raise RuntimeError(
-            f"замена PR #{pr}: список ревью не получен — «вмешательства "
-            "нет» утверждать не из чего, fail-closed"
+            f"replacing PR #{pr}: the list of reviews was not obtained — "
+            'there is nothing to assert "no interference" from, fail-closed'
         )
     allowed = _review_allowlist()
     blocking = sorted(
@@ -3122,18 +3135,20 @@ def _check_replacement_target(
     )
     if blocking:
         raise RuntimeError(
-            f"замена PR #{pr}: на нём есть submitted review "
-            f"({', '.join(blocking)}) — это аудитный артефакт, и закрыть "
-            "PR вместе с разбором механика не вправе. Закройте PR "
-            "вручную, с объяснением ревьюеру, и повторите замену тем же "
+            f"replacing PR #{pr}: it has a submitted review "
+            f"({', '.join(blocking)}) — that is an audit artifact, and the "
+            "mechanics have no right to close the PR together with the "
+            "discussion. Close the PR by hand, with an explanation to the "
+            "reviewer, and repeat the replacement with the same "
             "--replace-revision"
         )
     if ops.unresolved_threads(state.repo_slug, pr) is not False:
         raise RuntimeError(
-            f"замена PR #{pr}: есть непогашенные review threads (либо их "
-            "состояние не узнать) — разговор ждёт ответа. Погасите треды "
-            "либо закройте PR вручную, с объяснением, и повторите замену "
-            "тем же --replace-revision"
+            f"replacing PR #{pr}: there are unresolved review threads (or "
+            "their state cannot be learned) — the conversation is waiting "
+            "for an answer. Resolve the threads or close the PR by hand, "
+            "with an explanation, and repeat the replacement with the same "
+            "--replace-revision"
         )
 
 
@@ -3155,29 +3170,29 @@ def _validate_replacement(state: RunState, ops: Ops, replace: Replacement) -> di
     if n == 1:
         return _validate_v1_replacement(state, ops, replace)
     if n < 1:
-        raise RuntimeError(f"ревизии {n} не бывает — заменять нечего")
+        raise RuntimeError(f"revision {n} cannot exist — nothing to replace")
     op = state.ops.get(f"{_REVISION_PREFIX}{n}")
     if op is None:
-        raise RuntimeError(f"ревизии {n} нет в леджере — заменять нечего")
+        raise RuntimeError(f"revision {n} is not in the ledger — nothing to replace")
     status = op.get("status")
     if status == "abandoned":
         raise RuntimeError(
-            f"ревизия {n} брошена (причина: {op.get('reason')!r}) — "
-            "отзывать нечего: предложения она не сделала"
+            f"revision {n} is abandoned (reason: {op.get('reason')!r}) — "
+            "nothing to revoke: it made no proposal"
         )
     if status != "completed":
         raise RuntimeError(
-            f"ревизия {n} в статусе {status!r} — заменяется только "
-            "завершённая доставка: замена адресована ПРЕДЛОЖЕНИЮ, а "
-            "незавершённая ревизия его ещё не сделала. Её выход — "
+            f"revision {n} has status {status!r} — only a completed delivery "
+            "is replaced: a replacement is addressed to a PROPOSAL, and an "
+            "unfinished revision has not made one yet. Its way out is "
             f"--abandon-revision {n}"
         )
     _require_last_in_history(state, n)
     pr, branch = op.get("pr"), op.get("branch")
     if not isinstance(pr, int) or not branch:
         raise RuntimeError(
-            f"ревизия {n}: в записи нет pr/branch (pr={pr!r}, "
-            f"branch={branch!r}) — заменять нечего"
+            f"revision {n}: the record has no pr/branch (pr={pr!r}, "
+            f"branch={branch!r}) — nothing to replace"
         )
     _check_replacement_target(
         state,
@@ -3212,9 +3227,10 @@ def _require_last_in_history(state: RunState, n: int) -> None:
     later = _later_revisions(state, n)
     if later:
         raise RuntimeError(
-            f"ревизия {n} не последняя в леджере (после неё: "
-            f"{', '.join(str(m) for m in later)}) — заменять середину "
-            "истории нельзя; адресуйте замену последней ревизии"
+            f"revision {n} is not the last in the ledger (after it: "
+            f"{', '.join(str(m) for m in later)}) — the middle of the "
+            "history cannot be replaced; address the replacement to the last "
+            "revision"
         )
 
 
@@ -3247,9 +3263,9 @@ def _validate_v1_replacement(state: RunState, ops: Ops, replace: Replacement) ->
     op = state.ops.get(_V1_KEY) or {}
     if op.get("status") != "completed":
         raise RuntimeError(
-            f"первая доставка в статусе {op.get('status')!r} — заменяется "
-            "только завершённая; незавершённую разбирает обычная доставка "
-            "(без --supersede)"
+            f"the first delivery has status {op.get('status')!r} — only a "
+            "completed one is replaced; an unfinished one is handled by an "
+            "ordinary delivery (without --supersede)"
         )
     pr = op.get("pr")
     if not isinstance(pr, int):
@@ -3262,21 +3278,23 @@ def _validate_v1_replacement(state: RunState, ops: Ops, replace: Replacement) ->
     pr_state = facts.get("state")
     if pr_state == "MERGED":
         raise RuntimeError(
-            f"PR #{pr} первой доставки вмержен — вмерженное предложение не "
-            "отзывается: оно уже часть base. Дефектная вмерженная доставка "
-            "чинится обычным --supersede: он ничего не отзывает, а добавляет"
+            f"PR #{pr} of the first delivery is merged — a merged proposal is "
+            "not revoked: it is already part of base. A defective merged "
+            "delivery is fixed with a plain --supersede: it revokes nothing, "
+            "it adds"
         )
     if pr_state == "OPEN":
         raise RuntimeError(
-            f"PR #{pr} первой доставки открыт — механика его не закрывает: "
-            "идентичность предложения первой доставки не проверить (её "
-            "запись не несёт head). Закройте PR сами, с объяснением, и "
-            "повторите --replace-revision 1"
+            f"PR #{pr} of the first delivery is open — the mechanics do not "
+            "close it: the identity of the first delivery's proposal cannot "
+            "be verified (its record carries no head). Close the PR yourself, "
+            "with an explanation, and repeat --replace-revision 1"
         )
     if pr_state != "CLOSED":
         raise RuntimeError(
-            f"PR #{pr} первой доставки в состоянии {pr_state!r} — замена "
-            "допустима только для закрытого без мержа; fail-closed"
+            f"PR #{pr} of the first delivery is in state {pr_state!r} — a "
+            "replacement is allowed only for one closed without a merge; "
+            "fail-closed"
         )
     return {
         "replaces_revision": 1,
@@ -3307,15 +3325,16 @@ def _closed_by_human_or_confirmed(
     closure = ops.pr_closure(state.repo_slug, pr)
     if closure is None or closure.get("state") != "CLOSED":
         raise RuntimeError(
-            f"факт закрытия PR #{pr} первой доставки не установлен (последнее "
-            "событие — не закрытие, timeline пуст либо запрос не удался) — "
-            "fail-closed"
+            f"the fact of closing PR #{pr} of the first delivery is not "
+            "established (the last event is not a closing, the timeline is "
+            "empty or the request failed) — fail-closed"
         )
     agent = ops.agent_login()
     if not agent:
         raise RuntimeError(
-            "учётку агента не определить (профиль REVIEW_GH_CONFIG_DIR, "
-            "`gh api user`) — гейт «закрыл человек» не проверить; fail-closed"
+            "the agent account cannot be determined (profile "
+            "REVIEW_GH_CONFIG_DIR, `gh api user`) — the gate "
+            '"closed by a human" cannot be checked; fail-closed'
         )
     closed_by = closure["closed_by"]
     fields = {
@@ -3326,25 +3345,26 @@ def _closed_by_human_or_confirmed(
         caller = ops.caller_login()
         if not caller:
             raise RuntimeError(
-                "вызывающую учётку не определить (`gh api user`) — "
-                "подтверждение владельца не записать; fail-closed"
+                "the calling account cannot be determined (`gh api user`) — "
+                "the owner's confirmation cannot be recorded; fail-closed"
             )
         if caller == agent:
             raise RuntimeError(
-                f"--owner-confirm из-под учётки агента ({agent}) — "
-                "подтверждение владельца даёт только не-агентская учётка"
+                f"--owner-confirm from the agent account ({agent}) — the "
+                "owner's confirmation is given only by a non-agent account"
             )
         return {**fields, "replacement_confirmed_by": caller}
     if closed_by == agent or closure.get("head_deleted_first") is True:
         cause = (
-            f"закрыл учётка агента {agent}"
+            f"it was closed by the agent account {agent}"
             if closed_by == agent
-            else f"закрытию предшествует удаление ветки ({closed_by})"
+            else f"the closing is preceded by the deletion of the branch ({closed_by})"
         )
         raise RuntimeError(
-            f"PR #{pr} первой доставки: {cause} — «отклонил человек» по "
-            "фактам форджи не установлено. Если закрытие — решение "
-            "владельца, повторите ход с --owner-confirm из-под его учётки"
+            f'PR #{pr} of the first delivery: {cause} — "rejected by a human" '
+            "is not established from forge facts. If the closing is the "
+            "owner's decision, repeat the step with --owner-confirm from the "
+            "owner's account"
         )
     return fields
 
@@ -3352,8 +3372,8 @@ def _closed_by_human_or_confirmed(
 def _revision_without_pr(n: int) -> RuntimeError:
     """`completed` ревизии без номера PR — повреждённый леджер (#170)."""
     return RuntimeError(
-        f"ревизия {n} completed без номера PR — леджер повреждён; "
-        "почините запись прежде, чем продолжать"
+        f"revision {n} is completed without a PR number — the ledger is "
+        "damaged; fix the record before continuing"
     )
 
 
@@ -3379,13 +3399,13 @@ def _v1_replacement_repeat(state: RunState, ops: Ops) -> SupersedeResult | None:
     pr_state = _replacement_pr_facts(state, ops, pr).get("state")
     if pr_state not in ("OPEN", "MERGED"):
         raise RuntimeError(
-            f"первая доставка заменена ревизией {m}, но её PR #{pr} закрыт "
-            f"без мержа (state={pr_state!r}) — заменяйте её: --supersede "
-            f"--replace-revision {m} --reason …"
+            f"the first delivery was replaced by revision {m}, but its PR "
+            f"#{pr} is closed without a merge (state={pr_state!r}) — replace "
+            f"it: --supersede --replace-revision {m} --reason …"
         )
     print(
-        f"первая доставка уже заменена ревизией {m} (PR #{pr}) — "
-        f"{pr_state}; новая ревизия не заводится"
+        f"the first delivery is already replaced by revision {m} (PR #{pr}) — "
+        f"{pr_state}; a new revision is not created"
     )
     return SupersedeResult("returned", pr)
 
@@ -3401,8 +3421,9 @@ def _replacement_pr_facts(state: RunState, ops: Ops, pr: int) -> dict:
         return ops.pr_facts(state.repo_slug, pr)
     except (subprocess.CalledProcessError, OSError, ValueError) as exc:
         raise RuntimeError(
-            f"замена первой доставки: факты PR #{pr} не получены ({exc}) — "
-            "состояние предложения неизвестно, ход остановлен без эффектов"
+            f"replacing the first delivery: the facts of PR #{pr} were not "
+            f"obtained ({exc}) — the state of the proposal is unknown, the "
+            "step stopped without effects"
         ) from exc
 
 
@@ -3423,10 +3444,10 @@ def _v1_replacement_of_pr(state: RunState) -> tuple[int, int] | None:
 def _v1_reopened(pr: int, m: int) -> RuntimeError:
     """Одна формулировка отказа «PR v1 переоткрыт» для обоих мест (§5)."""
     return RuntimeError(
-        f"PR #{pr} первой доставки переоткрыт после замены ревизией {m} — "
-        "на одну спеку два открытых предложения. Закройте его либо решите "
-        f"судьбу ревизии {m} явно (--abandon-revision {m} / "
-        f"--replace-revision {m}); fail-closed"
+        f"PR #{pr} of the first delivery was reopened after the replacement "
+        f"by revision {m} — two open proposals for one spec. Close it or "
+        f"decide the fate of revision {m} explicitly (--abandon-revision {m} "
+        f"/ --replace-revision {m}); fail-closed"
     )
 
 
@@ -3460,25 +3481,25 @@ def _check_v1_after_replacement(state: RunState, ops: Ops) -> None:
             continue
         status, rev_pr = op.get("status"), op.get("pr")
         if status == "started":
-            procedure = f"--abandon-revision {n} --reason …, затем --supersede"
+            procedure = f"--abandon-revision {n} --reason …, then --supersede"
         elif (
             status == "completed"
             and isinstance(rev_pr, int)
             and _replacement_pr_facts(state, ops, rev_pr).get("state") == "OPEN"
         ):
             procedure = (
-                f"закройте PR #{rev_pr}, затем --supersede "
+                f"close PR #{rev_pr}, then --supersede "
                 f"--replace-revision {n} --reason …"
             )
         else:
             continue
         raise RuntimeError(
-            f"PR #{pr} первой доставки вмержен после замены, а ревизия {n} "
-            "жива и несёт supersedes: null / version: 1 — в base уже лежит "
-            "спека первой доставки, конфликт add/add того же пути "
-            f"гарантирован. Процедура: {procedure}; после неё первая "
-            "доставка снова считается доставкой, и дальше идёт обычное "
-            "переиздание"
+            f"PR #{pr} of the first delivery was merged after the "
+            f"replacement, while revision {n} is alive and carries "
+            "supersedes: null / version: 1 — base already holds the spec of "
+            "the first delivery, an add/add conflict on the same path is "
+            f"guaranteed. Procedure: {procedure}; after it the first delivery "
+            "counts as the delivery again, and an ordinary reissue follows"
         )
 
 
@@ -3505,10 +3526,14 @@ def _v1_replacement_answer(state: RunState, ops: Ops, pr: int) -> int | None:
         raise _v1_reopened(pr, m)
     live = [(n, op) for n, op in _revisions(state) if op.get("status") != "abandoned"]
     if not live or live[-1][1].get("status") != "completed":
-        which = f"ревизия {live[-1][0]}" if live else "ревизия-замена брошена"
+        which = (
+            f"revision {live[-1][0]}"
+            if live
+            else "the replacement revision is abandoned"
+        )
         raise RuntimeError(
-            f"первая доставка (PR #{pr}) заменена, но замена не доведена "
-            f"({which}) — доиграйте --supersede"
+            f"the first delivery (PR #{pr}) was replaced, but the replacement "
+            f"is not finished ({which}) — finish it with --supersede"
         )
     n, op = live[-1]
     rev_pr = op.get("pr")
@@ -3517,13 +3542,13 @@ def _v1_replacement_answer(state: RunState, ops: Ops, pr: int) -> int | None:
     rev_state = _replacement_pr_facts(state, ops, rev_pr).get("state")
     if rev_state not in ("OPEN", "MERGED"):
         raise RuntimeError(
-            f"первая доставка заменена ревизией {n}, но её PR #{rev_pr} "
-            f"закрыт без мержа (state={rev_state!r}) — --supersede "
-            f"--replace-revision {n} --reason …"
+            f"the first delivery was replaced by revision {n}, but its PR "
+            f"#{rev_pr} is closed without a merge (state={rev_state!r}) — "
+            f"--supersede --replace-revision {n} --reason …"
         )
     print(
-        f"первая доставка заменена ревизией {n} — PR #{rev_pr} "
-        f"({rev_state}); повтор не создаёт PR"
+        f"the first delivery was replaced by revision {n} — PR #{rev_pr} "
+        f"({rev_state}); a repeat does not create a PR"
     )
     return rev_pr
 
@@ -3560,9 +3585,9 @@ def _pending_replacement(
             return {}
         if op.get("replaces_pr") in discharged:
             print(
-                f"отзыв PR #{op['replaces_pr']} потерял силу: он вмержен — "
-                "обязательство замены снято, дальше идёт обычное "
-                "переиздание"
+                f"the revocation of PR #{op['replaces_pr']} is void: it is "
+                "merged — the replacement obligation is lifted, an ordinary "
+                "reissue follows"
             )
             return {}
         return {
@@ -3625,11 +3650,11 @@ def _replacement_close(state: RunState, ops: Ops, op: dict) -> None:
     )
     if not ops.close_pr(state.repo_slug, pr, body):
         raise RuntimeError(
-            f"не удалось закрыть заменяемый PR #{pr} — замена не "
-            "продолжается: новый PR завёлся бы вторым открытым на ту же "
-            "спеку"
+            f"could not close the replaced PR #{pr} — the replacement does "
+            "not continue: the new PR would become a second open one for the "
+            "same spec"
         )
-    print(f"заменяемый PR #{pr} закрыт")
+    print(f"the replaced PR #{pr} is closed")
 
 
 def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
@@ -3670,8 +3695,8 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
     head = op.get("replaces_head_sha")
     if not head:
         print(
-            f"ветка {branch} оставлена: в намерении нет replaces_head_sha, "
-            "идентичность не проверить"
+            f"branch {branch} is kept: the intent has no replaces_head_sha, "
+            "the identity cannot be verified"
         )
         return
     removed: list[str] = []
@@ -3682,7 +3707,7 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
             lambda: ops.delete_remote_branch(state.repo_slug, branch),
         ),
         (
-            "локально",
+            "local",
             lambda: ops.local_branch_head_fact(state.target_dir, branch),
             lambda: ops.delete_local_branch(state.target_dir, branch),
         ),
@@ -3690,11 +3715,11 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
         before = locate()
         if before.outcome is Outcome.UNAVAILABLE:
             print(
-                f"ветка {branch} ({where}) не проверена после замены "
-                f"ревизии v{op.get('replaces_revision', '?')} "
-                f"(PR #{op.get('replaces_pr', '?')}): состояние ссылки "
-                f"установить не удалось ({before.detail}); удаление не "
-                "выполнялось — проверьте ссылку вручную"
+                f"branch {branch} ({where}) was not checked after the "
+                f"replacement of revision v{op.get('replaces_revision', '?')} "
+                f"(PR #{op.get('replaces_pr', '?')}): the state of the ref "
+                f"could not be established ({before.detail}); the deletion "
+                "was not performed — check the ref by hand"
             )
             continue
         if before.outcome is Outcome.ABSENT:
@@ -3702,15 +3727,15 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
         actual = before.value
         if before.outcome is not Outcome.FOUND or not isinstance(actual, str):
             print(
-                f"ветка {branch} ({where}) не проверена: неожиданный "
-                f"исход чтения {before.outcome.value}; удаление не выполнялось"
+                f"branch {branch} ({where}) was not checked: unexpected read "
+                f"outcome {before.outcome.value}; the deletion was not performed"
             )
             continue
         if actual != head:
             print(
-                f"ветка {branch} ({where}) оставлена: она стоит на "
-                f"{actual[:7]}, а отозванная ревизия — на {head[:7]}; под "
-                "тем же именем чужая работа"
+                f"branch {branch} ({where}) is kept: it is at "
+                f"{actual[:7]}, while the revoked revision is at {head[:7]}; "
+                "someone else's work is under the same name"
             )
             continue
         if drop():
@@ -3721,37 +3746,41 @@ def _replacement_cleanup(state: RunState, ops: Ops, op: dict) -> None:
             continue
         if after.outcome is Outcome.UNAVAILABLE:
             print(
-                f"ветка {branch} ({where}) не удалена после замены ревизии "
-                f"v{op.get('replaces_revision', '?')} "
-                f"(PR #{op.get('replaces_pr', '?')}): удаление не "
-                "подтверждено — состояние ссылки после операции установить "
-                f"не удалось ({after.detail}); проверьте ссылку вручную"
+                f"branch {branch} ({where}) was not deleted after the "
+                f"replacement of revision v{op.get('replaces_revision', '?')} "
+                f"(PR #{op.get('replaces_pr', '?')}): the deletion is not "
+                "confirmed — the state of the ref after the operation could "
+                f"not be established ({after.detail}); check the ref by hand"
             )
             continue
         after_sha = after.value
         if after.outcome is not Outcome.FOUND or not isinstance(after_sha, str):
             print(
-                f"ветка {branch} ({where}) не удалена: неожиданный исход "
-                f"повторного чтения {after.outcome.value}; проверьте ссылку "
-                "вручную"
+                f"branch {branch} ({where}) was not deleted: unexpected "
+                f"outcome of the repeated read {after.outcome.value}; check "
+                "the ref by hand"
             )
             continue
         if after_sha != head:
             print(
-                f"ветка {branch} ({where}) оставлена после неудачного "
-                f"удаления: теперь она стоит на {after_sha[:7]}, а отозванная "
-                f"ревизия — на {head[:7]}; под тем же именем чужая работа"
+                f"branch {branch} ({where}) is kept after a failed "
+                f"deletion: it is now at {after_sha[:7]}, while the revoked "
+                f"revision is at {head[:7]}; someone else's work is under the "
+                "same name"
             )
             continue
         print(
-            f"ветка {branch} ({where}) не удалена после замены ревизии "
-            f"v{op.get('replaces_revision', '?')} "
-            f"(PR #{op.get('replaces_pr', '?')}): операция удаления "
-            f"отказала, а ссылка по-прежнему стоит на {head[:7]}; "
-            "удалите её вручную"
+            f"branch {branch} ({where}) was not deleted after the replacement "
+            f"of revision v{op.get('replaces_revision', '?')} "
+            f"(PR #{op.get('replaces_pr', '?')}): the delete operation "
+            f"refused, and the ref is still at {head[:7]}; "
+            "delete it by hand"
         )
     if removed:
-        print(f"ветка заменённой ревизии удалена ({', '.join(removed)}): {branch}")
+        print(
+            "the branch of the replaced revision is deleted "
+            f"({', '.join(removed)}): {branch}"
+        )
 
 
 def _previous_dag(
@@ -3799,10 +3828,10 @@ def _previous_dag(
     bundle_path = Path(target_dir) / bundle_dir
     if not bundle_path.is_dir():
         raise RuntimeError(
-            f"каталога бандла {bundle_dir!r} нет в {target_dir!r} на base "
-            f"{base_sha[:7]} — состав DAG предыдущей доставки выводить не "
-            "из чего; проверьте bundle_dir в run.json и что бандл вмержен "
-            "в base_ref"
+            f"the bundle directory {bundle_dir!r} is absent in {target_dir!r} "
+            f"at base {base_sha[:7]} — there is nothing to derive the DAG "
+            "composition of the previous delivery from; check bundle_dir in "
+            "run.json and that the bundle is merged into base_ref"
         )
     present = _bundle_composition(bundle_path)
     matches = [
@@ -3812,7 +3841,10 @@ def _previous_dag(
         return (
             None,
             "unavailable",
-            "состав каталога бандла не совпал ни с одним известным вариантом DAG",
+            (
+                "the contents of the bundle directory did not match any "
+                "known DAG variant"
+            ),
         )
     spec_rel = f"spec/{state.ws_id}-tasks.md"
     text = ops.show_file(target_dir, base_sha, spec_rel)
@@ -3820,7 +3852,7 @@ def _previous_dag(
         return (
             None,
             "unavailable",
-            f"доставленной tasks-спеки нет в base по пути {spec_rel}",
+            f"the delivered tasks spec is absent in base at path {spec_rel}",
         )
     try:
         meta, _ = split_frontmatter(text)
@@ -3828,23 +3860,26 @@ def _previous_dag(
         return (
             None,
             "unavailable",
-            f"frontmatter доставленной tasks-спеки {spec_rel} не разобран",
+            f"the frontmatter of the delivered tasks spec {spec_rel} was not parsed",
         )
     traces = meta.get("traces_to")
     if not isinstance(traces, list) or not traces:
         return (
             None,
             "unavailable",
-            f"поле traces_to доставленной tasks-спеки {spec_rel} пусто или не список",
+            (
+                f"the traces_to field of the delivered tasks spec {spec_rel} "
+                "is empty or not a list"
+            ),
         )
     if traces[0] != _node_id(matches[0][-1][0]):
         return (
             None,
             "unavailable",
             (
-                f"якорь traces_to доставленной tasks-спеки {spec_rel} не "
-                "совпал с терминальным узлом состава, выведенного из каталога "
-                "бандла"
+                f"the traces_to anchor of the delivered tasks spec {spec_rel} "
+                "did not match the terminal node of the composition derived "
+                "from the bundle directory"
             ),
         )
     return matches[0], "derived_from_spec", ""
@@ -3875,14 +3910,14 @@ def _require_resumable_epoch(n: int, op: dict) -> None:
     if not epoch_fields:
         return
     raise RuntimeError(
-        f"ревизия {n} записана эпохой штампа (намерение несёт "
-        f"{', '.join(epoch_fields)}): её prospective_anchor посчитан по "
-        "ПРОШТАМПОВАННОМУ дереву, а нынешний — по байтам base, и сойтись "
-        "они не могут. Возобновлять такое намерение нельзя: продолжить "
-        "значит доставить штамп, которого контракт больше не разрешает, а "
-        "не продолжить — разойтись с записанным anchor'ом. Процедура: "
-        f'--abandon-revision {n} --reason "намерение эпохи штампа", '
-        "затем обычный --supersede"
+        f"revision {n} was recorded by the stamp epoch (the intent carries "
+        f"{', '.join(epoch_fields)}): its prospective_anchor was computed "
+        "over the STAMPED tree, the current one over the bytes of base, and "
+        "they cannot converge. Such an intent cannot be resumed: to continue "
+        "means to deliver a stamp the contract no longer allows, and not to "
+        "continue means to diverge from the recorded anchor. Procedure: "
+        f'--abandon-revision {n} --reason "stamp-epoch intent", '
+        "then a plain --supersede"
     )
 
 
@@ -3943,8 +3978,8 @@ def _reconcile_revision(
         return "replaced"
     if pr is not None and pr_state not in ("OPEN", "MERGED"):
         raise RuntimeError(
-            f"PR #{pr} по ветке {branch} закрыт без мержа — ветка отклонена "
-            "человеком; переиздание fail-closed"
+            f"PR #{pr} on branch {branch} is closed without a merge — the "
+            "branch was rejected by a human; the reissue is fail-closed"
         )
     if pr is not None and op.get("head_sha"):
         actual_head = facts.get("headRefOid")
@@ -3958,15 +3993,16 @@ def _reconcile_revision(
             # НЕ парен этому: там факт лишь записывается неизвестным, и
             # переиздание уходит §6-путём, ничего не утверждая.
             raise RuntimeError(
-                f"идентичность не проверить: у PR #{pr} нет headRefOid, "
-                f"а намерение ревизии {n} стоит на {op['head_sha'][:7]}; "
-                f"решите судьбу PR явно: --abandon-revision {n}"
+                f"the identity cannot be verified: PR #{pr} has no headRefOid, "
+                f"while the intent of revision {n} is at {op['head_sha'][:7]}; "
+                f"decide the fate of the PR explicitly: --abandon-revision {n}"
             )
         if actual_head != op["head_sha"]:
             raise RuntimeError(
-                f"идентичность не сошлась: PR #{pr} стоит на "
-                f"{actual_head[:7]}, намерение ревизии {n} — "
-                f"{op['head_sha'][:7]}; под тем же именем ветки чужая работа"
+                f"the identity did not match: PR #{pr} is at "
+                f"{actual_head[:7]}, the intent of revision {n} is at "
+                f"{op['head_sha'][:7]}; someone else's work is under the same "
+                "branch name"
             )
     if op.get("status") == "completed":
         return "return_pr"
@@ -3977,10 +4013,10 @@ def _reconcile_revision(
         if same_base:
             return "continue"
         raise RuntimeError(
-            f"ревизия {n} начата с другого base, а её PR #{pr} открыт: "
-            f"продолжать нельзя (PR выведен из {op.get('base_sha', '?')[:7]}), "
-            "и второй открытый PR заводить нельзя. Закройте его явно: "
-            f"--abandon-revision {n}"
+            f"revision {n} was started from another base, and its PR #{pr} is "
+            "open: it cannot be continued (the PR is derived from "
+            f"{op.get('base_sha', '?')[:7]}), and a second open PR must not "
+            f"be created. Close it explicitly: --abandon-revision {n}"
         )
     return "continue" if same_base else "abandon_and_next"
 
@@ -3989,9 +4025,9 @@ def _missing_pr(state: RunState) -> RuntimeError:
     """`completed` без номера PR — повреждённый леджер: одна трактовка для
     обычной доставки и переиздания (devtools#170)."""
     return RuntimeError(
-        "op tasks-deliver completed, но без номера PR — леджер "
-        f"{state.run_id!r} повреждён или правлен вручную; "
-        "почините op прежде, чем продолжать"
+        "op tasks-deliver is completed, but without a PR number — the ledger "
+        f"{state.run_id!r} is damaged or edited by hand; "
+        "fix the op before continuing"
     )
 
 
@@ -4022,9 +4058,9 @@ def _reconcile_v1(state: RunState, ops: Ops, op: dict) -> int | None:
         return None
     if pr_state != "OPEN":
         raise RuntimeError(
-            f"PR #{pr} первой доставки закрыт без мержа "
-            f"(state={pr_state!r}) — ветка отклонена человеком; "
-            "переиздание fail-closed"
+            f"PR #{pr} of the first delivery is closed without a merge "
+            f"(state={pr_state!r}) — the branch was rejected by a human; "
+            "the reissue is fail-closed"
         )
     return pr
 
@@ -4065,13 +4101,14 @@ def _recover_commit(state: RunState, ops: Ops, n: int, op: dict) -> None:
     if head:
         if local is None:
             raise RuntimeError(
-                f"ревизия {n}: head_sha {head[:7]} записан, а ветки "
-                f"{branch} в этом клоне нет — коммит уже создан (и, "
-                "возможно, запушен), пересоздавать его нельзя: новый "
-                "коммит затрёт единственный факт опознания ревизии в "
-                f"удалённой ветке. Верните ветку (git fetch origin "
-                f"{branch} && git switch {branch}) и повторите запуск "
-                f"либо решите судьбу ревизии явно: --abandon-revision {n}"
+                f"revision {n}: head_sha {head[:7]} is recorded, but branch "
+                f"{branch} is absent in this clone — the commit is already "
+                "created (and possibly pushed), it must not be recreated: a "
+                "new commit would overwrite the only fact identifying the "
+                f"revision in the remote branch. Bring the branch back (git "
+                f"fetch origin {branch} && git switch {branch}) and repeat "
+                "the run, or decide the fate of the revision explicitly: "
+                f"--abandon-revision {n}"
             )
         if local and local != head:
             # Сверяется ЛОКАЛЬНЫЙ head (`ops.rev_parse` резолвит
@@ -4079,8 +4116,8 @@ def _recover_commit(state: RunState, ops: Ops, n: int, op: dict) -> None:
             # как non-ff — сообщение обещать remote-сверку не должно
             # (минор C-3 финального ревью).
             raise RuntimeError(
-                f"локальный head ветки {branch} = {local[:7]}, "
-                f"намерение — {head[:7]}: ветку двигали снаружи"
+                f"the local head of branch {branch} = {local[:7]}, "
+                f"the intent is {head[:7]}: the branch was moved from outside"
             )
         return
     if local is None or local == op.get("base_sha"):
@@ -4099,8 +4136,8 @@ def _recover_commit(state: RunState, ops: Ops, n: int, op: dict) -> None:
     if parent == op.get("base_sha") and blob == op.get("tasks_blob"):
         return
     raise RuntimeError(
-        f"чужой коммит в ветке {branch}: родитель {parent!r} / блоб "
-        f"{blob!r} не отвечают намерению ревизии"
+        f"a foreign commit on branch {branch}: parent {parent!r} / blob "
+        f"{blob!r} do not match the revision intent"
     )
 
 
@@ -4115,20 +4152,21 @@ def _previous_tasks_version(state: RunState) -> int:
     rel = Path(state.target_dir) / "spec" / f"{state.ws_id}-tasks.md"
     if not rel.exists():
         raise RuntimeError(
-            f"{rel} не найден на базе — версию предыдущей доставки взять неоткуда"
+            f"{rel} was not found on the base — there is nowhere to take the "
+            "version of the previous delivery from"
         )
     try:
         meta, _ = split_frontmatter(rel.read_text(encoding="utf-8"))
     except ValueError as exc:
         raise RuntimeError(
-            f"{rel}: frontmatter не разобрать ({exc}) — версию предыдущей "
-            "доставки взять неоткуда"
+            f"{rel}: the frontmatter cannot be parsed ({exc}) — there is "
+            "nowhere to take the version of the previous delivery from"
         ) from exc
     version = meta.get("version")
     if not isinstance(version, int):
         raise RuntimeError(
-            f"{rel}: version={version!r} — не целое число, версию "
-            "предыдущей доставки взять неоткуда"
+            f"{rel}: version={version!r} is not an integer, there is nowhere "
+            "to take the version of the previous delivery from"
         )
     return version
 
@@ -4200,9 +4238,9 @@ def _commit_facts_cb(
     def _cb(facts: dict) -> None:
         if facts["anchor_blob"] != prospective:
             raise RuntimeError(
-                "фактический штамп анкера "
-                f"{facts['anchor_blob'][:7]} разошёлся с проспективным "
-                f"{prospective[:7]} — апстрим двигали во время доставки"
+                "the actual anchor stamp "
+                f"{facts['anchor_blob'][:7]} diverged from the prospective one "
+                f"{prospective[:7]} — the upstream was moved during the delivery"
             )
         key = f"{_REVISION_PREFIX}{n}"
         state.ops[key] = {**state.ops[key], "head_sha": facts["head_sha"]}
@@ -4243,13 +4281,13 @@ class SupersedeResult:
     def __post_init__(self) -> None:
         if (self.pr is None) != (self.kind == "noop"):
             raise ValueError(
-                f"SupersedeResult: kind={self.kind!r} несовместим с "
-                f"pr={self.pr!r} — номер PR есть у всех исходов, кроме noop"
+                f"SupersedeResult: kind={self.kind!r} is incompatible with "
+                f"pr={self.pr!r} — every outcome except noop has a PR number"
             )
 
 
 #: Причина отменённых сверок §I8/§I5 в состоянии NSD — одна формулировка.
-_NSD_REASON = "предыдущей успешной доставки нет"
+_NSD_REASON = "there is no previous successful delivery"
 
 
 def _require_no_successful_delivery(
@@ -4285,16 +4323,16 @@ def _require_no_successful_delivery(
     revoked = _replaced_revisions(state, discharged) | {skip}
     if not completed or not set(completed) <= revoked or v1.get("status") == "started":
         raise RuntimeError(
-            "доставок ещё не было — переиздавать нечего; обычная доставка "
-            "идёт без --supersede"
+            "there have been no deliveries yet — nothing to reissue; an "
+            "ordinary delivery goes without --supersede"
         )
     assert _last_delivery(state, skip, discharged) is None
     rel = f"spec/{state.ws_id}-tasks.md"
     if ops.show_file_for_carry(state.target_dir, base_sha, rel) is not None:
         raise RuntimeError(
-            f"спека в base есть ({rel} на {base_sha[:7]}), а доставки в "
-            "леджере нет — леджер и base расходятся; переиздание "
-            "fail-closed: разберите расхождение вручную"
+            f"the spec is in base ({rel} at {base_sha[:7]}), but the ledger "
+            "has no delivery — the ledger and base diverge; the reissue is "
+            "fail-closed: sort out the divergence by hand"
         )
 
 
@@ -4316,7 +4354,9 @@ def _require_admission(
     сохранённое не меняется."""
     refusal = _admission_refusal(state, ops, legacy_bundle)
     if refusal is not None:
-        raise RuntimeError(f"{done}, но допуск review/v1 не подтверждён — {refusal}")
+        raise RuntimeError(
+            f"{done}, but the review/v1 admission is not confirmed — {refusal}"
+        )
 
 
 def deliver_superseded(
@@ -4382,11 +4422,11 @@ def deliver_superseded(
     """
     if state.status != "completed":
         raise RuntimeError(
-            f"run {state.run_id!r} в статусе {state.status!r}, нужен 'completed'"
+            f"run {state.run_id!r} has status {state.status!r}, 'completed' is required"
         )
     if ops.is_dirty(state.target_dir):
         raise RuntimeError(
-            f"target_dir {state.target_dir!r} грязный — переиздание не начато"
+            f"target_dir {state.target_dir!r} is dirty — the reissue was not started"
         )
     base_ref = state.base_ref or "master"
     ops.checkout_and_pull(state.target_dir, base_ref)
@@ -4396,8 +4436,8 @@ def deliver_superseded(
         # же» (`_reconcile_revision`) вырождается в тождество, а сообщение
         # abandon падает TypeError на `None[:7]`.
         raise RuntimeError(
-            f"rev_parse HEAD в {state.target_dir!r} не дал SHA — база "
-            "неизвестна, переиздание не начато"
+            f"rev_parse HEAD in {state.target_dir!r} gave no SHA — the base "
+            "is unknown, the reissue was not started"
         )
 
     active = _dag_for(legacy_bundle)
@@ -4416,7 +4456,7 @@ def deliver_superseded(
                 state,
                 ops,
                 legacy_bundle,
-                f"возврат PR #{repeated.pr} замены первой доставки",
+                f"return of the replacement PR #{repeated.pr} of the first delivery",
             )
             return repeated
     replace_fields = _validate_replacement(state, ops, replace) if replace else {}
@@ -4488,14 +4528,14 @@ def deliver_superseded(
             # ДО push (§I3), значит «PR есть, head_sha пуст» = PR завёл
             # не этот прогон. Присваивать его нельзя.
             raise RuntimeError(
-                f"ревизия {n}: PR #{pr} существует, а head_sha в её "
-                "намерении пуст — доставка этого прогона его не создавала; "
-                f"решите судьбу PR явно: --abandon-revision {n}"
+                f"revision {n}: PR #{pr} exists, while head_sha in its "
+                "intent is empty — the delivery of this run did not create it; "
+                f"decide the fate of the PR explicitly: --abandon-revision {n}"
             )
         if decision == "abandon_and_next":
             reason = (
-                f"base сдвинулся ({op.get('base_sha', '?')[:7]} → "
-                f"{base_sha[:7]}), открытого PR нет"
+                f"base moved ({op.get('base_sha', '?')[:7]} → "
+                f"{base_sha[:7]}), there is no open PR"
             )
             _abandon_revision(state, n, reason)
             abandoned = (n, reason)
@@ -4505,14 +4545,20 @@ def deliver_superseded(
             # хвост замены доводится и на возврате существующего PR, иначе
             # он не доводился бы никогда — этот исход терминален.
             _require_admission(
-                state, ops, legacy_bundle, f"возврат PR #{pr} ревизии {n}"
+                state, ops, legacy_bundle, f"return of PR #{pr} of revision {n}"
             )
             _replacement_cleanup(state, ops, op)
-            print(f"ревизия {n} уже доставлена — PR #{pr}; новая ревизия не заводится")
+            print(
+                f"revision {n} is already delivered — PR #{pr}; "
+                "a new revision is not created"
+            )
             return SupersedeResult("returned", pr)
         if decision == "complete":
             _require_admission(
-                state, ops, legacy_bundle, f"возврат вмерженного PR #{pr} ревизии {n}"
+                state,
+                ops,
+                legacy_bundle,
+                f"return of the merged PR #{pr} of revision {n}",
             )
             _complete_revision(
                 state,
@@ -4525,15 +4571,15 @@ def deliver_superseded(
             _replacement_cleanup(state, ops, op)
             # Доставка состоялась; нужно ли ещё одно переиздание — решает
             # следующий запуск по §I5.
-            print(f"ревизия {n} доставлена ранее — PR #{pr} вмержен")
+            print(f"revision {n} was delivered earlier — PR #{pr} is merged")
             return SupersedeResult("returned", pr)
         # "continue": возобновляем ревизию n в ЕЁ ветке, а не заводим новую.
         if _dag_for(legacy_bundle) != tuple(
             (f, tuple(u)) for f, u in op.get("dag", [])
         ):
             raise RuntimeError(
-                f"ревизия {n} начата с другим составом DAG — повторите "
-                "запуск с тем же --legacy-bundle, что и в её намерении"
+                f"revision {n} was started with another DAG composition — "
+                "repeat the run with the same --legacy-bundle as in its intent"
             )
         if pr is not None:
             # Доставка дошла до конца: идентичность коммита доказана
@@ -4544,7 +4590,10 @@ def deliver_superseded(
             # §I3 «started | PR OPEN | идентичность сошлась», которая
             # обещает возврат существующего PR.
             _require_admission(
-                state, ops, legacy_bundle, f"возврат открытого PR #{pr} ревизии {n}"
+                state,
+                ops,
+                legacy_bundle,
+                f"return of the open PR #{pr} of revision {n}",
             )
             _complete_revision(
                 state,
@@ -4555,7 +4604,7 @@ def deliver_superseded(
                 head_sha=op["head_sha"],  # непуст по гварду выше
             )
             _replacement_cleanup(state, ops, op)
-            print(f"ревизия {n} доставлена ранее — PR #{pr}")
+            print(f"revision {n} was delivered earlier — PR #{pr}")
             return SupersedeResult("returned", pr)
         # PR-а нет: доставка не дошла до последнего шага. Повторяем её
         # ДЕТЕРМИНИРОВАННО из намерения — байты те же, потому что
@@ -4566,7 +4615,10 @@ def deliver_superseded(
         # Решение владельца 01.11 (d1): гейт §I12 судился при записи
         # намерения — актуальный допуск проверяется до любого эффекта.
         _require_admission(
-            state, ops, legacy_bundle, f"повтор доставки ревизии {n} из намерения"
+            state,
+            ops,
+            legacy_bundle,
+            f"repeat of the delivery of revision {n} from the intent",
         )
         _recover_commit(state, ops, n, op)
         # NSD-ревизия несёт S8 evidence (§3 спеки 2026-09-28): путь
@@ -4669,12 +4721,15 @@ def deliver_superseded(
             v1_pr = _reconcile_v1(state, ops, prev_op)
             if v1_pr is not None:
                 _require_admission(
-                    state, ops, legacy_bundle, f"возврат PR #{v1_pr} первой доставки"
+                    state,
+                    ops,
+                    legacy_bundle,
+                    f"return of PR #{v1_pr} of the first delivery",
                 )
                 print(
-                    f"первая доставка уже открыта PR #{v1_pr} — "
-                    "переиздавать нечего, пока он не вмержен; новая "
-                    "ревизия не заводится"
+                    f"the first delivery is already open as PR #{v1_pr} — "
+                    "nothing to reissue until it is merged; a new "
+                    "revision is not created"
                 )
                 return SupersedeResult("returned", v1_pr)
         dag, dag_source, dag_reason = _previous_dag(
@@ -4689,11 +4744,14 @@ def deliver_superseded(
         # Единственная точка печати (Механика п. 4): привязана к тому же
         # исходу, которым сверка §I8 отменяется — рядом с условием отказа
         # ниже и до §I5, формой §I5 (`comparison: unavailable`, devtools#173).
-        print(f"сверка §I8 не производилась (comparison: unavailable): {dag_reason}")
+        print(
+            "the §I8 comparison was not performed (comparison: unavailable): "
+            f"{dag_reason}"
+        )
     if dag is not None and dag != active:
         raise RuntimeError(
-            "состав активного DAG отличается от предыдущей доставки — "
-            "это не переиздание, а другая доставка"
+            "the composition of the active DAG differs from the previous "
+            "delivery — this is not a reissue but another delivery"
         )
     # §I5 — ДО провенанса и ДО любого сетевого вызова: `content_anchor`
     # считается локально по проштампованному дереву и подписи не видит.
@@ -4727,17 +4785,19 @@ def deliver_superseded(
     unconfirmed = _admission_refusal(state, ops, legacy_bundle) if traceless else None
     if unconfirmed is not None:
         print(
-            "апстрим не менялся, но допуск review/v1 не подтверждён — "
-            f"бесследного no-op нет ({unconfirmed})"
+            "the upstream did not change, but the review/v1 admission is not "
+            f"confirmed — there is no traceless no-op ({unconfirmed})"
         )
     if traceless and unconfirmed is None:
         print(
-            "апстрим не менялся — переиздание не требуется "
+            "the upstream did not change — a reissue is not required "
             f"(content_anchor {content[:7]})"
         )
         if abandoned is not None:
             n_abandoned, abandon_reason = abandoned
-            print(f"ревизия {n_abandoned} брошена этим вызовом: {abandon_reason}")
+            print(
+                f"revision {n_abandoned} was abandoned by this call: {abandon_reason}"
+            )
         notice = _debt_notice(
             state,
             ops,
@@ -4757,7 +4817,7 @@ def deliver_superseded(
         # никто этого не устанавливал; говорит он ровно то, что есть:
         # сверить не с чем.
         print(
-            "сверка §I5 не производилась (comparison: unavailable): "
+            "the §I5 comparison was not performed (comparison: unavailable): "
             + (_NSD_REASON if nsd else _incomparable_reason(recorded_content, content))
         )
 
@@ -4926,10 +4986,10 @@ def deliver_approve(
         profile_path.parent.mkdir(parents=True, exist_ok=True)
         profile_path.write_text(profile_text, encoding="utf-8")
         raise RuntimeError(
-            f"в репо не было {profile_rel} (спека доставлена до "
-            "devtools#386) — эталон положен в рабочее дерево; выполните "
-            f"`{approve_command(ws_id, legacy_bundle)}` и повторите "
-            "--deliver-approve: профиль уедет этим же PR"
+            f"the repo had no {profile_rel} (the spec was delivered before "
+            "devtools#386) — the reference was written to the working tree; "
+            f"run `{approve_command(ws_id, legacy_bundle)}` and repeat "
+            "--deliver-approve: the profile will travel in the same PR"
         )
     check_approved(target_dir, ws_id, state.bundle_dir, legacy_bundle=legacy_bundle)
     branch = f"spec/{ws_id}-tasks-approve"
@@ -4945,9 +5005,10 @@ def deliver_approve(
         # Терм. ревью #549 (recheck): «не знаю» не сворачивается в «нет» —
         # иначе неустановленная свежесть ветки уходила бы в доставку.
         raise RuntimeError(
-            f"есть ли коммит {local_head[:12]} ветки {branch} в истории "
-            f"{base_ref} — не установлено (база не резолвится в target?); "
-            "ничего не сделано, проверьте base_ref прогона и повторите"
+            f"whether commit {local_head[:12]} of branch {branch} is in the "
+            f"history of {base_ref} is not established (the base does not "
+            "resolve in target?); nothing was done, check the run's base_ref "
+            "and repeat"
         )
     if existing is None and (local_head is None or in_base):
         # devtools#543: открытого PR нет, своей работы на ветке нет —
@@ -4966,10 +5027,10 @@ def deliver_approve(
             # `main` ловит только RuntimeError — без перевода оператор
             # получил бы трейсбек (терм. ревью #549, recheck).
             raise RuntimeError(
-                f"не удалось переключиться на {branch} (rc={exc.returncode}): "
-                "на ветке есть свой коммит штампа, а правки рабочего дерева "
-                f"с ним конфликтуют — выполните `git switch {branch}` "
-                "вручную, разрешите расхождение и повторите --deliver-approve"
+                f"could not switch to {branch} (rc={exc.returncode}): "
+                "the branch has its own stamp commit, and the working-tree "
+                f"edits conflict with it — run `git switch {branch}` by "
+                "hand, resolve the divergence and repeat --deliver-approve"
             ) from exc
     rel = f"spec/{ws_id}-tasks.md"
     # Профиль — в списке всегда: у уже закоммиченного эталона `git add`
@@ -5006,8 +5067,8 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--deliver-approve",
         action="store_true",
-        help="после `spec approve tasks --profile …` владельца: проверить "
-        "штамп и доставить его PR-ом",
+        help="after the owner's `spec approve tasks --profile …`: check "
+        "the stamp and deliver it as a PR",
     )
     # Снятый флаг (devtools#386) принимается парсером и ОТКАЗЫВАЕТ с
     # названной причиной — «unrecognized arguments» не сказал бы, куда идти.
@@ -5021,86 +5082,90 @@ def main(argv: list[str] | None = None) -> int:
         type=int,
         choices=(3, 4, 5),
         default=None,
-        help="точный фактический состав легаси-бандла: 3 — "
-        "charter+requirements+behaviour-spec (без design/acceptance/"
-        "decomposition); 4 — + design (без acceptance/decomposition); "
-        "5 — + decomposition, но БЕЗ acceptance (бандл до раскатки "
-        "acceptance-узла, decomposition пинует только design); без флага — "
-        "полный DAG (+ acceptance, decomposition пинует design и "
-        "acceptance); значение обязано совпасть с составом каталога РОВНО, "
-        "лишний либо недостающий узел отказывает",
+        help="the exact actual composition of a legacy bundle: 3 — "
+        "charter+requirements+behaviour-spec (no design/acceptance/"
+        "decomposition); 4 — + design (no acceptance/decomposition); "
+        "5 — + decomposition, but WITHOUT acceptance (a bundle from before "
+        "the rollout of the acceptance node, decomposition pins only "
+        "design); without the flag — the full DAG (+ acceptance, "
+        "decomposition pins design and acceptance); the value must match "
+        "the contents of the directory EXACTLY, an extra or a missing node "
+        "is a refusal",
     )
     parser.add_argument(
         "--approve-node",
         default=None,
         metavar="NODE-ID",
-        help="одобрение узла бандла — человеческий акт (§I12): вынести "
-        "узел активного DAG на одобрение candidate-PR-ом, а после "
-        "мержа этого PR человеком записать подпись финализирующим "
-        "PR-ом. Принимается ТОЛЬКО node-id активного DAG (не путь): "
-        "approve есть акт о позиции в графе, а не о файле на диске. "
-        "Повтор над честно одобренным узлом — бесследный no-op; "
-        "approved-узел с разошедшимися пинами — отказ",
+        help="approval of a bundle node — a human act (§I12): put a node "
+        "of the active DAG up for approval as a candidate PR, and after "
+        "a human merges that PR record the signature with a finalizing "
+        "PR. ONLY a node-id of the active DAG is accepted (not a path): "
+        "an approve is an act about a position in the graph, not about a "
+        "file on disk. A repeat over an honestly approved node is a "
+        "traceless no-op; an approved node with diverged pins is a refusal",
     )
     parser.add_argument(
         "--repropose",
         default=None,
         metavar="REQUEST-KEY",
-        help="переиздать заявку на одобрение узла (approve-W-K-A) новой заявкой с "
-        "текущим пином: штатный выход после policy_changed, ambiguous_event_order "
-        "и неустранимого «факт не установлен»; прежняя запись не переписывается",
+        help="reissue the approval request of a node (approve-W-K-A) as a new "
+        "request with the current pin: the regular way out after policy_changed, "
+        "ambiguous_event_order and an unrecoverable 'fact not established'; the "
+        "former record is not rewritten",
     )
     parser.add_argument(
         "--supersede",
         action="store_true",
-        help="переиздать tasks-спеку после correction'а апстрима: новая "
-        "ветка spec/<ws-id>-tasks-v<N>, новый PR, отдельная ревизия в "
-        "леджере; неизменившееся содержание апстрима "
-        "(content_anchor) — успешный no-op без изменений",
+        help="reissue the tasks spec after a correction of the upstream: a "
+        "new branch spec/<ws-id>-tasks-v<N>, a new PR, a separate revision "
+        "in the ledger; unchanged upstream content "
+        "(content_anchor) is a successful no-op without changes",
     )
     parser.add_argument(
         "--abandon-revision",
         type=int,
         default=None,
-        help="перевести незавершённую ревизию переиздания в терминальный "
-        "abandoned (требует --reason)",
+        help="move an unfinished reissue revision to the terminal "
+        "abandoned (requires --reason)",
     )
     parser.add_argument(
         "--reason",
         default=None,
-        help="причина решения для --abandon-revision либо "
-        "--replace-revision; флаг ОДИН на оба перехода, потому что "
-        "они взаимоисключающи (гвард ниже) — двусмысленности нет, а "
-        "в леджер причина ложится своим полем каждого перехода "
-        "(reason / replacement_reason)",
+        help="the reason of the decision for --abandon-revision or "
+        "--replace-revision; ONE flag for both transitions, because "
+        "they are mutually exclusive (the guard below) — there is no "
+        "ambiguity, and in the ledger the reason goes into the field of "
+        "its own transition (reason / replacement_reason)",
     )
     parser.add_argument(
         "--replace-revision",
         type=int,
         default=None,
-        help="явный replace-переход (только с --supersede): отозвать "
-        "незамерженное предложение названной ревизии — новая "
-        "ревизия несёт replaces_revision/replaces_pr, PR "
-        "отозванной закрывается механикой, её ветка удаляется; "
-        "требует --reason. N = 1 — только отклонённая первая "
-        "доставка (PR закрыт без мержа): новая ревизия доставляется "
-        "из состояния «успешной доставки нет» (supersedes: null, "
-        "version: 1)",
+        help="an explicit replace transition (only with --supersede): "
+        "revoke the unmerged proposal of the named revision — the new "
+        "revision carries replaces_revision/replaces_pr, the PR of the "
+        "revoked one is closed by the mechanics, its branch is deleted; "
+        "requires --reason. N = 1 — only a rejected first "
+        "delivery (the PR is closed without a merge): the new revision "
+        "is delivered from the state 'no successful delivery' "
+        "(supersedes: null, version: 1)",
     )
     parser.add_argument(
         "--owner-confirm",
         action="store_true",
-        help="только с --replace-revision 1: владелец подтверждает, что "
-        "первую доставку отклонил он, когда по фактам форджи этого не "
-        "установить (закрыла учётка агента либо удаление ветки); "
-        "вызывающая учётка пишется в replacement_confirmed_by",
+        help="only with --replace-revision 1: the owner confirms that "
+        "the first delivery was rejected by them, when this cannot be "
+        "established from forge facts (closed by the agent account or a "
+        "branch deletion); the calling account is written to "
+        "replacement_confirmed_by",
     )
     args = parser.parse_args(argv)
     if args.conform_approve:
         parser.error(
-            "--conform-approve снят (devtools#386): frontmatter tasks-спеки "
-            "теперь пишет `spec approve tasks --profile …` сам, мост его не "
-            "нормализует. Доставка штампа — `--deliver-approve`"
+            "--conform-approve is removed (devtools#386): the frontmatter of "
+            "the tasks spec is now written by `spec approve tasks --profile "
+            "…` itself, the bridge does not normalise it. The stamp is "
+            "delivered with `--deliver-approve`"
         )
     others = {
         "--supersede": args.supersede,
@@ -5115,8 +5180,8 @@ def main(argv: list[str] | None = None) -> int:
         # узла к тому же ничего не доставляет, и съесть его доставкой
         # значило бы выполнить не ту работу молча.
         parser.error(
-            "--approve-node — отдельное действие: запускайте его "
-            "отдельным прогоном, не вместе с "
+            "--approve-node is a separate action: run it as a "
+            "separate run, not together with "
             + ", ".join(name for name, used in others.items() if used)
         )
     if args.repropose is not None and (
@@ -5126,24 +5191,24 @@ def main(argv: list[str] | None = None) -> int:
         used = ["--approve-node"] if args.approve_node is not None else []
         used += [name for name, flag in others.items() if flag]
         parser.error(
-            "--repropose — отдельное действие: запускайте его отдельным "
-            "прогоном, не вместе с " + ", ".join(used)
+            "--repropose is a separate action: run it as a separate "
+            "run, not together with " + ", ".join(used)
         )
     if args.abandon_revision is not None and args.supersede:
         # Спека этого сочетания не описывает, а прогон делает ОДНО
         # действие: молчаливая победа второго флага решала бы за
         # оператора, что он имел в виду (minor ревью Task 8).
         parser.error(
-            "--supersede и --abandon-revision — разные действия: "
-            "сначала абандоньте ревизию, затем запускайте переиздание"
+            "--supersede and --abandon-revision are different actions: "
+            "abandon the revision first, then run the reissue"
         )
     if args.deliver_approve and (args.supersede or args.abandon_revision is not None):
         # Та же мотивировка, доведённая до конца (minor C-6): диспетчер
         # ниже проверяет --abandon-revision, затем --supersede, затем
         # --deliver-approve, и первый сработавший молча съедал остальные.
         parser.error(
-            "--deliver-approve — третье отдельное действие: запускайте "
-            "его отдельным прогоном, не вместе с --supersede/"
+            "--deliver-approve is a third separate action: run it as a "
+            "separate run, not together with --supersede/"
             "--abandon-revision"
         )
     if args.replace_revision is not None and args.abandon_revision is not None:
@@ -5155,42 +5220,43 @@ def main(argv: list[str] | None = None) -> int:
         # и заодно он тот самый, который делает общий `--reason`
         # однозначным (переходы не сосуществуют, толковать нечего).
         parser.error(
-            "--replace-revision и --abandon-revision — разные переходы: "
-            "запускайте их отдельными прогонами"
+            "--replace-revision and --abandon-revision are different "
+            "transitions: run them as separate runs"
         )
     if args.abandon_revision is not None and not args.reason:
-        parser.error("--abandon-revision требует --reason")
+        parser.error("--abandon-revision requires --reason")
     if args.replace_revision is not None and not args.supersede:
         # Замена — часть переиздания (порядок владельца: закрыть
         # предложение и доставить новое одним переходом), сама по себе
         # она ничего не доставляет. Без --supersede прогон выполнил бы
         # ОБЫЧНУЮ доставку и молча — не то, что просил оператор.
         parser.error(
-            "--replace-revision осмыслен только с --supersede: замена "
-            "снимает старое предложение и доставляет новое одним переходом"
+            "--replace-revision makes sense only with --supersede: a "
+            "replacement takes down the old proposal and delivers the new "
+            "one in a single transition"
         )
     if args.owner_confirm and args.replace_revision != 1:
         # Гейт «закрыл человек» стоит только у замены первой доставки
         # (спека 2026-09-28 §8); в остальных переходах флаг ничего бы не
         # подтверждал, и молча съесть его — выполнить не то, что просили.
         parser.error(
-            "--owner-confirm осмыслен только с --replace-revision 1: он "
-            "подтверждает отклонение первой доставки владельцем"
+            "--owner-confirm makes sense only with --replace-revision 1: it "
+            "confirms that the owner rejected the first delivery"
         )
     if args.replace_revision == 1 and not (args.reason or "").strip():
         # Отдельный текст правила N = 1: причина — единственный след того,
         # почему первая доставка отклонена (журнал `replacement_reason`).
         parser.error(
-            "--replace-revision 1 требует непустой --reason: причина "
-            "отклонения первой доставки уходит в журнал ревизии "
-            "(replacement_reason)"
+            "--replace-revision 1 requires a non-empty --reason: the reason "
+            "for rejecting the first delivery goes into the revision "
+            "journal (replacement_reason)"
         )
     if args.replace_revision is not None and not args.reason:
         # Причина обязательна (требование владельца): она уходит в
         # леджер полем `replacement_reason` и в комментарий закрываемого
         # PR — единственное место, где потом читается, почему
         # предложение отозвали.
-        parser.error("--replace-revision требует --reason")
+        parser.error("--replace-revision requires --reason")
     if args.reason and (
         args.abandon_revision is None and args.replace_revision is None
     ):
@@ -5199,14 +5265,15 @@ def main(argv: list[str] | None = None) -> int:
         # которое оператор обосновывал (та же мотивировка, что у
         # `--approval-pr` без `--supersede`).
         parser.error(
-            "--reason осмыслен только с --abandon-revision либо "
-            "--replace-revision: без перехода причину некуда записать"
+            "--reason makes sense only with --abandon-revision or "
+            "--replace-revision: without a transition there is nowhere to "
+            "record the reason"
         )
     state = load(args.run_id)
     try:
         refusal = mode_refusal(state)
     except df_config.ConfigError as exc:
-        print(f"task_bridge: конфиг DarkFactory: {exc}")
+        print(f"task_bridge: DarkFactory config: {exc}")
         return 2
     if refusal is not None:
         print(f"task_bridge: {refusal}")
@@ -5217,9 +5284,9 @@ def main(argv: list[str] | None = None) -> int:
     # зелёного гейта, задачи из него генерировать нельзя.
     if state.status != "completed":
         print(
-            f"task_bridge: run {state.run_id!r} в статусе "
-            f"{state.status!r}, нужен 'completed' — сперва доведите "
-            "прогон (resume/verify)"
+            f"task_bridge: run {state.run_id!r} has status "
+            f"{state.status!r}, 'completed' is required — finish the "
+            "run first (resume/verify)"
         )
         return 1
     ops = RealOps()
@@ -5262,7 +5329,7 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as exc:
             print(f"task_bridge: {exc}")
             return 1
-        print(f"ревизия {args.abandon_revision} помечена abandoned")
+        print(f"revision {args.abandon_revision} is marked abandoned")
         return 0
     if args.supersede:
         try:
@@ -5288,7 +5355,7 @@ def main(argv: list[str] | None = None) -> int:
         # строка «переизданная доставлена» поверх них противоречила бы им
         # и читалась бы последней — оператор шёл мержить чужой PR.
         if result.kind == "delivered":
-            print(f"переизданная tasks-спека доставлена: PR #{result.pr}")
+            print(f"the reissued tasks spec is delivered: PR #{result.pr}")
         return 0
     if args.deliver_approve:
         try:
@@ -5296,7 +5363,7 @@ def main(argv: list[str] | None = None) -> int:
         except RuntimeError as exc:
             print(f"task_bridge: {exc}")
             return 1
-        print(f"approve-штамп доставлен: PR #{pr} ({state.repo_slug})")
+        print(f"the approve stamp is delivered: PR #{pr} ({state.repo_slug})")
         return 0
     # Доставка — только через deliver_for_run (durable reconciliation,
     # кнопка spec-loop): write-ahead op tasks-deliver + поиск уже
@@ -5306,7 +5373,7 @@ def main(argv: list[str] | None = None) -> int:
     except RuntimeError as exc:
         print(f"task_bridge: {exc}")
         return 1
-    print(f"draft tasks-спека доставлена: PR #{pr} ({state.repo_slug})")
+    print(f"the draft tasks spec is delivered: PR #{pr} ({state.repo_slug})")
     return 0
 
 

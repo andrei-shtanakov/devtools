@@ -589,7 +589,7 @@ def test_deliver_refuses_hand_edited_stage_profile_before_branch(
     (target / rel).parent.mkdir(parents=True)
     (target / rel).write_text(text + "# правка\n", encoding="utf-8")
     ops = _StubOps()
-    with pytest.raises(RuntimeError, match="отличается от эталона"):
+    with pytest.raises(RuntimeError, match="differs from the bridge's reference"):
         _deliver_alpha(target, ops)
     assert not any(c[0] == "ensure_branch" for c in ops.calls)
     assert (target / rel).read_text(encoding="utf-8").endswith("# правка\n")
@@ -657,7 +657,7 @@ def test_deliver_default_generated_at_has_utc_offset(tmp_path: Path) -> None:
 
 def test_deliver_dirty_target_refuses(tmp_path: Path) -> None:
     target = _target(tmp_path)
-    with pytest.raises(RuntimeError, match="грязный"):
+    with pytest.raises(RuntimeError, match="is dirty"):
         task_bridge.deliver(
             target_dir=str(target),
             repo_slug="owner/alpha",
@@ -1321,7 +1321,7 @@ def test_check_approved_refuses_foreign_first_trace(tmp_path: Path) -> None:
         ),
         encoding="utf-8",
     )
-    with pytest.raises(RuntimeError, match="traces_to начинается"):
+    with pytest.raises(RuntimeError, match="traces_to starts with"):
         task_bridge.check_approved(
             str(target), "WS-alpha-7", "workstreams/WS-alpha-7/spec"
         )
@@ -1552,7 +1552,7 @@ def test_deliver_approve_unknown_ancestry_refuses_before_branching(
     target = _target(tmp_path)
     _stamped_tasks(target)
     ops = _Unknown()
-    with pytest.raises(RuntimeError, match="не установлено"):
+    with pytest.raises(RuntimeError, match="is not established"):
         task_bridge.deliver_approve(_approve_state(target, monkeypatch), ops)
     assert [c[0] for c in ops.calls] == ["find_pr"]
 
@@ -2872,7 +2872,7 @@ def test_verify_dt_without_checked_by_targets_refuses() -> None:
     )
     scenarios = task_bridge.parse_behaviour(beh_no_targets)
     dt_tasks, _ = decomposition_guard.parse_dt_tasks(dt)
-    with pytest.raises(RuntimeError, match="нечего прогонять"):
+    with pytest.raises(RuntimeError, match="has nothing to run"):
         task_bridge.render_tasks_dt(
             ws_id="WS-x-1",
             subject="s",
@@ -3521,7 +3521,7 @@ def test_gate_refusal_on_debt_leaves_the_ledger_byte_identical(
     before = _ledger_bytes()
     ops = _ReconOps()
 
-    with pytest.raises(RuntimeError, match="не одобрен целиком") as failure:
+    with pytest.raises(RuntimeError, match="is not approved as a whole") as failure:
         task_bridge.deliver_for_run(state, ops)
     assert "charter" in str(failure.value)
     assert "не одобрялось" in str(failure.value), "назван статус узла"
@@ -3547,11 +3547,11 @@ def test_gate_refusal_on_unresolved_is_not_a_debt(tmp_path: Path, monkeypatch) -
             return None
 
     ops = _Blind()
-    with pytest.raises(RuntimeError, match="не установлено") as failure:
+    with pytest.raises(RuntimeError, match="is not established") as failure:
         task_bridge.deliver_for_run(state, ops)
     message = str(failure.value)
-    assert "повторите вызов" in message
-    assert "не одобрен целиком" not in message, "не выдаёт себя за долг"
+    assert "repeat the call" in message
+    assert "is not approved as a whole" not in message, "не выдаёт себя за долг"
     assert _ledger_bytes() == before
     assert not _effects(ops)
 
@@ -3577,18 +3577,18 @@ def test_gate_refusal_on_changed_discovery_source_is_not_retryable(
     before = _ledger_bytes()
     ops = _ReconOps()
 
-    with pytest.raises(RuntimeError, match="запрещён") as failure:
+    with pytest.raises(RuntimeError, match="is forbidden") as failure:
         task_bridge.deliver_for_run(state, ops)
 
     message = str(failure.value)
-    assert "новый workstream/run" in message
-    assert "повторите вызов" not in message
+    assert "new workstream/run" in message
+    assert "repeat the call" not in message
     assert _ledger_bytes() == before
     assert not _effects(ops)
 
     notice = task_bridge._debt_notice(state, ops, None)
-    assert "расходится с intake descriptor" in notice
-    assert "новый workstream/run" in notice
+    assert "diverges from the intake descriptor" in notice
+    assert "new workstream/run" in notice
 
 
 def test_wave_fate_is_recorded_before_any_delivery_effect(
@@ -3682,7 +3682,7 @@ def test_deliver_for_run_refuses_missing_s8_evidence_before_write_ahead(
     before = _ledger_bytes()
     ops = _ReconOps()
 
-    with pytest.raises(RuntimeError, match="S8 verdicts.*недоступны"):
+    with pytest.raises(RuntimeError, match="S8 verdicts.*unavailable"):
         task_bridge.deliver_for_run(state, ops)
 
     assert _ledger_bytes() == before
@@ -3753,7 +3753,7 @@ def test_deliver_for_run_closed_unmerged_pr_fails_closed(
         def pr_facts(self, repo_slug: str, pr: int) -> dict:
             return {"state": "CLOSED", "mergedBy": None, "mergedAt": None}
 
-    with pytest.raises(RuntimeError, match="закрыт"):
+    with pytest.raises(RuntimeError, match="closed"):
         task_bridge.deliver_for_run(state, _ClosedOps())
 
 
@@ -3973,7 +3973,7 @@ def test_last_delivery_skips_started_v1(tmp_path, monkeypatch):
     monkeypatch.setattr(rs, "RUNS_ROOT", tmp_path / "runs")
     state = _recon_state(tmp_path, monkeypatch, op={"status": "started"})
     assert tb._last_delivery(state) is None
-    with pytest.raises(RuntimeError, match="переиздавать нечего"):
+    with pytest.raises(RuntimeError, match="nothing to reissue"):
         tb.deliver_superseded(state, _SupersedeOps(prs=[_MERGED_PR]))
 
 
@@ -4034,7 +4034,7 @@ def test_abandon_revision_refuses_on_already_abandoned(tmp_path, monkeypatch):
     state = _recon_state(tmp_path, monkeypatch)
     tb._start_revision(state, 2, {"branch": "b", "base_sha": "s"})
     tb._abandon_revision(state, 2, "оператор закрыл PR #99")
-    with pytest.raises(RuntimeError, match="терминальная запись"):
+    with pytest.raises(RuntimeError, match="a terminal record"):
         tb._abandon_revision(state, 2, "передумал")
     # Запись цела: и в памяти прогона, и на диске — отказ не тронул её.
     assert state.ops["tasks-deliver-v2"]["reason"] == "оператор закрыл PR #99"
@@ -4307,7 +4307,7 @@ def test_previous_dag_refuses_when_bundle_dir_missing(tmp_path, monkeypatch) -> 
     state = _recon_state(tmp_path, monkeypatch)
     shutil.rmtree(Path(state.target_dir) / state.bundle_dir)
     ops = _ShowFileOps(_spec_text("decomposition"))
-    with pytest.raises(RuntimeError, match="каталога бандла") as exc:
+    with pytest.raises(RuntimeError, match="the bundle directory") as exc:
         tb._previous_dag(
             state,
             ops,
@@ -4469,7 +4469,7 @@ def test_reconcile_completed_closed_unmerged_fails_closed():
         "base_sha": "s",
         "branch": "spec/WS-alpha-7-tasks-v2",
     }
-    with pytest.raises(RuntimeError, match="отклонена"):
+    with pytest.raises(RuntimeError, match="rejected"):
         tb._reconcile_revision(2, op, "s", 42, {"state": "CLOSED"})
 
 
@@ -4488,7 +4488,7 @@ def test_reconcile_completed_identity_mismatch_fails_closed():
         "branch": "spec/WS-alpha-7-tasks-v2",
     }
     facts = {"state": "OPEN", "headRefOid": "someone-else"}
-    with pytest.raises(RuntimeError, match="идентичность"):
+    with pytest.raises(RuntimeError, match="identity"):
         tb._reconcile_revision(2, op, "s", 42, facts)
 
 
@@ -4519,7 +4519,7 @@ def test_reconcile_closed_unmerged_fails_closed():
     from governance import task_bridge as tb
 
     op = {"status": "started", "base_sha": "s", "branch": "b"}
-    with pytest.raises(RuntimeError, match="отклонена"):
+    with pytest.raises(RuntimeError, match="rejected"):
         tb._reconcile_revision(2, op, "s", 7, {"state": "CLOSED"})
 
 
@@ -4528,7 +4528,7 @@ def test_reconcile_identity_mismatch_fails_closed():
 
     op = {"status": "started", "base_sha": "s", "head_sha": "mine", "branch": "b"}
     facts = {"state": "OPEN", "headRefOid": "someone-else"}
-    with pytest.raises(RuntimeError, match="идентичность"):
+    with pytest.raises(RuntimeError, match="identity"):
         tb._reconcile_revision(2, op, "s", 7, facts)
 
 
@@ -4546,7 +4546,7 @@ def test_reconcile_missing_head_ref_oid_fails_closed():
     from governance import task_bridge as tb
 
     op = {"status": "started", "base_sha": "s", "head_sha": "mine", "branch": "b"}
-    with pytest.raises(RuntimeError, match="идентичность не проверить"):
+    with pytest.raises(RuntimeError, match="the identity cannot be verified"):
         tb._reconcile_revision(2, op, "s", 7, {"state": "MERGED"})
 
 
@@ -4676,7 +4676,7 @@ def test_recover_commit_moved_branch_message_claims_only_local_head(
         def rev_parse(self, target_dir, ref):
             return "чужой-коммит" if "tasks-v2" in ref else None
 
-    with pytest.raises(RuntimeError, match="двигали снаружи") as exc:
+    with pytest.raises(RuntimeError, match="moved from outside") as exc:
         tb._recover_commit(state, _Ops(), 2, op)
     assert "remote" not in str(exc.value)
 
@@ -4707,7 +4707,7 @@ def test_recover_commit_refuses_recorded_head_without_local_branch(
         def rev_parse(self, target_dir, ref):
             return None  # ветки ревизии в этом клоне нет
 
-    with pytest.raises(RuntimeError, match="в этом клоне нет") as exc:
+    with pytest.raises(RuntimeError, match="is absent in this clone") as exc:
         tb._recover_commit(state, _Ops(), 2, op)
     assert "--abandon-revision 2" in str(exc.value)
 
@@ -4733,7 +4733,7 @@ def test_recover_commit_refuses_foreign_commit(tmp_path, monkeypatch):
         def blob_in_commit(self, target_dir, sha, rel_path):
             return "blob1"
 
-    with pytest.raises(RuntimeError, match="чужой коммит"):
+    with pytest.raises(RuntimeError, match="a foreign commit"):
         tb._recover_commit(state, _Ops(), 2, op)
 
 
@@ -4768,7 +4768,7 @@ def test_recover_commit_refuses_right_parent_wrong_blob(tmp_path, monkeypatch):
         def blob_in_commit(self, target_dir, sha, rel_path):
             return "blobX"  # а содержимое спеки — чужое
 
-    with pytest.raises(RuntimeError, match="чужой коммит"):
+    with pytest.raises(RuntimeError, match="a foreign commit"):
         tb._recover_commit(state, _Ops(), 2, op)
 
 
@@ -4821,8 +4821,8 @@ class _SupersedeOps(_ProvOps):
 # (создан `_target`), посторонний файл — настоящий файл (**NFR-02**).
 
 
-_SKIP_I8_PREFIX = "сверка §I8 не производилась (comparison: unavailable): "
-_REFUSAL_I8 = "это не переиздание, а другая доставка"
+_SKIP_I8_PREFIX = "the §I8 comparison was not performed (comparison: unavailable): "
+_REFUSAL_I8 = "this is not a reissue but another delivery"
 _REFUSAL_COMPOSITION = "author the missing nodes"
 
 
@@ -5124,8 +5124,8 @@ def test_beh10_skip_does_not_claim_composition_matched(
     outputs = _unavailable_inputs(tmp_path, monkeypatch, capsys)
     for label, out in outputs.items():
         line = next(ln for ln in out.splitlines() if _SKIP_I8_PREFIX in ln)
-        assert "состав не изменился" not in line, label
-        assert re.search(r"(?<!не )совпа", line) is None, label
+        assert "the composition did not change" not in line, label
+        assert re.search(r"(?<!not )match", line) is None, label
 
 
 def test_beh11_word_present_iff_comparison_was_cancelled(
@@ -5186,18 +5186,18 @@ def test_beh13_reasons_are_distinguishable_and_do_not_claim_a_change(
         reasons[label] = line.split(_SKIP_I8_PREFIX, 1)[1].strip()
     assert len(set(reasons.values())) == len(reasons)
     for label, reason in reasons.items():
-        assert "изменил" not in reason, label
+        assert "chang" not in reason, label
 
 
 # Признак ФАКТА, который называет причина каждой ветки U-1…U-5, — основа
 # слова, а не его буква (DEL-23): U-1 — вариант состава, U-2 — отсутствие в
 # base, U-3 — frontmatter, U-4 — пустое поле, U-5 — несовпавший якорь.
 _OWN_REASON = {
-    "U-1": "вариант",
+    "U-1": "variant",
     "U-2": "base",
     "U-3": "frontmatter",
-    "U-4": "пуст",
-    "U-5": "якорь",
+    "U-4": "empty",
+    "U-5": "anchor",
 }
 
 
@@ -5337,9 +5337,9 @@ def test_supersede_result_refuses_inconsistent_kind() -> None:
     PR — оба состояния не существуют в §I3/§I5."""
     from governance import task_bridge as tb
 
-    with pytest.raises(ValueError, match="несовместим"):
+    with pytest.raises(ValueError, match="is incompatible"):
         tb.SupersedeResult("delivered", None)
-    with pytest.raises(ValueError, match="несовместим"):
+    with pytest.raises(ValueError, match="is incompatible"):
         tb.SupersedeResult("noop", 5)
 
 
@@ -5560,7 +5560,7 @@ def test_supersede_dag_mismatch_fails_closed(tmp_path, monkeypatch):
         "dag": [["00-charter.md", []], ["10-requirements.md", ["charter"]]],
     }
     rs.save(state)
-    with pytest.raises(RuntimeError, match="другая доставка"):
+    with pytest.raises(RuntimeError, match="another delivery"):
         tb.deliver_superseded(state, _SupersedeOps(prs=[_MERGED_PR]))
 
 
@@ -5688,7 +5688,7 @@ def test_legacy_v1_with_migration_debt_refuses_at_the_gate(
     before_ledger, before_bundle = _ledger_bytes(), _bundle_bytes(state)
     ops = _SupersedeOps(prs=[_MERGED_PR])
 
-    with pytest.raises(RuntimeError, match="не одобрен целиком") as failure:
+    with pytest.raises(RuntimeError, match="is not approved as a whole") as failure:
         tb.deliver_superseded(state, ops)
 
     assert "§I12" in str(failure.value)
@@ -5696,10 +5696,10 @@ def test_legacy_v1_with_migration_debt_refuses_at_the_gate(
     assert _ledger_bytes() == before_ledger, "леджер не тронут"
     assert _bundle_bytes(state) == before_bundle, "байты бандла не тронуты"
     out = capsys.readouterr().out
-    assert "сверка §I5 не производилась" in out
-    assert "эпохи v1" in out and "текущая — v2" in out
-    assert "изменил" not in out, "несопоставимость — не изменение"
-    assert "не менялся" not in out, "и не равенство"
+    assert "the §I5 comparison was not performed" in out
+    assert "epoch v1" in out and "the current one is v2" in out
+    assert "changed" not in out, "несопоставимость — не изменение"
+    assert "did not change" not in out, "и не равенство"
 
 
 def test_legacy_v1_after_full_approval_delivers_once_and_writes_v2(
@@ -5904,7 +5904,9 @@ def _debt_nodes(out: str) -> set[str]:
     чём сообщение молчит.
     """
     lines = out.splitlines()
-    head = next(i for i, s in enumerate(lines) if s.startswith("в активном DAG"))
+    head = next(
+        i for i, s in enumerate(lines) if s.startswith("the active DAG has debt nodes")
+    )
     return {
         s.removeprefix("- ").split(":", 1)[0]
         for s in lines[head + 1 :]
@@ -5971,7 +5973,7 @@ def test_traceless_noop_names_the_debt_nodes(tmp_path, monkeypatch, capsys):
     assert tb.deliver_superseded(rs.load("r-recon"), ops) == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "апстрим не менялся" in out
+    assert "the upstream did not change" in out
     # СОСТАВ, а не вхождение: проверка подстрокой пропустила первую
     # редакцию вывода «класс ровно один», хотя опровержение лежало прямо
     # в этом входе (ревью #194). Множество ловит и недосказанное, и
@@ -6001,9 +6003,9 @@ def test_noop_over_honest_dag_says_nothing_extra(tmp_path, monkeypatch, capsys):
     ) == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "апстрим не менялся" in out
-    assert "долговые узлы" not in out
-    assert "установить не удалось" not in out
+    assert "the upstream did not change" in out
+    assert "debt nodes" not in out
+    assert "could not be established" not in out
 
 
 def test_noop_survives_unreadable_base_without_becoming_a_refusal(
@@ -6040,9 +6042,9 @@ def test_noop_survives_unreadable_base_without_becoming_a_refusal(
     assert tb.deliver_superseded(rs.load("r-recon"), ops) == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "апстрим не менялся" in out
-    assert "установить не удалось" in out
-    assert "долговые узлы" not in out, "неустановленное не выдаётся за долг"
+    assert "the upstream did not change" in out
+    assert "could not be established" in out
+    assert "debt nodes" not in out, "неустановленное не выдаётся за долг"
     assert _ledger_bytes() == before
     assert not _effects(ops)
 
@@ -6401,7 +6403,7 @@ def test_content_anchor_names_missing_discovery_source(tmp_path: Path) -> None:
     with pytest.raises(RuntimeError, match="immutable discovery source") as error:
         task_bridge._content_anchor(target, bundle, None, brief)
 
-    assert "новый workstream/run" in str(error.value)
+    assert "new workstream/run" in str(error.value)
 
 
 def test_delivered_content_anchor_requires_source_from_pr_head(
@@ -6678,7 +6680,7 @@ def test_supersede_fail_closed_leaves_no_branch_commit_or_ledger_entry(
     before = _ledger_bytes()
     ops = _SupersedeOps(prs=[_MERGED_PR])
 
-    with pytest.raises(RuntimeError, match="не одобрен целиком") as failure:
+    with pytest.raises(RuntimeError, match="is not approved as a whole") as failure:
         tb.deliver_superseded(state, ops)
     assert "00-charter.md" in str(failure.value) or "charter" in str(failure.value)
     assert not any(
@@ -6979,7 +6981,7 @@ def test_supersede_refuses_when_first_delivery_pr_closed_unmerged(
     state.ops["tasks-deliver"] = {"status": "completed", "pr": 5, "anchor": "СТАРЫЙ"}
     rs.save(state)
     ops = _RevisionPrOps(pr=5, pr_state="CLOSED", prs=[_MERGED_PR])
-    with pytest.raises(RuntimeError, match="закрыт без мержа"):
+    with pytest.raises(RuntimeError, match="closed without a merge"):
         tb.deliver_superseded(state, ops)
     assert tb._revisions(rs.load("r-recon")) == []
 
@@ -7183,7 +7185,7 @@ def test_supersede_resume_refuses_foreign_commit(tmp_path, monkeypatch):
     state = _recon_state(tmp_path, monkeypatch)
     _seed_revision(state, monkeypatch)
     ops = _RevisionPrOps(pr=None, local_head="commitX", prs=[_MERGED_PR])
-    with pytest.raises(RuntimeError, match="чужой коммит"):
+    with pytest.raises(RuntimeError, match="a foreign commit"):
         tb.deliver_superseded(state, ops)
     assert not any(c[0] == "create_draft_pr" for c in ops.calls)
 
@@ -7223,7 +7225,7 @@ def test_supersede_v1_completed_without_pr_fails_closed(tmp_path, monkeypatch):
     rs.save(state)
     before = (rs.run_dir("r-recon") / "run.json").read_bytes()
     ops = _SupersedeOps(prs=[_MERGED_PR])
-    with pytest.raises(RuntimeError, match="без номера PR"):
+    with pytest.raises(RuntimeError, match="without a PR number"):
         tb.deliver_superseded(state, ops)
     assert (rs.run_dir("r-recon") / "run.json").read_bytes() == before
     assert ops.touched == []
@@ -7252,7 +7254,7 @@ def test_supersede_abandons_shifted_revision_and_starts_next(tmp_path, monkeypat
     saved = rs.load("r-recon")
     v2 = saved.ops["tasks-deliver-v2"]
     assert v2["status"] == "abandoned"
-    assert "base сдвинулся" in v2["reason"]
+    assert "base moved" in v2["reason"]
     assert [n for n, _ in tb._revisions(saved)] == [2, 3]
     # Предыдущая ДОСТАВКА — по-прежнему v1: брошенная v2 ничего не
     # доставила, и `supersedes` обязан указывать мимо неё.
@@ -7305,7 +7307,7 @@ def test_supersede_refuses_resume_with_different_dag(tmp_path, monkeypatch):
             ["10-requirements.md", ["charter"]],
         ],
     )
-    with pytest.raises(RuntimeError, match="другим составом DAG"):
+    with pytest.raises(RuntimeError, match="another DAG composition"):
         tb.deliver_superseded(state, _RevisionPrOps(pr=None, prs=[_MERGED_PR]))
 
 
@@ -7409,7 +7411,7 @@ def test_supersede_fails_when_actual_anchor_differs(tmp_path, monkeypatch):
         lambda *a, **kw: "0000000ложный-проспективный-штамп",
     )
     ops = _SupersedeOps(prs=[_MERGED_PR])
-    with pytest.raises(RuntimeError, match="разошёлся с проспективным"):
+    with pytest.raises(RuntimeError, match="diverged from the prospective"):
         tb.deliver_superseded(state, ops)
     saved = rs.load("r-recon").ops["tasks-deliver-v2"]
     assert saved["status"] == "started"
@@ -7464,7 +7466,7 @@ def test_previous_tasks_version_missing_spec_refuses(tmp_path, monkeypatch):
 
     state = _recon_state(tmp_path, monkeypatch)
     (Path(state.target_dir) / "spec/WS-alpha-7-tasks.md").unlink()
-    with pytest.raises(RuntimeError, match="не найден на базе"):
+    with pytest.raises(RuntimeError, match="was not found on the base"):
         tb._previous_tasks_version(state)
 
 
@@ -7475,7 +7477,7 @@ def test_previous_tasks_version_unparsable_frontmatter_refuses(tmp_path, monkeyp
     (Path(state.target_dir) / "spec/WS-alpha-7-tasks.md").write_text(
         "нет frontmatter вовсе\n", encoding="utf-8"
     )
-    with pytest.raises(RuntimeError, match="frontmatter не разобрать"):
+    with pytest.raises(RuntimeError, match="the frontmatter cannot be parsed"):
         tb._previous_tasks_version(state)
 
 
@@ -7493,7 +7495,7 @@ def test_previous_tasks_version_broken_yaml_refuses(tmp_path, monkeypatch):
         "---\nspec_stage: tasks\nversion: [1, 2\n---\n\nbody\n",
         encoding="utf-8",
     )
-    with pytest.raises(RuntimeError, match="frontmatter не разобрать"):
+    with pytest.raises(RuntimeError, match="the frontmatter cannot be parsed"):
         tb._previous_tasks_version(state)
 
 
@@ -7505,7 +7507,7 @@ def test_previous_tasks_version_non_integer_refuses(tmp_path, monkeypatch):
         '---\nspec_stage: tasks\nversion: "две"\n---\n\nbody\n',
         encoding="utf-8",
     )
-    with pytest.raises(RuntimeError, match="не целое число"):
+    with pytest.raises(RuntimeError, match="is not an integer"):
         tb._previous_tasks_version(state)
 
 
@@ -7527,7 +7529,7 @@ def test_supersede_dirty_target_refuses(tmp_path, monkeypatch):
         def is_dirty(self, target_dir):
             return True
 
-    with pytest.raises(RuntimeError, match="грязный"):
+    with pytest.raises(RuntimeError, match="is dirty"):
         tb.deliver_superseded(state, _DirtyOps(prs=[_MERGED_PR]))
 
 
@@ -7538,7 +7540,7 @@ def test_supersede_no_prior_delivery_refuses(tmp_path, monkeypatch):
     state = _recon_state(tmp_path, monkeypatch)
     # _recon_state кладёт state.pr = 5 по умолчанию, но op tasks-deliver не
     # заводит — прогон формально не доставлял ничего.
-    with pytest.raises(RuntimeError, match="переиздавать нечего"):
+    with pytest.raises(RuntimeError, match="nothing to reissue"):
         tb.deliver_superseded(state, _SupersedeOps(prs=[_MERGED_PR]))
 
 
@@ -7558,7 +7560,7 @@ def test_cli_supersede_calls_deliver_superseded(tmp_path, monkeypatch, capsys):
     monkeypatch.setattr(tb, "RealOps", lambda: object())
     assert tb.main(["--run-id", "r-recon", "--supersede"]) == 0
     assert called["args"] == ("r-recon", None, None)
-    assert "переизданная tasks-спека доставлена: PR #77" in (capsys.readouterr().out)
+    assert "the reissued tasks spec is delivered: PR #77" in (capsys.readouterr().out)
 
 
 def test_cli_supersede_passes_flags_through(tmp_path, monkeypatch, capsys):
@@ -7616,7 +7618,7 @@ def test_cli_supersede_noop_is_success(tmp_path, monkeypatch, capsys):
     assert tb.main(["--run-id", "r-recon", "--supersede"]) == 0
     # No-op о себе уже сказал сам («апстрим не менялся»); строки о
     # доставке быть не должно — доставки не было.
-    assert "доставлена" not in capsys.readouterr().out
+    assert "delivered" not in capsys.readouterr().out
 
 
 def test_cli_supersede_returned_pr_is_not_announced_as_delivered(
@@ -7645,8 +7647,8 @@ def test_cli_supersede_returned_pr_is_not_announced_as_delivered(
     monkeypatch.setattr(tb, "RealOps", lambda: ops)
     assert tb.main(["--run-id", "r-recon", "--supersede"]) == 0
     out = capsys.readouterr().out
-    assert "первая доставка уже открыта PR #5" in out
-    assert "переизданная tasks-спека доставлена" not in out
+    assert "the first delivery is already open as PR #5" in out
+    assert "the reissued tasks spec is delivered" not in out
     # И вывод не расходится с фактами: ветки/PR не создавалось.
     assert not any(c[0] == "ensure_branch" for c in ops.calls)
     assert tb._revisions(rs.load("r-recon")) == []
@@ -7670,7 +7672,7 @@ def test_cli_supersede_delivery_is_announced(tmp_path, monkeypatch, capsys):
     ops = _SupersedeOps(prs=[_MERGED_PR])
     monkeypatch.setattr(tb, "RealOps", lambda: ops)
     assert tb.main(["--run-id", "r-recon", "--supersede"]) == 0
-    assert "переизданная tasks-спека доставлена: PR #77" in (capsys.readouterr().out)
+    assert "the reissued tasks spec is delivered: PR #77" in (capsys.readouterr().out)
     assert ("ensure_branch", "spec/WS-alpha-7-tasks-v2") in ops.calls
 
 
@@ -7691,7 +7693,7 @@ def test_cli_supersede_missing_bundle_dir_is_diagnosed(tmp_path, monkeypatch, ca
     ops = _RevisionPrOps(pr=5, pr_state="MERGED", prs=[_MERGED_PR])
     monkeypatch.setattr(tb, "RealOps", lambda: ops)
     assert tb.main(["--run-id", "r-recon", "--supersede"]) == 1
-    assert "каталога бандла" in capsys.readouterr().out
+    assert "the bundle directory" in capsys.readouterr().out
 
 
 def test_cli_abandon_revision_marks_and_returns_zero(tmp_path, monkeypatch):
@@ -7744,7 +7746,7 @@ def test_cli_abandon_revision_unknown_number_fails_gracefully(
         ]
     )
     assert rc == 1
-    assert "нечего абандонить" in capsys.readouterr().out
+    assert "nothing to abandon" in capsys.readouterr().out
 
 
 def test_cli_abandon_revision_completed_fails_gracefully(tmp_path, monkeypatch, capsys):
@@ -7767,7 +7769,7 @@ def test_cli_abandon_revision_completed_fails_gracefully(tmp_path, monkeypatch, 
         ]
     )
     assert rc == 1
-    assert "завершена" in capsys.readouterr().out
+    assert "is completed" in capsys.readouterr().out
     # Запись цела: отказ не тронул её ни на байт.
     assert rs.load("r-recon").ops["tasks-deliver-v2"]["status"] == "completed"
 
@@ -7792,7 +7794,7 @@ def test_cli_supersede_with_abandon_revision_refuses(tmp_path, monkeypatch, caps
             ]
         )
     assert exc.value.code == 2
-    assert "разные действия" in capsys.readouterr().err
+    assert "different actions" in capsys.readouterr().err
 
 
 @pytest.mark.parametrize(
@@ -8098,7 +8100,7 @@ def test_replace_refuses_when_head_diverged(tmp_path, monkeypatch):
     ops = _ReplaceOps(prs=[_MERGED_PR], replaced_head="ЧУЖОЙ-HEAD")
     before = (rs.run_dir("r-recon") / "run.json").read_bytes()
 
-    with pytest.raises(RuntimeError, match="вмешались снаружи"):
+    with pytest.raises(RuntimeError, match="interfered with from outside"):
         tb.deliver_superseded(state, ops, replace=_replace())
 
     assert ops.closed == []
@@ -8271,9 +8273,9 @@ def test_red_checks_and_plain_comments_do_not_block_replacement(tmp_path, monkey
 @pytest.mark.parametrize(
     "kw, match",
     [
-        ({"threads": True}, "непогашенные review threads"),
-        ({"threads": None}, "непогашенные review threads"),
-        ({"reviews": None}, "список ревью не получен"),
+        ({"threads": True}, "unresolved review threads"),
+        ({"threads": None}, "unresolved review threads"),
+        ({"reviews": None}, "the list of reviews was not obtained"),
     ],
     ids=["open-thread", "threads-unknown", "reviews-unknown"],
 )
@@ -8304,7 +8306,7 @@ def test_replace_refuses_merged_pr_unconditionally(tmp_path, monkeypatch):
     state = _replace_state(tmp_path, monkeypatch)
     ops = _ReplaceOps(prs=[_MERGED_PR], replaced_state="MERGED")
 
-    with pytest.raises(RuntimeError, match="вмержен"):
+    with pytest.raises(RuntimeError, match="is merged"):
         tb.deliver_superseded(state, ops, replace=_replace())
 
     assert ops.closed == []
@@ -8348,20 +8350,20 @@ def test_replace_refuses_v1_and_unfinished_and_missing(tmp_path, monkeypatch):
     rs.save(state)
     ops = _ReplaceOps(prs=[_MERGED_PR])
 
-    with pytest.raises(RuntimeError, match="ревизия 1 не последняя"):
+    with pytest.raises(RuntimeError, match="revision 1 is not the last"):
         tb.deliver_superseded(state, ops, replace=_replace(revision=1))
     with pytest.raises(RuntimeError, match="--abandon-revision 2"):
         tb.deliver_superseded(state, ops, replace=_replace(revision=2))
-    with pytest.raises(RuntimeError, match="нет в леджере"):
+    with pytest.raises(RuntimeError, match="is not in the ledger"):
         tb.deliver_superseded(state, ops, replace=_replace(revision=9))
 
     state.ops["tasks-deliver-v2"] = {
         "status": "abandoned",
         "revision": 2,
-        "reason": "base сдвинулся",
+        "reason": "base moved",
     }
     rs.save(state)
-    with pytest.raises(RuntimeError, match="брошена"):
+    with pytest.raises(RuntimeError, match="is abandoned"):
         tb.deliver_superseded(state, ops, replace=_replace(revision=2))
 
 
@@ -8373,7 +8375,7 @@ def test_replace_refuses_when_close_fails(tmp_path, monkeypatch):
     state = _replace_state(tmp_path, monkeypatch)
     ops = _ReplaceOps(prs=[_MERGED_PR], close_ok=False)
 
-    with pytest.raises(RuntimeError, match="не удалось закрыть"):
+    with pytest.raises(RuntimeError, match="could not close"):
         tb.deliver_superseded(state, ops, replace=_replace())
 
     assert not any(c[0] == "create_draft_pr" for c in ops.calls)
@@ -8450,7 +8452,7 @@ def test_i3_still_fails_closed_on_closed_pr_without_forward_link(tmp_path, monke
         branch_prs={_REPLACED_BRANCH: _REPLACED_PR},
     )
 
-    with pytest.raises(RuntimeError, match="закрыт без мержа"):
+    with pytest.raises(RuntimeError, match="closed without a merge"):
         tb.deliver_superseded(state, ops)
 
 
@@ -8471,7 +8473,7 @@ def test_i3_forward_link_requires_matching_pr_number(tmp_path, monkeypatch):
         branch_prs={_REPLACED_BRANCH: _REPLACED_PR},
     )
 
-    with pytest.raises(RuntimeError, match="закрыт без мержа"):
+    with pytest.raises(RuntimeError, match="closed without a merge"):
         tb.deliver_superseded(state, ops)
 
 
@@ -8728,7 +8730,7 @@ def test_replace_refuses_when_a_later_revision_is_not_this_replacement(
     state = _window_state(tmp_path, monkeypatch, replaces_revision=None)
     ops = _ReplaceOps(prs=[_MERGED_PR])
 
-    with pytest.raises(RuntimeError, match="не последняя в леджере"):
+    with pytest.raises(RuntimeError, match="is not the last in the ledger"):
         tb.deliver_superseded(state, ops, replace=_replace())
 
 
@@ -8999,7 +9001,7 @@ def test_discharge_costs_nothing_without_revocations_in_the_ledger(
         ),
         (
             {"local_delete_ok": False},
-            "локально",
+            "local",
             [_REPLACED_BRANCH],
             [],
         ),
@@ -9028,11 +9030,11 @@ def test_branch_delete_failure_is_visible_but_does_not_undo_delivery(
     assert ops.deleted == deleted
     assert ops.deleted_local == deleted_local
     out = capsys.readouterr().out
-    assert f"ветка {_REPLACED_BRANCH} ({where}) не удалена" in out
-    assert "ревизии v3 (PR #408)" in out
-    assert "операция удаления отказала" in out
-    assert f"ссылка по-прежнему стоит на {_REPLACED_HEAD[:7]}" in out
-    assert "удалите её вручную" in out
+    assert f"branch {_REPLACED_BRANCH} ({where}) was not deleted" in out
+    assert "revision v3 (PR #408)" in out
+    assert "the delete operation refused" in out
+    assert f"the ref is still at {_REPLACED_HEAD[:7]}" in out
+    assert "delete it by hand" in out
 
 
 @pytest.mark.parametrize(
@@ -9041,7 +9043,7 @@ def test_branch_delete_failure_is_visible_but_does_not_undo_delivery(
         (
             {"remote_delete_ok": False},
             "remote_branch_head_fact",
-            "локально",
+            "local",
         ),
         (
             {"local_delete_ok": False},
@@ -9078,17 +9080,17 @@ def test_branch_disappearing_during_delete_is_a_completed_cleanup(
 
     out = capsys.readouterr().out
     assert _REPLACED_BRANCH in out
-    assert f"удалена ({removed_where})" in out
-    assert "удалена (origin, локально)" not in out
-    assert "не удалена" not in out
-    assert "оставлена после неудачного удаления" not in out
+    assert f"is deleted ({removed_where})" in out
+    assert "is deleted (origin, local)" not in out
+    assert "was not deleted" not in out
+    assert "is kept after a failed deletion" not in out
 
 
 @pytest.mark.parametrize(
     "kw, lookup_name, where",
     [
         ({"remote_delete_ok": False}, "remote_branch_head_fact", "origin"),
-        ({"local_delete_ok": False}, "local_branch_head_fact", "локально"),
+        ({"local_delete_ok": False}, "local_branch_head_fact", "local"),
     ],
     ids=["origin-replaced", "local-replaced"],
 )
@@ -9113,17 +9115,17 @@ def test_branch_replaced_during_failed_delete_is_not_touched(
     )
 
     out = capsys.readouterr().out
-    assert f"({where}) оставлена после неудачного удаления" in out
-    assert "теперь она стоит на ЧУЖОЙ-" in out
-    assert "под тем же именем чужая работа" in out
-    assert "удалите её вручную" not in out
+    assert f"({where}) is kept after a failed deletion" in out
+    assert "it is now at ЧУЖОЙ-" in out
+    assert "someone else's work is under the same name" in out
+    assert "delete it by hand" not in out
 
 
 @pytest.mark.parametrize(
     "kw, lookup_name, where",
     [
         ({"remote_delete_ok": False}, "remote_branch_head_fact", "origin"),
-        ({"local_delete_ok": False}, "local_branch_head_fact", "локально"),
+        ({"local_delete_ok": False}, "local_branch_head_fact", "local"),
     ],
     ids=["origin-unavailable", "local-unavailable"],
 )
@@ -9148,17 +9150,17 @@ def test_branch_state_unavailable_after_failed_delete_is_not_success(
     )
 
     out = capsys.readouterr().out
-    assert f"ветка {_REPLACED_BRANCH} ({where}) не удалена" in out
-    assert "удаление не подтверждено" in out
-    assert "состояние ссылки после операции установить не удалось" in out
-    assert f"удалена ({where})" not in out
+    assert f"branch {_REPLACED_BRANCH} ({where}) was not deleted" in out
+    assert "the deletion is not confirmed" in out
+    assert "the state of the ref after the operation could not be established" in out
+    assert f"is deleted ({where})" not in out
 
 
 @pytest.mark.parametrize(
     "lookup_name, delete_call, where",
     [
         ("remote_branch_head_fact", "delete_remote_branch", "origin"),
-        ("local_branch_head_fact", "delete_local_branch", "локально"),
+        ("local_branch_head_fact", "delete_local_branch", "local"),
     ],
     ids=["origin-unavailable", "local-unavailable"],
 )
@@ -9182,9 +9184,9 @@ def test_branch_state_unavailable_before_delete_skips_the_effect(
 
     assert not any(call[0] == delete_call for call in ops.calls)
     out = capsys.readouterr().out
-    assert f"ветка {_REPLACED_BRANCH} ({where}) не проверена" in out
-    assert "состояние ссылки установить не удалось" in out
-    assert "удаление не выполнялось" in out
+    assert f"branch {_REPLACED_BRANCH} ({where}) was not checked" in out
+    assert "the state of the ref could not be established" in out
+    assert "the deletion was not performed" in out
 
 
 @pytest.mark.parametrize(
@@ -9248,7 +9250,7 @@ def test_branch_is_kept_when_intent_carries_no_head_of_the_revoked(
 
     assert ops.deleted == []
     assert ops.deleted_local == []
-    assert "нет replaces_head_sha" in capsys.readouterr().out
+    assert "has no replaces_head_sha" in capsys.readouterr().out
 
 
 # --- CLI replace-перехода -------------------------------------------------
@@ -9277,9 +9279,9 @@ def test_cli_replace_requires_reason_and_supersede(capsys):
     [
         (
             ["--replace-revision", "3", "--abandon-revision", "2", "--reason", "р"],
-            "--replace-revision и --abandon-revision",
+            "--replace-revision and --abandon-revision",
         ),
-        (["--supersede", "--reason", "р"], "--reason осмыслен только"),
+        (["--supersede", "--reason", "р"], "--reason makes sense only"),
     ],
     ids=["with-abandon", "reason-without-transition"],
 )
@@ -10235,7 +10237,7 @@ def test_gate_judges_base_not_the_worktree(tmp_path: Path, monkeypatch) -> None:
     drafted["00-charter.md"] = join_frontmatter(meta, body)
 
     ops = _SplitOps(drafted)
-    with pytest.raises(RuntimeError, match="не одобрен целиком") as failure:
+    with pytest.raises(RuntimeError, match="is not approved as a whole") as failure:
         task_bridge.deliver_for_run(state, ops)
     assert "charter" in str(failure.value)
     assert not _effects(ops)
@@ -10290,7 +10292,7 @@ def test_base_moved_between_the_gate_and_delivery_refuses(
             return super().rev_parse(target_dir, ref)
 
     ops = _Moving()
-    with pytest.raises(RuntimeError, match="уехала между гейтом и доставкой"):
+    with pytest.raises(RuntimeError, match="moved between the gate and the delivery"):
         task_bridge.deliver_for_run(state, ops)
     assert not _effects(ops)
     assert "tasks-deliver" in state.ops, "write-ahead записан"
@@ -10330,7 +10332,7 @@ def test_stamp_epoch_intent_refuses_before_any_effect(
     before = _ledger_bytes()
     ops = _SupersedeOps(prs=[_MERGED_PR])
 
-    with pytest.raises(RuntimeError, match="эпохой штампа") as failure:
+    with pytest.raises(RuntimeError, match="the stamp epoch") as failure:
         task_bridge.deliver_superseded(state, ops)
     message = str(failure.value)
     assert "--abandon-revision 2" in message, "процедура названа"
@@ -10995,11 +10997,11 @@ def test_multiline_statement_refusal_names_its_real_cause() -> None:
         "**Checklist:**",
         "- [ ] DEL-01 (capability): первая строка\nвторая строка",
     ]
-    with pytest.raises(RuntimeError, match="несколько строк"):
+    with pytest.raises(RuntimeError, match="spans several lines"):
         task_bridge._assert_delivers_projected(task, rendered_block)
 
     serialized = "\n".join(rendered_block)
-    with pytest.raises(RuntimeError, match="несколько строк"):
+    with pytest.raises(RuntimeError, match="spans several lines"):
         task_bridge._assert_delivers_after_carry([task], serialized)
 
 
@@ -11020,8 +11022,8 @@ _OWNER_CLOSURE = {
     "head_deleted_first": False,
 }
 _NSD_WORD = (
-    "сверка §I8 не производилась (comparison: unavailable): предыдущей "
-    "успешной доставки нет"
+    "the §I8 comparison was not performed (comparison: unavailable): there is no "
+    "previous successful delivery"
 )
 _EVIDENCE_REL = "workstreams/WS-alpha-7/evidence/s8-gate-verdicts.jsonl"
 
@@ -11199,7 +11201,7 @@ def test_nsd_refuses_when_spec_is_in_base(tmp_path, monkeypatch):
     before = _ledger_bytes()
     ops = _NsdOps(prs=[_MERGED_PR], spec_in_base=_spec_text("decomposition"))
 
-    with pytest.raises(RuntimeError, match="леджер и base расходятся"):
+    with pytest.raises(RuntimeError, match="the ledger and base diverge"):
         tb.deliver_superseded(state, ops)
 
     assert _effects(ops) == []
@@ -11254,7 +11256,7 @@ def test_nsd_needs_a_completed_delivery_empty_ledger_keeps_old_refusal(
     rs.save(state)
     ops = _NsdOps(prs=[_MERGED_PR])
 
-    with pytest.raises(RuntimeError, match="доставок ещё не было"):
+    with pytest.raises(RuntimeError, match="there have been no deliveries yet"):
         tb.deliver_superseded(state, ops)
     assert _effects(ops) == []
 
@@ -11285,7 +11287,7 @@ def test_nsd_is_off_while_first_delivery_is_started(tmp_path, monkeypatch):
     ops = _NsdOps(prs=[_MERGED_PR], facts_by_pr={409: {"state": "CLOSED"}})
     before = _ledger_bytes()
 
-    with pytest.raises(RuntimeError, match="доставок ещё не было"):
+    with pytest.raises(RuntimeError, match="there have been no deliveries yet"):
         tb.deliver_superseded(state, ops, replace=tb.Replacement(2, "PR v2 отклонён"))
     assert _effects(ops) == []
     assert _ledger_bytes() == before
@@ -11462,7 +11464,7 @@ def test_replace_v1_merged_refuses_with_supersede_hint(tmp_path, monkeypatch):
     text = _refuses_without_effect(
         state,
         _NsdOps(prs=[_MERGED_PR], v1_state="MERGED"),
-        "вмержен",
+        "is merged",
     )
     assert "--supersede" in text
     assert "N ≥ 2" not in text
@@ -11474,7 +11476,7 @@ def test_replace_v1_open_refuses_with_manual_exit(tmp_path, monkeypatch):
     text = _refuses_without_effect(
         state,
         _NsdOps(prs=[_MERGED_PR], v1_state="OPEN"),
-        "[Зз]акройте PR сами, с объяснением, и повторите",
+        "Close the PR yourself, with an explanation, and repeat",
     )
     assert "head_sha" not in text
 
@@ -11488,7 +11490,7 @@ def test_replace_v1_pr_facts_failure_is_a_diagnosis_not_a_traceback(
         _NsdOps(prs=[_MERGED_PR], failing_prs=[_V1_PR]),
         f"PR #{_V1_PR}",
     )
-    assert "факты" in text
+    assert "the facts" in text
 
 
 @pytest.mark.parametrize("status", ["started", "abandoned", "completed"])
@@ -11514,7 +11516,7 @@ def test_replace_v1_repeat_pr_facts_failure_is_a_diagnosis(
         _NsdOps(prs=[_MERGED_PR], failing_prs=[_V1_PR]),
         f"PR #{_V1_PR}",
     )
-    assert "факты" in text
+    assert "the facts" in text
 
 
 def test_replace_v1_without_pr_is_missing_pr(tmp_path, monkeypatch):
@@ -11522,7 +11524,7 @@ def test_replace_v1_without_pr_is_missing_pr(tmp_path, monkeypatch):
     _refuses_without_effect(
         state,
         _NsdOps(prs=[_MERGED_PR]),
-        "без номера PR",
+        "without a PR number",
     )
 
 
@@ -11531,7 +11533,7 @@ def test_replace_v1_refuses_unfinished_first_delivery(tmp_path, monkeypatch):
     _refuses_without_effect(
         state,
         _NsdOps(prs=[_MERGED_PR]),
-        "первая доставка",
+        "the first delivery",
     )
 
 
@@ -11617,7 +11619,7 @@ def test_replace_v1_owner_confirm_under_agent_account_refuses(tmp_path, monkeypa
     _refuses_without_effect(
         state,
         ops,
-        "учётк",
+        "account",
         replace=_replace_v1(owner_confirm=True),
     )
 
@@ -11645,7 +11647,7 @@ def test_replace_v1_unknown_agent_account_fails_closed(
     _refuses_without_effect(
         state,
         ops,
-        "учётк.* агента",
+        "agent account",
         replace=_replace_v1(owner_confirm),
     )
 
@@ -11715,7 +11717,8 @@ def test_replace_v1_repeat_after_live_replacement_explains(
 
     assert result == tb.SupersedeResult("returned", 409)
     assert (
-        "первая доставка уже заменена ревизией 2 (PR #409)" in capsys.readouterr().out
+        "the first delivery is already replaced by revision 2 (PR #409)"
+        in capsys.readouterr().out
     )
     assert _effects(ops) == []
     assert _ledger_bytes() == before
@@ -11763,7 +11766,7 @@ def test_replace_v1_refuses_when_v1_is_not_the_last(tmp_path, monkeypatch):
     text = _refuses_without_effect(
         state,
         _ReplaceOps(prs=[_MERGED_PR]),
-        "не последняя",
+        "is not the last",
     )
     assert "N ≥ 2" not in text
 
@@ -11779,7 +11782,7 @@ def test_cli_replace_v1_requires_reason_named_by_the_new_rule(capsys):
         with pytest.raises(SystemExit) as exc:
             tb.main(["--run-id", "r", *argv])
         assert exc.value.code == 2
-        assert "отклонения первой доставки" in capsys.readouterr().err
+        assert "rejecting the first delivery" in capsys.readouterr().err
 
 
 def test_cli_owner_confirm_only_with_replace_of_v1(capsys):
@@ -11793,7 +11796,7 @@ def test_cli_owner_confirm_only_with_replace_of_v1(capsys):
             tb.main(["--run-id", "r", *argv])
         assert exc.value.code == 2
         assert (
-            "--owner-confirm осмыслен только с --replace-revision 1"
+            "--owner-confirm makes sense only with --replace-revision 1"
             in capsys.readouterr().err
         )
 
@@ -11849,11 +11852,11 @@ def test_v1_reopened_inside_the_call_is_not_closed_by_the_mechanics(
 
     ops = _ReopenedAfterIntent(prs=[_MERGED_PR])
 
-    with pytest.raises(RuntimeError, match="[Зз]акройте PR сами") as exc:
+    with pytest.raises(RuntimeError, match="Close the PR yourself") as exc:
         tb.deliver_superseded(state, ops, replace=_replace_v1())
 
-    assert "первой доставки" in str(exc.value)
-    assert "нет head_sha" not in str(exc.value)
+    assert "of the first delivery" in str(exc.value)
+    assert "has no head_sha" not in str(exc.value)
     assert _effects(ops) == []
     assert rs.load("r-recon").ops["tasks-deliver-v2"]["status"] == "started"
 
@@ -11912,7 +11915,7 @@ def test_supersede_refuses_when_v1_reopened_after_replacement(tmp_path, monkeypa
     text = _refuses_without_effect(
         state,
         ops,
-        "переоткрыт после замены ревизией 2",
+        "reopened after the replacement by revision 2",
         replace=None,
     )
     assert "PR #373" in text
@@ -11928,7 +11931,7 @@ def test_supersede_refuses_when_v1_reopened_while_replacement_started(
     ops = _NsdOps(prs=[_MERGED_PR], v1_state="OPEN")
     before = _ledger_bytes()
 
-    with pytest.raises(RuntimeError, match="переоткрыт после замены"):
+    with pytest.raises(RuntimeError, match="reopened after the replacement"):
         tb.deliver_superseded(state, ops)
     assert _effects(ops) == []
     assert _ledger_bytes() == before
@@ -12035,7 +12038,7 @@ def _deliver_for_run_after_replacement(state, ops, capsys):
     except RuntimeError as exc:
         result = exc
     out = capsys.readouterr().out
-    assert f"доставлена: PR #{_V1_PR}" not in out
+    assert f"delivered: PR #{_V1_PR}" not in out
     assert result != _V1_PR
     return result, out
 
@@ -12063,7 +12066,7 @@ def test_deliver_for_run_after_v1_replacement_returns_the_replacement(
     result, out = _deliver_for_run_after_replacement(state, ops, capsys)
 
     assert result == 409
-    assert "первая доставка заменена ревизией 2" in out
+    assert "the first delivery was replaced by revision 2" in out
     assert _effects(ops) == []
     assert _ledger_bytes() == before
 
@@ -12071,10 +12074,10 @@ def test_deliver_for_run_after_v1_replacement_returns_the_replacement(
 @pytest.mark.parametrize(
     "seed, m_state, needle",
     [
-        ("started", None, "доиграйте --supersede"),
-        ("abandoned", None, "доиграйте --supersede"),
+        ("started", None, "finish it with --supersede"),
+        ("abandoned", None, "finish it with --supersede"),
         ("completed", "CLOSED", "--replace-revision 2"),
-        ("completed-v1-reopened", "OPEN", "переоткрыт после замены"),
+        ("completed-v1-reopened", "OPEN", "reopened after the replacement"),
     ],
     ids=["m-started", "m-abandoned", "m-pr-closed", "v1-reopened"],
 )
@@ -12124,7 +12127,7 @@ def test_replace_v1_does_not_bypass_the_approval_gate(tmp_path, monkeypatch):
     _refuses_without_effect(
         state,
         _NsdOps(prs=[_MERGED_PR]),
-        "не одобрен целиком",
+        "is not approved as a whole",
     )
 
 
@@ -12188,7 +12191,7 @@ def test_replace_v1_after_replaced_replacement_is_middle_of_history(
         },
     )
     ops = _NsdOps(prs=[_MERGED_PR], facts_by_pr={409: {"state": "CLOSED"}})
-    text = _refuses_without_effect(state, ops, "ревизия 1 не последняя")
+    text = _refuses_without_effect(state, ops, "revision 1 is not the last")
     assert "--replace-revision 2" not in text
 
 
@@ -12245,7 +12248,7 @@ def test_v1_merged_does_not_hold_an_ordinary_reissue(tmp_path, monkeypatch):
 #: Общие допущения (15-behaviour-spec.md): «утверждение бесследности» —
 #: закрытый перечень подстрок, пинованный здесь константой. Пополнение —
 #: правка допущения, а не догадка сценария.
-_TRACELESS_WORDS = ("бесследен", "ничего не изменилось")
+_TRACELESS_WORDS = ("is traceless", "nothing changed")
 
 #: Design М-5: две подстроки докстринга, пинованные дизайном, не тестом.
 _S_FORBIDDEN_DOC = "run.json не тр"
@@ -12330,8 +12333,8 @@ def test_supersede_noop_after_abandon_names_both_facts(
     assert result == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "апстрим не менялся — переиздание не требуется" in out
-    assert "ревизия 2 брошена этим вызовом" in out
+    assert "the upstream did not change — a reissue is not required" in out
+    assert "revision 2 was abandoned by this call" in out
 
 
 def test_supersede_noop_after_abandon_output_has_no_traceless_words(
@@ -12352,7 +12355,7 @@ def test_supersede_noop_after_abandon_output_has_no_traceless_words(
     out = capsys.readouterr().out
     for word in _TRACELESS_WORDS:
         assert word not in out, f"запрещённая подстрока {word!r} вернулась"
-    assert "апстрим не менялся — переиздание не требуется" in out
+    assert "the upstream did not change — a reissue is not required" in out
 
 
 def test_cli_supersede_path_b_is_traceless_and_rc0(
@@ -12379,7 +12382,7 @@ def test_cli_supersede_path_b_is_traceless_and_rc0(
 
     assert (rs.run_dir("r-recon") / "run.json").read_bytes() == before
     out = capsys.readouterr().out
-    assert "брошена" not in out, "слова о броске на пути Б быть не должно"
+    assert "abandoned" not in out, "слова о броске на пути Б быть не должно"
 
 
 def test_supersede_noop_outputs_differ_between_path_z_and_path_b(
@@ -12426,8 +12429,8 @@ def test_supersede_noop_after_abandon_forbidden_branch_keeps_debt_facts(
     ) == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "расходится с intake descriptor" in out
-    assert "новый workstream/run" in out
+    assert "diverges from the intake descriptor" in out
+    assert "new workstream/run" in out
     # Весь перечень, а не одно слово (ревью #463): приписка непуста только
     # здесь, на входе BEH-02 она пуста по построению.
     for word in _TRACELESS_WORDS:
@@ -12455,7 +12458,7 @@ def test_supersede_noop_after_abandon_unresolved_branch_keeps_reason(
     assert tb.deliver_superseded(state, ops) == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "долг активного DAG установить не удалось" in out
+    assert "the debt of the active DAG could not be established" in out
     # Весь перечень, а не одно слово (ревью #463): приписка непуста только
     # здесь, на входе BEH-02 она пуста по построению.
     for word in _TRACELESS_WORDS:
@@ -12488,8 +12491,8 @@ def test_supersede_noop_path_b_forbidden_branch_keeps_traceless_word(
     ) == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "расходится с intake descriptor" in out
-    assert "и вызов бесследен" in out
+    assert "diverges from the intake descriptor" in out
+    assert "and the call is traceless" in out
 
 
 def test_supersede_noop_path_b_unresolved_branch_keeps_traceless_word(
@@ -12515,8 +12518,8 @@ def test_supersede_noop_path_b_unresolved_branch_keeps_traceless_word(
     assert tb.deliver_superseded(rs.load("r-recon"), ops) == tb.SupersedeResult("noop")
 
     out = capsys.readouterr().out
-    assert "долг активного DAG установить не удалось" in out
-    assert "и вызов бесследен" in out
+    assert "the debt of the active DAG could not be established" in out
+    assert "and the call is traceless" in out
 
 
 def test_supersede_result_docstring_is_honest_about_noop() -> None:
@@ -12553,7 +12556,7 @@ def test_supersede_delivery_after_abandon_has_no_abandon_word_in_output(
     assert tb.deliver_superseded(state, ops) == tb.SupersedeResult("delivered", 77)
 
     out = capsys.readouterr().out
-    assert "брошена этим вызовом" not in out
+    assert "abandoned by this call" not in out
 
 
 def test_supersede_other_reconciliation_outcomes_have_no_abandon_word(
@@ -12576,7 +12579,7 @@ def test_supersede_other_reconciliation_outcomes_have_no_abandon_word(
     capsys.readouterr()
     ops = _RevisionPrOps(pr=9, pr_state="OPEN", prs=[_MERGED_PR])
     assert tb.deliver_superseded(state, ops) == tb.SupersedeResult("returned", 9)
-    assert "брошена этим вызовом" not in capsys.readouterr().out
+    assert "abandoned by this call" not in capsys.readouterr().out
 
     # complete: §I3 «started | MERGED».
     state = _recon_state(tmp_path / "complete", monkeypatch)
@@ -12589,7 +12592,7 @@ def test_supersede_other_reconciliation_outcomes_have_no_abandon_word(
         local_head="ДВИНУЛИ-СНАРУЖИ",
     )
     assert tb.deliver_superseded(state, ops) == tb.SupersedeResult("returned", 7)
-    assert "брошена этим вызовом" not in capsys.readouterr().out
+    assert "abandoned by this call" not in capsys.readouterr().out
 
     # continue: §I3 «started | нет PR, ветка стоит на base».
     state = _recon_state(tmp_path / "continue", monkeypatch)
@@ -12597,7 +12600,7 @@ def test_supersede_other_reconciliation_outcomes_have_no_abandon_word(
     capsys.readouterr()
     ops = _RevisionPrOps(pr=None, local_head="base-sha-1", prs=[_MERGED_PR])
     assert tb.deliver_superseded(state, ops) == tb.SupersedeResult("delivered", 77)
-    assert "брошена этим вызовом" not in capsys.readouterr().out
+    assert "abandoned by this call" not in capsys.readouterr().out
 
 
 def test_supersede_abandon_word_matches_recorded_reason(
@@ -12615,7 +12618,7 @@ def test_supersede_abandon_word_matches_recorded_reason(
 
     out = capsys.readouterr().out
     reason = rs.load("r-recon").ops["tasks-deliver-v2"]["reason"]
-    assert "ревизия 2 брошена этим вызовом" in out
+    assert "revision 2 was abandoned by this call" in out
     assert reason in out
 
 
@@ -12736,7 +12739,7 @@ def test_supersede_noop_after_abandon_tolerates_missing_base_sha_field(
         rs.load("r-recon"), _RevisionPrOps(pr=None, prs=[_MERGED_PR])
     ) == tb.SupersedeResult("noop")
     out = capsys.readouterr().out
-    assert "ревизия 2 брошена этим вызовом" in out
+    assert "revision 2 was abandoned by this call" in out
     assert "'?'" in out or "?" in out
 
 
@@ -13025,7 +13028,7 @@ def test_review_noop_refused_without_fresh_approval(
     with pytest.raises(RuntimeError, match="гейт §I12 вызван"):
         tb.deliver_superseded(state, _ProvOps(prs=[_MERGED_PR]))
     out = capsys.readouterr().out
-    assert f"бесследного no-op нет (node requirements: {verdict})" in out
+    assert f"there is no traceless no-op (node requirements: {verdict})" in out
 
 
 def test_review_noop_refused_when_mode_unset(tmp_path, monkeypatch, capsys) -> None:
@@ -13042,7 +13045,7 @@ def test_review_noop_refused_when_mode_unset(tmp_path, monkeypatch, capsys) -> N
     with pytest.raises(RuntimeError, match="гейт §I12 вызван"):
         tb.deliver_superseded(state, _ProvOps(prs=[_MERGED_PR]))
     assert (
-        "бесследного no-op нет (product act mode: нет привязки)"
+        "there is no traceless no-op (product act mode: нет привязки)"
         in capsys.readouterr().out
     )
 
@@ -13132,7 +13135,8 @@ def test_stored_success_requires_admission(
             task_bridge, effect, lambda *a, **k: pytest.fail(f"{effect} до допуска")
         )
     with pytest.raises(
-        RuntimeError, match="допуск review/v1 не подтверждён — узел requirements"
+        RuntimeError,
+        match="the review/v1 admission is not confirmed — узел requirements",
     ):
         _STORED_SUCCESS[site](tmp_path, monkeypatch, capsys)
 
@@ -13159,4 +13163,4 @@ def test_cli_broken_config_is_exit_2_not_traceback(
     cfg.write_text("mode = [\n", encoding="utf-8")
 
     assert task_bridge.main(["--run-id", "r-bridge-cfg"]) == 2
-    assert "task_bridge: конфиг DarkFactory: " in capsys.readouterr().out
+    assert "task_bridge: DarkFactory config: " in capsys.readouterr().out

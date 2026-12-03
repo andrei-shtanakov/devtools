@@ -2292,7 +2292,7 @@ JUDGMENT = {
             "act_status.noop_refusal",
             "isinstance(live, Unavailable)",
             f"{TB}::test_review_noop_refused_when_mode_unset",
-            '"бесследного no-op нет (product act mode: нет привязки)"',
+            '"there is no traceless no-op (product act mode: нет привязки)"',
         ),
         r(
             "stopped",
@@ -2322,7 +2322,7 @@ JUDGMENT = {
             "task_bridge._require_admission",
             "if refusal is not None",
             f"{TB}::test_stored_success_requires_admission[returned_pr]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "act_status.Statuses._compute": (
@@ -3806,7 +3806,7 @@ JUDGMENT = {
         r(
             "cli",
             "task_bridge.main",
-            "--repropose — отдельное действие",
+            "--repropose is a separate action",
             f"{RP}::test_cli_repropose_with_approve_node_runs_neither",
             "ran == []",
         ),
@@ -3858,72 +3858,72 @@ JUDGMENT = {
         r(
             "admission",
             "task_bridge.deliver_superseded",
-            'f"возврат PR #{repeated.pr} замены первой доставки"',
+            'f"return of the replacement PR #{repeated.pr} of the first delivery"',
             f"{TB}::test_stored_success_requires_admission[v1_replacement]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "task_bridge.deliver_superseded#returned_pr": (
         r(
             "admission",
             "task_bridge.deliver_superseded",
-            'f"возврат PR #{pr} ревизии {n}"',
+            'f"return of PR #{pr} of revision {n}"',
             f"{TB}::test_stored_success_requires_admission[returned_pr]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "task_bridge.deliver_superseded#returned_merged": (
         r(
             "admission",
             "task_bridge.deliver_superseded",
-            'f"возврат вмерженного PR #{pr} ревизии {n}"',
+            'f"return of the merged PR #{pr} of revision {n}"',
             f"{TB}::test_stored_success_requires_admission[returned_merged]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "task_bridge.deliver_superseded#returned_open": (
         r(
             "admission",
             "task_bridge.deliver_superseded",
-            'f"возврат открытого PR #{pr} ревизии {n}"',
+            'f"return of the open PR #{pr} of revision {n}"',
             f"{TB}::test_stored_success_requires_admission[returned_open]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "task_bridge.deliver_superseded#redo_intent": (
         r(
             "admission",
             "task_bridge.deliver_superseded",
-            'f"повтор доставки ревизии {n} из намерения"',
+            'f"repeat of the delivery of revision {n} from the intent"',
             f"{TB}::test_stored_success_requires_admission[redo_intent]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "task_bridge.deliver_superseded#returned_v1": (
         r(
             "admission",
             "task_bridge.deliver_superseded",
-            'f"возврат PR #{v1_pr} первой доставки"',
+            'f"return of PR #{v1_pr} of the first delivery"',
             f"{TB}::test_stored_success_requires_admission[returned_v1]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "task_bridge.deliver_for_run#completed": (
         r(
             "admission",
             "task_bridge.deliver_for_run",
-            'f"tasks-спека уже доставлена (PR #{pr_done})"',
+            'f"the tasks spec is already delivered (PR #{pr_done})"',
             f"{TB}::test_stored_success_requires_admission[for_run_completed]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "task_bridge.deliver_for_run#adopted": (
         r(
             "admission",
             "task_bridge.deliver_for_run",
-            'f"принят существующий PR #{existing}"',
+            'f"the existing PR #{existing} was accepted"',
             f"{TB}::test_stored_success_requires_admission[for_run_adopted]",
-            '"допуск review/v1 не подтверждён — узел requirements"',
+            '"the review/v1 admission is not confirmed — узел requirements"',
         ),
     ),
     "runner._step_gate#completed_admission": (
