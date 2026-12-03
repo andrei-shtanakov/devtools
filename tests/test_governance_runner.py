@@ -11227,7 +11227,7 @@ def test_s4_completed_gate_rerun_without_admission(
     with pytest.raises(RuntimeError, match="гейт S4 заново"):
         runner._step_gate(state, ops)
     assert (
-        f"допуск review/v1 не подтверждён (узел charter: {verdict})"
+        f"допуск review/v1 не подтверждён (node charter: {verdict})"
         in capsys.readouterr().out
     )
 
@@ -11262,7 +11262,7 @@ def test_s8_completed_gate_rerun_without_admission(
     assert runner._step_s8(state, ops) is False
     assert state.ops["gate-authoritative"]["status"] == "started"
     assert (
-        f"допуск review/v1 не подтверждён (узел design: {verdict})"
+        f"допуск review/v1 не подтверждён (node design: {verdict})"
         in capsys.readouterr().out
     )
 

@@ -66,10 +66,10 @@ def test_no_binding_is_unavailable_not_legacy(tmp_path: Path, monkeypatch) -> No
         deps=_deps(None),
     )
     assert isinstance(got, Unavailable) and not (tmp_path / "ns.json").exists()
-    assert got.reason.startswith("нет привязки корня доверия")
+    assert got.reason.startswith("no trust root binding")
     assert (
         "/etc/df/trust.toml" in got.reason
-        and "режим продукта не установлен" in got.reason
+        and "the product mode is not established" in got.reason
     )
 
 
@@ -126,7 +126,7 @@ def test_snapshot_digest_failure_stops(tmp_path: Path, monkeypatch) -> None:
         deps=_deps(object()),
     )
     assert isinstance(got, Unavailable) and not (tmp_path / "ns.json").exists()
-    assert got.reason == "gate-check --print-snapshot-digest: код 2: boom"
+    assert got.reason == "gate-check --print-snapshot-digest: code 2: boom"
 
 
 def test_mode_unavailable_stops(tmp_path: Path, monkeypatch) -> None:

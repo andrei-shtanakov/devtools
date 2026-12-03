@@ -440,7 +440,7 @@ def live_review_requests(ops_by_product: Mapping[str, Any]) -> BarrierReport:
 
 
 #: Отказ `act_barrier` в режиме `test` (миграции акта там нет).
-TEST_MODE_REFUSAL = "режим test: миграция акта не применяется"
+TEST_MODE_REFUSAL = "test mode: the act migration does not apply"
 
 
 def _config_exit() -> int | None:
@@ -451,7 +451,7 @@ def _config_exit() -> int | None:
     try:
         mode = df_config.mode_or_strict()
     except df_config.ConfigError as exc:
-        print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
+        print(f"DarkFactory config: {exc}", file=sys.stderr)
         return EXIT_INCOMPLETE
     if mode != "test":
         return None
@@ -466,15 +466,16 @@ def invalidate(
     локальный леджер — только в прогонах того же `(repo_slug, ws_id)` (B1-14)."""
     if caller not in humans:
         raise Refused(
-            f"{caller} не в human_approvers текущей активации — маркер не ставится"
+            f"{caller} is not in human_approvers of the current activation — "
+            "the marker is not placed"
         )
     prs, broken = _listing(product, ops)
     branch = next((p.branch for p in prs if p.number == pr), None)
     if branch is None and broken is not None:
-        raise RuntimeError(f"список PR {product} неполон: {broken}")
+        raise RuntimeError(f"the PR list of {product} is incomplete: {broken}")
     ident = _identity(product, branch or "")
     if ident is None:
-        raise Refused(f"PR #{pr} не candidate/finalize заявки узла")
+        raise Refused(f"PR #{pr} is not a candidate/finalize of a node request")
     ops.comment(product, pr, ident.migration_marker)
     for run_id in rs.all_run_ids():
         try:
@@ -499,8 +500,8 @@ def human_context(
     активации; иначе `Refused` (defense-in-depth: агент не самоаттестуется)."""
     if flags and (caller or "") not in humans:
         raise Refused(
-            f"{', '.join(flags)} — только человек из human_approvers; "
-            f"вызывающий {caller or '(не назван)'}"
+            f"{', '.join(flags)} — only a human from human_approvers; "
+            f"the caller is {caller or '(not named)'}"
         )
 
 
@@ -519,7 +520,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         print(f"act_barrier: {exc}", file=sys.stderr)
         return EXIT_REFUSED
     except Exception as exc:  # noqa: BLE001 — любой сбой — «неполно», не «есть живые»
-        print(f"act_barrier: {exc!r} — барьер неполон", file=sys.stderr)
+        print(f"act_barrier: {exc!r} — the barrier is incomplete", file=sys.stderr)
         return EXIT_INCOMPLETE
 
 
@@ -543,7 +544,7 @@ def _main(argv: Sequence[str] | None) -> int:
     live = act_status.live_policy(probe, act_status.real_deps(probe))  # type: ignore[arg-type]
     draining = load_settings(config_home(os.environ)).draining
     if isinstance(live, Unavailable):
-        print(f"act_barrier: текущая активация — {live.reason}", file=sys.stderr)
+        print(f"act_barrier: current activation — {live.reason}", file=sys.stderr)
         return EXIT_INCOMPLETE
     humans = frozenset(live.policy.approvers)
     flags = [

@@ -112,7 +112,7 @@ def check_delivery(ctx: DeliveryContext) -> Outcome:
     if not ctx.delivery.merged:
         return WaitingDelivery()
     if merged_at is None:
-        return Unavailable("доставка: нет merged_at")
+        return Unavailable("delivery: no merged_at")
     t = parse_ts(merged_at)
     group = sorted(k for k, at in _stamps(ctx).items() if at == t)
     return resolve(t, group, _requires(ctx), lambda clock: _decide(ctx, clock))
@@ -123,8 +123,8 @@ def live_policy_refusal(pin: PolicyPin, current_activation: str) -> str | None:
     if pin.activation_commit == current_activation:
         return None
     return (
-        f"{POLICY_CHANGED}: заявка закрепила {pin.activation_commit}, "
-        f"действует {current_activation}"
+        f"{POLICY_CHANGED}: the request pinned {pin.activation_commit}, "
+        f"in force is {current_activation}"
     )
 
 
@@ -163,10 +163,10 @@ def _epoch_at(
     если более поздний уже предшествует T). Пустой журнал — не «до bootstrap»:
     корректный журнал содержит хотя бы эпоху 1 (`parse_journal`)."""
     if not ctx.epochs:
-        return Unavailable("журнал эпох не прочитан")
+        return Unavailable("the epoch journal was not read")
     for epoch in reversed(ctx.epochs):
         anchor = ctx.anchor_at.get(
-            epoch.anchor, Unavailable("время якоря не загружено")
+            epoch.anchor, Unavailable("the anchor time is not loaded")
         )
         if isinstance(anchor, Unavailable):
             return anchor
@@ -175,17 +175,17 @@ def _epoch_at(
         if epoch.valid_until is not None and clock.precedes(
             ("epoch_valid_until", str(epoch.epoch)), parse_ts(epoch.valid_until)
         ):
-            return Rejected(EPOCH_GAP, "межэпохальный интервал: политика не определена")
+            return Rejected(EPOCH_GAP, "gap between epochs: the policy is not defined")
         return epoch
     return None
 
 
 def _span(ctx: DeliveryContext, epoch: Epoch) -> Span | Unavailable:
-    span = ctx.ranges.get(epoch.epoch, Unavailable(f"диапазон эпохи {epoch.epoch} нет"))
+    span = ctx.ranges.get(epoch.epoch, Unavailable(f"no range of epoch {epoch.epoch}"))
     if isinstance(span, Unavailable):
         return span
     if any(later.at < earlier.at for earlier, later in pairwise(span)):
-        return Unavailable("merged_at активаций противоречит first-parent")
+        return Unavailable("merged_at of the activations contradicts first-parent")
     return span
 
 
@@ -201,7 +201,9 @@ def _mode_events(
     events: list[ModeEvent] = []
     previous = ""
     for a in activations:
-        policy = ctx.policy_sets.get(a.merge_commit, Unavailable("набор не загружен"))
+        policy = ctx.policy_sets.get(
+            a.merge_commit, Unavailable("the policy set is not loaded")
+        )
         if isinstance(policy, Unavailable):
             return policy
         mode = mode_for(policy, ctx.product) or ""
@@ -250,7 +252,9 @@ def _admission(ctx: DeliveryContext, clock: Clock) -> Span | Outcome:
     if epoch is None:
         if ctx.request_act is None:
             return OLD_READER
-        return Rejected(MARKER_BEFORE_MODE, "заявка review/v1 до bootstrap источника")
+        return Rejected(
+            MARKER_BEFORE_MODE, "review/v1 request before the source bootstrap"
+        )
     if isinstance(epoch, (Rejected, Unavailable)):
         return epoch
     span = _span(ctx, epoch)
@@ -274,34 +278,38 @@ def _pinned_policy(
     ctx: DeliveryContext, span: Span, clock: Clock
 ) -> PolicySet | Outcome:
     if ctx.request is None:
-        return Rejected(NO_MANIFEST, "review/v1 без манифеста в одобренном коммите")
+        return Rejected(
+            NO_MANIFEST, "review/v1 without a manifest in the approved commit"
+        )
     if ctx.request.product != ctx.product:
         return Rejected(
             REQUEST_BINDING,
-            f"манифест называет {ctx.request.product}, доставил {ctx.product}",
+            f"the manifest names {ctx.request.product}, delivered by {ctx.product}",
         )
     pin = ctx.request.policy
     if (pin.repo, pin.branch) != (ctx.source.repo, ctx.source.branch):
-        return Rejected(POLICY_SOURCE, f"пин указывает на {pin.repo}@{pin.branch}")
+        return Rejected(POLICY_SOURCE, f"the pin points to {pin.repo}@{pin.branch}")
     seen = [a for a in span if clock.precedes(a.key, a.at)]
     if not seen:
-        return Unavailable("в диапазоне эпохи нет активации до T")
+        return Unavailable("the epoch range has no activation before T")
     if pin.activation_commit != seen[-1].merge_commit:
-        return Rejected(POLICY_CHANGED, f"на T действует {seen[-1].merge_commit}")
+        return Rejected(POLICY_CHANGED, f"at T in force is {seen[-1].merge_commit}")
     policy = ctx.policy_sets.get(
-        seen[-1].merge_commit, Unavailable("набор не загружен")
+        seen[-1].merge_commit, Unavailable("the policy set is not loaded")
     )
     if isinstance(policy, Unavailable):
         return policy
     if dict(pin.files_sha256) != dict(policy.files_sha256):
-        return Rejected(MIXED_POLICY, "files_sha256 пина ≠ набора активации")
+        return Rejected(
+            MIXED_POLICY, "files_sha256 of the pin ≠ that of the activation set"
+        )
     return policy
 
 
 def _legacy_verdict(ctx: DeliveryContext) -> Outcome:
     """Вердикт старого кода потребителя — вычисляется здесь, после `OLD_READER`."""
     if ctx.legacy is None:
-        return Unavailable("вердикт старой проверки не вычислен")
+        return Unavailable("the verdict of the old check was not computed")
     return ctx.legacy()
 
 

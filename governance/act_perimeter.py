@@ -35,15 +35,16 @@ def permissions_refusal(
     Все три поля литерально `False` — `None`.
     """
     if permissions is None:
-        return Unavailable("права credential на источнике не получены")
+        return Unavailable("the credential permissions on the source were not obtained")
     granted = [k for k in _WRITE if permissions.get(k) is True]
     if granted:
         return Violation(
-            f"у credential процесса есть {', '.join(granted)} на источнике политики"
+            f"the process credential has {', '.join(granted)} on the policy source"
         )
     unknown = [k for k in _WRITE if type(permissions.get(k)) is not bool]
     if unknown:
         return Unavailable(
-            f"поле прав {', '.join(unknown)} отсутствует или не bool — не установлено"
+            f"permission field {', '.join(unknown)} is missing or not a bool — "
+            "not established"
         )
     return None

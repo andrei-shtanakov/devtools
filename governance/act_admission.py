@@ -50,18 +50,21 @@ def admit(
     if not effective:
         if request_act is None:
             return Admitted("legacy")
-        return Refused("заявка review/v1 до первой записи ACT_MODE продукта")
+        return Refused(
+            "review/v1 request before the first ACT_MODE record of the product"
+        )
     modes = [e.mode for e in effective]
     if modes[-1] not in ("merge", "review"):
-        return Refused("ACT_MODE продукта отсутствует или неизвестен")
+        return Refused("the product ACT_MODE is missing or unknown")
     if "review" in modes and modes[-1] != "review":
-        return Unavailable("обратное переключение review → merge не поддерживается")
+        return Unavailable("switching back review → merge is not supported")
     if modes[-1] == "merge":
         if request_act is None:
             return Admitted("merge")
-        return Refused("ACT_MODE=merge: допустима только заявка без маркера")
+        return Refused("ACT_MODE=merge: only a request without a marker is allowed")
     if request_act == ACT_REVIEW_V1:
         return Admitted("review")
     return Refused(
-        f"ACT_MODE=review: заявка {request_act or 'без маркера'} — нужна новая"
+        f"ACT_MODE=review: request {request_act or 'without a marker'} — "
+        "a new one is needed"
     )

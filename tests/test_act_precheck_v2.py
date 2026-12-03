@@ -1494,7 +1494,7 @@ def test_head_hashes_refusals() -> None:
         HEAD,
     )
     assert isinstance(bad, Unavailable)
-    assert "маркер узла" in bad.reason
+    assert "node marker" in bad.reason
 
 
 def test_envelope_unreadable_unset(profile: Path) -> None:

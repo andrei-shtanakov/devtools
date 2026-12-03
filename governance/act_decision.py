@@ -93,10 +93,10 @@ def _missing_fact(d: DeliveryView, effective: Mapping[str, ReviewView]) -> str |
     """Первый неустановленный факт (§5.5) либо `None`."""
     for name in _DELIVERY_FACTS:
         if getattr(d, name) is None:
-            return f"доставка: нет {name}"
+            return f"delivery: no {name}"
     for key, review in effective.items():
         if key != review.login:
-            return f"ревью под ключом {key!r} принадлежит {review.login!r}"
+            return f"the review under key {key!r} belongs to {review.login!r}"
     return None
 
 
@@ -144,19 +144,19 @@ def _delivery_refusal(
     self_hashes: Mapping[str, str],
 ) -> Rejected | Unavailable | None:
     if d.head_at_merge != head_sha:
-        return Rejected(HEAD_MOVED, f"голова при мерже {d.head_at_merge} ≠ {head_sha}")
+        return Rejected(HEAD_MOVED, f"head at merge {d.head_at_merge} ≠ {head_sha}")
     if d.in_base is False:
-        return Rejected(NOT_IN_BASE, "merge-коммит недостижим из базы")
+        return Rejected(NOT_IN_BASE, "the merge commit is not reachable from the base")
     for entry in request.nodes.values():
         if entry.path not in d.blobs:
-            return Unavailable(f"{entry.path}: пара blob не прочитана")
+            return Unavailable(f"{entry.path}: the blob pair was not read")
         if entry.path not in self_hashes:
-            return Unavailable(f"{entry.path}: хеш проекции не вычислен")
+            return Unavailable(f"{entry.path}: the projection hash was not computed")
         at_merge, at_head = d.blobs[entry.path]
         if at_merge != at_head:
-            return Rejected(I_BYTES, f"{entry.path} доставлен не теми байтами")
+            return Rejected(I_BYTES, f"{entry.path} was delivered with different bytes")
         if self_hashes[entry.path] != entry.content_hash:
-            return Rejected(I_CONTENT, f"{entry.path} не соответствует заявке")
+            return Rejected(I_CONTENT, f"{entry.path} does not match the request")
     return None
 
 
@@ -180,13 +180,13 @@ def decide(
         return Unavailable(missing)
     act = _act(head_sha, effective, policy)
     if act is None:
-        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")
+        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")
     refusal = _delivery_refusal(request, head_sha, delivery, head_self_hashes)
     if refusal is not None:
         return refusal
     login, commit = delivery.merged_by_login, delivery.merge_commit
     if login is None or commit is None:  # сужение: проверено в _missing_fact
-        return Unavailable("доставка: нет мержера или merge-коммита")
+        return Unavailable("delivery: no merger or merge commit")
     if not _merger_ok(policy, login, delivery.merged_by_type_hint):
-        return Rejected(D3_MERGER, f"мержер {login} не имеет права доставки")
+        return Rejected(D3_MERGER, f"merger {login} has no right to deliver")
     return Accepted(commit, login, act.review_id, act.login)

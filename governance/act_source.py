@@ -48,7 +48,7 @@ class SourceV2:
 def _one(text: str, key: str) -> str:
     lines = ssot_env.definition_lines(text, key)
     if len(lines) != 1 or not lines[0].strip():
-        raise SourceError(f"{key}: ожидалась ровно одна непустая строка")
+        raise SourceError(f"{key}: expected exactly one non-empty line")
     return lines[0].strip()
 
 
@@ -56,12 +56,12 @@ def parse_source(text: str) -> SourceV2:
     """Разбор `source.env` v2; любая неоднозначность — `SourceError`."""
     values = {key: _one(text, key) for key in _KEYS}
     if not _SHA.match(values["BOOTSTRAP_ACTIVATION"]):
-        raise SourceError("BOOTSTRAP_ACTIVATION: нужен полный 40-символьный SHA")
+        raise SourceError("BOOTSTRAP_ACTIVATION: a full 40-character SHA is required")
     admins = frozenset(
         part.strip() for part in values["POLICY_ADMINS"].split(",") if part.strip()
     )
     if not admins:
-        raise SourceError("POLICY_ADMINS: пустой allowlist администраторов")
+        raise SourceError("POLICY_ADMINS: the allowlist of administrators is empty")
     return SourceV2(
         values["APPROVAL_POLICY_REPO"],
         values["APPROVAL_POLICY_BRANCH"],
@@ -76,5 +76,6 @@ def load_source() -> SourceV2:
         return parse_source(SOURCE_V2_FILE.read_text(encoding="utf-8"))
     except FileNotFoundError as exc:
         raise SourceError(
-            f"{SOURCE_V2_FILE} нет — bootstrap источника v2 не выполнен (шаг H2)"
+            f"{SOURCE_V2_FILE} is missing — the bootstrap of source v2 has not been "
+            "done (step H2)"
         ) from exc

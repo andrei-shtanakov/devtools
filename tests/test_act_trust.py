@@ -1052,7 +1052,9 @@ def test_self_report_without_permissions_names_reason() -> None:
     answers = {("profile:agent", f"repos/{DT}"): Fact(Outcome.FOUND, {"id": 1}, "ok")}
     got = load(trust_routes(None, J1), journal, answers=answers)
     assert isinstance(got, Unavailable) and journal.records == []
-    assert got.reason.endswith("права credential на источнике не получены")
+    assert got.reason.endswith(
+        "the credential permissions on the source were not obtained"
+    )
 
 
 def test_load_trust_without_credentials_unavailable() -> None:
@@ -1604,7 +1606,10 @@ def test_history_self_report_push_is_violation(
 @pytest.mark.parametrize(
     ("answer", "tail"),
     [
-        ((200, {"full_name": "x"}), "права credential на источнике не получены"),
+        (
+            (200, {"full_name": "x"}),
+            "the credential permissions on the source were not obtained",
+        ),
         ((403, {"message": "Forbidden"}), "HTTP 403"),
     ],
     ids=["no_permissions", "http_403"],

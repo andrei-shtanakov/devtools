@@ -125,7 +125,7 @@ def real_deps(state: RunState, env: Mapping[str, str] | None = None) -> Deps:
             gh=None,
             now=lambda: datetime.now(UTC).replace(microsecond=0),
             sleep=time.sleep,
-            settings=Unavailable(f"конфиг DarkFactory: {exc}"),
+            settings=Unavailable(f"DarkFactory config: {exc}"),
         )
     merge = Path(env["MERGE_GH_CONFIG_DIR"]) if env.get("MERGE_GH_CONFIG_DIR") else None
     state_home = Path(env.get("XDG_STATE_HOME") or home / ".local" / "state")
@@ -162,20 +162,24 @@ def _settings(env: Mapping[str, str]) -> ActSettings | Unavailable:
     try:
         return load_settings(config_home(env))
     except SettingsError as exc:
-        return Unavailable(f"настройки акта: {exc}")
+        return Unavailable(f"act settings: {exc}")
 
 
 def _load_journal(deps: Deps) -> Any:
     """Журнал периметра по привязке; нет привязки — `Unavailable` с причиной."""
     binding = deps.binding
     if binding is None:
-        return Unavailable("нет привязки корня доверия (§6.1 п. 1)")
+        return Unavailable("no trust root binding (§6.1 item 1)")
     if isinstance(binding, Unavailable):
         return binding
     if deps.journal is None:
-        return Unavailable("журнал периметра не задан")
+        return Unavailable("the perimeter journal is not set")
     journal = deps.journal(deps.readers, binding)
-    return Unavailable("журнал периметра не загружен") if journal is None else journal
+    return (
+        Unavailable("the perimeter journal is not loaded")
+        if journal is None
+        else journal
+    )
 
 
 class Decider:
@@ -252,7 +256,9 @@ class Decider:
         for entry in event.request.nodes.values():
             text = self.ops.show_file(self.state.target_dir, event.head_sha, entry.path)
             if text is None:
-                return Unavailable(f"{entry.path} в {event.head_sha[:12]} не читается")
+                return Unavailable(
+                    f"{entry.path} at {event.head_sha[:12]} cannot be read"
+                )
             try:
                 hashes[entry.path] = self_hash_v(text, ACT_REVIEW_V1)
             except ProjectionError as exc:
@@ -267,14 +273,17 @@ class Decider:
                 self.state, self.ops, self.dag, node, event.head_sha
             )
             if fact.outcome is FactOutcome.FORBIDDEN:
-                return Rejected(REQUEST_BINDING, f"прямые входы {node}: {fact.detail}")
+                return Rejected(
+                    REQUEST_BINDING, f"direct inputs of {node}: {fact.detail}"
+                )
             if fact.outcome is not FactOutcome.FOUND or fact.value is None:
                 return Unavailable(
-                    f"прямые входы {node} в {event.head_sha[:12]}: {fact.detail}"
+                    f"direct inputs of {node} at {event.head_sha[:12]}: {fact.detail}"
                 )
             if dict(req.upstream_pins[node]) != fact.value:
                 return Rejected(
-                    REQUEST_BINDING, f"upstream-пины {node} ≠ прямым входам head"
+                    REQUEST_BINDING,
+                    f"upstream pins of {node} ≠ the direct inputs at head",
                 )
         return None
 
@@ -295,7 +304,7 @@ class Decider:
         )
         if delivered is None or head.outcome is FactOutcome.UNAVAILABLE:
             return Unavailable(
-                f"манифест {req.request_id}: не прочитан ({head.detail})"
+                f"manifest {req.request_id}: was not read ({head.detail})"
             )
         at_head = head.value if head.outcome is FactOutcome.FOUND else None
         copy = head_manifest_refusal(at_head, delivered)
@@ -340,7 +349,7 @@ class Decider:
         )
         if delivery is not None and delivery.merge_commit != event.merge_commit:
             return Unavailable(
-                f"PR #{pr} доставил {delivery.merge_commit}, не {event.merge_commit}"
+                f"PR #{pr} delivered {delivery.merge_commit}, not {event.merge_commit}"
             )
         return outcome
 
@@ -442,16 +451,16 @@ def legacy_contract_refusal(
     cand, _ = split_frontmatter(candidate_text)
     base, _ = split_frontmatter(base_text)
     if cand.get("status") != na.STATUS_APPROVAL_PENDING:
-        return NOT_PENDING, "узел в candidate не был на одобрении (approval_pending)"
+        return NOT_PENDING, "candidate node was not up for approval (approval_pending)"
     recomputed = na.self_hash(base_text)
     if na.self_hash(candidate_text) != recomputed:
-        return BYTES, "байты узла в базе ≠ вынесенным candidate"
+        return BYTES, "the node bytes in the base ≠ those the candidate put up"
     if base.get(na.SELF_HASH_KEY) != recomputed:
-        return HASH_FIELD, f"{na.SELF_HASH_KEY} ≠ пересчёту байтов базы"
+        return HASH_FIELD, f"{na.SELF_HASH_KEY} ≠ the recomputation over the base bytes"
     if dict(cand.get("upstream_hashes") or {}) != dict(
         base.get("upstream_hashes") or {}
     ):
-        return PINS, "пины подписи ≠ пинам, под которыми узел выносился"
+        return PINS, "the signature pins ≠ the pins the node was put up under"
     return None
 
 
@@ -507,7 +516,7 @@ class LegacyProbe:
         by, at = meta.get("approved_by"), meta.get("approved_at")
         rows = self._changes()
         if rows is None:
-            return "unavailable:история базы не прочитана"
+            return "unavailable:the base history was not read"
         commit = next(
             (
                 c
@@ -517,7 +526,7 @@ class LegacyProbe:
             None,
         )
         if commit is None:
-            return _no(NO_EDIT, "в истории базы нет правки узла")
+            return _no(NO_EDIT, "the base history has no edit of the node")
         signed = self.ops.show_file(self.state.target_dir, commit, node_path)
         signed_meta = split_frontmatter(signed)[0] if signed is not None else {}
         signature = (
@@ -526,7 +535,7 @@ class LegacyProbe:
             signed_meta.get("approved_at"),
         )
         if not by or not at or signature != (na.STATUS_APPROVED, by, at):
-            return _no(NOT_SIGNATURE, "последняя правка узла — не его подпись")
+            return _no(NOT_SIGNATURE, "the last edit of the node is not its signature")
         return self._candidate(node_path, text, commit, str(by), str(at))
 
     def _finalize_branch(self, commit: str) -> str:
@@ -536,21 +545,23 @@ class LegacyProbe:
         try:
             prs = self.ops.prs_containing_commit(slug, commit)
         except OPS_FAILURES as exc:
-            return f"unavailable:PR коммита подписи {commit[:12]}: {exc}"
+            return f"unavailable:PR of the signature commit {commit[:12]}: {exc}"
         merged = [
             p["number"]
             for p in prs
             if p.get("state") == "MERGED" and p.get("mergeCommit") == commit
         ]
         if not merged:
-            return _no(NOT_VIA_PR, "подпись внесена не смёрженным PR")
+            return _no(NOT_VIA_PR, "the signature was not brought in by a merged PR")
         if len(merged) > 1:
-            return f"unavailable:коммит подписи — merge-коммит PR {merged}"
+            return (
+                f"unavailable:the signature commit is the merge commit of PRs {merged}"
+            )
         facts = self.ops.brief_pr_fact(slug, int(merged[0]))
         if facts.outcome is not FactOutcome.FOUND or facts.value is None:
-            return f"unavailable:PR подписи #{merged[0]}: {facts.detail}"
+            return f"unavailable:signature PR #{merged[0]}: {facts.detail}"
         if not approval_branches.is_finalize(facts.value.head_ref):
-            return _no(NOT_FINALIZE, f"подпись внесена не finalize-PR (#{merged[0]})")
+            return _no(NOT_FINALIZE, f"signature not from a finalize-PR (#{merged[0]})")
         return facts.value.head_ref
 
     def _merged_candidate(
@@ -564,13 +575,13 @@ class LegacyProbe:
         except OPS_FAILURES as exc:
             return f"unavailable:candidate {candidate_branch}: {exc}"
         if candidate is None:
-            return _no(NO_CANDIDATE, f"нет candidate-PR {candidate_branch}")
+            return _no(NO_CANDIDATE, f"no candidate-PR {candidate_branch}")
         if facts.get("state") != "MERGED":
-            return _no(CANDIDATE_NOT_MERGED, f"candidate #{candidate} не смёржен")
+            return _no(CANDIDATE_NOT_MERGED, f"candidate #{candidate} is not merged")
         if (facts.get("mergedBy") or {}).get("login") != by:
-            return _no(CANDIDATE_MERGER, f"candidate #{candidate} смёржил не {by}")
+            return _no(CANDIDATE_MERGER, f"candidate #{candidate} not merged by {by}")
         if facts.get("mergedAt") != at:
-            return _no(CANDIDATE_TIME, f"мерж candidate #{candidate} не в {at}")
+            return _no(CANDIDATE_TIME, f"candidate #{candidate} not merged at {at}")
         return candidate, facts
 
     def _candidate(
@@ -584,7 +595,7 @@ class LegacyProbe:
         if ident is None or ident[0] != self.state.ws_id:
             return _no(
                 FOREIGN_WS,
-                f"finalize не заявки воркстрима {self.state.ws_id} "
+                f"the finalize is not of a request of workstream {self.state.ws_id} "
                 f"({candidate_branch})",
             )
         key = ident[1]
@@ -599,18 +610,18 @@ class LegacyProbe:
         if op is None:
             return _no(
                 NO_LEDGER,
-                f"в леджере прогона нет заявки {key} — пин старой политики "
-                "не установить",
+                f"the run ledger has no request {key} — the pin of the old policy "
+                "cannot be established",
             )
         if op.get("candidate_pr") != candidate:
             return _no(
                 LEDGER_CANDIDATE,
-                f"заявка {key} леджера — candidate #{op.get('candidate_pr')}, "
-                f"не #{candidate}",
+                f"ledger request {key} is candidate #{op.get('candidate_pr')}, "
+                f"not #{candidate}",
             )
         node = bundle_dag.node_id(node_path.rsplit("/", 1)[-1])
         if node not in op.get("nodes", ()):
-            return _no(LEDGER_NODE, f"заявка {key} леджера не выносила узел {node}")
+            return _no(LEDGER_NODE, f"ledger request {key} did not put up node {node}")
         return self._verdict(candidate, offered, text, op, key, facts_c)
 
     def _verdict(
@@ -648,15 +659,17 @@ class LegacyProbe:
         candidate."""
         files = self.ops.brief_pr_fact(self.state.repo_slug, candidate)
         if files.outcome is not FactOutcome.FOUND or files.value is None:
-            return f"unavailable:файлы candidate #{candidate}: {files.detail}"
+            return f"unavailable:files of candidate #{candidate}: {files.detail}"
         if node_path not in {path for path, _change in files.value.files}:
-            return _no(NOT_IN_CANDIDATE, f"узел не из candidate #{candidate}")
+            return _no(NOT_IN_CANDIDATE, f"the node is not from candidate #{candidate}")
         head = _pr_head(self.ops, self.state, candidate)
         if isinstance(head, Unavailable):
             return f"unavailable:{head.reason}"
         offered = self.ops.show_file(self.state.target_dir, head, node_path)
         if offered is None:
-            return f"unavailable:узел в голове candidate {head[:12]} не читается"
+            return (
+                f"unavailable:the node at the candidate head {head[:12]} cannot be read"
+            )
         return offered
 
 
@@ -709,7 +722,7 @@ class Statuses:
     def _legacy(self, node: str) -> str:
         text = self.text_of(self.node_path(node))
         if text is None:
-            return "not_approved:нет файла узла"
+            return "not_approved:no node file"
         pins = self.blobs_of(node)
         if isinstance(pins, Unavailable):
             return f"unavailable:{pins.reason}"
@@ -749,7 +762,7 @@ class Statuses:
     ) -> str | None:
         text = self.text_of(self.node_path(node))
         if text is None:
-            return "not_approved:нет файла узла"
+            return "not_approved:no node file"
         raw = self.text_of(envelope_path(self.ws_id, node))
         try:
             env = parse_envelope(raw) if raw is not None else None
@@ -770,7 +783,7 @@ def _blobs(
     def read(node: str) -> Mapping[str, str] | Unavailable:
         fact = bundle_inputs.direct_blobs(state, ops, dag, node, ref)
         if fact.outcome is not FactOutcome.FOUND or fact.value is None:
-            return Unavailable(f"прямые входы {node}: {fact.detail}")
+            return Unavailable(f"direct inputs of {node}: {fact.detail}")
         return fact.value
 
     return read
@@ -856,8 +869,8 @@ def live_policy(state: RunState, deps: Deps) -> LivePolicy | Unavailable:
         return deps.settings
     if deps.binding is None:
         return Unavailable(
-            "нет привязки корня доверия /etc/df/trust.toml (§6.1 п. 1) — "
-            "режим продукта не установлен"
+            "no trust root binding /etc/df/trust.toml (§6.1 item 1) — "
+            "the product mode is not established"
         )
     journal = _load_journal(deps)
     if isinstance(journal, Unavailable):
@@ -866,7 +879,7 @@ def live_policy(state: RunState, deps: Deps) -> LivePolicy | Unavailable:
     if isinstance(trust, Unavailable):
         return trust
     if not trust.epochs:
-        return Unavailable("журнал эпох не прочитан")
+        return Unavailable("the epoch journal was not read")
     now = deps.now()
     anchors = act_trust.load_anchor_times(trust, now)
     loaded = act_trust.load_ranges(trust, anchors, now, journal)
@@ -880,7 +893,8 @@ def live_policy(state: RunState, deps: Deps) -> LivePolicy | Unavailable:
     if isinstance(current, Unavailable):
         return current
     policy = sets.get(
-        current.merge_commit, Unavailable("набор текущей активации не прочитан")
+        current.merge_commit,
+        Unavailable("the policy set of the current activation was not read"),
     )
     if isinstance(policy, Unavailable):
         return policy
@@ -903,7 +917,7 @@ def mode_probe(state: RunState, deps: Deps | None = None) -> LivePolicy | Unavai
     if mode == "strict":
         return live_policy(state, deps or real_deps(state))
     if mode != "test":
-        return Unavailable(f"режим прогона {mode!r} неизвестен (strict|test)")
+        return Unavailable(f"run mode {mode!r} is unknown (strict|test)")
     return _test_run_policy()
 
 
@@ -912,9 +926,9 @@ def _test_run_policy() -> LivePolicy | Unavailable:
     try:
         cfg_mode = df_config.mode_or_strict()
     except df_config.ConfigError as exc:
-        return Unavailable(f"конфиг DarkFactory: {exc}")
+        return Unavailable(f"DarkFactory config: {exc}")
     if cfg_mode != "test":
-        return Unavailable("режим прогона test ≠ режиму конфига — начните новый прогон")
+        return Unavailable("run mode test ≠ the config mode — start a new run")
     return TEST_LIVE_POLICY
 
 
@@ -929,7 +943,7 @@ def fresh_base(state: RunState, ops: Ops) -> Iterator[tuple[str, Ops] | Unavaila
     base = state.base_ref or "master"
     fact = ops.snapshot_open(state.target_dir, state.repo_slug, base)
     if fact.outcome is not FactOutcome.FOUND or fact.value is None:
-        yield Unavailable(f"снимок {state.repo_slug}@{base}: {fact.detail}")
+        yield Unavailable(f"snapshot {state.repo_slug}@{base}: {fact.detail}")
         return
     repo = fact.value
     try:
@@ -959,7 +973,7 @@ def noop_refusal(
     `with fresh_base(...)`, через `Ops` снимка. Цена — квота С-1."""
     live = mode_probe(state, deps)
     if isinstance(live, Unavailable):
-        return f"режим акта продукта: {live.reason}"
+        return f"product act mode: {live.reason}"
     if live.mode != "review":
         return None
     wanted = None if nodes is None else set(nodes)
@@ -967,7 +981,7 @@ def noop_refusal(
         return None  # судить нечего: без снимка и истории (квота С-1, ревью PR #667)
     with fresh_base(state, ops) as snapshot:  # d2–d5: изолированный свежий снимок
         if isinstance(snapshot, Unavailable):
-            return f"свежая база: {snapshot.reason}"
+            return f"fresh base: {snapshot.reason}"
         ref, reader = snapshot
         statuses = statuses_at_base(state, reader, dag, live, deps, ref=ref)
         for fname, _upstreams in dag:
@@ -978,7 +992,7 @@ def noop_refusal(
                 continue
             verdict = statuses.of(node)
             if verdict != APPROVED:
-                return f"узел {node}: {verdict}"
+                return f"node {node}: {verdict}"
     return None
 
 
@@ -1045,7 +1059,7 @@ def gate_run(
         state.target_dir, state.bundle_dir, candidate=candidate
     )
     if rc != 0 or not digest.startswith("sha256:"):
-        return Unavailable(f"gate-check --print-snapshot-digest: код {rc}: {digest}")
+        return Unavailable(f"gate-check --print-snapshot-digest: code {rc}: {digest}")
     nodes = _gate_statuses(
         state, ops, dag, deps or real_deps(state), live, candidate=candidate
     )

@@ -256,12 +256,12 @@ def test_open_review_candidate_is_not_a_barrier() -> None:
     [
         ("act: review/v1\n", "манифест не разобран"),  # не манифест: строгий разбор
         ("schema: [не yaml\n", "манифест не разобран"),
-        (manifest(ws_id="ws-8"), "манифест чужой заявки: манифест: ws_id"),
+        (manifest(ws_id="ws-8"), "манифест чужой заявки: manifest: ws_id"),
         (
             manifest(request_id="approve-2-1-2"),
-            "манифест чужой заявки: манифест: request_id",
+            "манифест чужой заявки: manifest: request_id",
         ),
-        (manifest(product="owner/q"), "манифест чужой заявки: манифест: product"),
+        (manifest(product="owner/q"), "манифест чужой заявки: manifest: product"),
     ],
     ids=["not_manifest", "bad_yaml", "ws_id", "request_id", "product"],
 )
@@ -707,7 +707,9 @@ def test_brief_stamp_proved_by_any_matching_run(monkeypatch, tmp_path) -> None:
 def test_invalidate_refuses_non_request_pr() -> None:
     """Инвалидация — только PR формы candidate/finalize заявки; комментарий не пишется."""
     ops = Ops([pr(7, "brief/ws-7", "OPEN")])
-    with pytest.raises(RuntimeError, match="не candidate/finalize заявки узла"):
+    with pytest.raises(
+        RuntimeError, match="is not a candidate/finalize of a node request"
+    ):
         act_barrier.invalidate(P, ops, 7, humans=frozenset({"alice"}), caller="alice")
     assert ops.posted == []
 
@@ -761,7 +763,7 @@ def test_cli_unavailable_activation_is_incomplete(monkeypatch, capsys) -> None:
     from governance.act_time import Unavailable
 
     got = _cli(monkeypatch, _CliOps([]), Unavailable("нет привязки"), ["--json"])
-    assert got == 3 and "текущая активация — нет привязки" in capsys.readouterr().err
+    assert got == 3 and "current activation — нет привязки" in capsys.readouterr().err
 
 
 def test_cli_invalidate_by_agent_refused(monkeypatch, capsys) -> None:
@@ -946,12 +948,12 @@ def test_cli_human_flags_from_agent_refused(monkeypatch, capsys, argv) -> None:
     """`--attest-drained`/`--confirm-resolved` от не-человека — 2: агент не
     самоаттестуется."""
     got = _cli(monkeypatch, _CliOps([], caller="ai-prosto"), _live(), argv)
-    assert got == 2 and "только человек из human_approvers" in capsys.readouterr().err
+    assert got == 2 and "only a human from human_approvers" in capsys.readouterr().err
 
 
 def test_human_context_refuses_agent() -> None:
     """`human_context`: флаг человеческого контекста от логина вне списка — отказ."""
-    with pytest.raises(act_barrier.Refused, match="только человек из human_approvers"):
+    with pytest.raises(act_barrier.Refused, match="only a human from human_approvers"):
         act_barrier.human_context(
             "ai-prosto", frozenset({"alice"}), ["--attest-drained"]
         )
@@ -1092,7 +1094,7 @@ def test_act_barrier_broken_config_is_incomplete(tmp_path, monkeypatch, capsys) 
         act_status, "live_policy", lambda *a, **k: called.append(a) or None
     )
     assert act_barrier.main(["--product", P]) == 3
-    assert "конфиг DarkFactory:" in capsys.readouterr().err
+    assert "DarkFactory config:" in capsys.readouterr().err
     assert called == []
 
 

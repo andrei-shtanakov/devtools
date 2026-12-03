@@ -899,7 +899,7 @@ JUDGMENT = {
             "act_check._span",
             "later.at < earlier.at",
             f"{C}::test_activations_out_of_order_unavailable",
-            "merged_at активаций противоречит first-parent",
+            "merged_at of the activations contradicts first-parent",
         ),
     ),
     "act_check._pinned_policy": (
@@ -961,7 +961,7 @@ JUDGMENT = {
             "act_check._legacy_verdict",
             "ctx.legacy is None",
             f"{C}::test_old_reader_without_legacy_verdict_unavailable",
-            "вердикт старой проверки не вычислен",
+            "the verdict of the old check was not computed",
         ),
     ),
     # --- act_trust (Task 12a)
@@ -1068,7 +1068,7 @@ JUDGMENT = {
             "act_trust._source_at",
             "except (SourceError, UnicodeDecodeError) as exc",
             f"{TP}::test_source_env_invalid_finding[invalid]",
-            '"ожидалась ровно одна"',
+            '"expected exactly one"',
         ),
     ),
     "act_trust._journal_versions": (
@@ -1693,7 +1693,7 @@ JUDGMENT = {
             "act_identity.manifest_refusal",
             "if got != want",
             f"{ID}::test_each_identity_component_is_checked[{c}]",
-            'f"манифест: {field} other"',
+            'f"manifest: {field} other"',
         )
         for c in ("product", "ws_id", "request_id")
     ),
@@ -1703,14 +1703,14 @@ JUDGMENT = {
             "act_identity.paths_refusal",
             "if want is None",
             f"{ID}::test_node_outside_dag_and_wrong_path",
-            '"не из активного DAG"',
+            '"is not in the active DAG"',
         ),
         r(
             "node_path",
             "act_identity.paths_refusal",
             "if entry.path != want",
             f"{ID}::test_node_outside_dag_and_wrong_path",
-            '"путь узла"',
+            '"path of node"',
         ),
     ),
     "act_identity.head_manifest_refusal": (
@@ -1719,7 +1719,7 @@ JUDGMENT = {
             "act_identity.head_manifest_refusal",
             "if text_at_head is None",
             f"{ID}::test_manifest_only_in_delivery_or_changed",
-            '"не в одобренном head"',
+            '"not in the approved head"',
         ),
         r(
             "bytes",
@@ -1816,14 +1816,14 @@ JUDGMENT = {
             "act_status.Decider._binding",
             "if identity is not None",
             f"{S}::test_decider_refuses_unbound_manifest[foreign_ws]",
-            '"манифест: ws_id"',
+            '"manifest: ws_id"',
         ),
         r(
             "head_manifest",
             "act_status.Decider._binding",
             "if copy is not None",
             f"{S}::test_decider_refuses_unbound_manifest[absent_in_head]",
-            '"не в одобренном head"',
+            '"not in the approved head"',
         ),
     ),
     "act_status.Decider._pins_refusal": (
@@ -1832,7 +1832,7 @@ JUDGMENT = {
             "act_status.Decider._pins_refusal",
             "dict(req.upstream_pins[node]) != fact.value",
             f"{S}::test_decider_refuses_unbound_manifest[pins_changed]",
-            '"upstream-пины"',
+            '"upstream pins"',
         ),
     ),
     "act_status.Decider.__call__": (
@@ -1857,14 +1857,14 @@ JUDGMENT = {
             "act_status._load_journal",
             "if binding is None",
             f"{S}::test_decider_without_binding_trust_unavailable",
-            '"нет привязки корня доверия (§6.1 п. 1)"',
+            '"no trust root binding (§6.1 item 1)"',
         ),
         r(
             "journal_unset",
             "act_status._load_journal",
             "if deps.journal is None",
             f"{S}::test_decider_without_journal_unavailable",
-            '"журнал периметра не задан"',
+            '"the perimeter journal is not set"',
         ),
     ),
     "act_status._settings": (
@@ -1873,7 +1873,7 @@ JUDGMENT = {
             "act_status._settings",
             "except SettingsError as exc",
             f"{S}::test_bad_settings_is_a_named_refusal",
-            '"режим акта продукта: настройки акта: "',
+            '"режим акта продукта: act settings: "',
         ),
     ),
     "act_status.Decider._head_hashes": (
@@ -1882,7 +1882,7 @@ JUDGMENT = {
             "act_status.Decider._head_hashes",
             "if text is None",
             f"{S}::test_decider_head_bytes_unreadable_unavailable",
-            "не читается",
+            "cannot be read",
         ),
     ),
     "act_status.Decider._decide": (
@@ -1891,7 +1891,7 @@ JUDGMENT = {
             "act_status.Decider._decide",
             "delivery.merge_commit != event.merge_commit",
             f"{S}::test_decider_delivery_of_other_merge_commit_unavailable",
-            "доставил",
+            "delivered",
         ),
         r(
             "head_sha",
@@ -1985,7 +1985,7 @@ JUDGMENT = {
             "act_status.LegacyProbe._finalize_branch",
             "except OPS_FAILURES",
             f"{OF}::test_legacy_finalize_branch_failure_unavailable[CalledProcessError]",
-            '"unavailable:PR коммита подписи"',
+            '"unavailable:PR of the signature commit"',
         ),
     ),
     "act_status.LegacyProbe._candidate": (
@@ -2241,7 +2241,7 @@ JUDGMENT = {
             "ops.RealOps.snapshot_open",
             "done.returncode != 0",
             f"{S}::test_noop_refusal_refuses_unfetchable_product",
-            '"свежая база: снимок owner/p@master: fetch owner/p master: код 128"',
+            '"fresh base: snapshot owner/p@master: fetch owner/p master: код 128"',
         ),
         r(
             "own_repo",
@@ -2292,7 +2292,7 @@ JUDGMENT = {
             "act_status.noop_refusal",
             "isinstance(live, Unavailable)",
             f"{TB}::test_review_noop_refused_when_mode_unset",
-            '"бесследного no-op нет (режим акта продукта: нет привязки)"',
+            '"бесследного no-op нет (product act mode: нет привязки)"',
         ),
         r(
             "stopped",
@@ -2389,9 +2389,9 @@ JUDGMENT = {
         r(
             "inputs_unread",
             "act_status._blobs.read",
-            "прямые входы {node}",
+            "direct inputs of {node}",
             f"{S}::test_blobs_reader_unavailable_names_node",
-            '"прямые входы requirements: объект недоступен"',
+            '"direct inputs of requirements: объект недоступен"',
         ),
     ),
     "act_status.live_policy": (
@@ -2400,7 +2400,7 @@ JUDGMENT = {
             "act_status.live_policy",
             "deps.binding is None",
             f"{G}::test_no_binding_is_unavailable_not_legacy",
-            '"нет привязки корня доверия"',
+            '"no trust root binding"',
         ),
     ),
     "act_status.mode_probe": (
@@ -2418,14 +2418,14 @@ JUDGMENT = {
             "act_status._test_run_policy",
             "except df_config.ConfigError",
             f"{S}::test_mode_probe_test_run_broken_config_unavailable",
-            '"конфиг DarkFactory: "',
+            '"DarkFactory config: "',
         ),
         r(
             "config_not_test",
             "act_status._test_run_policy",
             'cfg_mode != "test"',
             f"{S}::test_mode_probe_test_run_strict_config_unavailable",
-            '"режим прогона test ≠ режиму конфига"',
+            '"run mode test ≠ the config mode"',
         ),
     ),
     "act_status.gate_run": (
@@ -2441,7 +2441,7 @@ JUDGMENT = {
             "act_status.gate_run",
             'not digest.startswith("sha256:")',
             f"{G}::test_snapshot_digest_failure_stops",
-            '"gate-check --print-snapshot-digest: код 2: boom"',
+            '"gate-check --print-snapshot-digest: code 2: boom"',
         ),
     ),
     # --- act_node (Task 13, 13a)
@@ -2451,7 +2451,7 @@ JUDGMENT = {
             "act_node.creation",
             "isinstance(live, Unavailable)",
             f"{N}::test_creation_refuses_unset_mode_itself",
-            '"режим акта продукта: нет привязки"',
+            '"product act mode: нет привязки"',
         ),
         r(
             "draining",
@@ -2474,7 +2474,7 @@ JUDGMENT = {
             "act_node._manifest",
             "except RequestError",
             f"{N}::test_unreadable_manifest_in_head_invalidates",
-            '"манифест в одобренном коммите не читается"',
+            '"the manifest in the approved commit cannot be read"',
         ),
     ),
     "act_node._binding_refusal": (
@@ -2483,14 +2483,14 @@ JUDGMENT = {
             "act_node._binding_refusal",
             "if refusal is not None",
             f"{N}::test_foreign_identity_binding_invalidates[ws_id]",
-            '"манифест: ws_id ws-other"',
+            '"manifest: ws_id ws-other"',
         ),
         r(
             "upstream_pins",
             "act_node._binding_refusal",
             "dict(req.upstream_pins[node]) != fact.value",
             f"{N}::test_foreign_identity_binding_invalidates[upstream_pins]",
-            '"upstream-пины"',
+            '"upstream pins"',
         ),
     ),
     "act_node._check_marked": (
@@ -2499,7 +2499,7 @@ JUDGMENT = {
             "act_node._check_marked",
             '(op.get("act") == ACT_REVIEW_V1) != (req is not None)',
             f"{N}::test_act_removed_from_ledger_with_manifest_in_head",
-            '"зеркало act в run.json расходится"',
+            '"the act mirror in run.json diverges"',
         ),
     ),
     "act_node.route": (
@@ -2508,7 +2508,7 @@ JUDGMENT = {
             "act_node.route",
             "isinstance(live, Unavailable)",
             f"{N}::test_merged_unmarked_with_unset_mode_stays_alive",
-            '"режим акта"',
+            '"product act mode"',
         ),
     ),
     "act_node._open": (
@@ -2517,7 +2517,7 @@ JUDGMENT = {
             "act_node._open",
             'live.mode != "review"',
             f"{N}::test_open_candidate_in_merge_mode_refused",
-            '"а режим продукта сейчас — merge"',
+            '"but the product mode now is merge"',
         ),
         r(
             "live_pin",
@@ -2531,7 +2531,7 @@ JUDGMENT = {
             "act_node._open",
             "review.head_sha != head",
             f"{N}::test_open_candidate_head_moved_between_reads",
-            '"сдвинулась между чтениями"',
+            '"moved between reads"',
         ),
         r(
             "act",
@@ -2570,7 +2570,7 @@ JUDGMENT = {
             "act_node._head_hashes",
             "if text is None",
             f"{N}::test_head_hashes_unreadable_node_unavailable",
-            "не читается",
+            "cannot be read",
         ),
     ),
     "act_node._merged": (
@@ -2588,7 +2588,7 @@ JUDGMENT = {
             "act_node._record_act",
             'if (op["review_id"], op["merge_commit"]) != (',
             f"{N}::test_recorded_act_differs_from_decision_unresolved",
-            '"записан акт 99/"',
+            '"the recorded act is 99/"',
         ),
     ),
     "act_node.envelope_commit_defect": (
@@ -2613,7 +2613,7 @@ JUDGMENT = {
             "act_node._finalize",
             "if head is None:\n            raise",
             f"{N}::test_envelope_commit_not_made_is_refused",
-            '"коммит конверта не состоялся"',
+            '"the envelope commit did not happen"',
         ),
     ),
     "act_node._reconcile_finalize": (
@@ -2623,7 +2623,7 @@ JUDGMENT = {
                 "act_node._reconcile_finalize",
                 "if got != text",
                 f"{N}::test_finalize_delivered_envelope_component_substituted_invalidates[{f}]",
-                '"не тот конверт"',
+                '"a wrong envelope"',
             )
             for f in ENVELOPE_FIELDS
         ),
@@ -2632,7 +2632,7 @@ JUDGMENT = {
             "act_node._reconcile_finalize",
             "if refusal is not None",
             f"{N}::test_stop_between_act_and_finalize_merge_not_reported_approved",
-            '"узлы не одобрены — узел charter: not_approved:stopped:g1"',
+            '"the nodes are not approved — node charter: not_approved:stopped:g1"',
         ),
     ),
     "act_node._require_in_base": (
@@ -2641,7 +2641,7 @@ JUDGMENT = {
             "act_node._require_in_base",
             "if not reached",
             f"{N}::test_finalize_merged_outside_base_invalidates",
-            '"не в базу"',
+            '"not into base"',
         ),
     ),
     "act_node.reopen": (
@@ -2650,14 +2650,14 @@ JUDGMENT = {
             "act_node.reopen",
             "isinstance(live, Unavailable)",
             f"{N}::test_reopen_mode_unset_refused",
-            "режим акта продукта .--reopen charter.",
+            "product act mode .--reopen charter.",
         ),
         r(
             "current_event_after",
             "act_node.reopen",
             "node_history(after, node).current != DeliveredStop(commit, stop)",
             f"{N}::test_reopen_new_event_between_read_and_stop_check",
-            '"не эта остановка"',
+            '"is not this stop"',
         ),
         r(
             "already_stopped",
@@ -2673,7 +2673,7 @@ JUDGMENT = {
             "act_node.repropose",
             "if op is None",
             f"{RP}::test_unknown_request_refused",
-            '"нет в леджере"',
+            '"is not in the ledger"',
         ),
         r(
             "completed",
@@ -2687,14 +2687,14 @@ JUDGMENT = {
             "act_node.repropose",
             "status != al.STATUS_STARTED and status not in al.TERMINAL_STATUSES",
             f"{RP}::test_unrecognized_status_refused",
-            '"не распознан"',
+            '"is not recognised"',
         ),
         r(
             "after_merge",
             "act_node.repropose",
             "al.next_step(op) in _AFTER_MERGE",
             f"{RP}::test_after_merge_step_refused",
-            '"мерж candidate уже засчитан"',
+            '"the candidate merge is already counted"',
         ),
     ),
     # доставка остановки доказывается базой (B1-15): отказ, а не «остановлен»
@@ -2704,14 +2704,14 @@ JUDGMENT = {
             "act_node._require_stop_delivered",
             "if not reached",
             f"{N}::test_reopen_refuses_stop_pr_outside_base",
-            "не в базу master",
+            "not into base master",
         ),
         r(
             "record",
             "act_node._require_stop_delivered",
             "ops.show_file(state.target_dir, commit, path) != record",
             f"{N}::test_reopen_post_merge_record_check_is_independent",
-            '"записи остановки"',
+            '"does not carry the stop record"',
         ),
     ),
     "act_node._merge_stop_pr": (
@@ -2720,7 +2720,7 @@ JUDGMENT = {
             "act_node._merge_stop_pr",
             "if late is not None",
             f"{N}::test_reopen_refuses_foreign_stop_pr_before_merge[extra_file]",
-            'f"stop-PR #{stop_pr}.*разберите вручную"',
+            'f"stop-PR #{stop_pr}.*resolve manually"',
         ),
         r(
             "refusal",
@@ -2736,28 +2736,28 @@ JUDGMENT = {
             "act_node.stop_pr_defect",
             "not isinstance(target, str) or not target",
             f"{N}::test_reopen_stop_pr_base_unreadable_unresolved",
-            '"факт не установлен.*база stop-PR"',
+            '"факт не установлен.*the base of stop-PR"',
         ),
         r(
             "target",
             "act_node.stop_pr_defect",
             "if target != an._base_ref(state)",
             f"{N}::test_reopen_stop_pr_into_other_branch_refused",
-            '"вливается в release-x.*разберите вручную"',
+            '"merges into release-x.*resolve manually"',
         ),
         r(
             "files",
             "act_node.stop_pr_defect",
             'files != [(path, "added")]',
             f"{N}::test_reopen_refuses_foreign_stop_pr_before_merge[extra_file]",
-            'f"stop-PR #{stop_pr}.*разберите вручную"',
+            'f"stop-PR #{stop_pr}.*resolve manually"',
         ),
         r(
             "record",
             "act_node.stop_pr_defect",
             "ops.show_file(state.target_dir, head, path) != record",
             f"{N}::test_reopen_refuses_foreign_stop_pr_before_merge[other_reason]",
-            'f"stop-PR #{stop_pr}.*разберите вручную"',
+            'f"stop-PR #{stop_pr}.*resolve manually"',
         ),
     ),
     "act_node._stop_pr": (
@@ -2766,7 +2766,7 @@ JUDGMENT = {
             "act_node._stop_pr",
             "if remote.outcome is Outcome.FOUND",
             f"{N}::test_reopen_stop_branch_without_pr_names_remedy",
-            'f"ветка есть без stop-PR.*git push origin --delete {branch}"',
+            'f"the branch exists without a stop-PR.*git push origin --delete {branch}"',
         ),
     ),
     "act_node._unusable_stop_pr": (
@@ -2775,14 +2775,14 @@ JUDGMENT = {
             "act_node._unusable_stop_pr",
             "where is Disposition.CLOSED_UNMERGED",
             f"{N}::test_reopen_closed_stop_pr_names_remedy",
-            'f"stop-PR #{stop_pr} закрыт без мержа',
+            'f"stop-PR #{stop_pr} was closed without a merge',
         ),
         r(
             "outside_base",
             "act_node._unusable_stop_pr",
             "if not reached",
             f"{N}::test_reopen_found_stop_pr_merged_outside_base_names_remedy",
-            'f"stop-PR #{stop_pr} смёржен не в базу master',
+            'f"stop-PR #{stop_pr} was merged not into base master',
         ),
     ),
     # --- act_node: переиздание (Task 13a)
@@ -2792,21 +2792,21 @@ JUDGMENT = {
             "act_node._continue_successor",
             "if not al.is_live(succ)",
             f"{RP}::test_terminal_successor_refused",
-            'f"преемник {succ}"',
+            'f"successor {succ}"',
         ),
         r(
             "source_missing",
             "act_node._continue_successor",
             'if missing and succ.get("source_sha")',
             f"{RP}::test_source_successor_missing_nodes_refused",
-            '"разберите вручную"',
+            '"resolve manually"',
         ),
         r(
             "not_accumulating",
             "act_node._continue_successor",
             "if missing and not an._still_accumulating(state, ops, succ)",
             f"{RP}::test_merged_successor_with_missing_node_refused",
-            '"уже не накапливает узлы .*acceptance"',
+            '"no longer accumulates nodes .*acceptance"',
         ),
     ),
     "act_node._undecided_delivery": (
@@ -2815,21 +2815,21 @@ JUDGMENT = {
             "act_node._undecided_delivery",
             "isinstance(live, Unavailable)",
             f"{RP}::test_undecided_delivery_mode_unset_refused",
-            '"режим акта продукта .--repropose"',
+            '"product act mode .--repropose"',
         ),
         r(
             "accepted",
             "act_node._undecided_delivery",
-            "засчитывается (акт есть)",
+            "counts (the act is there)",
             f"{RP}::test_merged_predecessor_with_accepted_delivery_refused",
-            '"засчитывается .* `--approve-node`"',
+            '"counts .* `--approve-node`"',
         ),
         r(
             "legacy_accepted",
             "act_node._undecided_delivery",
-            "засчитывается (акт есть)",
+            "counts (the act is there)",
             f"{RP}::test_legacy_merged_accepted_refused",
-            '"засчитывается .* `--approve-node`"',
+            '"counts .* `--approve-node`"',
         ),
     ),
     "act_node._delivery_outcome": (
@@ -2838,7 +2838,7 @@ JUDGMENT = {
             "act_node._delivery_outcome",
             "isinstance(context, Unavailable)",
             f"{RP}::test_unmarked_merged_trusted_context_unavailable_refused",
-            '"доверенный контекст: журнал недоступен"',
+            '"trusted context: журнал недоступен"',
         ),
     ),
     "act_node._marked_verdict": (
@@ -2847,21 +2847,21 @@ JUDGMENT = {
             "act_node._marked_verdict",
             'if live.mode != "review"',
             f"{RP}::test_merged_predecessor_outside_review_mode_refused",
-            '"режим продукта сейчас — merge"',
+            '"the product mode now is merge"',
         ),
         r(
             "history",
             "act_node._marked_verdict",
             "isinstance(history, Unavailable)",
             f"{RP}::test_merged_predecessor_history_unreadable_refused",
-            '"история заявок узлов: сбой"',
+            '"node request history: сбой"',
         ),
         r(
             "delivery_in_history",
             "act_node._marked_verdict",
             "if event is None",
             f"{RP}::test_merged_predecessor_missing_from_history_refused",
-            '"доставки в истории"',
+            '"has no delivery"',
         ),
     ),
     "act_node._unmarked_verdict": (
@@ -2870,14 +2870,14 @@ JUDGMENT = {
             "act_node._unmarked_verdict",
             "isinstance(verdict, an.LegacyHalt)",
             f"{RP}::test_legacy_merged_outcome_unresolved_refused",
-            '"вердикт старого кода .*сеть"',
+            '"verdict of the old code .*сеть"',
         ),
         r(
             "head_named",
             "act_node._unmarked_verdict",
             "not isinstance(head, str) or len(head) != 40",
             f"{RP}::test_unmarked_merged_unnamed_head_refused",
-            'f"голова candidate-PR #{pr} не названа"',
+            'f"the head of candidate-PR #{pr} is not named"',
         ),
     ),
     # --- act_premerge (Task 15)
@@ -2942,7 +2942,7 @@ JUDGMENT = {
             "act_premerge_core._check",
             "if refusal is not None",
             f"{P}::test_manifest_of_other_identity_refused[ws_id]",
-            'f"манифест: {field}"',
+            'f"manifest: {field}"',
         ),
         r(
             "manifest_present",
@@ -3206,7 +3206,7 @@ JUDGMENT = {
             "act_barrier.human_context",
             'flags and (caller or "") not in humans',
             f"{B}::test_human_context_refuses_agent",
-            '"только человек из human_approvers"',
+            '"only a human from human_approvers"',
         ),
     ),
     "act_barrier.main": (
@@ -3220,7 +3220,7 @@ JUDGMENT = {
         r(
             "crash_incomplete",
             "act_barrier.main",
-            "барьер неполон",
+            "the barrier is incomplete",
             f"{B}::test_cli_unexpected_exception_is_incomplete",
             '"TypeError"',
         ),
@@ -3238,7 +3238,7 @@ JUDGMENT = {
             "act_barrier._main",
             "isinstance(live, Unavailable)",
             f"{B}::test_cli_unavailable_activation_is_incomplete",
-            '"текущая активация — нет привязки"',
+            '"current activation — нет привязки"',
         ),
     ),
     "act_barrier._config_exit": (
@@ -3247,7 +3247,7 @@ JUDGMENT = {
             "act_barrier._config_exit",
             "except df_config.ConfigError",
             f"{B}::test_act_barrier_broken_config_is_incomplete",
-            '"конфиг DarkFactory:"',
+            '"DarkFactory config:"',
         ),
         r(
             "test_mode",
@@ -3286,7 +3286,7 @@ JUDGMENT = {
             "act_barrier._marked",
             "if refusal is not None",
             f"{B}::test_malformed_or_foreign_manifest_is_not_a_marker[ws_id]",
-            '"манифест чужой заявки: манифест: ws_id"',
+            '"манифест чужой заявки: manifest: ws_id"',
         ),
         r(
             "head",
@@ -3578,7 +3578,7 @@ JUDGMENT = {
             "act_barrier.invalidate",
             "if ident is None",
             f"{B}::test_invalidate_refuses_non_request_pr",
-            '"не candidate/finalize заявки узла"',
+            '"is not a candidate/finalize of a node request"',
         ),
         r(
             "ws_id",
@@ -3826,7 +3826,7 @@ JUDGMENT = {
             "approve_node._try_agent_merge",
             "if late is not None",
             f"{N}::test_reopen_stop_pr_retargeted_during_checks_wait_not_merged",
-            '"вливается в release-x.*разберите вручную"',
+            '"merges into release-x.*resolve manually"',
         ),
     ),
     "approve_node._try_agent_merge#stop_form_first": (
@@ -3835,7 +3835,7 @@ JUDGMENT = {
             "approve_node._try_agent_merge",
             "if defect is not None",
             f"{N}::test_reopen_refuses_foreign_stop_pr_before_merge[extra_file]",
-            'f"stop-PR #{stop_pr}.*разберите вручную"',
+            'f"stop-PR #{stop_pr}.*resolve manually"',
         ),
     ),
     "runner._step_gate#act_mode_unset": (
@@ -4037,14 +4037,14 @@ JUDGMENT = {
             "act_node._run_base_tip",
             "target != base",
             f"{N}::test_open_retargeted_candidate_not_delivered",
-            '"базу прогона"',
+            '"the run base"',
         ),
         r(
             "tip",
             "act_node._run_base_tip",
             "tip.outcome is not Outcome.FOUND",
             f"{N}::test_open_base_tip_unreadable_unresolved",
-            '"верхушка базы master"',
+            '"tip of base master"',
         ),
     ),
     "act_premerge.main": (
@@ -4861,7 +4861,7 @@ JUDGMENT = {
             "act_precheck_v2.head_hashes",
             "except ProjectionError as exc",
             f"{V2}::test_head_hashes_refusals",
-            '"маркер узла"',
+            '"node marker"',
         ),
     ),
     "act_precheck_v2._envelopes": (

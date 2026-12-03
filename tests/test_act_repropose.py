@@ -164,7 +164,7 @@ def test_interrupted_repropose_creates_exactly_one_successor(world, stand, monke
 
 def test_unknown_request_refused(world, stand):
     """b4 (`repropose`): ключа нет в леджере — отказ, преемник не создаётся."""
-    with pytest.raises(RuntimeError, match="нет в леджере"):
+    with pytest.raises(RuntimeError, match="is not in the ledger"):
         _repropose(world, "approve-9-9-9")
 
 
@@ -301,7 +301,7 @@ def test_after_merge_step_refused(world, stand, step):
     if step == "await_finalize_merge":
         extra["finalize_pr"] = 999
     world.state.ops[key] = before = {**op, **extra}
-    with pytest.raises(RuntimeError, match="мерж candidate уже засчитан"):
+    with pytest.raises(RuntimeError, match="the candidate merge is already counted"):
         _repropose(world, key)
     assert world.state.ops[key] == before
     assert al.successor_of(world.state, key) is None
@@ -311,7 +311,7 @@ def test_after_merge_step_refused(world, stand, step):
 def test_unrecognized_status_refused(world, stand):
     key = approve(world, "charter").request
     world.state.ops[key] = {**world.state.ops[key], "status": "frozen"}
-    with pytest.raises(RuntimeError, match="не распознан"):
+    with pytest.raises(RuntimeError, match="is not recognised"):
         _repropose(world, key)
     assert al.successor_of(world.state, key) is None
 
@@ -322,7 +322,7 @@ def test_non_request_keys_refused(world, stand):
     world.state.ops[f"{al.AUDIT_PREFIX}{key}"] = {"status": al.STATUS_STARTED}
     wave = next(k for k in world.state.ops if k.startswith(al.WAVE_PREFIX))
     for other in (wave, f"{al.AUDIT_PREFIX}{key}"):
-        with pytest.raises(RuntimeError, match="нет в леджере"):
+        with pytest.raises(RuntimeError, match="is not in the ledger"):
             _repropose(world, other)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 
@@ -333,7 +333,7 @@ def test_terminal_successor_refused(world, stand):
     assert succ is not None
     al.invalidate_request(world.state, succ, "проверка")
     before = set(world.state.ops)
-    with pytest.raises(RuntimeError, match=f"преемник {succ}"):
+    with pytest.raises(RuntimeError, match=f"successor {succ}"):
         _repropose(world, key)
     assert set(world.state.ops) == before
 
@@ -438,7 +438,7 @@ def test_source_successor_missing_nodes_refused(world, stand):
         "source_sha": "c" * 40,
         "candidate_pr": None,
     }
-    with pytest.raises(RuntimeError, match="разберите вручную"):
+    with pytest.raises(RuntimeError, match="resolve manually"):
         _repropose(world, key)
 
 
@@ -561,7 +561,7 @@ def test_merged_predecessor_with_accepted_delivery_refused(world, stand):
     stand.approve_head(pr)
     approve(world, "charter")  # агентская доставка, акт ещё не записан
     before = copy.deepcopy(world.state.ops[key])
-    with pytest.raises(RuntimeError, match="засчитывается .* `--approve-node`"):
+    with pytest.raises(RuntimeError, match="counts .* `--approve-node`"):
         _repropose(world, key)
     assert world.state.ops[key] == before
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
@@ -605,7 +605,7 @@ def test_undecided_delivery_mode_unset_refused(world, stand, monkeypatch):
     key, _pr = _legacy_merged(world, stand)
     monkeypatch.setattr(act_node, "_require_successor_creatable", lambda *a: None)
     stand.mode_unset = "нет привязки"
-    with pytest.raises(RuntimeError, match="режим акта продукта .--repropose"):
+    with pytest.raises(RuntimeError, match="product act mode .--repropose"):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 
@@ -613,7 +613,7 @@ def test_undecided_delivery_mode_unset_refused(world, stand, monkeypatch):
 def test_merged_predecessor_outside_review_mode_refused(world, stand):
     key = _merged_ambiguous(world, stand)
     stand.mode = "merge"
-    with pytest.raises(RuntimeError, match="режим продукта сейчас — merge"):
+    with pytest.raises(RuntimeError, match="the product mode now is merge"):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 
@@ -623,7 +623,7 @@ def test_merged_predecessor_history_unreadable_refused(world, stand, monkeypatch
     monkeypatch.setattr(
         act_status, "load_history", lambda ops, state, base: Unavailable("сбой")
     )
-    with pytest.raises(RuntimeError, match="история заявок узлов: сбой"):
+    with pytest.raises(RuntimeError, match="node request history: сбой"):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 
@@ -631,7 +631,7 @@ def test_merged_predecessor_history_unreadable_refused(world, stand, monkeypatch
 def test_merged_predecessor_missing_from_history_refused(world, stand, monkeypatch):
     key = _merged_ambiguous(world, stand)
     monkeypatch.setattr(act_status, "load_history", lambda ops, state, base: ())
-    with pytest.raises(RuntimeError, match="доставки в истории"):
+    with pytest.raises(RuntimeError, match="has no delivery"):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 
@@ -663,7 +663,7 @@ def test_legacy_merged_accepted_refused(world, stand):
         LegacyAccepted,
     )
     before = copy.deepcopy(op)
-    with pytest.raises(RuntimeError, match="засчитывается .* `--approve-node`"):
+    with pytest.raises(RuntimeError, match="counts .* `--approve-node`"):
         _repropose(world, key)
     assert world.state.ops[key] == before
     assert world.forge.prs[pr]["state"] == "MERGED"
@@ -683,7 +683,7 @@ def test_legacy_merged_not_accepted_proceeds(world, stand, monkeypatch):
 def test_legacy_merged_outcome_unresolved_refused(world, stand, monkeypatch):
     key, _pr = _legacy_merged(world, stand)
     monkeypatch.setattr(an, "_legacy_outcome", lambda *a: an.LegacyHalt("сеть"))
-    with pytest.raises(RuntimeError, match="вердикт старого кода .*сеть"):
+    with pytest.raises(RuntimeError, match="verdict of the old code .*сеть"):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
     assert al.successor_of(world.state, key) is None
@@ -771,7 +771,7 @@ def test_merged_successor_with_missing_node_refused(world, stand, monkeypatch):
     stand.approve_head(spr)
     approve(world, "design")  # агентская доставка преемника
     assert world.forge.prs[spr]["state"] == "MERGED"
-    with pytest.raises(RuntimeError, match="уже не накапливает узлы .*acceptance"):
+    with pytest.raises(RuntimeError, match="no longer accumulates nodes .*acceptance"):
         _repropose(world, key)
     with pytest.raises(RuntimeError, match=f"уже есть преемник {succ}"):
         an.approve_node(world.state, world.ops, "acceptance", predecessor=key)
@@ -795,7 +795,7 @@ def test_unmarked_merged_admitted_legacy_accepted_refused(world, stand):
     отказ (стенд: `request=None` → `legacy()` → `LegacyAccepted`)."""
     key, _pr = _legacy_merged(world, stand)
     stand.mode = "review"
-    with pytest.raises(RuntimeError, match="засчитывается"):
+    with pytest.raises(RuntimeError, match="counts .the act is there."):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
     assert al.successor_of(world.state, key) is None
@@ -809,7 +809,7 @@ def test_unmarked_merged_trusted_context_unavailable_refused(world, stand, monke
     monkeypatch.setattr(
         act_status.Decider, "context", lambda self: Unavailable("журнал недоступен")
     )
-    with pytest.raises(RuntimeError, match="доверенный контекст: журнал недоступен"):
+    with pytest.raises(RuntimeError, match="trusted context: журнал недоступен"):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 
@@ -825,7 +825,9 @@ def test_unmarked_merged_unnamed_head_refused(world, stand, monkeypatch):
         return {**facts, "headRefOid": None} if number == pr else facts
 
     monkeypatch.setattr(world.ops, "pr_facts", headless)
-    with pytest.raises(RuntimeError, match=f"голова candidate-PR #{pr} не названа"):
+    with pytest.raises(
+        RuntimeError, match=f"the head of candidate-PR #{pr} is not named"
+    ):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 

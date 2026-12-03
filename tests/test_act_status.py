@@ -511,13 +511,13 @@ def test_decider_refuses_unbound_manifest(monkeypatch, case: str) -> None:
         "foreign_ws": {"ws_id": "ws-8"},
     }.get(case, {})
     reason = {
-        "absent_in_head": "не в одобренном head",
-        "changed_in_head": "≠ манифесту одобренного head",
-        "foreign_path": "манифест: путь узла",
-        "foreign_product": "манифест: product",
-        "foreign_ws": "манифест: ws_id",
-        "head_other_request": "≠ манифесту одобренного head",
-        "pins_changed": "upstream-пины",
+        "absent_in_head": "not in the approved head",
+        "changed_in_head": "≠ the manifest of the approved head",
+        "foreign_path": "manifest: path of node",
+        "foreign_product": "manifest: product",
+        "foreign_ws": "manifest: ws_id",
+        "head_other_request": "≠ the manifest of the approved head",
+        "pins_changed": "upstream pins",
     }[case]
     req = request("approve-1-0-1", {"requirements": (H_REQ, 1)}, **kw)
     text = render_manifest(req)
@@ -554,7 +554,7 @@ def test_decider_delivery_of_other_merge_commit_unavailable(monkeypatch) -> None
     got = _decider(
         monkeypatch, _DecideOps({path: text}, {path: text}), delivered_by="n" * 40
     )(_event(req))
-    assert isinstance(got, Unavailable) and f"доставил {'n' * 40}" in got.reason
+    assert isinstance(got, Unavailable) and f"delivered {'n' * 40}" in got.reason
 
 
 def test_decider_without_binding_trust_unavailable() -> None:
@@ -574,7 +574,7 @@ def test_decider_without_binding_trust_unavailable() -> None:
     )
     got = act_status.Decider(state, object(), deps, DAG).trust()
     assert isinstance(got, Unavailable)
-    assert got.reason == "нет привязки корня доверия (§6.1 п. 1)"
+    assert got.reason == "no trust root binding (§6.1 item 1)"
 
 
 def test_decider_head_bytes_unreadable_unavailable(monkeypatch) -> None:
@@ -584,7 +584,7 @@ def test_decider_head_bytes_unreadable_unavailable(monkeypatch) -> None:
     got = decider._head_hashes(_event(req))
     assert (
         isinstance(got, Unavailable)
-        and got.reason == f"spec/10-requirements.md в {'h' * 12} не читается"
+        and got.reason == f"spec/10-requirements.md at {'h' * 12} cannot be read"
     )
 
 
@@ -597,7 +597,7 @@ def test_blobs_reader_unavailable_names_node(monkeypatch) -> None:
     )
     got = act_status._blobs(SimpleNamespace(), object(), DAG, "master")("requirements")
     assert isinstance(got, Unavailable)
-    assert got.reason == "прямые входы requirements: объект недоступен"
+    assert got.reason == "direct inputs of requirements: объект недоступен"
 
 
 def test_decider_memo_key_carries_full_identity(monkeypatch) -> None:
@@ -985,7 +985,7 @@ def _refs(repo: Path) -> str:
     return _git(repo, "for-each-ref", "--format=%(refname) %(objectname)")
 
 
-STOPPED = "узел requirements: not_approved:stopped:g1"
+STOPPED = "node requirements: not_approved:stopped:g1"
 
 
 def test_noop_refusal_reads_fresh_product_base(tmp_path: Path, monkeypatch) -> None:
@@ -1169,7 +1169,7 @@ def test_noop_refusal_refuses_unfetchable_product(tmp_path: Path, monkeypatch) -
     origin.rename(tmp_path / "owner" / "gone")
     review_live(monkeypatch)
     got = act_status.noop_refusal(clone_state(clone), ops, DAG, ["requirements"])
-    assert got == "свежая база: снимок owner/p@master: fetch owner/p master: код 128"
+    assert got == "fresh base: snapshot owner/p@master: fetch owner/p master: код 128"
 
 
 def test_interleaved_snapshots_are_independent(tmp_path: Path) -> None:
@@ -1452,7 +1452,10 @@ def test_decider_without_journal_unavailable(monkeypatch) -> None:
     )
     decider = act_status.Decider(state, object(), deps, DAG, trust=object())
     got = decider.legacy(5, lambda: pytest.fail("старый контракт"))
-    assert isinstance(got, Unavailable) and got.reason == "журнал периметра не задан"
+    assert (
+        isinstance(got, Unavailable)
+        and got.reason == "the perimeter journal is not set"
+    )
 
 
 def test_live_policy_without_epochs_unavailable(monkeypatch) -> None:
@@ -1478,7 +1481,9 @@ def test_live_policy_without_epochs_unavailable(monkeypatch) -> None:
         settings=None,
     )
     got = act_status.live_policy(SimpleNamespace(repo_slug=SLUG), deps)
-    assert isinstance(got, Unavailable) and got.reason == "журнал эпох не прочитан"
+    assert (
+        isinstance(got, Unavailable) and got.reason == "the epoch journal was not read"
+    )
 
 
 def test_snapshot_of_non_repository_unavailable(tmp_path: Path) -> None:
@@ -1681,14 +1686,14 @@ def test_bad_settings_is_a_named_refusal(bad_settings, tmp_path: Path) -> None:
     state = _reader_state()
     got = approve_node.read_dag_state(state, _BaseOps(BASE_TEXTS), DAG)
     assert got.evidence is None
-    assert got.unresolved.startswith("режим акта продукта: настройки акта: ")
+    assert got.unresolved.startswith("режим акта продукта: act settings: ")
     refusal = act_status.noop_refusal(state, _BaseOps(BASE_TEXTS), DAG)
     assert refusal is not None
-    assert refusal.startswith("режим акта продукта: настройки акта: ")
+    assert refusal.startswith("product act mode: act settings: ")
     gate = act_status.gate_run(
         state, object(), DAG, candidate=True, out=tmp_path / "ns.json"
     )
-    assert isinstance(gate, Unavailable) and gate.reason.startswith("настройки акта: ")
+    assert isinstance(gate, Unavailable) and gate.reason.startswith("act settings: ")
     assert not (tmp_path / "ns.json").exists()
 
 
@@ -1791,7 +1796,9 @@ def test_s8_provider_reads_inputs_from_base(tmp_path: Path, monkeypatch) -> None
 
     s8, s4 = provider(False), provider(True)
     assert set(s8) == {"behaviour-spec"}
-    assert s8["behaviour-spec"].startswith("unavailable:прямые входы behaviour-spec")
+    assert s8["behaviour-spec"].startswith(
+        "unavailable:direct inputs of behaviour-spec"
+    )
     assert not s4["behaviour-spec"].startswith("unavailable:")
 
 
@@ -1826,14 +1833,14 @@ def test_mode_probe_test_run_strict_config_unavailable() -> None:
     """Правленый run.json: прогон test при strict-конфиге синтетики не получает."""
     got = _REAL_MODE_PROBE(_mode_state("test"))
     assert isinstance(got, Unavailable)
-    assert "режим прогона test ≠ режиму конфига" in got.reason
+    assert "run mode test ≠ the config mode" in got.reason
 
 
 def test_mode_probe_test_run_no_config_unavailable(tmp_path, monkeypatch) -> None:
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path / "empty"))
     got = _REAL_MODE_PROBE(_mode_state("test"))
     assert isinstance(got, Unavailable)
-    assert "≠ режиму конфига" in got.reason
+    assert "≠ the config mode" in got.reason
 
 
 def test_mode_probe_test_run_broken_config_unavailable(tmp_path, monkeypatch) -> None:
@@ -1843,7 +1850,7 @@ def test_mode_probe_test_run_broken_config_unavailable(tmp_path, monkeypatch) ->
     monkeypatch.setenv("XDG_CONFIG_HOME", str(tmp_path))
     got = _REAL_MODE_PROBE(_mode_state("test"))
     assert isinstance(got, Unavailable)
-    assert got.reason.startswith("конфиг DarkFactory: ")
+    assert got.reason.startswith("DarkFactory config: ")
 
 
 def test_mode_probe_strict_run_test_config_uses_live_policy(
@@ -1853,7 +1860,7 @@ def test_mode_probe_strict_run_test_config_uses_live_policy(
     _test_config(tmp_path, monkeypatch, "test")
     got = _REAL_MODE_PROBE(_mode_state("strict"))
     assert isinstance(got, Unavailable)
-    assert "нет привязки корня доверия" in got.reason
+    assert "no trust root binding" in got.reason
 
 
 def test_mode_probe_unknown_run_mode_unavailable() -> None:
@@ -1868,4 +1875,4 @@ def test_mode_probe_strict_run_without_binding_unavailable() -> None:
     )
     got = _REAL_MODE_PROBE(state)
     assert isinstance(got, Unavailable)
-    assert "нет привязки корня доверия" in got.reason
+    assert "no trust root binding" in got.reason

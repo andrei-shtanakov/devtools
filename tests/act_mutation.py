@@ -152,8 +152,8 @@ BYPASS: dict[str, tuple[str, str]] = {
         "verdict = None",
     ),
     "act_barrier.main:crash_incomplete": (
-        'барьер неполон", file=sys.stderr)\n        return EXIT_INCOMPLETE',
-        'барьер неполон", file=sys.stderr)\n        return EXIT_LIVE',
+        'the barrier is incomplete", file=sys.stderr)\n        return EXIT_INCOMPLETE',
+        'the barrier is incomplete", file=sys.stderr)\n        return EXIT_LIVE',
     ),
     "act_barrier.main:usage": (
         (
@@ -207,7 +207,7 @@ BYPASS: dict[str, tuple[str, str]] = {
     ),
     "act_barrier._signed:signer": ("parse_ts(later) > parse_ts(at)", "True"),
     "act_barrier.invalidate:request_form": (
-        '        raise Refused(f"PR #{pr} не candidate/finalize заявки узла")',
+        '        raise Refused(f"PR #{pr} is not a candidate/finalize of a node request")',
         '        ident = RequestIdentity(product, "ws-9", "approve-9-9-9")',
     ),
     "act_check._admission:marker_before_bootstrap": ("ctx.request_act is None", "True"),
@@ -216,15 +216,15 @@ BYPASS: dict[str, tuple[str, str]] = {
         "return own",
     ),
     "act_check._decide:approver": (
-        '        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")',
+        '        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)',
     ),
     "act_check._decide:dismissal": (
-        '        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")',
+        '        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)',
     ),
     "act_check.check_delivery:act_head": (
-        '        return Rejected(D1_NO_ACT, f"нет approve человека на {head_sha}")',
+        '        return Rejected(D1_NO_ACT, f"no human approve on {head_sha}")',
         '        act = ReviewView("0", "nobody", "User", "APPROVED", head_sha)',
     ),
     "act_facts._call:library_exception": (
@@ -252,19 +252,19 @@ BYPASS: dict[str, tuple[str, str]] = {
         "return {}",
     ),
     "act_node._delivery_outcome:context": (
-        'raise an._unresolved(f"доверенный контекст: {context.reason}")',
+        'raise an._unresolved(f"trusted context: {context.reason}")',
         "context = (None, None)",
     ),
     "act_node._undecided_delivery:accepted": (
-        '    raise RuntimeError(\n        f"заявка {key}: доставка candidate-PR #{pr} засчитывается (акт есть) — "\n        "продолжение `--approve-node`, не переиздание"\n    )',
+        '    raise RuntimeError(\n        f"request {key}: the delivery of candidate-PR #{pr} counts (the act is there) "\n        "— continue with `--approve-node`, not a reproposal"\n    )',
         '    return "mutant"',
     ),
     "act_node._undecided_delivery:legacy_accepted": (
-        '    raise RuntimeError(\n        f"заявка {key}: доставка candidate-PR #{pr} засчитывается (акт есть) — "\n        "продолжение `--approve-node`, не переиздание"\n    )',
+        '    raise RuntimeError(\n        f"request {key}: the delivery of candidate-PR #{pr} counts (the act is there) "\n        "— continue with `--approve-node`, not a reproposal"\n    )',
         '    return "mutant"',
     ),
     "act_node._manifest:parseable": (
-        '_invalidate(state, key, f"манифест в одобренном коммите не читается: {exc}")',
+        '_invalidate(\n            state, key, f"the manifest in the approved commit cannot be read: {exc}"\n        )',
         "return None",
     ),
     "act_premerge_core._approve_in_current_second:same_second": (
@@ -304,7 +304,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         'head_sha="0" * 40',
     ),
     "act_status.Decider._head_hashes:head_bytes": (
-        '            if text is None:\n                return Unavailable(f"{entry.path} в {event.head_sha[:12]} не читается")',
+        '            if text is None:\n                return Unavailable(\n                    f"{entry.path} at {event.head_sha[:12]} cannot be read"\n                )',
         '            if text is None:\n                text = "---\\nspec_stage: x\\nstatus: approval_pending\\nversion: 1\\n---\\nтело\\n"',
     ),
     "act_status.Decider.legacy:contract_result": (
@@ -312,7 +312,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         'legacy=lambda: LegacyAccepted("alice")',
     ),
     "act_status.LegacyProbe._candidate:ledger_node": (
-        'return _no(LEDGER_NODE, f"заявка {key} леджера не выносила узел {node}")',
+        'return _no(LEDGER_NODE, f"ledger request {key} did not put up node {node}")',
         "return APPROVED",
     ),
     "act_status.LegacyProbe._candidate:ledger_record": (
@@ -320,7 +320,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         "        if op is None:\n            op = {}\n        if False:\n",
     ),
     "act_status.LegacyProbe._finalize_branch:via_pr": (
-        '            return _no(NOT_VIA_PR, "подпись внесена не смёрженным PR")',
+        '            return _no(NOT_VIA_PR, "the signature was not brought in by a merged PR")',
         "            merged = [0]",
     ),
     "act_status.Statuses._compute:delivery_verdict": (
@@ -344,16 +344,16 @@ BYPASS: dict[str, tuple[str, str]] = {
         "    if isinstance(pr, Unavailable):\n        return None",
     ),
     "act_status._settings:settings": (
-        'return Unavailable(f"настройки акта: {exc}")',
+        'return Unavailable(f"act settings: {exc}")',
         "return ActSettings(False, False)",
     ),
     "act_status.fresh_base:closed": ("ops.snapshot_close(repo)", "pass"),
     "act_status.fresh_base:snapshot_unavailable": (
-        'yield Unavailable(f"снимок {state.repo_slug}@{base}: {fact.detail}")',
+        'yield Unavailable(f"snapshot {state.repo_slug}@{base}: {fact.detail}")',
         "yield base, ops",
     ),
     "act_status.gate_run:snapshot_digest": (
-        'return Unavailable(f"gate-check --print-snapshot-digest: код {rc}: {digest}")',
+        'return Unavailable(f"gate-check --print-snapshot-digest: code {rc}: {digest}")',
         'return "review", str(out)',
     ),
     "act_history.load_history:base_unread": (
@@ -373,11 +373,11 @@ BYPASS: dict[str, tuple[str, str]] = {
         'LegacyProbe(state, ops, state.base_ref or "master", decider.legacy, dag)',
     ),
     "act_status.noop_refusal:mode_unset": (
-        'return f"режим акта продукта: {live.reason}"',
+        'return f"product act mode: {live.reason}"',
         "return None",
     ),
     "act_status.noop_refusal:stale_base": (
-        'return f"свежая база: {snapshot.reason}"',
+        'return f"fresh base: {snapshot.reason}"',
         'snapshot = (state.base_ref or "master", ops)',
     ),
     "act_history.pr_for_merge:exactly_one": (
@@ -508,15 +508,15 @@ BYPASS: dict[str, tuple[str, str]] = {
         'f"https://example.invalid/{repo_slug}.git"',
     ),
     "act_node._head_hashes:head_bytes": (
-        'return Unavailable(f"{entry.path} в {head[:12]} не читается")',
+        'return Unavailable(f"{entry.path} at {head[:12]} cannot be read")',
         'text = "---\\nspec_stage: x\\nstatus: approval_pending\\nversion: 1\\n---\\nтело\\n"',
     ),
     "act_node._finalize:commit_made": (
-        'raise RuntimeError("коммит конверта не состоялся: HEAD не разрешается")',
+        'raise RuntimeError(\n                "the envelope commit did not happen: HEAD does not resolve"\n            )',
         'head = "0" * 40',
     ),
     "act_check._legacy_verdict:legacy_missing": (
-        'return Unavailable("вердикт старой проверки не вычислен")',
+        'return Unavailable("the verdict of the old check was not computed")',
         'return LegacyAccepted("alice")',
     ),
     "approve_node._require_upstream_ready#mode_unset:mode": (
@@ -532,19 +532,19 @@ BYPASS: dict[str, tuple[str, str]] = {
         "if predecessor is None:\n        return False\n    if isinstance(statuses.history, Unavailable):\n        return True",
     ),
     "act_node.reopen:mode_unset": (
-        'raise an._unresolved(f"режим акта продукта (--reopen {node}): {live.reason}")',
+        'raise an._unresolved(f"product act mode (--reopen {node}): {live.reason}")',
         'live = act_status.LivePolicy("merge", None, None, None, None)',
     ),
     "act_node.route:merged_unmarked_mode": (
-        'raise an._unresolved(f"режим акта продукта: {live.reason}")',
+        'raise an._unresolved(f"product act mode: {live.reason}")',
         "live = act_status.LivePolicy(act_trust.PRE_MIGRATION, None, None, None, None)",
     ),
     "act_node._undecided_delivery:mode_unset": (
-        'raise an._unresolved(f"режим акта продукта (--repropose {key}): {live.reason}")',
+        'raise an._unresolved(f"product act mode (--repropose {key}): {live.reason}")',
         "live = act_status.LivePolicy(act_trust.PRE_MIGRATION, None, None, None, None)",
     ),
     "act_node._marked_verdict:history": (
-        'raise an._unresolved(f"история заявок узлов: {history.reason}")',
+        'raise an._unresolved(f"node request history: {history.reason}")',
         "history = ()",
     ),
     "act_node._open:act": (
@@ -648,7 +648,7 @@ BYPASS: dict[str, tuple[str, str]] = {
     ),
     # m-2: обход несущей проверки — сверка пропускает, доставка идёт штатно
     "act_node._require_head_content:unavailable": (
-        'raise an._unresolved(f"self-hash узлов в голове PR #{pr}: {hashes.reason}")',
+        'raise an._unresolved(\n            f"self-hash of the nodes at the head of PR #{pr}: {hashes.reason}"\n        )',
         "return",
     ),
     "approve_node._content_hash:act_projection": ("if act is None:", "if True:"),
