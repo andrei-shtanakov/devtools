@@ -503,8 +503,9 @@ class SnapshotOps:
         if name in SNAPSHOT_FORGE_METHODS:
             return getattr(self._base, name)
         raise AttributeError(
-            f"SnapshotOps: метод {name!r} не разрешён внутри проверки допуска "
-            "(deny-by-default: git — только из снимка, иное — форджа из allowlist)"
+            f"SnapshotOps: method {name!r} is not allowed inside the admission "
+            "check (deny-by-default: git only from the snapshot, anything else "
+            "is the forge from the allowlist)"
         )
 
     def _git(self, *args: str, text: bool = True) -> subprocess.CompletedProcess:
@@ -2008,7 +2009,7 @@ class RealOps(BriefFactsMixin):
             check=False,
         )
         if done.returncode != 0:
-            return unavailable(f"тело PR #{pr}: {done.stderr.strip()[:200]}")
+            return unavailable(f"body of PR #{pr}: {done.stderr.strip()[:200]}")
         return Fact(Outcome.FOUND, done.stdout.rstrip("\n"), "ok")
 
     def pr_closure(self, repo_slug: str, pr: int) -> dict | None:
@@ -2284,13 +2285,11 @@ class RealOps(BriefFactsMixin):
         )
         oid = done.stdout.strip()
         if done.returncode == 0 and oid:
-            return Fact(Outcome.FOUND, oid, f"локальная ветка {branch} стоит на {oid}")
+            return Fact(Outcome.FOUND, oid, f"local branch {branch} is at {oid}")
         if done.returncode == 1 and not oid:
-            return Fact(Outcome.ABSENT, None, f"локальной ветки {branch} нет")
+            return Fact(Outcome.ABSENT, None, f"there is no local branch {branch}")
         detail = done.stderr.strip() or f"git rev-parse rc={done.returncode}"
-        return unavailable(
-            f"head локальной ветки {branch}: чтение не удалось ({detail})"
-        )
+        return unavailable(f"head of local branch {branch}: the read failed ({detail})")
 
     def delete_remote_branch(self, repo_slug: str, branch: str) -> bool:
         """DELETE refs/heads/<branch> на origin; rc0->True.
@@ -2541,8 +2540,8 @@ class RealOps(BriefFactsMixin):
             return _interview.DiscoveryReply(
                 1,
                 _interview.synthetic_envelope(
-                    "upstream_path и traces_to вместе — upstream уходит только "
-                    "через --upstream"
+                    "upstream_path and traces_to together — the upstream goes "
+                    "only through --upstream"
                 ),
                 "",
             )
@@ -2589,7 +2588,9 @@ class RealOps(BriefFactsMixin):
         if reply.code == 20:
             return _interview.DiscoveryReply(
                 1,
-                _interview.synthetic_envelope("approve вернул 20 — невозможная форма"),
+                _interview.synthetic_envelope(
+                    "approve returned 20 — an impossible form"
+                ),
                 reply.stderr,
             )
         return reply
@@ -3159,7 +3160,7 @@ class RealOps(BriefFactsMixin):
         влияют. Неудача — `Unavailable`, временный каталог удалён; URL и
         токен в диагностику не попадают."""
         if not _REPO_SLUG.fullmatch(repo_slug):
-            return unavailable(f"repo_slug {repo_slug!r} — не owner/repo")
+            return unavailable(f"repo_slug {repo_slug!r} is not owner/repo")
         root = tempfile.mkdtemp(prefix="act-snapshot-")
         git_dir, home = str(Path(root) / "repo.git"), Path(root) / "home"
         try:
@@ -3179,12 +3180,14 @@ class RealOps(BriefFactsMixin):
                 env=self._snapshot_env(home),
             )
             if common.returncode != 0 or not common.stdout.strip():
-                return unavailable("репозиторий продукта не читается")
+                return unavailable("the product repository is unreadable")
             init = self._snapshot_git(
                 git_dir, "init", "--quiet", "--bare", "--template="
             )
             if init.returncode != 0:
-                return unavailable(f"снимок не создан: код {init.returncode}")
+                return unavailable(
+                    f"the snapshot is not created: code {init.returncode}"
+                )
             alternates = Path(git_dir) / "objects" / "info" / "alternates"
             alternates.parent.mkdir(parents=True, exist_ok=True)
             alternates.write_text(
@@ -3195,12 +3198,14 @@ class RealOps(BriefFactsMixin):
                 git_dir, *_SNAPSHOT_FETCH, url, f"+refs/heads/{branch}:refs/snap/base"
             )
             if done.returncode != 0:
-                return unavailable(f"fetch {repo_slug} {branch}: код {done.returncode}")
+                return unavailable(
+                    f"fetch {repo_slug} {branch}: code {done.returncode}"
+                )
             sha = self._snapshot_git(
                 git_dir, "rev-parse", "--verify", "--quiet", "refs/snap/base^{commit}"
             ).stdout.strip()
             if not sha:
-                return unavailable(f"снимок {repo_slug} {branch} не разрешается")
+                return unavailable(f"snapshot {repo_slug} {branch} does not resolve")
             repo, root = SnapshotRepo(git_dir, sha, url), ""
             return Fact(Outcome.FOUND, repo, "ok")
         finally:

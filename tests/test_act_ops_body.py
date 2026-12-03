@@ -17,7 +17,9 @@ def test_pr_body_unreadable_is_unavailable(monkeypatch) -> None:
         ops_mod.subprocess, "run", lambda *a, **k: _Done(1, err="no network")
     )
     got = RealOps().pr_body_fact("owner/p", 7)
-    assert got.outcome is Outcome.UNAVAILABLE and got.detail == "тело PR #7: no network"
+    assert (
+        got.outcome is Outcome.UNAVAILABLE and got.detail == "body of PR #7: no network"
+    )
 
 
 def test_pr_body_read(monkeypatch) -> None:

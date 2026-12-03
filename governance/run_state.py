@@ -50,8 +50,8 @@ def validate_id_component(value: str, *, label: str = "run_id") -> None:
     """
     if not _RUN_ID_RE.match(value):
         raise ValueError(
-            f"{label} {value!r} невалиден: разрешены [A-Za-z0-9._-], без "
-            "ведущей точки, без '/', непустой"
+            f"{label} {value!r} is invalid: allowed [A-Za-z0-9._-], no "
+            "leading dot, no '/', non-empty"
         )
 
 

@@ -2225,7 +2225,7 @@ JUDGMENT = {
             "ops.SnapshotOps.__getattr__",
             "if name in SNAPSHOT_FORGE_METHODS",
             f"{S}::test_snapshot_ops_denies_unlisted_methods[blob_in_commit]",
-            "не разрешён",
+            "is not allowed",
         ),
     ),
     "ops.RealOps.snapshot_open": (  # d3–d5: свежий изолированный снимок базы продукта
@@ -2234,14 +2234,14 @@ JUDGMENT = {
             "ops.RealOps.snapshot_open",
             "not _REPO_SLUG.fullmatch(repo_slug)",
             f"{S}::test_snapshot_rejects_non_slug_source[local_path]",
-            "не owner/repo",
+            "is not owner/repo",
         ),
         r(
             "fetch_failed",
             "ops.RealOps.snapshot_open",
             "done.returncode != 0",
             f"{S}::test_noop_refusal_refuses_unfetchable_product",
-            '"свежая база: снимок owner/p@master: fetch owner/p master: код 128"',
+            '"свежая база: снимок owner/p@master: fetch owner/p master: code 128"',
         ),
         r(
             "own_repo",
@@ -4011,7 +4011,7 @@ JUDGMENT = {
             "ops.RealOps.pr_body_fact",
             "done.returncode != 0",
             f"{OB}::test_pr_body_unreadable_is_unavailable",
-            '"тело PR #7: no network"',
+            '"body of PR #7: no network"',
         ),
     ),
     # --- интеграционное ревью части B (I-1–I-3, m-2, m-3, m-7)
