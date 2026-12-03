@@ -5785,7 +5785,7 @@ def test_forgotten_legacy_flag_refuses_by_composition_not_by_the_gate(
     with pytest.raises(RuntimeError, match="does not match the declared") as one:
         tb.deliver_superseded(state, ops)  # --legacy-bundle забыт
     assert "--legacy-bundle" in str(one.value), "названа процедура"
-    assert "повторите вызов" not in str(one.value), "повтор не поможет"
+    assert "repeat the call" not in str(one.value), "повтор не поможет"
     assert not _effects(ops)
 
     # Путь первой доставки: раньше сюда прилетало «повторите вызов».
@@ -5798,7 +5798,7 @@ def test_forgotten_legacy_flag_refuses_by_composition_not_by_the_gate(
     with pytest.raises(RuntimeError, match="does not match the declared") as two:
         tb.deliver_for_run(state, plain)
     assert "--legacy-bundle" in str(two.value)
-    assert "повторите вызов" not in str(two.value)
+    assert "repeat the call" not in str(two.value)
     assert not _effects(plain)
     assert _ledger_bytes() == before, "первая доставка не тронула леджер"
 
@@ -13127,7 +13127,7 @@ def test_stored_success_requires_admission(
     monkeypatch.setattr(
         act_status,
         "noop_refusal",
-        lambda *a, **k: "узел requirements: not_approved:stopped:g1",
+        lambda *a, **k: "node requirements: not_approved:stopped:g1",
     )
     effect = _STORED_EFFECT.get(site)
     if effect is not None:  # M-2 ревью Task 14: отказ — ДО эффекта
