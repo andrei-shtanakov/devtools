@@ -127,7 +127,7 @@ def successor_of(state: RunState, key: str) -> str | None:
     ]
     if len(found) > 1:
         raise RuntimeError(
-            f"у заявки {key} несколько преемников {found} — разберите вручную"
+            f"request {key} has several successors {found} — sort it out by hand"
         )
     return found[0] if found else None
 
@@ -250,7 +250,7 @@ def open_wave_record(
     key = f"{WAVE_PREFIX}{wave}"
     if key in state.ops:
         raise RuntimeError(
-            f"волна {wave} уже записана — номера волн не переиспользуются"
+            f"wave {wave} is already recorded — wave numbers are not reused"
         )
     state.ops[key] = {
         "status": WAVE_OPEN,
@@ -273,11 +273,11 @@ def _close_wave(state: RunState, wave: int, **fields: object) -> None:
     key = f"{WAVE_PREFIX}{wave}"
     record = state.ops.get(key)
     if record is None:
-        raise RuntimeError(f"волны {wave} нет в леджере")
+        raise RuntimeError(f"wave {wave} is not in the ledger")
     if record.get("status") in CLOSED_WAVE_STATUSES:
         raise RuntimeError(
-            f"волна {wave} уже закрыта ({record['status']}, причина: "
-            f"{record.get('reason')!r}) — запись волны не мутируется"
+            f"wave {wave} is already closed ({record['status']}, reason: "
+            f"{record.get('reason')!r}) — a wave record is not mutated"
         )
     state.ops[key] = {**record, **fields}
     save(state)
@@ -343,7 +343,7 @@ def open_wave(state: RunState) -> int | None:
     ]
     if len(open_) > 1:
         raise RuntimeError(
-            f"открытых волн больше одной: {sorted(open_)} — леджер прогона противоречив"
+            f"more than one open wave: {sorted(open_)} — the run ledger is inconsistent"
         )
     return open_[0] if open_ else None
 
@@ -419,8 +419,8 @@ def start_request(
     key = request_key(wave, step, attempt)
     if key in state.ops:
         raise RuntimeError(
-            f"заявка {key} уже есть в леджере — новая попытка обязана взять "
-            "следующий номер (next_attempt), номера не переиспользуются"
+            f"request {key} is already in the ledger — a new attempt must take "
+            "the next number (next_attempt), numbers are not reused"
         )
     state.ops[key] = {
         "status": STATUS_STARTED,
@@ -479,12 +479,12 @@ def _update(state: RunState, key: str, **fields: object) -> dict:
     """
     op = state.ops.get(key)
     if op is None:
-        raise RuntimeError(f"заявки {key} нет в леджере")
+        raise RuntimeError(f"request {key} is not in the ledger")
     status = op.get("status")
     if status in TERMINAL_STATUSES:
         raise RuntimeError(
-            f"заявка {key} терминальна ({status}, причина: "
-            f"{op.get('reason')!r}) — терминальная запись не мутируется"
+            f"request {key} is terminal ({status}, reason: "
+            f"{op.get('reason')!r}) — a terminal record is not mutated"
         )
     updated = {**op, **fields}
     state.ops[key] = updated
@@ -550,11 +550,11 @@ def extend_request(
     """
     op = state.ops.get(key)
     if op is None:
-        raise RuntimeError(f"заявки {key} нет в леджере")
+        raise RuntimeError(f"request {key} is not in the ledger")
     if node_id in (op.get("nodes") or ()):
         raise RuntimeError(
-            f"узел {node_id} уже вынесен заявкой {key} — снимок заявки не "
-            "перезаписывается"
+            f"node {node_id} is already submitted by request {key} — the "
+            "request snapshot is not overwritten"
         )
     # Поколение узла `review/v1` — тем же write'ом, что снимок (зеркало
     # манифеста); у заявки без маркера его нет.

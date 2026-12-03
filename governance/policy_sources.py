@@ -93,8 +93,8 @@ def build_authority(target_dir: Path, run_override: str | None) -> Authority:
 # и у RuntimeError `governance.task_bridge.deliver` — «та же процедура»
 # буквально означает совпадающий текст, а не два похожих, но разных.
 PREFLIGHT_PROCEDURE_HINT = (
-    "доставьте обновлённый профиль в target PR-ом; "
-    "profiles/ — authority-root, мерж человеком"
+    "deliver the updated profile to the target by a PR; "
+    "profiles/ is authority-root, a human merges it"
 )
 
 
@@ -128,7 +128,7 @@ def target_profile_declares(target_dir: str, profile: str, node_id: str) -> bool
         node_ids = {a["id"] for a in (data or {}).get("artifacts", [])}
     except Exception as exc:  # noqa: BLE001 — fail-closed preflight, не операция
         print(
-            f"target_profile_declares: {path} нечитаем/невалиден "
+            f"target_profile_declares: {path} is unreadable/invalid "
             f"({exc}) — fail-closed False"
         )
         return False
@@ -154,7 +154,7 @@ def profile_levels(artifacts: list[dict]) -> dict[str, int]:
         ready = [i for i in pending if all(u in lv for u in by_id[i])]
         if not ready:
             raise RuntimeError(
-                f"профиль: цикл или неизвестный upstream среди {sorted(pending)}"
+                f"profile: a cycle or an unknown upstream among {sorted(pending)}"
             )
         for i in ready:
             lv[i] = 1 + max((lv[u] for u in by_id[i]), default=-1)

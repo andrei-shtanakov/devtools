@@ -5467,7 +5467,7 @@ def test_deliver_refuses_when_target_profile_lacks_design(
     message = str(exc_info.value)
     assert "design" in message.lower()
     assert "authority-root" in message
-    assert "мерж человеком" in message
+    assert "a human merges it" in message
 
 
 def test_deliver_refuses_when_target_profile_lacks_decomposition(
@@ -5511,7 +5511,7 @@ def test_deliver_refuses_when_target_profile_lacks_decomposition(
     message = str(exc_info.value)
     assert "decomposition" in message.lower()
     assert "authority-root" in message
-    assert "мерж человеком" in message
+    assert "a human merges it" in message
 
 
 def test_deliver_refuses_when_target_profile_lacks_acceptance(
@@ -5554,7 +5554,7 @@ def test_deliver_refuses_when_target_profile_lacks_acceptance(
     message = str(exc_info.value)
     assert "acceptance" in message.lower()
     assert "authority-root" in message
-    assert "мерж человеком" in message
+    assert "a human merges it" in message
 
 
 def test_resume_after_profile_delivered_continues_run(
@@ -11862,7 +11862,7 @@ def test_test_mode_candidate_waits_checks_before_merge(
     assert not any(c[0] == "human_merge" for c in ops.calls)
     reason = (rs.run_dir("r-3c3-red") / "stop-reason.txt").read_text()
     assert "ci" in reason and "#777" in reason
-    assert "красные" in reason
+    assert "are red" in reason
 
 
 def test_test_mode_candidate_unreadable_facts_stop_without_merge(

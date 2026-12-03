@@ -75,7 +75,7 @@ def test_pipeline_and_precheck_same_surface(
 
 def test_pipeline_unknown_commit_is_unresolved() -> None:
     op = {"head_sha": HEAD, "nodes": ["design"], "act": ACT_REVIEW_V1}
-    with pytest.raises(RuntimeError, match="факт не установлен"):
+    with pytest.raises(RuntimeError, match="fact not established"):
         publish.surface_violations(_state(), _Commit(None), DAG, op, KEY)
 
 

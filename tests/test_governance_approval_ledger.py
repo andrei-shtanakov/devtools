@@ -213,13 +213,13 @@ def test_terminal_record_is_not_mutated(state: rs.RunState, mutate) -> None:
     """
     key = _start(state, 1, 1, 1)
     al.abandon_request(state, key, "человек закрыл candidate")
-    with pytest.raises(RuntimeError, match="терминальна"):
+    with pytest.raises(RuntimeError, match="is terminal"):
         mutate(state, key)
     assert rs.load("r-approve").ops[key]["reason"] == "человек закрыл candidate"
 
 
 def test_missing_request_is_named(state: rs.RunState) -> None:
-    with pytest.raises(RuntimeError, match="нет в леджере"):
+    with pytest.raises(RuntimeError, match="is not in the ledger"):
         al.record_candidate_pr(state, "approve-9-9-9", 1)
 
 
@@ -239,7 +239,7 @@ def test_attempt_numbers_are_never_reused(state: rs.RunState) -> None:
     second = _start(state, 1, 2, second_attempt)
     assert state.ops[second]["branch"] != state.ops[first]["branch"]
 
-    with pytest.raises(RuntimeError, match="номера не переиспользуются"):
+    with pytest.raises(RuntimeError, match="numbers are not reused"):
         _start(state, 1, 2, 1)
 
 
@@ -289,7 +289,7 @@ def test_wave_numbers_come_from_wave_records(state: rs.RunState) -> None:
     al.complete_wave(state, 1)
     assert al.open_wave(state) is None
     assert al.next_wave(state) == 2, "номер закрытой волны не переиспользуется"
-    with pytest.raises(RuntimeError, match="не переиспользуются"):
+    with pytest.raises(RuntimeError, match="are not reused"):
         _open_wave(state, 1, "charter")
 
 
@@ -297,7 +297,7 @@ def test_two_open_waves_are_a_refusal_not_a_choice(state: rs.RunState) -> None:
     """Молчаливый выбор старшей оставил бы вторую висеть незамеченной."""
     _open_wave(state, 1, "charter")
     _open_wave(state, 2, "charter")
-    with pytest.raises(RuntimeError, match="открытых волн больше одной"):
+    with pytest.raises(RuntimeError, match="more than one open wave"):
         al.open_wave(state)
 
 
@@ -321,7 +321,7 @@ def test_closed_wave_is_not_mutated(state: rs.RunState, close) -> None:
         lambda st: al.complete_wave(st, 1),
         lambda st: al.obsolete_wave(st, 1, ("y",), "v1:y", "ещё раз"),
     ):
-        with pytest.raises(RuntimeError, match="уже закрыта"):
+        with pytest.raises(RuntimeError, match="is already closed"):
             again(state)
     assert al.wave_records(rs.load("r-approve"))[1] == before
 

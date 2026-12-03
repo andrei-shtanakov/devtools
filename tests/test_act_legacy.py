@@ -368,12 +368,12 @@ def test_old_pin_missing_refused(world, monkeypatch) -> None:
 def test_old_pin_substituted_is_unavailable(world, monkeypatch) -> None:
     """Прочитан не тот снимок, что закрепляла заявка (отпечаток) — не установлено."""
     world.ledger["approve-1-0-1"]["policy"]["fingerprint"] = "fp-other"
-    assert judge(world, monkeypatch).startswith("unavailable:политика")
+    assert judge(world, monkeypatch).startswith("unavailable:policy")
 
 
 def test_old_pin_unavailable_is_unavailable(world, monkeypatch) -> None:
     world.policy = Fact(Outcome.UNAVAILABLE, None, "approval-policy: 502")
-    assert judge(world, monkeypatch).startswith("unavailable:политика подписи")
+    assert judge(world, monkeypatch).startswith("unavailable:signing policy")
 
 
 def test_old_pin_superseded_is_policy_changed(world, monkeypatch) -> None:

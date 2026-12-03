@@ -1460,7 +1460,7 @@ def test_policy_config_refusal(monkeypatch):
     monkeypatch.delenv(af.APPROVER_ALLOWLIST_ENV, raising=False)
     assert cc._policy_config_refusal() is None
     monkeypatch.setenv(af.APPROVER_ALLOWLIST_ENV, "x")
-    assert "выставлена" in cc._policy_config_refusal()
+    assert "is set in the environment" in cc._policy_config_refusal()
     monkeypatch.delenv(af.APPROVER_ALLOWLIST_ENV)
 
     def broken():

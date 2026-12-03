@@ -74,39 +74,39 @@ def decide(
     `decide()` про право мержа, а не про качество бандла.
     """
     if facts.checks_rollup == "red":
-        return MergeVerdict("refuse", "красный rollup обязательных проверок")
+        return MergeVerdict("refuse", "red rollup of required checks")
 
     if facts.touches_authority_root:
         return MergeVerdict(
-            "human", "дифф затрагивает authority-root пути (ADR-ECO-004 I2)"
+            "human", "the diff touches authority-root paths (ADR-ECO-004 I2)"
         )
     if authority.effective() == "human":
-        return MergeVerdict("human", "requested authority ужесточена до human")
+        return MergeVerdict("human", "requested authority is tightened to human")
     if safety.agent_merge_allowed is not True:
         return MergeVerdict(
             "human",
-            "safety-гейт: agent_merge_allowed не поднят или копия недоступна",
+            "safety gate: agent_merge_allowed is not set or the copy is unavailable",
         )
     if safety.actor_class != "agent":
         return MergeVerdict(
-            "human", f"актор класса {safety.actor_class!r} — fail-closed"
+            "human", f"actor of class {safety.actor_class!r} — fail-closed"
         )
     if review_exit != 0:
         return MergeVerdict(
-            "human", f"ревью не дало явного approve (exit={review_exit!r})"
+            "human", f"the review gave no explicit approve (exit={review_exit!r})"
         )
     if facts.diff_class != "document":
         return MergeVerdict(
-            "human", f"дифф класса {facts.diff_class!r} — предохранитель runner'а"
+            "human", f"diff of class {facts.diff_class!r} — the runner's safeguard"
         )
     if facts.checks_rollup != "green":
         return MergeVerdict(
-            "human", f"rollup {facts.checks_rollup!r} не читается как зелёный"
+            "human", f"rollup {facts.checks_rollup!r} does not read as green"
         )
     if facts.mergeable != "mergeable":
         return MergeVerdict("human", f"mergeable={facts.mergeable!r}")
     if facts.behind_base:
-        return MergeVerdict("human", "PR отстал от base — нужен update-branch")
+        return MergeVerdict("human", "the PR is behind base — update-branch is needed")
     if facts.unresolved_threads:
-        return MergeVerdict("human", "есть неразрешённые review threads")
-    return MergeVerdict("agent", "все оси зелёные: authority+safety+review+facts")
+        return MergeVerdict("human", "there are unresolved review threads")
+    return MergeVerdict("agent", "all axes are green: authority+safety+review+facts")
