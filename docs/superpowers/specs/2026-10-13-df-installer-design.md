@@ -866,22 +866,22 @@ root, и сборщик пишет только в свой каталог. Ид
 данными. Отображение данных:
 
 <!-- install-protocols:begin -->
-| Примитив | Шаги по порядку (после каждого изменения — точка сбоя) |
+| Primitive | Steps in order (a fault point after every change) |
 |---|---|
-| `write_atomic` | временный файл, `sync_file`, `rename` → `sync_dir(родитель)` |
-| `remove_durably` | `unlink` → `sync_dir(родитель)` |
-| `remove_own_tree` | `rmtree` дерева root → `sync_dir(родитель)` |
-| `cleanup_tree` | вариант `tree` (каталог; все команды очистителя — код 0 в срок, и `rmdir` успешен (среда)): очиститель от `df-build` → `rmdir` корня → `sync_dir(родитель)`; вариант `link` (ссылка или не каталог): ссылка или не каталог: `unlink` → `sync_dir(родитель)`; вариант `quarantine` (каталог; очистка не удалась (команда очистителя не уложилась в срок или вернула код ≠ 0, либо `rmdir` вернул `ENOTEMPTY`; среда), есть `quarantine_label`): очиститель от `df-build` → очиститель не справился: `rename` в карантин → `sync_dir(staging/.quarantine/)` → `sync_dir(родитель)`; вариант `absent` (имени нет): ничего; вариант `failed` (каталог; очистка не удалась (команда очистителя не уложилась в срок или вернула код ≠ 0, либо `rmdir` вернул `ENOTEMPTY`; среда), `quarantine_label=None`): очиститель от `df-build` |
-| `prepare_dir` | `mkdir releases/<id>` root `0700`, `open` (`O_DIRECTORY|O_NOFOLLOW`) до передачи → `fchown(fd, df-build)` — передача → `fsync(fd)`, `close(fd)` → `sync_dir(/opt/df/releases/)` |
-| `seal` | вариант `new` (нет `staging/<id>`): `mkdir staging/<id>` root `0711` → `rename releases/<id> → staging/<id>/tree` → `sync_dir(/opt/df/releases/)` → `sync_dir(/opt/df/staging/)`, `sync_dir(staging/<id>)`; вариант `reuse` (есть пустой `staging/<id>` (повтор после сбоя за `mkdir`)): `rename releases/<id> → staging/<id>/tree` → `sync_dir(/opt/df/releases/)` → `sync_dir(/opt/df/staging/)`, `sync_dir(staging/<id>)` |
-| `accept_copy` | `spawn_as` производителя, `receive_tree`: частичная копия → `producer.end()`: цепочка производителя завершена → `receive_tree`: каталоги `0755`, копия полна → `sync_tree(releases/<id>)` (с корнем: его режим) → `sync_dir(releases)` |
-| `verify_chmod` | `chmod 0755` корня → `sync_dir(releases/<id>)` |
-| `install_admin` | копия `admin/<id>`: частичная → копия `admin/<id>`: полна → `sync_tree(admin/<id>)` → `sync_dir(/opt/df/admin/)` |
-| `activate` | временная ссылка, `rename` поверх `current` → `sync_dir(/opt/df/)` |
-| `link_command` | временная ссылка, `rename` поверх `/usr/local/bin/darkfactory` → `sync_dir(/usr/local/bin/)` |
-| `remove_empty_dir` | `rmdir` пустого каталога root → `sync_dir(родитель)` |
-| `install_admin_python` | `uv python install` в `admin-python/.staging` → `sync_tree(.staging/cpython-…)` → `rename` в `admin-python/cpython-…` → `sync_dir(/opt/df/admin-python/)` |
-| `cleanup_build_home` | вариант `tree` (`find` от `df-build` нашёл имя): `find` и очиститель от `df-build`: дерево удалено вместе с корнем; вариант `absent` (`find` от `df-build` имени не нашёл): `find` от `df-build`: имени нет |
+| `write_atomic` | temporary file, `sync_file`, `rename` → `sync_dir(parent)` |
+| `remove_durably` | `unlink` → `sync_dir(parent)` |
+| `remove_own_tree` | `rmtree` of root's tree → `sync_dir(parent)` |
+| `cleanup_tree` | variant `tree` (a directory; every cleaner command — code 0 in time, and `rmdir` succeeds (environment)): the cleaner as `df-build` → `rmdir` of the root directory → `sync_dir(parent)`; variant `link` (a link or not a directory): a link or not a directory: `unlink` → `sync_dir(parent)`; variant `quarantine` (a directory; the cleanup failed (a cleaner command did not finish in time or returned a code ≠ 0, or `rmdir` returned `ENOTEMPTY`; environment), `quarantine_label` is given): the cleaner as `df-build` → the cleaner failed: `rename` into the quarantine → `sync_dir(staging/.quarantine/)` → `sync_dir(parent)`; variant `absent` (no such name): nothing; variant `failed` (a directory; the cleanup failed (a cleaner command did not finish in time or returned a code ≠ 0, or `rmdir` returned `ENOTEMPTY`; environment), `quarantine_label=None`): the cleaner as `df-build` |
+| `prepare_dir` | `mkdir releases/<id>` root `0700`, `open` (`O_DIRECTORY|O_NOFOLLOW`) before the transfer → `fchown(fd, df-build)` — the transfer → `fsync(fd)`, `close(fd)` → `sync_dir(/opt/df/releases/)` |
+| `seal` | variant `new` (`staging/<id>` is absent): `mkdir staging/<id>` root `0711` → `rename releases/<id> → staging/<id>/tree` → `sync_dir(/opt/df/releases/)` → `sync_dir(/opt/df/staging/)`, `sync_dir(staging/<id>)`; variant `reuse` (an empty `staging/<id>` is present (a retry after a crash past `mkdir`)): `rename releases/<id> → staging/<id>/tree` → `sync_dir(/opt/df/releases/)` → `sync_dir(/opt/df/staging/)`, `sync_dir(staging/<id>)` |
+| `accept_copy` | `spawn_as` of the producer, `receive_tree`: partial copy → `producer.end()`: the producer's chain is ended → `receive_tree`: directories `0755`, the copy is full → `sync_tree(releases/<id>)` (with the root directory: its mode) → `sync_dir(releases)` |
+| `verify_chmod` | `chmod 0755` of the root directory → `sync_dir(releases/<id>)` |
+| `install_admin` | copy of `admin/<id>`: partial → copy of `admin/<id>`: full → `sync_tree(admin/<id>)` → `sync_dir(/opt/df/admin/)` |
+| `activate` | temporary link, `rename` over `current` → `sync_dir(/opt/df/)` |
+| `link_command` | temporary link, `rename` over `/usr/local/bin/darkfactory` → `sync_dir(/usr/local/bin/)` |
+| `remove_empty_dir` | `rmdir` of root's empty directory → `sync_dir(parent)` |
+| `install_admin_python` | `uv python install` into `admin-python/.staging` → `sync_tree(.staging/cpython-…)` → `rename` to `admin-python/cpython-…` → `sync_dir(/opt/df/admin-python/)` |
+| `cleanup_build_home` | variant `tree` (`find` as `df-build` found the name): `find` and the cleaner as `df-build`: the tree is removed together with its root directory; variant `absent` (`find` as `df-build` did not find the name): `find` as `df-build`: no such name |
 <!-- install-protocols:end -->
 
 Форма, найденная без этого правила (r7): откат удаляет незарегистрированное дерево и
@@ -926,45 +926,45 @@ root, и сборщик пишет только в свой каталог. Ид
 маршрута до шагов протоколов (подмена функции целиком не годится). Отображение данных:
 
 <!-- install-routes:begin -->
-| Маршрут | Шаги по порядку (условие проверяется перед шагом; ложно — шаг пропускается) |
+| Route | Steps in order (the condition is checked before the step; false — the step is skipped) |
 |---|---|
 | `build-dir` | `prepare_dir` releases/<id> |
-| `build` | `run_build` от `df-build` → `write_atomic` accept/<id>.toml: built |
+| `build` | `run_build` as `df-build` → `write_atomic` accept/<id>.toml: built |
 | `seal` | `reap_user_processes` df-build → `seal` releases/<id> |
 | `copy` | `accept_copy` releases/<id> → `write_atomic` accept/<id>.toml: copied |
 | `copy-partial` | `remove_own_tree` releases/<id> → `accept_copy` releases/<id> → `write_atomic` accept/<id>.toml: copied |
-| `verify` | `cleanup_staging` → `check_links` releases/<id> → `verify_chmod` releases/<id> → `verify_sources` releases/<id> → `distribution_problems` releases/<id> → `static_problems` releases/<id> → `cleanup_build_home` build_home/tmp → `cleanup_build_home` build_home/cache → `transfer_check` releases/<id> → `tree_digest` releases/<id> = отметке → `write_atomic` accept/<id>.toml: max(стадия, verified) |
-| `admin` | если есть `admin-python/.staging`: `remove_own_tree` admin-python/.staging → если нет `admin-python/cpython-…`: `install_admin_python` admin-python/cpython-… → если есть `admin-python/.staging`: `remove_own_tree` admin-python/.staging → если есть `admin/<id>`: `remove_own_tree` admin/<id> → `install_admin` admin/<id> → `write_atomic` accept/<id>.toml: admin |
+| `verify` | `cleanup_staging` → `check_links` releases/<id> → `verify_chmod` releases/<id> → `verify_sources` releases/<id> → `distribution_problems` releases/<id> → `static_problems` releases/<id> → `cleanup_build_home` build_home/tmp → `cleanup_build_home` build_home/cache → `transfer_check` releases/<id> → `tree_digest` releases/<id> = mark → `write_atomic` accept/<id>.toml: max(stage, verified) |
+| `admin` | if `admin-python/.staging` is present: `remove_own_tree` admin-python/.staging → if `admin-python/cpython-…` is absent: `install_admin_python` admin-python/cpython-… → if `admin-python/.staging` is present: `remove_own_tree` admin-python/.staging → if `admin/<id>` is present: `remove_own_tree` admin/<id> → `install_admin` admin/<id> → `write_atomic` accept/<id>.toml: admin |
 | `register` | `write_atomic` releases/<id>/release.json → `write_atomic` /etc/df/releases.toml |
 | `activate` | `activate` /opt/df/current |
-| `launcher` | `write_atomic` bin/darkfactory-entry.py → `write_atomic` bin/darkfactory → если `/usr/local/bin` проходит политику доверенных путей: `link_command` /usr/local/bin/darkfactory |
+| `launcher` | `write_atomic` bin/darkfactory-entry.py → `write_atomic` bin/darkfactory → if `/usr/local/bin` passes the trusted-path policy: `link_command` /usr/local/bin/darkfactory |
 | `commit-config` | `write_atomic` /etc/df/install.toml → `remove_durably` pending.toml |
-| `cleanup` | если корень `releases/<id>` у root: `remove_own_tree` releases/<id> → если корень у `df-build`: `cleanup_tree` releases/<id> → `cleanup_staging` → если есть `admin/<id>`: `remove_own_tree` admin/<id> → если есть отметка: `remove_durably` accept/<id>.toml |
-| `cleanup_staging` | если есть `staging/<id>/tree`: `cleanup_tree` staging/<id>/tree → если есть `staging/<id>` без `tree`: `remove_empty_dir` staging/<id> |
-| `rollback` | если id не в `releases.toml`: `cleanup` → `remove_durably` pending.toml |
+| `cleanup` | if the root directory `releases/<id>` is root's: `remove_own_tree` releases/<id> → if the root directory is `df-build`'s: `cleanup_tree` releases/<id> → `cleanup_staging` → if `admin/<id>` is present: `remove_own_tree` admin/<id> → if the mark is present: `remove_durably` accept/<id>.toml |
+| `cleanup_staging` | if `staging/<id>/tree` is present: `cleanup_tree` staging/<id>/tree → if `staging/<id>` is present without `tree`: `remove_empty_dir` staging/<id> |
+| `rollback` | if id is not in `releases.toml`: `cleanup` → `remove_durably` pending.toml |
 
-| Примитив | Проверяет сам (иначе отказ) | Объекта нет |
+| Primitive | Checks itself (otherwise refusal) | Object absent |
 |---|---|---|
-| `remove_own_tree` | объект есть, владелец корня root; для `releases/<id>`, `admin/<id>` — id не в `releases.toml` | отказ |
-| `cleanup_tree` | родитель есть (root открывает его); ссылка или не каталог — `unlink`; иначе очиститель | `removed` |
-| `cleanup_build_home` | очиститель запущен и уложился в срок; ошибка доступа — отказ, не отсутствие | `absent` — так решает `df-build` (`find build_home -mindepth 1 -maxdepth 1 -name <имя>`), root не смотрит |
-| `install_admin_python` | `.staging` и `cpython-…` нет; Python ≥ 3.12; `admin-home` — каталог root `0700`; версия `uv` подтверждена (сверка загрузки и перенос, §3.9); дерево `cpython-…` — root, без записи группы и всех, ссылки относительные и внутри | отказ |
-| `remove_empty_dir` | объект есть, пуст, владелец root | отказ |
-| `remove_durably` | файл есть | отказ |
-| `accept_copy` | `staging/<id>/tree` не порван (`built` после смены boot — пересборка) | отказ |
-| `write_atomic` | отметка: стадия не ниже действующей | отказ |
-| `activate` | запись `allowed`, дерево и `admin` целы | отказ |
+| `remove_own_tree` | the object is present, its root directory is owned by root; for `releases/<id>`, `admin/<id>` — id is not in `releases.toml` | refusal |
+| `cleanup_tree` | the parent is present (root opens it); a link or not a directory — `unlink`; otherwise the cleaner | `removed` |
+| `cleanup_build_home` | the cleaner was run and finished in time; an access error — a refusal, not absence | `absent` — decided by `df-build` (`find build_home -mindepth 1 -maxdepth 1 -name <name>`), root does not look |
+| `install_admin_python` | `.staging` and `cpython-…` are absent; Python ≥ 3.12; `admin-home` — root's directory `0700`; the `uv` version is confirmed (download check and move, §3.9); the `cpython-…` tree — root's, not writable by group or others, links relative and inside | refusal |
+| `remove_empty_dir` | the object is present, empty, owned by root | refusal |
+| `remove_durably` | the file is present | refusal |
+| `accept_copy` | `staging/<id>/tree` is not torn (`built` after a boot change — rebuild) | refusal |
+| `write_atomic` | mark: the stage is not lower than the current one | refusal |
+| `activate` | the record is `allowed`, the tree and `admin` are intact | refusal |
 
-| Вызов без протокола | Вид | Что меняет |
+| Call without a protocol | Kind | What it changes |
 |---|---|---|
-| `run_build` | builder | `releases/<id>` (до `seal`), `build_home/tmp`, `build_home/cache` |
-| `reap_user_processes` | process | только процессы `df-build`; файлы не меняет |
-| `check_links` | check | ничего не меняет: ни одного изменения файлов, ни одного запуска от `df-build` |
-| `verify_sources` | check | ничего не меняет: ни одного изменения файлов, ни одного запуска от `df-build` |
-| `distribution_problems` | check | ничего не меняет: ни одного изменения файлов, ни одного запуска от `df-build` |
-| `static_problems` | check | ничего не меняет: ни одного изменения файлов, ни одного запуска от `df-build` |
-| `transfer_check` | builder | запуски от `df-build` с `HOME = build_home`; требует отсутствия `build_home/tmp` и `build_home/cache`; ничего не удаляет |
-| `tree_digest` | check | ничего не меняет: ни одного изменения файлов, ни одного запуска от `df-build` |
+| `run_build` | builder | `releases/<id>` (before `seal`), `build_home/tmp`, `build_home/cache` |
+| `reap_user_processes` | process | only the processes of `df-build`; changes no files |
+| `check_links` | check | changes nothing: not one change of files, not one run as `df-build` |
+| `verify_sources` | check | changes nothing: not one change of files, not one run as `df-build` |
+| `distribution_problems` | check | changes nothing: not one change of files, not one run as `df-build` |
+| `static_problems` | check | changes nothing: not one change of files, not one run as `df-build` |
+| `transfer_check` | builder | runs as `df-build` with `HOME = build_home`; requires the absence of `build_home/tmp` and `build_home/cache`; removes nothing |
+| `tree_digest` | check | changes nothing: not one change of files, not one run as `df-build` |
 <!-- install-routes:end -->
 
 **Листья маршрутов** (rev 8, r9). Маршрут, в котором лист сам вызывает другие листья, — снова
@@ -1018,21 +1018,21 @@ root, и сборщик пишет только в свой каталог. Ид
    источников. Отображение данных:
 
 <!-- install-settle:begin -->
-| Факт | Каталоги, закрепляемые до использования | Когда |
+| Fact | Directories synced before use | When |
 |---|---|---|
-| `P` | `/var/lib/df/install/` (`pending.toml`, `accounts.toml`) | при захвате и в каждой итерации `drive` |
-| `reg` | `/etc/df/` (`releases.toml`, `install.toml`) | при захвате и в каждой итерации `drive` |
-| `intact` | `/etc/df/` (`releases.toml`, `install.toml`); `/opt/df/releases/`; корень `releases/<id>`, если он у root (его режим); `/opt/df/admin/`; `/opt/df/admin-python/` (административный Python) | при захвате и в каждой итерации `drive` |
-| `cur` | `/opt/df/` (ссылка `current`) | при захвате и в каждой итерации `drive` |
-| `L` | `/opt/df/bin/` (`darkfactory`, `darkfactory-entry.py`); `/usr/local/bin/`, если ссылка создаётся | при захвате и в каждой итерации `drive` |
-| `m` | `/var/lib/df/install/accept/` (отметки) | при захвате и в каждой итерации `drive` |
-| `R` | `/opt/df/releases/`; корень `releases/<id>`, если он у root (его режим) | при захвате и в каждой итерации `drive` |
-| `full` | `/opt/df/releases/`; корень `releases/<id>`, если он у root (его режим); `/var/lib/df/install/accept/` (отметки) | при захвате и в каждой итерации `drive` |
-| `A` | `/opt/df/admin/`; `/var/lib/df/install/accept/` (отметки); `/opt/df/admin-python/` (административный Python) | при захвате и в каждой итерации `drive` |
-| `S` | `/opt/df/staging/` и `staging/<id>/`, если есть | при захвате и в каждой итерации `drive` |
-| учётка: запись `accounts.toml` | `/var/lib/df/install/` (`pending.toml`, `accounts.toml`) | при захвате |
-| учётка: домашний каталог | родитель домашнего каталога `df-build` (`/Users/`, `/home/`) | при захвате |
-| не факт: приёмник `cleanup_tree` | `/opt/df/staging/.quarantine/` — **первым**, до каталогов фактов | при захвате и в каждой итерации `drive` |
+| `P` | `/var/lib/df/install/` (`pending.toml`, `accounts.toml`) | at acquisition and in every iteration of `drive` |
+| `reg` | `/etc/df/` (`releases.toml`, `install.toml`) | at acquisition and in every iteration of `drive` |
+| `intact` | `/etc/df/` (`releases.toml`, `install.toml`); `/opt/df/releases/`; root directory `releases/<id>`, if it is root's (its mode); `/opt/df/admin/`; `/opt/df/admin-python/` (the admin Python) | at acquisition and in every iteration of `drive` |
+| `cur` | `/opt/df/` (the link `current`) | at acquisition and in every iteration of `drive` |
+| `L` | `/opt/df/bin/` (`darkfactory`, `darkfactory-entry.py`); `/usr/local/bin/`, if the link is created | at acquisition and in every iteration of `drive` |
+| `m` | `/var/lib/df/install/accept/` (marks) | at acquisition and in every iteration of `drive` |
+| `R` | `/opt/df/releases/`; root directory `releases/<id>`, if it is root's (its mode) | at acquisition and in every iteration of `drive` |
+| `full` | `/opt/df/releases/`; root directory `releases/<id>`, if it is root's (its mode); `/var/lib/df/install/accept/` (marks) | at acquisition and in every iteration of `drive` |
+| `A` | `/opt/df/admin/`; `/var/lib/df/install/accept/` (marks); `/opt/df/admin-python/` (the admin Python) | at acquisition and in every iteration of `drive` |
+| `S` | `/opt/df/staging/` and `staging/<id>/`, if present | at acquisition and in every iteration of `drive` |
+| account: the `accounts.toml` record | `/var/lib/df/install/` (`pending.toml`, `accounts.toml`) | at acquisition |
+| account: home directory | parent of the home directory of `df-build` (`/Users/`, `/home/`) | at acquisition |
+| not a fact: the destination of `cleanup_tree` | `/opt/df/staging/.quarantine/` — **first**, before the fact directories | at acquisition and in every iteration of `drive` |
 <!-- install-settle:end -->
 
    Факт, который предыдущий процесс сделал видимым, но не закрепил, после этого не может
@@ -1109,23 +1109,23 @@ digest итога и digest административного кода. Отм�
 регистрации» — `P`, не `reg`, не `cur`. Все строки, кроме `committed`, требуют `P`.
 
 <!-- install-table:begin -->
-| Фаза | Условие | Действие | После |
+| Phase | Condition | Action | After |
 |---|---|---|---|
-| `committed` | нет `P` | — | — |
+| `committed` | no `P` | — | — |
 | `launched` | `reg`, `intact`, `cur`, `L` | `commit-config` | `committed` |
-| `active` | `reg`, `intact`, `cur`, не `L` | `launcher` | `launched` |
-| `registered` | `reg`, `intact`, не `cur` | `activate` | `active`, `launched` |
-| `damaged` | `reg`, не `intact`; либо не `reg`, `cur` | стоп: «релиз повреждён» (§3.8) | — |
-| `admin-ready` | до регистрации: `m = admin`, `R = root-755`, `full`, `A`, не `S` | `register` | `registered` |
-| `verified` | до регистрации: `m = verified`, `R = root-755`, `full`, не `S`; либо `m = admin`, `R = root-755`, `full`, не `A`, не `S` | `admin` | `admin-ready` |
-| `copied` | до регистрации: `m = copied`, `R ∈ {root-700, root-755, root-x}`, `full`; либо `m ∈ {verified, admin}`, `R ∈ {root-700, root-x}`, `full` | `verify` | `verified`, `admin-ready` |
-| `partial-copy` | до регистрации: `m = built`, `R ∈ {root-700, root-755, root-x}`, `S` | `copy-partial` | `copied` |
-| `sealed` | до регистрации: `m = built`, `R = absent`, `S` | `copy` | `copied` |
-| `built` | до регистрации: `m = built`, `R ∈ {b-empty, b-full}`, не `S` | `seal` | `sealed` |
-| `prepared` | до регистрации: `m = none`, `R = b-empty`, не `S` | `build` | `built` |
-| `none` | до регистрации: `m = none`, `R = absent`, не `S` | `build-dir` | `prepared` |
-| `building` | до регистрации: `m = none`, `R = b-full`, не `S` | `cleanup` | `none` |
-| `unknown` | ни одна строка | `cleanup` | `none` |
+| `active` | `reg`, `intact`, `cur`, not `L` | `launcher` | `launched` |
+| `registered` | `reg`, `intact`, not `cur` | `activate` | `active`, `launched` |
+| `damaged` | `reg`, not `intact`; or not `reg`, `cur` | stop: "release is damaged" (§3.8) | — |
+| `admin-ready` | pre-registration: `m = admin`, `R = root-755`, `full`, `A`, not `S` | `register` | `registered` |
+| `verified` | pre-registration: `m = verified`, `R = root-755`, `full`, not `S`; or `m = admin`, `R = root-755`, `full`, not `A`, not `S` | `admin` | `admin-ready` |
+| `copied` | pre-registration: `m = copied`, `R ∈ {root-700, root-755, root-x}`, `full`; or `m ∈ {verified, admin}`, `R ∈ {root-700, root-x}`, `full` | `verify` | `verified`, `admin-ready` |
+| `partial-copy` | pre-registration: `m = built`, `R ∈ {root-700, root-755, root-x}`, `S` | `copy-partial` | `copied` |
+| `sealed` | pre-registration: `m = built`, `R = absent`, `S` | `copy` | `copied` |
+| `built` | pre-registration: `m = built`, `R ∈ {b-empty, b-full}`, not `S` | `seal` | `sealed` |
+| `prepared` | pre-registration: `m = none`, `R = b-empty`, not `S` | `build` | `built` |
+| `none` | pre-registration: `m = none`, `R = absent`, not `S` | `build-dir` | `prepared` |
+| `building` | pre-registration: `m = none`, `R = b-full`, not `S` | `cleanup` | `none` |
+| `unknown` | no row | `cleanup` | `none` |
 <!-- install-table:end -->
 
 Действия:

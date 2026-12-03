@@ -252,10 +252,10 @@ def test_copied_digest_and_its_check_are_one_call(fl: FakeLayout) -> None:
     calls["write_mark"]("accept/<id>.toml: copied")
     release = fl.layout.release_dir(ID)
     (release / "release.json").write_text("{}\n")
-    calls["tree_digest"]("releases/<id> = отметке")
+    calls["tree_digest"]("releases/<id> = mark")
     (release / "extra").write_text("x\n")
     with pytest.raises(StepFailed):
-        calls["tree_digest"]("releases/<id> = отметке")
+        calls["tree_digest"]("releases/<id> = mark")
 
 
 def test_call_sites_match_signatures(

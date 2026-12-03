@@ -186,7 +186,7 @@ FAULT_KIND = {"rename": "renamed", "unlink": "unlinked"}
 #: independently of `routes.TARGETS` (I2); `None`: no object.
 OBJECTS: Mapping[str, Callable[[Layout], Path] | None] = {
     "releases/<id>": lambda L: L.root / "opt/df/releases" / ID,
-    "от `df-build`": None,
+    "as `df-build`": None,
     "df-build": None,
     "accept/<id>.toml: built": lambda L: (
         L.root / f"var/lib/df/install/accept/{ID}.toml"
@@ -194,14 +194,14 @@ OBJECTS: Mapping[str, Callable[[Layout], Path] | None] = {
     "accept/<id>.toml: copied": lambda L: (
         L.root / f"var/lib/df/install/accept/{ID}.toml"
     ),
-    "accept/<id>.toml: max(стадия, verified)": lambda L: (
+    "accept/<id>.toml: max(stage, verified)": lambda L: (
         L.root / f"var/lib/df/install/accept/{ID}.toml"
     ),
     "accept/<id>.toml: admin": lambda L: (
         L.root / f"var/lib/df/install/accept/{ID}.toml"
     ),
     "accept/<id>.toml": lambda L: L.root / f"var/lib/df/install/accept/{ID}.toml",
-    "releases/<id> = отметке": lambda L: L.root / "opt/df/releases" / ID,
+    "releases/<id> = mark": lambda L: L.root / "opt/df/releases" / ID,
     "build_home/tmp": lambda L: L.build_home / "tmp",
     "build_home/cache": lambda L: L.build_home / "cache",
     "admin-python/.staging": lambda L: L.root / "opt/df/admin-python/.staging",

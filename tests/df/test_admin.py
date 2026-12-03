@@ -478,8 +478,8 @@ def test_install_admin_protocol_events_unchanged(fl: FakeLayout) -> None:
         ("sync_dir", lay.admin),
     ]
     assert table.PROTOCOLS["install_admin"][:2] == (
-        ("change", "created", "копия `admin/<id>`: частичная"),
-        ("change", "created", "копия `admin/<id>`: полна"),
+        ("change", "created", "copy of `admin/<id>`: partial"),
+        ("change", "created", "copy of `admin/<id>`: full"),
     )
     assert (dest / "site" / "steward" / "__init__.py").is_file()
 

@@ -173,21 +173,21 @@ def install_actions(run: InstallRun) -> Mapping[str, Callable[[Facts], None]]:
     order:
 
     <!-- install-route-calls:begin -->
-    | Действие | Вызовы по порядку (с условиями и объектами) |
+    | Action | Calls in order (with conditions and objects) |
     |---|---|
     | `build-dir` | `prepare_dir` releases/<id> |
-    | `build` | `run_build` от `df-build` → `write_atomic` accept/<id>.toml: built |
+    | `build` | `run_build` as `df-build` → `write_atomic` accept/<id>.toml: built |
     | `seal` | `reap_user_processes` df-build → `seal` releases/<id> |
     | `copy` | `accept_copy` releases/<id> → `write_atomic` accept/<id>.toml: copied |
     | `copy-partial` | `remove_own_tree` releases/<id> → `accept_copy` releases/<id> → `write_atomic` accept/<id>.toml: copied |
-    | `verify` | если есть `staging/<id>/tree`: `cleanup_tree` staging/<id>/tree → если есть `staging/<id>` без `tree`: `remove_empty_dir` staging/<id> → `check_links` releases/<id> → `verify_chmod` releases/<id> → `verify_sources` releases/<id> → `distribution_problems` releases/<id> → `static_problems` releases/<id> → `cleanup_build_home` build_home/tmp → `cleanup_build_home` build_home/cache → `transfer_check` releases/<id> → `tree_digest` releases/<id> = отметке → `write_atomic` accept/<id>.toml: max(стадия, verified) |
-    | `admin` | если есть `admin-python/.staging`: `remove_own_tree` admin-python/.staging → если нет `admin-python/cpython-…`: `install_admin_python` admin-python/cpython-… → если есть `admin-python/.staging`: `remove_own_tree` admin-python/.staging → если есть `admin/<id>`: `remove_own_tree` admin/<id> → `install_admin` admin/<id> → `write_atomic` accept/<id>.toml: admin |
+    | `verify` | if `staging/<id>/tree` is present: `cleanup_tree` staging/<id>/tree → if `staging/<id>` is present without `tree`: `remove_empty_dir` staging/<id> → `check_links` releases/<id> → `verify_chmod` releases/<id> → `verify_sources` releases/<id> → `distribution_problems` releases/<id> → `static_problems` releases/<id> → `cleanup_build_home` build_home/tmp → `cleanup_build_home` build_home/cache → `transfer_check` releases/<id> → `tree_digest` releases/<id> = mark → `write_atomic` accept/<id>.toml: max(stage, verified) |
+    | `admin` | if `admin-python/.staging` is present: `remove_own_tree` admin-python/.staging → if `admin-python/cpython-…` is absent: `install_admin_python` admin-python/cpython-… → if `admin-python/.staging` is present: `remove_own_tree` admin-python/.staging → if `admin/<id>` is present: `remove_own_tree` admin/<id> → `install_admin` admin/<id> → `write_atomic` accept/<id>.toml: admin |
     | `register` | `write_atomic` releases/<id>/release.json → `write_atomic` /etc/df/releases.toml |
     | `activate` | `activate` /opt/df/current |
-    | `launcher` | `write_atomic` bin/darkfactory-entry.py → `write_atomic` bin/darkfactory → если `/usr/local/bin` проходит политику доверенных путей: `link_command` /usr/local/bin/darkfactory |
+    | `launcher` | `write_atomic` bin/darkfactory-entry.py → `write_atomic` bin/darkfactory → if `/usr/local/bin` passes the trusted-path policy: `link_command` /usr/local/bin/darkfactory |
     | `commit-config` | `write_atomic` /etc/df/install.toml → `remove_durably` pending.toml |
-    | `cleanup` | если корень `releases/<id>` у root: `remove_own_tree` releases/<id> → если корень у `df-build`: `cleanup_tree` releases/<id> → если есть `staging/<id>/tree`: `cleanup_tree` staging/<id>/tree → если есть `staging/<id>` без `tree`: `remove_empty_dir` staging/<id> → если есть `admin/<id>`: `remove_own_tree` admin/<id> → если есть отметка: `remove_durably` accept/<id>.toml |
-    | `rollback` | если id не в `releases.toml` и корень `releases/<id>` у root: `remove_own_tree` releases/<id> → если id не в `releases.toml` и корень у `df-build`: `cleanup_tree` releases/<id> → если id не в `releases.toml` и есть `staging/<id>/tree`: `cleanup_tree` staging/<id>/tree → если id не в `releases.toml` и есть `staging/<id>` без `tree`: `remove_empty_dir` staging/<id> → если id не в `releases.toml` и есть `admin/<id>`: `remove_own_tree` admin/<id> → если id не в `releases.toml` и есть отметка: `remove_durably` accept/<id>.toml → `remove_durably` pending.toml |
+    | `cleanup` | if the root directory `releases/<id>` is root's: `remove_own_tree` releases/<id> → if the root directory is `df-build`'s: `cleanup_tree` releases/<id> → if `staging/<id>/tree` is present: `cleanup_tree` staging/<id>/tree → if `staging/<id>` is present without `tree`: `remove_empty_dir` staging/<id> → if `admin/<id>` is present: `remove_own_tree` admin/<id> → if the mark is present: `remove_durably` accept/<id>.toml |
+    | `rollback` | if id is not in `releases.toml` and the root directory `releases/<id>` is root's: `remove_own_tree` releases/<id> → if id is not in `releases.toml` and the root directory is `df-build`'s: `cleanup_tree` releases/<id> → if id is not in `releases.toml` and `staging/<id>/tree` is present: `cleanup_tree` staging/<id>/tree → if id is not in `releases.toml` and `staging/<id>` is present without `tree`: `remove_empty_dir` staging/<id> → if id is not in `releases.toml` and `admin/<id>` is present: `remove_own_tree` admin/<id> → if id is not in `releases.toml` and the mark is present: `remove_durably` accept/<id>.toml → `remove_durably` pending.toml |
     <!-- install-route-calls:end -->
     """
     calls = install_calls(run)

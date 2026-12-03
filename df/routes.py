@@ -65,7 +65,7 @@ class Target:
     `where` names the object (`None`: a user or a description, no object);
     `wrap` is the `WRAPS` function that implements the protocol call for this
     target; `stage` is the mark stage a `write_mark` target writes, `at_least`
-    keeps a higher recorded stage (`max(стадия, verified)`).
+    keeps a higher recorded stage (`max(stage, verified)`).
     """
 
     where: Where | None
@@ -123,14 +123,14 @@ def _mark_stage(stage: Stage, *, at_least: bool = False) -> Target:
 #: Every target text of a leaf step of `ROUTES`, exactly (F7).
 TARGETS: Mapping[str, Target] = {
     "releases/<id>": Target(_release),
-    "от `df-build`": Target(None),
+    "as `df-build`": Target(None),
     "df-build": Target(None),
     "accept/<id>.toml: built": _mark_stage("built"),
     "accept/<id>.toml: copied": _mark_stage("copied"),
-    "accept/<id>.toml: max(стадия, verified)": _mark_stage("verified", at_least=True),
+    "accept/<id>.toml: max(stage, verified)": _mark_stage("verified", at_least=True),
     "accept/<id>.toml: admin": _mark_stage("admin"),
     "accept/<id>.toml": Target(_mark, wrap="drop_mark"),
-    "releases/<id> = отметке": Target(_release),
+    "releases/<id> = mark": Target(_release),
     "build_home/tmp": Target(_fixed(lambda lay: lay.build_home, "tmp")),
     "build_home/cache": Target(_fixed(lambda lay: lay.build_home, "cache")),
     "admin-python/.staging": Target(_fixed(lambda lay: lay.admin_python, ".staging")),
@@ -567,7 +567,7 @@ class _Leaves:
         stage carries both from the recorded mark (never `boot_id()`), `copied`
         takes the copy's digest, `verified` the interpreter answers of this
         route's `transfer_check` (I4a), `admin` the admin code's digest and the
-        run's Python and carries the answers; `max(стадия, verified)` rewrites
+        run's Python and carries the answers; `max(stage, verified)` rewrites
         a higher mark unchanged.
         Effects: `write_atomic()`.
         """

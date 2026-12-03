@@ -48,17 +48,17 @@ DOMAINS: Mapping[str, tuple[object, ...]] = {
 # trusted only through the mark (copy/admin sync the tree before writing it).
 DIRS: Mapping[str, str] = {
     "install": "`/var/lib/df/install/` (`pending.toml`, `accounts.toml`)",
-    "accept": "`/var/lib/df/install/accept/` (отметки)",
+    "accept": "`/var/lib/df/install/accept/` (marks)",
     "etc_df": "`/etc/df/` (`releases.toml`, `install.toml`)",
-    "opt_df": "`/opt/df/` (ссылка `current`)",
+    "opt_df": "`/opt/df/` (the link `current`)",
     "releases": "`/opt/df/releases/`",
-    "release_root": "корень `releases/<id>`, если он у root (его режим)",
-    "staging": "`/opt/df/staging/` и `staging/<id>/`, если есть",
+    "release_root": "root directory `releases/<id>`, if it is root's (its mode)",
+    "staging": "`/opt/df/staging/` and `staging/<id>/`, if present",
     "admin": "`/opt/df/admin/`",
-    "admin_python": "`/opt/df/admin-python/` (административный Python)",
+    "admin_python": "`/opt/df/admin-python/` (the admin Python)",
     "opt_bin": "`/opt/df/bin/` (`darkfactory`, `darkfactory-entry.py`)",
-    "local_bin": "`/usr/local/bin/`, если ссылка создаётся",
-    "home_parent": "родитель домашнего каталога `df-build` (`/Users/`, `/home/`)",
+    "local_bin": "`/usr/local/bin/`, if the link is created",
+    "home_parent": "parent of the home directory of `df-build` (`/Users/`, `/home/`)",
 }
 FACT_SOURCES: Mapping[str, tuple[str, ...]] = {
     "P": ("install",),
@@ -85,8 +85,8 @@ ACCOUNT_SOURCES: Mapping[str, tuple[str, ...]] = {
     "account-home": ("home_parent",),  # the home's name (rename without replacement)
 }
 _ACCOUNT_NAMES = {
-    "account-intent": "учётка: запись `accounts.toml`",
-    "account-home": "учётка: домашний каталог",
+    "account-intent": "account: the `accounts.toml` record",
+    "account-home": "account: home directory",
 }
 
 # r7-N1: durability protocols of the primitives that change shared state. A "change"
@@ -94,14 +94,14 @@ _ACCOUNT_NAMES = {
 # directory the caller passes. r11-N4: the operations of a protocol step — one source
 # for every selector (`op in SYNC_OPS`, never `op != "change"`).
 OPS: Mapping[str, str] = {
-    "change": "изменение; за ним точка сбоя",
-    "sync_dir": "закрепление каталога",
-    "sync_tree": "закрепление дерева",
-    "process": "процессы `df-build` завершены; файлов не меняет",
+    "change": "change; a fault point follows it",
+    "sync_dir": "directory sync",
+    "sync_tree": "tree sync",
+    "process": "the processes of `df-build` are ended; changes no files",
     # r12-N1: the cleaner's run is a step of its own: it may change (also partly) what
     # is inside df-build's tree before any outcome, so no variant that ran it is empty.
-    "builder": "запуск от `df-build`: меняет (в т. ч. частично) только содержимое "
-    "названного дерева `df-build`; root его не открывает",
+    "builder": "run as `df-build`: changes (also partly) only the content of the "
+    "named tree of `df-build`; root does not open it",
 }
 SYNC_OPS = ("sync_dir", "sync_tree")
 # Directories a variant may sync besides DIRS: not fact sources, not settled. r12-N2:
@@ -109,16 +109,16 @@ SYNC_OPS = ("sync_dir", "sync_tree")
 NON_FACT_DIRS: Mapping[str, str] = {"quarantine": "`/opt/df/staging/.quarantine/`"}
 
 _SEAL_SYNC_STAGING = "`sync_dir(/opt/df/staging/)`, `sync_dir(staging/<id>)`"
-_CLEANER = ("builder", "tree", "очиститель от `df-build`")
+_CLEANER = ("builder", "tree", "the cleaner as `df-build`")
 
 PROTOCOLS: Mapping[str, Steps | Mapping[str, Steps]] = {
     "write_atomic": (
-        ("change", "rename", "временный файл, `sync_file`, `rename`"),
+        ("change", "rename", "temporary file, `sync_file`, `rename`"),
         ("sync_dir", "parent", ""),
     ),
     "remove_durably": (("change", "unlink", "`unlink`"), ("sync_dir", "parent", "")),
     "remove_own_tree": (
-        ("change", "unlink", "`rmtree` дерева root"),
+        ("change", "unlink", "`rmtree` of root's tree"),
         ("sync_dir", "parent", ""),
     ),
     # r11-N1: a primitive whose outcomes differ in effects has variants, each its own
@@ -127,18 +127,18 @@ PROTOCOLS: Mapping[str, Steps | Mapping[str, Steps]] = {
     "cleanup_tree": {
         "tree": (
             _CLEANER,
-            ("change", "unlink", "`rmdir` корня"),
+            ("change", "unlink", "`rmdir` of the root directory"),
             ("sync_dir", "parent", ""),
         ),
         "link": (
-            ("change", "unlink", "ссылка или не каталог: `unlink`"),
+            ("change", "unlink", "a link or not a directory: `unlink`"),
             ("sync_dir", "parent", ""),
         ),
         # destination first: the name is durable in the quarantine before it leaves
         # the parent, so no crash order loses the tree from both.
         "quarantine": (
             _CLEANER,
-            ("change", "renamed", "очиститель не справился: `rename` в карантин"),
+            ("change", "renamed", "the cleaner failed: `rename` into the quarantine"),
             ("sync_dir", "quarantine", ""),
             ("sync_dir", "parent", ""),
         ),
@@ -153,10 +153,10 @@ PROTOCOLS: Mapping[str, Steps | Mapping[str, Steps]] = {
             "created",
             (
                 "`mkdir releases/<id>` root `0700`, `open` "
-                "(`O_DIRECTORY|O_NOFOLLOW`) до передачи"
+                "(`O_DIRECTORY|O_NOFOLLOW`) before the transfer"
             ),
         ),
-        ("change", "chown", "`fchown(fd, df-build)` — передача"),
+        ("change", "chown", "`fchown(fd, df-build)` — the transfer"),
         ("sync_dir", "release_root", "`fsync(fd)`, `close(fd)`"),
         ("sync_dir", "releases", ""),
     ),
@@ -182,37 +182,41 @@ PROTOCOLS: Mapping[str, Steps | Mapping[str, Steps]] = {
         (
             "change",
             "created",
-            "`spawn_as` производителя, `receive_tree`: частичная копия",
+            "`spawn_as` of the producer, `receive_tree`: partial copy",
         ),
-        ("process", "df-build", "`producer.end()`: цепочка производителя завершена"),
-        ("change", "created", "`receive_tree`: каталоги `0755`, копия полна"),
-        ("sync_tree", "R", "`sync_tree(releases/<id>)` (с корнем: его режим)"),
+        ("process", "df-build", "`producer.end()`: the producer's chain is ended"),
+        ("change", "created", "`receive_tree`: directories `0755`, the copy is full"),
+        (
+            "sync_tree",
+            "R",
+            "`sync_tree(releases/<id>)` (with the root directory: its mode)",
+        ),
         ("sync_dir", "parent", "`sync_dir(releases)`"),
     ),
     "verify_chmod": (
-        ("change", "chmod", "`chmod 0755` корня"),
+        ("change", "chmod", "`chmod 0755` of the root directory"),
         ("sync_dir", "release_root", ""),
     ),
     "install_admin": (
-        ("change", "created", "копия `admin/<id>`: частичная"),
-        ("change", "created", "копия `admin/<id>`: полна"),
+        ("change", "created", "copy of `admin/<id>`: partial"),
+        ("change", "created", "copy of `admin/<id>`: full"),
         ("sync_tree", "admin", "`sync_tree(admin/<id>)`"),
         ("sync_dir", "admin", ""),
     ),
     "activate": (
-        ("change", "renamed", "временная ссылка, `rename` поверх `current`"),
+        ("change", "renamed", "temporary link, `rename` over `current`"),
         ("sync_dir", "opt_df", ""),
     ),
     "link_command": (
         (
             "change",
             "renamed",
-            "временная ссылка, `rename` поверх `/usr/local/bin/darkfactory`",
+            "temporary link, `rename` over `/usr/local/bin/darkfactory`",
         ),
         ("sync_dir", "local_bin", ""),
     ),
     "remove_empty_dir": (
-        ("change", "unlink", "`rmdir` пустого каталога root"),
+        ("change", "unlink", "`rmdir` of root's empty directory"),
         ("sync_dir", "parent", ""),
     ),
     # r9-N1: the admin Python is a leaf of the route `admin`, not a step hidden inside
@@ -220,9 +224,9 @@ PROTOCOLS: Mapping[str, Steps | Mapping[str, Steps]] = {
     # r10: what uv leaves in `.staging` besides the interpreter is removed by the next
     # route step, not here.
     "install_admin_python": (
-        ("change", "created", "`uv python install` в `admin-python/.staging`"),
+        ("change", "created", "`uv python install` into `admin-python/.staging`"),
         ("sync_tree", "py", "`sync_tree(.staging/cpython-…)`"),
-        ("change", "renamed", "`rename` в `admin-python/cpython-…`"),
+        ("change", "renamed", "`rename` to `admin-python/cpython-…`"),
         ("sync_dir", "admin_python", ""),
     ),
     # r9-N1: removal inside build_home is df-build's, never root's; build_home content
@@ -236,39 +240,44 @@ PROTOCOLS: Mapping[str, Steps | Mapping[str, Steps]] = {
             (
                 "builder",
                 "build_home",
-                "`find` и очиститель от `df-build`: дерево удалено вместе с корнем",
+                (
+                    "`find` and the cleaner as `df-build`: the tree is removed "
+                    "together with its root directory"
+                ),
             ),
         ),
-        "absent": (("builder", "build_home", "`find` от `df-build`: имени нет"),),
+        "absent": (("builder", "build_home", "`find` as `df-build`: no such name"),),
     },
 }
 
 # r12-N1: the condition that selects each variant — part of the contract, rendered in
-# the spec. "среда": the outcome is decided by the environment (the cleaner's result).
+# the spec. "environment": the outcome is decided by the environment (the cleaner's
+# result).
 # r13-N1: one outcome "cleanup failed" for both quarantine and failed — the cleaner's
 # command failed, or the final rmdir found the tree not empty (a live df-build process).
 _CLEANUP_FAILED = (
-    "команда очистителя не уложилась в срок или вернула код ≠ 0, либо "
-    "`rmdir` вернул `ENOTEMPTY`"
+    "a cleaner command did not finish in time or returned a code ≠ 0, or "
+    "`rmdir` returned `ENOTEMPTY`"
 )
 VARIANT_WHEN: Mapping[str, Mapping[str, str]] = {
     "cleanup_tree": {
-        "tree": "каталог; все команды очистителя — код 0 в срок, и `rmdir` "
-        "успешен (среда)",
-        "link": "ссылка или не каталог",
-        "quarantine": f"каталог; очистка не удалась ({_CLEANUP_FAILED}; среда), "
-        "есть `quarantine_label`",
-        "absent": "имени нет",
-        "failed": f"каталог; очистка не удалась ({_CLEANUP_FAILED}; среда), "
-        "`quarantine_label=None`",
+        "tree": "a directory; every cleaner command — code 0 in time, and `rmdir` "
+        "succeeds (environment)",
+        "link": "a link or not a directory",
+        "quarantine": f"a directory; the cleanup failed ({_CLEANUP_FAILED}; "
+        "environment), `quarantine_label` is given",
+        "absent": "no such name",
+        "failed": f"a directory; the cleanup failed ({_CLEANUP_FAILED}; "
+        "environment), `quarantine_label=None`",
     },
     "seal": {
-        "new": "нет `staging/<id>`",
-        "reuse": "есть пустой `staging/<id>` (повтор после сбоя за `mkdir`)",
+        "new": "`staging/<id>` is absent",
+        "reuse": "an empty `staging/<id>` is present (a retry after a crash past "
+        "`mkdir`)",
     },
     "cleanup_build_home": {
-        "tree": "`find` от `df-build` нашёл имя",
-        "absent": "`find` от `df-build` имени не нашёл",
+        "tree": "`find` as `df-build` found the name",
+        "absent": "`find` as `df-build` did not find the name",
     },
 }
 
@@ -318,12 +327,13 @@ CLEANUP_OUTCOME: Mapping[str, str] = {
 # r12-N1/N2: variants the model does not execute, with the reason. Every other
 # variant must be executed by the model, so no equivalence argument stands in for it.
 NOT_MODELED: Mapping[tuple[str, str], str] = {
-    ("cleanup_tree", "link"): "родители root: `df-build` не может подменить "
-    "`releases/<id>` или `staging/<id>/tree` ссылкой; защитная ветвь — тест плана",
-    ("cleanup_tree", "absent"): "каждый вызов в маршрутах под условием наличия; "
-    "отсутствие встречает двойник без условия",
-    ("cleanup_tree", "failed"): "только `retry_quarantine` (`quarantine_label=None`); "
-    "карантин — не источник фактов",
+    ("cleanup_tree", "link"): "the parents are root's: `df-build` cannot replace "
+    "`releases/<id>` or `staging/<id>/tree` with a link; the defensive branch — a "
+    "test of the plan",
+    ("cleanup_tree", "absent"): "every call in the routes is under a presence "
+    "condition; absence is met by the twin without the condition",
+    ("cleanup_tree", "failed"): "only `retry_quarantine` (`quarantine_label=None`); "
+    "the quarantine is not a fact source",
 }
 
 # r8-N1: routes — the composition of every action and of the rollback: ordered steps
@@ -334,7 +344,7 @@ NOT_MODELED: Mapping[tuple[str, str], str] = {
 ROUTES: Mapping[str, tuple[RouteStep, ...]] = {
     "build-dir": ((None, "prepare_dir", "releases/<id>"),),
     "build": (
-        (None, "run_build", "от `df-build`"),
+        (None, "run_build", "as `df-build`"),
         (None, "write_atomic", "accept/<id>.toml: built"),
     ),
     "seal": (
@@ -360,8 +370,8 @@ ROUTES: Mapping[str, tuple[RouteStep, ...]] = {
         (None, "cleanup_build_home", "build_home/tmp"),
         (None, "cleanup_build_home", "build_home/cache"),
         (None, "transfer_check", "releases/<id>"),
-        (None, "tree_digest", "releases/<id> = отметке"),
-        (None, "write_atomic", "accept/<id>.toml: max(стадия, verified)"),
+        (None, "tree_digest", "releases/<id> = mark"),
+        (None, "write_atomic", "accept/<id>.toml: max(stage, verified)"),
     ),
     "admin": (
         ("py-staging=present", "remove_own_tree", "admin-python/.staging"),
@@ -402,16 +412,16 @@ ROUTES: Mapping[str, tuple[RouteStep, ...]] = {
     ),
 }
 GUARD_TEXT: Mapping[str, str] = {
-    "r=root": "корень `releases/<id>` у root",
-    "r=builder": "корень у `df-build`",
-    "S=tree": "есть `staging/<id>/tree`",
-    "S=container": "есть `staging/<id>` без `tree`",
-    "admin=present": "есть `admin/<id>`",
-    "m=present": "есть отметка",
-    "not reg": "id не в `releases.toml`",
-    "py=absent": "нет `admin-python/cpython-…`",
-    "py-staging=present": "есть `admin-python/.staging`",
-    "local_bin=trusted": "`/usr/local/bin` проходит политику доверенных путей",
+    "r=root": "the root directory `releases/<id>` is root's",
+    "r=builder": "the root directory is `df-build`'s",
+    "S=tree": "`staging/<id>/tree` is present",
+    "S=container": "`staging/<id>` is present without `tree`",
+    "admin=present": "`admin/<id>` is present",
+    "m=present": "the mark is present",
+    "not reg": "id is not in `releases.toml`",
+    "py=absent": "`admin-python/cpython-…` is absent",
+    "py-staging=present": "`admin-python/.staging` is present",
+    "local_bin=trusted": "`/usr/local/bin` passes the trusted-path policy",
 }
 GUARD_NAMES: frozenset[str] = frozenset(GUARD_TEXT)
 # r9-N1: every guard reads only directories that settle syncs (else a guard could
@@ -433,16 +443,15 @@ GUARD_SOURCES: Mapping[str, tuple[str, ...]] = {
 # effects. A leaf contains no other leaf: what changes state is a protocol step or a
 # route step, never a hidden call inside a check or a primitive.
 CALL_KINDS: Mapping[str, str] = {
-    "check": "ничего не меняет: ни одного изменения файлов, ни одного запуска от "
-    "`df-build`",
-    "process": "только процессы `df-build`; файлы не меняет",
-    "builder": "запуск от `df-build`; меняет только названные объекты `df-build`, "
-    "root их не открывает",
+    "check": "changes nothing: not one change of files, not one run as `df-build`",
+    "process": "only the processes of `df-build`; changes no files",
+    "builder": "run as `df-build`; changes only the named objects of `df-build`, "
+    "root does not open them",
 }
 CALLS: Mapping[str, tuple[str, str]] = {
     "run_build": (
         "builder",
-        "`releases/<id>` (до `seal`), `build_home/tmp`, `build_home/cache`",
+        "`releases/<id>` (before `seal`), `build_home/tmp`, `build_home/cache`",
     ),
     "reap_user_processes": ("process", ""),
     "check_links": ("check", ""),
@@ -452,8 +461,8 @@ CALLS: Mapping[str, tuple[str, str]] = {
     "transfer_check": (
         "builder",
         (
-            "запуски от `df-build` с `HOME = build_home`; требует отсутствия "
-            "`build_home/tmp` и `build_home/cache`; ничего не удаляет"
+            "runs as `df-build` with `HOME = build_home`; requires the absence of "
+            "`build_home/tmp` and `build_home/cache`; removes nothing"
         ),
     ),
     "tree_digest": ("check", ""),
@@ -481,27 +490,27 @@ WRAPS: Mapping[str, str] = {
 #: primitive refuses an absent object (skipping is the guard's job).
 ABSENT_OK: Mapping[str, str] = {
     "cleanup_tree": "`removed`",
-    "cleanup_build_home": "`absent` — так решает `df-build` (`find build_home "
-    "-mindepth 1 -maxdepth 1 -name <имя>`), root не смотрит",
+    "cleanup_build_home": "`absent` — decided by `df-build` (`find build_home "
+    "-mindepth 1 -maxdepth 1 -name <name>`), root does not look",
 }
 #: Preconditions a primitive checks itself (refusal, not skip).
 REQUIRES: Mapping[str, str] = {
-    "remove_own_tree": "объект есть, владелец корня root; для `releases/<id>`, "
-    "`admin/<id>` — id не в `releases.toml`",
-    "cleanup_tree": "родитель есть (root открывает его); ссылка или не каталог — "
-    "`unlink`; иначе очиститель",
-    "cleanup_build_home": "очиститель запущен и уложился в срок; ошибка доступа — "
-    "отказ, не отсутствие",
-    "install_admin_python": "`.staging` и `cpython-…` нет; Python ≥ 3.12; "
-    "`admin-home` — каталог root `0700`; версия `uv` подтверждена (сверка загрузки "
-    "и перенос, §3.9); дерево `cpython-…` — root, без записи группы и всех, ссылки "
-    "относительные и внутри",
-    "remove_empty_dir": "объект есть, пуст, владелец root",
-    "remove_durably": "файл есть",
-    "accept_copy": "`staging/<id>/tree` не порван (`built` после смены boot — "
-    "пересборка)",
-    "write_atomic": "отметка: стадия не ниже действующей",
-    "activate": "запись `allowed`, дерево и `admin` целы",
+    "remove_own_tree": "the object is present, its root directory is owned by root; "
+    "for `releases/<id>`, `admin/<id>` — id is not in `releases.toml`",
+    "cleanup_tree": "the parent is present (root opens it); a link or not a "
+    "directory — `unlink`; otherwise the cleaner",
+    "cleanup_build_home": "the cleaner was run and finished in time; an access "
+    "error — a refusal, not absence",
+    "install_admin_python": "`.staging` and `cpython-…` are absent; Python ≥ 3.12; "
+    "`admin-home` — root's directory `0700`; the `uv` version is confirmed (download "
+    "check and move, §3.9); the `cpython-…` tree — root's, not writable by group or "
+    "others, links relative and inside",
+    "remove_empty_dir": "the object is present, empty, owned by root",
+    "remove_durably": "the file is present",
+    "accept_copy": "`staging/<id>/tree` is not torn (`built` after a boot change — "
+    "rebuild)",
+    "write_atomic": "mark: the stage is not lower than the current one",
+    "activate": "the record is `allowed`, the tree and `admin` are intact",
 }
 
 # r13-N3: the cases of the sync twins. A protocol in SYNC_PARENTS is called with
@@ -885,7 +894,7 @@ _NAMES = {
 _ORDER = ("P", "reg", "intact", "cur", "L", "m", "r", "full", "A", "S")
 _ACTION_TEXT = {
     "": "—",
-    "stop": "стоп: «релиз повреждён» (§3.8)",
+    "stop": 'stop: "release is damaged" (§3.8)',
     "commit-config": "`commit-config`",
     "launcher": "`launcher`",
     "activate": "`activate`",
@@ -911,7 +920,7 @@ _DIR_SHORT = {
     "admin_python": "/opt/df/admin-python/",
     "opt_bin": "/opt/df/bin/",
     "local_bin": "/usr/local/bin/",
-    "home_parent": "<родитель home>",
+    "home_parent": "<home's parent>",
     "quarantine": "staging/.quarantine/",
 }
 
@@ -929,7 +938,7 @@ def _render_cube(c: Cube) -> str:
         v = sorted(c[k], key=list(DOMAINS[k]).index)
         n = _NAMES[k]
         if DOMAINS[k] == (0, 1):
-            parts.append(f"`{n}`" if v == [1] else f"не `{n}`")
+            parts.append(f"`{n}`" if v == [1] else f"not `{n}`")
         elif len(v) == 1:
             parts.append(f"`{n} = {v[0]}`")
         else:
@@ -939,29 +948,27 @@ def _render_cube(c: Cube) -> str:
 
 def render_table() -> str:
     """Spec 3.3 table, byte for byte as between the `install-table` markers."""
-    lines = ["| Фаза | Условие | Действие | После |", "|---|---|---|---|"]
+    lines = ["| Phase | Condition | Action | After |", "|---|---|---|---|"]
     for r in ROWS:
         if r.phase == "committed":
-            cond = "нет `P`"
+            cond = "no `P`"
         else:
-            cond = "; либо ".join(_render_cube(c) for c in r.cubes)
+            cond = "; or ".join(_render_cube(c) for c in r.cubes)
             if all(_is_pre(c) for c in r.cubes):
-                cond = "до регистрации: " + cond
+                cond = "pre-registration: " + cond
         after = ", ".join(f"`{p}`" for p in r.post) or "—"
         lines.append(f"| `{r.phase}` | {cond} | {_ACTION_TEXT[r.action]} | {after} |")
     u = UNKNOWN_ROW
     after = ", ".join(f"`{p}`" for p in u.post)
-    lines.append(
-        f"| `{u.phase}` | ни одна строка | {_ACTION_TEXT[u.action]} | {after} |"
-    )
+    lines.append(f"| `{u.phase}` | no row | {_ACTION_TEXT[u.action]} | {after} |")
     return "\n".join(lines)
 
 
 def render_settle() -> str:
     """Spec 3.3 item 1 table, byte for byte as between the `install-settle` markers."""
-    when = "при захвате и в каждой итерации `drive`"
+    when = "at acquisition and in every iteration of `drive`"
     lines = [
-        "| Факт | Каталоги, закрепляемые до использования | Когда |",
+        "| Fact | Directories synced before use | When |",
         "|---|---|---|",
     ]
     for f in _ORDER:
@@ -969,11 +976,11 @@ def render_settle() -> str:
         lines.append(f"| `{_NAMES[f]}` | {dirs} | {when} |")
     for f, ds in ACCOUNT_SOURCES.items():
         dirs = "; ".join(DIRS[d] for d in ds)
-        lines.append(f"| {_ACCOUNT_NAMES[f]} | {dirs} | при захвате |")
+        lines.append(f"| {_ACCOUNT_NAMES[f]} | {dirs} | at acquisition |")
     for d in SETTLE_FIRST:
         lines.append(
-            f"| не факт: приёмник `cleanup_tree` | {NON_FACT_DIRS[d]} — **первым**, "
-            f"до каталогов фактов | {when} |"
+            f"| not a fact: the destination of `cleanup_tree` | {NON_FACT_DIRS[d]} — "
+            f"**first**, before the fact directories | {when} |"
         )
     return "\n".join(lines)
 
@@ -984,15 +991,15 @@ def _render_steps(steps: Steps) -> str:
         if op in ("change", "builder") or text:
             parts.append(text)
         else:
-            d = "родитель" if arg == "parent" else _DIR_SHORT[arg]
+            d = "parent" if arg == "parent" else _DIR_SHORT[arg]
             parts.append(f"`sync_dir({d})`")
-    return " → ".join(parts) or "ничего"
+    return " → ".join(parts) or "nothing"
 
 
 def render_protocols() -> str:
     """Spec 3.3 protocol table, as between the `install-protocols` markers."""
     lines = [
-        "| Примитив | Шаги по порядку (после каждого изменения — точка сбоя) |",
+        "| Primitive | Steps in order (a fault point after every change) |",
         "|---|---|",
     ]
     for name in PROTOCOLS:
@@ -1001,7 +1008,7 @@ def render_protocols() -> str:
             body = _render_steps(vs[None])
         else:
             body = "; ".join(
-                f"вариант `{v}` ({VARIANT_WHEN[name][str(v)]}): {_render_steps(st)}"
+                f"variant `{v}` ({VARIANT_WHEN[name][str(v)]}): {_render_steps(st)}"
                 for v, st in vs.items()
             )
         lines.append(f"| `{name}` | {body} |")
@@ -1012,15 +1019,15 @@ def _render_call(guards: tuple[str, ...], call: str, target: str) -> str:
     what = f"`{call}`" + (f" {target}" if target else "")
     if not guards:
         return what
-    return f"если {' и '.join(GUARD_TEXT[g] for g in guards)}: {what}"
+    return f"if {' and '.join(GUARD_TEXT[g] for g in guards)}: {what}"
 
 
 def render_routes() -> str:
     """Spec 3.3 route tables, as between the `install-routes` markers."""
     lines = [
         (
-            "| Маршрут | Шаги по порядку (условие проверяется перед шагом; ложно — "
-            "шаг пропускается) |"
+            "| Route | Steps in order (the condition is checked before the step; "
+            "false — the step is skipped) |"
         ),
         "|---|---|",
     ]
@@ -1032,13 +1039,17 @@ def render_routes() -> str:
         lines.append(f"| `{name}` | " + " → ".join(parts) + " |")
     lines += [
         "",
-        "| Примитив | Проверяет сам (иначе отказ) | Объекта нет |",
+        "| Primitive | Checks itself (otherwise refusal) | Object absent |",
         "|---|---|---|",
     ]
     lines += [
-        f"| `{k}` | {v} | {ABSENT_OK.get(k, 'отказ')} |" for k, v in REQUIRES.items()
+        f"| `{k}` | {v} | {ABSENT_OK.get(k, 'refusal')} |" for k, v in REQUIRES.items()
     ]
-    lines += ["", "| Вызов без протокола | Вид | Что меняет |", "|---|---|---|"]
+    lines += [
+        "",
+        "| Call without a protocol | Kind | What it changes |",
+        "|---|---|---|",
+    ]
     lines += [
         f"| `{k}` | {kind} | {eff or CALL_KINDS[kind]} |"
         for k, (kind, eff) in CALLS.items()
@@ -1049,7 +1060,7 @@ def render_routes() -> str:
 def render_route_calls() -> str:
     """The plan's Task 9 table `install-route-calls`: the full unfolding of every
     action route with guards and targets, repeats not collapsed (r10-N1)."""
-    lines = ["| Действие | Вызовы по порядку (с условиями и объектами) |", "|---|---|"]
+    lines = ["| Action | Calls in order (with conditions and objects) |", "|---|---|"]
     for name in ACTION_ROUTES:
         parts = [
             _render_call(g, call, target) for g, call, target in unfold_route(name)

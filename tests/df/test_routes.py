@@ -996,7 +996,7 @@ def test_built_mark_takes_boot_and_uv_of_the_build(
 
     monkeypatch.setattr(routes.build_mod, "run_build", run_build)
     calls = make_calls(fl)
-    calls["run_build"]("от `df-build`")
+    calls["run_build"]("as `df-build`")
     assert runners == [plat.run_as]
     calls["write_mark"]("accept/<id>.toml: built")
     mark = _mark(fl)
@@ -1047,7 +1047,7 @@ def test_verify_mark_carries_from_the_record_not_boot_id(
     old = _write(fl, "copied")
     monkeypatch.setattr(fsutil, "boot_id", _no_boot_id)
     ctx = RouteContext(python_declared={"r1": "3.13.1 (main)"})
-    make_calls(fl, ctx)["write_mark"]("accept/<id>.toml: max(стадия, verified)")
+    make_calls(fl, ctx)["write_mark"]("accept/<id>.toml: max(stage, verified)")
     assert _mark(fl) == dataclasses.replace(
         old, stage="verified", python_declared='{"r1":"3.13.1 (main)"}'
     )
@@ -1057,7 +1057,7 @@ def test_verify_mark_needs_the_transfer_check_answers(fl: FakeLayout) -> None:
     """I4a: no `transfer_check` in this process — no `verified` mark."""
     _write(fl, "copied")
     with pytest.raises(StepFailed, match="python_declared") as exc:
-        make_calls(fl)["write_mark"]("accept/<id>.toml: max(стадия, verified)")
+        make_calls(fl)["write_mark"]("accept/<id>.toml: max(stage, verified)")
     assert exc.value.step == "mark"
     mark = _mark(fl)
     assert mark is not None and mark.stage == "copied"
@@ -1069,7 +1069,7 @@ def test_verify_mark_keeps_a_higher_admin_mark(
     old = _write(fl, "admin")
     monkeypatch.setattr(fsutil, "boot_id", _no_boot_id)
     fl.clear()
-    make_calls(fl)["write_mark"]("accept/<id>.toml: max(стадия, verified)")
+    make_calls(fl)["write_mark"]("accept/<id>.toml: max(stage, verified)")
     assert _mark(fl) == old
     assert fl.events == [
         ("renamed", fl.layout.mark_file(ID)),
@@ -1119,10 +1119,10 @@ def test_tree_digest_check_against_the_mark(fl: FakeLayout) -> None:
     (tree / "src").mkdir(parents=True)
     _write(fl, "copied", tree_digest=tree_digest(tree))
     calls = make_calls(fl)
-    calls["tree_digest"]("releases/<id> = отметке")
+    calls["tree_digest"]("releases/<id> = mark")
     (tree / "src" / "late.py").write_text("x\n")
     with pytest.raises(StepFailed) as exc:
-        calls["tree_digest"]("releases/<id> = отметке")
+        calls["tree_digest"]("releases/<id> = mark")
     assert exc.value.step == "verify"
 
 
