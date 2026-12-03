@@ -264,7 +264,7 @@ def test_manifest_of_other_identity_refused(world: World, capsys, field: str) ->
     """Идентичность (product, ws_id, request_id) — по ветке и `--repo`, не по манифесту."""
     other = {"request_id": "approve-2-1-2", "ws_id": "ws-8", "product": "owner/other"}
     world.manifest = manifest(**{field: other[field]})
-    assert world.run() == 3 and f"манифест: {field}" in capsys.readouterr().err
+    assert world.run() == 3 and f"manifest: {field}" in capsys.readouterr().err
 
 
 def test_malformed_manifest_refused(world: World, capsys) -> None:

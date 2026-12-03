@@ -116,7 +116,7 @@ def test_act_status_without_config_is_named_refusal(tmp_path: Path) -> None:
     deps = act_status.real_deps(state)  # type: ignore[arg-type]
     live = act_status.live_policy(state, deps)  # type: ignore[arg-type]
     assert isinstance(live, Unavailable)
-    assert live.reason.startswith("конфиг DarkFactory: ")
+    assert live.reason.startswith("DarkFactory config: ")
 
 
 def _premerge_creds(env: dict[str, str]) -> list[tuple[str, Path | None]]:

@@ -37,13 +37,13 @@ def load_settings(config_home: Path) -> ActSettings:
     if data is None:
         return ActSettings(DEFAULT_REVIEW_V1, False)
     if unknown := set(data) - _KEYS:
-        raise SettingsError(f"{path}: неизвестные ключи {sorted(unknown)}")
+        raise SettingsError(f"{path}: unknown keys {sorted(unknown)}")
     review = data.get("review_v1", DEFAULT_REVIEW_V1)
     migration = data.get("act_migration", "off")
     if type(review) is not bool:
-        raise SettingsError(f"{path}: review_v1 — bool")
+        raise SettingsError(f"{path}: review_v1 must be a bool")
     if type(migration) is not str or migration not in _MIGRATION_VALUES:
-        raise SettingsError(f"{path}: act_migration — off|draining")
+        raise SettingsError(f"{path}: act_migration must be off|draining")
     return ActSettings(review, migration == "draining")
 
 
@@ -54,4 +54,4 @@ def _read(path: Path) -> dict[str, object] | None:
             return None
         return tomllib.loads(path.read_text(encoding="utf-8"))
     except (tomllib.TOMLDecodeError, OSError, UnicodeDecodeError) as exc:
-        raise SettingsError(f"{path}: не читается ({exc})") from exc
+        raise SettingsError(f"{path}: cannot be read ({exc})") from exc

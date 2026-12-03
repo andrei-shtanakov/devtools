@@ -47,35 +47,35 @@ def _load_yaml(text: str, name: str) -> Any:
     try:
         return yaml.safe_load(text)
     except yaml.YAMLError as exc:
-        raise PolicyError(f"{name}: не разбирается как YAML") from exc
+        raise PolicyError(f"{name}: cannot be parsed as YAML") from exc
 
 
 def _accounts(text: str, key: str) -> frozenset[str]:
     lines = ssot_env.definition_lines(text, key)
     if len(lines) != 1:
-        raise PolicyError(f"{APPROVERS_FILE}: {key} — ожидалась ровно одна строка")
+        raise PolicyError(f"{APPROVERS_FILE}: {key} — expected exactly one line")
     accounts = frozenset(p.strip() for p in lines[0].split(",") if p.strip())
     if not accounts:
-        raise PolicyError(f"{APPROVERS_FILE}: {key} пуст")
+        raise PolicyError(f"{APPROVERS_FILE}: {key} is empty")
     return accounts
 
 
 def _modes(text: str) -> dict[str, str]:
     data = _load_yaml(text, MODES_FILE)
     if not isinstance(data, dict) or data.get("schema") != MODES_SCHEMA:
-        raise PolicyError(f"{MODES_FILE}: схема не {MODES_SCHEMA}")
+        raise PolicyError(f"{MODES_FILE}: the schema is not {MODES_SCHEMA}")
     modes = data.get("modes")
     if not isinstance(modes, dict) or any(
         not isinstance(k, str) or v not in MODES for k, v in modes.items()
     ):
-        raise PolicyError(f"{MODES_FILE}: modes — отображение repo → merge|review")
+        raise PolicyError(f"{MODES_FILE}: modes must map repo → merge|review")
     return dict(modes)
 
 
 def _identities(data: dict[str, Any], field: str) -> frozenset[str]:
     value = data.get(field)
     if not isinstance(value, list) or not all(isinstance(v, str) for v in value):
-        raise PolicyError(f"{ACTORS_FILE}: {field} — список строк")
+        raise PolicyError(f"{ACTORS_FILE}: {field} must be a list of strings")
     return frozenset(value)
 
 
@@ -83,23 +83,23 @@ def _decode(files: Mapping[str, bytes]) -> dict[str, str]:
     try:
         return {name: files[name].decode("utf-8") for name in POLICY_FILES}
     except UnicodeDecodeError as exc:
-        raise PolicyError("набор политик не в UTF-8") from exc
+        raise PolicyError("the policy set is not UTF-8") from exc
 
 
 def parse_policy_set(activation_commit: str, files: Mapping[str, bytes]) -> PolicySet:
     """Разбор набора; любой отсутствующий файл или противоречие — `PolicyError`."""
     missing = [name for name in POLICY_FILES if name not in files]
     if missing:
-        raise PolicyError(f"в {activation_commit} нет {', '.join(missing)}")
+        raise PolicyError(f"{activation_commit} has no {', '.join(missing)}")
     text = _decode(files)
     actors = _load_yaml(text[ACTORS_FILE], ACTORS_FILE)
     if not isinstance(actors, dict) or actors.get("version") != 1:
-        raise PolicyError(f"{ACTORS_FILE}: ожидалась version: 1")
+        raise PolicyError(f"{ACTORS_FILE}: expected version: 1")
     humans = _identities(actors, "human_identities")
     agents = _identities(actors, "agent_identities")
     if humans & agents:
         both = sorted(humans & agents)
-        raise PolicyError(f"{ACTORS_FILE}: пересечение human/agent {both}")
+        raise PolicyError(f"{ACTORS_FILE}: human/agent overlap {both}")
     return PolicySet(
         activation_commit,
         _accounts(text[APPROVERS_FILE], "AUTHORIZED_APPROVER_ACCOUNTS"),

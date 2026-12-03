@@ -13025,7 +13025,7 @@ def test_review_noop_refused_without_fresh_approval(
     with pytest.raises(RuntimeError, match="гейт §I12 вызван"):
         tb.deliver_superseded(state, _ProvOps(prs=[_MERGED_PR]))
     out = capsys.readouterr().out
-    assert f"бесследного no-op нет (узел requirements: {verdict})" in out
+    assert f"бесследного no-op нет (node requirements: {verdict})" in out
 
 
 def test_review_noop_refused_when_mode_unset(tmp_path, monkeypatch, capsys) -> None:
@@ -13042,7 +13042,7 @@ def test_review_noop_refused_when_mode_unset(tmp_path, monkeypatch, capsys) -> N
     with pytest.raises(RuntimeError, match="гейт §I12 вызван"):
         tb.deliver_superseded(state, _ProvOps(prs=[_MERGED_PR]))
     assert (
-        "бесследного no-op нет (режим акта продукта: нет привязки)"
+        "бесследного no-op нет (product act mode: нет привязки)"
         in capsys.readouterr().out
     )
 

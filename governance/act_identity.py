@@ -48,7 +48,7 @@ def manifest_refusal(req: NodeRequest, ident: RequestIdentity) -> str | None:
         ("request_id", req.request_id, ident.request_id),
     ):
         if got != want:
-            return f"манифест: {name} {got} ≠ {want}"
+            return f"manifest: {name} {got} ≠ {want}"
     return None
 
 
@@ -57,16 +57,16 @@ def paths_refusal(req: NodeRequest, expected: Mapping[str, str]) -> str | None:
     for node, entry in sorted(req.nodes.items()):
         want = expected.get(node)
         if want is None:
-            return f"манифест: узел {node} не из активного DAG"
+            return f"manifest: node {node} is not in the active DAG"
         if entry.path != want:
-            return f"манифест: путь узла {node} {entry.path} ≠ {want}"
+            return f"manifest: path of node {node} {entry.path} ≠ {want}"
     return None
 
 
 def head_manifest_refusal(text_at_head: str | None, text_delivered: str) -> str | None:
     """Доставленный манифест лежит в одобренном head теми же байтами (§9.1 (а) п. 0)."""
     if text_at_head is None:
-        return "манифест есть в доставке, но не в одобренном head"
+        return "the manifest is in the delivery but not in the approved head"
     if text_at_head != text_delivered:
-        return "манифест доставки ≠ манифесту одобренного head"
+        return "the delivered manifest ≠ the manifest of the approved head"
     return None

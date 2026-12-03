@@ -321,14 +321,16 @@ def test_merged_without_merged_at_unavailable() -> None:
     ctx = context()
     ctx = replace(ctx, delivery=replace(ctx.delivery, merged_at=None))
     got = check_delivery(ctx)
-    assert isinstance(got, Unavailable) and got.reason == "доставка: нет merged_at"
+    assert isinstance(got, Unavailable) and got.reason == "delivery: no merged_at"
 
 
 def test_empty_epochs_unavailable_not_old_reader() -> None:
     """Ревью #665: пустой журнал эпох не читается как доставка до bootstrap."""
     ctx = context(epochs=(), request_act=None, legacy=lambda: LegacyAccepted("bob"))
     got = check_delivery(ctx)
-    assert isinstance(got, Unavailable) and got.reason == "журнал эпох не прочитан"
+    assert (
+        isinstance(got, Unavailable) and got.reason == "the epoch journal was not read"
+    )
 
 
 def test_agent_outside_merger_list() -> None:
@@ -343,7 +345,7 @@ def test_old_reader_without_legacy_verdict_unavailable() -> None:
     got = check_delivery(context(merged_at="07:00:00", request_act=None, legacy=None))
     assert (
         isinstance(got, Unavailable)
-        and got.reason == "вердикт старой проверки не вычислен"
+        and got.reason == "the verdict of the old check was not computed"
     )
 
 
@@ -352,7 +354,7 @@ def test_activations_out_of_order_unavailable() -> None:
     ranges = {1: (act("p1", "09:00:00"), act("p2", "08:30:00"))}
     got = check_delivery(context(ranges=ranges))
     assert isinstance(got, Unavailable)
-    assert got.reason == "merged_at активаций противоречит first-parent"
+    assert got.reason == "merged_at of the activations contradicts first-parent"
 
 
 def test_before_bootstrap_unmarked_goes_to_old_reader() -> None:
@@ -517,7 +519,7 @@ def test_pinned_policy_defensive_guards() -> None:
     assert isinstance(empty, Unavailable)
     unread = replace(ctx, policy_sets={})
     got = _pinned_policy(unread, (act("p1", "08:00:00"),), clock)
-    assert isinstance(got, Unavailable) and got.reason == "набор не загружен"
+    assert isinstance(got, Unavailable) and got.reason == "the policy set is not loaded"
 
 
 def test_old_code_not_called_before_admission() -> None:

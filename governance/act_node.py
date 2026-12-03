@@ -87,8 +87,8 @@ class Creation:
 
 
 _DRAINING = (
-    "act_migration = draining: заявки без маркера не создаются (§10 п. 1) — "
-    "дождитесь активации ACT_MODE=review для продукта"
+    "act_migration = draining: requests without a marker are not created "
+    "(§10 item 1) — wait for the activation of ACT_MODE=review for the product"
 )
 
 
@@ -104,23 +104,24 @@ def creation(
     создания, не заявка без маркера (ревизия b1, B1-5); нечитаемые настройки
     установки — такой же отказ."""
     if isinstance(live, Unavailable):
-        raise an._unresolved(f"режим акта продукта: {live.reason}")
+        raise an._unresolved(f"product act mode: {live.reason}")
     settings = deps.settings
     if not isinstance(settings, ActSettings):
-        reason = settings.reason if isinstance(settings, Unavailable) else "не заданы"
-        raise an._unresolved(f"настройки акта: {reason}")
+        reason = settings.reason if isinstance(settings, Unavailable) else "not set"
+        raise an._unresolved(f"act settings: {reason}")
     if live.mode != "review":
         if settings.draining:
             raise RuntimeError(_DRAINING)
         return Creation(None, None, ())
     if not settings.review_v1:
         raise RuntimeError(
-            f"ACT_MODE[{state.repo_slug}] = review, а review_v1 в act.toml выключен — "
-            "заявка не создаётся (§10): включите review_v1 либо дождитесь дефолта M4"
+            f"ACT_MODE[{state.repo_slug}] = review, but review_v1 in act.toml is off — "
+            "the request is not created (§10): turn review_v1 on or wait for the "
+            "M4 default"
         )
     history = act_status.load_history(ops, state, an._base_ref(state))
     if isinstance(history, Unavailable):
-        raise an._unresolved(f"история заявок узлов: {history.reason}")
+        raise an._unresolved(f"node request history: {history.reason}")
     pin = PolicyPin(
         live.trust.source.repo,
         live.trust.source.branch,
@@ -185,7 +186,7 @@ def label_for(op: Mapping) -> str:
 def _invalidate(state: RunState, key: str, reason: str) -> NoReturn:
     al.invalidate_request(state, key, reason)
     raise RuntimeError(
-        f"{reason}. Заявка {key} — invalidated; продолжение — новая заявка "
+        f"{reason}. Request {key} is invalidated; to continue, make a new request "
         f"(`--repropose {key}`)"
     )
 
@@ -195,11 +196,15 @@ def _manifest(state: RunState, ops: Ops, head: str, key: str) -> NodeRequest | N
     if fact.outcome is Outcome.ABSENT:
         return None
     if fact.outcome is not Outcome.FOUND or fact.value is None:
-        raise an._unresolved(f"манифест заявки {key} в {head[:12]} — {fact.detail}")
+        raise an._unresolved(
+            f"manifest of request {key} at {head[:12]} — {fact.detail}"
+        )
     try:
         return parse_manifest(fact.value)
     except RequestError as exc:
-        _invalidate(state, key, f"манифест в одобренном коммите не читается: {exc}")
+        _invalidate(
+            state, key, f"the manifest in the approved commit cannot be read: {exc}"
+        )
 
 
 def _binding_refusal(
@@ -221,11 +226,15 @@ def _binding_refusal(
     for node in req.nodes:
         fact = bundle_inputs.direct_blobs(state, ops, dag, node, head)
         if fact.outcome is Outcome.FORBIDDEN:
-            return f"прямые входы {node}: {fact.detail}"
+            return f"direct inputs of {node}: {fact.detail}"
         if fact.outcome is not Outcome.FOUND or fact.value is None:
-            raise an._unresolved(f"прямые входы {node} в {head[:12]} — {fact.detail}")
+            raise an._unresolved(
+                f"direct inputs of {node} at {head[:12]} — {fact.detail}"
+            )
         if dict(req.upstream_pins[node]) != fact.value:
-            return f"манифест: upstream-пины {node} ≠ прямым входам в {head[:12]}"
+            return (
+                f"manifest: upstream pins of {node} ≠ the direct inputs at {head[:12]}"
+            )
     return None
 
 
@@ -236,13 +245,15 @@ def _check_marked(
     req = _manifest(state, ops, head, key)
     if (op.get("act") == ACT_REVIEW_V1) != (req is not None):
         _invalidate(
-            state, key, "зеркало act в run.json расходится с манифестом в голове PR"
+            state,
+            key,
+            "the act mirror in run.json diverges from the manifest at the PR head",
         )
     if req is None:
         return None
     body = ops.pr_body_fact(state.repo_slug, pr)
     if body.outcome is not Outcome.FOUND or body.value is None:
-        raise an._unresolved(f"тело candidate-PR #{pr} — {body.detail}")
+        raise an._unresolved(f"body of candidate-PR #{pr} — {body.detail}")
     refusal = mirror_mismatch(req, key, op, body.value)
     if refusal is None:
         refusal = _binding_refusal(state, ops, dag, op, req, head, key)
@@ -266,7 +277,7 @@ def route(
     facts = an._pr_facts(state, ops, pr)
     head = facts.get("headRefOid")
     if not isinstance(head, str) or len(head) != 40:
-        raise an._unresolved(f"голова candidate-PR #{pr} не названа")
+        raise an._unresolved(f"the head of candidate-PR #{pr} is not named")
     where = an._disposition(facts, pr)
     req = _check_marked(state, ops, dag, op, key, pr, head)
     if where is Disposition.OPEN:
@@ -277,7 +288,7 @@ def route(
     if req is None:
         live = act_status.mode_probe(state, deps)
         if isinstance(live, Unavailable):
-            raise an._unresolved(f"режим акта продукта: {live.reason}")
+            raise an._unresolved(f"product act mode: {live.reason}")
         if live.mode == act_trust.PRE_MIGRATION:
             # записи ACT_MODE[P] не было никогда: admission на T — legacy (§10),
             # тот же исход, что дал бы полный перебор; старый код продолжает
@@ -297,9 +308,11 @@ def _open(
     deps = DEPS_FACTORY(state)
     live = act_status.mode_probe(state, deps)
     if isinstance(live, Unavailable):
-        raise an._unresolved(f"режим акта продукта: {live.reason}")
+        raise an._unresolved(f"product act mode: {live.reason}")
     if live.mode != "review":
-        raise an._unresolved(f"заявка review/v1, а режим продукта сейчас — {live.mode}")
+        raise an._unresolved(
+            f"review/v1 request, but the product mode now is {live.mode}"
+        )
     refusal = live_policy_refusal(req.policy, live.activation.merge_commit)
     if refusal is not None:
         _invalidate(state, key, refusal)
@@ -307,17 +320,18 @@ def _open(
     base_tip = _run_base_tip(state, ops, pr, facts)
     review = act_facts.open_review(deps.gh, state.repo_slug, pr)
     if isinstance(review, Unavailable):
-        raise an._unresolved(f"ревью candidate-PR #{pr}: {review.reason}")
+        raise an._unresolved(f"reviews of candidate-PR #{pr}: {review.reason}")
     if review.head_sha != head:
-        raise an._unresolved(f"голова PR #{pr} сдвинулась между чтениями")
+        raise an._unresolved(f"the head of PR #{pr} moved between reads")
     effective = act_facts.effective(review, Clock(deps.now()))
     if isinstance(effective, Unavailable):
-        raise an._unresolved(f"эффективные ревью PR #{pr}: {effective.reason}")
+        raise an._unresolved(f"effective reviews of PR #{pr}: {effective.reason}")
     act = find_act(head, effective, live.policy)
     if act is None:
         return an.ApprovalOutcome(
-            f"{WAITING_HUMAN_APPROVAL}: candidate-PR #{pr} ждёт approve человека из "
-            f"human_approvers по head {head[:12]}. Заявка {key} жива",
+            f"{WAITING_HUMAN_APPROVAL}: candidate-PR #{pr} is waiting for an approve "
+            f"by a human from human_approvers on head {head[:12]}. "
+            f"Request {key} is live",
             request=key,
         )
     # обязательные проверки — тем же ожиданием, что finalize и stop-PR: approve,
@@ -327,21 +341,23 @@ def _open(
     if waited is not None:
         lead = f"{WAITING_DELIVERY}: " if waited.retry else ""
         return an.ApprovalOutcome(
-            f"{lead}approve {act.login} есть, {waited.reason}. Заявка {key} жива",
+            f"{lead}approve by {act.login} is there, {waited.reason}. "
+            f"Request {key} is live",
             request=key,
         )
     code = ops.merge(state.repo, pr, head, base_tip)
     if code != 0:
-        hint = an._MERGE_CODE_HINTS.get(code, "мерж не выполнен")
+        hint = an._MERGE_CODE_HINTS.get(code, "the merge was not performed")
         return an.ApprovalOutcome(
-            f"approve {act.login} есть, агентская доставка отказала кодом {code}: "
-            f"{hint}. Заявка {key} жива",
+            f"approve by {act.login} is there, the agent delivery refused with code "
+            f"{code}: {hint}. Request {key} is live",
             request=key,
             merge_code=code,
         )
     return an.ApprovalOutcome(
-        f"{WAITING_DELIVERY}: candidate-PR #{pr} доставлен агентом после approve "
-        f"{act.login}; повторите вызов — решение по доставке и конверт",
+        f"{WAITING_DELIVERY}: candidate-PR #{pr} was delivered by the agent after "
+        f"the approve by {act.login}; repeat the call — the delivery decision and "
+        "the envelope",
         request=key,
     )
 
@@ -354,7 +370,9 @@ def _require_head_content(
     мержа дал бы `Rejected(i_content)`. Не прочитано — отказ без эффектов."""
     hashes = _head_hashes(state, ops, req, head)
     if isinstance(hashes, Unavailable):
-        raise an._unresolved(f"self-hash узлов в голове PR #{pr}: {hashes.reason}")
+        raise an._unresolved(
+            f"self-hash of the nodes at the head of PR #{pr}: {hashes.reason}"
+        )
     drift = sorted(
         e.path for e in req.nodes.values() if hashes.get(e.path) != e.content_hash
     )
@@ -362,8 +380,8 @@ def _require_head_content(
         _invalidate(
             state,
             key,
-            f"{I_CONTENT}: байты {', '.join(drift)} в голове {head[:12]} не равны "
-            "content_hash манифеста — доставка не выполняется",
+            f"{I_CONTENT}: the bytes of {', '.join(drift)} at head {head[:12]} do not "
+            "equal content_hash of the manifest — the delivery is not performed",
         )
 
 
@@ -377,11 +395,11 @@ def _run_base_tip(state: RunState, ops: Ops, pr: int, facts: dict) -> str:
     target = facts.get("baseRefName")
     if target != base:
         raise an._unresolved(
-            f"candidate-PR #{pr} нацелен на {target!r}, а не на базу прогона {base}"
+            f"candidate-PR #{pr} targets {target!r}, not the run base {base}"
         )
     tip = ops.remote_branch_head_fact(state.repo_slug, base)
     if tip.outcome is not Outcome.FOUND or not tip.value:
-        raise an._unresolved(f"верхушка базы {base} на фордже — {tip.detail}")
+        raise an._unresolved(f"tip of base {base} on the forge — {tip.detail}")
     return tip.value
 
 
@@ -404,7 +422,7 @@ def _head_hashes(
     for entry in req.nodes.values():
         text = ops.show_file(state.target_dir, head, entry.path)
         if text is None:
-            return Unavailable(f"{entry.path} в {head[:12]} не читается")
+            return Unavailable(f"{entry.path} at {head[:12]} cannot be read")
         try:
             hashes[entry.path] = self_hash_v(text, ACT_REVIEW_V1)
         except ProjectionError as exc:
@@ -431,7 +449,7 @@ def _delivery_outcome(
     читатель получает управление только через него."""
     context = act_status.Decider(state, ops, deps, dag).context()
     if isinstance(context, Unavailable):
-        raise an._unresolved(f"доверенный контекст: {context.reason}")
+        raise an._unresolved(f"trusted context: {context.reason}")
     trust, journal = context
     outcome, delivery = act_context.delivery_verdict(
         deps.readers,
@@ -472,18 +490,19 @@ def _merged(
         _invalidate(state, key, f"{outcome.code}: {outcome.detail}")
     if isinstance(outcome, Ambiguous):
         raise an._unresolved(
-            f"{AMBIGUOUS}: исход зависит от порядка событий секунды мержа — факты не "
-            f"изменятся; штатный выход — `--repropose {key}`"
+            f"{AMBIGUOUS}: the outcome depends on the order of the events within the "
+            f"merge second — the facts will not change; the regular way out is "
+            f"`--repropose {key}`"
         )
     if isinstance(outcome, Unavailable):
         tail = (
-            " — факты PR не изменятся; выход — `--repropose`"
+            " — the PR facts will not change; the way out is `--repropose`"
             if outcome.reason.startswith("actor_unresolved")
             else ""
         )
         raise an._unresolved(f"{outcome.reason}{tail}")
     if not isinstance(outcome, Accepted) or req is None or delivery is None:
-        raise an._unresolved(f"доставка candidate-PR #{pr} не установлена")
+        raise an._unresolved(f"the delivery of candidate-PR #{pr} is not established")
     _record_act(state, key, req, outcome, delivery, trust)
     current = DeliveredRequest(outcome.merge_commit, head, req)
     expected = {
@@ -519,8 +538,9 @@ def _record_act(
         accepted.merge_commit,
     ):
         raise an._unresolved(
-            f"заявка {key}: записан акт {op['review_id']}/{op['merge_commit']}, решение "
-            f"сейчас — {accepted.review_id}/{accepted.merge_commit}"
+            f"request {key}: the recorded act is {op['review_id']}/"
+            f"{op['merge_commit']}, the decision now is "
+            f"{accepted.review_id}/{accepted.merge_commit}"
         )
 
 
@@ -533,15 +553,16 @@ def envelope_commit_defect(
     """Коммит конверта — ровно пути конвертов узлов заявки с ожидаемым содержимым."""
     touched = ops.commit_files(state.target_dir, head)
     if touched is None:
-        return f"коммит конверта {head[:12]} не читается"
+        return f"envelope commit {head[:12]} cannot be read"
     want = {envelope_path(state.ws_id, n): text for n, text in expected.items()}
     if set(touched) != set(want):
         return (
-            f"коммит конверта трогает {sorted(touched)}, ожидались ровно {sorted(want)}"
+            f"the envelope commit touches {sorted(touched)}, "
+            f"expected exactly {sorted(want)}"
         )
     for path, text in sorted(want.items()):
         if ops.show_file(state.target_dir, head, path) != text:
-            return f"{path}: содержимое не равно ожидаемому конверту"
+            return f"{path}: the content does not equal the expected envelope"
     return None
 
 
@@ -569,7 +590,9 @@ def _finalize(
         )
         head = ops.rev_parse(state.target_dir, "HEAD")
         if head is None:
-            raise RuntimeError("коммит конверта не состоялся: HEAD не разрешается")
+            raise RuntimeError(
+                "the envelope commit did not happen: HEAD does not resolve"
+            )
         al.record_finalize_head_sha(state, key, head)
     else:
         an._switch_to_request_branch(state, ops, branch, head)
@@ -590,7 +613,8 @@ def _finalize(
     al.record_finalize_pr(state, key, pr)
     if who == "human":
         return an.ApprovalOutcome(
-            f"конверт вынесен PR #{pr}; мержит человек ({why}). Заявка {key} жива",
+            f"the envelope is put up as PR #{pr}; a human merges it ({why}). "
+            f"Request {key} is live",
             request=key,
         )
     return _agent_merge(state, ops, dag, key, expected, pr, head)
@@ -618,7 +642,8 @@ def _agent_merge(
     if reason is None:
         return _reconcile_finalize(state, ops, dag, key, expected)
     return an.ApprovalOutcome(
-        f"конверт вынесен PR #{pr}; {reason.reason}. Заявка {key} жива", request=key
+        f"the envelope is put up as PR #{pr}; {reason.reason}. Request {key} is live",
+        request=key,
     )
 
 
@@ -637,21 +662,25 @@ def _reconcile_finalize(
             and an.finalize_merge_policy(state.target_dir)[0] == "agent"
         ):
             return _agent_merge(state, ops, dag, key, expected, pr, str(head))
-        return an.ApprovalOutcome(f"PR конверта #{pr} открыт — ждём мержа", request=key)
+        return an.ApprovalOutcome(
+            f"envelope PR #{pr} is open — waiting for the merge", request=key
+        )
     if where is Disposition.CLOSED_UNMERGED:
-        _invalidate(state, key, f"PR конверта #{pr} закрыт без мержа")
+        _invalidate(state, key, f"envelope PR #{pr} was closed without a merge")
     event = af.merge_event(facts)
     if event.outcome is not Outcome.FOUND or event.value is None:
-        raise an._unresolved(f"merge-коммит PR конверта #{pr} — {event.detail}")
+        raise an._unresolved(f"merge commit of envelope PR #{pr} — {event.detail}")
     commit = event.value.commit
-    _require_in_base(state, ops, key, commit, f"PR конверта #{pr}")
+    _require_in_base(state, ops, key, commit, f"envelope PR #{pr}")
     for node, text in expected.items():
         got = ops.show_file(state.target_dir, commit, envelope_path(state.ws_id, node))
         if got is None:
-            raise an._unresolved(f"конверт {node} на {commit[:12]} не читается")
+            raise an._unresolved(f"envelope of {node} at {commit[:12]} cannot be read")
         if got != text:
             _invalidate(
-                state, key, f"PR конверта #{pr} доставил не тот конверт узла {node}"
+                state,
+                key,
+                f"envelope PR #{pr} delivered a wrong envelope of node {node}",
             )
     an._ensure_finalize_identity(state, ops, key, op)
     al.complete_request(state, key)
@@ -664,12 +693,12 @@ def _reconcile_finalize(
     )
     if refusal is not None:
         raise RuntimeError(
-            f"конверт review/v1 в base (PR #{pr}), заявка {key} завершена, но узлы не "
-            f"одобрены — {refusal}"
+            f"the review/v1 envelope is in base (PR #{pr}), request {key} is "
+            f"completed, but the nodes are not approved — {refusal}"
         )
     return an.ApprovalOutcome(
-        f"конверт review/v1 в base (PR #{pr}): узлы {', '.join(expected)} одобрены, "
-        f"заявка {key} завершена",
+        f"the review/v1 envelope is in base (PR #{pr}): nodes {', '.join(expected)} "
+        f"are approved, request {key} is completed",
         request=key,
     )
 
@@ -685,14 +714,16 @@ def _require_in_base(
 ) -> None:
     reached = _in_base(state, ops, commit)
     if reached is None:
-        raise an._unresolved(f"{what}: достижимость {commit[:12]} из базы")
+        raise an._unresolved(f"{what}: reachability of {commit[:12]} from the base")
     if not reached:
-        _invalidate(state, key, f"{what} смёржен не в базу {an._base_ref(state)}")
+        _invalidate(
+            state, key, f"{what} was merged not into base {an._base_ref(state)}"
+        )
 
 
 # --- переиздание (--repropose) -------------------------------------------------------
 
-REPROPOSED = "reproposed: переиздание заявки оператором (--repropose)"
+REPROPOSED = "reproposed: the request was reproposed by the operator (--repropose)"
 #: Шаги после засчитанного мержа candidate: акт (или авторизация мержа) уже
 #: записан, продолжение — `--approve-node`, не переиздание.
 _AFTER_MERGE = (al.Step.FINALIZE, al.Step.AWAIT_FINALIZE_MERGE)
@@ -713,19 +744,19 @@ def repropose(
     """
     op = {al.request_key(*nums): rec for nums, rec in al.requests(state)}.get(key)
     if op is None:
-        raise RuntimeError(f"заявки {key} нет в леджере")
+        raise RuntimeError(f"request {key} is not in the ledger")
     status = op.get("status")
     if status == al.STATUS_COMPLETED:
         raise RuntimeError(
-            f"заявка {key} завершена — одобрение не переиздаётся; остановить его — "
-            "`--reopen <node>`"
+            f"request {key} is completed — an approval is not reproposed; "
+            "to stop it use `--reopen <node>`"
         )
     if status != al.STATUS_STARTED and status not in al.TERMINAL_STATUSES:
-        raise RuntimeError(f"заявка {key}: статус {status!r} не распознан")
+        raise RuntimeError(f"request {key}: status {status!r} is not recognised")
     if al.next_step(op) in _AFTER_MERGE:
         raise RuntimeError(
-            f"заявка {key}: мерж candidate уже засчитан — продолжение "
-            "`--approve-node`, не переиздание"
+            f"request {key}: the candidate merge is already counted — continue with "
+            "`--approve-node`, not a reproposal"
         )
     successor = al.successor_of(state, key)
     if successor is not None:
@@ -773,7 +804,7 @@ def _undecided_delivery(
     deps = DEPS_FACTORY(state)
     live = act_status.mode_probe(state, deps)
     if isinstance(live, Unavailable):
-        raise an._unresolved(f"режим акта продукта (--repropose {key}): {live.reason}")
+        raise an._unresolved(f"product act mode (--repropose {key}): {live.reason}")
     if op.get("act") == ACT_REVIEW_V1:
         verdict = _marked_verdict(state, ops, dag, key, pr, deps, live)
     else:
@@ -783,8 +814,8 @@ def _undecided_delivery(
     if isinstance(verdict, (Unavailable, Ambiguous)):
         return verdict.reason
     raise RuntimeError(
-        f"заявка {key}: доставка candidate-PR #{pr} засчитывается (акт есть) — "
-        "продолжение `--approve-node`, не переиздание"
+        f"request {key}: the delivery of candidate-PR #{pr} counts (the act is there) "
+        "— continue with `--approve-node`, not a reproposal"
     )
 
 
@@ -799,11 +830,13 @@ def _marked_verdict(
 ) -> Any:
     """Вердикт доставки `review/v1` — тем же `Decider`, что у статусов узла."""
     if live.mode != "review":
-        raise an._unresolved(f"заявка review/v1, а режим продукта сейчас — {live.mode}")
+        raise an._unresolved(
+            f"review/v1 request, but the product mode now is {live.mode}"
+        )
     base = an._base_ref(state)
     history = act_status.load_history(ops, state, base)
     if isinstance(history, Unavailable):
-        raise an._unresolved(f"история заявок узлов: {history.reason}")
+        raise an._unresolved(f"node request history: {history.reason}")
     event = next(
         (
             e
@@ -814,7 +847,8 @@ def _marked_verdict(
     )
     if event is None:
         raise an._unresolved(
-            f"candidate-PR #{pr} заявки {key} смёржен, а доставки в истории {base} нет"
+            f"candidate-PR #{pr} of request {key} is merged, but the history of "
+            f"{base} has no delivery"
         )
     decide = act_status.Decider(
         state, ops, deps, dag, trust=live.trust, journal=live.journal
@@ -840,12 +874,12 @@ def _unmarked_verdict(
         verdict = an._legacy_outcome(state, ops, dag, dict(op), key, facts)
         if isinstance(verdict, an.LegacyHalt):
             raise an._unresolved(
-                f"вердикт старого кода (--repropose {key}): {verdict.text}"
+                f"verdict of the old code (--repropose {key}): {verdict.text}"
             )
         return verdict
     head = facts.get("headRefOid")
     if not isinstance(head, str) or len(head) != 40:
-        raise an._unresolved(f"голова candidate-PR #{pr} не названа")
+        raise an._unresolved(f"the head of candidate-PR #{pr} is not named")
     outcome, _delivery, _trust = _delivery_outcome(
         state, ops, dag, dict(op), key, pr, head, None, facts, deps
     )
@@ -890,24 +924,25 @@ def _continue_successor(
     succ = state.ops[successor]
     if not al.is_live(succ):
         raise RuntimeError(
-            f"заявка {key} уже переиздана: преемник {successor} — "
-            f"{succ.get('status')}; продолжение — от него"
+            f"request {key} is already reproposed: successor {successor} is "
+            f"{succ.get('status')}; continue from it"
         )
     missing = [n for n in state.ops[key]["nodes"] if n not in succ["nodes"]]
     if missing and succ.get("source_sha"):
         raise RuntimeError(
-            f"преемник {successor} заявки {key} без узлов {', '.join(missing)} "
-            "(байты ветки волны) — разберите вручную"
+            f"successor {successor} of request {key} lacks nodes "
+            f"{', '.join(missing)} (bytes of the wave branch) — resolve manually"
         )
     if missing and not an._still_accumulating(state, ops, succ):
         # дописка завела бы ВТОРУЮ запись с тем же `predecessor` (ревью PR #672,
         # находка 3); узлы без преемника — разбор вручную (передано в Task 16)
         raise RuntimeError(
-            f"преемник {successor} заявки {key} уже не накапливает узлы (candidate "
-            f"за мержем), а узлов {', '.join(missing)} в нём нет — второй "
-            f"преемник не создаётся. Доведите {successor} "
-            f"(`--approve-node {succ['nodes'][0]}`); узлы {', '.join(missing)} "
-            "этой командой не переиздаются — разберите вручную"
+            f"successor {successor} of request {key} no longer accumulates nodes "
+            f"(the candidate is past the merge), and it has no nodes "
+            f"{', '.join(missing)} — a second successor is not created. "
+            f"Finish {successor} (`--approve-node {succ['nodes'][0]}`); nodes "
+            f"{', '.join(missing)} are not reproposed by this command — "
+            "resolve manually"
         )
     for node in missing:  # падение между узлами при создании преемника
         an.approve_node(state, ops, node, legacy_bundle=legacy_bundle, predecessor=key)
@@ -932,14 +967,14 @@ def reopen(state: RunState, ops: Ops, dag: Dag, node: str) -> str | None:
     установлен — отказ: есть ли что отнимать, неизвестно."""
     live = act_status.mode_probe(state, DEPS_FACTORY(state))
     if isinstance(live, Unavailable):
-        raise an._unresolved(f"режим акта продукта (--reopen {node}): {live.reason}")
+        raise an._unresolved(f"product act mode (--reopen {node}): {live.reason}")
     if live.mode != "review":
         return None
     base = an._base_ref(state)
     ops.checkout_and_pull(state.target_dir, base)
     history = act_status.load_history(ops, state, base)
     if isinstance(history, Unavailable):
-        raise an._unresolved(f"история заявок узлов: {history.reason}")
+        raise an._unresolved(f"node request history: {history.reason}")
     current = node_history(history, node).current
     if not isinstance(current, DeliveredRequest):
         return None
@@ -953,12 +988,10 @@ def reopen(state: RunState, ops: Ops, dag: Dag, node: str) -> str | None:
         _merge_stop_pr(state, ops, dag, node, branch, pr, head, path, record)
         facts = an._pr_facts(state, ops, pr)
     if an._disposition(facts, pr) is not Disposition.MERGED:
-        raise RuntimeError(
-            f"stop-PR #{pr} не смёржен — узел {node} остаётся одобренным"
-        )
+        raise RuntimeError(f"stop-PR #{pr} is not merged — node {node} stays approved")
     event = af.merge_event(facts)
     if event.outcome is not Outcome.FOUND or event.value is None:
-        raise an._unresolved(f"merge-коммит stop-PR #{pr} — {event.detail}")
+        raise an._unresolved(f"merge commit of stop-PR #{pr} — {event.detail}")
     commit = event.value.commit
     _require_stop_delivered(state, ops, branch, pr, commit, path, record, node, gen)
     # положительное суждение «остановлен» — тем же входом, что статус (B2-3):
@@ -966,13 +999,13 @@ def reopen(state: RunState, ops: Ops, dag: Dag, node: str) -> str | None:
     # merge-коммитом
     after = act_status.load_history(ops, state, base)
     if isinstance(after, Unavailable):
-        raise an._unresolved(f"история после stop-PR #{pr}: {after.reason}")
+        raise an._unresolved(f"history after stop-PR #{pr}: {after.reason}")
     if node_history(after, node).current != DeliveredStop(commit, stop):
         raise RuntimeError(
-            f"stop-PR #{pr}: действующее событие узла {node} в базе — не эта остановка "
-            f"g{gen}; разберите вручную"
+            f"stop-PR #{pr}: the event in force for node {node} in the base is not "
+            f"this stop g{gen}; resolve manually"
         )
-    return f"остановка {path} (g{gen}) доставлена PR #{pr}"
+    return f"stop {path} (g{gen}) was delivered by PR #{pr}"
 
 
 def _merge_stop_pr(
@@ -992,10 +1025,10 @@ def _merge_stop_pr(
     дифф целиком (все коммиты) — быть ровно записью остановки; иначе мерж не
     выполняется."""
     if not head:
-        raise an._unresolved(f"голова stop-PR #{pr} не названа")
+        raise an._unresolved(f"the head of stop-PR #{pr} is not named")
     base_sha = ops.rev_parse(state.target_dir, an._base_ref(state))
     if base_sha is None:
-        raise an._unresolved(f"верхушка базы {an._base_ref(state)} не разрешается")
+        raise an._unresolved(f"tip of base {an._base_ref(state)} does not resolve")
     ops.fetch_branch(state.target_dir, branch)
 
     def form() -> str | None:
@@ -1022,12 +1055,12 @@ def _merge_stop_pr(
         late = form()  # отказ формы (до мержа или после ожидания проверок)
         if late is not None:
             raise RuntimeError(
-                f"{late} — агентский мерж не выполнен, узел {node} остаётся "
-                "одобренным; разберите вручную"
+                f"{late} — the agent merge was not performed, node {node} stays "
+                "approved; resolve manually"
             )
         raise RuntimeError(
-            f"stop-PR #{pr}: {refusal.reason} — остановка не доставлена, узел {node} "
-            "остаётся одобренным; повторите --reopen"
+            f"stop-PR #{pr}: {refusal.reason} — the stop was not delivered, node "
+            f"{node} stays approved; repeat --reopen"
         )
 
 
@@ -1046,17 +1079,19 @@ def stop_pr_defect(
     ровно ожидаемая запись остановки."""
     target = an._pr_facts(state, ops, pr).get("baseRefName")
     if not isinstance(target, str) or not target:
-        raise an._unresolved(f"база stop-PR #{pr} не названа")
+        raise an._unresolved(f"the base of stop-PR #{pr} is not named")
     if target != an._base_ref(state):
-        return f"stop-PR #{pr} вливается в {target}, а не в базу {an._base_ref(state)}"
+        return (
+            f"stop-PR #{pr} merges into {target}, not into base {an._base_ref(state)}"
+        )
     fact = ops.compare_files_fact(state.repo_slug, base_sha, head)
     if fact.outcome is not Outcome.FOUND or fact.value is None:
-        raise an._unresolved(f"файлы stop-PR #{pr} — {fact.detail}")
+        raise an._unresolved(f"files of stop-PR #{pr} — {fact.detail}")
     files = sorted(fact.value)
     if files != [(path, "added")]:
-        return f"stop-PR #{pr} трогает {files}, ожидалось ровно добавление {path}"
+        return f"stop-PR #{pr} touches {files}, expected exactly the addition of {path}"
     if ops.show_file(state.target_dir, head, path) != record:
-        return f"stop-PR #{pr}: {path} в {head[:12]} — не ожидаемая запись остановки"
+        return f"stop-PR #{pr}: {path} at {head[:12]} is not the expected stop record"
     return None
 
 
@@ -1072,8 +1107,10 @@ def _stop_pr(
     branch = approval_branches.stop_branch(state.ws_id, node, gen)
     found = af.search_pr(ops, state.repo_slug, branch, any_state=True)
     if found.outcome is Outcome.UNAVAILABLE:
-        raise an._unresolved(f"поиск stop-PR на ветке {branch} — {found.detail}")
-    what = "ветка есть без stop-PR"
+        raise an._unresolved(
+            f"search for a stop-PR on branch {branch} — {found.detail}"
+        )
+    what = "the branch exists without a stop-PR"
     if found.outcome is Outcome.FOUND:
         pr = int(found.value or 0)
         unusable = _unusable_stop_pr(state, ops, pr, path, record)
@@ -1082,11 +1119,11 @@ def _stop_pr(
         what = unusable
     remote = ops.remote_branch_head_fact(state.repo_slug, branch)
     if remote.outcome is Outcome.UNAVAILABLE:
-        raise an._unresolved(f"ветка остановки {branch} на remote — {remote.detail}")
+        raise an._unresolved(f"stop branch {branch} on the remote — {remote.detail}")
     if remote.outcome is Outcome.FOUND:
         raise RuntimeError(
-            f"{what} ({branch}) — остановка не доставлена, узел {node} остаётся "
-            f"одобренным. {_remedy(branch, node)}"
+            f"{what} ({branch}) — the stop was not delivered, node {node} stays "
+            f"approved. {_remedy(branch, node)}"
         )
     ops.switch_to(state.target_dir, branch, an._base_ref(state))
     file = Path(state.target_dir) / path
@@ -1111,8 +1148,8 @@ def _stop_pr(
 def _remedy(branch: str, node: str) -> str:
     """Выход из тупика ветки остановки: без неё `reopen` откроет свой stop-PR."""
     return (
-        f"Выход: удалите ветку остановки на remote (`git push origin --delete "
-        f"{branch}`), затем повторите --reopen {node}"
+        f"Way out: delete the stop branch on the remote (`git push origin --delete "
+        f"{branch}`), then repeat --reopen {node}"
     )
 
 
@@ -1125,20 +1162,20 @@ def _unusable_stop_pr(
     facts = an._pr_facts(state, ops, pr)
     where = an._disposition(facts, pr)
     if where is Disposition.CLOSED_UNMERGED:
-        return f"stop-PR #{pr} закрыт без мержа"
+        return f"stop-PR #{pr} was closed without a merge"
     if where is not Disposition.MERGED:
         return None
     event = af.merge_event(facts)
     if event.outcome is not Outcome.FOUND or event.value is None:
-        raise an._unresolved(f"merge-коммит stop-PR #{pr} — {event.detail}")
+        raise an._unresolved(f"merge commit of stop-PR #{pr} — {event.detail}")
     commit = event.value.commit
     reached = ops.is_ancestor(state.target_dir, commit, an._base_ref(state))
     if reached is None:
-        raise an._unresolved(f"stop-PR #{pr}: достижимость из базы")
+        raise an._unresolved(f"stop-PR #{pr}: reachability from the base")
     if not reached:
-        return f"stop-PR #{pr} смёржен не в базу {an._base_ref(state)}"
+        return f"stop-PR #{pr} was merged not into base {an._base_ref(state)}"
     if ops.show_file(state.target_dir, commit, path) != record:
-        return f"stop-PR #{pr} смёржен без записи остановки {path}"
+        return f"stop-PR #{pr} was merged without the stop record {path}"
     return None
 
 
@@ -1156,17 +1193,18 @@ def _require_stop_delivered(
     """Доставка остановки доказывается базой, а не состоянием PR (B1-15)."""
     reached = _in_base(state, ops, commit)
     if reached is None:
-        raise an._unresolved(f"stop-PR #{pr}: достижимость из базы")
+        raise an._unresolved(f"stop-PR #{pr}: reachability from the base")
     if not reached:
         raise RuntimeError(
-            f"stop-PR #{pr} смёржен не в базу {an._base_ref(state)} — остановка не "
-            f"доставлена, узел {node} остаётся одобренным; разберите вручную (мерж в "
-            f"чужую ветку — откатите там при необходимости). {_remedy(branch, node)}"
+            f"stop-PR #{pr} was merged not into base {an._base_ref(state)} — the stop "
+            f"was not delivered, node {node} stays approved; resolve manually (a "
+            f"merge into a foreign branch — revert it there if needed). "
+            f"{_remedy(branch, node)}"
         )
     if ops.show_file(state.target_dir, commit, path) != record:
         raise RuntimeError(
-            f"stop-PR #{pr} не несёт записи остановки {path} узла {node} поколения "
-            f"{gen} — узел остаётся одобренным; разберите PR вручную. "
+            f"stop-PR #{pr} does not carry the stop record {path} of node {node} "
+            f"generation {gen} — the node stays approved; resolve the PR manually. "
             f"{_remedy(branch, node)}"
         )
 

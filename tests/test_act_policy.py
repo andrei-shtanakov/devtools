@@ -49,7 +49,7 @@ def test_intersection_of_humans_and_agents_refused() -> None:
         b"version: 1\nhuman_identities: [github:alice]\n"
         b"agent_identities: [github:alice]\n"
     )
-    with pytest.raises(PolicyError, match="пересечение"):
+    with pytest.raises(PolicyError, match="overlap"):
         parse_policy_set(COMMIT, files)
 
 

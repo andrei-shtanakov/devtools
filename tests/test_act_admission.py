@@ -36,13 +36,13 @@ def test_reverse_switch_unavailable() -> None:
     """Приёмка №26: review → merge в v1 не поддерживается — unavailable, не отказ."""
     back = ModeEvent(("activation", "m3"), parse_ts("2026-10-06T00:00:00Z"), "merge")
     result = admit(None, [M_MERGE, M_REVIEW, back], Clock(T))
-    assert isinstance(result, Unavailable) and "обратн" in result.reason
+    assert isinstance(result, Unavailable) and "switching back" in result.reason
 
 
 def test_removed_mode_entry_refused() -> None:
     removed = ModeEvent(("activation", "m3"), parse_ts("2026-10-06T00:00:00Z"), "")
     result = admit(None, [M_MERGE, removed], Clock(T))
-    assert isinstance(result, Refused) and "отсутствует" in result.reason
+    assert isinstance(result, Refused) and "missing" in result.reason
 
 
 def test_mode_activation_in_delivery_second_uses_clock() -> None:

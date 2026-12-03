@@ -37,21 +37,21 @@ def test_matching_manifest_passes() -> None:
 @pytest.mark.parametrize("field", ["product", "ws_id", "request_id"])
 def test_each_identity_component_is_checked(field: str) -> None:
     got = manifest_refusal(req(**{field: "other"}), ID)
-    assert got is not None and f"манифест: {field} other" in got
+    assert got is not None and f"manifest: {field} other" in got
 
 
 def test_node_outside_dag_and_wrong_path() -> None:
     outside = paths_refusal(req(), {})
-    assert outside is not None and "не из активного DAG" in outside
+    assert outside is not None and "is not in the active DAG" in outside
     moved = paths_refusal(req(), {"requirements": "spec/other.md"})
-    assert moved is not None and "путь узла" in moved
+    assert moved is not None and "path of node" in moved
 
 
 def test_manifest_only_in_delivery_or_changed() -> None:
     text = render_manifest(req())
     assert head_manifest_refusal(text, text) is None
     absent = head_manifest_refusal(None, text)
-    assert absent is not None and "не в одобренном head" in absent
+    assert absent is not None and "not in the approved head" in absent
     changed = head_manifest_refusal(text + "# x\n", text)
     assert changed is not None and "≠" in changed
 

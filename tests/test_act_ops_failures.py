@@ -87,7 +87,9 @@ def test_legacy_finalize_branch_failure_unavailable(exc: BaseException) -> None:
     ops = SimpleNamespace(prs_containing_commit=_raise(exc))
     probe = _probe(ops)
     got = _outcome(lambda: probe._finalize_branch("c" * 40))
-    assert isinstance(got, str) and got.startswith("unavailable:PR коммита подписи")
+    assert isinstance(got, str) and got.startswith(
+        "unavailable:PR of the signature commit"
+    )
 
 
 @pytest.mark.parametrize("exc", FAILURES, ids=lambda e: type(e).__name__)

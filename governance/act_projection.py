@@ -39,12 +39,12 @@ def self_hash_v(text: str, act: str | None) -> str:
     Отсутствие штампа допустимо (узел до финализации).
     """
     if act not in _EXCLUDED:
-        raise ProjectionError(f"неизвестная версия акта: {act!r}")
+        raise ProjectionError(f"unknown act version: {act!r}")
     meta, body = split_frontmatter(text)
     if "approval_act" in meta:
         marker = meta["approval_act"]
         if not isinstance(marker, str) or marker != act:
-            raise ProjectionError(f"маркер узла {marker!r} ≠ режиму заявки {act!r}")
+            raise ProjectionError(f"node marker {marker!r} ≠ request mode {act!r}")
     for key in _EXCLUDED[act]:
         meta.pop(key, None)
     return blob_sha1(join_frontmatter(meta, body))

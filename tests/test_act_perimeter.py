@@ -30,7 +30,7 @@ def test_non_bool_value_is_unavailable(value: object) -> None:
     got = permissions_refusal({**perms, "admin": value})
     assert isinstance(got, Unavailable)
     assert "admin" in got.reason
-    assert "есть" not in got.reason
+    assert " has " not in got.reason
 
 
 def test_true_wins_over_missing_field() -> None:
