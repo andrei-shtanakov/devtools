@@ -338,7 +338,7 @@ def test_perimeter_lost_as_a_whole_directory_is_lost(setup: Setup) -> None:
         (base / name).unlink()
     base.rmdir()
     setup.calls.run_as.clear()
-    with pytest.raises(StepFailed, match="потеряна") as info:
+    with pytest.raises(StepFailed, match="perimeter database lost") as info:
         setup.run()
     assert info.value.step == "perimeter-init"
     assert setup.calls.run_as == []
@@ -363,10 +363,10 @@ def test_perimeter_init_never_recreates_a_lost_database(setup: Setup) -> None:
     setup.run()
     (setup.lay.perimeter_dir / perimeter.DB_NAME).unlink()
     setup.calls.run_as.clear()
-    with pytest.raises(StepFailed, match="потеряна") as info:
+    with pytest.raises(StepFailed, match="perimeter database lost") as info:
         setup.run()
     assert info.value.step == "perimeter-init"
-    assert "нужен человек" in str(info.value)
+    assert "a human is needed" in str(info.value)
     assert setup.calls.run_as == []
     assert not (setup.lay.perimeter_dir / perimeter.DB_NAME).exists()
     assert ("libexec", "start") not in setup.steps()[-3:]

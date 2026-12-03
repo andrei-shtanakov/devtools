@@ -194,8 +194,8 @@ def test_templates_exact_bytes_shown(capsys: pytest.CaptureFixture[str]) -> None
     for name, text in setup_trust.TEMPLATES.items():
         data = text.encode()
         digest = hashlib.sha256(data).hexdigest()
-        head = f"----- {name} ({len(data)} байт, sha256 {digest}) -----\n"
-        assert f"{head}{text}----- конец {name} -----\n" in shown
+        head = f"----- {name} ({len(data)} bytes, sha256 {digest}) -----\n"
+        assert f"{head}{text}----- end of {name} -----\n" in shown
     t = {k: _filled(v) for k, v in setup_trust.TEMPLATES.items()}
     source = parse_source(t["df-trust/source.env"])
     assert source.bootstrap_activation == ACTIVATION
@@ -483,7 +483,7 @@ def test_no_history_profile_not_finished(w: W) -> None:
     with pytest.raises(StepFailed) as exc:
         w.write(token=None)
     assert exc.value.detail == setup_trust.NO_HISTORY_PROFILE
-    assert "нет профиля токена истории" in str(exc.value)
+    assert "no history token profile" in str(exc.value)
     assert not (w.lay.etc / "trust.toml").exists()
     assert not w.lay.history_gh.exists()
     assert w.status == [status_line()]  # trust-status not asked
@@ -569,7 +569,7 @@ def test_binding_from_args_parsed_strictly(w: W) -> None:
         bad_report = replace(report, **{field_name: value})
         with pytest.raises(StepFailed, match=problem.replace(".", r"\.")):
             setup_trust.binding_from(bad_report, w.lay)
-    with pytest.raises(StepFailed, match="другого вызова"):
+    with pytest.raises(StepFailed, match="report of a different check call"):
         w.write(trust_branch="Main")
     assert not (w.lay.etc / "trust.toml").exists()
     lower = replace(report, trust_full_name=TRUST.lower())
@@ -595,13 +595,13 @@ def test_write_refuses_report_digest_mismatch(w: W) -> None:
             )
     with pytest.raises(StepFailed, match="sha256:<64 hex>"):
         w.write(digest="md5:x")
-    with pytest.raises(StepFailed, match="устарел"):
+    with pytest.raises(StepFailed, match="is stale"):
         w.write(now=NOW + timedelta(hours=2))
     stopped = check(good_github())
     stopped = replace(
         stopped, stops=(setup_trust.Stop("rebase_allowed", "df-trust", "x"),)
     )
-    with pytest.raises(StepFailed, match="не пройдена: rebase_allowed"):
+    with pytest.raises(StepFailed, match="perimeter check failed: rebase_allowed"):
         w.write(stopped)
     assert _tree(w.lay.history_gh) == [] and not (w.lay.etc / "trust.toml").exists()
     assert w.rows() == []
@@ -620,7 +620,9 @@ def test_verify_after_write_unavailable_not_finished(w: W) -> None:
     assert isinstance(setup_trust.verify_after_write(w.lay), setup_trust.Refused)
     w.status[:] = [OSError("sudo failed")]
     got = setup_trust.verify_after_write(w.lay)
-    assert isinstance(got, setup_trust.Refused) and "нет ответа" in got.reason
+    assert (
+        isinstance(got, setup_trust.Refused) and "trust-status: no answer" in got.reason
+    )
     w.status[:] = [status_line("blocked")]
     with pytest.raises(NeedsHuman):
         w.write()
@@ -632,7 +634,7 @@ def test_verify_after_write_unavailable_not_finished(w: W) -> None:
 def test_rebind_full_check(w: W) -> None:
     """A changed root needs `--rebind` on both phases (the full check made
     for it); `--rebind` needs a binding; the same binding is a repeat."""
-    with pytest.raises(StepFailed, match="--rebind без привязки"):
+    with pytest.raises(StepFailed, match="--rebind without a binding"):
         w.write(check(good_github(), rebind=True), rebind=True)
     w.write()
     other = good_github()
@@ -644,9 +646,9 @@ def test_rebind_full_check(w: W) -> None:
     other.answers[f"repos/{TRUST}/rules/branches/next"] = (200, RULES)
     moved = check(other, branch="next")
     w.status[:] = [status_line(root=("github.com", TRUST_ID, "next"))]
-    with pytest.raises(StepFailed, match="привязка уже есть"):
+    with pytest.raises(StepFailed, match="binding already exists"):
         w.write(moved, trust_branch="next")
-    with pytest.raises(StepFailed, match="другого вызова"):
+    with pytest.raises(StepFailed, match="report of a different check call"):
         w.write(moved, trust_branch="next", rebind=True)  # not a --rebind check
     w.write(check(other, branch="next", rebind=True), trust_branch="next", rebind=True)
     binding = load_trust(w.lay.etc / "trust.toml")
@@ -663,11 +665,11 @@ def test_epochs_exhausted_text_names_exit() -> None:
     record-violation."""
     text = setup_trust.explain("unavailable: …", "unsupported_size: epochs")
     for part in (
-        "новый репо df-trust с начальным журналом из одной эпохи",
+        "a new df-trust repo with an initial log of one epoch",
         "setup-trust check --rebind",
         "setup-trust write --rebind",
-        "полная проверка периметра",
-        "прогоны прежнего корня операций над PR не получают",
+        "a full perimeter check",
+        "runs of the previous root get no PR operations",
     ):
         assert part in text
     assert setup_trust.explain("unavailable: x", "x") == "unavailable: x"
@@ -701,7 +703,7 @@ def test_role_text_never_names_the_epochs_exit(kind: str) -> None:
     assert setup_trust.EPOCHS_EXIT in setup_trust.status_lines(status, ROOT_ID)[1]
 
 
-EVIL_NAME = "eve\n  СТОП нет\x1b[2K\u202eko"
+EVIL_NAME = "eve\n  STOP none\x1b[2K\u202eko"
 
 
 def test_check_report_names_are_inert() -> None:
@@ -723,9 +725,11 @@ def test_check_report_names_are_inert() -> None:
     text = setup_trust.report_text(check(fake))
     assert not any(c in text for c in "\r\x1b\u202e")
     lines = text.splitlines()
-    assert not any(ln.startswith("  СТОП") for ln in lines)
-    trust_line = next(ln for ln in lines if ln.startswith("df-trust: запись"))
-    assert "eve\\x0a  СТОП нет\\x1b[2K\\u202eko" in trust_line
+    assert not any(ln.startswith("  STOP") for ln in lines)
+    trust_line = next(
+        ln for ln in lines if ln.startswith("df-trust: write/admin/bypass: ")
+    )
+    assert "eve\\x0a  STOP none\\x1b[2K\\u202eko" in trust_line
     assert "deploy_key:9" in trust_line
 
 
@@ -801,7 +805,7 @@ def test_setup_trust_check_runs_as_non_root_reader(
     )
     assert run() == cli.EXIT_REFUSED
     shown = capsys.readouterr()
-    assert "СТОП rebase_allowed (df-trust)" in shown.out
+    assert "STOP rebase_allowed (df-trust)" in shown.out
     assert json.loads(out.read_text())["stops"][0]["kind"] == "rebase_allowed"
     with pytest.raises(cli.UsageError):
         cli._parse([*CHECK[:2], "--write"])  # noqa: SLF001
@@ -872,14 +876,14 @@ def test_setup_trust_write_through_cli(
         )
 
     assert main([]) == cli.EXIT_REFUSED
-    assert "нет профиля токена истории" in capsys.readouterr().err
+    assert "no history token profile" in capsys.readouterr().err
     token = ["--history-token-file", str(w.token_file())]
     w.status[:] = [status_line("unavailable", "no_active_release")]
     assert main(token) == cli.EXIT_HUMAN
     assert setup_trust.NOT_FINISHED in capsys.readouterr().err
     w.status[:] = [status_line()]
     assert main(token) == cli.EXIT_OK
-    assert "установка доверия завершена" in capsys.readouterr().out
+    assert "trust installation finished" in capsys.readouterr().out
 
 
 def _now_shifted(real):  # noqa: ANN001, ANN202
@@ -929,12 +933,12 @@ def test_collaborators_outside_policy_admins_stop() -> None:
     report = check(_with(good_github(), POLICY, "collaborators", people))
     assert not report.ok
     assert principal_stops(report) == [
-        ("approval-policy", f"collaborator:{n}: не в POLICY_ADMINS")
+        ("approval-policy", f"collaborator:{n}: not in POLICY_ADMINS")
         for n in ("ai-prosto", "mo", "cu")
     ]
     text = setup_trust.report_text(report)
     assert "collaborator:Alice" in text
-    assert "collaborator:ai-prosto — НЕ в POLICY_ADMINS" in text
+    assert "collaborator:ai-prosto — NOT in POLICY_ADMINS" in text
     assert "reader" not in text
 
 
@@ -945,7 +949,7 @@ def test_teams_with_push_stop() -> None:
     ]
     report = check(_with(good_github(), TRUST, "teams", teams))
     assert principal_stops(report) == [
-        ("df-trust", "team:core (push): не в POLICY_ADMINS")
+        ("df-trust", "team:core (push): not in POLICY_ADMINS")
     ]
 
 
@@ -957,8 +961,8 @@ def test_writable_deploy_keys_stop() -> None:
     ]
     report = check(_with(good_github(), TRUST, "keys", keys))
     assert [d for _r, d in principal_stops(report)] == [
-        "deploy_key:1 'ci': не в POLICY_ADMINS",
-        "deploy_key:3 'odd': не в POLICY_ADMINS",
+        "deploy_key:1 'ci': not in POLICY_ADMINS",
+        "deploy_key:3 'odd': not in POLICY_ADMINS",
     ]
 
 
@@ -974,15 +978,15 @@ def test_bypass_actors_integration_deploykey_stop_others_premise() -> None:
     ruleset = {"id": 7, "name": "trust", "bypass_actors": actors}
     report = check(_with(good_github(), POLICY, "ruleset", ruleset))
     assert [d for _r, d in principal_stops(report)] == [
-        "bypass:Integration:9 (ruleset 7): не в POLICY_ADMINS",
-        "bypass:DeployKey:None (ruleset 7): не в POLICY_ADMINS",
+        "bypass:Integration:9 (ruleset 7): not in POLICY_ADMINS",
+        "bypass:DeployKey:None (ruleset 7): not in POLICY_ADMINS",
     ]
     premises = [u for u in report.unverified if u.startswith("bypass_actors@")]
     assert len(premises) == 2
-    assert "RepositoryRole 5 не сводится к логину" in premises[0]
+    assert "RepositoryRole 5 does not map to a login" in premises[0]
     hidden = check(_with(good_github(), TRUST, "ruleset", {"id": 7}))
     assert hidden.ok
-    assert any("ruleset 7 — список не прочитан" in u for u in hidden.unverified)
+    assert any("ruleset 7 — list not read" in u for u in hidden.unverified)
     assert "not checked: bypass_actors@df-trust" in setup_trust.report_text(hidden)
 
 
@@ -990,7 +994,7 @@ def test_full_page_is_truncated_not_verified() -> None:
     """A full page (or a `Link` to the next) is «not checked (truncated)»."""
     readers = [{"login": f"u{i}", "role_name": "read"} for i in range(100)]
     report = check(_with(good_github(), POLICY, "collaborators", readers))
-    assert "collaborators@approval-policy: not checked (truncated: больше 100)" in (
+    assert "collaborators@approval-policy: not checked (truncated: more than 100)" in (
         report.unverified
     )
     entry = report.facts["approval-policy"]["collaborators"]  # type: ignore[index]
@@ -1006,7 +1010,7 @@ def test_full_page_is_truncated_not_verified() -> None:
     report = setup_trust.check_perimeter(
         linked, POLICY_ID, TRUST_ID, trust_branch="main", now=lambda: NOW
     )
-    assert "hooks@df-trust: not checked (truncated: больше 100)" in report.unverified
+    assert "hooks@df-trust: not checked (truncated: more than 100)" in report.unverified
 
 
 def test_source_env_parser_agrees_with_the_checker() -> None:
@@ -1059,13 +1063,13 @@ def test_history_token_file_owner_and_mode(
     other bits; anything else is refused before any write."""
     token = w.token_file()
     token.chmod(0o640)
-    with pytest.raises(StepFailed, match="права 0640"):
+    with pytest.raises(StepFailed, match="mode 0640"):
         w.write(token=token)
     token.chmod(0o600)
     other = os.getuid() + 77
     w.fake.set_owner(token, other)
     monkeypatch.delenv("SUDO_UID", raising=False)
-    with pytest.raises(StepFailed, match=f"владелец uid {other}"):
+    with pytest.raises(StepFailed, match=f"owner uid {other}, mode 0600"):
         w.write(token=token)
     assert not w.lay.history_gh.exists() and not (w.lay.etc / "trust.toml").exists()
     monkeypatch.setenv("SUDO_UID", str(other))
@@ -1086,16 +1090,16 @@ def test_rebind_message_names_the_field(w: W) -> None:
     )
     with pytest.raises(StepFailed) as exc:
         w.write()
-    assert "та же тройка" in exc.value.detail
+    assert "same triple" in exc.value.detail
     assert "history_gh_config_dir: None →" in exc.value.detail
 
 
 def test_evidence_dir_of_another_mode_not_finished(w: W) -> None:
     """After the write, an evidence directory that is not root's `0700` is
-    no crash: «не завершена» (exit 3), journalled."""
+    no crash: «not finished» (exit 3), journalled."""
     w.lay.evidence_dir.mkdir(mode=0o755)
     os.chmod(w.lay.evidence_dir, 0o755)
-    with pytest.raises(NeedsHuman, match="evidence не записан"):
+    with pytest.raises(NeedsHuman, match="evidence not written"):
         w.write()
     assert w.rows() == [("setup-trust", "needs-human")]
     assert list(w.lay.evidence_dir.iterdir()) == []
@@ -1146,7 +1150,7 @@ def test_unexpected_list_shape_is_not_verified() -> None:
     list that would pass the allowlist."""
     fake = _with(good_github(), POLICY, "collaborators", {"login": "ai-prosto"})
     report = check(fake)
-    assert "collaborators@approval-policy: not checked (ответ не список)" in (
+    assert "collaborators@approval-policy: not checked (answer is not a list)" in (
         report.unverified
     )
     entry = report.facts["approval-policy"]["collaborators"]  # type: ignore[index]
@@ -1273,15 +1277,15 @@ def test_status_lines_list_blocking_inert() -> None:
     assert all("\n" not in ln and "\r" not in ln for ln in lines)
     assert not any(c in "".join(lines) for c in "\x1b‮")
     assert lines[1] == (
-        "блокирует: событие 3 (нарушение (record-violation), registered E2): "
+        "blocks: event 3 (violation (record-violation), registered E2): "
         "x\\x0aтrust-status: clear\\x0d\\x1b[2K\\u202eko"
     )
     assert setup_trust.EPOCHS_EXIT in lines[2]
     assert lines[3] == (
-        f"прежний корень github.com {TRUST_ID + 1} main: событие 1 "
-        "(восстановление базы, pending) — не блокирует текущий корень"
+        f"previous root github.com {TRUST_ID + 1} main: event 1 "
+        "(database restoration, pending) — does not block the current root"
     )
-    assert lines[4] == "ещё 2 блокирующих событий не перечислены"
+    assert lines[4] == "2 more blocking events not listed"
     record = setup_trust._status_record(status)  # noqa: SLF001
     assert record["blocking"] == {
         "events": [dataclasses.asdict(r) for r in rows],

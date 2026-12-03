@@ -116,7 +116,7 @@ pytestmark = [pytest.mark.root, pytest.mark.stage2a, pytest.mark.network]
 PRECHECK = "df-precheck"
 #: A fixture string of a fine-grained PAT's form; not a credential.
 PAT = "github_pat_dfFixturePerimeterPatNotASecret000"
-DONE_TEXT = "установка доверия завершена"
+DONE_TEXT = "trust installation finished"
 
 
 # ---------- the world ----------

@@ -159,7 +159,7 @@ def main(
     happened."""
     if len(argv) != 1 or argv[0] not in OPERATION_TABLE:
         print(
-            f"publisher serve: нужна одна операция, получено {list(argv)}",
+            f"publisher serve: expected one operation, got {list(argv)}",
             file=sys.stderr,
         )
         return _REFUSED_EXIT

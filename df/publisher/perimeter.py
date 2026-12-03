@@ -105,30 +105,32 @@ DB_RESTORE = "db_restore"
 #: a 2b copy is not restorable on 3a).
 COPY_SCHEMA_1 = "copy: schema_1"
 COPY_SCHEMA_1_TEXT = (
-    "копия не принята: это база схемы 1 (этап 2b), а восстановить на этом "
-    "этапе можно только копию базы схемы 2; ничего не изменено. Выход: sudo "
-    "darkfactory perimeter restore --empty или --from <копия базы схемы 2>"
+    "copy not accepted: it is a schema 1 database (stage 2b), and only a copy "
+    "of a schema 2 database can be restored at this stage; nothing changed. "
+    "Exit: sudo darkfactory perimeter restore --empty or --from <copy of a "
+    "schema 2 database>"
 )
 #: The reason of an ordinary open of a schema-1 database.
-MIGRATION_REQUIRED = "schema_migration_required: выполните darkfactory roles setup"
+MIGRATION_REQUIRED = "schema_migration_required: run darkfactory roles setup"
 MIGRATION_PRECONDITION_TEXT = (
-    "база периметра схемы 1 не переводится на схему 2: в ней уже есть события "
-    "или есть /etc/df/trust.toml; ничего не изменено, и повтор этого не "
-    "изменит. Выход — новая база: sudo darkfactory perimeter restore --empty "
-    "(события базы схемы 1 не переносятся, база допускается консервативно) "
-    "или --from <копия базы схемы 2>; затем sudo darkfactory roles setup "
-    "завершит остальные шаги"
+    "the schema 1 perimeter database cannot be migrated to schema 2: it already "
+    "has events or /etc/df/trust.toml exists; nothing changed, and repeating "
+    "will not change that. Exit — a new database: sudo darkfactory perimeter restore "
+    "--empty (the events of the schema 1 database are not carried over, the "
+    "database is admitted conservatively) or --from <copy of a schema 2 "
+    "database>; then sudo darkfactory roles setup will finish the remaining steps"
 )
 LOST_TEXT = (
-    "база периметра потеряна: есть отметка perimeter/created, нет "
-    "perimeter/events.sqlite; заново она не создаётся — нужен человек: "
-    "sudo darkfactory perimeter restore --from <копия> (или --empty); если "
-    "нет самого каталога perimeter/ — сначала sudo darkfactory roles setup"
+    "perimeter database lost: the mark perimeter/created exists, "
+    "perimeter/events.sqlite does not; it is not created anew — a human is "
+    "needed: sudo darkfactory perimeter restore --from <copy> (or --empty); if "
+    "the perimeter/ directory itself is missing — first sudo darkfactory roles "
+    "setup"
 )
 INTEGRITY_TEXT = (
-    "база периметра не прошла проверку целостности, или рядом с отсутствующей "
-    "базой остался журнал perimeter/events.sqlite-journal; нужен человек "
-    "(журнал не удалять)"
+    "the perimeter database failed the integrity check, or the journal "
+    "perimeter/events.sqlite-journal is left next to a missing database; a "
+    "human is needed (do not delete the journal)"
 )
 #: Where `restore` stages the copy (or the empty database) before the barrier.
 RESTORE_DB = "events.sqlite.restore"
@@ -140,29 +142,30 @@ MAX_COPY = 256 << 20
 RESTORE_WAIT = 30.0
 RESTORE_TEXTS = {
     "busy": (
-        "база периметра занята: издатель держит её открытой дольше "
-        f"{RESTORE_WAIT:g} с; ничего не изменено, повторите позже"
+        "perimeter database busy: the publisher has held it open for longer than "
+        f"{RESTORE_WAIT:g} s; nothing changed, retry later"
     ),
     "perimeter_dir": (
-        "каталога perimeter/ нет или он не 0700 учётки df-publisher: сначала "
-        "sudo darkfactory roles setup (создаёт каталог), затем sudo darkfactory "
-        "perimeter restore --from <копия> (или --empty)"
+        "no perimeter/ directory, or it is not 0700 of the df-publisher account: "
+        "first sudo darkfactory roles setup (creates the directory), then sudo "
+        "darkfactory perimeter restore --from <copy> (or --empty)"
     ),
     "set_aside": (
-        "perimeter/set-aside/ не создаётся или это не каталог 0700 учётки "
-        "df-publisher; ничего не изменено, база доступна: устраните причину "
-        "(или уберите чужой объект — нужен человек) и повторите команду"
+        "perimeter/set-aside/ cannot be created or is not a 0700 directory of the "
+        "df-publisher account; nothing changed, the database is available: fix "
+        "the cause (or remove the foreign object — a human is needed) and rerun "
+        "the command"
     ),
     "journal": (
-        "у прежней базы журнал perimeter/events.sqlite-journal, который не "
-        "откатывается (или журнал без базы); ничего не изменено. Аварийная "
-        "ветка: sudo darkfactory perimeter restore --from <копия> "
-        "--set-aside-old (прежняя пара уходит в perimeter/set-aside/); журнал "
-        "не удалять"
+        "the old database has a journal perimeter/events.sqlite-journal that "
+        "cannot be rolled back (or a journal without a database); nothing changed. "
+        "Emergency branch: sudo darkfactory perimeter restore --from <copy> "
+        "--set-aside-old (the old pair moves to perimeter/set-aside/); do not "
+        "delete the journal"
     ),
     "restore_incomplete": (
-        "прерванное восстановление (perimeter/restore.intent) не продолжается "
-        "по фактам на диске; нужен человек"
+        "an interrupted restoration (perimeter/restore.intent) is not continued "
+        "from the facts on disk; a human is needed"
     ),
 }
 _POLL = 0.02
@@ -1248,7 +1251,7 @@ def restore_text(reason: str) -> str:
     if reason == COPY_SCHEMA_1:
         return COPY_SCHEMA_1_TEXT
     if reason.startswith("copy: "):
-        return f"копия не принята ({reason.removeprefix('copy: ')}): ничего не изменено"
+        return f"copy not accepted ({reason.removeprefix('copy: ')}): nothing changed"
     return RESTORE_TEXTS.get(reason, f"perimeter restore: {reason}")
 
 

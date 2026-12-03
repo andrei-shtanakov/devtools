@@ -18,7 +18,7 @@ Two phases, two contexts (spec 6.1 «Операции и их сверка»):
   (`verify_after_write`); the evidence goes to
   `/var/lib/df/evidence/perimeter-<time>.json`. Without a history token the
   binding is not written (O14); an `unavailable` (or `blocked`) root is
-  «установка не завершена».
+  «installation not finished».
 
 The stops are the checker's own settings findings
 (`governance.act_trust_pair.settings_findings`: `ruleset_missing`,
@@ -129,26 +129,26 @@ _UPGRADE = "upgrade to github pro"
 _DIR_FLAGS = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
 
 CHECK_AS_ROOT = (
-    "setup-trust check: проверка периметра — от человека без root (спека §6.2): "
-    "запустите без sudo"
+    "setup-trust check: the perimeter check is run by a human without root "
+    "(spec §6.2): run it without sudo"
 )
 NO_HISTORY_PROFILE = (
-    "нет профиля токена истории: привязка не записана, установка не завершена "
-    "(O14). Создайте отдельный read-only токен (classic без scopes или "
-    "fine-grained «public repositories, read-only»; не PAT проверки периметра) и "
-    "повторите с --history-token-file <файл>"
+    "no history token profile: binding not written, installation not finished "
+    "(O14). Create a separate read-only token (classic without scopes or "
+    "fine-grained «public repositories, read-only»; not the perimeter check PAT) "
+    "and retry with --history-token-file <file>"
 )
-NOT_FINISHED = "установка не завершена"
+NOT_FINISHED = "installation not finished"
 #: Spec 6.1 «Размер вердикта»: the exit of `unsupported_size: epochs`, named
 #: verbatim by every refusal text that carries it (and by `doctor`).
 EPOCHS_REASON = "unsupported_size: epochs"
 EPOCHS_EXIT = (
-    "журнал эпох df-trust длиннее 64 эпох; следующая эпоха его не сократит. "
-    "Выход (спека §6.1): (1) новый репо df-trust с начальным журналом из одной "
-    "эпохи (bootstrap-порядок §6.2); (2) darkfactory setup-trust check --rebind и "
-    "sudo darkfactory setup-trust write --rebind — полная проверка периметра, "
-    "неизвестный корень принимается холодно; (3) новые прогоны — прогоны прежнего "
-    "корня операций над PR не получают"
+    "the df-trust epoch log is longer than 64 epochs; the next epoch will not "
+    "shorten it. Exit (spec §6.1): (1) a new df-trust repo with an initial log of "
+    "one epoch (bootstrap order §6.2); (2) darkfactory setup-trust check --rebind "
+    "and sudo darkfactory setup-trust write --rebind — a full perimeter check, "
+    "the unknown root is admitted cold; (3) new runs — runs of the previous root "
+    "get no PR operations"
 )
 
 # --- the publishable templates (spec 2.3, 6.2 item 4) --------------------------
@@ -157,22 +157,22 @@ EPOCHS_EXIT = (
 #: `<...>` placeholders the human fills (`PLACEHOLDERS`).
 TEMPLATES: Mapping[str, str] = {
     "df-trust/source.env": (
-        "# Координаты источника политики (спека установщика §6.2, п. 4).\n"
-        "# Authority-root: PR, меняющий этот файл, мержит человек.\n"
+        "# Policy source coordinates (installer spec §6.2, item 4).\n"
+        "# Authority-root: a PR that changes this file is merged by a human.\n"
         "APPROVAL_POLICY_REPO=<OWNER>/<POLICY_REPO>\n"
         "APPROVAL_POLICY_BRANCH=<POLICY_BRANCH>\n"
         "BOOTSTRAP_ACTIVATION=<BOOTSTRAP_ACTIVATION>\n"
         "POLICY_ADMINS=<POLICY_ADMINS>\n"
     ),
     "df-trust/epochs.yaml": (
-        "# Журнал эпох доверия: одна открытая эпоха, якорь = BOOTSTRAP_ACTIVATION.\n"
+        "# Trust epoch log: one open epoch, anchor = BOOTSTRAP_ACTIVATION.\n"
         "schema: approval-policy-epochs/v1\n"
         "epochs:\n"
         "  - epoch: 1\n"
         '    anchor: "<BOOTSTRAP_ACTIVATION>"\n'
     ),
     "approval-policy/policy/approvers.env": (
-        "# Кто утверждает и кто мержит (логины GitHub через запятую).\n"
+        "# Who approves and who merges (GitHub logins, comma-separated).\n"
         "AUTHORIZED_APPROVER_ACCOUNTS=<APPROVERS>\n"
         "AUTHORIZED_MERGER_ACCOUNTS=<MERGERS>\n"
     ),
@@ -184,7 +184,7 @@ TEMPLATES: Mapping[str, str] = {
         '  - "github:<AGENT>"\n'
     ),
     "approval-policy/policy/modes.yaml": (
-        '# Режим каждого продукта: "<owner>/<repo>": merge | review.\n'
+        '# Mode of each product: "<owner>/<repo>": merge | review.\n'
         "schema: approval-policy-modes/v1\n"
         "modes: {}\n"
     ),
@@ -207,18 +207,18 @@ def show_publishable(templates: Mapping[str, str] = TEMPLATES) -> str:
     file's exact bytes between marker lines, with its size and sha256."""
     lines = [
         (
-            "Публикуемое содержимое (спека §2.3): точные байты каждого файла "
-            "между строками-разделителями; <...> заполняет человек."
+            "Publishable content (spec §2.3): the exact bytes of each file "
+            "between the marker lines; <...> is filled in by a human."
         ),
-        f"Заполнители: {', '.join(PLACEHOLDERS)}.",
+        f"Placeholders: {', '.join(PLACEHOLDERS)}.",
     ]
     out = "\n".join(lines) + "\n"
     for name, text in templates.items():
         data = text.encode("utf-8")
         digest = hashlib.sha256(data).hexdigest()
-        out += f"----- {name} ({len(data)} байт, sha256 {digest}) -----\n"
+        out += f"----- {name} ({len(data)} bytes, sha256 {digest}) -----\n"
         out += text
-        out += f"----- конец {name} -----\n"
+        out += f"----- end of {name} -----\n"
     return out
 
 
@@ -346,12 +346,12 @@ def read_pat() -> str:
     """The temporary PAT: from the terminal without echo, else one line of
     stdin. Its form is a GitHub token's; it is never printed."""
     if sys.stdin.isatty():
-        token = getpass.getpass("PAT проверки периметра (только чтение): ")
+        token = getpass.getpass("Perimeter check PAT (read-only): ")
     else:
         token = sys.stdin.readline(setup_agent.TOKEN_CAP + 2)
     token = token.strip()
     if setup_agent.TOKEN_FORM.fullmatch(token.encode("utf-8", "replace")) is None:
-        raise StepFailed(STEP, "PAT: не токен GitHub (github_pat_… или ghp_…)")
+        raise StepFailed(STEP, "PAT: not a GitHub token (github_pat_… or ghp_…)")
     return token
 
 
@@ -398,8 +398,8 @@ def check_perimeter(
             facts[role] = {**_facts_of(facts, role), **found}
     for role in ROLES:  # spec 6.2: third-party App installations are invisible
         r.unverified.append(
-            f"apps@{role}: установки сторонних App PAT не видит — подтверждает "
-            "человек в интерфейсе GitHub"
+            f"apps@{role}: the PAT does not see third-party App installations — "
+            "a human confirms it in the GitHub interface"
         )
     return PerimeterReport(
         checked_at=now().isoformat(timespec="seconds"),
@@ -446,7 +446,7 @@ def _repository(
         return None
     name, branch = body.get("full_name"), body.get("default_branch")
     if not isinstance(name, str) or not isinstance(branch, str) or not branch:
-        r.stop("repository_unreadable", role, f"{path}: нет имени или default branch")
+        r.stop("repository_unreadable", role, f"{path}: no name or default branch")
         return None
     private, rebase = body.get("private"), body.get("allow_rebase_merge")
     owner = body.get("owner")
@@ -463,9 +463,9 @@ def _repository(
         }
     }
     if private is True:
-        r.stop("not_public", role, f"{name}: репо не публичный (private = true)")
+        r.stop("not_public", role, f"{name}: repo is not public (private = true)")
     elif private is not False:
-        r.unverified.append(f"visibility@{role}: не прочитана ({private!r})")
+        r.unverified.append(f"visibility@{role}: not read ({private!r})")
     if rebase is True:
         r.stop("rebase_allowed", role, f"{name}: allow_rebase_merge = true")
     elif rebase is None:
@@ -486,7 +486,7 @@ def _account(r: _Reader, facts: dict[str, object]) -> str | None:
     name = plan.get("name") if isinstance(plan, dict) else None
     facts["account"] = {"login": login, "plan": name}
     if not isinstance(name, str):
-        r.unverified.append("plan: тариф не прочитан (нужно Plan: read)")
+        r.unverified.append("plan: account plan not read (Plan: read required)")
     return login if isinstance(login, str) else None
 
 
@@ -536,12 +536,12 @@ def parse_source_env(text: str) -> dict[str, str]:
             if line.strip().startswith(f"{key}=")
         ]
         if len(found) != 1 or not found[0]:
-            raise ValueError(f"{key}: ожидалась ровно одна непустая строка")
+            raise ValueError(f"{key}: expected exactly one non-empty line")
         values[key] = found[0]
     if not _SHA40.fullmatch(values["BOOTSTRAP_ACTIVATION"]):
-        raise ValueError("BOOTSTRAP_ACTIVATION: нужен полный 40-символьный SHA")
+        raise ValueError("BOOTSTRAP_ACTIVATION: a full 40-character SHA required")
     if not _admins(values["POLICY_ADMINS"]):
-        raise ValueError("POLICY_ADMINS: пустой allowlist администраторов")
+        raise ValueError("POLICY_ADMINS: empty administrator allowlist")
     return values
 
 
@@ -571,13 +571,13 @@ def _policy_branch(
         r.stop(
             "policy_repository_mismatch",
             "approval-policy",
-            f"source.env: {repo!r}, репо по id — {policy.full_name!r}",
+            f"source.env: {repo!r}, repo by id — {policy.full_name!r}",
         )
     if branch != policy.default_branch:
         r.stop(
             "policy_branch_mismatch",
             "approval-policy",
-            f"{policy.full_name}: ветка source.env {branch!r} ≠ default branch "
+            f"{policy.full_name}: source.env branch {branch!r} ≠ default branch "
             f"{policy.default_branch!r}",
         )
     problem = policy_problem(policy.full_name, branch)
@@ -609,7 +609,7 @@ def _settings(r: _Reader, role: str, repo: _Repo, branch: str) -> dict[str, obje
             continue
         status, body = r.get(path)
         if status == 200 and name in LIST_READS and not isinstance(body, list):
-            r.unverified.append(f"{name}@{role}: not checked (ответ не список)")
+            r.unverified.append(f"{name}@{role}: not checked (answer is not a list)")
             found[name] = {"status": status, "value": None, "truncated": False}
             continue
         if name == "protection" and status == 404 and _not_protected(body):
@@ -625,7 +625,7 @@ def _settings(r: _Reader, role: str, repo: _Repo, branch: str) -> dict[str, obje
             r.gap(f"{name}@{role}", status)
         if cut:
             r.unverified.append(
-                f"{name}@{role}: not checked (truncated: больше {PER_PAGE})"
+                f"{name}@{role}: not checked (truncated: more than {PER_PAGE})"
             )
     return found
 
@@ -644,19 +644,21 @@ def _rules(r: _Reader, role: str, repo: _Repo, branch: str) -> object:
     status, body = r.get(path)
     if _upgrade(status, body):
         r.stop(
-            "tariff_without_rulesets", role, f"{path}: rulesets недоступны на тарифе"
+            "tariff_without_rulesets",
+            role,
+            f"{path}: rulesets not available on the plan",
         )
         return None
     if status != 200 or not isinstance(body, list):
-        r.stop(
-            "ruleset_missing", role, f"{path}: правила не прочитаны ({_status(status)})"
-        )
+        r.stop("ruleset_missing", role, f"{path}: rules not read ({_status(status)})")
         return None
     kinds = sorted({str(x.get("type")) for x in body if isinstance(x, dict)})
     missing = sorted(REQUIRED_RULES - set(kinds))
     if missing:
         r.stop(
-            "ruleset_missing", role, f"{repo.full_name}@{branch}: нет правил {missing}"
+            "ruleset_missing",
+            role,
+            f"{repo.full_name}@{branch}: missing rules {missing}",
         )
     return kinds
 
@@ -667,14 +669,14 @@ def _rulesets(r: _Reader, role: str, base: str) -> object:
     if _upgrade(status, body):
         tariff = Stop("tariff_without_rulesets", role, "")
         if not any((s.kind, s.role) == (tariff.kind, role) for s in r.stops):
-            r.stop(tariff.kind, role, f"{base}/rulesets: недоступны на тарифе")
+            r.stop(tariff.kind, role, f"{base}/rulesets: not available on the plan")
         return None
     if status != 200 or not isinstance(body, list):
         r.gap(f"rulesets@{role}", status)
         return None
     if r.truncated(body):
         r.unverified.append(
-            f"rulesets@{role}: not checked (truncated: больше {PER_PAGE})"
+            f"rulesets@{role}: not checked (truncated: more than {PER_PAGE})"
         )
     found: list[object] = []
     for item in body:
@@ -724,9 +726,9 @@ def _principals(
     for person in _value(found, "collaborators"):
         if person.get("role") not in STANDARD_ROLES:
             r.unverified.append(
-                f"collaborators@{role}: {person.get('login')} — роль "
-                f"{person.get('role')!r} не стандартная; права сверх permissions "
-                "подтверждает человек"
+                f"collaborators@{role}: {person.get('login')} — role "
+                f"{person.get('role')!r} is not standard; a human confirms the "
+                "rights beyond permissions"
             )
         if _writes(person):
             principals.append((f"collaborator:{person.get('login')}", _login(person)))
@@ -748,7 +750,7 @@ def _principals(
         ok = login is not None and login.casefold() in allowed
         rows.append({"principal": name, "allowed": ok})
         if not ok:
-            r.stop("perimeter_principal", role, f"{name}: не в POLICY_ADMINS")
+            r.stop("perimeter_principal", role, f"{name}: not in POLICY_ADMINS")
     return rows
 
 
@@ -758,8 +760,8 @@ def _bypass(r: _Reader, role: str, ruleset: object) -> list[tuple[str, str | Non
     rid, actors = ruleset.get("id"), ruleset.get("bypass_actors")
     if not isinstance(actors, list):  # a hidden field is not an empty list
         r.unverified.append(
-            f"bypass_actors@{role}: ruleset {rid} — список не прочитан; "
-            "допустимы только POLICY_ADMINS — подтверждает человек"
+            f"bypass_actors@{role}: ruleset {rid} — list not read; "
+            "only POLICY_ADMINS are allowed — a human confirms it"
         )
         return []
     found: list[tuple[str, str | None]] = []
@@ -770,8 +772,8 @@ def _bypass(r: _Reader, role: str, ruleset: object) -> list[tuple[str, str | Non
             found.append((f"bypass:{kind}:{actor_id} (ruleset {rid})", None))
             continue
         r.unverified.append(
-            f"bypass_actors@{role}: ruleset {rid} — {kind} {actor_id} не сводится к "
-            "логину; допустимы только POLICY_ADMINS — подтверждает человек"
+            f"bypass_actors@{role}: ruleset {rid} — {kind} {actor_id} does not map "
+            "to a login; only POLICY_ADMINS are allowed — a human confirms it"
         )
     return found
 
@@ -854,7 +856,7 @@ def _repo_path(full_name: str) -> str:
 
 
 def _status(status: int | None) -> str:
-    return "не доставлен" if status is None else f"HTTP {status}"
+    return "not delivered" if status is None else f"HTTP {status}"
 
 
 def report_text(report: PerimeterReport) -> str:
@@ -867,22 +869,23 @@ def report_text(report: PerimeterReport) -> str:
     )
     trust = (
         f"df-trust: {report.trust_full_name} (id {report.trust_repository_id}, "
-        f"ветка {report.trust_branch}, голова {report.trust_head})"
+        f"branch {report.trust_branch}, head {report.trust_head})"
     )
     lines = [
         policy,
         trust,
-        f"проверяющий: {report.checker}; запросов {len(report.calls)}",
+        f"checker: {report.checker}; requests {len(report.calls)}",
     ]
     for role in ROLES:
         rows = _facts_of(report.facts, role).get("principals")
         names = [
-            f"{x.get('principal')}{'' if x.get('allowed') else ' — НЕ в POLICY_ADMINS'}"
+            f"{x.get('principal')}"
+            f"{'' if x.get('allowed') else ' — NOT in POLICY_ADMINS'}"
             for x in (rows if isinstance(rows, list) else [])
             if isinstance(x, dict)
         ]
-        lines.append(f"{role}: запись/admin/bypass: {', '.join(names) or 'нет'}")
-    lines += [f"СТОП {s.kind} ({s.role}): {s.detail}" for s in report.stops]
+        lines.append(f"{role}: write/admin/bypass: {', '.join(names) or 'none'}")
+    lines += [f"STOP {s.kind} ({s.role}): {s.detail}" for s in report.stops]
     lines += [f"not checked: {u}" for u in report.unverified]
     return inert_lines(lines) + "\n"
 
@@ -909,14 +912,14 @@ def load_report(path: Path, digest: str) -> PerimeterReport:
     file, never through a link, at most `REPORT_CAP`), whose sha256 must be
     `digest`, parsed strictly."""
     if not _DIGEST.fullmatch(digest):
-        raise StepFailed(STEP, f"--report-digest {digest!r}: нужно sha256:<64 hex>")
+        raise StepFailed(STEP, f"--report-digest {digest!r}: sha256:<64 hex> required")
     raw = setup_agent.read_source(path, REPORT_CAP, step=STEP, flag="--report")
     got = "sha256:" + hashlib.sha256(raw).hexdigest()
     if got != digest:
         raise StepFailed(
             STEP,
-            f"--report {path}: digest {got} ≠ --report-digest {digest}: отчёт не "
-            "тот, что показала проверка; ничего не записано",
+            f"--report {path}: digest {got} ≠ --report-digest {digest}: not the "
+            "report the check showed; nothing written",
         )
     try:
         return parse_report(raw)
@@ -931,27 +934,27 @@ def parse_report(raw: bytes) -> PerimeterReport:
     """The report file, strictly: exactly its keys, each of its type."""
     data = json.loads(raw.decode("utf-8"))
     if not isinstance(data, dict) or set(data) != _REPORT_KEYS:
-        raise ValueError("не отчёт setup-trust: другой набор ключей")
+        raise ValueError("not a setup-trust report: a different set of keys")
     if data["schema"] != REPORT_SCHEMA:
         raise ValueError(f"schema {data['schema']!r}")
     for key in ("policy_repository_id", "trust_repository_id"):
         if type(data[key]) is not int:
-            raise ValueError(f"{key}: не целое")
+            raise ValueError(f"{key}: not an integer")
     for key in ("checked_at", "trust_branch"):
         if not isinstance(data[key], str):
-            raise ValueError(f"{key}: не строка")
+            raise ValueError(f"{key}: not a string")
     for key in ("checker", "policy_full_name", "trust_full_name"):
         if data[key] is not None and not isinstance(data[key], str):
-            raise ValueError(f"{key}: не строка")
+            raise ValueError(f"{key}: not a string")
     for key in ("policy_default_branch", "trust_head"):
         if data[key] is not None and not isinstance(data[key], str):
-            raise ValueError(f"{key}: не строка")
+            raise ValueError(f"{key}: not a string")
     if type(data["rebind"]) is not bool:
-        raise ValueError("rebind: не bool")
+        raise ValueError("rebind: not a bool")
     if data["source"] is not None and not isinstance(data["source"], dict):
-        raise ValueError("source: не объект")
+        raise ValueError("source: not an object")
     if not isinstance(data["facts"], dict):
-        raise ValueError("facts: не объект")
+        raise ValueError("facts: not an object")
     return PerimeterReport(
         checked_at=data["checked_at"],
         checker=data["checker"],
@@ -975,30 +978,30 @@ def parse_report(raw: bytes) -> PerimeterReport:
 
 def _list(value: object, key: str) -> list[object]:
     if not isinstance(value, list):
-        raise ValueError(f"{key}: не список")
+        raise ValueError(f"{key}: not a list")
     return value
 
 
 def _str(value: object, key: str) -> str:
     if not isinstance(value, str):
-        raise ValueError(f"{key}: не строка")
+        raise ValueError(f"{key}: not a string")
     return value
 
 
 def _call(value: object) -> tuple[str, int | None]:
     ok = isinstance(value, list) and len(value) == 2 and isinstance(value[0], str)
     if not ok or not (value[1] is None or type(value[1]) is int):  # type: ignore[index]
-        raise ValueError("calls: не [путь, статус]")
+        raise ValueError("calls: not [path, status]")
     assert isinstance(value, list)
     return value[0], value[1]
 
 
 def _stop(value: object) -> Stop:
     if not isinstance(value, dict) or set(value) != {"kind", "role", "detail"}:
-        raise ValueError("stops: не {kind, role, detail}")
+        raise ValueError("stops: not {kind, role, detail}")
     kind, role, detail = (_str(value[k], "stops") for k in ("kind", "role", "detail"))
     if kind not in STOP_KINDS:
-        raise ValueError(f"stops: неизвестный вид {kind!r}")
+        raise ValueError(f"stops: unknown kind {kind!r}")
     return Stop(kind, role, detail)
 
 
@@ -1023,20 +1026,21 @@ def check_report(
     if asked != found:
         raise StepFailed(
             STEP,
-            f"отчёт проверки другого вызова: в отчёте {found}, аргументы {asked} "
-            "(id политики, id df-trust, ветка, --rebind); повторите setup-trust check",
+            f"report of a different check call: the report has {found}, the "
+            f"arguments {asked} (policy id, df-trust id, branch, --rebind); rerun "
+            "setup-trust check",
         )
     try:
         checked = datetime.fromisoformat(report.checked_at)
     except ValueError as exc:
-        raise StepFailed(STEP, f"отчёт: checked_at {report.checked_at!r}") from exc
+        raise StepFailed(STEP, f"report: checked_at {report.checked_at!r}") from exc
     if checked.tzinfo is None or not now - REPORT_MAX_AGE <= checked <= now:
         raise StepFailed(
-            STEP, f"отчёт от {report.checked_at} устарел: повторите setup-trust check"
+            STEP, f"report of {report.checked_at} is stale: rerun setup-trust check"
         )
     if report.stops or not report.ok:
         stops = "; ".join(f"{s.kind} ({s.role}): {s.detail}" for s in report.stops)
-        raise StepFailed(STEP, f"проверка периметра не пройдена: {stops or 'нет имён'}")
+        raise StepFailed(STEP, f"perimeter check failed: {stops or 'no names'}")
 
 
 def binding_from(report: PerimeterReport, layout: Layout) -> TrustBinding:
@@ -1045,7 +1049,7 @@ def binding_from(report: PerimeterReport, layout: Layout) -> TrustBinding:
     profile of this layout; within the publisher's limits."""
     name = report.trust_full_name
     if name is None:
-        raise StepFailed(STEP, "отчёт без имени df-trust")
+        raise StepFailed(STEP, "report without a df-trust name")
     try:
         binding = TrustBinding(
             host=HOST,
@@ -1057,10 +1061,10 @@ def binding_from(report: PerimeterReport, layout: Layout) -> TrustBinding:
             history_gh_config_dir=str(layout.history_gh),
         )
     except ConfigError as exc:
-        raise StepFailed(STEP, f"привязка: {exc}") from exc
+        raise StepFailed(STEP, f"binding: {exc}") from exc
     problem = binding_problem(binding)
     if problem is not None:
-        raise StepFailed(STEP, f"привязка вне пределов издателя: {problem}")
+        raise StepFailed(STEP, f"binding outside the publisher's limits: {problem}")
     return binding
 
 
@@ -1070,21 +1074,23 @@ def check_rebind(layout: Layout, binding: TrustBinding, *, rebind: bool) -> None
     try:
         current = load_trust(layout.etc / "trust.toml")
     except ConfigError as exc:
-        raise StepFailed(STEP, f"trust.toml не читается: {exc}") from exc
+        raise StepFailed(STEP, f"trust.toml unreadable: {exc}") from exc
     if rebind and current is None:
-        raise StepFailed(STEP, "--rebind без привязки: первая привязка — без --rebind")
+        raise StepFailed(
+            STEP, "--rebind without a binding: the first binding takes no --rebind"
+        )
     if not rebind and current is not None and current != binding:
         changed = [
             f"{name}: {getattr(current, name)!r} → {getattr(binding, name)!r}"
             for name in TrustBinding.__dataclass_fields__
             if getattr(current, name) != getattr(binding, name)
         ]
-        what = "смена корня" if current.root_id != binding.root_id else "та же тройка"
+        what = "root change" if current.root_id != binding.root_id else "same triple"
         raise StepFailed(
             STEP,
-            f"привязка уже есть ({what}; отличается {'; '.join(changed)}): "
-            "нужна новая полная проверка — darkfactory setup-trust check "
-            "--rebind, затем write --rebind",
+            f"binding already exists ({what}; differs in {'; '.join(changed)}): "
+            "a new full check is required — darkfactory setup-trust check "
+            "--rebind, then write --rebind",
         )
 
 
@@ -1104,9 +1110,9 @@ def read_history_token(path: Path) -> str:
         if owner not in owners or mode & 0o077:
             raise StepFailed(
                 STEP,
-                f"{flag} {path}: владелец uid {owner}, права {mode:04o}; нужен "
-                "ваш файл (SUDO_UID) или root без прав группы и всех (chmod 600); "
-                "ничего не записано",
+                f"{flag} {path}: owner uid {owner}, mode {mode:04o}; your own "
+                "file (SUDO_UID) or root's is required, with no group or other "
+                "permissions (chmod 600); nothing written",
             )
 
     token = setup_agent.read_token(path, step=STEP, flag=flag, check=private)
@@ -1139,14 +1145,14 @@ def write_binding(layout: Layout, binding: TrustBinding, token_file: Path) -> No
     gid = plat.group_gid(HISTORY_GROUP)
     if gid is None:
         raise StepFailed(
-            STEP, f"нет группы {HISTORY_GROUP}: выполните sudo darkfactory roles setup"
+            STEP, f"no group {HISTORY_GROUP}: run sudo darkfactory roles setup"
         )
     journal.generation_begin(layout)
     try:
         _write_profile(layout, token, gid)
         fsutil.write_atomic(layout.etc / "trust.toml", dump_trust(binding), TRUST_MODE)
     except OSError as exc:
-        raise StepFailed(STEP, f"запись: {type(exc).__name__}: {exc}") from exc
+        raise StepFailed(STEP, f"write: {type(exc).__name__}: {exc}") from exc
     finally:  # a refusal leaves each file old or new, whole; a crash, odd
         journal.generation_end(layout)
 
@@ -1184,8 +1190,8 @@ def _settle_profile_dir(fd: int, path: Path, gid: int) -> None:
     if fsutil.owner_uid(st) != plat.ROOT_UID or mode != PROFILE_DIR_MODE:
         raise StepFailed(
             STEP,
-            f"{path}: владелец uid {fsutil.owner_uid(st)}, права {mode:04o}; нужен "
-            f"root и {PROFILE_DIR_MODE:04o}: удалите каталог и повторите",
+            f"{path}: owner uid {fsutil.owner_uid(st)}, mode {mode:04o}; root and "
+            f"{PROFILE_DIR_MODE:04o} required: remove the directory and retry",
         )
     if st.st_gid != gid:
         os.fchown(fd, plat.ROOT_UID, gid)
@@ -1201,11 +1207,11 @@ def verify_after_write(layout: Layout) -> TrustStatus | Refused:
     except ConfigError as exc:
         return Refused(f"trust.toml: {exc}")
     if binding is None:
-        return Refused("trust.toml нет")
+        return Refused("no trust.toml")
     try:
         return read_trust_status(layout, binding.root_id)
     except OSError as exc:
-        return Refused(f"trust-status: нет ответа: {exc}")
+        return Refused(f"trust-status: no answer: {exc}")
     except BadResponse as exc:
         return Refused(f"trust-status: {exc}")
 
@@ -1219,7 +1225,7 @@ def read_trust_status(
     raw = trust_status_call(layout, purpose=purpose)
     lines = raw.decode("utf-8", "replace").splitlines()
     if len(lines) != 1:
-        raise BadResponse(f"нет ответа ({len(lines)} строк)")
+        raise BadResponse(f"no answer ({len(lines)} lines)")
     return request.parse_trust_status(lines[0], root)
 
 
@@ -1249,34 +1255,32 @@ def status_lines(
     reason = "" if status.reason is None else f" ({status.reason})"
     lines = [
         explain(
-            f"trust-status: {status.state}{reason}; снимок {status.snapshot_sha}, "
-            f"эпоха {status.last_epoch}",
+            f"trust-status: {status.state}{reason}; snapshot {status.snapshot_sha}, "
+            f"epoch {status.last_epoch}",
             status.reason,
         )
     ]
     lines += [f"not checked: {code}" for code in status.unverified]
     lines += [
-        f"находка {f['kind']} ({f['role']}): {f['detail']}" for f in status.findings
+        f"finding {f['kind']} ({f['role']}): {f['detail']}" for f in status.findings
     ]
     if root is not None and status.blocking is not None:
         mine, old = events_of(status, root)
-        lines += [f"блокирует: {explained_event(e)}" for e in mine]
+        lines += [f"blocks: {explained_event(e)}" for e in mine]
         lines += [old_root_text(e) for e in old]
         if status.blocking.omitted:
-            lines.append(
-                f"ещё {status.blocking.omitted} блокирующих событий не перечислены"
-            )
+            lines.append(f"{status.blocking.omitted} more blocking events not listed")
     return [inert(line) for line in lines]
 
 
 #: How a listed blocking event's kind is named (`doctor`, `setup-trust`).
 KIND_TEXT: Mapping[str, str] = {
-    "finding": "находка",
-    "record_violation": "нарушение (record-violation)",
-    "app_installation": "установка App на источнике доверия",
-    "conservative": "консервативное событие (К)",
-    "db_restore": "восстановление базы",
-    "unknown": "событие неизвестного вида",
+    "finding": "finding",
+    "record_violation": "violation (record-violation)",
+    "app_installation": "App installation on the trust source",
+    "conservative": "conservative event (К)",
+    "db_restore": "database restoration",
+    "unknown": "event of unknown kind",
 }
 
 
@@ -1292,13 +1296,13 @@ def events_of(
 
 
 def event_text(event: BlockingRow) -> str:
-    """`событие N (<kind>, <state>[ E]): <reason>`; a К without a cause
+    """`event N (<kind>, <state>[ E]): <reason>`; a К without a cause
     says so. Not inert: the caller makes its line inert."""
     when = event.state if event.epoch is None else f"{event.state} E{event.epoch}"
     reason = event.reason
     if reason is None:
-        reason = "причина не названа" if event.kind == "conservative" else ""
-    head = f"событие {event.event_id} ({KIND_TEXT[event.kind]}, {when})"
+        reason = "cause not named" if event.kind == "conservative" else ""
+    head = f"event {event.event_id} ({KIND_TEXT[event.kind]}, {when})"
     return f"{head}: {reason}" if reason else head
 
 
@@ -1306,8 +1310,8 @@ def old_root_text(event: BlockingRow) -> str:
     """An old root's event, labelled as not blocking the current root."""
     host, repo, branch = event.root
     return (
-        f"прежний корень {host} {repo} {branch}: {event_text(event)} — не "
-        "блокирует текущий корень"
+        f"previous root {host} {repo} {branch}: {event_text(event)} — does not "
+        "block the current root"
     )
 
 
@@ -1368,8 +1372,8 @@ def _evidence_dir(layout: Layout) -> None:
         or mode != EVIDENCE_DIR_MODE
     ):
         raise OSError(
-            f"{where}: владелец uid {fsutil.owner_uid(st)}, права {mode:04o}; "
-            f"нужен каталог root {EVIDENCE_DIR_MODE:04o}"
+            f"{where}: owner uid {fsutil.owner_uid(st)}, mode {mode:04o}; "
+            f"a root directory {EVIDENCE_DIR_MODE:04o} required"
         )
 
 
@@ -1430,10 +1434,10 @@ def run_write(
         )
         evidence, kept = f"evidence: {record}", True
     except OSError as exc:  # after the write: not finished, never a crash
-        evidence, kept = f"evidence не записан: {type(exc).__name__}: {exc}", False
+        evidence, kept = f"evidence not written: {type(exc).__name__}: {exc}", False
     written = (
-        f"записаны {layout.history_gh} и {layout.etc / 'trust.toml'} "
-        f"(корень {binding.root_id})"
+        f"written: {layout.history_gh} and {layout.etc / 'trust.toml'} "
+        f"(root {binding.root_id})"
     )
     lines = [written, *status_lines(status, binding.root_id), evidence]
     done = finished(status) and kept
@@ -1446,10 +1450,10 @@ def run_write(
     )
     if not done:
         raise journal.NeedsHuman(
-            f"{NOT_FINISHED}: " + "; ".join(lines) + "; отзовите PAT проверки "
-            "после приёмки"
+            f"{NOT_FINISHED}: " + "; ".join(lines) + "; revoke the check PAT "
+            "after acceptance"
         )
-    return [*lines, "установка доверия завершена; отзовите PAT проверки периметра"]
+    return [*lines, "trust installation finished; revoke the perimeter check PAT"]
 
 
 def run_check(
@@ -1482,7 +1486,7 @@ def next_command(report: PerimeterReport, out: Path, digest: str) -> str:
         f"--trust-branch {report.trust_branch}",
         f"--report {out}",
         f"--report-digest {digest}",
-        "--history-token-file <файл токена истории>",
+        "--history-token-file <history token file>",
     ]
     if report.rebind:
         words.append("--rebind")

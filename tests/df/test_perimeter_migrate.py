@@ -257,7 +257,7 @@ def test_v1_db_ordinary_open_names_migration(lay: Layout) -> None:
         opens(lay)
     assert info.value.reason == perimeter.MIGRATION_REQUIRED
     assert info.value.reason == (
-        "schema_migration_required: выполните darkfactory roles setup"
+        "schema_migration_required: run darkfactory roles setup"
     )
     stats = perimeter.stats(lay)
     assert isinstance(stats, Unavailable)
@@ -336,7 +336,7 @@ def test_restore_of_a_schema_1_copy_names_the_exits(lay: Layout) -> None:
     with pytest.raises(Unavailable) as info:
         perimeter.restore(lay, copy)
     text = perimeter.restore_text(info.value.reason)
-    assert "--empty" in text and "схемы 2" in text
+    assert "--empty" in text and "schema 2 database" in text
     assert "roles setup" not in text
     assert not db_file(lay).exists()
 
@@ -350,8 +350,8 @@ def test_migration_precondition_names_the_exits(lay: Layout) -> None:
     text = perimeter.MIGRATION_PRECONDITION_TEXT
     assert cli._PERIMETER_TEXTS["migration_precondition"] == text  # noqa: SLF001
     assert "sudo darkfactory perimeter restore --empty" in text
-    assert "--from <копия базы схемы 2>" in text
-    assert "повторите" not in text
+    assert "--from <copy of a schema 2 database>" in text
+    assert "retry" not in text and "rerun" not in text
     make_v1(lay)
     (lay.etc / "trust.toml").write_text("# a binding\n")
     with pytest.raises(Unavailable, match="migration_precondition"):

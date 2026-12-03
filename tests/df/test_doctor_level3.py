@@ -344,7 +344,7 @@ def test_trust_status_schema_checked(l3: L3) -> None:
     l3.trust = (json.dumps(line) + "\n").encode()
     assert l3.checks()["trust.status"].status == "broken"
     l3.trust = status_line() * 2
-    assert l3.checks()["trust.status"].reason == "trust-status: нет ответа (2 строк)"
+    assert l3.checks()["trust.status"].reason == "trust-status: no answer (2 lines)"
 
 
 def test_trust_status_timeout_not_checked(l3: L3) -> None:
@@ -462,7 +462,7 @@ def test_schema_v1_names_migration(l3: L3) -> None:
     l3.trust = status_line("unavailable", MIGRATION_REQUIRED)
     c = l3.checks()["perimeter.schema"]
     assert (c.status, c.reason) == ("broken", MIGRATION_REQUIRED)
-    assert c.reason.endswith("выполните darkfactory roles setup")
+    assert c.reason.endswith("run darkfactory roles setup")
     (l3.w.lay.etc / "trust.toml").unlink()
     c = l3.checks()["perimeter.schema"]
     assert (c.status, c.reason) == ("broken", MIGRATION_REQUIRED)
@@ -553,7 +553,7 @@ def test_listing_names_the_k_cause_epochs(l3: L3) -> None:
     c = checks["trust.unsupported_size"]
     assert c.status == "broken"
     want = (
-        "событие 1 (консервативное событие (К), pending): unsupported_size: "
+        "event 1 (conservative event (К), pending): unsupported_size: "
         f"epochs — {setup_trust.EPOCHS_EXIT}"
     )
     assert c.problems == (want,)
@@ -576,14 +576,14 @@ def test_listing_other_causes_never_offer_epochs(l3: L3) -> None:
     checks = l3.checks()
     size = checks["trust.unsupported_size"]
     assert size.status == "ok"
-    assert size.reason.startswith("К for another reason: событие 3")
+    assert size.reason.startswith("К for another reason: event 3 (")
     assert setup_trust.EPOCHS_EXIT not in size.reason
     problems = checks["trust.status"].problems
     assert problems[1:4] == (
-        "событие 1 (находка, registered E1): ruleset_missing: no ruleset",
-        "событие 2 (нарушение (record-violation), registered E1): pushed to main",
+        "event 1 (finding, registered E1): ruleset_missing: no ruleset",
+        "event 2 (violation (record-violation), registered E1): pushed to main",
         (
-            "событие 3 (консервативное событие (К), registered E1): "
+            "event 3 (conservative event (К), registered E1): "
             "irreproducible: policy_pin_mismatch"
         ),
     )
@@ -601,7 +601,7 @@ def test_listing_untyped_k_is_not_checked(l3: L3, reason: str) -> None:
     l3.trust = listed(status_line("blocked"), [_row("conservative", reason)])
     c = l3.checks()["trust.unsupported_size"]
     assert c.status == "not checked"
-    assert c.reason.startswith("К for another reason: событие 1")
+    assert c.reason.startswith("К for another reason: event 1 (")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
 
@@ -612,7 +612,7 @@ def test_listing_unnamed_k_is_not_checked(l3: L3) -> None:
     l3.trust = listed(status_line("blocked"), [_row("conservative", None)])
     c = l3.checks()["trust.unsupported_size"]
     assert c.status == "not checked"
-    assert c.reason.startswith("К for another reason: событие 1")
+    assert c.reason.startswith("К for another reason: event 1 (")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
 
@@ -682,8 +682,8 @@ def test_listing_labels_old_root_events(l3: L3) -> None:
     c = checks["trust.status"]
     assert c.status == "ok"
     assert (
-        f"прежний корень github.com {TRUST_ID + 7} main: событие 9 "
-        "(восстановление базы, pending) — не блокирует текущий корень"
+        f"previous root github.com {TRUST_ID + 7} main: event 9 "
+        "(database restoration, pending) — does not block the current root"
     ) in c.reason
     assert doctor.OTHER_ROOTS not in c.reason
     assert checks["trust.unsupported_size"].status == "ok"

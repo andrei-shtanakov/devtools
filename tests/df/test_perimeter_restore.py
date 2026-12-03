@@ -180,7 +180,7 @@ def test_restore_bad_copy_refused_changes_nothing(
         perimeter.restore(ready, copy)
     assert info.value.reason.startswith("copy: ")
     assert listing(ready) == before
-    assert "ничего не изменено" in perimeter.restore_text(info.value.reason)
+    assert "nothing changed" in perimeter.restore_text(info.value.reason)
 
 
 def _spoiled(lay: Layout, copy: bytes, sql: str) -> bytes:
@@ -260,7 +260,7 @@ def test_restore_timeout_changes_nothing(
         with pytest.raises(Unavailable) as info:
             perimeter.restore(ready, copy)
     assert info.value.reason == "busy"
-    assert "занята" in perimeter.restore_text("busy")
+    assert "perimeter database busy" in perimeter.restore_text("busy")
     assert listing(ready) == before
     assert admission_of(ready) == "ready"
 
@@ -560,7 +560,7 @@ def test_set_aside_must_be_our_directory(
         perimeter.restore(ready, copy, set_aside_old=True)
     assert listing(ready) == before
     assert list(outside.iterdir()) == []
-    assert "нужен человек" in perimeter.restore_text("set_aside")
+    assert "a human is needed" in perimeter.restore_text("set_aside")
 
 
 def test_set_aside_lstat_race_is_refused(
@@ -950,7 +950,7 @@ def test_set_aside_dir_failure_before_the_intent_changes_nothing(
     with perimeter.open_db(ready):
         pass
     assert rows(ready) == old
-    assert "повторите команду" in perimeter.restore_text("set_aside")
+    assert "rerun the command" in perimeter.restore_text("set_aside")
 
 
 def test_partial_set_aside_dirs_are_dropped_before_the_intent(
@@ -977,9 +977,11 @@ def test_partial_set_aside_dirs_are_dropped_before_the_intent(
 
 
 def test_lost_text_names_the_command() -> None:
-    assert "sudo darkfactory perimeter restore --from <копия>" in perimeter.LOST_TEXT
+    assert "sudo darkfactory perimeter restore --from <copy>" in perimeter.LOST_TEXT
     assert "--set-aside-old" in perimeter.RESTORE_TEXTS["journal"]
-    assert f"{perimeter.RESTORE_WAIT:g} с" in perimeter.RESTORE_TEXTS["busy"]
+    assert (
+        f"longer than {perimeter.RESTORE_WAIT:g} s;" in perimeter.RESTORE_TEXTS["busy"]
+    )
 
 
 def test_resumed_text_does_not_demand_a_repeat() -> None:
