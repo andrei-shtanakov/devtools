@@ -11521,10 +11521,14 @@ def test_banner_printed_on_start_and_resume_in_test(
     locked_runner.start(
         **_start_kwargs(tmp_path, "r-ban", ops), interview_spec=_need_spec()
     )
-    assert ("режим test:" in capsys.readouterr().err) is shown
+    assert (
+        "test mode: compared with strict, disabled:\n" in capsys.readouterr().err
+    ) is shown
     ops.discovery = [("status", _reply(20))]
     locked_runner.resume("r-ban", ops)
-    assert ("режим test:" in capsys.readouterr().err) is shown
+    assert (
+        "test mode: compared with strict, disabled:\n" in capsys.readouterr().err
+    ) is shown
 
 
 # --- План 3c-2, Task 1: вердикты в журнале прогона -------------------------

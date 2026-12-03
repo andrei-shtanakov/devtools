@@ -511,18 +511,16 @@ def _cyrillic_literals(path: Path) -> set[str]:
     }
 
 
-def test_only_lite_catalog_texts_stay_russian() -> None:
-    """Сообщения оператора — английские (discovery#93). По-русски остаются
-    только тексты баннера test: ключи каталога `lite/i18n_en.py` (русский
-    `dfl` печатает их как есть, английский переводит через `t()`), и строка
-    `test_banner_line` (английская пара — `lite.dfl.BANNER_LINE_EN`)."""
-    from lite import i18n_en
+def test_module_has_no_russian_literals() -> None:
+    """Весь текст модуля для оператора — английский (discovery#93), включая
+    баннер режима test: модуль вендорится в discovery, а `dfl` печатает баннер
+    как есть на обоих языках — ключей каталога `lite` у него больше нет."""
+    from lite import i18n, i18n_en
 
+    assert _cyrillic_literals(ROOT / "governance" / "df_config.py") == set()
     banner = {*df_config.TEST_RELAXATIONS, df_config.TEST_BANNER_HEADER}
-    assert banner <= set(i18n_en.EN)
-    line = {"режим test: ослаблено ", " проверок — список: dfl status -v"}
-    found = _cyrillic_literals(ROOT / "governance" / "df_config.py")
-    assert found == banner | line
+    assert not banner & set(i18n_en.EN)
+    assert not {key for key in i18n.EN if "режим test: " in key}
 
 
 def test_get_harness_keys(tmp_path: Path) -> None:
@@ -544,42 +542,30 @@ def test_banner_none_in_strict(tmp_path: Path) -> None:
 def test_banner_lists_relaxations_in_test(tmp_path: Path) -> None:
     cfg = _load_text(tmp_path, STRICT.replace('mode = "strict"', 'mode = "test"'))
     assert df_config.TEST_RELAXATIONS == (
-        "репо политики утверждения не используется: утверждающий — accounts.human",
-        (
-            "песочница авторинга: claude запускается обычным процессом"
-            " пользователя (нет sandbox-exec, допуска и связки ключей)"
-        ),
-        (
-            "белый список целей: цель — из targets.toml рядом с конфигом,"
-            " манифест флота необязателен"
-        ),
-        (
-            "одобрение ревью: вердикт публикуется комментарием"
-            " (GitHub не даёт одобрить свой PR), вердикт обязателен"
-        ),
-        (
-            "корень доверия df (/etc/df/trust.toml) не используется:"
-            " акт — по мержу (режим до миграции)"
-        ),
-        "акт человека не требуется (test): candidate-PR мержит раннер после зелёных проверок",
-        "класс актора не применяется (test): finalize не сверяет класс актора; kill switch действует",
-        "утверждение задач человеком не требуется (test): tasks-PR, spec approve и approve-PR проводит раннер",
-        "мерж PR с кодом — за вами (test): приёмка проверяет PR с кодом, но не мержит его",
-        "проверок нет (test): у PR нет .github/workflows и чеков — CI не ждём; чеки CI вне GitHub Actions, пришедшие позже 2 минут, не учитываются",
-        "одна учётка GitHub: accounts.human может совпадать с accounts.agent",
+        "approval policy repo is not used: the approver is accounts.human",
+        "authoring sandbox: claude runs as a regular user process (no sandbox-exec, admission or keychain)",
+        "target allowlist: the target comes from targets.toml next to the config, the fleet manifest is optional",
+        "review approval: the verdict is posted as a comment (GitHub does not let you approve your own PR), a verdict is required",
+        "df trust root (/etc/df/trust.toml) is not used: the act is the merge (pre-migration mode)",
+        "no human act required (test): the runner merges the candidate PR after green checks",
+        "actor class is not enforced (test): finalize does not check the actor class; the kill switch still works",
+        "no human task approval required (test): the runner handles the tasks PR, spec approve and the approve PR",
+        "merging the code PR is up to you (test): acceptance checks the code PR but does not merge it",
+        "no checks (test): the PR has no .github/workflows and no checks — CI is not awaited; CI checks outside GitHub Actions that arrive after 2 minutes are ignored",
+        "one GitHub account: accounts.human may be the same as accounts.agent",
     )
     banner = df_config.test_banner(cfg)
     assert banner is not None
     lines = banner.splitlines()
-    assert lines[0] == "режим test: по сравнению со strict выключено"
+    assert lines[0] == "test mode: compared with strict, disabled:"
     assert lines[1:] == [f"  - {item}" for item in df_config.TEST_RELAXATIONS]
 
 
 def test_test_banner_line_counts_relaxations(tmp_path: Path) -> None:
     cfg = _load_text(tmp_path, STRICT.replace('mode = "strict"', 'mode = "test"'))
     assert df_config.test_banner_line(cfg) == (
-        f"режим test: ослаблено {len(df_config.TEST_RELAXATIONS)} "
-        "проверок — список: dfl status -v"
+        f"test mode: {len(df_config.TEST_RELAXATIONS)} checks relaxed"
+        " — list: dfl status -v"
     )
 
 
@@ -587,21 +573,56 @@ def test_test_banner_line_strict_none(tmp_path: Path) -> None:
     assert df_config.test_banner_line(_load_text(tmp_path, STRICT)) is None
 
 
-SKIP_CONSTANTS = (
-    ("runner", "ACT_SKIP_TEST"),
-    ("approve_node", "ACTOR_SKIP_TEST"),
-    ("auto_tasks", "TASKS_SKIP_TEST"),
-    ("accept_pr", "ACCEPT_NO_MERGE_TEST"),
-    ("pr_checks", "NO_CHECKS_TEST"),
+#: (модуль, константа пропуска, её значение, начало строки баннера о нём).
+#: Значения констант — записи журнала прогона (сверяются и хранятся), они
+#: остаются русскими; баннер — английский (discovery#93), поэтому пара
+#: «значение ↔ строка баннера» задана здесь явно, а не общим префиксом.
+SKIP_BANNER = (
+    (
+        "runner",
+        "ACT_SKIP_TEST",
+        "акт человека не требуется (test)",
+        "no human act required (test): ",
+    ),
+    (
+        "approve_node",
+        "ACTOR_SKIP_TEST",
+        "класс актора не применяется (test)",
+        "actor class is not enforced (test): ",
+    ),
+    (
+        "auto_tasks",
+        "TASKS_SKIP_TEST",
+        "утверждение задач человеком не требуется (test)",
+        "no human task approval required (test): ",
+    ),
+    (
+        "accept_pr",
+        "ACCEPT_NO_MERGE_TEST",
+        "мерж PR с кодом — за вами (test)",
+        "merging the code PR is up to you (test): ",
+    ),
+    (
+        "pr_checks",
+        "NO_CHECKS_TEST",
+        "проверок нет (test)",
+        "no checks (test): ",
+    ),
 )
+SKIP_CONSTANTS = tuple((module, const) for module, const, _, _ in SKIP_BANNER)
 
 
 def test_banner_names_every_test_skip() -> None:
     import importlib
 
-    for module, const in SKIP_CONSTANTS:
-        text = getattr(importlib.import_module(f"governance.{module}"), const)
-        assert any(line.startswith(text) for line in df_config.TEST_RELAXATIONS), const
+    for module, const, value, prefix in SKIP_BANNER:
+        # значение константы закреплено: новая формулировка пропуска обязана
+        # прийти сюда и получить свою строку баннера
+        assert getattr(importlib.import_module(f"governance.{module}"), const) == value
+        named = [ln for ln in df_config.TEST_RELAXATIONS if ln.startswith(prefix)]
+        assert len(named) == 1, const
+    prefixes = [prefix for _, _, _, prefix in SKIP_BANNER]
+    assert len(set(prefixes)) == len(prefixes)
 
 
 def _module_skip_constants(source: str) -> set[str]:

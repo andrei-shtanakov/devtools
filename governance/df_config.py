@@ -66,31 +66,47 @@ STRICT_GH_DIRS: tuple[str, ...] = (
 #: Что в режиме test реально выключено (дописывают следующие срезы).
 #: Сам режим test принимается только из `canonical_config_path()` (якорь).
 TEST_RELAXATIONS: tuple[str, ...] = (
-    "репо политики утверждения не используется: утверждающий — accounts.human",
+    "approval policy repo is not used: the approver is accounts.human",
     (
-        "песочница авторинга: claude запускается обычным процессом"
-        " пользователя (нет sandbox-exec, допуска и связки ключей)"
+        "authoring sandbox: claude runs as a regular user process (no"
+        " sandbox-exec, admission or keychain)"
     ),
     (
-        "белый список целей: цель — из targets.toml рядом с конфигом,"
-        " манифест флота необязателен"
+        "target allowlist: the target comes from targets.toml next to the"
+        " config, the fleet manifest is optional"
     ),
     (
-        "одобрение ревью: вердикт публикуется комментарием"
-        " (GitHub не даёт одобрить свой PR), вердикт обязателен"
+        "review approval: the verdict is posted as a comment (GitHub does not"
+        " let you approve your own PR), a verdict is required"
     ),
     (
-        "корень доверия df (/etc/df/trust.toml) не используется:"
-        " акт — по мержу (режим до миграции)"
+        "df trust root (/etc/df/trust.toml) is not used: the act is the merge"
+        " (pre-migration mode)"
     ),
-    "акт человека не требуется (test): candidate-PR мержит раннер после зелёных проверок",
-    "класс актора не применяется (test): finalize не сверяет класс актора; kill switch действует",
-    "утверждение задач человеком не требуется (test): tasks-PR, spec approve и approve-PR проводит раннер",
-    "мерж PR с кодом — за вами (test): приёмка проверяет PR с кодом, но не мержит его",
-    "проверок нет (test): у PR нет .github/workflows и чеков — CI не ждём; чеки CI вне GitHub Actions, пришедшие позже 2 минут, не учитываются",
-    "одна учётка GitHub: accounts.human может совпадать с accounts.agent",
+    (
+        "no human act required (test): the runner merges the candidate PR after"
+        " green checks"
+    ),
+    (
+        "actor class is not enforced (test): finalize does not check the actor"
+        " class; the kill switch still works"
+    ),
+    (
+        "no human task approval required (test): the runner handles the tasks"
+        " PR, spec approve and the approve PR"
+    ),
+    (
+        "merging the code PR is up to you (test): acceptance checks the code PR"
+        " but does not merge it"
+    ),
+    (
+        "no checks (test): the PR has no .github/workflows and no checks — CI"
+        " is not awaited; CI checks outside GitHub Actions that arrive after 2"
+        " minutes are ignored"
+    ),
+    "one GitHub account: accounts.human may be the same as accounts.agent",
 )
-TEST_BANNER_HEADER = "режим test: по сравнению со strict выключено"
+TEST_BANNER_HEADER = "test mode: compared with strict, disabled:"
 _LOGIN = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9]|-(?=[A-Za-z0-9])){0,38}")
 MODES = ("strict", "test")
 
@@ -180,10 +196,7 @@ def test_banner_line(cfg: DfConfig) -> str | None:
     """Одна строка о режиме test (список — в `dfl status -v`); в strict — `None`."""
     if cfg.mode == "strict":
         return None
-    return (
-        f"режим test: ослаблено {len(TEST_RELAXATIONS)} проверок"
-        " — список: dfl status -v"
-    )
+    return f"test mode: {len(TEST_RELAXATIONS)} checks relaxed — list: dfl status -v"
 
 
 def config_path(env: Mapping[str, str]) -> Path:

@@ -242,8 +242,6 @@ LANG_FILE_INVALID = (
 ENTERPRISE_COMMANDS = frozenset(
     {"run", "answer", "abandon", "pending", "reply", "interview", "correct"}
 )
-#: строка баннера test по-английски; русская — `df_config.test_banner_line`
-BANNER_LINE_EN = "test mode: {count} checks relaxed — list: dfl status -v"
 OWNER_REVIEW_PAUSED = "просмотр этапа «{label}» прерван — продолжить: dfl run"
 #: «замечаний edge-check нет» в промпте правки по замечаниям владельца
 _NO_FINDINGS = {"ru": "нет", "en": "none"}
@@ -914,28 +912,13 @@ def _require_test_mode(*, status_header: bool = False, quiet: bool = False) -> N
         return
     level = verbosity()
     full = level >= runlog.PASSTHROUGH_LEVEL or (status_header and level >= 1)
-    if i18n.current() == "en":
-        banner = _test_banner_en(cfg, full=full)
-    elif full:
-        banner = df_config.test_banner(cfg)
-    else:
-        banner = df_config.test_banner_line(cfg)
+    # баннер — текст governance: английский на обоих языках (discovery#93)
+    banner = df_config.test_banner(cfg) if full else df_config.test_banner_line(cfg)
     if banner is not None:
         say(banner)
     if status_header:
         say(t("конфиг: {path}").format(path=df_config.canonical_config_path()), 1)
     say("")
-
-
-def _test_banner_en(cfg: df_config.DfConfig, *, full: bool = False) -> str | None:
-    """Баннер режима test по-английски из тех же фактов, что
-    `df_config.test_banner` (`full`) и `test_banner_line`; strict — `None`."""
-    if cfg.mode == "strict":
-        return None
-    if not full:
-        return BANNER_LINE_EN.format(count=len(df_config.TEST_RELAXATIONS))
-    items = "\n".join(f"  - {t(item)}" for item in df_config.TEST_RELAXATIONS)
-    return f"{t(df_config.TEST_BANNER_HEADER)}\n{items}"
 
 
 def run(
