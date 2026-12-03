@@ -531,7 +531,9 @@ Still Russian in an English run:
   and the enterprise artifacts (bundle nodes, PR bodies);
 - the category words of the translation table in the brief and in question keys
   (`делать`, `не делать`, `стоить`, `доказывать`, `данные`, `приёмка`, `эксплуатация`,
-  `передача`): the discovery gate requires the Russian word, on the screen they are shown translated;
+  `передача`): the discovery gate requires the Russian word, on the screen it is shown with an
+  English label in brackets after it (`do`, `not do`, `cost`, `prove`, `data`, `acceptance`,
+  `operations`, `handover`);
 - markers that the code reads back: the last line of a call log `# код выхода: N`,
   `подтверждено в разговоре` in `approvals.jsonl`, `<<ответ человека>>` in the skill prompts;
 - the checks of `install.sh` itself before the installer starts;

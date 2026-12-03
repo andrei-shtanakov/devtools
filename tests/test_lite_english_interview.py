@@ -37,9 +37,9 @@ import yaml
 from governance import interview as iv
 from governance.discovery_contract import gate_check
 from lite import brief_v13 as bv
+from lite import gate_labels, i18n, pending
 from lite import gate_repair as gr
 from lite import gate_repair_v13 as gv
-from lite import i18n, pending
 from lite import interview_remote as ir
 from lite import interview_state as ist
 from lite import interview_view as iview
@@ -363,7 +363,7 @@ def test_english_question_ids_are_stable_and_differ_from_russian() -> None:
 
 def test_english_prompt_keeps_gate_vocabulary_and_marker() -> None:
     """Английский промпт называет значения `category` словами гейта (с
-    переводом в скобках) и ту же метку слов человека, что знает скил."""
+    меткой в скобках) и ту же метку слов человека, что знает скил."""
     with i18n.language("en"):
         found = ir.next_question(
             rt._status(11, rt.V13_LIVE),
@@ -377,7 +377,7 @@ def test_english_prompt_keeps_gate_vocabulary_and_marker() -> None:
     prompt = found[1]["prompt"]
     assert ir.HUMAN_PLACEHOLDER in prompt
     for word in gate_check.TRANSLATION_CATEGORIES:
-        assert f"{word} ({EN_INTERVIEW[word]})" in prompt
+        assert f"{word} ({gate_labels.CATEGORY_LABELS_EN[word]})" in prompt
     for domain in gate_check.OWNER_DOMAINS:
         assert domain in prompt
 
@@ -889,10 +889,13 @@ def test_v13_table_and_confirmation_in_english(capsys) -> None:
     _v13([empty], ask, agent, live)
     out = capsys.readouterr().out
     assert ask.asked == [
-        "What did the customer say about “cost” for the system? (“skip” — leave)",
         (
-            "What did the customer say about “must prove” for the system? "
+            "What did the customer say about what the system must “стоить (cost)”? "
             "(“skip” — leave)"
+        ),
+        (
+            "What did the customer say about what the system must "
+            "“доказывать (prove)”? (“skip” — leave)"
         ),
         *[
             (
@@ -905,8 +908,8 @@ def test_v13_table_and_confirmation_in_english(capsys) -> None:
     assert _left(out) == [] and _left(agent.prompts) == []
     assert out.splitlines() == [
         "translation table: rows from the recorded preferences",
-        "  «launch with one command» → must do",
-        "  «no mobile app needed» → must not do",
+        "  «launch with one command» → делать (do)",
+        "  «no mobile app needed» → не делать (not do)",
         (
             "the brief did not pass the check: the translation assumptions have no "
             "confirmer and no due date; assumptions:"
@@ -919,7 +922,8 @@ def test_v13_table_and_confirmation_in_english(capsys) -> None:
         ),
     ]
     [prompt] = agent.prompts
-    assert "about “cost” for the system" in prompt and "стоить (cost)" in prompt
+    assert "the system must “стоить (cost)”" in prompt
+    assert "стоить (cost), доказывать (prove)" in prompt
     table = [
         row
         for answer in live.answers.values()
@@ -964,7 +968,7 @@ def test_v13_refusals_in_english(capsys) -> None:
             "“2 seconds”, “$100,000”) — “response speed and workload” is not "
             "recorded; if you do not know the values — “unknown”"
         ),
-        "the answer has no constraint item — the row “must do” is not recorded",
+        ("the answer has no constraint item — the row “делать (do)” is not recorded"),
     ]
     assert out.splitlines()[-1].startswith("items not fixed: ")
 

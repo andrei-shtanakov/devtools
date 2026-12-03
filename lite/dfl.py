@@ -48,9 +48,9 @@ from governance.ops import Ops, RealOps
 from governance.review_remarks import stage_labels
 from lite import edge_resolve as er
 from lite import failure_log as fl
+from lite import gate_labels, i18n, pending, run_language, runlog
 from lite import gate_repair as gr
 from lite import gate_repair_v13 as gv
-from lite import i18n, pending, run_language, runlog
 from lite import interview_chat as ic
 from lite import interview_remote as ir
 from lite import interview_view as iview
@@ -3212,7 +3212,7 @@ def _v13_part(
     if how == "nfr" and not gv.with_category(doc, arg):
         raise DflError(t(gv.NO_REQUIREMENT).format(label=t(gv.NUMERIC_LABELS[arg])))
     if how == "table" and not gv.with_row(doc, arg, text):
-        raise DflError(t(gv.NO_CONSTRAINT).format(category=t(arg)))
+        raise DflError(t(gv.NO_CONSTRAINT).format(category=gate_labels.shown(arg)))
     entries = list(doc.get("entries") or [])
     return holder, text, entries, list(doc.get("translations") or [])
 

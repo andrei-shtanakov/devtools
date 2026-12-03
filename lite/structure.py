@@ -37,7 +37,7 @@ from governance.discovery_contract.gate_check import (
     REQUIRED_CATEGORIES,
     TRANSLATION_CATEGORIES,
 )
-from lite import i18n
+from lite import gate_labels, i18n
 from lite.interview_state import SessionView
 
 Agent = Callable[[str], str]
@@ -387,9 +387,8 @@ def _v13_rules(lang: str = "ru") -> str:
 
 def _row_category_note(category: str, lang: str) -> str:
     """Категория таблицы для промпта: слово словаря гейта (оно и есть
-    значение `category`); не по-русски — с переводом в скобках."""
-    shown = translated(category, lang)
-    return category if shown == category else f"{category} ({shown})"
+    значение `category`); не по-русски — с меткой в скобках."""
+    return gate_labels.shown(category, lang)
 
 
 def parse_items(raw: str) -> tuple[list[dict[str, Any]], str | None]:
@@ -557,7 +556,7 @@ def _row_errors(row: dict[str, Any], where: str, targets: set[str]) -> list[str]
             i18n.t("{where}: категория «{category}» не из {allowed}").format(
                 where=where,
                 category=row["category"],
-                allowed=", ".join(_ROW_CATEGORIES),
+                allowed=", ".join(map(gate_labels.shown, _ROW_CATEGORIES)),
             )
         )
     kinds = "/".join(sorted(CONSTRAINT_PREFIXES))
