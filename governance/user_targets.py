@@ -54,7 +54,7 @@ def slug_from_url(url: str) -> str:
     for prefix in _URL_PREFIXES:
         if url.startswith(prefix):
             return url.removeprefix(prefix).removesuffix(".git")
-    raise TargetsError(f"неизвестная форма remote-URL: {url!r}")
+    raise TargetsError(f"unknown form of remote URL: {url!r}")
 
 
 def targets_path() -> Path:
@@ -69,16 +69,16 @@ def _parse_entry(file: Path, repo: str, raw: object) -> UserTarget:
     except ValueError as exc:
         raise TargetsError(f"{where}: {exc}") from exc
     if not isinstance(raw, dict):
-        raise TargetsError(f"{where}: ожидалась таблица")
+        raise TargetsError(f"{where}: a table was expected")
     unknown = sorted(set(raw) - _ENTRY_KEYS)
     if unknown:
-        raise TargetsError(f"{where}: неизвестный ключ {unknown[0]!r}")
+        raise TargetsError(f"{where}: unknown key {unknown[0]!r}")
     for key in sorted(_ENTRY_KEYS):
         if not isinstance(raw.get(key), str) or not raw[key]:
-            raise TargetsError(f"{where}: ключ {key!r} обязателен (строка)")
+            raise TargetsError(f"{where}: key {key!r} is required (a string)")
     path = Path(raw["path"])
     if not path.is_absolute():
-        raise TargetsError(f"{where}: path {raw['path']!r} не абсолютный")
+        raise TargetsError(f"{where}: path {raw['path']!r} is not absolute")
     slug_from_url(raw["repo_url"])  # форма URL; TargetsError без контекста
     return UserTarget(repo=repo, path=path, repo_url=raw["repo_url"])
 
@@ -87,15 +87,15 @@ def _read(file: Path) -> dict[str, UserTarget]:
     try:
         data = tomllib.loads(file.read_text(encoding="utf-8"))
     except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as exc:
-        raise TargetsError(f"{file} не читается как TOML: {exc}") from exc
+        raise TargetsError(f"{file} is not readable as TOML: {exc}") from exc
     if data.get("schema") != SCHEMA:
-        raise TargetsError(f"{file}: ключ 'schema' обязателен и равен {SCHEMA!r}")
+        raise TargetsError(f"{file}: key 'schema' is required and equals {SCHEMA!r}")
     extra = sorted(set(data) - {"schema", "targets"})
     if extra:
-        raise TargetsError(f"{file}: неизвестный ключ {extra[0]!r}")
+        raise TargetsError(f"{file}: unknown key {extra[0]!r}")
     table = data.get("targets", {})
     if not isinstance(table, dict):
-        raise TargetsError(f"{file}: 'targets' должна быть таблицей")
+        raise TargetsError(f"{file}: 'targets' must be a table")
     return {repo: _parse_entry(file, repo, raw) for repo, raw in table.items()}
 
 
@@ -119,9 +119,9 @@ def lookup(repo: str) -> UserTarget | None:
     target = load().get(repo)
     if target is not None and not target.path.is_dir():
         raise TargetsError(
-            f"{targets_path()}: [targets.{repo}] path {str(target.path)!r} — "
-            f"не каталог; уберите запись {repo} из {targets_path()} "
-            "или верните каталог"
+            f"{targets_path()}: [targets.{repo}] path {str(target.path)!r} is "
+            f"not a directory; remove the entry {repo} from {targets_path()} "
+            "or bring the directory back"
         )
     return target
 
@@ -135,12 +135,12 @@ def _git_out(target_dir: Path, *args: str) -> str:
             check=False,
         )
     except OSError as exc:
-        raise TargetsError(f"git не запускается для {target_dir}: {exc}") from exc
+        raise TargetsError(f"git does not start for {target_dir}: {exc}") from exc
     out = proc.stdout.strip()
     if proc.returncode != 0 or not out:
         raise TargetsError(
-            f"{target_dir}: git {' '.join(args)} не дал результата "
-            f"(не git-чекаут или нет origin): {proc.stderr.strip()}"
+            f"{target_dir}: git {' '.join(args)} gave no result "
+            f"(not a git checkout or no origin): {proc.stderr.strip()}"
         )
     return out
 
@@ -170,7 +170,7 @@ def _write_atomic(file: Path, text: str) -> None:
         os.replace(tmp, file)
     except OSError as exc:
         tmp.unlink(missing_ok=True)
-        raise TargetsError(f"{file} не записывается: {exc}") from exc
+        raise TargetsError(f"{file} is not writable: {exc}") from exc
 
 
 def register(target_dir: Path) -> UserTarget:
@@ -190,8 +190,8 @@ def register(target_dir: Path) -> UserTarget:
         return new
     if old is not None:
         raise TargetsError(
-            f"репо {repo!r} уже зарегистрирован ({old.path}, {old.repo_url}) — "
-            f"правьте файл {targets_path()} вручную"
+            f"repo {repo!r} is already registered ({old.path}, {old.repo_url}) — "
+            f"edit the file {targets_path()} manually"
         )
     _write_atomic(targets_path(), _render([*existing.values(), new]))
     return new
@@ -207,7 +207,7 @@ def main(argv: list[str]) -> int:
             return 0
         if argv == ["list"]:
             for t in load().values():
-                mark = "" if t.path.is_dir() else " (нет каталога)"
+                mark = "" if t.path.is_dir() else " (no directory)"
                 print(t.repo, t.path, t.repo_url + mark)
             return 0
     except TargetsError as exc:

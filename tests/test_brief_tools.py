@@ -1047,7 +1047,7 @@ def test_brief_tools_refuse_mode_mismatch(
 ) -> None:
     ops, before = _mismatch_world(tmp_path, runs_root, monkeypatch)
 
-    with pytest.raises(rs.ModeMismatchError, match="режим конфига strict ≠"):
+    with pytest.raises(rs.ModeMismatchError, match="config mode strict ≠"):
         if command == "propose":
             bt.propose(RUN_ID, ops)
         else:
@@ -1065,7 +1065,7 @@ def test_brief_tools_main_maps_mode_mismatch_to_2(
     monkeypatch.setattr("governance.ops.RealOps", lambda: ops)
 
     assert bt.main(["propose", "--run", RUN_ID]) == 2
-    assert "режим конфига strict ≠ режиму прогона test" in capsys.readouterr().err
+    assert "config mode strict ≠ run mode test" in capsys.readouterr().err
 
 
 # --- синтетическая политика test (план 3a, Task 3) ---

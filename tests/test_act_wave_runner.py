@@ -187,7 +187,8 @@ def test_review_candidate_pause_asks_for_approve_not_merge(
     assert world.state.status == act_node.WAITING_HUMAN_APPROVAL
     (where, body) = world.ops.comments[-1]
     assert where == pr and "approve" in body
-    assert "ждёт человеческого мержа" not in body and "мерж = акт" not in body
+    assert "waits for the human merge" not in body
+    assert "the merge = the act" not in body
 
 
 def test_resume_approve_agent_merge_then_finalize(
@@ -327,7 +328,7 @@ def test_resume_pr_facts_failure_is_stopped_review(
         got = exc
     assert not isinstance(got, BaseException) and got.status == "stopped_review"
     reason = (run_dir(world.state.run_id) / "stop-reason.txt").read_text()
-    assert "не прочитаны" in reason and next_wave == []
+    assert "were not read" in reason and next_wave == []
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
 
 

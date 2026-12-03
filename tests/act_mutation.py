@@ -682,7 +682,11 @@ BYPASS: dict[str, tuple[str, str]] = {
     "runner._deliver_review_candidate:unresolved": (
         (
             "        _stop_on_refusal(\n"
-            '            state, ops, request, exc, f"доставка candidate-PR #{pr} заявки {request}"\n'
+            "            state,\n"
+            "            ops,\n"
+            "            request,\n"
+            "            exc,\n"
+            '            f"delivery of candidate-PR #{pr} of request {request}",\n'
             "        )\n"
             "        return state"
         ),

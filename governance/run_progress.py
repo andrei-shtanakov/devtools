@@ -26,7 +26,7 @@ import yaml
 from governance.task_bridge import _TASK_HEAD_RE
 
 UNAVAILABLE = "прогресс недоступен: нет {path}"
-#: строки экрана по языку (личный путь — язык прогона, #769; enterprise — ru)
+#: строки экрана по языку (личный путь — язык прогона, #769; enterprise — en)
 _TEXTS: dict[str, dict[str, str]] = {
     "ru": {
         "unavailable": UNAVAILABLE,

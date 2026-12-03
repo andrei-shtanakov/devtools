@@ -140,7 +140,7 @@ NO_INTERVIEW_REFUSAL = "интервью не идёт — начните: dfl r
 CHAT_STOPPED = "интервью прервано — продолжить: dfl run"
 INTERRUPTED = "прервано"
 # причина стопа раннера по findings: `_interview_after_reply`, ветка 10/11
-INCOMPLETE_STOP_RE = re.compile(r"(status|brief) вернул 1[01]: ")
+INCOMPLETE_STOP_RE = re.compile(r"(status|brief) (?:вернул|returned) 1[01]: ")
 INTERVIEW_COMPLETED_REFUSAL = (
     "интервью завершено, бриф уже собран — поправка в бриф не попадёт"
 )

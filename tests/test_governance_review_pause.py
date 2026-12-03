@@ -119,7 +119,7 @@ def test_resume_refused_while_pause_not_passed(
     tmp_path: Path, runs_root, monkeypatch
 ) -> None:
     _, ops = _paused(tmp_path, monkeypatch, "r-rp-refuse")
-    with pytest.raises(ValueError, match="пауза просмотра не пройдена — dfl run"):
+    with pytest.raises(ValueError, match="the review pause is not passed — dfl run"):
         locked_runner.resume("r-rp-refuse", ops)
     assert rs.load("r-rp-refuse").status == runner.WAITING_OWNER_REVIEW
 

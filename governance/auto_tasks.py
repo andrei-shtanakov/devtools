@@ -24,6 +24,8 @@ from governance.review_verdict import positive_on, record_review
 from governance.run_state import RunState, op_complete, op_start, op_status, save
 
 TASKS_SKIP_TEST = "утверждение задач человеком не требуется (test)"
+#: язык строк цепочки: enterprise-путь говорит по-английски (#769, срез 3)
+LANG = "en"
 
 
 def _stop(reason: str) -> bool:
@@ -45,7 +47,7 @@ def _complete(state: RunState, key: str, **extra: object) -> None:
 def _mode_gate(state: RunState) -> bool:
     """Defense in depth: цепочка работает только в `test` при живом конфиге."""
     if state.mode != "test":
-        return _stop(f"цепочка только для режима test, прогон {state.mode}")
+        return _stop(f"the chain is only for test mode, the run is {state.mode}")
     refusal = rs.mode_refusal(state)
     if refusal is not None:
         return _stop(refusal)
@@ -56,7 +58,7 @@ def _pull(state: RunState, ops: Ops) -> bool:
     try:
         ops.checkout_and_pull(state.target_dir, state.base_ref or "master")
     except RuntimeError as exc:
-        return _stop(f"checkout/pull {state.target_dir} не удался: {exc}")
+        return _stop(f"checkout/pull {state.target_dir} failed: {exc}")
     return True
 
 
@@ -64,10 +66,10 @@ def _read_facts(ops: Ops, state: RunState, pr: int) -> dict | None:
     try:
         facts = ops.pr_facts(state.repo_slug, pr)
     except Exception as exc:  # noqa: BLE001 - любая ошибка форджи = стоп
-        _stop(f"факты PR #{pr} не прочитаны: {exc}")
+        _stop(f"the facts of PR #{pr} were not read: {exc}")
         return None
     if not isinstance(facts, dict):
-        _stop(f"факты PR #{pr} не прочитаны: ответ форджи не объект")
+        _stop(f"the facts of PR #{pr} were not read: the forge answer is not an object")
         return None
     return facts
 
@@ -89,7 +91,7 @@ def _checks_refusal(
             state, ops, pr, head, kind=kind, on_no_checks=record_skip
         )
     except RuntimeError as exc:
-        return f"факты {kind} #{pr} не установлены: {exc} — повторите"
+        return f"the facts of {kind} #{pr} are not established: {exc} — retry"
     return refusal.reason if refusal is not None else None
 
 
@@ -114,26 +116,26 @@ def _merge_spec_pr(state: RunState, ops: Ops, key: str, pr: int, kind: str) -> b
         _complete(state, key)
         return True
     if pr_state == "CLOSED":
-        return _stop(f"{kind} #{pr} закрыт без мержа — решите вручную")
+        return _stop(f"{kind} #{pr} is closed without a merge — resolve manually")
     if not head:
-        return _stop(f"{kind} #{pr}: голова PR (headRefOid) не установлена")
+        return _stop(f"{kind} #{pr}: the PR head (headRefOid) is not established")
     # Write-ahead: отметка пропуска — до эффектов.
     op_start(state, key, pr=pr, head=head, tasks_skip=TASKS_SKIP_TEST)
     if facts.get("isDraft") and not ops.mark_ready(state.repo_slug, pr):
-        return _stop(f"{kind} #{pr}: gh pr ready не удался")
+        return _stop(f"{kind} #{pr}: gh pr ready failed")
     reason = _checks_refusal(state, ops, pr, head, kind, key)
     if reason is not None:
-        return _stop(f"{kind} #{pr} не вмержен — {reason}")
+        return _stop(f"{kind} #{pr} is not merged — {reason}")
     rc = ops.human_merge(state.repo, pr, head, target_dir=state.target_dir)
     if rc != 0:
         return _stop(
-            f"{kind} #{pr} не вмержен — human-merge.sh вернул {rc} "
+            f"{kind} #{pr} is not merged — human-merge.sh returned {rc} "
             f"(--expect-head {head[:8]})"
         )
     if not _pull(state, ops):
         return False
     _complete(state, key)
-    print(f"{kind} #{pr} вмержен — {TASKS_SKIP_TEST}")
+    print(f"{kind} #{pr} merged — {TASKS_SKIP_TEST}")
     return True
 
 
@@ -151,16 +153,16 @@ def _approve_tasks(state: RunState, ops: Ops) -> bool:
         args = tb.approve_command(state.ws_id).split()[1:]
         rc = ops.spec_runner(state.target_dir, args)
         if rc != 0:
-            return _stop(f"spec approve tasks вернул {rc}")
+            return _stop(f"spec approve tasks returned {rc}")
     try:
         approve_pr = tb.deliver_approve(state, ops)
     except subprocess.CalledProcessError as exc:
         return _stop(
-            f"доставка approve-PR: git вернул {exc.returncode} — штамп в "
-            "рабочем дереве сохранён, повторите"
+            f"delivery of approve-PR: git returned {exc.returncode} — the "
+            "stamp in the working tree is kept, retry"
         )
     except RuntimeError as exc:
-        return _stop(f"доставка approve-PR: {exc}")
+        return _stop(f"delivery of approve-PR: {exc}")
     _complete(state, key, pr=approve_pr)
     return True
 
@@ -173,7 +175,7 @@ def _run_prs(state: RunState, ops: Ops) -> list[dict] | None:
     try:
         return ops.prs_by_head_prefix(state.repo_slug, RUN_BRANCH_PREFIX)
     except RuntimeError as exc:
-        _stop(f"список PR {RUN_BRANCH_PREFIX}* не прочитан: {exc}")
+        _stop(f"the list of PRs {RUN_BRANCH_PREFIX}* was not read: {exc}")
         return None
 
 
@@ -197,15 +199,17 @@ def _partial_stop(
     """
     found = run_resume.resume_candidates(prs, before)
     if len(found) > 1:
-        _screen_stop(run_resume.several_stop([n for n, _head in found]))
+        _screen_stop(run_resume.several_stop([n for n, _head in found], lang=LANG))
         return True
     if not found:
         return False
     pr, branch = found[0]
     tasks_rel = f"spec/{state.ws_id}-tasks.md"
     progress = run_resume.read_progress(ops, state.target_dir, branch, tasks_rel)
-    notice(run_resume.banner(state.subject, state.repo_slug, branch, progress))
-    _screen_stop(run_resume.resume_stop(branch, pr))
+    notice(
+        run_resume.banner(state.subject, state.repo_slug, branch, progress, lang=LANG)
+    )
+    _screen_stop(run_resume.resume_stop(branch, pr, lang=LANG))
     return True
 
 
@@ -219,6 +223,14 @@ def _screen_stop(reason: str) -> None:
 TUI_HINT = (
     "spec-loop (test): реализация задач запущена · подробнее (необязательно), "
     "в каталоге проекта: spec-runner tui --spec-prefix={ws}-"
+)
+
+
+#: та же строка для цепочки enterprise (язык один — английский); текст равен
+#: переводу `TUI_HINT` в каталоге `lite` (сверяет тест)
+TUI_HINT_EN = (
+    "spec-loop (test): task implementation started · details (optional), in "
+    "the project directory: spec-runner tui --spec-prefix={ws}-"
 )
 
 
@@ -280,9 +292,9 @@ def _spec_run(state: RunState, ops: Ops) -> int | None:
         if pending and "exit" not in previous:
             partial = ", ".join(f"#{n}" for n in pending)
             _stop(
-                f"исход spec-runner run не наблюдён, открыт integration-PR "
-                f"{partial} — он может быть частичным и не принимается; "
-                "закройте его и повторите (повтор перезапустит раннер)"
+                f"the outcome of spec-runner run was not observed, "
+                f"integration-PR {partial} is open — it may be partial and is "
+                "not accepted; close it and retry (a retry restarts the runner)"
             )
             return None
         if previous.get("exit") not in (None, 0) and _partial_stop(
@@ -291,13 +303,14 @@ def _spec_run(state: RunState, ops: Ops) -> int | None:
             return None
         before = sorted(set(old) | set(current))
     op_start(state, key, before=before)
-    notice(TUI_HINT.format(ws=state.ws_id))
+    notice(TUI_HINT_EN.format(ws=state.ws_id))
     rc = run_progress.watched(
         lambda: ops.spec_runner(state.target_dir, _run_args(state)),
         target_dir=state.target_dir,
         prefix=f"{state.ws_id}-",
         tasks_rel=f"spec/{state.ws_id}-tasks.md",
         emit=notice,
+        lang=LANG,
     )  # события задач и живой отсчёт на экране (#765)
     if rc != 0:
         return _record_run_failure(state, ops, key, rc, before)
@@ -326,14 +339,16 @@ def _incomplete_stop(state: RunState, ops: Ops, key: str, pr: int) -> bool:
     tasks_rel = f"spec/{state.ws_id}-tasks.md"
     progress = run_resume.read_progress(ops, state.target_dir, branch, tasks_rel)
     if progress is None:  # `exit = 0` остаётся: повтор сверит снова
-        _screen_stop(run_resume.unread_stop(branch, pr))
+        _screen_stop(run_resume.unread_stop(branch, pr, lang=LANG))
         return True
     if not run_resume.incomplete(progress):
         return False
     state.ops[key]["exit"] = run_resume.INCOMPLETE_EXIT
     save(state)
-    notice(run_resume.banner(state.subject, state.repo_slug, branch, progress))
-    _screen_stop(run_resume.resume_stop(branch, pr))
+    notice(
+        run_resume.banner(state.subject, state.repo_slug, branch, progress, lang=LANG)
+    )
+    _screen_stop(run_resume.resume_stop(branch, pr, lang=LANG))
     return True
 
 
@@ -350,13 +365,12 @@ def _take_new_pr(state: RunState, ops: Ops, key: str, new: list[int]) -> int | N
         return new[0]
     if new:
         _stop(
-            f"spec-runner run: ожидался один новый integration-PR, "
-            f"найдено {len(new)}: {new} — закройте лишние и повторите"
+            f"spec-runner run: one new integration-PR was expected, "
+            f"found {len(new)}: {new} — close the extra ones and retry"
         )
     else:
         _stop(
-            "spec-runner run: новый integration-PR не найден — "
-            "повтор перезапустит раннер"
+            "spec-runner run: no new integration-PR found — a retry restarts the runner"
         )
     return None
 
@@ -364,8 +378,8 @@ def _take_new_pr(state: RunState, ops: Ops, key: str, new: list[int]) -> int | N
 #: что даст повтор после ненулевого кода: с частичным PR — плашку и стоп
 #: (#767), без него — перезапуск раннера
 _RETRY_AFTER_FAIL = {
-    True: "повтор покажет, что сделано, и не создаст новую ветку",
-    False: "повтор перезапустит раннер",
+    True: "a retry shows what is done and does not create a new branch",
+    False: "a retry restarts the runner",
 }
 
 
@@ -381,10 +395,10 @@ def _record_run_failure(
     failed = [n for n in after if n not in before]
     state.ops[key]["failed_prs"] = failed
     save(state)
-    partial = ", ".join(f"#{n}" for n in failed) or "нет"
+    partial = ", ".join(f"#{n}" for n in failed) or "none"
     _stop(
-        f"spec-runner run вернул {rc}; частичные integration-PR: {partial} "
-        f"— не принимаются; разберите и повторите ({_RETRY_AFTER_FAIL[bool(failed)]})"
+        f"spec-runner run returned {rc}; partial integration-PRs: {partial} "
+        f"— not accepted; resolve and retry ({_RETRY_AFTER_FAIL[bool(failed)]})"
     )
     return None
 
@@ -403,11 +417,11 @@ def _accept_code(state: RunState, ops: Ops, pr: int) -> int:
         result = record.get("result") or {}
         if result.get("head") == head and result.get("url"):
             done = (
-                "вмержена человеком без автоматической приёмки; конвейер закончен"
+                "merged by a human without automatic acceptance; the pipeline is finished"
                 if result.get("reviewed") is False
-                else f"проверена; {accept_pr.ACCEPT_NO_MERGE_TEST}"
+                else f"checked; {accept_pr.ACCEPT_NO_MERGE_TEST}"
             )
-            print(f"spec-loop (test): {result.get('url')} — голова {head[:7]} {done}")
+            print(f"spec-loop (test): {result.get('url')} — head {head[:7]} {done}")
             return 0
         if facts.get("state") == "MERGED":
             return _finish_merged(state, key, pr, head, prev=result)
@@ -458,11 +472,11 @@ def _finish_merged(
         },
     )
     how = (
-        "после одобряющего ревью этой головы, приёмка не завершена"
+        "after an approving review of this head, the acceptance is not finished"
         if reviewed
-        else "без автоматической приёмки этой головы"
+        else "without automatic acceptance of this head"
     )
-    print(f"spec-loop (test): {url} вмержен человеком {how} — конвейер закончен")
+    print(f"spec-loop (test): {url} merged by a human {how} — the pipeline is finished")
     return 0
 
 

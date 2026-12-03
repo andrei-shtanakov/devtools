@@ -169,8 +169,8 @@ def mode_refusal(state: RunState) -> str | None:
     if cfg_mode == state.mode:
         return None
     return (
-        f"конфиг DarkFactory: режим конфига {cfg_mode} ≠ режиму прогона "
-        f"{state.mode} ({state.run_id}) — начните новый прогон"
+        f"DarkFactory config: config mode {cfg_mode} ≠ run mode "
+        f"{state.mode} ({state.run_id}) — start a new run"
     )
 
 
