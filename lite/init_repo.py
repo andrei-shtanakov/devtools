@@ -15,6 +15,7 @@ from pathlib import Path
 
 from governance import user_targets
 from governance.brief_tools import LABEL
+from lite.i18n import t
 from lite.install import Runner
 from lite.output import refusal, say
 
@@ -83,12 +84,22 @@ def _json_values(text: str) -> list[object]:
     return out
 
 
-def _unread(what: str, done: subprocess.CompletedProcess) -> str:
-    detail = (done.stderr or done.stdout or "").strip() or f"код {done.returncode}"
-    return (
-        f"правила ветки не прочитаны ({what}: {detail}) — это не «правил нет»; "
-        "проверьте gh auth status и права на репо, затем повторите dfl init-repo"
+#: что не прочиталось у `gh` — подлежащее отказа `_unread`
+BRANCH_RULES = "правила ветки"
+PRS = "PR"
+LABELS = "метки"
+
+
+def _unread(
+    what: str, done: subprocess.CompletedProcess, subject: str = BRANCH_RULES
+) -> str:
+    detail = (done.stderr or done.stdout or "").strip() or t("код {code}").format(
+        code=done.returncode
     )
+    return t(
+        "{subject} не прочитаны ({what}: {detail}) — это не «правил нет»; "
+        "проверьте gh auth status и права на репо, затем повторите dfl init-repo"
+    ).format(subject=t(subject), what=what, detail=detail)
 
 
 def _rules_refusal(slug: str, branch: str, gh: Gh) -> str | None:
@@ -103,14 +114,14 @@ def _rules_refusal(slug: str, branch: str, gh: Gh) -> str | None:
             count = params.get("required_approving_review_count", 0)
             owners = bool(params.get("require_code_owner_review"))
             if rule.get("type") == "pull_request" and (count > 0 or owners):
-                return (
-                    f"ruleset ветки {branch} содержит правило pull_request "
-                    f"(обязательных ревью: {count}, ревью владельцев кода: "
-                    f"{owners}); dfl чужую защиту не меняет — "
+                return t(
+                    "ruleset ветки {branch} содержит правило pull_request "
+                    "(обязательных ревью: {count}, ревью владельцев кода: "
+                    "{owners}); dfl чужую защиту не меняет — "
                     "снимите требование ревью сами или смержите PR вручную позже"
-                )
+                ).format(branch=branch, count=count, owners=owners)
     except (ValueError, TypeError, AttributeError) as exc:
-        return _unread("rulesets: ответ не разобран", _fake(exc))
+        return _unread(t("rulesets: ответ не разобран"), _fake(exc))
     return None
 
 
@@ -124,20 +135,20 @@ def _protection_refusal(slug: str, branch: str, gh: Gh) -> str | None:
         text = f"{done.stderr}\n{done.stdout}"
         if "Branch not protected" in text and "404" in text:
             return None
-        return _unread("защита ветки", done)
+        return _unread(t("защита ветки"), done)
     try:
         body = json.loads(done.stdout or "{}")
         reviews = body.get("required_pull_request_reviews") or {}
         count = reviews.get("required_approving_review_count", 0)
         owners = bool(reviews.get("require_code_owner_reviews"))
     except (ValueError, TypeError, AttributeError) as exc:
-        return _unread("защита ветки: ответ не разобран", _fake(exc))
+        return _unread(t("защита ветки: ответ не разобран"), _fake(exc))
     if count > 0 or owners:
-        return (
-            f"защита ветки {branch} требует ревью (обязательных: {count}, "
-            f"ревью владельцев кода: {owners}); "
+        return t(
+            "защита ветки {branch} требует ревью (обязательных: {count}, "
+            "ревью владельцев кода: {owners}); "
             "dfl чужую защиту не меняет — снимите требование сами"
-        )
+        ).format(branch=branch, count=count, owners=owners)
     return None
 
 
@@ -186,7 +197,11 @@ def _git(run: Runner, repo: Path, *args: str) -> str:
     done = run(["git", *args], cwd=repo, capture_output=True, text=True, check=False)
     if done.returncode != 0:
         detail = (done.stderr or done.stdout or "").strip()
-        raise InitError(f"git {' '.join(args)}: {detail} — исправьте и повторите")
+        raise InitError(
+            t("git {args}: {detail} — исправьте и повторите").format(
+                args=" ".join(args), detail=detail
+            )
+        )
     return (done.stdout or "").strip()
 
 
@@ -204,10 +219,12 @@ def _default_branch(run: Runner, repo: Path) -> str:
     branch = _origin_head(run, repo)
     if branch is None:
         raise InitError(
-            "ветка по умолчанию неизвестна (нет origin/HEAD даже после "
-            "git remote set-head origin -a) — проверьте origin: git remote -v"
+            t(
+                "ветка по умолчанию неизвестна (нет origin/HEAD даже после "
+                "git remote set-head origin -a) — проверьте origin: git remote -v"
+            )
         )
-    say("origin/HEAD не было — выполнено git remote set-head origin -a")
+    say(t("origin/HEAD не было — выполнено git remote set-head origin -a"))
     return branch
 
 
@@ -230,18 +247,22 @@ def _preflight(run: Runner, repo: Path) -> tuple[str, str]:
     current = _git(run, repo, "rev-parse", "--abbrev-ref", "HEAD")
     if current != default:
         raise InitError(
-            f"репо на ветке {current!r}, нужна {default!r} — "
-            f"git switch {default} и повторите"
+            t(
+                "репо на ветке {current!r}, нужна {default!r} — "
+                "git switch {default} и повторите"
+            ).format(current=current, default=default)
         )
     if _git(run, repo, "status", "--porcelain"):
         raise InitError(
-            "рабочее дерево не чисто — закоммитьте или уберите изменения и повторите"
+            t("рабочее дерево не чисто — закоммитьте или уберите изменения и повторите")
         )
     url = _git(run, repo, "config", "--get", "remote.origin.url")
     try:
         return user_targets.slug_from_url(url), default
     except user_targets.TargetsError as exc:
-        raise InitError(f"{exc} — нужен origin на GitHub") from exc
+        raise InitError(
+            t("{error} — нужен origin на GitHub").format(error=exc)
+        ) from exc
 
 
 def _parse(done: subprocess.CompletedProcess, what: str) -> object:
@@ -250,7 +271,9 @@ def _parse(done: subprocess.CompletedProcess, what: str) -> object:
         return json.loads(done.stdout or "[]")
     except ValueError as exc:
         raise InitError(
-            f"ответ gh ({what}) не разобран: {exc} — повторите dfl init-repo"
+            t(
+                "ответ gh ({what}) не разобран: {error} — повторите dfl init-repo"
+            ).format(what=what, error=exc)
         ) from exc
 
 
@@ -259,8 +282,10 @@ def _gh_login(gh: Gh) -> str:
     login = (done.stdout or "").strip()
     if done.returncode != 0 or not login:
         raise InitError(
-            "не удалось узнать вашу учётку GitHub (gh api user) — "
-            "проверьте gh auth status и повторите"
+            t(
+                "не удалось узнать вашу учётку GitHub (gh api user) — "
+                "проверьте gh auth status и повторите"
+            )
         )
     return login
 
@@ -277,19 +302,21 @@ def _open_pr_url(slug: str, gh: Gh) -> str | None:
          "--json", "url,isCrossRepository,author,headRepositoryOwner"]
     )  # fmt: skip
     if done.returncode != 0:
-        raise InitError(_unread("список PR", done).replace("правила ветки", "PR"))
+        raise InitError(_unread(t("список PR"), done, PRS))
     prs = _parse(done, "pr list")
     if not isinstance(prs, list):
-        raise InitError("ответ gh (pr list) не список — повторите dfl init-repo")
+        raise InitError(t("ответ gh (pr list) не список — повторите dfl init-repo"))
     if not prs:
         return None
     login = _gh_login(gh)
     foreign = [str(p.get("url")) for p in prs if not _is_mine(p, login)]
     if foreign:
         raise InitError(
-            f"открытые PR с веткой {INIT_BRANCH} не ваши: {', '.join(foreign)} — "
-            "это не PR подготовки (форк или чужой автор); проверьте их, "
-            "закройте и повторите dfl init-repo"
+            t(
+                "открытые PR с веткой {branch} не ваши: {urls} — "
+                "это не PR подготовки (форк или чужой автор); проверьте их, "
+                "закройте и повторите dfl init-repo"
+            ).format(branch=INIT_BRANCH, urls=", ".join(foreign))
         )
     return str(prs[0]["url"])
 
@@ -311,21 +338,21 @@ def _doc_link(run: Runner, devtools: Path) -> str:
     try:
         slug = user_targets.slug_from_url((done.stdout or "").strip())
     except user_targets.TargetsError:
-        return f"{COLLEAGUE_DOC} в репо devtools"
+        return t("{doc} в репо devtools").format(doc=COLLEAGUE_DOC)
     return f"https://github.com/{slug}/blob/master/{COLLEAGUE_DOC}"
 
 
 def _pr_body(link: str, ignore: bool) -> str:
     lines = [f"- `{dst}`" for _, dst in TEMPLATE_FILES]
     if ignore:
-        lines.append(f"- `{GITIGNORE}` (недостающие строки)")
+        lines.append(t("- `{path}` (недостающие строки)").format(path=GITIGNORE))
     files = "\n".join(lines)
-    return (
+    return t(
         "Подготовка репо к конвейеру DarkFactory (`dfl init-repo`).\n\n"
-        f"Добавляемые файлы:\n{files}\n\n"
+        "Добавляемые файлы:\n{files}\n\n"
         "Этот PR мержите вы — агент его не мержит.\n"
-        f"Дальше: {link}\n"
-    )
+        "Дальше: {link}\n"
+    ).format(files=files, link=link)
 
 
 def _label_exists(slug: str, gh: Gh) -> bool:
@@ -334,10 +361,10 @@ def _label_exists(slug: str, gh: Gh) -> bool:
          "--json", "name"]
     )  # fmt: skip
     if done.returncode != 0:
-        raise InitError(_unread("метки", done).replace("правила ветки", "метки"))
+        raise InitError(_unread(t(LABELS), done, LABELS))
     items = _parse(done, "label list")
     if not isinstance(items, list):
-        raise InitError("ответ gh (label list) не список — повторите dfl init-repo")
+        raise InitError(t("ответ gh (label list) не список — повторите dfl init-repo"))
     return LABEL in {i.get("name") for i in items if isinstance(i, dict)}
 
 
@@ -347,11 +374,15 @@ def _ensure_label(slug: str, gh: Gh) -> None:
         return
     created = gh(
         ["label", "create", LABEL, "--repo", slug, "--color", LABEL_COLOR,
-         "--description", LABEL_DESCRIPTION]
+         "--description", t(LABEL_DESCRIPTION)]
     )  # fmt: skip
     text = f"{created.stderr}\n{created.stdout}"
     if created.returncode != 0 and "already exists" not in text:
-        raise InitError(f"метка {LABEL} не создана: {created.stderr.strip()}")
+        raise InitError(
+            t("метка {label} не создана: {error}").format(
+                label=LABEL, error=created.stderr.strip()
+            )
+        )
 
 
 def _label_pr(slug: str, url: str, gh: Gh) -> None:
@@ -359,28 +390,33 @@ def _label_pr(slug: str, url: str, gh: Gh) -> None:
     _ensure_label(slug, gh)
     number = url.rstrip("/").rsplit("/", 1)[-1]
     if not number.isdigit():
-        raise InitError(f"номер PR не разобран из {url} — повторите dfl init-repo")
+        raise InitError(
+            t("номер PR не разобран из {url} — повторите dfl init-repo").format(url=url)
+        )
     # REST, а не `gh pr edit`: тот в gh 2.70 падает на снятых Projects (classic).
     done = gh(
         ["api", f"repos/{slug}/issues/{number}/labels", "-f", f"labels[]={LABEL}"]
     )
     if done.returncode != 0:
         raise InitError(
-            f"метка не поставлена на {url}: {done.stderr.strip()} — "
-            "повторите dfl init-repo"
+            t("метка не поставлена на {url}: {error} — повторите dfl init-repo").format(
+                url=url, error=done.stderr.strip()
+            )
         )
 
 
 def _open_pr(slug: str, base: str, gh: Gh, body: str) -> str:
     done = gh(
         ["pr", "create", "--repo", slug, "--base", base, "--head", INIT_BRANCH,
-         "--title", COMMIT_MESSAGE, "--body", body]
+         "--title", t(COMMIT_MESSAGE), "--body", body]
     )  # fmt: skip
     if done.returncode != 0:
         raise InitError(
-            f"PR не создан: {(done.stderr or '').strip()} — ветка {INIT_BRANCH} "
-            "уже на origin; создайте PR вручную или удалите ветки "
-            f"(git branch -D {INIT_BRANCH}; git push origin --delete {INIT_BRANCH})"
+            t(
+                "PR не создан: {error} — ветка {branch} "
+                "уже на origin; создайте PR вручную или удалите ветки "
+                "(git branch -D {branch}; git push origin --delete {branch})"
+            ).format(error=(done.stderr or "").strip(), branch=INIT_BRANCH)
         )
     url = (done.stdout or "").strip()
     _label_pr(slug, url, gh)
@@ -399,7 +435,7 @@ def _publish(
             (repo / GITIGNORE).write_text(ignore, encoding="utf-8")
             paths.append(GITIGNORE)
         _git(run, repo, "add", "--", *paths)
-        _git(run, repo, "commit", "-m", COMMIT_MESSAGE)
+        _git(run, repo, "commit", "-m", t(COMMIT_MESSAGE))
         _git(run, repo, "push", "-u", "origin", INIT_BRANCH)
         body = _pr_body(_doc_link(run, devtools), ignore is not None)
         return _open_pr(slug, base, gh, body)
@@ -410,9 +446,11 @@ def _publish(
 def _leftover_check(run: Runner, repo: Path) -> None:
     if _git(run, repo, "branch", "--list", INIT_BRANCH):
         raise InitError(
-            f"локальная ветка {INIT_BRANCH} осталась от прерванного запуска, а PR "
-            f"нет — удалите: git branch -D {INIT_BRANCH} (и, если она уже на origin, "
-            f"git push origin --delete {INIT_BRANCH}), затем повторите"
+            t(
+                "локальная ветка {branch} осталась от прерванного запуска, а PR "
+                "нет — удалите: git branch -D {branch} (и, если она уже на origin, "
+                "git push origin --delete {branch}), затем повторите"
+            ).format(branch=INIT_BRANCH)
         )
 
 
@@ -428,9 +466,10 @@ def _plan(run: Runner, repo: Path, slug: str, base: str, gh: Gh) -> str | None:
     found = conflicts(repo)
     if found:
         raise InitError(
-            "в репо уже есть файлы назначения: "
-            + ", ".join(found)
-            + " — переименуйте или удалите их (ничего не создано) и повторите"
+            t(
+                "в репо уже есть файлы назначения: {files}"
+                " — переименуйте или удалите их (ничего не создано) и повторите"
+            ).format(files=", ".join(found))
         )
     return None
 
@@ -442,11 +481,19 @@ def init_repo(repo: Path, devtools: Path, gh: Gh, run: Runner = subprocess.run) 
         existing = _plan(run, repo, slug, base, gh)
         if existing is not None:
             _label_pr(slug, existing, gh)
-            say(f"PR подготовки уже открыт: {existing} — смержите его сами")
+            say(
+                t("PR подготовки уже открыт: {url} — смержите его сами").format(
+                    url=existing
+                )
+            )
             return 0
         url = _publish(repo, devtools, slug, base, gh, run)
     except InitError as exc:
         say(refusal("dfl init-repo", str(exc)), err=True)
         return 2
-    say(f"PR подготовки открыт: {url} — смержите его сами, затем dfl run")
+    say(
+        t("PR подготовки открыт: {url} — смержите его сами, затем dfl run").format(
+            url=url
+        )
+    )
     return 0

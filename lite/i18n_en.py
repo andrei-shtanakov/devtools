@@ -8,6 +8,7 @@ from __future__ import annotations
 
 from lite.i18n_en_cli import EN_CLI
 from lite.i18n_en_cmd import EN_CMD
+from lite.i18n_en_repo import EN_REPO
 
 EN: dict[str, str] = {
     "нет личного прогона, ждущего бриф — dfl status": (
@@ -749,7 +750,7 @@ EN: dict[str, str] = {
 }
 
 #: словари групп (`lite/i18n_en_<группа>.py`): новая группа — новая строка
-GROUPS: tuple[dict[str, str], ...] = (EN_CLI, EN_CMD)
+GROUPS: tuple[dict[str, str], ...] = (EN_CLI, EN_CMD, EN_REPO)
 
 
 def merge(base: dict[str, str], group: dict[str, str]) -> None:

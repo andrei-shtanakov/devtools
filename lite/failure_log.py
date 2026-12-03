@@ -20,6 +20,7 @@ from pathlib import Path
 
 from governance import run_state as rs
 from lite import stop_findings as sf
+from lite.i18n import t
 from lite.output import split_refusal
 
 RunsSnapshot = dict[str, float]
@@ -28,6 +29,10 @@ NO_CAUSE = "причина не записана"
 CAUSE_PREFIX = "  причина:"  # строка блока `lite.output.refusal`
 # хвостовые строки-подсказки dfl: причиной не бывают (devtools#755)
 HINT_PREFIXES = ("подробно:", "отчёт разработчикам:", "дальше:")
+# те же строки вывода `dfl` на английском: хвост читается обратно на обоих
+# языках (язык записи сбоя — язык вызова, а не чтения), сверяет тест
+CAUSE_PREFIXES = (CAUSE_PREFIX, "  reason:")
+ALL_HINT_PREFIXES = (*HINT_PREFIXES, "details:", "report to the developers:", "next:")
 
 
 @dataclass(frozen=True)
@@ -112,7 +117,7 @@ def changed_runs(
     mine = [r for r in after if _target_root(r) == _root(cwd)]
     if not mine:
         return [], ""
-    return [max(mine, key=lambda r: after[r])], UNCHANGED_NOTE
+    return [max(mine, key=lambda r: after[r])], t(UNCHANGED_NOTE)
 
 
 def _root(cwd: Path) -> str:
@@ -155,7 +160,7 @@ def cause_from(
     (`init_repo`), не поднимая исключения до `main`.
     """
     if exc is not None and isinstance(exc, refusals):
-        return split_refusal(str(exc))[0].strip() or NO_CAUSE
+        return split_refusal(str(exc))[0].strip() or t(NO_CAUSE)
     printed = _printed_cause(tail)
     if printed:
         return printed
@@ -168,9 +173,9 @@ def cause_from(
         first = str(exc).strip().splitlines()
         return f"{type(exc).__name__}: {first[0]}" if first else type(exc).__name__
     for line in reversed(tail):
-        if line.strip() and not line.strip().startswith(HINT_PREFIXES):
+        if line.strip() and not line.strip().startswith(ALL_HINT_PREFIXES):
             return line.strip()
-    return NO_CAUSE
+    return t(NO_CAUSE)
 
 
 def _interview_stop(run_id: str) -> str:
@@ -202,8 +207,9 @@ def _findings_stop(run_id: str) -> str:
 
 def _printed_cause(tail: list[str]) -> str:
     for line in reversed(tail):
-        if line.startswith(CAUSE_PREFIX):
-            return line.removeprefix(CAUSE_PREFIX).strip()
+        for prefix in CAUSE_PREFIXES:
+            if line.startswith(prefix):
+                return line.removeprefix(prefix).strip()
     return ""
 
 

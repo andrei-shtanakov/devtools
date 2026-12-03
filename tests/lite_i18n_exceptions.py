@@ -27,7 +27,46 @@ CLASSES: frozenset[str] = frozenset(
 #: (файл от корня репо, литерал) -> (класс, причина). Запись, которой не
 #: соответствует литерал в файле, роняет тест: список не гниёт.
 #: Записи групп лежат в `tests/lite_i18n_exceptions_<группа>.py`.
-EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {**EXCEPTIONS_CMD}
+EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {
+    **EXCEPTIONS_CMD,
+    # --- группа «репо и установка» ---
+    ("lite/report.py", "да"): (
+        "answer-word",
+        "ответ «да» на вопрос об отправке отчёта; y/yes принимаются в обоих режимах",
+    ),
+    ("lite/report.py", "д"): (
+        "answer-word",
+        "краткое «да» на вопрос об отправке отчёта; y/yes принимаются в обоих режимах",
+    ),
+    ("lite/failure_log.py", "  причина:"): (
+        "read-back",
+        (
+            "строка блока отказа в хвосте вывода dfl; читается и английская "
+            "(`CAUSE_PREFIXES`), запись сбоя переживает вызов"
+        ),
+    ),
+    ("lite/failure_log.py", "подробно:"): (
+        "read-back",
+        (
+            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
+            "форма — в `ALL_HINT_PREFIXES`"
+        ),
+    ),
+    ("lite/failure_log.py", "отчёт разработчикам:"): (
+        "read-back",
+        (
+            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
+            "форма — в `ALL_HINT_PREFIXES`"
+        ),
+    ),
+    ("lite/failure_log.py", "дальше:"): (
+        "read-back",
+        (
+            "строка-подсказка dfl в хвосте вывода: причиной не бывает; английская "
+            "форма — в `ALL_HINT_PREFIXES`"
+        ),
+    ),
+}
 
 #: Модули, чьи литералы ещё не разобраны. Существует только на время среза:
 #: каждый следующий PR убирает свои модули, последний удаляет список. Модуль
@@ -35,16 +74,11 @@ EXCEPTIONS: dict[tuple[str, str], tuple[str, str]] = {**EXCEPTIONS_CMD}
 PENDING_MODULES: frozenset[str] = frozenset(
     {
         "lite/brief_v13.py",
-        "lite/failure_log.py",
         "lite/gate_repair.py",
         "lite/gate_repair_v13.py",
-        "lite/init_repo.py",
-        "lite/install.py",
         "lite/interview_remote.py",
         "lite/interview_state.py",
         "lite/interview_view.py",
-        "lite/report.py",
-        "lite/stop_findings.py",
         "lite/structure.py",
     }
 )

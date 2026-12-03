@@ -25,6 +25,7 @@ from governance import run_state as rs
 from governance.user_targets import TargetsError, slug_from_url
 from lite.failure_log import FailureRecord
 from lite.failure_log import load as load_record
+from lite.i18n import t
 from lite.install import InstallError, load_components
 from lite.output import refusal
 from lite.runlog import EXIT_PREFIX, PASSTHROUGH_LEVEL, read_log
@@ -112,14 +113,15 @@ def fingerprint(rec: FailureRecord, last_op: str) -> str:
 
 def redact(text: str, home: Path) -> str:
     """Домашний каталог → `~`, токены и блоки приватных ключей → `<скрыто>`."""
-    text = _PEM_HEADLESS.sub(HIDDEN, _PEM_BLOCK.sub(HIDDEN, text))
+    hidden = t(HIDDEN)
+    text = _PEM_HEADLESS.sub(hidden, _PEM_BLOCK.sub(hidden, text))
     home_str = str(home).rstrip("/")
     if home_str:
         text = re.sub(re.escape(home_str) + r"(?=/|\b|$)", "~", text)
     for pattern in _TOKENS:
-        text = pattern.sub(HIDDEN, text)
+        text = pattern.sub(hidden, text)
     for pattern in _PREFIXED:
-        text = pattern.sub(lambda m: m.group(1) + HIDDEN + _at(m), text)
+        text = pattern.sub(lambda m: m.group(1) + hidden + _at(m), text)
     return text
 
 
@@ -199,21 +201,31 @@ def build(rec: FailureRecord, facts: Facts, *, with_log: bool = False) -> Report
 
 def _head(rec: FailureRecord, facts: Facts) -> str:
     lines = [
-        (
-            f"**Команда:** `dfl {' '.join(rec.argv)}` — код {rec.exit_code}, "
-            f"{rec.time}, репо `{rec.cwd_repo or 'неизвестно'}`"
+        t("**Команда:** `dfl {argv}` — код {code}, {time}, репо `{repo}`").format(
+            argv=" ".join(rec.argv),
+            code=rec.exit_code,
+            time=rec.time,
+            repo=rec.cwd_repo or t("неизвестно"),
         ),
-        f"**Причина:** {_code(rec.cause)}",
+        t("**Причина:** {cause}").format(cause=_code(rec.cause)),
         "",
-        "## Где остановилось",
+        t("## Где остановилось"),
         "",
     ]
     if not facts.runs:
-        lines.append("прогонов нет")
+        lines.append(t("прогонов нет"))
     for run in facts.runs:
         lines.append(
-            f"- `{run['run_id']}`: status `{run['status']}`, wave {run['wave']}, "
-            f"последняя операция `{run['last_op']}`, PR {run['pr']}"
+            t(
+                "- `{run_id}`: status `{status}`, wave {wave}, "
+                "последняя операция `{last_op}`, PR {pr}"
+            ).format(
+                run_id=run["run_id"],
+                status=run["status"],
+                wave=run["wave"],
+                last_op=run["last_op"],
+                pr=run["pr"],
+            )
             + (f" ({run['note']})" if run["note"] else "")
         )
         if run["stop_reason"]:
@@ -222,9 +234,9 @@ def _head(rec: FailureRecord, facts: Facts) -> str:
 
 
 def _foot(facts: Facts) -> str:
-    lines = ["## Версии", ""]
+    lines = [t("## Версии"), ""]
     lines += [f"- {k}: {v}" for k, v in facts.versions.items()]
-    lines += ["", "## Конфиг", "", facts.config]
+    lines += ["", t("## Конфиг"), "", facts.config]
     return "\n".join(lines)
 
 
@@ -251,9 +263,9 @@ def _fit(head: str, tail: list[str], foot: str) -> str:
     fence = "`" * max(3, _longest_backticks(tail) + 1)
     dropped = 0
     while True:
-        note = f"… (обрезано {dropped} строк)\n" if dropped else ""
+        note = t("… (обрезано {n} строк)\n").format(n=dropped) if dropped else ""
         out = (
-            f"{head}\n\n## Вывод\n\n{fence}\n{note}"
+            f"{head}\n\n{t('## Вывод')}\n\n{fence}\n{note}"
             + "\n".join(tail[dropped:])
             + f"\n{fence}\n\n{foot}"
         )
@@ -277,11 +289,11 @@ def _run_facts(run_id: str, note: str) -> dict[str, str]:
         stop = ""
     return {
         "run_id": run_id,
-        "status": str(raw.get("status", "не читается")),
+        "status": str(raw.get("status", t("не читается"))),
         "wave": str(raw.get("wave")),
         "pr": str(raw.get("pr")),
         "last_op_name": last,
-        "last_op": f"{last} {last_status}".strip() or "нет",
+        "last_op": f"{last} {last_status}".strip() or t("нет"),
         "stop_reason": stop,
         "note": note,
     }
@@ -292,13 +304,15 @@ def _versions() -> dict[str, str]:
     try:
         components = load_components()
     except (OSError, ValueError, InstallError) as exc:
-        out["components"] = f"нет ({exc})"
+        out["components"] = t("нет ({reason})").format(reason=exc)
         components = []
     for comp in components:
         head = _cmd(
             ["git", "-C", str(DEVTOOLS.parent / comp.name), "rev-parse", "HEAD"]
         )
-        out[comp.name] = f"пин {comp.sha[:12]}, HEAD {head[:12]}"
+        out[comp.name] = t("пин {pin}, HEAD {head}").format(
+            pin=comp.sha[:12], head=head[:12]
+        )
     for tool in _TOOLS:
         out[tool] = _cmd([tool, "--version"])
     out["os"] = f"{platform.platform()} {platform.machine()}"
@@ -313,17 +327,19 @@ def _cmd(argv: list[str]) -> str:
             argv, capture_output=True, text=True, check=False, timeout=15
         )
     except (OSError, subprocess.TimeoutExpired) as exc:
-        return f"нет ({exc})"
+        return t("нет ({reason})").format(reason=exc)
     text = (done.stdout or done.stderr).strip().splitlines()
     first = text[0] if text else ""
-    return first if done.returncode == 0 else f"нет (код {done.returncode}: {first})"
+    if done.returncode == 0:
+        return first
+    return t("нет (код {code}: {first})").format(code=done.returncode, first=first)
 
 
 def _config_line() -> str:
     try:
         cfg = df_config.load()
     except df_config.ConfigError as exc:
-        return f"конфиг не читается: {exc}"
+        return t("конфиг не читается: {error}").format(error=exc)
     acc = cfg.accounts
     return f"mode = {cfg.mode}; human = {acc.human}; agent = {acc.agent}"
 
@@ -401,7 +417,7 @@ def run_report(
 
 def _terminal_ask(question: str) -> str | None:
     """Ответ из терминала; битый ввод — повтор, не трассировка (devtools#834)."""
-    return read_line(question, stop_message=BROKEN_INPUT_STOP)
+    return read_line(question, stop_message=t(BROKEN_INPUT_STOP))
 
 
 def _report(
@@ -414,28 +430,30 @@ def _report(
 ) -> int:
     rec = load_record(cwd)
     if rec is None:
-        print("записанного сбоя нет — отправлять нечего")
+        print(t("записанного сбоя нет — отправлять нечего"))
         return 0
     rep = build(rec, collect_facts(rec), with_log=with_log)
     print(f"{rep.title}\n\n{rep.body}")
     if has_log_tail(rec) and not with_log:
-        print(f"\n{WITH_LOG_HINT}")
+        print(f"\n{t(WITH_LOG_HINT)}")
     if print_only:
         return 0
     if not is_tty():
         raise ReportError(
-            "отчёт не отправлен: нет терминала для подтверждения — "
-            "подтвердите отправку в терминале или используйте dfl report --print"
+            t(
+                "отчёт не отправлен: нет терминала для подтверждения — "
+                "подтвердите отправку в терминале или используйте dfl report --print"
+            )
         )
     repo = report_repo()
     profile = _profile()
     duplicate = _find_duplicate(rep, repo, gh, profile)
     from_log = with_log and has_log_tail(rec)
-    print(f"\n{LOG_WARNING if from_log else PUBLIC_WARNING}")
+    print(f"\n{t(LOG_WARNING if from_log else PUBLIC_WARNING)}")
     question = (
-        f"Добавить комментарий к {duplicate[1]}? [y/N] "
+        t("Добавить комментарий к {url}? [y/N] ").format(url=duplicate[1])
         if duplicate
-        else f"Отправить в {repo} как публичное issue? [y/N] "
+        else t("Отправить в {repo} как публичное issue? [y/N] ").format(repo=repo)
     )
     try:
         answer = ask(question)
@@ -443,7 +461,7 @@ def _report(
         answer = None
         print()
     if answer is None or answer.strip().lower() not in YES:
-        print("не отправлено")
+        print(t("не отправлено"))
         return 0
     if duplicate:
         argv = ["issue", "comment", str(duplicate[0]), "-R", repo]
@@ -451,7 +469,7 @@ def _report(
     else:
         argv = ["issue", "create", "-R", repo, "--title", rep.title]
         url = _gh_ok(gh, [*argv, "--body-file", "-"], profile, rep.body)
-    print(f"отправлено: {url}")
+    print(t("отправлено: {url}").format(url=url))
     return 0
 
 
@@ -480,7 +498,9 @@ def _find_duplicate(
         items = json.loads(out or "[]")
     except ValueError as exc:
         raise ReportError(
-            f"ответ gh issue list не разобран: {exc} — {PRINT_HINT}"
+            t("ответ gh issue list не разобран: {error} — {hint}").format(
+                error=exc, hint=t(PRINT_HINT)
+            )
         ) from exc
     marker = f"(fp {rep.fp})"
     for item in items if isinstance(items, list) else []:
@@ -493,8 +513,8 @@ def _gh_ok(gh: Gh, argv: list[str], profile: Path | None, body: str | None) -> s
     done = gh(argv, profile, body)
     if done.returncode != 0:
         detail = (done.stderr or done.stdout or "").strip().splitlines()
-        reason = detail[-1] if detail else f"код {done.returncode}"
-        raise ReportError(f"gh {' '.join(argv[:2])}: {reason} — {PRINT_HINT}")
+        reason = detail[-1] if detail else t("код {code}").format(code=done.returncode)
+        raise ReportError(f"gh {' '.join(argv[:2])}: {reason} — {t(PRINT_HINT)}")
     return (done.stdout or "").strip()
 
 
@@ -511,11 +531,13 @@ def report_repo() -> str:
     )
     try:
         if done.returncode != 0:
-            raise TargetsError(done.stderr.strip() or "нет origin")
+            raise TargetsError(done.stderr.strip() or t("нет origin"))
         return slug_from_url(done.stdout.strip())
     except TargetsError as exc:
         raise ReportError(
-            f"репо для отчётов не определено: {exc} — {PRINT_HINT}"
+            t("репо для отчётов не определено: {error} — {hint}").format(
+                error=exc, hint=t(PRINT_HINT)
+            )
         ) from exc
 
 

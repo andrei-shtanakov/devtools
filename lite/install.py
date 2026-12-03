@@ -16,12 +16,14 @@ import shutil
 import subprocess
 import sys
 import tomllib
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
 from governance import df_config
 from governance import run_state as rs
+from lite import i18n
+from lite.i18n import t
 from lite.pipeline import chain_open
 from lite.term_input import read_line
 
@@ -66,15 +68,23 @@ def load_components(path: Path = COMPONENTS) -> list[Component]:
     """Прочитать комплектацию; неверная схема или не 40-hex `sha` — ошибка."""
     data = tomllib.loads(path.read_text(encoding="utf-8"))
     if data.get("schema") != SCHEMA:
-        raise InstallError(f"{path}: ожидалась schema = {SCHEMA!r}")
+        raise InstallError(
+            t("{path}: ожидалась schema = {schema!r}").format(path=path, schema=SCHEMA)
+        )
     out = []
     for name, body in data.get("repos", {}).items():
         sha = str(body.get("sha", ""))
         if not re.fullmatch(r"[0-9a-f]{40}", sha):
-            raise InstallError(f"{path}: у {name} sha не 40-hex: {sha!r}")
+            raise InstallError(
+                t("{path}: у {name} sha не 40-hex: {sha!r}").format(
+                    path=path, name=name, sha=sha
+                )
+            )
         url = str(body.get("url", ""))
         if not url:
-            raise InstallError(f"{path}: у {name} нет url")
+            raise InstallError(
+                t("{path}: у {name} нет url").format(path=path, name=name)
+            )
         out.append(Component(name, url, sha, bool(body.get("tool", False))))
     return out
 
@@ -117,25 +127,39 @@ def _git(run: Runner, directory: Path, *args: str, check: bool = True):
 
 def _git_failure(verb: str, directory: Path, exc: subprocess.CalledProcessError) -> str:
     stderr = (exc.stderr or "").strip() if isinstance(exc.stderr, str) else ""
-    detail = f": {stderr}" if stderr else f" (код {exc.returncode})"
-    return f"git {verb} в {directory} не удался{detail} — {NET_HINT}"
+    detail = f": {stderr}" if stderr else t(" (код {code})").format(code=exc.returncode)
+    return t("git {verb} в {directory} не удался{detail} — {hint}").format(
+        verb=verb, directory=directory, detail=detail, hint=t(NET_HINT)
+    )
 
 
 def _check_existing(directory: Path, comp: Component, run: Runner) -> None:
     probe = _git(run, directory, "rev-parse", "--git-dir", check=False)
     if probe.returncode != 0:
-        raise InstallError(f"{directory}: каталог есть, но это не git-репозиторий")
+        raise InstallError(
+            t("{directory}: каталог есть, но это не git-репозиторий").format(
+                directory=directory
+            )
+        )
     origin = _git(run, directory, "config", "--get", "remote.origin.url", check=False)
     if origin.stdout.strip() != comp.url:
         raise InstallError(
-            f"{directory}: origin {origin.stdout.strip()!r} не совпадает с {comp.url}"
+            t("{directory}: origin {origin!r} не совпадает с {url}").format(
+                directory=directory, origin=origin.stdout.strip(), url=comp.url
+            )
         )
     if _git(run, directory, "status", "--porcelain").stdout.strip():
         raise InstallError(
-            f"{directory}: локальные изменения — зафиксируйте или уберите"
+            t("{directory}: локальные изменения — зафиксируйте или уберите").format(
+                directory=directory
+            )
         )
     if _git(run, directory, "symbolic-ref", "-q", "HEAD", check=False).returncode == 0:
-        raise InstallError(f"{directory}: нештатная ветка (ожидался detached HEAD)")
+        raise InstallError(
+            t("{directory}: нештатная ветка (ожидался detached HEAD)").format(
+                directory=directory
+            )
+        )
 
 
 def _install_deps(directory: Path, comp: Component, run: Runner) -> None:
@@ -195,7 +219,7 @@ def write_launcher(bin_dir: Path, devtools: Path) -> Path:
     """Записать обёртку `dfl` (режим 0o755) в `bin_dir`."""
     bin_dir.mkdir(parents=True, exist_ok=True)
     out = bin_dir / "dfl"
-    out.write_text(LAUNCHER.format(devtools=devtools), encoding="utf-8")
+    out.write_text(t(LAUNCHER).format(devtools=devtools), encoding="utf-8")
     out.chmod(0o755)
     return out
 
@@ -207,8 +231,10 @@ def check_skill_target(dest: Path) -> None:
     if dest.is_dir() and not dest.is_symlink() and (dest / SKILL_MARKER).is_file():
         return
     raise InstallError(
-        f"{dest} уже есть и не установлен install.sh — "
-        "переименуйте или удалите его и повторите"
+        t(
+            "{dest} уже есть и не установлен install.sh — "
+            "переименуйте или удалите его и повторите"
+        ).format(dest=dest)
     )
 
 
@@ -226,12 +252,14 @@ def write_skill(skills_dir: Path, source: Path = SKILL_SOURCE) -> Path:
     _remove_path(old)
     try:
         shutil.copytree(source, tmp)
-        (tmp / SKILL_MARKER).write_text(SKILL_MARKER_TEXT, encoding="utf-8")
+        (tmp / SKILL_MARKER).write_text(t(SKILL_MARKER_TEXT), encoding="utf-8")
     except OSError as exc:
         _remove_path(tmp)
         raise InstallError(
-            f"скил не скопирован в {dest}: {exc} — прежняя копия не тронута, "
-            "повторите install.sh"
+            t(
+                "скил не скопирован в {dest}: {error} — прежняя копия не тронута, "
+                "повторите install.sh"
+            ).format(dest=dest, error=exc)
         ) from exc
     if dest.exists():
         dest.rename(old)
@@ -269,18 +297,22 @@ def _resolve_login(args: argparse.Namespace, run: Runner) -> str:
         return hint
     if args.yes:
         raise InstallError(
-            "--yes: логин GitHub не узнать (gh не вошёл) — укажите --login <логин>"
+            t("--yes: логин GitHub не узнать (gh не вошёл) — укажите --login <логин>")
         )
-    prompt = f"Логин GitHub [{hint}]: " if hint else "Логин GitHub: "
-    line = read_line(prompt, stop_message="логин GitHub не прочитан")
+    prompt = (
+        t("Логин GitHub [{hint}]: ").format(hint=hint) if hint else t("Логин GitHub: ")
+    )
+    line = read_line(prompt, stop_message=t("логин GitHub не прочитан"))
     if line is None:
         raise InstallError(
-            "логин GitHub не спросить: ввод не из терминала или не читается — "
-            "укажите --login <логин>"
+            t(
+                "логин GitHub не спросить: ввод не из терминала или не читается — "
+                "укажите --login <логин>"
+            )
         )
     login = line.strip() or hint
     if not login:
-        raise InstallError("не указан логин GitHub (--login)")
+        raise InstallError(t("не указан логин GitHub (--login)"))
     return login
 
 
@@ -291,16 +323,18 @@ def _warn_if_not_test(path: Path) -> None:
         mode = None
     if mode != "test":
         print(
-            f"Предупреждение: {path} не в режиме test (mode={mode!r}); "
-            "dfl работает только в режиме test — конфиг не изменён.",
+            t(
+                "Предупреждение: {path} не в режиме test (mode={mode!r}); "
+                "dfl работает только в режиме test — конфиг не изменён."
+            ).format(path=path, mode=mode),
             file=sys.stderr,
         )
 
 
 def _parse(argv: list[str] | None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(prog="install.sh")
-    parser.add_argument("--login", help="логин GitHub для конфига")
-    parser.add_argument("--yes", action="store_true", help="без вопросов")
+    parser.add_argument("--login", help=t("логин GitHub для конфига"))
+    parser.add_argument("--yes", action="store_true", help=t("без вопросов"))
     return parser.parse_args(argv)
 
 
@@ -315,19 +349,48 @@ def main(
     skills_dir: Path | None = None,
     run: Runner = subprocess.run,
 ) -> int:
-    """Точка входа install.sh. Коды: 0 — готово, 1 — ошибка, 2 — есть прогоны."""
+    """Точка входа install.sh. Коды: 0 — готово, 1 — ошибка, 2 — есть прогоны.
+
+    Язык вывода — `DFL_LANG` (`ru` или `en`), без него и при недопустимом
+    значении — `ru`: установка идёт вне прогона, флага `--lang` у неё нет."""
+    with i18n.language(_language(os.environ)):
+        return _main(
+            argv, runs_root, devtools, components, config_path, bin_dir, skills_dir, run
+        )
+
+
+def _language(env: Mapping[str, str]) -> str:
+    """Язык установки из окружения; недопустимое значение — `ru`."""
+    lang = env.get(i18n.ENV_VAR, "")
+    return lang if lang in i18n.LANGS else i18n.DEFAULT_LANG
+
+
+def _main(
+    argv: list[str] | None,
+    runs_root: Path | None,
+    devtools: Path | None,
+    components: Path,
+    config_path: Path | None,
+    bin_dir: Path | None,
+    skills_dir: Path | None,
+    run: Runner,
+) -> int:
     args = _parse(argv)
     runs = rs.RUNS_ROOT if runs_root is None else runs_root
     active = active_runs(runs)
     if active:
         print(
-            "Есть незавершённые прогоны DarkFactory: " + ", ".join(active),
+            t("Есть незавершённые прогоны DarkFactory: {runs}").format(
+                runs=", ".join(active)
+            ),
             file=sys.stderr,
         )
         print(
-            "Компоненты посреди прогона не обновляются. В каталоге репо каждого "
-            "прогона: dfl status покажет, что дальше; закончите его (dfl run) "
-            "или бросьте (dfl abandon) — и повторите установку.",
+            t(
+                "Компоненты посреди прогона не обновляются. В каталоге репо каждого "
+                "прогона: dfl status покажет, что дальше; закончите его (dfl run) "
+                "или бросьте (dfl abandon) — и повторите установку."
+            ),
             file=sys.stderr,
         )
         return 2
@@ -335,12 +398,14 @@ def main(
     try:
         return _install(args, run, dt, components, config_path, bin_dir, skills_dir)
     except (InstallError, df_config.ConfigError) as exc:
-        print(f"Ошибка установки: {exc}", file=sys.stderr)
+        print(t("Ошибка установки: {error}").format(error=exc), file=sys.stderr)
         return 1
     except subprocess.CalledProcessError as exc:
         print(
-            f"Ошибка установки: {_cmd_text(exc)} завершилась с кодом "
-            f"{exc.returncode} (вывод выше) — исправьте причину и повторите install.sh",
+            t(
+                "Ошибка установки: {cmd} завершилась с кодом "
+                "{code} (вывод выше) — исправьте причину и повторите install.sh"
+            ).format(cmd=_cmd_text(exc), code=exc.returncode),
             file=sys.stderr,
         )
         return 1
@@ -366,20 +431,20 @@ def _install(
     comps = load_components(components)
     check_components(root, comps, run)
     for comp in comps:
-        print(f"Компонент {comp.name} @ {comp.sha[:12]}")
+        print(t("Компонент {name} @ {sha}").format(name=comp.name, sha=comp.sha[:12]))
         sync_component(root, comp, run)
     cfg = df_config.canonical_config_path() if config_path is None else config_path
     if cfg.exists():
         _warn_if_not_test(cfg)
     else:
         write_config(_resolve_login(args, run), root, cfg)
-        print(f"Конфиг записан: {cfg}")
+        print(t("Конфиг записан: {path}").format(path=cfg))
     target = Path.home() / ".local" / "bin" if bin_dir is None else bin_dir
     launcher = write_launcher(target, devtools)
-    print(f"Обёртка: {launcher}")
-    print(f"Скил: {write_skill(skills)}")
+    print(t("Обёртка: {path}").format(path=launcher))
+    print(t("Скил: {path}").format(path=write_skill(skills)))
     if str(target) not in os.environ.get("PATH", "").split(os.pathsep):
-        print(f'Добавьте в PATH: export PATH="{target}:$PATH"')
+        print(t('Добавьте в PATH: export PATH="{target}:$PATH"').format(target=target))
     return 0
 
 

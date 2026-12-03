@@ -23,6 +23,7 @@ from pathlib import Path
 from governance import run_state as rs
 from governance import runner
 from governance.edge_check import override
+from lite.i18n import t
 
 EDGE = "stopped_review"
 GATE = "stopped_gate"
@@ -117,16 +118,20 @@ def summary(stop: Stop) -> str:
     if stop.status == GATE:
         errors = [r for r in stop.failures if GATE_ERROR_RE.match(r)]
         head = (
-            f"проверка бандла не прошла: ошибок {len(errors)}"
+            t("проверка бандла не прошла: ошибок {n}").format(n=len(errors))
             if errors
-            else ("проверка бандла не прошла")
+            else t("проверка бандла не прошла")
         )
-        return f"{head} (вывод: {stop.path})"
+        return head + t(" (вывод: {path})").format(path=stop.path)
     blocking, advisory = split(stop.findings)
     if not blocking:
-        return FAILED_CHECK if stop.failures else UNBLOCKED_STOP
-    out = f"смысловая проверка узлов: блокирующих замечаний {len(blocking)}"
-    return out + (f", рекомендаций {len(advisory)}" if advisory else "")
+        return t(FAILED_CHECK) if stop.failures else t(UNBLOCKED_STOP)
+    out = t("смысловая проверка узлов: блокирующих замечаний {n}").format(
+        n=len(blocking)
+    )
+    if not advisory:
+        return out
+    return out + t(", рекомендаций {n}").format(n=len(advisory))
 
 
 def split(findings: list[str]) -> tuple[list[str], list[str]]:
@@ -160,7 +165,7 @@ def shown(stop: Stop) -> list[tuple[str, int]]:
     # иначе выглядят причиной стопа (живой прогон 14.11)
     rows += failed
     if advisory:
-        rows.append((ADVISORY_HEAD, 0))
+        rows.append((t(ADVISORY_HEAD), 0))
         rows += [(f"  - {readable(f)}", 0) for f in advisory]
     return rows
 
@@ -169,10 +174,12 @@ def readable(entry: str) -> str:
     """Запись для человека: `R1 major (файл:строки): текст`; отказ — текст."""
     m = FINDING_RE.match(entry)
     if m is None and UNRATED in entry:
-        return UNRATED_TEXT
+        return t(UNRATED_TEXT)
     if m is None:
         failure = FAILURE_RE.match(entry)
-        return f"отказ проверки: {failure.group(1)}" if failure else entry
+        if failure is None:
+            return entry
+        return t("отказ проверки: {text}").format(text=failure.group(1))
     rule, level, text, path, where = m.groups()
     place = f" ({path}:{where})" if path else ""
     return f"{rule} {level}{place}: {text}"
@@ -192,9 +199,13 @@ def edit_hint(state: rs.RunState, stop: Stop) -> str | None:
     if stop.status == EDGE and not blocking:
         return None
     named = [str(Path(state.bundle_dir) / f) for f in files(blocking)]
-    return EDIT_HINT.format(
-        files=", ".join(named) if named else f"файлы {state.bundle_dir}",
+    return t(EDIT_HINT).format(
+        files=(
+            ", ".join(named)
+            if named
+            else t("файлы {bundle}").format(bundle=state.bundle_dir)
+        ),
         target=state.target_dir,
         branch=state.branch,
-        repeat=GATE_REPEAT if stop.status == GATE else EDGE_REPEAT,
+        repeat=t(GATE_REPEAT if stop.status == GATE else EDGE_REPEAT),
     )
