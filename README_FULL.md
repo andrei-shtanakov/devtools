@@ -497,10 +497,10 @@ round, and after the brief is confirmed the pause is shown again. In a terminal
 `dfl run` takes the interview over and continues the same journal. `dfl interview
 --json` for a personal run — `track`, the subject, the counters and the draft of the brief.
 
-### `--lang en`: the personal track in English
+### `--lang en`: `dfl` in English
 
-`dfl run --lang en` on a new run — the questions, the screens, the agent prompts and
-the artifacts (brief, design, decomposition, `tasks.md`, the PR body) in English.
+`dfl run --lang en` on a new run of the personal track — the questions, the screens, the
+agent prompts and the artifacts (brief, design, decomposition, `tasks.md`, the PR body) in English.
 The language can also be set by the variable `DFL_LANG=en`; `export DFL_LANG=en` makes
 the headers of `dfl status` English too. The order for a new run: `--lang` →
 `DFL_LANG` → `ru`. The language is saved in the run, and on a continuation the commands
@@ -508,16 +508,33 @@ the headers of `dfl status` English too. The order for a new run: `--lang` →
 the env do not change it (a mismatch is a warning line). An invalid value is
 a refusal with code 2. Runs without a language field are Russian; the Russian output has not changed.
 An enterprise run saves its language the same way (`dfl-language.json` in the run
-directory; a run without this file is Russian) and follows it on every later call.
-Most of the enterprise text is not translated yet, so an English enterprise run still
-prints a large part of its output in Russian. `dfl --help` follows `--lang`/`DFL_LANG`.
+directory; a run without this file is Russian) and follows it on every later call:
+the customer and engineer interview, its repair questions, `dfl pending`, `dfl interview`,
+`dfl correct`, the stage review pause and the resolution of edge-check findings are in English.
+Outside a run the language comes from `DFL_LANG`: `dfl init-repo` (its messages and the PR
+it opens), `dfl log`, `dfl report`, `dfl status` in a repo without runs and the installer
+(`DFL_LANG=en sh install.sh`). `dfl --help` follows `--lang`/`DFL_LANG`.
 
 The English answer words are accepted in both modes: `next`/`yes`/`ok`/`done`,
 `remove`/`drop`/`accept`/`keep`, `own:`/`disagree:`, `/stop`, `skip`/`don't know`,
 `fix:`, the manual check verdicts `passed`/`failed`/`passed with caveat`.
 
-Not translated yet: the enterprise track, `--help`, the documentation, the output of
-spec-runner itself, a few rare error branches.
+Still Russian in an English run:
+
+- everything printed by `governance/` — the runner and its steps, node approval, the stop
+  reason (the text after "run <id> stopped:"), the reasons why a finding cannot be accepted —
+  and the enterprise artifacts (bundle nodes, PR bodies);
+- the category words of the translation table in the brief and in question keys
+  (`делать`, `не делать`, `стоить`, `доказывать`, `данные`, `приёмка`, `эксплуатация`,
+  `передача`): the discovery gate requires the Russian word, on the screen they are shown translated;
+- markers that the code reads back: the last line of a call log `# код выхода: N`,
+  `подтверждено в разговоре` in `approvals.jsonl`, `<<ответ человека>>` in the skill prompts;
+- the checks of `install.sh` itself before the installer starts, and the refusal on an
+  invalid `--lang`/`DFL_LANG`;
+- the output of spec-runner itself and the text of discovery and of the agents.
+
+The step-by-step guide in English quotes the English output:
+[docs/darkfactory-for-colleagues.en.md](docs/darkfactory-for-colleagues.en.md).
 
 ## DarkFactory config (`config.toml`)
 

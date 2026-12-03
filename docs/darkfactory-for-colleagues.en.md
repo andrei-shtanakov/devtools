@@ -303,7 +303,7 @@ Question 2 (user jobs): …
   a clarification) — we go on with what there is. "skip" given straight to
   a question goes as it is, without an agent call.
 - **Pause.** `/stop` on a line of its own, Ctrl-D or Ctrl-C interrupt the
-  interview (`interview paused — continue: dfl run`); nothing is lost,
+  interview (`interview interrupted — continue: dfl run`); nothing is lost,
   `dfl run` continues from the same question. Ctrl-C while the agent is
   working on the answer or waits for `discovery` is the same: the unsent
   answer is not recorded, the question comes again. Ctrl-C at any other time
@@ -318,7 +318,7 @@ Question 2 (user jobs): …
   that item instead of creating a second one like it.
 - **Topping up topics.** If the questions are over and the required topics
   are not covered (for example, they were skipped), `dfl` asks about each:
-  `Missing: <topic> — tell about it in your own words (“skip” — leave it as
+  `Missing: <topic> — describe it in your own words (“skip” — leave it as
   is)`. The answer is appended to the answer already given on this topic. The
   top-up happens once per conversation; if something is still skipped, the
   next `dfl run` offers it again.
@@ -385,7 +385,7 @@ affected and corrects them. It prints what changed, in lines
 correction is unclear, the agent does not guess: it prints
 `Clarify: … — repeat dfl correct '<text with the clarification>'`, changing
 nothing; repeat the command with the clarification. If it did not understand
-at all — "did not get what to fix — please rephrase the correction". Requires
+at all — "did not understand what to fix — please rephrase the correction". Requires
 `harness.author = claude`; at least one paid call of `claude`. Several
 pipelines — `--subject '<subject>'`. When the interview is already finished
 and the brief is built, the correction refuses: "the interview is finished,
@@ -473,7 +473,7 @@ Supported now:
 - the question about removing/dropping/changing (`remarks-confirm`: "Remove
   D-02 …?", "Drop Must …?", "Accept the change …?"): `1`, the word of the
   question (`remove`, `drop`, `accept`) or "yes" — confirm; `2`, "keep" or
-  "keep as it was" — decline;
+  "no" — decline;
 - the resolution of edge-check findings (`edge`): an option number,
   "own: …" or "disagree: <why>";
 - manual checks (`manual`): `1` or `passed`; `2` or
@@ -750,7 +750,7 @@ An example (level 0):
 
 ```
 semantic check of the nodes: blocking findings 2, recommendations 3
-I will fix myself: 1; questions for you: up to 1
+I will fix these myself: 1; questions for you: up to 1
 finding R4 major (10-requirements.md:[12, 14]): the deadline of FR-03 is not aligned with the limit of FR-05
 What matters more — the deadline or the limit?
   1. keep the limit of 100, drop the deadline, downgrades: FR-03 (recommended)

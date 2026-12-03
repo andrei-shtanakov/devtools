@@ -126,7 +126,7 @@ def test_init_repo_happy_path_english(work: Path, en: None, capsys) -> None:  # 
     body = create[create.index("--body") + 1]
     assert title == "DarkFactory: repo setup (dfl init-repo)"
     assert "You merge this PR" in body and "- `.gitignore` (missing lines)" in body
-    assert "docs/darkfactory-for-colleagues.md" in body
+    assert "/docs/darkfactory-for-colleagues.en.md\n" in body
     _english(title + body)
     label = gh.called("label", "create")[0]
     assert label[2] == bt.LABEL

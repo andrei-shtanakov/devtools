@@ -154,7 +154,7 @@ EN_INTERVIEW: dict[str, str] = {
     ),
     # --- interview_view: просмотр и поправки ---
     "не понял, что исправить — переформулируйте поправку": (
-        "did not get what to fix — please rephrase the correction"
+        "did not understand what to fix — please rephrase the correction"
     ),
     "вопросов больше нет": "no more questions",
     "Связь": "Link",
@@ -261,10 +261,10 @@ EN_INTERVIEW: dict[str, str] = {
     "Кто владелец: {label}?": "Who is the owner: {label}?",
     "{name} — владелец ({label})": "{name} — owner ({label})",
     # категории таблицы перевода: слова словаря гейта, перевод — для показа
-    "делать": "do",
-    "не делать": "not do",
+    "делать": "must do",
+    "не делать": "must not do",
     "стоить": "cost",
-    "доказывать": "prove",
+    "доказывать": "must prove",
     "приёмка": "acceptance",
     "передача": "handover",
     # --- gate_repair: починка брифа после интервью ---
@@ -347,8 +347,7 @@ EN_INTERVIEW: dict[str, str] = {
         "Что заказчик говорил о том, что система должна «{category}»? "
         "(«пропустить» — оставить)"
     ): (
-        "What did the customer say about what the system must “{category}”? "
-        "(“skip” — leave)"
+        "What did the customer say about “{category}” for the system? (“skip” — leave)"
     ),
     (
         "бриф не прошёл проверку: у допущений перевода нет подтверждающего и "

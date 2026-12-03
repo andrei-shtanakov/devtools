@@ -187,7 +187,7 @@ EN: dict[str, str] = {
     ),
     (
         "не понял ответ — номер варианта, «своё: …», «не согласен: …» или «пропустить»"
-    ): "did not get that — an option number, “own: …”, “disagree: …” or “skip”",
+    ): "did not understand the answer — an option number, “own: …”, “disagree: …” or “skip”",
     "напишите причину после «не согласен:»": "write the reason after “disagree:”",
     "«дальше» или замечания своими словами": "“next” or your remarks in your own words",
     "Верно? 1. да · 2. поправить: <что>": "Correct? 1. yes · 2. fix: <what>",
@@ -299,7 +299,7 @@ EN: dict[str, str] = {
         "the answer was not accepted — answer the question again"
     ),
     "расскажите об этом своими словами («пропустить» — оставить так)": (
-        "tell about it in your own words (“skip” — leave it as is)"
+        "describe it in your own words (“skip” — leave it as is)"
     ),
     # интервьюер личного пути
     "Что поправить?": "What to fix?",
@@ -320,7 +320,7 @@ EN: dict[str, str] = {
         "расскажите, что должно работать (или /стоп)"
     ): (
         "nothing to build yet: no function has an acceptance criterion — "
-        "tell what should work (or /stop)"
+        "say what should work (or /stop)"
     ),
     "строка журнала интервью не прочитана — пропущена": (
         "an interview journal line was not read — skipped"
@@ -343,7 +343,7 @@ EN: dict[str, str] = {
         "unknown stage: {unknown}; allowed: {stages}"
     ),
     "не понял ответ — номер или слово варианта": (
-        "did not get that — the option number or word"
+        "did not understand the answer — the option number or word"
     ),
     "Удалить {named}? 1. удалить · 2. оставить": "Remove {named}? 1. remove · 2. keep",
     "Снять Must с {named}? 1. снять · 2. оставить": (
@@ -386,7 +386,7 @@ EN: dict[str, str] = {
     "бросить прогон и начать заново — dfl abandon": (
         "abandon the run and start over — dfl abandon"
     ),
-    "интервью прервано — продолжить: dfl run": "interview paused — continue: dfl run",
+    "интервью прервано — продолжить: dfl run": "interview interrupted — continue: dfl run",
     "интервью не завершено — {retry}": "the interview is not finished — {retry}",
     (
         "ветка по умолчанию {slug} не установлена ({detail}) — "
@@ -611,7 +611,7 @@ EN: dict[str, str] = {
     ),
     # --- Task 7: edge-check, код, ручные проверки ---------------------------
     "исправлю сам: {n}; вопросов к вам: до {m}": (
-        "I will fix myself: {n}; questions for you: up to {m}"
+        "I will fix these myself: {n}; questions for you: up to {m}"
     ),
     "принять узел вопреки замечанию (запишется в журнал и в PR)": (
         "accept the node despite the finding (recorded in the journal and the PR)"
@@ -624,17 +624,18 @@ EN: dict[str, str] = {
         "answers on them; recorded in the journal and the PR)"
     ),
     "принятие вопреки не покрывает все замечания уровня — разбор остановлен": (
-        "accepting despite does not cover all findings of the level — resolution "
+        "accepting the node despite the findings does not cover all findings of the "
+        "level — resolution "
         "stopped"
     ),
     "разбор остановлен — продолжить: dfl run": "resolution stopped — continue: dfl run",
     "разбор замечаний невозможен: {exc}": "findings cannot be resolved: {exc}",
     "разбор замечаний не состоялся: {exc}": "findings resolution failed: {exc}",
     "замечания приняты вопреки — записано в журнал; проверяю снова": (
-        "findings accepted despite — recorded in the journal; checking again"
+        "node accepted despite the findings — recorded in the journal; checking again"
     ),
     "  то же правило, исправлю сам: {where}: {statement}": (
-        "  same rule, I will fix myself: {where}: {statement}"
+        "  same rule, I will fix this myself: {where}: {statement}"
     ),
     "замечание {where}: {statement}": "finding {where}: {statement}",
     "удалит: {ids}": "removes: {ids}",

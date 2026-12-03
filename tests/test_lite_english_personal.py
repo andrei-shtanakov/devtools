@@ -508,7 +508,7 @@ def test_s7_stop_and_refusal(
     world.reads = ["/stop"]
     assert _new_en(env, "--review", "brief") == 0
     out = _screen(capsys)
-    assert "interview paused — continue: dfl run" in out
+    assert "interview interrupted — continue: dfl run" in out
     _clean(out)
     # продолжение без терминала: пауза брифа ждёт ответа
     world.turns = [EN_BRIEF_TURN]
@@ -630,7 +630,7 @@ def test_s3_edge_question_via_reply(
     world.verdicts = {"design": ["FAIL", "PASS"]}
     assert _new_en(env, "--review", "design") == 0
     out = _screen(capsys)
-    assert "I will fix myself: 0; questions for you: up to 1" in out
+    assert "I will fix these myself: 0; questions for you: up to 1" in out
     assert "awaiting an answer: finding R1 major (20-design.md:1-3)" in out
     _clean(out)
     assert env.run("pending") == 0

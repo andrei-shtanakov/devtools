@@ -52,7 +52,11 @@ def _confirm_rec(verb: str) -> dict:
 @pytest.mark.parametrize(
     ("verb", "agree", "keep"),
     [
-        ("удалить", ["1", "да", "удалить", "yes", "remove", "Remove"], ["2", "keep"]),
+        (
+            "удалить",
+            ["1", "да", "удалить", "yes", "remove", "Remove"],
+            ["2", "keep", "no", "No"],
+        ),
         ("снять", ["1", "да", "снять", "yes", "drop"], ["2", "нет", "keep"]),
         ("принять", ["1", "да", "принять", "yes", "accept"], ["оставить", "keep"]),
     ],
@@ -78,6 +82,17 @@ def test_change_confirm_option_two_text_accepted(lang: str) -> None:
     assert rp.confirm_answer(phrase, rp.CHANGE) is False
 
 
+@pytest.mark.parametrize("lang", ["ru", "en"])
+@pytest.mark.parametrize("word", ["no", "нет", "keep", "оставить"])
+def test_confirm_decline_words_in_both_modes(lang: str, word: str) -> None:
+    """«no» отказывает наравне с «нет» — в русском и в английском прогоне."""
+    with i18n.language(lang):
+        question = rp.confirm_question("design", "D-01", rp.REMOVE, "x")
+        rec = {"options": list(question.options)}
+        assert pending.check(pending.REMARKS_CONFIRM, word, rec) is None
+        assert rp.confirm_answer(word, rp.REMOVE) is False
+
+
 @pytest.mark.parametrize(
     ("kind", "agree"),
     [(rp.REMOVE, "remove"), (rp.DOWNGRADE, "drop"), (rp.CHANGE, "accept")],
@@ -86,6 +101,7 @@ def test_confirm_answer_both(kind: str, agree: str) -> None:
     assert rp.confirm_answer(agree, kind) is True
     assert rp.confirm_answer("yes", kind) is True
     assert rp.confirm_answer("keep", kind) is False
+    assert rp.confirm_answer("no", kind) is False
     others = {"remove", "drop", "accept"} - {agree}
     assert all(rp.confirm_answer(w, kind) is None for w in others)
 

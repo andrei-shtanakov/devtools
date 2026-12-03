@@ -15,13 +15,15 @@ from pathlib import Path
 
 from governance import user_targets
 from governance.brief_tools import LABEL
-from lite.i18n import t
+from lite.i18n import current, t
 from lite.install import Runner
 from lite.output import refusal, say
 
 INIT_BRANCH = "darkfactory/init-repo"
 COMMIT_MESSAGE = "DarkFactory: подготовка репо (dfl init-repo)"
 COLLEAGUE_DOC = "docs/darkfactory-for-colleagues.md"
+#: памятка по языку вызова: тело PR ссылается на файл на своём языке
+COLLEAGUE_DOCS = {"ru": COLLEAGUE_DOC, "en": "docs/darkfactory-for-colleagues.en.md"}
 LABEL_COLOR = "b60205"
 LABEL_DESCRIPTION = "PR мержит человек, не агент"
 _SPEC_RUNNER = (
@@ -330,7 +332,9 @@ def _copy_files(repo: Path, devtools: Path) -> None:
 
 
 def _doc_link(run: Runner, devtools: Path) -> str:
-    """Ссылка на памятку коллеги по origin devtools; без origin — путь в репо."""
+    """Ссылка на памятку коллеги (на языке вызова) по origin devtools; без
+    origin — путь в репо."""
+    doc = COLLEAGUE_DOCS[current()]
     done = run(
         ["git", "config", "--get", "remote.origin.url"],
         cwd=devtools, capture_output=True, text=True, check=False,
@@ -338,8 +342,8 @@ def _doc_link(run: Runner, devtools: Path) -> str:
     try:
         slug = user_targets.slug_from_url((done.stdout or "").strip())
     except user_targets.TargetsError:
-        return t("{doc} в репо devtools").format(doc=COLLEAGUE_DOC)
-    return f"https://github.com/{slug}/blob/master/{COLLEAGUE_DOC}"
+        return t("{doc} в репо devtools").format(doc=doc)
+    return f"https://github.com/{slug}/blob/master/{doc}"
 
 
 def _pr_body(link: str, ignore: bool) -> str:

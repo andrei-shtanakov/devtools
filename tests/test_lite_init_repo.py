@@ -466,7 +466,9 @@ def test_pr_body_links_colleague_doc(work: Path) -> None:
     gh = FakeGh()
     ir.init_repo(work, DEVTOOLS, gh)
     create = gh.called("pr", "create")[0]
-    assert "docs/darkfactory-for-colleagues.md" in create[create.index("--body") + 1]
+    body = create[create.index("--body") + 1]
+    assert "/docs/darkfactory-for-colleagues.md\n" in body
+    assert "colleagues.en.md" not in body  # русский вызов — русская памятка
 
 
 # --- .gitignore (devtools#735) ---------------------------------------------

@@ -643,8 +643,8 @@ def test_correct_refusals_in_english() -> None:
     link = {"id": "FR-01", "prefix": "FR", "body": "Export to CSV", "traces": ["G-01"]}
     cases = [
         (down, 10, "the agent is unavailable: no network"),
-        (gt._agent({"items": []}, {"items": []}), 10, "did not get what to fix"),
-        (gt._agent({"items": [same]}), 10, "did not get what to fix"),
+        (gt._agent({"items": []}, {"items": []}), 10, "did not understand what to fix"),
+        (gt._agent({"items": [same]}), 10, "did not understand what to fix"),
         (
             gt._agent({"items": [link]}),
             1,
@@ -889,9 +889,9 @@ def test_v13_table_and_confirmation_in_english(capsys) -> None:
     _v13([empty], ask, agent, live)
     out = capsys.readouterr().out
     assert ask.asked == [
-        "What did the customer say about what the system must “cost”? (“skip” — leave)",
+        "What did the customer say about “cost” for the system? (“skip” — leave)",
         (
-            "What did the customer say about what the system must “prove”? "
+            "What did the customer say about “must prove” for the system? "
             "(“skip” — leave)"
         ),
         *[
@@ -905,8 +905,8 @@ def test_v13_table_and_confirmation_in_english(capsys) -> None:
     assert _left(out) == [] and _left(agent.prompts) == []
     assert out.splitlines() == [
         "translation table: rows from the recorded preferences",
-        "  «launch with one command» → do",
-        "  «no mobile app needed» → not do",
+        "  «launch with one command» → must do",
+        "  «no mobile app needed» → must not do",
         (
             "the brief did not pass the check: the translation assumptions have no "
             "confirmer and no due date; assumptions:"
@@ -919,7 +919,7 @@ def test_v13_table_and_confirmation_in_english(capsys) -> None:
         ),
     ]
     [prompt] = agent.prompts
-    assert "the system must “cost”" in prompt and "стоить (cost)" in prompt
+    assert "about “cost” for the system" in prompt and "стоить (cost)" in prompt
     table = [
         row
         for answer in live.answers.values()
@@ -964,7 +964,7 @@ def test_v13_refusals_in_english(capsys) -> None:
             "“2 seconds”, “$100,000”) — “response speed and workload” is not "
             "recorded; if you do not know the values — “unknown”"
         ),
-        "the answer has no constraint item — the row “do” is not recorded",
+        "the answer has no constraint item — the row “must do” is not recorded",
     ]
     assert out.splitlines()[-1].startswith("items not fixed: ")
 
