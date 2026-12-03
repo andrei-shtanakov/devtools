@@ -3506,7 +3506,7 @@ def test_wave_refuses_dependent_levels_in_one_candidate(
             "10-requirements.md": _node_text("requirements"),
         },
     )
-    with pytest.raises(RuntimeError, match="зависимые уровни"):
+    with pytest.raises(RuntimeError, match="dependent levels"):
         an.propose_from_source(w.state, w.ops, ["charter", "requirements"], sha)
     assert al.requests(w.state) == []
 
@@ -3538,7 +3538,7 @@ def test_wave_refuses_a_second_request_over_a_live_one(
     other = authored_branch(
         w, 1, {"00-charter.md": _node_text("charter", body="v2")}, reopen=1
     )
-    with pytest.raises(RuntimeError, match="живая заявка"):
+    with pytest.raises(RuntimeError, match="live request"):
         an.propose_from_source(w.state, w.ops, ["charter"], other)
     assert len(al.requests(w.state)) == 1
 
@@ -3893,7 +3893,7 @@ def test_propose_from_source_resumes_its_own_live_request(
     other = authored_branch(
         w, 1, {"00-charter.md": _node_text("charter", body="v2")}, reopen=1
     )
-    with pytest.raises(RuntimeError, match="живая заявка"):
+    with pytest.raises(RuntimeError, match="live request"):
         an.propose_from_source(w.state, w.ops, ["charter"], other)
 
 

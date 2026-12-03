@@ -3640,7 +3640,7 @@ JUDGMENT = {
             "approval_ledger.successor_of",
             "len(found) > 1",
             f"{RP}::test_two_successors_refused",
-            '"несколько преемников"',
+            '"several successors"',
         ),
     ),
     "approve_node._supersedes_undecided": (
@@ -3665,14 +3665,14 @@ JUDGMENT = {
             "approve_node._require_no_join_for_successor",
             'and joined[1].get("predecessor") != predecessor',
             f"{RP}::test_successor_refused_when_step_has_live_request",
-            '"уже есть — продвиньте её"',
+            '"already exists — advance it"',
         ),
         r(
             "second_successor",
             "approve_node._require_no_join_for_successor",
             "if existing is not None",
             f"{RP}::test_merged_successor_with_missing_node_refused",
-            'f"уже есть преемник {succ}"',
+            'f"already has a successor {succ}"',
         ),
     ),
     "approve_node._require_same_act": (
@@ -3790,7 +3790,7 @@ JUDGMENT = {
             "approve_node.approve_node",
             'predecessor is not None and op.get("predecessor") != predecessor',
             f"{RP}::test_approve_node_refuses_successor_over_live_node_request",
-            '"уже есть живая заявка"',
+            '"already has a live request"',
         ),
     ),
     "approve_node.propose_from_source#source_successor": (
@@ -3799,7 +3799,7 @@ JUDGMENT = {
             "approve_node.propose_from_source",
             'state.ops[resumed].get("predecessor") != predecessor',
             f"{RP}::test_source_resume_refuses_successor",
-            '"над теми же узлами уже есть"',
+            '"over the same nodes already exists"',
         ),
     ),
     "task_bridge.main#repropose_exclusive": (

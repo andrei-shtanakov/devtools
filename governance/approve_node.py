@@ -372,9 +372,9 @@ def approve_node(
         nums, op = live
         if predecessor is not None and op.get("predecessor") != predecessor:
             raise RuntimeError(
-                f"над узлом {node_id} уже есть живая заявка "
-                f"{al.request_key(*nums)} — продвиньте её, преемник "
-                f"{predecessor} не создаётся"
+                f"node {node_id} already has a live request "
+                f"{al.request_key(*nums)} — advance it, the successor of "
+                f"{predecessor} is not created"
             )
         return _advance(state, ops, dag, op, al.request_key(*nums))
     return _propose(state, ops, dag, node_id, predecessor=predecessor)
@@ -587,8 +587,8 @@ def _require_no_join_for_successor(
         and joined[1].get("predecessor") != predecessor
     ):
         raise RuntimeError(
-            f"живая заявка шага {al.request_key(*joined[0])} уже есть — продвиньте "
-            f"её, преемник {predecessor} не создаётся"
+            f"a live request of the step, {al.request_key(*joined[0])}, already "
+            f"exists — advance it, the successor of {predecessor} is not created"
         )
     if predecessor is not None and joined is None:
         # один преемник на заявку — проверяется в момент записи, а не только
@@ -596,8 +596,8 @@ def _require_no_join_for_successor(
         existing = al.successor_of(state, predecessor)
         if existing is not None:
             raise RuntimeError(
-                f"у заявки {predecessor} уже есть преемник {existing} — второй "
-                "не создаётся"
+                f"request {predecessor} already has a successor {existing} — a "
+                "second one is not created"
             )
 
 
@@ -922,7 +922,7 @@ def propose_from_source(
     публикацию тем же кодом, что и после падения.
     """
     if not node_ids:
-        raise RuntimeError("заявка волны: перечень узлов пуст")
+        raise RuntimeError("wave request: the list of nodes is empty")
     dag = bundle_dag.dag_for(legacy_bundle)
     _sync_base_and_settle(state, ops, dag)
     _require_known(dag, node_ids)
@@ -935,9 +935,9 @@ def propose_from_source(
     steps = {levels[node] for node in node_ids}
     if len(steps) != 1:
         raise RuntimeError(
-            f"узлы {', '.join(node_ids)} лежат на разных уровнях DAG "
-            f"({sorted(steps)}): зависимые уровни в одном candidate "
-            "запрещены (§I12) — каждая волна выносит один уровень"
+            f"nodes {', '.join(node_ids)} lie on different DAG levels "
+            f"({sorted(steps)}): dependent levels in one candidate are "
+            "forbidden (§I12) — each wave submits one level"
         )
     step = steps.pop()
     resumed = _same_live_request(state, node_ids, source_sha)
@@ -947,8 +947,8 @@ def propose_from_source(
         and state.ops[resumed].get("predecessor") != predecessor
     ):
         raise RuntimeError(
-            f"живая заявка {resumed} над теми же узлами уже есть — продвиньте её, "
-            f"преемник {predecessor} не создаётся"
+            f"a live request {resumed} over the same nodes already exists — "
+            f"advance it, the successor of {predecessor} is not created"
         )
     if resumed is not None:
         # Падение между `start_request` и записью ключа заявки вызывающим
@@ -959,10 +959,10 @@ def propose_from_source(
         live = al.live_request_over(state, node)
         if live is not None:
             raise RuntimeError(
-                f"над узлом {node} уже есть живая заявка "
+                f"node {node} already has a live request "
                 f"{al.request_key(*live[0])} (source_sha "
-                f"{str(live[1].get('source_sha'))[:8]}) — её продвигает "
-                "approve_node, вторая не заводится"
+                f"{str(live[1].get('source_sha'))[:8]}) — approve_node "
+                "advances it, a second one is not started"
             )
         _require_upstream_ready(state, ops, dag, node)
         _require_no_reopened_pr(state, ops, node)
@@ -988,9 +988,10 @@ def propose_from_source(
     _require_no_join_for_successor(state, joined, predecessor)
     if joined is not None and joined[1].get("source_sha") != source_sha:
         raise RuntimeError(
-            f"живая заявка {al.request_key(*joined[0])} шага несёт байты из "
-            f"{joined[1].get('source_sha')!r}, а не из {source_sha[:8]} — "
-            "в одну заявку они не соединяются; дождитесь её терминализации"
+            f"the live request {al.request_key(*joined[0])} of the step carries "
+            f"bytes from {joined[1].get('source_sha')!r}, not from "
+            f"{source_sha[:8]} — they are not joined into one request; wait "
+            "until it becomes terminal"
         )
     _require_same_act(joined, made.act)
     policy_record = _creation_policy(

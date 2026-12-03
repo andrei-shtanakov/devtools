@@ -174,7 +174,7 @@ def test_two_successors_refused(world, stand):
     key = first.request
     for other in ("approve-8-8-1", "approve-8-8-2"):
         world.state.ops[other] = {**world.state.ops[key], "predecessor": key}
-    with pytest.raises(RuntimeError, match="несколько преемников"):
+    with pytest.raises(RuntimeError, match="several successors"):
         al.successor_of(world.state, key)
 
 
@@ -186,7 +186,7 @@ def test_successor_refused_when_step_has_live_request(world, stand, monkeypatch)
     _level_three(world, stand, monkeypatch)
     stand.mode = "review"
     first = approve(world, "design")
-    with pytest.raises(RuntimeError, match="уже есть — продвиньте её"):
+    with pytest.raises(RuntimeError, match="already exists — advance it"):
         an.approve_node(
             world.state, world.ops, "acceptance", predecessor="approve-9-9-9"
         )
@@ -350,7 +350,7 @@ def test_repeat_advances_successor_not_new_one(world, stand):
 def test_approve_node_refuses_successor_over_live_node_request(world, stand):
     """`approve_node(predecessor=…)` не продвигает чужую живую заявку над узлом."""
     key = approve(world, "charter").request
-    with pytest.raises(RuntimeError, match="уже есть живая заявка"):
+    with pytest.raises(RuntimeError, match="already has a live request"):
         an.approve_node(world.state, world.ops, "charter", predecessor="approve-9-9-9")
     assert [al.request_key(*n) for n, _ in al.requests(world.state)] == [key]
     assert "predecessor" not in world.state.ops[key]
@@ -538,7 +538,7 @@ def test_foreign_live_request_of_the_step_still_refused(world, stand, monkeypatc
     world.forge.prs[pr]["state"] = "CLOSED"
     foreign = approve(world, "acceptance").request
     assert foreign != key
-    with pytest.raises(RuntimeError, match="уже есть — продвиньте её"):
+    with pytest.raises(RuntimeError, match="already exists — advance it"):
         _repropose(world, key)
     assert al.successor_of(world.state, key) is None
     assert world.state.ops[foreign]["nodes"] == ["acceptance"]
@@ -773,7 +773,7 @@ def test_merged_successor_with_missing_node_refused(world, stand, monkeypatch):
     assert world.forge.prs[spr]["state"] == "MERGED"
     with pytest.raises(RuntimeError, match="уже не накапливает узлы .*acceptance"):
         _repropose(world, key)
-    with pytest.raises(RuntimeError, match=f"уже есть преемник {succ}"):
+    with pytest.raises(RuntimeError, match=f"already has a successor {succ}"):
         an.approve_node(world.state, world.ops, "acceptance", predecessor=key)
     succs = [k for k, op in world.state.ops.items() if op.get("predecessor") == key]
     assert succs == [succ]
@@ -859,7 +859,7 @@ def test_source_resume_refuses_successor(waves: World) -> None:
 
     sha = authored_branch(waves, 1, {"00-charter.md": _node_text("charter")})
     key = an.propose_from_source(waves.state, waves.ops, ["charter"], sha).request
-    with pytest.raises(RuntimeError, match="над теми же узлами уже есть"):
+    with pytest.raises(RuntimeError, match="over the same nodes already exists"):
         an.propose_from_source(
             waves.state, waves.ops, ["charter"], sha, predecessor="approve-9-9-9"
         )
@@ -899,7 +899,7 @@ def test_source_successor_does_not_join_live_step(waves: World) -> None:
         },
     )
     key = an.propose_from_source(waves.state, waves.ops, ["design"], sha).request
-    with pytest.raises(RuntimeError, match="уже есть — продвиньте её"):
+    with pytest.raises(RuntimeError, match="already exists — advance it"):
         an.propose_from_source(
             waves.state, waves.ops, ["acceptance"], sha, predecessor="approve-9-9-9"
         )
