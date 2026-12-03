@@ -54,6 +54,19 @@ SKIP_WORDS = frozenset({"пропустить", "не знаю", "don't know", "
 REFUSED_TEXT = "ответ не принят — ответьте на вопрос ещё раз"
 TOP_UP_HINT = "расскажите об этом своими словами («пропустить» — оставить так)"
 INCOMPLETE_CODES = (10, 11)
+#: приписка к промпту раскладки после отказа `discovery` — по языку прогона
+_REFUSAL_NOTE = {
+    "ru": (
+        "\n\nПрошлый собранный ответ не принят discovery: {refusal}. "
+        "Исправь пункты с учётом этой причины."
+    ),
+    "en": (
+        "\n\nThe previous collected answer was not accepted by discovery: "
+        "{refusal}. Fix the items with this reason in mind."
+    ),
+}
+#: причина отказа в приписке, когда `discovery` её не назвал
+_NO_REASON = {"ru": "отказ", "en": "refusal"}
 
 
 class ChatResult(enum.Enum):
@@ -81,13 +94,15 @@ def chat(
     resend: Send,
     load: Load,
     upstream: Callable[[], str] = lambda: "",
+    lang: str = "ru",
 ) -> ChatResult:
     """Вести интервью прогона `state`, пока у `discovery` есть вопрос.
 
     `read` — строка ввода (`None` — EOF), `status`/`load` — по `session_id`,
     `send(question_id, yaml)` — ответ на вопрос, `resend` — замена ответа
     (`--supersede`, для добора тем), `upstream` — текст customer-брифа
-    (для engineer-интервью; находки GC-05). Агент недоступен — `ChatError`. Ctrl-C
+    (для engineer-интервью; находки GC-05), `lang` — язык прогона для
+    приписки к промпту раскладки. Агент недоступен — `ChatError`. Ctrl-C
     во время работы агента или `discovery` — выход (`STOPPED`), как и на
     вопросе: отправленное уже записано."""
     session = str((state.interview or {}).get("session_id"))
@@ -97,12 +112,12 @@ def chat(
             reply = status(session)
             q = current_question(reply)
             if q is not None:
-                _answer_question(q, load(session), read, agent, send)
+                _answer_question(q, load(session), read, agent, send, lang)
                 continue
             if topped_up or reply.code not in INCOMPLETE_CODES:
                 return ChatResult.FINISHED
             topped_up = True
-            _top_up(session, read, agent, resend, load)
+            _top_up(session, read, agent, resend, load, lang)
             # находки — после добора: добор мог завести пункты без критерия
             gr.repair(
                 status(session).envelope.get("findings") or [],
@@ -133,16 +148,31 @@ def current_question(reply: iv.DiscoveryReply) -> Question | None:
 
 
 def _answer_question(
-    q: Question, view: SessionView, read: Read, agent: Agent, send: Send
+    q: Question,
+    view: SessionView,
+    read: Read,
+    agent: Agent,
+    send: Send,
+    lang: str = "ru",
 ) -> None:
     """Один вопрос: ответ, уточнения, отправка. Неудача — молча вернуться:
     цикл снова спросит `status` и покажет тот же вопрос."""
-    label = TOPIC_LABELS.get(q.coverage_key, q.coverage_key)
-    text = _ask_human(f"Вопрос {len(view.answers) + 1} ({label}): {q.text}", read)
-    _settle(q, text, view, read, agent, lambda payload: send(q.id, payload))
+    label = t(TOPIC_LABELS.get(q.coverage_key, q.coverage_key))
+    header = t("Вопрос {n} ({label}): {text}").format(
+        n=len(view.answers) + 1, label=label, text=q.text
+    )
+    text = _ask_human(header, read)
+    _settle(q, text, view, read, agent, lambda payload: send(q.id, payload), lang)
 
 
-def _top_up(session: str, read: Read, agent: Agent, resend: Send, load: Load) -> None:
+def _top_up(
+    session: str,
+    read: Read,
+    agent: Agent,
+    resend: Send,
+    load: Load,
+    lang: str = "ru",
+) -> None:
     """Добор непокрытых обязательных тем после неполного конца интервью.
 
     Темы без префикса пропускаются: их закрывает только ответ на вопрос
@@ -156,20 +186,26 @@ def _top_up(session: str, read: Read, agent: Agent, resend: Send, load: Load) ->
         view = load(session)
         if key in view.covered():
             continue
-        _top_up_topic(key, view, read, agent, resend)
+        _top_up_topic(key, view, read, agent, resend, lang)
 
 
 def _top_up_topic(
-    key: str, view: SessionView, read: Read, agent: Agent, resend: Send
+    key: str,
+    view: SessionView,
+    read: Read,
+    agent: Agent,
+    resend: Send,
+    lang: str = "ru",
 ) -> None:
     """Тема `key`: вопрос человеку; ответ дописывается к ответу держателя —
     последнего отвеченного вопроса темы, иначе последнего отвеченного."""
     qid = _holder_question(view, key)
     if qid is None:
         return
-    label = TOPIC_LABELS.get(key, key)
-    q = Question(qid, key, f"Расскажите про тему «{label}».")
-    text = _ask_human(f"Не хватает: {label} — {t(TOP_UP_HINT)}", read)
+    label = t(TOPIC_LABELS.get(key, key))
+    q = Question(qid, key, t("Расскажите про тему «{label}».").format(label=label))
+    header = t("Не хватает: {label} — {hint}").format(label=label, hint=t(TOP_UP_HINT))
+    text = _ask_human(header, read)
     if is_skip(text):
         return
     held = view.held_answer(qid)
@@ -180,6 +216,7 @@ def _top_up_topic(
         read,
         agent,
         lambda payload: resend(qid, gr.appended(held, payload)),
+        lang,
     )
 
 
@@ -197,25 +234,30 @@ def _settle(
     read: Read,
     agent: Agent,
     deliver: Deliver,
+    lang: str = "ru",
 ) -> None:
     """Раскладка ответа `text`, уточнения (не больше `MAX_FOLLOW_UPS`) и
     отправка `deliver(yaml)`; отказ `discovery` — один повтор раскладки."""
     skip, follow_ups, refusal = is_skip(text), 0, ""
     while True:
         may_ask = not skip and follow_ups < MAX_FOLLOW_UPS
-        result = _structured(q, text, view, _with_note(agent, refusal), may_ask)
+        noted = _with_note(agent, refusal, lang)
+        result = _structured(q, text, view, noted, may_ask)
         if isinstance(result, Failed):
-            if result.message != FAILED_TEXT:
+            # текст сбоя раскладки сравнивается в обеих формах: его мог
+            # перевести и сам `lite.structure`
+            if result.message not in (FAILED_TEXT, t(FAILED_TEXT)):
                 raise ChatError(result.message)
-            say(result.message)
+            say(t(FAILED_TEXT))
             return
         if isinstance(result, Ask):
             follow_ups += 1
-            extra = _ask_human(f"Уточнение: {result.question}", read)
+            asked = t("Уточнение: {question}").format(question=result.question)
+            extra = _ask_human(asked, read)
             if is_skip(extra):
                 skip = True
             else:
-                text = f"{text}\n\nУточнение: {result.question}\n{extra}"
+                text = f"{text}\n\n{asked}\n{extra}"
             continue
         reply = deliver(result.payload)
         if reply.code not in (1, 2):
@@ -223,7 +265,8 @@ def _settle(
         if refusal:
             say(t(REFUSED_TEXT))
             return
-        refusal = reply.envelope.get("operation", {}).get("reason", "") or "отказ"
+        reason = reply.envelope.get("operation", {}).get("reason", "")
+        refusal = reason or _NO_REASON[lang]
 
 
 def _structured(
@@ -236,14 +279,12 @@ def _structured(
     return structure_answer(q, text, view, agent, may_ask=may_ask)
 
 
-def _with_note(agent: Agent, refusal: str) -> Agent:
-    """Агент с причиной отказа `discovery` в конце промпта (если она есть)."""
+def _with_note(agent: Agent, refusal: str, lang: str = "ru") -> Agent:
+    """Агент с причиной отказа `discovery` в конце промпта (если она есть);
+    приписка — на языке прогона `lang`."""
     if not refusal:
         return agent
-    note = (
-        f"\n\nПрошлый собранный ответ не принят discovery: {refusal}. "
-        "Исправь пункты с учётом этой причины."
-    )
+    note = _REFUSAL_NOTE[lang].format(refusal=refusal)
     return lambda prompt: agent(prompt + note)
 
 

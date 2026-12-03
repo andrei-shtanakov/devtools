@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from pathlib import Path
 
-from lite import node_guard, pending
+from lite import i18n, node_guard, pending
 from lite import review_pause as rp
 from lite.interview_chat import Read
 
@@ -120,7 +120,7 @@ def revise_by_owner(
     `ask` без `store` — `ValueError`: без кандидата платная правка
     повторялась бы молча. `lang` — язык указаний автору в повторе."""
     if ask is not None and store is None:
-        raise ValueError(NO_STORE)
+        raise ValueError(i18n.t(NO_STORE))
     before = path.read_text(encoding="utf-8")
     ctx = _Ctx(read, ask, store, stage, lang=lang)
     try:

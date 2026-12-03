@@ -542,7 +542,8 @@ def _ask_all(
     for q in questions:
         if q.group in accepted_groups:
             continue
-        question = memory[q.item.finding.key].question or q.item.question
+        recalled = memory[q.item.finding.key].question
+        question = i18n.t(recalled) if recalled else q.item.question
         decision = asked.replay(q.item.finding.key)
         if decision is None:
             got = _ask(scope.run_dir, q, question, asked, round_no)

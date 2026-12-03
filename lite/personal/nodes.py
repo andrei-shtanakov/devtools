@@ -17,6 +17,7 @@ from pathlib import Path
 
 from governance.author_launch import AuthorCall, LaunchOutcome, launch_author
 from governance.edge_check.rules import load_rules
+from lite.i18n import t
 from lite.personal.state import PersonalRun, run_dir
 
 PROMPTS = Path(__file__).parent / "prompts"
@@ -194,7 +195,11 @@ def revise_prompt(
 def _filename(kind: str) -> str:
     """Файл узла личного пути; чужой вид — отказ (ошибка вызывающего)."""
     if kind not in EDGES:
-        raise ValueError(f"вид узла {kind!r} не из личного пути: {sorted(EDGES)}")
+        raise ValueError(
+            t("вид узла {kind!r} не из личного пути: {known}").format(
+                kind=kind, known=sorted(EDGES)
+            )
+        )
     return FILENAMES[kind]
 
 

@@ -349,8 +349,10 @@ def _check_interview(text: str, rec: Mapping | None) -> str | None:
         # ленивый импорт: `brief_v13` тянет правила починки
         from lite.brief_v13 import is_unknown
 
-        return None if is_unknown(text) else NUMERIC_REFUSAL.format(qid=qid)
-    return INTERVIEW_REFUSAL.format(qid=qid)
+        if is_unknown(text):
+            return None
+        return i18n.t(NUMERIC_REFUSAL).format(qid=qid)
+    return i18n.t(INTERVIEW_REFUSAL).format(qid=qid)
 
 
 def check(kind: str, text: str, rec: Mapping | None = None) -> str | None:
@@ -374,7 +376,7 @@ def check(kind: str, text: str, rec: Mapping | None = None) -> str | None:
         return i18n.t(PERSONAL_REPLY_REFUSAL)
     if kind == BRIEF_CONFIRM:
         return _check_brief_confirm(text)
-    return f"неизвестный вид вопроса: {kind}"
+    return i18n.t("неизвестный вид вопроса: {kind}").format(kind=kind)
 
 
 def record(run_dir: Path, qid: str, text: str) -> None:

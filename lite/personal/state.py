@@ -172,7 +172,11 @@ def active_for(repo_slug: str, subject: str | None = None) -> PersonalRun | None
         try:
             runs.append((path.stat().st_mtime, load(path.parent.name)))
         except (OSError, ValueError, TypeError, AttributeError) as exc:
-            say(f"личный прогон не читается, пропущен: {path} ({exc})")
+            say(
+                i18n.t("личный прогон не читается, пропущен: {path} ({exc})").format(
+                    path=path, exc=exc
+                )
+            )
     for _, run in sorted(runs, key=lambda item: item[0], reverse=True):
         if run.repo_slug != repo_slug or run.step == "done":
             continue

@@ -61,7 +61,9 @@ def verbosity_from_env(env: Mapping[str, str]) -> tuple[int, str | None]:
     except ValueError:
         level = -1
     if level < 0:
-        warning = f"{VERBOSITY_ENV}={raw!r} не целое число ≥ 0 — использую уровень 0"
+        warning = t("{name}={raw!r} не целое число ≥ 0 — использую уровень 0").format(
+            name=VERBOSITY_ENV, raw=raw
+        )
         return 0, warning
     return min(level, MAX_VERBOSITY), None
 

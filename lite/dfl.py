@@ -45,6 +45,7 @@ from governance.author_launch import AuthorCall, LaunchOutcome, launch_author
 from governance.edge_check.check import run_check
 from governance.facts import Outcome
 from governance.ops import Ops, RealOps
+from governance.review_remarks import stage_labels
 from lite import edge_resolve as er
 from lite import failure_log as fl
 from lite import gate_repair as gr
@@ -83,7 +84,6 @@ from lite.report import run_report
 from lite.tee import tee_output
 
 ENGINEER_SUFFIX = bt.ENGINEER_SUFFIX
-NEW_RUN_HINT = "первый запуск: dfl run --subject '<тема>'"
 ABANDON_HINT = "dfl abandon бросит его"
 NEXT_SUBJECT_HINT = "новая тема: dfl run --subject '<тема>'"
 WAITING = "waiting_interview"
@@ -160,6 +160,7 @@ NOT_CONVERGED_HINT = (
     "дальше: dfl run — ещё круг (платные вызовы), правка файла руками или dfl abandon"
 )
 SCREEN_MARK = "уровень 3: вывод раннера шёл на экран"
+STEP_CODE = "шаг завершился с кодом {code}"
 TRACK_QUESTION = "Что это за проект?"
 TRACK_OPTIONS = (
     "Личный — для себя (возможно, с близким кругом)",
@@ -244,6 +245,8 @@ ENTERPRISE_COMMANDS = frozenset(
 #: строка баннера test по-английски; русская — `df_config.test_banner_line`
 BANNER_LINE_EN = "test mode: {count} checks relaxed — list: dfl status -v"
 OWNER_REVIEW_PAUSED = "просмотр этапа «{label}» прерван — продолжить: dfl run"
+#: «замечаний edge-check нет» в промпте правки по замечаниям владельца
+_NO_FINDINGS = {"ru": "нет", "en": "none"}
 OWNER_NEEDS_CLAUDE = (
     "замечания на паузе поддерживаются только с автором claude "
     "(harness.author = claude); откройте {links} и продолжите: dfl run"
@@ -269,6 +272,11 @@ _LOG_PATH = ""
 
 class DflError(Exception):
     """Отказ `dfl` с причиной и следующим шагом (код 2)."""
+
+
+class NoUnfinished(DflError):
+    """Отказ: незаконченного прогона в репо нет (узнаётся по типу, не по
+    тексту — текст зависит от языка вызова)."""
 
 
 # Отказы с причиной «причина — что сделать»: печатаются блоком `refusal`.
@@ -298,11 +306,11 @@ def cli(argv: list[str] | None = None) -> int:
         try:
             code = main(argv, defer=pending)
         except KeyboardInterrupt:
-            print(f"\n{INTERRUPTED}", file=sys.stderr)
+            print(f"\n{t(INTERRUPTED)}", file=sys.stderr)
             code = 130
         except Exception:  # noqa: BLE001 — верхний уровень: traceback, код 1
             traceback.print_exc()
-            print(REPORT_HINT, file=sys.stderr)
+            print(t(REPORT_HINT), file=sys.stderr)
             code = 1
     for job in pending:
         job(tail.lines())
@@ -333,6 +341,8 @@ def main(
     _set_level(args)
     _LOG_PATH = ""
     cwd = Path(args.cwd)
+    if args.command in ("report", "log"):  # без прогона: язык — как у справки
+        i18n.set_language(_help_language(raw, os.environ))
     if args.command == "report":  # до режима test: сломанный конфиг — тоже сбой
         return run_report(cwd, print_only=args.print_only, with_log=args.with_log)
     if args.command == "log":  # как report: без режима test, лога и регистрации
@@ -368,30 +378,31 @@ def run_log(cwd: Path, *, list_only: bool, nth: int) -> int:
     """`dfl log`: последний лог (или N-й с конца) целиком либо список логов."""
     infos = runlog.list_logs(cwd)
     if not infos:
-        say("логов нет")
+        say(t("логов нет"))
         return 0
     if list_only:
         for info in reversed(infos):
             say(_list_line(info))
         return 0
     if not 1 <= nth <= len(infos):
-        message = (
-            f"логов {len(infos)}, а запрошен {nth}-й с конца — "
-            "dfl log --list покажет все"
-        )
+        message = t(
+            "логов {n}, а запрошен {nth}-й с конца — dfl log --list покажет все"
+        ).format(n=len(infos), nth=nth)
         say(refusal("dfl log", message), 0, err=True)
         return 2
     info = infos[-nth]
     say(runlog.read_log(info.path).rstrip("\n"))
     if info.code:
-        say(REPORT_HINT)
+        say(t(REPORT_HINT))
     return 0
 
 
 def _list_line(info: runlog.LogInfo) -> str:
     stamp = datetime.strptime(info.path.name[:15], "%Y%m%dT%H%M%S").replace(tzinfo=UTC)
     code = "—" if info.code is None else info.code
-    return f"{stamp.astimezone():%Y-%m-%d %H:%M:%S} {info.command} код {code}"
+    return t("{stamp} {command} код {code}").format(
+        stamp=f"{stamp.astimezone():%Y-%m-%d %H:%M:%S}", command=info.command, code=code
+    )
 
 
 def _set_level(args: argparse.Namespace) -> None:
@@ -423,18 +434,20 @@ def _open_log(args: argparse.Namespace, cwd: Path, raw: list[str]) -> None:
     global _LOG, _LOG_PATH
     if args.command not in LOGGED_COMMANDS:
         return
-    header = f"dfl {' '.join(_public_argv(raw))} уровень {verbosity()}"
+    header = t("dfl {argv} уровень {level}").format(
+        argv=" ".join(_public_argv(raw)), level=verbosity()
+    )
     last = fl.load(cwd)
     protect = Path(last.log_path) if last is not None and last.log_path else None
     try:
         _LOG = runlog.open_log(cwd, args.command, header, protect=protect)
     except OSError as err:
-        say(f"лог не пишется: {err}", 0, err=True)
+        say(t("лог не пишется: {err}").format(err=err), 0, err=True)
         return
     _LOG_PATH = str(_LOG.path)
     set_sink(_LOG.fh)
     if verbosity() >= runlog.PASSTHROUGH_LEVEL:
-        say(SCREEN_MARK, 4)
+        say(t(SCREEN_MARK), 4)
 
 
 def _close_log(code: int) -> None:
@@ -447,7 +460,7 @@ def _close_log(code: int) -> None:
     try:
         runlog.close_log(log, code)
     except OSError as err:
-        say(f"лог не дописан: {err}", 0, err=True)
+        say(t("лог не дописан: {err}").format(err=err), 0, err=True)
 
 
 def _record(
@@ -480,7 +493,7 @@ def _record(
             ),
         )
     except OSError as err:
-        print(f"запись сбоя не удалась: {err}", file=sys.stderr)
+        print(t("запись сбоя не удалась: {err}").format(err=err), file=sys.stderr)
 
 
 #: текст ответа `dfl reply` не попадает в запись сбоя и `dfl report`
@@ -610,7 +623,7 @@ def _call_language(args: argparse.Namespace, cwd: Path) -> str:
         lang = i18n.resolve(flag, env, None if found is None else found[1])
     except i18n.LanguageError as exc:
         langs = ", ".join(i18n.LANGS)
-        raise DflError(LANG_REFUSAL.format(error=exc, langs=langs)) from exc
+        raise DflError(t(LANG_REFUSAL).format(error=exc, langs=langs)) from exc
     requested = flag or raw_env
     if found is None:
         return lang
@@ -636,13 +649,15 @@ def _continued_language(
     if run is not None:
         # `load` уже заменил недопустимый язык на `ru` и сохранил исходный
         raw = run.invalid_language
-        warn = None if raw is None else LANG_INVALID.format(run_id=run.run_id, raw=raw)
+        warn = None
+        if raw is not None:
+            warn = t(LANG_INVALID).format(run_id=run.run_id, raw=raw)
         return run.run_id, run.language, warn
     run_dir = _continued_enterprise(args, cwd)
     if run_dir is None:
         return None
     lang, invalid = run_language.read(run_dir)
-    warn = LANG_FILE_INVALID.format(run_id=run_dir.name) if invalid else None
+    warn = t(LANG_FILE_INVALID).format(run_id=run_dir.name) if invalid else None
     return run_dir.name, lang, warn
 
 
@@ -684,7 +699,7 @@ def _reply_text(args: argparse.Namespace) -> str:
     try:
         return Path(args.file).read_text(encoding="utf-8")
     except (OSError, ValueError) as exc:
-        raise DflError(f"файл ответа не прочитан: {exc}") from exc
+        raise DflError(t("файл ответа не прочитан: {exc}").format(exc=exc)) from exc
 
 
 def _help_language(argv: list[str], env: Mapping[str, str]) -> str:
@@ -921,12 +936,11 @@ def run(
     if not _is_tty() and _owner_review_run(target.repo, subject) is not None:
         return _owner_review_rounds(target, subject, role, code, remote=True)
     if chatting and _waiting_run(target.repo, subject) is not None:
-        raise DflError(CHAT_HARNESS_REFUSAL)
+        raise DflError(t(CHAT_HARNESS_REFUSAL))
     _say_owner_review_wait(target.repo, subject, tty=chatting)
     return code
 
 
-NO_UNFINISHED = "незаконченного прогона нет"
 EMPTY_SUBJECT = (
     "в теме нет ни букв, ни цифр — назовите тему: dfl run --subject '<тема>'"
 )
@@ -945,9 +959,10 @@ def _refuse_without_runs(repo: str) -> None:
         return
     try:
         _select_customer(runs, None)
-    except DflError as exc:
-        if str(exc).startswith(NO_UNFINISHED):
-            raise DflError(t(NO_RUN_REFUSAL)) from exc
+    except NoUnfinished:
+        raise
+    except DflError:
+        return
 
 
 def _enterprise_language(repo: str, subject: str | None) -> None:
@@ -1005,10 +1020,8 @@ def _pending_dir(cwd: Path, subject: str | None, *, register: bool) -> Path | No
     runs, _ = _repo_runs(target.repo)
     try:
         cust = _select_customer(runs, subject)
-    except DflError as exc:
-        if str(exc).startswith(NO_UNFINISHED):
-            return None
-        raise
+    except NoUnfinished:
+        return None
     if cust is None:
         return None
     return rs.run_dir((_engineer_of(cust, runs) or cust).run_id)
@@ -1367,7 +1380,7 @@ def _run_chatting(
         while (state := _waiting_run(target.repo, subject, incomplete)) is not None:
             incomplete = False
             if _converse(state) is ic.ChatResult.STOPPED:
-                say(CHAT_STOPPED)
+                say(t(CHAT_STOPPED))
                 return 0
             code = _step(target, subject, role, chatting=True, review=review)
     code = _resolve_rounds(target, subject, role, code)
@@ -1565,10 +1578,11 @@ def _say_owner_review_wait(repo: str, subject: str | None, *, tty: bool) -> None
     _remember_shown(state, files)
     links = orv.links(p for _k, p in files)
     if tty:
-        say(OWNER_NEEDS_CLAUDE.format(links=links))
+        say(t(OWNER_NEEDS_CLAUDE).format(links=links))
         return
-    label = ", ".join(rp.STAGE_LABELS[kind] for kind, _path in files)
-    say(orv.NO_TTY.format(label=label, links=links))
+    labels = stage_labels(i18n.current())
+    label = ", ".join(labels[kind] for kind, _path in files)
+    say(t(orv.NO_TTY).format(label=label, links=links))
 
 
 def _owner_pause(
@@ -1601,7 +1615,7 @@ def _owner_node(
     вопрос об удалении ждёт ответа (`WAITING` — код 0), кандидат правки —
     в каталоге прогона. `None` — дальше; иначе код (0 — пауза)."""
     rd = rs.run_dir(state.run_id)
-    label = rp.STAGE_LABELS[stage]
+    label = stage_labels(i18n.current())[stage]
     batch = rp.pending(rd, stage)
     if not batch:
         answer = _owner_answer(state, stage, label, path, ask)
@@ -1613,10 +1627,10 @@ def _owner_node(
             return None
         rp.record(rd, stage, answer)
         batch = rp.pending(rd, stage)
-    say(f"замечания к этапу «{label}» — правка")
+    say(t("замечания к этапу «{label}» — правка").format(label=label))
     outcome, detail = orv.revise_by_owner(
         path,
-        orv.decisions(batch),
+        orv.decisions(batch, lang=i18n.current()),
         revise=functools.partial(_owner_revise, state, stage, path, calls),
         read=ic.stdin_read,
         ask=ask,
@@ -1633,13 +1647,13 @@ def _owner_node(
         say(detail)
         return 0
     if outcome == orv.PAUSED:
-        say(OWNER_REVIEW_PAUSED.format(label=label))
+        say(t(OWNER_REVIEW_PAUSED).format(label=label))
         return 0
     if outcome == orv.UNCLEAR:
         rp.mark_dropped(rd, stage, len(batch))
-        say(orv.UNCLEAR_REMARK.format(ids=detail))
+        say(t(orv.UNCLEAR_REMARK).format(ids=detail))
         return 1
-    say(f"{detail} — продолжить: dfl run")
+    say(t("{detail} — продолжить: dfl run").format(detail=detail))
     return 1
 
 
@@ -1664,7 +1678,7 @@ def _owner_answer(
         return rp.reply_text(recorded)
     answer = rp.ask(label, [path], read=ic.stdin_read)
     if answer is None:
-        say(OWNER_REVIEW_PAUSED.format(label=label))
+        say(t(OWNER_REVIEW_PAUSED).format(label=label))
         return None
     pending.discard(rd)
     return answer
@@ -1736,9 +1750,12 @@ def _owner_revise(
         bundle_dir=state.bundle_dir,
         filename=path.name,
     )
-    outcome = _revise(call, stage, state.subject, before, "нет", decisions)
+    none = _NO_FINDINGS[i18n.current()]
+    outcome = _revise(call, stage, state.subject, before, none, decisions)
     if outcome.code != 0:
-        return f"правка {path.name} не состоялась: {outcome.reason or outcome.code}"
+        return t("правка {name} не состоялась: {why}").format(
+            name=path.name, why=outcome.reason or outcome.code
+        )
     return None
 
 
@@ -1809,8 +1826,10 @@ def _write_pause_op(state: rs.RunState, *, complete: bool) -> None:
             now = rs.load(state.run_id)
             if now.status != runner.WAITING_OWNER_REVIEW or now.wave != state.wave:
                 raise DflError(
-                    f"прогон {state.run_id} уже не на паузе просмотра волны "
-                    f"{state.wave} — повторите dfl run"
+                    t(
+                        "прогон {run_id} уже не на паузе просмотра волны {wave} — "
+                        "повторите dfl run"
+                    ).format(run_id=state.run_id, wave=state.wave)
                 )
             key = runner.wave_key(now, runner.REVIEW_PAUSE)
             revised = not complete or bool((now.ops.get(key) or {}).get("revised"))
@@ -1831,12 +1850,14 @@ def _say_not_converged(
 ) -> None:
     """Сводка предела кругов: что осталось и повторяется ли (devtools#728)."""
     named = ", ".join("/".join(k) for k in sorted(keys)) or "—"
-    line = f"не сошлось за {er.MAX_ROUNDS} круга: {named}"
+    line = t("не сошлось за {rounds} круга: {named}").format(
+        rounds=er.MAX_ROUNDS, named=named
+    )
     if keys & seen:
-        line += "; повторяются — признак devtools#728"
+        line += t("; повторяются — признак devtools#728")
     say(line)
     say(calls.line())
-    say(NOT_CONVERGED_HINT)
+    say(t(NOT_CONVERGED_HINT))
 
 
 def _resolve(state: rs.RunState, round_no: int, calls: er.PaidCalls) -> er.Outcome:
@@ -1927,6 +1948,7 @@ def _chat(state: rs.RunState) -> ic.ChatResult:
         resend=_sender(state, supersede=True),
         load=load_session,
         upstream=lambda: _upstream_text(state),
+        lang=i18n.current(),
     )
 
 
@@ -1985,7 +2007,7 @@ def _say_unread(state: rs.RunState, code: int) -> int:
     иначе куда смотреть и (как `_report_step`) строка лога."""
     if state.status == WAITING and not _say_question(state):
         if code == 0 and _LOG is not None:
-            say(LOG_HINT)
+            say(t(LOG_HINT))
     return code
 
 
@@ -2097,7 +2119,11 @@ def _apply_remote(
         raise DflError(str(exc)) from exc
     if reason is not None:
         pending.post(rd, q, data)
-        raise DflError(f"discovery не принял ответ ({reason}) — dfl pending")
+        raise DflError(
+            t("discovery не принял ответ ({reason}) — dfl pending").format(
+                reason=reason
+            )
+        )
     if q.kind != pending.INTERVIEW_QUESTION:
         how = "skipped" if ic.is_skip(text) else "done"
         ir.mark(rd, q.key, how)
@@ -2259,7 +2285,7 @@ def _loop(
         return code
     if state is None:
         if code != 0:
-            say(f"шаг завершился с кодом {code}")
+            say(t(STEP_CODE).format(code=code))
         return code
     line = _outcome(state, code)
     _report_step(
@@ -2289,8 +2315,12 @@ def _argv_value(argv: list[str], flag: str) -> str | None:
 
 def _unchanged_outcome(state: rs.RunState, code: int) -> str:
     """Итог шага, не изменившего прогон: статус без причины стопа."""
-    line = f"прогон {state.run_id} шагом не изменён: {state.status}"
-    return line if code == 0 else f"шаг завершился с кодом {code}; {line}"
+    line = t("прогон {run_id} шагом не изменён: {status}").format(
+        run_id=state.run_id, status=state.status
+    )
+    if code == 0:
+        return line
+    return t("шаг завершился с кодом {code}; {line}").format(code=code, line=line)
 
 
 def _report_step(
@@ -2324,7 +2354,7 @@ def _report_step(
     )
     stopped = state.status.startswith("stopped_")
     if (stopped or unread) and code == 0 and _LOG is not None:
-        say(LOG_HINT)  # при code != 0 строку печатает `main`: одна на вызов
+        say(t(LOG_HINT))  # при code != 0 строку печатает `main`: одна на вызов
     if verbosity() >= 2:
         for text in _state_lines(before_ops, state):
             say(text, 2)
@@ -2353,7 +2383,7 @@ def _say_next(state: rs.RunState) -> None:
     """Следующий шаг: на уровне 0, если он — действие человека."""
     hint = _next_hint(state, _repo_runs(state.repo)[0])
     if hint:
-        say(f"дальше: {hint}", 0 if _awaits_human(state) else 1)
+        say(t("дальше: {hint}").format(hint=hint), 0 if _awaits_human(state) else 1)
 
 
 def _awaits_human(state: rs.RunState) -> bool:
@@ -2376,17 +2406,26 @@ def _outcome(state: rs.RunState, code: int) -> str | None:
     """Строка итога шага (спека §5); `None` — прогон ждёт ответа: вопрос
     печатает `_say_question` или цикл интервью (при ненулевом коде — код)."""
     if state.status == WAITING:
-        return f"шаг завершился с кодом {code}" if code != 0 else None
+        return t(STEP_CODE).format(code=code) if code != 0 else None
     if state.status.startswith("stopped_"):
         cause = fl.cause_from(None, [state.run_id], [], refusals=REFUSALS)
+        # «причины нет» узнаётся в обеих формах: её мог перевести `failure_log`
+        none = (fl.NO_CAUSE, t(fl.NO_CAUSE))
         first = cause.strip().splitlines()[0] if cause.strip() else fl.NO_CAUSE
-        if first != fl.NO_CAUSE or code == 0:
-            return f"прогон {state.run_id} остановлен: {first}"
+        first = t(fl.NO_CAUSE) if first in none else first
+        if first not in none or code == 0:
+            return t("прогон {run_id} остановлен: {first}").format(
+                run_id=state.run_id, first=first
+            )
     if code != 0:
-        return f"шаг завершился с кодом {code}"
+        return t(STEP_CODE).format(code=code)
     if state.status == runner.WAITING_OWNER_REVIEW:
-        return f"прогон {state.run_id} ждёт просмотра этапа: dfl run"
-    return f"прогон {state.run_id}: {state.status}"
+        return t("прогон {run_id} ждёт просмотра этапа: dfl run").format(
+            run_id=state.run_id
+        )
+    return t("прогон {run_id}: {status}").format(
+        run_id=state.run_id, status=state.status
+    )
 
 
 def _say_question(state: rs.RunState) -> bool:
@@ -2401,11 +2440,15 @@ def _say_question(state: rs.RunState) -> bool:
         except (InterviewStateError, OSError, df_config.ConfigError):
             question = None  # нет закреплённого discovery — тоже «не прочитался»
     if question is None:
-        say(f"прогон {state.run_id} ждёт ответа; вопрос: dfl interview")
+        say(
+            t("прогон {run_id} ждёт ответа; вопрос: dfl interview").format(
+                run_id=state.run_id
+            )
+        )
         return False
     say(question.text)
-    say(ANSWER_HINT)
-    say(ANSWER_FORMAT, 1)
+    say(t(ANSWER_HINT))
+    say(t(ANSWER_FORMAT), 1)
     return True
 
 
@@ -2415,10 +2458,11 @@ def _state_lines(before_ops: dict[str, str], state: rs.RunState) -> list[str]:
     if state.pr is not None:
         head += f" · PR #{state.pr}"
     if state.wave:
-        head += f" · волна {state.wave}"
+        head += t(" · волна {wave}").format(wave=state.wave)
     now = _op_statuses(state)
     steps = [key for key, status in now.items() if before_ops.get(key) != status]
-    return [head, f"шаги: {', '.join(steps) if steps else '—'}"]
+    listed = ", ".join(steps) if steps else "—"
+    return [head, t("шаги: {steps}").format(steps=listed)]
 
 
 def _op_statuses(state: rs.RunState) -> dict[str, str]:
@@ -2457,8 +2501,10 @@ def _readable_runs(repo: str) -> list[rs.RunState]:
     if broken:
         dirs = ", ".join(str(rs.run_dir(b)) for b in broken)
         raise DflError(
-            f"журнал прогона не читается: {dirs} — по нему не понять, закончен "
-            "ли конвейер; почините или уберите каталог(и) и повторите dfl run"
+            t(
+                "журнал прогона не читается: {dirs} — по нему не понять, закончен "
+                "ли конвейер; почините или уберите каталог(и) и повторите dfl run"
+            ).format(dirs=dirs)
         )
     return runs
 
@@ -2468,8 +2514,10 @@ def _require_init_files(top: Path) -> None:
     missing = [rel for rel in INIT_FILES if not (top / rel).is_file()]
     if missing:
         raise DflError(
-            f"репо не подготовлен: нет {', '.join(missing)} — сначала "
-            "dfl init-repo, смержите его PR и git pull"
+            t(
+                "репо не подготовлен: нет {missing} — сначала "
+                "dfl init-repo, смержите его PR и git pull"
+            ).format(missing=", ".join(missing))
         )
 
 
@@ -2602,19 +2650,23 @@ def _select_customer(
         if unfinished:
             names = ", ".join(c.run_id for c in unfinished)
             raise DflError(
-                f"конвейер репо не закончен ({names}) — новая тема не "
-                f"начинается; dfl run без --subject продолжит его, {ABANDON_HINT}"
+                t(
+                    "конвейер репо не закончен ({names}) — новая тема не "
+                    "начинается; dfl run без --subject продолжит его, {abandon}"
+                ).format(names=names, abandon=t(ABANDON_HINT))
             )
         return None
     if len(unfinished) == 1:
         return unfinished[0]
     if not unfinished:
-        raise DflError(f"{NO_UNFINISHED} — {NEW_RUN_HINT}")
+        raise NoUnfinished(t(NO_RUN_REFUSAL))
     names = ", ".join(c.run_id for c in unfinished)
     raise DflError(
-        f"незаконченных прогонов несколько: {names} — выберите: "
-        "dfl run --subject '<тема одного из них>' (то же для dfl answer, "
-        "dfl abandon, dfl pending и dfl reply)"
+        t(
+            "незаконченных прогонов несколько: {names} — выберите: "
+            "dfl run --subject '<тема одного из них>' (то же для dfl answer, "
+            "dfl abandon, dfl pending и dfl reply)"
+        ).format(names=names)
     )
 
 
@@ -2640,17 +2692,17 @@ def _engineer_step(
 def _accepted_line(eng: rs.RunState, url: str) -> str:
     """Итог шага, когда PR с кодом уже проверен (до хвоста ручных проверок)."""
     if merged_unreviewed(eng.ops):
-        return (
-            f"PR с кодом вмержен без автоматической приёмки: {url}; конвейер закончен"
-        )
+        return t(
+            "PR с кодом вмержен без автоматической приёмки: {url}; конвейер закончен"
+        ).format(url=url)
     if code_merged(eng.ops):
         # merged+reviewed пишет только auto_tasks._finish_merged: ревью этой
         # головы одобрило, но приёмка не завершилась (ревью #739)
-        return (
-            f"PR с кодом вмержен человеком после одобряющего ревью, приёмка "
-            f"не завершена: {url}; конвейер закончен"
-        )
-    return f"PR с кодом проверен: {url}; мерж — за вами"
+        return t(
+            "PR с кодом вмержен человеком после одобряющего ревью, приёмка "
+            "не завершена: {url}; конвейер закончен"
+        ).format(url=url)
+    return t("PR с кодом проверен: {url}; мерж — за вами").format(url=url)
 
 
 def _brief_step(cust: rs.RunState, role: str, loop: Callable[[list[str]], int]) -> int:
@@ -2661,18 +2713,22 @@ def _brief_step(cust: rs.RunState, role: str, loop: Callable[[list[str]], int]) 
         with runlog.captured(_LOG, verbosity()):
             code = bt.main(["propose", "--run", cust.run_id])
         if code != 0:
-            say(f"бриф: propose завершился с кодом {code}")
+            say(t("бриф: propose завершился с кодом {code}").format(code=code))
             return code
     pr, merged = _brief_pr(cust)
     if not approved:
         if not merged:
             url = f"https://github.com/{cust.repo_slug}/pull/{pr}"
-            say(f"бриф ждёт вашего мержа: {url} — после мержа снова dfl run")
+            say(
+                t("бриф ждёт вашего мержа: {url} — после мержа снова dfl run").format(
+                    url=url
+                )
+            )
             return 0
         with runlog.captured(_LOG, verbosity()):
             code = bt.main(["approve", "--run", cust.run_id, "--pr", str(pr)])
         if code != 0:
-            say(f"бриф: approve завершился с кодом {code}")
+            say(t("бриф: approve завершился с кодом {code}").format(code=code))
             return code
     return loop([*bt.engineer_args(cust, pr, role), *_review_argv(cust.review_pause)])
 
@@ -2688,8 +2744,10 @@ def _refuse_closed_brief(cust: rs.RunState) -> None:
         if facts.value is None or facts.value.state != "CLOSED":
             return
     raise DflError(
-        f"brief-PR {found.value} закрыт без мержа — этот конвейер не "
-        "продолжить; dfl abandon бросит его, затем dfl run --subject '<тема>'"
+        t(
+            "brief-PR {prs} закрыт без мержа — этот конвейер не "
+            "продолжить; dfl abandon бросит его, затем dfl run --subject '<тема>'"
+        ).format(prs=found.value)
     )
 
 
@@ -2699,17 +2757,35 @@ def _brief_pr(cust: rs.RunState) -> tuple[int, bool]:
     branch = bt.brief_branch(cust.ws_id)
     found = ops.find_brief_pr_fact(cust.repo_slug, branch)
     if found.outcome is Outcome.UNAVAILABLE or found.value is None:
-        raise DflError(f"PR ветки {branch} не установлен ({found.detail}) — повторите")
-    if len(found.value) != 1:
         raise DflError(
-            f"у {branch} PR: {found.value or 'нет'} — ожидался ровно один; "
-            "разберитесь в репо и повторите dfl run"
+            t("PR ветки {branch} не установлен ({detail}) — повторите").format(
+                branch=branch, detail=found.detail
+            )
         )
+    if len(found.value) != 1:
+        raise DflError(_brief_pr_count(branch, found.value))
     pr = found.value[0]
     facts = ops.brief_pr_fact(cust.repo_slug, pr)
     if facts.outcome is Outcome.UNAVAILABLE or facts.value is None:
-        raise DflError(f"brief-PR #{pr} не прочитан ({facts.detail}) — повторите")
+        raise DflError(
+            t("brief-PR #{pr} не прочитан ({detail}) — повторите").format(
+                pr=pr, detail=facts.detail
+            )
+        )
     return pr, facts.value.state == "MERGED"
+
+
+def _brief_pr_count(branch: str, prs: list[int]) -> str:
+    """Отказ: у ветки брифа не один PR (ни одного или несколько)."""
+    if not prs:
+        return t(
+            "у {branch} PR: нет — ожидался ровно один; "
+            "разберитесь в репо и повторите dfl run"
+        ).format(branch=branch)
+    return t(
+        "у {branch} PR: {prs} — ожидался ровно один; "
+        "разберитесь в репо и повторите dfl run"
+    ).format(branch=branch, prs=prs)
 
 
 def _forge():
@@ -2747,7 +2823,11 @@ def _enterprise_status(runs: list[rs.RunState], broken: list[str]) -> None:
     """`dfl status`: строки enterprise-прогонов журнала."""
     ambiguous = _several_subjects(runs)
     for run_id in broken:
-        say(f"{run_id}  не читается: {rs.run_dir(run_id)}/run.json")
+        say(
+            t("{run_id}  не читается: {path}").format(
+                run_id=run_id, path=f"{rs.run_dir(run_id)}/run.json"
+            )
+        )
     for state in runs:
         lang = run_language.load(rs.run_dir(state.run_id))
         with i18n.language(lang):
@@ -2760,7 +2840,7 @@ def _run_status(
     """`dfl status`: блок одного enterprise-прогона (язык уже выставлен)."""
     line = f"{state.run_id}  {_frame(state) or '-'}  {state.status}"
     hint = _next_hint(state, runs)
-    say(f"{line}  дальше: {hint}" if hint else line)
+    say(t("{line}  дальше: {hint}").format(line=line, hint=hint) if hint else line)
     # у каждого прогона свой вопрос: при нескольких темах не теряется,
     # и подсказка называет тему — без неё pending/reply откажут
     pick = state.subject if ambiguous else None
@@ -2836,35 +2916,42 @@ def _registered_target(cwd: Path) -> user_targets.UserTarget:
 def _next_hint(state: rs.RunState, runs: list[rs.RunState]) -> str | None:
     url = _accepted_url(state)
     if url is not None and _manual_pending(state):
-        return MANUAL_HINT
+        return t(MANUAL_HINT)
     if url is not None:
         # конвейер закончен и без мержа: dfl run его не продолжает (ревью #739);
         # новую тему предлагаем, только если её не заблокирует другой конвейер
         done = _with_summary(
-            f"конвейер закончен ({url} вмержен)"
+            t("конвейер закончен ({url} вмержен)").format(url=url)
             if code_merged(state.ops)
-            else (f"смержите {url} — конвейер закончен"),
+            else t("смержите {url} — конвейер закончен").format(url=url),
             state,
         )
         busy = any(_frame(c) == "customer" and not _finished(c, runs) for c in runs)
-        return done if busy else f"{done}; {NEXT_SUBJECT_HINT}"
+        return done if busy else f"{done}; {t(NEXT_SUBJECT_HINT)}"
     if chain_open(state.mode, _frame(state), state.status, state.ops):
-        return f"{CHAIN_STOPPED_HINT} (или {ABANDON_HINT})"
+        return _or_abandon(t(CHAIN_STOPPED_HINT))
     if _engineer_of(state, runs) is not None:
         return None  # бриф уже ушёл в engineer-прогон — шаг там
     if state.status == WAITING:
-        return ANSWER_HINT
+        return t(ANSWER_HINT)
     if state.status == "brief_ready":
-        return BRIEF_READY_HINT
+        return t(BRIEF_READY_HINT)
     if state.status == "waiting_human_merge":
+        if not state.pr:
+            return t("смержите PR прогона, затем dfl run")
         what = f"https://github.com/{state.repo_slug}/pull/{state.pr}"
-        return f"смержите {what if state.pr else 'PR прогона'}, затем dfl run"
+        return t("смержите {url}, затем dfl run").format(url=what)
     edit = _edit_hint(state)
     if edit is not None:
-        return f"{edit} (или {ABANDON_HINT})"
+        return _or_abandon(edit)
     if state.status.startswith("stopped_"):
-        return f"разберите причину выше и dfl run (или {ABANDON_HINT})"
+        return _or_abandon(t("разберите причину выше и dfl run"))
     return None
+
+
+def _or_abandon(hint: str) -> str:
+    """Подсказка с хвостом «(или dfl abandon бросит его)»."""
+    return t("{hint} (или {abandon})").format(hint=hint, abandon=t(ABANDON_HINT))
 
 
 def answer(
@@ -2886,21 +2973,23 @@ def answer(
     `items` с `item_id` — раскладка скила на ждущий вопрос (`answer_items`)."""
     if items is not None or item_id is not None:
         if file is not None or question or supersede:
-            raise DflError(ITEMS_ALONE)
+            raise DflError(t(ITEMS_ALONE))
         if items is None or item_id is None:
-            raise DflError(ITEMS_PAIR)
+            raise DflError(t(ITEMS_PAIR))
         return answer_items(cwd, items, item_id, subject, role)
     if file is None and (question or supersede):
         raise DflError(
-            "--question и --supersede — только вместе с --file: "
-            "dfl answer --question <id> --supersede --file answer.yaml"
+            t(
+                "--question и --supersede — только вместе с --file: "
+                "dfl answer --question <id> --supersede --file answer.yaml"
+            )
         )
     if supersede and not question:
-        raise DflError("--supersede требует --question <id вопроса>")
+        raise DflError(t("--supersede требует --question <id вопроса>"))
     if file is None and not _is_tty():
-        raise DflError(NO_TTY_REFUSAL)
+        raise DflError(t(NO_TTY_REFUSAL))
     if file is None and not _author_is_claude():
-        raise DflError(CHAT_HARNESS_REFUSAL)
+        raise DflError(t(CHAT_HARNESS_REFUSAL))
     target = user_targets.register(cwd)
     _enterprise_language(target.repo, subject)
     runs = _readable_runs(target.repo)
@@ -2909,19 +2998,25 @@ def answer(
     state = eng if eng is not None else cust
     if state.status != WAITING:
         raise DflError(
-            f"прогон {state.run_id} не ждёт ответа (статус {state.status}) — "
-            "dfl status покажет, что дальше"
+            t(
+                "прогон {run_id} не ждёт ответа (статус {status}) — "
+                "dfl status покажет, что дальше"
+            ).format(run_id=state.run_id, status=state.status)
         )
     if file is None:
         with runner.quiet_interview_hints():
             result = _converse(state)
         if result is ic.ChatResult.STOPPED:
-            say(CHAT_STOPPED)
+            say(t(CHAT_STOPPED))
             return 0
         return run(cwd, cust.subject, role)
     path = file if file.is_absolute() else cwd / file
     if not path.is_file():
-        raise DflError(f"нет файла ответа {path} — создайте его\n{ANSWER_FORMAT}")
+        raise DflError(
+            t("нет файла ответа {path} — создайте его\n{form}").format(
+                path=path, form=t(ANSWER_FORMAT)
+            )
+        )
     interview = state.interview or {}
     reply = _discovery_answer(
         str(interview.get("session_id")),
@@ -2934,8 +3029,10 @@ def answer(
     if reply.code in (1, 2):
         reason = reply.envelope.get("operation", {}).get("reason", "")
         raise DflError(
-            f"discovery не принял ответ ({reason}) — исправьте {path} "
-            "и повторите dfl answer"
+            t(
+                "discovery не принял ответ ({reason}) — исправьте {path} "
+                "и повторите dfl answer"
+            ).format(reason=reason, path=path)
         )
     _drop_remote(state)
     return run(cwd, cust.subject, role, chat=False)
@@ -2972,20 +3069,20 @@ def _apply_items(state: rs.RunState, path: Path, qid: str) -> None:
     kind, key = str(rec.get("kind", "")), str(rec.get("key", ""))
     if kind in pending.INTERVIEW_KINDS and not _interview_live(state):
         _drop_interview_files(rd)
-        raise DflError(ITEMS_STALE.format(run_id=state.run_id, status=state.status))
+        raise DflError(t(ITEMS_STALE).format(run_id=state.run_id, status=state.status))
     if rec.get("id") != qid:
         raise DflError(t(pending.STALE))
     if kind not in pending.INTERVIEW_KINDS or pending.takes_text(key):
-        raise DflError(ITEMS_NOT_CONTENT)
+        raise DflError(t(ITEMS_NOT_CONTENT))
     text, raw = _read_items(path)
     session_id = str((state.interview or {}).get("session_id"))
     try:
         view = load_session(session_id)
     except InterviewStateError as exc:
-        raise DflError(f"сессия интервью не читается: {exc}") from exc
+        raise DflError(t("сессия интервью не читается: {exc}").format(exc=exc)) from exc
     reason = _send_items(state, rec, text, raw, view)
     if reason is not None:
-        raise DflError(f"discovery не принял ответ ({reason})")
+        raise DflError(t("discovery не принял ответ ({reason})").format(reason=reason))
     pending.clear(rd)
     if kind != pending.INTERVIEW_QUESTION:
         ir.mark(rd, key, "done")
@@ -2997,10 +3094,18 @@ def _read_items(path: Path) -> tuple[str, str]:
         raw = path.read_text(encoding="utf-8")
         doc = json.loads(raw)
     except (OSError, UnicodeDecodeError, ValueError) as exc:
-        raise DflError(f"файл {path} не прочитан как JSON\n{ITEMS_FORM}") from exc
+        raise DflError(
+            t("файл {path} не прочитан как JSON\n{form}").format(
+                path=path, form=t(ITEMS_FORM)
+            )
+        ) from exc
     text = doc.get("text") if isinstance(doc, dict) else None
     if not isinstance(text, str) or not text.strip():
-        raise DflError(f'в {path} нет непустого "text"\n{ITEMS_FORM}')
+        raise DflError(
+            t('в {path} нет непустого "text"\n{form}').format(
+                path=path, form=t(ITEMS_FORM)
+            )
+        )
     return text, raw
 
 
@@ -3019,7 +3124,7 @@ def _send_items(
         holder = str((rec.get("data") or {}).get("holder") or "")
         if not holder:
             raise DflError(
-                "у вопроса нет ответа-держателя — dfl run поставит его заново"
+                t("у вопроса нет ответа-держателя — dfl run поставит его заново")
             )
         if kind == pending.INTERVIEW_TOPUP:
             parts = [(holder, text, *_items_parts(text, raw, view))]
@@ -3031,7 +3136,7 @@ def _send_items(
         else:
             parts = _traces_parts(key, raw, view)
     except st.FormError as exc:
-        raise DflError(ITEMS_REFUSAL.format(errors=exc)) from exc
+        raise DflError(t(ITEMS_REFUSAL).format(errors=exc)) from exc
     return _resend_parts(state, parts, view)
 
 
@@ -3045,9 +3150,9 @@ def _v13_part(
     doc = yaml.safe_load(st.payload_from_items(text, raw, view))
     how, arg = key.split(":", 1)
     if how == "nfr" and not gv.with_category(doc, arg):
-        raise DflError(gv.NO_REQUIREMENT.format(label=gv.NUMERIC_LABELS[arg]))
+        raise DflError(t(gv.NO_REQUIREMENT).format(label=t(gv.NUMERIC_LABELS[arg])))
     if how == "table" and not gv.with_row(doc, arg, text):
-        raise DflError(gv.NO_CONSTRAINT.format(category=arg))
+        raise DflError(t(gv.NO_CONSTRAINT).format(category=arg))
     entries = list(doc.get("entries") or [])
     return holder, text, entries, list(doc.get("translations") or [])
 
@@ -3076,15 +3181,19 @@ def _criterion_part(
         research = {e.id: e.body for e in view.entries if e.id.startswith("Q-")}
         words = gr._without_ids(text, research)
         if _bare_no(words):
-            raise DflError(CRITERION_WORDS.format(qid=qid))
+            raise DflError(t(CRITERION_WORDS).format(qid=qid))
         record["Preference"] = gr._preference(record, words)
     items = gr._criterion_items(eid, record, view, raw)
     entries = yaml.safe_load(st.to_payload("", items, view))["entries"]
     if agreed:
         shown, _research = gr.shown_hypothesis(entries[0], entries[1:], view)
-        note = f"Критерий для «{record['body']}»: {shown}"
+        note = t("Критерий для «{body}»: {shown}").format(
+            body=record["body"], shown=shown
+        )
     else:
-        note = f"Уточнение к «{record['body']}»: {words}"
+        note = t("Уточнение к «{body}»: {words}").format(
+            body=record["body"], words=words
+        )
     return view.holders[eid], note, entries, []
 
 
@@ -3106,12 +3215,12 @@ def _traces_parts(
     wanted = key.split(":", 1)[1].split(",")
     items, _ask = st.parse_items(raw)
     known = {e.id for e in view.entries}
-    errors = [] if items else [REPAIR_IDS.format(ids=", ".join(wanted))]
+    errors = [] if items else [t(REPAIR_IDS).format(ids=", ".join(wanted))]
     groups: dict[str, list[dict]] = {}
     for n, item in enumerate(items, 1):
         eid = str(item.get("id", ""))
         if eid not in wanted:
-            errors.append(REPAIR_IDS.format(ids=", ".join(wanted)))
+            errors.append(t(REPAIR_IDS).format(ids=", ".join(wanted)))
             continue
         allowed = gr._TRACE_TARGETS[gr._prefix(eid)]
         bad = [
@@ -3119,7 +3228,7 @@ def _traces_parts(
         ]
         if bad or not item["traces"]:
             errors.append(
-                TRACES_TARGETS.format(
+                t(TRACES_TARGETS).format(
                     n=n, eid=eid, bad=", ".join(bad) or "—", allowed=", ".join(allowed)
                 )
             )
@@ -3131,7 +3240,8 @@ def _traces_parts(
         groups.setdefault(view.holders[eid], []).append(entry)
     if errors:
         raise st.FormError("; ".join(dict.fromkeys(errors)))
-    return [(qid, gr.TRACES_NOTE, group, []) for qid, group in groups.items()]
+    note = t(gr.TRACES_NOTE)
+    return [(qid, note, group, []) for qid, group in groups.items()]
 
 
 def _resend_parts(
@@ -3161,7 +3271,11 @@ def _existing_customer(runs: list[rs.RunState], subject: str | None) -> rs.RunSt
     """Незаконченный customer-прогон конвейера (`subject` выбирает из многих)."""
     cust = _select_customer(runs, subject)
     if cust is None or _finished(cust, runs):
-        raise DflError(f"незаконченного конвейера с темой {subject!r} нет")
+        raise DflError(
+            t("незаконченного конвейера с темой {subject!r} нет").format(
+                subject=subject
+            )
+        )
     return cust
 
 
@@ -3220,7 +3334,7 @@ def interview(cwd: Path, subject: str | None, *, as_json: bool = False) -> int:
         data = _interview_data(state, view, reply)
         say(json.dumps(data, ensure_ascii=False, indent=2))
         return 0
-    print(f"Тема: {state.subject}")
+    print(t("Тема: {subject}").format(subject=state.subject))
     failure = _status_failure(reply)
     print(iview.render_view(view, ic.current_question(reply), failure))
     return 0
@@ -3272,7 +3386,7 @@ def _interview_data(
         else {
             "id": q.id,
             "topic": q.coverage_key,
-            "label": st.TOPIC_LABELS.get(q.coverage_key, q.coverage_key),
+            "label": t(st.TOPIC_LABELS.get(q.coverage_key, q.coverage_key)),
             "text": q.text,
         }
     )
@@ -3300,11 +3414,11 @@ def correct(cwd: Path, text: str, subject: str | None) -> int:
     После конца интервью (`interview.completed_at`) — отказ: бриф уже собран,
     и поправка в журнале discovery в него не попадёт."""
     if not _author_is_claude():
-        raise DflError(CHAT_HARNESS_REFUSAL)
+        raise DflError(t(CHAT_HARNESS_REFUSAL))
     state = _interview_run(cwd, subject)
     _run_dir_language(rs.run_dir(state.run_id))
     if (state.interview or {}).get("completed_at"):
-        raise DflError(INTERVIEW_COMPLETED_REFUSAL)
+        raise DflError(t(INTERVIEW_COMPLETED_REFUSAL))
     agent = st.claude_agent(df_config.load().author_model)
     try:
         result = iview.correct(
@@ -3318,8 +3432,9 @@ def correct(cwd: Path, text: str, subject: str | None) -> int:
         raise DflError(str(exc)) from exc
     if isinstance(result, st.Ask):
         say(
-            f"Уточните: {result.question} — повторите "
-            "dfl correct '<текст с уточнением>'"
+            t(
+                "Уточните: {question} — повторите dfl correct '<текст с уточнением>'"
+            ).format(question=result.question)
         )
         return 0
     say(str(result))
@@ -3334,7 +3449,7 @@ def _interview_run(cwd: Path, subject: str | None) -> rs.RunState:
         for state in (_engineer_of(cust, runs), cust):
             if state is not None and (state.interview or {}).get("session_id"):
                 return state
-    raise DflError(NO_INTERVIEW_REFUSAL)
+    raise DflError(t(NO_INTERVIEW_REFUSAL))
 
 
 def _interview_customers(
@@ -3383,10 +3498,14 @@ def abandon(cwd: Path, subject: str | None) -> int:
         dest.mkdir(parents=True, exist_ok=False)
         for run_id in moved:
             shutil.move(str(rs.run_dir(run_id)), str(dest / run_id))
-            print(f"брошен: {run_id} → {dest / run_id}")
+            print(
+                t("брошен: {run_id} → {dest}").format(run_id=run_id, dest=dest / run_id)
+            )
     print(
-        "открытые PR конвейера (бриф, задачи) не тронуты — закройте их сами; "
-        f"вернуть прогон — перенести каталог обратно в {rs.RUNS_ROOT}"
+        t(
+            "открытые PR конвейера (бриф, задачи) не тронуты — закройте их сами; "
+            "вернуть прогон — перенести каталог обратно в {root}"
+        ).format(root=rs.RUNS_ROOT)
     )
     return 0
 

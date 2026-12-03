@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from governance import decomposition_guard, task_bridge
+from lite.i18n import t
 from lite.personal.check import split_decomposition
 from lite.personal.state import PersonalRun
 
@@ -64,6 +65,6 @@ def render_personal_tasks(
     draft, personal = _sentences(lang)
     if draft not in text:
         raise RuntimeError(
-            "шапка task_bridge изменилась: строка про approve не найдена"
+            t("шапка task_bridge изменилась: строка про approve не найдена")
         )
     return _strip_frontmatter(text.replace(draft, personal))
