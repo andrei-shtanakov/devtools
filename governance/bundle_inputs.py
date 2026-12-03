@@ -30,7 +30,7 @@ def _upstreams(
 
 def _source_inputs(state: RunState, node: str) -> Fact[dict[str, str]]:
     if node != "charter" or state.brief is None:
-        return Fact(Outcome.FOUND, {}, "supplemental source inputs отсутствуют")
+        return Fact(Outcome.FOUND, {}, "no supplemental source inputs")
     descriptor = state.brief
     primary = descriptor.get("primary")
     requirements_source = descriptor.get("requirements_source")
@@ -76,7 +76,7 @@ def _source_inputs(state: RunState, node: str) -> Fact[dict[str, str]]:
         return unavailable(
             "brief descriptor расходится между frame и requirements_source"
         )
-    return Fact(Outcome.FOUND, mapping, "supplemental source inputs прочитаны")
+    return Fact(Outcome.FOUND, mapping, "supplemental source inputs read")
 
 
 def direct_blobs(
@@ -145,4 +145,4 @@ def direct_blobs(
                 f"{source_name}: blob {actual[source_name]} != discovery "
                 f"descriptor {expected_blob}",
             )
-    return Fact(Outcome.FOUND, actual, "direct input blobs прочитаны")
+    return Fact(Outcome.FOUND, actual, "direct input blobs read")

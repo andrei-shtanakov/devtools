@@ -53,9 +53,9 @@ def _binding_findings(ws: str, meta: dict, ch: charter_guard.Charter) -> list[st
     """
     out: list[str] = []
     if meta.get("workstream") != ws:
-        out.append(f"{ws}: закрытие от воркстрима {meta.get('workstream')!r}")
+        out.append(f"{ws}: closure belongs to workstream {meta.get('workstream')!r}")
     if meta.get("code") != ch.code:
-        out.append(f"{ws}: code закрытия {meta.get('code')!r} ≠ charter {ch.code}")
+        out.append(f"{ws}: closure code {meta.get('code')!r} ≠ charter {ch.code}")
     return out
 
 
@@ -80,10 +80,12 @@ def gate_findings(
         # #481 M-3: пункт плана такого charter'а не установить — красный здесь
         # же, а не пропуск в расчёте на соседний шаг charter_guard.
         if ch.malformed:
-            errors.append(f"{ws}: frontmatter charter не разбирается")
+            errors.append(f"{ws}: charter frontmatter does not parse")
             continue
         if ch.schema not in (1, 2):
-            errors.append(f"{ws}: charter schema {ch.schema} вне словаря 1|2")
+            errors.append(
+                f"{ws}: charter schema {ch.schema} is outside the vocabulary 1|2"
+            )
             continue
         if ch.schema != 2:
             continue
@@ -92,11 +94,11 @@ def gate_findings(
         # это красный здесь же; сырое YAML-значение — к строке, как в
         # charter_guard, иначе int/список роняли match трейсбеком.
         if not ch.plan_item:
-            errors.append(f"{ws}: схема 2 требует plan_item")
+            errors.append(f"{ws}: schema 2 requires plan_item")
             continue
         m = charter_guard.PLAN_ITEM_RE.match(str(ch.plan_item))
         if m is None:
-            errors.append(f"{ws}: plan_item {ch.plan_item!r} не todo://<repo>/<id>")
+            errors.append(f"{ws}: plan_item {ch.plan_item!r} is not todo://<repo>/<id>")
             continue
         if name is None:
             errors.append(f"{ws}: {charter_guard.UNKNOWN_REPO}: {ch.plan_item}")
@@ -108,17 +110,19 @@ def gate_findings(
             continue
         closure_path = charter_path.parent / "90-acceptance-closure.md"
         if not closure_path.exists():
-            errors.append(f"@id:{m.group(2)} [x], но у {ws} нет файла закрытия")
+            errors.append(f"@id:{m.group(2)} is [x], but {ws} has no closure file")
             continue
         try:
             meta, _ = split_frontmatter(closure_path.read_text())
         except ValueError as exc:
             # #481 M-2: названная находка вместо трейсбека из `main`
-            errors.append(f"{ws}: frontmatter закрытия не разбирается: {exc}")
+            errors.append(f"{ws}: closure frontmatter does not parse: {exc}")
             continue
         state = meta.get("closure")
         if state == "blocked":
-            errors.append(f"@id:{m.group(2)} [x], но закрытие {ws} — blocked")
+            errors.append(
+                f"@id:{m.group(2)} is [x], but the closure of {ws} is blocked"
+            )
         elif state == "traced":
             status = meta.get("status")
             spec_dir = charter_path.parent.relative_to(repo).as_posix()
@@ -135,11 +139,11 @@ def gate_findings(
                 ]
             elif status is not None:
                 errors.append(
-                    f"@id:{m.group(2)} [x], но приёмка {ws} не завершена "
-                    f"(status: {status!r} — нет штампа accepted); "
-                    "снимите [x] пункта до штампа accepted и верните после — "
-                    "иначе обязательная oracle-gates не пустит мерж самого "
-                    "PR предложения"
+                    f"@id:{m.group(2)} is [x], but the acceptance of {ws} is not "
+                    f"complete (status: {status!r} — no accepted stamp); "
+                    "remove the item's [x] until the accepted stamp and restore "
+                    "it after — otherwise the required oracle-gates will block "
+                    "the merge of the proposal PR itself"
                 )
             else:
                 pin = meta.get("bundle_pin")
@@ -153,38 +157,40 @@ def gate_findings(
                     errors += bound
                 elif current is False:
                     errors.append(
-                        f"{ws}: закрытие не для текущего бандла "
-                        "(узлы на пине ≠ ревизии)"
+                        f"{ws}: the closure is not for the current bundle "
+                        "(nodes at the pin ≠ the revision)"
                     )
                 elif need is None:
                     errors.append(
-                        f"{ws}: граф бандла на пине не прочитан — "
-                        "закрытие среза 1 без штампа"
+                        f"{ws}: bundle graph at the pin not read — "
+                        "slice 1 closure without a stamp"
                     )
                 elif need:
                     errors.append(
-                        f"@id:{m.group(2)} [x], но у {ws} есть человеческие критерии — "
-                        "подпись человека не получена (закрытие среза 1 без штампа)"
+                        f"@id:{m.group(2)} is [x], but {ws} has human criteria — "
+                        "the human signature was not obtained "
+                        "(slice 1 closure without a stamp)"
                     )
                 else:
                     warns.append(
-                        f"{ws}: закрытие среза 1 без штампа (только test-критерии)"
+                        f"{ws}: slice 1 closure without a stamp (test criteria only)"
                     )
         elif state == "not-applicable":
             reason = meta.get("not_applicable_reason")
             where = (
-                f"spec-runner {meta.get('spec_runner_version')} на {meta.get('host')}"
+                f"spec-runner {meta.get('spec_runner_version')} on {meta.get('host')}"
             )
             spec_dir = charter_path.parent.relative_to(repo).as_posix()
             if reason == "spec-runner-version":
                 # оракул выпущен с spec-runner v4.5.0 — всегда перегнать
                 errors.append(
-                    f"{ws}: not-applicable spec-runner-version ({where}) — перегнать "
-                    "закрытие на машине с spec-runner ≥ min"
+                    f"{ws}: not-applicable spec-runner-version ({where}) — rerun "
+                    "the closure on a machine with spec-runner ≥ min"
                 )
             elif reason == "schema-1":
                 errors.append(
-                    f"{ws}: charter схемы 2, а закрытие — schema-1: перегнать закрытие"
+                    f"{ws}: the charter is schema 2 but the closure is schema-1: "
+                    "rerun the closure"
                 )
             elif reason == "language":
                 pin = meta.get("bundle_pin")
@@ -197,24 +203,26 @@ def gate_findings(
                 if bound := _binding_findings(ws, meta, ch):
                     errors += bound
                 elif current is False:
-                    errors.append(f"{ws}: закрытие не для текущего бандла")
+                    errors.append(f"{ws}: the closure is not for the current bundle")
                 elif need is None:
-                    errors.append(f"{ws}: граф бандла на пине не прочитан")
+                    errors.append(f"{ws}: bundle graph at the pin not read")
                 elif need:
                     errors.append(
-                        f"@id:{m.group(2)} [x], но у {ws} есть человеческие критерии, "
-                        "а оракул не применим (language) — путь подписи для n/a в 2b"
+                        f"@id:{m.group(2)} is [x], but {ws} has human criteria and "
+                        "the oracle is not applicable (language) — the signature "
+                        "path for n/a comes in 2b"
                     )
                 else:
-                    warns.append(f"{ws}: оракул не применим (language)")
+                    warns.append(f"{ws}: the oracle is not applicable (language)")
             else:
                 errors.append(
-                    f"{ws}: not_applicable_reason {reason!r} вне словаря "
-                    "language|schema-1|spec-runner-version"
+                    f"{ws}: not_applicable_reason {reason!r} is outside the "
+                    "vocabulary language|schema-1|spec-runner-version"
                 )
         else:
             errors.append(
-                f"{ws}: closure {state!r} вне словаря traced|blocked|not-applicable"
+                f"{ws}: closure {state!r} is outside the vocabulary "
+                "traced|blocked|not-applicable"
             )
     return errors, warns
 
@@ -232,7 +240,7 @@ def main(argv: list[str] | None = None) -> int:
     for w in warns:
         print(f"closure_gate: warning: {w}")
     if warns:
-        print(f"closure_gate: предупреждений {len(warns)}")
+        print(f"closure_gate: warnings: {len(warns)}")
     for e in errors:
         print(f"closure_gate: error: {e}")
     return 1 if errors else 0

@@ -106,8 +106,8 @@ def policy_source() -> tuple[str, str, str]:
         configured = (cfg.policy.repo, cfg.policy.ref, cfg.policy.path)
         if configured != ssot:
             raise RuntimeError(
-                f"источник политики подписи: config [policy] расходится с "
-                f"authority-root SSOT: конфиг {configured}, "
+                f"signature policy source: config [policy] diverges from the "
+                f"authority-root SSOT: config {configured}, "
                 f"{POLICY_SOURCE_FILE} {ssot}"
             )
     return ssot
@@ -120,11 +120,11 @@ def _config() -> df_config.DfConfig | None:
     try:
         return df_config.load()
     except df_config.ConfigError as exc:
-        raise RuntimeError(f"источник политики подписи: {exc}") from exc
+        raise RuntimeError(f"signature policy source: {exc}") from exc
 
 
 def _ssot_source() -> tuple[str, str, str]:
-    what = "SSOT источника политики подписи"
+    what = "signature policy source SSOT"
     return (
         ssot_env.read_key(POLICY_SOURCE_FILE, "APPROVAL_POLICY_REPO", what),
         ssot_env.read_key(POLICY_SOURCE_FILE, "APPROVAL_POLICY_REF", what),

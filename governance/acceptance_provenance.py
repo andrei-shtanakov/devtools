@@ -207,35 +207,38 @@ def stamp_findings(
     try:
         meta, _ = split_frontmatter(text)
     except ValueError:
-        return ["frontmatter штампа не разбирается"]
+        return ["stamp frontmatter does not parse"]
     merge, pr = meta.get("accepted_merge"), meta.get("accepted_pr")
     if not isinstance(merge, str) or not _SHA.match(merge) or not isinstance(pr, int):
-        return ["штамп без accepted_merge (SHA) / accepted_pr"]
+        return ["stamp without accepted_merge (SHA) / accepted_pr"]
     proposal = _show(repo, merge, rel)
     if proposal is None:
-        return [f"предложение в {merge[:12]} не прочитано (история git?)"]
+        return [f"proposal at {merge[:12]} not read (git history?)"]
     try:
         expected = criteria_accept.stamp_text(proposal, merge_oid=merge, pr=pr)
     except ValueError:
-        return [f"в {merge[:12]} не предложение (status ≠ proposed)"]
+        return [f"not a proposal at {merge[:12]} (status ≠ proposed)"]
     if expected != text:
-        return ["штамп ≠ подписанному предложению (правка после подписи?)"]
+        return ["stamp ≠ the signed proposal (edited after signing?)"]
     if slug is None or forge is None:
-        return ["форджа/репозиторий не установлены — происхождение не проверить"]
+        return ["forge/repository not established — provenance cannot be checked"]
     facts = forge.pr_facts(slug, pr)
     files = forge.pr_files(slug, pr)
     default = forge.default_branch(slug)
     if facts is None or files is None or default is None:
-        return [f"факты PR #{pr} не получены"]
+        return [f"facts of PR #{pr} not received"]
     commit = facts.get("mergeCommit")
     oid = commit.get("oid") if isinstance(commit, dict) else None
     out = [
         why
         for bad, why in (
-            (facts.get("state") != "MERGED", f"PR #{pr} не влит"),
-            (facts.get("baseRefName") != default, f"PR #{pr} влит не в {default}"),
-            (oid != merge, f"accepted_merge ≠ мерж-коммиту PR #{pr}"),
-            (files != [rel], f"PR #{pr} правит не только {rel}: {files}"),
+            (facts.get("state") != "MERGED", f"PR #{pr} is not merged"),
+            (
+                facts.get("baseRefName") != default,
+                f"PR #{pr} is merged not into {default}",
+            ),
+            (oid != merge, f"accepted_merge ≠ the merge commit of PR #{pr}"),
+            (files != [rel], f"PR #{pr} changes more than {rel}: {files}"),
         )
         if bad
     ]
@@ -244,28 +247,37 @@ def stamp_findings(
     pmeta, _ = split_frontmatter(proposal)
     current = pin_current(repo, spec_dir, pmeta.get("bundle_pin"))
     if current is None:
-        return ["узлы бандла на пине предложения не прочитаны"]
+        return ["bundle nodes at the proposal pin not read"]
     if not current:
-        return ["штамп не для текущего бандла: узлы на пине ≠ узлам ревизии"]
+        return [
+            (
+                "the stamp is not for the current bundle: nodes at the pin ≠ "
+                "nodes of the revision"
+            )
+        ]
     accounts = _trusted_accounts(pmeta.get("policy_source"), forge)
     if accounts is None:
-        return ["политика по пину предложения не прочитана из доверенного источника"]
+        return ["policy at the proposal pin not read from the trusted source"]
     need = human_needed(repo, spec_dir, pmeta.get("bundle_pin"))
     if need is None:
-        return ["граф бандла на пине не прочитан"]
+        return ["bundle graph at the pin not read"]
     if agent is None:
         # Лениво — только здесь, где учётка агента сравнивается: битый или
         # отсутствующий конфиг — названная находка, не трассировка гейта.
         try:
             agent = agent_login()
         except df_config.ConfigError as exc:
-            return [f"конфиг DarkFactory: {exc}"]
+            return [f"DarkFactory config: {exc}"]
     by = facts.get("mergedBy")
     login = by.get("login") if isinstance(by, dict) else None
     if not isinstance(login, str) or not login:
-        return [f"подписант PR #{pr} не установлен"]
+        return [f"signer of PR #{pr} not established"]
     if need and (login == agent or login not in accounts):
-        return [f"PR #{pr} влит {login} — не человек из снимка политики"]
+        return [
+            f"PR #{pr} was merged by {login} — not a human from the policy snapshot"
+        ]
     if not need and login != agent and login not in accounts:
-        return [f"PR #{pr} влит {login} — ни агент, ни учётка снимка"]
+        return [
+            f"PR #{pr} was merged by {login} — neither the agent nor a snapshot account"
+        ]
     return []

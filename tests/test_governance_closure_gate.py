@@ -103,7 +103,7 @@ def test_slice1_closure_without_graph_is_red(tmp_path):
     errors, _ = gate(
         make(tmp_path, done=True, closure="closure: traced\nhuman_pending: 2"),
     )
-    assert any("граф бандла на пине не прочитан" in e for e in errors)
+    assert any("bundle graph at the pin not read" in e for e in errors)
 
 
 def test_two_charters_same_item_both_checked(tmp_path):
@@ -176,7 +176,7 @@ def test_slice1_test_only_closure_green_with_warning_by_graph(tmp_path, monkeypa
     errors, warns = gate(
         make(tmp_path, done=True, closure="closure: traced\nbundle_pin: p"),
     )
-    assert errors == [] and any("без штампа" in w for w in warns)
+    assert errors == [] and any("without a stamp" in w for w in warns)
 
 
 def test_slice1_closure_with_human_criteria_by_graph_is_red(tmp_path, monkeypatch):
@@ -185,7 +185,7 @@ def test_slice1_closure_with_human_criteria_by_graph_is_red(tmp_path, monkeypatc
     errors, _ = gate(
         make(tmp_path, done=True, closure="closure: traced\nhuman_pending: 0"),
     )
-    assert any("подпись человека не получена" in e for e in errors)
+    assert any("the human signature was not obtained" in e for e in errors)
 
 
 def test_slice1_closure_for_stale_bundle_is_red(tmp_path, monkeypatch):
@@ -194,7 +194,7 @@ def test_slice1_closure_for_stale_bundle_is_red(tmp_path, monkeypatch):
     errors, _ = gate(
         make(tmp_path, done=True, closure="closure: traced\nbundle_pin: p"),
     )
-    assert any("не для текущего бандла" in e for e in errors)
+    assert any("is not for the current bundle" in e for e in errors)
 
 
 @pytest.mark.parametrize(
@@ -215,7 +215,7 @@ def test_proposed_status_error_names_remedy(tmp_path):
     errors, _ = gate(
         make(tmp_path, done=True, closure="closure: traced\nstatus: proposed"),
     )
-    assert any("снимите [x]" in e for e in errors)
+    assert any("remove the item's [x]" in e for e in errors)
 
 
 def test_unknown_declared_status_is_done_fail_closed(tmp_path, monkeypatch):
@@ -260,21 +260,21 @@ def test_unparsable_closure_is_named_finding(tmp_path, text, capsys):
     repo = make(tmp_path, done=True, closure=None)
     (repo / "workstreams/ws-a/spec/90-acceptance-closure.md").write_text(text)
     errors, _ = gate(repo)
-    assert any("ws-a: frontmatter закрытия не разбирается" in e for e in errors)
+    assert any("ws-a: closure frontmatter does not parse" in e for e in errors)
     assert g.main(["--repo", str(repo), "--repo-slug", "o/repo"]) == 1
-    assert "frontmatter закрытия не разбирается" in capsys.readouterr().out
+    assert "closure frontmatter does not parse" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     ("charter", "needle"),
     [
-        ("---\nschema: 2\ncode: [unclosed\n---\n", "frontmatter charter"),
+        ("---\nschema: 2\ncode: [unclosed\n---\n", "charter frontmatter"),
         ("---\nschema: 3\ncode: ENC\nplan_item: todo://repo/oracle\n---\n", "3"),
         ("---\nschema: two\n---\n", "schema"),
         # терм. ревью #554: нестроковый plan_item — находка, не TypeError
         ("---\nschema: 2\ncode: ENC\nplan_item: 123\n---\n", "plan_item 123"),
-        ("---\nschema: 2\ncode: ENC\n---\n", "требует plan_item"),
-        ("---\nschema: 2\ncode: ENC\nplan_item: repo#5\n---\n", "не todo://"),
+        ("---\nschema: 2\ncode: ENC\n---\n", "requires plan_item"),
+        ("---\nschema: 2\ncode: ENC\nplan_item: repo#5\n---\n", "is not todo://"),
     ],
     ids=[
         "malformed",

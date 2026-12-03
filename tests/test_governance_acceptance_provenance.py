@@ -171,7 +171,7 @@ def test_closure_gate_without_config_or_env_is_named_finding(tmp_path):
 
     repo, forge = _gated(tmp_path)
     errors, _ = closure_gate.gate_findings(repo, slug="o/r", forge=forge)
-    assert len(errors) == 1 and "конфиг DarkFactory: " in errors[0], errors
+    assert len(errors) == 1 and "DarkFactory config: " in errors[0], errors
 
 
 def test_agent_merge_with_human_criterion_is_red(tmp_path):

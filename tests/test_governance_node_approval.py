@@ -235,7 +235,7 @@ def test_diverged_pin_names_both_values_and_the_order_of_work() -> None:
     assert debt is not None
     assert "стар" * 10 in debt.reason
     assert blob_sha1(_UPSTREAM) in debt.reason
-    assert "сперва одобрите изменившийся upstream" in debt.procedure
+    assert "first approve the changed upstream" in debt.procedure
 
 
 def test_missing_self_hash_is_migration_debt() -> None:
@@ -250,7 +250,7 @@ def test_missing_self_hash_is_migration_debt() -> None:
     debt = na.node_debt("design", node, _honest_pins())
     assert debt is not None
     assert "миграционный долг" in debt.reason
-    assert "переодобрение" in debt.procedure
+    assert "re-approval" in debt.procedure
 
 
 def test_body_edited_after_signing_is_caught_as_reapproval() -> None:
@@ -267,7 +267,7 @@ def test_body_edited_after_signing_is_caught_as_reapproval() -> None:
     debt = na.node_debt("design", edited, _honest_pins())
     assert debt is not None
     assert na.SELF_HASH_KEY in debt.reason
-    assert "ПЕРЕОДОБРЕНИЕ" in debt.procedure
+    assert "RE-APPROVAL" in debt.procedure
 
 
 def test_unknown_status_is_fail_closed() -> None:
