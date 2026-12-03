@@ -28,7 +28,7 @@ import subprocess
 import sys
 import tempfile
 import traceback
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from contextlib import ExitStack, redirect_stdout
 from datetime import UTC, date, datetime
 from pathlib import Path
@@ -49,7 +49,7 @@ from lite import edge_resolve as er
 from lite import failure_log as fl
 from lite import gate_repair as gr
 from lite import gate_repair_v13 as gv
-from lite import i18n, pending, runlog
+from lite import i18n, pending, run_language, runlog
 from lite import interview_chat as ic
 from lite import interview_remote as ir
 from lite import interview_view as iview
@@ -233,6 +233,14 @@ LANG_MISMATCH = (
 LANG_INVALID = (
     "прогон {run_id}: язык {raw!r} в run.json не поддерживается — продолжаю на ru"
 )
+LANG_FILE_INVALID = (
+    "прогон {run_id}: язык в dfl-language.json не читается или не поддерживается "
+    "— продолжаю на ru"
+)
+#: команды, продолжающие enterprise-прогон: язык вызова — его язык (#769)
+ENTERPRISE_COMMANDS = frozenset(
+    {"run", "answer", "abandon", "pending", "reply", "interview", "correct"}
+)
 #: строка баннера test по-английски; русская — `df_config.test_banner_line`
 BANNER_LINE_EN = "test mode: {count} checks relaxed — list: dfl status -v"
 OWNER_REVIEW_PAUSED = "просмотр этапа «{label}» прерван — продолжить: dfl run"
@@ -319,7 +327,9 @@ def main(
     global _LOG_PATH
     i18n.set_language(i18n.DEFAULT_LANG)  # состояние не переживает вызов
     raw = list(sys.argv[1:] if argv is None else argv)
-    args = _parser().parse_args(raw)
+    with i18n.language(_help_language(raw, os.environ)):
+        parser = _parser()  # строки справки переводятся при сборке парсера
+    args = parser.parse_args(raw)
     _set_level(args)
     _LOG_PATH = ""
     cwd = Path(args.cwd)
@@ -586,37 +596,68 @@ def _dispatch(
 
 
 def _call_language(args: argparse.Namespace, cwd: Path) -> str:
-    """Язык вызова до первого вывода: язык продолжаемого личного прогона,
-    иначе `--lang`, `DFL_LANG`, `ru` (`i18n.resolve`).
+    """Язык вызова до первого вывода: язык продолжаемого прогона (личного,
+    иначе enterprise), иначе `--lang`, `DFL_LANG`, `ru` (`i18n.resolve`).
 
     Недопустимый флаг/env — `DflError` (отказ по-русски, код 2). Расхождение
-    с сохранённым языком и недопустимое значение в run.json — одна строка
+    с сохранённым языком и недопустимое сохранённое значение — одна строка
     предупреждения на языке прогона (stderr: `pending --json` чист)."""
     flag = getattr(args, "lang", None)
     raw_env = os.environ.get(i18n.ENV_VAR)
     env = {i18n.ENV_VAR: raw_env} if raw_env else {}  # пустая — как не задана
-    run = _continued_run(args, cwd)
-    stored: str | None = None
-    invalid = False
-    if run is not None:
-        # `load` уже заменил недопустимый язык на `ru` и сохранил исходный
-        stored, invalid = run.language, run.invalid_language is not None
+    found = _continued_language(args, cwd)
     try:
-        lang = i18n.resolve(flag, env, stored)
+        lang = i18n.resolve(flag, env, None if found is None else found[1])
     except i18n.LanguageError as exc:
         langs = ", ".join(i18n.LANGS)
         raise DflError(LANG_REFUSAL.format(error=exc, langs=langs)) from exc
     requested = flag or raw_env
+    if found is None:
+        return lang
+    run_id, _, invalid = found
     with i18n.language(lang):
-        if run is not None and invalid:
-            message = LANG_INVALID.format(run_id=run.run_id, raw=run.invalid_language)
-            say(message, err=True)
-        elif run is not None and requested and requested != lang:
+        if invalid is not None:
+            say(invalid, err=True)
+        elif requested and requested != lang:
             message = t(LANG_MISMATCH).format(
-                run_id=run.run_id, stored=lang, requested=requested
+                run_id=run_id, stored=lang, requested=requested
             )
             say(message, err=True)
     return lang
+
+
+def _continued_language(
+    args: argparse.Namespace, cwd: Path
+) -> tuple[str, str, str | None] | None:
+    """Прогон, который продолжит команда: (run_id, сохранённый язык,
+    предупреждение о недопустимом сохранённом значении или `None`); прогона
+    нет — `None`. Личный прогон важнее enterprise, как у `dfl run` (RF-4)."""
+    run = _continued_run(args, cwd)
+    if run is not None:
+        # `load` уже заменил недопустимый язык на `ru` и сохранил исходный
+        raw = run.invalid_language
+        warn = None if raw is None else LANG_INVALID.format(run_id=run.run_id, raw=raw)
+        return run.run_id, run.language, warn
+    run_dir = _continued_enterprise(args, cwd)
+    if run_dir is None:
+        return None
+    lang, invalid = run_language.read(run_dir)
+    warn = LANG_FILE_INVALID.format(run_id=run_dir.name) if invalid else None
+    return run_dir.name, lang, warn
+
+
+def _continued_enterprise(args: argparse.Namespace, cwd: Path) -> Path | None:
+    """Каталог enterprise-прогона, который продолжит команда, — без побочных
+    эффектов (репо не регистрируется). Не установлен (репо не
+    зарегистрировано, журнал не читается, тема не выбрана) — `None`: язык
+    прогона команда всё равно выставит сама (`_enterprise_language`)."""
+    if args.command not in ENTERPRISE_COMMANDS:
+        return None
+    try:
+        repo = _registered_target(cwd).repo
+    except (DflError, user_targets.TargetsError, OSError, ValueError):
+        return None
+    return _enterprise_dir(repo, getattr(args, "subject", None))
 
 
 def _continued_run(
@@ -646,6 +687,23 @@ def _reply_text(args: argparse.Namespace) -> str:
         raise DflError(f"файл ответа не прочитан: {exc}") from exc
 
 
+def _help_language(argv: list[str], env: Mapping[str, str]) -> str:
+    """Язык строк справки: argparse собирает их до разбора аргументов, поэтому
+    `--lang` (`--lang en` и `--lang=en`, последний побеждает) ищется в argv
+    заранее; иначе `DFL_LANG`, иначе `ru`. Недопустимое значение — `ru`:
+    отказ даст разбор вызова (`_call_language`)."""
+    found: str | None = None
+    for i, arg in enumerate(argv):
+        if arg == "--":
+            break
+        if arg == "--lang" and i + 1 < len(argv):
+            found = argv[i + 1]
+        elif arg.startswith("--lang="):
+            found = arg.removeprefix("--lang=")
+    lang = found if found is not None else env.get(i18n.ENV_VAR)
+    return lang if lang in i18n.LANGS else i18n.DEFAULT_LANG
+
+
 def _verbose_parent(dest: str) -> argparse.ArgumentParser:
     """`-v` (счётчик): до подкоманды и после неё — разные `dest`, складываются."""
     parent = argparse.ArgumentParser(add_help=False)
@@ -653,7 +711,7 @@ def _verbose_parent(dest: str) -> argparse.ArgumentParser:
         "-v",
         dest=dest,
         action="count",
-        help="подробнее: -v подсказки, -vv состояние, -vvv всё как раньше",
+        help=t("подробнее: -v подсказки, -vv состояние, -vvv всё как раньше"),
     )
     return parent
 
@@ -662,108 +720,116 @@ def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="dfl", parents=[_verbose_parent("verbose_root")], allow_abbrev=False
     )
-    parser.add_argument("--cwd", required=True, help="каталог репо цели")
+    parser.add_argument("--cwd", required=True, help=t("каталог репо цели"))
     sub = parser.add_subparsers(dest="command", required=True)
     # без сокращений: `--te` вместо `--text` обходил бы скрытие в `_public_argv`
     add = functools.partial(
         sub.add_parser, parents=[_verbose_parent("verbose")], allow_abbrev=False
     )
-    p_run = add("run", help="следующий шаг конвейера")
-    p_run.add_argument("--subject", help="тема нового прогона")
+    p_run = add("run", help=t("следующий шаг конвейера"))
+    p_run.add_argument("--subject", help=t("тема нового прогона"))
     p_run.add_argument("--stakeholder", default="customer")
     p_run.add_argument(
-        "--track", choices=TRACKS, help="тип проекта (без него — вопрос)"
+        "--track", choices=TRACKS, help=t("тип проекта (без него — вопрос)")
     )
     p_run.add_argument(
         "--review",
-        help="этапы с паузой на просмотр: через запятую, all или none "
-        "(без него — из конфига); только для нового прогона",
+        help=t(
+            "этапы с паузой на просмотр: через запятую, all или none "
+            "(без него — из конфига); только для нового прогона"
+        ),
     )
     p_run.add_argument(
         "--lang",
-        help="язык вывода нового прогона: ru или en (без него — DFL_LANG, "
-        "иначе ru); продолжение — на языке прогона",
+        help=t(
+            "язык вывода нового прогона: ru или en (без него — DFL_LANG, "
+            "иначе ru); продолжение — на языке прогона"
+        ),
     )
-    p_ans = add("answer", help="ответ на вопрос интервью и dfl run")
+    p_ans = add("answer", help=t("ответ на вопрос интервью и dfl run"))
     p_ans.add_argument(
         "--file",
-        help="YAML-файл ответа (text: и entries:); без него — интервью разговором",
+        help=t("YAML-файл ответа (text: и entries:); без него — интервью разговором"),
     )
-    p_ans.add_argument("--question", help="id вопроса (по умолчанию — текущий)")
+    p_ans.add_argument("--question", help=t("id вопроса (по умолчанию — текущий)"))
     p_ans.add_argument(
         "--supersede",
         action="store_true",
-        help="заменить уже данный ответ на вопрос --question",
+        help=t("заменить уже данный ответ на вопрос --question"),
     )
     p_ans.add_argument(
         "--items",
-        help="JSON-раскладка ответа скила (text и items) на ждущий вопрос "
-        "интервью; только с --id",
+        help=t(
+            "JSON-раскладка ответа скила (text и items) на ждущий вопрос "
+            "интервью; только с --id"
+        ),
     )
-    p_ans.add_argument("--id", help="id ждущего вопроса из dfl pending (с --items)")
-    p_ans.add_argument("--subject", help="тема конвейера, если их несколько")
+    p_ans.add_argument("--id", help=t("id ждущего вопроса из dfl pending (с --items)"))
+    p_ans.add_argument("--subject", help=t("тема конвейера, если их несколько"))
     p_ans.add_argument("--stakeholder", default="customer")
-    p_ab = add("abandon", help="бросить незаконченный конвейер")
-    p_ab.add_argument("--subject", help="тема конвейера, если их несколько")
-    p_iv = add("interview", help="что собрано в интервью")
-    p_iv.add_argument("--subject", help="тема конвейера, если их несколько")
-    p_iv.add_argument("--json", action="store_true", help="состояние как JSON")
-    p_cor = add("correct", help="поправить собранное текстом")
-    p_cor.add_argument("text", help="поправка, например: не раз в неделю, а в месяц")
-    p_cor.add_argument("--subject", help="тема конвейера, если их несколько")
-    p_pen = add("pending", help="вопрос, на котором прогон ждёт ответа")
-    p_pen.add_argument("--json", action="store_true", help="запись как JSON")
-    p_pen.add_argument("--subject", help="тема конвейера, если их несколько")
+    p_ab = add("abandon", help=t("бросить незаконченный конвейер"))
+    p_ab.add_argument("--subject", help=t("тема конвейера, если их несколько"))
+    p_iv = add("interview", help=t("что собрано в интервью"))
+    p_iv.add_argument("--subject", help=t("тема конвейера, если их несколько"))
+    p_iv.add_argument("--json", action="store_true", help=t("состояние как JSON"))
+    p_cor = add("correct", help=t("поправить собранное текстом"))
+    p_cor.add_argument("text", help=t("поправка, например: не раз в неделю, а в месяц"))
+    p_cor.add_argument("--subject", help=t("тема конвейера, если их несколько"))
+    p_pen = add("pending", help=t("вопрос, на котором прогон ждёт ответа"))
+    p_pen.add_argument("--json", action="store_true", help=t("запись как JSON"))
+    p_pen.add_argument("--subject", help=t("тема конвейера, если их несколько"))
     p_rpl = add(
         "reply",
-        help="ответ на ждущий вопрос: review, remarks-confirm, edge, manual, "
-        "brief-confirm (затем dfl run)",
+        help=t(
+            "ответ на ждущий вопрос: review, remarks-confirm, edge, manual, "
+            "brief-confirm (затем dfl run)"
+        ),
     )
-    p_rpl.add_argument("--id", required=True, help="id вопроса из dfl pending")
+    p_rpl.add_argument("--id", required=True, help=t("id вопроса из dfl pending"))
     src = p_rpl.add_mutually_exclusive_group(required=True)
-    src.add_argument("--text", help="текст ответа")
-    src.add_argument("--file", help="файл с текстом ответа")
-    p_rpl.add_argument("--subject", help="тема конвейера, если их несколько")
-    p_note = add("note", help="реплика разговора личного прогона в журнал интервью")
-    p_note.add_argument("--id", required=True, help="id вопроса из dfl pending")
+    src.add_argument("--text", help=t("текст ответа"))
+    src.add_argument("--file", help=t("файл с текстом ответа"))
+    p_rpl.add_argument("--subject", help=t("тема конвейера, если их несколько"))
+    p_note = add("note", help=t("реплика разговора личного прогона в журнал интервью"))
+    p_note.add_argument("--id", required=True, help=t("id вопроса из dfl pending"))
     p_note.add_argument("--role", required=True, choices=("agent", "human"))
-    p_note.add_argument("--text", required=True, help="текст реплики")
+    p_note.add_argument("--text", required=True, help=t("текст реплики"))
     p_note.add_argument(
-        "--option", action="append", default=[], help="вариант ответа (у agent)"
+        "--option", action="append", default=[], help=t("вариант ответа (у agent)")
     )
-    p_note.add_argument("--subject", help="тема конвейера, если их несколько")
-    p_brief = add("brief", help="сдать бриф личного прогона (затем dfl reply)")
-    p_brief.add_argument("--id", required=True, help="id вопроса из dfl pending")
-    p_brief.add_argument("--file", required=True, help="JSON-файл с брифом")
+    p_note.add_argument("--subject", help=t("тема конвейера, если их несколько"))
+    p_brief = add("brief", help=t("сдать бриф личного прогона (затем dfl reply)"))
+    p_brief.add_argument("--id", required=True, help=t("id вопроса из dfl pending"))
+    p_brief.add_argument("--file", required=True, help=t("JSON-файл с брифом"))
     p_brief.add_argument(
         "--accept-uncovered",
         action="store_true",
-        help=(
+        help=t(
             "принять бриф как есть: функции без критерия и все замечания "
             "проверки уйдут в «Уточнить»"
         ),
     )
-    p_brief.add_argument("--subject", help="тема конвейера, если их несколько")
-    add("status", help="прогоны репо и что дальше")
-    add("init-repo", help="PR с шаблонами DarkFactory в репо")
+    p_brief.add_argument("--subject", help=t("тема конвейера, если их несколько"))
+    add("status", help=t("прогоны репо и что дальше"))
+    add("init-repo", help=t("PR с шаблонами DarkFactory в репо"))
     p_rep = add(
-        "report", help="отчёт о последнем сбое — разработчикам (issue в devtools)"
+        "report", help=t("отчёт о последнем сбое — разработчикам (issue в devtools)")
     )
     p_rep.add_argument(
         "--print",
         dest="print_only",
         action="store_true",
-        help="только показать, не отправлять",
+        help=t("только показать, не отправлять"),
     )
     p_rep.add_argument(
         "--with-log",
         action="store_true",
-        help="хвост из лога вызова — с выводом git, gh и ревью",
+        help=t("хвост из лога вызова — с выводом git, gh и ревью"),
     )
-    p_log = add("log", help="лог последнего вызова dfl")
+    p_log = add("log", help=t("лог последнего вызова dfl"))
     p_log.add_argument("--list", dest="list_only", action="store_true")
     p_log.add_argument(
-        "-n", dest="nth", type=int, default=1, help="N-й лог с конца (1 — последний)"
+        "-n", dest="nth", type=int, default=1, help=t("N-й лог с конца (1 — последний)")
     )
     return parser
 
@@ -837,7 +903,7 @@ def run(
         return code
     if subject is None:
         _refuse_without_runs(target.repo)
-    _enterprise_language()
+    _enterprise_language(target.repo, subject)
     chatting = chat and _is_tty()
     if chatting and _author_is_claude():
         return _run_chatting(target, subject, role, review)
@@ -872,7 +938,7 @@ NO_RUN_REFUSAL = (
 def _refuse_without_runs(repo: str) -> None:
     """Голый `dfl run` без незаконченного прогона — тот же отказ, что дал бы
     enterprise-путь (`_select_customer`), но на языке вызова: до переключения
-    на русский (`_enterprise_language`) прогона ещё нет. Нечитаемый журнал —
+    на язык прогона (`_enterprise_language`) прогона ещё нет. Нечитаемый журнал —
     без проверки: его отказ даст сам enterprise-путь (`_readable_runs`)."""
     runs, broken = _repo_runs(repo)
     if broken:
@@ -884,18 +950,46 @@ def _refuse_without_runs(repo: str) -> None:
             raise DflError(t(NO_RUN_REFUSAL)) from exc
 
 
-def _enterprise_language() -> None:
-    """Enterprise-путь — всегда по-русски, без оглядки на `--lang`/`DFL_LANG`:
-    у его прогонов нет сохранённого языка, а id вопроса — хэш текста, и ответ
+def _enterprise_language(repo: str, subject: str | None) -> None:
+    """Enterprise-путь идёт на языке своего прогона (`lite.run_language`), без
+    оглядки на `--lang`/`DFL_LANG`: id вопроса — хэш текста, и ответ
     `dfl reply` из другого окружения иначе потерялся бы (ревью #769 I1).
-    Отказы до прогона уже напечатаны на языке вызова."""
-    i18n.set_language(i18n.DEFAULT_LANG)
+    Прогона ещё нет (или он не выбран — отказ даст сама команда) — язык
+    вызова остаётся: им начнётся новый прогон."""
+    run_dir = _enterprise_dir(repo, subject)
+    if run_dir is not None:
+        _run_dir_language(run_dir)
 
 
-def _pin_enterprise_dir(run_dir: Path) -> None:
-    """Каталог не личного прогона — язык enterprise (`_enterprise_language`)."""
+def _enterprise_dir(repo: str, subject: str | None) -> Path | None:
+    """Каталог enterprise-прогона, который продолжит шаг: engineer-прогон
+    конвейера, если он есть, иначе customer; не установлен — `None`."""
+    runs, broken = _repo_runs(repo)
+    if broken:
+        return None
+    try:
+        cust = _select_customer(runs, subject)
+    except DflError:
+        return None
+    if cust is None:
+        return None
+    return rs.run_dir((_engineer_of(cust, runs) or cust).run_id)
+
+
+def _run_dir_language(run_dir: Path) -> None:
+    """Каталог не личного прогона — язык этого enterprise-прогона."""
     if run_dir.parent != personal_state.personal_root():
-        _enterprise_language()
+        i18n.set_language(run_language.load(run_dir))
+
+
+def _store_language(known: frozenset[str], repo: str | None) -> None:
+    """Запоминает язык прогонов репо, созданных шагом (их не было в `known`):
+    новому customer-прогону — язык вызова, engineer-прогону — язык его
+    конвейера (текущий в обоих случаях). Уже записанный язык не меняется."""
+    for run_id in sorted(set(rs.all_run_ids()) - known):
+        state = _load_run(run_id)
+        if state is not None and state.repo == repo:
+            run_language.store(rs.run_dir(run_id), i18n.current())
 
 
 def _pending_dir(cwd: Path, subject: str | None, *, register: bool) -> Path | None:
@@ -944,7 +1038,7 @@ def pending_cmd(cwd: Path, subject: str | None, *, as_json: bool) -> int:
     """`dfl pending`: вопрос, на котором прогон ждёт человека (код 0)."""
     run_dir = _pending_dir(cwd, subject, register=False)
     if run_dir is not None:
-        _pin_enterprise_dir(run_dir)
+        _run_dir_language(run_dir)
     rec = pending.load(run_dir) if run_dir is not None else None
     done = run_dir is not None and pending.answered(run_dir)
     if as_json:
@@ -964,7 +1058,7 @@ def reply_cmd(cwd: Path, subject: str | None, qid: str, text: str) -> int:
     run_dir = _pending_dir(cwd, subject, register=True)
     if run_dir is None:
         raise DflError(t(pending.NO_PENDING))
-    _pin_enterprise_dir(run_dir)
+    _run_dir_language(run_dir)
     try:
         with run_lock.run_lock(run_dir.name):
             pending.record(run_dir, qid, text)
@@ -2143,8 +2237,12 @@ def _loop(
     кодом 0 печатается здесь; при ненулевом коде — в `main`."""
     before = fl.snapshot_runs()
     before_ops = _ops_by_run() if verbosity() >= 2 else {}
-    with runlog.captured(_LOG, verbosity()):
-        code = spec_loop.main(argv)
+    known = frozenset(rs.all_run_ids())
+    try:
+        with runlog.captured(_LOG, verbosity()):
+            code = spec_loop.main(argv)
+    finally:  # и при сбое шага: каталог нового прогона мог уже появиться
+        _store_language(known, _argv_value(argv, "--repo"))
     run_ids, note = fl.changed_runs(before, fl.snapshot_runs(), cwd)
     # `note` — шаг прогонов не менял, и `changed_runs` назвал свежий прогон
     # репо наугад: его итог (старая причина стопа) был бы ложным итогом шага.
@@ -2177,10 +2275,16 @@ def _loop(
 
 def _argv_run(argv: list[str]) -> rs.RunState | None:
     """Прогон из `--run-id` в argv шага; нет флага или не читается — `None`."""
-    if "--run-id" not in argv:
+    run_id = _argv_value(argv, "--run-id")
+    return None if run_id is None else _load_run(run_id)
+
+
+def _argv_value(argv: list[str], flag: str) -> str | None:
+    """Значение `flag` в argv шага; нет флага или значения — `None`."""
+    if flag not in argv:
         return None
-    i = argv.index("--run-id") + 1
-    return _load_run(argv[i]) if i < len(argv) else None
+    i = argv.index(flag) + 1
+    return argv[i] if i < len(argv) else None
 
 
 def _unchanged_outcome(state: rs.RunState, code: int) -> str:
@@ -2618,12 +2722,11 @@ def _forge():
 def status(cwd: Path) -> int:
     """Прогоны репо из журнала и следующий шаг; форджа и эффектов нет.
 
-    Заголовок — на языке вызова; блок личного прогона — на его языке,
-    enterprise-блоки — по-русски (#769)."""
+    Заголовок — на языке вызова; блок каждого прогона, личного и
+    enterprise, — на языке этого прогона (#769)."""
     target = _registered_target(cwd)
     runs, broken = _repo_runs(target.repo)
-    with i18n.language(i18n.DEFAULT_LANG):
-        _enterprise_status(runs, broken)
+    _enterprise_status(runs, broken)
     active_slug = user_targets.slug_from_url(target.repo_url)
     active = personal_state.active_for(active_slug)
     if active is not None:
@@ -2646,18 +2749,27 @@ def _enterprise_status(runs: list[rs.RunState], broken: list[str]) -> None:
     for run_id in broken:
         say(f"{run_id}  не читается: {rs.run_dir(run_id)}/run.json")
     for state in runs:
-        line = f"{state.run_id}  {_frame(state) or '-'}  {state.status}"
-        hint = _next_hint(state, runs)
-        say(f"{line}  дальше: {hint}" if hint else line)
-        # у каждого прогона свой вопрос: при нескольких темах не теряется,
-        # и подсказка называет тему — без неё pending/reply откажут
-        pick = state.subject if ambiguous else None
-        if waiting := pending.wait_text(rs.run_dir(state.run_id), pick):
-            say(f"  {waiting}")
-        if verbosity() >= 1:
-            _manual_status(state.ops.get(MANUAL_OP) or {}, state.repo_slug)
-        for key, op_status in _op_statuses(state).items():
-            say(f"  {key}: {op_status}", 2)
+        lang = run_language.load(rs.run_dir(state.run_id))
+        with i18n.language(lang):
+            _run_status(state, runs, lang, ambiguous=ambiguous)
+
+
+def _run_status(
+    state: rs.RunState, runs: list[rs.RunState], lang: str, *, ambiguous: bool
+) -> None:
+    """`dfl status`: блок одного enterprise-прогона (язык уже выставлен)."""
+    line = f"{state.run_id}  {_frame(state) or '-'}  {state.status}"
+    hint = _next_hint(state, runs)
+    say(f"{line}  дальше: {hint}" if hint else line)
+    # у каждого прогона свой вопрос: при нескольких темах не теряется,
+    # и подсказка называет тему — без неё pending/reply откажут
+    pick = state.subject if ambiguous else None
+    if waiting := pending.wait_text(rs.run_dir(state.run_id), pick):
+        say(f"  {waiting}")
+    if verbosity() >= 1:
+        _manual_status(state.ops.get(MANUAL_OP) or {}, state.repo_slug, lang)
+    for key, op_status in _op_statuses(state).items():
+        say(f"  {key}: {op_status}", 2)
 
 
 def _active_status(active: personal_state.PersonalRun) -> None:
@@ -2790,7 +2902,7 @@ def answer(
     if file is None and not _author_is_claude():
         raise DflError(CHAT_HARNESS_REFUSAL)
     target = user_targets.register(cwd)
-    _enterprise_language()
+    _enterprise_language(target.repo, subject)
     runs = _readable_runs(target.repo)
     cust = _existing_customer(runs, subject)
     eng = _engineer_of(cust, runs)
@@ -2836,7 +2948,7 @@ def answer_items(
     собирает `dfl` (`structure.payload_from_items`) и отправляет в discovery
     под замком прогона; затем шаг `dfl run` (уже без замка)."""
     target = user_targets.register(cwd)
-    _enterprise_language()
+    _enterprise_language(target.repo, subject)
     runs = _readable_runs(target.repo)
     cust = _existing_customer(runs, subject)
     state = _engineer_of(cust, runs) or cust
@@ -3097,7 +3209,7 @@ def interview(cwd: Path, subject: str | None, *, as_json: bool = False) -> int:
     if personal is not None:
         return _personal_interview_out(personal, as_json)
     state = _interview_run(cwd, subject)
-    _enterprise_language()
+    _run_dir_language(rs.run_dir(state.run_id))
     session_id = str((state.interview or {}).get("session_id"))
     try:
         view = load_session(session_id)
@@ -3190,7 +3302,7 @@ def correct(cwd: Path, text: str, subject: str | None) -> int:
     if not _author_is_claude():
         raise DflError(CHAT_HARNESS_REFUSAL)
     state = _interview_run(cwd, subject)
-    _enterprise_language()
+    _run_dir_language(rs.run_dir(state.run_id))
     if (state.interview or {}).get("completed_at"):
         raise DflError(INTERVIEW_COMPLETED_REFUSAL)
     agent = st.claude_agent(df_config.load().author_model)
@@ -3255,7 +3367,7 @@ def abandon(cwd: Path, subject: str | None) -> int:
             elif left:
                 print(t(ABANDON_ENTERPRISE_LEFT))
         return rc
-    _enterprise_language()
+    _enterprise_language(target.repo, subject)
     runs = _readable_runs(target.repo)
     cust = _existing_customer(runs, subject)
     wss = {cust.ws_id, cust.ws_id + ENGINEER_SUFFIX}

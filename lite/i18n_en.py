@@ -1,8 +1,12 @@
 """Английский словарь `dfl`: русский шаблон -> английский шаблон.
 
-Плейсхолдеры `{name}` в паре совпадают по именам (проверяет тест)."""
+Плейсхолдеры `{name}` в паре совпадают по именам (проверяет тест). Словарь
+разбит по группам модулей: здесь — записи среза 1, остальные — в соседних
+`lite/i18n_en_<группа>.py` и вливаются в `EN` при импорте (`GROUPS`)."""
 
 from __future__ import annotations
+
+from lite.i18n_en_cli import EN_CLI
 
 EN: dict[str, str] = {
     "нет личного прогона, ждущего бриф — dfl status": (
@@ -742,3 +746,19 @@ EN: dict[str, str] = {
         "finding {no}: {field} must be a list of strings"
     ),
 }
+
+#: словари групп (`lite/i18n_en_<группа>.py`): новая группа — новая строка
+GROUPS: tuple[dict[str, str], ...] = (EN_CLI,)
+
+
+def merge(base: dict[str, str], group: dict[str, str]) -> None:
+    """Вливает словарь группы в `base`; ключ с другим переводом —
+    `ValueError`, `base` при этом не меняется."""
+    clash = sorted(k for k, v in group.items() if base.get(k, v) != v)
+    if clash:
+        raise ValueError(f"ключ каталога определён дважды по-разному: {clash}")
+    base.update(group)
+
+
+for _group in GROUPS:
+    merge(EN, _group)

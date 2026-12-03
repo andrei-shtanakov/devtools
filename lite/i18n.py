@@ -12,7 +12,8 @@ LANGS: tuple[str, ...] = ("ru", "en")
 DEFAULT_LANG = "ru"
 ENV_VAR = "DFL_LANG"
 
-_CYRILLIC = re.compile("[А-Яа-яЁё]")
+#: кириллица `[А-Яа-яЁё]` — кодами: сам литерал не должен быть «русской строкой»
+_CYRILLIC = re.compile(r"[\u0410-\u044f\u0401\u0451]")
 _state = {"lang": DEFAULT_LANG}
 _misses: set[str] = set()
 

@@ -506,8 +506,10 @@ the headers of `dfl status` English too. The order for a new run: `--lang` →
 (`dfl run`, `dfl reply`, `dfl pending`) always follow the language of the run — the flag and
 the env do not change it (a mismatch is a warning line). An invalid value is
 a refusal with code 2. Runs without a language field are Russian; the Russian output has not changed.
-Enterprise runs are not affected by `--lang`/`DFL_LANG`: they are always in Russian
-(in English — only the refusals and hints before the run starts).
+An enterprise run saves its language the same way (`dfl-language.json` in the run
+directory; a run without this file is Russian) and follows it on every later call.
+Most of the enterprise text is not translated yet, so an English enterprise run still
+prints a large part of its output in Russian. `dfl --help` follows `--lang`/`DFL_LANG`.
 
 The English answer words are accepted in both modes: `next`/`yes`/`ok`/`done`,
 `remove`/`drop`/`accept`/`keep`, `own:`/`disagree:`, `/stop`, `skip`/`don't know`,
