@@ -174,8 +174,8 @@ def parse_behaviour(text: str) -> list[Scenario]:
     flush()
     if not scenarios:
         raise ValueError(
-            "behaviour-spec не содержит ни одного `#### BEH-NN` — "
-            "спеку задач генерировать не из чего"
+            "the behaviour-spec contains no `#### BEH-NN` — "
+            "there is nothing to generate the tasks spec from"
         )
     return scenarios
 
@@ -689,8 +689,8 @@ def _assert_delivers_projected(
     meta = [ln for ln in block if ln.startswith("**Delivers:**")]
     if len(meta) != 1:
         raise RuntimeError(
-            f"{task.dt_id}: строк **Delivers:** в задаче {len(meta)}, "
-            "ожидается ровно одна"
+            f"{task.dt_id}: the task has {len(meta)} **Delivers:** lines, "
+            "exactly one is expected"
         )
     meta_ids = [
         part.strip()
@@ -699,8 +699,8 @@ def _assert_delivers_projected(
     ]
     if sorted(meta_ids) != sorted(declared):
         raise RuntimeError(
-            f"{task.dt_id}: состав **Delivers:** {meta_ids} не совпадает с "
-            f"объявленным {declared}"
+            f"{task.dt_id}: the contents of **Delivers:** {meta_ids} do not "
+            f"match the declared {declared}"
         )
     # Пункты берутся В ЛЮБОМ состоянии отметки (находка ревью Copilot на
     # PR #290). Носитель обязательства — один и тот же пункт; перенос §I11
@@ -740,15 +740,15 @@ def _assert_delivers_projected(
                 None,
             )
             because = (
-                " — его statement занимает несколько строк и разорвал пункт"
+                " — its statement spans several lines and broke the item"
                 if multiline is not None and not hits
                 else ""
             )
             raise RuntimeError(
-                f"{task.dt_id}: результат {item_id} встречается в чек-листе "
-                f"{len(hits)} раз(а), ожидается ровно один{because}; "
-                "объявленный результат обязан доехать до исполнителя и "
-                "остаться единственным носителем своего состояния"
+                f"{task.dt_id}: result {item_id} occurs in the checklist "
+                f"{len(hits)} time(s), exactly one is expected{because}; "
+                "a declared result must reach the executor and remain the "
+                "only carrier of its state"
             )
     # Помимо собственных id, в пункте законно стоит ЦЕЛЬ повтора (§3b.6):
     # пункт обязан назвать обязательство, которое он просит проверить.
@@ -762,7 +762,7 @@ def _assert_delivers_projected(
     )
     if stray:
         raise RuntimeError(
-            f"{task.dt_id}: в чек-листе есть результаты, не объявленные в "
+            f"{task.dt_id}: the checklist has results not declared in the "
             f"DT: {sorted(stray)}"
         )
     for d in task.delivers:
@@ -780,13 +780,13 @@ def _assert_delivers_projected(
             # и пункт несёт лишь его первую строку. Отказ верен в обоих
             # случаях, но причина обязана называться своим именем.
             because = (
-                " — его statement занимает несколько строк"
+                " — its statement spans several lines"
                 if "\n" in d.statement.strip()
                 else ""
             )
             raise RuntimeError(
-                f"{task.dt_id}: пункт результата {d.id} не несёт его "
-                f"statement{because} — id доехал, обязательство нет"
+                f"{task.dt_id}: the item of result {d.id} does not carry its "
+                f"statement{because} — the id arrived, the obligation did not"
             )
 
 
@@ -1021,9 +1021,9 @@ def render_tasks_dt(
                 # — живой прогон объявленных целей; молчаливый Mode без
                 # Verifies уехал бы обычным TDD (minor ревью PR #152)
                 raise RuntimeError(
-                    f"{t.dt_id}: type: verify, но ни один сценарий "
-                    f"({', '.join(t.scenarios)}) не несёт checked_by-цели "
-                    "— verify-first нечего прогонять"
+                    f"{t.dt_id}: type: verify, but no scenario "
+                    f"({', '.join(t.scenarios)}) carries a checked_by target "
+                    "— verify-first has nothing to run"
                 )
             lines.append(f"**Verifies:** {', '.join(targets)}")
         elif t.waiver is not None:
@@ -1168,8 +1168,8 @@ def render_tasks_dt(
                 # сюда, молча напечатать пункт без адреса значило бы
                 # отправить исполнителя проверять неизвестно что.
                 raise RuntimeError(
-                    f"{t.dt_id}: delivers {d.id} повторяет {d.restates}, "
-                    "но владелец этого результата в бандле не найден"
+                    f"{t.dt_id}: delivers {d.id} restates {d.restates}, "
+                    "but the owner of that result was not found in the bundle"
                 )
             return texts["restates"].format(
                 id=d.id,

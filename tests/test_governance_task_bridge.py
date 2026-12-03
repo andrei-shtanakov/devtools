@@ -2872,7 +2872,7 @@ def test_verify_dt_without_checked_by_targets_refuses() -> None:
     )
     scenarios = task_bridge.parse_behaviour(beh_no_targets)
     dt_tasks, _ = decomposition_guard.parse_dt_tasks(dt)
-    with pytest.raises(RuntimeError, match="нечего прогонять"):
+    with pytest.raises(RuntimeError, match="has nothing to run"):
         task_bridge.render_tasks_dt(
             ws_id="WS-x-1",
             subject="s",
@@ -10997,11 +10997,11 @@ def test_multiline_statement_refusal_names_its_real_cause() -> None:
         "**Checklist:**",
         "- [ ] DEL-01 (capability): первая строка\nвторая строка",
     ]
-    with pytest.raises(RuntimeError, match="несколько строк"):
+    with pytest.raises(RuntimeError, match="spans several lines"):
         task_bridge._assert_delivers_projected(task, rendered_block)
 
     serialized = "\n".join(rendered_block)
-    with pytest.raises(RuntimeError, match="несколько строк"):
+    with pytest.raises(RuntimeError, match="spans several lines"):
         task_bridge._assert_delivers_after_carry([task], serialized)
 
 
