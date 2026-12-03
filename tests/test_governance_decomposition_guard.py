@@ -1428,7 +1428,9 @@ def test_missing_version_with_compat_is_legacy_with_diagnostic() -> None:
     assert errors == []
     # Регистр не пинуем: предмет проверки — что диагностика есть и
     # называет отсутствие гарантии, а не её типографика.
-    assert any("there is no guarantee that deliverables" in w.lower() for w in warnings), warnings
+    assert any(
+        "there is no guarantee that deliverables" in w.lower() for w in warnings
+    ), warnings
 
 
 def test_v2_is_checked_regardless_of_the_compat_switch() -> None:
@@ -1685,7 +1687,9 @@ def test_sources_pointing_at_a_missing_node_is_an_error() -> None:
     """
     errors, _ = dt_contract_findings(_V2_FM + _DT_V2, node_index={})
 
-    assert any("acceptance" in e and "is missing from the bundle" in e for e in errors), errors
+    assert any(
+        "acceptance" in e and "is missing from the bundle" in e for e in errors
+    ), errors
 
 
 def test_sources_resolved_against_the_index_is_accepted() -> None:

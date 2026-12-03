@@ -148,7 +148,9 @@ def test_empty_must_set_needs_declaration() -> None:
 
     req = "#### FR-01: Только Should\n**Priority**: Should\nтекст\n"
     acc_without = "#### AC-01: X · verification: manual\ntraces: [FR-01]\n"
-    assert any("declaration line" in f for f in coverage_findings(req, BEH, acc_without))
+    assert any(
+        "declaration line" in f for f in coverage_findings(req, BEH, acc_without)
+    )
     acc_with = acc_without + "\nMust-требований во входном наборе нет\n"
     assert coverage_findings(req, BEH, acc_with) == []
 

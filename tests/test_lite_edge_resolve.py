@@ -903,9 +903,7 @@ INSUFFICIENT = [
     {"id": "R3", "status": "insufficient", "reason": ""},
 ]
 EXPLAINED = [{"id": "R1", "status": "fail", "reason": "цель не покрыта"}]
-UNRATED = (
-    f"cannot accept despite the findings: a rule item of edge {EDGE} is not rated"
-)
+UNRATED = f"cannot accept despite the findings: a rule item of edge {EDGE} is not rated"
 
 
 def test_unrated_criterion_no_override_offered(world: World) -> None:
