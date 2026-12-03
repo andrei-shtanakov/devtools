@@ -1,6 +1,6 @@
 """Язык enterprise-прогона хранится в его каталоге (#769, срез 2).
 
-Новый прогон запоминает язык вызова (`--lang`, `DFL_LANG`, `ru`) в
+Новый прогон запоминает язык вызова (`--lang`, `DFL_LANG`, `en`) в
 `dfl-language.json`; дальше флаг и окружение его не меняют. Вопрос паузы —
 текст и id (sha256 текста) — поэтому одинаков из любого окружения, и ответ,
 записанный `dfl reply` в одном, доживает до `dfl run` в другом (ревью среза 1,
@@ -127,11 +127,24 @@ def test_new_run_stores_flag_language(
     assert run_language.load(rs.run_dir(RUN_ID)) == "en"
 
 
-def test_new_run_without_language_stores_ru(
+def test_new_run_without_language_stores_en(
     env: Env,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    """Без `--lang` и `DFL_LANG` новый прогон — английский, и язык записан
+    явно: каталог без файла остаётся признаком старого русского прогона."""
     rec = _paused_question(env, monkeypatch, None)
+    path = rs.run_dir(RUN_ID) / run_language.FILE
+    assert json.loads(path.read_text(encoding="utf-8")) == {"language": "en"}
+    assert run_language.read(rs.run_dir(RUN_ID)) == ("en", False)
+    assert "stage" in rec["text"] and not i18n._CYRILLIC.search(rec["text"])
+
+
+def test_new_run_with_dfl_lang_ru_stores_ru(
+    env: Env,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    rec = _paused_question(env, monkeypatch, "ru")
     assert run_language.read(rs.run_dir(RUN_ID)) == ("ru", False)
     assert (rs.run_dir(RUN_ID) / run_language.FILE).exists()
     assert rec["text"].startswith(RU_START)
@@ -253,7 +266,7 @@ def test_russian_reply_survives_other_environment(
     run_lang: str | None,
 ) -> None:
     """То же для русского прогона: `DFL_LANG=en` позже его не переключает."""
-    rec = _paused_question(env, monkeypatch, None)
+    rec = _paused_question(env, monkeypatch, "ru")
     _set_lang(monkeypatch, reply_lang)
     assert env.run("reply", "--id", str(rec["id"]), "--text", "дальше") == 0
     _set_lang(monkeypatch, run_lang)
@@ -318,7 +331,7 @@ def test_old_run_stays_russian_with_dfl_lang_en(
     env: Env,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    fresh = _paused_question(env, monkeypatch, None)
+    fresh = _paused_question(env, monkeypatch, "ru")
     shutil.rmtree(rs.run_dir(RUN_ID))
     old = _old_run_question(env, monkeypatch, "en")
     assert old["text"].startswith(RU_START), old["text"]

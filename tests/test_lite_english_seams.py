@@ -185,12 +185,29 @@ def test_main_restores_language_of_the_caller(
     env: Env,  # noqa: F811
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """Вызов без `DFL_LANG` — русский, даже из английского окружения
+    """Вызов с `DFL_LANG=ru` — русский, даже из английского окружения
     процесса; после него язык вызывающего возвращается."""
     with i18n.language("en"):
         assert env.run("run") == 2
         assert i18n.current() == "en"
     assert "незаконченного прогона нет" in capsys.readouterr().err
+
+
+def test_call_without_language_is_english(
+    env: Env,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Без `--lang`, `DFL_LANG` и прогона вызов английский — шапка режима и
+    отказ до прогона, — даже из русского окружения процесса."""
+    monkeypatch.delenv(i18n.ENV_VAR)
+    assert i18n.current() == "ru"
+    assert env.run("run") == 2
+    assert i18n.current() == "ru"
+    captured = capsys.readouterr()
+    assert captured.out.startswith("test mode:")
+    assert "no unfinished run" in captured.err
+    _clean(captured.out + captured.err)
 
 
 def test_main_restores_language_after_exception(

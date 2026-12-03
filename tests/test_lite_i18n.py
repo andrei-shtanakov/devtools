@@ -61,7 +61,9 @@ def test_resolve_order():
     assert i18n.resolve("en", {"DFL_LANG": "ru"}, None) == "en"
     assert i18n.resolve(None, {"DFL_LANG": "en"}, None) == "en"
     assert i18n.resolve(None, {}, "en") == "en"
-    assert i18n.resolve(None, {}, None) == "ru"
+    assert i18n.resolve(None, {}, None) == "en"
+    assert i18n.resolve(None, {}, "ru") == "ru"
+    assert i18n.resolve("en", {"DFL_LANG": "en"}, "de") == "ru"  # плохой stored
     assert i18n.resolve("ru", {}, "en") == "en"
 
 
@@ -264,19 +266,36 @@ def test_help_language_prescan():
     assert dfl._help_language(["run", "--lang", "ru"], env) == "ru"
     assert dfl._help_language(["run", "--lang=en", "--lang", "ru"], {}) == "ru"
     assert dfl._help_language(["run"], env) == "en"
-    assert dfl._help_language(["run"], {}) == "ru"
-    assert dfl._help_language(["run", "--lang", "de"], env) == "ru"
+    assert dfl._help_language(["run"], {}) == "en"
     assert dfl._help_language(["run", "--lang"], env) == "en"
-    assert dfl._help_language(["run"], {i18n.ENV_VAR: "xx"}) == "ru"
-    assert dfl._help_language(["run"], {i18n.ENV_VAR: ""}) == "ru"
-    assert dfl._help_language(["correct", "--", "--lang", "en"], {}) == "ru"
+    assert dfl._help_language(["run"], {i18n.ENV_VAR: "xx"}) == "en"
+    assert dfl._help_language(["run"], {i18n.ENV_VAR: ""}) == "en"
+    assert dfl._help_language(["correct", "--", "--lang", "ru"], {}) == "en"
+    # недопустимое значение пропускается: дальше — следующий источник
+    ru = {i18n.ENV_VAR: "ru"}
+    assert dfl._help_language(["run"], ru) == "ru"
+    assert dfl._help_language(["run", "--lang", "de"], ru) == "ru"
+    assert dfl._help_language(["run", "--lang", "de"], env) == "en"
+    assert dfl._help_language(["run", "--lang", "de"], {}) == "en"
+    assert dfl._help_language(["run", "--lang", "ru"], {i18n.ENV_VAR: "xx"}) == "ru"
 
 
-def test_help_is_russian_by_default(capsys, monkeypatch):
+@pytest.mark.dfl_default_language
+def test_help_is_english_by_default(capsys, monkeypatch):
     out = _help(capsys, monkeypatch, ["--help"])
-    assert "следующий шаг конвейера" in out
+    assert "next step of the pipeline" in out
+    assert not i18n._CYRILLIC.search(out), out
     out = _help(capsys, monkeypatch, ["--cwd", ".", "run", "--help"])
+    assert "DFL_LANG, otherwise en" in " ".join(out.split())
+    assert not i18n._CYRILLIC.search(out), out
+
+
+def test_help_is_russian_on_request(capsys, monkeypatch):
+    out = _help(capsys, monkeypatch, ["--help"], "ru")
+    assert "следующий шаг конвейера" in out
+    out = _help(capsys, monkeypatch, ["--cwd", ".", "run", "--lang", "ru", "--help"])
     assert "тема нового прогона" in out
+    assert "DFL_LANG, иначе en" in " ".join(out.split())
 
 
 @pytest.mark.parametrize(
@@ -312,17 +331,36 @@ def test_help_strings_all_translated(monkeypatch):
     assert not cyrillic, cyrillic
 
 
-def test_bad_lang_is_refused_not_crashed(capsys, monkeypatch, tmp_path):
-    monkeypatch.delenv(i18n.ENV_VAR, raising=False)
+@pytest.mark.parametrize(
+    ("flag", "env_lang", "reason", "frame"),
+    [
+        # ни одного допустимого источника — язык по умолчанию
+        ("de", None, "unknown language (--lang: 'de')", "dfl run: refusal (code 2)"),
+        (None, "xx", "unknown language (DFL_LANG: 'xx')", "dfl run: refusal (code 2)"),
+        ("de", "xx", "unknown language (--lang: 'de')", "dfl run: refusal (code 2)"),
+        # второй источник допустим — отказ на его языке
+        ("de", "ru", "неизвестный язык (--lang: 'de')", "dfl run: отказ (код 2)"),
+        ("ru", "xx", "неизвестный язык (DFL_LANG: 'xx')", "dfl run: отказ (код 2)"),
+        ("de", "en", "unknown language (--lang: 'de')", "dfl run: refusal (code 2)"),
+    ],
+)
+def test_bad_lang_is_refused_not_crashed(
+    capsys, monkeypatch, tmp_path, flag, env_lang, reason, frame
+):
+    if env_lang is None:
+        monkeypatch.delenv(i18n.ENV_VAR, raising=False)
+    else:
+        monkeypatch.setenv(i18n.ENV_VAR, env_lang)
     monkeypatch.setenv("XDG_STATE_HOME", str(tmp_path / "state"))
     monkeypatch.setattr(rs, "RUNS_ROOT", tmp_path / "runs")
     monkeypatch.setattr(dfl.user_targets, "load", dict)
     monkeypatch.setattr(
         dfl.df_config, "load", lambda: pytest.fail("отказ языка — до конфига")
     )
-    assert dfl.main(["--cwd", str(tmp_path), "run", "--lang", "de"]) == 2
+    argv = ["--cwd", str(tmp_path), "run"] + ([] if flag is None else ["--lang", flag])
+    assert dfl.main(argv) == 2
     err = capsys.readouterr().err
-    assert "неизвестный язык" in err and "ru, en" in err
+    assert reason in err and frame in err and "ru, en" in err
 
 
 def test_old_run_json_loads_as_ru(tmp_path, monkeypatch):

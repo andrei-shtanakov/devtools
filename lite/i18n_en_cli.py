@@ -22,10 +22,10 @@ EN_CLI: dict[str, str] = {
     ),
     (
         "язык вывода нового прогона: ru или en (без него — DFL_LANG, "
-        "иначе ru); продолжение — на языке прогона"
+        "иначе en); продолжение — на языке прогона"
     ): (
         "output language of a new run: ru or en (without it — DFL_LANG, "
-        "otherwise ru); a continued run keeps its own language"
+        "otherwise en); a continued run keeps its own language"
     ),
     "ответ на вопрос интервью и dfl run": (
         "answer the interview question, then dfl run"

@@ -1,8 +1,9 @@
 """Язык enterprise-прогона `dfl`: файл `dfl-language.json` в каталоге прогона.
 
 Файлом владеет `lite/`: `governance.run_state` о нём не знает. Пишется один
-раз — новому прогону; каталог без файла — русский прогон (все прогоны,
-начатые до #769 среза 2, сохраняют свой текст и id вопросов)."""
+раз — новому прогону, всегда явно (и `en`, язык по умолчанию); каталог без
+файла — русский прогон (прогоны, начатые до #769 среза 2 и до смены
+умолчания на `en`, сохраняют свой текст и id вопросов)."""
 
 from __future__ import annotations
 
@@ -36,15 +37,15 @@ def read(run_dir: Path) -> tuple[str, bool]:
     try:
         text = (run_dir / FILE).read_text(encoding="utf-8")
     except FileNotFoundError:
-        return i18n.DEFAULT_LANG, False
+        return i18n.LEGACY_LANG, False
     except (OSError, ValueError):
-        return i18n.DEFAULT_LANG, True
+        return i18n.LEGACY_LANG, True
     try:
         data = json.loads(text)
     except ValueError:
-        return i18n.DEFAULT_LANG, True
+        return i18n.LEGACY_LANG, True
     if not isinstance(data, dict) or data.get(KEY) is None:
-        return i18n.DEFAULT_LANG, True
+        return i18n.LEGACY_LANG, True
     return i18n.stored_language(data.get(KEY))
 
 

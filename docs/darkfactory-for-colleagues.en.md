@@ -22,22 +22,27 @@ Every call of `dfl run` makes exactly one step forward and prints what is next.
 
 ## Output language
 
-`dfl` prints Russian by default. English is chosen for a run:
+`dfl` prints English by default (since 2026-12-03; before that the default
+was Russian). Russian is chosen for a run:
 
-- the flag `--lang en` of `dfl run` — for a new run:
-  `dfl run --lang en --subject '…'` (only `dfl run` has this flag);
-- the variable `DFL_LANG=en` — for a new run without the flag and for calls
+- the flag `--lang ru` of `dfl run` — for a new run:
+  `dfl run --lang ru --subject '…'` (only `dfl run` has this flag);
+- the variable `DFL_LANG=ru` — for a new run without the flag and for calls
   that continue no run (`dfl init-repo`, `dfl status` in a repo without runs,
-  `dfl log`, the installer). `export DFL_LANG=en` in `~/.zshrc` or `~/.bashrc`
-  makes all of them English;
-- the order for a new run: `--lang` → `DFL_LANG` → `ru`. An invalid value is
-  a refusal with code 2 (printed in Russian: no language is set yet);
+  `dfl log`, the installer). `export DFL_LANG=ru` in `~/.zshrc` or `~/.bashrc`
+  makes all of them Russian;
+- the order for a new run: `--lang` → `DFL_LANG` → `en`. An invalid value is
+  a refusal with code 2, printed in the language of the other source if that
+  one is valid (`DFL_LANG=ru` with `--lang xx` — Russian), otherwise in
+  English;
 - the language is stored in the run. Every later call that continues the run
   (`dfl run`, `dfl answer`, `dfl reply`, `dfl pending`, `dfl interview`,
   `dfl correct`, `dfl abandon`) follows the language of the run; the flag and
   the variable do not change it. A mismatch gives one warning line in the
   language of the run, for example "run <id> is kept in language en — ru from
-  --lang/DFL_LANG is not applied". A run started without a language is Russian;
+  --lang/DFL_LANG is not applied". A new run always records its language,
+  `en` included; a run with no recorded language was started while Russian
+  was the default and stays Russian;
 - `dfl --help` follows `--lang`/`DFL_LANG`.
 
 The English answer words (`yes`, `next`, `skip`, `don't know`, `/stop`, `own:`,
@@ -125,7 +130,7 @@ Two traps met on a live installation:
 
 ```sh
 git clone https://github.com/andrei-shtanakov/devtools ~/darkfactory/devtools \
-  && DFL_LANG=en sh ~/darkfactory/devtools/install.sh
+  && sh ~/darkfactory/devtools/install.sh
 ```
 
 `install.sh` checks the OS (macOS or Linux), the presence of `git`, `gh`, `uv`,
@@ -208,7 +213,7 @@ missing — first dfl init-repo, merge its PR and git pull".
 
 ```sh
 cd ~/code/my-repo
-dfl run --lang en --subject 'add report export to CSV'   # interview: a question, you answer with text
+dfl run --subject 'add report export to CSV'   # interview: a question, you answer with text
 # … an empty line ends the answer; and so on to the end of the interview (/stop — pause,
 #   dfl run — continue; dfl interview — what has been collected) …
 # then dfl run opens the brief PR by itself

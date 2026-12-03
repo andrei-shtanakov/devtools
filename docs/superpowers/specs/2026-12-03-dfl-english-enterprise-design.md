@@ -5,6 +5,20 @@ Date: 2026-12-03. Issue: devtools#769. Status: scope approved by the owner on
 until the slice is finished). Slice 1:
 `docs/superpowers/specs/2026-11-18-dfl-english-personal-design.md`.
 
+> **Note, 2026-12-03 (after the slice):** the default language was switched to
+> `en` in a separate change, as planned in "Out of scope". Where this document
+> says "`ru`" as the last step of the resolution order or "default language
+> stays `ru`", read: a call with no `--lang`, no `DFL_LANG` and no run to
+> continue is English, and a new run always records its language (`en`
+> included). What did not change: a personal run with no `language` field and
+> an enterprise run directory with no `dfl-language.json` are Russian — they
+> were started while Russian was the only or the default language — and an
+> invalid stored value still falls back to `ru` (`i18n.LEGACY_LANG`). The
+> refusal on an invalid `--lang`/`DFL_LANG` is printed in the language of the
+> other, valid source, otherwise in English. The text that comes from
+> `governance/` in an English enterprise run (stop-reason frames, gate findings
+> rows, GitHub texts) is still Russian.
+
 ## Why
 
 The repository is public and is read by people who do not know Russian. Slice 1

@@ -352,7 +352,7 @@ def main(
     """Точка входа install.sh. Коды: 0 — готово, 1 — ошибка, 2 — есть прогоны.
 
     Язык вывода — `DFL_LANG` (`ru` или `en`), без него и при недопустимом
-    значении — `ru`: установка идёт вне прогона, флага `--lang` у неё нет."""
+    значении — `en`: установка идёт вне прогона, флага `--lang` у неё нет."""
     with i18n.language(_language(os.environ)):
         return _main(
             argv, runs_root, devtools, components, config_path, bin_dir, skills_dir, run
@@ -360,7 +360,7 @@ def main(
 
 
 def _language(env: Mapping[str, str]) -> str:
-    """Язык установки из окружения; недопустимое значение — `ru`."""
+    """Язык установки из окружения; недопустимое значение — `en`."""
     lang = env.get(i18n.ENV_VAR, "")
     return lang if lang in i18n.LANGS else i18n.DEFAULT_LANG
 
