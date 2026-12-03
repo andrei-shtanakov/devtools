@@ -9,7 +9,11 @@ from contextlib import contextmanager
 from lite.i18n_en import EN
 
 LANGS: tuple[str, ...] = ("ru", "en")
-DEFAULT_LANG = "ru"
+#: язык вызова без `--lang`, `DFL_LANG` и продолжаемого прогона
+DEFAULT_LANG = "en"
+#: язык прогона без записи о языке (начат, пока русский был единственным
+#: или умолчанием) и замена недопустимому сохранённому значению
+LEGACY_LANG = "ru"
 ENV_VAR = "DFL_LANG"
 
 #: кириллица `[А-Яа-яЁё]` — кодами: сам литерал не должен быть «русской строкой»
@@ -76,21 +80,23 @@ def _checked(value: str | None, source: str) -> str | None:
 
 
 def resolve(flag: str | None, env: Mapping[str, str], stored: str | None) -> str:
-    """Язык вызова: язык продолжаемого прогона, иначе `--lang`, `DFL_LANG`, `ru`.
+    """Язык вызова: язык продолжаемого прогона, иначе `--lang`, `DFL_LANG`, `en`.
 
     Плохой флаг/env — `LanguageError` (даже если побеждает сохранённый);
     плохой `stored` — `ru`. Предупреждение о расхождении печатает вызывающий."""
     flag_lang = _checked(flag, "--lang")
     env_lang = _checked(env.get(ENV_VAR), ENV_VAR)
     if stored is not None:
-        return stored if stored in LANGS else DEFAULT_LANG
+        return stored if stored in LANGS else LEGACY_LANG
     return flag_lang or env_lang or DEFAULT_LANG
 
 
 def stored_language(raw: object) -> tuple[str, bool]:
-    """Язык из run.json: (язык, было ли значение недопустимым)."""
+    """Язык из run.json: (язык, было ли значение недопустимым).
+
+    Записи нет — `ru`: прогон начат до смены умолчания на `en`."""
     if raw is None:
-        return DEFAULT_LANG, False
+        return LEGACY_LANG, False
     if isinstance(raw, str) and raw in LANGS:
         return raw, False
-    return DEFAULT_LANG, True
+    return LEGACY_LANG, True

@@ -355,16 +355,16 @@ def _main(
     """Тело `main`; язык вызова после выхода остаётся установленным — его
     возвращают `main` и `cli`."""
     global _LOG_PATH
-    i18n.set_language(i18n.DEFAULT_LANG)  # язык прошлого вызова не наследуется
     raw = list(sys.argv[1:] if argv is None else argv)
-    with i18n.language(_help_language(raw, os.environ)):
-        parser = _parser()  # строки справки переводятся при сборке парсера
+    # язык прошлого вызова не наследуется; до `_call_language` (справка,
+    # предупреждение `_set_level`, `report`/`log` без прогона) — язык из
+    # `--lang`/`DFL_LANG`, иначе `en`
+    i18n.set_language(_help_language(raw, os.environ))
+    parser = _parser()  # строки справки переводятся при сборке парсера
     args = parser.parse_args(raw)
     _set_level(args)
     _LOG_PATH = ""
     cwd = Path(args.cwd)
-    if args.command in ("report", "log"):  # без прогона: язык — как у справки
-        i18n.set_language(_help_language(raw, os.environ))
     if args.command == "report":  # до режима test: сломанный конфиг — тоже сбой
         return run_report(cwd, print_only=args.print_only, with_log=args.with_log)
     if args.command == "log":  # как report: без режима test, лога и регистрации
@@ -645,9 +645,11 @@ def _dispatch(
 
 def _call_language(args: argparse.Namespace, cwd: Path) -> str:
     """Язык вызова до первого вывода: язык продолжаемого прогона (личного,
-    иначе enterprise), иначе `--lang`, `DFL_LANG`, `ru` (`i18n.resolve`).
+    иначе enterprise), иначе `--lang`, `DFL_LANG`, `en` (`i18n.resolve`).
 
-    Недопустимый флаг/env — `DflError` (отказ по-русски, код 2). Расхождение
+    Недопустимый флаг/env — `DflError`, код 2; отказ — на языке, с которым
+    вызов начался (`_main`): допустимое из пары `--lang`/`DFL_LANG`, иначе
+    `en` (`_requested_language`). Расхождение
     с сохранённым языком и недопустимое сохранённое значение — одна строка
     предупреждения на языке прогона (stderr: `pending --json` чист)."""
     flag = getattr(args, "lang", None)
@@ -686,13 +688,15 @@ def _continued_language(
         raw = run.invalid_language
         warn = None
         if raw is not None:
-            warn = t(LANG_INVALID).format(run_id=run.run_id, raw=raw)
+            with i18n.language(run.language):  # предупреждение — языком прогона
+                warn = t(LANG_INVALID).format(run_id=run.run_id, raw=raw)
         return run.run_id, run.language, warn
     run_dir = _continued_enterprise(args, cwd)
     if run_dir is None:
         return None
     lang, invalid = run_language.read(run_dir)
-    warn = t(LANG_FILE_INVALID).format(run_id=run_dir.name) if invalid else None
+    with i18n.language(lang):
+        warn = t(LANG_FILE_INVALID).format(run_id=run_dir.name) if invalid else None
     return run_dir.name, lang, warn
 
 
@@ -740,8 +744,9 @@ def _reply_text(args: argparse.Namespace) -> str:
 def _help_language(argv: list[str], env: Mapping[str, str]) -> str:
     """Язык строк справки: argparse собирает их до разбора аргументов, поэтому
     `--lang` (`--lang en` и `--lang=en`, последний побеждает) ищется в argv
-    заранее; иначе `DFL_LANG`, иначе `ru`. Недопустимое значение — `ru`:
-    отказ даст разбор вызова (`_call_language`)."""
+    заранее; иначе `DFL_LANG`, иначе `en`. Недопустимое значение
+    пропускается (`_requested_language`): отказ даст разбор вызова
+    (`_call_language`)."""
     found: str | None = None
     for i, arg in enumerate(argv):
         if arg == "--":
@@ -750,8 +755,17 @@ def _help_language(argv: list[str], env: Mapping[str, str]) -> str:
             found = argv[i + 1]
         elif arg.startswith("--lang="):
             found = arg.removeprefix("--lang=")
-    lang = found if found is not None else env.get(i18n.ENV_VAR)
-    return lang if lang in i18n.LANGS else i18n.DEFAULT_LANG
+    return _requested_language(found, env.get(i18n.ENV_VAR))
+
+
+def _requested_language(flag: str | None, env_lang: str | None) -> str:
+    """Язык до того, как известен прогон: `--lang`, иначе `DFL_LANG`, иначе
+    `en`. Недопустимое значение пропускается: с `DFL_LANG=ru` отказ на
+    `--lang xx` остаётся русским."""
+    for lang in (flag, env_lang):
+        if lang in i18n.LANGS:
+            return lang
+    return i18n.DEFAULT_LANG
 
 
 def _verbose_parent(dest: str) -> argparse.ArgumentParser:
@@ -793,7 +807,7 @@ def _parser() -> argparse.ArgumentParser:
         "--lang",
         help=t(
             "язык вывода нового прогона: ru или en (без него — DFL_LANG, "
-            "иначе ru); продолжение — на языке прогона"
+            "иначе en); продолжение — на языке прогона"
         ),
     )
     p_ans = add("answer", help=t("ответ на вопрос интервью и dfl run"))

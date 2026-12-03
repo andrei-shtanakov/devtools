@@ -310,19 +310,35 @@ def test_install_language_from_environment(
     assert i18n.current() == "ru"  # язык установки не остаётся в процессе
 
 
-@pytest.mark.parametrize("value", [None, "", "ru", "de"])
-def test_install_default_language_is_russian(
+@pytest.mark.parametrize("value", [None, "", "de"])
+def test_install_default_language_is_english(
     tmp_path: Path,
     remote: Remote,  # noqa: F811
     monkeypatch: pytest.MonkeyPatch,
     capsys,
     value: str | None,
 ) -> None:
-    """Без `DFL_LANG` и при недопустимом значении установка — по-русски."""
+    """Без `DFL_LANG` и при недопустимом значении установка — по-английски."""
     if value is None:
         monkeypatch.delenv("DFL_LANG", raising=False)
     else:
         monkeypatch.setenv("DFL_LANG", value)
+    assert _install_main(tmp_path, _components(tmp_path, remote)) == 0
+    captured = capsys.readouterr()
+    assert f"Skill: {tmp_path / 'skills' / 'darkfactory'}" in captured.out
+    _english(captured.out + captured.err)
+    marker = tmp_path / "skills" / "darkfactory" / install.SKILL_MARKER
+    assert marker.read_text(encoding="utf-8").startswith("Installed by DarkFactory")
+
+
+def test_install_russian_on_request(
+    tmp_path: Path,
+    remote: Remote,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capsys,
+) -> None:
+    """`DFL_LANG=ru` — установка по-русски, байт в байт как раньше."""
+    monkeypatch.setenv("DFL_LANG", "ru")
     assert _install_main(tmp_path, _components(tmp_path, remote)) == 0
     assert f"Скил: {tmp_path / 'skills' / 'darkfactory'}" in capsys.readouterr().out
     marker = tmp_path / "skills" / "darkfactory" / install.SKILL_MARKER

@@ -3,6 +3,11 @@
 Date: 2026-11-18. Issue: devtools#769. Status: design awaiting owner approval; incorporated review
 from `_cowork_output/2026-11-18-dfl-english-personal-design-review.md` (P1×2, P2×2).
 
+> **Note, 2026-12-03:** the default language is now `en` (the last step of the
+> resolution order below). Records without a `language` field are still `ru`.
+> Details: the note at the top of
+> `docs/superpowers/specs/2026-12-03-dfl-english-enterprise-design.md`.
+
 ## Why
 
 The owner needs a demo run of `dfl` in English — personal path,

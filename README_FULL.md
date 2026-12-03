@@ -319,8 +319,9 @@ in test mode: [docs/darkfactory-for-colleagues.en.md](docs/darkfactory-for-colle
 `install.sh` also installs the `darkfactory` skill (`~/.claude/skills/`): the same path
 as a conversation in Claude Code Desktop.
 
-The output of `dfl` is Russian by default, so the messages quoted in this chapter are
-given verbatim in Russian, with an English gloss in parentheses.
+`dfl` prints English by default; Russian is chosen by `--lang ru` / `DFL_LANG=ru` (see
+"`--lang`: the output language" below). The messages quoted in this chapter are the Russian
+ones, given verbatim with an English gloss in parentheses.
 
 ### Personal project
 
@@ -497,23 +498,27 @@ round, and after the brief is confirmed the pause is shown again. In a terminal
 `dfl run` takes the interview over and continues the same journal. `dfl interview
 --json` for a personal run — `track`, the subject, the counters and the draft of the brief.
 
-### `--lang en`: `dfl` in English
+### `--lang`: the output language
 
-`dfl run --lang en` on a new run of the personal track — the questions, the screens, the
-agent prompts and the artifacts (brief, design, decomposition, `tasks.md`, the PR body) in English.
-The language can also be set by the variable `DFL_LANG=en`; `export DFL_LANG=en` makes
-the headers of `dfl status` English too. The order for a new run: `--lang` →
-`DFL_LANG` → `ru`. The language is saved in the run, and on a continuation the commands
+English is the default since 2026-12-03: without `--lang` and `DFL_LANG` a new run of the
+personal track is English — the questions, the screens, the agent prompts and the artifacts
+(brief, design, decomposition, `tasks.md`, the PR body). Russian is chosen by
+`dfl run --lang ru` or by the variable `DFL_LANG=ru`; `export DFL_LANG=ru` makes
+the headers of `dfl status` Russian too, and the Russian output is the same as before. The
+order for a new run: `--lang` → `DFL_LANG` → `en`. The language is saved in the run (always,
+`en` included), and on a continuation the commands
 (`dfl run`, `dfl reply`, `dfl pending`) always follow the language of the run — the flag and
 the env do not change it (a mismatch is a warning line). An invalid value is
-a refusal with code 2. Runs without a language field are Russian; the Russian output has not changed.
+a refusal with code 2, printed in the language of the other, valid source (`DFL_LANG=ru` with
+`--lang xx` — Russian), otherwise in English. Runs without a saved language were started while
+Russian was the default and stay Russian.
 An enterprise run saves its language the same way (`dfl-language.json` in the run
 directory; a run without this file is Russian) and follows it on every later call:
 the customer and engineer interview, its repair questions, `dfl pending`, `dfl interview`,
 `dfl correct`, the stage review pause and the resolution of edge-check findings are in English.
-Outside a run the language comes from `DFL_LANG`: `dfl init-repo` (its messages and the PR
-it opens), `dfl log`, `dfl report`, `dfl status` in a repo without runs and the installer
-(`DFL_LANG=en sh install.sh`). `dfl --help` follows `--lang`/`DFL_LANG`.
+Outside a run the language comes from `DFL_LANG` (without it — English): `dfl init-repo` (its
+messages and the PR it opens), `dfl log`, `dfl report`, `dfl status` in a repo without runs and
+the installer (`DFL_LANG=ru sh install.sh` for Russian). `dfl --help` follows `--lang`/`DFL_LANG`.
 
 The English answer words are accepted in both modes: `next`/`yes`/`ok`/`done`,
 `remove`/`drop`/`accept`/`keep`, `own:`/`disagree:`, `/stop`, `skip`/`don't know`,
@@ -529,8 +534,7 @@ Still Russian in an English run:
   `передача`): the discovery gate requires the Russian word, on the screen they are shown translated;
 - markers that the code reads back: the last line of a call log `# код выхода: N`,
   `подтверждено в разговоре` in `approvals.jsonl`, `<<ответ человека>>` in the skill prompts;
-- the checks of `install.sh` itself before the installer starts, and the refusal on an
-  invalid `--lang`/`DFL_LANG`;
+- the checks of `install.sh` itself before the installer starts;
 - the output of spec-runner itself and the text of discovery and of the agents.
 
 The step-by-step guide in English quotes the English output:

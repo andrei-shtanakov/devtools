@@ -135,6 +135,33 @@ def pytest_configure(config: pytest.Config) -> None:
         "markers",
         "no_df_config: без конфига DarkFactory (окружение раннера CI, F7)",
     )
+    config.addinivalue_line(
+        "markers",
+        "dfl_default_language: тест о языке `dfl` по умолчанию — без закрепления "
+        "русского (`_dfl_russian`)",
+    )
+
+
+@pytest.fixture(autouse=True)
+def _dfl_russian(
+    monkeypatch: pytest.MonkeyPatch, request: pytest.FixtureRequest
+) -> None:
+    """Язык `dfl` в тестах — русский, явно: `DFL_LANG=ru` и текущий язык
+    каталога `ru`. Умолчание `dfl` — `en`, а тесты `lite/` сверяют русский
+    вывод; закрепление выбирает язык так же, как пользователь (`DFL_LANG`),
+    и утверждений не меняет. `--lang en` и `setenv(DFL_LANG, "en")` в тесте
+    по-прежнему побеждают.
+
+    Тест о самом умолчании помечается `dfl_default_language`: переменной нет,
+    язык каталога — умолчание процесса."""
+    from lite import i18n
+
+    if request.node.get_closest_marker("dfl_default_language") is not None:
+        monkeypatch.delenv(i18n.ENV_VAR, raising=False)
+        monkeypatch.setitem(i18n._state, "lang", i18n.DEFAULT_LANG)
+        return
+    monkeypatch.setenv(i18n.ENV_VAR, "ru")
+    monkeypatch.setitem(i18n._state, "lang", "ru")
 
 
 @pytest.fixture(autouse=True)

@@ -304,9 +304,10 @@ branch or `origin`.
 - **Known limits of `dfl`.** edge-check is nondeterministic and its rules can
   pull one spot in two directions (devtools#728); resuming a stopped
   implementation on the same branch waits for spec-runner#678; the interface
-  is Russian by default (`--lang en` / `DFL_LANG=en` switch what `dfl` itself
-  prints; the pipeline text of an enterprise run that comes from
-  `governance/` is still Russian — devtools#769).
+  is English by default (`--lang ru` / `DFL_LANG=ru` switch to Russian; runs
+  started before the default changed stay Russian), but in an English
+  enterprise run the pipeline text that comes from `governance/` — stop
+  reasons, gate findings, GitHub texts — is still Russian (devtools#769).
 
 Sources: `install.sh`, `lite/components.toml`, `pyproject.toml`,
 `governance/`, `lite/`, `docs/darkfactory-for-colleagues.md`,

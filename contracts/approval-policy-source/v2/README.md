@@ -1,15 +1,15 @@
 # approval-policy-source v2
 
-Координаты доверенного источника политики для акта `review/v1`
-(спека `docs/superpowers/specs/2026-10-12-approval-act-review-design.md` §6).
+The coordinates of the trusted policy source for the `review/v1` act
+(spec `docs/superpowers/specs/2026-10-12-approval-act-review-design.md` §6).
 
-- `source.env` — репо, ветка, `BOOTSTRAP_ACTIVATION`, `POLICY_ADMINS`; пишет человек
-  (шаг H2). Ключ `POLICY_ADMINS` (верхний регистр, как в v1 и `ssot_env`) — это
-  `policy_admins` из спеки.
-- `epochs.yaml` — журнал эпох доверия (§6.3); единственная мутация — атомарное
-  закрытие последней эпохи + добавление следующей; валидатор —
-  `governance/act_epochs.py`. Закрывающие метки времени (`valid_until` и прочие) —
-  квотированные ISO-строки, не нативные YAML-даты.
+- `source.env` — the repo, the branch, `BOOTSTRAP_ACTIVATION`, `POLICY_ADMINS`;
+  written by a human (step H2). The key `POLICY_ADMINS` (upper case, as in v1
+  and `ssot_env`) is the `policy_admins` of the spec.
+- `epochs.yaml` — the journal of trust epochs (§6.3); the only mutation is an
+  atomic closing of the last epoch + appending the next one; the validator is
+  `governance/act_epochs.py`. The closing timestamps (`valid_until` and the
+  others) are quoted ISO strings, not native YAML dates.
 
-Каталог под authority-root: PR, меняющий его, мержит человек. `v1/` остаётся для
-legacy-пути.
+The directory is under authority-root: a PR that changes it is merged by a
+human. `v1/` stays for the legacy path.

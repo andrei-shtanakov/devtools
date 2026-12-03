@@ -92,8 +92,10 @@ def test_env_lang_unknown_refused(
     monkeypatch.setenv("DFL_LANG", "xx")
     assert env.run("status") == 2
     captured = capsys.readouterr()
-    assert "режим test" not in captured.out
-    assert "DFL_LANG" in captured.err and "отказ (код 2)" in captured.err
+    assert "test mode" not in captured.out and "режим test" not in captured.out
+    # допустимого языка в вызове нет — отказ на языке по умолчанию
+    assert "DFL_LANG" in captured.err and "refusal (code 2)" in captured.err
+    assert cyrillic(captured.err) == []
 
 
 def test_new_run_records_language(
@@ -109,6 +111,24 @@ def test_new_run_records_language(
     assert run.language == "en"
     assert ps.load(run.run_id).language == "en"
     assert cyrillic(capsys.readouterr().out) == []
+
+
+def test_new_run_without_language_records_en(
+    env: Env,  # noqa: F811
+    personal: Advance,  # noqa: F811
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> None:
+    """Без `--lang` и `DFL_LANG` новый личный прогон — английский, и язык
+    записан в run.json явно (запись без поля — старый русский прогон)."""
+    monkeypatch.delenv("DFL_LANG", raising=False)
+    assert env.run("run", "--subject", SUBJECT, "--track", "personal") == 0
+    [run] = personal.runs
+    raw = json.loads((ps.run_dir(run.run_id) / "run.json").read_text("utf-8"))
+    assert raw["language"] == "en" and ps.load(run.run_id).language == "en"
+    captured = capsys.readouterr()
+    assert captured.out.startswith("test mode:")
+    assert cyrillic(captured.out) == [] and cyrillic(captured.err) == []
 
 
 def test_track_question_in_call_language(
@@ -211,7 +231,7 @@ def test_status_mixed_runs(
     active = _saved(env, language="en")
     assert env.run("status") == 0
     lines = capsys.readouterr().out.splitlines()
-    assert lines[0].startswith("режим test:")  # заголовок — язык вызова
+    assert lines[0].startswith("test mode:")  # заголовок — язык вызова (en)
     [en_line] = [ln for ln in lines if active.run_id in ln]
     assert en_line == f"personal run {active.run_id}: step design"
     [ru_line] = [ln for ln in lines if done.run_id in ln]
@@ -574,7 +594,7 @@ def test_no_unfinished_run_refusal_ru_unchanged(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    monkeypatch.delenv("DFL_LANG", raising=False)
+    monkeypatch.setenv("DFL_LANG", "ru")
     assert env.run("run") == 2
     out = _screen(capsys)
     assert "незаконченного прогона нет" in out
