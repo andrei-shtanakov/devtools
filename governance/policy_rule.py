@@ -48,8 +48,8 @@ TEST_POLICY_SOURCE = ("darkfactory-config", "test", "accounts.human")
 #: Отказ `test_approver_changed`: синтетический источник знает только текущую
 #: версию, пин предложения после смены `accounts.human` неизвестен.
 TEST_APPROVER_CHANGED = (
-    "утверждающий в конфиге сменился после предложения брифа — сделайте "
-    "новое предложение (brief-propose), при необходимости новый прогон"
+    "the approver in the config changed after the brief proposal — make a "
+    "new proposal (brief-propose), and a new run if needed"
 )
 
 

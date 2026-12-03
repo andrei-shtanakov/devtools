@@ -49,16 +49,16 @@ def _source_inputs(state: RunState, node: str) -> Fact[dict[str, str]]:
             for key, value in expected.items()
         )
     ):
-        return unavailable("brief descriptor в run.json повреждён")
+        return unavailable("brief descriptor in run.json is corrupt")
     mapping = {"discovery-brief": primary}
     if frame == "engineer":
         mapping["discovery-customer"] = requirements_source
     if set(mapping) != set(expected) or set(mapping.values()) != set(paths):
         return unavailable(
-            "brief descriptor расходится между frame/source_paths/source_blobs"
+            "brief descriptor is inconsistent between frame/source_paths/source_blobs"
         )
     if primary != brief_input.PRIMARY_REL:
-        return unavailable("brief descriptor несёт неканонический primary path")
+        return unavailable("brief descriptor carries a non-canonical primary path")
     for path in paths:
         pure = PurePosixPath(path)
         if (
@@ -68,13 +68,13 @@ def _source_inputs(state: RunState, node: str) -> Fact[dict[str, str]]:
             or not path.startswith("00-discovery/")
         ):
             return unavailable(
-                f"brief descriptor несёт непереносимый source path {path!r}"
+                f"brief descriptor carries a non-portable source path {path!r}"
             )
     if (frame == "customer" and requirements_source != primary) or (
         frame == "engineer" and requirements_source == primary
     ):
         return unavailable(
-            "brief descriptor расходится между frame и requirements_source"
+            "brief descriptor is inconsistent between frame and requirements_source"
         )
     return Fact(Outcome.FOUND, mapping, "supplemental source inputs read")
 
@@ -114,7 +114,7 @@ def direct_blobs(
             try:
                 data = path.read_bytes()
             except OSError as exc:
-                return unavailable(f"байты {bundle_path} в worktree: {exc}")
+                return unavailable(f"bytes of {bundle_path} in the worktree: {exc}")
             actual[name] = blob_sha1_bytes(data)
             continue
         elif ref is None:
@@ -122,7 +122,7 @@ def direct_blobs(
             try:
                 text = path.read_text(encoding="utf-8")
             except (OSError, UnicodeError) as exc:
-                return unavailable(f"байты {bundle_path} в worktree: {exc}")
+                return unavailable(f"bytes of {bundle_path} in the worktree: {exc}")
         elif name in source_names:
             bytes_fact = af.read_blob_bytes(ops, state.target_dir, ref, bundle_path)
             if bytes_fact.outcome is not Outcome.FOUND or bytes_fact.value is None:
