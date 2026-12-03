@@ -78,7 +78,8 @@ def test_rollback_waits_for_activating_not_for_inactive() -> None:
 
 def test_mac_lock_check_does_not_need_flock() -> None:
     """macOS has no flock(1) (final review I3): the Mac step uses Python fcntl."""
-    mac_step = readme().split("На Mac (шаг 2):", 1)[1].split("Снимок (шаг 3)", 1)[0]
+    after_mac = readme().split("On the Mac (step 2):", 1)[1]
+    mac_step = after_mac.split("The snapshot (step 3)", 1)[0]
     assert "flock -n" not in mac_step
     assert "fcntl.LOCK_NB" in mac_step
 

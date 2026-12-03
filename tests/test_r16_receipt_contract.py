@@ -132,10 +132,10 @@ def test_pre_contract_rule_does_not_exempt_missed_receipts() -> None:
     producer.host", never "any file without producer.host".
     """
     readme = (V1 / "README.md").read_text()
-    section = readme.split("## Квитанции до контракта", 1)[1].split("## ", 1)[0]
+    section = readme.split("## Receipts before the contract", 1)[1].split("## ", 1)[0]
     assert "`execution: completed | failed`" in section
-    assert "`missed`" in section and "проверяются схемой всегда" in section
-    assert "от файлов без `producer.host`" not in section
+    assert "`missed`" in section and "are always checked against the schema" in section
+    assert "files without `producer.host`" not in section
 
 
 def test_mac_missed_receipt_is_v1_valid() -> None:
