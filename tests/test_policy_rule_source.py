@@ -111,7 +111,7 @@ def test_redirected_test_config_gives_no_synthetic_policy(
     конфигурации, синтетической политики нет (тестовый якорь снят)."""
     _use_config(monkeypatch, tmp_path, human="human-y", agent="bot-x")
     monkeypatch.setattr(policy_rule.df_config, "_real_home", lambda: tmp_path / "pw")
-    with pytest.raises(RuntimeError, match="режим test принимается только из"):
+    with pytest.raises(RuntimeError, match="test mode is accepted only from"):
         policy_rule.test_policy()
-    with pytest.raises(RuntimeError, match="режим test принимается только из"):
+    with pytest.raises(RuntimeError, match="test mode is accepted only from"):
         policy_rule.policy_source()

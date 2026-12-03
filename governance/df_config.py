@@ -40,8 +40,8 @@ if sys.version_info < (3, 11):  # noqa: UP036 — запуск системны�
     # `tomllib` — с 3.11; на старом `python3` (macOS: 3.9) — именованный отказ.
     _ver = f"{sys.version_info[0]}.{sys.version_info[1]}"
     print(
-        f"df_config: нужен Python ≥ 3.11 (сейчас {_ver}); "
-        "установите python3 ≥ 3.11 или uv",
+        f"df_config: Python ≥ 3.11 is required (now {_ver}); "
+        "install python3 ≥ 3.11 or uv",
         file=sys.stderr,
     )
     raise SystemExit(2)
@@ -199,9 +199,11 @@ def canonical_config_path() -> Path:
     try:
         home = _real_home()
     except KeyError as exc:
-        raise ConfigError(f"нет записи учётки uid={os.getuid()} в pwd") from exc
+        raise ConfigError(f"no account record for uid={os.getuid()} in pwd") from exc
     if not home.is_absolute():
-        raise ConfigError(f"домашний каталог учётки (pwd) не абсолютный: {home!r}")
+        raise ConfigError(
+            f"the account's home directory (pwd) is not absolute: {home!r}"
+        )
     return home / ".config" / "darkfactory" / "config.toml"
 
 
@@ -230,7 +232,7 @@ def _require_canonical(parser: _Parser, path: Path, read: os.stat_result) -> Non
     try:
         canonical = canonical_config_path()
     except ConfigError as exc:
-        raise parser.fail("mode", f"режим test: {exc}") from exc
+        raise parser.fail("mode", f"test mode: {exc}") from exc
     try:
         want = os.stat(canonical)
     except OSError:
@@ -240,8 +242,8 @@ def _require_canonical(parser: _Parser, path: Path, read: os.stat_result) -> Non
     if not same:
         raise parser.fail(
             "mode",
-            f"режим test принимается только из {canonical}; конфиг "
-            f"прочитан из {path} (перенаправление XDG_CONFIG_HOME/HOME)",
+            f"test mode is accepted only from {canonical}; the config "
+            f"was read from {path} (XDG_CONFIG_HOME/HOME redirection)",
         )
 
 
@@ -264,7 +266,7 @@ def workspace_root(env: Mapping[str, str] | None = None) -> Path:
 
 def workspace_dir(name: str, env: Mapping[str, str] | None = None) -> Path:
     """`<workspace.root>/<name>`; нет каталога — `ConfigError` с названным
-    путём (до любого subprocess). Префикс «конфиг DarkFactory: » ставит
+    путём (до любого subprocess). Префикс «DarkFactory config: » ставит
     вызывающий."""
     return require_dir(workspace_root(env), name)
 
@@ -273,7 +275,7 @@ def require_dir(root: Path, name: str) -> Path:
     """`root/name`, если это каталог; иначе `ConfigError` с названным путём."""
     path = root / name
     if not path.is_dir():
-        raise ConfigError(f"workspace.root={root}: нет каталога {name}")
+        raise ConfigError(f"workspace.root={root}: no directory {name}")
     return path
 
 
@@ -301,14 +303,16 @@ def _read(path: Path) -> tuple[dict[str, object], os.stat_result]:
             text = fh.read().decode("utf-8")
     except FileNotFoundError as exc:
         if path.is_symlink():
-            raise ConfigError(f"{path}: висячая симлинка — конфиг не читается") from exc
-        raise ConfigError(f"{path}: файла нет — конфиг обязателен") from exc
+            raise ConfigError(
+                f"{path}: dangling symlink — the config cannot be read"
+            ) from exc
+        raise ConfigError(f"{path}: no file — the config is required") from exc
     except (OSError, UnicodeDecodeError) as exc:
-        raise ConfigError(f"{path}: не читается ({exc})") from exc
+        raise ConfigError(f"{path}: cannot be read ({exc})") from exc
     try:
         return tomllib.loads(text), read_stat
     except tomllib.TOMLDecodeError as exc:
-        raise ConfigError(f"{path}: не разбирается как TOML ({exc})") from exc
+        raise ConfigError(f"{path}: cannot be parsed as TOML ({exc})") from exc
 
 
 class _Parser:
@@ -324,10 +328,10 @@ class _Parser:
         self.unknown(data, _TOP, "")
         schema = self.string(data, "schema", "schema")
         if schema != SCHEMA:
-            raise self.fail("schema", f"ожидается {SCHEMA!r}, а не {schema!r}")
+            raise self.fail("schema", f"expected {SCHEMA!r}, not {schema!r}")
         mode = self.string(data, "mode", "mode")
         if mode not in MODES:
-            raise self.fail("mode", f"неизвестный режим {mode!r}; {'|'.join(MODES)}")
+            raise self.fail("mode", f"unknown mode {mode!r}; {'|'.join(MODES)}")
         strict = mode == "strict"
         acc = self.table(data, "accounts")
         accounts = Accounts(
@@ -340,15 +344,15 @@ class _Parser:
             # Один профиль на обе учётки стёр бы различитель merged_by agent/human.
             raise self.fail(
                 "accounts.human_gh_config_dir",
-                "в strict совпадает с accounts.agent_gh_config_dir — "
-                "у человека и агента профили gh обязаны различаться",
+                "in strict it equals accounts.agent_gh_config_dir — "
+                "the human and the agent must have different gh profiles",
             )
         if strict and accounts.agent == accounts.human:
             # Одна учётка на обе роли стёрла бы тот же различитель merged_by.
             raise self.fail(
                 "accounts.agent",
-                "в strict совпадает с accounts.human — "
-                "учётки человека и агента обязаны различаться",
+                "in strict it equals accounts.human — "
+                "the human and agent accounts must differ",
             )
         harness = self.table(data, "harness")
         app = self.table(data, "app") if "app" in data else None
@@ -378,12 +382,14 @@ class _Parser:
         if not isinstance(value, list) or not all(
             isinstance(item, str) and item for item in value
         ):
-            raise self.fail("review.pause_after", "ожидается список непустых строк")
+            raise self.fail(
+                "review.pause_after", "a list of non-empty strings is expected"
+            )
         unknown = [item for item in value if item not in REVIEW_STAGES]
         if unknown:
             raise self.fail(
                 "review.pause_after",
-                f"неизвестный этап {', '.join(unknown)}; допустимы: "
+                f"unknown stage {', '.join(unknown)}; allowed: "
                 f"{', '.join(REVIEW_STAGES)}",
             )
         return tuple(value)
@@ -391,7 +397,7 @@ class _Parser:
     def policy(self, data: dict[str, object], strict: bool) -> PolicySource | None:
         if "policy" not in data:
             if strict:
-                raise self.fail("policy", "таблица обязательна в режиме strict")
+                raise self.fail("policy", "the table is required in strict mode")
             return None
         pol = self.table(data, "policy")
         return PolicySource(
@@ -402,49 +408,49 @@ class _Parser:
 
     def unknown(self, data: Mapping[str, object], known: set[str], where: str) -> None:
         for key in sorted(set(data) - known):
-            raise ConfigError(f"{self.path}: неизвестный ключ {where}{key}")
+            raise ConfigError(f"{self.path}: unknown key {where}{key}")
 
     def table(self, data: dict[str, object], name: str) -> dict[str, object]:
         if name not in data:
-            raise self.fail(name, "таблица обязательна")
+            raise self.fail(name, "the table is required")
         value = data[name]
         if not isinstance(value, dict):
-            raise self.fail(name, "ожидается таблица")
+            raise self.fail(name, "a table is expected")
         self.unknown(value, set(_TABLES[name]), f"{name}.")
         return value
 
     def raw(self, data: Mapping[str, object], key: str, dotted: str) -> object:
         if key not in data:
-            raise self.fail(dotted, "ключ обязателен")
+            raise self.fail(dotted, "the key is required")
         return data[key]
 
     def string(self, data: Mapping[str, object], key: str, dotted: str) -> str:
         value = self.raw(data, key, dotted)
         if not isinstance(value, str) or not value:
-            raise self.fail(dotted, "ожидается непустая строка")
+            raise self.fail(dotted, "a non-empty string is expected")
         return value
 
     def login(self, data: Mapping[str, object], key: str) -> str:
         dotted = f"accounts.{key}"
         value = self.string(data, key, dotted)
         if not _LOGIN.fullmatch(value):
-            raise self.fail(dotted, f"{value!r} — не один логин GitHub")
+            raise self.fail(dotted, f"{value!r} is not a single GitHub login")
         return value
 
     def integer(self, data: Mapping[str, object], key: str, dotted: str) -> int:
         value = self.raw(data, key, dotted)
         if type(value) is not int:
-            raise self.fail(dotted, "ожидается целое число")
+            raise self.fail(dotted, "an integer is expected")
         return value
 
     def path_value(self, data: Mapping[str, object], key: str, dotted: str) -> Path:
         raw = self.string(data, key, dotted)
         if raw.startswith("~/") and raw[2:].startswith("/"):
             # `Path.home() / "/x"` — это `/x`: корень вместо домашнего каталога.
-            raise self.fail(dotted, f"путь {raw!r}: после `~/` лишний `/`")
+            raise self.fail(dotted, f"path {raw!r}: an extra `/` after `~/`")
         path = _expand(raw)
         if not path.is_absolute():
-            raise self.fail(dotted, f"путь {raw!r} не абсолютный (после `~/`)")
+            raise self.fail(dotted, f"path {raw!r} is not absolute (after `~/`)")
         return path
 
     def gh_dir(self, acc: Mapping[str, object], key: str, strict: bool) -> Path:
@@ -455,7 +461,7 @@ class _Parser:
             names = ", ".join(f"~/{rel}" for rel in STRICT_GH_DIRS)
             raise self.fail(
                 dotted,
-                f"в strict — только каталог, закрытый песочницей ({names})",
+                f"in strict — only a directory closed by the sandbox ({names})",
             )
         return path
 
@@ -472,7 +478,7 @@ def _expand(raw: str) -> Path:
 def _policy_field(name: str) -> Callable[[DfConfig], str]:
     def get(cfg: DfConfig) -> str:
         if cfg.policy is None:
-            raise ConfigError(f"policy.{name} — таблица [policy] не задана")
+            raise ConfigError(f"policy.{name} — the [policy] table is not set")
         return str(getattr(cfg.policy, name))
 
     return get
@@ -495,7 +501,7 @@ test_approver_version.__test__ = False  # type: ignore[attr-defined]
 
 def _approver_version(cfg: DfConfig) -> str:
     if cfg.mode != "test":
-        raise ConfigError("test.approver_version — ключ только для режима test")
+        raise ConfigError("test.approver_version — the key is only for test mode")
     return test_approver_version(cfg.accounts.human)
 
 
@@ -520,7 +526,7 @@ def get_value(cfg: DfConfig, key: str) -> str:
     """Значение ключа CLI (`mode`, `accounts.*`, `policy.*`, `workspace.root`)."""
     getter = _GETTERS.get(key)
     if getter is None:
-        raise ConfigError(f"{key} — неизвестный ключ CLI; {', '.join(_GETTERS)}")
+        raise ConfigError(f"{key} — unknown CLI key; {', '.join(_GETTERS)}")
     return getter(cfg)
 
 
@@ -532,23 +538,21 @@ def main(argv: list[str], env: Mapping[str, str] = os.environ) -> int:
         try:
             print(mode_or_strict(env))
         except ConfigError as exc:
-            print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
+            print(f"DarkFactory config: {exc}", file=sys.stderr)
             return 2
         return 0
     if len(argv) != 2 or argv[0] != "get":
-        print(
-            "использование: df_config.py get <ключ> | mode-or-strict", file=sys.stderr
-        )
+        print("usage: df_config.py get <key> | mode-or-strict", file=sys.stderr)
         return 2
     try:
         cfg = load(env)
     except ConfigError as exc:
-        print(f"конфиг DarkFactory: {exc}", file=sys.stderr)
+        print(f"DarkFactory config: {exc}", file=sys.stderr)
         return 2
     try:
         value = get_value(cfg, argv[1])
     except ConfigError as exc:
-        print(f"конфиг DarkFactory: {config_path(env)}: {exc}", file=sys.stderr)
+        print(f"DarkFactory config: {config_path(env)}: {exc}", file=sys.stderr)
         return 2
     print(value)
     return 0

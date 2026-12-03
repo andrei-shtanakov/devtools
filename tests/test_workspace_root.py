@@ -62,7 +62,7 @@ def test_workspace_root_dangling_symlink_raises(tmp_path, monkeypatch) -> None:
     cfg = Path(env["XDG_CONFIG_HOME"]) / "darkfactory" / "config.toml"
     cfg.unlink()
     cfg.symlink_to(tmp_path / "nowhere.toml")
-    with pytest.raises(df_config.ConfigError, match="висячая симлинка"):
+    with pytest.raises(df_config.ConfigError, match="dangling symlink"):
         df_config.workspace_root()
 
 
@@ -113,7 +113,7 @@ def test_workspace_dir_missing_names_path(tmp_path, monkeypatch) -> None:
     _cfg(tmp_path, monkeypatch, tmp_path / "ws")
     with pytest.raises(df_config.ConfigError) as err:
         df_config.workspace_dir("discovery")
-    assert f"workspace.root={tmp_path / 'ws'}: нет каталога discovery" in str(err.value)
+    assert f"workspace.root={tmp_path / 'ws'}: no directory discovery" in str(err.value)
 
 
 def test_ops_discovery_argv_uses_workspace_root(tmp_path, monkeypatch) -> None:
@@ -141,7 +141,7 @@ def test_ops_discovery_missing_dir_refuses_before_subprocess(
         raise AssertionError("subprocess вызван")
 
     monkeypatch.setattr(ops.subprocess, "run", boom)
-    with pytest.raises(df_config.ConfigError, match="нет каталога discovery"):
+    with pytest.raises(df_config.ConfigError, match="no directory discovery"):
         ops.RealOps()._discovery(["x"], str(tmp_path))  # noqa: SLF001
 
 
@@ -154,7 +154,7 @@ def test_accept_pr_target_dir_missing(tmp_path, monkeypatch, capsys) -> None:
     assert (
         rc == 2
         and "accept-pr: DarkFactory config" in out
-        and "нет каталога kapelle" in out
+        and "no directory kapelle" in out
     )
 
 
@@ -219,8 +219,8 @@ def test_script_fleet_root_env_beats_config(script, tmp_path, monkeypatch) -> No
 def test_script_without_config_refuses(script, tmp_path) -> None:
     done = _run(script, {"XDG_CONFIG_HOME": str(tmp_path / "empty")}, tmp_path)
     assert done.returncode == 2
-    assert "конфиг DarkFactory" in done.stderr and "config.toml" in done.stderr
-    assert done.stderr.count("конфиг DarkFactory") == 1, done.stderr
+    assert "DarkFactory config: " in done.stderr and "config.toml" in done.stderr
+    assert done.stderr.count("DarkFactory config") == 1, done.stderr
 
 
 @pytest.mark.no_df_config
@@ -302,7 +302,7 @@ def test_brief_tools_approve_missing_discovery_publishes_nothing(
     assert brief_tools.main(["approve", "--run", "r", "--pr", "1"]) == 2
     err = capsys.readouterr().err
     assert "brief-tools: DarkFactory config: workspace.root=" in err
-    assert "нет каталога discovery" in err and "Traceback" not in err
+    assert "no directory discovery" in err and "Traceback" not in err
     assert not target.exists()
 
 

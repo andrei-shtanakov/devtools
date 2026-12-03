@@ -6,6 +6,7 @@
 
 from __future__ import annotations
 
+import ast
 import os
 import re
 import subprocess
@@ -158,12 +159,12 @@ def test_table_as_scalar_refused(tmp_path: Path) -> None:
 
 def test_unknown_key_refused(tmp_path: Path) -> None:
     msg = _refused(tmp_path, STRICT.replace("[accounts]", "[acounts]"))
-    assert "неизвестный ключ acounts" in msg
+    assert "unknown key acounts" in msg
 
 
 def test_unknown_nested_key_refused(tmp_path: Path) -> None:
     text = STRICT.replace('ref = "main"', 'ref = "main"\nbranch = "x"')
-    assert "неизвестный ключ policy.branch" in _refused(tmp_path, text)
+    assert "unknown key policy.branch" in _refused(tmp_path, text)
 
 
 @pytest.mark.parametrize(
@@ -444,6 +445,86 @@ def test_df_cfg_sh_without_script_dir(tmp_path: Path) -> None:
     assert "script_dir" in done.stderr
 
 
+FRAME = "DarkFactory config: "
+
+
+def test_cli_frames_are_english_and_exact(tmp_path: Path) -> None:
+    """Три рамки CLI и строка usage — дословно (discovery#93): рамку
+    `DarkFactory config: ` дословно берёт discovery, её же ставят остальные
+    модули devtools; расхождение концов роняет этот тест."""
+    path = tmp_path / "darkfactory" / "config.toml"
+    empty = {"XDG_CONFIG_HOME": str(tmp_path)}
+    missing = _cli(empty, "get", "mode")
+    assert missing.stderr == f"{FRAME}{path}: no file — the config is required\n"
+    path.parent.mkdir(parents=True)
+    path.write_text("mode = [", encoding="utf-8")
+    broken = _cli(empty, "mode-or-strict")
+    assert broken.stderr.startswith(f"{FRAME}{path}: cannot be parsed as TOML (")
+    env = _write(tmp_path / "ok", STRICT)
+    cfg = df_config.config_path(env)
+    bad_key = _cli(env, "get", "accounts.nope")
+    assert bad_key.stderr.startswith(
+        f"{FRAME}{cfg}: accounts.nope — unknown CLI key; mode, accounts.human, "
+    )
+    usage = _cli(env, "set", "mode")
+    assert usage.stderr == "usage: df_config.py get <key> | mode-or-strict\n"
+    for done in (missing, broken, bad_key, usage):
+        assert done.returncode == 2 and done.stdout == ""
+
+
+@pytest.mark.parametrize("func", ["df_cfg", "df_cfg_mode"])
+def test_df_config_sh_without_script_dir_message(func: str) -> None:
+    done = subprocess.run(
+        ["sh", "-c", f". ./df_config.sh; {func} mode"],
+        cwd=ROOT,
+        env={k: v for k, v in os.environ.items() if k != "script_dir"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert (done.returncode, done.stdout) == (2, "")
+    assert done.stderr == (
+        f"{func}: script_dir is not set — source it from a devtools script\n"
+    )
+
+
+def _cyrillic_literals(path: Path) -> set[str]:
+    """Строковые константы с кириллицей вне докстрингов (AST)."""
+    tree = ast.parse(path.read_text(encoding="utf-8"))
+    docs = {
+        id(node.body[0].value)
+        for node in ast.walk(tree)
+        if isinstance(
+            node, ast.Module | ast.ClassDef | ast.FunctionDef | ast.AsyncFunctionDef
+        )
+        and node.body
+        and isinstance(node.body[0], ast.Expr)
+        and isinstance(node.body[0].value, ast.Constant)
+    }
+    return {
+        node.value
+        for node in ast.walk(tree)
+        if isinstance(node, ast.Constant)
+        and isinstance(node.value, str)
+        and id(node) not in docs
+        and re.search("[а-яА-ЯёЁ]", node.value)
+    }
+
+
+def test_only_lite_catalog_texts_stay_russian() -> None:
+    """Сообщения оператора — английские (discovery#93). По-русски остаются
+    только тексты баннера test: ключи каталога `lite/i18n_en.py` (русский
+    `dfl` печатает их как есть, английский переводит через `t()`), и строка
+    `test_banner_line` (английская пара — `lite.dfl.BANNER_LINE_EN`)."""
+    from lite import i18n_en
+
+    banner = {*df_config.TEST_RELAXATIONS, df_config.TEST_BANNER_HEADER}
+    assert banner <= set(i18n_en.EN)
+    line = {"режим test: ослаблено ", " проверок — список: dfl status -v"}
+    found = _cyrillic_literals(ROOT / "governance" / "df_config.py")
+    assert found == banner | line
+
+
 def test_get_harness_keys(tmp_path: Path) -> None:
     env = _write(tmp_path, STRICT)
     assert _cli(env, "get", "harness.author").stdout == "claude\n"
@@ -607,7 +688,7 @@ def test_cli_mode_or_strict_broken_file(tmp_path: Path) -> None:
     cfg.write_text("mode = [", encoding="utf-8")
     done = _cli({"XDG_CONFIG_HOME": str(tmp_path)}, "mode-or-strict")
     assert done.returncode == 2 and done.stdout == ""
-    assert "конфиг DarkFactory:" in done.stderr
+    assert "DarkFactory config: " in done.stderr
 
 
 def test_cli_mode_or_strict_reads_mode(tmp_path: Path) -> None:
@@ -688,14 +769,14 @@ def test_policy_rule_sha_unchanged(tmp_path: Path) -> None:
 
 
 def test_get_test_approver_version_strict_refused(tmp_path: Path) -> None:
-    with pytest.raises(ConfigError, match="только для режима test"):
+    with pytest.raises(ConfigError, match="the key is only for test mode"):
         df_config.get_value(_load_text(tmp_path, STRICT), "test.approver_version")
 
 
 def test_cli_test_approver_version_strict_refused(tmp_path: Path) -> None:
     env = _write(tmp_path, STRICT)
     res = _cli(env, "get", "test.approver_version")
-    assert res.returncode == 2 and "только для режима test" in res.stderr
+    assert res.returncode == 2 and "the key is only for test mode" in res.stderr
 
 
 def test_cli_usage_lists_mode_or_strict() -> None:
@@ -726,7 +807,7 @@ def test_review_pause_after_unknown_stage_rejected(tmp_path: Path, name: str) ->
     запятая в имени исказила бы значение CLI-getter (#778)."""
     text = STRICT + f'\n[review]\npause_after = ["{name}"]\n'
     refusal = _refused(tmp_path, text)
-    assert "review.pause_after" in refusal and "неизвестный этап" in refusal
+    assert "review.pause_after" in refusal and "unknown stage" in refusal
 
 
 def test_review_stages_match_both_paths() -> None:

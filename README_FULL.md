@@ -563,7 +563,7 @@ values is `templates/darkfactory/config.strict.example.toml` (the code does not 
 - Installation on a host (the owner's action, before merging a PR that reads the config):
   `mkdir -p ~/.config/darkfactory && cp templates/darkfactory/config.strict.example.toml ~/.config/darkfactory/config.toml`,
   the check: `python3 -I governance/df_config.py get accounts.agent` prints `ai-prosto`.
-  Scripts that read the accounts from the config (`review-pr.sh`, `df_cfg`) stop without the file at "no config" (the message itself is Russian: «файла нет — конфиг обязателен»); the policy source does not require the config. The host's system `python3` must be ≥ 3.11 (otherwise a refusal naming the version). The guard
+  Scripts that read the accounts from the config (`review-pr.sh`, `df_cfg`) stop without the file at `DarkFactory config: <path>: no file — the config is required`; the policy source does not require the config. The host's system `python3` must be ≥ 3.11 (otherwise a refusal naming the version). The guard
   `tests/test_no_owner_identities.py` does not let the literals come back into the code.
 
 ## DarkFactory installation: stage 1

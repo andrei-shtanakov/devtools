@@ -154,5 +154,5 @@ def test_df_config_names_old_python() -> None:
         text=True,
     )
     assert res.returncode == 2, res.stderr
-    assert "нужен Python ≥ 3.11 (сейчас 3.9)" in res.stderr
+    assert "Python ≥ 3.11 is required (now 3.9)" in res.stderr
     assert "Traceback" not in res.stderr
