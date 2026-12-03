@@ -23,7 +23,7 @@ from df.config import REQUIRED_CLI, ConfigError, InstallConfig
 from df.journal import Stable
 from df.paths import Layout
 
-README = Path(__file__).resolve().parents[2] / "README.md"
+README = Path(__file__).resolve().parents[2] / "README_FULL.md"
 SECTION = "## Установка DarkFactory: этап 1"
 #: The one placeholder of the documented argv: the human's manifest commit.
 SHA_PLACEHOLDER = "<sha-манифеста>"

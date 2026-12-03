@@ -1964,7 +1964,7 @@ def test_doctor_damaged_phases_are_named(
 def test_readme_documents_unknown_procedure() -> None:
     """Owner decision 03.11: the operator's five steps of spec 5.4 are in the
     README, and the stage-2 section lists the four roles."""
-    readme = (Path(__file__).resolve().parents[2] / "README.md").read_text()
+    readme = (Path(__file__).resolve().parents[2] / "README_FULL.md").read_text()
     head = "### Издатель: исход `unknown` мержа"
     assert head in readme
     section = readme.split(head, 1)[1].split("\n### ", 1)[0]
