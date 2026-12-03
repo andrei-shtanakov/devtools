@@ -238,7 +238,7 @@ def _create(ops, state, branch: str, data: bytes, brief_text: str, dir_: str) ->
     ops.commit_paths(
         state.target_dir,
         paths,
-        f"brief: заявка на одобрение discovery-брифа {state.ws_id}",
+        f"brief: approval request for the discovery brief {state.ws_id}",
     )
     # До push (ревью части B, B3): локальный коммит над базой меняет ровно
     # два пути предложения; его SHA — то, что обязан нести будущий PR.
@@ -265,20 +265,21 @@ def _open_pr(ops, state, branch: str, default, policy_sha: str, head: str) -> in
     """
     repo = policy_rule.policy_source()[0]
     body = (
-        "Акт одобрения discovery-брифа (D5): мерж этого PR учёткой человека из "
-        "политики подписи — это подпись брифа, а не одобрение governance-узлов.\n\n"
+        "Approval act of the discovery brief (D5): the merge of this PR by a "
+        "human account from the signing policy is the signature of the brief, "
+        "not an approval of governance nodes.\n\n"
         f"policy: {repo}@{policy_sha}\n\n"
-        "Если ruleset цели требует одобряющего ревью — перед мержем: "
-        f"`sh review-pr.sh {state.repo} <этот PR>`.\n"
-        "Мерж: `make human-merge ARGS='<repo> <этот PR>'`; затем "
-        f"`make brief-approve RUN={state.run_id} PR=<этот PR>`.\n"
+        "If the ruleset of the target requires an approving review — before "
+        f"the merge: `sh review-pr.sh {state.repo} <this PR>`.\n"
+        "Merge: `make human-merge ARGS='<repo> <this PR>'`; then "
+        f"`make brief-approve RUN={state.run_id} PR=<this PR>`.\n"
     )
     try:
         number = ops.create_pr(
             state.target_dir,
             state.repo_slug,
             branch,
-            f"brief: одобрение discovery-брифа {state.ws_id}",
+            f"brief: approval of the discovery brief {state.ws_id}",
             body,
             LABEL,
             base=default.name,

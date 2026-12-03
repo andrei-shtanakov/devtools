@@ -880,14 +880,14 @@ def test_joined_node_is_announced_by_the_candidate_pr_text(world: World) -> None
     key, op = _request_over(world, "design")
     pr = op["candidate_pr"]
     head_before = world.forge.head_of(op["branch"])
-    assert "Узлы: design." in world.forge.prs[pr]["body"]
+    assert "Nodes: design." in world.forge.prs[pr]["body"]
 
     approve(world, "acceptance")
 
     rec = world.forge.prs[pr]
     assert world.forge.edits == [pr]
     assert "design, acceptance" in rec["title"]
-    assert "Узлы: design, acceptance." in rec["body"]
+    assert "Nodes: design, acceptance." in rec["body"]
     assert rec["head_at_edit"] == head_before, "текст правится до push"
     assert world.state.ops[key]["candidate_nodes"] == ["design", "acceptance"]
 
@@ -3679,7 +3679,7 @@ def test_publish_wave_refuses_paths_outside_the_surface(waves_world: World) -> N
     (w.target / "README.md").write_text("tampered\n", encoding="utf-8")
     _git(w.target, "commit", "-qam", "foreign path")
     al.record_head_sha(w.state, key, _git(w.target, "rev-parse", "HEAD"))
-    with pytest.raises(RuntimeError, match="вне поверхности"):
+    with pytest.raises(RuntimeError, match="outside the candidate surface"):
         pub.publish_wave(w.state, w.ops, key, _wave_records())
     assert w.forge.prs == {}, "PR не создан"
 

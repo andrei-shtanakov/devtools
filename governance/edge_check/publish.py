@@ -87,7 +87,7 @@ def surface_violations(
     head = op.get("head_sha")
     changed = ops.commit_files(state.target_dir, head) if head else None
     if changed is None:
-        raise an._unresolved(f"состав коммита заявки {head!r}")
+        raise an._unresolved(f"files of request commit {head!r}")
     return act_surface.surface_violations(
         changed,
         ws_id=state.ws_id,
@@ -101,7 +101,7 @@ def surface_violations(
 
 #: Вердикт уровня, принятого человеком вопреки замечаниям (только `test`).
 OVERRIDE = "OVERRIDE"
-OVERRIDE_TEXT = "принято человеком вопреки замечаниям"
+OVERRIDE_TEXT = "accepted by a human despite the findings"
 #: Digest'ы находок, принятых человеком (`edge_override.finding_digest`).
 Overridden = set[str] | None
 
@@ -153,20 +153,20 @@ def checklist_body(
     verdict = level_verdict(records, overridden)
     lines = [
         f"<!-- {EDGE_MARKER} head={head} -->",
-        f"Edge-check волны W{state.wave} прогона `{state.run_id}`: {verdict}.",
+        f"Edge-check of wave W{state.wave} of run `{state.run_id}`: {verdict}.",
         "",
     ]
     if verdict == OVERRIDE and overridden:
         keys = edge_override.accepted(records, overridden) or set()
         lines += [
-            f"Узел: {OVERRIDE_TEXT} (режим test, журнал "
-            f"`{edge_override.JOURNAL}` прогона): "
+            f"Node: {OVERRIDE_TEXT} (test mode, journal "
+            f"`{edge_override.JOURNAL}` of the run): "
             + ", ".join(f"`{n}/{e}/{r}`" for n, e, r in sorted(keys))
             + ".",
             "",
         ]
     lines += [
-        "| узел | ребро | вердикт | check_identity | subject sha256 |",
+        "| node | edge | verdict | check_identity | subject sha256 |",
         "|---|---|---|---|---|",
     ]
     for (node, edge), record in sorted(records.items()):
@@ -178,18 +178,20 @@ def checklist_body(
     lines += [
         "",
         (
-            f"Evidence: `{evidence_dir(state)}/<node>--<edge>.json` — по файлу на "
-            "ребро; действующие результаты — леджер прогона (D12)."
+            f"Evidence: `{evidence_dir(state)}/<node>--<edge>.json` — one file per "
+            "edge; the results in force are in the run ledger (D12)."
         ),
         (
-            "Это одобрение публикует результат edge-check (D16) и снимает правило "
-            "одобряющего ревью; подписью узла оно НЕ является — акт одобрения — "
-            "approve этого PR человеком из human_approvers по его голове "
-            "(review/v1, §9.1); мержить candidate не нужно, его доставляет агент."
+            "This approval publishes the edge-check result (D16) and satisfies the "
+            "approving-review rule; it is NOT a node signature — the approval act "
+            "is an approve of this PR by a human from human_approvers on its head "
+            "(review/v1, §9.1); the candidate needs no merge by a human, the agent "
+            "delivers it."
             if act == ACT_REVIEW_V1
-            else "Это одобрение публикует результат edge-check (D16) и снимает "
-            "правило одобряющего ревью; подписью узла оно НЕ является — подпись "
-            "создаёт мерж candidate человеком из allowlist."
+            else "This approval publishes the edge-check result (D16) and "
+            "satisfies the approving-review rule; it is NOT a node signature — "
+            "the signature is created by the merge of the candidate by a human "
+            "from the allowlist."
         ),
     ]
     return "\n".join(lines)
@@ -233,8 +235,8 @@ def publish_wave(
     head = op.get("head_sha")
     if not head:
         raise RuntimeError(
-            f"заявка {key} без head_sha — ветка не приведена к снимку; "
-            "сперва propose_from_source"
+            f"request {key} has no head_sha — the branch is not brought to the "
+            "snapshot; propose_from_source first"
         )
     if state.mode != "test":
         overridden = None
@@ -243,8 +245,8 @@ def publish_wave(
     bad = surface_violations(state, ops, dag, op, key)
     if bad:
         raise RuntimeError(
-            f"коммит заявки {key} ({head[:8]}) меняет пути вне поверхности "
-            f"candidate (D16): {', '.join(bad)} — PR не создаётся"
+            f"the commit of request {key} ({head[:8]}) changes paths outside the "
+            f"candidate surface (D16): {', '.join(bad)} — the PR is not created"
         )
     # Уже созданный PR (режим reapprove: `approve_node` пушит и создаёт PR
     # ДО адаптера) сверяется с записанной головой ДО evidence-коммита:
@@ -272,12 +274,13 @@ def publish_wave(
             ops,
             state.target_dir,
             list(files),
-            f"evidence: edge-check волны W{state.wave} для заявки {key} (fleet-agent)",
+            f"evidence: edge-check of wave W{state.wave} for request {key} "
+            "(fleet-agent)",
             force_paths=tuple(files),
         )
         new_head = ops.rev_parse(state.target_dir, "HEAD")
         if new_head is None:
-            raise an._unresolved("HEAD после evidence-коммита")
+            raise an._unresolved("HEAD after the evidence commit")
         al.record_head_sha(state, key, new_head)
         head = new_head
     an.publish_request(state, ops, key, legacy_bundle=legacy_bundle)
@@ -331,9 +334,9 @@ def _pushed_head_code(state: RunState, ops: Ops, pr: int, op: dict) -> int | Non
     ours = ops.is_ancestor(state.target_dir, remote, head)
     if ours is None or ours:
         print(
-            f"publish: голова PR #{pr} ({remote[:8]}) не догнала наш push "
-            f"({head[:8]}) за {_HEAD_SETTLE_TRIES} чтений — форджа отстаёт, "
-            "не чужой push; повторите resume"
+            f"publish: the head of PR #{pr} ({remote[:8]}) did not catch up with "
+            f"our push ({head[:8]}) in {_HEAD_SETTLE_TRIES} reads — the forge is "
+            "lagging, not someone else's push; run resume again"
         )
         return CODE_UNRESOLVED
     return CODE_HEAD_MOVED

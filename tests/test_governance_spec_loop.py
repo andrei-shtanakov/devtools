@@ -1869,6 +1869,49 @@ def test_historical_bundle_pr_does_not_block_wave_recovery(
     )
 
 
+@pytest.mark.parametrize(
+    "op",
+    [
+        {"nodes": ["charter"]},
+        {"nodes": ["charter"], "policy": {"repo": "o/policy", "sha": "a" * 40}},
+        {
+            "nodes": ["charter"],
+            "act": "review/v1",
+            "policy": {"activation_commit": "b" * 40},
+        },
+    ],
+    ids=["legacy", "legacy-policy", "review-v1"],
+)
+def test_wave_run_id_is_read_from_old_and_new_candidate_bodies(op) -> None:
+    """#769: тело candidate-PR теперь английское, а PR со старым русским телом
+    живут в фордже. Восстановление читает только строку `run-id:` — она одна
+    в обеих формах."""
+    from types import SimpleNamespace
+
+    from governance import approve_node
+
+    run_id = "fleet-inbox-20260901-a1b2c3"
+    state = SimpleNamespace(ws_id="fleet-inbox-20260901", run_id=run_id)
+    today = approve_node._candidate_text(state, op, None)  # type: ignore[arg-type]
+    old = _wave_pr(10, 1, 0, 1)["body"]
+    assert "Предложение об одобрении узлов бандла" in old
+    assert "Proposal to approve the nodes of bundle" in today
+    for body in (old, today):
+        found = spec_loop._WAVE_RUN_ID_RE.search(body)
+        assert found is not None and found.group("run_id") == run_id
+    if "sha" in op.get("policy", {}):
+        # `human-merge.sh` берёт пин первой строкой вида `policy: <repo>@<sha>`.
+        pins = re.findall(r"policy: [^@ ]*@([0-9a-f]{40})", today)
+        assert pins == ["a" * 40]
+    if op.get("act") == "review/v1":
+        # `act_request.mirror_mismatch` ждёт РОВНО одну строку каждого ключа:
+        # английская проза тела не должна дать вторую «act: …».
+        from governance.act_request import _body_values
+
+        assert _body_values(today, "act") == ["review/v1"]
+        assert _body_values(today, "policy-activation") == ["b" * 40]
+
+
 def test_missing_ledger_recovers_wave_run_from_candidate_prs(
     runs_root, tmp_path, monkeypatch, capsys
 ) -> None:

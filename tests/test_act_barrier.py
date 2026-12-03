@@ -211,7 +211,9 @@ def test_identity_only_for_request_branches() -> None:
 def test_without_attestation_incomplete() -> None:
     got = run(Ops([]), attested=())
     assert got.items == () and not got.complete
-    assert got.gaps == ("draining других установок не подтверждён (--attest-drained)",)
+    assert got.gaps == (
+        "draining of the other installations is not confirmed (--attest-drained)",
+    )
 
 
 def test_clean_and_attested_complete() -> None:
@@ -222,7 +224,7 @@ def test_clean_and_attested_complete() -> None:
 def test_draining_off_incomplete() -> None:
     got = run(Ops([]), draining=False)
     assert not got.complete and got.gaps == (
-        "draining не включён (act.toml act_migration)",
+        "draining is not enabled (act.toml act_migration)",
     )
 
 
@@ -231,13 +233,19 @@ def test_draining_off_incomplete() -> None:
     [
         (
             CAND,
-            "#5 candidate OPEN без маркера: манифеста нет в голове; маркера миграции нет",
+            (
+                "#5 candidate OPEN without a marker: no manifest in the "
+                "head; no migration marker"
+            ),
         ),
         (
             FINAL,
-            "#5 finalize OPEN без маркера: манифеста нет в голове; маркера миграции нет",
+            (
+                "#5 finalize OPEN without a marker: no manifest in the head; "
+                "no migration marker"
+            ),
         ),
-        ("brief/ws-7", "#5 brief-PR OPEN — заявка v1 без маркера"),
+        ("brief/ws-7", "#5 brief-PR OPEN — a v1 request without a marker"),
     ],
     ids=["candidate", "finalize", "brief"],
 )
@@ -254,14 +262,23 @@ def test_open_review_candidate_is_not_a_barrier() -> None:
 @pytest.mark.parametrize(
     "text,reason",
     [
-        ("act: review/v1\n", "манифест не разобран"),  # не манифест: строгий разбор
-        ("schema: [не yaml\n", "манифест не разобран"),
-        (manifest(ws_id="ws-8"), "манифест чужой заявки: manifest: ws_id"),
+        (
+            "act: review/v1\n",
+            "the manifest is not parsed",
+        ),  # не манифест: строгий разбор
+        ("schema: [не yaml\n", "the manifest is not parsed"),
+        (
+            manifest(ws_id="ws-8"),
+            "the manifest belongs to another request: manifest: ws_id",
+        ),
         (
             manifest(request_id="approve-2-1-2"),
-            "манифест чужой заявки: manifest: request_id",
+            "the manifest belongs to another request: manifest: request_id",
         ),
-        (manifest(product="owner/q"), "манифест чужой заявки: manifest: product"),
+        (
+            manifest(product="owner/q"),
+            "the manifest belongs to another request: manifest: product",
+        ),
     ],
     ids=["not_manifest", "bad_yaml", "ws_id", "request_id", "product"],
 )
@@ -284,7 +301,10 @@ def test_merged_legacy_without_signature_in_base_is_live() -> None:
         files={(TIP, NODE): signed(by="bob", at="2026-09-01T00:00:00Z")},
     )
     assert run(ops).items == (
-        (f"#5 candidate MERGED: {NODE} — подпись другого акта — merged-but-unrecorded"),
+        (
+            f"#5 candidate MERGED: {NODE} — signature of another act — "
+            "merged-but-unrecorded"
+        ),
     )
 
 
@@ -295,7 +315,7 @@ def test_unapproved_node_in_base_is_live() -> None:
         [pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], files={(TIP, NODE): text}
     )
     items = run(ops).items
-    assert len(items) == 1 and "статус узла в базе не approved" in items[0]
+    assert len(items) == 1 and "the node status in the base is not approved" in items[0]
 
 
 def test_node_covered_later_is_resolved() -> None:
@@ -318,7 +338,10 @@ def test_partial_finalize_leaves_candidate_live() -> None:
     )
     got = run(ops)
     assert got.items == (
-        (f"#5 candidate MERGED: {NODE2} — узла нет в базе — merged-but-unrecorded"),
+        (
+            f"#5 candidate MERGED: {NODE2} — the node is not in the base "
+            "— merged-but-unrecorded"
+        ),
     )
 
 
@@ -326,7 +349,10 @@ def test_empty_finalize_does_not_resolve() -> None:
     """B1-13: состав берётся из candidate, а не из (пустого) finalize."""
     ops = Ops([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], pr_files={6: ()})
     assert run(ops).items == (
-        (f"#5 candidate MERGED: {NODE} — узла нет в базе — merged-but-unrecorded"),
+        (
+            f"#5 candidate MERGED: {NODE} — the node is not in the base — "
+            "merged-but-unrecorded"
+        ),
     )
 
 
@@ -335,7 +361,7 @@ def test_candidate_without_pending_nodes_is_live() -> None:
         [pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], files={(HEAD, NODE): signed()}
     )
     got = run(ops)
-    assert len(got.items) == 1 and "узлов на одобрении не найдено" in got.items[0]
+    assert len(got.items) == 1 and "no nodes pending approval found" in got.items[0]
 
 
 @pytest.mark.parametrize(
@@ -346,7 +372,7 @@ def test_merged_candidate_without_finalize_is_live(finalize: str | None) -> None
     prs = [pr(5, CAND, "MERGED")] + ([pr(6, FINAL, finalize)] if finalize else [])
     got = run(Ops(prs, files={(TIP, NODE): signed()}))
     assert got.items[0] == (
-        "#5 candidate MERGED без смёрженного finalize — pending-finalize"
+        "#5 candidate MERGED without a merged finalize — pending-finalize"
     )
 
 
@@ -358,11 +384,14 @@ def test_human_migration_marker_resolves() -> None:
 @pytest.mark.parametrize(
     "comment,reason",
     [
-        (PrComment("c1", "ai-prosto", MARK, "t", None), "маркер не от human_approvers"),
-        (PrComment("c1", "alice", MARK, "t", "2026-10-11"), "маркер правлен"),
+        (
+            PrComment("c1", "ai-prosto", MARK, "t", None),
+            "the marker is not from human_approvers",
+        ),
+        (PrComment("c1", "alice", MARK, "t", "2026-10-11"), "the marker was edited"),
         (
             PrComment("c1", "alice", "<!-- act-migrated: approve-2-1-1 -->", "t", None),
-            "маркер не этой заявки",
+            "the marker is not of this request",
         ),
         (
             PrComment(
@@ -372,7 +401,7 @@ def test_human_migration_marker_resolves() -> None:
                 "t",
                 None,
             ),
-            "маркер не этой заявки",
+            "the marker is not of this request",
         ),
         (
             PrComment(
@@ -382,7 +411,7 @@ def test_human_migration_marker_resolves() -> None:
                 "t",
                 None,
             ),
-            "маркер не этой заявки",
+            "the marker is not of this request",
         ),
         (
             PrComment(
@@ -392,7 +421,7 @@ def test_human_migration_marker_resolves() -> None:
                 "t",
                 None,
             ),
-            "маркер не этой заявки",
+            "the marker is not of this request",
         ),
     ],
     ids=["author", "edited", "old_form", "ws_id", "request_id", "product"],
@@ -439,10 +468,10 @@ def _brief_runs(monkeypatch, tmp_path, runs: dict[str, tuple[dict, bool]]) -> No
         (
             {"repo": "owner/q", "pr": 7},
             True,
-            "нет прогона с interview.approval этого PR",
+            "no run with interview.approval of this PR",
         ),
-        ({"repo": P, "pr": 8}, True, "нет прогона с interview.approval этого PR"),
-        ({"repo": P, "pr": 7}, False, "нет файла штампа брифа"),
+        ({"repo": P, "pr": 8}, True, "no run with interview.approval of this PR"),
+        ({"repo": P, "pr": 7}, False, "no brief stamp file"),
     ],
     ids=["match", "other_product", "other_pr", "no_stamp"],
 )
@@ -473,7 +502,7 @@ def test_local_live_request_without_pr_is_item(monkeypatch) -> None:
     monkeypatch.setattr(rs, "load", lambda rid: states[rid])
     monkeypatch.setattr(al, "live_requests", lambda state: [((2, 1, 1), {})])
     got = run(Ops([]), runs=("r1", "r2"))
-    assert got.items == ("r1:approve-2-1-1 — заявка без маркера до PR",)
+    assert got.items == ("r1:approve-2-1-1 — a request without a marker before the PR",)
 
 
 def _ledger(monkeypatch, live: list) -> None:
@@ -494,7 +523,7 @@ def test_closed_candidate_with_live_record_is_item(monkeypatch) -> None:
     _ledger(monkeypatch, [((2, 1, 1), {"candidate_pr": 5})])
     got = run(Ops([pr(5, CAND, "CLOSED")]), runs=("r1",))
     assert got.items == (
-        "#5 candidate CLOSED без мержа — живая заявка r1:approve-2-1-1 без маркера",
+        "#5 candidate CLOSED without a merge — live request r1:approve-2-1-1 without a marker",  # noqa: E501 — строка таблицы тождеств
     )
 
 
@@ -510,7 +539,9 @@ def test_local_live_request_with_pr_is_item(monkeypatch) -> None:
     назвал (PR не виден списку) — фильтр «до PR» снят."""
     _ledger(monkeypatch, [((2, 1, 1), {"candidate_pr": 9})])
     got = run(Ops([]), runs=("r1",))
-    assert got.items == ("r1:approve-2-1-1 — заявка без маркера (candidate #9)",)
+    assert got.items == (
+        "r1:approve-2-1-1 — a request without a marker (candidate #9)",
+    )
 
 
 def test_open_candidate_not_duplicated_by_local_pass(monkeypatch) -> None:
@@ -529,7 +560,7 @@ def test_cli_closed_candidate_with_live_record_exits_live(monkeypatch, capsys) -
         ["--attest-drained", "f"],
     )
     assert got == act_barrier.EXIT_LIVE
-    assert "#5 candidate CLOSED без мержа" in capsys.readouterr().out
+    assert "#5 candidate CLOSED without a merge" in capsys.readouterr().out
 
 
 def test_unreadable_local_ledger_incomplete(monkeypatch) -> None:
@@ -540,13 +571,15 @@ def test_unreadable_local_ledger_incomplete(monkeypatch) -> None:
 
     monkeypatch.setattr(rs, "load", broken)
     got = run(Ops([]), runs=("r1",))
-    assert not got.complete and "леджер r1 не читается" in got.gaps[0]
+    assert not got.complete and "ledger r1 cannot be read" in got.gaps[0]
 
 
 def test_broken_pagination_incomplete() -> None:
     got = run(Ops([], fail_list=True))
     assert not got.complete and got.items == ()
-    assert got.gaps == ("список PR owner/p неполон: graphql: pagination broken",)
+    assert got.gaps == (
+        "the PR list of owner/p is incomplete: graphql: pagination broken",
+    )
 
 
 def test_invalidate_posts_marker_for_human_only() -> None:
@@ -594,7 +627,9 @@ def test_review_preview_unavailable_product_incomplete() -> None:
     bad = Ops([], fail_list=True)
     got = act_barrier.live_review_requests({"owner/p": good, "owner/b": bad})
     assert len(got.items) == 1 and not got.complete
-    assert got.gaps == ("owner/b: список PR неполон — graphql: pagination broken",)
+    assert got.gaps == (
+        "owner/b: the PR list is incomplete — graphql: pagination broken",
+    )
 
 
 class _Unreadable(Ops):
@@ -634,8 +669,8 @@ class _Unreadable(Ops):
 @pytest.mark.parametrize(
     "what,gap",
     [
-        ("head", "#5: голова не прочитана"),
-        ("manifest", "#5: манифест не прочитан — сеть"),
+        ("head", "#5: the head was not read"),
+        ("manifest", "#5: the manifest was not read — сеть"),
     ],
     ids=["head", "manifest"],
 )
@@ -648,7 +683,7 @@ def test_unreadable_head_or_manifest_is_a_gap(what: str, gap: str) -> None:
 def test_unreadable_comments_are_a_gap() -> None:
     """`_migrated`: комментарии PR не прочитаны — маркер не установлен, пробел."""
     got = run(_Unreadable([pr(5, CAND, "OPEN")], what="comments"))
-    assert got.items == () and got.gaps == ("#5: комментарии не прочитаны — сеть",)
+    assert got.items == () and got.gaps == ("#5: the comments were not read — сеть",)
 
 
 def test_unreadable_candidate_file_is_a_gap() -> None:
@@ -657,7 +692,7 @@ def test_unreadable_candidate_file_is_a_gap() -> None:
     ops = _Unreadable([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], what="file")
     got = run(ops)
     assert got.items == ()
-    assert got.gaps == (f"#5: {NODE} в голове candidate не прочитан",)
+    assert got.gaps == (f"#5: {NODE} in the head of the candidate was not read",)
 
 
 def test_node_without_frontmatter_in_base_is_live() -> None:
@@ -668,7 +703,7 @@ def test_node_without_frontmatter_in_base_is_live() -> None:
         files={(TIP, NODE): "тело без frontmatter\n"},
     )
     items = run(ops).items
-    assert len(items) == 1 and "статус узла в базе не approved" in items[0]
+    assert len(items) == 1 and "the node status in the base is not approved" in items[0]
 
 
 def test_unnamed_candidate_merger_is_a_gap() -> None:
@@ -684,7 +719,7 @@ def test_unnamed_candidate_merger_is_a_gap() -> None:
     )
     got = run(ops)
     assert got.items == ()
-    assert got.gaps == ("#5: кто и когда смёржил candidate — не прочитано",)
+    assert got.gaps == ("#5: who merged the candidate and when — not read",)
 
 
 def test_merged_finalize_found_among_closed_duplicates() -> None:
@@ -787,7 +822,7 @@ def test_cli_forge_failure_is_incomplete(monkeypatch, capsys) -> None:
     got = _cli(
         monkeypatch, Broken([pr(5, CAND, "OPEN")]), _live(), ["--attest-drained", "f"]
     )
-    assert got == 3 and "gap: #5: факты PR не установлены" in capsys.readouterr().out
+    assert got == 3 and "gap: #5: PR facts not established" in capsys.readouterr().out
 
 
 # --- C1 ревью Task 16: форма записей — та, что строит RealOps -------------------------
@@ -859,7 +894,9 @@ def test_unexpected_record_shape_is_a_gap(bad: dict) -> None:
 
     got = run(Odd([]))
     assert got.items == () and not got.complete
-    assert got.gaps == ("список PR owner/p неполон: 1 записей неожиданной формы",)
+    assert got.gaps == (
+        "the PR list of owner/p is incomplete: 1 records of unexpected form",
+    )
 
 
 def test_forge_exception_per_pr_is_a_gap() -> None:
@@ -871,7 +908,7 @@ def test_forge_exception_per_pr_is_a_gap() -> None:
 
     got = run(Broken([pr(5, CAND, "OPEN")]))
     assert got.items == () and not got.complete
-    assert got.gaps[0].startswith("#5: факты PR не установлены — CalledProcessError")
+    assert got.gaps[0].startswith("#5: PR facts not established — CalledProcessError")
 
 
 def test_listing_through_real_graphql_parser() -> None:
@@ -888,7 +925,10 @@ def test_listing_through_real_graphql_parser() -> None:
 
     got = run(Live([pr(5, CAND, "OPEN")]))
     assert got.items == (
-        "#5 candidate OPEN без маркера: манифеста нет в голове; маркера миграции нет",
+        (
+            "#5 candidate OPEN without a marker: no manifest in the "
+            "head; no migration marker"
+        ),
     )
 
 
@@ -902,14 +942,14 @@ def test_review_preview_unread_pr_is_a_gap() -> None:
         {P: _Unreadable([pr(5, CAND, "OPEN")], what="manifest")}
     )
     assert got.items == () and got.complete is False
-    assert got.gaps == ("owner/p#5: манифест не прочитан — сеть",)
+    assert got.gaps == ("owner/p#5: the manifest was not read — сеть",)
 
 
 def test_legacy_base_tip_unread_is_a_gap() -> None:
-    """`_legacy_resolved`: голова базы не прочитана — пробел."""
+    """`_legacy_resolved`: the head of the base was not read — пробел."""
     ops = _Unreadable([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], what="tip")
     got = run(ops)
-    assert got.items == () and got.gaps == ("#5: голова базы не прочитана",)
+    assert got.items == () and got.gaps == ("#5: the head of the base was not read",)
 
 
 def test_legacy_base_node_unread_is_a_gap() -> None:
@@ -922,7 +962,7 @@ def test_legacy_base_node_unread_is_a_gap() -> None:
             return super().repo_file_fact(slug, sha, path)
 
     got = run(BaseDown([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")]))
-    assert got.items == () and got.gaps == (f"#5: {NODE} в базе не прочитан",)
+    assert got.items == () and got.gaps == (f"#5: {NODE} in the base was not read",)
 
 
 def test_candidate_files_unread_is_a_gap() -> None:
@@ -930,7 +970,7 @@ def test_candidate_files_unread_is_a_gap() -> None:
     ops = _Unreadable([pr(5, CAND, "MERGED"), pr(6, FINAL, "MERGED")], what="pr_files")
     got = run(ops)
     assert got.items == ()
-    assert got.gaps == ("#5: состав или голова candidate не прочитаны",)
+    assert got.gaps == ("#5: the files or the head of the candidate were not read",)
 
 
 # --- M1/M6 ревью Task 16: коды CLI и человеческий контекст ----------------------------
@@ -1037,7 +1077,9 @@ def test_listing_any_read_failure_is_a_gap(error: Exception) -> None:
 
     got = act_barrier.live_review_requests({P: Down([])})
     assert got.items == () and got.complete is False
-    assert got.gaps == (f"owner/p: список PR неполон — {str(error) or repr(error)}",)
+    assert got.gaps == (
+        f"owner/p: the PR list is incomplete — {str(error) or repr(error)}",
+    )
 
 
 def test_listing_non_list_answer_is_a_gap() -> None:
@@ -1048,7 +1090,9 @@ def test_listing_non_list_answer_is_a_gap() -> None:
             return 7
 
     got = run(Odd([]))
-    assert not got.complete and got.gaps[0].startswith("список PR owner/p неполон: ")
+    assert not got.complete and got.gaps[0].startswith(
+        "the PR list of owner/p is incomplete: "
+    )
 
 
 def test_review_preview_per_pr_exception_is_a_gap() -> None:
@@ -1061,7 +1105,7 @@ def test_review_preview_per_pr_exception_is_a_gap() -> None:
     got = act_barrier.live_review_requests({P: Broken([pr(5, CAND, "OPEN")])})
     assert got.items == () and got.complete is False
     assert got.gaps[0].startswith(
-        "owner/p#5: факты PR не установлены — CalledProcessError"
+        "owner/p#5: PR facts not established — CalledProcessError"
     )
 
 

@@ -1234,7 +1234,12 @@ def _review_pause(value: str) -> tuple[str, ...]:
 
 def main(argv: list[str] | None = None) -> int:
     """CLI кнопки: `--subject` + `--repo`, остальное выводится."""
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(
+        description=(
+            "Operator button `make spec-loop`: one command drives a workstream "
+            "through the pipeline and stops at every human boundary."
+        )
+    )
     parser.add_argument("--subject", required=True)
     parser.add_argument("--repo", required=True)
     parser.add_argument("--ws-id", help="override of the slug+date derivation")
@@ -1659,7 +1664,8 @@ def main(argv: list[str] | None = None) -> int:
             if not runner.interview_hints_quiet():
                 print(
                     "the interview has started — answer the stakeholder outside "
-                    f"spec-loop and run again: make spec-loop … ARGS='--need … --run-id "
+                    "spec-loop and run again: make spec-loop … ARGS='--need … "
+                    f"--run-id "
                     f"{started.run_id}'"
                 )
             return 0

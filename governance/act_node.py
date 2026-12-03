@@ -586,7 +586,7 @@ def _finalize(
             ops,
             state.target_dir,
             paths,
-            f"spec: {state.ws_id} — конверт review/v1 узлов {nodes}",
+            f"spec: {state.ws_id} — review/v1 envelope of nodes {nodes}",
         )
         head = ops.rev_parse(state.target_dir, "HEAD")
         if head is None:
@@ -603,11 +603,11 @@ def _finalize(
         ops,
         branch,
         head,
-        f"spec: {state.ws_id} — конверт review/v1 узлов {nodes}",
-        f"Конверт утверждения узлов {nodes} (спека §9.1 (а)).\n\n"
-        f"Акт — approve {op['approved_by']} по head candidate-PR "
-        f"#{op['candidate_pr']} (review {op['review_id']}); этот PR полномочий не "
-        "создаёт.",
+        f"spec: {state.ws_id} — review/v1 envelope of nodes {nodes}",
+        f"Approval envelope of nodes {nodes} (spec §9.1 (a)).\n\n"
+        f"The act is the approve by {op['approved_by']} on the head of candidate "
+        f"PR #{op['candidate_pr']} (review {op['review_id']}); this PR creates "
+        "no authority.",
         an.HUMAN_MERGE_LABEL if who == "human" else "",
     )
     al.record_finalize_pr(state, key, pr)
@@ -1130,7 +1130,7 @@ def _stop_pr(
     file.parent.mkdir(parents=True, exist_ok=True)
     file.write_text(record, encoding="utf-8")
     an._commit_paths(
-        ops, state.target_dir, [path], f"spec: {state.ws_id} — остановка {node} g{gen}"
+        ops, state.target_dir, [path], f"spec: {state.ws_id} — stop of {node} g{gen}"
     )
     ops.push_branch(state.target_dir, branch)
     head = ops.rev_parse(state.target_dir, "HEAD") or ""
@@ -1138,8 +1138,8 @@ def _stop_pr(
         state.target_dir,
         state.repo_slug,
         branch,
-        f"spec: {state.ws_id} — остановка одобрения {node} g{gen}",
-        f"Запись остановки (спека §8, Q1): `{path}`. Только отзывает.",
+        f"spec: {state.ws_id} — stop of the approval of {node} g{gen}",
+        f"Stop record (spec §8, Q1): `{path}`. It only revokes.",
         "",
     )
     return branch, pr, head

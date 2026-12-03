@@ -309,14 +309,17 @@ def test_candidate_body_has_owner_remarks(
     monkeypatch.setattr(rs, "RUNS_ROOT", tmp_path / "runs")
     state = _candidate_state(tmp_path)
     plain = _candidate_body(state, op, None)
-    assert "Замечания владельца" not in plain
+    assert "Owner's remarks" not in plain
     rd = rs.run_dir(RUN_ID)
     rp.record(rd, "design", "уточнить D-01")
     assert _candidate_body(state, op, None) == plain  # не применено — раздела нет
     rp.mark_applied(rd, "design", 1)
     body = _candidate_body(state, op, None)
-    assert body == plain + "\n\n" + rp.pr_section(rd, op["nodes"]).rstrip("\n")
-    assert "- дизайн: уточнить D-01" in body
+    assert body == plain + "\n\n" + rp.pr_section(rd, op["nodes"], lang="en").rstrip(
+        "\n"
+    )
+    assert "## Owner's remarks" in body
+    assert "- design: уточнить D-01" in body
 
 
 def test_revised_wave_paused_again(env: Env, monkeypatch, capfd) -> None:  # noqa: F811
@@ -386,11 +389,9 @@ def test_candidate_body_only_own_wave(
     rp.mark_applied(rd, "design", 1)
     w2 = _candidate_body(state, {"nodes": ["requirements"]}, None)
     w4 = _candidate_body(state, {"nodes": ["design", "acceptance"]}, None)
-    assert "- требования: уточнить FR-01" in w2 and "дизайн:" not in w2
-    assert "- дизайн: уточнить D-01" in w4 and "требования:" not in w4
-    assert "Замечания владельца" not in _candidate_body(
-        state, {"nodes": ["charter"]}, None
-    )
+    assert "- requirements: уточнить FR-01" in w2 and "design:" not in w2
+    assert "- design: уточнить D-01" in w4 and "requirements:" not in w4
+    assert "Owner's remarks" not in _candidate_body(state, {"nodes": ["charter"]}, None)
 
 
 def test_one_run_output_no_duplicate_wait_hint(env: Env, monkeypatch, capfd) -> None:  # noqa: F811
@@ -401,6 +402,7 @@ def test_one_run_output_no_duplicate_wait_hint(env: Env, monkeypatch, capfd) -> 
     assert env.run("run", "--subject", "t") == 0
     out, _ = _read(capfd)
     assert "ждёт просмотра этапа" not in out
+    assert "is waiting for the stage review" not in out
     assert out.count("этап «дизайн» готов и прошёл проверку") == 1
     assert out.rstrip().endswith(f"прогон {RUN_ID}: running")
 
@@ -453,4 +455,5 @@ def test_no_tty_only_links_line(env: Env, monkeypatch, capfd) -> None:  # noqa: 
     assert env.run("run", "--subject", "t") == 0
     out, _ = _read(capfd)
     assert "ждёт просмотра этапа: dfl run" not in out
+    assert "is waiting for the stage review: dfl run" not in out
     assert out.count("ждёт ответа: этап «дизайн»") == 1
