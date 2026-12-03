@@ -2339,6 +2339,7 @@ def test_engineer_preflight_refusals(tmp_path, monkeypatch, case, needle) -> Non
     assert needle in str(exc.value)
     if case == "forge-down":
         assert "не одобрено" not in str(exc.value)
+        assert "not approved" not in str(exc.value)
 
 
 def test_engineer_preflight_reads_no_local_git(tmp_path, monkeypatch) -> None:  # T24

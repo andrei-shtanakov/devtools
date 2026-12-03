@@ -28,7 +28,7 @@ approval_template_glob() {
 
 approval_globs() {
     _patterns="$1"
-    _what="SSOT имён веток одобрения"
+    _what="approval branch names SSOT"
     _template=$(ssot_key "$_patterns" APPROVAL_CANDIDATE_TEMPLATE "$_what") || exit $?
     _suffix=$(ssot_key "$_patterns" APPROVAL_FINALIZE_SUFFIX "$_what") || exit $?
     _glob=$(approval_template_glob "$_template")

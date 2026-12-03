@@ -715,7 +715,7 @@ def test_missing_patterns_file_does_not_merge(fleet: Fleet) -> None:
     """SSOT недоступен → отказ, а не вшитый дефолт имён."""
     res = fleet.run(APPROVAL_PATTERNS=str(fleet.tmp / "nope.env"))
     assert res.returncode == 2
-    assert "SSOT имён веток одобрения" in res.stderr
+    assert "approval branch names SSOT is not available" in res.stderr
     assert fleet.merge_calls() == []
 
 

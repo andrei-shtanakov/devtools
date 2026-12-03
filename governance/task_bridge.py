@@ -1538,7 +1538,7 @@ def _content_anchor(
                 or not path.startswith("00-discovery/")
             ):
                 raise ValueError(
-                    f"the brief descriptor carries a non-portable source path {path!r}"
+                    f"brief descriptor carries a non-portable source path {path!r}"
                 )
         source_paths = tuple(raw_paths)
     return _canonical_dag_hash(target_dir, bundle_dir, dag, source_paths, ws_id=ws_id)
@@ -4332,7 +4332,7 @@ def _require_no_successful_delivery(
         raise RuntimeError(
             f"the spec is in base ({rel} at {base_sha[:7]}), but the ledger "
             "has no delivery — the ledger and base diverge; the reissue is "
-            "fail-closed: sort out the divergence by hand"
+            "fail-closed: resolve the divergence manually"
         )
 
 

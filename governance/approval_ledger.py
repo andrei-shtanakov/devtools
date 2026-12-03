@@ -127,7 +127,7 @@ def successor_of(state: RunState, key: str) -> str | None:
     ]
     if len(found) > 1:
         raise RuntimeError(
-            f"request {key} has several successors {found} — sort it out by hand"
+            f"request {key} has several successors {found} — resolve manually"
         )
     return found[0] if found else None
 

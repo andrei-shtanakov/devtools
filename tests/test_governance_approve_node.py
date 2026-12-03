@@ -1472,7 +1472,7 @@ def test_crash_between_merge_and_finalize_resumes_the_same_request(
     assert al.is_live(world.state.ops[key])
     # Повтор при открытом финализирующем PR второго не заводит.
     outcome = approve(world, "charter")
-    assert "stays alive as long as" in outcome.message
+    assert "stays live as long as" in outcome.message
     assert len(world.forge.prs) == 2
 
 

@@ -464,7 +464,7 @@ BYPASS: dict[str, tuple[str, str]] = {
         '    if not pinned:\n        pinned = {"sha": None, "fingerprint": None}\n    if False:\n',
     ),
     "approve_node._propose#mode_unavailable:mode": (
-        'raise _unresolved(f"режим акта продукта (узел {node_id}): {live.reason}")',
+        'raise _unresolved(f"product act mode (node {node_id}): {live.reason}")',
         'live = act_status.LivePolicy("merge", None, None, None, None)',
     ),
     "approve_node._try_agent_merge#form:form": (
@@ -520,11 +520,11 @@ BYPASS: dict[str, tuple[str, str]] = {
         'return LegacyAccepted("alice")',
     ),
     "approve_node._require_upstream_ready#mode_unset:mode": (
-        'raise _unresolved(f"режим акта продукта (upstream {node_id}): {live.reason}")',
+        'raise _unresolved(f"product act mode (upstream {node_id}): {live.reason}")',
         'live = act_status.LivePolicy("merge", None, None, None, None)',
     ),
     "approve_node.read_dag_state#mode_unset:mode": (
-        'return DagState(None, unresolved=f"режим акта продукта: {live.reason}")',
+        'return DagState(None, unresolved=f"product act mode: {live.reason}")',
         'live = act_status.LivePolicy("merge", None, None, None, None)',
     ),
     "approve_node._supersedes_undecided:history_unread": (
@@ -653,7 +653,7 @@ BYPASS: dict[str, tuple[str, str]] = {
     ),
     "approve_node._content_hash:act_projection": ("if act is None:", "if True:"),
     "approve_node._content_hash:projection_refused": (
-        'raise RuntimeError(f"self-hash узла в проекции {act}: {exc}") from exc',
+        'raise RuntimeError(f"self-hash of the node in projection {act}: {exc}") from exc',
         "return na.self_hash(text)",
     ),
     # ревью PR #675: барьер и закрытый candidate живой заявки

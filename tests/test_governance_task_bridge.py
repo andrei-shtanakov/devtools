@@ -13136,7 +13136,7 @@ def test_stored_success_requires_admission(
         )
     with pytest.raises(
         RuntimeError,
-        match="the review/v1 admission is not confirmed — узел requirements",
+        match="the review/v1 admission is not confirmed — node requirements",
     ):
         _STORED_SUCCESS[site](tmp_path, monkeypatch, capsys)
 

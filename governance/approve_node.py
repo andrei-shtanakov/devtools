@@ -1917,7 +1917,7 @@ def _adopt_or_create_pr(
         raise RuntimeError(
             f"branch {branch} already has PR #{pr}, but its head {head} does "
             f"not match {head_sha} recorded by the request — someone else's "
-            "work is under our name. Procedure: sort this PR out by hand "
+            "work is under our name. Procedure: resolve this PR manually "
             "(close or accept), the request is not touched"
         )
     return pr
@@ -2203,7 +2203,7 @@ def _reconcile_candidate(
             )
         return ApprovalOutcome(
             f"candidate PR #{pr} is open — waiting for a merge by an account "
-            f"from {_policy_label(op)}. Request {key} is alive, nothing is "
+            f"from {_policy_label(op)}. Request {key} is live, nothing is "
             "changed",
             request=key,
         )
@@ -2314,7 +2314,7 @@ def _legacy_verdict(
                 f"{af.INVALIDATION_POLICY_CHANGED}: {refusal.detail}",
             )
         return LegacyHalt(
-            f"{refusal.detail}. Request {key} is alive, the merge fact is not "
+            f"{refusal.detail}. Request {key} is live, the merge fact is not "
             "recorded; fix the source/environment and retry",
             wrap=False,
         )
@@ -2325,7 +2325,7 @@ def _legacy_verdict(
             f"policy {snapshot.source}: what was read is not what request "
             f"{key} pinned (fingerprint {snapshot.fingerprint} ≠ "
             f"{pinned['fingerprint']}) — a substitution or a failure of the "
-            "read path; the request is alive, nothing is written",
+            "read path; the request is live, nothing is written",
             wrap=False,
         )
     signature = af.authorized_signature(event.value, snapshot)
@@ -2441,12 +2441,12 @@ def _reconcile_finalize(
             advice = " (`make human-merge`)" if reason.human_merge_helps else ""
             return ApprovalOutcome(
                 f"finalize PR #{pr} is open: {reason.reason}"
-                f"{advice}. Request {key} stays alive as long as it is open",
+                f"{advice}. Request {key} stays live as long as it is open",
                 request=key,
             )
         return ApprovalOutcome(
             f"finalize PR #{pr} is open — waiting for the merge. Request {key} "
-            "stays alive as long as it is open",
+            "stays live as long as it is open",
             request=key,
         )
     if where is Disposition.MERGED:
@@ -2762,9 +2762,9 @@ def _publish_envelope(
         if reason is None:
             return _reconcile_finalize(state, ops, dag, state.ops[key], key)
         tail = (
-            " The PR is left to a human (`make human-merge`), the request is alive"
+            " The PR is left to a human (`make human-merge`), the request is live"
             if reason.human_merge_helps
-            else " The request is alive"
+            else " The request is live"
         )
         return ApprovalOutcome(
             f"the signature of nodes {', '.join(nodes)} is submitted by "

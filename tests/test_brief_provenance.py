@@ -95,7 +95,7 @@ def test_unavailable_is_retry_not_rejection(world, fact) -> None:  # T31
     got = bp.read_act(world, REPO, PR)
     _refused(got, "forge_unavailable")
     assert got.retry
-    assert "не одобрено" not in got.detail and "not approved" not in got.detail
+    assert "not approved" not in got.detail
 
 
 @pytest.mark.parametrize(

@@ -22,13 +22,14 @@
 ssot_key() {
     _file="$1"; _key="$2"; _what="$3"
     [ -f "$_file" ] && [ -r "$_file" ] \
-        || die 2 "$_what недоступен: $_file"
+        || die 2 "$_what is not available: $_file"
     _count=$(grep -c "^[[:space:]]*$_key=" "$_file" || true)
-    [ "$_count" -le 1 ] || die 2 "в $_file ключ $_key определён $_count раз \
-— файл битый; какое значение настоящее, решает человек, не разбор"
-    [ "$_count" -eq 1 ] || die 2 "в $_file нет $_key"
+    [ "$_count" -le 1 ] || die 2 "key $_key is defined $_count times in $_file \
+— the file is broken; which value is the real one is decided by a human, \
+not by parsing"
+    [ "$_count" -eq 1 ] || die 2 "no $_key in $_file"
     _value=$(sed -n "s/^[[:space:]]*$_key=//p" "$_file" \
         | sed -e 's/^[[:space:]]*//' -e 's/[[:space:]]*$//')
-    [ -n "$_value" ] || die 2 "в $_file нет непустого $_key"
+    [ -n "$_value" ] || die 2 "no non-empty $_key in $_file"
     printf '%s\n' "$_value"
 }

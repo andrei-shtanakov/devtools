@@ -207,8 +207,7 @@ def test_journal_unreadable_is_unavailable_not_finding() -> None:
 
 @pytest.mark.parametrize(
     "text,expected",
-    [(None, "no source.env"), ("APPROVAL_POLICY_REPO=x
-", "expected exactly one")],
+    [(None, "no source.env"), ("APPROVAL_POLICY_REPO=x\n", "expected exactly one")],
     ids=["absent", "invalid"],
 )
 def test_source_env_invalid_finding(text: str | None, expected: str) -> None:

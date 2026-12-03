@@ -300,7 +300,7 @@ def _open_pr(ops, state, branch: str, default, policy_sha: str, head: str) -> in
         raise BriefToolError(
             f"brief-PR #{number} was created with head {created.head_sha}, the "
             f"checked one was {head} — the branch was moved; the proposal is NOT "
-            "valid, sort it out manually"
+            "valid, resolve manually"
         )
     print(f"brief-PR #{number} created")
     return number

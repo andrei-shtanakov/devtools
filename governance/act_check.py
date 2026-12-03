@@ -165,9 +165,7 @@ def _epoch_at(
     if not ctx.epochs:
         return Unavailable("the epoch journal was not read")
     for epoch in reversed(ctx.epochs):
-        anchor = ctx.anchor_at.get(
-            epoch.anchor, Unavailable("the anchor time is not loaded")
-        )
+        anchor = ctx.anchor_at.get(epoch.anchor, Unavailable("anchor time not loaded"))
         if isinstance(anchor, Unavailable):
             return anchor
         if not clock.precedes(("activation", epoch.anchor), anchor):
