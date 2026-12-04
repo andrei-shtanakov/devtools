@@ -671,14 +671,17 @@ def test_waiver_conditions_match_the_contract() -> None:
     import re
     from pathlib import Path
 
-    from governance.decomposition_guard import WAIVER_CONDITIONS
+    from governance.decomposition_guard import (
+        WAIVER_CONDITIONS,
+        WAIVER_CONDITIONS_EN,
+    )
 
     spec = (
         Path(__file__).resolve().parents[1]
         / "docs/superpowers/specs"
         / "2026-09-05-decomposition-node-conveyor-design.md"
     ).read_text(encoding="utf-8")
-    block = spec.split("**Условия класса `characterisation`**", 1)
+    block = spec.split("**The conditions of the class `characterisation`**", 1)
     assert len(block) == 2, "раздел условий в спеке не найден"
     # Берётся ИМЕННО абзац-перечень, а не всё до следующего заголовка:
     # хвостовая проза за списком иначе прилипает к последнему пункту
@@ -690,8 +693,8 @@ def test_waiver_conditions_match_the_contract() -> None:
     # весь остаток, граница выродилась, а тест остался зелёным. Пин,
     # который зеленеет от собственной промашки, не пин.
     tail = block[1]
-    cut = tail.find("**Что делает мост")
-    assert cut != -1, "раздел «Что делает мост» в спеке не найден — якорь устарел"
+    cut = tail.find("**What the bridge does")
+    assert cut != -1, "раздел «What the bridge does» в спеке не найден — якорь устарел"
     body = tail[:cut]
     listing = next(
         para for para in body.split("\n\n") if para.lstrip().startswith("1. ")
@@ -703,8 +706,20 @@ def test_waiver_conditions_match_the_contract() -> None:
         )
     ]
     assert len(items) == 5, f"перечень условий разобран не целиком: {items}"
-    normalized = [i.rstrip(";.").strip() for i in items]
-    assert normalized == [
+    # Спека английская, а условий две редакции (devtools#769): пункт несёт
+    # английскую формулировку и за ней, в скобках кодовым спаном, русскую —
+    # ту, что мост печатает в русском прогоне. Запинованы ОБЕ: каждая —
+    # вычислитель того же факта для своего читателя, и пин только на
+    # английскую оставил бы русскую расходиться молча. Пункт, не
+    # разобранный на пару, — отказ разбора, а не «русской части нет».
+    pairs = [
+        re.fullmatch(r"(.+?) \(`([^`]+)`\)", i.rstrip(";.").strip()) for i in items
+    ]
+    assert all(pairs), f"пункт не разобран на пару «en (`ru`)»: {items}"
+    assert [m.group(1) for m in pairs if m] == [
+        " ".join(c.split()) for c in WAIVER_CONDITIONS_EN["characterisation"]
+    ]
+    assert [m.group(2) for m in pairs if m] == [
         " ".join(c.split()) for c in WAIVER_CONDITIONS["characterisation"]
     ]
 
