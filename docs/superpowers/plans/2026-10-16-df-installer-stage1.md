@@ -13,7 +13,7 @@ choice of models by role.
 **Architecture:** a new package `df/` in devtools, stdlib only. As root it is executed only from
 two sources: the bootstrap from the human's checkout or the administrative environment
 `/opt/df/admin/<id>` on the administrative Python. Neither of them has ever been writable by
-`df-build`. The build is calls of approved system CLIs as `df-build`. Acceptance:
+`df-build`. The build is calls of approved system CLIs as `df-build`. Intake:
 the source is read by `tar` as `df-build`, root parses the stream with its own bounded reader
 into a closed destination and verifies the final copy; root does not open objects of the source.
 The builder's trees are cleaned by `df-build` itself. The installation is driven by the automaton
@@ -38,7 +38,7 @@ the review converges.
 
 1. **Build at the final path** — spec §3.2–§3.3. The basis is the measurement of 16.10 on uv
    0.11.23: the environment stores absolute paths, and `--relocatable` concerns only scripts.
-   After r1 (Р1) the safety of acceptance rests on root's final copy:
+   After r1 (Р1) the safety of intake rests on root's final copy:
    - stopping the builder is cleanup;
    - the copy is designed for a live writer;
    - the staging digest and the account lock are removed.
@@ -79,7 +79,7 @@ the review converges.
    - the account by intent (Task 5); the snapshot under the lock (Tasks 4, 8a, 9);
    - the identity of the package source (Tasks 7, 7a);
    - admission of the probe by the SHA-256 of the executable file and the managed context (Task 11).
-9. **Round stage1-r3** (`stage1-r3-codex.md`, the answer is `stage1-r3-response.md`). The classes of acceptance
+9. **Round stage1-r3** (`stage1-r3-codex.md`, the answer is `stage1-r3-response.md`). The classes of intake
    and of the automaton are in their third round in a row, therefore the mechanisms were replaced and verified locally
    (`r3-local-check/`, the description is in the answer):
    - its own bounded stream reader instead of `tarfile` (Task 3);
@@ -591,7 +591,7 @@ def test_fetch_uses_raw_sha_url_and_caps_size(): ...  # opener stub: the URL, >1
 - [ ] **Step 4: Run** → PASS
 - [ ] **Step 5: Commit** `feat(df): manifest profile parsing with strict SHA pins`
 
-### Task 3: Canonical digest, ACL and acceptance of a tree by a stream
+### Task 3: Canonical digest, ACL and intake of a tree by a stream
 
 
 **Files:**
@@ -611,7 +611,7 @@ def test_fetch_uses_raw_sha_url_and_caps_size(): ...  # opener stub: the URL, >1
   - `open_regular(path: Path) -> int` — the shared opener of a file of an untrusted tree
     (`O_NOFOLLOW|O_NONBLOCK`, `fstat` — a regular file, otherwise `TreeError`); the same one is
     used by the readers of `df/inputs.py` (Task 7).
-  - `check_name(name: bytes) -> str` — the shared validator of names for the digest and the acceptance.
+  - `check_name(name: bytes) -> str` — the shared validator of names for the digest and the intake.
   - In `acl.py`:
     - `acl_present_fd(fd: int) -> bool`, `acl_present_path(path: Path) -> bool`. macOS:
       `acl_get_fd_np` / `acl_get_link_np` through `ctypes` (libSystem), `ACL_TYPE_EXTENDED`;
@@ -635,7 +635,7 @@ def test_fetch_uses_raw_sha_url_and_caps_size(): ...  # opener stub: the URL, >1
     `SpawnedProducer` (Task 5); the tests of this task use `LocalProducer` (the same
     user, `start_new_session=True`, `end` is `killpg` + `wait`).
   - `receive_tree(producer: Producer, dst_parent: Path, name: str, *, limits: CopyLimits =
-    CopyLimits(), _hook: Callable[[str, str], None] = _noop) -> None` — the receiving side of §3.3
+    CopyLimits(), _hook: Callable[[str, str], None] = _noop) -> None` — the intake side of §3.3
     item 3. `producer.fd` is read only through `BoundedReader`. `dst_parent` is a trusted
     directory of root; `dst_parent/name` must not exist; on return it is root `0700`.
     **The life cycle of the producer belongs to the function:** after EOF — `producer.wait(<the rest of
@@ -720,7 +720,7 @@ The digest algorithm (normative, §3.5):
    - the name: the components pass `check_name`, without empty ones, `.`, `..`; the depth ≤ `max_depth`;
    - the parent: the path of the components is walked from `root_fd` by opening `O_RDONLY|O_DIRECTORY|
      O_NOFOLLOW` relative to the previous descriptor. Every component must be
-     a directory already created by this acceptance (the set of accepted directories in memory);
+     a directory already created by this intake (the set of accepted directories in memory);
    - `DIRTYPE` — `os.mkdir(leaf, 0o700, dir_fd=parent_fd)`; the permissions `0o755` are set after
      the last member, so that the directory does not become traversable ahead of time;
    - `REGTYPE` — `os.open(leaf, O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW, 0o600, dir_fd=…)`,
@@ -851,7 +851,7 @@ def test_internal_absolute_link_kept_verbatim(tmp_path):
     assert os.readlink(rel / "r/python/cpython-3.12-x") == f"{LR}/python/cpython-3.12.13-x"
     assert check_links(rel / "r", LR) == []
 def test_member_without_received_parent_refused(tmp_path): ...
-    # the same archive without the record "python" → TreeError (the parent was not created by this acceptance)
+    # the same archive without the record "python" → TreeError (the parent was not created by this intake)
 def test_receive_then_digest_equals_source_digest(tmp_path): ...
 def test_noncanonical_logical_root_refused(tmp_path): ...   # Review Focus 5: "/opt/df/./r", "/opt//df/r"
 ```
@@ -893,7 +893,7 @@ def test_noncanonical_logical_root_refused(tmp_path): ...   # Review Focus 5: "/
     `instruction`) — a stop of `init` until an external action (§3.3).
   - `run_steps(steps: Sequence[Step], journal: Path, *, run_id: str,
     fail_after: str | None = None) -> None` — the caller already holds `writer_lock`. Only for
-    the preparatory steps 1–3 of Task 9; the acceptance is driven by `drive` (Task 7).
+    the preparatory steps 1–3 of Task 9; the intake is driven by `drive` (Task 7).
   - `journal_event(journal: Path, *, run_id: str, step: str, event: str, detail: str = "")
     -> None` — the same append for `drive`.
   - `read_journal(journal: Path) -> list[dict[str, object]]` — only for showing the audit.
@@ -1298,7 +1298,7 @@ def test_build_refused_before_any_command_if_user_unverified(): ...  # the runne
 - [ ] **Step 2–4:** FAIL → implement → PASS
 - [ ] **Step 5: Commit** `feat(df): build release as df-build at final path`
 
-### Task 7: The normative acceptance automaton and the trusted checkout
+### Task 7: The normative intake automaton and the trusted checkout
 
 
 **Files:**
@@ -1485,7 +1485,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
     `StepFailed("damaged", …)`; otherwise `journal_event(start)` → `actions[row.action](facts)` →
     `settle` → the new phase ∈ `row.post`, otherwise `StepFailed(row.action, "<was> → <became>")` →
     `journal_event(done)`. `max_iter` is exhausted — `StepFailed("drive", "no progress in <max_iter> iterations")`.
-    `drive` is the only executor of the acceptance actions. As built: `unknown` is
+    `drive` is the only executor of the intake actions. As built: `unknown` is
     the row `UNKNOWN_ROW` (the action `cleanup`, R33.F9); any refusal (an action, `settle`,
     reading the facts, a phase outside `post`, `damaged`, no progress) is written by
     `journal_event(failed)` and raised further (R33.F29); `max_iter < 0` — `ValueError`;
@@ -1589,7 +1589,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
       and the wrapper `remove_own_tree` for `releases/<id>` and `admin/<id>` check — a rollback outside `drive`
       does not touch what is written either; the outcome `"failed"` of `cleanup_tree` — `StepFailed("cleanup")`.
       Processes left by the step `reap_user_processes` of the route `seal` are a warning in
-      the journal, the acceptance continues (R33.F28). A `TreeError` of the wrappers `remove_own_tree` and
+      the journal, the intake continues (R33.F28). A `TreeError` of the wrappers `remove_own_tree` and
       `remove_empty_dir` goes without the name of the step (outside `drive` the name is given by Task 9).
   - `acceptance_calls(layout, id, *, install, profile, platform, plan, limits, refs,
     journal, run_id, python_key) -> dict[str, Call]` (`df/routes.py`, R33.F7) —
@@ -2089,7 +2089,7 @@ of the preflight check); Linux was not measured — the measurements are handed 
   - `script_heads(release_dir, repo) -> tuple[bytes, bytes]` — the two exact forms of uv (F1):
     `#!P\n` and `#!/bin/sh\n'''exec' 'P' "$0" "$@"\n' '''\n`, `P` = `release_dir/venv/<r>/bin/python`.
   - `static_problems(release_dir, platform, expected) -> list[str]` — data only,
-    used by the acceptance **and** by `doctor`. Effects: none (`otool`/`readelf` — as root through
+    used by the intake **and** by `doctor`. Effects: none (`otool`/`readelf` — as root through
     `run_command`, not `run_as`). It never raises for a tree (F11): every refusal is
     a line `"<rel>: <reason>"`. The environments are exactly the keys of `expected`; anything extra in `venv/` is
     a problem. The checks:
@@ -3347,7 +3347,7 @@ def test_crash_matrix_all_cleaners(fake_world, start): ...            # slow
 `fake_world` is a fixture of `tests/df/conftest.py`. It substitutes only the lower operations (rev 8,
 r10, S1-R10-N1): the launch mechanism of `run_as`/`spawn_as` (like `fake_layout`), `pkill`/`ps`
 inside `reap_user_processes`, `os.fchown`/`os.chown`, `uv` (a fixture executable file
-for `install_admin_python`), and also what is external to the acceptance: `fetch_reference`,
+for `install_admin_python`), and also what is external to the intake: `fetch_reference`,
 `create_build_user`, `verify_build_user`, `whoami_as`. The leaves of the routes (`cleanup_tree`,
 `cleanup_build_home`, `install_admin_python`, `receive_tree`) are real. The fixture
 lays out a fixture release tree under `Layout(tmp_path)` on top of `fake_layout` (Task 7):
@@ -3729,7 +3729,7 @@ the Linux profiles and the live acceptance of the probes as the roles — Task 1
     - `release.boundary` — `static_problems(release_dir, platform, expected)` is empty, where
       `expected = {r: expected_entrypoints(release_dir/"src"/r)}` for every repo of the release,
       and only after `release.digest` is in order: `src/<r>` equals the trusted
-      checkout (proven by `verify_sources` at the acceptance and pinned by the digest, R40/F14);
+      checkout (proven by `verify_sources` at the intake and pinned by the digest, R40/F14);
     - `trusted.paths` — `trusted_path_problems` for `/opt/df`, `/etc/df`, `/var/lib/df`,
       the administrative Python and the command;
     - `cli.approved`;
@@ -3872,7 +3872,7 @@ R92/R93/R98/R101):
 
 Step 0 records the names of the events of `eslogger --list-events` and the support of `-F dir` for the list
 of system calls on the OS versions of CI. A twin of the observer with `status="unobserved"` —
-`pytest.xfail("наблюдатель недоступен: гарантия §3.3 не подтверждена")`; a test of the acceptance,
+`pytest.xfail("наблюдатель недоступен: гарантия §3.3 не подтверждена")`; a test of the intake,
 of the cleanup or of a route with `status="unobserved"` — `pytest.fail`; the evidence writes "not
 confirmed" for this guarantee; this is not a PASS. The Python audit hook remains an additional
 local control (Task 5).
@@ -3880,7 +3880,7 @@ local control (Task 5).
 - [ ] **Step 1: Tests by §3.8, one per row**
 
 The layout by files (R73): the account, the decoy account and the Linux path through `main` —
-`test_acceptance_root_account.py`; the copy, the acceptance, the cleanup and the quarantine at the level of the leaves (R89) —
+`test_acceptance_root_account.py`; the copy, the intake, the cleanup and the quarantine at the level of the leaves (R89) —
 `test_acceptance_root_copy.py`; the clean installation, the route, the release and the command —
 `test_acceptance_root_install.py`; the canary of the gate, the twins of the observer, a broken
 `run_as`, `sudo -l`, an untrusted CLI, setgid, the ACL and the loader residuals —
@@ -3920,7 +3920,7 @@ def test_live_writer_during_copy(root_world, race): ...
     # the writer is a real df-build process, the synchronization is through _hook.
     # The expectation: a TreeError or the result as an ordinary tree; the root-only sentinel did not get into the result
     # (the tar as df-build did not read it); observe_root_access(the sources) along the whole path —
-    # the launch, the classification, seal, the acceptance, the cleanup: violations are empty, status="observed";
+    # the launch, the classification, seal, the intake, the cleanup: violations are empty, status="observed";
     # the limits are respected; the producer has finished; an open of the destination as df-build → EACCES
 @pytest.mark.parametrize("twin", ["root-child-cat", "root-ctypes-open", "prepare-dir-reopen"])
 def test_root_access_observer_twins(root_world, twin): ...
@@ -4040,7 +4040,7 @@ def test_linux_loader_residuals(root_world): ...
     derived;
   - **the OS observer is unavailable** (`Observation.status == "unobserved"`: no
     `auditctl`/`eslogger` or rights, a loss of events, an invisible label): a twin of the observer —
-    `xfail`, a test of the acceptance, of the cleanup or of a route — `pytest.fail` (the run is failed); the guarantee
+    `xfail`, a test of the intake, of the cleanup or of a route — `pytest.fail` (the run is failed); the guarantee
     "root does not access the objects of the source" in the evidence is "not confirmed"; it needs
     a separate one-off test machine, a PASS of the other tests does not replace it.
 - [ ] **Step 3: Workflow `df-stage1.yml`.** The matrix `macos-15` (arm64; `macos-14` is being removed by
