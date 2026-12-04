@@ -2949,7 +2949,7 @@ mandatory.** The `mergedBy` check catches a bypass **after the fact** — at the
 the fact of the merge is established, a single time (the fifth check above): the
 signature is not put, but the round is already spent in vain, and the request is buried
 in `invalidated`.
-So a layer is also needed that prevents the normal-course error — the agent merge by
+So a layer is also needed that prevents the ordinary error — the agent merge by
 DarkFactory (ADR-ECO-011), which in this fleet is **the default behaviour**, not an
 accident.
 
@@ -2991,12 +2991,12 @@ is caught by the after-the-fact check of `mergedBy`. A name as a ground to refus
 safe exactly to the extent to which a name as a ground to accept is unsafe.
 
 The two-layer scheme is formulated as a separation of duties, not as duplication:
-**prevention** removes the normal-course error (the agent merges by default),
+**prevention** removes the ordinary error (the agent merges by default),
 **the after-the-fact check** catches a bypass. Neither of the layers is a guarantor
 of the humanness of the act and is not called so in the contract: the first is the
-prevention of a normal-course violation and defense-in-depth, the second is a check that the
+prevention of an ordinary violation and defense-in-depth, the second is a check that the
 merge is attributed to an authorized account. To remove the first layer is to spend
-rounds on every normal-course error; to remove the second is to take the configuration of the
+rounds on every ordinary error; to remove the second is to take the configuration of the
 merging circuit at its
 word.
 
