@@ -423,7 +423,7 @@ def test_default_target_missing_dir_refuses_before_git(
     rc = spec_loop.main(["--subject", "s", "--repo", "alpha"])
     out = capsys.readouterr().out
     assert rc == 2 and env.calls == []
-    assert f"DarkFactory config: workspace.root={ws}: нет каталога alpha" in out
+    assert f"DarkFactory config: workspace.root={ws}: no directory alpha" in out
 
 
 @pytest.mark.no_df_config

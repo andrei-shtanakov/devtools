@@ -78,7 +78,7 @@ def test_lang_flag_unknown_refused_before_banner(
     code = env.run("run", "--subject", SUBJECT, "--track", "personal", "--lang", "de")
     assert code == 2
     captured = capsys.readouterr()
-    assert "режим test" not in captured.out + captured.err
+    assert "test mode" not in captured.out + captured.err
     assert "dfl run: отказ (код 2)" in captured.err
     assert "'de'" in captured.err
     assert personal.runs == [] and _no_personal_runs()
@@ -92,7 +92,7 @@ def test_env_lang_unknown_refused(
     monkeypatch.setenv("DFL_LANG", "xx")
     assert env.run("status") == 2
     captured = capsys.readouterr()
-    assert "test mode" not in captured.out and "режим test" not in captured.out
+    assert "test mode" not in captured.out
     # допустимого языка в вызове нет — отказ на языке по умолчанию
     assert "DFL_LANG" in captured.err and "refusal (code 2)" in captured.err
     assert cyrillic(captured.err) == []
@@ -192,7 +192,9 @@ def test_invalid_stored_language_warns_and_stays_russian(
     captured = capsys.readouterr()
     [warning] = captured.err.strip().splitlines()
     assert "'de'" in warning and cyrillic(warning)
-    assert captured.out.startswith("режим test:")
+    assert captured.out.startswith(
+        "test mode: 11 checks relaxed — list: dfl status -v\n"
+    )
 
 
 def test_old_run_stays_russian(
@@ -208,7 +210,10 @@ def test_old_run_stays_russian(
     assert env.run("run") == 0
     captured = capsys.readouterr()
     assert captured.out == f"{df_config.test_banner_line(df_config.load())}\n\n"
-    assert "режим test: ослаблено" in captured.out and captured.err == ""
+    assert (
+        captured.out == "test mode: 11 checks relaxed — list: dfl status -v\n\n"
+        and captured.err == ""
+    )
     assert [r.run_id for r in personal.runs] == [run.run_id]
 
 
@@ -255,13 +260,11 @@ def test_status_header_in_flag_language(
     assert f"личный прогон {run.run_id}: шаг design" in lines
 
 
-def test_banner_en_translates_every_relaxation() -> None:
-    i18n.reset_misses()
-    with i18n.language("en"):
-        for item in df_config.TEST_RELAXATIONS:
-            assert cyrillic(i18n.t(item)) == [], item
-        assert cyrillic(i18n.t(df_config.TEST_BANNER_HEADER)) == []
-    assert i18n.misses() == frozenset()
+def test_banner_is_english_without_the_catalog() -> None:
+    # баннер — английский текст governance: `dfl` печатает его как есть
+    for text in (*df_config.TEST_RELAXATIONS, df_config.TEST_BANNER_HEADER):
+        assert cyrillic(text) == [], text
+        assert text not in i18n.EN, text
 
 
 def test_abandon_english_run(

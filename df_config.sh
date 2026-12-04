@@ -9,7 +9,7 @@
 # дал бы пустое значение — fail-open. Ключи — `get_value` в df_config.py.
 df_cfg() {
     if [ -z "${script_dir:-}" ]; then
-        echo "df_cfg: script_dir не задан — подключать из скрипта devtools" >&2
+        echo "df_cfg: script_dir is not set — source it from a devtools script" >&2
         return 2
     fi
     python3 -I "$script_dir/governance/df_config.py" get "$1"
@@ -19,7 +19,7 @@ df_cfg() {
 # файла; дефект файла — код 2. Тот же вызов `v=$(df_cfg_mode) || exit $?`.
 df_cfg_mode() {
     if [ -z "${script_dir:-}" ]; then
-        echo "df_cfg_mode: script_dir не задан — подключать из скрипта devtools" >&2
+        echo "df_cfg_mode: script_dir is not set — source it from a devtools script" >&2
         return 2
     fi
     python3 -I "$script_dir/governance/df_config.py" mode-or-strict

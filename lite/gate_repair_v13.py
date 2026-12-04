@@ -24,6 +24,7 @@ from governance.discovery_contract.gate_check import (
     REQUIRED_CATEGORIES,
 )
 from lite import brief_v13 as bv
+from lite import gate_labels
 from lite import gate_repair as gr
 from lite.i18n import t
 from lite.interview_state import SessionView
@@ -338,7 +339,7 @@ def send_derived(session: str, resend: gr.Send, load: gr.Load) -> None:
         say(t(TABLE_DERIVED))
     for qid, rows in groups.items():
         for row in rows:
-            say(f"  «{row['words']}» → {t(row['category'])}")
+            say(f"  «{row['words']}» → {gate_labels.shown(row['category'])}")
         _send(qid, {"text": "", "translations": rows}, load(session), resend)
 
 
@@ -378,7 +379,7 @@ def _fill_table_category(
         return
     doc = yaml.safe_load(done.payload) if isinstance(done, Ready) else {}
     if not with_row(doc, category, answer):
-        say(t(NO_CONSTRAINT).format(category=t(category)))
+        say(t(NO_CONSTRAINT).format(category=gate_labels.shown(category)))
         return
     _send(qid, doc, view, resend)
 
@@ -386,8 +387,9 @@ def _fill_table_category(
 def table_question(category: str, lang: str | None = None) -> str:
     """Вопрос по обязательной категории таблицы: человеку — на текущем
     языке, для промпта агенту — на языке `lang`. Категория (слово словаря
-    гейта) показана переводом."""
-    return translated(gr.TABLE_ASK, lang).format(category=translated(category, lang))
+    гейта) в английском тексте — с меткой: `делать (do)`."""
+    shown = gate_labels.shown(category, lang)
+    return translated(gr.TABLE_ASK, lang).format(category=shown)
 
 
 def with_row(doc: dict[str, Any], category: str, words: str) -> bool:

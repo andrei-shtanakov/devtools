@@ -64,8 +64,9 @@ English run; below it is quoted as it is printed:
 - the category words of the discovery gate in the translation table of the
   brief, in question keys and in the brief itself: `делать`, `не делать`,
   `стоить`, `доказывать`, `данные`, `приёмка`, `эксплуатация`, `передача`
-  (the gate requires the Russian word; on the screen `dfl` shows them
-  translated);
+  (the gate requires the Russian word; on the screen `dfl` shows the word
+  with an English label in brackets after it — in the same order `do`,
+  `not do`, `cost`, `prove`, `data`, `acceptance`, `operations`, `handover`);
 - the last line of every call log, `# код выхода: N` ("exit code: N");
 - the checks of `install.sh` itself made before the installer starts (the OS,
   missing programs, `gh` not logged in);

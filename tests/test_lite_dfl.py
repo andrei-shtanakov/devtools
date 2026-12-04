@@ -180,7 +180,9 @@ def test_first_run_requires_subject(env: Env, capsys) -> None:
 
 def test_banner_printed(env: Env, capsys) -> None:
     env.run("run")
-    assert "режим test" in capsys.readouterr().out
+    assert capsys.readouterr().out.startswith(
+        "test mode: 11 checks relaxed — list: dfl status -v\n"
+    )
 
 
 # --- шаги конвейера ---
@@ -1418,7 +1420,7 @@ def test_level0_hides_runner_output_and_logs_it(env: Env, monkeypatch, capfd) ->
     assert env.run("run", "--subject", "t") == 0
     out, err = _read(capfd)
     assert "runner-line" not in out + err
-    assert "режим test: ослаблено" in out
+    assert "test mode: 11 checks relaxed — list: dfl status -v\n" in out
     assert df_config.TEST_BANNER_HEADER not in out
     [info] = _logs(env)
     assert (info.command, info.code) == ("run", 0)
@@ -2076,7 +2078,7 @@ def test_log_prints_last_and_report_hint_on_failure(env: Env, capfd) -> None:
     out, _ = _read(capfd)
     assert "новый" in out and "старый" not in out
     assert out.rstrip("\n").splitlines()[-1] == dfl.REPORT_HINT
-    assert "режим test" not in out
+    assert "test mode" not in out
 
 
 def test_log_success_has_no_report_hint(env: Env, capfd) -> None:

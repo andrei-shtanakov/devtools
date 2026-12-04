@@ -78,7 +78,8 @@ def _tr(lang: str, template: str) -> str:
 def test_doc_quotes_every_test_relaxation(lang: str) -> None:
     text = _doc(lang)
     for item in df_config.TEST_RELAXATIONS:
-        assert _tr(lang, item) in text, item
+        # баннер — английский текст governance в обоих файлах
+        assert item in text, item
 
 
 def test_doc_names_every_component(lang: str) -> None:
@@ -212,10 +213,11 @@ def test_doc_quotes_output_levels_lines(lang: str) -> None:
     assert _tr(lang, dfl.LOG_HINT) in text
     assert _tr(lang, dfl.REPORT_HINT) in text
     assert _tr(lang, "логов нет") in text
-    relaxed = {"ru": r"ослаблено (\d+) проверок", "en": r"(\d+) checks relaxed"}[lang]
-    assert set(re.findall(relaxed, text)) == {str(count)}
+    # строка баннера — английский текст governance в обоих файлах
+    assert set(re.findall(r"(\d+) checks relaxed", text)) == {str(count)}
+    assert "ослаблено" not in text
+    assert f"test mode: {count} checks relaxed — list: dfl status -v" in text
     if lang == "en":
-        assert dfl.BANNER_LINE_EN.format(count=count) in text
         brief = _tr(lang, "бриф ждёт вашего мержа: {url} — после мержа снова dfl run")
         url = "https://github.com/<owner>/<repo>/pull/7"
         assert brief.format(url=url) in text
@@ -223,8 +225,6 @@ def test_doc_quotes_output_levels_lines(lang: str) -> None:
         reason = "<reason from stop-reason.txt>"
         assert stopped.format(run_id="<id>", first=reason) in text
         return
-    assert "режим test: ослаблено " in text
-    assert f"{count} проверок — список: dfl status -v" in text
     assert "бриф ждёт вашего мержа: " in text
     assert "после мержа снова dfl run" in text
     assert "остановлен: " in text

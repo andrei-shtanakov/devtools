@@ -17,6 +17,7 @@ from governance.discovery_contract.gate_check import (
     OWNER_DOMAINS,
     REQUIRED_CATEGORIES,
 )
+from lite.gate_labels import ROW_FINDING_RE
 from lite.gate_repair import _agrees
 from lite.i18n import t
 from lite.interview_state import SessionView
@@ -80,7 +81,7 @@ NEED_WHO = "кто подтверждает?"
 _NO_CATEGORY_RE = re.compile(r"^GC-20 error \[((?:NFR)-\d+)\] нет \*\*Category\*\*")
 _NUMERIC_RE = re.compile(r"^GC-20 error \[Category: (\w+)\]")
 _OWNER_RE = re.compile(r"^GC-21 error \[owns: (\w+)\]")
-_TABLE_CAT_RE = re.compile(r"^GC-19 error \[Translation table\] .*«(.+?)»")
+_TABLE_CAT_RE = ROW_FINDING_RE
 _TABLE_EMPTY_RE = re.compile(r"^GC-18 error \[Translation table\] секции нет")
 _UNCONFIRMED_RE = re.compile(
     r"^GC-18 error \[Translation table#\d+\] у допущения нет (?:подтверждающего|срока)"

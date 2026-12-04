@@ -17,6 +17,7 @@ from typing import Any
 import yaml
 
 from governance import interview as iv
+from lite import gate_labels
 from lite import structure as st
 from lite.i18n import t
 from lite.interview_state import Entry, SessionView
@@ -122,7 +123,7 @@ def _finding_text(finding: str, view: SessionView) -> str:
         )
     if m := _BLOCKING_RE.fullmatch(finding):
         return t("открытый вопрос мешает: «{body}»").format(body=bodies.get(m[1], m[1]))
-    return finding
+    return gate_labels.annotated(finding)
 
 
 def correct(

@@ -198,7 +198,7 @@ dfl status                                           # прогоны репо �
 Примеры `dfl run` на уровне 0. Бриф ждёт вашего мержа:
 
 ```text
-режим test: ослаблено 11 проверок — список: dfl status -v
+test mode: 11 checks relaxed — list: dfl status -v
 
 бриф ждёт вашего мержа: https://github.com/<владелец>/<репо>/pull/7 — после мержа снова dfl run
 ```
@@ -206,7 +206,7 @@ dfl status                                           # прогоны репо �
 Остановка с причиной (код ненулевой):
 
 ```text
-режим test: ослаблено 11 проверок — список: dfl status -v
+test mode: 11 checks relaxed — list: dfl status -v
 
 прогон <id> остановлен: <причина из stop-reason.txt>
 подробно: dfl log
@@ -554,20 +554,20 @@ dfl abandon
 
 Режим test **сознательно ослабляет защиты**: он для одного человека с одной
 учёткой, а не для командной эксплуатации. `dfl` при каждом запуске печатает
-одну строку `режим test: ослаблено 11 проверок — список: dfl status -v`;
+одну строку `test mode: 11 checks relaxed — list: dfl status -v`;
 полный перечень — в `dfl status -v` и на уровне `-vvv`. Выключено:
 
-- репо политики утверждения не используется: утверждающий — accounts.human
-- песочница авторинга: claude запускается обычным процессом пользователя (нет sandbox-exec, допуска и связки ключей)
-- белый список целей: цель — из targets.toml рядом с конфигом, манифест флота необязателен
-- одобрение ревью: вердикт публикуется комментарием (GitHub не даёт одобрить свой PR), вердикт обязателен
-- корень доверия df (/etc/df/trust.toml) не используется: акт — по мержу (режим до миграции)
-- акт человека не требуется (test): candidate-PR мержит раннер после зелёных проверок
-- класс актора не применяется (test): finalize не сверяет класс актора; kill switch действует
-- утверждение задач человеком не требуется (test): tasks-PR, spec approve и approve-PR проводит раннер
-- мерж PR с кодом — за вами (test): приёмка проверяет PR с кодом, но не мержит его
-- проверок нет (test): у PR нет .github/workflows и чеков — CI не ждём; чеки CI вне GitHub Actions, пришедшие позже 2 минут, не учитываются
-- одна учётка GitHub: accounts.human может совпадать с accounts.agent
+- approval policy repo is not used: the approver is accounts.human
+- authoring sandbox: claude runs as a regular user process (no sandbox-exec, admission or keychain)
+- target allowlist: the target comes from targets.toml next to the config, the fleet manifest is optional
+- review approval: the verdict is posted as a comment (GitHub does not let you approve your own PR), a verdict is required
+- df trust root (/etc/df/trust.toml) is not used: the act is the merge (pre-migration mode)
+- no human act required (test): the runner merges the candidate PR after green checks
+- actor class is not enforced (test): finalize does not check the actor class; the kill switch still works
+- no human task approval required (test): the runner handles the tasks PR, spec approve and the approve PR
+- merging the code PR is up to you (test): acceptance checks the code PR but does not merge it
+- no checks (test): the PR has no .github/workflows and no checks — CI is not awaited; CI checks outside GitHub Actions that arrive after 2 minutes are ignored
+- one GitHub account: accounts.human may be the same as accounts.agent
 
 Простыми словами: учётка одна на всё; нет песочницы авторинга (она есть только
 в режиме strict) — агент-автор работает с вашими правами; утверждение задач и

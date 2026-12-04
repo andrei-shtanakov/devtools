@@ -626,7 +626,7 @@ def test_redirected_test_config_refused_without_test_anchor(fleet: Fleet) -> Non
     _one_account(fleet)
     res = fleet.run(GH_STUB_LOGIN="alice", DF_TEST_REAL_HOME="")
     assert res.returncode == 2, res.stderr
-    assert "режим test принимается только из" in res.stderr
+    assert "test mode is accepted only from" in res.stderr
     assert fleet.merge_calls() == []
 
 

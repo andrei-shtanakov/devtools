@@ -2,10 +2,13 @@
 
 Русские литералы `lite/structure.py`, `lite/interview_view.py`,
 `lite/interview_remote.py`, `lite/brief_v13.py`, `lite/gate_repair.py`,
-которые не сообщения `dfl`: (файл, литерал) -> (класс, причина).
+`lite/gate_repair_v13.py`, `lite/gate_labels.py`, которые не сообщения `dfl`: (файл, литерал) -> (класс, причина).
 """
 
 from __future__ import annotations
+
+from governance.discovery_contract.gate_check import REQUIRED_CATEGORIES
+from lite.gate_labels import CATEGORY_LABELS_EN
 
 Key = tuple[str, str]
 Entry = tuple[str, str]
@@ -21,6 +24,8 @@ _VIEW = "lite/interview_view.py"
 _REMOTE = "lite/interview_remote.py"
 _BRIEF = "lite/brief_v13.py"
 _REPAIR = "lite/gate_repair.py"
+_REPAIR_V13 = "lite/gate_repair_v13.py"
+_LABELS = "lite/gate_labels.py"
 
 _PROMPT_INSERT = (
     "русская вставка кода в промпт агенту; английская пара — рядом в том же "
@@ -29,6 +34,11 @@ _PROMPT_INSERT = (
 _GATE_OUTPUT = (
     "образец строки находки vendored discovery gate "
     "(`governance/discovery_contract/gate_check.py`): текст соседа"
+)
+_GATE_VALUE = (
+    "значение перечисления категорий таблицы перевода из канона соседа "
+    "(vendored `gate_check`): его сверяет гейт; английская метка для показа — "
+    "`lite.gate_labels.CATEGORY_LABELS_EN`"
 )
 _STEM = (
     "основа слова для гипотезы категории NFR по тексту заказчика; английские "
@@ -100,6 +110,9 @@ EXCEPTIONS_INTERVIEW: dict[Key, Entry] = {
             ),
         ),
     ),
+    **_entries(_BRIEF, "neighbour-text", _GATE_VALUE, REQUIRED_CATEGORIES),
+    **_entries(_REPAIR_V13, "neighbour-text", _GATE_VALUE, REQUIRED_CATEGORIES),
+    **_entries(_LABELS, "neighbour-text", _GATE_VALUE, tuple(CATEGORY_LABELS_EN)),
     **_entries(
         _BRIEF,
         "text-heuristic",

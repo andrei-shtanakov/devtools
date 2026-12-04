@@ -3,8 +3,8 @@
 Раскладка ответа (`structure`), просмотр и поправки (`interview_view`),
 интервью без терминала (`interview_remote`), состояние сессии
 (`interview_state`), правила брифа v1.3 (`brief_v13`) и починка брифа
-(`gate_repair`, `gate_repair_v13`). Слова словаря гейта (`делать`, `стоить`…)
-здесь — только показ человеку: значением в брифе остаётся русское слово.
+(`gate_repair`, `gate_repair_v13`). Метки категорий таблицы перевода
+(`делать`, `стоить`…) — не здесь: `lite/gate_labels.py`.
 """
 
 from __future__ import annotations
@@ -260,13 +260,6 @@ EN_INTERVIEW: dict[str, str] = {
     "кто подтверждает?": "who confirms?",
     "Кто владелец: {label}?": "Who is the owner: {label}?",
     "{name} — владелец ({label})": "{name} — owner ({label})",
-    # категории таблицы перевода: слова словаря гейта, перевод — для показа
-    "делать": "must do",
-    "не делать": "must not do",
-    "стоить": "cost",
-    "доказывать": "must prove",
-    "приёмка": "acceptance",
-    "передача": "handover",
     # --- gate_repair: починка брифа после интервью ---
     (
         "интервью окончено, но бриф не прошёл проверку: у пунктов ниже нет "
@@ -347,7 +340,8 @@ EN_INTERVIEW: dict[str, str] = {
         "Что заказчик говорил о том, что система должна «{category}»? "
         "(«пропустить» — оставить)"
     ): (
-        "What did the customer say about “{category}” for the system? (“skip” — leave)"
+        "What did the customer say about what the system must “{category}”? "
+        "(“skip” — leave)"
     ),
     (
         "бриф не прошёл проверку: у допущений перевода нет подтверждающего и "

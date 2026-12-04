@@ -71,7 +71,7 @@ def test_test_mode_from_redirected_xdg_refused(home: Path, tmp_path: Path) -> No
     with pytest.raises(ConfigError) as exc:
         df_config.load(env)
     msg = str(exc.value)
-    assert "mode" in msg and "режим test" in msg
+    assert "mode" in msg and "test mode" in msg
     assert str(home / ".config" / "darkfactory" / "config.toml") in msg
     assert str(tmp_path / "forged" / "darkfactory" / "config.toml") in msg
     assert "XDG_CONFIG_HOME" in msg
@@ -105,7 +105,7 @@ def test_redirected_home_is_not_canonical(
     fake = tmp_path / "fake-home"
     _place(fake / ".config", "test")
     monkeypatch.setenv("HOME", str(fake))
-    with pytest.raises(ConfigError, match="режим test принимается только из"):
+    with pytest.raises(ConfigError, match="test mode is accepted only from"):
         df_config.load({})
 
 
@@ -136,7 +136,7 @@ def test_cli_real_interpreter_refuses_redirected_test_mode(tmp_path: Path) -> No
         check=False,
     )
     assert (done.returncode, done.stdout) == (2, ""), done.stderr
-    assert "режим test принимается только из" in done.stderr
+    assert "test mode is accepted only from" in done.stderr
 
 
 def test_swap_after_read_follows_the_read_file(
@@ -156,7 +156,7 @@ def test_swap_after_read_follows_the_read_file(
         return parse(self, data)
 
     monkeypatch.setattr(df_config._Parser, "parse", parse_then_swap)
-    with pytest.raises(ConfigError, match="режим test принимается только из"):
+    with pytest.raises(ConfigError, match="test mode is accepted only from"):
         df_config.load(env)
     assert os.path.realpath(forged) == os.path.realpath(canonical)
 
@@ -175,7 +175,7 @@ def test_canonical_symlink_to_file_outside_home_loads(
 def test_missing_canonical_refuses_test_mode(home: Path) -> None:
     """Канона нет вовсе — режим test не принимается ни откуда."""
     env = _place(home / "elsewhere", "test")
-    with pytest.raises(ConfigError, match="режим test принимается только из"):
+    with pytest.raises(ConfigError, match="test mode is accepted only from"):
         df_config.load(env)
 
 
@@ -187,7 +187,7 @@ def test_no_passwd_entry_is_config_error(
 
     monkeypatch.setattr(df_config, "_real_home", no_entry)
     env = _place(tmp_path / "x", "test")
-    with pytest.raises(ConfigError, match="mode — режим test: нет записи учётки"):
+    with pytest.raises(ConfigError, match="mode — test mode: no account record"):
         df_config.load(env)
     assert df_config.load(_place(tmp_path / "y", "strict")).mode == "strict"
 
@@ -199,5 +199,5 @@ def test_relative_pw_dir_refused(
     monkeypatch.setattr(df_config, "_real_home", lambda: Path(""))
     monkeypatch.chdir(tmp_path)
     env = _place(tmp_path / ".config", "test")
-    with pytest.raises(ConfigError, match="не абсолютный"):
+    with pytest.raises(ConfigError, match="is not absolute"):
         df_config.load(env)
