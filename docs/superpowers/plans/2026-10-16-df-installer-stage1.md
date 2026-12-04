@@ -4,6 +4,10 @@
 > (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use
 > checkbox (`- [ ]`) syntax for tracking.
 
+> **Translator's note (not part of the original plan):** the code listings are kept as planned,
+> including their Russian message literals; only the comments in them are translated. Message
+> literals quoted in the prose follow the current English text of `df/`.
+
 **Goal:** `sudo … df/bootstrap.py init` installs an immutable verified DarkFactory release from
 a pinned profile of the umbrella manifest into `/opt/df`, together with an independent
 administrative environment and the command `darkfactory`. `darkfactory doctor` confirms level 1
@@ -39,13 +43,13 @@ the review converges.
 1. **Build at the final path** — spec §3.2–§3.3. The basis is the measurement of 16.10 on uv
    0.11.23: the environment stores absolute paths, and `--relocatable` concerns only scripts.
    After r1 (Р1) the safety of intake rests on root's final copy:
-   - stopping the builder is cleanup;
+   - stopping the builder is reaping;
    - the copy is designed for a live writer;
    - the staging digest and the account lock are removed.
 
    It is implemented in Tasks 3, 5, 7, 9, 13.
 2. **The profile in the umbrella manifest** (Tasks 2, 14). The section `[df.profiles.<name>]` refers to
-   the `[cores]/[apps]/[tools]` entries by key, so the pins are not duplicated. A full `sha` (40 hex)
+   the `[cores]/[apps]/[tools]` records by key, so the pins are not duplicated. A full `sha` (40 hex)
    is mandatory only for the **members of the selected profile**. Right now none of them satisfies it:
    - the existing SHAs are abbreviated;
    - `spec-runner` has no SHA at all, only a tag;
@@ -97,7 +101,7 @@ the review converges.
       settles `admin/` and `accept/` (Tasks 3, 7, 9);
     - the stream is read through to EOF; the producer is the whole chain (`Producer`, Tasks 3, 5);
     - the cleaner opens the root with a separate command (Task 5);
-    - a typed read result before `doctor` (Tasks 4, 8a, 9, 12);
+    - a typed read result all the way to `doctor` (Tasks 4, 8a, 9, 12);
     - the probe is the only call of the harness, without `--version` (Task 11).
 11. **Round stage1-r5** (`stage1-r5-codex.md`, the answer is `stage1-r5-response.md`). The third form
     of the class "settling of facts", therefore the settling set is derived from the data
@@ -106,7 +110,7 @@ the review converges.
       `write_atomic` and `remove_durably` (Tasks 1, 7, 9);
     - the home directory of `df-build` is under a reserved temporary name, `rename` without
       replacement (Task 5);
-    - the parts of the snapshot are values: `admin_ready` by the registry entry, `parse_models` by the text
+    - the parts of the snapshot are values: `admin_ready` by the registry record, `parse_models` by the text
       (Tasks 8a, 10, 12);
     - observation of root accesses at the OS level, without an observer — "not confirmed" (Task 13);
       the emptiness of the builder's tree is determined by `df-build` (Task 7);
@@ -149,7 +153,7 @@ the review converges.
     - `cleanup_build_home` and `install_admin_python` are leaves of the routes `verify` and `admin`
       with their own protocols; `receive_tree` removes nothing on a refusal; the command link is
       a condition of the route `launcher`, not a branch inside a primitive (Tasks 3, 5, 8, 8a, 9);
-    - `test_routes_match_table` checks the unfolded events (the file system, the launches as
+    - `test_routes_match_table` checks the expanded events (the file system, the launches as
       `df-build`), not whole substituted functions (Task 7).
 16. **Round stage1-r10** (`stage1-r10-codex.md`, the answer is `stage1-r10-response.md`). The r9 check
     compared sets of names and lost the order, the targets and the multiplicity: `receive_tree` and
@@ -157,12 +161,12 @@ the review converges.
     called `reap_user_processes`, the second removal of `cleanup` was lost in the Task 9 table.
     The mechanism (`r10-local-check/`):
     - every leaf, wrapper and helper function they call has a line
-      "Effects:" in its contract; its transitive unfolding equals `leaf_effects(leaf)` from
+      "Effects:" in its contract; its transitive expansion equals `leaf_effects(leaf)` from
       the data — the order, the multiplicity, the targets; every sync has one owner (Tasks 3, 5,
       6, 7, 8, 8a, 9);
     - the termination of the producer is a declared step of the protocol `accept_copy`; both of its
       syncs belong to `receive_tree` (Tasks 3, 5, 7);
-    - the Task 9 table is a rendering of `render_route_calls()`: the full unfolding of the routes with
+    - the Task 9 table is a rendering of `render_route_calls()`: the full expansion of the routes with
       the conditions and the objects (Task 9);
     - `A` and `intact` go through one predicate `admin_ready`, which includes the profile's Python;
       `settle_paths` maps every `DIRS` name, including `admin_python` (Tasks 7, 8a);
@@ -182,7 +186,7 @@ the review converges.
     - the step operations are `OPS`, the syncs are selected only by `SYNC_OPS`/`sync_steps()` —
       in the model, the twins and the plan's tests (Tasks 7, 9);
     - the version of the administrative Python is stored next to `admin_digest` — in the mark and in
-      the registry entry — and is passed into `admin_ready` from the same source (Tasks 1, 7, 8a,
+      the registry record — and is passed into `admin_ready` from the same source (Tasks 1, 7, 8a,
       9, 12);
     - the final oracle of the model does not depend on the fact switches;
     - the removal of a partial copy in any sentence of the plan and the spec names the moment
@@ -302,10 +306,10 @@ the review converges.
   error is a refusal (§3.3, "Durable write order").
 - Trusted paths (§3.10) are checked by `trusted_path_problems` (Task 5); the impossibility of
   establishing a fact (ACL, `sudo -l`) is a refusal, not a "no".
-- The pins are **strictly a SHA** (40 hex) from the manifest; a tag, a branch, an abbreviated SHA, an entry without `sha` —
-  a refusal of the installation with the name of the entry (§3.1).
+- The pins are **strictly a SHA** (40 hex) from the manifest; a tag, a branch, an abbreviated SHA, an record without `sha` —
+  a refusal of the installation with the name of the record (§3.1).
 - The release identifier is `<manifest_sha[:12]>-<platform>-<n>`, `platform ∈ {macos-arm64,
-  linux-x86_64}`. The number of an entry from `releases.toml` is not reused (§3.5, §3.8).
+  linux-x86_64}`. The number of a record from `releases.toml` is not reused (§3.5, §3.8).
 - The digest is the canonical walk of §3.5; `release.json` is not part of the digest.
 - The build: `uv python install` with `UV_PYTHON_INSTALL_DIR=<release>/python`;
   `uv sync --locked --no-editable --no-default-groups --group …` (the groups explicitly, from the profile)
@@ -335,7 +339,7 @@ the review converges.
    `building` (cleanup and the build anew). A mark from a previous OS boot is invalid.
    `current` never points to a release outside `releases.toml` (tests in Tasks 7 and 9).
 2. **The manifest in its present form** (12-character SHAs, `spec-runner` with a tag only). The refusal
-   names every unsuitable entry, not the first one (test in Task 2).
+   names every unsuitable record, not the first one (test in Task 2).
 3. **A stale `uv.lock` at the pinned SHA** (pyproject changed, the lock not). `uv sync --locked`
    fails; the step `build` fails with the name of the repo and the tail of stderr; a retry fails the same way, not
    with a "finishing build" (test in Task 6).
@@ -361,9 +365,9 @@ the review converges.
 ### Task 0: Amendment of specs B rev 8 and A rev 17, the plan item
 
 **Files:**
-- Modify: `docs/superpowers/specs/2026-10-13-df-installer-design.md` — a byte-for-byte carry-over of the converged
+- Modify: `docs/superpowers/specs/2026-10-13-df-installer-design.md` — a byte-for-byte move of the converged
   draft `design-b.rev8.md`.
-- Modify: `docs/superpowers/specs/2026-10-12-approval-act-review-design.md` — a byte-for-byte carry-over of
+- Modify: `docs/superpowers/specs/2026-10-12-approval-act-review-design.md` — a byte-for-byte move of
   `design-a.rev17.md` (only the name of the command).
 - Modify: `TODO.md` — the item `@id:df-installer-stage1`
 
@@ -430,7 +434,7 @@ the review converges.
     created_at: str)`; `load_accounts(path) ->
     dict[str, Account]`; `dump_accounts(...) -> str`.
   - `read_optional(path: Path) -> str | None` — the shared protected reader of the service
-    files (a regular file, without links; absent — `None`); opened in Task 7 for `load_mark`.
+    files (a regular file, without links; absent — `None`); made public in Task 7 for `load_mark`.
   - In `fsutil`:
     - `sync_file(fd: int) -> None`: macOS — `fcntl(fd, F_FULLFSYNC)`, Linux — `os.fsync`.
       An error is raised;
@@ -440,7 +444,7 @@ the review converges.
       As built (Task 7, R33.F10, decision (а)): every such refusal is also accumulated in
       a per-process set — `sync_notes() -> frozenset[int]` (the `st_dev` of the directories),
       `reset_sync_notes()`; the primitives do not pass `SyncNote` upwards, the set is written into the journal by
-      `drive` (`sync-note`), Task 13 carries it into the evidence;
+      `drive` (`sync-note`), Task 13 moves it into the evidence;
     - `write_atomic(path: Path, text: str, mode: int = 0o644) -> None` — the protocol
       `write_atomic` (Task 7, rev 8 r7): a temporary file in the same directory (`O_EXCL`),
       `sync_file`, `rename`, `fault_point("renamed", path)`, `sync_dir`. Effects: `rename` →
@@ -532,14 +536,14 @@ The schema of the section (a proposal to the umbrella, decision No. 2):
 [df.profiles.core]
 python  = "3.12.13"
 members = ["devtools", "discovery", "discovery-toolkit", "disputatio", "steward", "spec-runner"]
-[df.profiles.core.groups]          # uv groups by member; no entry — without groups
+[df.profiles.core.groups]          # uv groups by member; no record — without groups
 devtools = ["governance"]
 [df.profiles.impresario]
 extends = "core"
 members = ["impresario"]
 ```
 
-`members` are the keys of the `[cores]`, `[apps]` or `[tools]` entries. The refusal policy
+`members` are the keys of the `[cores]`, `[apps]` or `[tools]` records. The refusal policy
 (`ManifestError`):
 - a key found in two sections;
 - a member is absent from the manifest;
@@ -566,7 +570,7 @@ def test_core_profile_resolves():
     assert p.repos[0].groups == ("governance",) and p.python == "3.12.13"
 
 def test_impresario_extends_core(): ...   # 7 repos, impresario last; python and groups of the base
-def test_non_member_entry_without_sha_ignored(): ...   # an entry outside the profile with a tag — not a refusal
+def test_non_member_entry_without_sha_ignored(): ...   # an record outside the profile with a tag — not a refusal
 
 def test_current_manifest_names_every_bad_entry():
     with pytest.raises(ManifestError) as e:
@@ -630,7 +634,7 @@ def test_fetch_uses_raw_sha_url_and_caps_size(): ...  # opener stub: the URL, >1
     The only place where the stream is read.
   - `class Producer(Protocol)` — the whole launch chain of the producer (§3.3 item 3, "Life
     cycle"): `fd: int` is its stdout; `wait(timeout: float) -> int` is the code of the immediate
-    child, did not wait long enough — `TreeError`; `end() -> None` — terminate the whole chain and make sure
+    child, the child did not finish within the timeout — `TreeError`; `end() -> None` — terminate the whole chain and make sure
     that nothing is left of it, otherwise `TreeError`. The implementation for `df-build` is
     `SpawnedProducer` (Task 5); the tests of this task use `LocalProducer` (the same
     user, `start_new_session=True`, `end` is `killpg` + `wait`).
@@ -656,7 +660,7 @@ def test_fetch_uses_raw_sha_url_and_caps_size(): ...  # opener stub: the URL, >1
     durably removes `pending.toml`, and without this an OS crash would bring the tree back without it
     (S1-R7-N1). The precondition is that the owner of the root is root, otherwise `TreeError`; the mode
     of the root does not matter (a rollback after the `chmod 0755` of the step `verify`, §3.3). That the id is not written in
-    `releases.toml` is guaranteed by the caller (`cleanup` refuses when there is an entry). This function does
+    `releases.toml` is guaranteed by the caller (`cleanup` refuses when there is an record). This function does
     not remove the builder's trees (they are cleaned by `cleanup_tree`, Task 5). Effects: `unlink` →
     `sync_dir(parent)`.
   - `remove_empty_dir(parent: Path, name: str) -> None` — the protocol `remove_empty_dir` (rev 8
@@ -693,7 +697,7 @@ The digest algorithm (normative, §3.5):
 - two paths of one directory that are equal after NFC normalization (on APFS they would coincide).
 
 `receive_tree` (normative, §3.3 item 3; the prototype of the format was checked against bsdtar 3.5.3 —
-`r3-local-check/rtar.py`, it is not carried into the repo):
+`r3-local-check/rtar.py`, it is not moved into the repo):
 1. `os.mkdir(name, 0o700, dir_fd=<parent>)` — before the first byte of the stream; the root is opened as
    `root_fd`.
 2. Headers of 512 bytes each through `read_exact`:
@@ -942,12 +946,12 @@ def test_needs_human_stops_without_done(tmp_path): ...
 - Produces:
   - `PlatformName = Literal["macos-arm64", "linux-x86_64"]`;
     `detect_platform() -> PlatformName` (otherwise `ConfigError`).
-  - `create_build_user(layout: Layout) -> Account` — §3.2 and §3.3 "Creating the account — by
+  - `create_build_user(layout: Layout) -> Account` — §3.2 and §3.3 "Account creation — by
     intent".
-    - No entry in `accounts.toml`, but the name `df-build` exists in the system → `StepFailed(
+    - No record in `accounts.toml`, but the name `df-build` exists in the system → `StepFailed(
       "build-user", "user df-build exists but was not created by darkfactory: remove or
       rename it")`.
-    - No entry and no name → choose free UID/GID and **first** write
+    - No record and no name → choose free UID/GID and **first** write
       `Account(state="creating", uid, gid)` through `write_atomic`. Then the OS commands — by
       the data `ACCOUNT_ATTRS` (below), one command per element.
   - `ACCOUNT_ATTRS: Mapping[PlatformName, tuple[AttrOp, ...]]`, `AttrOp(kind:
@@ -968,12 +972,12 @@ def test_needs_human_stops_without_done(tmp_path): ...
       Before the intent is written the home path and `home.parent / HOME_TMP_NAME` must
       be absent, otherwise `StepFailed("build-user", "directory <path> exists, not created by
       darkfactory")`.
-    - The home directory (§3.3 "The home directory is created entirely under a temporary name", rev
+    - The home directory (§3.3 "The home directory is created whole under a temporary name", rev
       8 r5): `HOME_TMP_NAME = ".df-build-home.creating"`; `mkdir(tmp, 0o700)` relative to
       the parent's descriptor (the `O_EXCL` semantics of `mkdir`), `fchown(uid, gid)`, `fchmod(0o700)`,
       `sync_dir(tmp)`, `rename_noreplace(parent_fd, HOME_TMP_NAME, home.name)`,
       `sync_dir(parent)`.
-    - The entry `creating` → the group, then the user (rev 8 r6): there is no record — all commands of
+    - The record `creating` → the group, then the user (rev 8 r6): there is no record — all commands of
       `ACCOUNT_ATTRS` in order; there is a record and every **present** attribute equals
       the intent — execute the commands only for the absent ones; a present attribute with
       another value — `StepFailed("build-user", "<kind> df-build: <attr> = <fact>, intended
@@ -987,22 +991,22 @@ def test_needs_human_stops_without_done(tmp_path): ...
     `renamex_np(..., RENAME_EXCL)`, Linux `renameat2(..., RENAME_NOREPLACE)` through `ctypes`;
     `EEXIST` and the absence of the call — `StepFailed`, not a plain `rename`.
 
-    Then `account_problems(account)`; empty → the entry `state="ready"` (`write_atomic`). Otherwise
-    — `StepFailed` with the list, the entry remains `creating`. The accepted home directory is settled before
+    Then `account_problems(account)`; empty → the record `state="ready"` (`write_atomic`). Otherwise
+    — `StepFailed` with the list, the record remains `creating`. The accepted home directory is settled before
     `ready`: a created one — `sync_dir(parent)` after `rename_noreplace`, one found
     by a retry — `settle_on_acquire` at the acquisition (Task 7, the source `home_parent`). The function does no
     `sync` of its own before `ready`: the model `r18-local-check/account.py` settles
     only in the same place (rev 8 r6).
   - `ADMIN_GROUPS = frozenset({"root", "wheel", "admin", "sudo", "adm"})`.
   - `account_problems(account: Account) -> list[str]` — **conformance to the intent**: the OS facts
-    against the entry, **regardless of `state`** (§3.3 "Creating the account"). The checks of §3.2:
+    against the record, **regardless of `state`** (§3.3 "Account creation"). The checks of §3.2:
     - `pwd`: the UID = the recorded one and ≠ 0; no other name has this UID;
     - the primary group is `df-build` with the recorded GID;
     - `os.getgrouplist` does not intersect with `ADMIN_GROUPS` and GID 0;
     - the shell ∈ {`/usr/bin/false`, `/usr/sbin/nologin`, `/sbin/nologin`};
     - the home directory: the owner is `df-build`, `0700`;
     - `sudo_rules("df-build") == "none"`.
-  - `verify_build_user(layout: Layout) -> list[str]` — **readiness**: the entry exists, `state =
+  - `verify_build_user(layout: Layout) -> list[str]` — **readiness**: the record exists, `state =
     "ready"`, and `account_problems` is empty. An empty list = fit; the only condition of the first
     process as `df-build`.
   - `sudo_rules(name: str) -> Literal["none", "some", "unknown"]` — `LC_ALL=C sudo -n -l -U
@@ -1099,7 +1103,7 @@ def test_needs_human_stops_without_done(tmp_path): ...
     `layout.quarantine` (root, `0711`) and for every name calls `cleanup_tree(layout,
     layout.quarantine, entry, quarantine_label=None)`; returns the remaining names (for
     the journal and `doctor`). A failure does not stop the installation.
-  - `reap_user_processes(name: str, *, timeout: float = 5.0) -> list[int]` — the cleanup of §3.3 item 1:
+  - `reap_user_processes(name: str, *, timeout: float = 5.0) -> list[int]` — the reaping of §3.3 item 1:
     `pkill -KILL -u <name>`, then polling `ps -A -o pid=,uid=,stat=` until empty (zombies do not
     count) or the timeout. Returns the remaining PIDs; does not refuse. Effects:
     `process(df-build)`.
@@ -1175,7 +1179,7 @@ def test_create_refuses_preexisting_foreign_user(monkeypatch, tmp_path): ...
 def test_create_resumes_own_partial_creation(monkeypatch, tmp_path, platform, stop_after): ...
     # attr:* — after EVERY command of ACCOUNT_ATTRS[platform] (including after RecordName without
     # attributes, S1-R6-N2); a retry executes only the missing commands
-    # an interruption after every operation → a retry completes the same account, the entry is ready;
+    # an interruption after every operation → a retry completes the same account, the record is ready;
     # home-mkdir is the counterexample S1-R5-N3 (a root directory at the temporary name); the model is
     # r18-local-check/account.py
 @pytest.mark.parametrize("where", ["home-foreign-owner", "home-root-owned", "home-link",
@@ -1255,7 +1259,7 @@ def test_detect_platform_refuses_linux_arm(monkeypatch): ...
   - `build_commands(plan: BuildPlan, layout: Layout) -> list[tuple[str, list[str]]]` —
     `(label, argv)` in the order of execution (a pure function; a test checks it as a whole).
   - `run_build(plan: BuildPlan, layout: Layout, *, runner=run_as) -> None`. The precondition
-    (§3.2): `verify_build_user` is empty and `whoami_as("df-build")` equals the entry — otherwise
+    (§3.2): `verify_build_user` is empty and `whoami_as("df-build")` equals the record — otherwise
     `StepFailed` before the first command. The commands go one at a time as `df-build`, the network is allowed,
     a timeout of 1800 s per command. A non-zero code — `StepFailed`
     with the label and the last 4 KiB of stderr. Effects: `run_as(df-build)+` (`releases/<id>`,
@@ -1356,13 +1360,13 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
   - `Facts` (frozen) — exactly the facts of the table of §3.3, the names are the keys of the table:
     - `P: bool`; `reg: bool`; `cur: bool`; `L: bool`;
     - `intact: bool` — only with `reg`: the root belongs to root, `0755`, `tree_digest` = the `digest`
-      of the entry and `admin_ready(layout, id, expected_admin_digest=<the admin_digest of the entry>,
-      expected_python=<the admin_python of the entry>)` (the registry entry is authoritative);
+      of the record and `admin_ready(layout, id, expected_admin_digest=<the admin_digest of the record>,
+      expected_python=<the admin_python of the record>)` (the registry record is authoritative);
     - `m: Literal["none", "built", "copied", "verified", "admin"]` — the stage of `load_mark`, otherwise
       `"none"`; the mark itself is `mark: AcceptMark | None` (not a key of the table);
     - `r: Literal["absent", "b-empty", "b-full", "root-700", "root-755", "root-x"]` —
-      the owner and the mode of the root — `os.stat(..., follow_symlinks=False)`; the emptiness of a tree of
-      `df-build` is determined by **itself** (§3.3, rev 8 r5): `builder_tree_nonempty(layout,
+      the owner and the mode of the root — `os.stat(..., follow_symlinks=False)`; whether a tree of
+      `df-build` is empty is determined by **`df-build` itself** (§3.3, rev 8 r5): `builder_tree_nonempty(layout,
       path) -> bool` = `run_as("df-build", ["/usr/bin/find", str(path), "-mindepth", "1",
       "-maxdepth", "1", "-print", "-quit"], env={"PATH": "/usr/bin:/bin", "LANG": "C"},
       cwd=layout.build_home, network=False, timeout=10.0)`; a non-empty output, a code ≠ 0,
@@ -1375,7 +1379,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
       expected_python=mark.admin_python)` (only with `m = admin`). The readiness of
       the administrative environment is one predicate for `A` and `intact` (Task 8a): the code with the needed
       digest and a Python of the exact version; only the authority of both values differs —
-      the mark before the registration, the entry after it (rev 8, r10, r11);
+      the mark before the registration, the record after it (rev 8, r10, r11);
     - `S: bool` — `staging/<id>/tree` exists.
   - `settle(layout, release_id) -> None` — item 1 of the loop of §3.3 (rev 8, r5): `sync_dir` for
     every path of `settle_paths(layout, release_id)`; an absent one is skipped. It does not touch the content
@@ -1395,10 +1399,10 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
     `acquire_dirs()` by the same rules, `layout.quarantine` first (as in `settle_paths`);
     with `pending_id is None` the id-dependent paths (the root
     `releases/<id>`, `staging_dir(id)`) are not included.
-  - `settle_on_acquire(layout) -> None` — §3.3 "Settling at the acquisition of the lock" (rev 8,
+  - `settle_on_acquire(layout) -> None` — §3.3 "Settling at lock acquisition" (rev 8,
     r6). The caller holds `writer_lock`. The order: `sync_dir(install_dir)` → the id from
     `pending.toml` (present) → `sync_dir` of every path of `acquire_paths(layout, id)`;
-    an absent one is skipped. It is called by: the entry in the mode `writer` (its own stdlib copy, Task
+    an absent one is skipped. It is called by: the entry file in the mode `writer` (its own stdlib copy, Task
     8a) and `main` in the mode `bootstrap` (Task 9) — before the snapshot, `recover_pending` and
     `create_build_user`. Nobody else; `drive` settles its own through `settle`. A broken
     `pending.toml` or id — only the id-independent paths, without a refusal (R33.F33); `install_dir`
@@ -1409,11 +1413,11 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
     expected_admin_digest, expected_python) -> bool`; Task 9 binds `df.admin`, the tests
     of Task 7 — a stub. `cur` — `readlink(current) == "releases/<id>"`; `current` is not
     a link, a broken `releases.toml` or an `OSError` at the digest of the tree — `StepFailed("facts")`
-    (without a cleanup); a `TreeError` of the digest — "not equal". The registry entry — `registry_entry(layout,
+    (without a cleanup); a `TreeError` of the digest — "not equal". The registry record — `registry_entry(layout,
     id)` (the same reader for the condition `not reg` and for the check of `cleanup`). The version of
     the administrative Python
     is taken by `read_facts` from the same place as the digest: `mark.admin_python` for `A`, the `admin_python`
-    of the registry entry for `intact` (rev 8, r11) — neither the profile nor the manifest is read.
+    of the registry record for `intact` (rev 8, r11) — neither the profile nor the manifest is read.
   - In `df/install_table.py` — **the data of the table of §3.3, the single source of the rules** (rev 8,
     r4): `DOMAINS: Mapping[str, tuple[object, ...]]`; `Cube = Mapping[str, frozenset[object]]`
     (an absent key — any value); `Row(phase: str, cubes: tuple[Cube, ...], action:
@@ -1461,7 +1465,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
     sequence (the steps of a protocol: a change — its kind,
     `sync_dir(<a DIRS name | parent>)`, `sync_tree(<object>)`, `process(df-build)`; the kind
     `builder` — `run_as(df-build)+`, `process` — `process(df-build)`, `check` — empty),
-    `unfold_route(name) -> list[tuple[tuple[str, ...], str, str]]` — the full unfolding of
+    `unfold_route(name) -> list[tuple[tuple[str, ...], str, str]]` — the full expansion of
     a route (the nested routes are substituted, a step has all its conditions),
     `render_route_calls() -> str` — the table of Task 9.
     The values are from `r18-local-check/table.py`; `ACCOUNT_SOURCES:
@@ -1503,7 +1507,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
     `route_guard(layout, id, guard: str, *, python_key: str | None = None, build_uid: int |
     None = None) -> bool` — an `lstat` of the name through the descriptor of a parent belonging to root
     (`releases/`, `staging/`,
-    `staging/<id>`, `admin/`, `admin-python/`, `accept/`; `not reg` — the registry entry under
+    `staging/<id>`, `admin/`, `admin-python/`, `accept/`; `not reg` — the registry record under
     the lock; `local_bin=trusted` — `local_bin_trusted(layout)`, R33.F23); the object is not
     opened. `r=builder` — a directory with the owner `build_uid`, another owner —
     `StepFailed("route")`; `py=absent` — `admin-python/<python_key>` (`python_key` is
@@ -1514,7 +1518,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
     protocol; the kind `check` — not a single `fsutil` event and not a single `run_as`; `builder` —
     only `run_as("df-build", …)` over the objects from `CALLS`; an absent object is a success
     only for `ABSENT_OK`. **The effects of every implementation** (rev 8, r10) are the line "Effects:"
-    of its contract; the transitive unfolding through the helper functions (`receive_tree`,
+    of its contract; the transitive expansion through the helper functions (`receive_tree`,
     `SpawnedProducer.end`) equals `leaf_effects(leaf)` — the order, the multiplicity and the objects; a
     primitive with variants has a line "Effects (`variant`):" for every variant, equal to
     `leaf_variants(leaf)[variant]` (rev 8, r11); a sync in the prose of a contract is always
@@ -1533,7 +1537,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
       dir_fd=<releases>)` — the directory is still root's and empty; `fault_point("created")`;
       `os.fchown(fd, uid, gid)` — the handover, `fault_point("chown")`; `sync_dir(fd)`,
       `os.close(fd)`; `sync_dir(<releases>)`. After `fchown` the path `releases/<id>` is not
-      opened (§3.8). As built: `uid`/`gid` come from the entry of `df-build` in
+      opened (§3.8). As built: `uid`/`gid` come from the record of `df-build` in
       `accounts.toml` (`load_accounts`, the state `ready`, otherwise `StepFailed("build-dir")`
       before any change); the mode `0700` is set by `os.fchmod(fd, 0o700)` before the `fault_point` (it does not
       depend on umask, not an event); no `releases/` — `StepFailed`, the directory is not created
@@ -1579,11 +1583,11 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
         bytes of tar's stderr>")`; the partial copy remains until the route `copy-partial`;
       - `release_digest` (`df/digest.py`) = `tree_digest(…, exclude={"release.json"})` —
         the same call for the `tree_digest` check of the route `verify` and for `read_facts` (the mark
-        `copied` and the registry entry).
+        `copied` and the registry record).
         It returns the digest. Together — the protocol
         `accept_copy`. Effects: `receive_tree()` → `tree_digest()`;
     - `remove_own_tree`, `cleanup_tree` (with `quarantine_label=id`), `remove_empty_dir`,
-      `drop_mark` — for the steps of the routes `cleanup` and `cleanup_staging`. `cleanup` with an entry of
+      `drop_mark` — for the steps of the routes `cleanup` and `cleanup_staging`. `cleanup` with an record of
       the id in `releases.toml` — `StepFailed` before the first step (it never removes
       what is registered). As built (R33.F13): both the entry of the route `cleanup`
       and the wrapper `remove_own_tree` for `releases/<id>` and `admin/<id>` check — a rollback outside `drive`
@@ -1696,7 +1700,7 @@ def test_spec_route_table_is_rendering_of_data():
 def test_routes_match_table(monkeypatch, fake_layout, name): ...
     # S1-R8-N1, S1-R9-N1: the real implementations of calls; the fsutil events are recorded
     # (fault_point, sync_dir, sync_tree) and the run_as/spawn_as launches. For EVERY combination
-    # of the values of the route conditions (prepared objects in fake_layout) the events == the unfolding of
+    # of the values of the route conditions (prepared objects in fake_layout) the events == the expansion of
     # ROUTES[name] down to the steps of PROTOCOLS (WRAPS — as their protocol; for a primitive with variants —
     # the leaf_variants of the variant that the setup sets, S1-R11-N1); a leaf of the kind check — not
     # a single event or launch; builder — only run_as("df-build", …). The comparison is of
@@ -1765,8 +1769,8 @@ def test_reverify_keeps_admin_mark(fake_layout): ...
 def test_rollback_removes_unregistered_0755_tree(fake_layout): ...
     # an interruption after chmod 0755 in verify, then cleanup → remove_own_tree removes the tree
 def test_registered_unhealthy_is_damaged(fake_layout): ...
-    # reg, cur, L, but the digest of the tree ≠ the registry entry's → damaged (not launched); the same on
-    # a divergence of the mark from the entry: the entry is authoritative
+    # reg, cur, L, but the digest of the tree ≠ the registry record's → damaged (not launched); the same on
+    # a divergence of the mark from the record: the record is authoritative
 def test_current_without_registration_is_damaged(fake_layout): ...
 def test_every_fact_has_durability_sources():
     assert set(FACT_SOURCES) == set(DOMAINS)
@@ -1780,9 +1784,9 @@ def test_settle_paths_keys_are_dirs(fake_layout): ...
 @pytest.mark.parametrize("registered", [False, True])
 def test_read_facts_admin_python_matches_model(fake_layout, python, registered): ...
     # S1-R11-N2: other-version — there are two administrative Pythons on disk (3.12.7 and 3.13.1),
-    # the mark / the entry names 3.13.1, and there is only 3.12.7 → A / intact are false; both
-    # are there → true by the version of the mark / the entry. R33.F8: activate and release.admin
-    # are checked by Tasks 9, 12; an entry without admin_python is a parsing ConfigError (Task 1)
+    # the mark / the record names 3.13.1, and there is only 3.12.7 → A / intact are false; both
+    # are there → true by the version of the mark / the record. R33.F8: activate and release.admin
+    # are checked by Tasks 9, 12; an record without admin_python is a parsing ConfigError (Task 1)
     # S1-R10-N2: the expectations are a literal table in the test (the provenance is the facts of the model
     # r18, the test does not read it): Python is there → A (before the registration) / intact (after)
     # are true; absent or does not pass trusted_path_problems → false (verified → admin;
@@ -1802,10 +1806,10 @@ def test_tar_failure_refuses_and_keeps_partial_for_route(fake_layout): ...
     # place, the producer is terminated (S1-R10-N3); a retry: partial-copy → the route
     # copy-partial removes the remainder and continues to copied; with euid 0 — a skip
     # (R33.F35, the root variant is Task 13); through drive — tests/df/test_scenarios.py
-def test_registered_release_never_removed(fake_layout): ...       # cleanup with an entry → StepFailed
+def test_registered_release_never_removed(fake_layout): ...       # cleanup with an record → StepFailed
 def test_partial_tree_not_accepted_by_journal(fake_layout): ...   # the journal says "copy: done", no mark → not copied
 def test_stray_tmp_before_registration_rebuilds(fake_layout): ...
-    # R33.F24 (FM2): .release.json.*.tmp in releases/<id> before the registry entry → full=0 →
+    # R33.F24 (FM2): .release.json.*.tmp in releases/<id> before the registry record → full=0 →
     # unknown → cleanup → the build anew; neither registered nor damaged
 def test_seal_syncs_three_dirs(monkeypatch, fake_layout): ...
 @pytest.mark.parametrize("variant", ["new", "reuse"])
@@ -1915,7 +1919,7 @@ podman container), the owner's decisions of 22.10 on `UV_NO_CONFIG` and on the l
     - the root is exactly one package with a `virtual`/`editable`/`directory` source equal to `"."`;
     - **before the walk** (F5, review M1) the whole lock is checked, reachable or not: the source of every
       package (`source_from_lock`), every marker, every record resolves into exactly one target
-      and the target has every `extra` it requests — the refusal does not depend on the platform;
+      and the target has every `extra` that the record requests — the refusal does not depend on the platform;
     - a breadth-first walk: the dependencies of the root and `dev-dependencies[g]` for every `g ∈ groups`;
       the names of the groups are compared normalized, as `--group` of `uv` does (`my_group` =
       `my-group`); an absent group — `UnsupportedLock`; the records of the groups are evaluated as
@@ -2036,7 +2040,7 @@ def test_distribution_problems_leaf_lists_every_repo(fl): ...
   `fix(df): Task 7a review minors`, `docs(df): Task 7a as built; owner decisions on uv
   settings and sitecustomize/_pth`, `fix(df): Task 7a final review minors`.
 
-### Task 8: The boundary of the execution chain, the entrypoint inventory and the transfer check
+### Task 8: The boundary of the execution chain, the entrypoint inventory and the move check
 
 As built (22.10): the preflight check `task-8-preflight.md`, decision R40 (all
 the Ruling rows F1–F20, N1–N5 are accepted as mandatory; where the Ruling changes the text of the brief —
@@ -2111,7 +2115,7 @@ of the preflight check); Linux was not measured — the measurements are handed 
       `dependency_problems` (`LOADER_DIRS`); anything else — `dependency_problems`;
     - **(г)** `check_links(release_dir, release_dir)` is empty;
     - **(д)** every name of `expected[r]` — `select_names(bin, exact=name)` strictly (a match
-      only by case is a refusal, F12), a regular file with an execute bit, the class `script`;
+      that holds only when case is ignored is a refusal, F12), a regular file with an execute bit, the class `script`;
     - **(е)** the `pth_problems` of every environment is empty (a `TreeError` of the walk is a line);
     - **(ё)** the owner's decision of 22.10: `sitecustomize` (the `casefold` name equals
       `sitecustomize` or starts with `sitecustomize.`; only the top level of the directory) in
@@ -2330,10 +2334,10 @@ The controller's decisions on part 1: the 8a leaves (`install_admin_python`, `in
 one source of the key); the half of `test_usr_local_link_only_when_trusted` about the printed
 path is in Task 9; the test of the hash with the real `uv` is skipped in CI until the CI pins `uv`
 0.11.23 (Task 13/14). The measurements — uv 0.11.23, macOS arm64; Linux (the build variant, the hash,
-the transfer) was not measured — the live acceptance of Task 13.
+the move) was not measured — the live acceptance of Task 13.
 
 **Files:**
-- Create: `df/admin.py`, `df/bootstrap.py`, `df/launcher_entry.py` (the entry of the command; the module
+- Create: `df/admin.py`, `df/bootstrap.py`, `df/launcher_entry.py` (the entry file of the command; the module
   imports only the stdlib, `df.paths` — only under `TYPE_CHECKING`)
 - Modify: `df/paths.py` (`Layout.admin_home`, F6); `df/routes.py` (the 8a leaves in
   `acceptance_calls`, `_admin_digest` → `admin.admin_digest`, F12; the check of the Python key);
@@ -2342,14 +2346,14 @@ the transfer) was not measured — the live acceptance of Task 13.
   `tests/df/test_leaves.py` (`PRIMITIVES`: the real 8a leaves, F5), `tests/df/test_routes.py`,
   `tests/df/test_scenarios.py` (the real `admin_ready`, a fixture `uv`),
   `tests/df/test_journal.py` (the generation matrix — shared constants, FM5),
-  `tests/df/test_accept.py` (the `st_uid` guard admits the entry's seam `owner_uid`)
+  `tests/df/test_accept.py` (the `st_uid` guard admits the entry file's seam `owner_uid`)
 
 **Interfaces:**
 - Consumes: `fetch_reference` (Task 7, `df/inputs.py`: the key `layout`, `dest` is a direct
   child of `layout.verify_dir`); `tree_digest`, `check_links`, `open_regular` (Task 3);
   `trusted_path_problems`, `approved_cli_problems`, `run_command` (Task 5); `write_atomic`,
   `Layout` (Task 1); `build.python_key`, `COMMAND_TIMEOUT` (Task 6); `UV_PINNED_VERSION`
-  (Task 7a). The entry of the command and the bootstrap call `df.cli.main` (Task 9) by name; the tests of this
+  (Task 7a). The entry file of the command and the bootstrap call `df.cli.main` (Task 9) by name; the tests of this
   task put the stubs `df/cli.py` and `df/state.py` into a temporary administrative
   directory (F4).
 - Produces:
@@ -2411,10 +2415,10 @@ the transfer) was not measured — the live acceptance of Task 13.
     `admin_python_problems(layout, python, platform)` is empty (M-4: the whole tree
     `admin-python/<key>` by the installation rule — the measurement of uv 0.11.23: 9 relative alias
     links inside the tree out of 1804 objects); `chain_link_problems` — not a single link on
-    the path to `admin/<id>` and to the Python tree (M-5: a v1 limitation, the entry rejects them too). No directory or
+    the path to `admin/<id>` and to the Python tree (M-5: a v1 limitation, the entry file rejects them too). No directory or
     a `TreeError` — `False`; another `OSError` — `StepFailed("facts")` (F12). Both expected
     values are passed from one source (rev 8, r11): `mark.admin_digest`/`mark.admin_python`
-    before the registration (Task 7), the registry entry — `admin_digest`/`admin_python` — after it
+    before the registration (Task 7), the registry record — `admin_digest`/`admin_python` — after it
     (`read_facts`, `activate` under the lock, the readers of Task 12 from `snap.entry`). The predicate and its callers
     do not read the profile and the manifest; the `python_declared` of the release is not a source.
     The predicate does not read the durability of the Python content: it is ensured by the sync of
@@ -2426,7 +2430,7 @@ the transfer) was not measured — the live acceptance of Task 13.
     of the release, it cannot be a constant). `entry_text(layout) -> str` (`df/launcher_entry.py`)
     — the entry module's own text in which the only line `_ROOT = "/"` is replaced by
     the root of the layout; not exactly one such line — `AssertionError`.
-  - The route `launcher` (rev 8, r9: there is no separate composite function): `write_atomic` of the entry
+  - The route `launcher` (rev 8, r9: there is no separate composite function): `write_atomic` of the entry file
     (`entry_text(layout)`, `0644`), `write_atomic` of the command (`launcher_text(...)`, `0755`) —
     each has its own sync of `bin_dir`; then, if `/usr/local/bin` is trusted (the condition
     `local_bin=trusted`: `local_bin_trusted(layout)` —
@@ -2437,7 +2441,7 @@ the transfer) was not measured — the live acceptance of Task 13.
     `fault_point("renamed", …)`, `sync_dir(/usr/local/bin)`. There are no branchings or policy checks
     inside: the decision about the link is the route condition. Effects: `renamed` → `sync_dir(local_bin)`.
     It never creates a link or a file with the name `df`.
-  - `launcher_ready(layout, *, python: str) -> bool` (F2): the entry and the command are regular files of
+  - `launcher_ready(layout, *, python: str) -> bool` (F2): the entry file and the command are regular files of
     root, `0644` and `0755`, with the text exactly `entry_text(layout)` and `launcher_text(layout,
     python, detect_platform())`, both pass `trusted_path_problems` (review, M-3); if
     `local_bin_trusted(layout)`, then also
@@ -2445,12 +2449,12 @@ the transfer) was not measured — the live acceptance of Task 13.
     the write of the command and `link_command` would leave `L` true without the link). Absent or different —
     `False`; `ELOOP` — `False`; another `OSError` — `StepFailed("facts")`. `read_facts` receives both
     predicates as parameters (Task 7, R33.F5); Task 9 binds them
-    (`launcher_ready=lambda: launcher_ready(layout, python=<the Python version of the entry>)`).
+    (`launcher_ready=lambda: launcher_ready(layout, python=<the Python version of the record>)`).
   - `RAW_FIELDS = ("generation", "current_id", "releases_text", "install_text",
-    "models_text", "pending_present")` — the parts that the entry reads before importing `df`.
+    "models_text", "pending_present")` — the parts that the entry file reads before importing `df`.
     A test of this task checks them against the stub `RawSnapshot` and against the list of fields of Task 9;
     the check against the real `df.state.RawSnapshot` is a test of Task 9 (F4).
-    The entry builds the typed objects after the check of the digest and the import of `df`.
+    The entry file builds the typed objects after the check of the digest and the import of `df`.
   - The entry file `darkfactory-entry.py` (normative, §3.9). The parts of `df` needed before the import
     are copied into the module on the stdlib, and a test runs every copy and its original on the same
     inputs, hostile ones included: `tree_digest` without exclusions and `check_names`,
@@ -2461,11 +2465,11 @@ the transfer) was not measured — the live acceptance of Task 13.
     0. the mode: the subcommand ∈ {`init`, `install`, `models set`} → `writer` (requires root;
        the opening of `layout.lock` with the checks of Task 4 — the directories on the path are trusted, `df` and
        `install` without following a link, the file is regular, its own, one hard link, exactly
-       `0600`, without blocking on a FIFO; an absent directory is a refusal, the entry does not create
+       `0600`, without blocking on a FIFO; an absent directory is a refusal, the entry file does not create
        directories; `flock(LOCK_EX|LOCK_NB)`, busy — exit 2, the descriptor to the end of
        the process; **right after that** — its own stdlib copy of `settle_on_acquire` (rev 8 r6) with
-       the `acquire_paths(paths, pending_id)` of the entry: it equals `accept.acquire_paths` with
-       a trusted `/usr/local/bin`, and otherwise is wider by exactly `local_bin` — the entry syncs
+       the `acquire_paths(paths, pending_id)` of the entry file: it equals `accept.acquire_paths` with
+       a trusted `/usr/local/bin`, and otherwise is wider by exactly `local_bin` — the entry file syncs
        it always when it is a real directory, and does not copy the trusted-path policy
        (F3)); otherwise → `reader` (it does **not open** the lock, with root and without; it does not settle);
     1. the full snapshot: `writer` — one read under the lock (an odd generation and
@@ -2474,9 +2478,9 @@ the transfer) was not measured — the live acceptance of Task 13.
        **a transitional state**; a changed generation — a retry, after three attempts exit 2.
        The read: `os.readlink(current)` once → the id (`releases/<id>`, anything else — exit 2),
        the bytes of `releases.toml`, `install.toml`, `models.toml`, the presence of `pending.toml`. In
-       a transitional state with an odd `g1` the entry reads only `current` and
+       a transitional state with an odd `g1` the entry file reads only `current` and
        `releases.toml` — to find the code (§3.3);
-    2. by what was read: `current` exists (otherwise exit 2 with a pointer to the bootstrap), the entry of the id
+    2. by what was read: `current` exists (otherwise exit 2 with a pointer to the bootstrap), the record of the id
        exists and is `allowed`, otherwise exit 2. A refusal because of `pending` or a transitional state is not
        here but in the command (Task 9), so that `doctor` shows it;
     3. `admin_tree_problems(paths, id)` is empty (review, I-1: the directories of the chain `root … admin/<id>`
@@ -2595,8 +2599,8 @@ def test_bootstrap_under_system_python_says_what_is_needed(tmp_path): ...
 ```
 
 - [x] **Step 3–4:** FAIL → implement → PASS. The mutation check: every disabled
-  rule (F1, F6–F8, F11–F13, F2; on the entry side — the mode, root, the lock, the settling,
-  `acquire_paths`, `_pending_id`, the generation, `read_consistent`, the digest, the entry `allowed`,
+  rule (F1, F6–F8, F11–F13, F2; on the entry-file side — the mode, root, the lock, the settling,
+  `acquire_paths`, `_pending_id`, the generation, `read_consistent`, the digest, the record `allowed`,
   `current`, the import, the flags; the bootstrap) fails a test (`task-8a-admin-report.md`,
   `task-8a-entry-report.md`).
 - [x] **Step 5: Commit** `feat(df): administrative environment (Task 8a part 1)`;
@@ -2624,7 +2628,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
   `removal_calls`, `_root_kind(build_uid=None)`, `RouteContext.python_declared`),
   `df/admin.py` (`entry_source`, `release_entry_text`, `launcher_ready(…, python)`,
   `LINK_TMP`), `df/launcher_entry.py` (`entry_text(layout, source=None)`, the lock file of
-  the entry — in the final mode), `df/inputs.py` (the public `lock_digest`), `df/journal.py`
+  the entry file — in the final mode), `df/inputs.py` (the public `lock_digest`), `df/journal.py`
   (the public `read_generation`; the lock chain through `fsutil.make_dir`, the files — through
   `create_file`), `df/fsutil.py` (`exact_mode`, `make_dir`, `create_file`, `repairable`),
   `df/bootstrap.py` (`# type: ignore` removed), `pyproject.toml` (the marker `slow`, `addopts =
@@ -2670,8 +2674,8 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     - decided (I4, R40/F7): `ctx.python_declared` and `ctx.installed` live only in
       the process, and after the mark `verified` a new process does not repeat `verify`. Therefore
       `AcceptMark.python_declared: str | None` is the canonical JSON `{repo: version}`
-      (`dump_declared`/`parse_declared`), mandatory from `verified` on, for `admin` it is carried over
-      unchanged (`write_mark` checks the carry-over, like `uv_version_declared`); without the answers of
+      (`dump_declared`/`parse_declared`), mandatory from `verified` on, for `admin` it is moved
+      unchanged (`write_mark` checks the move, like `uv_version_declared`); without the answers of
       `transfer_check` in this process the mark `verified` is `StepFailed("mark")`. A mark
       without the field for `verified`/`admin` is invalid, that is, it is considered absent, and the release
       is rebuilt (fail-closed). It does not change the guarantees: the values are declared;
@@ -2687,10 +2691,10 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     the protocol `write_atomic` (`WRAPS`), `0644`. Effects: `write_atomic()`.
   - `register(layout: Layout, rec: ReleaseRecord) -> None` — `ReleaseEntry(status="allowed")`
     in `releases.toml`; a wrapper of the protocol `write_atomic` (`WRAPS`). Effects: `write_atomic()`.
-  - `activate(layout: Layout, release_id: str) -> None`. The precondition: the entry is `allowed`,
-    `tree_digest` = the entry's, `admin_ready(layout, id, expected_admin_digest=<entry>.admin_digest,
-    expected_python=<entry>.admin_python)`
-    is true — `accept.entry_intact` with `admin.admin_ready`; the entry is read by `activate` itself
+  - `activate(layout: Layout, release_id: str) -> None`. The precondition: the record is `allowed`,
+    `tree_digest` = the record's, `admin_ready(layout, id, expected_admin_digest=<record>.admin_digest,
+    expected_python=<record>.admin_python)`
+    is true — `accept.entry_intact` with `admin.admin_ready`; the record is read by `activate` itself
     through `registry_entry` under the lock (N4). The protocol `activate`: the link
     `current` — a temporary relative `releases/<id>` under one name `CURRENT_TMP =
     ".current.tmp"` (a remainder is removed first; the directory is opened with `O_NOFOLLOW`), a `rename`
@@ -2724,7 +2728,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
   - `recover_pending(layout: Layout, snap: Snapshot, requested: InstallConfig, pending:
     Pending | None) -> Literal["none", "resume", "rollback"]` — §3.3 "Unfinished
     installation", first thing under `writer_lock`; `pending` is the result of `read_pending` (I2).
-    `snap` is read **after** `settle_on_acquire` (the entry or the bootstrap), therefore `reg`,
+    `snap` is read **after** `settle_on_acquire` (the entry file or the bootstrap), therefore `reg`,
     `current` and the tree on which the decision is based are already settled (rev 8 r6); the function does no
     settling of its own. A new `pending.toml` (`PENDING_MODE = 0o644`) is written
     after `generation_begin`; `generation_end` is done by whoever removed `pending.toml` (`run_install`
@@ -2740,9 +2744,9 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
       (M11). The order of `rollback` (I7, I5): `policy_problems` for `opt`, `releases`,
       `staging`, `admin` (`ROLLBACK_PARENTS`; an absent one — by the nearest existing
       ancestor) are empty, otherwise `StepFailed("trusted-paths")` before any removal;
-      `build_account` (the entry of `df-build` in any state or `None`); `rollback_calls`;
+      `build_account` (the record of `df-build` in any state or `None`); `rollback_calls`;
       `generation_begin`; the journal `rollback start`; the route `rollback` through `run_route`
-      (Task 7) with `python_key=None` and the `build_uid` of the entry; the journal `done`; `generation_end`.
+      (Task 7) with `python_key=None` and the `build_uid` of the record; the journal `done`; `generation_end`.
       Every call is wrapped: `TreeError`/`OSError` → `StepFailed("rollback", "<route>[<i>]
       <call> <path>: …")` by the `(route, index)` from `ROUTES` (M7); a refusal is journaled as
       `failed`. The rollback does not require the network, the profile or the account; the cleaner `cleanup_tree` as
@@ -2760,7 +2764,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     |---|---|---|---|
     | 1 | `manifest` | `fetch_manifest` (an HTTPS read only) and `parse_profile` into `prepared`; `ManifestError`/`OSError` — `StepFailed("manifest", <the problems>)` from `check()` itself | — |
     | 2 | `trusted-paths` | first `approved_cli_problems`; then the settling of the found directories of the set and of their ancestors (`_settle_prep_dirs`); for every directory of `prep_dirs` — `policy_problems` (an absent one — by the nearest existing ancestor), not a directory — a problem, the exact mode for `EXACT_MODES`; any problem — `StepFailed("trusted-paths", <the paths and the reasons>)`; false — only an absence or a repairable directory of its own | create the missing ones (`fsutil.make_dir`, born in the final mode, settled itself and in the parent; missing ancestors — `0755`) and widen its own directory of root with a mode narrower than needed or with an inherited `S_ISGID` (`fsutil.repairable`) — for **any** directory of the set; a foreign owner, group or other write, an ACL, a divergence of the mode for an exact one — a refusal; a wider mode without group or other write for a non-exact one is not repaired and does not refuse; group or other write is never added |
-    | 3 | `build-user` | `verify_build_user` is empty and only then `whoami_as` = the entry's (M4: not a single `run_as` at `creating`) | `create_build_user` |
+    | 3 | `build-user` | `verify_build_user` is empty and only then `whoami_as` = the record's (M4: not a single `run_as` at `creating`) | `create_build_user` |
 
     The set of step 2 and the modes (`prep_dirs`, the order of creation; M3, 9-C): `opt`, `releases` —
     `0755`; `staging`, `quarantine` — `0711`; `admin`, `admin_python`, `bin_dir`, `etc`,
@@ -2780,7 +2784,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     `pending.install_text`), `pending`, `profile`, `platform` (= `detect_platform()`),
     `plan: BuildPlan`, `limits`, `refs`, `journal`, `run_id` (= `pending.run_id`: a resumed
     installation journals under the original `run_id`), `python_key` (= the `build.python_key` of the profile),
-    `build_uid` (the entry of `df-build`), `ctx: RouteContext`; `release_id` = `pending.release_id`,
+    `build_uid` (the record of `df-build`), `ctx: RouteContext`; `release_id` = `pending.release_id`,
     `install_digest` = `config_digest(cfg)`. The constructor rejects `config_digest(cfg) !=
     pending.install_digest` and `dump_install(cfg) != pending.install_text`
     (`StepFailed("pending")`). It is assembled after steps 1–3, the checkouts and `build_uid`.
@@ -2791,7 +2795,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     build_uid=run.build_uid)` (Task 7, R33.F14: the check of its own
     phase, then `run_route`; rev 8 r8); `install_calls(run) -> dict[str, Call]` =
     `acceptance_calls(...)` (Task 7, the same `python_key`, its own `ctx: RouteContext`) and
-    the calls of the release (`write_release_json`, `register`, `activate`, `write_atomic` of the entry,
+    the calls of the release (`write_release_json`, `register`, `activate`, `write_atomic` of the entry file,
     of the command and of `install.toml`); `LATER_LEAVES = {}` (the leaves of 7a, 8 and 8a are already in
     `acceptance_calls`), R33.F7 — the implementations
     of the route calls:
@@ -2814,7 +2818,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     | `rollback` | if id is not in `releases.toml` and the root directory `releases/<id>` is root's: `remove_own_tree` releases/<id> → if id is not in `releases.toml` and the root directory is `df-build`'s: `cleanup_tree` releases/<id> → if id is not in `releases.toml` and `staging/<id>/tree` is present: `cleanup_tree` staging/<id>/tree → if id is not in `releases.toml` and `staging/<id>` is present without `tree`: `remove_empty_dir` staging/<id> → if id is not in `releases.toml` and `admin/<id>` is present: `remove_own_tree` admin/<id> → if id is not in `releases.toml` and the mark is present: `remove_durably` accept/<id>.toml → `remove_durably` pending.toml |
     <!-- install-route-calls:end -->
 
-    The table is a rendering of `render_route_calls()` (rev 8, r10): the full unfolding of
+    The table is a rendering of `render_route_calls()` (rev 8, r10): the full expansion of
     the `ROUTES` of the action with the conditions and the objects of every step, repetitions are not collapsed;
     the `WRAPS` wrappers implement `write_atomic` (`write_mark` — the mark,
     `write_release_json`, `register` — the registry) and `remove_durably` (`drop_mark`).
@@ -2825,15 +2829,15 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     Facts]`: `read_facts` with `df.admin.admin_ready` (Task 8a) and `L`, the binding is checked by a test
     (R33.F5, I3): `L` is asked only with `intact` (m3), therefore `read_for` does not
     derive `intact` anew — `launcher_ready` = `admin.launcher_ready(layout, id,
-    python=<entry>.admin_python)` by the registry entry (review of PR #628: without a third digest
+    python=<record>.admin_python)` by the registry record (review of PR #628: without a third digest
     of the tree and a walk of the admin Python on every read). `command_ready(layout, release_id) -> bool` (=
-    `command_ready_of(layout, id, registry_entry(...))`): no registry entry or not
+    `command_ready_of(layout, id, registry_entry(...))`): no registry record or not
     `intact` (`accept.entry_intact`) → `False`, otherwise `admin.launcher_ready(layout, id,
-    python=<entry>.admin_python)` — before the registration nothing is read from the unverified
-    `admin/<id>`. With the same function the bootstrap checks a working command (by the entry of the snapshot,
+    python=<record>.admin_python)` — before the registration nothing is read from the unverified
+    `admin/<id>`. With the same function the bootstrap checks a working command (by the record of the snapshot,
     without reading the registry), and the route `launcher` writes `release_entry_text(layout, id)` (`0644`)
-    and `launcher_text(layout, <the Python of the registry entry>, platform)` (`0755`); no entry —
-    `StepFailed("launcher")`. The text of the entry is generated from `admin.entry_source(layout, id)` =
+    and `launcher_text(layout, <the Python of the registry record>, platform)` (`0755`); no record —
+    `StepFailed("launcher")`. The text of the entry file is generated from `admin.entry_source(layout, id)` =
     `admin_dir(id)/df/launcher_entry.py` of the id being activated (`entry_text(layout, source)`:
     `O_NOFOLLOW|O_NONBLOCK`, a regular file only, ≤ 1 MiB, UTF-8, exactly one line
     `_ROOT` — otherwise `Refused("launcher")`, for `release_entry_text` — `StepFailed("launcher")`;
@@ -2841,13 +2845,13 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     compares with the same source (review of Task 8a, M-1 — fixed, spec §3.9).
     `commit-config` writes `pending.install_text` into `/etc/df/install.toml` (`0644`), then
     `remove_durably(pending.toml)`. If the files of the command of the former release are byte for byte equal to the new ones
-    (the same source of the entry and the same Python), `L` is true already after `activate`, and the automaton
+    (the same source of the entry file and the same Python), `L` is true already after `activate`, and the automaton
     goes `registered → launched`, skipping `launcher` (9-A C3; in v1 this is always so at
     a reinstallation — the same configuration).
     The command names the Python of one release, therefore a rollback or a resumption to a release with
     another `admin_python` leaves `L` false for this id: the route of the rollback/resumption
-    must reach `launcher` for the active id when `L` is false (F16; the entry does not check
-    `sys.executable` against the entry — otherwise a recovery through `darkfactory` would
+    must reach `launcher` for the active id when `L` is false (F16; the entry file does not check
+    `sys.executable` against the record — otherwise a recovery through `darkfactory` would
     be closed). Without a trusted `/usr/local/bin` the installation prints the full path of the command. The trusted checkouts
     (`fetch_reference`, Task 7) — before `drive`, in `layout.verify_dir/<repo>` (R33.F34).
 
@@ -2881,7 +2885,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     is classified `damaged` (`_now_damaged`: the check after an action stops
     the run with the name of the action, not `damaged`; an error of reading the facts leaves the original refusal)
     becomes `StepFailed("damaged", <the text> + " (stopped: <step>: <detail>)")`;
-    `current` and the registry entry are read anew as the writer's own changes
+    `current` and the registry record are read anew as the writer's own changes
     (`accept.current_is(layout, id)`, public): `current` at the release of the run — the text G1(a),
     otherwise — the text G2.
   - I9 (the owner's decision of 23.10, R51–R53; the design `task-9-i9-design.md`), everything in
@@ -2920,13 +2924,13 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
       checkout>/df/bootstrap.py"`. No text advises `doctor` (unavailable in this
       state), returning `current` or editing the generation. The refusal M10 is also without `doctor`.
   - `main(argv: Sequence[str], *, mode: Mode, read: ReadResult | None, lock_fd: int | None,
-    layout: Layout | None = None) -> int` in `cli.py` (`layout` is the layout of the root of the entry:
-    since Task 14, D2, the entry passes it, and `writer`/`reader` without it is a program error, code 2;
+    layout: Layout | None = None) -> int` in `cli.py` (`layout` is the layout of the root of the entry file:
+    since Task 14, D2, the entry file passes it, and `writer`/`reader` without it is a program error, code 2;
     the bootstrap does not pass it — then `default_layout()`; the tests pass their own). The set of
-    keyword arguments of the call from the entry and `df.paths.Layout(Path(<root>))`, with which the entry
+    keyword arguments of the call from the entry file and `df.paths.Layout(Path(<root>))`, with which the entry file
     builds the layout from the administrative code, are a frozen cross-version contract, like
     the line `_ROOT` (M13; spec §3.9):
-    - `mode`, `read`, `lock_fd` are passed by the entry of the command (Task 8a). `writer` requires `lock_fd` and
+    - `mode`, `read`, `lock_fd` are passed by the entry file of the command (Task 8a). `writer` requires `lock_fd` and
       `Stable`, `reader` — `lock_fd is None`, `bootstrap` — neither; anything else is
       a program error, code 2;
     - the parsing (`_Parser`: `exit_on_error=False`, `error()` raises, N1; `allow_abbrev=False`
@@ -2934,13 +2938,13 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
       `writer` for `WRITER_COMMANDS` by `(command, rest[0])`) must coincide with
       `launcher_entry.mode_of(argv)`, and `--` anywhere in `argv` is a refusal (9-B I-2;
       `UsageError`, code 2) — before the check of `euid` and any dispatch. A writer subcommand
-      in the mode `reader` — code 2 (the entry did not take the lock); the bootstrap accepts only
+      in the mode `reader` — code 2 (the entry file did not take the lock); the bootstrap accepts only
       `init`/`install`;
     - `euid == 0` (the seam `cli.ROOT_UID`) for every writer subcommand — before `writer_lock`
       (M14); the configuration of `init` (`--cli NAME=PATH`, every name once) is checked
       in the same place, before the lock;
     - `reader` with `Transitional`: `doctor` — the transitional diagnostics (Task 12), the others — code
-      2, "an administrative operation is running or was interrupted: wait for it to end; retry the interrupted one as root (darkfactory install or darkfactory models set)";
+      2, «идёт или прервана административная операция: дождитесь её конца; прерванную повторите от root (darkfactory install или darkfactory models set)» (in English: an administrative operation is running or was interrupted: wait for it to end; retry the interrupted one as root (darkfactory install or darkfactory models set));
     - `bootstrap` — only from `df/bootstrap.py`, `read is None`: `main` itself takes
       `writer_lock`, performs `settle_on_acquire` and reads `read_raw`. The absence of the lock
       does not determine the mode. Python ≥ 3.12, the flags `-I -B -S` and the subcommands `init`/`install`
@@ -2948,10 +2952,10 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     - the writer path (`_writer`): `parse_snapshot`; `read_pending` exactly once and the check against
       `pending_present`; **G1**; while `pending.toml` exists — only `init`/`install`/`doctor`
       (`PENDING_ALLOWED`, M19), otherwise "incomplete installation: finish with darkfactory
-      install"; `models`/`doctor` — `_later` ("not implemented yet (Task 10/12)", an unknown
+      install"; `models`/`doctor` — `_later` («ещё не реализовано (Task 10/12)» — not implemented yet (Task 10/12); an unknown
       name is a refusal, not a `KeyError`); `_requested`; in the bootstrap — the refusal of a working command
-      (M16: no `pending.toml`, `current` exists, the entry is `allowed`, `command_ready_of` by
-      the entry of the snapshot — code 2, "command is working (release <id>): use darkfactory"; Task
+      (M16: no `pending.toml`, `current` exists, the record is `allowed`, `command_ready_of` by
+      the record of the snapshot — code 2, "command is working (release <id>): use darkfactory"; Task
       8a F10, there is no `--recover` flag); M9 — an odd generation without `pending.toml` is closed by
       `generation_end` with a `warn` (`run_id="generation"`); `run_install`; the printout "release
       <id> installed; command: <path>" — the link `/usr/local/bin`, only if it points to
@@ -2960,7 +2964,7 @@ is not implemented. The measurements — macOS arm64; the Linux branches (the in
     The subcommands:
     - `init --manifest-repo R --manifest-sha S --profile P --cli NAME=PATH...` — requires
       `euid == 0`; with an existing `install.toml` — code 2, "install already exists: darkfactory
-      install". The order: the snapshot from the entry (or `settle_on_acquire` and `read_raw` in
+      install". The order: the snapshot from the entry file (or `settle_on_acquire` and `read_raw` in
       the bootstrap), `recover_pending`,
       a new `Pending` (if needed),
       the steps;
@@ -2989,12 +2993,12 @@ def test_clean_pass_walks_rows_in_table_order(fake_world): ...
 @pytest.mark.parametrize("step", ["manifest", "trusted-paths", "build-user"])
 def test_interrupt_prep_step_then_rerun_completes(fake_world, step): ...   # the real run_steps
 def test_crash_matrix(fake_world): ...
-    # a port of r18-local-check/model.py onto the real code (the classification — the same ROWS, settle —
+    # a move of r18-local-check/model.py onto the real code (the classification — the same ROWS, settle —
     # the same FACT_SOURCES): the OS crash model from fake_world numbers the fsutil effects, and **every
     # call of fault_point** is a crash point (the window "visible, not settled"); an OS crash rolls back
     # everything unsettled. The starts are the first installation and an upgrade (the link already exists). For
     # every point of every action — a process crash and an OS crash, up to two in a row; a retry —
-    # the real path entry → settle_on_acquire → main → recover_pending → drive (not drive
+    # the real path entry file → settle_on_acquire → main → recover_pending → drive (not drive
     # alone, S1-R6-N1) reaches committed, current, install.toml and the command
     # are consistent; damaged is not reached. The outcome of the cleaner is a branching (S1-R12-N1):
     # fake_world goes through both tree and quarantine; all variants are executed except NOT_MODELED
@@ -3004,7 +3008,7 @@ def test_crash_matrix(fake_world): ...
     # As built (9-D2, R49 → R55): the engine tests/df/crash_matrix.py (Matrix). A crash
     # point is every fault_point and every sync of the real pass (F5); the POINTS
     # of fault_point of the clean pass are pinned: the first installation 49, the upgrade 26
-    # (the upgrade — with a changed entry code, so that launcher is executed). Every point is
+    # (the upgrade — with a changed entry-file code, so that launcher is executed). Every point is
     # a State snapshot, the branches go from the snapshot, the prefix is not repeated. CI (386 runs,
     # MATRIX_RUNS): depth 1 — every fault_point × {process crash, OS crash} × both
     # starts; depth 2 — "a process crash, then an OS crash at the first sync after
@@ -3039,15 +3043,15 @@ def test_visible_unsynced_then_retry_then_os_crash(fake_world, start, window): .
 @pytest.mark.parametrize("window", ["releases.toml", "tree-removal"])
 def test_rollback_with_unsynced_fact_then_os_crash(fake_world, mode, window): ...
     # I8: writer — main(mode="writer") directly, an isolated check of recover_pending
-    # (through the entry another configuration with pending is unreachable: init refuses with
+    # (through the entry file another configuration with pending is unreachable: init refuses with
     # install.toml, install takes the configuration from pending.toml).
-    # S1-R6-N1, the real path entry/bootstrap → main → recover_pending (not drive):
+    # S1-R6-N1, the real path entry file/bootstrap → main → recover_pending (not drive):
     # releases.toml — a process crash after rename, before the sync of /etc/df; tree-removal — after
     # the removal of the tree, before the sync of releases/. A retry with another configuration → a rollback → an OS crash →
     # there is no unregistered tree without pending.toml
 @pytest.mark.parametrize("trees", ["release", "admin", "release+admin"])
 def test_rollback_durable_before_pending_removed(fake_world, trees): ...
-    # S1-R7-N1, the path entry/bootstrap → settle_on_acquire → recover_pending → cleanup →
+    # S1-R7-N1, the path entry file/bootstrap → settle_on_acquire → recover_pending → cleanup →
     # remove_durably(pending): the trees are durable before the rollback starts (including a root 0755);
     # an OS crash right after the removal of pending.toml, before the next drive → not a single
     # root tree of the id without pending.toml. The twins: the protocol remove_own_tree without the sync_dir
@@ -3079,7 +3083,7 @@ def test_crash_matrix_absent_ok_twins(fake_world, prim): ...
     # (there is no build_home/cache), it is itself held by test_verify_retry_after_build_home_cleanup
 def test_verify_retry_after_staging_removed(fake_world): ...
     # S1-R8-N1: verify removed staging/<id>, chmod 0755 is done, the process crashed before the mark;
-    # a retry by the real path entry/bootstrap → copied → verify: the steps of cleanup_staging
+    # a retry by the real path entry file/bootstrap → copied → verify: the steps of cleanup_staging
     # are skipped by the conditions, the installation completes
 def test_rollback_with_staging_container_then_os_crash(fake_world): ...
     # S1-R8-N1: a durable staging/<id> (with tree and without), a retry with another configuration →
@@ -3187,13 +3191,13 @@ def test_init_with_pending_and_install_toml_refused(fake_world): ...
     # the files are byte for byte the former ones
 def test_commands_refuse_while_pending(fake_world): ...     # models set → code 2
     # M19: by the common filter before the dispatch; models is a stub until Task 10
-def test_init_requires_root(monkeypatch): ...               # euid≠0 → code 2, "sudo is needed"
+def test_init_requires_root(monkeypatch): ...               # euid≠0 → code 2, "sudo required"
 # moved from Task 8a (F4, F10, F16)
 def test_entry_raw_fields_match_df_state(): ...
     # launcher_entry.RAW_FIELDS == the fields of the real df.state.RawSnapshot
 @pytest.mark.parametrize("run", ["bootstrap-init", "writer-upgrade", "writer-resume"])
 def test_main_rereads_nothing(fake_world, run): ...
-    # the snapshot from the entry; a spy on os.open/os.readlink/os.stat/os.lstat: the parts of the snapshot in main
+    # the snapshot from the entry file; a spy on os.open/os.readlink/os.stat/os.lstat: the parts of the snapshot in main
     # are read only from the allowlist I2 (Interfaces, state.py), pending.toml —
     # read_pending exactly once; a reader — not a single one
 def test_install_committed_without_local_link(fake_world, capsys): ...
@@ -3207,7 +3211,7 @@ def test_reader_mode_refuses_writer_subcommand(fake_world): ...
 def test_rollback_to_other_admin_python_rewrites_launcher(fake_world): ...
     # F16: a rollback to a release with another admin_python → the route reaches launcher, L is true
 def test_entry_text_from_activated_admin_code(fake_world): ...
-    # review of Task 8a, M-1: the entry is written from the admin/<id>/df/launcher_entry.py of the id being activated;
+    # review of Task 8a, M-1: the entry file is written from the admin/<id>/df/launcher_entry.py of the id being activated;
     # launcher_ready compares with the same one — the bootstrap checkout and the code of the former release are not a source
 
 # As built — added by the parts 9-A…9-D2 (beyond the list above)
@@ -3318,7 +3322,7 @@ def test_i9_normal_path_retry_before_activate(fake_world): ...
 def test_i9_committed_odd_generation_damaged(fake_world): ...
 def test_i9_bare_deletion_reinstall_proceeds(fake_world): ...
     # R53: code 0, a new id <sha12>-<plat>-3 ≠ R; activate and drive — only with the new id;
-    # the entry of R in the registry did not change (registered, inactive)
+    # the record of R in the registry did not change (registered, inactive)
 def test_i9_resume_intact_unaffected(fake_world): ...
 def test_i9_rollback_other_config_unaffected(fake_world): ...
 def test_damaged_refusal_text(): ...            # the exact texts G1(a)/G1(b)/G2, 9 cases
@@ -3357,7 +3361,7 @@ a "crash".
 
 As built (9-C, 9-D2): `fake_world` = `make_fake_world(make_fake_layout(…))` —
 `World` (`tests/df/install_world.py`: the installation stubs, `writer` — the writer half of
-the entry, `entry` — the real path of the entry `launcher_entry.acquire → take_snapshot → main`,
+the entry file, `entry` — the real path of the entry file `launcher_entry.acquire → take_snapshot → main`,
 `bootstrap`, `crash_at`, `kill_at`, `killed`, `retry`; the functions `interrupt`,
 `committed_problems` — a successful run is settled as a whole, nothing unsettled, —
 `at_rest_problems`) plus `CrashModel` (`tests/df/crash_model.py`). The rules of the model (its docstring; spec §3.3
@@ -3369,7 +3373,7 @@ a sync of the object comes back "as it was born"; R5 a name settled in two direc
 comes back in both; R6 an OS crash is a new boot (`boot_id`); R7 a process crash leaves
 the files as they are and cancels what the handlers of the dying code did; R8 only the root of the world
 is modeled; R9 (optional) the Linux inheritance of `S_ISGID`. The limits L1–L4 are named
-in the same place. A retry after a crash goes through the entry when `current` exists. The API for the matrix: `points`,
+in the same place. A retry after a crash goes through the entry file when `current` exists. The API for the matrix: `points`,
 `trap`/`untrap`, `drop_syncs`, `snapshot`/`restore`, `os_crash`, `unsynced`,
 `is_durable`, `identity`, `durable_names`. In `test_crash_matrix.py` the world is per module (the base passes are shared, every
 test resets the counters with `Matrix.reset`). The slow tests (`@pytest.mark.slow`) are not
@@ -3430,7 +3434,7 @@ imported (M20).
   - CLI:
     - `darkfactory models set <role> --harness H --model M [--effort E] [--param k=v]...
       [--product ID]` — `euid == 0`. The read, the change and the `write_atomic` go under
-      `writer_lock` and between `generation_begin`/`generation_end` (Task 4), the other entries
+      `writer_lock` and between `generation_begin`/`generation_end` (Task 4), the other records
       do not change;
     - `darkfactory models list [--product ID] [--json]` — the columns: role, harness, model, effort,
       source, check state (from Task 11; before it — `not checked`).
@@ -3449,7 +3453,7 @@ def test_unsupported_param_refused(tmp_path): ...   # params={"temperature": "0"
 def test_product_override_wins_and_names_source(): ...
 def test_unknown_role_harness_key_refused(tmp_path): ...
 def test_set_preserves_other_entries_and_is_atomic(tmp_path): ...
-def test_concurrent_sets_of_two_roles_both_persist(tmp_path): ...  # two processes; the loser of the lock retries or gets code 2, no entry is lost
+def test_concurrent_sets_of_two_roles_both_persist(tmp_path): ...  # two processes; the loser of the lock retries or gets code 2, no record is lost
 def test_env_does_not_override(monkeypatch, tmp_path):
     monkeypatch.setenv("DF_MODEL_AUTHOR", "x"); monkeypatch.setenv("ANTHROPIC_MODEL", "y")
     assert resolve(parse_models(P.read_text()), "author", None)[0].model == "claude-opus-5-5"
@@ -3464,7 +3468,6 @@ def test_set_requires_root(monkeypatch): ...
 - [ ] **Step 5: Commit** `feat(df): models.toml and models list/set`
 
 ### Task 11: Model probes
-
 
 **Files:**
 - Create: `df/probe.py`
@@ -3530,7 +3533,7 @@ def test_set_requires_root(monkeypatch): ...
   - `managed_context(profile) -> tuple[str | None, list[str]]` — `(the digest of the observable
     sources, the problems)`.
   - `PARAM_FLAGS: Mapping[str, Mapping[str, Callable[[str], list[str]]]]` — the same set of
-    keys as `SUPPORTED_PARAMS` (Task 10; empty in v1). A parameter without an entry — `ConfigError`
+    keys as `SUPPORTED_PARAMS` (Task 10; empty in v1). A parameter without an record — `ConfigError`
     before the launch.
   - `probe_cwd_problems(layout: Layout) -> list[str]` — `layout.probe_cwd` exists,
     belongs to root, is empty. Neither in it nor in its parents is there `.claude`, `CLAUDE.md`,
@@ -3668,13 +3671,12 @@ def test_auth_observation_has_no_content(tmp_path): ...
   a reference to the evidence. Did not pass — it stays `False`, and the probes of this version are "not supported".
 - [ ] **Step 4: Commit** `feat(df): explicit model probes with verified harness isolation`
 
-**Outcome of Task 11 (the owner's decision of 24.10, verbatim, in translation):** "Task 11 is accepted as an implementation of the mechanism of admission, execution and accounting of probes. Claude 2.1.309 and Codex 0.163.0 remain unsupported; the harnesses are not launched. The live acceptance of the model roles is not passed. A change of the guarantee for the server policy is considered separately, for every harness". The profiles of claude 2.1.309 and codex
+**Outcome of Task 11 (the owner's decision of 24.10, verbatim):** «Task 11 принимается как реализация механизма допуска, выполнения и учёта проб. Claude 2.1.309 и Codex 0.163.0 остаются неподдерживаемыми; харнессы не запускаются. Живая приёмка модельных ролей не пройдена. Изменение гарантии для серверной политики рассматривается отдельно, для каждого харнесса» (in English: Task 11 is accepted as an implementation of the mechanism of admission, execution and accounting of probes. Claude 2.1.309 and Codex 0.163.0 remain unsupported; the harnesses are not launched. The live acceptance of the model roles is not passed. A change of the guarantee for the server policy is considered separately, for every harness). The profiles of claude 2.1.309 and codex
 0.163.0 (macOS arm64) are pinned with `isolation_verified=False`; the flip was not made. The tests on
-real harnesses — the marker `harness`, only on request (`pytest -m harness`). Carried over:
+real harnesses — the marker `harness`, only on request (`pytest -m harness`). Moved:
 the Linux profiles and the live acceptance of the probes as the roles — Task 13 and stage 2; the README — a limitation (Task 14).
 
 ### Task 12: `darkfactory doctor` — level 1
-
 
 **Files:**
 - Create: `df/doctor.py`
@@ -3689,7 +3691,7 @@ the Linux profiles and the live acceptance of the probes as the roles — Task 1
 - From Task 9 (decided, R52, 9-C):
   - `doctor` replaces the stub `cli._later("doctor")`; in the reader mode with
     `Transitional` and with a `pending.toml` it shows the transitional state.
-  - With damaged **administrative** code or a `current` without a registry entry the entry
+  - With damaged **administrative** code or a `current` without a registry record the entry file
     refuses before importing the code, therefore `doctor` is unavailable there (spec §3.8 "Damage
     under an unfinished installation"). The refusals I9 and M10 do not refer to `doctor` and will
     not: Task 12 does not change their texts (`test_damaged_refusal_never_advises_doctor`).
@@ -3700,12 +3702,14 @@ the Linux profiles and the live acceptance of the probes as the roles — Task 1
     `test_crash_after_activate_before_journal_done` is here (`test_level1_ignores_journal`).
 - Produces:
   - `Check(id: str, status: Literal["ok", "broken", "not checked", "data unavailable"],
-    reason: str, time: str)`.
+    reason: str, time: str)` (the listing of Step 1 carries `"broken"` as the literal `"нарушено"`).
   - `doctor_main(read: ReadResult, layout: Layout, *, euid: int, as_json: bool) -> int` —
     `Transitional(g)` → "level 1: not reached — install.transitional: <the text of
-    `cli._TRANSITIONAL`>" (R69: the text of Task 10 — "an administrative operation is running or
-    was interrupted: wait for it to end; retry the interrupted one as root (darkfactory install or
-    darkfactory models set)"), in JSON `{"level1": "not reached",
+    `cli._TRANSITIONAL`>" (R69: the text of Task 10 — «идёт или прервана административная
+    операция: дождитесь её конца; прерванную повторите от root (darkfactory install или
+    darkfactory models set)», in English: an administrative operation is running or was interrupted:
+    wait for it to end; retry the interrupted one as root (darkfactory install or darkfactory
+    models set)), in JSON `{"level1": "not reached",
     "state": "transitional", "generation": g}`; the parts of the snapshot are not used. `Stable` →
     `parse_snapshot(..., mode="reader")` → `level1_checks`. The exit code is the same as that of
     an unreached level 1 (R68: 0 — reached, 2 — not reached, 1 — a program error).
@@ -3716,13 +3720,13 @@ the Linux profiles and the live acceptance of the probes as the roles — Task 1
     - `etc.schemas` — the texts of the snapshot (`install`, `models`, `releases`) are parsed; the other
       names of the directory `/etc/df` — by the listing of the directory, without opening the files of the snapshot: a file of a schema
       of a stage > 1 — `not checked (stage N)`; an unknown file — `broken`;
-    - `release.active` — `current` → an `allowed` entry;
+    - `release.active` — `current` → an `allowed` record;
     - `release.digest` — the recomputation (`release_digest`, Task 7: only
       `release.json` is excluded) = `release.json` = `releases.toml`; otherwise `broken: release
       damaged`;
     - `release.admin` — `admin_ready(layout, snap.release_id,
       expected_admin_digest=snap.entry.admin_digest,
-      expected_python=snap.entry.admin_python)` — both versions from the entry of the snapshot (rev 8, r11);
+      expected_python=snap.entry.admin_python)` — both versions from the record of the snapshot (rev 8, r11);
     - `release.inputs` — the `manifest_sha`/`profile` of the release = `install.toml`;
     - `release.perms` — the tree is root's, without group or other write, without setuid, without an ACL
       (`acl_present_path`; an error → `data unavailable`);
@@ -3737,14 +3741,15 @@ the Linux profiles and the live acceptance of the probes as the roles — Task 1
 
     Separately, without influence on the level: `staging.quarantine` — a warning if
     `staging/.quarantine` is not empty. All checks read one `Snapshot` (Task 9) obtained
-    by the entry of the command in the reader mode (Task 8a): without the lock, by the generation counter.
+    by the entry file of the command in the reader mode (Task 8a): without the lock, by the generation counter.
 
     Without root (`euid != 0`) the checks that require reading closed files give `data
     unavailable: sudo required`.
   - `level1_reached(checks) -> bool` — all are `ok`, except `not checked (stage N)` for the files of
     later stages.
   - `render_brief(checks) -> str` — "level 1: reached" or "level 1: not reached —
-    <id>: <reason>" (the first blocking one); `render_json(checks, probes) -> str`.
+    <id>: <reason>" (the first blocking one; in the listing of Step 1 —
+    `"уровень 1: не достигнут — release.digest"`); `render_json(checks, probes) -> str`.
   - The models section is shown separately: role → `probe_status`. Without root — `data
     unavailable: sudo required`. The models are not part of level 1 (§2.4: the probes are level 2).
   - A warning: a coincidence of `(harness, model)` for `author` and `reviewer` — the line
@@ -3778,7 +3783,7 @@ def test_unknown_etc_file_broken(fake_installed): ...
 def test_same_model_author_reviewer_warns_only(fake_installed): ...
 def test_json_lists_all_problems(fake_installed): ...
 def test_doctor_transitional_via_public_entry(tmp_path): ...
-    # from Task 8a (F4): the real entry `darkfactory-entry.py` (a subprocess, -I -B -S) with
+    # from Task 8a (F4): the real entry file `darkfactory-entry.py` (a subprocess, -I -B -S) with
     # an odd generation → the code "level 1 not reached", JSON {"level1": "not reached",
     # "state": "transitional", "generation": g}
 ```
@@ -3787,7 +3792,6 @@ def test_doctor_transitional_via_public_entry(tmp_path): ...
 - [ ] **Step 5: Commit** `feat(df): doctor level 1 from facts and model probe display`
 
 ### Task 13: Acceptance of stage 1 — root tests and CI on both platforms
-
 
 **Files:**
 - Create: `tests/df/observe.py` (the observer of OS-level root accesses, §3.8 rev 8 r5),
@@ -3828,7 +3832,7 @@ in Task 2, the fetch of a sha from GitHub — by the `network` test `test_fetch_
 
 **The positive controls — the shared fixture `controls`** (§3.8). Before any negative
 test:
-- `whoami_as("df-build")` = the entry of `accounts.toml`;
+- `whoami_as("df-build")` = the record of `accounts.toml`;
 - a write into `build_home` as `df-build` passes;
 - the control address (a local HTTP server on the external interface of the runner) is reachable as
   `df-build` with `network=True`.
@@ -3836,7 +3840,7 @@ test:
 A failure of a control is `pytest.fail("инфраструктура: …")`, not a skip and not a PASS. Every
 negative test additionally requires `RunResult.launched`.
 
-**The observer of root accesses** (`tests/df/observe.py`, §3.8 "Observation", rev 8 r5;
+**The observer of root accesses** (`tests/df/observe.py`, §3.8 "The observation", rev 8 r5;
 R92/R93/R98/R101):
 - `observe_root_access(sources: Sequence[Path], *, control: Path, workdir: Path, scope:
   Path | None = None, record: Path | None = None) -> ContextManager[Observation]`;
@@ -3867,7 +3871,7 @@ R92/R93/R98/R101):
 - the allowed operations over the pinned parent (`fstatat`, `renameat`, `unlinkat` by
   the name of the tree) are not such events; a removed source is observed through the parent
   with the exclusion of only its exact path and the named operations (13-D);
-- every form that the observer does not see is named in `Observation.limits` and is carried over
+- every form that the observer does not see is named in `Observation.limits` and is moved
   into the evidence (R101); the review does not look for a new form.
 
 Step 0 records the names of the events of `eslogger --list-events` and the support of `-F dir` for the list
@@ -3892,7 +3896,7 @@ def test_clean_install_reaches_level1(root_world): ...
                                     "register", "activate", "launcher", "commit-config"])
 def test_rerun_after_interrupt(root_world, action): ...   # an interruption inside the action, a retry of drive
 def test_real_tar_from_build_user_accepted(root_world): ...
-    # tar as df-build through spawn_as → receive_tree: the entry of the root, long/non-ASCII names,
+    # tar as df-build through spawn_as → receive_tree: the record of the root, long/non-ASCII names,
     # both links; the digest of the result = the digest of the source
 def test_clean_pass_walks_automaton_in_order(root_world): ...
 @pytest.mark.parametrize("point", ["member", "mid-copy"])
@@ -4020,7 +4024,7 @@ def test_account_created_through_main_linux(root_world, crash): ...
 def test_linux_loader_residuals(root_world): ...
     # from Task 5 (R26, the owner's decision of 22.10): the Linux guarantee of approved_cli_problems is not
     # confirmed before this run — measure the residuals of the loader model: the subdirectories
-    # glibc-hwcaps/tls of the system directories and the entries of ld.so.cache outside ld.so.conf (the
+    # glibc-hwcaps/tls of the system directories and the records of ld.so.cache outside ld.so.conf (the
     # ld.so.conf with include itself the code already walks);
     # the approved CLI on Ubuntu does not pull a library past SYSTEM_LIB_DIRS; a divergence is
     # a finding, not an edit of the test
@@ -4119,7 +4123,7 @@ def test_linux_loader_residuals(root_world): ...
   **Python without Tcl/Tk (13-B2, the owner's decision of 25.10).** On Linux the rule of native files
   refused the Tcl/Tk of python-build-standalone (the search path `/tools/deps/lib`). `run_build` after
   `uv python install` and before `uv sync` removes as `df-build` the measured list
-  `TCLTK_REMOVED_3_12_13` (`rm -r` without `-f`: an absent entry is a drift and a refusal of the step
+  `TCLTK_REMOVED_3_12_13` (`rm -r` without `-f`: an absent record is a drift and a refusal of the step
   `strip-tcltk` with the hint "re-measure the list"); a Python of the profile without a list is a refusal of the step
   `manifest` before changes to the host (and again in `run_build` before the first command). Rule (в) does not
   change. The tests: the exactness of the list and one composition on both OSes, the order and the user of the step,
@@ -4127,11 +4131,10 @@ def test_linux_loader_residuals(root_world): ...
   `test_installed_python_has_no_tk_but_core_works` (no `tkinter`/`turtle`; `ssl`,
   `sqlite3`, `ctypes`, `venv`, `dfprobe --help` work); a clean installation on both cells.
 
-  Stage 1 by §10 is thereby **not closed**.
+  Even so, stage 1 by §10 is **not closed**.
 - [ ] **Step 5: Commit** `test(df): stage-1 acceptance on macOS arm64 and Ubuntu`
 
 ### Task 14: The umbrella manifest, the documentation, the tail
-
 
 **Files:**
 - Modify: `CLAUDE.md` (the row of the tools table `df/`), `README.md` (the section "Installing
@@ -4188,7 +4191,7 @@ def test_linux_loader_residuals(root_world): ...
   - the limitations of v1 from Task 9 (spec §3.8, §3.3): the refusal `damaged` under an unfinished
     installation and the manual recovery (the steps from the text of the refusal; do not return `current`
     by hand); lifting the block on reinstallation by removing `pending.toml` (R53, §3.8:
-    it does not confirm the completeness of the former installation) and the second manual lifting (§3.8);
+    it does not confirm that the former installation was completed) and the second manual lifting (§3.8);
     a root owner in the quarantine and its manual lifting;
   - the Python of the release without Tcl/Tk (the owner's decision of 25.10, spec §3.4): `tkinter`, `turtle`,
     `idlelib` are unavailable to the tools of the release;
@@ -4222,7 +4225,7 @@ def test_linux_loader_residuals(root_world): ...
 - The pin of the models of a run and the change event at `resume` (§3.6) are written by `df-run-start`, **stage 2**;
   stage 1 gives it `resolve` and `config_hash`.
 - `darkfactory update` (§7.4), `releases.toml` `revoked` at runtime — stages 2 and 4. Here only
-  the schema and the check of `allowed` at activation and in the entry of the command.
+  the schema and the check of `allowed` at activation and in the entry file of the command.
 - An independent check of the content of the packages against the wheel hashes (§3.5) — outside v1, a narrowing of the guarantee
   of the unprivileged runtime.
 - The power-loss test (§3.3) — outside v1.
