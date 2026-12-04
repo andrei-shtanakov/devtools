@@ -141,7 +141,7 @@ the review converges.
     - `ROUTES` and `REQUIRES` in `df/install_table.py`; the actions are executors of routes
       through the shared `run_route`, the conditions are an `lstat` through the parent's descriptor;
       `test_routes_match_table` checks the real sequence of calls (Tasks 3, 7, 9);
-    - `prepare_dir` hands the directory over with `fchown` through a descriptor taken before the handover; after
+    - `prepare_dir` transfers the directory with `fchown` through a descriptor taken before the transfer; after
       it — only `fsync` and `close` (Tasks 7, 13).
 15. **Round stage1-r9** (`stage1-r9-codex.md`, the answer is `stage1-r9-response.md`). The fourth
     form — inside a route leaf: `transfer_check` itself cleaned `build_home`, `install_admin`
@@ -724,7 +724,7 @@ The digest algorithm (normative, §3.5):
    - the name: the components pass `check_name`, without empty ones, `.`, `..`; the depth ≤ `max_depth`;
    - the parent: the path of the components is walked from `root_fd` by opening `O_RDONLY|O_DIRECTORY|
      O_NOFOLLOW` relative to the previous descriptor. Every component must be
-     a directory already created by this intake (the set of accepted directories in memory);
+     a directory already created by this intake (the set of taken-in directories in memory);
    - `DIRTYPE` — `os.mkdir(leaf, 0o700, dir_fd=parent_fd)`; the permissions `0o755` are set after
      the last member, so that the directory does not become traversable ahead of time;
    - `REGTYPE` — `os.open(leaf, O_WRONLY|O_CREAT|O_EXCL|O_NOFOLLOW, 0o600, dir_fd=…)`,
@@ -733,7 +733,7 @@ The digest algorithm (normative, §3.5):
      `0o644`) and `sync_file`;
    - `SYMTYPE` — `os.symlink(<linkpath>, leaf, dir_fd=…)`, the text as data;
    - `LNKTYPE` — the target (through `member_path`) must be a regular file of this
-     stream accepted earlier. The content is copied from the destination into a new inode (through the descriptors
+     stream taken in earlier. The content is copied from the destination into a new inode (through the descriptors
      of the destination); the body of the record, if `size > 0`, is read within the limits and discarded;
    - another type (`3`, `4`, `6`, `7`, GNU `L`/`K`/`S`) is a refusal;
    - owners, `uname`/`gname`, xattr and ACL are not applied.
@@ -1535,7 +1535,7 @@ and the source rules; `df/inputs.py` — `fetch_reference`, `verify_sources`, `I
     - `prepare_dir(layout, id)` — the protocol `prepare_dir` (rev 8, r8): `os.mkdir(id, 0o700,
       dir_fd=<releases>)`, `fd = os.open(id, O_RDONLY|O_DIRECTORY|O_NOFOLLOW,
       dir_fd=<releases>)` — the directory is still root's and empty; `fault_point("created")`;
-      `os.fchown(fd, uid, gid)` — the handover, `fault_point("chown")`; `sync_dir(fd)`,
+      `os.fchown(fd, uid, gid)` — the transfer, `fault_point("chown")`; `sync_dir(fd)`,
       `os.close(fd)`; `sync_dir(<releases>)`. After `fchown` the path `releases/<id>` is not
       opened (§3.8). As built: `uid`/`gid` come from the record of `df-build` in
       `accounts.toml` (`load_accounts`, the state `ready`, otherwise `StepFailed("build-dir")`
@@ -3949,7 +3949,7 @@ def test_forked_producer_reaped_via_spawn_as(root_world): ...
     # the partial copy root 0700 remained (S1-R10-N3), writer_lock is free — on both OSes
     # (S1-R4-N3); the next darkfactory install removes it by the route copy-partial
 def test_gnu_padding_with_small_pipe(root_world): ...
-    # Ubuntu: F_SETPIPE_SZ = 4096, GNU tar -b 64 (a record of 32 KiB): the stream is accepted without a refusal
+    # Ubuntu: F_SETPIPE_SZ = 4096, GNU tar -b 64 (a record of 32 KiB): the stream is taken in without a refusal
     # by the deadline; the padding is included in max_stream_bytes
 def test_silent_producer_released(root_world): ...
     # the tar as df-build is substituted by "writes 1 KiB and sleeps": a refusal by the deadline, the df-build process is killed,
@@ -3962,7 +3962,7 @@ def test_quarantine_removed_by_next_install(root_world): ...
     # the writer is stopped → the next installation (retry_quarantine) removes the remainder
 def test_build_user_after_seal_cannot_touch_destination(root_world): ...
     # a df-build process starts after seal: it reads and changes staging (as intended), but cannot
-    # open releases/<id> for writing; the result is accepted as an ordinary tree or a refusal
+    # open releases/<id> for writing; the result is taken in as an ordinary tree or a refusal
 @pytest.mark.parametrize("target", ["/etc", "../../..", "{LR}/../../../../etc/passwd", "chain"])
 def test_dangerous_link_in_artifact_refused(root_world, target): ...
 def test_internal_absolute_links_survive_rename_and_copy(root_world): ...
