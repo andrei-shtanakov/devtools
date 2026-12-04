@@ -6056,9 +6056,7 @@ def test_noop_survives_unreadable_base_without_becoming_a_refusal(
 #: вхождением он срабатывал на определении этой же константы, и всё,
 #: что ниже по файлу, уходило в пропуск — гвард объявлял зелёной
 #: половину собственной цели (major ревью #194, третий круг).
-_BLIND_ZONES_BLOCK = (
-    "**Какие долги §I5 вообще способен спрятать — ЕДИНСТВЕННОЕ МЕСТО.**"
-)
+_BLIND_ZONES_BLOCK = "**Which debts §I5 is able to hide at all — THE ONLY PLACE.**"
 
 #: Числительное, квантифицирующее классы/зоны/долги, — по ОСНОВАМ, а не
 #: по перечню форм. Перечень форм пропускал «трёх», «четырьмя», «одному»,
@@ -6071,9 +6069,15 @@ _BLIND_ZONES_BLOCK = (
 #: краснеет на текстах, где счёта нет вовсе. Это тот же дефект, что у
 #: перечня форм, только с другой стороны: там граница отсутствовала в
 #: конце и «двух» находилось в «двухфазным».
+#:
+#: The contract is English since 2026-12, the code comments are still Russian,
+#: so the guard carries BOTH vocabularies. English numerals do not inflect:
+#: they are listed as whole words, not as stems.
 _COUNT = (
     r"(?:\bединствен\w*|\bодн\w*|\bдв\w*|\bтр[ёеи]\w*|\bчетыр\w*"
-    r"|\bоб[ое]\w*)"
+    r"|\bоб[ое]\w*"
+    r"|\bonly\b|\bsole\b|\bsingle\b|\bone\b|\btwo\b|\bthree\b|\bfour\b"
+    r"|\bboth\b)"
 )
 
 #: Слова, которые основа СЧЁТА ловит, а счётом они не являются. Список
@@ -6096,7 +6100,14 @@ _NOT_A_ZONE = ("долгове",)
 #: заводим — она и есть чинимый дефект.
 _COUNT_SAMPLE = "единственный"
 
-_ZONE_NOUN = r"(?:\bкласс\w*|\bзон\w*|\bдолг\w*)"
+#: The same for the English vocabulary, and for the same reason a separate
+#: constant: written out in a phrase, it would be an offender in this file.
+_COUNT_SAMPLE_EN = "only"
+
+_ZONE_NOUN = (
+    r"(?:\bкласс\w*|\bзон\w*|\bдолг\w*"
+    r"|\bclass\w*|\bzone\w*|\bdebt\w*)"
+)
 
 
 def _blind_zone_targets() -> list[Path]:
@@ -6128,7 +6139,7 @@ def _blind_zone_offenders(text: str, name: str) -> list[str]:
         rf"|(?P<z2>{_ZONE_NOUN})\W+(?:\w+\W+){{0,2}}(?P<c2>{_COUNT}))",
         re.IGNORECASE,
     )
-    subject = re.compile(r"§I5|no-op|слеп", re.IGNORECASE)
+    subject = re.compile(r"§I5|no-op|слеп|blind", re.IGNORECASE)
     lines = text.split("\n")
     offenders, inside = [], False
     for i, line in enumerate(lines, 1):
@@ -6211,6 +6222,41 @@ def test_blind_zones_guard_catches_every_grammatical_form(form: str) -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "form", ["only", "sole", "single", "one", "two", "three", "four", "both"]
+)
+def test_blind_zones_guard_catches_every_english_numeral(form: str) -> None:
+    """The contract is English now: the guard must fire on English text.
+
+    A guard with Russian stems alone is green on an English document for the
+    wrong reason — it finds nothing because it recognises nothing. Each
+    numeral of the list is checked by a phrase of its own, in either order,
+    and once with the word `blind` as the sole subject marker of the phrase.
+    """
+    for spiked in (
+        f"By §I5 there is {form} blind zone.",
+        f"By §I5 the blind zones are {form}.",
+        f"The comparison has {form} blind zones.",
+    ):
+        assert _blind_zone_offenders(spiked, "synthetic"), (
+            f"the numeral {form!r} is not caught in {spiked!r}"
+        )
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "The message of the no-op names every node it found, see §I5.",
+        "By §I5 the gate is reached, and the delivery refuses.",
+    ],
+)
+def test_blind_zones_guard_is_silent_on_english_text_without_a_count(
+    text: str,
+) -> None:
+    """The English vocabulary does not turn every mention of §I5 red."""
+    assert not _blind_zone_offenders(text, "synthetic"), text
+
+
 def test_blind_zones_guard_actually_looks_at_every_target() -> None:
     """Гвард обязан краснеть на нарушителе в КОНЦЕ каждой цели.
 
@@ -6229,17 +6275,21 @@ def test_blind_zones_guard_actually_looks_at_every_target() -> None:
     Нарушитель сажается именно в КОНЕЦ: пропуск, если он вернётся,
     съедает хвост файла, а не голову.
     """
-    violator = f"До no-op'а §I5 доходит {_COUNT_SAMPLE} класс долга."
+    violators = (
+        f"До no-op'а §I5 доходит {_COUNT_SAMPLE} класс долга.",
+        f"The no-op of §I5 is reached by {_COUNT_SAMPLE_EN} class of debt.",
+    )
     for path in _blind_zone_targets():
         text = path.read_text(encoding="utf-8")
         assert not _blind_zone_offenders(text, path.name), (
             f"{path.name}: цель обязана быть чистой до подсадки"
         )
-        spiked = text + "\n" + violator + "\n"
-        assert _blind_zone_offenders(spiked, path.name), (
-            f"{path.name}: гвард не увидел нарушителя в конце файла — "
-            "значит эту цель он не смотрит"
-        )
+        for violator in violators:
+            spiked = text + "\n" + violator + "\n"
+            assert _blind_zone_offenders(spiked, path.name), (
+                f"{path.name}: гвард не увидел нарушителя в конце файла — "
+                f"значит эту цель он не смотрит: {violator!r}"
+            )
 
 
 def test_blind_zones_guard_judges_every_match_not_the_leftmost() -> None:

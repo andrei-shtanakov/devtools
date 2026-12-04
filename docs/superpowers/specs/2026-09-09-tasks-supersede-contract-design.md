@@ -1,3549 +1,3705 @@
-# Переиздание tasks-спеки (supersede) — контракт
+# Reissue of the tasks spec (supersede) — the contract
 
-**Статус:** draft (спека контракта; код — отдельным заходом после утверждения)
-**Предмет:** `governance/task_bridge.py` — санкционированная повторная доставка
-tasks-спеки после correction'а вышестоящего бандла.
-**Основание:** решение владельца 2026-09-09 — «отдельный заход по supersede
-нужен: это повторяемая штатная операция после correction, а не одноразовый
-обход. Но сначала короткая спека контракта, затем код».
+**Status:** draft (the spec of the contract; the code comes in a separate pass after approval)
+**Subject:** `governance/task_bridge.py` — the sanctioned repeated delivery of
+the tasks spec after a correction of the upstream bundle.
+**Basis:** the owner's decision of 2026-09-09 — "a separate pass on supersede
+is needed: this is a repeatable regular operation after a correction, not a
+one-off workaround. But first a short spec of the contract, then the code".
 
-## 1. Зачем
+## 1. Why
 
-После correction'а бандла (правка `30-decomposition.md` вышестоящей стадии)
-доставленная ранее tasks-спека протухает: она выведена из байтов, которых
-больше нет. Штатного пути переиздать её нет — мост видит завершённый op
-`tasks-deliver`, находит прежний PR и принимает доставку как состоявшуюся.
-Ручная чистка леджера недопустима (решение владельца): леджер — журнал фактов,
-а не рабочая поверхность оператора.
+After a correction of the bundle (an edit of `30-decomposition.md` of the upstream
+stage) the tasks spec delivered earlier goes stale: it is derived from bytes that no
+longer exist. There is no regular way to reissue it — the bridge sees the completed op
+`tasks-deliver`, finds the former PR and accepts the delivery as having taken place.
+A manual cleanup of the ledger is inadmissible (the owner's decision): the ledger is a
+journal of facts, not a working surface of the operator.
 
-Боевой случай: воркстрим `verify-first-file-scope-group-targets-20260908`
-(spec-runner#403) — семь verify-задач переразмечены correction'ом, tasks-спека
-помечена `stale`, переиздать её нечем.
+The live case: the workstream `verify-first-file-scope-group-targets-20260908`
+(spec-runner#403) — seven verify tasks were re-marked by a correction, the tasks spec
+is marked `stale`, and there is nothing to reissue it with.
 
-«Байты, которых больше нет» — это **содержание** апстрима, а не подпись под
-ним: переиздание нужно тогда и только тогда, когда изменился вход, из которого
-выведена спека. Кто именно подписал одобрение — отдельный факт, и на вопрос «а
-надо ли переиздавать» он не отвечает. Отсюда две идентичности §I2.
+"Bytes that no longer exist" means the **content** of the upstream, not the signature
+under it: a reissue is needed if and only if the input from which the spec is derived
+has changed. Who exactly signed the approval is a separate fact, and it does not answer
+the question "does it have to be reissued". Hence the two identities of §I2.
 
-## 2. Границы
+## 2. Boundaries
 
-- Переиздание — **операторская команда с явным флагом**, не автоматика. То же
-  и замена незамерженного предложения (§I10): отдельный флаг, отдельная
-  причина, никакого автоматического отзыва.
-- Одобрение узлов бандла переизданию **не принадлежит вовсе**: это отдельная
-  человеческая команда (§I12), и переиздание её результат только проверяет.
-- Мержи PR-ов переизданием **не выполняются** (ни бандла, ни tasks) — решение
-  владельца: «никаких автоматических мержей».
-- Смена состава DAG (`--legacy-bundle`) supersede не касается: переиздание
-  идёт тем же активным DAG, что и исходная доставка.
+- A reissue is **an operator command with an explicit flag**, not automation. The same
+  holds for the replacement of an unmerged proposal (§I10): a separate flag, a separate
+  reason, no automatic withdrawal.
+- The approval of the bundle nodes **does not belong to the reissue at all**: it is a
+  separate human command (§I12), and the reissue only checks its result.
+- Merges of PRs **are not performed** by the reissue (neither of the bundle, nor of
+  tasks) — the owner's decision: "no automatic merges".
+- A change of the DAG composition (`--legacy-bundle`) does not concern supersede: the
+  reissue goes by the same active DAG as the original delivery.
 
-## 3. Инварианты (перечень владельца, дословно расшифрован)
+## 3. Invariants (the owner's list, deciphered verbatim)
 
-Правка 2026-09-09 (по итогам реализации, PR #165): §I2 и §I5 исправлены
-**вместе** — §I2 разводит две идентичности и задаёт порядок вычисления, §I5
-сравнивает signature-free `content_anchor`; §I7 уточнён до **поузлового**
-provenance. Дефект был в определении, а не в коде: один anchor отвечал сразу на
-два вопроса и потому делал §I5 и §I7 одновременно невыполнимыми (§7).
+Amendment of 2026-09-09 (following the implementation, PR #165): §I2 and §I5 are fixed
+**together** — §I2 separates the two identities and sets the order of computation, §I5
+compares the signature-free `content_anchor`; §I7 is refined to a **per-node**
+provenance. The defect was in the definition, not in the code: one anchor answered
+two questions at once and therefore made §I5 and §I7 unsatisfiable at the same time (§7).
 
-Правка того же дня (по итогам ревью реализации): §I7 **отвязан от файла
-терминального узла**. Поиск correction-PR идёт по последним коммитам всех
-файлов активного DAG, собственные delivery-PR воркстрима исключаются явно, а
-требование «PR обязан менять анкер» снято. Поузловое правило, оставленное с
-поиском по одному узлу, вырождалось обратно в bundle-wide — и вырождалось
-молча (§7).
+Amendment of the same day (following the review of the implementation): §I7 is
+**detached from the file of the terminal node**. The search for the correction PR goes
+over the last commits of all the files of the active DAG, the workstream's own delivery
+PRs are excluded explicitly, and the requirement "the PR must change the anchor" is
+lifted. The per-node rule, left with a search over one node, degenerated back into a
+bundle-wide one — and degenerated silently (§7).
 
-Правка того же дня (issue devtools#172, решение владельца): §I7 дополнен
-**таблицей переходов по статусу узла**. Поузловое правило было записано для
-одного состояния входа — узла, уже находящегося в `approved`, — и для
-`draft`/`stale` молча не выполнялось, хотя именно эти статусы correction и
-оставляет за собой (§7).
+Amendment of the same day (issue devtools#172, the owner's decision): §I7 is supplemented
+with a **table of transitions by node status**. The per-node rule was written for
+one state of the input — a node already in `approved` — and for
+`draft`/`stale` it silently did not hold, although these are exactly the statuses a
+correction leaves behind (§7).
 
-Правка того же дня (решение владельца по боевому случаю spec-runner#408):
-добавлен **§I10 — замена незамерженного предложения**, и §I3 снял ловушку
-`CLOSED-unmerged`. Ревизия, доставившая дефектный PR, не имела ни одного
-выхода: закрыть PR — вечный fail-closed §I3, абандонить — запрещено на
-терминальном статусе, оставить — §I3 возвращает дефектный PR на каждом
-запуске. Выход построен тем же приёмом, что развязал `abandoned`: связью
-вперёд, без мутации завершённой записи (§7).
+Amendment of the same day (the owner's decision on the live case spec-runner#408):
+**§I10 — the replacement of an unmerged proposal** is added, and §I3 removed the
+`CLOSED-unmerged` trap. A revision that had delivered a defective PR had not a single
+way out: to close the PR is the eternal fail-closed of §I3, to abandon is forbidden on
+a terminal status, to leave it — §I3 returns the defective PR on every
+run. The way out is built by the same device that untied `abandoned`: by a forward
+link, without mutating the completed record (§7).
 
-Правка того же дня (дефект найден владельцем на боевом артефакте
-spec-runner#409): добавлен **§I11 — переиздание сохраняет состояние
-исполнения**. Детерминированный рендер, не знающий о предыдущей доставке,
-стирал у переизданной спеки всё, что она накопила после доставки: статусы задач
-и отметки чеклистов. Переизданный воркстрим, в котором что-то уже исполнено,
-оказывался непригоден к употреблению целиком (§7).
+Amendment of the same day (the defect was found by the owner on the live artifact
+spec-runner#409): **§I11 — a reissue preserves the execution
+state** is added. A deterministic render that knows nothing about the previous delivery
+erased from the reissued spec everything it had accumulated after the delivery: the task
+statuses and the checklist marks. A reissued workstream in which something had already
+been executed turned out to be unfit for use as a whole (§7).
 
-Правка 2026-09-10 (терминальное ревью доставленной tasks-спеки
-spec-runner#410, [major] принят владельцем): **прежнее правило §I7 отменено
-целиком**. Добавлен **§I12 — одобрение узла бандла есть человеческий акт**, а
-§I7 переписан в свою противоположность: доставка не подписывает ничего.
-Дефект: при переиздании узлы `20-design.md` и `25-acceptance.md` были
-переведены `stale → approved`, их `upstream_hashes` перепинуты на новые блобы,
-а подпись осталась прежней (`approved_by: andrei-shtanakov`, `approved_at:
-2026-09-08T04:25:58Z`). Артефакт стал утверждать человеческую подпись под
-байтами апстрима, которых на момент подписи не существовало: design,
-«одобренный 08 сентября», пинует блоб, созданный 10-го. Флаг `stale` —
-единственный сигнал «апстрим сдвинулся, перечитай» — был погашен без единого
-акта approve (§7).
+Amendment of 2026-09-10 (the terminal review of the delivered tasks spec
+spec-runner#410, [major] accepted by the owner): **the former rule of §I7 is revoked
+entirely**. **§I12 — the approval of a bundle node is a human act** is added, and
+§I7 is rewritten into its opposite: a delivery signs nothing.
+The defect: at a reissue the nodes `20-design.md` and `25-acceptance.md` were
+moved `stale → approved`, their `upstream_hashes` were re-pinned to the new blobs,
+and the signature stayed the former one (`approved_by: andrei-shtanakov`, `approved_at:
+2026-09-08T04:25:58Z`). The artifact began to assert a human signature under
+upstream bytes that did not exist at the moment of signing: the design,
+"approved on 8 September", pins a blob created on the 10th. The `stale` flag —
+the only signal "the upstream has moved, re-read" — was extinguished without a single
+act of approve (§7).
 
-Правка того же дня (второе решение владельца по той же теме): правило сделано
-**единым** — права создавать акт одобрения нет ни у переиздания, ни у первой
-доставки. `stamp_bundle_approved` теряет право одобрять целиком, его место
-занимает **проверка** одобренности активного DAG, общая для любой доставки
-(§I7, §I12). Порядок работы над новым воркстримом меняется сознательно:
-сгенерировать DAG → одобрить узлы топологически → `deliver_for_run`; уже
-одобренные бандлы переодобрять не нужно. Довод владельца — «контекстное
-исключение здесь опаснее объёма правки»: иначе один и тот же `approved` означал
-бы человеческий акт при supersede и синтетический штамп при первой доставке.
+Amendment of the same day (the second decision of the owner on the same subject): the
+rule is made **uniform** — neither the reissue nor the first delivery has the right to
+create an act of approval. `stamp_bundle_approved` loses the right to approve entirely,
+its place is taken by a **check** that the active DAG is approved, common to any delivery
+(§I7, §I12). The order of work on a new workstream changes deliberately:
+generate the DAG → approve the nodes topologically → `deliver_for_run`; bundles already
+approved need not be re-approved. The owner's argument — "a contextual
+exception here is more dangerous than the size of the edit": otherwise one and the same
+`approved` would mean a human act at a supersede and a synthetic stamp at the first
+delivery.
 
-Правка того же дня (находка ревью §I12, решение владельца): предикат честного
-одобрения получил **четвёртое** условие — `approved_content_hash`, хеш
-канонической собственной части узла. Трёхусловный предикат помнил чужие байты
-(пины) и не помнил своих, из-за чего correction, правивший тело
-`approved`-узла без правки frontmatter, запирал воркстрим: сам узел считался
-одобренным (no-op, каскада нет), а его downstream — нарушением (fail-closed,
-перевести в `stale` некому). Тем же условием отменена прежняя граница «старые
-`approved` принимаются как есть»: без self-hash собственные байты узла
-непроверяемы, и такой узел несёт разовый миграционный долг (§I12, §7).
+Amendment of the same day (a finding of the §I12 review, the owner's decision): the
+predicate of honest approval received a **fourth** condition — `approved_content_hash`,
+the hash of the canonical own part of the node. The three-condition predicate remembered
+foreign bytes (the pins) and did not remember its own, because of which a correction
+that edited the body of an `approved` node without editing the frontmatter locked the
+workstream: the node itself was considered approved (a no-op, no cascade), and its
+downstream — a violation (fail-closed, nobody to move it to `stale`). By the same
+condition the former boundary "old `approved` are accepted as is" is revoked: without a
+self-hash the node's own bytes are unverifiable, and such a node carries a one-time
+migration debt (§I12, §7).
 
-Правка того же дня (ревью контрактного PR — **блокер**, принят владельцем):
-подпись узла **нельзя строить на активном gh-логине**. Агент в этом воркспейсе
-по умолчанию действует основным, человеческим аккаунтом (CLAUDE.md, правило
-про мерж от ai-prosto), поэтому активный логин человека от агента не отличает
-вовсе. `--approve-node` становится **подготовкой предложения**: узел уходит в
-новый статус `approval_pending` в candidate-PR, актом одобрения считается
-**мерж этого PR**, а его `mergedBy`/`mergedAt` — источник подписи;
-возобновляемая финализация вторым PR меняет только approval-envelope.
-Допустимые merger-логины — отдельный явный allowlist с пустым дефолтом;
-`REVIEW_LOGIN` из §I12 убран как вторая, несовместимая семантика (§I12, §7).
+Amendment of the same day (the review of the contract PR — a **blocker**, accepted by
+the owner): the signature of a node **must not be built on the active gh login**. An
+agent in this workspace acts by default with the main, human account (CLAUDE.md, the
+rule about the merge from ai-prosto), so the active login does not distinguish a human
+from an agent at all. `--approve-node` becomes the **preparation of a proposal**: the
+node goes into the new status `approval_pending` in a candidate PR, the act of approval
+is the **merge of this PR**, and its `mergedBy`/`mergedAt` are the source of the
+signature; a resumable finalization by a second PR changes only the approval envelope.
+The admissible merger logins are a separate explicit allowlist with an empty default;
+`REVIEW_LOGIN` is removed from §I12 as a second, incompatible semantics (§I12, §7).
 
-Правка того же дня (опись всех утверждений о механизме одобрения + решение
-владельца): пункт 7 §I12 переписан — запрет теперь про **две живые заявки**, а
-не про новый candidate над узлом в `approval_pending`. Прежняя редакция
-запирала три состояния сразу (мерж неверной учёткой, изменившиеся байты узла,
-уехавший upstream), обещая рядом восстановление, которое сама же запрещала.
-Введён терминальный статус заявки `invalidated` с причиной; в `invalidated`
-переводит **только положительно установленный семантический факт**, а любой
-свёрнутый исход (`None`, `False`, `rc != 0`, сеть) оставляет заявку живой —
-с запретом эвристик и требованием типизированного результата либо признанной
-недостижимости ветки до #177.
+Amendment of the same day (an inventory of all the statements about the approval
+mechanism + the owner's decision): item 7 of §I12 is rewritten — the ban is now about
+**two live requests**, not about a new candidate over a node in `approval_pending`. The
+former wording locked three states at once (a merge by a wrong account, changed bytes of
+the node, a moved upstream), promising next to it a recovery that it itself forbade.
+A terminal status of the request, `invalidated`, with a reason is introduced; only **a
+positively established semantic fact** moves a request into `invalidated`, and any
+collapsed outcome (`None`, `False`, `rc != 0`, the network) leaves the request alive —
+with a ban on heuristics and a requirement of a typed result or of an acknowledged
+unreachability of the branch until #177.
 
-Правка того же дня (блокер ревью, решение владельца): подпись доказывает
-**учётку и forge-событие**, а не физическое присутствие человека.
-`approved_by` — учётка, которой форджа атрибутировала мерж candidate-PR,
-`approved_at` — время этого события; allowlist переименован в
-**`authorized_approver_accounts`** с пустым дефолтом; «candidate-PR мержит
-человек» осталось **нормативным правилом процесса**, соблюдение которого
-механизм не доказывает, если агент имеет доступ к авторизованной учётке;
-утверждения про «единственный наблюдаемый различитель agent/human» и «гарант
-человеческого акта» **удалены** как неверные (§7 — цитату проверяли не
-целиком). Двухфазность смысла не теряет: она связывает approval payload с
-долговечным forge-событием, а не с самоописанием локального процесса, и
-появление учётки, недоступной агентскому runtime, усилит модель доверия без
-изменения формата артефакта.
+Amendment of the same day (a review blocker, the owner's decision): the signature proves
+**an account and a forge event**, not the physical presence of a human.
+`approved_by` is the account to which the forge attributed the merge of the candidate PR,
+`approved_at` is the time of this event; the allowlist is renamed to
+**`authorized_approver_accounts`** with an empty default; "the candidate PR is merged by
+a human" remained a **normative rule of the process**, whose observance the mechanism
+does not prove if the agent has access to an authorized account;
+the statements about "the only observable agent/human discriminator" and "the guarantor
+of the human act" are **removed** as incorrect (§7 — the quotation was not checked
+in full). The two-phase scheme does not lose its meaning: it ties the approval payload
+to a durable forge event, not to the self-description of a local process, and the
+appearance of an account unavailable to the agent runtime will strengthen the trust
+model without changing the format of the artifact.
 
-Правка того же дня (блокер закрывающего круга): в имена веток добавлен **номер
-заявки** `A` — без него восстановление после `invalidated` приходило на имя
-похороненной заявки и хоронилось на фактах её же мержа, то есть петля без
-выхода. Вместе с ним пересмотрено усыновление PR в крэш-окне: оно законно
-только при совпадении head с записанным `head_sha`, а сам `head_sha` внесён в
-содержимое заявки (запрет §I12 на него опирался, а список его не называл).
-Третий блокер про имена подряд, причина у всех одна — идентичность выводилась
-из имени, а не из записанного факта (§7).
+Amendment of the same day (a blocker of the closing round): the **request number** `A`
+is added to the branch names — without it a recovery after `invalidated` arrived at the
+name of the buried request and was buried on the facts of that request's own merge, that
+is, a loop without an exit. Together with it the adoption of a PR in the crash window is
+revised: it is lawful only when the head matches the recorded `head_sha`, and `head_sha`
+itself is entered into the content of the request (the ban of §I12 relied on it, and the
+list did not name it). The third blocker about names in a row, and the cause is the same
+for all — the identity was derived from the name, not from a recorded fact (§7).
 
-Тем же кругом закрыты три находки: **номер волны** вошёл в имена candidate- и
-finalize-веток, а опознание PR по имени ветки запрещено — идентичность даёт
-только записанное (`pr`, `head_sha`, ожидаемый артефакт), как в §I1; **шестой
-тупик** — новая заявка над upstream долговечно инвалидирует живые заявки ниже
-до публикации своего candidate, а каскад `stale` теперь захватывает и
-`approval_pending`; **удержание approval-PR от агентского мержа** описано двумя
-слоями (fail-closed мержащего контура по ветке и метке + постфактум-проверка
-`mergedBy`), причём политика мержа в репо-владельце названа требованием к
-соседнему репо, а не обязательством этого контракта. §7 получил
-правило владельца о достижимости и завершении запрещённых состояний.
+In the same round three findings are closed: the **wave number** entered the names of
+the candidate and finalize branches, and recognising a PR by the branch name is
+forbidden — the identity is given only by what is recorded (`pr`, `head_sha`, the
+expected artifact), as in §I1; **the sixth dead end** — a new request over an upstream
+durably invalidates the live requests below before the publication of its candidate, and
+the `stale` cascade now also captures `approval_pending`; **the withholding of an
+approval PR from an agent merge** is described by two layers (the fail-closed of the
+merging circuit by branch and label + an after-the-fact check of `mergedBy`), and the
+merge policy in the owner repo is named a requirement on the neighbour repo, not an
+obligation of this contract. §7 received the owner's rule about the reachability and the
+completion of forbidden states.
 
-Правка 2026-09-11 (найдено реализацией катовера, решение владельца):
-**`version` исключён из канонизации §I2, `status` оставлен.** Прежняя редакция
-не вырезала обоих и обосновывала это тем, что «обе стороны сверки считаются по
-ПРОШТАМПОВАННОМУ дереву, где переход уже совершён». Обоснование умерло вместе
-со штампом: величины приходят из base такими, какими их записал
-`--approve-node`, а он поднимает `version` на каждом переодобрении. Следствие
-воспроизведено: переодобрение без правки тел сдвигало `content_anchor`, и §I5
-переставал давать бесследный no-op там, где переодобрение штатно —
-восстановление после `invalidated`, другой мержер, другой `mergedAt`.
-(Миграционный долг сюда НЕ относится: его погашение дописывает узлу
-`approved_content_hash`, который канонизация не режет, — записи той эпохи
-верны по другой причине, через `unavailable`.) `status`
-остался не «потому что безвреден», а потому что несёт работу: §I5 стоит перед
-гейтом, и откат узла в долг обязан двигать величину, иначе no-op скрыл бы
-непройденный гейт. Канонизация при этом **версионирована** (v1/v2): величины
-двух эпох несопоставимы, и объявлять их равными либо разными одинаково
-запрещено — сверка даёт `comparison: unavailable` один раз по записи.
+Amendment of 2026-09-11 (found by the implementation of the cutover, the owner's
+decision): **`version` is excluded from the canonicalization of §I2, `status` is kept.**
+The former wording cut out neither and justified it by "both sides of the check are
+computed over the STAMPED tree, where the transition has already been made". The
+justification died together with the stamp: the values come from base as
+`--approve-node` recorded them, and it raises `version` on every re-approval. The
+consequence is reproduced: a re-approval without an edit of the bodies shifted the
+`content_anchor`, and §I5 stopped giving a traceless no-op where a re-approval is
+regular — a recovery after `invalidated`, another merger, another `mergedAt`.
+(The migration debt does NOT belong here: paying it off adds
+`approved_content_hash` to the node, which the canonicalization does not cut, — the
+records of that epoch are correct for another reason, through `unavailable`.) `status`
+stayed not "because it is harmless", but because it carries work: §I5 stands before the
+gate, and a rollback of a node into debt must move the value, otherwise the no-op would
+hide a gate that was not passed. The canonicalization is **versioned** (v1/v2): the
+values of the two epochs are incomparable, and declaring them equal or different is
+equally forbidden — the check gives `comparison: unavailable` once per record.
 
-Правка 2026-09-10 (противоречие внутри утверждённого контракта, найдено при
-реализации §I12, решение владельца): **волна переопределена как один
-незавершённый проход одобрения активного DAG**, а не как время жизни одной
-заявки. Прежняя редакция говорила «волна живёт, пока по ней есть незакрытый
-шаг» и читалась как «пока есть живая заявка» — а живой заявки между уровнями
-нет по построению (зависимые уровни в одном candidate-PR запрещены, готовность
-upstream сверяется по `base`). При таком чтении `W` рос бы по уровням, `K` не
-рос бы никогда, `A` не рос бы вовсе, и раздел «`A` различает попытки внутри
-шага» становился бы ложным вместе с самим `A`. Теперь: `W` создаётся при начале
-прохода, несёт **intent** (записанный состав активного DAG и его отпечаток) и
-живёт до одного из **двух закрытых исходов**; промежуток между уровнями волну не
-закрывает; статус волны durable, а не выводимый.
+Amendment of 2026-09-10 (a contradiction inside the approved contract, found during the
+implementation of §I12, the owner's decision): **the wave is redefined as one
+unfinished pass of approval of the active DAG**, not as the lifetime of one
+request. The former wording said "the wave lives while there is an unclosed
+step on it" and was read as "while there is a live request" — and there is no live
+request between the levels by construction (dependent levels in one candidate PR are
+forbidden, the readiness of the upstream is checked by `base`). Under such a reading
+`W` would grow by levels, `K` would never grow, `A` would not grow at all, and the
+section "`A` distinguishes the attempts within a step" would become false together with
+`A` itself. Now: `W` is created at the start of the pass, carries an **intent** (the
+recorded composition of the active DAG and its fingerprint) and lives until one of
+**two closed outcomes**; the gap between the levels does not close the wave; the status
+of the wave is durable, not derived.
 
-Исходов ровно два (решение владельца, уточнение той же правки): **`completed`**
-— записанный DAG целиком честно одобрен, **тем же предикатом, что и гейт
-доставки**; **`obsolete`** — положительно установлено, что текущий состав
-активного DAG отличается от записанного в intent, с сохранением **обоих**
-составов и причины. Неустановимый состав оставляет волну **живой** с
-`UNAVAILABLE` — то же правило, что и у заявки: в терминальный исход ведёт только
-положительно установленный факт. Терминальность **всех** заявок волну не
-закрывает — восстановление остаётся внутри прежних `W`/`K` и растит `A`. Явная
-операция сворачивания волны не вводится: она была бы ручной правкой журнала
+There are exactly two outcomes (the owner's decision, a refinement of the same
+amendment): **`completed`** — the recorded DAG is honestly approved as a whole, **by
+the same predicate as the delivery gate**; **`obsolete`** — it is positively established
+that the current composition of the active DAG differs from the one recorded in the
+intent, with **both** compositions and the reason preserved. A composition that cannot
+be established leaves the wave **alive** with `UNAVAILABLE` — the same rule as for a
+request: only a positively established fact leads to a terminal outcome. The terminality
+of **all** the requests does not close the wave — the recovery stays inside the former
+`W`/`K` and grows `A`. An explicit operation of folding a wave is not introduced: it
+would be a manual edit of the journal
 (§I4).
 
-Правка того же дня (блокер ревью, решение владельца): **`completed` пишет
-успешный гейт доставки — журнальным эффектом.** Прежняя редакция назвала
-предикат и не назвала писателя, а в предписанном порядке работы **последнего
-`--approve-node` не существует**: после мержа финализирующего PR последнего
-уровня оператор уходит в доставку, и заметить схождение предиката некому. Волна
-не закрывалась никогда, а следующий проход наследовал `W` предыдущего — то есть
-`W` переставал означать «один проход», ради чего вся правка и писалась. Права
-одобрять доставке это не возвращает, и граница названа прямо: гейт **читает**
-текущий DAG и общий четырёхусловный предикат, статус волны в решении о допуске
-**не участвует**, а запись `completed` — фиксация уже установленного факта.
-Выполняется она **идемпотентно и до** ветки, коммита и PR; не сохранилась —
-доставка отказывает **без внешних эффектов** (тот же принцип, что у §I10).
-Формулировка «закрытие волны не является условием доставки» уточнена: оно не
-является **доказательством** одобренности и гейтом не читается, но успешный гейт
-обязан зафиксировать факт.
+Amendment of the same day (a review blocker, the owner's decision): **`completed` is
+written by a successful delivery gate — as a journal effect.** The former wording named
+the predicate and did not name the writer, and in the prescribed order of work **the
+last `--approve-node` does not exist**: after the merge of the finalizing PR of the last
+level the operator goes into the delivery, and there is nobody to notice that the
+predicate has converged. The wave was never closed, and the next pass inherited the `W`
+of the previous one — that is, `W` stopped meaning "one pass", for the sake of which the
+whole amendment was written. This does not give the right to approve back to the
+delivery, and the boundary is named directly: the gate **reads** the current DAG and the
+common four-condition predicate, the status of the wave **does not take part** in the
+admission decision, and the `completed` record is the fixation of an already established
+fact. It is performed **idempotently and before** the branch, the commit and the PR; if
+it was not persisted, the delivery refuses **without external effects** (the same
+principle as in §I10). The wording "the closing of the wave is not a condition of the
+delivery" is refined: it is not a **proof** of approval and is not read by the gate, but
+a successful gate must fix the fact.
 
-Правка того же дня (ответ владельца на находку ревью): реконсиляция после
-сошедшегося гейта пишет **оба** исхода судьбы волны, а не только `completed`.
-Положительно разошедшийся intent даёт `obsolete` — иначе установленный факт
-выбрасывался бы ровно тогда, когда он отрицательный. Порядок объявлен
-**нормативным** в четыре шага: гейт по текущему DAG → не сошёлся, отказ **без
-записей** → сошёлся, **реконсилируется** открытая волна (`completed` /
-`obsolete` / ничего) → только после durable-записи начинаются delivery-эффекты.
-Терминология зафиксирована отдельно: **совпадение intent частью approval-гейта
-не является**, это бухгалтерская реконсиляция уже пройденного гейта. Отсюда и
-правило чтения RC: `obsolete` описывает **прежний проход**, RC — исход
-**текущего вызова**. Возражение «отказ не создаёт эффектов» снято не уступкой, а
-порядком: запись живёт в шаге 3, то есть только на пути успеха.
+Amendment of the same day (the owner's answer to a review finding): the reconciliation
+after a converged gate writes **both** outcomes of the wave's fate, not only `completed`.
+A positively diverged intent gives `obsolete` — otherwise an established fact
+would be thrown away exactly when it is negative. The order is declared
+**normative**, in four steps: the gate over the current DAG → did not converge, a
+refusal **without records** → converged, the open wave **is reconciled** (`completed` /
+`obsolete` / nothing) → only after the durable record do the delivery effects begin.
+The terminology is fixed separately: **the match of the intent is not a part of the
+approval gate**, it is a bookkeeping reconciliation of a gate already passed. Hence also
+the rule of reading the RC: `obsolete` describes **the former pass**, the RC — the
+outcome of **the current call**. The objection "a refusal creates no effects" is removed
+not by a concession but by the order: the record lives in step 3, that is, only on the
+path of success.
 
-Тем же кругом `obsolete` возвращён в §I12: сравнение
-своё (`current DAG` ↔ `wave.intent.dag`) и с §I8 делится только **вычислителем**
-состава — §I8 отвечает на вопрос про предыдущую доставку и на новом воркстриме
-не отвечает вовсе. `--approve-node` после `obsolete` вправе завести новую `W`
-тем же вызовом.
+In the same round `obsolete` is returned to §I12: the comparison is
+its own (`current DAG` ↔ `wave.intent.dag`) and shares with §I8 only the **computer**
+of the composition — §I8 answers the question about the previous delivery and on a new
+workstream does not answer at all. `--approve-node` after `obsolete` is entitled to
+start a new `W` by the same call.
 
-Той же правкой (решение владельца): **личность мержера проверяется ровно один
-раз** — при установлении факта мержа candidate. Решение записывается durable
-вместе с `merged_by`, `merged_at`, идентичностью мержа и **отпечатком политики
-авторизации**; при возобновлении `authorized_approver_accounts` повторно не
-применяется, а его изменение влияет только на ещё не классифицированные мержи.
-Отпечаток — признак **равенства** для аудита, а не криптографическое
-доказательство; форма (канонический хеш отсортированного списка, вид
-`v1:<sha1>`) оставлена реализации, рядом хранится имя переменной.
-Фаза 3 сверяет **целостность записанного решения**, а
-не переавторизует прошлое новой конфигурацией: иначе конфигурационная правка
-задним числом уничтожала бы уже состоявшийся акт. Довод — зеркало того, по
-которому причина терминализации пишется durable, а не выводится: там правка
-списка **оживила** бы похороненную заявку, здесь **похоронила** бы прошедшую
+By the same amendment (the owner's decision): **the identity of the merger is checked
+exactly once** — when the fact of the candidate merge is established. The decision is
+recorded durably together with `merged_by`, `merged_at`, the identity of the merge and
+the **fingerprint of the authorization policy**; at a resumption
+`authorized_approver_accounts` is not applied again, and its change affects only the
+merges not yet classified.
+The fingerprint is a mark of **equality** for the audit, not a cryptographic
+proof; the form (a canonical hash of the sorted list, of the kind
+`v1:<sha1>`) is left to the implementation, the name of the variable is stored next to it.
+Phase 3 checks **the integrity of the recorded decision**, and
+does not re-authorize the past with a new configuration: otherwise a configuration edit
+would retroactively destroy an act that has already taken place. The argument is the
+mirror of the one by which the reason of the terminalization is written durably and not
+derived: there an edit of the list would **revive** a buried request, here it would
+**bury** one that passed
 (§I4, §I12).
 
-Тем же разбором закрыты три частности §I12: каскад `stale` **рекурсивный**
-(смена статуса меняет файл, а файл входит в пин следующего уровня —
-одноуровневый каскад сам создавал бы незаконное состояние уровнем ниже);
-одобрение доставляется PR-ом (в редакции того дня — накапливающей веткой с
-draft-PR; правкой по блокирующему ревью candidate-PR стал обычным, потому что
-мерж и есть акт, а draft мержем не завершается), и вызовы одного шага читают
-head его ветки, тогда как готовность upstream сверяется по `base`; провенанс
-correction-PR удаляется из механизма, но **не вычищается из старых записей
-леджера** — они законное историческое состояние.
+By the same analysis three particulars of §I12 are closed: the `stale` cascade is
+**recursive** (a change of status changes the file, and the file enters the pin of the
+next level — a one-level cascade would itself create an unlawful state one level below);
+the approval is delivered by a PR (in the wording of that day — by an accumulating
+branch with a draft PR; by the amendment after the blocking review the candidate PR
+became an ordinary one, because the merge is the act, and a draft is not completed by a
+merge), and the calls of one step read the head of its branch, whereas the readiness of
+the upstream is checked by `base`; the provenance of the correction PR is removed from
+the mechanism, but **is not cleaned out of the old ledger records** — they are a lawful
+historical state.
 
-### I1. Новая ветка от свежего base
+### I1. A new branch from a fresh base
 
-Переиздание создаёт **новую** ветку доставки от только что подтянутого
-`base_ref` и не переиспользует ветку прежней доставки. Причина (боевые круги
-3–5 PR devtools#161): `ensure_branch` на существующую ветку откатывает дерево к
-её содержимому, и спека рендерится из устаревшего бандла.
+A reissue creates a **new** delivery branch from the just pulled
+`base_ref` and does not reuse the branch of the former delivery. The reason (the live
+rounds 3–5 of PR devtools#161): `ensure_branch` on an existing branch rolls the tree
+back to its content, and the spec is rendered from an outdated bundle.
 
-Имя: `spec/<ws-id>-tasks-v<N>`, где `N` — порядковый номер переиздания
-(первое → `v2`). `N` выводится из истории доставок в леджере (см. I4), а не из
-существующих веток: ветка могла быть удалена после мержа.
+The name: `spec/<ws-id>-tasks-v<N>`, where `N` is the ordinal number of the reissue
+(the first → `v2`). `N` is derived from the history of deliveries in the ledger (see
+I4), not from the existing branches: a branch could have been deleted after the merge.
 
-### I2. Две идентичности: артефактный anchor и `content_anchor`
+### I2. Two identities: the artifact anchor and `content_anchor`
 
-Переиздание задаёт два **разных** вопроса, и одна величина ответить на оба не
-может:
+A reissue asks two **different** questions, and one value cannot answer
+both:
 
-- «идентичны ли доставленные байты» — вопрос об **артефакте**: те ли байты ушли
-  в PR, тот ли коммит лежит в ветке, сходится ли реконсиляция;
-- «менялся ли содержательно **апстрим**» — вопрос о входе: есть ли вообще что
-  переиздавать.
+- "are the delivered bytes identical" — a question about the **artifact**: whether
+  those bytes went into the PR, whether that commit lies in the branch, whether the
+  reconciliation converges;
+- "did the **upstream** change in substance" — a question about the input: whether
+  there is anything to reissue at all.
 
-Поэтому идентичностей две, у каждой своё имя и свой вопрос.
+Therefore there are two identities, each with its own name and its own question.
 
-**Артефактный anchor** (`prospective_anchor` в намерении, `anchor` в
-завершённой ревизии) — blob-хеш терминального узла активного DAG **в
-синхронизированном base**, точный, побайтовый. Ни одна доставка бандла не
-меняет (§I7), поэтому ровно эти байты уходят в пин доставленной спеки и ровно
-они лежат в base и после мержа PR-а; anchor, посчитанный по любому другому
-состоянию, с base не совпал бы, и гейт стал бы fail-open. Артефактный anchor
-служит намерению, сверке фактического блоба анкера с записанным (ниже в этом же
-§I2) и реконсиляции ревизии (§I3) — и только им.
+**The artifact anchor** (`prospective_anchor` in the intent, `anchor` in
+the completed revision) is the blob hash of the terminal node of the active DAG **in
+the synchronized base**, exact, byte for byte. No delivery changes the bundle
+(§I7), so exactly these bytes go into the pin of the delivered spec and exactly
+they lie in base after the merge of the PR as well; an anchor computed over any other
+state would not match base, and the gate would become fail-open. The artifact anchor
+serves the intent, the check of the actual anchor blob against the recorded one (below
+in this same §I2) and the reconciliation of the revision (§I3) — and only them.
 
-**Проспективным он больше не является, и теневой копии под ним нет.** Теневая
-копия существовала ровно потому, что штамп — эффект: сравнивать надо было
-ПОСТ-штамповые байты, а писать их на диск до доставки нельзя. Права одобрять
-нет теперь ни у одной доставки (§I12), значит пост-штамповых байтов не бывает
-вовсе — терминальный узел в base уже финальный, и величина просто **читается**.
-Имя `prospective_anchor` в леджере историческое: величина осталась той же —
-ожидаемый блоб анкера, с которым сверяется фактический; переименовать
-durable-поле значило бы сломать возобновление ранее записанных намерений.
+**It is no longer prospective, and there is no shadow copy under it.** The shadow
+copy existed exactly because the stamp is an effect: what had to be compared was the
+POST-stamp bytes, and writing them to disk before the delivery was not allowed. No
+delivery has the right to approve now (§I12), so post-stamp bytes do not exist
+at all — the terminal node in base is already final, and the value is simply **read**.
+The name `prospective_anchor` in the ledger is historical: the value stayed the same —
+the expected anchor blob against which the actual one is checked; renaming a
+durable field would mean breaking the resumption of intents recorded earlier.
 
-От требования «вычислен ДО эффектов» остаётся не бесследность (беречь её тут
-больше не от чего: чтение файла эффектом не было никогда), а
-**пришпиливание**: величина обязана лечь в намерение раньше ветки, коммита,
-push и PR, потому что на неё опирается реконсиляция §I3 и сверка «фактический
-блоб анкера равен записанному». Отсюда же неснимаемое требование к шагу 1
-порядка: base обязан быть синхронизирован ДО чтения — иначе пришпилен будет
-блоб чужого состояния дерева.
+What remains of the requirement "computed BEFORE the effects" is not tracelessness
+(there is nothing left here to protect it from: reading a file has never been an
+effect), but **pinning down**: the value must land in the intent before the branch, the
+commit, the push and the PR, because the reconciliation of §I3 and the check "the actual
+anchor blob equals the recorded one" rely on it. Hence also the irremovable requirement
+on step 1 of the order: base must be synchronized BEFORE the read — otherwise what gets
+pinned down is the blob of a foreign state of the tree.
 
-На вопрос «менялся ли апстрим» артефактный anchor не отвечает по **двум**
-независимым причинам, и обе переживают отмену штампа.
+The artifact anchor does not answer the question "did the upstream change" for **two**
+independent reasons, and both survive the revocation of the stamp.
 
-Первая: подпись (`approved_by`/`approved_at`) лежит ВНУТРИ сравниваемых байтов.
-Два узла с дословно одинаковым телом и одинаковыми пинами, но разными
-подписями дают разные артефактные anchor'ы — а вопрос «менялось ли содержание»
-не имеет права зависеть от того, кто и когда подписал. Исторически это
-наблюдалось на боевых данных (PR #165): подпись переиздания бралась у
-correction-PR, равенства не бывало никогда, и каждый `--supersede` плодил бы
-`v3`, `v4`, … без единой правки апстрима.
+The first: the signature (`approved_by`/`approved_at`) lies INSIDE the compared bytes.
+Two nodes with a verbatim identical body and identical pins, but with different
+signatures, give different artifact anchors — and the question "did the content change"
+has no right to depend on who signed and when. Historically this was
+observed on live data (PR #165): the signature of the reissue was taken from the
+correction PR, equality never occurred, and every `--supersede` would have spawned
+`v3`, `v4`, … without a single edit of the upstream.
 
-Вторая: артефактный anchor — блоб ОДНОГО узла, а §I5 спрашивает про **весь**
-активный DAG. Терминальный узел пинует лишь своё транзитивное замыкание, и
-правка узла вне замыкания в его блоб не попала бы вовсе. Эта причина к подписи
-отношения не имеет, поэтому величины не сливаются в одну ни при каком
-изменении правил подписи (см. §I5, «Почему величин по-прежнему две»).
+The second: the artifact anchor is the blob of ONE node, and §I5 asks about the **whole**
+active DAG. The terminal node pins only its transitive closure, and
+an edit of a node outside the closure would not get into its blob at all. This reason
+has nothing to do with the signature, so the values do not merge into one under any
+change of the signing rules (see §I5, "Why there are still two values").
 
-**`content_anchor`** — канонический хеш активного DAG, из которого **исключена
-подпись**. Signature-free обязано быть не только представление самого узла: его
-`upstream_hashes` в каноническом представлении пересчитываются из таких же
-канонических, signature-free представлений upstream-узлов. Иначе подпись
-протекает каскадом через пины, и `content_anchor` снова отвечает на вопрос о
-подписи, а не об апстриме. **Только `content_anchor` используется в §I5.**
+**`content_anchor`** is the canonical hash of the active DAG from which **the signature
+is excluded**. Not only the representation of the node itself must be signature-free:
+its `upstream_hashes` in the canonical representation are recomputed from the same
+canonical, signature-free representations of the upstream nodes. Otherwise the signature
+leaks in a cascade through the pins, and `content_anchor` again answers the question
+about the signature, not about the upstream. **Only `content_anchor` is used in §I5.**
 
-Канонизация обязана удовлетворять двум требованиям, и они обязательны:
+The canonicalization must satisfy two requirements, and they are mandatory:
 
-1. результат не зависит **ни от одного** значения подписи ни в одном узле DAG —
-   ни прямо, ни через пины;
-2. процедура одна и та же в момент записи `content_anchor` в леджер и в момент
-   сравнения с ним — иначе равный вход даст разные хеши, и §I5 снова не
-   сработает никогда.
+1. the result does not depend on **any** signature value in any node of the DAG —
+   neither directly nor through the pins;
+2. the procedure is one and the same at the moment `content_anchor` is written to the
+   ledger and at the moment of comparison with it — otherwise an equal input will give
+   different hashes, and §I5 will again never fire.
 
-Из (2) следует: смена процедуры канонизации делает старые записи
-несравнимыми — они проходят compatibility-случай §6, а не сравниваются по
-новому правилу задним числом.
+From (2) it follows: a change of the canonicalization procedure makes the old records
+incomparable — they go through the compatibility case of §6, and are not compared by
+the new rule retroactively.
 
-**Определение канонизации.** Это часть контракта, а не деталь реализации:
+**The definition of the canonicalization.** It is a part of the contract, not an
+implementation detail:
 
-- **представление узла** — текст его файла, у которого из frontmatter удалены
-  `approved_by`/`approved_at`, а `upstream_hashes` заменены на **канонические**
-  блобы upstream-узлов, то есть `blob_sha1` их же signature-free
-  представлений, вычисленных этим же правилом рекурсивно (обход DAG
-  топологический, поэтому к моменту узла его upstream'ы уже посчитаны). Второй
-  пункт не украшение: реальный пин считается с байтов upstream-файла ВМЕСТЕ с
-  подписью, и без пересчёта смена подписи одного узла каскадом меняла бы пины
-  всех, кто его пинует, — подпись протекла бы в «содержание» ровно там, где
-  §I5 обязан её не видеть;
-- **хеш DAG — манифест по ВСЕМ узлам**, а не блоб терминального: `blob_sha1`
-  строк вида «`<node-id> <канонический блоб>`», по строке на узел в порядке
-  DAG. Терминальный узел пинует лишь своё транзитивное замыкание, и узел вне
-  замыкания в хеш бы не вошёл, а «хеш активного DAG» обязан покрывать активный
-  DAG целиком. Сегодня замыкание полное во всех четырёх вариантах `_dag_for` —
-  но это свойство **данных**, а не определения, и опираться на него контракт не
-  может;
-- **`version` ВЫРЕЗАЕТСЯ, `status` — НЕТ** (решение владельца 2026-09-11).
-  Ключи разной природы, и путать их нельзя:
+- **the representation of a node** is the text of its file with
+  `approved_by`/`approved_at` removed from the frontmatter and `upstream_hashes`
+  replaced by the **canonical** blobs of the upstream nodes, that is, the `blob_sha1` of
+  their own signature-free representations, computed by this same rule recursively (the
+  traversal of the DAG is topological, so by the time of a node its upstreams are
+  already computed). The second item is not an ornament: the real pin is computed from
+  the bytes of the upstream file TOGETHER with the signature, and without the
+  recomputation a change of the signature of one node would change in a cascade the pins
+  of all who pin it — the signature would leak into the "content" exactly where
+  §I5 must not see it;
+- **the hash of the DAG is a manifest over ALL the nodes**, not the blob of the terminal
+  one: the `blob_sha1` of lines of the form "`<node-id> <canonical blob>`", a line per
+  node in the order of the DAG. The terminal node pins only its transitive closure, and
+  a node outside the closure would not enter the hash, whereas "the hash of the active
+  DAG" must cover the active DAG as a whole. Today the closure is complete in all four
+  variants of `_dag_for` — but this is a property of the **data**, not of the
+  definition, and the contract cannot rely on it;
+- **`version` IS CUT OUT, `status` IS NOT** (the owner's decision of 2026-09-11).
+  The keys are of a different nature, and they must not be confused:
 
-  - `version` — счётчик поколения approval-ПРОЦЕССА, а не изменение
-    содержательного апстрима. Повторное одобрение тех же тел и тех же
-    канонических upstream не должно само по себе создавать новую
-    tasks-ревизию, а до этой правки создавало: переодобрение поднимает
-    `version` на единицу (§I12, фаза 1), и §I5 расходился при неизменном
-    содержании.
+  - `version` is the generation counter of the approval PROCESS, not a change of
+    the substantive upstream. A repeated approval of the same bodies and the same
+    canonical upstreams must not by itself create a new
+    tasks revision, and before this amendment it did: a re-approval raises
+    `version` by one (§I12, phase 1), and §I5 diverged with the content
+    unchanged.
 
-    **Миграционный долг сюда не относится** (уточнение по ревью #191;
-    первая редакция этой строки ошибалась). Переодобрение долгового узла
-    дописывает ему `approved_content_hash`, а его канонизация НЕ режет —
-    величина меняется, и §I5 честно видит изменение. Записи той эпохи и
-    так уходят в `unavailable` (канонизация версионирована ниже), поэтому
-    их поведение верно по ДРУГОЙ причине. Правка нужна воркстримам, уже
-    живущим по v2: там переодобрение тех же тел — обычное дело
-    (восстановление после `invalidated`, другой мержер), и ревизия на
-    ровном месте была бы платой ни за что.
+    **The migration debt does not belong here** (a refinement after review #191;
+    the first wording of this line was wrong). A re-approval of a debt node
+    adds `approved_content_hash` to it, and the canonicalization does NOT cut that —
+    the value changes, and §I5 honestly sees the change. The records of that epoch
+    go to `unavailable` anyway (the canonicalization is versioned below), so
+    their behaviour is correct for ANOTHER reason. The amendment is needed by the
+    workstreams already living by v2: there a re-approval of the same bodies is an
+    ordinary thing (a recovery after `invalidated`, another merger), and a revision out
+    of nowhere would be a payment for nothing.
 
-    Исключение касается **только `content_anchor`**. В артефактном anchor
-    (§I2) `version` сохраняется точным — тот блоб и есть байты узла как
-    они есть; в снимке candidate-заявки и в сверках §I12 он тоже точен и
-    растёт ровно на переходе фазы 1. Это та же развилка двух
-    идентичностей, что и вся §I2, и схлопывать её нельзя: одна величина
-    отвечает «менялось ли содержание», другая — «те ли это байты»;
-  - `status` остаётся, и не потому, что «совпадает сам собой», а потому, что
-    **несёт работу**: он влияет на допустимость доставки, и переход
-    `approved → draft|stale|approval_pending` ОБЯЗАН изменить `content_anchor`.
-    §I5 стоит ПЕРЕД гейтом (§I2, шаги 4–5), и вырежи мы `status` — бесследный
-    no-op скрыл бы реальный долг вместо того, чтобы дать гейту отказать.
-    После завершённого переодобрения статус снова `approved`, и при неизменном
-    содержании анкер сходится;
-- **представление берётся с того же состояния бандла, что и артефактный
-  anchor, — с синхронизированного base, как он есть.** Ни теневой копии, ни
-  проспективного штампа, ни подписи-заглушки: всё трое существовали только
-  затем, чтобы посчитать величину по байтам, которых на диске ещё нет.
-  Одобрять доставка не вправе (§I12), поэтому байты бандла к моменту доставки
-  окончательны, и обе величины читаются из одного и того же места.
+    The exclusion concerns **only `content_anchor`**. In the artifact anchor
+    (§I2) `version` is kept exact — that blob is the bytes of the node as
+    they are; in the snapshot of the candidate request and in the checks of §I12 it is
+    exact as well and grows exactly at the transition of phase 1. This is the same fork
+    of two identities as the whole of §I2, and it must not be collapsed: one value
+    answers "did the content change", the other — "are these the same bytes";
+  - `status` stays, and not because it "matches by itself", but because it
+    **carries work**: it affects the admissibility of the delivery, and the transition
+    `approved → draft|stale|approval_pending` MUST change `content_anchor`.
+    §I5 stands BEFORE the gate (§I2, steps 4–5), and had we cut out `status`, the
+    traceless no-op would hide a real debt instead of letting the gate refuse.
+    After a completed re-approval the status is `approved` again, and with the content
+    unchanged the anchor converges;
+- **the representation is taken from the same state of the bundle as the artifact
+  anchor — from the synchronized base, as it is.** No shadow copy, no
+  prospective stamp, no stub signature: all three existed only
+  in order to compute the value over bytes that are not on disk yet.
+  A delivery is not entitled to approve (§I12), so the bytes of the bundle are final
+  by the moment of the delivery, and both values are read from one and the same place.
 
-  Требование (2) при этом выполнено, и выполнено **через base**: обе стороны
-  сверки описывают одни и те же байты бандла в base — записанная считала их до
-  мержа своего PR, сравнивающая читает после.
+  Requirement (2) is met here, and met **through base**: both sides of the
+  check describe the same bytes of the bundle in base — the recorded one computed them
+  before the merge of its PR, the comparing one reads them after.
 
-**Канонизация версионирована: v1 и v2.** Правка 2026-09-11 изменила процедуру
-(`version` ушёл в вырезаемые), а значит величины двух эпох **несопоставимы** —
-и это не то же самое, что «содержание различается». Сравнивать их как равные
-нельзя, как содержательно разные — тоже: ни одно из двух утверждений не
-установлено, а притворяться, будто мы что-то сравнили, запрещено тем же
-правилом, которым свёрнутый исход не открывает дверь (§I12).
+**The canonicalization is versioned: v1 and v2.** The amendment of 2026-09-11 changed
+the procedure (`version` moved to the cut-out keys), which means the values of the two
+epochs are **incomparable** — and this is not the same as "the content differs". They
+must not be compared as equal, and as substantively different neither: neither of the
+two statements is established, and pretending that we compared something is forbidden
+by the same rule by which a collapsed outcome does not open the door (§I12).
 
-- записи **без отметки версии** канонизации — это **v1 ВСЕГДА**. Отсутствие
-  отметки читается как v1, а не как «отметку забыли»: fail-closed, потому что
-  любое иное чтение объявляет несопоставимое сопоставимым;
-- новые записи несут **v2**;
-- сверка v1 против v2 даёт `comparison: unavailable` — тот же исход, что у
-  записи без `content_anchor` вовсе (§6). Переиздание идёт обычным путём и
-  записывает v2;
-- `unavailable` здесь **одноразовый по ЗАПИСИ, а не по прогону**: следующая
-  доставка кладёт v2, и дальше сравнение обычное. Повтор упавшей доставки
-  вечным `unavailable` это не делает — величина не сравнивается заново, пока
-  прежняя запись остаётся v1, и перестаёт быть v1 ровно тогда, когда доставка
-  дошла до записи.
+- records **without a version mark** of the canonicalization are **ALWAYS v1**. The
+  absence of the mark is read as v1, not as "the mark was forgotten": fail-closed,
+  because any other reading declares the incomparable comparable;
+- new records carry **v2**;
+- a check of v1 against v2 gives `comparison: unavailable` — the same outcome as for
+  a record without `content_anchor` at all (§6). The reissue goes the ordinary way and
+  records v2;
+- `unavailable` here is **one-time per RECORD, not per run**: the next
+  delivery lays down v2, and from then on the comparison is ordinary. A repeat of a
+  failed delivery does not make it an eternal `unavailable` — the value is not compared
+  anew while the former record remains v1, and it stops being v1 exactly when the
+  delivery reached the record.
 
-Отметка обязана быть **частью самой величины**, а не соседним полем: поле
-можно забыть записать, и тогда отсутствие отметки стало бы неотличимо от
-отсутствия правила. Значение вида `v2:<хеш>` самоописательно — всё, что не
-несёт префикса, есть v1 по построению.
+The mark must be **a part of the value itself**, not a neighbouring field: a field
+can be forgotten, and then the absence of the mark would become indistinguishable from
+the absence of the rule. A value of the form `v2:<hash>` is self-describing — everything
+that does not carry the prefix is v1 by construction.
 
-**Легаси-воркстрим после катовера: RC 0 больше не обещается** (решение
-владельца 2026-09-11). Правило целиком:
+**A legacy workstream after the cutover: RC 0 is no longer promised** (the owner's
+decision of 2026-09-11). The rule in full:
 
-- `content_anchor` без отметки v2 даёт `comparison: unavailable`;
-- сравнивать его с v2 **нельзя ни как равный, ни как изменившийся**;
-- поэтому §I5 не срабатывает, и путь идёт **к гейту §I12**. Если активный DAG
-  несёт `draft`/`stale`/`approval_pending`, отсутствующий `approved_content_hash`
-  или иной долг — **RC ≠ 0, без ветки, ревизии и PR**; диагностика перечисляет
-  долговые узлы и процедуру одобрения;
-- **автоматически дописывать `approved_content_hash` запрещено.** Это была бы
-  ретроспективная легализация байтов без approval-события: величина,
-  утверждающая «эти байты одобрены», появилась бы там, где одобрения этих
-  байтов не происходило. Единственная дорога в `approved` — `--approve-node` и
-  человеческий мерж candidate-PR (§I12), и для легаси она ровно та же;
-- после полного одобрения DAG повторный запуск выполняет **одноразовую
-  доставку** с `comparison: unavailable` и записывает baseline v2. Следующие
-  запуски без правок апстрима получают снова **доказуемый** бесследный no-op;
-- **диагностика обязана называть неустановленное неустановленным.** Ни в одной
-  ветке текст отказа или пояснения не вправе сказать «апстрим изменился» —
-  этого никто не устанавливал. Правильный факт: **«сравнение со старой
-  канонизацией не установимо»**. Это то же правило, которым `UNAVAILABLE` не
-  терминализует заявку (§I12) и свёрнутый исход не открывает дверь: подмена
-  неустановленного установленным запрещена одинаково во всех трёх местах,
-  и особенно тут, где неверная формулировка звучит правдоподобно — ведь
-  переиздание после неё действительно состоится.
+- a `content_anchor` without the v2 mark gives `comparison: unavailable`;
+- it **must not be compared** with v2 **either as equal or as changed**;
+- therefore §I5 does not fire, and the path goes **to the gate of §I12**. If the active
+  DAG carries `draft`/`stale`/`approval_pending`, a missing `approved_content_hash`
+  or another debt — **RC ≠ 0, without a branch, a revision or a PR**; the diagnostics
+  list the debt nodes and the approval procedure;
+- **adding `approved_content_hash` automatically is forbidden.** It would be
+  a retrospective legalization of bytes without an approval event: a value
+  asserting "these bytes are approved" would appear where no approval of these
+  bytes took place. The only road to `approved` is `--approve-node` and
+  the human merge of the candidate PR (§I12), and for legacy it is exactly the same;
+- after the full approval of the DAG a repeated run performs a **one-time
+  delivery** with `comparison: unavailable` and records the v2 baseline. The following
+  runs without edits of the upstream again get a **provable** traceless no-op;
+- **the diagnostics must call the unestablished unestablished.** In no
+  branch is the text of a refusal or of an explanation entitled to say "the upstream
+  has changed" — nobody established that. The correct fact: **"the comparison with the
+  old canonicalization cannot be established"**. This is the same rule by which
+  `UNAVAILABLE` does not terminalize a request (§I12) and a collapsed outcome does not
+  open the door: substituting the established for the unestablished is forbidden equally
+  in all three places, and especially here, where a wrong wording sounds plausible —
+  for the reissue after it will indeed take place.
 
-**Почему не «восстановить и сравнить».** Отдельный легаси-PR иногда ещё
-доступен, и по нему теоретически можно восстановить проспективно
-проштампованное дерево той доставки. Строить на этом общий инвариант контракт
-**не вправе**: единого доказуемого пути для всего легаси нет — часть записей
-считана по деревьям, которых в истории репозитория не существует ни в одном
-коммите (штамп ложился до мержа и в base в таком виде не попадал), часть
-ветвей удалена, часть баз уехала. Проверка на живых данных это подтвердила как
-класс, а не как частный случай: записанная величина не воспроизводится ни
-старой формой канонизации, ни новой, ни на базе момента записи, ни на одном
-коммите истории бандла. Инвариант, выполнимый лишь там, где повезло с
-сохранностью ветки, — не инвариант.
+**Why not "restore and compare".** A particular legacy PR is sometimes still
+available, and from it one can in theory restore the prospectively
+stamped tree of that delivery. The contract **is not entitled** to build a general
+invariant on this: there is no single provable path for all of legacy — some of the
+records were computed over trees that do not exist in the history of the repository in
+any commit (the stamp was laid down before the merge and did not get into base in that
+form), some of the branches are deleted, some of the bases have moved. A check on live
+data confirmed this as a class, not as a particular case: the recorded value is not
+reproduced by the old form of the canonicalization, nor by the new one, nor on the base
+of the moment of the record, nor on any commit of the bundle history. An invariant that
+can be met only where one was lucky with the preservation of the branch is not an
+invariant.
 
-**Порядок вычисления.** Обе величины считаются до любого delivery-эффекта
-(ветка, коммит, push, PR, запись в леджер), но **после обязательной
-синхронизации чистого base**. Git-чекаут здесь допустим и необходим — он не
-delivery-эффект; бесследность (§I5) относится к `run.json`, а не к рабочему
-дереву.
+**The order of computation.** Both values are computed before any delivery effect
+(branch, commit, push, PR, a record in the ledger), but **after the mandatory
+synchronization of a clean base**. A git checkout is admissible and necessary here — it
+is not a delivery effect; tracelessness (§I5) refers to `run.json`, not to the working
+tree.
 
-1. `checkout_and_pull(base_ref)` — синхронизация чистого base (дерево
-   переключается, это ожидаемо; dirty-гард обязан пройти ДО неё);
-2. реконсиляция ревизий (§I3) и сверка состава активного DAG (§I8): обе идут по
-   фактам леджера и git, подпись им не нужна;
-3. `content_anchor` активного DAG — signature-free, см. выше;
-4. **§I5**: `content_anchor` равен записанному у последней завершённой доставки
-   → успешный бесследный no-op, выход; леджер не пишется вовсе;
-5. только если апстрим изменился — **гейт одобренности** (§I12): каждый узел
-   активного DAG обязан быть **честно одобрен** по всем четырём
-   условиям предиката (статус `approved`, непустая подпись, сходящиеся
-   upstream-пины и сходящийся `approved_content_hash` — всё в этом же base).
-   Хоть один `draft`, `stale` или `approval_pending`, `approved` с
-   разошедшимися пинами либо `approved` с разошедшимся или отсутствующим
-   self-hash (миграционный долг) — fail-closed, до ветки, леджера и любого
-   delivery-эффекта. Гейт общий для
-   **любой** доставки, включая первую (§I12), и он только **проверяет**: права
-   одобрять нет ни у одной из них (§I7). У переиздания он стоит здесь, после
-   §I5, — см. §I5 про порядок.
+1. `checkout_and_pull(base_ref)` — the synchronization of a clean base (the tree
+   is switched, this is expected; the dirty guard must pass BEFORE it);
+2. the reconciliation of the revisions (§I3) and the check of the composition of the
+   active DAG (§I8): both go by the facts of the ledger and git, they do not need the
+   signature;
+3. the `content_anchor` of the active DAG — signature-free, see above;
+4. **§I5**: `content_anchor` equals the one recorded at the last completed delivery
+   → a successful traceless no-op, exit; the ledger is not written at all;
+5. only if the upstream has changed — **the approval gate** (§I12): every node of
+   the active DAG must be **honestly approved** by all four
+   conditions of the predicate (the status `approved`, a non-empty signature, converging
+   upstream pins and a converging `approved_content_hash` — all in this same base).
+   Even a single `draft`, `stale` or `approval_pending`, an `approved` with
+   diverged pins or an `approved` with a diverged or missing
+   self-hash (the migration debt) — fail-closed, before the branch, the ledger and any
+   delivery effect. The gate is common to
+   **any** delivery, including the first (§I12), and it only **checks**: none of them
+   has the right to approve (§I7). In a reissue it stands here, after
+   §I5, — see §I5 about the order.
 
-   **Гейт сошёлся → здесь же реконсилируется открытая волна** (§I12, там же три
-   исхода: `completed` при совпавшем intent, `obsolete` при положительно
-   разошедшемся, ничего — если живой волны нет либо её судьба уже записана). Это
-   **бухгалтерская реконсиляция уже сошедшегося гейта, а не его часть**: сам
-   гейт читает только текущий DAG и предикат, и статус волны в решении этого
-   шага **не участвует** вовсе. Запись **идемпотентна** и выполняется **до**
-   ветки, коммита, PR и записи ревизии (шаги 6–7), по тому же основанию, по
-   которому §I10 пишет намерение раньше единого сетевого эффекта. Сохранить не
-   удалось — доставка **отказывает без внешних эффектов**, и повтор проходит
-   шаги 1–5 заново. Гейт **не** сошёлся — реконсиляции не происходит вовсе и не
-   пишется ничего: она живёт только на пути успеха;
-6. `prospective_anchor = blob_sha1(<терминальный узел активного DAG в base>)` —
-   чтение, а не вычисление: бандл доставка не меняет, значит байты анкера, с
-   которыми она работает, — ровно те, что уже лежат в синхронизированном base;
-7. доставка; коммит несёт **только** tasks-спеку (файлов бандла в нём нет);
-   рендер переносит состояние исполнения из доставленной спеки в base (§I11) —
-   на обе величины шагов 3 и 6 это не влияет, они считаются по бандлу.
+   **The gate converged → the open wave is reconciled right here** (§I12, with the three
+   outcomes there: `completed` on a matched intent, `obsolete` on a positively
+   diverged one, nothing — if there is no live wave or its fate is already recorded).
+   This is **a bookkeeping reconciliation of a gate that has already converged, not a
+   part of it**: the gate itself reads only the current DAG and the predicate, and the
+   status of the wave **does not take part** in the decision of this step at all. The
+   record is **idempotent** and is performed **before** the branch, the commit, the PR
+   and the record of the revision (steps 6–7), on the same ground on
+   which §I10 writes the intent before a single network effect. If it could not be
+   persisted, the delivery **refuses without external effects**, and a repeat passes
+   steps 1–5 anew. The gate did **not** converge — no reconciliation happens at all and
+   nothing is written: it lives only on the path of success;
+6. `prospective_anchor = blob_sha1(<terminal node of the active DAG in base>)` —
+   a read, not a computation: a delivery does not change the bundle, so the anchor bytes
+   it works with are exactly those that already lie in the synchronized base;
+7. the delivery; the commit carries **only** the tasks spec (there are no bundle files
+   in it); the render carries the execution state over from the delivered spec in base
+   (§I11) — this does not affect either value of steps 3 and 6, they are computed over
+   the bundle.
 
-Порядок именно такой не ради вкуса. Редакция до 2026-09-10 разрешала здесь
-provenance correction-PR («без него проспективный штамп не вычислим») и
-порождала чикен-эгг: чтобы вычислить anchor, нужна подпись; чтобы понять, нужна
-ли доставка вообще, нужен anchor. Вдобавок provenance самоподтверждался: поиск
-шёл по последнему коммиту, изменившему файл анкера, а после доставки это
-штамп-коммит **нашего же** прошлого tasks-PR — переиздание принимало
-собственную предыдущую доставку за correction.
+The order is exactly this not for the sake of taste. The wording before 2026-09-10
+allowed here the provenance of the correction PR ("without it the prospective stamp is
+not computable") and produced a chicken-and-egg: to compute the anchor, the signature
+is needed; to understand whether a delivery is needed at all, the anchor is needed. In
+addition the provenance was self-confirming: the search went by the last commit that
+changed the anchor file, and after a delivery that is the stamp commit of **our own**
+past tasks PR — the reissue took its own previous delivery for a correction.
 
-Обе половины дефекта были закрыты порознь, и обе оказались нужны — но обе
-теперь ниже по течению от более сильного правила. **Порядок** остаётся в силе:
-на вопрос §I5 отвечает `content_anchor`, которому подпись не нужна, и
-бесследный no-op наступает до любого **delivery-эффекта** (сетевые вызовы на
-этом пути есть — синхронизация base и реконсиляция §I3, см. §I5). **Сетевого
-разрешения provenance не осталось вовсе** (§I7): подпись переиздание не берёт
-ни у одного PR, потому что не подписывает — источником подписи стал мерж
-candidate-PR узла авторизованной учёткой (§I12). Самоподтверждаться нечему;
-урок сохраняется в §7 как правило для будущих контрактов, а не как живая
-проверка.
+Both halves of the defect were closed separately, and both turned out to be needed —
+but both are now downstream of a stronger rule. **The order** remains in force:
+the question of §I5 is answered by `content_anchor`, which does not need the signature,
+and the traceless no-op occurs before any **delivery effect** (there are network calls
+on this path — the synchronization of base and the reconciliation of §I3, see §I5).
+**No network resolution of provenance is left at all** (§I7): the reissue takes the
+signature from no PR, because it does not sign — the source of the signature became the
+merge of the node's candidate PR by an authorized account (§I12). There is nothing to
+self-confirm; the lesson is kept in §7 as a rule for future contracts, not as a live
+check.
 
-В леджер пишутся **обе** величины: `content_anchor` — чтобы следующий запуск
-мог ответить на вопрос §I5; артефактный `anchor` — чтобы реконсиляция могла
-ответить на вопрос §I3. Одна другую не заменяет.
+**Both** values are written to the ledger: `content_anchor` — so that the next run
+can answer the question of §I5; the artifact `anchor` — so that the reconciliation can
+answer the question of §I3. One does not replace the other.
 
-Порядок выше расписан для переиздания, но **определения** обеих величин общие:
-первая доставка записывает их по тому же правилу и из того же
-синхронизированного base, только вместо шагов 2–4 у неё своя реконсиляция по
-ветке `spec/<ws-id>-tasks` (`deliver_for_run`), а гейт §I12 у неё — первая
-проверка, способная отказать. Реконсиляция, принимающая доставку, которую этот
-вызов не делал, по-прежнему читает обе величины из head-коммита её PR-а, а не
-пересчитывает по текущему base: у более ранней доставки апстрим мог уехать
-вперёд доставленного, и пересчёт объявил бы «апстрим не менялся» ложно.
+The order above is laid out for a reissue, but the **definitions** of both values are
+common: the first delivery records them by the same rule and from the same
+synchronized base, only instead of steps 2–4 it has its own reconciliation by
+the branch `spec/<ws-id>-tasks` (`deliver_for_run`), and the gate of §I12 is for it the
+first check able to refuse. A reconciliation that accepts a delivery which this
+call did not make still reads both values from the head commit of its PR, and does not
+recompute them over the current base: for an earlier delivery the upstream could have
+moved ahead of what was delivered, and a recomputation would declare "the upstream did
+not change" falsely.
 
-Фактический блоб анкера читается позже, уже внутри доставки — между коммитом и
-push, — и обязан совпасть с записанным в намерении. Прежняя причина расхождения
-(«фактический штамп разошёлся с проспективным») после отмены штампа
-**невозможна**: доставка бандла не касается, и обе величины читаются из одного
-и того же дерева. Тавтологией сверка от этого не стала — она ловит **сдвиг
-входа между проверкой и коммитом**, а это не одно и то же событие:
+The actual anchor blob is read later, already inside the delivery — between the commit
+and the push — and must match the one recorded in the intent. The former reason for a
+divergence ("the actual stamp diverged from the prospective one") is **impossible**
+after the revocation of the stamp: a delivery does not touch the bundle, and both values
+are read from one and the same tree. The check has not become a tautology because of
+this — it catches **a shift of the input between the check and the commit**, and this is
+not one and the same event:
 
-- `base_ref` подтянут заново или дерево переключено между шагами 1 и 7;
-- рабочее дерево загрязнено — правкой оператора либо соседним процессом;
-- узел бандла переодобрен параллельным прогоном, и его блоб уехал уже после
-  того, как гейт §I12 сказал «одобрен».
+- `base_ref` is pulled anew or the tree is switched between steps 1 and 7;
+- the working tree is dirtied — by an edit of the operator or by a neighbouring process;
+- a bundle node is re-approved by a parallel run, and its blob moved already after
+  the gate of §I12 said "approved".
 
-Все три оставляют доставку с пином на байты, которых в дереве больше нет, и
-после гейта §I12 их наблюдает только эта сверка. Наблюдает — **в пределах
-блоба терминального узла**: сверяется он один, и правка узла, лежащего вне
-транзитивного замыкания терминального, в этот блоб не попадает по построению —
-к ней сверка слепа независимо от момента, в который выполняется. Такую правку
-ловят §I8 (сверка состава DAG) и §I5 (`content_anchor` — манифест по **всем**
-узлам DAG); именно поэтому §I5 держит манифест, а не блоб одного узла. Сегодня в
-бандлах воркспейса замыкание полное во всех вариантах `_dag_for`, и практических
-последствий нет, — но это свойство **данных**, а не определения, и контракт на
-него не опирается (тот же довод записан выше про манифест). Поэтому гейт и
-сверка блоба отвечают на разные вопросы и нужны оба: первый — «предъявлено ли
-одобрение», вторая — «те ли байты терминального узла дожили до коммита».
+All three leave the delivery with a pin to bytes that are no longer in the tree, and
+after the gate of §I12 only this check observes them. It observes — **within
+the blob of the terminal node**: it alone is checked, and an edit of a node lying
+outside the transitive closure of the terminal one does not get into this blob by
+construction — the check is blind to it regardless of the moment at which it is
+performed. Such an edit is caught by §I8 (the check of the DAG composition) and §I5
+(`content_anchor` is a manifest over **all** the nodes of the DAG); this is exactly why
+§I5 keeps a manifest, not the blob of a single node. Today in the bundles of the
+workspace the closure is complete in all the variants of `_dag_for`, and there are no
+practical consequences — but this is a property of the **data**, not of the definition,
+and the contract does not rely on it (the same argument is written above about the
+manifest). Therefore the gate and the blob check answer different questions and both
+are needed: the first — "is the approval presented", the second — "did the same bytes
+of the terminal node survive until the commit".
 
-### I3. Реконсиляция ревизии: явные переходы, идентичность важнее имени ветки
+### I3. Reconciliation of a revision: explicit transitions, identity matters more than the branch name
 
-Совпадения имени ветки недостаточно — ветка могла остаться от другого захода.
-Ревизия реконсилируется по паре «состояние op × состояние PR», и в каждом
-случае сверяется **идентичность** (что именно сверяется — ниже).
+A match of the branch name is not enough — the branch could have remained from another
+pass. A revision is reconciled by the pair "op state × PR state", and in every
+case the **identity** is checked (what exactly is checked — below).
 
-| Состояние ревизии | PR по её ветке | base | Действие |
+| Revision state | PR by its branch | base | Action |
 |---|---|---|---|
-| `completed` | OPEN | — | вернуть существующий PR; `v<N+1>` НЕ создаётся |
-| `completed` | OPEN, ревизия отозвана заменой (§I10) | — | возврат PR НЕ выполняется: этот PR подлежит закрытию шагом замены, управление идёт к отзывающей ревизии |
-| `completed` | MERGED | — | доставка состоялась; переиздание решается только по I5 |
-| `started` | OPEN | `base_sha` совпал | сверить идентичность → продолжить (докоммитить/допушить) |
-| `started` | OPEN | `base_sha` сдвинулся | **fail-closed** (§I4-конфликт, см. ниже) |
-| `started` | MERGED | — | сверить идентичность → завершить op этим PR |
-| `started` | нет PR | `base_sha` совпал | восстановление по шагам §I3.1 (коммит/push могли частично состояться) |
-| `started` | нет PR | `base_sha` сдвинулся | ревизия помечается `abandoned`, заводится следующий `N` |
-| любое | CLOSED-unmerged, forward-ссылки на этот PR нет | — | **fail-closed**: ветка отклонена человеком |
-| любое | CLOSED-unmerged, есть более поздняя ревизия с `replaces_revision: N` и `replaces_pr` = этот PR | — | ожидаемое состояние (§I10): PR закрыт заменой намеренно; реконсиляция идёт к отзывающей ревизии |
-| любое | идентичность не сошлась | — | **fail-closed** |
+| `completed` | OPEN | — | return the existing PR; `v<N+1>` is NOT created |
+| `completed` | OPEN, the revision is withdrawn by a replacement (§I10) | — | the PR is NOT returned: this PR is subject to closing by the replacement step, control goes to the withdrawing revision |
+| `completed` | MERGED | — | the delivery took place; the reissue is decided only by I5 |
+| `started` | OPEN | `base_sha` matched | check the identity → continue (finish the commit/push) |
+| `started` | OPEN | `base_sha` moved | **fail-closed** (the §I4 conflict, see below) |
+| `started` | MERGED | — | check the identity → complete the op with this PR |
+| `started` | no PR | `base_sha` matched | recovery by the steps of §I3.1 (the commit/push could have partially taken place) |
+| `started` | no PR | `base_sha` moved | the revision is marked `abandoned`, the next `N` is started |
+| any | CLOSED-unmerged, there is no forward link to this PR | — | **fail-closed**: the branch is rejected by a human |
+| any | CLOSED-unmerged, there is a later revision with `replaces_revision: N` and `replaces_pr` = this PR | — | an expected state (§I10): the PR is closed by a replacement intentionally; the reconciliation goes to the withdrawing revision |
+| any | the identity did not converge | — | **fail-closed** |
 
-**Что сверяет идентичность.** Здесь и ниже речь о вопросе «те ли байты», то
-есть об **артефактном** anchor'е (§I2); `content_anchor` в реконсиляции не
-участвует. «Пути + пин анкера» недостаточно: они не определяют содержимое спеки
-(тот же артефактный anchor даёт разные байты при другом `generated_at`).
-Намерение (§I4) фиксирует детерминирующие поля, и сверяются именно они:
+**What the identity checks.** Here and below the matter is the question "are these the
+same bytes", that is, the **artifact** anchor (§I2); `content_anchor` does not take part
+in the reconciliation. "Paths + the anchor pin" is not enough: they do not determine the
+content of the spec (the same artifact anchor gives different bytes under another
+`generated_at`). The intent (§I4) fixes the determining fields, and exactly they are
+checked:
 
-- `expected_generated_at` — штамп генерации, зафиксированный при старте
-  ревизии (рендер обязан использовать его, а не текущее время: иначе
-  повторный заход даст другие байты при том же входе);
-- `tasks_blob` — ожидаемый blob-хеш файла `spec/<ws-id>-tasks.md`, каким его
-  даёт детерминированный рендер по зафиксированным полям — **включая перенос
-  состояния исполнения** (§I11): его вход, доставленная спека, зафиксирован тем
-  же `base_sha`, что и весь остальной рендер;
-- `head_sha` — записывается **durable сразу после создания коммита и до
-  `push`**: иначе падение между коммитом и push оставляет ревизию без
-  единственного факта, по которому её можно опознать в удалённой ветке.
+- `expected_generated_at` — the generation stamp fixed at the start of the
+  revision (the render must use it, not the current time: otherwise
+  a repeated pass will give different bytes for the same input);
+- `tasks_blob` — the expected blob hash of the file `spec/<ws-id>-tasks.md` as the
+  deterministic render gives it by the fixed fields — **including the carry-over of
+  the execution state** (§I11): its input, the delivered spec, is fixed by the
+  same `base_sha` as all the rest of the render;
+- `head_sha` — is recorded **durably right after the commit is created and before
+  `push`**: otherwise a crash between the commit and the push leaves the revision
+  without the only fact by which it can be recognised in the remote branch.
 
-**§I3.1. Коммит и запись `head_sha` не атомарны** (замечание владельца):
-падение между ними оставляет коммит в дереве при `head_sha: null`. Поэтому
-восстановление ревизии `started` без PR раскладывается по состояниям, а не
-«продолжает с шага создания PR»:
+**§I3.1. The commit and the record of `head_sha` are not atomic** (the owner's remark):
+a crash between them leaves the commit in the tree with `head_sha: null`. Therefore
+the recovery of a `started` revision without a PR is laid out by states, and does not
+"continue from the step of creating the PR":
 
-| `head_sha` | Факт в git | Действие |
+| `head_sha` | The fact in git | Action |
 |---|---|---|
-| `null` | подходящего коммита нет | создать коммит, durable записать SHA, затем push |
-| `null` | есть коммит (local или remote) с ожидаемыми `base_sha`-родителем, tree и `tasks_blob` | **принять его**: durable записать его SHA, затем push |
-| `null` | есть коммит, но `base_sha`/tree/`tasks_blob` не те | fail-closed: чужой коммит в ветке |
-| записан | remote-ветки нет | push **именно этого SHA** (не пересоздавать коммит) |
-| записан | remote head совпал | продолжить с создания PR |
-| записан | remote head отличается | fail-closed: ветку двигали снаружи |
+| `null` | there is no suitable commit | create the commit, durably record the SHA, then push |
+| `null` | there is a commit (local or remote) with the expected `base_sha` parent, tree and `tasks_blob` | **accept it**: durably record its SHA, then push |
+| `null` | there is a commit, but `base_sha`/tree/`tasks_blob` are not the right ones | fail-closed: a foreign commit in the branch |
+| recorded | there is no remote branch | push **exactly this SHA** (do not recreate the commit) |
+| recorded | the remote head matched | continue from the creation of the PR |
+| recorded | the remote head differs | fail-closed: the branch was moved from outside |
 
-«Подходящий коммит» опознаётся тремя фактами намерения одновременно: родитель
-равен `base_sha`, дерево содержит спеку с `tasks_blob`, и сам файл спеки несёт
-`expected_generated_at`. Совпадения одного факта недостаточно.
+A "suitable commit" is recognised by three facts of the intent at once: the parent
+equals `base_sha`, the tree contains the spec with `tasks_blob`, and the spec file
+itself carries `expected_generated_at`. A match of one fact is not enough.
 
-Сверка: `head` PR-а равен записанному `head_sha`, а доставленный в нём файл
-спеки — записанному `tasks_blob`. Расхождение любого — fail-closed: под тем же
-именем ветки может лежать чужая работа.
+The check: the `head` of the PR equals the recorded `head_sha`, and the spec file
+delivered in it equals the recorded `tasks_blob`. A divergence of either is
+fail-closed: under the same branch name there may lie foreign work.
 
-**Конфликт I3×I4 разрешён явно** (замечание владельца): для `started` + OPEN PR
-+ сдвинувшийся `base_sha` **нельзя** ни продолжать старый PR (он выведен из
-другого base), ни молча заводить следующую ревизию (останутся два открытых PR,
-а закрытие старого потом попадёт под вечный `CLOSED-unmerged` → fail-closed).
-Правило: **fail-closed с операторским разрешением** — переиздание отказывает и
-называет открытый PR; оператор закрывает/абандонит его явно
-(`--abandon-revision <N>`, который переводит ревизию в терминальный
-`abandoned` и фиксирует причину), после чего заводится следующая ревизия.
-Терминальные статусы ревизии: `completed` и `abandoned` — и **только они**.
-Статуса `superseded` нет: перевод уже терминальной записи в другое состояние
-был бы мутацией журнала (замечание владельца). Вместо этого **новая** ревизия
-несёт поле `supersedes: <N>` — связь направлена вперёд, старые записи
-неприкосновенны, а причина `abandoned` сохраняется навсегда.
-`CLOSED-unmerged` у ревизии в статусе `abandoned` — ожидаемое состояние, а не
-отказ.
+**The I3×I4 conflict is resolved explicitly** (the owner's remark): for `started` + an OPEN PR
++ a moved `base_sha` it is **not allowed** either to continue the old PR (it is
+derived from another base) or to silently start the next revision (two open PRs would
+remain, and the closing of the old one would later fall under the eternal
+`CLOSED-unmerged` → fail-closed).
+The rule: **fail-closed with an operator's permission** — the reissue refuses and
+names the open PR; the operator closes/abandons it explicitly
+(`--abandon-revision <N>`, which moves the revision into the terminal
+`abandoned` and fixes the reason), after which the next revision is started.
+The terminal statuses of a revision: `completed` and `abandoned` — and **only they**.
+There is no `superseded` status: moving an already terminal record into another state
+would be a mutation of the journal (the owner's remark). Instead the **new** revision
+carries the field `supersedes: <N>` — the link is directed forward, the old records are
+untouchable, and the `abandoned` reason is kept forever.
+`CLOSED-unmerged` at a revision in the `abandoned` status is an expected state, not a
+refusal.
 
-**Отзыв читается вперёд, а не переписывается назад.** `CLOSED-unmerged` у
-ревизии, чья доставка `completed`, — второе ожидаемое состояние: так выглядит
-PR, закрытый заменой §I10. Без этого исключения строка «любое |
-CLOSED-unmerged → fail-closed» поймала бы намеренно закрытый PR и отравила бы
-воркстрим навсегда — тот самый тупик, ради выхода из которого §I10 и введён.
-Опознаётся исключение **только** по forward-ссылке: закрытый без мержа PR
-ревизии N ожидаем тогда и только тогда, когда в леджере есть **более поздняя**
-ревизия с `replaces_revision: N` и `replaces_pr`, равным номеру этого PR.
-Достаточно самой ссылки — статус отзывающей ревизии значения не имеет:
-записанное намерение замены объясняет закрытие независимо от того, дошла ли та
-ревизия до конца. Отсюда же требование к отзывающей ревизии, которая сама
-оказалась `abandoned` (например, из-за сдвига base): следующая ревизия,
-заводимая ей на смену, **обязана перенести** `replaces_revision`,
-`replaces_pr` и `replacement_reason` — замена не выполнена, обязательство
-остаётся, а потеря полей вернула бы ловушку. Единственное исключение —
-**вмерженный** `replaces_pr`: отзывать тогда нечего, обязательство
-разряжается, и ревизия N снова считается доставкой (см. §I10, «Отозванный PR
-вмержен, пока замена не доведена»).
+**A withdrawal is read forward, not rewritten backward.** `CLOSED-unmerged` at
+a revision whose delivery is `completed` is the second expected state: this is what
+a PR looks like when closed by the replacement of §I10. Without this exception the row "any |
+CLOSED-unmerged → fail-closed" would catch an intentionally closed PR and poison
+the workstream forever — the very dead end for the exit from which §I10 is introduced.
+The exception is recognised **only** by the forward link: a PR of revision N closed
+without a merge is expected if and only if there is a **later** revision in the ledger
+with `replaces_revision: N` and `replaces_pr` equal to the number of this PR.
+The link itself is sufficient — the status of the withdrawing revision does not matter:
+a recorded intent of replacement explains the closing regardless of whether that
+revision reached the end. Hence also the requirement on a withdrawing revision that
+itself turned out `abandoned` (for example, because of a shift of base): the next
+revision, started to take its place, **must carry over** `replaces_revision`,
+`replaces_pr` and `replacement_reason` — the replacement is not performed, the
+obligation remains, and a loss of the fields would bring the trap back. The only
+exception is a **merged** `replaces_pr`: then there is nothing to withdraw, the
+obligation is discharged, and revision N is again considered a delivery (see §I10, "The
+withdrawn PR is merged while the replacement is not brought to the end").
 
-Проверка обязана смотреть на forward-ссылки и **не имеет права** мутировать
-запись N: пометить v3 «отозванной» значило бы переписать журнал завершённой
-операции — ровно то, что запрещает §I4 и что уже отвергнуто для `abandoned`
-(статуса `superseded` нет по той же причине). Ревизия N остаётся дословно
-такой, какой её записали; отвечает на вопрос «почему её PR закрыт» более
-поздняя запись.
+The check must look at the forward links and **has no right** to mutate
+record N: marking v3 as "withdrawn" would mean rewriting the journal of a completed
+operation — exactly what §I4 forbids and what is already rejected for `abandoned`
+(there is no `superseded` status for the same reason). Revision N stays verbatim
+as it was recorded; the question "why is its PR closed" is answered by a later
+record.
 
-### I4. Завершённый op не перезаписывается
+### I4. A completed op is not overwritten
 
-`op_complete("tasks-deliver", …)` прежней доставки **остаётся неизменным**.
-Переиздание добавляет отдельную запись истории — ревизию:
+The `op_complete("tasks-deliver", …)` of the former delivery **stays unchanged**.
+A reissue adds a separate history record — a revision:
 
 ```
-# v1, неприкосновенна
+# v1, untouchable
 ops["tasks-deliver"]    = {status: completed, pr: 392,
                            anchor: <blob>, content_anchor: <canon>}
-# переиздание
+# the reissue
 ops["tasks-deliver-v2"] = {status: completed, pr: 4xx,
                            anchor: <blob'>, content_anchor: <canon'>}
 ```
 
-Завершённая ревизия несёт **обе** идентичности §I2: `anchor` — артефактный,
-для реконсиляции; `content_anchor` — signature-free, для §I5 следующего
-переиздания.
+A completed revision carries **both** identities of §I2: `anchor` — the artifact one,
+for the reconciliation; `content_anchor` — signature-free, for the §I5 of the next
+reissue.
 
-Форма ключа ревизии — `tasks-deliver-v<N>`, тот же `N`, что в имени ветки (I1).
-Отсюда же выводится `N` для следующего переиздания: максимальный существующий
-плюс один. Провалившееся переиздание оставляет свою ревизию в `started` и не
-трогает предыдущие — повторный заход возобновляет её (write-ahead, как везде в
-леджере).
+The form of the revision key is `tasks-deliver-v<N>`, the same `N` as in the branch
+name (I1). From here `N` for the next reissue is also derived: the maximal existing
+plus one. A failed reissue leaves its revision in `started` and does not
+touch the previous ones — a repeated pass resumes it (write-ahead, as everywhere in
+the ledger).
 
-**`op_start` фиксирует намерение целиком.** Без этого после падения или сдвига
-base нельзя отличить «возобновляется тот же supersede» от «начинается другой».
-Записываются:
+**`op_start` fixes the intent in full.** Without this, after a crash or a shift of
+base one cannot tell "the same supersede is being resumed" from "another one begins".
+The following is recorded:
 
 ```
 ops["tasks-deliver-v2"] = {
   status:                "started",           # → completed | abandoned | superseded
   revision:              2,
   branch:                "spec/<ws-id>-tasks-v2",
-  base_sha:              "<sha base_ref на момент старта>",
-  prospective_anchor:    "<артефактный blob, §I2>",
-  content_anchor:        "<канонический signature-free хеш DAG, §I2>",
-  tasks_version:         <версия, которую получит спека, §I6>,
-  dag:                   ["00-charter.md", …],   # активный DAG
+  base_sha:              "<sha of base_ref at the moment of the start>",
+  prospective_anchor:    "<artifact blob, §I2>",
+  content_anchor:        "<canonical signature-free hash of the DAG, §I2>",
+  tasks_version:         <the version the spec will get, §I6>,
+  dag:                   ["00-charter.md", …],   # the active DAG
   dag_source:            "previous_delivery" | "derived_from_spec" | "unavailable",  # §I8
-  supersedes:            <M> | null,   # последняя ВМЕРЖЕННАЯ доставка; связь
-                                       # вперёд, старые записи не мутируются
-  replaces_revision:     <N> | null,   # §I10: отзываемое незамерженное
-  replaces_pr:           <номер> | null,   #      предложение и его PR
-  replacement_reason:    "<причина отзыва>" | null,   # §I10, обязателен при замене
-  expected_generated_at: "<штамп генерации, §I3>",
-  tasks_blob:            "<ожидаемый blob спеки, §I3>",
-  head_sha:              null   # заполняется durable сразу после коммита, ДО push
+  supersedes:            <M> | null,   # the last MERGED delivery; the link is
+                                       # forward, the old records are not mutated
+  replaces_revision:     <N> | null,   # §I10: the withdrawn unmerged
+  replaces_pr:           <number> | null,   #      proposal and its PR
+  replacement_reason:    "<reason of the withdrawal>" | null,   # §I10, mandatory at a replacement
+  expected_generated_at: "<generation stamp, §I3>",
+  tasks_blob:            "<expected blob of the spec, §I3>",
+  head_sha:              null   # filled in durably right after the commit, BEFORE the push
 }
 ```
 
-**Поля замены (§I10) — часть намерения, а не хвост операции.** При обычном
-переиздании все три пусты. При замене они записываются **вместе со всем
-остальным намерением и до единого сетевого эффекта**: `replaces_pr` — тот
-факт, по которому §I3 отличает намеренно закрытый PR от отклонённого
-человеком, и записан он обязан быть **раньше**, чем этот PR закрыт, иначе
-падение между закрытием и записью оставит воркстрим в состоянии, которое
-реконсиляция обязана толковать fail-closed'ом. `supersedes` при замене
-указывает не на отзываемую ревизию, а на последнюю **вмерженную** доставку:
-байтов отозванного предложения в base нет, и наследовать от него нечего.
-`replacement_reason` обязателен по тому же основанию, что `--reason` при
-`--abandon-revision`: причина решения хранится вечно, потому что решение
-переживает и сессию, и память оператора.
+**The replacement fields (§I10) are a part of the intent, not a tail of the
+operation.** At an ordinary reissue all three are empty. At a replacement they are
+recorded **together with all the rest of the intent and before a single network
+effect**: `replaces_pr` is the fact by which §I3 distinguishes an intentionally closed
+PR from one rejected by a human, and it must be recorded **before** this PR is closed,
+otherwise a crash between the closing and the record will leave the workstream in a
+state that the reconciliation must interpret as fail-closed. `supersedes` at a
+replacement points not to the withdrawn revision but to the last **merged** delivery:
+the bytes of the withdrawn proposal are not in base, and there is nothing to inherit
+from it. `replacement_reason` is mandatory on the same ground as `--reason` at
+`--abandon-revision`: the reason of the decision is stored forever, because the decision
+outlives both the session and the operator's memory.
 
-Возобновление сверяет намерение с фактом. `base_sha` сдвинулся (сверка идёт в
-шаге 2 порядка §I2) или `prospective_anchor` пересчитался иначе (шаг 6; после
-отмены штампа эта сверка провенанса не требует и доступна там же, где все
-остальные) — это уже **другое** переиздание: если
-у старой ревизии нет открытого PR, она помечается `abandoned` и заводится
-следующий `N`; если открытый PR есть — fail-closed до операторского
-`--abandon-revision` (§I3). Молчаливое продолжение под тем же ключом
-запрещено.
+A resumption checks the intent against the fact. `base_sha` moved (the check goes in
+step 2 of the order of §I2) or `prospective_anchor` was recomputed differently (step 6;
+after the revocation of the stamp this check does not require provenance and is
+available in the same place as all
+the others) — this is already **another** reissue: if
+the old revision has no open PR, it is marked `abandoned` and the next `N` is
+started; if there is an open PR — fail-closed until the operator's
+`--abandon-revision` (§I3). A silent continuation under the same key is
+forbidden.
 
-**Повтор детерминирован намерением, а не фактами форджи.** Всё, что определяет
-байты доставки, ревизия несёт сама: `expected_generated_at`, `tasks_version`,
-`branch`, `dag`. Полей `approval_pr` и `signed_nodes` в намерении **больше
-нет** — они несли провенанс штампа, а штампа у переиздания не осталось (§I7).
-Заодно исчез и класс расхождений, ради которого `signed_nodes` записывался
-durable: изменившийся ответ форджи (PR дополнили коммитом, состав файлов
-поехал) больше не влияет на байты доставки никак — она бандла не касается.
+**A repeat is determined by the intent, not by the facts of the forge.** Everything
+that determines the bytes of the delivery the revision carries itself:
+`expected_generated_at`, `tasks_version`, `branch`, `dag`. The fields `approval_pr` and
+`signed_nodes` are **no longer** in the intent — they carried the provenance of the
+stamp, and the reissue has no stamp left (§I7). Along with that the class of divergences
+for whose sake `signed_nodes` was recorded durably disappeared as well: a changed answer
+of the forge (the PR was supplemented with a commit, the composition of the files
+shifted) no longer affects the bytes of the delivery in any way — it does not touch the
+bundle.
 
-Статусы узлов ревизия отдельным полем не несёт и нести не должна: они целиком
-определены содержимым base, а base зафиксирован в намерении как `base_sha` и
-сверяется при возобновлении. Сдвинулся base — это уже другое переиздание (см.
-выше), и гейт §I12 пересчитывается вместе со всем остальным.
+The revision does not carry the node statuses in a separate field and must not: they
+are entirely determined by the content of base, and base is fixed in the intent as
+`base_sha` and is checked at a resumption. Base moved — this is already another reissue
+(see above), and the gate of §I12 is recomputed together with everything else.
 
-**Намерения, записанные до 2026-09-10, не возобновляются.** Ревизия в статусе
-`started`, несущая `signed_nodes`/`approval_pr`, посчитала свой
-`prospective_anchor` по **проштампованному** дереву; продолжить её значит
-доставить штамп, который контракт больше не разрешает, а не продолжить —
-значит разойтись с записанным anchor'ом. Ни один из двух исходов не годится,
-поэтому такая ревизия — fail-closed с процедурой: `--abandon-revision <N>
---reason "намерение эпохи штампа"`, затем обычный `--supersede`. Завершённые
-(`completed`) записи той эпохи неприкосновенны и читаются как раньше: их
-`anchor` и `content_anchor` отвечают на те же вопросы (§I2, §6), а поля
-`approval_pr`/`signed_nodes` остаются в них навсегда — это запись о том, как
-работала доставка той эпохи, а не нарушение нового правила (§I7). Вычищать их
-задним числом было бы мутацией журнала, которую §I4 запрещает ровно так же, как
-переписывание статуса завершённой ревизии.
+**Intents recorded before 2026-09-10 are not resumed.** A revision in the status
+`started` that carries `signed_nodes`/`approval_pr` computed its
+`prospective_anchor` over the **stamped** tree; to continue it means
+to deliver a stamp that the contract no longer allows, and not to continue means
+to diverge from the recorded anchor. Neither of the two outcomes will do,
+so such a revision is fail-closed with a procedure:
+`--abandon-revision <N> --reason "stamp-epoch intent"`, then the ordinary `--supersede`.
+The completed
+(`completed`) records of that epoch are untouchable and are read as before: their
+`anchor` and `content_anchor` answer the same questions (§I2, §6), and the fields
+`approval_pr`/`signed_nodes` stay in them forever — this is a record of how
+the delivery of that epoch worked, not a violation of the new rule (§I7). Cleaning them
+out retroactively would be a mutation of the journal, which §I4 forbids exactly as it
+forbids rewriting the status of a completed revision.
 
-**Правило шире ревизий.** Тот же запрет накрывает записи §I12: терминальный
-статус заявки с причиной, закрытый исход волны (`completed`/`obsolete`) и
-**решение об авторизации мержера** (`merged_by`, `merged_at`, идентичность
-мержа и отпечаток политики авторизации, по которой решение принято). Все три —
-записи о состоявшемся, а не кэш вычислимого, и пересчёт их по сегодняшней
-конфигурации есть та же мутация журнала, только выполненная не рукой, а
-логикой. Довод в обе стороны разобран в §I12: правка списка
-`authorized_approver_accounts` задним числом не вправе ни оживить похороненную
-заявку, ни похоронить прошедшую.
+**The rule is wider than revisions.** The same ban covers the records of §I12: the
+terminal status of a request with a reason, the closed outcome of a wave
+(`completed`/`obsolete`) and **the decision on the authorization of the merger**
+(`merged_by`, `merged_at`, the identity of the merge and the fingerprint of the
+authorization policy by which the decision was taken). All three are
+records of what has taken place, not a cache of the computable, and recomputing them by
+today's configuration is the same mutation of the journal, only performed not by hand
+but by logic. The argument in both directions is analysed in §I12: an edit of the list
+`authorized_approver_accounts` is not entitled retroactively either to revive a buried
+request or to bury one that passed.
 
-### I5. Равный `content_anchor` → успешный бесследный no-op
+### I5. An equal `content_anchor` → a successful traceless no-op
 
-Сравнивается **`content_anchor`** (§I2), а не артефактный anchor. Причина
-прямая: §I5 спрашивает про **апстрим**, а `approved_by`/`approved_at` — это
-метаданные одобрения, не апстрим; вдобавок артефактный anchor покрывает один
-узел, а вопрос — про весь активный DAG (обе причины — §I2).
+What is compared is **`content_anchor`** (§I2), not the artifact anchor. The reason
+is direct: §I5 asks about the **upstream**, and `approved_by`/`approved_at` are
+approval metadata, not the upstream; in addition the artifact anchor covers a single
+node, and the question is about the whole active DAG (both reasons — §I2).
 
-Историческая оговорка, чтобы её не читали как действующую: до отмены штампа
-равенство артефактных anchor'ов было недостижимо **в принципе** — подпись
-переиздания заведомо отличалась от подписи предыдущей доставки, и §I5 по нему
-не сработал бы никогда. Теперь, когда доставка не подписывает (§I7), равенство
-достижимо, и §I5 по артефактному anchor'у «сработал» бы — просто отвечая не на
-тот вопрос и не по всему DAG. Ошибка из громкой стала бы тихой; выбор величины
-от этого не меняется.
+A historical reservation, so that it is not read as being in force: before the
+revocation of the stamp the equality of artifact anchors was unreachable **in
+principle** — the signature of the reissue knowingly differed from the signature of the
+previous delivery, and §I5 would never have fired by it. Now that a delivery does not
+sign (§I7), the equality is reachable, and §I5 by the artifact anchor would "fire" —
+simply answering the wrong question and not over the whole DAG. The error would turn
+from a loud one into a quiet one; the choice of the value does not change because of
+this.
 
-Если `content_anchor` активного DAG **равен** `content_anchor`'у последней
-завершённой доставки, переиздание не выполняется: апстрим не менялся,
-переиздавать нечего. Это **успех, а не отказ**: RC 0, сообщение «апстрим не
-менялся — переиздание не требуется». Не создаются ни ветка, ни PR; леджер не
-пишется вовсе — ни `started`, ни новая ревизия. Обещание именно такое и не
-шире: **нет delivery-эффектов** — ветки, коммита, PR и записи в леджер.
-Отсутствия сетевых вызовов обещать нельзя, и прежняя редакция здесь ошибалась:
-до §I5 по самому же порядку §I2 идут синхронизация base (шаг 1) и реконсиляция
-§I3, которая спрашивает факты форджи (шаг 2).
+If the `content_anchor` of the active DAG **equals** the `content_anchor` of the last
+completed delivery, the reissue is not performed: the upstream did not change,
+there is nothing to reissue. This is **a success, not a refusal**: RC 0, the message
+"the upstream did not change — a reissue is not required". Neither a branch nor a PR is
+created; the ledger is not written at all — neither `started` nor a new revision. The
+promise is exactly this and no wider: **there are no delivery effects** — a branch, a
+commit, a PR and a record in the ledger. The absence of network calls cannot be
+promised, and the former wording was wrong here: before §I5, by the very order of §I2,
+go the synchronization of base (step 1) and the reconciliation of
+§I3, which asks for the facts of the forge (step 2).
 
-**Что именно обещает «бесследность».** Не «леджер не тронут вообще», а **no-op
-не добавляет своих записей**: ни `started`, ни новой ревизии, ни какого-либо
-поля от своего имени. Записи, сделанные **реконсиляцией** §I3 на шаге 2, —
-законный след другого шага: она durable переводит найденную ревизию в
-`abandoned` и делает это **до** §I5 и независимо от того, сработает он или нет.
-Приписывать их no-op'у неверно: на пути, где переиздание идёт дальше, они
-случились бы ровно так же.
+**What exactly "tracelessness" promises.** Not "the ledger is not touched at all", but
+**the no-op does not add records of its own**: neither `started`, nor a new revision,
+nor any field in its own name. The records made by the **reconciliation** of §I3 at
+step 2 are a lawful trace of another step: it durably moves the found revision into
+`abandoned` and does so **before** §I5 and regardless of whether it fires or not.
+Attributing them to the no-op is wrong: on the path where the reissue goes further they
+would have happened exactly the same way.
 
-Отсюда проверяемая формулировка: снимок `run.json` до и после вызова совпадает
-побайтово **на воркстриме, где реконсиляции нечего было делать**; там, где ей
-было что, разница ограничена её собственными переходами. Прежняя редакция
-обещала первое безусловно и была неверна ровно в том случае, когда реконсиляция
-что-то нашла, — то же самое, что открытым текстом описывает devtools#171.
+Hence the verifiable wording: the snapshot of `run.json` before and after the call
+matches byte for byte **on a workstream where the reconciliation had nothing to do**;
+where it had, the difference is limited to its own transitions. The former wording
+promised the former unconditionally and was wrong exactly in the case when the
+reconciliation found something — the same thing that devtools#171 describes in plain
+text.
 
-**§I5 стоит ПЕРЕД гейтом §I12, и это осознанный порядок** (подтверждён
-владельцем отдельно при введении `approved_content_hash`). Довод: гейт §I12
-защищает **доставку**, а там, где доставки не будет, защищать нечего;
-превратить «ничего не делаю» в RC 1 значит потребовать человеческого одобрения
-ради операции, которая всё равно не изменит ни байта. Fail-open здесь не
-возникает по построению — ни ветки, ни PR, ни записи.
+**§I5 stands BEFORE the gate of §I12, and this is a deliberate order** (confirmed
+by the owner separately at the introduction of `approved_content_hash`). The argument:
+the gate of §I12 protects the **delivery**, and where there will be no delivery, there
+is nothing to protect; turning "I do nothing" into RC 1 means demanding a human approval
+for the sake of an operation that will not change a byte anyway. Fail-open does not
+arise here by construction — no branch, no PR, no record.
 
-~~Воркстрим, в чьём активном DAG лежит `draft`- или `stale`-узел либо узел с
-миграционным долгом (без self-hash, §I12), но апстрим с прошлой доставки не
-менялся, завершается бесследным no-op'ом, а не отказом.~~ — **перечень снят**
-(правка 2026-09-11, вторая зачистка): перечёркнутые долги до no-op'а НЕ
-доходят, и это следует из самой канонизации, а не из отдельного решения. Какие
-доходят — блок ниже, он же единственное место, где состав определён.
+~~A workstream in whose active DAG there lies a `draft` or `stale` node or a node with
+the migration debt (without a self-hash, §I12), but whose upstream has not changed since
+the last delivery, ends with a traceless no-op, not with a refusal.~~ — **the list is
+lifted** (the amendment of 2026-09-11, the second cleanup): the struck-out debts do NOT
+reach the no-op, and this follows from the canonicalization itself, not from a separate
+decision. Which ones do reach it — the block below, which is also the sole place where
+the composition is defined.
 
-**Какие долги §I5 вообще способен спрятать — ЕДИНСТВЕННОЕ МЕСТО.** Состав
-слепых зон §I5 определяется здесь и только здесь. Все прочие места контракта,
-докстрингов и тестов **ссылаются** на этот блок и называют классы по имени
-(«класс 1 — вырезанное», «класс 2 — подменённое»); пересказывать состав своими
-словами им запрещено.
+**Which debts §I5 is able to hide at all — THE ONLY PLACE.** The composition
+of the blind zones of §I5 is defined here and only here. All the other places of the
+contract, of the docstrings and of the tests **refer** to this block and call the
+classes by name ("class 1 — the cut-out", "class 2 — the substituted"); they are
+forbidden to retell the composition in their own words.
 
-Запрет не стилистический, и он взят из кода: два вычислителя одного предиката
-мы свести в `read_dag_state` обязали именно потому, что разойдутся они молча.
-Пересказ — тот же второй вычислитель, только в тексте, и дрейфует он так же.
-Цена уже заплачена четырежды: одно и то же решение вычищалось четырьмя
-заходами, и каждый раз оставались места, пересказывавшие прежнюю редакцию —
-включая места, правленные тем же патчем. Имя класса вдобавок **ломается
-заметно**: несуществующий «класс 3» виден сразу, а «единственный класс»
-выглядит осмысленным при любом числе классов.
+The ban is not stylistic, and it is taken from the code: we obliged two computers of one
+predicate to be reduced into `read_dag_state` exactly because they will diverge silently.
+A retelling is the same second computer, only in text, and it drifts the same way.
+The price has already been paid four times: one and the same decision was cleaned out in
+four passes, and every time there remained places that retold the former wording —
+including places edited by the same patch. The name of a class in addition **breaks
+noticeably**: a non-existent "class 3" is seen at once, whereas "the only class"
+looks meaningful under any number of classes.
 
-Правило проверки — предикатом, а не вычиткой: число или слово «единственный»
-рядом с «долг» и «no-op» вне этого блока есть дефект по построению.
+The rule of the check is by a predicate, not by proofreading: a number or the word "only"
+next to "debt" and "no-op" outside this block is a defect by construction.
 
-Сам вывод: §I5 слеп ровно к тому, что канонизация **вырезает либо
-ПЕРЕПИСЫВАЕТ**, — иных зон не бывает, всё, что она берёт из файла как есть,
-двигает величину, а сдвинутая величина до no-op'а не допускает.
+The inference itself: §I5 is blind exactly to what the canonicalization **cuts out or
+REWRITES** — there are no other zones, everything it takes from the file as is
+moves the value, and a moved value does not let through to the no-op.
 
-Первая редакция этого вывода (2026-09-11) говорила «вырезает» и получала один
-класс вместо двух. Ошибка не в перечислении, а в самом признаке: канонизация
-делает с полем ТРИ разные вещи, а не две — оставляет, вырезает и **подменяет**
-(`upstream_hashes` заменяются каноническими блобами upstream'ов, рассчитанными
-рекурсивно). Подменённое поле в величину не попадает ровно так же, как
-вырезанное, и разница между ними — только в способе, каким его там не
-оказывается. Полный разбор ошибки — в конце этого блока.
+The first wording of this inference (2026-09-11) said "cuts out" and obtained one
+class instead of two. The error is not in the enumeration but in the criterion itself:
+the canonicalization does THREE different things with a field, not two — it keeps, cuts
+out and **substitutes** (`upstream_hashes` are replaced by the canonical blobs of the
+upstreams, computed recursively). A substituted field does not get into the value
+exactly as a cut-out one does not, and the difference between them is only in the way
+in which it turns out not to be there. The full analysis of the error is at the end of
+this block.
 
-Отсюда поимённо:
+Hence by name:
 
-- `draft`, `stale`, `approval_pending` — `status` канонизация берёт как есть,
-  узел двигает `content_anchor`, §I5 молчит, вызов доходит до гейта (см.
-  таблицу §4);
-- разошедшийся `approved_content_hash` — величина внутри канонических байтов,
-  с тем же исходом;
-- **миграционный** долг (`approved` без `approved_content_hash`) — до no-op'а
-  не доходит по ДРУГОЙ причине: у воркстрима той эпохи записанный
-  `content_anchor` относится к канонизации v1, сравнение с v2 не установимо,
-  §I5 не срабатывает вообще (блок «Легаси-воркстрим после катовера» ниже).
-  Снятие вручную самого поля тоже меняет байты узла и потому величину;
-- **класс 1 — вырезанное:** `approved`-узел с пустой либо стёртой подписью.
-  `approved_by`/`approved_at` канонизация режет, величина не двигается, §I5
-  честно отвечает «апстрим не менялся» — и он прав, содержание апстрима
-  действительно прежнее. Долг при этом реален: «одобрено» без одобрившего
-  контракт не пропускает (§I12);
-- **класс 2 — подменённое:** `approved`-узел с разошедшимися
-  `upstream_hashes`. Записанный пин в канонические байты не попадает вовсе —
-  он заменяется каноническим блобом upstream'а, — поэтому расхождение пина
-  для §I5 невидимо. Гейт же сверяет записанный пин с **сырым** блобом
-  upstream-файла и долг видит. Две процедуры смотрят на разные величины
-  намеренно (§I2: одна отвечает «менялось ли содержание», другая «те ли это
-  байты»), и цена этой развилки — ровно этот невидимый класс.
+- `draft`, `stale`, `approval_pending` — the canonicalization takes `status` as is,
+  the node moves `content_anchor`, §I5 is silent, the call reaches the gate (see
+  the table of §4);
+- a diverged `approved_content_hash` — the value is inside the canonical bytes,
+  with the same outcome;
+- the **migration** debt (`approved` without `approved_content_hash`) — does not reach
+  the no-op for ANOTHER reason: for a workstream of that epoch the recorded
+  `content_anchor` belongs to the canonicalization v1, the comparison with v2 cannot be
+  established, §I5 does not fire at all (the block "A legacy workstream after the
+  cutover" below). A manual removal of the field itself also changes the bytes of the
+  node and therefore the value;
+- **class 1 — the cut-out:** an `approved` node with an empty or erased signature.
+  The canonicalization cuts `approved_by`/`approved_at`, the value does not move, §I5
+  honestly answers "the upstream did not change" — and it is right, the content of the
+  upstream is indeed the former one. The debt is real nevertheless: the contract does
+  not let "approved" without an approver through (§I12);
+- **class 2 — the substituted:** an `approved` node with diverged
+  `upstream_hashes`. The recorded pin does not get into the canonical bytes at all —
+  it is replaced by the canonical blob of the upstream — so to §I5 a divergence of the
+  pin is invisible. The gate, on the other hand, checks the recorded pin against the
+  **raw** blob of the upstream file and sees the debt. The two procedures look at
+  different values intentionally (§I2: one answers "did the content change", the other
+  "are these the same bytes"), and the price of this fork is exactly this invisible
+  class.
 
-Два класса, а не один, и они **сцеплены**: стирание подписи у нетерминального
-узла меняет его СЫРОЙ блоб, а значит разводит пин у каждого, кто его пинует.
-Один и тот же вход поэтому обычно порождает оба долга сразу — подпись у
-upstream'а и пины у downstream'ов.
+Two classes, not one, and they are **coupled**: erasing the signature of a non-terminal
+node changes its RAW blob, and therefore diverges the pin of everyone who pins it.
+One and the same input therefore usually produces both debts at once — the signature at
+the upstream and the pins at the downstreams.
 
-Оба класса и есть причина, по которой у no-op'а есть обязанность ниже: назвать
-долговые узлы. Обязанность не декоративна и адресует не пустое множество.
+Both classes are the reason why the no-op has the duty below: to name
+the debt nodes. The duty is not decorative and does not address an empty set.
 
-**Разбор ошибки первой редакции** (ревью #194, оставлен намеренно). Ложным
-был не только вывод, но и посылка под ним — та, что жила в §I12: «пины
-канонизация не режет, и долговой узел двигает `content_anchor` сам». «Не
-режет» и «не входит в величину» — разные вещи: пины подменяются, поэтому в
-величину не попадают. Посылка снята там же, а разобрана здесь, потому что
-снять вывод, оставив посылку, значит оставить читателю всё нужное, чтобы
-вывести снятое заново — и быть правым по тексту.
+**The analysis of the error of the first wording** (review #194, left intentionally).
+Not only the inference was false, but also the premise under it — the one that lived in
+§I12: "the canonicalization does not cut the pins, and a debt node moves
+`content_anchor` itself". "Does not cut" and "does not enter the value" are different
+things: the pins are substituted, so they do not get into the value. The premise is
+lifted there, and analysed here, because to lift the inference while leaving the premise
+means leaving the reader everything needed to derive the lifted one anew — and to be
+right by the text.
 
-Мы сознательно заменили перечни выводом, и довод был верен: перечень устаревает
-молча, вывод ловит следующий экземпляр сам. Но у этого размена есть обратная
-сторона, которую первая редакция и предъявила: **ложный вывод хуже
-устаревшего перечня**. Неполный перечень виден как неполный и приглашает
-проверить; вывод выглядит доказанным и вопрос закрывает. Отсюда правило,
-которое здесь стоит дороже самой правки: **у вывода, заменившего перечень,
-проверка обязана быть строже, чем была у перечня** — перечень ошибается по
-одному элементу, вывод сразу по всему классу.
+We deliberately replaced the lists with an inference, and the argument was correct: a
+list goes out of date silently, an inference catches the next instance by itself. But
+this trade has a reverse side, which the first wording duly presented: **a false
+inference is worse than an outdated list**. An incomplete list is seen as incomplete and
+invites a check; an inference looks proven and closes the question. Hence the rule,
+which is worth more here than the amendment itself: **for an inference that replaced a
+list, the check must be stricter than it was for the list** — a list errs by
+one element, an inference at once by the whole class.
 
-~~Отдельно это важно для миграционного долга: он есть у **каждого**
-воркстрима, одобренного до 2026-09-10, и наступай гейт раньше §I5, любой
-холостой `--supersede` по любому такому воркстриму отвечал бы RC 1 вместо
-честного «переиздавать нечего».~~ — **обоснование снято** (решение владельца
-2026-09-11), и снято именно как обоснование: сам порядок «§I5 перед §I12»
-остаётся в силе, неверным стал довод под ним.
+~~Separately this matters for the migration debt: **every** workstream approved before
+2026-09-10 has it, and should the gate come before §I5, any
+idle `--supersede` on any such workstream would answer RC 1 instead of
+the honest "there is nothing to reissue".~~ — **the justification is lifted** (the
+owner's decision of 2026-09-11), and lifted exactly as a justification: the order "§I5
+before §I12" itself remains in force, it is the argument under it that became wrong.
 
-Что изменилось: довод был верен, **пока единственным препятствием был порядок
-проверок**. Тогда у легаси-воркстрима §I5 действительно срабатывал — записанный
-`content_anchor` сходился с текущим, и холостой запуск честно отвечал
-«переиздавать нечего». С версионированием канонизации (v1/v2, ниже) величина
-легаси-записи стала **несопоставимой** с текущей, а несопоставимость — не
-равенство: §I5 у такого воркстрима не срабатывает **вообще**, и до гейта он
-доходит не из-за порядка проверок, а потому что сравнивать нечем. Обещанный
-здесь RC 0 стал недостижим не по решению, а по построению; оставить довод
-значило бы обещать исход, которого путь не даёт. Полное правило и маршрут
-легаси — в блоке «Легаси-воркстрим после катовера» ниже.
+What changed: the argument was correct **while the order of the checks was the sole
+obstacle**. Then §I5 did fire on a legacy workstream — the recorded
+`content_anchor` converged with the current one, and an idle run honestly answered
+"there is nothing to reissue". With the versioning of the canonicalization (v1/v2,
+below) the value of a legacy record became **incomparable** with the current one, and
+incomparability is not equality: on such a workstream §I5 does not fire **at all**, and
+it reaches the gate not because of the order of the checks but because there is nothing
+to compare with. The RC 0 promised here became unreachable not by a decision but by
+construction; to keep the argument would mean promising an outcome that the path does
+not give. The full rule and the route of legacy are in the block "A legacy workstream
+after the cutover" below.
 
-Обязанность у no-op'а всё же есть: если
-долговые узлы в DAG есть, сообщение обязано их **назвать** — оператор узнаёт
-про долг тогда же, когда спрашивает про переиздание, а не на следующем
-запуске. Печать бесследности не нарушает: `run.json` она не трогает.
+The no-op has a duty all the same: if
+there are debt nodes in the DAG, the message must **name** them — the operator learns
+about the debt at the same time as asking about the reissue, not at the next
+run. Printing does not violate tracelessness: it does not touch `run.json`.
 
-**Волна повторного одобрения сама по себе причиной переиздания НЕ является**
-(решение владельца 2026-09-11; прежняя редакция утверждала обратное).
-`version` канонизация вырезает, поэтому переодобрение тех же тел при тех же
-канонических upstream оставляет `content_anchor` прежним — и §I5 честно
-отвечает «апстрим не менялся». Это и есть предмет §I5: он спрашивает про
-СОДЕРЖАНИЕ апстрима, а поколение одобрения — факт о процессе, не о
-содержании.
+**A wave of repeated approval is by itself NOT a reason for a reissue**
+(the owner's decision of 2026-09-11; the former wording asserted the opposite).
+The canonicalization cuts out `version`, so a re-approval of the same bodies under the
+same canonical upstreams leaves `content_anchor` the former one — and §I5 honestly
+answers "the upstream did not change". This is exactly the subject of §I5: it asks about
+the CONTENT of the upstream, and the generation of the approval is a fact about the
+process, not about the
+content.
 
-Причиной переиздания остаётся изменение содержания: правка тела узла,
-появление или уход узла из состава, сдвиг канонических upstream. Переход узла
-в `draft`/`stale`/`approval_pending` `content_anchor` тоже меняет (`status`
-не вырезается), но он и не обязан давать no-op: такой воркстрим доходит до
-гейта и получает отказ с перечнем долговых узлов — см. ниже.
+A reason for a reissue remains a change of the content: an edit of the body of a node,
+the appearance or departure of a node from the composition, a shift of the canonical
+upstreams. A transition of a node into `draft`/`stale`/`approval_pending` changes
+`content_anchor` as well (`status` is not cut out), but it is not obliged to give a
+no-op either: such a workstream reaches the gate and gets a refusal with a list of the debt
+nodes — see below.
 
-Существенно, чего §I5 НЕ видит и почему: ни подписи (факт о том, кто и когда
-совершил акт), ни `version` (факт о поколении акта). Обе величины описывают
-approval-процесс, а не апстрим, и обе вырезаются одной процедурой.
+What is essential is what §I5 does NOT see and why: neither the signature (a fact about
+who performed the act and when), nor `version` (a fact about the generation of the act).
+Both values describe the approval process, not the upstream, and both are cut out by one
+procedure.
 
-**Почему величин по-прежнему две.** Отмена штампа убрала ту причину, которая
-их развела исторически (подпись переиздания заведомо отличалась от подписи
-предыдущей доставки, §I2), — но не ту, что держит их порознь по существу.
-`content_anchor` — манифест по **всем** узлам активного DAG; артефактный
-anchor — блоб **одного**, терминального. Правка узла вне транзитивного
-замыкания терминального в артефактный anchor не попадёт вовсе, а §I5
-спрашивает про весь DAG. Эта причина к подписи отношения не имеет и не
-исчезнет ни при каком изменении правил подписи. С другой стороны, §I3 нужен
-именно **точный блоб** — им пинуется доставленная спека, и манифест на этот
-вопрос не отвечает. Слить их значило бы вернуть ровно ту конструкцию «одна
-величина на два вопроса», которую §7 разбирает как отложенный дефект.
+**Why there are still two values.** The revocation of the stamp removed the reason that
+separated them historically (the signature of the reissue knowingly differed from the
+signature of the previous delivery, §I2) — but not the one that keeps them apart in
+substance. `content_anchor` is a manifest over **all** the nodes of the active DAG; the
+artifact anchor is the blob of **one**, the terminal one. An edit of a node outside the
+transitive closure of the terminal one will not get into the artifact anchor at all, and
+§I5 asks about the whole DAG. This reason has nothing to do with the signature and will
+not disappear under any change of the signing rules. On the other hand, §I3 needs
+exactly the **exact blob** — the delivered spec is pinned by it, and the manifest does
+not answer this question. To merge them would mean bringing back exactly that
+construction "one value for two questions" which §7 analyses as a deferred defect.
 
-**Почему канонизация по-прежнему вырезает подпись.** Довод не в том, что
-подписи теперь «расходятся сами» (при живом §I12 повторная подпись без правки
-содержания вообще не возникает — повтор над честно одобренным узлом это
-no-op). Доводов два, и оба остаются в силе.
+**Why the canonicalization still cuts out the signature.** The argument is not that
+the signatures now "diverge by themselves" (with §I12 alive a repeated signature without
+an edit of the content does not arise at all — a repeat over an honestly approved node
+is a no-op). There are two arguments, and both remain in force.
 
-Первый — процедурный и жёсткий: записи `content_anchor`, уже лежащие в
-леджерах, посчитаны signature-free. Требование (2) §I2 велит сравнивать той же
-процедурой, которой писали; начни канонизация видеть подпись — все прежние
-записи стали бы несравнимыми и каждый существующий воркстрим ушёл бы в
-compatibility-случай §6, то есть в переиздание без сверки. Цена смены правила
-здесь несоизмерима с выгодой, которой нет.
+The first is procedural and rigid: the `content_anchor` records already lying in
+the ledgers are computed signature-free. Requirement (2) of §I2 orders comparing by the
+same procedure by which they were written; should the canonicalization start seeing the
+signature — all the former records would become incomparable and every existing
+workstream would go into the compatibility case of §6, that is, into a reissue without a
+check. The price of changing the rule here is incommensurable with a benefit that does
+not exist.
 
-Второй — по существу вопроса: §I5 спрашивает про **содержание** апстрима.
-Пустить в ответ провенанс значит снова позволить факту «кто подписал» решать,
-нужна ли доставка, — тот же класс дефекта, который контракт и чинит, только с
-другой стороны. Сегодня, при едином правиле §I12, подпись меняется вместе с
-содержанием почти всегда — но «почти всегда» не инвариант, а свойство текущей
-конфигурации; миграционный долг (§I12) уже даёт живой контрпример: у бандлов,
-одобренных прежним штампом, подпись синтетическая, а собственные байты она,
-как выяснилось, вообще не покрывает. Опираться на свойство сегодняшних данных
-вместо определения контракт не вправе (§I2, тот же довод про полноту замыкания
-DAG).
+The second is on the substance of the question: §I5 asks about the **content** of the
+upstream. Letting provenance into the answer means again allowing the fact "who signed"
+to decide whether a delivery is needed — the same class of defect that the contract
+repairs, only from the other side. Today, under the uniform rule of §I12, the signature
+changes together with the content almost always — but "almost always" is not an
+invariant but a property of the current configuration; the migration debt (§I12) already
+gives a live counterexample: for bundles approved by the former stamp the signature is
+synthetic, and, as it turned out, it does not cover the own bytes at all. The contract
+is not entitled to rely on a property of today's data instead of the definition (§I2,
+the same argument about the completeness of the closure of the DAG).
 
-Перенос состояния исполнения (§I11) этому сравнению не мешает и мешать не
-может: он меняет байты tasks-спеки, а `content_anchor` считается по узлам
-бандла, в которые tasks-спека не входит. Вопрос §I5 — про апстрим, и ответ
-берётся только из апстрима.
+The carry-over of the execution state (§I11) does not hinder this comparison and cannot
+hinder it: it changes the bytes of the tasks spec, and `content_anchor` is computed over
+the nodes of the bundle, which the tasks spec does not enter. The question of §I5 is
+about the upstream, and the answer is taken only from the upstream.
 
-### I6. Монотонная версия tasks-спеки
+### I6. A monotonic version of the tasks spec
 
-`version:` в frontmatter переизданной спеки строго больше версии предыдущей
-доставленной (читается из `spec/<ws-id>-tasks.md` в свежем base). Сброс в `1`
-недопустим: версия — счётчик поколений документа, а не счётчик вызовов
-рендера.
+`version:` in the frontmatter of the reissued spec is strictly greater than the version
+of the previous delivered one (read from `spec/<ws-id>-tasks.md` in the fresh base). A
+reset to `1` is inadmissible: the version is a counter of the generations of the
+document, not a counter of the calls of the render.
 
-Исключение одно и следует из того же правила: **доставленной спеки в base
-нет** — состояние «успешной доставки нет» (NSD, §I10). Тогда предыдущего
-поколения документа не существует, и версия — `1`. Номер отклонённого
-предложения при этом повторяется осознанно: два предложения различают
-ревизия и `replaces_*`, а не версия; в base попадёт ровно одно из них
-(спека 2026-09-28 §3.1).
+There is one exception and it follows from the same rule: **there is no delivered spec
+in base** — the state "there is no successful delivery" (NSD, §I10). Then a previous
+generation of the document does not exist, and the version is `1`. The number of the
+rejected proposal is repeated here deliberately: two proposals are distinguished by
+the revision and `replaces_*`, not by the version; exactly one of them will get into
+base (the spec of 2026-09-28 §3.1).
 
-### I7. Ни одна доставка не подписывает
+### I7. No delivery signs
 
-**Правило.** Ни первая доставка, ни переиздание, ни замена не записывают
-`approved_by`/`approved_at` ни в один узел бандла, не меняют ни одного
-`status`, не пересчитывают ни одного пина. Файлы бандла в коммит доставки не
-входят вовсе: она несёт ровно `spec/<ws-id>-tasks.md`. Всё, что доставка делает
-с бандлом, — **читает** его: считает `content_anchor` (§I5), проходит гейт
-одобренности (§I12) и берёт блоб анкера для пина спеки (§I2).
+**The rule.** Neither the first delivery, nor a reissue, nor a replacement writes
+`approved_by`/`approved_at` into any node of the bundle, changes any
+`status`, or recomputes any pin. The bundle files do not enter the delivery commit
+at all: it carries exactly `spec/<ws-id>-tasks.md`. Everything a delivery does
+with the bundle is **read** it: it computes `content_anchor` (§I5), passes the approval
+gate (§I12) and takes the anchor blob for the pin of the spec (§I2).
 
-Прежняя редакция §I7 («штамп correction'а — по correction-PR, поузлово») со
-всей её таблицей «статус узла × `signed_nodes`» **отменена целиком** решением
-владельца 2026-09-10, а тем же решением отменено и право первой доставки
-штамповать бандл по факту мержа бандл-PR (devtools#110 в этой части
-пересмотрен). Отменены они не потому, что были неверно записаны, а потому, что
-решали неверную задачу: обе искали, **чью** подпись поставить механике, — тогда
-как ставить подпись механике нельзя ни от чьего имени. Источник подписи теперь
-один и он человеческий (§I12), и §I7 из правила о подписи превратился в запрет:
-у доставки источника подписи нет.
+The former wording of §I7 ("the stamp of a correction — by the correction PR, per
+node") with its whole table "node status × `signed_nodes`" is **revoked entirely** by
+the owner's decision of 2026-09-10, and by the same decision the right of the first
+delivery to stamp the bundle on the fact of the merge of the bundle PR is revoked too
+(devtools#110 is revised in this part). They are revoked not because they were written
+down wrongly, but because they solved the wrong problem: both looked for **whose**
+signature the mechanics should put — whereas the mechanics must not put a signature in
+anyone's name. The source of the signature is now one and it is human (§I12), and §I7
+turned from a rule about the signature into a ban: a delivery has no source of a
+signature.
 
-**Штамп заменён проверкой — это и есть его наследник.** Там, где
-`stamp_bundle_approved` СОЗДАВАЛ approved-состояние, доставка теперь его
-ТРЕБУЕТ. Проверка — гейт §I12 — часть контракта любой доставки и выполняется до
-единого её эффекта: каждый узел активного DAG обязан быть честно одобрен по
-всем четырём условиям предиката §I12 (статус `approved`, непустая подпись,
-сходящиеся upstream-пины, сходящийся `approved_content_hash` — всё в том же
-base). Это не «остаток штампа» и не его ослабленная версия:
-штамп приводил дерево к нужному виду и потому не мог отличить «уже одобрено» от
-«одобрено нами только что», а проверка ровно это различие и делает предметом.
+**The stamp is replaced by a check — this is its heir.** Where
+`stamp_bundle_approved` CREATED the approved state, a delivery now
+REQUIRES it. The check — the gate of §I12 — is a part of the contract of any delivery
+and is performed before a single effect of it: every node of the active DAG must be
+honestly approved by all four conditions of the predicate of §I12 (the status
+`approved`, a non-empty signature, converging upstream pins, a converging
+`approved_content_hash` — all in the same base). This is not "a remnant of the stamp"
+and not a weakened version of it: the stamp brought the tree to the needed form and
+therefore could not tell "already approved" from "approved by us just now", and the
+check makes exactly this distinction its subject.
 
-Замена одного другим меняет и цену ошибки, и её направление. Штамп, встретив
-неодобренный узел, доводил доставку до конца и оставлял ложь в артефакте;
-проверка, встретив тот же узел, останавливает доставку до ветки, коммита и PR
-и называет процедуру. Fail-open превратился в fail-closed без единого нового
-понятия — просто потому, что операция сменила знак.
+The replacement of one by the other changes both the price of an error and its
+direction. The stamp, on meeting an unapproved node, brought the delivery to the end and
+left a lie in the artifact; the check, on meeting the same node, stops the delivery
+before the branch, the commit and the PR and names the procedure. Fail-open turned into
+fail-closed without a single new concept — simply because the operation changed its
+sign.
 
-**Что стало с провенансом correction-PR.** Единственным потребителем номера
-correction-PR была подпись штампа. Подписи нет — потребителя нет. Отсюда
-решение: провенанс correction-PR из контракта **уходит**, а не переезжает в
-леджер журнальным фактом. Довод не в экономии: `approved_by`/`approved_at`
-каждого узла и так отвечают на вопрос «кто одобрил эти байты», и отвечают
-поузлово, честно и на месте — в самом бандле. Запись `approval_pr` рядом с
-ними была бы **вторым ответом на тот же вопрос**, а два ответа на один вопрос
-расходятся; §7 разбирает этот класс дефектов под именем «одна величина на два
-вопроса», и заводить его зеркальную версию добровольно незачем. Вдобавок
-разрешение провенанса стоило fail-closed'а на неоднозначности (ноль или больше
-одного кандидата) — цена, оправданная только пока за ней стоял инвариант.
+**What became of the provenance of the correction PR.** The only consumer of the number
+of the correction PR was the signature of the stamp. There is no signature — there is no
+consumer. Hence the decision: the provenance of the correction PR **leaves** the
+contract, and does not move to the ledger as a journal fact. The argument is not
+economy: the `approved_by`/`approved_at` of every node already answer the question "who
+approved these bytes", and answer per node, honestly and in place — in the bundle
+itself. A record `approval_pr` next to them would be **a second answer to the same
+question**, and two answers to one question diverge; §7 analyses this class of defects
+under the name "one value for two questions", and there is no reason to start its mirror
+version voluntarily. In addition the resolution of provenance cost a fail-closed on
+ambiguity (zero or more than one candidate) — a price justified only while an invariant
+stood behind it.
 
-**То же и с провенансом бандл-PR.** Факт его мержа (`mergedBy`/`mergedAt`)
-перестаёт быть событием одобрения, а значит перестаёт быть входом доставки:
-отказ «у PR #N нет mergedBy/mergedAt — бандл не вмержен» из первой доставки
-уходит вместе со штампом, которому он служил. Один смысл у мержа бандл-PR
-остаётся, и он не про подпись: без него байтов бандла нет в base, а читать
-доставке нечего. Этот смысл проверяется сам собой — состав бандла и гейт §I12
-читают base.
+**The same with the provenance of the bundle PR.** The fact of its merge
+(`mergedBy`/`mergedAt`) stops being an approval event, and therefore stops being an
+input of the delivery: the refusal "PR #N has no mergedBy/mergedAt — the bundle is not
+merged" leaves the first delivery together with the stamp it served. One meaning of the
+merge of the bundle PR remains, and it is not about the signature: without it the bytes
+of the bundle are not in base, and the delivery has nothing to read. This meaning is
+checked by itself — the composition of the bundle and the gate of §I12
+read base.
 
-Отсюда мёртвыми становятся, и это следствие правила, а не отдельное решение:
+Hence the following become dead, and this is a consequence of the rule, not a separate
+decision:
 
-- `stamp_bundle_approved` целиком — вместе с `restamp_nodes` и всей поузловой
-  политикой внутри (`_require_preserved_signature`, `_PRESERVING_STATUS`,
+- `stamp_bundle_approved` entirely — together with `restamp_nodes` and the whole
+  per-node policy inside (`_require_preserved_signature`, `_PRESERVING_STATUS`,
   `_SIGNATURE_BEARING_STATUSES`, `_UNSIGNED_NODE_PROCEDURE`);
-- `_shadow_stamped` и подпись-заглушка `_CANON_SIGNATURE`: теневая копия
-  существовала затем, чтобы посчитать величину по байтам, которых на диске ещё
-  нет; таких байтов больше не бывает (§I2). `_prospective_anchor` вырождается в
-  чтение блоба анкера из base, а `_content_anchor` — в канонизацию base;
-  `_delivered_content_anchor` по той же причине перестаёт штамповать дерево
-  head-коммита и просто канонизирует его;
-- `approved_by`/`approved_at` в сигнатуре `deliver()` и их вычисление в
-  `deliver_for_run` (`ops.pr_facts` бандл-PR ради `mergedBy`/`mergedAt`);
-- `_resolve_correction_pr`, `_search_correction_pr` и вся его механика
-  исключения собственных доставок (`_own_delivery_prs`,
-  `_ledger_delivery_prs`), тип `Correction`;
-- флаг `--approval-pr` и его гвард в разборе аргументов;
-- поля намерения `approval_pr` и `signed_nodes` (§I4);
-- строки тела delivery-PR про «штамп статусов бандла (N файлов): approved_by =
-  mergedBy …» — они описывают эффект, которого нет.
+- `_shadow_stamped` and the stub signature `_CANON_SIGNATURE`: the shadow copy
+  existed in order to compute the value over bytes that are not on disk
+  yet; such bytes no longer exist (§I2). `_prospective_anchor` degenerates into
+  a read of the anchor blob from base, and `_content_anchor` — into the
+  canonicalization of base; `_delivered_content_anchor` for the same reason stops
+  stamping the tree of the head commit and simply canonicalizes it;
+- `approved_by`/`approved_at` in the signature of `deliver()` and their computation in
+  `deliver_for_run` (`ops.pr_facts` of the bundle PR for the sake of
+  `mergedBy`/`mergedAt`);
+- `_resolve_correction_pr`, `_search_correction_pr` and all its mechanics
+  of excluding the own deliveries (`_own_delivery_prs`,
+  `_ledger_delivery_prs`), the type `Correction`;
+- the flag `--approval-pr` and its guard in the argument parsing;
+- the intent fields `approval_pr` and `signed_nodes` (§I4);
+- the lines of the delivery PR body about "the stamp of the bundle statuses (N files):
+  approved_by = mergedBy …" — they describe an effect that does not exist.
 
-Список длинный, и это ожидаемо: он весь — про создание approved-состояния,
-которого доставке больше не поручено. На его место встаёт одна проверка.
+The list is long, and this is expected: all of it is about the creation of the approved
+state, which is no longer entrusted to a delivery. One check takes its place.
 
-**Удаление адресовано механизму, а не журналу.** Старые записи леджера не
-переписываются, и поля из завершённых ревизий не вычищаются: ревизия,
-доставленная до 2026-09-10, несёт `approval_pr` и `signed_nodes`, и это
-**законное историческое состояние**, а не нарушение нового контракта. Читатель
-контракта, встретив их в `run.json`, обязан прочесть их как запись о том, как
-работала доставка той эпохи; журнал фактов не мутируется (§I4), и правило,
-отменённое сегодня, не делает вчерашнюю запись ложной.
+**The removal is addressed to the mechanism, not to the journal.** The old ledger
+records are not rewritten, and the fields are not cleaned out of the completed
+revisions: a revision delivered before 2026-09-10 carries `approval_pr` and
+`signed_nodes`, and this is **a lawful historical state**, not a violation of the new
+contract. A reader of the contract, on meeting them in `run.json`, must read them as a
+record of how the delivery of that epoch worked; the journal of facts is not mutated
+(§I4), and a rule revoked today does not make yesterday's record false.
 
-**Аудит от удаления не страдает — он перестаёт быть дублированным.** Кто и
-когда одобрил точные байты — хранит сам узел (`approved_by`/`approved_at` плюс
-пины, §I12); какие байты читала доставка — фиксируют `base_sha` и обе
-идентичности §I2; что именно изменило репозиторий — остаётся в истории Git и
-PR-ов. Номер correction-PR не влияет больше ни на одно решение механики,
-поэтому хранить его рядом с подписью значило бы держать второй источник истины
-о том же самом — и он разошёлся бы с первым при первом же расхождении фактов
-форджи и байтов бандла.
+**The audit does not suffer from the removal — it stops being duplicated.** Who approved
+the exact bytes and when is stored by the node itself (`approved_by`/`approved_at` plus
+the pins, §I12); which bytes the delivery read is fixed by `base_sha` and both
+identities of §I2; what exactly changed the repository stays in the history of Git and
+of the PRs. The number of the correction PR no longer affects any decision of the
+mechanics, so storing it next to the signature would mean keeping a second source of
+truth about the same thing — and it would diverge from the first at the very first
+divergence of the facts of the forge and the bytes of the bundle.
 
-**Что сохраняет смысл.**
+**What keeps its meaning.**
 
-- **Инвариант истинности подписи** — сохраняет, и в более сильной форме.
-  Прежняя редакция запрещала брать подпись у PR, который correction'а не
-  доставлял, и особо — у собственной прошлой доставки. Новая редакция
-  запрещает брать подпись **у любого PR** и на **любой** доставке: подпись
-  ставит человек, совершивший approve (§I12). Прежние запреты — частные случаи
-  нового.
-- **Довод «перепиновка — не approve»** — сохраняет, и именно он держит §I12.
-  Механическое обновление `upstream_hashes` не есть событие одобрения; отсюда
-  и следует, что механика не вправе перепиновывать узел, сохраняя чужую
-  подпись, — то есть ровно то, что делал отменённый штамп.
-- **Смысл статуса `stale`** — сохраняет и усиливается. `stale` означает
-  «изменился upstream, содержание узла прежнее». Прежняя редакция выводила
-  отсюда право сохранить подпись и погасить статус; владелец это следствие
-  **отменил**: то, что содержание узла не менялось, не делает прежнее
-  одобрение утверждением о новых пинах. `stale` — долг человеческого
-  повторного одобрения, и гасится он только актом approve (§I12).
-- **Correction-PR как факт для человека** — сохраняет, но за пределами
-  контракта. Оператор по-прежнему узнаёт из него, что именно поменялось и
-  почему воркстрим надо переиздать; контракт этот номер не ищет, не проверяет и
-  не записывает, потому что ни одно его правило на нём больше не стоит.
-- **Уроки §7** — сохраняются дословно как уроки. Самоподтверждающаяся проверка
-  «PR трогал X» и правило, записанное для одного состояния входа, — материал
-  для будущих контрактов, а не живые проверки этого.
+- **The invariant of the truth of the signature** — keeps it, and in a stronger form.
+  The former wording forbade taking the signature from a PR that did not deliver
+  the correction, and especially — from the own past delivery. The new wording
+  forbids taking the signature **from any PR** and at **any** delivery: the signature
+  is put by the human who performed the approve (§I12). The former bans are particular
+  cases of the new one.
+- **The argument "re-pinning is not an approve"** — keeps it, and it is exactly what
+  holds §I12. A mechanical update of `upstream_hashes` is not an approval event; from
+  here it also follows that the mechanics are not entitled to re-pin a node while
+  keeping a foreign signature — that is, exactly what the revoked stamp did.
+- **The meaning of the status `stale`** — keeps it and is strengthened. `stale` means
+  "the upstream has changed, the content of the node is the former one". The former
+  wording derived from here the right to keep the signature and extinguish the status;
+  the owner **revoked** this consequence: the fact that the content of the node did not
+  change does not make the former approval a statement about the new pins. `stale` is a
+  debt of a human repeated approval, and it is extinguished only by an act of approve
+  (§I12).
+- **The correction PR as a fact for a human** — keeps it, but outside the
+  contract. The operator still learns from it what exactly changed and
+  why the workstream has to be reissued; the contract does not search for this number,
+  does not check it and does not record it, because none of its rules stands on it any
+  longer.
+- **The lessons of §7** — are kept verbatim as lessons. The self-confirming check
+  "the PR touched X" and a rule written for one state of the input are material
+  for future contracts, not live checks of this one.
 
-**Открытый вопрос §I7 закрыт исчезновением.** Прежняя редакция не решала,
-растёт ли `version` узла при переходе `stale → approved` вне `signed_nodes`.
-Клетки больше нет: такого перехода механика не совершает вовсе, а у перехода,
-который совершает человек, ответ дан прямо — `version + 1` всегда (§I12).
+**The open question of §I7 is closed by disappearance.** The former wording did not
+decide whether the `version` of a node grows at the transition `stale → approved`
+outside `signed_nodes`. The cell no longer exists: the mechanics do not make such a
+transition at all, and for the transition that a human makes the answer is given
+directly — `version + 1` always (§I12).
 
-### I8. «Тот же активный DAG» — сверяемое утверждение, не декларация
+### I8. "The same active DAG" is a checkable statement, not a declaration
 
-§2 требует, чтобы переиздание шло тем же активным DAG, что исходная доставка.
-Запись `dag` в новой ревизии фиксирует **выбор**, но ничего не доказывает —
-поэтому DAG обязан быть **выведен из предыдущей доставки и сверен**:
+§2 requires that a reissue go by the same active DAG as the original delivery.
+The record `dag` in the new revision fixes a **choice**, but proves nothing —
+therefore the DAG must be **derived from the previous delivery and checked**:
 
-- если предыдущая ревизия несёт `dag` — новая обязана совпасть с ним;
-  расхождение — fail-closed («переиздание меняет состав DAG — это не
-  переиздание, а другая доставка»);
-- если предыдущая ревизия `dag` не несёт (легаси-v1), он выводится из
-  **доставленной спеки в base** и состава каталога бандла: результат обязан
-  **точно совпасть с одним из** `_dag_for(None)`, `_dag_for(3)`, `_dag_for(4)`,
-  `_dag_for(5)`. Именно точное совпадение, а не «префикс текущего DAG»:
-  `--legacy-bundle=5` — отдельный вариант со своим терминальным узлом
-  (decomposition пинует только design), а не срез полного DAG. Совпал ровно
-  один вариант → он и есть активный DAG предыдущей доставки, дальше сверка как
-  обычно; совпало ноль или больше одного → вывод не удался;
-- вывод не удался (спеки нет, frontmatter не разобрать) → compatibility-случай
-  (§6) с явной записью `dag_source: "unavailable"` в ревизии: в журнале
-  зафиксировано, что состав не сверялся, а не что он совпал.
+- if the previous revision carries `dag` — the new one must match it;
+  a divergence is fail-closed ("the reissue changes the composition of the DAG — this
+  is not a reissue but another delivery");
+- if the previous revision does not carry `dag` (legacy v1), it is derived from
+  **the delivered spec in base** and the composition of the bundle directory: the
+  result must **match exactly one of** `_dag_for(None)`, `_dag_for(3)`, `_dag_for(4)`,
+  `_dag_for(5)`. Exactly an exact match, not "a prefix of the current DAG":
+  `--legacy-bundle=5` is a separate variant with its own terminal node
+  (decomposition pins only design), not a slice of the full DAG. Exactly one variant
+  matched → it is the active DAG of the previous delivery, and further the check is as
+  usual; zero or more than one matched → the derivation failed;
+- the derivation failed (there is no spec, the frontmatter cannot be parsed) → the
+  compatibility case (§6) with an explicit record `dag_source: "unavailable"` in the
+  revision: the journal fixes that the composition was not checked, not that it
+  matched.
 
-### I9. Никаких автоматических мержей
+### I9. No automatic merges
 
-Переиздание открывает PR и останавливается. Мерж — человеческий (tasks-спека
-исполнима: её approve и есть санкция на исполнение). То же и у approve-PR
-§I12, причём там довод сильнее и различается по PR. **Candidate-PR**: его
-мерж и **есть** акт одобрения, поэтому мержить его вправе только человек из
-`authorized_approver_accounts` — мерж от учётки вне списка подписи не создаёт
-вовсе. Правило «мержит человек» здесь нормативное: механизм проверяет учётку, а
-не присутствие человека за ней, и проверяет её **один раз** — в момент
-установления факта мержа, записывая решение durable (§I12).
-**Финализирующий PR**: он лишь переписывает уже состоявшуюся подпись в узел.
-Разница с candidate не в том, **кому** позволено мержить, а в том, **что мерж
-значит**: у candidate — акт одобрения, у финализирующего — запись уже
-состоявшегося. Из политики мержа второго не следует ни одно утверждение
-контракта: приёмка заявки сверяет байты конверта в base с записью, а не
-личность мержера, — и подпись остаётся той же при любом мержере.
+A reissue opens a PR and stops. The merge is human (the tasks spec is
+executable: its approve is the sanction for execution). The same holds for the approve
+PRs of §I12, and there the argument is stronger and differs by PR. **The candidate PR**:
+its merge **is** the act of approval, so only a human from
+`authorized_approver_accounts` is entitled to merge it — a merge from an account outside
+the list does not create a signature at all. The rule "a human merges" is normative
+here: the mechanism checks the account, not the presence of a human behind it, and
+checks it **once** — at the moment the fact of the merge is established, recording the
+decision durably (§I12).
+**The finalizing PR**: it only transcribes the signature that has already taken place
+into the node. The difference from the candidate is not in **who** is allowed to merge,
+but in **what the merge means**: for the candidate — the act of approval, for the
+finalizing one — a record of what has already taken place. No statement of the contract
+follows from the merge policy of the second: the acceptance of the request checks the
+bytes of the envelope in base against the record, not the identity of the merger — and
+the signature stays the same under any merger.
 
-*Правка 2026-09-14 (ADR-ECO-011 D5, решение владельца по итогам живой приёмки
-E1 — 12 человеческих мержей на бандл).* Прежняя редакция выводила
-финализирующий PR из-под агентского мержа «так же, как candidate» и требовала
-мержа учёткой из `authorized_approver_accounts` — это утверждение **снято**.
-Candidate-PR — по-прежнему всегда человек (акт). Финализирующий PR **по
-умолчанию мержит агент** (ai-prosto, `merge-pr.sh`, в том же вызове
-`--approve-node`, без ревью-вердикта — конверт из трёх полей проверяет сама
-приёмка); человеческий мерж finalize — **настройка**, а не форма ветки:
-`Мерж: человек` в CLAUDE.md репо-цели либо экосистемный `merge_policy`, тогда
-механика ставит лейбл `human-merge-required` и ждёт. Объявление прогона
-`merge_authority: human` на конверт не распространяется (оно про мержи
-результата прогона). Отказ обвязки в агентском мерже — не ошибка: PR остаётся
-человеку (`make human-merge` — тот же акт командой, ADR-ECO-011 D6), заявка
-жива; транзиентен только код 2 обвязки (сеть, факт не установлен — UNKNOWN
-форджи): он повторяется с паузой в том же вызове, код 3 (гвард) — нет, а следующий вызов при открытом finalize по агентской
-политике пробует агентский мерж снова (гейт формы идемпотентен, голова
-пинована), не ждёт человека. Сам `human-merge.sh` — authority-root путь.
-База при агентском мерже конверта **не пинуется** намеренно: `--expect-base`
-сверяется с `baseRefOid` PR у форджи — снимком базы на момент его открытия, не
-движущимся без update-branch, — и любой соседний мерж в base делал бы конверт
-немержимым при `MERGEABLE` (devtools#223); гонку «тело узла правят между сверкой
-и мержем» ловит постфактум сверка байтов (заявка invalidated, узел переодобряется
-новым candidate) — тот же класс, что у человеческого мержа кнопкой и у S7.
+*Amendment of 2026-09-14 (ADR-ECO-011 D5, the owner's decision following the live
+acceptance of E1 — 12 human merges per bundle).* The former wording took
+the finalizing PR out from under the agent merge "the same as the candidate" and
+required a merge by an account from `authorized_approver_accounts` — this statement is
+**lifted**. The candidate PR is still always a human (the act). The finalizing PR **is
+merged by the agent by default** (ai-prosto, `merge-pr.sh`, in the same call of
+`--approve-node`, without a review verdict — the envelope of three fields is checked by
+the acceptance itself); a human merge of the finalize is a **setting**, not a form of
+the branch: `Мерж: человек` (merge: human) in the CLAUDE.md of the target repo or the
+ecosystem `merge_policy`, in which case the mechanics put the label
+`human-merge-required` and wait. The run's declaration
+`merge_authority: human` does not extend to the envelope (it is about the merges of
+the result of the run). A refusal of the harness in an agent merge is not an error: the
+PR stays for a human (`make human-merge` — the same act by a command, ADR-ECO-011 D6),
+the request is alive; only code 2 of the harness is transient (the network, the fact is
+not established — UNKNOWN of the forge): it is repeated with a pause in the same call,
+code 3 (the guard) is not, and the next call with an open finalize under the agent
+policy tries the agent merge again (the form gate is idempotent, the head is
+pinned), and does not wait for a human. `human-merge.sh` itself is an authority-root
+path. The base at an agent merge of the envelope is **not pinned** intentionally:
+`--expect-base` is checked against the `baseRefOid` of the PR at the forge — a snapshot
+of the base at the moment it was opened, which does not move without update-branch — and
+any neighbouring merge into base would make the envelope unmergeable under `MERGEABLE`
+(devtools#223); the race "the body of the node is edited between the check and the
+merge" is caught after the fact by the check of the bytes (the request is invalidated,
+the node is re-approved by a new candidate) — the same class as for a human merge by the
+button and for S7.
 
-### I10. Замена незамерженного предложения
+### I10. The replacement of an unmerged proposal
 
-Ревизия, доставившая дефектный PR, — состояние, из которого контракт до сих
-пор не давал ни одного выхода. Боевой случай: воркстрим
-`verify-first-file-scope-group-targets-20260908`, ревизия v3, PR
-spec-runner#408 — доставка состоялась (`completed`), PR открыт, и два узла
-бандла получили ложную подпись (баг devtools#172: штамп ставил подпись
-безусловно на переходе статуса узла). Принимать такой PR нельзя. Заменить его
-тоже нечем:
+A revision that delivered a defective PR is a state from which the contract until now
+gave not a single way out. The live case: the workstream
+`verify-first-file-scope-group-targets-20260908`, revision v3, PR
+spec-runner#408 — the delivery took place (`completed`), the PR is open, and two nodes
+of the bundle received a false signature (the bug devtools#172: the stamp put the
+signature unconditionally at a transition of the node status). Such a PR must not be
+accepted. And there is nothing to replace it with either:
 
-- **закрыть PR руками** — реконсиляция §I3 проверяет состояние PR **до**
-  шортката `completed`, и `CLOSED-unmerged` даёт fail-closed. Один раз
-  закрыли — переиздание воркстрима отказывает навсегда;
-- **`--abandon-revision 3`** — запрещён на терминальном статусе, и запрет
-  верен: завершённая доставка есть факт, стирать его значило бы соврать в
-  журнале;
-- **оставить как есть** — строка §I3 «`completed` | OPEN → вернуть
-  существующий PR» будет возвращать тот же дефектный PR на каждом запуске.
+- **to close the PR by hand** — the reconciliation of §I3 checks the state of the PR
+  **before** the `completed` shortcut, and `CLOSED-unmerged` gives fail-closed. Closed
+  once — the reissue of the workstream refuses forever;
+- **`--abandon-revision 3`** — is forbidden on a terminal status, and the ban is
+  right: a completed delivery is a fact, and to erase it would mean lying in
+  the journal;
+- **to leave it as is** — the row of §I3 "`completed` | OPEN → return
+  the existing PR" will return the same defective PR on every run.
 
-Отсюда явный переход: `--replace-revision <N> --reason <текст>`. Замена — не
-починка записи и не обход §I3, а **самостоятельная операция**: отозвать
-незамерженное предложение ревизии N и выпустить взамен него следующую
-ревизию.
+Hence an explicit transition: `--replace-revision <N> --reason <text>`. A replacement
+is not a repair of the record and not a bypass of §I3, but **an operation in its own
+right**: to withdraw the unmerged proposal of revision N and issue the next
+revision in its
+place.
 
-**Закрытие PR — часть протокола, а не ручной шаг рядом с ним.** Оператор,
-закрывающий #408 своими руками, оставляет систему в состоянии, которое она
-объяснить не может: в леджере лежит `completed`-ревизия, у её ветки закрытый
-PR, и ни одна запись не говорит, почему. Именно это состояние §I3 и ловит
-fail-closed'ом — справедливо, потому что «закрыт человеком» и «закрыт нами
-намеренно» по фактам форджи неразличимы. Различить их может только запись,
-сделанная нами до закрытия. Поэтому закрытие выполняет механика замены,
-внутри crash-safe порядка, и след остаётся в леджере.
+**The closing of the PR is a part of the protocol, not a manual step next to it.** An
+operator closing #408 with their own hands leaves the system in a state that it
+cannot explain: there is a `completed` revision in the ledger, its branch has a closed
+PR, and not a single record says why. It is exactly this state that §I3 catches
+with fail-closed — justly, because "closed by a human" and "closed by us
+intentionally" are indistinguishable by the facts of the forge. Only a record
+made by us before the closing can distinguish them. Therefore the closing is performed
+by the mechanics of the replacement, inside a crash-safe order, and the trace stays in
+the ledger.
 
-**Две независимые связи, а не одна.** Новая ревизия несёт три поля:
+**Two independent links, not one.** The new revision carries three fields:
 
-- `supersedes: <M>` — какую последнюю **успешно доставленную** спецификацию
-  переиздаём: ревизию, чьи байты вмержены и лежат в base. Относительно неё
-  считаются §I5 (сравнение апстрима), §I6 (версия спеки) и §I8 (состав DAG);
-- `replaces_revision: <N>` и `replaces_pr: <номер>` — какое незамерженное
-  предложение отзываем;
-- `replacement_reason: "<текст>"` — почему.
+- `supersedes: <M>` — which last **successfully delivered** specification we
+  reissue: the revision whose bytes are merged and lie in base. Relative to it
+  §I5 (the comparison of the upstream), §I6 (the version of the spec) and §I8 (the
+  composition of the DAG) are computed;
+- `replaces_revision: <N>` and `replaces_pr: <number>` — which unmerged
+  proposal we withdraw;
+- `replacement_reason: "<text>"` — why.
 
-В боевом случае это `supersedes: 1`, `replaces_revision: 3`,
-`replaces_pr: 408`, и различие не косметическое: v3 в base не попала, её
-байтов там нет. Слить обе связи в одно поле означало бы записать, что v4
-продолжает v3, — утверждение ложное. Это ровно тот дефект, который §7 уже
-разбирает под именем «одна величина на два вопроса»: `supersedes` отвечает на
-вопрос о **содержании** (какое поколение спеки продолжаем), `replaces_*` — о
-**предложении** (какое отзываем), и ответы расходятся всякий раз, когда
-отозванная ревизия не была вмержена.
+In the live case this is `supersedes: 1`, `replaces_revision: 3`,
+`replaces_pr: 408`, and the distinction is not cosmetic: v3 did not get into base, its
+bytes are not there. To merge both links into one field would mean recording that v4
+continues v3 — a false statement. This is exactly the defect that §7 already
+analyses under the name "one value for two questions": `supersedes` answers the
+question about the **content** (which generation of the spec we continue), `replaces_*`
+— about the **proposal** (which one we withdraw), and the answers diverge every time
+the withdrawn revision was not merged.
 
-**Связь направлена вперёд; v3 неизменна.** Ревизия 3 остаётся ровно такой,
-какой была: `completed`, `pr: 408`, свои anchor'ы. Она описывает
-состоявшуюся операцию, создавшую дефектный PR, — это факт, а не стёртая
-история. Знание «её PR закрыт намеренно» живёт в **более поздней** записи и
-читается оттуда. Приём тот же, которым §I3 уже развязал `abandoned`: новая
-ревизия несёт `supersedes`, старые записи не мутируются; статуса
-`superseded`/`replaced` нет и не заводится.
+**The link is directed forward; v3 is immutable.** Revision 3 stays exactly as
+it was: `completed`, `pr: 408`, its own anchors. It describes
+an operation that took place and created a defective PR — this is a fact, not an erased
+history. The knowledge "its PR is closed intentionally" lives in a **later** record and
+is read from there. The device is the same by which §I3 already untied `abandoned`: the
+new revision carries `supersedes`, the old records are not mutated; there is no status
+`superseded`/`replaced` and none is introduced.
 
-**`replacement_reason` обязателен** по тому же основанию, что `--reason` у
-`--abandon-revision`: отзыв предложения — решение, и причина решения хранится
-вечно. Через полгода в журнале останутся два PR на одну спеку, один закрытый;
-без записанной причины отличить «отозвали из-за ложной подписи» от «закрыли
-по ошибке» будет нечем, а восстановить — неоткуда: комментарий на PR
-редактируем, леджер — нет.
+**`replacement_reason` is mandatory** on the same ground as `--reason` at
+`--abandon-revision`: the withdrawal of a proposal is a decision, and the reason of a
+decision is stored forever. In half a year two PRs for one spec will remain in the
+journal, one of them closed; without a recorded reason there will be nothing to tell
+"withdrawn because of a false signature" from "closed by mistake", and nowhere to
+restore it from: a comment on a PR is editable, the ledger is not.
 
-**§I5 при замене неприменим — это следствие вопроса, а не исключение.** §I5
-спрашивает «менялся ли апстрим»; замена отвечает на другой вопрос —
-«дефектно ли предложение». В боевом случае апстрим не менялся вовсе: дефект
-сидел в подписи, а `content_anchor` подпись вырезает по построению (§I2), —
-значит сравнение §I5 дало бы равенство и бесследный no-op, и замена не
-началась бы никогда. Поэтому шаг 4 порядка §I2 при замене пропускается;
-остальные шаги выполняются полностью.
+**§I5 is inapplicable at a replacement — this is a consequence of the question, not an
+exception.** §I5 asks "did the upstream change"; a replacement answers another question
+— "is the proposal defective". In the live case the upstream did not change at all: the
+defect sat in the signature, and `content_anchor` cuts out the signature by construction
+(§I2) — so the comparison of §I5 would give equality and a traceless no-op, and the
+replacement would never begin. Therefore step 4 of the order of §I2 is skipped at a
+replacement; the remaining steps are performed in full.
 
-Из этого же следует, что контракт **не требует** отличия байтов v<N+1> от
-байтов отозванной ревизии. Причина замены может лежать вне содержания
-доставки (дефект инструмента, ложная подпись, неверный провенанс) и
-автоматически из байтов не выводится — её называет оператор в
-`replacement_reason`, и это единственный источник.
+From the same it follows that the contract **does not require** the bytes of v<N+1> to
+differ from the bytes of the withdrawn revision. The reason of a replacement may lie
+outside the content of the delivery (a defect of the tool, a false signature, a wrong
+provenance) and is not derived from the bytes automatically — it is named by the
+operator in `replacement_reason`, and this is the only source.
 
-**Порядок операции.** Пять шагов, каждый durable-наблюдаем:
+**The order of the operation.** Five steps, each durably observable:
 
-1. **Валидация** ревизии N и её PR **плюс гейт одобренности §I12** по
-   активному DAG — без единого эффекта (проверки ниже);
-2. **намерение v<N+1> durable** (`op_start`, §I4) со всеми полями замены;
-3. **закрыть PR ревизии N** — с комментарием, называющим причину и номер
-   заменяющей ревизии;
-4. **доставить v<N+1>** — обычным путём §I2 (шаги 1–3, 5–7; шаг 4 пропущен по
-   §I5), с ветвлением/коммитом/`head_sha`/push/PR по §I1 и §I3.1. Гейт §I12
-   (шаг 5) выполняется здесь **повторно** — база успела пересинхронизироваться,
-   см. ниже;
-5. **удалить ветку ревизии N** — на origin и локально.
+1. **Validation** of revision N and its PR **plus the approval gate of §I12** over
+   the active DAG — without a single effect (the checks are below);
+2. **the intent of v<N+1> durably** (`op_start`, §I4) with all the replacement fields;
+3. **close the PR of revision N** — with a comment naming the reason and the number of
+   the replacing revision;
+4. **deliver v<N+1>** — by the ordinary path of §I2 (steps 1–3, 5–7; step 4 is skipped
+   by §I5), with the branching/commit/`head_sha`/push/PR by §I1 and §I3.1. The gate of
+   §I12 (step 5) is performed here **again** — the base has had time to resynchronize,
+   see below;
+5. **delete the branch of revision N** — on origin and locally.
 
-Порядок именно такой: намерение записывается **до** закрытия, потому что
-только запись делает закрытие объяснимым (см. выше); ветка удаляется
-**после** создания нового PR, потому что до этого момента она — единственный
-живой носитель отозванных байтов.
+The order is exactly this: the intent is recorded **before** the closing, because
+only the record makes the closing explainable (see above); the branch is deleted
+**after** the creation of the new PR, because until that moment it is the only
+live carrier of the withdrawn bytes.
 
-**Гейт §I12 стоит в шаге 1, а не внутри шага 4** — и это не косметика.
-У обычного переиздания он живёт шагом 5 порядка §I2, то есть внутри доставки; у
-замены доставка идёт **четвёртым** шагом, уже после записи намерения и после
-закрытия отзываемого PR. Оставь мы гейт на своём обычном месте, неодобренный
-DAG отказывал бы, когда номер ревизии потрачен, намерение записано, а живой PR
-предыдущего предложения закрыт, — то есть замена оставляла бы воркстрим без
-единого открытого PR ради отказа, который был известен до первого эффекта.
-Поэтому у замены гейт поднят в валидацию — но шаг 4 его **повторяет**, и
-прежняя редакция, объявлявшая повтор лишним, ошибалась. Довод «условие уже
-предъявлено на том же base» неверен ровно потому, что шаг 4 идёт обычным
-путём §I2, а тот **заново синхронизирует base** (шаг 1). Между валидацией и
-доставкой узел мог уехать в `stale` или `approval_pending` — например, его
-переодобрили параллельным прогоном, — и замена доставила бы спеку по
-неодобренному DAG, ничего об этом не сказав.
+**The gate of §I12 stands in step 1, not inside step 4** — and this is not cosmetics.
+In an ordinary reissue it lives as step 5 of the order of §I2, that is, inside the
+delivery; in a replacement the delivery goes as the **fourth** step, already after the
+record of the intent and after the closing of the withdrawn PR. Had we left the gate in
+its ordinary place, an unapproved DAG would refuse when the revision number is spent,
+the intent is recorded, and the live PR of the previous proposal is closed — that is,
+the replacement would leave the workstream without a single open PR for the sake of a
+refusal that was known before the first effect. Therefore in a replacement the gate is
+raised into the validation — but step 4 **repeats** it, and the former wording, which
+declared the repeat superfluous, was wrong. The argument "the condition is already
+presented on the same base" is wrong exactly because step 4 goes by the ordinary
+path of §I2, and that one **synchronizes base anew** (step 1). Between the validation
+and the delivery a node could have moved into `stale` or `approval_pending` — for
+example, it was re-approved by a parallel run — and the replacement would deliver the
+spec over an unapproved DAG, saying nothing about it.
 
-Два прогона гейта не дублируют друг друга, потому что отвечают в разные
-моменты: первый — «стоит ли вообще начинать» (до записи намерения и до закрытия
-отзываемого PR), второй — «те ли байты одобрены **сейчас**, когда мы их
-доставляем». Разойтись они могут только при сдвиге base между шагами, и это
-ровно тот случай, ради которого второй и нужен. Цена повтора нулевая: гейт —
-локальное чтение base, без единого сетевого вызова.
+The two runs of the gate do not duplicate each other, because they answer at different
+moments: the first — "is it worth starting at all" (before the record of the intent and
+before the closing of the withdrawn PR), the second — "are the same bytes approved
+**now**, when we deliver them". They can diverge only at a shift of base between the
+steps, and this is exactly the case for the sake of which the second is needed. The
+price of the repeat is zero: the gate is a local read of base, without a single network
+call.
 
-**Что видит повтор после падения в каждом окне.** Ни в одном из них повтор не
-заводит ещё одну ревизию: намерение v<N+1> записано write-ahead и несёт
-`replaces_pr`, а завести новую ревизию при существующей незавершённой замене
-того же PR **запрещено** — иначе на одну спеку оказались бы два предложения
-на замену, и второе открыло бы второй PR.
+**What a repeat sees after a crash in each window.** In none of them does a repeat
+start one more revision: the intent of v<N+1> is recorded write-ahead and carries
+`replaces_pr`, and starting a new revision while there is an unfinished replacement
+of the same PR is **forbidden** — otherwise there would be two replacement proposals
+for one spec, and the second would open a second PR.
 
-| Падение после шага | Что видит повтор | Почему продолжается та же ревизия |
+| Crash after step | What the repeat sees | Why the same revision is continued |
 |---|---|---|
-| 1 (валидация) | в леджере записи v<N+1> нет; PR ревизии N открыт | эффектов не было — замена начинается заново и проходит ту же валидацию |
-| 2 (намерение записано, PR ещё открыт) | ревизия N: `completed` + OPEN PR; v<N+1>: `started`, PR по её ветке нет | строка §I3 «`completed` + OPEN → вернуть PR» к ревизии N **не применяется**: она отозвана forward-ссылкой. Управление уходит в продолжение v<N+1>, и шаг 3 выполняется |
-| 3 (PR закрыт, нового ещё нет) | в воркстриме **нет ни одного открытого PR**: ревизия N — `completed` + CLOSED-unmerged, v<N+1> — `started` без PR | закрытие ожидаемо по forward-ссылке (см. правку §I3), а `started` без PR — уже описанная строка §I3 с восстановлением по §I3.1. Повторное закрытие уже закрытого PR — no-op: шаг 3 идемпотентен |
-| внутри 4 (коммит/`head_sha`/push/PR) | v<N+1> в `started`, состояние ветки — по таблице §I3.1 | замена ничего здесь не добавляет: восстановление доставки уже разобрано §I3.1 по `head_sha` и фактам git |
-| 4 (PR v<N+1> создан, ветка N жива) | v<N+1> — `completed`/`started`+OPEN со сошедшейся идентичностью | выполняется только хвост: удаление ветки N. Отсутствие ветки — тоже выполненный шаг, удаление идемпотентно |
-| 5 (всё выполнено) | §I3 «`completed` + OPEN → вернуть существующий PR» по v<N+1> | это и есть верный ответ: живой PR замены ждёт мержа (§I9) |
+| 1 (validation) | there is no record of v<N+1> in the ledger; the PR of revision N is open | there were no effects — the replacement starts anew and passes the same validation |
+| 2 (the intent is recorded, the PR is still open) | revision N: `completed` + an OPEN PR; v<N+1>: `started`, there is no PR by its branch | the row of §I3 "`completed` + OPEN → return the PR" **does not apply** to revision N: it is withdrawn by the forward link. Control goes to the continuation of v<N+1>, and step 3 is performed |
+| 3 (the PR is closed, there is no new one yet) | there is **not a single open PR** in the workstream: revision N — `completed` + CLOSED-unmerged, v<N+1> — `started` without a PR | the closing is expected by the forward link (see the amendment of §I3), and `started` without a PR is the already described row of §I3 with the recovery by §I3.1. A repeated closing of an already closed PR is a no-op: step 3 is idempotent |
+| inside 4 (commit/`head_sha`/push/PR) | v<N+1> in `started`, the state of the branch — by the table of §I3.1 | the replacement adds nothing here: the recovery of the delivery is already analysed by §I3.1 by `head_sha` and the facts of git |
+| 4 (the PR of v<N+1> is created, branch N is alive) | v<N+1> — `completed`/`started`+OPEN with a converged identity | only the tail is performed: the deletion of branch N. The absence of the branch is also a performed step, the deletion is idempotent |
+| 5 (everything is performed) | §I3 "`completed` + OPEN → return the existing PR" by v<N+1> | this is the right answer: the live PR of the replacement waits for the merge (§I9) |
 
-Окно после шага 3 — единственное, где в воркстриме нет ни одного открытого
-PR, и реконсиляция обязана **узнавать** это состояние, а не принимать за
-«доставки не было»: ревизия N терминальна и отозвана, ревизия N+1 начата и
-ещё не дошла до PR. Обе записи в леджере есть, и вместе они это состояние
-описывают однозначно — при условии, что forward-ссылка читается (§I3).
+The window after step 3 is the only one where there is not a single open
+PR in the workstream, and the reconciliation must **recognise** this state, not take it
+for "there was no delivery": revision N is terminal and withdrawn, revision N+1 is
+started and has not yet reached the PR. Both records are in the ledger, and together
+they describe this state unambiguously — provided that the forward link is read (§I3).
 
-**Fail-closed'ы: что проверяется до всякого эффекта.** Все проверки — шаг 1,
-до записи намерения и до закрытия PR. Отказ обязан назвать ревизию, номер PR
-и конкретное расхождение: отказ без процедуры бесполезен.
+**The fail-closeds: what is checked before any effect.** All the checks are step 1,
+before the record of the intent and before the closing of the PR. A refusal must name
+the revision, the PR number and the concrete divergence: a refusal without a procedure
+is useless.
 
-| Проверка не прошла | Почему отказ | Что делает оператор |
+| The check did not pass | Why the refusal | What the operator does |
 |---|---|---|
-| PR ревизии N **вмержен** | см. отдельное правило ниже — запрет безусловный | ничего: дефект вмерженной доставки лечится переизданием (`--supersede`), а не заменой |
-| `head` PR ≠ `head_sha` намерения ревизии N | ветку двигали снаружи: мы не закрываем PR, содержимое которого не то, что записывали, — под тем же именем может лежать чужая работа | посмотреть PR, и если он действительно подлежит отзыву — закрыть вручную с объяснением, затем повторить замену |
-| на PR есть ревью, за которое отвечает человек, либо незакрытые review threads | закрытие механикой умолчало бы перед человеком, который на PR потратил время; его вердикт пропал бы из виду | закрыть PR вручную с объяснением ревьюеру, затем повторить замену |
-| ревизия N в статусе `started` | замена адресована **предложению**, а незавершённая ревизия предложения ещё не сделала | `--abandon-revision N` — путь для незавершённых уже есть (§I3) |
-| ревизия N в статусе `abandoned` | отзывать нечего: запись уже терминально-неуспешна | ничего |
-| ревизия N — не последняя в истории | более ранняя ревизия свой переход уже прошла; замена середины истории породила бы две конкурирующие цепочки forward-ссылок | адресовать замену последней ревизии |
-| активный DAG одобрен не целиком (§I12) | замена доставляет новую спеку, а доставка требует одобренного DAG; §I5 здесь пропущен, поэтому гейт §I12 — первая проверка, способная отказать, и стоит она в шаге 1, до записи намерения и закрытия PR | провести долговые узлы двухфазным одобрением (`--approve-node` → мерж candidate-PR → финализация → мерж), повторить замену |
-| `--reason` не задан | причина обязательна (см. `replacement_reason` выше) | назвать причину |
+| the PR of revision N is **merged** | see the separate rule below — the ban is unconditional | nothing: a defect of a merged delivery is cured by a reissue (`--supersede`), not by a replacement |
+| the `head` of the PR ≠ the `head_sha` of the intent of revision N | the branch was moved from outside: we do not close a PR whose content is not what we recorded — under the same name there may lie foreign work | look at the PR, and if it is indeed subject to withdrawal — close it manually with an explanation, then repeat the replacement |
+| there is a review on the PR for which a human is responsible, or unresolved review threads | a closing by the mechanics would keep silent before a human who spent time on the PR; their verdict would drop out of sight | close the PR manually with an explanation to the reviewer, then repeat the replacement |
+| revision N is in the status `started` | a replacement is addressed to a **proposal**, and an unfinished revision has not made a proposal yet | `--abandon-revision N` — the path for the unfinished ones already exists (§I3) |
+| revision N is in the status `abandoned` | there is nothing to withdraw: the record is already terminally unsuccessful | nothing |
+| revision N is not the last in the history | an earlier revision has already passed its transition; a replacement of the middle of the history would produce two competing chains of forward links | address the replacement to the last revision |
+| the active DAG is not approved as a whole (§I12) | a replacement delivers a new spec, and a delivery requires an approved DAG; §I5 is skipped here, so the gate of §I12 is the first check able to refuse, and it stands in step 1, before the record of the intent and the closing of the PR | take the debt nodes through the two-phase approval (`--approve-node` → the merge of the candidate PR → the finalization → the merge), repeat the replacement |
+| `--reason` is not given | the reason is mandatory (see `replacement_reason` above) | name the reason |
 
-Ручное закрытие, к которому отсылают две строки таблицы, замену **не
-ломает**: повтор `--replace-revision N` принимает `CLOSED-unmerged` у PR
-ревизии N как **уже выполненный шаг 3** и идёт дальше. Проверка `head`
-применяется только к живому PR, который механика собирается закрыть сама;
-человек, закрывший PR своими глазами и своими руками, эту проверку собой
-замещает.
+The manual closing to which two rows of the table refer **does not break** the
+replacement: a repeat of `--replace-revision N` accepts `CLOSED-unmerged` at the PR
+of revision N as **step 3 already performed** and goes on. The `head` check
+applies only to a live PR that the mechanics are going to close themselves;
+a human who closed the PR with their own eyes and their own hands replaces this check
+with themselves.
 
-**Bot-only проверки и комментарии закрытию не мешают.** Красный CI, отчёты
-линтеров, автоматические комментарии — не человеческий вердикт, и замена
-из-за них не отказывает.
+**Bot-only checks and comments do not hinder the closing.** A red CI, linter
+reports, automatic comments are not a human verdict, and a replacement
+does not refuse because of them.
 
-**MERGED заменять запрещено безусловно, без исключений.** Вмерженный PR — не
-предложение, а состоявшийся факт: его байты лежат в base, спека по ним
-исполняется, downstream мог на неё сослаться. Отозвать этот факт нельзя ни
-флагом, ни причиной, ни операторским подтверждением. Дефектная вмерженная
-доставка чинится следующим поколением — переизданием (`--supersede`), которое
-ничего не отзывает, а добавляет.
+**Replacing a MERGED one is forbidden unconditionally, without exceptions.** A merged PR
+is not a proposal but an accomplished fact: its bytes lie in base, the spec is executed
+by them, a downstream could have referred to it. This fact cannot be withdrawn either by
+a flag, or by a reason, or by an operator's confirmation. A defective merged
+delivery is repaired by the next generation — by a reissue (`--supersede`), which
+withdraws nothing but adds.
 
-**Отозванный PR вмержен, пока замена не доведена → обязательство
-РАЗРЯЖАЕТСЯ.** Между шагами 2 и 3 PR ревизии N остаётся открытым и доступным,
-и человек волен его смержить. Тогда отзывать больше нечего: отзыв адресован
-**предложению**, а вмерженных предложений не бывает — байты в base. Контракт
-обязан на это отвечать явно, потому что наивный fail-closed запирает воркстрим
-навсегда: шаг 3 упирается в безусловный запрет выше и падает; `--abandon-revision`
-не снимает полей `replaces_*` (записи не мутируются, §I4), поэтому обязательство
-переносится на следующую ревизию по правилу §I3, и та падает так же; каждый
-запуск тратит номер ревизии и падает; бесследный no-op §I5 недоступен, он при
-незакрытом обязательстве выключен. Переиздать воркстрим становится нечем.
+**The withdrawn PR is merged while the replacement is not brought to the end → the
+obligation IS DISCHARGED.** Between steps 2 and 3 the PR of revision N stays open and
+available, and a human is free to merge it. Then there is nothing more to withdraw: a
+withdrawal is addressed to a **proposal**, and there are no merged proposals — the bytes
+are in base. The contract must answer this explicitly, because a naive fail-closed locks
+the workstream forever: step 3 runs into the unconditional ban above and fails;
+`--abandon-revision` does not remove the `replaces_*` fields (records are not mutated,
+§I4), so the obligation is carried over to the next revision by the rule of §I3, and
+that one fails the same way; every run spends a revision number and fails; the traceless
+no-op of §I5 is unavailable, it is switched off under an unclosed obligation. There
+becomes nothing to reissue the workstream with.
 
-Поэтому:
+Therefore:
 
-- обязательство с **вмерженным** `replaces_pr` следующей ревизии **не
-  переносится** — правило переноса выше действует только на живой отзыв;
-- ревизия N при этом перестаёт считаться отозванной: её байты вмержены,
-  значит доставка состоялась, и `supersedes` следующего переиздания указывает
-  **на неё**;
-- ревизия N+1, чьё намерение уже записано, продолжена быть не может: её
-  anchor'ы и версия посчитаны на base **без** байтов ревизии N. Шаг 3
-  отказывает — но ровно один раз и **с процедурой**: свернуть повисшую
-  ревизию (`--abandon-revision N+1`) и переиздать обычным `--supersede`.
-  Отказ без названного выхода здесь равен тупику.
+- an obligation with a **merged** `replaces_pr` **is not carried over** to the next
+  revision — the carry-over rule above acts only on a live withdrawal;
+- revision N thereby stops being considered withdrawn: its bytes are merged,
+  so the delivery took place, and the `supersedes` of the next reissue points
+  **to it**;
+- revision N+1, whose intent is already recorded, cannot be continued: its
+  anchors and version are computed on a base **without** the bytes of revision N. Step 3
+  refuses — but exactly once and **with a procedure**: fold the hanging
+  revision (`--abandon-revision N+1`) and reissue by the ordinary `--supersede`.
+  A refusal without a named way out equals a dead end here.
 
-Состояние отозванного PR читается у форджи, а не из леджера: леджер помнит
-намерение, а вмержил PR кто-то другой. Цена ограничена прогонами, где отзыв в
-леджере есть: нет записей с `replaces_pr` — запроса нет вовсе, и ни обычное
-переиздание, ни бесследный no-op §I5 за разрядку не платят. Бесследность §I5
-разрядка не нарушает и подавно: это чтение, `run.json` оно не трогает.
+The state of the withdrawn PR is read from the forge, not from the ledger: the ledger
+remembers the intent, and it was someone else who merged the PR. The price is limited to
+the runs where there is a withdrawal in the ledger: there are no records with
+`replaces_pr` — there is no request at all, and neither an ordinary reissue nor the
+traceless no-op of §I5 pays for the discharge. All the less does the discharge violate
+the tracelessness of §I5: it is a read, it does not touch `run.json`.
 
-**Удаление ветки — последним шагом и только последним.** До создания PR
-v<N+1> ветка ревизии N остаётся единственным живым носителем отозванных
-байтов: упади замена посередине, по ней восстанавливается, что именно было
-предложено. После создания нового PR аудитный след держит сам закрытый PR —
-он хранит и коммиты, и diff, и решение, — а живая ветка ошибочного артефакта
-не нужна. Сам PR ревизии N и его коммиты не удаляются никогда.
+**The deletion of the branch is the last step and only the last.** Until the creation
+of the PR of v<N+1> the branch of revision N stays the only live carrier of the
+withdrawn bytes: should the replacement crash in the middle, it is from the branch that
+what exactly was proposed is restored. After the creation of the new PR the audit trail
+is held by the closed PR itself — it stores the commits, the diff and the decision —
+and the live branch of an erroneous artifact is not needed. The PR of revision N itself
+and its commits are never deleted.
 
-**Что замена не отменяет.** Доставка v<N+1> идёт обычным путём: новая ветка
-от свежего base (§I1), обе идентичности (§I2), реконсиляция (§I3), гейт
-одобренности активного DAG (§I12), сверка состава DAG (§I8),
-никаких автоматических мержей (§I9), перенос состояния исполнения из
-доставленной спеки в base (§I11 — из base, а не из отозванного предложения:
-его байтов в base нет). Единственное отличие — пропуск §I5.
-Версия спеки (§I6) считается от base, а не от отозванного предложения,
-поэтому v<N+1> может нести тот же номер версии, что нёс отозванный PR: в base
-попадёт ровно одно из двух предложений, и монотонность не нарушается.
+**What a replacement does not revoke.** The delivery of v<N+1> goes the ordinary way: a
+new branch from a fresh base (§I1), both identities (§I2), the reconciliation (§I3), the
+approval gate of the active DAG (§I12), the check of the DAG composition (§I8),
+no automatic merges (§I9), the carry-over of the execution state from
+the delivered spec in base (§I11 — from base, not from the withdrawn proposal:
+its bytes are not in base). The only difference is the skipping of §I5.
+The version of the spec (§I6) is counted from base, not from the withdrawn proposal,
+so v<N+1> may carry the same version number as the withdrawn PR carried: exactly one of
+the two proposals will get into base, and monotonicity is not violated.
 
-**Открытый вопрос: что считать человеческим ревью.** Контракт намеренно не
-фиксирует это одним предикатом. Проверка формулируется как «на PR нет ревью,
-за которое отвечает **человек**», а какие учётки считаются агентскими —
-задаётся конфигурацией прогона, не зашито в правило. Причина развилки: в этой
-экосистеме ревью PR публикует учётка `ai-prosto` — формально это review,
-фактически агент ревью-контура (ADR-ECO-011). Обе трактовки имеют цену.
-Считать её человеческой — замена не пройдёт ни по одному PR, прошедшему
-штатное ревью, а именно такие и заменяются: механика окажется мёртвой.
-Считать агентской — механика закроет PR, по которому вердикт уже вынесен, и
-вердикт пропадёт из виду. Пока владелец не выбрал, контракт требует
-минимума, который не закрывает ложно ни один вариант: список агентских
-учёток — **явная** конфигурация; по умолчанию он пуст, то есть любое review
-блокирует (fail-closed, ручной выход у оператора есть всегда); диагностика
-отказа называет автора ревью, чтобы оператор видел, чьё именно ревью его
-остановило. То же правило распространяется на незакрытые review threads:
-тред, открытый учёткой из списка агентских, блокирующим не считается.
+**An open question: what to consider a human review.** The contract intentionally does
+not fix this by one predicate. The check is formulated as "there is no review on the PR
+for which a **human** is responsible", and which accounts are considered agent ones is
+set by the configuration of the run, not hard-wired into the rule. The reason for the
+fork: in this ecosystem the PR review is published by the account `ai-prosto` — formally
+it is a review, in fact an agent of the review circuit (ADR-ECO-011). Both readings have
+a price. To consider it human — the replacement will not pass on any PR that went
+through the regular review, and it is exactly such PRs that are replaced: the mechanics
+will turn out dead. To consider it an agent one — the mechanics will close a PR on
+which a verdict is already given, and the verdict will drop out of sight. Until the
+owner has chosen, the contract requires a minimum that does not falsely close either
+variant: the list of agent accounts is an **explicit** configuration; by default it is
+empty, that is, any review blocks (fail-closed, the operator always has a manual way
+out); the diagnostics of the refusal name the author of the review, so that the operator
+sees whose review exactly stopped them. The same rule extends to unresolved review
+threads: a thread opened by an account from the list of agent ones is not considered
+blocking.
 
-**Замена отклонённой первой доставки (N = 1, спека 2026-09-28).** Историческая
-v1 (`tasks-deliver`) не несёт ни `branch`, ни `head_sha`, поэтому общая
-механика к ней неприменима: идентичность её предложения не проверить, а ветку
-удалить нечем. Отсюда правило:
+**The replacement of a rejected first delivery (N = 1, the spec of 2026-09-28).** The
+historical v1 (`tasks-deliver`) carries neither `branch` nor `head_sha`, so the general
+mechanics are inapplicable to it: the identity of its proposal cannot be checked, and
+there is nothing to delete the branch with. Hence the rule:
 
-- `--replace-revision 1` допустим, **если и только если PR первой доставки
-  закрыт без мержа** (`CLOSED` по фордже); `MERGED` — отказ с подсказкой
-  `--supersede`; `OPEN` — отказ с ручным выходом «закройте PR сами, с
-  объяснением, и повторите» (механика открытый PR v1 не закрывает никогда);
-  ошибка чтения фактов PR — отказ с диагностикой;
-- факты закрытия — одним GraphQL-запросом (`timelineItems` Closed/Reopened/
-  HeadRefDeleted, `last: 3`, вместе со `state`): последнее из закрытий и
-  переоткрытий обязано быть закрытием, иначе fail-closed; в намерение
-  ложатся `replaces_closed_by`/`replaces_closed_at`;
-- **гейт «закрыл человек»** (Q-1(а)): отказ, если закрыла учётка агента
-  (`gh api user` под `REVIEW_GH_CONFIG_DIR`; не определить — отказ) либо
-  закрытию непосредственно предшествует удаление ветки тем же актором.
-  Выход — `--owner-confirm` из-под не-агентской учётки: пишется
-  `replacement_confirmed_by`. Это defense-in-depth, не граница;
-- причина обязательна и непуста; v1 обязана быть последней в истории;
-- намерение: `replaces_revision: 1`, `replaces_pr`, `replaces_branch: null`,
-  `supersedes: null`; ветки у v1 нет — шаг удаления выходит рано сам;
-- повтор при `started` замене доигрывает её; при живой завершённой замене —
-  объяснение и её PR, новая ревизия не заводится; PR замены закрыт —
-  `--replace-revision M`; брошенная замена — обязательство (вместе с фактами
-  закрытия) перенимает следующая ревизия.
+- `--replace-revision 1` is admissible **if and only if the PR of the first delivery
+  is closed without a merge** (`CLOSED` by the forge); `MERGED` — a refusal with the
+  hint `--supersede`; `OPEN` — a refusal with the manual way out "Close the PR yourself,
+  with an explanation, and repeat" (the mechanics never close an open PR of v1);
+  an error of reading the facts of the PR — a refusal with diagnostics;
+- the facts of the closing — by one GraphQL query (`timelineItems` Closed/Reopened/
+  HeadRefDeleted, `last: 3`, together with `state`): the last of the closings and
+  reopenings must be a closing, otherwise fail-closed; the intent
+  receives `replaces_closed_by`/`replaces_closed_at`;
+- **the gate "closed by a human"** (Q-1(a)): a refusal if it was closed by the agent's
+  account (`gh api user` under `REVIEW_GH_CONFIG_DIR`; cannot be determined — a refusal)
+  or if the closing is immediately preceded by a deletion of the branch by the same
+  actor. The way out is `--owner-confirm` from under a non-agent account:
+  `replacement_confirmed_by` is written. This is defense-in-depth, not a boundary;
+- the reason is mandatory and non-empty; v1 must be the last in the history;
+- the intent: `replaces_revision: 1`, `replaces_pr`, `replaces_branch: null`,
+  `supersedes: null`; v1 has no branch — the deletion step exits early by itself;
+- a repeat at a `started` replacement plays it out; at a live completed replacement —
+  an explanation and its PR, a new revision is not started; the PR of the replacement is
+  closed — `--replace-revision M`; an abandoned replacement — the obligation (together
+  with the facts of the closing) is taken over by the next revision.
 
-**Успешной доставки нет (NSD).** Состояние леджера, а не свойство хода:
-есть хотя бы одна `completed`-запись доставки, **каждая** отозвана
-(`replaces_revision`, неразряженная) либо заменяется этим вызовом, и
-`tasks-deliver` не `started` (упавшую первую доставку разбирает обычная
-доставка); кроме того, спеки `spec/<ws-id>-tasks.md` **в base нет** — строгим
-чтением, где ошибка чтения есть отказ, а найденный файл — отказ «леджер и base
-расходятся». Пустой леджер — прежний отказ «доставок ещё не было». Доставка в
-NSD: гейт §I12 как всегда; S8 evidence прогона обязательно (ревизия из NSD
-первой дойдёт до base; признак `nsd: true` в намерении передаёт S8 и пути
-возобновления); §I5 и §I8 не производятся (`comparison: unavailable`,
-`dag_source: "none"`, слово «сверка §I8 не производилась (comparison:
-unavailable): предыдущей успешной доставки нет»); §I6 — `version: 1`; §I11 —
-переносить нечего; `supersedes: null`. Цепочки замен и отказов (брошенная
-ревизия-замена, закрытый PR замены) возвращаются в NSD сами.
+**There is no successful delivery (NSD).** A state of the ledger, not a property of the
+move: there is at least one `completed` delivery record, **each** is withdrawn
+(`replaces_revision`, undischarged) or is being replaced by this call, and
+`tasks-deliver` is not `started` (a crashed first delivery is handled by an ordinary
+delivery); in addition, the spec `spec/<ws-id>-tasks.md` is **not in base** — by a
+strict read, where an error of reading is a refusal, and a found file is the refusal
+"the ledger and base diverge". An empty ledger is the former refusal "there have been no
+deliveries yet". A delivery in NSD: the gate of §I12 as always; the S8 evidence of the
+run is mandatory (a revision from NSD will be the first to reach base; the mark
+`nsd: true` in the intent passes S8 and the paths of resumption); §I5 and §I8 are not
+performed (`comparison: unavailable`,
+`dag_source: "none"`, the wording "the §I8 comparison was not performed (comparison:
+unavailable): there is no previous successful delivery"); §I6 — `version: 1`; §I11 —
+there is nothing to carry over; `supersedes: null`. Chains of replacements and refusals
+(an abandoned replacing revision, a closed PR of a replacement) return to NSD by
+themselves.
 
-**Гонка с переоткрытием PR v1.** Проверяется на `--supersede` до цикла
-реконсиляции и в обычной доставке до её раннего возврата: переоткрытый PR v1
-при записанной замене — fail-closed; вмерженный при живой NSD-ревизии —
-отказ с процедурой (`--abandon-revision M` либо закрыть PR M и
-`--replace-revision M`), после которой отзыв разряжается и дальше идёт
-обычное переиздание. Обычная доставка при неразряженной замене закрытый PR v1
-не возвращает никогда: PR ревизии-замены со строкой о замене, «доиграйте
-`--supersede`» либо подсказка `--replace-revision M`.
+**A race with a reopening of the PR of v1.** It is checked at `--supersede` before the
+reconciliation loop and in an ordinary delivery before its early return: a reopened PR
+of v1 with a recorded replacement is fail-closed; a merged one with a live NSD revision
+is a refusal with a procedure (`--abandon-revision M` or close PR M and
+`--replace-revision M`), after which the withdrawal is discharged and the ordinary
+reissue goes on. An ordinary delivery under an undischarged replacement never returns
+the closed PR of v1: the PR of the replacing revision with a line about the replacement,
+"finish it with `--supersede`" or the hint `--replace-revision M`.
 
-### I11. Переиздание сохраняет состояние исполнения
+### I11. A reissue preserves the execution state
 
-`deliver()` рендерит tasks-спеку детерминированно из бандла и о предыдущей
-доставке не знает ничего. Поэтому переиздание стирает всё, что доставленный
-артефакт накопил **после** доставки: у задачи пропадает статус
-(`P2 | ✅ DONE   Est: 0.5d` → `P2 | TODO   Est: 0.5d`), у пунктов чеклиста —
-отметки (`- [x]` → `- [ ]`). Наблюдалось на живом артефакте (spec-runner#409):
-семь исполненных задач TASK-001…007 вернулись в исходное состояние целиком.
+`deliver()` renders the tasks spec deterministically from the bundle and knows nothing
+about the previous delivery. Therefore a reissue erases everything the delivered
+artifact accumulated **after** the delivery: a task loses its status
+(`P2 | ✅ DONE   Est: 0.5d` → `P2 | TODO   Est: 0.5d`), the checklist items lose their
+marks (`- [x]` → `- [ ]`). It was observed on a live artifact (spec-runner#409):
+seven executed tasks TASK-001…007 returned to the initial state entirely.
 
-Цена не косметическая. `spec approve tasks` этого не лечит — он валидирует
-спеку и штампует frontmatter, тел задач не касаясь. После мержа такого PR state
-DB spec-runner помнит успешные задачи, а файл больше не считает их
-завершёнными: прогон либо предложит уже сделанную TASK-001 заново, либо
-остановится на `state_spec_mismatch` («success in state-DB but not done in
-tasks.md»). До следующей задачи такой артефакт корректно не продолжится, то
-есть переизданный воркстрим, в котором уже что-то исполнено, не пригоден к
-употреблению вовсе. И это не краевой случай: переиздают ровно те воркстримы,
-что уже в работе, — как `draft`/`stale` в §I12, штатный след собственной
-операции, а не редкая конфигурация.
+The price is not cosmetic. `spec approve tasks` does not cure this — it validates
+the spec and stamps the frontmatter, not touching the task bodies. After the merge of
+such a PR the state DB of spec-runner remembers the successful tasks, and the file no
+longer considers them completed: the run will either offer the already done TASK-001
+anew, or stop at `state_spec_mismatch` ("success in state-DB but not done in
+tasks.md"). Such an artifact will not continue correctly to the next task, that
+is, a reissued workstream in which something is already executed is not fit for
+use at all. And this is not an edge case: exactly those workstreams are reissued
+that are already in work — like `draft`/`stale` in §I12, a regular trace of its own
+operation, not a rare configuration.
 
-**Правило: состояние переносится там, где содержание не изменилось.** Источник
-переноса — **доставленная tasks-спека в base** (`spec/<ws-id>-tasks.md`), тот
-же артефакт, из которого §I6 берёт предыдущую версию, а §I8 — легаси-состав
-DAG.
+**The rule: the state is carried over where the content did not change.** The source of
+the carry-over is **the delivered tasks spec in base** (`spec/<ws-id>-tasks.md`), the
+same artifact from which §I6 takes the previous version, and §I8 — the legacy
+composition of the DAG.
 
-- **статус задачи** переносится, если её state-free блок в новом рендере
-  **побайтово** совпал со state-free блоком задачи в базовой спеке;
-- **отметка пункта чеклиста** переносится, если побайтово совпал текст пункта, —
-  независимо от того, сохранила ли статус объемлющая задача. Так задача, у
-  которой переформулирован один пункт, не теряет отметок остальных: сделанное
-  по неизменившимся пунктам сделано;
-- всё, что не совпало, приходит **чистым**: `TODO`, `- [ ]`.
+- **the status of a task** is carried over if its state-free block in the new render
+  matched **byte for byte** the state-free block of the task in the base spec;
+- **the mark of a checklist item** is carried over if the text of the item matched byte
+  for byte — regardless of whether the enclosing task kept its status. Thus a task in
+  which one item is reworded does not lose the marks of the rest: what was done
+  on the unchanged items is done;
+- everything that did not match comes **clean**: `TODO`, `- [ ]`.
 
-**Что такое «маркер состояния».** Перечень закрыт и выведен из фактов, а не из
-вкуса: по ходу исполнения spec-runner пишет в tasks-спеку ровно две величины —
-статус в метастроке задачи (слово из словаря
-`TODO|IN_PROGRESS|REVIEW|DONE|BLOCKED` и необязательный эмодзи `⬜🔄🔍✅⏸️`
-перед ним) и знак чекбокса (`- [ ]` / `- [x]`). **State-free представление** —
-блок задачи, в котором обе величины нормализованы к тому виду, который даёт
-рендер (`TODO`, `- [ ]`).
-Нормализованы, а не вырезаны: выбросить метастроку целиком значило бы ослепить
-сравнение к смене приоритета и оценки, живущих в той же строке.
+**What a "state marker" is.** The list is closed and derived from facts, not from
+taste: in the course of execution spec-runner writes exactly two values into the tasks
+spec — the status in the meta line of the task (a word from the dictionary
+`TODO|IN_PROGRESS|REVIEW|DONE|BLOCKED` and an optional emoji `⬜🔄🔍✅⏸️`
+before it) and the checkbox sign (`- [ ]` / `- [x]`). **The state-free representation**
+is the task block in which both values are normalized to the form that the render
+gives (`TODO`, `- [ ]`).
+Normalized, not cut out: throwing the meta line away entirely would mean blinding the
+comparison to a change of the priority and the estimate, which live in the same line.
 
-**Сопоставление — по байтам, а не по номеру.** Кандидат в базовой спеке ищется
-как блок с тем же state-free содержимым, и заголовок `### TASK-NNN: <title>` в
-это содержимое **входит**. Отсюда единственность кандидата: номер задачи —
-её порядковый номер в рендере, значит номера в спеке различны и совпасть может
-не более одного блока. Для пунктов чеклиста такой гарантии нет, поэтому там
-единственность — **условие**: текст, встречающийся больше одного раза в базовой
-спеке или больше одного раза в новом рендере, не переносит ничего.
-Двусмысленность разрешается чистым пунктом, а не догадкой. Это же условие —
-общее правило переноса, а не оговорка для пунктов: если различие номеров
-когда-нибудь перестанет выполняться, неоднозначный блок тоже приходит чистым.
-Опираться на свойство сегодняшних данных как на определение контракт не вправе
-(§I2, тот же довод про полноту замыкания DAG).
+**Matching is by bytes, not by number.** The candidate in the base spec is searched for
+as a block with the same state-free content, and the heading `### TASK-NNN: <title>`
+**enters** this content. Hence the uniqueness of the candidate: the number of a task is
+its ordinal number in the render, so the numbers in the spec are distinct and at most
+one block can match. For checklist items there is no such guarantee, so there
+uniqueness is a **condition**: a text occurring more than once in the base
+spec or more than once in the new render carries over nothing.
+An ambiguity is resolved by a clean item, not by a guess. This same condition is
+the general rule of the carry-over, not a reservation for items: if the distinctness of
+the numbers ever stops holding, an ambiguous block comes clean as well.
+The contract is not entitled to rely on a property of today's data as on a definition
+(§I2, the same argument about the completeness of the closure of the DAG).
 
-**Почему признак — побайтовое совпадение.** Отметка — это утверждение о
-проделанной работе над **конкретным** текстом. Как только текст изменился,
-утверждение больше не о нём: галочка на переформулированном пункте сообщала бы
-исполнителю, что сделано то, чего никто не делал. Довод не новый — это ровно
-тот, которым §I12 запрещает механике переносить подпись на изменившуюся связку:
-одобрение относилось к тем байтам, и приписать его другим значило бы соврать о
-том, что человек одобрил. Здесь та же величина и то же обязательство, только
-утверждает её не одобряющий, а исполнитель. Поэтому и граница проводится там
-же — по байтам, а не по «похожести» или «смыслу»: сравнение смыслов
-недоказуемо, а недоказуемое утверждение переиздание не выпускает (§I12,
-«отказ ничего не пишет»).
+**Why the criterion is a byte-for-byte match.** A mark is a statement about
+work done on a **concrete** text. As soon as the text changed,
+the statement is no longer about it: a tick on a reworded item would tell
+the executor that something is done which nobody did. The argument is not new — it is
+exactly the one by which §I12 forbids the mechanics to carry a signature over to a
+changed linkage: the approval referred to those bytes, and to attribute it to others
+would mean lying about what a human approved. Here it is the same value and the same
+obligation, only it is asserted not by the approver but by the executor. Therefore the
+boundary is drawn in the same place too — by bytes, not by "similarity" or "meaning": a
+comparison of meanings is unprovable, and a reissue does not issue an unprovable
+statement (§I12, "a refusal writes nothing").
 
-**Что не переносится и почему.**
+**What is not carried over and why.**
 
-| Случай | Результат | Почему |
+| Case | Result | Why |
 |---|---|---|
-| задача переформулирована (изменилось хоть что-то в state-free блоке) | приходит чистой | статус утверждал выполнение прежнего текста |
-| пункт переформулирован | приходит чистым | то же утверждение на уровне пункта |
-| задача новая (в базовой спеке кандидата нет) | чистая | переносить нечего |
-| пункт новый | чистый | то же |
-| номера задач сдвинулись (задачу вставили или убрали в середине) | все задачи ниже сдвига приходят чистыми | номер входит в сравниваемые байты; см. «принятый остаток» ниже |
-| задача исчезла из бандла | её нет в новом рендере вовсе | см. ниже |
-| базовой спеки нет (первая доставка, легаси) | не переносится ничего | сравнивать не с чем; поведение как сегодня |
+| the task is reworded (at least something changed in the state-free block) | comes clean | the status asserted the fulfilment of the former text |
+| an item is reworded | comes clean | the same statement at the level of an item |
+| the task is new (there is no candidate in the base spec) | clean | there is nothing to carry over |
+| the item is new | clean | the same |
+| the task numbers shifted (a task was inserted or removed in the middle) | all the tasks below the shift come clean | the number enters the compared bytes; see "the accepted remainder" below |
+| the task disappeared from the bundle | it is not in the new render at all | see below |
+| there is no base spec (the first delivery, legacy) | nothing is carried over | there is nothing to compare with; the behaviour is as today |
 
-**Задача, исчезнувшая из бандла, состояние не теряет — она перестаёт
-существовать.** Correction мог убрать decomposition-задачу целиком; в новом
-рендере такой задачи нет ни в каком виде, и переносить состояние некуда.
-Записывать это как потерю неверно: потеря — когда сущность есть, а её состояние
-обнулили. Здесь нет сущности. След исчезнувшей задачи остаётся там же, где след
-любой прежней доставки, — во вмерженном PR предыдущего поколения, и он
-неприкосновенен (§I4).
+**A task that disappeared from the bundle does not lose its state — it stops
+existing.** A correction could have removed a decomposition task entirely; in the new
+render there is no such task in any form, and there is nowhere to carry the state over.
+Recording this as a loss is wrong: a loss is when the entity exists and its state was
+zeroed. Here there is no entity. The trace of the disappeared task stays where the trace
+of any former delivery stays — in the merged PR of the previous generation, and it is
+untouchable (§I4).
 
-**Принятый остаток: сдвиг номеров обнуляет состояние ниже.** Номера задач
-позиционны (`TASK-001`, `TASK-002`, … по порядку в рендере), а `**Depends on:**
-[TASK-00N]` в теле задачи повторяет номер соседа. Значит вставка задачи в
-середину меняет байты у всех задач ниже — содержательно тех же самых, — и
-состояние они теряют. Это осознанный выбор, а не недосмотр. Стабильный ключ
-сопоставления в теле есть (`Source: <bundle_path>#<DT-id>`), но взять его
-ключом означало бы завести **вторую идентичность задачи** рядом с байтами — и
-она расходилась бы с байтами ровно там, где `Depends on:` перенумеровался, то
-есть в том же самом случае. Вместо одного правила стало бы два, дающих разные
-ответы на один вопрос, — ровно тот дефект, который §7 разбирает под именем
-«одна величина на два вопроса», только зеркальный. Цена ограничена и направлена
-в безопасную сторону: потерянная отметка заставляет перепроверить сделанное,
-ложная — не заставляет ничего.
+**The accepted remainder: a shift of the numbers zeroes the state below.** The task
+numbers are positional (`TASK-001`, `TASK-002`, … in the order of the render), and
+`**Depends on:** [TASK-00N]` in the body of a task repeats the number of the neighbour.
+So an insertion of a task into
+the middle changes the bytes of all the tasks below — substantively the very same ones —
+and they lose the state. This is a deliberate choice, not an oversight. A stable
+matching key does exist in the body (`Source: <bundle_path>#<DT-id>`), but taking it
+as the key would mean starting **a second identity of a task** next to the bytes — and
+it would diverge from the bytes exactly where `Depends on:` was renumbered, that
+is, in the very same case. Instead of one rule there would be two, giving different
+answers to one question — exactly the defect that §7 analyses under the name
+"one value for two questions", only mirrored. The price is limited and directed
+to the safe side: a lost mark makes one recheck what was done,
+a false one makes one do nothing.
 
-**Детерминизм.** Байты переизданной спеки определяют `tasks_blob` (§I3) и
-обязаны воспроизводиться при возобновлении ревизии. Перенос это свойство не
-нарушает, потому что его вход зафиксирован тем же фактом, что и весь остальной
-рендер: источник переноса — доставленная спека **в base**, а base пришпилен в
-намерении как `base_sha` и сверяется при возобновлении (§I4). Сдвинулся base —
-это уже другое переиздание, и спека рендерится заново вместе со всем
-остальным. Отдельного поля состояние в намерении не требует по той же причине,
-по какой его не требуют статусы узлов бандла (§I4): оно целиком определено
-содержимым base.
+**Determinism.** The bytes of the reissued spec determine `tasks_blob` (§I3) and
+must be reproducible at the resumption of the revision. The carry-over does not violate
+this property, because its input is fixed by the same fact as all the rest of the
+render: the source of the carry-over is the delivered spec **in base**, and base is
+pinned down in the intent as `base_sha` and is checked at a resumption (§I4). Base
+moved — this is already another reissue, and the spec is rendered anew together with
+everything else. The state does not require a separate field in the intent for the same
+reason for which the statuses of the bundle nodes do not require it (§I4): it is
+entirely determined by the content of base.
 
-Порядок: перенос — часть рендера, то есть шага 7 §I2 (доставка), и выполняется
-до вычисления `tasks_blob` и до коммита. Блоб намерения — блоб спеки **с
-перенесённым состоянием**, иначе восстановление §I3.1 не опознало бы
-собственный коммит.
+The order: the carry-over is a part of the render, that is, of step 7 of §I2 (the
+delivery), and is performed before the computation of `tasks_blob` and before the
+commit. The blob of the intent is the blob of the spec **with the carried-over state**,
+otherwise the recovery of §I3.1 would not recognise its own commit.
 
-**Взаимодействие с §I5: `content_anchor` перенос не задевает.** Перенос меняет
-байты tasks-спеки — и только их. `content_anchor` считается по каноническому
-представлению узлов **бандла** (§I2), tasks-спека в него не входит ни одним
-байтом, а `prospective_anchor` — блоб терминального узла бандла, тоже не
-tasks-спеки. Поэтому бесследный no-op §I5 переносом не ломается: воркстрим, в
-котором апстрим не менялся, по-прежнему завершается no-op'ом, спека не
-рендерится вовсе и состояние никуда не переносится, потому что и переиздания
-нет. И обратно: переиздание, у которого изменился апстрим, не становится
-no-op'ом оттого, что перенос вернул спеке прежний вид, — §I5 спрашивает про
-бандл и ответ берёт из бандла.
+**The interaction with §I5: the carry-over does not affect `content_anchor`.** The
+carry-over changes the bytes of the tasks spec — and only them. `content_anchor` is
+computed over the canonical representation of the nodes of the **bundle** (§I2), the
+tasks spec does not enter it by a single byte, and `prospective_anchor` is the blob of
+the terminal node of the bundle, also not of the tasks spec. Therefore the traceless
+no-op of §I5 is not broken by the carry-over: a workstream in which the upstream did not
+change still ends with a no-op, the spec is not rendered at all and the state is not
+carried over anywhere, because there is no reissue either. And conversely: a reissue
+whose upstream changed does not become a no-op because the carry-over returned the
+former look to the spec — §I5 asks about the bundle and takes the answer from the
+bundle.
 
-**Замена (§I10) переносит состояние так же — из base.** Источник и здесь
-доставленная спека в base, а не спека отозванного предложения: его байтов в
-base нет (см. `supersedes` против `replaces_*` в §I10), и наследовать от него
-нечего. Это та же развилка «содержание против предложения», применённая к
-состоянию.
+**A replacement (§I10) carries the state over the same way — from base.** The source
+here too is the delivered spec in base, not the spec of the withdrawn proposal: its
+bytes are not in base (see `supersedes` versus `replaces_*` in §I10), and there is
+nothing to inherit from it. This is the same fork "content versus proposal", applied to
+the state.
 
-**За границами инварианта.** Перенос приводит **файл** в согласие с реальностью
-для неизменившихся задач — и на этом обязательство контракта кончается.
-Изменившаяся задача приходит чистой намеренно, и то, как это соотносится с
-собственной state DB spec-runner (она ключует задачи по TASK-id), решается на
-стороне spec-runner — как и весь каскад на его артефакты (§5).
+**Beyond the boundaries of the invariant.** The carry-over brings the **file** into
+agreement with reality for the unchanged tasks — and there the obligation of the
+contract ends. A changed task comes clean intentionally, and how this relates to
+spec-runner's own state DB (it keys the tasks by TASK-id) is decided on
+the side of spec-runner — like the whole cascade onto its artifacts (§5).
 
-### I12. Одобрение узла бандла — человеческий акт
+### I12. The approval of a bundle node is a human act
 
-Решение владельца 2026-09-10 отменяет его же прежнее правило для `stale`.
-`stale` означает **долг человеческого повторного одобрения**, а не разрешение
-мосту самостоятельно погасить статус. Если изменился `upstream_hashes`,
-прежняя подпись больше не подтверждает текущую связку: контракт spec-runner
-определяет `upstream_hashes` как блобы байтов, **которые были одобрены**, — а
-одобрены были другие.
+The owner's decision of 2026-09-10 revokes the owner's own former rule for `stale`.
+`stale` means **a debt of a human repeated approval**, not a permission for
+the bridge to extinguish the status on its own. If `upstream_hashes` changed,
+the former signature no longer confirms the current linkage: the spec-runner contract
+defines `upstream_hashes` as the blobs of the bytes **that were approved** — and
+it was others that were approved.
 
-Отсюда четыре следствия, и они образуют инвариант. Записаны они про supersede —
-вторым решением того же дня владелец распространил их на **любую** доставку
-(следующий блок), и читать их как ограничение по области нельзя:
+Hence four consequences, and they form an invariant. They are written about supersede —
+by the second decision of the same day the owner extended them to **any** delivery
+(the next block), and they must not be read as a restriction by scope:
 
-- supersede не переводит `draft`/`stale` узлы бандла в `approved`;
-- перед supersede весь активный DAG обязан быть человечески одобрен **уже с
-  текущими upstream-пинами**;
-- подписи узлов берутся из **результата акта одобрения**, а не синтезируются
-  задним числом из correction-PR. Первая редакция называла здесь `spec approve`
-  — это утверждение **снято**: `spec approve tasks` нормализует и штампует
-  frontmatter tasks-спеки, узлов бандла и их `approved_content_hash` не
-  касается вовсе. Актом одобрения узла является **мерж candidate-PR**, и
-  оттуда же берётся подпись (двухфазная схема ниже);
-- наличие `draft` или `stale` — fail-closed до ветки, леджера и любых
-  delivery-эффектов.
+- supersede does not move the `draft`/`stale` nodes of the bundle into `approved`;
+- before a supersede the whole active DAG must be humanly approved **already with
+  the current upstream pins**;
+- the signatures of the nodes are taken from **the result of the act of approval**, and
+  are not synthesized retroactively from the correction PR. The first wording named
+  `spec approve` here — this statement is **lifted**: `spec approve tasks` normalizes
+  and stamps the frontmatter of the tasks spec, and does not touch the bundle nodes and
+  their `approved_content_hash` at all. The act of approval of a node is **the merge of
+  the candidate PR**, and the signature is taken from there as well (the two-phase
+  scheme below);
+- the presence of `draft` or `stale` is fail-closed before the branch, the ledger and
+  any delivery effects.
 
-**Правило единое: первой доставки оно касается тоже.** Тем же решением владелец
-закрыл развилку, оставленную первой редакцией §I12: права создавать акт
-одобрения нет **ни у `deliver_for_run`, ни у supersede**. Контракт:
+**The rule is uniform: it concerns the first delivery too.** By the same decision the
+owner closed the fork left by the first wording of §I12: **neither `deliver_for_run`
+nor supersede** has the right to create an act of approval. The contract:
 
-- `--approve-node` — **единственная** дорога в `approved`, и идёт она через
-  две фазы: вызов считает пины и `approved_content_hash` и выносит узел в
-  `approval_pending` candidate-PR-ом, а личность и время дают факты мержа
-  этого PR (`mergedBy`/`mergedAt`), которые механическая финализация
-  переписывает в узел;
-- любая доставка только **проверяет**, что активный DAG уже одобрен, подписи
-  соответствуют актуальным байтам и пинам, и переносит артефакты **без
-  перештамповки**;
-- порядок работы над новым воркстримом меняется сознательно: сгенерировать
-  DAG → одобрить узлы топологически → `deliver_for_run`;
-- ~~уже существующие корректно одобренные бандлы мигрировать или переодобрять
-  не нужно~~ — **эта граница отменена** правкой того же дня: без
-  `approved_content_hash` собственные байты одобренного узла непроверяемы, и
-  такой узел несёт миграционный долг (см. «Граница миграции» ниже).
+- `--approve-node` is the **only** road to `approved`, and it goes through
+  two phases: the call computes the pins and `approved_content_hash` and takes the node
+  out into `approval_pending` by a candidate PR, and the identity and the time are given
+  by the facts of the merge of this PR (`mergedBy`/`mergedAt`), which the mechanical
+  finalization transcribes into the node;
+- any delivery only **checks** that the active DAG is already approved, that the
+  signatures correspond to the current bytes and pins, and carries the artifacts over
+  **without re-stamping**;
+- the order of work on a new workstream changes deliberately: generate
+  the DAG → approve the nodes topologically → `deliver_for_run`;
+- ~~already existing correctly approved bundles need not be migrated or
+  re-approved~~ — **this boundary is revoked** by the amendment of the same day: without
+  `approved_content_hash` the own bytes of an approved node are unverifiable, and
+  such a node carries the migration debt (see "The boundary of the migration" below).
 
-Довод владельца — про цену исключения, а не про объём правки: «контекстное
-исключение здесь опаснее объёма правки: иначе один и тот же `approved` означал
-бы человеческий акт при supersede и синтетический штамп при первой доставке.
-Именно такую двусмысленность мы сейчас устраняем». Оставить первой доставке
-право штамповать значило бы сохранить в системе величину `approved_by`, которую
-заполняют два механизма разной силы, а по артефакту их не отличить, — тот же
-класс дефекта, что §7 разбирает под именем «правило, записанное для одного
-состояния входа, для другого молча не выполняется».
+The owner's argument is about the price of an exception, not about the size of the edit:
+"a contextual exception here is more dangerous than the size of the edit: otherwise one
+and the same `approved` would mean a human act at a supersede and a synthetic stamp at
+the first delivery. It is exactly this ambiguity that we are eliminating now". Leaving
+the first delivery the right to stamp would mean keeping in the system a value
+`approved_by` that is filled by two mechanisms of different strength, which cannot be
+told apart by the artifact — the same class of defect that §7 analyses under the name
+"a rule written for one state of the input silently does not hold for another".
 
-**Граница ответственности.** Человек **решает**: выбирает узел, читает байты
-и совершает approve — мержем candidate-PR. Механика **считает**: валидирует
-узел, проверяет approved-состояние прямых upstream, вычисляет их реальные
-blob-хэши, обновляет пины, `approved_content_hash` и версию, выносит
-предложение PR-ом и после мержа **переписывает в узел уже состоявшуюся
-подпись**. Механика не принимает решения об одобрении и не создаёт подпись —
-она его **регистрирует**; всё, что она умеет добавить от себя, — это отказ.
+**The boundary of responsibility.** The human **decides**: chooses the node, reads the
+bytes and performs the approve — by the merge of the candidate PR. The mechanics
+**compute**: they validate the node, check the approved state of the direct upstreams,
+compute their real blob hashes, update the pins, `approved_content_hash` and the
+version, take the proposal out by a PR and after the merge **transcribe into the node
+the signature that has already taken place**. The mechanics do not take the decision on
+the approval and do not create the signature — they **register** it; all they can add of
+their own is a refusal.
 
-**Честно одобренный узел — один предикат на все проверки.** Величина одна,
-вопрос один (§7, «одна величина на два вопроса»): узел активного DAG **честно
-одобрен**, когда выполнены все **четыре** условия сразу:
+**An honestly approved node — one predicate for all the checks.** There is one value,
+one question (§7, "one value for two questions"): a node of the active DAG is **honestly
+approved** when all **four** conditions hold at once:
 
 1. `status: approved`;
-2. `approved_by` и `approved_at` непусты (шаблон бандла заводит
-   `approved_by: ""` до всякого approve — пустая строка есть «не подписано», а
-   не подпись);
-3. для **каждого** прямого upstream `upstream_hashes[<upstream>]` равен
-   фактическому блобу файла этого upstream **в том же дереве**;
-4. `approved_content_hash` равен хешу канонической **собственной** части узла,
-   посчитанному по его же текущим байтам.
+2. `approved_by` and `approved_at` are non-empty (the bundle template sets up
+   `approved_by: ""` before any approve — an empty string is "not signed", not
+   a signature);
+3. for **every** direct upstream `upstream_hashes[<upstream>]` equals
+   the actual blob of the file of this upstream **in the same tree**;
+4. `approved_content_hash` equals the hash of the canonical **own** part of the node,
+   computed over its own current bytes.
 
-У корневого узла (без upstream) условие (3) выполнено пусто — это единственное
-послабление, и оно не послабление, а отсутствие предмета.
+For a root node (without an upstream) condition (3) holds vacuously — this is the only
+relaxation, and it is not a relaxation but the absence of a subject.
 
-Условия (3) и (4) отвечают на **разные** половины одного вопроса «что именно
-покрывает эта подпись», и ни одно другое не заменяет: (3) помнит **чужие**
-байты, на которые узел опирался, (4) — **свои**, которые человек читал, когда
-одобрял. Цену отсутствия каждого предъявил бой: (3) — дефект spec-runner#410,
-(4) — находка ревью §I12 (тупик разобран ниже, в «Правка тела узла»).
+Conditions (3) and (4) answer **different** halves of one question "what exactly
+does this signature cover", and neither replaces the other: (3) remembers the
+**foreign** bytes on which the node relied, (4) — **its own**, which the human read when
+approving. The price of the absence of each was presented by live use: (3) — the defect
+spec-runner#410, (4) — the finding of the §I12 review (the dead end is analysed below,
+in "An edit of the node body").
 
-**Определение `approved_content_hash` — часть контракта.** Хешируется
-**каноническая собственная часть** узла: текст файла, из frontmatter которого
-удалены поля approval-контура — `status`, `version`, `approved_by`,
-`approved_at`, `upstream_hashes` и **сам `approved_content_hash`**. Остальной
-frontmatter и тело входят в хеш целиком.
+**The definition of `approved_content_hash` is a part of the contract.** What is hashed
+is **the canonical own part** of the node: the text of the file from whose frontmatter
+the fields of the approval contour are removed — `status`, `version`, `approved_by`,
+`approved_at`, `upstream_hashes` and **`approved_content_hash` itself**. The rest of the
+frontmatter and the body enter the hash in full.
 
-Буквальный хеш всего файла тут не годится по механической причине: поле лежит в
-том же frontmatter и хешировало бы **само себя** — записать значение значит
-изменить байты, по которым оно посчитано. Остальные исключения не техника, а
-предмет: `status`, `version`, подпись и пины — это и есть контур одобрения, а
-вопрос (4) — про **то, что одобряли**, а не про то, как одобрение записано.
-Отсюда полезное свойство, на котором стоит каскад: перевод узла в `stale`
-меняет только `status`, значит `approved_content_hash` остаётся верным — и
-`stale`-узел продолжает нести обе записи о том, что покрывала его подпись.
+A literal hash of the whole file will not do here for a mechanical reason: the field
+lies in the same frontmatter and would hash **itself** — to record the value means
+to change the bytes over which it is computed. The other exclusions are not technique
+but subject: `status`, `version`, the signature and the pins are the approval contour
+itself, and question (4) is about **what was approved**, not about how the approval is
+recorded. Hence a useful property on which the cascade stands: moving a node into
+`stale` changes only `status`, so `approved_content_hash` stays correct — and
+a `stale` node continues to carry both records of what its signature covered.
 
-**Это НЕ канонизация §I2, и путать их нельзя.** Проекции разные, потому что
-вопросы разные:
+**This is NOT the canonicalization of §I2, and they must not be confused.** The
+projections are different because the questions are different:
 
-| | §I2, signature-free представление | §I12, собственная часть узла |
+| | §I2, the signature-free representation | §I12, the own part of the node |
 |---|---|---|
-| вопрос | менялось ли **содержание апстрима** (весь DAG) | те ли **собственные байты**, что одобрял человек |
-| режет | `approved_by`, `approved_at`, `version` | весь approval-контур: `status`, `version`, подпись, `upstream_hashes`, себя |
-| `status` | **оставляет** (см. §I2): он влияет на допуск доставки | **режет** |
-| `version` | **режет** (правка 2026-09-11): поколение акта — не содержание | **режет** |
-| `upstream_hashes` | заменяет каноническими блобами upstream | режет |
-| область | манифест по всем узлам DAG | один узел |
-| потребитель | §I5 (`content_anchor`) | условие (4) предиката |
+| the question | did **the content of the upstream** change (the whole DAG) | are these the **own bytes** that the human approved |
+| cuts | `approved_by`, `approved_at`, `version` | the whole approval contour: `status`, `version`, the signature, `upstream_hashes`, itself |
+| `status` | **keeps** (see §I2): it affects the admission of the delivery | **cuts** |
+| `version` | **cuts** (the amendment of 2026-09-11): the generation of the act is not content | **cuts** |
+| `upstream_hashes` | replaces by the canonical blobs of the upstreams | cuts |
+| scope | a manifest over all the nodes of the DAG | one node |
+| consumer | §I5 (`content_anchor`) | condition (4) of the predicate |
 
-Сливать их в одну процедуру нельзя ровно по доводу §7: у §I2 `status`/`version`
-обязаны быть **внутри** хеша (иначе он слеп к откату узла в `draft` и к волне
-переодобрения), у §I12 — обязаны быть **снаружи** (иначе одобрение собственных
-байтов нельзя отличить от перезаписи контура). Одна процедура на два вопроса
-даст неверный ответ хотя бы на один.
+They must not be merged into one procedure exactly by the argument of §7: for §I2
+`status`/`version` must be **inside** the hash (otherwise it is blind to a rollback of a
+node into `draft` and to a wave of re-approval), for §I12 they must be **outside**
+(otherwise an approval of the own bytes cannot be told from a rewrite of the contour).
+One procedure for two questions will give a wrong answer to at least one.
 
-Поле `approved_content_hash` §I2 не вырезает и вырезать не должно: оно —
-функция собственного содержания узла, то есть говорит ровно то же, что уже
-сказали байты, и противоречить им не может. Заводить ради него третье правило
-исключений не за что.
+§I2 does not cut out the field `approved_content_hash` and must not cut it out: it is
+a function of the own content of the node, that is, it says exactly the same as the
+bytes have already said, and cannot contradict them. There is nothing to start a third
+rule of exclusions for on its account.
 
-Условие (3) задаёт смысл `stale`: у `stale`-узла пины **обязаны** продолжать
-указывать на прежние, одобренные байты — это запись «что именно покрывала
-подпись», а не устаревший мусор. Поэтому требование сходимости пинов адресовано
-`approved`-узлу и только ему: `approved` с разошедшимися пинами — состояние,
-которое контракт объявляет **незаконным**, а `stale` с разошедшимися пинами —
-нормальное состояние честного долга. Разница не в байтах, а в том, что
-утверждает статус: первый утверждает одобрение несуществующих байтов, второй —
-что одобрение просрочено и его ждут.
+Condition (3) sets the meaning of `stale`: the pins of a `stale` node **must** continue
+to point to the former, approved bytes — this is a record of "what exactly the
+signature covered", not outdated rubbish. Therefore the requirement that the pins
+converge is addressed to an `approved` node and only to it: `approved` with diverged
+pins is a state that the contract declares **unlawful**, and `stale` with diverged pins
+is the normal state of an honest debt. The difference is not in the bytes but in what
+the status asserts: the first asserts an approval of non-existent bytes, the second —
+that the approval is overdue and is awaited.
 
-**Контракт команды.** Поверхность — отдельное действие того же моста:
-`--approve-node <node-id>` (с `--run-id`, как всё остальное). Действие
-единственное в прогоне: взаимоисключающе с `--supersede`, `--deliver-approve`,
-`--abandon-revision` и `--replace-revision` — тем же гвардом и по той же
-причине, что уже разводит их между собой (молчаливая победа одного флага
-решала бы за оператора).
+**The contract of the command.** The surface is a separate action of the same bridge:
+`--approve-node <node-id>` (with `--run-id`, like everything else). The action is
+the only one in a run: mutually exclusive with `--supersede`, `--deliver-approve`,
+`--abandon-revision` and `--replace-revision` — by the same guard and for the same
+reason that already separates them from one another (a silent victory of one flag
+would decide for the operator).
 
-Команда **готовит предложение об одобрении**, а не совершает его. Актом
-одобрения считается **мерж candidate-PR** (двухфазная схема ниже); всё, что
-делает вызов, — приводит узел в предъявимый вид и выносит его на этот мерж.
+The command **prepares a proposal of approval**, and does not perform it. The act of
+approval is **the merge of the candidate PR** (the two-phase scheme below); all
+the call does is bring the node into a presentable form and take it out to this merge.
 
-1. **Вход — только node-id активного DAG, не путь.** Идентификатор
-   проверяется против состава активного DAG (с учётом `--legacy-bundle`), и
-   промах — отказ с перечнем допустимых id. Произвольный путь позволил бы
-   вынести на одобрение файл вне DAG, копию файла, файл чужого бандла — то
-   есть предложить к подписи то, чего активный граф не содержит; approve есть
-   акт о **позиции в графе**, а не о файле на диске.
-2. **Топологическая готовность upstream — по `base`, и только по нему.** Все
-   **прямые** upstream узла обязаны быть честно одобрены (предикат выше) в
-   синхронизированном `base`, то есть в **окончательных** байтах: candidate
-   вмержен, конверт проставлен финализацией. Не в рабочем дереве, не в head'е
-   открытой candidate-ветки. Это же требование, сформулированное для одного
-   узла, и есть запрет объединять зависимые уровни в один candidate-PR (ниже).
+1. **The input is only a node-id of the active DAG, not a path.** The identifier
+   is checked against the composition of the active DAG (with `--legacy-bundle` taken
+   into account), and a miss is a refusal with a list of the admissible ids. An
+   arbitrary path would allow taking out for approval a file outside the DAG, a copy of
+   a file, a file of a foreign bundle — that is, proposing for signature what the active
+   graph does not contain; an approve is an act about **a position in the graph**, not
+   about a file on disk.
+2. **The topological readiness of the upstream — by `base`, and only by it.** All
+   the **direct** upstreams of the node must be honestly approved (the predicate above)
+   in the synchronized `base`, that is, in the **final** bytes: the candidate is
+   merged, the envelope is set by the finalization. Not in the working tree, not in the
+   head of an open candidate branch. This same requirement, formulated for one
+   node, is the ban on combining dependent levels into one candidate PR (below).
 
-   Прямые, а не транзитивные: каждый approve сам требовал того же от своих
-   upstream, значит индукция покрывает всё замыкание предков. Индукция здесь
-   не допущение: условие (3) предиката ловит замыкание, собранное **не** этой
-   командой, — узел, чей upstream был одобрен помимо неё и уехал вперёд,
-   пинами не сойдётся.
-3. **Фаза 1: `draft|stale → approval_pending`, `version + 1`.** Пины узла
-   пересчитываются с фактических байтов upstream в `base`,
-   `approved_content_hash` — с его собственных; `version` растёт здесь и
-   только здесь, потому что новое поколение одобрения предлагается именно
-   этим вызовом. `approved_by`/`approved_at` **не записываются**: их
-   неоткуда взять, акт ещё не совершён. Выполняется рекурсивный каскад
-   `stale`. Всё это уходит в candidate-PR.
-4. **Повтор над честно одобренным узлом — no-op.** «Честно одобренным» — по
-   всем четырём условиям, и `approved_content_hash` здесь работает наравне с
-   пинами: совпал — байты те же, что человек одобрял. Ни записи в файл, ни
-   candidate-PR, ни инкремента `version`; RC 0 и сообщение. Это требование, а
-   не вежливость: вынеси повтор те же байты на новый мерж, сменился бы блоб
-   узла, его downstream уехал бы в `stale` (см. каскад ниже), и каждый лишний
-   вызов плодил бы долг одобрения на ровном месте — тот же довод, которым §I5
-   требует бесследности от переиздания без правок апстрима.
-5. **`approved` + разошедшийся или отсутствующий `approved_content_hash` при
-   верных пинах — явное ПЕРЕОДОБРЕНИЕ, а не no-op и не отказ.** Собственные
-   байты узла изменились с момента подписи (либо неизвестно, какие были, —
-   легаси-узел без поля), а upstream на месте: ждать нечего, человек читает
-   новые байты и одобряет их. Выполняется полная фаза 1, из какого бы статуса
-   узел ни шёл: `approval_pending`, новый `approved_content_hash`,
-   `version + 1` — и **рекурсивный каскад `stale`** по downstream, потому что
-   блоб узла изменился. Это и есть выход из тупика, который иначе запирает
-   воркстрим (см. «Правка тела узла» ниже).
-6. **`approved` с неверными пинами — fail-closed, а не молчаливая
-   перепиновка.** Это сегодняшний дефект, поставленный на ноги: в
-   spec-runner#410 механика перепиновала узел, сохранив прежнюю подпись, и тем
-   сделала ложное утверждение истинным на вид. Молчаливая перепиновка здесь
-   означала бы ровно то же самое действие, только вызванное человеком по
-   другому поводу. Порядок работы — снизу вверх по причине: **сперва одобрить
-   изменившийся upstream**, чей каскад объявит долг этому узлу, и уже из
-   объявленного долга выносить его на одобрение. Отказ называет узел,
-   ожидаемый и фактический блоб каждого разошедшегося пина и эту процедуру.
+   Direct, not transitive: every approve itself required the same of its own
+   upstreams, so induction covers the whole closure of the ancestors. Induction here
+   is not an assumption: condition (3) of the predicate catches a closure assembled
+   **not** by this command — a node whose upstream was approved apart from it and moved
+   ahead will not converge by the pins.
+3. **Phase 1: `draft|stale → approval_pending`, `version + 1`.** The pins of the node
+   are recomputed from the actual bytes of the upstreams in `base`,
+   `approved_content_hash` — from its own; `version` grows here and
+   only here, because a new generation of approval is proposed exactly
+   by this call. `approved_by`/`approved_at` **are not written**: there is
+   nowhere to take them from, the act is not performed yet. The recursive `stale`
+   cascade is performed. All this goes into the candidate PR.
+4. **A repeat over an honestly approved node is a no-op.** "Honestly approved" — by
+   all four conditions, and `approved_content_hash` works here on a par with
+   the pins: it matched — the bytes are the same that the human approved. No write to
+   the file, no candidate PR, no increment of `version`; RC 0 and a message. This is a
+   requirement, not a courtesy: should a repeat take the same bytes out to a new merge,
+   the blob of the node would change, its downstream would move into `stale` (see the
+   cascade below), and every superfluous call would spawn an approval debt out of
+   nowhere — the same argument by which §I5 requires tracelessness of a reissue without
+   edits of the upstream.
+5. **`approved` + a diverged or missing `approved_content_hash` with
+   correct pins is an explicit RE-APPROVAL, not a no-op and not a refusal.** The own
+   bytes of the node changed since the moment of signing (or it is unknown what they
+   were — a legacy node without the field), and the upstream is in place: there is
+   nothing to wait for, the human reads the new bytes and approves them. The full phase
+   1 is performed, from whatever status the node comes: `approval_pending`, a new
+   `approved_content_hash`, `version + 1` — and **the recursive `stale` cascade** over
+   the downstream, because the blob of the node changed. This is the exit from the dead
+   end that otherwise locks the workstream (see "An edit of the node body" below).
+6. **`approved` with wrong pins is fail-closed, not a silent
+   re-pinning.** This is today's defect put on its feet: in
+   spec-runner#410 the mechanics re-pinned the node, keeping the former signature, and
+   thereby made a false statement true in appearance. A silent re-pinning here
+   would mean exactly the same action, only invoked by a human on
+   another occasion. The order of work is bottom-up by cause: **first approve
+   the changed upstream**, whose cascade will declare the debt to this node, and only
+   from the declared debt take it out for approval. The refusal names the node,
+   the expected and the actual blob of every diverged pin and this procedure.
 
-   Остаётся один случай, который механически так не чинится: upstream честно
-   одобрен по всем четырём условиям, а пин downstream на него всё равно не
-   сходится. Одобрять там нечего, каскаду взяться неоткуда — значит frontmatter
-   правили в обход контракта. Выход есть, и §7 требует его назвать: **коррекция
-   в репо-владельце возвращает узел в `stale`** — статус здесь честен, потому
-   что пин противоречит фактическому upstream, — после чего узел выносится на
-   одобрение обычной заявкой. Механика этого не делает сама: она не знает,
-   правили пин или тело, а `stale` — утверждение о причине, и выдумывать его за
-   человека нельзя (тот же довод, по которому §I12 отверг возврат в `stale` как
-   лекарство от неверного merger'а). Отказ обязан назвать обе величины и этот
-   переход.
-7. **Двух ЖИВЫХ заявок над узлом не бывает — и это весь запрет.** Первая
-   редакция запрещала новый candidate над любым узлом в `approval_pending`, и
-   тем запирала воркстрим в трёх состояниях сразу («Восстановление заявки»
-   ниже). Граница проходит не по факту мержа candidate, а по **живости**
-   заявки:
+   There remains one case that is not repaired mechanically this way: the upstream is
+   honestly approved by all four conditions, and the pin of the downstream to it still
+   does not converge. There is nothing to approve there, the cascade has nowhere to
+   come from — so the frontmatter was edited bypassing the contract. There is a way out,
+   and §7 requires naming it: **a correction in the owner repo returns the node to
+   `stale`** — the status is honest here, because the pin contradicts the actual
+   upstream — after which the node is taken out for approval by an ordinary request. The
+   mechanics do not do this themselves: they do not know whether the pin or the body was
+   edited, and `stale` is a statement about the cause, and inventing it for a human is
+   not allowed (the same argument by which §I12 rejected a return to `stale` as a
+   cure for a wrong merger). The refusal must name both values and this
+   transition.
+7. **There are never two LIVE requests over a node — and this is the whole ban.** The
+   first wording forbade a new candidate over any node in `approval_pending`, and
+   thereby locked the workstream in three states at once ("The recovery of a request"
+   below). The boundary runs not by the fact of the candidate merge but by the
+   **liveness** of the request:
 
-   - candidate-PR открыт — жива, ждём человека;
-   - candidate вмержен и сверки фазы 3 сходятся — жива, следующий шаг есть, и
-     это финализация;
-   - **финализирующий PR открыт — жива всегда**, без оговорок;
-   - заявка терминальна (`completed`, `abandoned`, `invalidated`) — не жива.
+   - the candidate PR is open — alive, we wait for the human;
+   - the candidate is merged and the checks of phase 3 converge — alive, there is a next
+     step, and it is the finalization;
+   - **the finalizing PR is open — always alive**, without reservations;
+   - the request is terminal (`completed`, `abandoned`, `invalidated`) — not alive.
 
-   Пока заявка жива, повторный вызов нового candidate не заводит: он
-   реконсилирует существующую и продвигает её ровно на тот шаг, который ещё не
-   выполнен. Над **терминальной** заявкой новый candidate разрешён и является
-   штатным восстановлением, а не обходом запрета.
+   While the request is alive, a repeated call does not start a new candidate: it
+   reconciles the existing one and advances it exactly by the step that is not yet
+   performed. Over a **terminal** request a new candidate is allowed and is
+   a regular recovery, not a bypass of the ban.
 
-   **Живость заявки и живость волны — разные вопросы к разным сущностям, и
-   заимствовать один предикат для обоих нельзя.** Различие сформулировано
-   прямо, потому что именно на заимствовании контракт и сломался:
+   **The liveness of a request and the liveness of a wave are different questions to
+   different entities, and one predicate must not be borrowed for both.** The
+   difference is formulated directly, because it is exactly on the borrowing that the
+   contract broke:
 
-   - **живость ЗАЯВКИ = «у этой заявки есть следующий шаг»** — четыре строки
-     выше отвечают ровно на это. Открытый candidate ждёт человека, сошедшиеся
-     сверки ждут финализации, открытый финализирующий PR ждёт мержа; шагов не
-     осталось — заявка терминальна;
-   - **живость ВОЛНЫ = «проход по активному DAG не завершён»** — вопрос не про
-     заявку вовсе, а про то, стал ли **весь** DAG честно одобрен («Волна — это
-     один незавершённый ПРОХОД» ниже).
+   - **the liveness of a REQUEST = "this request has a next step"** — the four lines
+     above answer exactly this. An open candidate waits for the human, converged
+     checks wait for the finalization, an open finalizing PR waits for the merge; no
+     steps are left — the request is terminal;
+   - **the liveness of a WAVE = "the pass over the active DAG is not finished"** — a
+     question not about a request at all, but about whether the **whole** DAG has become
+     honestly approved ("A wave is one unfinished PASS" below).
 
-   Совпадают ответы не всегда, и расходятся они **штатно, на каждом уровне**:
-   между вмерженным уровнем `K` и заведённым `K+1` живой заявки нет ни одной —
-   зависимые уровни в одном candidate-PR запрещены, — а волна жива, потому что
-   проход не завершён. Это состояние нормальное, а не переходное недоразумение:
-   через него обязан пройти каждый уровень DAG.
+   The answers do not always coincide, and they diverge **regularly, at every level**:
+   between the merged level `K` and the started `K+1` there is not a single live
+   request — dependent levels in one candidate PR are forbidden — and the wave is alive,
+   because the pass is not finished. This state is normal, not a transitional
+   misunderstanding: every level of the DAG must pass through it.
 
-   Отсюда и запрет на заимствование. Прежняя редакция определила волну через
-   живость заявки («живёт, пока по ней есть незакрытый шаг»), то есть ответила
-   на второй вопрос ответом на первый, — и волна закрывалась в середине
-   прохода. Читать «нет живой заявки» как «волна закрыта» нельзя ни в одном
-   месте контракта; там, где нужно знать про волну, спрашивают про DAG.
-8. **Отказ не создаёт эффектов; журнальный факт — не эффект.** Отказ не пишет
-   ни байта бандла, ни статусов downstream, ни ветки, ни PR. Единственное, что
-   он вправе записать, — **терминальный статус заявки с причиной** (пункт 7 и
-   «Восстановление заявки» ниже): это журнальный факт в смысле §I4, той же
-   природы, что `abandoned` у ревизии. Проверки 1–2, 6 и сверки финализации
-   выполняются **до** первой записи.
+   Hence also the ban on the borrowing. The former wording defined the wave through
+   the liveness of a request ("lives while there is an unclosed step on it"), that is,
+   answered the second question with the answer to the first — and the wave was closed
+   in the middle of the pass. "There is no live request" must not be read as "the wave
+   is closed" in any place of the contract; where one needs to know about the wave, one
+   asks about the DAG.
+8. **A refusal creates no effects; a journal fact is not an effect.** A refusal writes
+   neither a byte of the bundle, nor the statuses of the downstream, nor a branch, nor a
+   PR. The only thing it is entitled to record is **the terminal status of the request
+   with a reason** (item 7 and "The recovery of a request" below): this is a journal
+   fact in the sense of §I4, of the same nature as `abandoned` for a revision. Checks
+   1–2, 6 and the checks of the finalization are performed **before** the first record.
 
-**Новый статус `approval_pending` — третье долговое состояние.** Для предиката
-честной одобренности он не `approved`, значит узел в нём **не** честно одобрен:
-условие (1) не выполнено, и обсуждать остальные три незачем. Для гейта доставки
-(§I2, шаг 5) он такой же долг, как `draft` и `stale`, — доставка отказывает и
-называет его. Для каскада он, наоборот, **переводится** в `stale` наравне с
-`approved`, и ветка каскада от него **продолжается**: его долг объявлен про
-другой upstream, а предложение над ним посчитано против блоба, которого после
-каскада не станет. Первая редакция ставила его в останавливающие — «долг и так
-объявлен», — и это была ошибка, разобранная в «Каскад рекурсивный» выше:
-останавливаются только `draft` и `stale`, у которых от пометки не меняется
-файл.
+**The new status `approval_pending` is the third debt state.** For the predicate of
+honest approval it is not `approved`, so a node in it is **not** honestly approved:
+condition (1) does not hold, and there is no point in discussing the other three. For
+the delivery gate (§I2, step 5) it is the same kind of debt as `draft` and `stale` — the
+delivery refuses and names it. For the cascade, on the contrary, it **is moved** into
+`stale` on a par with `approved`, and the branch of the cascade from it **continues**:
+its debt is declared about another upstream, and the proposal over it is computed
+against a blob that will not exist after the cascade. The first wording put it among
+the stopping ones — "the debt is declared anyway" — and this was a mistake, analysed in
+"The cascade is recursive" above: only `draft` and `stale` stop, whose file does not
+change from the mark.
 
-Смысл у трёх долговых статусов разный, и различать их обязана диагностика:
-`draft` — «не одобрялось»; `stale` — «одобрялось, но upstream сдвинулся»;
-`approval_pending` — «вынесено на одобрение». Первые два адресуют оператора к
-`--approve-node`, третий — либо к человеку с правом мержа (заявка жива), либо
-снова к `--approve-node` (заявка терминальна, нужен новый candidate). Статус
-узла на этот вопрос не отвечает — отвечает **статус заявки** в леджере, и
-потому в диагностике обязаны быть оба.
+The meaning of the three debt statuses is different, and the diagnostics must tell them
+apart: `draft` — "was not approved"; `stale` — "was approved, but the upstream moved";
+`approval_pending` — "taken out for approval". The first two address the operator to
+`--approve-node`, the third — either to a human with the right to merge (the request is
+alive), or again to `--approve-node` (the request is terminal, a new candidate is
+needed). The status of the node does not answer this question — **the status of the
+request** in the ledger answers it, and therefore both must be in the diagnostics.
 
-**Каскад: кто ставит `stale`.** Approve узла X меняет байты X, значит пины его
-downstream перестают сходиться. Оставить их `approved` значило бы своими руками
-создать незаконное состояние из пункта 6 выше — и следующая команда упёрлась бы
-в тупик: одобрить `approved`-узел с неверными пинами нельзя, а перевести его в
-`stale` некому. Поэтому каждый вызов, изменивший файл узла, обязан объявить
-возникший долг сам.
+**The cascade: who sets `stale`.** An approve of node X changes the bytes of X, so the
+pins of its downstream stop converging. Leaving them `approved` would mean creating with
+one's own hands the unlawful state from item 6 above — and the next command would run
+into a dead end: an `approved` node with wrong pins cannot be approved, and there is
+nobody to move it into `stale`. Therefore every call that changed the file of a node
+must declare the arisen debt itself.
 
-**Каскад рекурсивный, а не одноуровневый** (решение владельца). Алгоритм:
+**The cascade is recursive, not one-level** (the owner's decision). The algorithm:
 
-- изменился узел X;
-- каждый его downstream в статусе `approved` **или `approval_pending`**
-  переводится в `stale`;
-- **файл этого downstream от перевода изменился — значит каскад продолжается от
-  него**;
-- на узле, который уже `draft` или `stale`, ветка каскада останавливается;
-- меняется только `status`; подпись, `version`, пины и
-  `approved_content_hash` сохраняются.
+- node X changed;
+- each of its downstreams in the status `approved` **or `approval_pending`**
+  is moved into `stale`;
+- **the file of this downstream changed from the move — so the cascade continues from
+  it**;
+- at a node that is already `draft` or `stale` the branch of the cascade stops;
+- only `status` changes; the signature, `version`, the pins and
+  `approved_content_hash` are kept.
 
-`approval_pending` попал сюда правкой по ревью и раньше был в списке
-останавливающих — как «долг уже объявлен». Это было ошибкой: долг у него
-объявлен **не про тот upstream**. Узел ждёт решения по предложению,
-посчитанному против прежнего блоба X, и оставить его в этом статусе значило бы
-оставить на столе предложение, которое уже неверно. `stale` здесь честен и
-говорит ровно то, что произошло: upstream сдвинулся. Ветка каскада от него
-продолжается по общему правилу — файл изменился.
+`approval_pending` got here by the amendment after the review and was earlier in the
+list of the stopping ones — as "the debt is already declared". This was a mistake: its
+debt is declared **not about that upstream**. The node waits for a decision on a
+proposal computed against the former blob of X, and leaving it in this status would mean
+leaving on the table a proposal that is already wrong. `stale` is honest here and
+says exactly what happened: the upstream moved. The branch of the cascade from it
+continues by the general rule — the file changed.
 
-Механизм, из-за которого одного уровня мало, лежит в самой смене статуса: она
-есть **правка файла**, а файл узла входит в пин его собственных downstream.
-Одноуровневый каскад поэтому создавал бы ровно то незаконное состояние, ради
-запрета которого вводился, — просто уровнем ниже: пометив узел `stale`, он
-оставлял бы следующего за ним `approved` с пином на байты, которых уже нет.
-Рекурсия конечна и без счётчика: узел, уже несущий долг, повторно помечать
-нечем — на нём ветка и обрывается.
+The mechanism because of which one level is not enough lies in the change of status
+itself: it is **an edit of the file**, and the file of a node enters the pin of its own
+downstreams. A one-level cascade would therefore create exactly that unlawful state for
+the sake of whose ban it was introduced — simply one level below: having marked a node
+`stale`, it would leave the one following it `approved` with a pin to bytes that no
+longer exist. The recursion is finite even without a counter: a node already carrying a
+debt has nothing to be marked with again — on it the branch breaks off.
 
-Инвариант, который каскад обязан обеспечить, формулируется через результат, а
-не через обход: **после каждого коммита в дереве не остаётся `approved`-узлов с
-заведомо ложными пинами.** Это ровно предикат честной одобренности (условие
-(3)), применённый ко всему активному DAG, — то есть каскад отвечает за то же
-свойство, которое потом проверяет гейт §I12 у доставки.
+The invariant that the cascade must ensure is formulated through the result, not
+through the traversal: **after every commit no `approved` nodes with knowingly false
+pins remain in the tree.** This is exactly the predicate of honest approval (condition
+(3)) applied to the whole active DAG — that is, the cascade is responsible for the same
+property that the gate of §I12 then checks at a delivery.
 
-Меняется ровно `status` — **ни подпись, ни `version`, ни пины, ни
-`approved_content_hash`**. Пины `stale`-узла обязаны продолжать указывать на
-одобренные байты (условие (3) предиката), self-hash — на одобренные
-собственные (условие (4)), подпись остаётся записью о прошлом одобрении, а
-нового поколения одобрения не случилось. Проекция условия (4) `status` вырезает
-именно поэтому: пометка долга не вправе делать неверной запись о том, что
-покрывала подпись. Операция **создаёт долг, а не гасит его**, и ничего не
-одобряет — границы владельца она не переходит: запрет адресован approve, а
-`stale` есть его противоположность.
+Exactly `status` changes — **neither the signature, nor `version`, nor the pins, nor
+`approved_content_hash`**. The pins of a `stale` node must continue to point to
+the approved bytes (condition (3) of the predicate), the self-hash — to the approved
+own ones (condition (4)), the signature stays a record of the past approval, and
+no new generation of approval happened. The projection of condition (4) cuts out
+`status` exactly for this reason: a mark of debt is not entitled to make wrong the
+record of what the signature covered. The operation **creates a debt, and does not
+extinguish it**, and approves nothing — it does not cross the owner's boundary: the ban
+is addressed to approve, and `stale` is its opposite.
 
-Отсюда и форма работы человека: он проходит DAG топологически, сверху вниз, и
-на каждом шаге встречает узел, уже помеченный долгом — своим же предыдущим
-approve. Долг ему не приходится искать: каскад его назвал.
+Hence also the form of the human's work: they pass the DAG topologically, from top to
+bottom, and at every step meet a node already marked with a debt — by their own previous
+approve. They do not have to look for the debt: the cascade named it.
 
-**Подпись берётся у мержа candidate-PR, а не у того, кто запустил команду.**
-Первая редакция §I12 брала `approved_by` из активного GitHub-логина и
-защищалась профильным гвардом, отвергавшим ревью-контурную учётку. Ревью
-показало, что основание неверно, и владелец находку принял как
-**блокирующую**: в этом воркспейсе **агент по умолчанию действует основным,
-человеческим аккаунтом** (CLAUDE.md). Значит активный логин человека от агента
-под его же учёткой **не отличает вовсе**, и подпись, построенная на нём, ровно
-так же недоказуема, как подпись из свободного аргумента: строка валидна,
-проверить нечем.
+**The signature is taken from the merge of the candidate PR, not from the one who ran
+the command.** The first wording of §I12 took `approved_by` from the active GitHub login
+and defended itself by a profile guard that rejected the account of the review circuit.
+The review showed that the ground is wrong, and the owner accepted the finding as
+**blocking**: in this workspace **an agent acts by default with the main,
+human account** (CLAUDE.md). So the active login **does not distinguish** a human from
+an agent under the human's own account **at all**, and a signature built on it is
+exactly as unprovable as a signature from a free argument: the string is valid,
+there is nothing to check it with.
 
-**Что подпись доказывает — честный остаток.** Решение владельца: подпись
-доказывает **учётку и forge-событие**, а не физическое присутствие человека при
-конкретном мерже. Отдельная merger-учётка основанием контракта сейчас не
-делается: даже браузер и 2FA дают организационную границу доступа, но
-`mergedBy` всё равно не содержит доказательства человеческого присутствия. Это
-записано остатком, а не замаскировано, потому что предыдущая редакция пыталась
-вывести из `mergedBy` больше, чем в нём есть, — и на этом сломалась.
+**What the signature proves — the honest remainder.** The owner's decision: the
+signature proves **an account and a forge event**, not the physical presence of a human
+at a concrete merge. A separate merger account is not made a ground of the contract now:
+even a browser and 2FA give an organizational boundary of access, but
+`mergedBy` still does not contain a proof of human presence. This is
+recorded as a remainder, and not masked, because the previous wording tried
+to derive from `mergedBy` more than there is in it — and broke on this.
 
-- **`approved_by` — учётка, которой forge атрибутировала мерж** candidate-PR;
-- **`approved_at` — время этого forge-события.** Не время вызова команды (тогда
-  ничего ещё не одобрено), не `mergedAt` какого-либо correction-PR (§I7).
-  Соврала в spec-runner#410 ровно эта величина, и лечится она тем, что теперь
-  берётся у события, к которому привязано одобрение.
+- **`approved_by` is the account to which the forge attributed the merge** of the
+  candidate PR;
+- **`approved_at` is the time of this forge event.** Not the time of the call of the
+  command (nothing is approved yet then), not the `mergedAt` of some correction PR
+  (§I7). It was exactly this value that lied in spec-runner#410, and it is cured by now
+  being taken from the event to which the approval is tied.
 
-**Чего подпись НЕ доказывает.** «Candidate-PR мержит человек» остаётся
-**нормативным правилом процесса** — но соблюдение этого правила **механизм не
-доказывает**, если агент имеет доступ к авторизованной учётке. Артефакт
-утверждает ровно одно: мерж атрибутирован такой-то авторизованной учётке в
-такой-то момент. Кто в этот момент сидел за клавиатурой, из артефакта не
-следует и следовать не может.
+**What the signature does NOT prove.** "The candidate PR is merged by a human" remains
+a **normative rule of the process** — but the observance of this rule **is not proven by
+the mechanism** if the agent has access to an authorized account. The artifact
+asserts exactly one thing: the merge is attributed to such-and-such an authorized
+account at such-and-such a moment. Who sat at the keyboard at that moment does not
+follow from the artifact and cannot follow.
 
-Прежняя редакция утверждала обратное — что `merged_by` есть «единственный
-наблюдаемый различитель agent/human» и что постфактум-проверка «гарантирует
-человеческий акт». **Оба утверждения сняты как неверные** (разбор — §7: цитата
-проверялась не целиком).
+The former wording asserted the opposite — that `merged_by` is "the only
+observable agent/human discriminator" and that the after-the-fact check "guarantees
+the human act". **Both statements are lifted as incorrect** (the analysis — §7: the
+quotation was not checked in full).
 
-**Двухфазность от этого смысла не теряет.** Она связывает approval payload с
-**долговечным forge-событием и авторизованной учёткой**, а не с
-самоописанием локального процесса. Это строго сильнее прежней схемы: логин,
-который команда сообщает о себе сама, не проверяем никем, а мерж — запись в
-фордже, которую видят все и которую нельзя переписать задним числом.
+**The two-phase scheme does not lose its meaning because of this.** It ties the
+approval payload to **a durable forge event and an authorized account**, not to
+the self-description of a local process. This is strictly stronger than the former
+scheme: a login that the command reports about itself is checkable by nobody, and a
+merge is a record in the forge that everyone sees and that cannot be rewritten
+retroactively.
 
-**Место, куда позже добавится сила.** Если появится отдельная учётка,
-недоступная агентскому runtime и защищённая правилами форджи, модель доверия
-усилится **без изменения формата артефакта**: те же
-`approved_by`/`approved_at`, тот же allowlist, та же двухфазность — изменится
-только то, что стоит за учёткой. Остаток здесь не тупик, а точка расширения, и
-записан он именно так.
+**The place where strength will be added later.** If a separate account appears,
+unavailable to the agent runtime and protected by the rules of the forge, the trust
+model will be strengthened **without changing the format of the artifact**: the same
+`approved_by`/`approved_at`, the same allowlist, the same two-phase scheme — only what
+stands behind the account will change. The remainder here is not a dead end but a point
+of extension, and it is recorded exactly so.
 
-**`REVIEW_LOGIN` из §I12 убран.** Опознание контура через непустой дефолт
-(`ai-prosto`) — вторая, несовместимая семантика «списка учёток» рядом с той,
-которую репо уже принял в §I10: явный allowlist с **пустым** дефолтом,
-залоченный тестом. Две семантики у одного по виду понятия расходятся молча —
-тот же класс, что §7 разбирает под именем «одна величина на два вопроса».
+**`REVIEW_LOGIN` is removed from §I12.** Recognising the circuit through a non-empty
+default (`ai-prosto`) is a second, incompatible semantics of a "list of accounts" next
+to the one that the repo already accepted in §I10: an explicit allowlist with an
+**empty** default, locked by a test. Two semantics of what looks like one concept
+diverge silently — the same class that §7 analyses under the name "one value for two
+questions".
 
-**`authorized_approver_accounts` — отдельный список, пустой по умолчанию.**
-Подпись создаёт только мерж, выполненный учёткой из **явно
-сконфигурированного** списка авторизованных approver-учёток. Имя списка —
-`authorized_approver_accounts`, и оно намеренно говорит про **авторизацию**, а
-не про человечность: «список человеческих merger-логинов» обещал бы ровно то,
-чего механизм не проверяет. Пустой дефолт значит «подписать не может никто» —
-fail-closed, и открывается список конфигурацией прогона. Для текущего контура
-разрешён `andrei-shtanakov`; `ai-prosto` **не** разрешён, и мерж от него
-подписи не создаёт, а даёт отказ финализации.
+**`authorized_approver_accounts` is a separate list, empty by default.**
+A signature is created only by a merge performed by an account from the **explicitly
+configured** list of authorized approver accounts. The name of the list is
+`authorized_approver_accounts`, and it intentionally speaks about **authorization**, not
+about humanness: "a list of human merger logins" would promise exactly what the
+mechanism does not check. The empty default means "nobody can sign" —
+fail-closed, and the list is opened by the configuration of the run. For the current
+circuit `andrei-shtanakov` is allowed; `ai-prosto` is **not** allowed, and a merge from
+it does not create a signature but gives a refusal of the finalization.
 
-Не путать с allowlist'ом §I10: у них разные предметы и противоположная
-полярность, общее — только fail-closed по умолчанию.
+Not to be confused with the allowlist of §I10: they have different subjects and the
+opposite polarity, what is common is only fail-closed by default.
 
-| | §I10, агентские учётки | §I12, `authorized_approver_accounts` |
+| | §I10, agent accounts | §I12, `authorized_approver_accounts` |
 |---|---|---|
-| вопрос | чьё ревью **не блокирует** замену | чей мерж **создаёт** подпись |
-| что перечислено | агентские учётки | авторизованные approver-учётки |
-| пустой дефолт | блокирует любое ревью | подписать не может никто |
-| потребитель | fail-closed'ы §I10 | финализация §I12 |
+| the question | whose review **does not block** a replacement | whose merge **creates** a signature |
+| what is listed | agent accounts | authorized approver accounts |
+| the empty default | blocks any review | nobody can sign |
+| consumer | the fail-closeds of §I10 | the finalization of §I12 |
 
-**Двухфазная схема.** Курица-яйцо («подпись нужна до мержа, а берётся из
-мержа») развязана тем, что фазы пишут **разные части узла**:
+**The two-phase scheme.** The chicken-and-egg ("the signature is needed before the
+merge, and is taken from the merge") is untied by the phases writing **different parts
+of the node**:
 
-1. **Фаза 1 — candidate-PR.** `--approve-node` приводит узел в
-   `approval_pending`, считает `approved_content_hash` и upstream-пины,
-   поднимает `version` на единицу, выполняет рекурсивный каскад `stale` и
-   выносит это PR-ом. Подпись не пишется — её ещё нет.
-2. **Фаза 2 — мерж candidate-PR авторизованной учёткой** (нормативно —
-   человеком, §I12). Это и есть акт одобрения; его
-   `mergedBy`/`mergedAt` — источник подписи. PR обычный, **не** draft: draft
-   мержем не завершается, а мерж здесь и есть предмет.
-3. **Фаза 3 — механическая финализация.** Сверяет номер PR, merge-коммит,
-   candidate hash, актуальные upstream-блобы и **целостность записанного
-   решения об авторизации мержера**, после чего создаёт **второй** PR, меняющий
-   **только approval-envelope**: `approval_pending → approved`,
-   `approved_by = mergedBy`, `approved_at = mergedAt`. Ничего больше — ни
-   тела, ни пинов, ни `version`, ни `approved_content_hash`. Личность мержера
-   фаза 3 **не переавторизует**: allowlist применён один раз, при установлении
-   факта мержа (пятая сверка ниже).
+1. **Phase 1 — the candidate PR.** `--approve-node` brings the node into
+   `approval_pending`, computes `approved_content_hash` and the upstream pins,
+   raises `version` by one, performs the recursive `stale` cascade and
+   takes this out by a PR. The signature is not written — it does not exist yet.
+2. **Phase 2 — the merge of the candidate PR by an authorized account** (normatively —
+   by a human, §I12). This is the act of approval; its
+   `mergedBy`/`mergedAt` are the source of the signature. The PR is an ordinary one,
+   **not** a draft: a draft is not completed by a merge, and the merge here is the
+   subject.
+3. **Phase 3 — the mechanical finalization.** It checks the PR number, the merge commit,
+   the candidate hash, the current upstream blobs and **the integrity of the recorded
+   decision on the authorization of the merger**, after which it creates a **second**
+   PR, which changes **only the approval envelope**: `approval_pending → approved`,
+   `approved_by = mergedBy`, `approved_at = mergedAt`. Nothing more — neither
+   the body, nor the pins, nor `version`, nor `approved_content_hash`. Phase 3
+   **does not re-authorize** the identity of the merger: the allowlist is applied once,
+   when the fact of the merge is established (the fifth check below).
 
-Мерж финализирующего PR выполняет учётка из `authorized_approver_accounts` —
-как и candidate, оба approval-префикса выведены из-под общей merge-политики
-(§I9, §I12), — но **источником подписи он не является**: подпись сформирована
-фактами мержа candidate-PR и финализацией лишь переписана в узел. Это не
-формальность — именно поэтому от политики мержа второго PR не зависит ни одно
-утверждение контракта.
+The merge of the finalizing PR is performed by an account from
+`authorized_approver_accounts` — like the candidate, both approval prefixes are taken
+out from under the common merge policy (§I9, §I12) — but **it is not the source of the
+signature**: the signature is formed by the facts of the merge of the candidate PR and
+is only transcribed into the node by the finalization. This is not a formality — it is
+exactly why no statement of the contract depends on the merge policy of the second PR.
 
-**Почему развязка честная, а не переставленная во времени.** Единственное, что
-могло бы её сломать, — зависимость `approved_content_hash` от того, что пишет
-фаза 3. Её нет по построению: проекция условия (4) вырезает `status`,
-`approved_by`, `approved_at`, `version`, `upstream_hashes` и себя, то есть
-**весь** approval-envelope. Хеш, посчитанный в фазе 1 до подписи, остаётся
-верным после неё, и предикат сходится на том же значении, которое человек видел
-в candidate-PR.
+**Why the untying is honest, and not rearranged in time.** The only thing that
+could break it is a dependence of `approved_content_hash` on what phase 3 writes.
+There is none by construction: the projection of condition (4) cuts out `status`,
+`approved_by`, `approved_at`, `version`, `upstream_hashes` and itself, that is, the
+**whole** approval envelope. A hash computed in phase 1 before the signature stays
+correct after it, and the predicate converges on the same value that the human saw
+in the candidate PR.
 
-Отсюда жёсткое требование к фазе 3: **`version` она не трогает**. Не потому,
-что иначе разъедется self-hash (не разъедется — `version` из проекции вырезан),
-а по двум другим причинам. Первая: правило «только envelope» — фаза 3 обязана
-быть проверяемо-узкой, иначе она снова становится механикой, правящей
-содержание. Вторая: один акт одобрения — одно поколение документа; второй
-инкремент рассказал бы про поколение, которого не было, и разошёлся бы с тем
-`version`, который человек утвердил в candidate-PR.
+Hence a rigid requirement on phase 3: **it does not touch `version`**. Not because
+the self-hash would otherwise drift apart (it would not — `version` is cut out of the
+projection), but for two other reasons. The first: the rule "only the envelope" — phase
+3 must be verifiably narrow, otherwise it again becomes mechanics editing
+the content. The second: one act of approval — one generation of the document; a second
+increment would tell about a generation that did not exist, and would diverge from the
+`version` that the human approved in the candidate PR.
 
-**Зависимые уровни DAG в одном candidate-PR запрещены.** Это правило, а не
-рекомендация. Пин downstream считается с **байтов файла upstream целиком**, а
-окончательные байты upstream появляются только после фазы 3: до неё в дереве
-лежит `approval_pending` без подписи. Посчитай мы пин downstream в том же
-candidate-PR — он ссылался бы на состояние, которое в base никогда не попадёт:
-следующий же коммит (финализация upstream) сменит блоб, и downstream окажется
-`approved` с ложным пином, то есть ровно в незаконном состоянии пункта 6.
-Поэтому: **пока окончательный blob upstream не в base, его downstream на
-одобрение не выносится**; механически это обеспечено пунктом 2, который читает
-только `base`.
+**Dependent levels of the DAG in one candidate PR are forbidden.** This is a rule, not
+a recommendation. The pin of a downstream is computed from **the bytes of the upstream
+file as a whole**, and the final bytes of the upstream appear only after phase 3: before
+it there lies in the tree an `approval_pending` without a signature. Had we computed the
+pin of the downstream in the same candidate PR — it would refer to a state that will
+never get into base: the very next commit (the finalization of the upstream) will change
+the blob, and the downstream will turn out `approved` with a false pin, that is, exactly
+in the unlawful state of item 6. Therefore: **while the final blob of the upstream is
+not in base, its downstream is not taken out for approval**; mechanically this is
+ensured by item 2, which reads only `base`.
 
-**Независимые узлы одного уровня объединять можно** — их пины ни на что внутри
-этого же candidate-PR не ссылаются. Это единственное, что уменьшает число
-кругов: полный DAG требует по два PR на уровень, и цена схемы честно
-называется — не десяток кликов на воркстрим, а два PR на каждый уровень
-одобрения. Плата за то, что подпись стала доказуемой, взимается здесь.
+**Independent nodes of one level may be combined** — their pins refer to nothing inside
+this same candidate PR. This is the only thing that reduces the number of
+rounds: the full DAG requires two PRs per level, and the price of the scheme is named
+honestly — not a dozen clicks per workstream, but two PRs per each level of
+approval. The payment for the signature having become provable is collected here.
 
-**Финализация возобновляема — распишем по окнам.** Заявка живёт durable в
-леджере прогона (та же дисциплина write-ahead, что у ревизий §I4): номер волны
-`W`, уровень `K` и номер попытки `A`, узлы шага, `approved_content_hash`
-каждого, снимок upstream-пинов, ветка, **`head_sha` своего коммита** и номер
-candidate-PR, факты его мержа, ветка и номер финализирующего PR. К фактам мержа
-относится и **решение об авторизации мержера**, записанное вместе с ними один
-раз (пятая сверка ниже): `merged_by`, `merged_at`, идентичность мержа
-(merge-коммит и head), **отпечаток политики авторизации** и **имя переменной**,
-которую он отпечатывает. Отпечаток здесь не украшение журнала: без него
-записанное решение нельзя отличить от решения, принятого по другому списку, и
-аудит не сможет сказать, что именно было разрешено в тот момент.
+**The finalization is resumable — let us lay it out by windows.** The request lives
+durably in the ledger of the run (the same write-ahead discipline as for the revisions
+of §I4): the wave number `W`, the level `K` and the attempt number `A`, the nodes of the
+step, the `approved_content_hash` of each, the snapshot of the upstream pins, the
+branch, **the `head_sha` of its own commit** and the number of the candidate PR, the
+facts of its merge, the branch and the number of the finalizing PR. The facts of the
+merge also include **the decision on the authorization of the merger**, recorded
+together with them once (the fifth check below): `merged_by`, `merged_at`, the identity
+of the merge (the merge commit and the head), **the fingerprint of the authorization
+policy** and **the name of the variable** that it fingerprints. The fingerprint here is
+not an ornament of the journal: without it the recorded decision cannot be told from a
+decision taken by another list, and the audit will not be able to say what exactly was
+allowed at that moment.
 
-**Волна тоже живёт durable, и отдельной записью** — иначе `W` не из чего
-выбирать, а промежуток между уровнями некому пережить. Запись волны несёт:
-номер `W`, **intent** (состав активного DAG, по которому идёт проход, и его
-отпечаток), состояние (открыта → `completed` | `obsolete`) и — у `obsolete` —
-**оба** состава с причиной. Заявки на неё ссылаются полем `W`; обратной ссылки
-не нужно, состав заявок волны читается по этому полю. Подробности — «Волна — это
-один незавершённый ПРОХОД» ниже. `head_sha`
-пишется **сразу после коммита и до push** — та
-же дисциплина и по той же причине, что в §I3.1: без него падение между
-коммитом и созданием PR оставляет заявку без единственного факта, по которому
-её работу можно опознать в удалённой ветке. Запрет §I12 на опознание по имени
-ветки на этот факт и опирается, и до сих пор список содержимого заявки его не
-называл — дыра, найденная вместе с блокером про имена. Повтор `--approve-node`
-по узлу в `approval_pending` не заводит новую заявку, а продвигает
-существующую.
+**The wave too lives durably, and as a separate record** — otherwise there is nothing
+to choose `W` from, and nobody to survive the gap between the levels. The record of the
+wave carries: the number `W`, the **intent** (the composition of the active DAG over
+which the pass goes, and its fingerprint), the state (open → `completed` | `obsolete`)
+and — for `obsolete` — **both** compositions with the reason. The requests refer to it
+by the field `W`; no back link is needed, the composition of the requests of the wave is
+read by this field. The details — "A wave is one unfinished PASS" below. `head_sha`
+is written **right after the commit and before the push** — the
+same discipline and for the same reason as in §I3.1: without it a crash between
+the commit and the creation of the PR leaves the request without the only fact by which
+its work can be recognised in the remote branch. The ban of §I12 on recognition by the
+branch name relies on this very fact, and until now the list of the content of the
+request did not name it — a hole found together with the blocker about names. A repeat
+of `--approve-node` on a node in `approval_pending` does not start a new request, but
+advances the existing one.
 
-| Падение после | Что видит повтор | Что делает |
+| Crash after | What the repeat sees | What it does |
 |---|---|---|
-| фаза 1, PR ещё не создан | заявка есть, `candidate_pr` пуст, `head_sha` записан durable | повторяет создание на **своей** ветке заявки. Если PR на неё уже есть, он усыновляется **только при совпадении его head с записанным `head_sha`** — идентичность даёт запись, имя лишь ограничивает, где смотреть. Head разошёлся — fail-closed: под нашим именем чужая работа. Ответ неразличим — исход не установлен, заявка остаётся живой |
-| фаза 1, PR создан | заявка с номером, PR OPEN | ничего: ждём человека (§I9). Сообщение называет PR |
-| **candidate вмержен, финализирующего PR нет** | узел в base `approval_pending`, PR MERGED, `finalize_pr` пуст | сверяет (ниже) и создаёт финализирующий PR. Личность мержера **повторно не авторизуется**: решение записано при установлении факта мержа, и `authorized_approver_accounts` на этом пути не читается вовсе — сверяется целостность записанного |
-| факты мержа прочитаны, решение об авторизации ещё не записано | заявка есть, PR MERGED, решения в записи нет | факт не установлен: заявка **жива**, повтор читает факты и классифицирует их заново — по allowlist, актуальному на момент повтора |
-| финализирующий PR создан, не вмержен | `finalize_pr` заполнен, PR OPEN | возвращает его; второго не создаёт |
-| финализирующий PR вмержен | узел в base `approved` с подписью — предикат сходится | заявка `completed`, вызов — no-op (пункт 4) |
-| candidate закрыт без мержа | PR CLOSED-unmerged | **одобрения не было**: заявка терминализируется в `abandoned`, `version`-инкремент в base не попал и откатывать нечего. Новый вызов вправе подготовить новую заявку (пункт 7) |
-| сверка фазы 3 отказала по прочитанному факту | заявка `invalidated` с причиной, узел в base `approval_pending` | новый candidate: пересчёт пинов и self-hash по актуальному base, мерж правильной учёткой даёт верную подпись |
-| факт не установлен (`None`/`False`/`rc != 0`/сеть) | заявка **жива**, статус прежний | «факт не установлен, заявка сохранена»: ничего не закрывается и не удаляется, новая заявка не создаётся, повтор возобновляет ту же операцию |
-| финализирующий PR открыт | заявка жива всегда | возвращает его; новый candidate не заводится |
+| phase 1, the PR is not created yet | the request exists, `candidate_pr` is empty, `head_sha` is recorded durably | repeats the creation on the request's **own** branch. If a PR on it already exists, it is adopted **only when its head matches the recorded `head_sha`** — the identity is given by the record, the name only limits where to look. The head diverged — fail-closed: someone else's work under our name. The answer is indistinguishable — the outcome is not established, the request stays alive |
+| phase 1, the PR is created | the request with a number, the PR is OPEN | nothing: we wait for the human (§I9). The message names the PR |
+| **the candidate is merged, there is no finalizing PR** | the node in base is `approval_pending`, the PR is MERGED, `finalize_pr` is empty | checks (below) and creates the finalizing PR. The identity of the merger **is not authorized again**: the decision is recorded when the fact of the merge is established, and `authorized_approver_accounts` is not read on this path at all — the integrity of what is recorded is checked |
+| the facts of the merge are read, the decision on the authorization is not recorded yet | the request exists, the PR is MERGED, there is no decision in the record | the fact is not established: the request is **alive**, a repeat reads the facts and classifies them anew — by the allowlist current at the moment of the repeat |
+| the finalizing PR is created, not merged | `finalize_pr` is filled, the PR is OPEN | returns it; does not create a second one |
+| the finalizing PR is merged | the node in base is `approved` with a signature — the predicate converges | the request is `completed`, the call is a no-op (item 4) |
+| the candidate is closed without a merge | the PR is CLOSED-unmerged | **there was no approval**: the request is terminalized into `abandoned`, the `version` increment did not get into base and there is nothing to roll back. A new call is entitled to prepare a new request (item 7) |
+| a check of phase 3 refused by a read fact | the request is `invalidated` with a reason, the node in base is `approval_pending` | a new candidate: a recomputation of the pins and the self-hash by the current base, a merge by the right account gives a correct signature |
+| the fact is not established (`None`/`False`/`rc != 0`/the network) | the request is **alive**, the status is the former one | "fact not established, the request is kept": nothing is closed or deleted, a new request is not created, a repeat resumes the same operation |
+| the finalizing PR is open | the request is always alive | returns it; a new candidate is not started |
 
-Сверка фазы 3 — четыре факта, и любой несошедшийся даёт fail-closed без записи
-конверта:
+The check of phase 3 is four facts, and any one that did not converge gives fail-closed
+without a record of the envelope:
 
-- **номер PR** — тот, что записан в заявке; чужой PR подписи не даёт (тот же
-  инвариант истинности подписи, что в §I7);
-- **merge-коммит** — PR действительно вмержен в `base_ref`, и его коммит есть в
-  истории base;
-- **candidate hash** — `approved_content_hash` **пересчитывается по фактическим
-  байтам узла в base** и обязан совпасть с **двумя** величинами: с записанной в
-  заявке и с полем, лежащим в самом узле. Читать одно поле здесь мало, и это
-  ровно тот дефект, который ревью нашло: поле — то, что мы сами записали, и
-  правку **тела** узла после мержа оно не замечает по построению. Первое
-  сравнение отвечает «вмержены ли те байты, которые заявка выносила» (ловит T2),
-  второе — «пройдёт ли узел предикат после конверта» (ловит правку самого поля);
-- **актуальные upstream-блобы** — пины узла сходятся и с фактическими блобами
-  upstream в base, и со снимком пинов в заявке. Пара сравнений здесь та же по
-  смыслу, что у candidate hash, и заведена по тому же поводу: одно ловит сдвиг
-  upstream, другое — правку самих пинов. Уехал upstream между фазами (его
-  переодобрили) — заявка устарела: конверт не ставится, отказ называет обе
-  величины, заявка переводится в `invalidated`, и восстановление идёт новым
-  candidate (ниже).
+- **the PR number** — the one recorded in the request; a foreign PR does not give a
+  signature (the same invariant of the truth of the signature as in §I7);
+- **the merge commit** — the PR is indeed merged into `base_ref`, and its commit is in
+  the history of base;
+- **the candidate hash** — `approved_content_hash` **is recomputed over the actual
+  bytes of the node in base** and must match **two** values: the one recorded in
+  the request and the field lying in the node itself. Reading the field alone is not
+  enough here, and this is exactly the defect that the review found: the field is what
+  we ourselves recorded, and by construction it does not notice an edit of the **body**
+  of the node after the merge. The first comparison answers "are the bytes that the
+  request took out merged" (catches T2), the second — "will the node pass the predicate
+  after the envelope" (catches an edit of the field itself);
+- **the current upstream blobs** — the pins of the node converge both with the actual
+  blobs of the upstreams in base and with the snapshot of the pins in the request. The
+  pair of comparisons here is the same in meaning as for the candidate hash, and is
+  introduced on the same occasion: one catches a shift of the upstream, the other — an
+  edit of the pins themselves. The upstream moved between the phases (it was
+  re-approved) — the request is out of date: the envelope is not set, the refusal names
+  both values, the request is moved into `invalidated`, and the recovery goes by a new
+  candidate (below).
 
-Общее правило этих сверок, чтобы дефект не завёлся снова: **записанное поле
-сверяется с пересчитанным, а не с самим собой.** Поле отвечает на вопрос «что
-мы записали», пересчёт — «что там лежит на самом деле», и сверка имеет смысл
-только между разными ответами.
+The general rule of these checks, so that the defect does not start up again: **a
+recorded field is checked against a recomputed one, not against itself.** The field
+answers the question "what did we record", the recomputation — "what really lies
+there", and a check makes sense only between different answers.
 
-Пятая сверка — про личность, и устроена она иначе четырёх предыдущих:
-**проверка выполняется ровно один раз, а фаза 3 сверяет её результат.** Четыре
-сверки выше пересчитывают величины при каждом заходе, потому что предмет у них
-— байты в `base`, и они могли измениться. Предмет пятой — **состоявшийся акт**,
-и он измениться не может.
+The fifth check is about the identity, and it is arranged differently from the four
+previous ones: **the verification is performed exactly once, and phase 3 checks its
+result.** The four checks above recompute the values at every pass, because their
+subject is the bytes in `base`, and they could have changed. The subject of the fifth is
+**an act that has taken place**, and it cannot change.
 
-Порядок такой:
+The order is as follows:
 
-- **В момент установления факта мержа candidate** читаются forge-факты
-  (`mergedBy`, `mergedAt`, merge-коммит, head) и `mergedBy.login` сверяется с
-  `authorized_approver_accounts` **в версии, закреплённой заявкой** (с
-  2026-09-22 — репозиторий `approval-policy` по SHA, спека
-  `2026-09-22-approver-policy-trusted-source-design.md`; актуальная версия
-  обязана совпасть с закреплённой, иначе заявка `invalidated` с причиной
+- **At the moment the fact of the candidate merge is established** the forge facts are
+  read (`mergedBy`, `mergedAt`, the merge commit, the head) and `mergedBy.login` is
+  checked against `authorized_approver_accounts` **in the version pinned by the
+  request** (since 2026-09-22 — the repository `approval-policy` by SHA, the spec
+  `2026-09-22-approver-policy-trusted-source-design.md`; the current version
+  must match the pinned one, otherwise the request is `invalidated` with the reason
   `policy_changed`);
-- **решение записывается durable** — вместе с `merged_by`, `merged_at`,
-  идентичностью мержа и head, и **версией либо отпечатком политики
-  авторизации**, по которой оно принято. Записываются оба исхода: и «учётка
-  авторизована», и «вне списка» — второй с причиной, ведущей заявку в
-  `invalidated`;
-- **при возобновлении allowlist повторно не применяется**. Заход после падения
-  читает записанное решение и на этом останавливается;
-- **последующее изменение allowlist влияет только на ещё не классифицированные
-  мержи** — то есть на те, по которым решения ещё нет.
+- **the decision is recorded durably** — together with `merged_by`, `merged_at`,
+  the identity of the merge and the head, and **the version or the fingerprint of the
+  authorization policy** by which it was taken. Both outcomes are recorded: both "the
+  account is authorized" and "outside the list" — the second with the reason that leads
+  the request into `invalidated`;
+- **at a resumption the allowlist is not applied again**. A pass after a crash
+  reads the recorded decision and stops at that;
+- **a subsequent change of the allowlist affects only the merges not yet
+  classified** — that is, those for which there is no decision yet.
 
-Фаза 3 в этом месте проверяет **целостность записанного решения**, а не
-переавторизует прошлое: решение обязано относиться к тому мержу, который лежит в
-`base` (номер PR, merge-коммит, head сходятся с фактами), и нести отпечаток
-политики. Разошлось — постоянный семантический отказ по общему правилу ниже:
-запись говорит про один мерж, форджа показывает другой. Отсутствует вовсе —
-факта мержа установлено не было, заявка **жива**, и повтор устанавливает его
-заново — по версии политики, закреплённой заявкой (не по актуальной). Запись решения идёт **до**
-создания финализирующего PR: тот же write-ahead, что везде в леджере, и по той
-же причине — конверт объясняется решением, а не наоборот.
+Phase 3 at this point checks **the integrity of the recorded decision**, and does not
+re-authorize the past: the decision must refer to the merge that lies in
+`base` (the PR number, the merge commit, the head converge with the facts), and carry
+the fingerprint of the policy. It diverged — a permanent semantic refusal by the general
+rule below: the record speaks about one merge, the forge shows another. It is absent
+altogether — the fact of the merge was not established, the request is **alive**, and a
+repeat establishes it anew — by the version of the policy pinned by the request (not by
+the current one). The record of the decision goes **before**
+the creation of the finalizing PR: the same write-ahead as everywhere in the ledger, and
+for the same reason — the envelope is explained by the decision, not the other way
+round.
 
-**Довод, ради которого личность не проверяется дважды** (решение владельца):
-иначе конфигурационная правка ретроактивно уничтожала бы уже состоявшийся акт.
-Заявка, честно прошедшая авторизацию и ждущая финализации, умирала бы от того,
-что кто-то поправил список — не сделав ничего с самим мержем, которого правка
-списка не касается вовсе.
+**The argument for the sake of which the identity is not checked twice** (the owner's
+decision): otherwise a configuration edit would retroactively destroy an act that has
+already taken place. A request that honestly passed the authorization and waits for the
+finalization would die because someone corrected the list — having done nothing with
+the merge itself, which the edit of the list does not concern at all.
 
-Это не отдельный довод, а **второе следствие одного правила**, первое следствие
-которого уже записано ниже («Почему статус durable, а не выводимый»). Правило:
-**`authorized_approver_accounts` — конфигурация прогона, и читать её как факт о
-прошлом нельзя ни в одну сторону.** Следствия расходятся только направлением
-ущерба:
+This is not a separate argument, but **the second consequence of one rule**, whose first
+consequence is already written below ("Why the status is durable, not derived"). The
+rule: **`authorized_approver_accounts` is the configuration of the run, and it must not
+be read as a fact about the past in either direction.** The consequences differ only in
+the direction of the damage:
 
-| читаем конфигурацию как факт о… | что переиграла бы правка списка | что поэтому durable |
+| we read the configuration as a fact about… | what an edit of the list would replay | what is therefore durable |
 |---|---|---|
-| …мёртвости заявки | **оживила** бы похороненную (merger «вдруг стал» разрешён) | терминальный статус с причиной |
-| …авторизованности мержа | **похоронила** бы прошедшую (merger «вдруг перестал» быть разрешён) | решение об авторизации с отпечатком политики |
-
-Одна ошибка, два ущерба — поэтому и лекарство одно: **записать решение в момент,
-когда оно принято, вместе с тем, по чему оно принято.** Конфигурация отвечает на
-вопрос «кому мы разрешаем мержить», а не «кто вмержил и был ли он тогда
-разрешён»; на второй отвечает только запись. Отпечаток политики здесь не
-довесок, а то, что делает запись самодостаточной: без него решение не отвечает,
-**какой именно** список его породил, и аудит вынужден догадываться по датам.
-
-**Отпечаток политики — отпечаток РАВЕНСТВА, а не криптографическое
-доказательство** (решение владельца). Он отвечает ровно на один вопрос: тот же
-это список, что тогда, или другой. Он **не** доказывает, что список не
-подменяли, и в контракте так не называется — по тому же правилу, по которому
-подпись здесь доказывает учётку и forge-событие, а не присутствие человека:
-величина обязана обещать ровно то, что умеет.
-
-Форма оставлена реализации, и канонический хеш отсортированного allowlist
-подходит лучше ручной ревизии: список правят редко и не всегда с бампом версии,
-а хеш меняется от самой правки и потому не врёт. Вид `v1:<sha1>` здесь
-допустим — префикс отвечает за схему канонизации, чтобы смена правил сортировки
-не выглядела сменой списка. Слабость sha1 против подбора этому применению не
-мешает: подбирать нечего, сравнение идёт со своей же записью.
-
-Хранятся **и хеш, и имя переменной** — второе для аудита: без него запись
-говорит «список был вот такой», не говоря, **какой список** имелся в виду, а
-рядом живёт второй allowlist (§I10) с противоположной семантикой. При
-возобновлении ни то ни другое **не пересчитывается по текущей конфигурации** —
-авторизация не вычисляется заново, а хеш служит только тому, кто читает журнал
-потом.
-
-Агентский мерж подписи по-прежнему не создаёт: `ai-prosto` вне
-`authorized_approver_accounts`, решение записывается отрицательным, конверт не
-ставится. Изменилось не правило, а то, **когда оно применяется** и что живёт
-дальше — не список, а решение по нему.
-
-**Восстановление заявки: `invalidated`.** Отказ фазы 3 после вмерженного
-candidate оставляет узел в `approval_pending`, а перемержить уже вмерженный PR
-нельзя. Первая редакция обещала здесь «новую заявку», которую сама же
-запрещала пунктом 7, — три тупика одним дефектом (T1 неверный merger, T2
-изменившийся self-hash, T3 уехавший upstream). Правило владельца:
-
-- **постоянный семантический отказ** — merger вне allowlist (решение об этом
-  записано один раз, пятая сверка выше), разошедшийся self-hash, уехавший
-  upstream, закрытый человеком финализирующий PR, несовпавшая идентичность
-  (номер PR либо merge-коммит), **записанное решение об авторизации,
-  относящееся к другому мержу**, а также **инвалидация заявкой над upstream**
-  (ниже) — долговечно переводит заявку в терминальный **`invalidated`** с
-  записанной причиной. После этого новый candidate разрешён пунктом 7;
-- **временная невозможность установить факты** — сеть, недоступная форджа,
-  прерванный запуск — заявку **не убивает**: она остаётся живой и
-  возобновляемой, вызов отказывает и предлагает повторить.
-
-`invalidated` стоит рядом с `abandoned`, но говорит другое, и различие
-журнальное: `abandoned` — человек закрыл candidate, то есть **решил не
-одобрять**; `invalidated` — заявку сделали неисполнимой факты, и решения
-человека в ней нет. Обе терминальны, обе открывают дорогу новой заявке, обе
-неприкосновенны после записи (§I4).
-
-**Почему статус durable, а не выводимый.** Выводить мёртвость из фактов
-(«логин не в allowlist — значит мертва») дешевле, но неверно: allowlist —
-конфигурация прогона, и её правка задним числом **оживила** бы уже похороненную
-заявку, а вместе с ней и вторую, заведённую на смену. Терминальный статус,
-записанный один раз с причиной, от последующих правок конфигурации не зависит
-и остаётся тем же ответом навсегда — то же основание, по которому §I4 не
-пересчитывает завершённые ревизии.
-
-Это **первое следствие** правила «конфигурация прогона — не факт о прошлом»;
-второе живёт в пятой сверке выше (там же таблица обоих). Одно правило, два
-ущерба: здесь правка списка **оживила** бы похороненную заявку, там —
-**похоронила** бы прошедшую. Записывать их как два независимых решения было бы
-ошибкой самой по себе: разойдясь, они дали бы контракт, в котором allowlist
-задним числом действует в одну сторону и не действует в другую, — а это не
-компромисс, а просто третий способ прочитать конфигурацию как факт.
-
-**Неразличимый исход считается временной невозможностью установить факт.**
-Слой `ops` местами сознательно не различает «факта нет» и «узнать не удалось»:
-`show_file` отдаёт `None` и когда ревизии нет, и когда файла в ней нет;
-`delete_remote_branch` отдаёт `False` и при отсутствии прав, и когда ветки уже
-нет (issue #177). Пока это так, контракт обязан сказать, куда ошибаться, и
-говорит жёстко:
-
-- **перевести заявку в `invalidated` может только положительно установленный
-  семантический факт** — прочитанный, однозначный и противоречащий заявке;
-- **`None`, `False`, общий `rc != 0`, исключение сети и любой иной свёрнутый
-  исход оставляют заявку ЖИВОЙ.** Это не «пока не разберёмся» — это ответ
-  контракта: неполучение факта постоянным не бывает никогда;
-- при таком отказе **ничего не закрывается, не удаляется и новая заявка не
-  создаётся**; повтор возобновляет **ту же** операцию с того шага, где она
-  остановилась;
-- диагностика обязана сказать «**факт не установлен, заявка сохранена**» и
-  назвать, какой именно сверки это касается. Приписывать конкретную причину
-  («merger не тот», «upstream уехал») она не вправе: причина не установлена, а
-  названная наугад уводит оператора чинить то, что не сломано.
-
-**Эвристики запрещены прямым текстом.** Превращать существующие неразличимые
-`None`/`False` в постоянный отказ нельзя — ни «по контексту», ни «здесь
-очевидно, что файла просто нет», ни ради того, чтобы ветка терминализации стала
-достижимой. Это единственное место, где реализация способна незаметно обнулить
-всё правило: снаружи такая эвристика выглядит как работающая терминализация, а
-на деле хоронит живые заявки при первом же сбое сети. Запрет живёт в контракте,
-а не в голове исполнителя, именно поэтому.
-
-**Требование к наблюдаемости.** Для каждого факта, от которого зависит
-терминализация, реализация обязана выбрать одно из двух:
-
-- ввести **локально типизированный результат** — `FOUND` / `ABSENT` /
-  `UNAVAILABLE` / `FORBIDDEN`, — и переводить в `invalidated` только по
-  `ABSENT`/`FORBIDDEN`-подобным исходам, то есть по установленному факту;
-- либо честно оставить ветку терминализации **недостижимой до #177**.
-
-Второе — законный исход, а не недоделка: правило исполнимо уже сегодня, а #177
-лишь расширяет множество классифицируемого, ничего не ослабляя. Бесконечный
-retry при этом не маскирует недостающую наблюдаемость, потому что выбор сделан
-явно и записан: либо тип, либо признанная недостижимость.
-
-**Недостижимая ветка §7 не нарушает.** Правило §7 требует, чтобы у каждого
-запрещённого состояния был исполнимый выход. Здесь запрещённого состояния и не
-возникает: заявка остаётся **живой**, а у живой заявки выход есть по
-определению — следующий шаг (пункт 7). Недостижимой оказывается не дорога из
-тупика, а одна из дорог **в** терминальный статус, и её отсутствие означает
-ровно то, что оператор повторит вызов, когда факты станут читаемыми. Читать это
-как новый тупик — ошибка: тупик есть невозможность продолжить, а не
-невозможность похоронить.
-
-Асимметрия цены здесь прямая и решает вопрос. Ошибка в сторону «временно»
-стоит лишний круг: оператор повторяет вызов, заявка доводится. Ошибка в
-сторону «постоянно» убивает живую заявку и требует **заново смержить
-candidate**, то есть требует заново пройти **весь путь одобрения** — самый
-дорогой шаг схемы, который механика не вправе расходовать по своей ошибке.
-Fail-closed здесь означает «не хоронить», а не «отказать».
-
-**Новая заявка над upstream убивает живые заявки ниже — до публикации своего
-candidate.** Шестой тупик того же вида, найденный ревью: пока правило говорило
-только про **статус файла**, между перепроверкой и мержем оставалось окно.
-Заявка над downstream-узлом X посчитана против прежнего блоба U; над U
-заводится новая заявка; заявка X остаётся живой, и её candidate или finalize
-может быть смержен уже после того, как U сдвинулся, — в base попадает
-одобрение, посчитанное по байтам, которых нет. Решение владельца закрывает
-окно тем, что убивает не статус, а **заявку**:
-
-- любая новая заявка над U **до публикации своего candidate** долговечно
-  инвалидирует **все живые заявки** над узлами транзитивного downstream-замыкания
-  U. Критерий именно такой: каскад `stale` меняет файл каждого узла замыкания,
-  значит любая живая заявка внутри него посчитана против байтов, которых после
-  U не станет;
-- их открытые candidate/finalize-PR **закрываются**, ветки выводятся из
-  обращения, а причина инвалидации **связывает** убитую заявку с новой заявкой
-  над U — знание «почему её сняли» живёт в самой записи, а не в памяти
-  оператора (тот же довод, что у `replacement_reason` в §I10);
-- **если состояние PR установить нельзя или закрытие нельзя подтвердить**,
-  операция над U остаётся **возобновляемой** и mergeable candidate **не
-  публикует**. Это прямое применение правила про неустановленный факт (выше):
-  свёрнутый исход не убивает ни заявку X, ни операцию U — он просто не даёт U
-  дойти до публикации, и повтор доигрывает с того же шага;
-- **candidate U переводит встреченные `approved` и `approval_pending`
-  downstream в `stale`**, сохраняя прежние подписи, версии и пины (каскад
-  выше);
-- если заявка над U **впоследствии погибнет**, новая заявка над X разрешена:
-  прежняя уже терминально инвалидирована, а пункт 7 запрещает только две
-  **живые**.
-
-Порядок «сначала инвалидация, потом публикация candidate» — не предпочтение, а
-единственный способ закрыть окно: mergeable предложение над U не должно
-существовать раньше, чем перестанут существовать mergeable предложения ниже.
-Именно поэтому инвалидация идёт **до создания** PR, а не через draft с
-последующим ready: draft-candidate контракт уже отверг (мерж и есть акт, а
-draft мержем не завершается), и заводить его второй раз ради того же обещания
-значило бы держать два механизма на одну гарантию.
-
-**Выход из инвалидации чужой заявкой** — тот же, что из любой терминальной:
-новый candidate над X, когда очередь волны дойдёт до его уровня. Терминализация
-для него уже выполнена операцией U (запись, закрытые PR, обезвреженные ветки),
-поэтому пункт 7 пропускает его без дополнительных шагов.
-
-**Принятый остаток: пины и self-hash `approval_pending`-узла описывают
-предложение, а не одобрение.** Фаза 1 переписывает их до всякой подписи, и
-каскад, уводящий узел в `stale`, сохраняет именно эти значения. Значит у
-такого `stale`-узла они рассказывают про последнее **предложение**, а не про
-то, что покрывала прежняя подпись, — и восстановить второе из файла уже
-нельзя. Ни одна проверка от этого не страдает: условия (3) и (4) читаются
-только у `approved`-узла, а единственная дорога обратно в `approved`
-пересчитывает обе величины заново. Записано, чтобы следующий круг не прочёл
-прежнюю формулировку («пины `stale`-узла — запись о том, что покрывала
-подпись») как нарушенную: она верна для узла, пришедшего в `stale` из
-`approved`, и не обязана быть верной для пришедшего из `approval_pending`.
-
-**Терминализация предшествует новому candidate — но блокирует не всё, что в неё
-входит.** Прежняя заявка обязана быть переведена в терминальный статус **в
-леджере**, её открытые PR закрыты, ветки выведены из обращения — и только после
-этого фаза 1 заводит новый candidate. Порядок тот же, что у замены §I10: запись
-durable раньше сетевого эффекта, потому что только запись объясняет закрытие.
-Закрытие и удаление ветки идемпотентны, и падение между шагами повтор
-доигрывает.
-
-Два шага из трёх — **блокирующие**, третий нет, и различие здесь не
-стилистическое:
-
-- запись терминального статуса и **закрытие открытых PR** блокируют. Открытый
-  candidate похороненной заявки остаётся мержаемым, и его мерж создал бы подпись
-  под предложением, которое контракт уже снял со стола, — то есть ровно ту
-  ложь, ради запрета которой §I12 написан;
-- **вывод ветки из обращения — не блокирует.** С уникальным именем на заявку
-  (`A` выше) старая ветка новой заявке не мешает ничем: имена разные,
-  усыновление идёт по записанному `head_sha`, коллизии не существует. Оставшаяся
-  ветка — неубранный мусор, а не опасность.
-
-Различие обязано быть записано, потому что иначе контракт зацикливается на
-собственном примере: удаление ветки идёт через примитив, который сам же §I12
-называет неразличимым (`delete_remote_branch` отдаёт `False` и при отсутствии
-прав, и когда ветки уже нет, issue #177). Сделай этот шаг блокирующим — и
-воркстрим, где удаление не подтверждается, не сможет завести новую заявку
-**никогда**, хотя мешать ей нечему. Правило про неустановленный факт («не
-хоронить, повторить») здесь бы не помогло: оно сохраняет заявку живой, а живой
-она и так уже не является.
-
-Если PR терминализированной заявки **переоткрыли снаружи**, реконсиляция
-**отказывает**, а не признаёт две живые заявки: терминальная запись говорит
-одно, форджа другое, и разрешать это расхождение молча значит выбрать за
-человека, какое из двух предложений считать настоящим. Отказ называет обе
-записи, оба PR и переход: **закрыть переоткрытый PR**, после чего
-восстановление идёт обычным путём. Переход человеческий намеренно —
-расхождение создал человек, и только он знает, что имел в виду; закрывать
-переоткрытое механикой значило бы отменять его действие молча.
-
-**Как одобрение попадает в base — поверхность.** Гейт читает `base` (у
-переиздания это шаг 5 порядка §I2), значит и заявка, и конверт обязаны там
-оказаться, а devtools пишет в соседние репо только PR-ом:
-
-- **candidate-ветка на заявку** — `spec/<ws-id>-approve-<W>-<K>-<A>`, где `W` —
-  номер **волны** (одного прохода по DAG), `K` — порядковый номер шага (уровня)
-  внутри неё, `A` — порядковый номер **заявки** внутри этого шага; PR обычный,
-  не draft, и создаётся сразу с меткой `human-merge-required`;
-- **несколько вызовов одного шага накапливаются в этой ветке**: каждый читает
-  её head, добавляет свой узел и свой каскадный след, второго PR не создаёт.
-  Читать head обязательно — иначе второй вызов шага затёр бы работу первого;
-  а вот **готовность upstream по-прежнему сверяется по `base`** (пункт 2), и в
-  этом разница с прежней редакцией, где по head'у ветки проверялось и то и
-  другое;
-- **коммитом каждого вызова уходят все изменённые им файлы** — вынесенный узел
-  и весь рекурсивный след `stale`. Частичный коммит оставил бы в ветке
-  `approved`-узел с ложным пином, то есть то самое, что каскад обязан не
-  допускать;
-- **финализирующая ветка** — `spec/<ws-id>-approve-<W>-<K>-<A>-final`, один PR
-  на ту же заявку, только конверт; метка `human-merge-required` на нём — только
-  по human-политике (правка §I9 от 2026-09-14, ADR-ECO-011 D5);
-- **мержит candidate — человек** (§I9) из `authorized_approver_accounts`: его
-  мерж создаёт подпись. Финализирующий её лишь записывает и **по умолчанию
-  мержится агентом** из того же вызова `--approve-node` — с пином на свой
-  конверт и гейтом формы дифа (правка §I9). «Человек» здесь — правило процесса;
-  механизм видит учётку (§I12);
-
-**Номер волны выводится из леджера, а не из существующих веток** — тот же
-приём, которым §I1 выбирает номер ревизии доставки, и по той же причине: ветка
-могла быть удалена после мержа, а могла остаться от захода, который умер. `W`
-берётся как максимальный записанный плюс один; **старые волны в выборе номера
-не участвуют** и переиспользованию не подлежат.
-
-**`W` фиксируется на ВОЛНУ, а не на вызов** — иначе накопления вызовов в одной
-ветке (шаг выше) не происходит вовсе: каждый вызов уходил бы на собственное
-имя, и «второй вызов того же шага» никогда не попадал бы в тот же PR. Номер
-выбирается **один раз, при начале прохода**, и дальше все вызовы этой волны
-берут `W` **из записи**, а не пересчитывают.
-
-**Волна — это один незавершённый ПРОХОД одобрения активного DAG, а не время
-жизни одной заявки** (решение владельца). Определение:
-
-- `W` **создаётся при начале прохода** и живёт, пока не наступил один из **двух
-  закрытых исходов** (`completed` или `obsolete`, ниже);
-- **между завершением уровня `K` и созданием `K+1` волна остаётся живой**, даже
-  если живой заявки в этот момент нет;
-- `K` растёт по **топологическим уровням** внутри `W`;
-- `A` растёт при повторной заявке того же `W`/`K` после `invalidated`;
-- завершение заявки **terminal-уровня** волну **не закрывает** само по себе:
-  судьбу волны пишет **реконсиляция после сошедшегося гейта** доставки — и
-  `completed` только тогда, когда предикат честной одобренности сошёлся на
-  **всём** записанном DAG (ниже).
-
-Различие не терминологическое: прежняя редакция говорила «волна живёт, пока по
-ней есть незакрытый шаг», и читалась как «пока есть живая заявка». Это
-определение **самоопровергается на первом же уровне**. Зависимые уровни в одном
-candidate-PR запрещены, а готовность upstream сверяется по `base` (пункт 2),
-значит уровень `K+1` не может быть заведён раньше, чем уровень `K` вмержен и
-финализирован, — и между ними существует **промежуток без единой живой заявки**.
-Закройся волна там, `W` рос бы по уровням, `K` не рос бы **никогда**, а `A` не
-рос бы **вовсе**: восстановление после `invalidated` уходило бы в новую волну и
-получало новое имя без всякого `A`. Тогда и раздел ниже — «`A` различает попытки
-внутри шага, и без него восстановление зацикливалось» — становился бы неверным,
-а сам `A` мёртвой буквой: контракт нёс бы компонент имени, не различающий
-ничего, и объяснение, зачем он нужен, было бы ложным. Промежуток между уровнями
-— **штатная середина прохода**, а не его конец.
-
-**Волна несёт intent — записанный состав активного DAG.** Проход открывается не
-по пустому месту: в момент создания `W` волна записывает, **по какому именно
-DAG** она идёт — состав узлов и его отпечаток, — тем же приёмом, каким ревизия
-§I4 фиксирует `dag` и `base_sha` в `op_start`. Без этого «проход по DAG»
-остаётся фигурой речи: сказать, что проход завершён или обессмыслен, можно
-только про **записанный** состав, а не про тот, который случайно лежит в base
-сейчас.
-
-**Статус волны durable, а не выводимый** — по тому же основанию, по которому
-durable статус заявки («Почему статус durable, а не выводимый» выше). Волна —
-запись в леджере со своим номером, своим intent и своим состоянием; заявки
-ссылаются на неё полем `W`. Выводить закрытие из состояния заявок нельзя именно
-потому, что в промежутке между уровнями живых заявок нет: любой вывод
-закрывал бы волну ровно там, где она обязана жить. Отсюда же исполним и выбор
-номера абзацем выше: «максимальный записанный плюс один» читается по записям
-волн, а не по веткам и не по заявкам.
-
-**У волны ровно два закрытых исхода** (решение владельца) — не общая фраза
-«терминализирована», а перечень, из которого нельзя выпасть:
-
-- **`completed`** — **записанный** DAG целиком честно одобрен. Это тот же
-  предикат, что у гейта доставки (ниже), применённый к составу из intent;
-  пишет его успешный гейт — журнальным эффектом, не своим суждением (ниже);
-- **`obsolete`** — **положительно установлено**, что текущий состав активного
-  DAG **отличается** от записанного в intent. Сохраняются **оба** состава (их
-  отпечатки) и причина. Проход по составу, которого больше нет, нечем завершить:
-  остаток волны не «заброшен», а обессмыслен. Пишет его тот вызов, который
-  отличие установил, — `--approve-node` либо реконсиляция после сошедшегося
-  гейта (ниже); писателей два, потому что и сравнить состав может каждый из них.
-
-`obsolete` — не «что-то поменялось» и не догадка по косвенным признакам, а
-установленное отличие двух записанных величин, ровно как `invalidated` у заявки:
-причина **живёт в записи**, а не выводится при следующем чтении. Оба состава
-сохраняются по той же причине, по которой отказ по разошедшемуся пину обязан
-назвать обе величины — иначе запись говорит «стало иначе», не говоря, чем было и
-чем стало, и аудит вынужден догадываться.
-
-**`obsolete` принадлежит §I12, а не §I8, — и это не мелочь принадлежности.**
-Сравнение здесь своё: `current DAG` **↔** `wave.intent.dag`, то есть текущий
-состав против состава, записанного **этой волной**. §I8 отвечает на другой
-вопрос — «тот же ли активный DAG, что у **предыдущей доставки**», — и на новом
-воркстриме не отвечает вовсе, потому что предыдущей доставки нет. Делегируй
-`obsolete` туда — и на новом воркстриме, где волны как раз и заводятся первыми,
-исход стал бы недостижим по причине, к волне отношения не имеющей.
-
-Общим остаётся **вычислитель состава активного DAG**: одна процедура, читающая
-состав, и оба потребителя зовут её. Это ровно та граница, которая правильна и в
-предикате одобренности: делить надо **вычислитель**, а не суждение. §I8
-сравнивает свою пару величин, §I12 — свою; общий у них ответ на вопрос «что
-сейчас в составе», и второго способа его получить не заводится по тому же
-правилу, по которому не заводится второе определение одобренности (ниже).
-
-**Неустановимый состав волну не закрывает: она остаётся ЖИВОЙ с `UNAVAILABLE`.**
-Это не отдельное правило, а ещё одно следствие уже записанного ниже
-(«Неразличимый исход считается временной невозможностью установить факт»):
-положительно установленный семантический факт терминализирует, свёрнутый исход —
-никогда. Прочитать состав активного DAG не удалось (спека недоступна,
-frontmatter не разобрать, сеть) — волна жива, `obsolete` не пишется, ничего не
-закрывается, диагностика говорит «состав не установлен, волна сохранена». Тот же
-типизированный результат, что и у заявки: `UNAVAILABLE` — не `ABSENT`.
-
-Явной операции сворачивания волны сейчас **не вводим**. Оператору она не нужна:
-`completed` пишет реконсиляция после сошедшегося гейта, `obsolete` — любой
-вызов, установивший отличие составов, а живая волна с неустановленным составом
-не мешает ничему
-(следующий вызов идёт в неё же). Оба исхода наступают **побочным эффектом уже
-выполняемой работы**, и просить о них отдельно не у кого. Команда, единственная
-задача которой — закрыть запись, дала бы ручную правку журнала под видом
-операции, а §I4 её запрещает.
-
-Выходы есть у каждого состояния, и они разные:
-
-- **волна между уровнями** (живых заявок нет, DAG не одобрен) — выход штатный:
-  следующий `--approve-node` заводит уровень `K+1` **в той же** `W`, прочитав
-  её из записи. Реконсилировать нечего: запись волны переживает промежуток по
-  построению;
-- **волна, все заявки которой терминальны, а DAG не одобрен** — выход тот же,
-  что из любой терминальной заявки: новая заявка `A+1` на том же уровне (пункт
-  7 запрещает только две **живые**). Восстановление остаётся внутри прежних
-  `W`/`K` и растит `A` — ради этого волна и обязана пережить гибель всех своих
-  заявок;
-- **волна с `UNAVAILABLE`** — выход в следующий вызов, который состав
-  **установит**: он либо сойдётся с intent (проход продолжается), либо
-  разойдётся (`obsolete`). Ждать нечего и чинить руками нечего;
-- **волна `completed`, записанная гейтом** — выход в **новый проход**: следующая
-  волна получает `W+1`. Нужен он тогда, когда у DAG снова появился долг (каскад
-  от correction'а, сдвинувшийся upstream), и открывается первым же
-  `--approve-node`. Тупика тут нет ни в одну сторону: доставка уже прошла, а
-  если после неё ничего не менялось, `--approve-node` над честно одобренным
-  узлом — настоящий no-op, и волна не заводится вовсе;
-- **волна `obsolete`, закрытая `--approve-node`** — выход тем же вызовом: он
-  вправе завести новую `W` **сразу**, не требуя отдельного захода. Старая волна
-  закрыта, новый intent пишется по новому составу; прежний проход не воскресает
-  и доигрыванию не подлежит. Одним вызовом — потому что оба действия следуют из
-  одного и того же прочитанного состава: разделять их значило бы прочитать
-  состав дважды и получить право разойтись между чтениями;
-- **волна `obsolete`, закрытая реконсиляцией после гейта** — выход в **следующий
-  `--approve-node`**, который заведёт новую `W` по текущему составу. Новую волну
-  доставка не открывает и открывать не вправе: заводить проход — работа
-  `--approve-node`, а у реконсиляции право ровно одно, закрыть прежний (ниже).
-  Тупика тут нет: закрытая волна ничего не держит, а долг, из-за которого проход
-  понадобится, объявлен статусами узлов, а не записью волны;
-- **волна, чью запись `completed` гейт не смог сохранить** — доставка отказала
-  **без внешних эффектов**, значит менять нечего: выход в повтор. Ветки и PR не
-  созданы, предикат сойдётся снова, запись повторится идемпотентно. Это
-  единственное состояние в списке, которое живёт вне `--approve-node`, и потому
-  названо отдельно.
-
-**Терминальность ВСЕХ заявок волну не закрывает.** Записано отдельной строкой,
-потому что это ровно тот соблазн, что и «дешёвая» проверка закрытия ниже:
-«живых заявок не осталось» выглядит эквивалентным «проход кончился» и расходится
-с ним молча. Гибель заявки — не результат прохода, а его неудавшийся шаг;
-результат прохода описывают только два исхода выше. Волна, у которой все заявки
-`invalidated`, — это волна, которой **предстоит** заявка `A+1`, и никак не
-завершённая.
-
-Для выбора номера `completed` и `obsolete` неразличимы: обе «старые», обе
-переиспользованию не подлежат. Различие журнальное — оно отвечает на вопрос, чем
-проход кончился, тем же образом, каким `abandoned` и `invalidated` различают,
-чем кончилась заявка: одна пара про решение, другая про обстоятельства.
-
-**Основание закрытия — предикат, а не последняя заявка** (кто его фиксирует,
-разобрано ниже: судьбу волны пишет реконсиляция после сошедшегося гейта).
-Соблазн закрыть волну по
-завершении заявки терминального уровня понятен — этот уровень последний в
-топологическом порядке, — но он неверен, и неверен по свойству самого DAG:
-**активный DAG не цепочка**. У него могут быть узлы, не лежащие ни на одном
-пути к терминальному, то есть **вне его транзитивного замыкания**; их одобрение
-терминального уровня не касается вовсе, и правка такого узла не попадает даже в
-артефактный anchor (§I2, тот же довод). Закрывшись по последней заявке, волна
-объявила бы проход состоявшимся, оставив в DAG узел, до которого очередь не
-дошла, — и следующий проход открылся бы под номером `W+1` над недоделанной
-работой предыдущего, растеряв накопление вызовов ровно там, где оно нужнее
-всего.
-
-Поэтому `completed` сверяется **тем же предикатом, что и гейт доставки** — не
-«таким же», а буквально тем: каждый узел DAG честно одобрен по всем четырём
-условиям (§I7, §I2 шаг 5). Нового механизма это не заводит — предикат уже
-написан и уже вызывается; у волны он получает **второе место применения, а не
-вторую редакцию**. Предикат не сошёлся — волна **остаётся открытой**, и вызов
-называет непрошедшие узлы той же диагностикой, что и гейт.
-
-Различие в одном: гейт применяет предикат к **текущему** активному DAG, а
-закрытие волны — к составу из её **intent**. Обычно это один и тот же набор
-узлов, и тогда разницы нет вовсе. Разошлись они — сравнение составов даёт
-`obsolete` **раньше**, чем предикат успевает сойтись или не сойтись: волна
-закрывается не потому, что узлы не одобрены, а потому, что узлы уже другие.
-Порядок этих двух проверок поэтому фиксирован — сперва состав, потом предикат.
-Обратный порядок объявил бы `completed` проходу, который на самом деле шёл по
-устаревшему составу и мог бы «доодобрить» его целиком, ничего не зная про
-появившийся узел.
-
-**Второго определения одобренности в контракте быть не должно** — ни здесь, ни
-где-либо ещё. Требование записано отдельным предложением, потому что соблазн
-предсказуем: закрытию волны хватило бы «более дешёвой» проверки (все заявки
-завершены, последний уровень пройден), и такая проверка выглядела бы
-эквивалентной ровно до первого узла вне транзитивного замыкания. Дальше два
-определения расходятся молча — и это в точности болезнь, от которой контракт уже
-лечился дважды: `authority-root`, где одно понятие получило две границы, и имена
-веток, где идентичность получила второй источник помимо записанного. Оба раза
-расхождение было обнаружено не рассуждением, а поломкой. Если понадобится
-изменить, что считается честной одобренностью, менять надо **одно** место, и
-после правки оба потребителя обязаны читать новое значение без единой правки у
-себя.
-
-**Закрывает волну успешный гейт доставки — журнальным эффектом** (решение
-владельца). Кто именно пишет `completed`, обязано быть названо, потому что
-предикат сам ничего не пишет, а в предписанном порядке работы **последнего
-`--approve-node` не существует**: после мержа финализирующего PR последнего
-уровня предикат сходится, но оператор уходит в `deliver_for_run` либо
-`--supersede`, и вызова, который заметил бы схождение, больше не будет. Когда
-`--approve-node` позовут в следующий раз, это уже correction — предикат не
-сходится, волна не закрывается, и **второй проход наследует `W` первого**. То
-есть `W` перестаёт означать «один проход» ровно тем способом, ради запрета
-которого написан весь этот раздел. `completed` был недостижим в собственном
-порядке работы контракта — дефект того же вида, что шесть тупиков §7: состояние
-объявлено, дороги в него нет.
-
-**Нормативный порядок — четыре шага, и границу между вторым и третьим нельзя
-стирать** (решение владельца):
-
-1. **гейт** проверяет честную одобренность **текущего активного DAG** — по всем
-   четырём условиям предиката, как и раньше (§I7, §I2 шаг 5);
-2. **не сошёлся — отказ БЕЗ записей.** Ни судьбы волны, ни чего-либо ещё;
-3. **сошёлся — реконсилируется открытая волна**, и у этой реконсиляции ровно три
-   исхода:
-   - intent **совпал** с текущим DAG → `completed`;
-   - intent **положительно разошёлся** → `obsolete` (оба состава и причина);
-   - живой волны нет **либо её судьба уже записана** → дополнительной записи
-     нет;
-4. **только ПОСЛЕ durable-записи судьбы волны** начинаются delivery-эффекты —
-   ветка, коммит, PR, запись ревизии.
-
-**Совпадение intent частью approval-гейта не является** — терминология здесь
-несущая, и путать два шага нельзя. Гейт (шаг 1) судит о **DAG**: одобрены ли
-узлы. Реконсиляция (шаг 3) судит о **записи прежнего прохода**: чем он кончился.
-Это разные предметы, разные величины и разное время — второе выполняется
-**только тогда, когда первое сошлось**, и потому допуск не трогает вовсе.
-Назвать шаг 3 частью гейта значило бы сказать, что доставка проверяет
-одобренность двумя способами, — а второго определения одобренности в контракте
-нет (ниже).
-
-Отсюда же и правило чтения RC, снимающее самую вероятную путаницу: **`obsolete`
-описывает ПРЕЖНИЙ проход, а RC — исход ТЕКУЩЕГО вызова.** Волна, закрытая как
-устаревшая, ничего не говорит о том, удалась ли доставка, которая её закрыла;
-доставка после такой записи идёт дальше обычным порядком.
-
-Разграничение прав, без которого правка читается как возврат доставке права
-одобрять:
-
-- **гейт ЧИТАЕТ** — текущий активный DAG и общий четырёхусловный предикат. Это
-  единственный источник истины для допуска, и он тот же, что был (§I7);
-- **статус волны гейт НЕ читает и в решении о допуске не использует.** Волна
-  ничего не разрешает и ничего не запрещает; доставка над воркстримом без единой
-  записи волны проходит ровно так же, как над воркстримом с ними;
-- **право записи ОДНО** — зафиксировать судьбу открытой волны после того, как
-  гейт сошёлся. Исходов у этой судьбы два (`completed` и `obsolete`), но право
-  от их числа не растёт: описан один и тот же акт, просто целиком, а не
-  наполовину. Записать половину было бы хуже — тогда положительно установленный
-  факт («состав разошёлся») выбрасывался бы ровно в том случае, когда он
-  отрицательный, а это и есть болезнь, от которой лечились `invalidated` и
-  решение об авторизации.
-
-Прежняя формулировка — «закрытие волны не является условием доставки» —
-остаётся верной, но её надо дочитать: закрытие не является **доказательством
-одобренности** и гейтом не читается, однако успешный гейт **обязан зафиксировать
-уже установленный факт**. Разница между «не читает» и «не пишет» здесь несущая:
-право одобрять — это право **читать по-своему**, и его у доставки нет ни на
-байт. Записать вывод из чужого предиката — не одобрение, а **бухгалтерия**; §I7
-запрещает первое и о втором не говорит вовсе.
-
-**«Отказ не создаёт эффектов» остаётся в силе целиком** — и живёт в шаге 2.
-Возражение против записи `obsolete` на пути доставки было именно об этом, и
-разрешается оно порядком, а не уступкой: запись появляется **только после того,
-как гейт сошёлся**, то есть на пути **успеха**. При отказе не пишется ничего ни
-в одном исходе, и пункт 8 §I12 («отказ не пишет ни байта… единственное, что он
-вправе записать, — терминальный статус заявки») этой записью не нарушается: она
-не на его пути.
-
-**Порядок записи: идемпотентно и ДО ветки, коммита и PR.** Тот же принцип, по
-которому §I10 пишет намерение раньше единого сетевого эффекта, и по той же
-причине — журнальный факт обязан пережить падение, которое случится следом.
-Отсюда исход при неудаче: **запись не сохранилась — доставка отказывает без
-внешних эффектов**, ветки и PR не появляются, повтор начинает сначала.
-Идемпотентность делает повтор безвредным, и делает её третий исход шага 3:
-судьба уже записана — второй заход не пишет ничего, потому что запись волны, как
-и терминальный статус заявки, после записи неприкосновенна (§I4).
-
-Падение **после** записи безопасно и требует отдельного слова, потому что
-выглядит подозрительно: в журнале лежит закрытая волна, а доставки нет. Это не
-рассинхрон — судьба прежнего прохода записана верно (он действительно кончился,
-`completed` или `obsolete`), и повтор просто продолжает доставку. Статус волны о
-доставке не утверждает ничего (пункт про «не читает» выше), поэтому и
-рассинхрону взяться неоткуда. Это же снимает вопрос «а не потеряется ли
-`obsolete`, если доставка потом упадёт»: судьба прохода и исход доставки —
-независимые записи, и первая не ждёт второй.
-
-**`A` различает ПОПЫТКИ внутри шага, и без него восстановление
-зацикливалось.** Это третий блокер про имена веток за прогон, и причина у всех
-трёх одна: идентичность выводилась из имени, а не из записанного факта.
-Механика петли: заявка над X умирает в `invalidated` (скажем, candidate
-вмержен учёткой вне `authorized_approver_accounts`); штатное восстановление —
-новая заявка, и обязательно **в той же волне** (проход не завершён — весь
-активный DAG честно одобренным не стал, значит волна жива и новую открыть
-нельзя) и **на том же уровне** (`K` — номер уровня). Значит без `A` имя ветки
-новой заявки побайтово равно имени похороненной, и правило крэш-окна
-усыновляло бы её PR: новая заявка записывала бы себе номер мёртвого candidate,
-читала факты того же мержа и хоронилась на тех же фактах. Одобрить узел стало
-бы нельзя **никогда** — петля без выхода, то есть ровно то, что §7 этим же
-документом объявляет запрещённым. В варианте `abandoned` то же имя давало
-усыновление CLOSED-unmerged PR: заявка умирала, не дойдя до человека.
-
-`A` берётся из леджера как максимальный записанный для пары `(W, K)` плюс один
-— тот же приём, которым §I1 выбирает номер ревизии доставки, и с тем же
-условием: номера **терминальных** заявок не переиспользуются. Уникальность
-имени на заявку здесь не удобство именования, а то, что делает восстановление
-исполнимым.
-
-**Опознание PR по имени ветки запрещено.** После создания PR его идентичность
-устанавливается **только** по записанным в заявке `pr`, `head_sha` и ожидаемому
-артефакту; «любой PR с такой веткой» принимать за свой нельзя ни на одном пути.
-Это тот же довод, которым §I7 отверг сверку по шаблону имени: имя опознаёт не
-нашу работу, а совпадение строки, и разойтись оно может в обе стороны.
-
-Уникальность имени при этом остаётся нужной, но отвечает за **другое**: она
-защищает **создание** (на такую ветку может существовать не более одного нашего
-PR), а не **опознание** (что перед нами именно он — говорят записанные факты).
-Смешивать эти две роли и есть ошибка, которую запрет закрывает.
-
-**Усыновление PR крэш-окна запрету не противоречит — при двух условиях сразу.**
-Правило «PR на эту ветку уже есть — принимаем его» вводилось как лечение окна
-«коммит есть, PR ещё нет», и в прежней редакции опиралось на ответ форджи, то
-есть на имя. Теперь оно законно, потому что:
-
-- имя ветки уникально **на заявку** (`A` выше), значит PR на ней не может
-  принадлежать другой — ни прошлой попытке того же шага, ни другой волне.
-  Уникальность держится на трёх непереиспользуемых номерах сразу: `W` не
-  повторяется, потому что старые волны в выборе номера не участвуют, `K` — это
-  топологический уровень внутри одной волны, `A` не переиспользуется у
-  терминальных заявок. Убери у волны durable-запись — и `W` начал бы
-  повторяться, а с ним вернулась бы и коллизия имён;
-- усыновление выполняется **только** при совпадении head найденного PR с
-  `head_sha`, записанным этой заявкой до push. Идентичность устанавливает
-  запись; имя ветки лишь говорит, где смотреть.
-
-Разошёлся head — fail-closed: под нашим именем чужая работа (§I3, та же
-строка). Одного первого условия было бы мало: имя защищает от **наших**
-коллизий, но не от чужого пуша, а второе условие закрывает и это. Записано
-подробно, потому что прежняя редакция этого правила прямо противоречила запрету
-двумя абзацами выше — и следующий круг снял бы его целиком, вернув крэш-окно
-без выхода.
-
-**Удержание approval-PR от агентского мержа — два слоя, и оба обязательны.**
-Проверка `mergedBy` ловит обход **постфактум** — в момент установления факта
-мержа, единственный раз (пятая сверка выше): подпись не ставится, но круг уже
-потрачен впустую, а заявка похоронена в `invalidated`.
-Значит нужен и слой, предотвращающий штатную ошибку — агентский мерж по
-DarkFactory (ADR-ECO-011), который в этом флоте является **поведением по
-умолчанию**, а не аварией.
-
-- **Политика репо-владельца (вне devtools).** Candidate-PR approval-контура
-  мержит **только человек из явного allowlist** (finalize — по правке §I9: агент
-  по умолчанию, human-политика — настройка репо-цели). Обеспечить это
-  контракт не может: политика мержа живёт в целевом репо (spec-runner), а
-  devtools к соседям read-only. Формулируется как **требование к целевому репо**
-  и доставляется туда issue-запросом (ADR-ECO-006), а не объявляется здесь
-  выполненным.
-- **Метку вешает тот, кто создаёт PR.** `--approve-node` обязана ставить
-  `human-merge-required` **в самом вызове создания** candidate-PR (и
-  финализирующего — только по human-политике, правка §I9), а не отдельным
-  шагом после: candidate-PR без метки означал бы, что
-  создание не завершилось, и повтор его дочинит. Без этой обязанности проверка
-  гварда бессмысленна — он сверялся бы с меткой, которую никто не ставит.
-- **Автоматический мержащий контур обязан fail-closed отказываться** от PR
-  candidate-формы; финализирующая форма по имени не отказ (правка §I9) — её
-  human-политику несёт метка, а агентский мерж finalize идёт только из
-  `--approve-node` с пином и гейтом формы (в `accept-pr`/S7 такой PR — обычный,
-  с ревью). Проверяются **и имя ветки (candidate), и машинная метка**
-  (`human-merge-required`): переименованная ветка сохраняет метку, потерянная
-  метка — префикс, и любой из двух признаков достаточен для отказа. Именно
-  поэтому сбой при навешивании метки не открывает дверь: половина гварда,
-  стоящая на имени ветки, продолжает работать. Auto-merge для таких PR не
-  включается.
-- **Тест самого мержащего контура** лочит поведение: обычный PR он принимает,
-  approval-PR отвергает **без вызова merge API**. Отказ, случившийся уже внутри
-  API, доказательством не является — он оставляет открытым, что при других
-  правах мерж бы прошёл.
-
-**Проверка по имени ветки здесь не противоречит запрету выше** — у них
-противоположная полярность, и это существенно. Запрет касается **опознания**:
-принять PR за свой потому, что имя ветки совпало, нельзя — имя опознаёт строку,
-а не работу. Здесь имя работает **гардом**, который умеет только **отказать**:
-ложное срабатывание стоит несмерженного PR (человек смержит руками), пропуск
-ловится постфактум-проверкой `mergedBy`. Имя как основание отказать безопасно
-ровно настолько, насколько небезопасно имя как основание принять.
-
-Двухслойность формулируется как разделение обязанностей, а не как дублирование:
-**предотвращение** снимает штатную ошибку (агент мержит по умолчанию),
-**постфактум-проверка** ловит обход. Ни один из слоёв не является гарантом
-человечности акта и в контракте так не называется: первый — предотвращение
-штатного нарушения и defense-in-depth, вторая — сверка того, что мерж
-атрибутирован авторизованной учётке. Убрать первый слой — тратить круги на
-каждую штатную ошибку; убрать второй — поверить конфигурации мержащего контура
-на слово.
-
-Не путать с `--deliver-approve` (до devtools#386 — `--conform-approve`): тот
-проверяет и доставляет штамп **tasks-спеки** после `spec approve` владельца и
-ходит веткой `spec/<ws-id>-tasks-approve`; нормализации frontmatter больше нет.
-Предмет здесь другой — узлы бандла, и к `approved_content_hash` узлов
-`spec approve` отношения не имеет вовсе.
-
-Порядок работы оператора целиком — один и тот же на обеих доставках, отличается
-только тем, чем заканчивается. Для каждого уровня DAG, сверху вниз:
-`--approve-node` по узлам уровня → мерж candidate-PR учёткой из
-`authorized_approver_accounts` →
-`--approve-node` (или повтор по узлу) доводит финализацию → мерж
-финализирующего PR → следующий уровень. Когда одобрен весь активный DAG:
-
-- **новый воркстрим:** `deliver_for_run`;
-- **переиздание после correction'а:** `--supersede`.
-
-**Этот цикл и есть волна** — один проход одобрения активного DAG, и `W` держит
-его целиком. Стрелка «→ следующий уровень» пересекает промежуток, в котором ни
-одной живой заявки нет: предыдущий уровень уже финализирован, следующий ещё не
-заведён. Волна этот промежуток переживает (§I12, «Волна — это один
-незавершённый ПРОХОД»), иначе `K` не рос бы никогда.
-
-**Закрывается волна не внутри цикла, а на выходе из него** — успешным гейтом
-той доставки, к которой цикл ведёт. Место, где это видно, и есть строка «Когда
-одобрен весь активный DAG»: последнего `--approve-node` в цикле не существует —
-после мержа финализирующего PR последнего уровня оператор идёт в
-`deliver_for_run` либо `--supersede`, и вызова, который заметил бы схождение
-предиката, в порядке работы просто нет. Поэтому фиксирует факт тот, кто в этот
-момент работает, — гейт, и фиксирует **журнальным эффектом**, не своим
-суждением: читает он по-прежнему только текущий DAG и предикат.
-
-Гейт проверяет результат этого пути, а не предполагает его.
-
-**Что после этого делает доставка — любая.** Только **проверяет**: каждый узел
-активного DAG честно одобрен. Не одобряет, не перештамповывает, не
-перепиновывает, статусов не меняет — §I7. Проверка одна и та же у первой
-доставки, переиздания и замены; отличаются они тем, что делают ПОСЛЕ неё, а не
-тем, что считают одобрением. Отсюда наблюдаемое следствие, по которому проверку
-видно снаружи: коммит доставки несёт **ровно** tasks-спеку, файлы бандла в его
-diff не входят вовсе.
-
-Диагностика отказа обязана называть **каждый** непроходящий узел с его
-статусом (и для разошедшихся пинов — обе величины) и процедуру, а процедура у
-трёх долговых статусов разная: `draft`/`stale` и узел с миграционным долгом
-ждут `--approve-node` в топологическом порядке, `approval_pending` — мержа
-своего candidate-PR **учёткой из `authorized_approver_accounts`**, и
-диагностика обязана назвать номер этого PR. Отказ без процедуры бесполезен —
-то же требование, что у §I10. Для замены (§I10) тот же гейт стоит в шаге 1, до
-записи намерения и закрытия отзываемого PR.
-
-У первой доставки гейт — первая проверка, способная отказать, и её отказ
-штатен: свежесгенерированный бандл лежит в base целиком `draft`, потому что
-штамповать его больше некому. Это и есть новый порядок работы («сгенерировать
-DAG → одобрить узлы топологически → `deliver_for_run`»), а не регресс:
-devtools#110 наблюдал ровно то же состояние и закрыл его штампом, теперь оно
-закрывается человеком.
-
-У переиздания достижимость гейта задана порядком §I2: он стоит после §I5.
-~~Поэтому воркстрим с неодобренными узлами и неизменившимся апстримом
-завершается бесследным no-op'ом (§I5), а не отказом.~~ — **утверждение
-уточнено** (правка 2026-09-11; редакция третья, см. ниже): «неодобренные узлы»
-здесь звучало как любой долг, а «неизменившийся апстрим» при большинстве долгов
-недостижим — долговой узел двигает `content_anchor` сам, и гейт поэтому
-достижим. Какие долги составляют исключение — **слепые зоны §I5, см. §I5**;
-здесь их состав не пересказывается.
-
-~~Пояснение второй редакции: «`status`, пины и self-hash канонизация не
-режет».~~ — **посылка тоже была ложной** и снимается отдельно от вывода (ревью
-#194, второй круг). Разбор — в §I5, вместе с разбором вывода: снять вывод, не
-сняв посылку, значило бы оставить читателю всё нужное, чтобы вывести снятое
-заново.
-
-**Ложная подпись, уже лежащая в base, чинится миграционным переодобрением.**
-Предикат проверяет **согласованность** записей, а не их истинность: узел,
-которому отменённый штамп приписал чужую подпись и заодно перепиновал его на
-новые блобы, по условиям (1)–(3) выглядит безупречно. Именно в этом состоянии
-spec-runner#410 оставил `20-design.md` и `25-acceptance.md` в base.
-
-Ловит его условие (4), и ловит механически: `approved_content_hash` у таких
-узлов **отсутствует** — прежний штамп его не писал и писать не мог, потому что
-никогда не читал собственные байты узла. Отсутствующий self-hash есть
-миграционный долг (ниже), а долг гасится явным переодобрением (пункт 5):
-фаза 1 считает self-hash по байтам, вынесенным на одобрение, а подпись даёт
-мерж candidate-PR. Отдельной
-процедуры «вернуть узел в `stale` руками», которую прежняя редакция здесь
-предлагала, больше не требуется — она была обходом на месте недостающего
-условия.
-
-**Правка тела узла без смены статуса — остаток снят условием (4).** Первая
-редакция §I12 объявляла этот случай осознанным остатком: собственных
-одобренных байтов контракт нигде не записывает, ловится правка только через
-downstream, чей пин перестаёт сходиться, а правка тела терминального узла не
-ловится вовсе. Довод против второй записи был такой: она завела бы вторую
-идентичность узла рядом с подписью, со всеми последствиями из §7.
-
-**Ревью показало, что довод неверен, и владелец остаток закрыл.** Дело не в
-пропущенной диагностике, а в **тупике**. Correction правит байты
-`approved`-узла, не трогая frontmatter; после мержа его собственные пины
-по-прежнему сходятся — upstream-то не менялся, — значит по трёхусловному
-предикату он честно одобрен, и `--approve-node` над ним даёт no-op. Каскад
-запускается только успешным approve, поэтому долг downstream никто не
-объявляет. А downstream лежат `approved` с пинами на старый блоб — предикат
-нарушен, `--approve-node` на них fail-closed, перевести их в `stale` некому.
-Воркстрим заперт: единственный узел, чей approve сдвинул бы дело с места,
-считается уже одобренным.
-
-Вторая половина находки глубже тупика: подпись изменённого узла теперь
-покрывает байты, которых человек не видел, — и предикат не ловит этого **по
-построению**, потому что помнит чужие байты (пины) и не помнит своих.
-
-Отсюда и `approved_content_hash`. Это не вторая идентичность узла рядом с
-подписью, а **недостающая половина той же самой**: подпись есть утверждение
-о байтах, и запись о том, о каких именно, — часть утверждения, а не
-конкурирующая с ним величина. Пины и self-hash отвечают на одну половину
-вопроса каждый (§7 запрещает обратное — одну величину на два вопроса), и без
-второй половины подпись непроверяема в принципе. Терминальный узел, у которого
-downstream нет, теперь покрыт наравне со всеми: своя запись есть у каждого.
-
-**Что одобрением не является.** Перечень закрыт и важен ровно тем, что каждый
-пункт когда-то за одобрение принимался:
-
-- **мерж бандл-PR.** Решение devtools#110 приравнивало инициированный мерж к
-  approve, и на этом стоял штамп первой доставки. В этой части оно
-  пересмотрено (§I7): мерж вносит байты бандла в base и только;
-- **чекпойнты `plan --gated`.** Решение владельца: они node-approve **не
-  заменяют** — не оставляют долговечной подписи, привязанной к точным блобам
-  каждого узла. Считать их эквивалентом можно будет только после появления
-  такого свидетельства, и до тех пор одобрением они не считаются ни в одном
-  правиле контракта. Оговорка записана здесь, а не «подразумевается»: ровно так
-  и появляются вторые механизмы, заполняющие ту же величину;
-- **мерж финализирующего PR** (§I12, фаза 3). Он записывает в узел уже
-  состоявшуюся подпись, а не создаёт её: подпись сформирована фактами мержа
-  candidate-PR. Первая редакция говорила это про approve-PR целиком и в этом
-  ошибалась — ошибка снята вместе с механизмом «подпись от активного логина»;
-- **`spec approve` (spec-runner)** — отдельный механизм для tasks-спеки, к
-  одобрению узлов бандла отношения не имеющий.
-
-Обратное, и это важно ровно настолько же: **мерж candidate-PR одобрением
-ЯВЛЯЕТСЯ** — он и есть акт (§I12). Разница с мержем бандл-PR не в форме, а в
-предмете: бандл-PR вносит байты, candidate-PR выносит **конкретные байты
-конкретного узла** на решение и ничего, кроме этого решения, не значит.
-
-**Граница миграции: отсутствующий self-hash — это долг.** Прежняя редакция
-объявляла обратное («уже одобренные бандлы переодобрять не нужно»), и владелец
-эту границу **отменил**: находка ревью доказала, что без
-`approved_content_hash` собственные байты одобренного узла **принципиально
-непроверяемы** — не «плохо проверяемы», а никак. Одобрение, которое нечем
-предъявить, гейту предъявить нечего.
-
-Правило: узел без `approved_content_hash` считается несущим **миграционный
-долг**. Гасится он один раз и обычным путём — топологическим переодобрением
-всего активного DAG перед следующей **реальной** доставкой этого воркстрима.
-Никакого особого режима, отдельного флага и массовой миграции по флоту не
-заводится: долг предъявляется тем же гейтом и гасится теми же вызовами
-`--approve-node`, что и всякий другой.
-
-Это цена находки, а не украшение контракта: платить приходится за каждое
-одобрение, поставленное механикой до 2026-09-10, потому что ни одно из них не
-записало, какие байты одобряло. Цена ограничена и разовая — после переодобрения
-воркстрим живёт по общему правилу, а следующая доставка сверяется полностью.
-
-**Долг не будит воркстримы, которых не трогают — но миграционный будит.**
-Бесследный no-op §I5 стоит перед гейтом (§I5, §I2 шаг 4), поэтому
-`--supersede` по воркстриму, чей апстрим не менялся, завершается RC 0 и без
-единой записи. ~~Даже если весь его DAG несёт миграционный долг.~~ —
-**оговорка снята** (решение владельца 2026-09-11):
-воркстрим с миграционным долгом до no-op'а не доходит, его записанный
-`content_anchor` — v1, сравнение с v2 не установимо, §I5 не срабатывает, и
-гейт даёт RC ≠ 0. Полное правило — блок «Легаси-воркстрим после катовера».
-
-Обещание RC 0 остаётся верным ровно для того, для чего оно и заводилось: для
-воркстрима **без** долга, чей апстрим не менялся. Долг предъявляется тогда,
-когда доставка действительно предстоит.
-
-Обязанность назвать долговые узлы у no-op'а сохраняется и адресует не пустое
-множество: ему адресованы **слепые зоны §I5** — их состав, имена классов и
-сцепление определены в §I5 и здесь не пересказываются. Сообщение no-op'а
-обязано такие узлы **назвать**, чтобы оператор узнал о долге заранее, а не в
-момент, когда переиздание понадобилось срочно.
-
-### I12.w. Заявка волны — над байтами ветки волны (2026-09-22)
-
-Спека `2026-09-22-sequential-node-approval-design.md` переносит человеческий
-гейт внутрь авторинга: узлы одобряются **волнами** по уровням DAG, и §I12
-при этом **не меняется** — меняется только источник байтов узла для заявки.
-
-- Заявка волны (`propose_from_source`) читает узлы из **коммита ветки
-  волны** — поле заявки `source_sha` (write-ahead, вместе с намерением);
-  без поля заявка читает base, как прежде (переодобрение `stale` уровней
-  после `--reopen`). Self-hash считается по этим байтам, пины DAG-upstream —
-  по base (там лежат их конверты), source-слой charter — по `source_sha` и
-  едет в ветку заявки вместе с узлом (W1).
-- Правило состава base в волновом режиме (`state.authoring == waves`) —
-  **префикс DAG по уровням**; «дыра» в уровнях — отказ. Переключает режим
-  прогона, не наличие `source_sha`.
-- Каскад `stale` пропускает узлы, которых в base ещё нет; предикат
-  доставки (`read_dag_state`) неполный base по-прежнему не прощает.
-- Поколение узла в режиме `source_sha` — `max(version в base, version в
-  источнике) + 1`: «один акт — одно поколение».
-- Тело candidate несёт `run-id:` — восстановление леджера волнового
-  прогона идёт по candidate-PR последней волны.
-- Ревью candidate = публикация edge-check (evidence-коммит поверх головы
-  заявки с перезаписью `head_sha`, одобряющее ревью с маркером
-  `ai-prosto-edge-check`); поверхность коммита заявки — файлы узлов, каскад,
-  `00-discovery/*` для W1, `evidence/edge-check/` — иначе отказ до PR.
-
-Человеческих актов на бандл — **шесть**: пять мержей candidate (W1–W5;
-design+acceptance — одной заявкой уровня) + approve tasks-спеки. Таблица
-соответствия актов трём гейтам владельца — в спеке волн (§2).
-
-## 4. Наблюдаемое поведение (для приёмки)
-
-| Вход | Наблюдаемое | RC |
+| …the deadness of a request | would **revive** a buried one (the merger "suddenly became" allowed) | the terminal status with a reason |
+| …the authorization of a merge | would **bury** one that passed (the merger "suddenly stopped" being allowed) | the decision on the authorization with the fingerprint of the policy |
+
+One error, two damages — therefore the cure is one as well: **record the decision at the
+moment it is taken, together with what it is taken by.** The configuration answers the
+question "whom do we allow to merge", not "who merged and whether they were allowed
+then"; the second is answered only by the record. The fingerprint of the policy here is
+not a makeweight, but what makes the record self-sufficient: without it the decision
+does not answer **which exactly** list produced it, and the audit is forced to guess by
+the dates.
+
+**The fingerprint of the policy is a fingerprint of EQUALITY, not a cryptographic
+proof** (the owner's decision). It answers exactly one question: is this the same
+list as then, or another. It does **not** prove that the list was not
+substituted, and is not called so in the contract — by the same rule by which
+the signature here proves an account and a forge event, not the presence of a human:
+a value must promise exactly what it is able to do.
+
+The form is left to the implementation, and a canonical hash of the sorted allowlist
+suits better than a manual revision: the list is edited rarely and not always with a
+version bump, and the hash changes from the edit itself and therefore does not lie. The
+form `v1:<sha1>` is admissible here — the prefix is responsible for the canonicalization
+scheme, so that a change of the sorting rules does not look like a change of the list.
+The weakness of sha1 against a brute-force search does not hinder this application:
+there is nothing to search for, the comparison goes against one's own record.
+
+**Both the hash and the name of the variable** are stored — the second for the audit:
+without it the record says "the list was like this", not saying **which list** was
+meant, and next to it lives the second allowlist (§I10) with the opposite semantics. At
+a resumption neither the one nor the other **is recomputed by the current
+configuration** — the authorization is not computed anew, and the hash serves only the
+one who reads the journal later.
+
+An agent merge still does not create a signature: `ai-prosto` is outside
+`authorized_approver_accounts`, the decision is recorded as negative, the envelope is
+not set. What changed is not the rule but **when it is applied** and what lives
+on — not the list but the decision by it.
+
+**The recovery of a request: `invalidated`.** A refusal of phase 3 after a merged
+candidate leaves the node in `approval_pending`, and a PR already merged cannot be
+re-merged. The first wording promised here "a new request", which it itself
+forbade by item 7 — three dead ends by one defect (T1 a wrong merger, T2
+a changed self-hash, T3 a moved upstream). The owner's rule:
+
+- **a permanent semantic refusal** — a merger outside the allowlist (the decision on
+  this is recorded once, the fifth check above), a diverged self-hash, a moved
+  upstream, a finalizing PR closed by a human, an identity that did not match
+  (the PR number or the merge commit), **a recorded decision on the authorization
+  that refers to another merge**, and also **an invalidation by a request over the
+  upstream** (below) — durably moves the request into the terminal **`invalidated`**
+  with a recorded reason. After that a new candidate is allowed by item 7;
+- **a temporary impossibility to establish the facts** — the network, an unavailable
+  forge, an interrupted run — **does not kill** the request: it stays alive and
+  resumable, the call refuses and offers to repeat.
+
+`invalidated` stands next to `abandoned`, but says something else, and the distinction
+is a journal one: `abandoned` — a human closed the candidate, that is, **decided not
+to approve**; `invalidated` — the request was made unexecutable by the facts, and there
+is no decision of a human in it. Both are terminal, both open the road to a new request,
+both are untouchable after the record (§I4).
+
+**Why the status is durable, not derived.** Deriving deadness from the facts
+("the login is not in the allowlist — so it is dead") is cheaper, but wrong: the
+allowlist is the configuration of the run, and its edit would retroactively **revive**
+an already buried request, and together with it the second one, started to take its
+place. A terminal status recorded once with a reason does not depend on later edits of
+the configuration and stays the same answer forever — the same ground on which §I4 does
+not recompute completed revisions.
+
+This is **the first consequence** of the rule "the configuration of the run is not a
+fact about the past"; the second lives in the fifth check above (the table of both is
+there too). One rule, two damages: here an edit of the list would **revive** a buried
+request, there it would **bury** one that passed. Recording them as two independent
+decisions would be a mistake in itself: having diverged, they would give a contract in
+which the allowlist acts retroactively in one direction and does not act in the other —
+and this is not a compromise, but simply a third way to read the configuration as a
+fact.
+
+**An indistinguishable outcome is considered a temporary impossibility to establish the
+fact.** The `ops` layer in places deliberately does not distinguish "there is no fact"
+from "could not find out": `show_file` returns `None` both when there is no revision and
+when there is no file in it; `delete_remote_branch` returns `False` both in the absence
+of rights and when the branch is already gone (issue #177). While this is so, the
+contract must say in which direction to err, and says so rigidly:
+
+- **only a positively established semantic fact can move a request into
+  `invalidated`** — read, unambiguous and contradicting the request;
+- **`None`, `False`, a general `rc != 0`, a network exception and any other collapsed
+  outcome leave the request ALIVE.** This is not "until we sort it out" — this is the
+  answer of the contract: a failure to obtain a fact is never permanent;
+- at such a refusal **nothing is closed, nothing is deleted and a new request is not
+  created**; a repeat resumes **the same** operation from the step where it
+  stopped;
+- the diagnostics must say "**fact not established, the request is kept**"
+  and name which exactly check this concerns. They are not entitled to attribute a
+  concrete cause ("the merger is the wrong one", "the upstream moved"): the cause is not
+  established, and one named at random leads the operator away to repair what is not
+  broken.
+
+**Heuristics are forbidden in plain text.** Turning the existing indistinguishable
+`None`/`False` into a permanent refusal is not allowed — neither "by the context", nor
+"here it is obvious that the file is simply absent", nor for the sake of making the
+terminalization branch reachable. This is the only place where the implementation is
+able to nullify the whole rule unnoticed: from outside such a heuristic looks like a
+working terminalization, and in fact it buries live requests at the very first network
+failure. The ban lives in the contract, and not in the head of the implementer, exactly
+for this reason.
+
+**The requirement on observability.** For every fact on which
+the terminalization depends, the implementation must choose one of two:
+
+- introduce **a locally typed result** — `FOUND` / `ABSENT` /
+  `UNAVAILABLE` / `FORBIDDEN` — and move into `invalidated` only by
+  `ABSENT`/`FORBIDDEN`-like outcomes, that is, by an established fact;
+- or honestly leave the terminalization branch **unreachable until #177**.
+
+The second is a lawful outcome, not unfinished work: the rule is executable already
+today, and #177 only widens the set of what is classifiable, weakening nothing. An
+endless retry does not mask the missing observability here, because the choice is made
+explicitly and recorded: either a type, or an acknowledged unreachability.
+
+**§7 is not violated by an unreachable branch.** The rule of §7 requires that every
+forbidden state have an executable way out. Here no forbidden state even
+arises: the request stays **alive**, and a live request has a way out by
+definition — the next step (item 7). What turns out unreachable is not the road out of
+a dead end, but one of the roads **into** the terminal status, and its absence means
+exactly that the operator will repeat the call when the facts become readable. To read
+this as a new dead end is a mistake: a dead end is an impossibility to continue, not
+an impossibility to bury.
+
+The asymmetry of the price here is direct and decides the question. An error in the
+direction of "temporary" costs an extra round: the operator repeats the call, the
+request is brought to the end. An error in the direction of "permanent" kills a live
+request and requires **merging the candidate anew**, that is, requires passing **the
+whole path of approval** anew — the most expensive step of the scheme, which the
+mechanics are not entitled to spend by their own error. Fail-closed here means "do not
+bury", not "refuse".
+
+**A new request over an upstream kills the live requests below — before the publication
+of its candidate.** The sixth dead end of the same kind, found by the review: while the
+rule spoke only about **the status of the file**, a window remained between the recheck
+and the merge. A request over the downstream node X is computed against the former blob
+of U; a new request is started over U; the request of X stays alive, and its candidate
+or finalize can be merged already after U moved — an approval computed over bytes that
+do not exist gets into base. The owner's decision closes
+the window by killing not the status but the **request**:
+
+- any new request over U **before the publication of its candidate** durably
+  invalidates **all the live requests** over the nodes of the transitive downstream
+  closure of U. The criterion is exactly this: the `stale` cascade changes the file of
+  every node of the closure, so any live request inside it is computed against bytes
+  that will not exist after
+  U;
+- their open candidate/finalize PRs **are closed**, the branches are taken out of
+  circulation, and the reason of the invalidation **links** the killed request with the
+  new request over U — the knowledge "why it was removed" lives in the record itself,
+  not in the operator's memory (the same argument as for `replacement_reason` in §I10);
+- **if the state of a PR cannot be established or the closing cannot be confirmed**,
+  the operation over U stays **resumable** and **does not publish** a mergeable
+  candidate. This is a direct application of the rule about an unestablished fact
+  (above): a collapsed outcome kills neither the request of X nor the operation of U —
+  it simply does not let U reach the publication, and a repeat plays on from the same
+  step;
+- **the candidate of U moves the `approved` and `approval_pending`
+  downstreams it meets into `stale`**, keeping the former signatures, versions and pins
+  (the cascade above);
+- if the request over U **later perishes**, a new request over X is allowed:
+  the former one is already terminally invalidated, and item 7 forbids only two
+  **live** ones.
+
+The order "first the invalidation, then the publication of the candidate" is not a
+preference, but the only way to close the window: a mergeable proposal over U must not
+exist earlier than the mergeable proposals below stop existing.
+This is exactly why the invalidation goes **before the creation** of the PR, and not
+through a draft with a subsequent ready: the contract has already rejected a draft
+candidate (the merge is the act, and a draft is not completed by a merge), and starting
+it a second time for the sake of the same promise would mean keeping two mechanisms for
+one guarantee.
+
+**The way out of an invalidation by a foreign request** is the same as out of any
+terminal one: a new candidate over X, when the queue of the wave reaches its level. The
+terminalization for it is already performed by the operation of U (the record, the
+closed PRs, the neutralized branches), so item 7 lets it through without additional
+steps.
+
+**The accepted remainder: the pins and the self-hash of an `approval_pending` node
+describe a proposal, not an approval.** Phase 1 rewrites them before any signature, and
+the cascade that takes the node into `stale` keeps exactly these values. So for
+such a `stale` node they tell about the last **proposal**, not about
+what the former signature covered — and the second can no longer be restored from the
+file. No check suffers from this: conditions (3) and (4) are read
+only at an `approved` node, and the only road back into `approved`
+recomputes both values anew. It is recorded so that the next round does not read
+the former wording ("the pins of a `stale` node are a record of what the signature
+covered") as violated: it is true for a node that came into `stale` from
+`approved`, and need not be true for one that came from `approval_pending`.
+
+**The terminalization precedes a new candidate — but not everything that enters it
+blocks.** The former request must be moved into a terminal status **in
+the ledger**, its open PRs closed, the branches taken out of circulation — and only
+after this does phase 1 start a new candidate. The order is the same as for the
+replacement of §I10: the record is durable before the network effect, because only the
+record explains the closing. The closing and the deletion of the branch are idempotent,
+and a repeat plays on after a crash between the steps.
+
+Two steps out of three are **blocking**, the third is not, and the distinction here is
+not stylistic:
+
+- the record of the terminal status and **the closing of the open PRs** block. An open
+  candidate of a buried request stays mergeable, and its merge would create a signature
+  under a proposal that the contract has already taken off the table — that is, exactly
+  the lie for the sake of whose ban §I12 is written;
+- **taking the branch out of circulation does not block.** With a unique name per
+  request (`A` above) the old branch does not hinder the new request in anything: the
+  names are different, the adoption goes by the recorded `head_sha`, there is no
+  collision. A remaining branch is litter not cleaned up, not a danger.
+
+The distinction must be written down, because otherwise the contract loops on
+its own example: the deletion of the branch goes through a primitive that §I12 itself
+calls indistinguishable (`delete_remote_branch` returns `False` both in the absence of
+rights and when the branch is already gone, issue #177). Make this step blocking — and
+a workstream where the deletion is not confirmed will **never** be able to start a new
+request, although there is nothing to hinder it. The rule about an unestablished fact
+("do not bury, repeat") would not help here: it keeps a request alive, and this one
+is no longer alive anyway.
+
+If the PR of a terminalized request **was reopened from outside**, the reconciliation
+**refuses**, and does not acknowledge two live requests: the terminal record says
+one thing, the forge another, and resolving this divergence silently means choosing for
+the human which of the two proposals to consider the real one. The refusal names both
+records, both PRs and the transition: **close the reopened PR**, after which
+the recovery goes the ordinary way. The transition is human intentionally —
+the divergence was created by a human, and only they know what they meant; closing
+what was reopened by the mechanics would mean cancelling their action silently.
+
+**How the approval gets into base — the surface.** The gate reads `base` (in
+a reissue this is step 5 of the order of §I2), so both the request and the envelope must
+end up there, and devtools writes into the neighbour repos only by a PR:
+
+- **candidate branch per request** — `spec/<ws-id>-approve-<W>-<K>-<A>`, where `W` is
+  the number of the **wave** (one pass over the DAG), `K` is the ordinal number of the
+  step (level) inside it, `A` is the ordinal number of the **request** inside this step;
+  the PR is an ordinary one, not a draft, and is created at once with the label
+  `human-merge-required`;
+- **several calls of one step accumulate in this branch**: each reads
+  its head, adds its node and its cascade trace, and does not create a second PR.
+  Reading the head is mandatory — otherwise the second call of the step would wipe out
+  the work of the first; whereas **the readiness of the upstream is still checked by
+  `base`** (item 2), and in this lies the difference from the former wording, where both
+  were checked by the head of the
+  branch;
+- **all the files changed by a call go by its commit** — the node taken out
+  and the whole recursive `stale` trace. A partial commit would leave in the branch an
+  `approved` node with a false pin, that is, the very thing the cascade must not
+  allow;
+- **finalizing branch** — `spec/<ws-id>-approve-<W>-<K>-<A>-final`, one PR
+  for the same request, only the envelope; the label `human-merge-required` on it — only
+  under the human policy (the amendment of §I9 of 2026-09-14, ADR-ECO-011 D5);
+- **the candidate is merged by a human** (§I9) from `authorized_approver_accounts`:
+  their merge creates the signature. The finalizing one only records it and **is merged
+  by the agent by default** from the same call of `--approve-node` — with a pin to its
+  own envelope and a gate on the form of the diff (the amendment of §I9). "A human" here
+  is a rule of the process; the mechanism sees an account (§I12);
+
+**The wave number is derived from the ledger, not from the existing branches** — the
+same device by which §I1 chooses the number of the delivery revision, and for the same
+reason: a branch could have been deleted after the merge, or could have remained from a
+pass that died. `W` is taken as the maximal recorded plus one; **the old waves do not
+take part in the choice of the number** and are not subject to reuse.
+
+**`W` is fixed per WAVE, not per call** — otherwise the accumulation of calls in one
+branch (the step above) does not happen at all: every call would go to its own
+name, and "the second call of the same step" would never get into the same PR. The
+number is chosen **once, at the start of the pass**, and from then on all the calls of
+this wave take `W` **from the record**, and do not recompute it.
+
+**A wave is one unfinished PASS of approval of the active DAG, not the lifetime
+of one request** (the owner's decision). The definition:
+
+- `W` **is created at the start of the pass** and lives until one of the **two
+  closed outcomes** has occurred (`completed` or `obsolete`, below);
+- **between the completion of level `K` and the creation of `K+1` the wave stays
+  alive**, even if there is no live request at that moment;
+- `K` grows by the **topological levels** inside `W`;
+- `A` grows at a repeated request of the same `W`/`K` after `invalidated`;
+- the completion of the request of the **terminal level** does **not** close the wave
+  by itself: the fate of the wave is written by **the reconciliation after a converged
+  gate** of the delivery — and `completed` only when the predicate of honest approval
+  has converged on the **whole** recorded DAG (below).
+
+The distinction is not terminological: the former wording said "the wave lives while
+there is an unclosed step on it", and was read as "while there is a live request". This
+definition **refutes itself at the very first level**. Dependent levels in one
+candidate PR are forbidden, and the readiness of the upstream is checked by `base`
+(item 2), so level `K+1` cannot be started earlier than level `K` is merged and
+finalized — and between them there exists **a gap without a single live request**.
+Should the wave close there, `W` would grow by levels, `K` would **never** grow, and `A`
+would not grow **at all**: a recovery after `invalidated` would go into a new wave and
+get a new name without any `A`. Then the section below too — "`A` distinguishes the
+attempts within a step, and without it the recovery looped" — would become wrong,
+and `A` itself a dead letter: the contract would carry a component of the name that
+distinguishes nothing, and the explanation of why it is needed would be false. The gap
+between the levels is **the regular middle of the pass**, not its end.
+
+**A wave carries an intent — the recorded composition of the active DAG.** The pass is
+not opened on an empty spot: at the moment `W` is created the wave records **over which
+exactly DAG** it goes — the composition of the nodes and its fingerprint — by the same
+device by which the revision of §I4 fixes `dag` and `base_sha` in `op_start`. Without
+this "a pass over the DAG" stays a figure of speech: one can say that the pass is
+finished or made meaningless only about the **recorded** composition, not about the one
+that happens to lie in base
+now.
+
+**The status of the wave is durable, not derived** — on the same ground on which
+the status of a request is durable ("Why the status is durable, not derived" above). A
+wave is a record in the ledger with its own number, its own intent and its own state;
+the requests refer to it by the field `W`. Deriving the closing from the state of the
+requests is not allowed exactly because there are no live requests in the gap between
+the levels: any derivation would close the wave exactly where it must live. From here
+the choice of the number in the paragraph above is executable too: "the maximal recorded
+plus one" is read by the records of the waves, not by the branches and not by the
+requests.
+
+**A wave has exactly two closed outcomes** (the owner's decision) — not a general phrase
+"terminalized", but a list out of which one cannot fall:
+
+- **`completed`** — the **recorded** DAG is honestly approved as a whole. This is the
+  same predicate as that of the delivery gate (below), applied to the composition from
+  the intent; it is written by a successful gate — as a journal effect, not by its own
+  judgement (below);
+- **`obsolete`** — it is **positively established** that the current composition of the
+  active DAG **differs** from the one recorded in the intent. **Both** compositions
+  (their fingerprints) and the reason are preserved. There is nothing to finish a pass
+  over a composition that no longer exists with: the remainder of the wave is not
+  "abandoned" but made meaningless. It is written by the call that established the
+  difference — `--approve-node` or the reconciliation after a converged
+  gate (below); there are two writers, because each of them can compare the composition
+  as well.
+
+`obsolete` is not "something changed" and not a guess by indirect signs, but
+an established difference of two recorded values, exactly like `invalidated` for a
+request: the reason **lives in the record**, and is not derived at the next read. Both
+compositions are preserved for the same reason for which a refusal on a diverged pin
+must name both values — otherwise the record says "it became different", not saying
+what it was and what it became, and the audit is forced to guess.
+
+**`obsolete` belongs to §I12, not to §I8 — and this is not a trifle of belonging.**
+The comparison here is its own: `current DAG` **↔** `wave.intent.dag`, that is, the
+current composition against the composition recorded **by this wave**. §I8 answers
+another question — "is it the same active DAG as that of **the previous delivery**" —
+and on a new workstream does not answer at all, because there is no previous delivery.
+Delegate `obsolete` there — and on a new workstream, where the waves are in fact started
+first, the outcome would become unreachable for a reason that has nothing to do with
+the wave.
+
+What stays common is **the computer of the composition of the active DAG**: one
+procedure that reads the composition, and both consumers call it. This is exactly the
+boundary that is right in the predicate of approval as well: what must be shared is the
+**computer**, not the judgement. §I8 compares its pair of values, §I12 — its own; what
+they have in common is the answer to the question "what is in the composition now", and
+a second way to get it is not introduced by the same rule by which a second definition
+of approval is not introduced (below).
+
+**A composition that cannot be established does not close the wave: it stays ALIVE with
+`UNAVAILABLE`.** This is not a separate rule, but one more consequence of what is
+already written below ("An indistinguishable outcome is considered a temporary
+impossibility to establish the fact"): a positively established semantic fact
+terminalizes, a collapsed outcome — never. The composition of the active DAG could not
+be read (the spec is unavailable, the frontmatter cannot be parsed, the network) — the
+wave is alive, `obsolete` is not written, nothing is closed, the diagnostics say "the
+composition is not established, the wave is kept". The same typed result as for a
+request: `UNAVAILABLE` is not `ABSENT`.
+
+We do **not** introduce an explicit operation of folding a wave now. The operator does
+not need it: `completed` is written by the reconciliation after a converged gate,
+`obsolete` — by any call that established the difference of the compositions, and a live
+wave with an unestablished composition does not hinder
+anything
+(the next call goes into the same one). Both outcomes occur **as a side effect of work
+already being performed**, and there is nobody to ask for them separately. A command
+whose only task is to close a record would give a manual edit of the journal in the
+guise of an operation, and §I4 forbids it.
+
+Every state has ways out, and they are different:
+
+- **a wave between the levels** (there are no live requests, the DAG is not approved) —
+  the way out is regular: the next `--approve-node` starts level `K+1` **in the same**
+  `W`, having read it from the record. There is nothing to reconcile: the record of the
+  wave survives the gap by
+  construction;
+- **a wave all of whose requests are terminal, while the DAG is not approved** — the way
+  out is the same as out of any terminal request: a new request `A+1` at the same level
+  (item 7 forbids only two **live** ones). The recovery stays inside the former
+  `W`/`K` and grows `A` — it is for this that the wave must survive the death of all its
+  requests;
+- **a wave with `UNAVAILABLE`** — the way out is into the next call, which **will
+  establish** the composition: it will either converge with the intent (the pass
+  continues) or diverge (`obsolete`). There is nothing to wait for and nothing to repair
+  by hand;
+- **a wave `completed`, recorded by the gate** — the way out is into **a new pass**: the
+  next wave gets `W+1`. It is needed when the DAG has got a debt again (a cascade
+  from a correction, a moved upstream), and is opened by the very first
+  `--approve-node`. There is no dead end here in either direction: the delivery has
+  already passed, and if nothing changed after it, `--approve-node` over an honestly
+  approved node is a real no-op, and a wave is not started at all;
+- **a wave `obsolete`, closed by `--approve-node`** — the way out is by the same call:
+  it is entitled to start a new `W` **at once**, not requiring a separate pass. The old
+  wave is closed, the new intent is written by the new composition; the former pass is
+  not resurrected and is not subject to playing out. By one call — because both actions
+  follow from one and the same read composition: separating them would mean reading
+  the composition twice and getting the right to diverge between the reads;
+- **a wave `obsolete`, closed by the reconciliation after the gate** — the way out is
+  into **the next `--approve-node`**, which will start a new `W` by the current
+  composition. A delivery does not open a new wave and is not entitled to open one:
+  starting a pass is the work of `--approve-node`, and the reconciliation has exactly
+  one right, to close the former one (below). There is no dead end here: a closed wave
+  holds nothing, and the debt because of which a pass will be needed is declared by the
+  statuses of the nodes, not by the record of the wave;
+- **a wave whose `completed` record the gate could not persist** — the delivery refused
+  **without external effects**, so there is nothing to change: the way out is into a
+  repeat. The branches and the PR are not created, the predicate will converge again,
+  the record will be repeated idempotently. This is the
+  only state in the list that lives outside `--approve-node`, and therefore
+  it is named separately.
+
+**The terminality of ALL the requests does not close the wave.** It is written as a
+separate line, because this is exactly the same temptation as the "cheap" check of the
+closing below: "no live requests are left" looks equivalent to "the pass ended" and
+diverges from it silently. The death of a request is not a result of the pass, but its
+failed step; the result of the pass is described only by the two outcomes above. A wave
+all of whose requests are `invalidated` is a wave that **has** a request `A+1` **ahead
+of it**, and by no means a completed one.
+
+For the choice of the number `completed` and `obsolete` are indistinguishable: both are
+"old", both are not subject to reuse. The distinction is a journal one — it answers the
+question of how the pass ended, in the same way in which `abandoned` and `invalidated`
+distinguish how a request ended: one pair is about a decision, the other about
+circumstances.
+
+**The ground of the closing is the predicate, not the last request** (who fixes it
+is analysed below: the fate of the wave is written by the reconciliation after a
+converged gate). The temptation to close the wave on
+the completion of the request of the terminal level is understandable — this level is
+the last in the topological order — but it is wrong, and wrong by a property of the DAG
+itself: **the active DAG is not a chain**. It may have nodes that do not lie on any
+path to the terminal one, that is, **outside its transitive closure**; the approval
+of the terminal level does not concern them at all, and an edit of such a node does not
+get even into the artifact anchor (§I2, the same argument). Having closed on the last
+request, the wave would declare the pass to have taken place, leaving in the DAG a node
+that the queue did not reach — and the next pass would open under the number `W+1` over
+the unfinished work of the previous one, having lost the accumulation of calls exactly
+where it is needed
+most.
+
+Therefore `completed` is checked **by the same predicate as the delivery gate** — not
+"a similar one", but literally that one: every node of the DAG is honestly approved by
+all four conditions (§I7, §I2 step 5). This does not start a new mechanism — the
+predicate is already written and is already called; at the wave it gets **a second place
+of application, not a second wording**. The predicate did not converge — the wave
+**stays open**, and the call names the nodes that did not pass by the same diagnostics
+as the gate.
+
+The difference is in one thing: the gate applies the predicate to the **current** active
+DAG, and the closing of the wave — to the composition from its **intent**. Usually this
+is one and the same set of nodes, and then there is no difference at all. They diverged
+— the comparison of the compositions gives `obsolete` **earlier** than the predicate
+manages to converge or not converge: the wave is closed not because the nodes are not
+approved, but because the nodes are already different. The order of these two checks is
+therefore fixed — first the composition, then the predicate. The reverse order would
+declare `completed` to a pass that in fact went over an outdated composition and could
+"finish approving" it entirely, knowing nothing about the node that
+appeared.
+
+**There must be no second definition of approval in the contract** — neither here nor
+anywhere else. The requirement is written as a separate sentence, because the temptation
+is predictable: a "cheaper" check would suffice for the closing of the wave (all the
+requests are completed, the last level is passed), and such a check would look
+equivalent exactly until the first node outside the transitive closure. From then on the
+two definitions diverge silently — and this is precisely the disease of which the
+contract has already been cured twice: `authority-root`, where one concept got two
+boundaries, and the branch names, where the identity got a second source besides the
+recorded one. Both times the divergence was discovered not by reasoning but by a
+breakage. If it becomes necessary to change what is considered honest approval, **one**
+place has to be changed, and after the edit both consumers must read the new value
+without a single edit on their
+side.
+
+**The wave is closed by a successful delivery gate — as a journal effect** (the owner's
+decision). Who exactly writes `completed` must be named, because
+the predicate itself writes nothing, and in the prescribed order of work **the last
+`--approve-node` does not exist**: after the merge of the finalizing PR of the last
+level the predicate converges, but the operator goes into `deliver_for_run` or
+`--supersede`, and there will be no more call that would notice the convergence. When
+`--approve-node` is called the next time, it is already a correction — the predicate
+does not converge, the wave is not closed, and **the second pass inherits the `W` of the
+first**. That is, `W` stops meaning "one pass" in exactly the way for the sake of whose
+ban this whole section is written. `completed` was unreachable in the contract's own
+order of work — a defect of the same kind as the six dead ends of §7: the state
+is declared, there is no road into it.
+
+**The normative order is four steps, and the boundary between the second and the third
+must not be erased** (the owner's decision):
+
+1. **the gate** checks the honest approval of **the current active DAG** — by all
+   four conditions of the predicate, as before (§I7, §I2 step 5);
+2. **did not converge — a refusal WITHOUT records.** Neither the fate of the wave nor
+   anything else;
+3. **converged — the open wave is reconciled**, and this reconciliation has exactly
+   three outcomes:
+   - the intent **matched** the current DAG → `completed`;
+   - the intent **positively diverged** → `obsolete` (both compositions and the reason);
+   - there is no live wave **or its fate is already recorded** → there is no additional
+     record;
+4. **only AFTER the durable record of the fate of the wave** do the delivery effects
+   begin — the branch, the commit, the PR, the record of the revision.
+
+**The match of the intent is not a part of the approval gate** — the terminology here is
+load-bearing, and the two steps must not be confused. The gate (step 1) judges the
+**DAG**: whether the nodes are approved. The reconciliation (step 3) judges **the record
+of the former pass**: how it ended. These are different subjects, different values and
+a different time — the second is performed **only when the first has converged**, and
+therefore does not touch the admission at all. To call step 3 a part of the gate would
+mean saying that a delivery checks approval in two ways — and there is no second
+definition of approval in the contract
+(below).
+
+Hence also the rule of reading the RC, which removes the most probable confusion:
+**`obsolete` describes the FORMER pass, and the RC — the outcome of the CURRENT call.**
+A wave closed as obsolete says nothing about whether the delivery that closed it
+succeeded; the delivery after such a record goes on in the ordinary order.
+
+The delimitation of rights, without which the amendment reads as giving the right to
+approve back to the delivery:
+
+- **the gate READS** — the current active DAG and the common four-condition predicate.
+  This is the only source of truth for the admission, and it is the same as it was
+  (§I7);
+- **the gate does NOT read the status of the wave and does not use it in the admission
+  decision.** The wave allows nothing and forbids nothing; a delivery over a workstream
+  without a single wave record passes exactly the same as over a workstream with them;
+- **there is ONE right of writing** — to fix the fate of the open wave after
+  the gate has converged. This fate has two outcomes (`completed` and `obsolete`), but
+  the right does not grow from their number: one and the same act is described, simply
+  in full, not by half. To record a half would be worse — then a positively established
+  fact ("the composition diverged") would be thrown away exactly in the case when it is
+  negative, and this is the very disease of which `invalidated` and
+  the decision on the authorization were the cure.
+
+The former wording — "the closing of the wave is not a condition of the delivery" —
+stays correct, but it has to be read to the end: the closing is not a **proof
+of approval** and is not read by the gate, yet a successful gate **must fix
+an already established fact**. The difference between "does not read" and "does not
+write" is load-bearing here: the right to approve is the right **to read in one's own
+way**, and a delivery does not have it for a single byte. To record the inference from
+a foreign predicate is not an approval but **bookkeeping**; §I7 forbids the first and
+does not speak about the second at all.
+
+**"A refusal creates no effects" remains in force in full** — and lives in step 2.
+The objection against the record of `obsolete` on the path of the delivery was exactly
+about this, and it is resolved by the order, not by a concession: the record appears
+**only after the gate has converged**, that is, on the path of **success**. At a refusal
+nothing is written in any outcome, and item 8 of §I12 ("a refusal writes not a byte…
+the only thing it is entitled to record is the terminal status of the request") is not
+violated by this record: it is not on its path.
+
+**The order of the record: idempotently and BEFORE the branch, the commit and the PR.**
+The same principle by which §I10 writes the intent before a single network effect, and
+for the same reason — a journal fact must survive the crash that will happen next.
+Hence the outcome at a failure: **the record was not persisted — the delivery refuses
+without external effects**, the branches and the PR do not appear, a repeat starts from
+the beginning. Idempotence makes the repeat harmless, and it is made so by the third
+outcome of step 3: the fate is already recorded — the second pass writes nothing,
+because the record of the wave, like the terminal status of a request, is untouchable
+after the record (§I4).
+
+A crash **after** the record is safe and requires a separate word, because
+it looks suspicious: there is a closed wave in the journal, and no delivery. This is not
+a desynchronization — the fate of the former pass is recorded correctly (it did end,
+`completed` or `obsolete`), and a repeat simply continues the delivery. The status of
+the wave asserts nothing about the delivery (the item about "does not read" above), so
+a desynchronization has nowhere to come from. This also removes the question "will
+`obsolete` not be lost if the delivery then crashes": the fate of the pass and the
+outcome of the delivery are independent records, and the first does not wait for the
+second.
+
+**`A` distinguishes the ATTEMPTS within a step, and without it the recovery
+looped.** This is the third blocker about branch names in the run, and the cause is the
+same for all three: the identity was derived from the name, not from a recorded fact.
+The mechanics of the loop: a request over X dies in `invalidated` (say, the candidate
+is merged by an account outside `authorized_approver_accounts`); the regular recovery
+is a new request, and necessarily **in the same wave** (the pass is not finished — the
+whole active DAG has not become honestly approved, so the wave is alive and a new one
+cannot be opened) and **at the same level** (`K` is the number of the level). So
+without `A` the branch name of the new request equals byte for byte the name of the
+buried one, and the rule of the crash window would adopt its PR: the new request would
+record to itself the number of the dead candidate, read the facts of the same merge and
+be buried on the same facts. It would become impossible to approve the node **ever** —
+a loop without an exit, that is, exactly what §7 in this same
+document declares forbidden. In the `abandoned` variant the same name gave
+an adoption of a CLOSED-unmerged PR: the request died without reaching the human.
+
+`A` is taken from the ledger as the maximal recorded for the pair `(W, K)` plus one
+— the same device by which §I1 chooses the number of the delivery revision, and with the
+same condition: the numbers of **terminal** requests are not reused. The uniqueness of
+the name per request here is not a convenience of naming, but what makes the recovery
+executable.
+
+**Recognising a PR by the branch name is forbidden.** After the creation of the PR its
+identity is established **only** by the `pr`, `head_sha` and the expected artifact
+recorded in the request; "any PR with such a branch" must not be taken for one's own on
+any path. This is the same argument by which §I7 rejected a check by a name template: a
+name recognises not our work but a coincidence of a string, and it can diverge in both
+directions.
+
+The uniqueness of the name stays needed all the same, but is responsible for
+**something else**: it protects the **creation** (there can exist at most one PR of
+ours on such a branch), not the **recognition** (that what is before us is exactly it
+is said by the recorded facts). Mixing these two roles is the mistake that the ban
+closes.
+
+**The adoption of a PR of the crash window does not contradict the ban — under two
+conditions at once.** The rule "a PR on this branch already exists — we accept it" was
+introduced as a cure for the window "the commit exists, the PR does not yet", and in the
+former wording it relied on the answer of the forge, that is, on the name. Now it is
+lawful, because:
+
+- the branch name is unique **per request** (`A` above), so a PR on it cannot
+  belong to another one — neither to a past attempt of the same step, nor to another
+  wave. The uniqueness rests on three non-reusable numbers at once: `W` is not
+  repeated, because the old waves do not take part in the choice of the number, `K` is
+  a topological level inside one wave, `A` is not reused for
+  terminal requests. Take the durable record away from the wave — and `W` would start
+  repeating, and with it the collision of names would return too;
+- the adoption is performed **only** when the head of the found PR matches
+  the `head_sha` recorded by this request before the push. The identity is established
+  by the record; the branch name only says where to look.
+
+The head diverged — fail-closed: someone else's work under our name (§I3, the same
+row). The first condition alone would not be enough: the name protects from **our**
+collisions, but not from a foreign push, and the second condition closes this too. It is
+written in detail, because the former wording of this rule directly contradicted the ban
+two paragraphs above — and the next round would have lifted it entirely, bringing back
+a crash window without an exit.
+
+**Withholding an approval PR from an agent merge — two layers, and both are
+mandatory.** The `mergedBy` check catches a bypass **after the fact** — at the moment
+the fact of the merge is established, a single time (the fifth check above): the
+signature is not put, but the round is already spent in vain, and the request is buried
+in `invalidated`.
+So a layer is also needed that prevents the regular error — the agent merge by
+DarkFactory (ADR-ECO-011), which in this fleet is **the default behaviour**, not an
+accident.
+
+- **The policy of the owner repo (outside devtools).** A candidate PR of the approval
+  contour is merged **only by a human from the explicit allowlist** (finalize — by the
+  amendment of §I9: the agent by default, the human policy is a setting of the target
+  repo). The contract cannot ensure this: the merge policy lives in the target repo
+  (spec-runner), and devtools is read-only towards the neighbours. It is formulated as
+  **a requirement on the target repo** and is delivered there by an issue request
+  (ADR-ECO-006), and is not declared fulfilled here.
+- **The label is put by the one who creates the PR.** `--approve-node` must put
+  `human-merge-required` **in the very call of creation** of the candidate PR (and of
+  the finalizing one — only under the human policy, the amendment of §I9), not by a
+  separate step after: a candidate PR without the label would mean that
+  the creation was not completed, and a repeat will finish repairing it. Without this
+  duty the check of the guard is meaningless — it would be checking against a label that
+  nobody puts.
+- **The automatic merging circuit must refuse fail-closed** a PR of the
+  candidate form; the finalizing form is not a refusal by name (the amendment of §I9) —
+  its human policy is carried by the label, and the agent merge of the finalize goes
+  only from `--approve-node` with a pin and the form gate (in `accept-pr`/S7 such a PR
+  is an ordinary one, with a review). **Both the branch name (candidate) and the machine
+  label** (`human-merge-required`) are checked: a renamed branch keeps the label, a lost
+  label — the prefix, and either of the two signs is sufficient for a refusal. This is
+  exactly why a failure in attaching the label does not open the door: the half of the
+  guard standing on the branch name continues to work. Auto-merge is not enabled for
+  such PRs.
+- **A test of the merging circuit itself** locks the behaviour: it accepts an ordinary
+  PR, and rejects an approval PR **without a call of the merge API**. A refusal that
+  happened already inside the API is not a proof — it leaves open that under other
+  rights the merge would have passed.
+
+**The check by the branch name here does not contradict the ban above** — they have
+the opposite polarity, and this is essential. The ban concerns **recognition**:
+taking a PR for one's own because the branch name matched is not allowed — a name
+recognises a string, not work. Here the name works as a **guard** that can only
+**refuse**: a false firing costs an unmerged PR (a human will merge by hand), a miss
+is caught by the after-the-fact check of `mergedBy`. A name as a ground to refuse is
+safe exactly to the extent to which a name as a ground to accept is unsafe.
+
+The two-layer scheme is formulated as a separation of duties, not as duplication:
+**prevention** removes the regular error (the agent merges by default),
+**the after-the-fact check** catches a bypass. Neither of the layers is a guarantor
+of the humanness of the act and is not called so in the contract: the first is the
+prevention of a regular violation and defense-in-depth, the second is a check that the
+merge is attributed to an authorized account. To remove the first layer is to spend
+rounds on every regular error; to remove the second is to take the configuration of the
+merging circuit at its
+word.
+
+Not to be confused with `--deliver-approve` (before devtools#386 — `--conform-approve`):
+that one checks and delivers the stamp of **the tasks spec** after the owner's
+`spec approve` and goes by the branch `spec/<ws-id>-tasks-approve`; there is no
+normalization of the frontmatter any more. The subject here is different — the nodes of
+the bundle, and `spec approve` has nothing to do with the `approved_content_hash` of the
+nodes at all.
+
+The operator's order of work in full is one and the same at both deliveries, and differs
+only in what it ends with. For each level of the DAG, from top to bottom:
+`--approve-node` on the nodes of the level → the merge of the candidate PR by an account
+from `authorized_approver_accounts` →
+`--approve-node` (or a repeat on the node) brings the finalization to the end → the
+merge of the finalizing PR → the next level. When the whole active DAG is approved:
+
+- **a new workstream:** `deliver_for_run`;
+- **a reissue after a correction:** `--supersede`.
+
+**This cycle is the wave** — one pass of approval of the active DAG, and `W` holds
+it as a whole. The arrow "→ the next level" crosses a gap in which there is not
+a single live request: the previous level is already finalized, the next is not yet
+started. The wave survives this gap (§I12, "A wave is one
+unfinished PASS"), otherwise `K` would never grow.
+
+**The wave is closed not inside the cycle but at the exit from it** — by the successful
+gate of the delivery to which the cycle leads. The place where this is visible is the
+line "When the whole active DAG is approved": the last `--approve-node` in the cycle
+does not exist — after the merge of the finalizing PR of the last level the operator
+goes into `deliver_for_run` or `--supersede`, and there is simply no call in the order
+of work that would notice the convergence of the predicate. Therefore the fact is fixed
+by the one who is working at that moment — the gate, and it fixes it **as a journal
+effect**, not by its own judgement: it still reads only the current DAG and the
+predicate.
+
+The gate checks the result of this path, and does not assume it.
+
+**What a delivery — any delivery — does after this.** It only **checks**: every node
+of the active DAG is honestly approved. It does not approve, does not re-stamp, does not
+re-pin, does not change statuses — §I7. The check is one and the same for the first
+delivery, a reissue and a replacement; they differ in what they do AFTER it, not in
+what they consider an approval. Hence the observable consequence by which the check is
+seen from outside: the delivery commit carries **exactly** the tasks spec, the bundle
+files do not enter its diff at all.
+
+The diagnostics of a refusal must name **every** node that does not pass with its
+status (and for diverged pins — both values) and the procedure, and the procedure
+is different for the three debt statuses: `draft`/`stale` and a node with the
+migration debt wait for `--approve-node` in the topological order, `approval_pending` —
+for the merge of its candidate PR **by an account from `authorized_approver_accounts`**,
+and the diagnostics must name the number of this PR. A refusal without a procedure is
+useless — the same requirement as in §I10. For a replacement (§I10) the same gate stands
+in step 1, before the record of the intent and the closing of the withdrawn PR.
+
+For the first delivery the gate is the first check able to refuse, and its refusal
+is regular: a freshly generated bundle lies in base entirely `draft`, because
+there is nobody to stamp it any more. This is the new order of work ("generate
+the DAG → approve the nodes topologically → `deliver_for_run`"), not a regression:
+devtools#110 observed exactly the same state and closed it with the stamp, now it
+is closed by a human.
+
+For a reissue the reachability of the gate is set by the order of §I2: it stands after
+§I5. ~~Therefore a workstream with unapproved nodes and an unchanged upstream
+ends with a traceless no-op (§I5), not with a refusal.~~ — **the statement is
+refined** (the amendment of 2026-09-11; the third wording, see below): "unapproved
+nodes" sounded here like any debt, and "an unchanged upstream" is unreachable under most
+debts — a debt node moves `content_anchor` itself, and the gate is therefore
+reachable. Which debts make up the exception — **the blind zones of §I5, see §I5**;
+their composition is not retold here.
+
+~~The explanation of the second wording: "the canonicalization does not cut `status`,
+the pins and the self-hash".~~ — **the premise was false too** and is lifted separately
+from the inference (review #194, the second round). The analysis is in §I5, together
+with the analysis of the inference: to lift the inference without
+lifting the premise would mean leaving the reader everything needed to derive the lifted
+one anew.
+
+**A false signature already lying in base is repaired by a migration re-approval.**
+The predicate checks the **consistency** of the records, not their truth: a node
+to which the revoked stamp attributed a foreign signature and at the same time re-pinned
+it to the new blobs looks impeccable by conditions (1)–(3). It is exactly in this state
+that spec-runner#410 left `20-design.md` and `25-acceptance.md` in base.
+
+It is caught by condition (4), and caught mechanically: the `approved_content_hash` of
+such nodes is **absent** — the former stamp did not write it and could not write it,
+because it never read the own bytes of the node. An absent self-hash is
+the migration debt (below), and the debt is extinguished by an explicit re-approval
+(item 5): phase 1 computes the self-hash over the bytes taken out for approval, and the
+signature is given by the merge of the candidate PR. The separate
+procedure "return the node to `stale` by hand", which the former wording proposed here,
+is no longer required — it was a workaround in the place of the missing
+condition.
+
+**An edit of the node body without a change of status — the remainder is lifted by
+condition (4).** The first wording of §I12 declared this case a deliberate remainder:
+the contract records the own approved bytes nowhere, an edit is caught only through
+a downstream whose pin stops converging, and an edit of the body of the terminal node
+is not caught at all. The argument against a second record was this: it would start a
+second identity of the node next to the signature, with all the consequences from §7.
+
+**The review showed that the argument is wrong, and the owner closed the remainder.**
+The matter is not a missed diagnostic but a **dead end**. A correction edits the bytes
+of an `approved` node without touching the frontmatter; after the merge its own pins
+still converge — the upstream did not change, after all — so by the three-condition
+predicate it is honestly approved, and `--approve-node` over it gives a no-op. The
+cascade is launched only by a successful approve, so nobody declares the debt of the
+downstream. And the downstreams lie `approved` with pins to the old blob — the predicate
+is violated, `--approve-node` on them is fail-closed, there is nobody to move them into
+`stale`. The workstream is locked: the sole node whose approve would move the matter
+off the spot is considered already approved.
+
+The second half of the finding is deeper than the dead end: the signature of the changed
+node now covers bytes that the human did not see — and the predicate does not catch
+this **by construction**, because it remembers foreign bytes (the pins) and does not
+remember its own.
+
+Hence `approved_content_hash`. It is not a second identity of the node next to
+the signature, but **the missing half of the very same one**: a signature is a statement
+about bytes, and the record of which exactly is a part of the statement, not
+a value competing with it. The pins and the self-hash each answer one half
+of the question (§7 forbids the reverse — one value for two questions), and without
+the second half the signature is unverifiable in principle. The terminal node, which
+has no downstream, is now covered on a par with all: everyone has a record of its own.
+
+**What is not an approval.** The list is closed and is important exactly in that every
+item was once taken for an approval:
+
+- **the merge of the bundle PR.** The decision devtools#110 equated an initiated merge
+  to an approve, and the stamp of the first delivery stood on this. In this part it is
+  revised (§I7): the merge brings the bytes of the bundle into base and nothing more;
+- **the checkpoints of `plan --gated`.** The owner's decision: they **do not replace**
+  a node-approve — they do not leave a durable signature tied to the exact blobs
+  of every node. They can be considered an equivalent only after such
+  evidence appears, and until then they are not considered an approval in any
+  rule of the contract. The reservation is written here, and not "implied": this is
+  exactly how second mechanisms that fill the same value appear;
+- **the merge of the finalizing PR** (§I12, phase 3). It records into the node a
+  signature that has already taken place, and does not create it: the signature is
+  formed by the facts of the merge of the candidate PR. The first wording said this
+  about the approve PR as a whole and was wrong in this — the error is lifted together
+  with the mechanism "a signature from the active login";
+- **`spec approve` (spec-runner)** — a separate mechanism for the tasks spec, having
+  nothing to do with the approval of the bundle nodes.
+
+The reverse, and it is important to exactly the same extent: **the merge of the
+candidate PR IS an approval** — it is the act (§I12). The difference from the merge of
+the bundle PR is not in the form but in the subject: the bundle PR brings bytes in, the
+candidate PR takes **concrete bytes of a concrete node** out for a decision and means
+nothing but this decision.
+
+**The boundary of the migration: an absent self-hash is a debt.** The former wording
+declared the opposite ("bundles already approved need not be re-approved"), and the
+owner **revoked** this boundary: the finding of the review proved that without
+`approved_content_hash` the own bytes of an approved node are **unverifiable in
+principle** — not "poorly verifiable", but not at all. An approval that there is
+nothing to present with has nothing to present to the gate.
+
+The rule: a node without `approved_content_hash` is considered to carry **the migration
+debt**. It is extinguished once and in the ordinary way — by a topological re-approval
+of the whole active DAG before the next **real** delivery of this workstream.
+No special mode, separate flag or mass migration over the fleet is
+introduced: the debt is presented by the same gate and extinguished by the same calls of
+`--approve-node` as any other.
+
+This is the price of the finding, not an ornament of the contract: one has to pay for
+every approval put by the mechanics before 2026-09-10, because none of them
+recorded which bytes it approved. The price is limited and one-time — after the
+re-approval the workstream lives by the general rule, and the next delivery is checked
+in full.
+
+**The debt does not wake workstreams that are not touched — but the migration one
+does.** The traceless no-op of §I5 stands before the gate (§I5, §I2 step 4), so
+`--supersede` on a workstream whose upstream did not change ends with RC 0 and without
+any record at all. ~~Even if its whole DAG carries the migration debt.~~ —
+**the reservation is lifted** (the owner's decision of 2026-09-11):
+a workstream with the migration debt does not reach the no-op, its recorded
+`content_anchor` is v1, the comparison with v2 cannot be established, §I5 does not fire,
+and the gate gives RC ≠ 0. The full rule is the block "A legacy workstream after the
+cutover".
+
+The promise of RC 0 stays true exactly for what it was introduced for: for
+a workstream **without** a debt, whose upstream did not change. The debt is presented
+when a delivery is really ahead.
+
+The duty of the no-op to name the debt nodes is kept and does not address an empty
+set: addressed to it are **the blind zones of §I5** — their composition, the names of
+the classes and the coupling are defined in §I5 and are not retold here. The message of
+the no-op must **name** such nodes, so that the operator learns of the debt in advance,
+not at the moment when the reissue is needed urgently.
+
+### I12.w. The request of a wave — over the bytes of the wave branch (2026-09-22)
+
+The spec `2026-09-22-sequential-node-approval-design.md` moves the human
+gate inside the authoring: the nodes are approved **by waves** by the levels of the
+DAG, and §I12 **does not change** in this — only the source of the bytes of the node
+for the request changes.
+
+- The request of a wave (`propose_from_source`) reads the nodes from **the commit of
+  the wave branch** — the field `source_sha` of the request (write-ahead, together with
+  the intent); without the field the request reads base, as before (a re-approval of
+  the `stale` levels after `--reopen`). The self-hash is computed over these bytes, the
+  pins of the DAG upstreams — over base (their envelopes lie there), the source layer of
+  the charter — over `source_sha`, and it travels into the branch of the request
+  together with the node (W1).
+- The rule of the composition of base in the wave mode (`state.authoring == waves`) is
+  **a prefix of the DAG by levels**; a "hole" in the levels is a refusal. It is the mode
+  of the run that switches it, not the presence of `source_sha`.
+- The `stale` cascade skips the nodes that are not in base yet; the predicate
+  of the delivery (`read_dag_state`) still does not forgive an incomplete base.
+- The generation of a node in the `source_sha` mode is `max(version in base, version in
+  the source) + 1`: "one act — one generation".
+- The body of the candidate carries `run-id:` — the recovery of the ledger of a wave
+  run goes by the candidate PR of the last wave.
+- The review of the candidate = the publication of the edge-check (an evidence commit on
+  top of the head of the request with a rewrite of `head_sha`, an approving review with
+  the marker `ai-prosto-edge-check`); the surface of the commit of the request is the
+  files of the nodes, the cascade, `00-discovery/*` for W1, `evidence/edge-check/` —
+  otherwise a refusal before the PR.
+
+There are **six** human acts per bundle: five merges of a candidate (W1–W5;
+design+acceptance — by one request of the level) + the approve of the tasks spec. The
+table of the correspondence of the acts to the three gates of the owner is in the spec
+of the waves (§2).
+
+## 4. Observable behaviour (for acceptance)
+
+| Input | Observable | RC |
 |---|---|---|
-| `--supersede`, `content_anchor` изменился, прежняя доставка вмержена | новая ветка `-v<N>`, новый PR, ревизия `tasks-deliver-v<N>` с обоими anchor'ами, версия спеки +1 | 0 |
-| `--supersede`, `content_anchor` равен записанному у последней доставки | «апстрим не менялся — переиздание не требуется»; ветки, коммита и PR нет; **своих** записей в леджер no-op не добавляет — ни `started`, ни новой ревизии. `run.json` побайтово прежний, **если реконсиляции §I3 нечего было делать**; её собственные переходы (например, ревизия → `abandoned`) — законный след шага 2, он случился бы и на пути с доставкой (devtools#171). Сетевые вызовы на этом пути **есть** | **0** |
-| `--supersede` дважды подряд без правок апстрима | второй запуск — тот же no-op, и он уже побайтово бесследен: реконсиляция на первом запуске отработала; `v3`, `v4`, … не заводятся (боевой дефект PR #165: артефактный anchor не совпадал никогда из-за подписи) | **0** |
-| `--supersede`, ревизия `completed`, её PR OPEN | возвращается существующий PR; `v<N+1>` не создаётся | 0 |
-| `--supersede`, ревизия `started`, PR OPEN, идентичность сошлась | доставка продолжается в той же ветке | 0 |
-| `--supersede`, ревизия `started`, PR MERGED, идентичность сошлась | op завершается этим PR | 0 |
-| `--supersede`, PR CLOSED-unmerged | fail-closed: ветка отклонена человеком | ≠0 |
-| `--supersede`, идентичность не сошлась (`head`/артефакт чужие) | fail-closed с указанием расхождения | ≠0 |
-| `--supersede`, `started`-ревизия, base сдвинулся, PR у неё НЕТ | старая ревизия → `abandoned`, заводится следующий `N` | 0 |
-| `--supersede`, `started`-ревизия, base сдвинулся, PR OPEN | fail-closed с именем PR; требуется `--abandon-revision <N>` | ≠0 |
-| `--abandon-revision <N>` | ревизия → `abandoned` с причиной; следующий запуск заводит новый `N` | 0 |
-| `--supersede`, `head`/`tasks_blob` PR-а не совпал с намерением | fail-closed: чужая работа под тем же именем ветки | ≠0 |
-| `--supersede`, состав DAG отличается от предыдущей доставки | fail-closed: «это не переиздание, а другая доставка» | ≠0 |
-| `--supersede`, каждый узел активного DAG честно одобрен (§I12) | доставка выполняется; коммит несёт **только** tasks-спеку, файлов бандла в diff нет; подписи и статусы узлов дословно прежние | 0 |
-| `--supersede`, в активном DAG есть узел `stale` или `approval_pending` | fail-closed §I12: механика долг не гасит. Диагностика называет узел, его статус и процедуру (`--approve-node <id>` → мерж candidate-PR учёткой из `authorized_approver_accounts` → финализация → мерж → повтор). Ветки, леджера и коммита нет | ≠0 |
-| `--supersede`, в активном DAG есть узел `draft` | fail-closed §I12 той же проверкой и с той же процедурой | ≠0 |
-| `--supersede`, узел `approved`, но его `upstream_hashes` разошлись с фактическими блобами upstream, **апстрим при этом менялся** | fail-closed §I12: подпись стоит под байтами, которых в дереве нет. Отказ называет обе величины каждого разошедшегося пина; молчаливой перепиновки не происходит (это и есть дефект spec-runner#410) | ≠0 |
-| `--supersede`, узел `approved` с разошедшимися `upstream_hashes`, **апстрим не менялся** | бесследный no-op §I5, RC 0 — это **класс 2 (подменённое)** слепых зон §I5, состав и обоснование там же. Сообщение no-op'а обязано узел **назвать**. Вход сцеплен со строкой про пустую подпись: сцепление описано в §I5, и наблюдаются обе строки обычно вместе | **0** |
-| `--supersede`, узел `approved` с пустым `approved_by`/`approved_at`, **апстрим при этом менялся** | fail-closed §I12: «одобрено» без одобрившего контракт не пропускает | ≠0 |
-| `--supersede`, узел `approved` с пустым `approved_by`/`approved_at`, **апстрим не менялся** | бесследный no-op §I5, RC 0 — и это НЕ дыра: §I5 отвечает только про содержание апстрима, которое и правда прежнее. Это **класс 1 (вырезанное)** слепых зон §I5, состав и обоснование там же. Сообщение no-op'а обязано такой узел **назвать**: промолчи оно, оператор не узнал бы о долге ниоткуда до того дня, когда переиздание понадобится срочно | **0** |
-| `--supersede`, узлы DAG несут **миграционный** долг (`approved`, но без `approved_content_hash`), апстрим не менялся | ~~бесследный no-op §I5, RC 0~~ — **строка снята** (решение владельца 2026-09-11): она была недостижима и противоречила строке про несопоставимость эпох ниже. Записанный `content_anchor` такого воркстрима — v1, сравнение с текущим v2 не установимо, §I5 не срабатывает, и вызов доходит до гейта §I12. Долговой узел без `approved_content_hash` гейт не пропускает: **RC ≠ 0** без ветки, ревизии и PR; диагностика называет долговые узлы и процедуру одобрения. Автодопись `approved_content_hash` запрещена — это была бы ретроспективная легализация байтов без approval-события | **≠0** |
-| `--supersede`, узел откатился в `draft`/`stale`/`approval_pending` | no-op'а НЕ происходит: `status` канонизация не вырезает, значит `content_anchor` разошёлся, §I5 не срабатывает — вызов доходит до гейта §I12 и получает отказ с перечнем долговых узлов и процедурой. Это и есть работа, которую `status` несёт в каноне: скрой мы его, бесследный no-op проглотил бы непройденный гейт | ≠0 |
-| `--supersede`, узлы переодобрены без правки тел (`version` вырос, содержание и канонические upstream те же) | бесследный no-op §I5: `version` канонизация вырезает (правка 2026-09-11), поколение акта содержанием не является. Прежняя редакция обещала здесь новую ревизию — утверждение снято | **0** |
-| `--supersede`, записанный `content_anchor` — **v1** (эпоха до правки канонизации), текущий — v2, **активный DAG одобрен целиком** | `comparison: unavailable`, как у записи без величины вовсе: эпохи несопоставимы, и объявлять их равными либо содержательно разными одинаково запрещено. §I5 не срабатывает, гейт §I12 проходит, переиздание идёт обычным путём и записывает baseline v2; исход одноразовый **по записи**, следующая сверка обычная и доказуемая | 0 |
-| `--supersede`, записанный `content_anchor` — **v1**, в активном DAG есть долг (в т.ч. миграционный — `approved` без `approved_content_hash`) | fail-closed §I12 **без** предшествующего no-op'а: сравнить v1 с v2 нечем, значит §I5 промолчал и гейт — первая проверка, способная ответить. Ветки, ревизии и PR нет; диагностика называет долговые узлы и процедуру. RC 0 для легаси здесь больше **не обещается** (решение владельца 2026-09-11) | ≠0 |
-| `--supersede`, апстрим менялся, DAG одобрен целиком после correction'а | доставка выполняется; `approved_by` каждого узла — `mergedBy` его candidate-PR, `approved_at` — `mergedAt` того же мержа (§I12, фазы 2–3); фактов correction-PR или бандл-PR в подписи нет | 0 |
-| `--supersede`, возобновление ревизии, записанной до 2026-09-10 (несёт `signed_nodes`/`approval_pr`) | fail-closed с процедурой: `--abandon-revision <N> --reason …`, затем обычный `--supersede`; продолжать нельзя — её `prospective_anchor` посчитан по проштампованному дереву (§I4) | ≠0 |
-| `--approve-node <id>`, узел `draft`, прямые upstream честно одобрены **в base** | фаза 1: узел → `approval_pending`, `version + 1`, пины пересчитаны с фактических блобов upstream, `approved_content_hash` — с собственных байтов узла, `approved_by`/`approved_at` **не записаны**; downstream переведены в `stale` **рекурсивно** — ветка каскада идёт вниз, пока встречает `approved`, и обрывается на первом уже долговом узле; коммит несёт вынесенный узел и весь след каскада целиком; создан candidate-PR (не draft) | 0 |
-| `--approve-node <id>`, узел `stale`, прямые upstream честно одобрены в base | то же: долг выносится на решение человека, подпись возьмётся у мержа | 0 |
-| `--approve-node <id>` повторно над честно одобренным узлом (все четыре условия, self-hash совпал) | настоящий no-op: файл не переписывается, `version` не растёт, candidate-PR не создаётся, downstream не трогается | 0 |
-| `--approve-node <id>`, узел `approved`, пины верны, `approved_content_hash` **разошёлся** (correction правил тело, frontmatter не трогал) | фаза 1 целиком: `approval_pending`, новый self-hash, `version + 1`, рекурсивный каскад, candidate-PR. Это выход из тупика: без условия (4) узел считался бы одобренным, каскад не срабатывал, а его downstream были бы fail-closed навсегда | 0 |
-| `--approve-node <id>`, узел `approved`, пины верны, `approved_content_hash` **отсутствует** (легаси до 2026-09-10) | та же фаза 1: миграционный долг выносится обычной заявкой, отдельного режима нет | 0 |
-| `--approve-node <id>`, у downstream есть свой `approved` downstream | помечены оба: смена статуса меняет файл, а файл входит в пин следующего уровня — одноуровневый каскад оставил бы `approved`-узел с ложным пином | 0 |
-| `--approve-node <id>`, ветка каскада упирается в узел, уже лежащий `draft`/`stale` | ветка обрывается: долг объявлен и файл не меняется; рекурсия конечна без счётчика | 0 |
-| `--approve-node <id>`, в замыкании есть узел в `approval_pending` | он переводится в `stale` (подпись, `version`, пины и self-hash сохраняются), и каскад продолжается от него: его долг был объявлен про другой upstream, а предложение над ним посчитано против блоба, которого больше нет | 0 |
-| после любого вызова `--approve-node` | в дереве не осталось `approved`-узлов с ложными пинами — то же свойство, которое потом проверяет гейт §I12 | 0 |
-| `--approve-node <id>`, первый вызов шага в **новой** волне | создан **обычный** (не draft) candidate-PR ветки `spec/<ws-id>-approve-<W>-<K>-<A>`; волна открыта **durable-записью с intent** (состав активного DAG и его отпечаток), `W` = максимальный записанный + 1 (старые волны — `completed` и `obsolete` — не участвуют), `K` — уровень, `A` — номер заявки внутри шага. PR несёт метку `human-merge-required`, поставленную в самом вызове создания | 0 |
-| `--approve-node <id>`, первый вызов шага в **уже открытой** волне | `W` берётся **из записи** волны, а не пересчитывается: иначе каждый вызов уходил бы на своё имя и накопления в одной ветке не было бы вовсе | 0 |
-| `--approve-node <id>`, уровень `K` вмержен и финализирован, живой заявки нет, DAG не одобрен целиком | волна **жива**: заводится уровень `K+1` в **той же** `W`, прочитанной из записи. Отсутствие живой заявки волну не закрывает — иначе `K` не рос бы никогда, а `A` не рос бы вовсе | 0 |
-| `--approve-node <id>`, **все** заявки волны терминальны, DAG не одобрен | волна **не закрывается** — ни в `completed`, ни в `obsolete`: гибель заявки не результат прохода, а его неудавшийся шаг. Восстановление остаётся внутри прежних `W`/`K` и растит `A` | 0 |
-| `--approve-node <id>` заявки терминального уровня завершена, но узел **вне транзитивного замыкания** терминального узла не одобрен | **выбранный узел обработан успешно**, поэтому вызов успешен; волна при этом **остаётся открытой** — `completed` требует честной одобренности **всего** записанного в intent DAG. Диагностика называет остальные долговые узлы. Красным это становится позже, у доставки, а не здесь: вызов не обязан отказывать за работу, которую его не просили сделать | **0** |
-| `deliver_for_run` / `--supersede`, гейт сошёлся, есть открытая волна с **совпадающим** intent | реконсиляция после гейта пишет волне **`completed`** — журнальным эффектом уже сошедшегося предиката, не частью самого гейта. Запись идемпотентна и выполняется **до** ветки, коммита, PR и записи ревизии; доставка продолжается обычным порядком | 0 |
-| гейт сошёлся, но запись судьбы волны сохранить не удалось | доставка **отказывает без внешних эффектов**: ветки, коммита и PR нет. Повтор проходит гейт заново и повторяет запись идемпотентно | ≠0 |
-| падение сразу **после** записи судьбы волны, доставка не завершена | не рассинхрон: судьба прежнего прохода записана верно, повтор продолжает доставку. Статус волны о доставке не утверждает ничего, поэтому и расходиться нечему | 0 |
-| гейт сошёлся, открытая волна есть, но её intent **положительно разошёлся** с текущим составом | реконсиляция после гейта пишет волне **`obsolete`** (оба состава и причина), а не `completed`: проход шёл по другому составу. Доставка продолжается обычным порядком — `obsolete` описывает **прежний проход**, а RC — исход **текущего вызова**. Допуск это не меняет: решает текущий DAG и предикат | 0 |
-| гейт сошёлся, живой волны нет вовсе (воркстрим без записей волн) **либо** её судьба уже записана (`completed`/`obsolete`) | реконсиляция **не пишет ничего дополнительного**; доставка идёт как обычно. Отсутствие волны допуску не мешает — статус волны в решении о допуске не участвует. Второй заход в записанную судьбу не пишет: она неприкосновенна после записи (§I4), и на этом держится идемпотентность шага | 0 |
-| гейт **не сошёлся** | отказ **без единой записи** — ни судьбы волны, ни ревизии, ни ветки. Реконсиляция волны выполняется только на пути успеха, поэтому «отказ не создаёт эффектов» (пункт 8) остаётся в силе целиком | ≠0 |
-| `--approve-node <id>`, текущий состав активного DAG **положительно установлен** и отличается от записанного в `wave.intent.dag` | прежняя волна durable закрывается в **`obsolete`** (сохраняются **оба** состава/отпечатка и причина), и **тем же вызовом** заводится новая `W` по новому составу — вызов доводит свою работу до конца, поэтому **успех, а не отказ**: `obsolete` описывает судьбу прежнего прохода, а не исход этого вызова. Сравнение — своё, §I12 (`current DAG` ↔ `wave.intent.dag`), не делегируется §I8: на новом воркстриме §I8 не отвечает вовсе, а это сравнение работает | **0** |
-| `--approve-node <id>`, прежняя волна **уже** `obsolete` в леджере (закрыта более ранним вызовом) | новая `W` заводится штатно по текущему составу; закрытая волна в выборе номера не участвует. Тот же исход, что строкой выше, — оба пути ведут в один и тот же следующий проход | 0 |
-| состав активного DAG **установить не удалось** (спеки нет, frontmatter не разобрать, сеть) | волна **остаётся живой** с `UNAVAILABLE`: `obsolete` не пишется, ничего не закрывается. Диагностика — «состав не установлен, волна сохранена», БЕЗ приписывания причины. Выход — следующий вызов, который состав установит | ≠0 |
-| реализация трактует неустановленный состав как отличие и пишет `obsolete` | **нарушение контракта**: тот же запрет эвристик, что и у `invalidated` — в терминальный исход ведёт только положительно установленный факт | — |
-| явная операция «свернуть волну» | **не вводится**: судьбу волны пишет реконсиляция после сошедшегося гейта либо `--approve-node`, установивший отличие составов, живая волна с `UNAVAILABLE` не мешает ничему. Команда, закрывающая запись по просьбе, была бы ручной правкой журнала (§I4) | — |
-| статус волны используется как основание допустить или не допустить доставку | **нарушение контракта**: гейт читает текущий DAG и предикат, статус волны в решении о допуске не участвует. Читать волну для допуска — это и есть возврат доставке права одобрять, отменённого §I7 | — |
-| `--approve-node <id>`, восстановление после `invalidated` в той же волне и на том же уровне | заводится заявка `A + 1` и **новая** ветка `…-<W>-<K>-<A+1>`; PR похороненной заявки не усыновляется — имя другое. Без `A` повтор читал бы факты того же мержа и хоронился на них вечно | 0 |
-| `--approve-node <id>`, крэш между коммитом и созданием PR | PR на ветке заявки усыновляется **только** при совпадении его head с записанным `head_sha`; head разошёлся — fail-closed «под нашим именем чужая работа»; PR нет — создаётся | 0 |
-| candidate-PR создан без метки `human-merge-required` (finalize без метки при агентской политике — штатно, правка §I9) | создание считается незавершённым, повтор его дочиняет; гвард мержащего контура при этом уже держит по имени ветки — два признака независимы намеренно | 0 |
-| `--replace-revision <N>`, база сдвинулась между шагом 1 и шагом 4 (узел уехал в `stale`/`approval_pending`) | fail-closed повторным гейтом §I12 на шаге 4: спека по неодобренному DAG не доставляется. Первый прогон гейта отвечал «стоит ли начинать», второй — «те ли байты одобрены сейчас» | ≠0 |
-| `--approve-node <id>`, второй вызов того же шага по **независимому** узлу уровня | коммит добавляется в тот же candidate-PR; вызов читает head candidate-ветки, но готовность upstream сверяет по `base`; второй PR не создаётся | 0 |
-| `--approve-node <id>` по узлу, чей upstream одобрен только в открытой candidate-ветке (зависимые уровни в одном PR) | fail-closed: пункт 2 читает `base`, а окончательного блоба upstream там ещё нет — пин считался бы по состоянию, которое в base не попадёт | ≠0 |
-| `--approve-node <id>`, candidate-PR вмержен учёткой из `authorized_approver_accounts`, финализирующего PR ещё нет | решение об авторизации записано durable в момент установления факта мержа — `merged_by`, `merged_at`, идентичность мержа и **отпечаток политики авторизации**. Фаза 3: сверены номер PR, merge-коммит, candidate hash, актуальные upstream-блобы и **целостность записанного решения** (allowlist повторно не читается) → создан финализирующий PR ветки `spec/<ws-id>-approve-<W>-<K>-<A>-final`, меняющий **только** конверт: `approval_pending → approved`, `approved_by = mergedBy`, `approved_at = mergedAt` | 0 |
-| `authorized_approver_accounts` изменён между мержем candidate и возобновлением | исход **прежний**: решение уже записано, при возобновлении allowlist не применяется и отпечаток не пересчитывается. Правка списка влияет только на ещё не классифицированные мержи — иначе конфигурационная правка задним числом уничтожала бы состоявшийся акт | 0 |
-| отпечаток политики в записи не совпадает с отпечатком текущего списка | **ничего не происходит**: отпечаток — признак равенства для аудита, а не входная величина решения. Использовать его как повод переавторизовать мерж запрещено — это и была бы та самая переавторизация прошлого | 0 |
-| крэш между чтением фактов мержа и записью решения об авторизации | факт не установлен: заявка **жива**, ничего не закрывается; повтор читает факты и классифицирует их заново — по версии политики, закреплённой заявкой | ≠0 |
-| версия политики сменилась между candidate и установлением факта мержа | установленный факт о паре версий: заявка → `invalidated` с причиной `policy_changed: закреплена X, актуальная Y`, запись заявки сохраняется; повторное установление авторизации — новый candidate под новой версией (спека approval-policy S6, D3 подписано 2026-09-22) | ≠0 |
-| записанное решение об авторизации относится к **другому** мержу (номер PR, merge-коммит или head разошлись с фактом в base) | fail-closed фазы 3: постоянный семантический факт — запись говорит про один мерж, форджа показывает другой. Заявка → `invalidated` с причиной; переавторизации по новой конфигурации не происходит | ≠0 |
-| `--approve-node <id>`, финализирующий PR уже открыт | возвращается он же; второго не создаётся | 0 |
-| `--approve-node <id>` после мержа финализирующего PR | узел в base честно одобрен по всем четырём условиям → no-op, заявка `completed` | 0 |
-| финализирующий PR по составу | несёт **только** approval-envelope: ни тела, ни пинов, ни `version`, ни `approved_content_hash`; self-hash после него сходится с тем, что человек видел в candidate-PR (проекция вырезает весь конверт) | 0 |
-| `--approve-node <id>`, candidate-PR вмержен учёткой вне `authorized_approver_accounts` (в т.ч. `ai-prosto`) | отрицательное решение записывается durable вместе с отпечатком политики; конверт не ставится. Заявка durable переводится в терминальный `invalidated` с причиной, узел остаётся `approval_pending`; отказ **называет переход** — повторный вызов заводит новый candidate, и мерж авторизованной учёткой даёт верную подпись. Последующее добавление этой учётки в список заявку **не воскрешает** | ≠0 |
-| `authorized_approver_accounts` не сконфигурирован (пустой дефолт) | подписать не может никто: fail-closed по любому мержу. Открывается явной конфигурацией прогона. На фазе 1 — отказ ДО создания candidate (devtools#278). На фазе 2 (установление факта мержа) пустота — ПОТЕРЯ значения между процессами, а не решение о мержере: candidate под пустой политикой не создаётся, значит она была; факт не установлен, заявка **жива**, учётка не проверялась, повтор с политикой судит тот же мерж (`@id:approver-allowlist-process-boundary`, S7 2026-09-21: так была похоронена живая заявка над candidate #315) | ≠0 |
-| `--approve-node <id>`, upstream переодобрен между фазой 1 и финализацией | fail-closed фазы 3 с обеими величинами: заявка → `invalidated`, восстановление новым candidate, который пересчитает пины по актуальному base. Если upstream сам ещё в полёте (`approval_pending`), новая заявка откажет пунктом 2 и назовёт его — порядок, а не тупик | ≠0 |
-| `--approve-node <id>`, candidate-PR закрыт без мержа | одобрения не было: заявка → `abandoned`; инкремент `version` в base не попал, откатывать нечего; следующий вызов вправе подготовить новую заявку | 0 |
-| `--approve-node <id>`, прежняя заявка терминальна (`abandoned`/`invalidated`), её PR закрыт, ветка обезврежена | новый candidate заводится штатно — пункт 7 запрещает только **две живые** заявки | 0 |
-| `--approve-node <id>` над upstream U, ниже есть живые заявки | до публикации candidate U они инвалидируются долговечно: PR закрыты, ветки выведены из обращения, причина связывает их с заявкой U. Только после этого создаётся candidate U | 0 |
-| `--approve-node <id>` над U, состояние чужого PR установить нельзя либо закрытие не подтверждено | операция U **возобновляема**, mergeable candidate не публикуется; заявка ниже не убита, заявка U жива; повтор доигрывает с того же шага | ≠0 |
-| `--approve-node <id>` над X, чья заявка инвалидирована заявкой над U | новый candidate заводится штатно: терминализация уже выполнена операцией U, пункт 7 запрещает только две живые | 0 |
-| заявка над U погибла после того, как инвалидировала заявку над X | заявка X остаётся терминально инвалидированной и сама не воскресает; новый candidate над X разрешён | 0 |
-| candidate-PR (или любой PR с меткой) приходит в автоматический мержащий контур | fail-closed отказ **без вызова merge API**, по candidate-имени ветки ИЛИ по метке `human-merge-required`; финализирующий без метки мержится агентом только из `--approve-node` (пин + гейт формы), в `accept-pr`/S7 он обычный PR (правка §I9); auto-merge не включается; проверка `mergedBy` при установлении факта мержа остаётся вторым слоем | ≠0 |
-| обычный (не approval) PR приходит в тот же контур | принимается как раньше — гард узкий и на остальной поток не влияет | 0 |
-| `--approve-node <id>`, прежняя заявка терминальна в леджере, но её PR **переоткрыли снаружи** | fail-closed: реконсиляция называет обе записи, оба PR и переход — закрыть переоткрытый PR; двух живых заявок не допускает и не выбирает между ними сама | ≠0 |
-| `--approve-node <id>`, новый candidate поверх нетерминализированной заявки | fail-closed: блокируют два шага терминализации — запись статуса с причиной и закрытие открытых PR (открытый candidate похороненной заявки остаётся мержаемым); порядок durable-раньше-эффекта тот же, что у §I10 | ≠0 |
-| `--approve-node <id>`, ветку похороненной заявки не удалось вывести из обращения (`delete_remote_branch` неразличим, #177) | новый candidate заводится: с уникальным именем на заявку старая ветка не мешает ничем, и этот шаг терминализации **не блокирующий**. Иначе воркстрим не завёл бы заявку никогда | 0 |
-| `--approve-node <id>`, факт не установлен: `None`/`False`/общий `rc != 0`/исключение сети/прерванный запуск | заявка **остаётся живой**: `invalidated` не пишется, PR не закрывается, ветка не удаляется, новая заявка не создаётся; повтор возобновляет ту же операцию. Диагностика — «факт не установлен, заявка сохранена» с указанием сверки, БЕЗ приписывания причины | ≠0 |
-| `--approve-node <id>`, сверка терминализации опирается на примитив, не различающий исходы (issue #177) | ветка `invalidated` по этой сверке **недостижима**, и это законный исход: заявка живёт, выход у неё есть по определению (пункт 7). Эвристически считать `None`/`False` установленным фактом запрещено | ≠0 |
-| реализация превращает неразличимый `None`/`False` в `invalidated` | **нарушение контракта**: снаружи выглядит как работающая терминализация, на деле хоронит живые заявки при сбое сети. Допустимы только типизированный результат (`FOUND`/`ABSENT`/`UNAVAILABLE`/`FORBIDDEN`) либо признанная недостижимость ветки | — |
-| `--approve-node <id>`, T1: восстановительный candidate над неизменившимся узлом | диффом уходит одна строка `version + 1` — иначе PR был бы пустым и немержаемым; предмет одобрения предъявляется телом PR (узел, его self-hash, его пины), а не диффом | 0 |
-| тело узла правят, пока финализирующий PR открыт | заявка жива (открытый финализирующий PR — всегда живая), PR может смержиться и дать `approved` с подписью поверх изменившихся байтов; ловит это условие (4) предиката на ближайшем гейте, выход — явное переодобрение (пункт 5) | ≠0 на гейте |
-| `--approve-node <id>` по узлу в `approval_pending` с открытым candidate-PR | новая заявка не заводится: вызов сообщает номер PR и ждёт человека (§I9) | 0 |
-| `--approve-node <id>` по узлу в `approval_pending`, чьи байты в base изменились после мержа candidate | fail-closed фазы 3 по сверке candidate hash — она **пересчитывает** хеш по фактическому телу узла, поэтому правку тела замечает; заявка → `invalidated`; новый candidate вынесет на одобрение уже новые байты | ≠0 |
-| `--approve-node <id>`, в base правили само поле `approved_content_hash`, тело не трогали | fail-closed той же сверкой: пересчитанное значение разошлось с полем, узел не прошёл бы предикат и после конверта | ≠0 |
-| `--approve-node <id>`, узел `approved`, пины разошлись | fail-closed: перепиновать под сохранённой подписью механика не вправе. Процедура — **сперва одобрить изменившийся upstream**, его каскад объявит долг этому узлу | ≠0 |
-| `--approve-node <id>`, пины разошлись, а upstream честно одобрен по всем четырём условиям | fail-closed с обеими величинами и с переходом: коррекция в репо-владельце возвращает узел в `stale`, дальше обычная заявка. Механика `stale` здесь не ставит — она не знает, правили пин или тело | ≠0 |
-| `--approve-node <id>`, прямой upstream в `draft`/`stale`/`approval_pending` либо `approved` с разошедшимися пинами | fail-closed: топологическая готовность не предъявлена; отказ называет upstream и порядок обхода | ≠0 |
-| `--approve-node <id>`, id вне активного DAG (или передан путь вместо id) | отказ на разборе аргументов с перечнем допустимых node-id; ничего не пишется | ≠0 |
-| `--approve-node <id>` вместе с `--supersede`/`--deliver-approve`/`--abandon-revision`/`--replace-revision` | отказ на разборе аргументов: действие в прогоне одно | ≠0 |
-| `--supersede`, у последней доставки не записан `content_anchor` (легаси, в т.ч. запись только с `anchor`) | одноразовый compatibility-случай: ревизия несёт `comparison: unavailable`, переиздание выполняется | 0 |
-| `--replace-revision <N> --reason <текст>`, ревизия `completed`, её PR OPEN, `head` сошёлся, ревью bot-only | намерение `v<N+1>` с `replaces_revision`/`replaces_pr`/`replacement_reason` записано durable; PR ревизии N закрыт механикой; создан PR `v<N+1>`; ветка ревизии N удалена; запись ревизии N дословно прежняя | 0 |
-| `--replace-revision <N>`, `head` PR разошёлся с `head_sha` намерения ревизии N | fail-closed с обоими SHA: PR не закрывается, намерение не пишется, ветка и коммит не создаются | ≠0 |
-| `--replace-revision <N>`, на PR есть ревью, не отнесённое к агентским (или незакрытый review thread) | fail-closed с именем автора ревью; эффектов нет. Оператор закрывает PR вручную и повторяет замену | ≠0 |
-| `--replace-revision <N>`, PR ревизии **вмержен** | fail-closed безусловно: вмерженную доставку заменять нельзя ни при каких условиях; лечится `--supersede` | ≠0 |
-| `--replace-revision <N>`, повтор после падения в любом окне порядка §I10 | продолжается **та же** ревизия `v<N+1>` из леджера: закрытие и удаление ветки идемпотентны, `v<N+2>` не заводится | 0 |
-| `--replace-revision <N>`, PR ревизии уже `CLOSED-unmerged` (закрыт оператором вручную) | шаг закрытия считается выполненным, замена продолжается; проверка `head` к закрытому PR не применяется | 0 |
-| `--replace-revision <N>`, активный DAG одобрен не целиком | fail-closed §I12 на шаге 1 замены: §I5 при замене пропускается (§I10), поэтому гейт — первая проверка, которая может отказать; PR не закрывается, намерение не пишется | ≠0 |
-| `--replace-revision <N>` без `--reason` | отказ на разборе аргументов: причина отзыва обязательна | ≠0 |
-| `--replace-revision <N>`, ревизия в статусе `started` | отказ с указанием на `--abandon-revision <N>`: предложения ещё нет | ≠0 |
-| `--supersede` по воркстриму, где PR ревизии N закрыт заменой | fail-closed §I3 **не** наступает: закрытие ожидаемо по forward-ссылке `replaces_pr`; работа идёт с отзывающей ревизией | 0 |
-| `--supersede`, отозванный PR ревизии N **вмержен** человеком, а обязательство перенято брошенной ревизией | обязательство разряжается: поля `replaces_*` в новую ревизию не переносятся, закрывать никто не пытается, `supersedes` указывает на ревизию N | 0 |
-| повтор замены (или `--supersede`), когда отозванный PR вмержен, а намерение `v<N+1>` уже записано | fail-closed ОДИН раз и с процедурой: свернуть `v<N+1>` через `--abandon-revision` и переиздать обычным `--supersede`; продолжать `v<N+1>` нельзя — её anchor'ы посчитаны на base без байтов ревизии N | ≠0 |
-| `--supersede` после частичного исполнения: TASK-001…007 исполнены, correction добавил TASK-008 | у TASK-001…007 сохраняются статус (`✅ DONE`) и отметки чеклистов, TASK-008 приходит чистой (`TODO`, `- [ ]`) | 0 |
-| `--supersede`, задача переформулирована correction'ом | приходит чистой: state-free блок не совпал с базовым, статус не переносится | 0 |
-| `--supersede`, у исполненной задачи изменился один пункт чеклиста | задача приходит `TODO`, изменённый пункт — `- [ ]`, остальные пункты сохраняют `- [x]` | 0 |
-| `--supersede`, задача новая | чистая: кандидата в базовой спеке нет | 0 |
-| `--supersede`, задача исчезла из бандла | её нет в новом рендере вовсе; состояние уходит вместе с ней, отказа нет | 0 |
-| `--supersede`, correction вставил задачу в середину и сдвинул номера | задачи ниже сдвига приходят чистыми (номер входит в сравниваемые байты) — принятый остаток §I11 | 0 |
-| первая доставка (базовой tasks-спеки в base нет) | не переносится ничего, поведение как сегодня | 0 |
-| `--supersede`, апстрим не менялся, спека частично исполнена | бесследный no-op §I5: спека не рендерится, переносить нечего, `run.json` побайтово прежний | **0** |
-| без флага (первая доставка), весь активный DAG честно одобрен | доставка выполняется; бандл не трогается, коммит несёт только tasks-спеку; `mergedBy`/`mergedAt` бандл-PR не запрашиваются вовсе | 0 |
-| без флага (первая доставка), бандл лежит в base целиком `draft` (свеже сгенерирован) | fail-closed гейта §I12 с перечнем узлов и процедурой: `--approve-node` в топологическом порядке → approve-PR → мерж → повтор доставки. Ветки, коммита и PR нет | ≠0 |
-| без флага (первая доставка), бандл-PR вмержен, но `mergedBy`/`mergedAt` недоступны | доставке это безразлично: подпись из фактов PR больше не берётся (§I7); исход решает только гейт §I12 | 0 |
-| без флага, бандл одобрен прежним штампом и с тех пор не тронут | fail-closed гейта §I12: `approved_content_hash` у его узлов нет — миграционный долг. Гасится один раз топологическим переодобрением активного DAG; прежняя граница «переодобрять не нужно» отменена находкой ревью §I12 | ≠0 |
-| любая доставка, узел активного DAG в `draft`/`stale`/`approval_pending`, `approved` с разошедшимися пинами либо `approved` с разошедшимся/отсутствующим `approved_content_hash` | fail-closed одной и той же четырёхусловной проверкой на всех трёх путях (первая доставка, `--supersede`, `--replace-revision`) — правило единое | ≠0 |
-| без флага, op завершён | сегодняшнее поведение: адоптирует прежний PR (гейт не достигается — доставки не происходит) | 0 |
-| без флага, op отсутствует | обычная доставка после гейта §I12 | 0 |
+| `--supersede`, `content_anchor` changed, the former delivery is merged | a new branch `-v<N>`, a new PR, the revision `tasks-deliver-v<N>` with both anchors, the version of the spec +1 | 0 |
+| `--supersede`, `content_anchor` equals the one recorded at the last delivery | "the upstream did not change — a reissue is not required"; there is no branch, commit or PR; the no-op adds no records **of its own** to the ledger — neither `started` nor a new revision. `run.json` is byte for byte the former one, **if the reconciliation of §I3 had nothing to do**; its own transitions (for example, a revision → `abandoned`) are a lawful trace of step 2, it would have happened on the path with a delivery too (devtools#171). There **are** network calls on this path | **0** |
+| `--supersede` twice in a row without edits of the upstream | the second run is the same no-op, and it is already traceless byte for byte: the reconciliation did its work at the first run; `v3`, `v4`, … are not started (the live defect of PR #165: the artifact anchor never matched because of the signature) | **0** |
+| `--supersede`, the revision is `completed`, its PR is OPEN | the existing PR is returned; `v<N+1>` is not created | 0 |
+| `--supersede`, the revision is `started`, the PR is OPEN, the identity converged | the delivery continues in the same branch | 0 |
+| `--supersede`, the revision is `started`, the PR is MERGED, the identity converged | the op is completed with this PR | 0 |
+| `--supersede`, the PR is CLOSED-unmerged | fail-closed: the branch is rejected by a human | ≠0 |
+| `--supersede`, the identity did not converge (the `head`/artifact are foreign) | fail-closed with an indication of the divergence | ≠0 |
+| `--supersede`, a `started` revision, base moved, it has NO PR | the old revision → `abandoned`, the next `N` is started | 0 |
+| `--supersede`, a `started` revision, base moved, the PR is OPEN | fail-closed with the name of the PR; `--abandon-revision <N>` is required | ≠0 |
+| `--abandon-revision <N>` | the revision → `abandoned` with a reason; the next run starts a new `N` | 0 |
+| `--supersede`, the `head`/`tasks_blob` of the PR did not match the intent | fail-closed: foreign work under the same branch name | ≠0 |
+| `--supersede`, the composition of the DAG differs from the previous delivery | fail-closed: "this is not a reissue but another delivery" | ≠0 |
+| `--supersede`, every node of the active DAG is honestly approved (§I12) | the delivery is performed; the commit carries **only** the tasks spec, there are no bundle files in the diff; the signatures and the statuses of the nodes are verbatim the former ones | 0 |
+| `--supersede`, there is a `stale` or `approval_pending` node in the active DAG | fail-closed of §I12: the mechanics do not extinguish the debt. The diagnostics name the node, its status and the procedure (`--approve-node <id>` → the merge of the candidate PR by an account from `authorized_approver_accounts` → the finalization → the merge → a repeat). There is no branch, ledger record or commit | ≠0 |
+| `--supersede`, there is a `draft` node in the active DAG | fail-closed of §I12 by the same check and with the same procedure | ≠0 |
+| `--supersede`, the node is `approved`, but its `upstream_hashes` diverged from the actual blobs of the upstreams, **and the upstream changed** | fail-closed of §I12: the signature stands under bytes that are not in the tree. The refusal names both values of every diverged pin; no silent re-pinning happens (this is the defect spec-runner#410) | ≠0 |
+| `--supersede`, an `approved` node with diverged `upstream_hashes`, **the upstream did not change** | a traceless no-op of §I5, RC 0 — this is **class 2 (the substituted)** of the blind zones of §I5, the composition and the justification are there. The message of the no-op must **name** the node. The input is coupled with the row about the empty signature: the coupling is described in §I5, and the two rows are usually observed together | **0** |
+| `--supersede`, an `approved` node with an empty `approved_by`/`approved_at`, **and the upstream changed** | fail-closed of §I12: the contract does not let "approved" without an approver through | ≠0 |
+| `--supersede`, an `approved` node with an empty `approved_by`/`approved_at`, **the upstream did not change** | a traceless no-op of §I5, RC 0 — and this is NOT a hole: §I5 answers solely about the content of the upstream, which is indeed unchanged. This is **class 1 (the cut-out)** of the blind zones of §I5, the composition and the justification are there. The message of the no-op must **name** such a node: had it kept silent, the operator would not learn of the debt from anywhere until the day when the reissue is needed urgently | **0** |
+| `--supersede`, the nodes of the DAG carry the **migration** debt (`approved`, but without `approved_content_hash`), the upstream did not change | ~~a traceless no-op of §I5, RC 0~~ — **the row is lifted** (the owner's decision of 2026-09-11): it was unreachable and contradicted the row about the incomparability of the epochs below. The recorded `content_anchor` of such a workstream is v1, the comparison with the current v2 cannot be established, §I5 does not fire, and the call reaches the gate of §I12. The gate does not let a debt node without `approved_content_hash` through: **RC ≠ 0** without a branch, a revision or a PR; the diagnostics name the debt nodes and the approval procedure. Auto-adding `approved_content_hash` is forbidden — it would be a retrospective legalization of bytes without an approval event | **≠0** |
+| `--supersede`, a node rolled back into `draft`/`stale`/`approval_pending` | a no-op does NOT happen: the canonicalization does not cut out `status`, so `content_anchor` diverged, §I5 does not fire — the call reaches the gate of §I12 and gets a refusal with a list of the debt nodes and the procedure. This is the work that `status` carries in the canon: had we hidden it, the traceless no-op would swallow a gate that was not passed | ≠0 |
+| `--supersede`, the nodes are re-approved without an edit of the bodies (`version` grew, the content and the canonical upstreams are the same) | a traceless no-op of §I5: the canonicalization cuts out `version` (the amendment of 2026-09-11), the generation of the act is not content. The former wording promised a new revision here — the statement is lifted | **0** |
+| `--supersede`, the recorded `content_anchor` is **v1** (the epoch before the amendment of the canonicalization), the current one is v2, **the active DAG is approved as a whole** | `comparison: unavailable`, as for a record without the value at all: the epochs are incomparable, and declaring them equal or substantively different is equally forbidden. §I5 does not fire, the gate of §I12 passes, the reissue goes the ordinary way and records the v2 baseline; the outcome is one-time **per record**, the next check is ordinary and provable | 0 |
+| `--supersede`, the recorded `content_anchor` is **v1**, there is a debt in the active DAG (including the migration debt — `approved` without `approved_content_hash`) | fail-closed of §I12 **without** a preceding no-op: there is nothing to compare v1 with v2 by, so §I5 kept silent and the gate is the first check able to answer. There is no branch, revision or PR; the diagnostics name the debt nodes and the procedure. RC 0 for legacy is **no longer promised** here (the owner's decision of 2026-09-11) | ≠0 |
+| `--supersede`, the upstream changed, the DAG is approved as a whole after the correction | the delivery is performed; the `approved_by` of every node is the `mergedBy` of its candidate PR, `approved_at` is the `mergedAt` of the same merge (§I12, phases 2–3); there are no facts of the correction PR or of the bundle PR in the signature | 0 |
+| `--supersede`, a resumption of a revision recorded before 2026-09-10 (carries `signed_nodes`/`approval_pr`) | fail-closed with a procedure: `--abandon-revision <N> --reason …`, then the ordinary `--supersede`; it cannot be continued — its `prospective_anchor` is computed over the stamped tree (§I4) | ≠0 |
+| `--approve-node <id>`, the node is `draft`, the direct upstreams are honestly approved **in base** | phase 1: the node → `approval_pending`, `version + 1`, the pins are recomputed from the actual blobs of the upstreams, `approved_content_hash` — from the own bytes of the node, `approved_by`/`approved_at` **are not written**; the downstreams are moved into `stale` **recursively** — the branch of the cascade goes down while it meets `approved`, and breaks off at the first node already in debt; the commit carries the node taken out and the whole trace of the cascade in full; a candidate PR (not a draft) is created | 0 |
+| `--approve-node <id>`, the node is `stale`, the direct upstreams are honestly approved in base | the same: the debt is taken out for the decision of a human, the signature will be taken from the merge | 0 |
+| `--approve-node <id>` repeated over an honestly approved node (all four conditions, the self-hash matched) | a real no-op: the file is not rewritten, `version` does not grow, a candidate PR is not created, the downstream is not touched | 0 |
+| `--approve-node <id>`, the node is `approved`, the pins are correct, `approved_content_hash` **diverged** (a correction edited the body, did not touch the frontmatter) | phase 1 in full: `approval_pending`, a new self-hash, `version + 1`, the recursive cascade, a candidate PR. This is the exit from the dead end: without condition (4) the node would be considered approved, the cascade would not fire, and its downstreams would be fail-closed forever | 0 |
+| `--approve-node <id>`, the node is `approved`, the pins are correct, `approved_content_hash` **is absent** (legacy before 2026-09-10) | the same phase 1: the migration debt is taken out by an ordinary request, there is no separate mode | 0 |
+| `--approve-node <id>`, a downstream has an `approved` downstream of its own | both are marked: a change of status changes the file, and the file enters the pin of the next level — a one-level cascade would leave an `approved` node with a false pin | 0 |
+| `--approve-node <id>`, the branch of the cascade runs into a node already lying `draft`/`stale` | the branch breaks off: the debt is declared and the file does not change; the recursion is finite without a counter | 0 |
+| `--approve-node <id>`, there is a node in `approval_pending` in the closure | it is moved into `stale` (the signature, `version`, the pins and the self-hash are kept), and the cascade continues from it: its debt was declared about another upstream, and the proposal over it is computed against a blob that no longer exists | 0 |
+| after any call of `--approve-node` | no `approved` nodes with false pins are left in the tree — the same property that the gate of §I12 then checks | 0 |
+| `--approve-node <id>`, the first call of a step in a **new** wave | an **ordinary** (not a draft) candidate PR of the branch `spec/<ws-id>-approve-<W>-<K>-<A>` is created; the wave is opened **by a durable record with an intent** (the composition of the active DAG and its fingerprint), `W` = the maximal recorded + 1 (the old waves — `completed` and `obsolete` — do not take part), `K` is the level, `A` is the number of the request inside the step. The PR carries the label `human-merge-required`, put in the very call of creation | 0 |
+| `--approve-node <id>`, the first call of a step in an **already open** wave | `W` is taken **from the record** of the wave, and is not recomputed: otherwise every call would go to its own name and there would be no accumulation in one branch at all | 0 |
+| `--approve-node <id>`, level `K` is merged and finalized, there is no live request, the DAG is not approved as a whole | the wave is **alive**: level `K+1` is started in **the same** `W`, read from the record. The absence of a live request does not close the wave — otherwise `K` would never grow, and `A` would not grow at all | 0 |
+| `--approve-node <id>`, **all** the requests of the wave are terminal, the DAG is not approved | the wave **is not closed** — neither into `completed` nor into `obsolete`: the death of a request is not a result of the pass, but its failed step. The recovery stays inside the former `W`/`K` and grows `A` | 0 |
+| `--approve-node <id>` of the request of the terminal level is completed, but a node **outside the transitive closure** of the terminal node is not approved | **the chosen node is processed successfully**, so the call is successful; the wave **stays open** all the same — `completed` requires the honest approval of the **whole** DAG recorded in the intent. The diagnostics name the remaining debt nodes. It becomes red later, at the delivery, not here: the call is not obliged to refuse for work that it was not asked to do | **0** |
+| `deliver_for_run` / `--supersede`, the gate converged, there is an open wave with a **matching** intent | the reconciliation after the gate writes **`completed`** to the wave — as a journal effect of an already converged predicate, not as a part of the gate itself. The record is idempotent and is performed **before** the branch, the commit, the PR and the record of the revision; the delivery continues in the ordinary order | 0 |
+| the gate converged, but the record of the fate of the wave could not be persisted | the delivery **refuses without external effects**: there is no branch, commit or PR. A repeat passes the gate anew and repeats the record idempotently | ≠0 |
+| a crash right **after** the record of the fate of the wave, the delivery is not completed | not a desynchronization: the fate of the former pass is recorded correctly, a repeat continues the delivery. The status of the wave asserts nothing about the delivery, so there is nothing to diverge either | 0 |
+| the gate converged, there is an open wave, but its intent **positively diverged** from the current composition | the reconciliation after the gate writes **`obsolete`** to the wave (both compositions and the reason), not `completed`: the pass went over another composition. The delivery continues in the ordinary order — `obsolete` describes **the former pass**, and the RC — the outcome of **the current call**. This does not change the admission: the current DAG and the predicate decide | 0 |
+| the gate converged, there is no live wave at all (a workstream without wave records) **or** its fate is already recorded (`completed`/`obsolete`) | the reconciliation **writes nothing additional**; the delivery goes as usual. The absence of a wave does not hinder the admission — the status of the wave does not take part in the admission decision. A second pass into a recorded fate does not write: it is untouchable after the record (§I4), and the idempotence of the step rests on this | 0 |
+| the gate **did not converge** | a refusal **without any record** — neither the fate of the wave, nor a revision, nor a branch. The reconciliation of the wave is performed only on the path of success, so "a refusal creates no effects" (item 8) remains in force in full | ≠0 |
+| `--approve-node <id>`, the current composition of the active DAG is **positively established** and differs from the one recorded in `wave.intent.dag` | the former wave is durably closed into **`obsolete`** (**both** compositions/fingerprints and the reason are preserved), and **by the same call** a new `W` is started by the new composition — the call brings its work to the end, so it is **a success, not a refusal**: `obsolete` describes the fate of the former pass, not the outcome of this call. The comparison is its own, §I12 (`current DAG` ↔ `wave.intent.dag`), and is not delegated to §I8: on a new workstream §I8 does not answer at all, and this comparison works | **0** |
+| `--approve-node <id>`, the former wave is **already** `obsolete` in the ledger (closed by an earlier call) | a new `W` is started regularly by the current composition; the closed wave does not take part in the choice of the number. The same outcome as in the row above — the two paths lead into one and the same next pass | 0 |
+| the composition of the active DAG **could not be established** (there is no spec, the frontmatter cannot be parsed, the network) | the wave **stays alive** with `UNAVAILABLE`: `obsolete` is not written, nothing is closed. The diagnostics — "the composition is not established, the wave is kept", WITHOUT attributing a cause. The way out is the next call, which will establish the composition | ≠0 |
+| the implementation treats an unestablished composition as a difference and writes `obsolete` | **a violation of the contract**: the same ban on heuristics as for `invalidated` — only a positively established fact leads to a terminal outcome | — |
+| an explicit operation "fold the wave" | **is not introduced**: the fate of the wave is written by the reconciliation after a converged gate or by the `--approve-node` that established the difference of the compositions, a live wave with `UNAVAILABLE` does not hinder anything. A command closing a record on request would be a manual edit of the journal (§I4) | — |
+| the status of the wave is used as a ground to admit or not to admit a delivery | **a violation of the contract**: the gate reads the current DAG and the predicate, the status of the wave does not take part in the admission decision. Reading the wave for the admission is exactly giving back to the delivery the right to approve, revoked by §I7 | — |
+| `--approve-node <id>`, a recovery after `invalidated` in the same wave and at the same level | the request `A + 1` and a **new** branch `…-<W>-<K>-<A+1>` are started; the PR of the buried request is not adopted — the name is different. Without `A` a repeat would read the facts of the same merge and be buried on them forever | 0 |
+| `--approve-node <id>`, a crash between the commit and the creation of the PR | a PR on the branch of the request is adopted **only** when its head matches the recorded `head_sha`; the head diverged — fail-closed "someone else's work is under our name"; there is no PR — it is created | 0 |
+| the candidate PR is created without the label `human-merge-required` (a finalize without the label under the agent policy is regular, the amendment of §I9) | the creation is considered unfinished, a repeat finishes repairing it; the guard of the merging circuit already holds by the branch name meanwhile — the two signs are independent intentionally | 0 |
+| `--replace-revision <N>`, the base moved between step 1 and step 4 (a node moved into `stale`/`approval_pending`) | fail-closed by the repeated gate of §I12 at step 4: the spec over an unapproved DAG is not delivered. The first run of the gate answered "is it worth starting", the second — "are the same bytes approved now" | ≠0 |
+| `--approve-node <id>`, the second call of the same step on an **independent** node of the level | the commit is added to the same candidate PR; the call reads the head of the candidate branch, but checks the readiness of the upstream by `base`; a second PR is not created | 0 |
+| `--approve-node <id>` on a node whose upstream is approved only in an open candidate branch (dependent levels in one PR) | fail-closed: item 2 reads `base`, and the final blob of the upstream is not there yet — the pin would be computed over a state that will not get into base | ≠0 |
+| `--approve-node <id>`, the candidate PR is merged by an account from `authorized_approver_accounts`, there is no finalizing PR yet | the decision on the authorization is recorded durably at the moment the fact of the merge is established — `merged_by`, `merged_at`, the identity of the merge and **the fingerprint of the authorization policy**. Phase 3: the PR number, the merge commit, the candidate hash, the current upstream blobs and **the integrity of the recorded decision** are checked (the allowlist is not read again) → a finalizing PR of the branch `spec/<ws-id>-approve-<W>-<K>-<A>-final` is created, which changes **only** the envelope: `approval_pending → approved`, `approved_by = mergedBy`, `approved_at = mergedAt` | 0 |
+| `authorized_approver_accounts` is changed between the merge of the candidate and the resumption | the outcome is **the former one**: the decision is already recorded, at a resumption the allowlist is not applied and the fingerprint is not recomputed. An edit of the list affects only the merges not yet classified — otherwise a configuration edit would retroactively destroy an act that has taken place | 0 |
+| the fingerprint of the policy in the record does not match the fingerprint of the current list | **nothing happens**: the fingerprint is a mark of equality for the audit, not an input value of the decision. Using it as an occasion to re-authorize the merge is forbidden — this would be that very re-authorization of the past | 0 |
+| a crash between the reading of the facts of the merge and the record of the decision on the authorization | the fact is not established: the request is **alive**, nothing is closed; a repeat reads the facts and classifies them anew — by the version of the policy pinned by the request | ≠0 |
+| the version of the policy changed between the candidate and the establishment of the fact of the merge | an established fact about the pair of versions: the request → `invalidated` with the reason `policy_changed: the request pinned X, in force is Y`, the record of the request is preserved; a repeated establishment of the authorization is a new candidate under the new version (the approval-policy spec S6, D3 signed 2026-09-22) | ≠0 |
+| the recorded decision on the authorization refers to **another** merge (the PR number, the merge commit or the head diverged from the fact in base) | fail-closed of phase 3: a permanent semantic fact — the record speaks about one merge, the forge shows another. The request → `invalidated` with a reason; no re-authorization by the new configuration happens | ≠0 |
+| `--approve-node <id>`, the finalizing PR is already open | the same one is returned; a second one is not created | 0 |
+| `--approve-node <id>` after the merge of the finalizing PR | the node in base is honestly approved by all four conditions → a no-op, the request is `completed` | 0 |
+| the finalizing PR by composition | carries **only** the approval envelope: neither the body, nor the pins, nor `version`, nor `approved_content_hash`; the self-hash after it converges with what the human saw in the candidate PR (the projection cuts out the whole envelope) | 0 |
+| `--approve-node <id>`, the candidate PR is merged by an account outside `authorized_approver_accounts` (including `ai-prosto`) | the negative decision is recorded durably together with the fingerprint of the policy; the envelope is not set. The request is durably moved into the terminal `invalidated` with a reason, the node stays `approval_pending`; the refusal **names the transition** — a repeated call starts a new candidate, and a merge by an authorized account gives a correct signature. A later addition of this account to the list **does not resurrect** the request | ≠0 |
+| `authorized_approver_accounts` is not configured (the empty default) | nobody can sign: fail-closed on any merge. It is opened by an explicit configuration of the run. At phase 1 — a refusal BEFORE the creation of the candidate (devtools#278). At phase 2 (the establishment of the fact of the merge) emptiness is a LOSS of the value between processes, not a decision about the merger: a candidate under an empty policy is not created, so it was there; the fact is not established, the request is **alive**, the account was not checked, a repeat with the policy judges the same merge (`@id:approver-allowlist-process-boundary`, S7 2026-09-21: this is how a live request over candidate #315 was buried) | ≠0 |
+| `--approve-node <id>`, the upstream is re-approved between phase 1 and the finalization | fail-closed of phase 3 with both values: the request → `invalidated`, the recovery by a new candidate, which will recompute the pins by the current base. If the upstream itself is still in flight (`approval_pending`), the new request will refuse by item 2 and name it — an order, not a dead end | ≠0 |
+| `--approve-node <id>`, the candidate PR is closed without a merge | there was no approval: the request → `abandoned`; the increment of `version` did not get into base, there is nothing to roll back; the next call is entitled to prepare a new request | 0 |
+| `--approve-node <id>`, the former request is terminal (`abandoned`/`invalidated`), its PR is closed, the branch is neutralized | a new candidate is started regularly — item 7 forbids only **two live** requests | 0 |
+| `--approve-node <id>` over the upstream U, there are live requests below | before the publication of the candidate of U they are invalidated durably: the PRs are closed, the branches are taken out of circulation, the reason links them with the request of U. Only after this is the candidate of U created | 0 |
+| `--approve-node <id>` over U, the state of a foreign PR cannot be established or the closing is not confirmed | the operation of U is **resumable**, a mergeable candidate is not published; the request below is not killed, the request of U is alive; a repeat plays on from the same step | ≠0 |
+| `--approve-node <id>` over X, whose request is invalidated by the request over U | a new candidate is started regularly: the terminalization is already performed by the operation of U, item 7 forbids only two live ones | 0 |
+| the request over U perished after it invalidated the request over X | the request of X stays terminally invalidated and does not resurrect by itself; a new candidate over X is allowed | 0 |
+| a candidate PR (or any PR with the label) comes into the automatic merging circuit | a fail-closed refusal **without a call of the merge API**, by the candidate name of the branch OR by the label `human-merge-required`; a finalizing one without the label is merged by the agent only from `--approve-node` (the pin + the form gate), in `accept-pr`/S7 it is an ordinary PR (the amendment of §I9); auto-merge is not enabled; the `mergedBy` check at the establishment of the fact of the merge stays the second layer | ≠0 |
+| an ordinary (not approval) PR comes into the same circuit | is accepted as before — the guard is narrow and does not affect the rest of the flow | 0 |
+| `--approve-node <id>`, the former request is terminal in the ledger, but its PR **was reopened from outside** | fail-closed: the reconciliation names both records, both PRs and the transition — close the reopened PR; it does not admit two live requests and does not choose between them itself | ≠0 |
+| `--approve-node <id>`, a new candidate on top of a non-terminalized request | fail-closed: two steps of the terminalization block — the record of the status with a reason and the closing of the open PRs (an open candidate of a buried request stays mergeable); the order durable-before-effect is the same as in §I10 | ≠0 |
+| `--approve-node <id>`, the branch of the buried request could not be taken out of circulation (`delete_remote_branch` is indistinguishable, #177) | a new candidate is started: with a unique name per request the old branch does not hinder anything, and this step of the terminalization is **non-blocking**. Otherwise the workstream would never start a request | 0 |
+| `--approve-node <id>`, the fact is not established: `None`/`False`/a general `rc != 0`/a network exception/an interrupted run | the request **stays alive**: `invalidated` is not written, the PR is not closed, the branch is not deleted, a new request is not created; a repeat resumes the same operation. The diagnostics — "fact not established, the request is kept" with an indication of the check, WITHOUT attributing a cause | ≠0 |
+| `--approve-node <id>`, a check of the terminalization relies on a primitive that does not distinguish the outcomes (issue #177) | the `invalidated` branch by this check is **unreachable**, and this is a lawful outcome: the request lives, it has a way out by definition (item 7). Heuristically considering `None`/`False` an established fact is forbidden | ≠0 |
+| the implementation turns an indistinguishable `None`/`False` into `invalidated` | **a violation of the contract**: from outside it looks like a working terminalization, in fact it buries live requests at a network failure. Only a typed result (`FOUND`/`ABSENT`/`UNAVAILABLE`/`FORBIDDEN`) or an acknowledged unreachability of the branch is admissible | — |
+| `--approve-node <id>`, T1: a recovery candidate over an unchanged node | a single line `version + 1` goes by the diff — otherwise the PR would be empty and unmergeable; the subject of the approval is presented by the body of the PR (the node, its self-hash, its pins), not by the diff | 0 |
+| the body of the node is edited while the finalizing PR is open | the request is alive (an open finalizing PR is always a live one), the PR can get merged and give `approved` with a signature on top of the changed bytes; this is caught by condition (4) of the predicate at the nearest gate, the way out is an explicit re-approval (item 5) | ≠0 at the gate |
+| `--approve-node <id>` on a node in `approval_pending` with an open candidate PR | a new request is not started: the call reports the PR number and waits for the human (§I9) | 0 |
+| `--approve-node <id>` on a node in `approval_pending` whose bytes in base changed after the merge of the candidate | fail-closed of phase 3 by the check of the candidate hash — it **recomputes** the hash over the actual body of the node, so it notices an edit of the body; the request → `invalidated`; a new candidate will take out for approval the already new bytes | ≠0 |
+| `--approve-node <id>`, the field `approved_content_hash` itself was edited in base, the body was not touched | fail-closed by the same check: the recomputed value diverged from the field, the node would not pass the predicate after the envelope either | ≠0 |
+| `--approve-node <id>`, the node is `approved`, the pins diverged | fail-closed: the mechanics are not entitled to re-pin under a kept signature. The procedure — **first approve the changed upstream**, its cascade will declare the debt to this node | ≠0 |
+| `--approve-node <id>`, the pins diverged, and the upstream is honestly approved by all four conditions | fail-closed with both values and with the transition: a correction in the owner repo returns the node to `stale`, then an ordinary request. The mechanics do not set `stale` here — they do not know whether the pin or the body was edited | ≠0 |
+| `--approve-node <id>`, a direct upstream is in `draft`/`stale`/`approval_pending` or is `approved` with diverged pins | fail-closed: the topological readiness is not presented; the refusal names the upstream and the order of the traversal | ≠0 |
+| `--approve-node <id>`, the id is outside the active DAG (or a path is passed instead of an id) | a refusal at the argument parsing with a list of the admissible node-ids; nothing is written | ≠0 |
+| `--approve-node <id>` together with `--supersede`/`--deliver-approve`/`--abandon-revision`/`--replace-revision` | a refusal at the argument parsing: there is one action in a run | ≠0 |
+| `--supersede`, the last delivery has no recorded `content_anchor` (legacy, including a record with `anchor` alone) | the one-time compatibility case: the revision carries `comparison: unavailable`, the reissue is performed | 0 |
+| `--replace-revision <N> --reason <text>`, the revision is `completed`, its PR is OPEN, the `head` converged, the review is bot-only | the intent of `v<N+1>` with `replaces_revision`/`replaces_pr`/`replacement_reason` is recorded durably; the PR of revision N is closed by the mechanics; the PR of `v<N+1>` is created; the branch of revision N is deleted; the record of revision N is verbatim the former one | 0 |
+| `--replace-revision <N>`, the `head` of the PR diverged from the `head_sha` of the intent of revision N | fail-closed with both SHAs: the PR is not closed, the intent is not written, the branch and the commit are not created | ≠0 |
+| `--replace-revision <N>`, there is a review on the PR not attributed to the agent ones (or an unresolved review thread) | fail-closed with the name of the author of the review; there are no effects. The operator closes the PR manually and repeats the replacement | ≠0 |
+| `--replace-revision <N>`, the PR of the revision is **merged** | fail-closed unconditionally: a merged delivery cannot be replaced under any conditions; it is cured by `--supersede` | ≠0 |
+| `--replace-revision <N>`, a repeat after a crash in any window of the order of §I10 | **the same** revision `v<N+1>` from the ledger is continued: the closing and the deletion of the branch are idempotent, `v<N+2>` is not started | 0 |
+| `--replace-revision <N>`, the PR of the revision is already `CLOSED-unmerged` (closed by the operator manually) | the closing step is considered performed, the replacement continues; the `head` check is not applied to a closed PR | 0 |
+| `--replace-revision <N>`, the active DAG is not approved as a whole | fail-closed of §I12 at step 1 of the replacement: §I5 is skipped at a replacement (§I10), so the gate is the first check that can refuse; the PR is not closed, the intent is not written | ≠0 |
+| `--replace-revision <N>` without `--reason` | a refusal at the argument parsing: the reason of the withdrawal is mandatory | ≠0 |
+| `--replace-revision <N>`, the revision is in the status `started` | a refusal pointing to `--abandon-revision <N>`: there is no proposal yet | ≠0 |
+| `--supersede` on a workstream where the PR of revision N is closed by a replacement | the fail-closed of §I3 does **not** occur: the closing is expected by the forward link `replaces_pr`; the work goes with the withdrawing revision | 0 |
+| `--supersede`, the withdrawn PR of revision N is **merged** by a human, and the obligation is taken over by an abandoned revision | the obligation is discharged: the `replaces_*` fields are not carried over into the new revision, nobody tries to close anything, `supersedes` points to revision N | 0 |
+| a repeat of the replacement (or `--supersede`) when the withdrawn PR is merged and the intent of `v<N+1>` is already recorded | fail-closed ONCE and with a procedure: fold `v<N+1>` through `--abandon-revision` and reissue by the ordinary `--supersede`; `v<N+1>` cannot be continued — its anchors are computed on a base without the bytes of revision N | ≠0 |
+| `--supersede` after a partial execution: TASK-001…007 are executed, the correction added TASK-008 | TASK-001…007 keep the status (`✅ DONE`) and the checklist marks, TASK-008 comes clean (`TODO`, `- [ ]`) | 0 |
+| `--supersede`, a task is reworded by the correction | comes clean: the state-free block did not match the base one, the status is not carried over | 0 |
+| `--supersede`, one checklist item of an executed task changed | the task comes `TODO`, the changed item — `- [ ]`, the other items keep `- [x]` | 0 |
+| `--supersede`, the task is new | clean: there is no candidate in the base spec | 0 |
+| `--supersede`, the task disappeared from the bundle | it is not in the new render at all; the state goes away together with it, there is no refusal | 0 |
+| `--supersede`, the correction inserted a task into the middle and shifted the numbers | the tasks below the shift come clean (the number enters the compared bytes) — the accepted remainder of §I11 | 0 |
+| the first delivery (there is no base tasks spec in base) | nothing is carried over, the behaviour is as today | 0 |
+| `--supersede`, the upstream did not change, the spec is partially executed | a traceless no-op of §I5: the spec is not rendered, there is nothing to carry over, `run.json` is byte for byte the former one | **0** |
+| without a flag (the first delivery), the whole active DAG is honestly approved | the delivery is performed; the bundle is not touched, the commit carries only the tasks spec; the `mergedBy`/`mergedAt` of the bundle PR are not requested at all | 0 |
+| without a flag (the first delivery), the bundle lies in base entirely `draft` (freshly generated) | fail-closed of the gate of §I12 with a list of the nodes and the procedure: `--approve-node` in the topological order → the approve PR → the merge → a repeat of the delivery. There is no branch, commit or PR | ≠0 |
+| without a flag (the first delivery), the bundle PR is merged, but `mergedBy`/`mergedAt` are unavailable | this is indifferent to the delivery: the signature is no longer taken from the facts of a PR (§I7); the outcome is decided only by the gate of §I12 | 0 |
+| without a flag, the bundle is approved by the former stamp and has not been touched since | fail-closed of the gate of §I12: its nodes have no `approved_content_hash` — the migration debt. It is extinguished once by a topological re-approval of the active DAG; the former boundary "need not be re-approved" is revoked by the finding of the §I12 review | ≠0 |
+| any delivery, a node of the active DAG in `draft`/`stale`/`approval_pending`, `approved` with diverged pins or `approved` with a diverged/missing `approved_content_hash` | fail-closed by one and the same four-condition check on all three paths (the first delivery, `--supersede`, `--replace-revision`) — the rule is uniform | ≠0 |
+| without a flag, the op is completed | today's behaviour: adopts the former PR (the gate is not reached — no delivery happens) | 0 |
+| without a flag, the op is absent | an ordinary delivery after the gate of §I12 | 0 |
 
-## 5. Вне объёма
+## 5. Out of scope
 
-- Автоматическое обнаружение необходимости переиздания (кто-то должен решить,
-  что correction состоялся).
-- Ретроспективная починка леджеров, где anchor'ы не записывались (см. вместо
-  неё compatibility-случай §6).
-- Каскад на downstream-артефакты spec-runner (`status: stale` ставится
-  correction'ом бандла, не мостом).
-- **Политика мержа approval-PR в репо-владельце** (§I12): требование
-  сформулировано, но обеспечить его контракт не может — devtools к соседям
-  read-only, и правило доставляется туда issue-запросом (ADR-ECO-006). В объёме
-  здесь только то, что делает сам мост: fail-closed мержащего контура и
-  постфактум-проверка `mergedBy`.
+- Automatic detection of the need for a reissue (someone has to decide
+  that the correction took place).
+- A retrospective repair of the ledgers where the anchors were not recorded (see
+  the compatibility case of §6 instead).
+- The cascade onto the downstream artifacts of spec-runner (`status: stale` is set
+  by the correction of the bundle, not by the bridge).
+- **The merge policy of approval PRs in the owner repo** (§I12): the requirement
+  is formulated, but the contract cannot ensure it — devtools is read-only towards the
+  neighbours, and the rule is delivered there by an issue request (ADR-ECO-006). In
+  scope here is only what the bridge itself does: the fail-closed of the merging circuit
+  and the after-the-fact check of `mergedBy`.
 
-## 6. Compatibility-случай: доставка без записанного `content_anchor`
+## 6. The compatibility case: a delivery without a recorded `content_anchor`
 
-Сравнение §I5 идёт по `content_anchor` (§I2), поэтому под этот случай
-попадают **обе** категории старых записей:
+The comparison of §I5 goes by `content_anchor` (§I2), so **both** categories of old
+records fall under this case:
 
-- доставки, выполненные до введения anchor'а вовсе, — в леджере нет ничего;
-- доставки, записавшие только артефактный `anchor`, — сравнивать по нему §I5
-  нельзя.
+- deliveries performed before the introduction of the anchor at all — there is nothing
+  in the ledger;
+- deliveries that recorded only the artifact `anchor` — §I5 must not compare by
+  it.
 
-Для обеих сравнение невозможно **по построению**, и одного warning'а
-недостаточно: неизвестное должно остаться неизвестным в самом журнале, а не
-раствориться в логе.
+For both the comparison is impossible **by construction**, and a warning alone
+is not enough: the unknown must stay unknown in the journal itself, and not
+dissolve in the log.
 
-Правило — одноразовый compatibility-случай:
+The rule is the one-time compatibility case:
 
-- переиздание выполняется (иначе такие воркстримы неремонтируемы);
-- ревизия несёт явные поля `comparison: "unavailable"` (сравнивать не с чем) и,
-  если состав DAG вывести не удалось, `dag_source: "unavailable"` (§I8) —
-  записи фиксируют, ЧТО именно не сверялось;
-- в выводе оператору сказано то же самое: сверка не производилась, потому что
-  предыдущая доставка `content_anchor` не записала;
-- случай одноразовый: новая ревизия `content_anchor` записывает, поэтому
-  следующее переиздание того же воркстрима уже сверяется нормально.
+- the reissue is performed (otherwise such workstreams are unrepairable);
+- the revision carries the explicit fields `comparison: "unavailable"` (there is
+  nothing to compare with) and, if the composition of the DAG could not be derived,
+  `dag_source: "unavailable"` (§I8) — the records fix WHAT exactly was not checked;
+- the output to the operator says the same: the comparison was not performed, because
+  the previous delivery did not record `content_anchor`;
+- the case is one-time: the new revision records `content_anchor`, so
+  the next reissue of the same workstream is already checked normally.
 
-`comparison: "unavailable"` — это не «сверка прошла», а «сверки не было»:
-любой последующий аудит отличает одно от другого по самому леджеру.
+`comparison: "unavailable"` is not "the check passed", but "there was no check":
+any subsequent audit tells one from the other by the ledger itself.
 
-**Переосмысливать поле `anchor` задним числом нельзя.** Записанный `anchor` —
-артефактный blob-хеш (§I2), и он остаётся им во всех старых записях. Ни
-подставлять его на место `content_anchor` в §I5, ни трактовать «anchor не
-совпал» как «апстрим менялся» недопустимо: это ровно тот дефект, который
-контракт и чинит. Отсутствие `content_anchor` — это `comparison: unavailable`,
-а не повод достроить его из того, что записано.
+**The field `anchor` must not be reinterpreted retroactively.** The recorded `anchor`
+is the artifact blob hash (§I2), and it stays that in all the old records. Neither
+substituting it in the place of `content_anchor` in §I5, nor treating "the anchor did
+not match" as "the upstream changed" is admissible: this is exactly the defect that
+the contract repairs. The absence of `content_anchor` is `comparison: unavailable`,
+not an occasion to build it up from what is recorded.
 
-## 7. Уроки, которые контракт закрывает
+## 7. The lessons that the contract closes
 
-Пять кругов ревью devtools#161 показали: локального фикса порядка операций
-недостаточно, потому что переиздание конфликтовало с моделью «одна ветка / один
-PR / штамп внутри PR». Контракт разводит их явно: переиздание — новое
-поколение доставки со своей веткой, своим PR и своей записью в леджере, а не
-повторный проход по существующей.
+Five rounds of the review of devtools#161 showed: a local fix of the order of
+operations is not enough, because the reissue conflicted with the model "one branch /
+one PR / the stamp inside the PR". The contract separates them explicitly: a reissue is
+a new generation of the delivery with its own branch, its own PR and its own record in
+the ledger, not a repeated pass over the existing one.
 
-**Одна величина на два вопроса рано или поздно столкнёт два инварианта — и
-столкнёт их в бою, а не в тестах.** Первая редакция §I2 определяла ОДИН anchor
-и молча поручала ему два разных вопроса: «идентичны ли доставленные байты» и
-«менялся ли апстрим». Пока величина одна, §I5 («равный anchor → no-op») и §I7
-(«подпись — от correction-PR») выполнимы только поодиночке: подпись лежит
-внутри сравниваемых байтов, поэтому либо равенства не бывает никогда и
-переиздание плодит `v3`, `v4`, … без единой правки апстрима, либо артефакт
-утверждает, что скорректированные байты одобрил человек, одобрявший другую
-версию. Противоречие было не между инвариантами — их столкнуло определение.
+**One value for two questions will sooner or later collide two invariants — and
+collide them in live use, not in the tests.** The first wording of §I2 defined ONE
+anchor and silently entrusted it with two different questions: "are the delivered bytes
+identical" and "did the upstream change". While the value is one, §I5 ("an equal anchor
+→ a no-op") and §I7 ("the signature is from the correction PR") are satisfiable only one
+at a time: the signature lies inside the compared bytes, so either equality never occurs
+and the reissue spawns `v3`, `v4`, … without a single edit of the upstream, or the
+artifact asserts that the corrected bytes were approved by a human who approved another
+version. The contradiction was not between the invariants — the definition collided
+them.
 
-Тесты этого не поймали и поймать не могли: в них подписи совпадали, а в бою —
-нет. Отсюда общее правило для будущих контрактов: если одну величину
-спрашивают о двух разных вещах, это не экономия, а отложенный дефект —
-разводить идентичности надо в определении, до того как на них встанут
-инварианты.
+The tests did not catch this and could not catch it: in them the signatures matched, and
+in live use they did not. Hence the general rule for future contracts: if one value
+is asked about two different things, this is not economy but a deferred defect —
+the identities have to be separated in the definition, before invariants
+stand on them.
 
-**Поузловое правило, оставленное с привязкой поиска к одному узлу,
-вырождается обратно в bundle-wide — и вырождается МОЛЧА.** §I7 уже был сделан
-поузловым, но шаг поиска остался привязан к файлу терминального узла. На
-реалистичном входе — correction правит только `10-requirements.md`, а
-`30-decomposition.md` не трогает, потому что перепиновку downstream мы сами
-объявили механической и отложили до штампа переиздания — последним коммитом по
-файлу анкера оказывается штамп-коммит **нашего же** прошлого tasks-PR. Он
-вмержен в `base_ref`, кандидат единственный, и проверку «PR менял анкер» он
-проходит — своим же штампом. Итог: RC 0, ни отказа, ни предупреждения, а
-подписи ВСЕХ узлов переписываются данными человека, мержившего предыдущую
-доставку; состав нашего tasks-PR покрывает весь DAG, поэтому поузловой
-алгоритм даёт ровно bundle-wide результат. Явный путь при этом отвергал
-настоящий correction-PR (тот анкера не менял) — воркстрим оказывался
-неремонтируем ни одним из двух путей.
+**A per-node rule left with the search tied to one node
+degenerates back into a bundle-wide one — and degenerates SILENTLY.** §I7 had already
+been made per-node, but the search step stayed tied to the file of the terminal node. On
+a realistic input — a correction edits only `10-requirements.md` and does not touch
+`30-decomposition.md`, because we ourselves declared the re-pinning of the downstream
+mechanical and deferred it until the stamp of the reissue — the last commit on the
+anchor file turns out to be the stamp commit of **our own** past tasks PR. It is
+merged into `base_ref`, the candidate is the only one, and it passes the check "the PR
+changed the anchor" — by its own stamp. The result: RC 0, neither a refusal nor a
+warning, and the signatures of ALL the nodes are rewritten with the data of the human
+who merged the previous delivery; the composition of our tasks PR covers the whole DAG,
+so the per-node algorithm gives exactly the bundle-wide result. The explicit path
+meanwhile rejected the real correction PR (that one did not change the anchor) — the
+workstream turned out to be unrepairable by either of the two paths.
 
-Правило на будущее: проверка «PR трогал X», где X — артефакт, который наш же
-инструмент штатно трогает, самоподтверждается и защиты не даёт. Собственные
-доставки надо исключать **явно и по фактам, записанным нами самими** (номер PR
-в леджере прогона; там, где номера ещё нет, — своя ветка намерения, разрешённая
-в номер), а не выводить из того, кто какие файлы менял, и не сверять имя чужой
-ветки с шаблоном: шаблон опознаёт не нашу доставку, а совпадение строки.
+The rule for the future: a check "the PR touched X", where X is an artifact that our own
+tool regularly touches, is self-confirming and gives no protection. The own
+deliveries have to be excluded **explicitly and by the facts recorded by ourselves**
+(the PR number in the ledger of the run; where there is no number yet — the own branch
+of the intent, resolved into a number), and not derived from who changed which files,
+and the name of a foreign branch is not to be checked against a template: a template
+recognises not our delivery but a coincidence of a string.
 
-**Детерминированный рендер, не знающий о предыдущей доставке, стирает всё, что
-доставленный артефакт накопил после неё.** Контракт разбирал переиздание как
-вопрос о **входе**: те ли байты бандла, та ли подпись, тот ли DAG. Про выход
-подразумевалось, что он выводится из входа целиком, — и это было верно ровно до
-первой доставки. После неё tasks-спека перестаёт быть функцией бандла: её
-правит исполнитель, отмечая сделанное, и эти отметки — единственная запись о
-том, что работа выполнена, которую видит следующий прогон. Переиздание
-рендерило поверх них чистый файл и не считало это эффектом вовсе: RC 0, PR
-открыт, ни отказа, ни предупреждения. Замечено было не инструментом, а
-человеком, открывшим переизданный PR (spec-runner#409) и увидевшим семь задач,
-вернувшихся в `TODO`.
+**A deterministic render that knows nothing about the previous delivery erases
+everything the delivered artifact accumulated after it.** The contract analysed the
+reissue as a question about the **input**: are those the bytes of the bundle, is that
+the signature, is that the DAG. About the output it was implied that it is derived from
+the input entirely — and this was true exactly until the first delivery. After it the
+tasks spec stops being a function of the bundle: it is edited by the executor, marking
+what is done, and these marks are the only record that the work is performed which the
+next run sees. The reissue rendered a clean file on top of them and did not consider
+this an effect at all: RC 0, the PR is open, neither a refusal nor a warning. It was
+noticed not by a tool, but by a human who opened the reissued PR (spec-runner#409) and
+saw seven tasks that had returned to `TODO`.
 
-Правило на будущее: если операция переиздаёт артефакт, у которого есть **свои**
-писатели, вопрос «что в нём накопилось помимо нашего входа» обязан быть задан в
-контракте явно. Ответ «ничего» тоже годится — но он должен быть записанным
-ответом, а не пробелом: пробел здесь читается как «перезаписать молча», и
-дешевле всего он обходится ровно в том сценарии, ради которого операция и
-существует.
+The rule for the future: if an operation reissues an artifact that has **its own**
+writers, the question "what has accumulated in it besides our input" must be asked in
+the contract explicitly. The answer "nothing" will do too — but it must be a recorded
+answer, not a gap: a gap here is read as "overwrite silently", and
+it comes cheapest exactly in the scenario for the sake of which the operation
+exists.
 
-**Правило, записанное для одного состояния входа, для остальных состояний того
-же входа молча не выполняется.** §I7 был сделан поузловым и проверен на узле,
-который уже `approved`: там «узел вне `signed_nodes` сохраняет свою подпись»
-держалось. Ветка, переводящая узел из `draft`/`stale` в `approved`, — это тот
-же вход в другом состоянии, и она ставила подпись **безусловно**,
-`signed_nodes` не глядя. Отказа не было, предупреждения не было: узел просто
-выходил из штампа подписанным человеком, который его файла не касался. На
-доставке spec-runner#408 (`signed_nodes` = behaviour-spec + decomposition) так
-подписались `20-design.md` и `25-acceptance.md` — лежавшие `stale`, с байтами
-из более раннего #403, — от имени мержившего correction-PR #407.
+**A rule written for one state of the input silently does not hold for the other states
+of the same input.** §I7 was made per-node and verified on a node
+that is already `approved`: there "a node outside `signed_nodes` keeps its signature"
+held. The branch that moves a node from `draft`/`stale` into `approved` is the same
+input in another state, and it put the signature **unconditionally**, without
+looking at `signed_nodes`. There was no refusal, there was no warning: the node simply
+came out of the stamp signed by a human who did not touch its file. At
+the delivery spec-runner#408 (`signed_nodes` = behaviour-spec + decomposition) this is
+how `20-design.md` and `25-acceptance.md` got signed — lying `stale`, with bytes
+from the earlier #403 — in the name of the one who merged the correction PR #407.
 
-**Механика, которой позволено гасить сигнал, рано или поздно погасит его вместо
-того, чтобы его дождаться.** Правило «узел вне `signed_nodes` переводится в
-`approved`, сохранив прежнюю подпись» писалось как аккуратность: не приписывать
-человеку чужие байты. Но оно давало механике право **закрыть** `stale` — а
-`stale` был единственным сигналом «апстрим сдвинулся, перечитай». Итог на
-боевом артефакте (spec-runner#410): узлы вышли `approved`, пины перепинуты на
-новые блобы, подпись — прежняя, человеческая, от 08 сентября под байтами от
-10-го. Ни отказа, ни предупреждения; проверить это потом нечем — состояние
-внутренне согласовано, оно просто неправда. Дефект держался на том, что
-контракт спрашивал «чью подпись поставить», хотя вопрос был «вправе ли механика
-ставить подпись вообще».
+**Mechanics that are allowed to extinguish a signal will sooner or later extinguish it
+instead of waiting for it.** The rule "a node outside `signed_nodes` is moved into
+`approved`, keeping the former signature" was written as carefulness: not to attribute
+foreign bytes to a human. But it gave the mechanics the right to **close** `stale` — and
+`stale` was the only signal "the upstream has moved, re-read". The result on
+the live artifact (spec-runner#410): the nodes came out `approved`, the pins are
+re-pinned to the new blobs, the signature is the former, human one, of 8 September under
+bytes of the 10th. Neither a refusal nor a warning; there is nothing to check this with
+afterwards — the state is internally consistent, it is simply untrue. The defect rested
+on the contract asking "whose signature to put", although the question was "are the
+mechanics entitled to put a signature at all".
 
-**Запрещённое состояние обязано иметь либо доказанную терминальность, либо
-исполнимый выход. Правило владельца, дословно:**
+**A forbidden state must have either a proven terminality or
+an executable way out. The owner's rule, verbatim:**
 
-> Для каждого запрещённого состояния контракт обязан определить его
-> достижимость и завершение: либо доказать, что состояние терминально по смыслу
-> предмета, либо назвать исполнимый переход восстановления. Восстановление
-> должно сохранять историю, не требовать ручной правки леджера и иметь
-> приёмочный тест от отказа до успешного продолжения.
+> For every forbidden state the contract must define its
+> reachability and completion: either prove that the state is terminal by the meaning
+> of the subject, or name an executable transition of recovery. The recovery
+> must preserve the history, not require a manual edit of the ledger and have
+> an acceptance test from the refusal to a successful continuation.
 >
-> Диагностическое сообщение для восстанавливаемого состояния обязано называть
-> этот переход. Просто написать процедуру без достижимого тестом выхода
-> недостаточно.
+> A diagnostic message for a recoverable state must name
+> this transition. Simply writing a procedure without a way out reachable by a test is
+> not enough.
 
-Правило выведено не из общих соображений: за одни сутки этот контракт поймал
-**шесть** тупиков одного вида, и каждый следующий находили только после того,
-как предыдущий уже был починен.
+The rule is derived not from general considerations: within one day this contract caught
+**six** dead ends of one kind, and each next one was found only after
+the previous one had already been repaired.
 
-1. **`CLOSED-unmerged` отравлял воркстрим навсегда** (§I3): реконсиляция
-   объявляла закрытый PR отказом человека, а закрыть его иногда было
-   единственным выходом — после чего переиздание отказывало вечно. Выход
-   построен forward-ссылкой §I10.
-2. **Обязательство замены не разряжалось на вмерженном PR** (§I10): человек
-   мержил отзываемый PR, и запрет «вмерженное не заменяется» падал на каждом
-   следующем запуске, тратя номер ревизии.
-3. **Узел с изменёнными байтами нельзя было ни одобрить, ни пометить** (§I12,
-   условие (4)): предикат считал его честно одобренным, поэтому approve давал
-   no-op и каскад молчал, а его downstream были fail-closed без того, кто мог
-   бы объявить им долг.
-4. **`approved` с неверными пинами** был запрещён раньше, чем появился
-   механический способ вернуть узел в долг: процедура «поправить руками» и была
-   признаком отсутствия выхода.
-5. **Candidate вмержен не тем человеком** (§I12, пункт 7): узел оставался в
-   `approval_pending`, перемержить вмерженное нельзя, а новую заявку запрещал
-   тот же пункт, который обещал её как процедуру восстановления.
-6. **Живая заявка ниже пережидала сдвиг upstream** (§I12, инвалидация заявкой
-   над upstream): правило говорило про статус файла и молчало про предложение,
-   поэтому candidate или finalize узла X мог смержиться уже после того, как U
-   сдвинулся, — одобрение по байтам, которых нет. Здесь тупика ещё не случилось,
-   его нашли раньше: окно закрыто тем, что новая заявка над U убивает живые
-   заявки ниже **до** публикации своего candidate.
+1. **`CLOSED-unmerged` poisoned the workstream forever** (§I3): the reconciliation
+   declared a closed PR a refusal of a human, and closing it was sometimes
+   the only way out — after which the reissue refused forever. The way out
+   is built by the forward link of §I10.
+2. **The obligation of a replacement was not discharged on a merged PR** (§I10): a human
+   merged the withdrawn PR, and the ban "what is merged is not replaced" failed at every
+   next run, spending a revision number.
+3. **A node with changed bytes could be neither approved nor marked** (§I12,
+   condition (4)): the predicate considered it honestly approved, so an approve gave
+   a no-op and the cascade was silent, and its downstreams were fail-closed without
+   anyone who could declare the debt to them.
+4. **`approved` with wrong pins** was forbidden earlier than there appeared
+   a mechanical way to return the node into debt: the procedure "fix it by hand" was
+   itself the sign of the absence of a way out.
+5. **The candidate is merged by the wrong person** (§I12, item 7): the node stayed in
+   `approval_pending`, what is merged cannot be re-merged, and a new request was
+   forbidden by the same item that promised it as the recovery procedure.
+6. **A live request below sat out a shift of the upstream** (§I12, the invalidation by a
+   request over the upstream): the rule spoke about the status of the file and was
+   silent about the proposal, so the candidate or finalize of node X could get merged
+   already after U moved — an approval over bytes that do not exist. Here the dead end
+   had not happened yet, it was found earlier: the window is closed by a new request
+   over U killing the live requests below **before** the publication of its candidate.
 
-Устроены все шестеро одинаково: правило **запрещало состояние и не давало из
-него выхода**, причём в четырёх случаях из шести текст рядом с запретом уже
-описывал выход — несуществующий. Отсюда практический признак, дешёвый в
-применении: если рядом с запретом написана процедура, спроси, каким **вызовом**
-она выполняется и каким тестом проверяется. Нет ответа — это не процедура, а
-описание тупика.
+All six are arranged the same way: the rule **forbade a state and gave no way out of
+it**, and in four cases out of six the text next to the ban already
+described a way out — a non-existent one. Hence a practical sign, cheap in
+application: if a procedure is written next to a ban, ask by which **call**
+it is performed and by which test it is checked. There is no answer — this is not a
+procedure but a description of a dead end.
 
-Второй признак, из пятого случая: тупик рождается там, где запрет
-сформулирован через **состояние объекта** («узел в `approval_pending`»), а
-рассуждать надо о **живости процесса** над ним. Состояние одно, процессов над
-ним два — живой и мёртвый, — и правило, не различающее их, запрещает выход
-вместе с нарушением.
+The second sign, from the fifth case: a dead end is born where the ban
+is formulated through **the state of an object** ("a node in `approval_pending`"), while
+one has to reason about **the liveness of a process** over it. The state is one, there
+are two processes over it — a live one and a dead one — and a rule that does not
+distinguish them forbids the way out together with the violation.
 
-**Тот же признак сработал ещё раз, на уровень выше — и это уже про волну.**
-Починив пункт 7, контракт определил живость **заявки** и тут же занял это
-определение для **волны**: «волна живёт, пока по ней есть незакрытый шаг». Шаг
-измерялся заявкой, заявки между уровнями нет, — и волна закрывалась в середине
-прохода. Наружу дефект выглядел безобидно (номера как номера), а внутри убивал
-два компонента имени из трёх: `K` не рос никогда, `A` не рос вовсе, и текст,
-объясняющий, зачем нужен `A`, оставался в документе **ложным**. Нашла его
-реализация, а не ревью, потому что ревью читает утверждения по одному, а
-противоречие жило **между** двумя абзацами, каждый из которых по отдельности
-звучал разумно.
 
-Правило из этого дешёвое: **если сущность заимствует предикат у другой
-сущности, проверь, есть ли момент, когда вторая отсутствует, а первая обязана
-существовать.** Здесь такой момент был структурным, а не редким — он наступал
-на каждом уровне DAG. Заимствованный предикат вообще подозрителен: он выглядит
-экономией («живость уже определена»), а на деле склеивает два времени жизни,
-которые разошлись бы при первом же взгляде, задай мы им отдельные вопросы —
-«когда это начинается» и «когда это кончается». Волна отвечала на второй чужим
-ответом.
+**The same sign fired once more, one level higher — and this is already about the
+wave.** Having repaired item 7, the contract defined the liveness of a **request** and
+at once borrowed this definition for the **wave**: "the wave lives while there is an
+unclosed step on it". The step was measured by a request, there is no request between
+the levels — and the wave was closed in the middle of the pass. From outside the defect
+looked harmless (numbers like numbers), and inside it killed two components of the name
+out of three: `K` never grew, `A` did not grow at all, and the text
+explaining why `A` is needed stayed in the document **false**. It was found by the
+implementation, not by the review, because a review reads the statements one at a time,
+and the contradiction lived **between** two paragraphs, each of which sounded reasonable
+separately.
 
-**Конфигурация — не факт о прошлом.** Тем же кругом починена пятая сверка фазы
-3, применявшая `authorized_approver_accounts` при каждом заходе. Ошибка
-однокоренная с предыдущей и с «Почему статус durable, а не выводимый»:
-величина, которая **меняется**, использовалась как ответ на вопрос о
-**состоявшемся**. Правка списка не касается мержа, который уже произошёл, но
-переигрывала бы его исход — в одну сторону оживляя похороненное, в другую
-хороня прошедшее. Признак в чужом тексте такой же дешёвый: если проверка читает
-конфигурацию и выносит суждение о факте с датой в прошлом, спроси, что
-случится, если конфигурацию поменять между двумя заходами. Верный ответ —
-«ничего»; любой другой означает, что решение надо записывать, и записывать
-**вместе с отпечатком того, по чему оно принято**.
+The rule from this is cheap: **if an entity borrows a predicate from another
+entity, check whether there is a moment when the second is absent, and the first must
+exist.** Here such a moment was structural, not rare — it occurred
+at every level of the DAG. A borrowed predicate is suspicious in general: it looks like
+economy ("liveness is already defined"), and in fact glues together two lifetimes
+that would have come apart at the very first glance, had we asked them separate
+questions — "when does this begin" and "when does this end". The wave answered the
+second with a foreign answer.
 
-И сразу же — цена этого отпечатка, чтобы он не оброс обещаниями, которых не
-выполняет. Он говорит «тот же список или другой», и только это. Доказательством
-неподменённости он не становится ни от длины хеша, ни от того, что нам хотелось
-бы такое доказательство иметь: подписи в этом контракте уже пришлось урезать
-ровно так же — с «гаранта человеческого акта» до «учётки и forge-события», — и
-второй раз наступать на то же дешевле, чем разбираться потом. Правило общее:
-**записывая величину ради доверия, назови, что именно она отличает, и не
-называй, чего она не доказывает.**
+**The configuration is not a fact about the past.** In the same round the fifth check of
+phase 3 was repaired, which applied `authorized_approver_accounts` at every pass. The
+error has the same root as the previous one and as "Why the status is durable, not
+derived": a value that **changes** was used as the answer to a question about what
+**has taken place**. An edit of the list does not concern a merge that has already
+happened, but it would replay its outcome — in one direction reviving what was buried,
+in the other burying what passed. The sign in someone else's text is just as cheap: if
+a check reads the configuration and passes a judgement on a fact with a date in the
+past, ask what will happen if the configuration is changed between two passes. The right
+answer is "nothing"; any other means that the decision has to be recorded, and recorded
+**together with the fingerprint of what it is taken by**.
 
-**Подпись нельзя строить на идентичности, которая в этой системе никого не
-различает.** §I12 брал `approved_by` из активного gh-логина и считал, что
-защитил его профильным гвардом против ревью-контурной учётки. Основание было
-ложным, и ложность лежала **в собственной конституции репо**: CLAUDE.md прямым
-текстом говорит, что агент по умолчанию действует основным, человеческим
-аккаунтом. То есть величина, объявленная различителем, различителем не была ни
-минуты.
+And at once — the price of this fingerprint, so that it does not get overgrown with
+promises it does not fulfil. It says "the same list or another", and only this. It does
+not become a proof of non-substitution either from the length of the hash or from the
+fact that we would like to have such a proof: the signatures in this contract have
+already had to be cut down in exactly the same way — from "the guarantor of the human
+act" to "an account and a forge event" — and
+stepping on the same thing a second time is cheaper than sorting it out afterwards. The
+rule is general: **when recording a value for the sake of trust, name what exactly it
+distinguishes, and do not name what it does not prove.**
 
-Правило на будущее: прежде чем строить утверждение на идентичности, найди в
-системе место, где она уже используется как различитель, и прочти, что там про
-неё написано. Здесь такое место было, и оно говорило противоположное. Проверять
-надо не «можно ли подделать значение», а «отличает ли оно вообще то, что мы
-собрались отличать»: подделка — атака, а неразличимость — свойство, и оно
-дешевле обнаруживается чтением, чем ревью.
+**A signature must not be built on an identity that distinguishes nobody in this
+system.** §I12 took `approved_by` from the active gh login and considered that it had
+protected it by a profile guard against the account of the review circuit. The ground
+was false, and the falseness lay **in the repo's own constitution**: CLAUDE.md says in
+plain text that an agent acts by default with the main, human
+account. That is, the value declared a discriminator was not a discriminator for
+a minute.
 
-**Цитата, подтверждающая твою мысль, проверяется целиком — включая ту половину,
-которая ей противоречит.** Починка предыдущего урока была сделана той же
-ошибкой, что и сам урок, и это стоило ещё круга. Мы взяли из CLAUDE.md
-формулировку «`merged_by` — наблюдаемый различитель agent/human», построили на
-ней подпись от мержа — и **не дочитали предложение**, в котором тут же сказано,
-что голый `gh pr merge` этот различитель обнуляет, уходя от основного аккаунта.
-Половина цитаты подтверждала вывод, вторая его отменяла, и остановились мы
-ровно там, где стало удобно.
+The rule for the future: before building a statement on an identity, find in
+the system a place where it is already used as a discriminator, and read what is
+written about it there. Here there was such a place, and it said the opposite. What has
+to be checked is not "can the value be forged", but "does it distinguish at all what we
+set out to distinguish": a forgery is an attack, and indistinguishability is a property,
+and it is discovered more cheaply by reading than by a review.
 
-Тот же корень дал три блокера подряд уже про имена веток: доставка (§I1),
-волна и, наконец, номер заявки. Каждый раз идентичность выводилась **из
-имени**, и каждый раз имя оказывалось грубее того, что им пытались различить.
-Правило, которое из этого следует, дешевле любого разбора: **имя — адрес, а не
-идентичность**. Оно годится, чтобы сказать, где искать, и никогда — чтобы
-сказать, что найденное наше; на второй вопрос отвечает только то, что мы
-записали сами (§I12: `pr`, `head_sha`, ожидаемый артефакт). Признак, по
-которому это ловится в чужом тексте: если правило звучит «найти по ветке/по
-имени/по шаблону и принять», оно почти наверняка неверно.
+**A quotation that confirms your thought is checked in full — including the half
+that contradicts it.** The repair of the previous lesson was made by the same
+mistake as the lesson itself, and this cost one more round. We took from CLAUDE.md
+the wording "`merged_by` is the observable agent/human discriminator", built on
+it a signature from the merge — and **did not read the sentence to the end**, where it
+is said right away that a bare `gh pr merge` nullifies this discriminator, going from
+the main account. A half of the quotation confirmed the inference, the second revoked
+it, and we stopped exactly where it became convenient.
 
-Признак ошибки дешёвый и проверяемый: цитата приведена **обрывком фразы**, а не
-абзацем. Если из документа взято придаточное, а не законченное правило, читать
-надо до конца пункта — особенно когда взятая половина **подтверждает** то, что
-хотелось доказать. Подтверждающая цитата опаснее опровергающей: опровержение
-заставляет разбираться, подтверждение закрывает вопрос.
+The same root gave three blockers in a row already about the branch names: the delivery
+(§I1), the wave and, finally, the request number. Every time the identity was derived
+**from the name**, and every time the name turned out to be coarser than what one tried
+to distinguish by it. The rule that follows from this is cheaper than any analysis: **a
+name is an address, not an identity**. It is fit to say where to look, and never — to
+say that what was found is ours; the second question is answered only by what we
+recorded ourselves (§I12: `pr`, `head_sha`, the expected artifact). The sign by
+which this is caught in someone else's text: if a rule sounds like "find by the
+branch/by the name/by the template and accept", it is almost certainly wrong.
 
-Итог для контракта — не третий механизм, а **честный остаток**: подпись
-доказывает учётку и forge-событие, а не присутствие человека (§I12). Правило
-«мержит человек» осталось нормативным, утверждения про «гарант человеческого
-акта» и «единственный различитель» удалены. Формат артефакта при этом не
-изменился, поэтому появление учётки, недоступной агентскому runtime, усилит
-модель доверия, ничего не переписывая.
+The sign of the mistake is cheap and checkable: the quotation is given as **a scrap of
+a phrase**, not as a paragraph. If a subordinate clause is taken from the document, not
+a finished rule, one has to read to the end of the item — especially when the taken half
+**confirms** what one wanted to prove. A confirming quotation is more dangerous than a
+refuting one: a refutation makes one sort things out, a confirmation closes the
+question.
 
-Второй урок того же разбора, про списки: **у одного по виду понятия не бывает
-двух семантик.** Рядом уже жил allowlist §I10 с пустым дефолтом, залоченный
-тестом, а §I12 завёл опознание контура через `REVIEW_LOGIN` с непустым — и оба
-называются «список агентских учёток». Расходятся такие пары молча. Списки
-остались двумя, потому что предметы у них разные (чьё ревью не блокирует —
-чей мерж подписывает), но записаны они теперь таблицей рядом, с явной
-полярностью и общим пустым дефолтом.
+The upshot for the contract is not a third mechanism, but **the honest remainder**: the
+signature proves an account and a forge event, not the presence of a human (§I12). The
+rule "a human merges" remained normative, the statements about "the guarantor of the
+human act" and "the only discriminator" are removed. The format of the artifact did not
+change in this, so the appearance of an account unavailable to the agent runtime will
+strengthen the trust model without rewriting anything.
 
-**Подпись, не записавшая, что она покрывает, непроверяема — и рано или поздно
-запирает систему, а не просто вводит в заблуждение.** Предикат честного
-одобрения был построен из трёх условий и помнил **чужие** байты (пины на
-upstream), не помня **своих**. Прямое следствие ловилось умом: correction,
-правящий тело `approved`-узла, оставляет подпись, покрывающую байты, которых
-человек не видел. Следствие, которое умом не поймали, — тупик: такой узел
-считается одобренным (значит approve над ним no-op, значит каскад молчит), а
-его downstream — нарушением (значит fail-closed, а перевести их в `stale`
-некому). Воркстрим запирается целиком, и запирается тем узлом, чей approve
-единственный мог бы дело сдвинуть.
+The second lesson of the same analysis, about lists: **what looks like one concept does
+not have two semantics.** Next to it there already lived the allowlist of §I10 with an
+empty default, locked by a test, and §I12 started recognising the circuit through
+`REVIEW_LOGIN` with a non-empty one — and both are called "the list of agent accounts".
+Such pairs diverge silently. The lists remained two, because their subjects are
+different (whose review does not block —
+whose merge signs), but they are now written as a table side by side, with an explicit
+polarity and a common empty default.
 
-Отдельная часть урока — про то, как этот пробел защищался. Он был записан
-осознанным остатком с доводом «вторая запись завела бы вторую идентичность узла
-рядом с подписью». Довод перепутал **вторую идентичность** с **недостающей
-половиной первой**: подпись есть утверждение о байтах, и запись о том, о каких
-именно, не конкурирует с подписью, а делает её проверяемой. Признак, по
-которому это различают, простой: две идентичности отвечают на один вопрос и
-расходятся, а пины и self-hash отвечают на разные половины одного вопроса и
-расходиться не могут. Правило на будущее: прежде чем записать пробел в принятые
-остатки, проверь, есть ли из него **выход** — остаток, из которого система не
-выбирается штатной операцией, это не остаток, а тупик.
+**A signature that did not record what it covers is unverifiable — and sooner or later
+locks the system, and does not merely mislead.** The predicate of honest
+approval was built from three conditions and remembered **foreign** bytes (the pins to
+the upstream), not remembering **its own**. The direct consequence was caught by the
+mind: a correction that edits the body of an `approved` node leaves a signature covering
+bytes that the human did not see. The consequence that the mind did not catch is a dead
+end: such a node is considered approved (so an approve over it is a no-op, so the
+cascade is silent), and its downstream — a violation (so fail-closed, and there is
+nobody to move them into `stale`). The workstream is locked as a whole, and locked by
+the very node whose approve alone could have moved the matter.
 
-Цена ошибки записана в контракте отдельной строкой: миграционный долг. Каждое
-одобрение, поставленное механикой до 2026-09-10, не сохранило, какие байты
-одобряло, — и предъявить их теперь нечем, поэтому весь активный DAG таких
-воркстримов приходится переодобрять топологически. Прежняя граница «уже
-одобренные бандлы переодобрять не нужно» отменена не из строгости, а потому,
-что принимать нечего.
+A separate part of the lesson is about how this gap was defended. It was recorded as
+a deliberate remainder with the argument "a second record would start a second identity
+of the node next to the signature". The argument confused **a second identity** with
+**the missing half of the first**: a signature is a statement about bytes, and the
+record of which exactly does not compete with the signature, but makes it verifiable.
+The sign by which these are told apart is simple: two identities answer one question and
+diverge, whereas the pins and the self-hash answer different halves of one question and
+cannot diverge. The rule for the future: before recording a gap among the accepted
+remainders, check whether there is a **way out** of it — a remainder out of which the
+system does not get by a regular operation is not a remainder but a dead end.
 
-Второй урок того же дня, уже про починку: **контекстное исключение дороже
-объёма правки.** Первая редакция фикса запретила штамп переизданию и оставила
-его первой доставке — по букве решения и потому, что так правка была вдвое
-меньше. Цена такой экономии считается не в строках: одна и та же величина
-`approved_by` заполнялась бы двумя механизмами разной силы — человеческим актом
-на одном пути и синтетическим штампом на другом, — а по артефакту они
-неотличимы. Это и есть двусмысленность, ради устранения которой чинили;
-сохранить её в половине системы значит не починить, а сузить область дефекта до
-той, где его пока не поймали. Правило: если правка устраняет двусмысленность
-величины, она обязана покрыть **всех** её писателей, иначе величина остаётся
-двусмысленной.
+The price of the error is written in the contract as a separate line: the migration
+debt. Every approval put by the mechanics before 2026-09-10 did not preserve which bytes
+it approved — and there is nothing to present them with now, so the whole active DAG of
+such workstreams has to be re-approved topologically. The former boundary "bundles
+already approved need not be re-approved" is revoked not out of strictness, but because
+there is nothing to accept.
 
-Правило на будущее: если статус существует, чтобы **требовать человеческого
-решения**, право погасить его есть только у самого решения. Механика вправе
-такой статус ставить (создавать долг) и обязана на нём останавливаться, но
-снимать его не вправе ни при каком доказательстве — доказательство «содержание
-не менялось» отвечает на другой вопрос, чем «одобрение относится к этой
-связке». И зеркально к уроку про две идентичности: там одна величина отвечала
-на два вопроса, здесь один акт (перепиновка) выдавался за другой (approve).
+The second lesson of the same day, already about the repair: **a contextual exception
+costs more than the size of the edit.** The first wording of the fix forbade the stamp
+to the reissue and left it to the first delivery — by the letter of the decision and
+because the edit was half the size that way. The price of such economy is not counted in
+lines: one and the same value `approved_by` would be filled by two mechanisms of
+different strength — a human act on one path and a synthetic stamp on the other — and by
+the artifact they are indistinguishable. This is the very ambiguity for the sake of
+whose elimination the repair was made; to keep it in half of the system means not to
+repair, but to narrow the area of the defect down to the one where it has not been
+caught yet. The rule: if an edit eliminates an ambiguity of a value, it must cover
+**all** its writers, otherwise the value stays
+ambiguous.
 
-Отдельный урок внутри того же: **`draft`/`stale` были не краевым случаем, а
-основным путём.** Correction бандла приводит downstream ровно в эти статусы —
-то есть переиздание встречает их каждый раз, а не в редкой конфигурации.
-Правило писалось по состоянию, которое было под рукой (base уже проштампован
-предыдущей доставкой, всё `approved`), и штатный след собственной операции
-остался за рамками. Отсюда общее требование к формулировкам инвариантов:
-правило, адресованное узлу/записи/файлу, обязано перечислить **все**
-состояния, в которых эта сущность бывает, и назвать действие для каждого — а
-состояния, которые порождает наш же штатный сценарий, проверять первыми.
+The rule for the future: if a status exists in order **to demand a human
+decision**, only the decision itself has the right to extinguish it. The mechanics are
+entitled to set such a status (to create a debt) and must stop at it, but
+are not entitled to remove it under any proof — the proof "the content
+did not change" answers a different question than "the approval refers to this
+linkage". And as a mirror to the lesson about the two identities: there one value
+answered two questions, here one act (the re-pinning) was passed off as another (the
+approve).
+
+A separate lesson inside the same: **`draft`/`stale` were not an edge case but
+the main path.** A correction of the bundle brings the downstream exactly into these
+statuses — that is, the reissue meets them every time, and not in a rare configuration.
+The rule was written by the state that was at hand (base is already stamped by
+the previous delivery, everything is `approved`), and the regular trace of its own
+operation stayed out of the frame. Hence the general requirement on the wordings of
+invariants: a rule addressed to a node/record/file must enumerate **all**
+the states in which this entity can be, and name an action for each — and
+the states that our own regular scenario produces are to be checked first.

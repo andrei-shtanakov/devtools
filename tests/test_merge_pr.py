@@ -1340,8 +1340,8 @@ CONTRACT = (
 )
 #: Якоря маркированных пунктов, несущих схему. Смена формулировки уронит тест
 #: громко — это и нужно: якорь переставляет человек, увидев, что схема ожила.
-_CANDIDATE_ANCHOR = "**candidate-ветка"
-_FINALIZE_ANCHOR = "**финализирующая ветка**"
+_CANDIDATE_ANCHOR = "**candidate branch per request**"
+_FINALIZE_ANCHOR = "**finalizing branch**"
 
 
 def _skeleton(name: str) -> str:
