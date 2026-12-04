@@ -728,7 +728,7 @@ def admit_merge(
     rules: str,
     admit: bool = True,
 ) -> Refused | None:
-    """The final admission of a `merge` (spec 6.1 «Маршруты и наблюдения»):
+    """The final admission of a `merge` (spec 6.1 "Routes and observations"):
     one write transaction, the branch head read with the lock held.
 
     (1) The own observation is completed by its bound verdict: with findings

@@ -300,7 +300,7 @@ def test_rebase_allowed_stops() -> None:
 
 
 def test_policy_branch_not_default_stops() -> None:
-    """С-2: the branch `source.env` pins must be the default branch of the
+    """C-2: the branch `source.env` pins must be the default branch of the
     policy repository (read by id); the name must be that repository."""
     fake = good_github()
     fake.answers[f"repos/{TRUST}/contents/source.env?ref=main"] = (

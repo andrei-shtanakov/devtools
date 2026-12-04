@@ -793,7 +793,7 @@ class OutOfLimits:
 def pin_policy(
     transport: Transport, sess: Session
 ) -> PolicyPin | OutOfLimits | Unavailable:
-    """P by the binding's anchor (spec 6.1 «Закрепление P»):
+    """P by the binding's anchor (spec 6.1 "The pinning of P"):
     `GET /repositories/{approval_policy_repository_id}` gives the full name
     and the default branch, the head of that branch is P. Coordinates
     outside the limits are `OutOfLimits`, never a placeholder P."""
@@ -1083,7 +1083,7 @@ def _ranges(value: object) -> RangeDescriptor | None:
 
 def _findings(value: object, route: Route) -> tuple[Finding, ...]:
     """At most one finding per (kind, role), each of the source route's
-    kinds (spec 6.1 «Размер вердикта»)."""
+    kinds (spec 6.1 "Verdict size")."""
     _need(isinstance(value, list), "findings")
     assert isinstance(value, list)
     found: list[Finding] = []

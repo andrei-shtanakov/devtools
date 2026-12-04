@@ -1,6 +1,6 @@
 """OS-level observer of root's accesses to the builder's objects (Task 13).
 
-Spec 3.8 «Наблюдение» (rev 8 r5), pre-flight rulings R92-R94, R98:
+Spec 3.8 "The observation" (rev 8 r5), pre-flight rulings R92-R94, R98:
 
     with observe_root_access([src], control=ctl, workdir=w, scope=R) as obs:
         ...                     # root code under test

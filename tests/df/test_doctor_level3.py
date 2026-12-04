@@ -1,4 +1,4 @@
-"""Stage 3a, Task 13: `darkfactory doctor --product P`, level 3 «доверие»
+"""Stage 3a, Task 13: `darkfactory doctor --product P`, level 3 "trust"
 (spec 2.4 rev 11, 6.1, 6.2, 8) and the operator's line (spec 4.5, O7).
 
 The world is `test_doctor_level2`'s green level-2 world plus what `roles
@@ -385,7 +385,7 @@ def test_trust_status_blocked_lists_findings(l3: L3) -> None:
     assert "finding ruleset_missing (df-trust): d" in c.problems
 
 
-# --- trust.unsupported_size (spec 6.1 «Размер вердикта») ---
+# --- trust.unsupported_size (spec 6.1 "Verdict size") ---
 
 
 def test_unsupported_size_named_in_reason_names_exit(l3: L3) -> None:

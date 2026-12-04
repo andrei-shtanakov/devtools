@@ -1791,7 +1791,7 @@ def test_sparse_file_counts_expanded_bytes(tmp_path: Path) -> None:
 
 
 def test_no_root_tree_walk_in_module() -> None:
-    """Root never removes a builder tree itself (spec 3.3 "Очистка", п. 2)."""
+    """Root never removes a builder tree itself (spec 3.3 "Cleanup", п. 2)."""
     source = Path(plat.__file__).read_text()
     assert "rmtree" not in source and "os.walk" not in source
 

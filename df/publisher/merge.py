@@ -8,8 +8,8 @@ is owned by the request from its final read to its final result, and a
 repeat reconciles from the phases (`recover_merge`) and never sends a second
 `PUT`.
 
-Candidate and finalize (spec 5.4 «Исполнение предпроверки», 6.1 «Маршруты и
-наблюдения»): the root must be `clear` at the accepted head X before the
+Candidate and finalize (spec 5.4 "Execution of the pre-check", 6.1 "Routes and
+observations"): the root must be `clear` at the accepted head X before the
 call (`perimeter_blocked`, `perimeter_unavailable: ...` otherwise); P is
 pinned and the observation (A = X, P) of the `merge` route committed; the
 precheck answers protocol v2 (`op: merge`), bound to X and the PR. A

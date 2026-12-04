@@ -1,5 +1,5 @@
-"""`darkfactory doctor`: level 1 «окружение» from facts (spec 3.8, 2.4);
-with `--product P` also level 2 «роли» of P (stage 2a, Task 13).
+"""`darkfactory doctor`: level 1 "environment" from facts (spec 3.8, 2.4);
+with `--product P` also level 2 "roles" of P (stage 2a, Task 13).
 
 Every check reads the one `Snapshot` the entry handed the command (reader
 mode, no lock): the configuration, the registry entry and the models text
@@ -19,7 +19,7 @@ The perimeter journal's line comes from the same `self-check` answer and is
 not a level-2 check; nor is the operator's line (spec 4.5, O7: (i)
 `sudoers.operator_rights`, (ii) never `ok`).
 
-Level 3 «доверие» (stage 3a, Task 13; spec 2.4 rev 11) is shown apart, gated
+Level 3 "trust" (stage 3a, Task 13; spec 2.4 rev 11) is shown apart, gated
 as level 2: the binding, the history profile and `df-history`, root's
 `trust-status` (`setup_trust.trust_status_call`, judged by
 `request.parse_trust_status`), `unsupported_size` and the perimeter schema.
@@ -1549,7 +1549,7 @@ NO_HISTORY_KEY = (
     "binding without history_gh_config_dir key: no history token profile (O14); "
     "re-run sudo darkfactory setup-trust write with --history-token-file"
 )
-#: Spec 8 «Пробы с побочными эффектами» (rev 11): what the probes change.
+#: Spec 8 "Probes with side effects" (rev 11): what the probes change.
 SIDE_EFFECT_PRECHECK = (
     f"publisher.precheck: a real precheck serve removes {roles.PRECHECK_USER} "
     f"leftovers older than {int(precheck_reap.REAP_AFTER)}s"
@@ -1826,7 +1826,7 @@ def _ask_trust_status(ctx: _Level3, binding: TrustBinding) -> TrustStatus:
 
 
 def _unsupported_size(ctx: _Level3) -> str:
-    """Spec 6.1 «Размер вердикта»: no `unsupported_size` -- `ok` only on a
+    """Spec 6.1 "Verdict size": no `unsupported_size` -- `ok` only on a
     `clear` root (spec 2.4: an unavailable fact is never green). Root
     derives what it can itself: its own binding's limits (`binding_problem`,
     the publisher's first check). A blocked root does not name its cause

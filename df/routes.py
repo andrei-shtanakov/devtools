@@ -230,7 +230,7 @@ def route_guard(
     python_key: str | None = None,
     build_uid: int | None = None,
 ) -> bool:
-    """The value of a route guard (spec 3.3 «Маршруты»).
+    """The value of a route guard (spec 3.3 "Routes").
 
     A name is read by `lstat` through the descriptor of its root-owned parent
     (`releases/`, `staging/`, `staging/<id>`, `admin/`, `admin-python/`,

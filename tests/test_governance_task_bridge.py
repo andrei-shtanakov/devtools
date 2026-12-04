@@ -3485,7 +3485,7 @@ def _unapprove(state, fname: str = "00-charter.md") -> None:
 
 #: Вызовы, которые контракт считает delivery-ЭФФЕКТАМИ. Чтения (pull,
 #: поиск PR, `show_file`) в перечень не входят и входить не должны:
-#: бесследность §I5 и «отказ не создаёт эффектов» §I12 относятся к
+#: бесследность §I5 и "A refusal creates no effects" §I12 относятся к
 #: `run.json` и к тому, что появляется в форджe, а git-чекаут контракт
 #: прямо называет не-эффектом.
 _EFFECT_CALLS = (
@@ -5948,8 +5948,8 @@ def test_traceless_noop_names_the_debt_nodes(tmp_path, monkeypatch, capsys):
     нигде — до того дня, когда переиздание понадобится срочно.
 
     Вход достижим и попадает в **слепые зоны §I5** — их состав, имена
-    классов и сцепление определены в контракте (§I5, «какие долги §I5
-    вообще способен спрятать») и здесь не пересказываются. Прежняя
+    классов и сцепление определены в контракте (§I5, "Which debts §I5
+    is able to hide at all") и здесь не пересказываются. Прежняя
     редакция пересказывала, разошлась с собственным телом теста и
     осталась зелёной: докстринг не исполняется (ревью #194). Что тело
     требует на самом деле — сказано утверждениями ниже, а не здесь.
@@ -9598,7 +9598,7 @@ def test_carry_renumbering_does_not_move_status_to_a_foreign_task() -> None:
     Сопоставление по номеру отдало бы состояние выполненной DT-02 задаче
     DT-99, которая не исполнялась ни секунды. Сопоставление §I11 идёт по
     БАЙТАМ, и номер в них входит, поэтому вставленная задача чистая, а
-    сдвинутая теряет статус — «принятый остаток» §I11."""
+    сдвинутая теряет статус — "The accepted remainder" §I11."""
     from governance import task_bridge as tb
 
     delivered = _executed(_render(_CARRY_DT, _CARRY_SCENARIOS), "TASK-002")
@@ -13103,7 +13103,7 @@ def test_review_noop_refused_when_mode_unset(tmp_path, monkeypatch, capsys) -> N
 
 
 def test_noop_without_review_nodes_reads_no_statuses(tmp_path, monkeypatch) -> None:
-    """В-1: продукт до миграции — правило §I5 прежнее, статусы не читаются (квота С-1)."""
+    """В-1: продукт до миграции — правило §I5 прежнее, статусы не читаются (квота C-1)."""
     from governance import act_status
     from governance import task_bridge as tb
 

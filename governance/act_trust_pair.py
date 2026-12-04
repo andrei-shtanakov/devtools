@@ -50,8 +50,8 @@ Relation = Literal["descendant", "not_descendant", "first"]
 _Epochs = tuple[Epoch, ...] | Unavailable | HistoryFault
 _Check = tuple[str, Callable[[Role], act_trust.Found | str]]
 
-#: Closed set of unverified premises of the settings check (spec §6.1 «Свежие
-#: проверки»: what the credential cannot see is unverified, not «ok»; O14: an
+#: Closed set of unverified premises of the settings check (spec §6.1 "Fresh
+#: checks": what the credential cannot see is unverified, not «ok»; O14: an
 #: unkeyed binding is checked anonymously, with the warning).
 UNVERIFIED_REBASE: dict[Role, str] = {
     "approval-policy": f"{REBASE_PREMISE}@approval-policy",
@@ -175,14 +175,14 @@ def read_pair(
 def settings_findings(
     transport: Any, binding: Binding, snap: TrustSnapshot, *, policy_branch: str
 ) -> Settings | Unavailable:
-    """Settings at the moment of the call (spec §6.1, «Находки настроек»), per role.
+    """Settings at the moment of the call (spec §6.1, "Settings findings"), per role.
 
     Calls explicitly, for ``approval-policy`` and ``df-trust``: the history token
     self-report (``_history_report_of``, finding ``token_write``), the required
     rules (``_ruleset_of``, ``ruleset_missing``) and ``allow_rebase_merge``
     (``_rebase``, ``rebase_allowed``); then the ``source.env`` policy branch
     against ``policy_branch``, the default branch the publisher resolved
-    (``policy_branch_mismatch``, С-2). Keyed is derived from ``binding``, as in
+    (``policy_branch_mismatch``, C-2). Keyed is derived from ``binding``, as in
     ``load_trust`` (``history_gh_config_dir is not None``), never passed in:
     without it the self-report is skipped and ``history_token_required`` is
     unverified (O14: anonymous, with the warning); with it, an unreadable

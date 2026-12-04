@@ -1112,7 +1112,7 @@ def test_gh_get_pins_host_and_drops_host_env(monkeypatch) -> None:
     assert env["GH_CONFIG_DIR"] == "/x/review"
 
 
-# --- токен истории (С-1, спека rev 18 §6.2; Task 11c) ----------------------------
+# --- токен истории (C-1, спека rev 18 §6.2; Task 11c) ----------------------------
 
 
 def test_binding_history_key_optional() -> None:

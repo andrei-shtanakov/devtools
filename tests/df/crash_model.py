@@ -4,8 +4,8 @@ The model replaces the sync seams (`fsutil.sync_file`, `sync_dir`,
 `sync_tree`, the names `df.journal` bound, and `os.fsync` for code outside
 `fsutil`) and keeps, per object, the last state a sync made durable.
 Nothing is synced for real: the model's record is the durable state. The
-rules (spec 2026-10-13-df-installer-design.md §3.3 «Синхронизация»,
-«Протоколы примитивов», «Модель сбоя»):
+rules (spec 2026-10-13-df-installer-design.md §3.3 "Synchronization",
+"Primitive protocols", "The crash model"):
 
 - R1 A sync of a regular file (`sync_file`) makes durable its content, mode
   and owner -- never its name. On macOS a bare `os.fsync` of a file is not
@@ -15,7 +15,7 @@ rules (spec 2026-10-13-df-installer-design.md §3.3 «Синхронизация
   entries -- names to objects, a symbolic link by its target -- and its own
   mode and owner, never a child's content or metadata. So a `rename`,
   `unlink`, `mkdir` or `rmdir` is durable only by the parent's sync (the
-  window «виден, но не долговечен», rev 8 r5), and a `chmod`/`chown` only by
+  window "visible but not durable", rev 8 r5), and a `chmod`/`chown` only by
   a sync of the object itself (protocol `verify_chmod`: `chmod` ->
   `sync_dir(releases/<id>)`; `prepare_dir`: `fchown` -> `fsync(fd)`).
 - R3 `sync_tree(root)` is R1 for every regular file and R2 for every

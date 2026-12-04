@@ -4987,7 +4987,7 @@ NOT_JUDGMENT = {
     "act_trust._history_self_report": "делегирует `_report` транспортом решения (место суждения)",
     "act_trust.Journal.status": "протокол (Protocol); суждение — у реализаций",
     "act_trust.Journal.record": "протокол (Protocol); запись, не суждение",
-    # С-1: `act_trust.default_readers` остаётся `_BUILD` и после Task 11c (`Readers(gh_get)`);
+    # C-1: `act_trust.default_readers` остаётся `_BUILD` и после Task 11c (`Readers(gh_get)`);
     # места суждения Task 11c — в её Step 7
     "act_trust.default_readers": _BUILD,
     "act_trust.history_token": "строит окружение флота; проверки — `_auth_token` (место суждения)",

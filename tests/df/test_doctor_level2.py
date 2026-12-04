@@ -1,4 +1,4 @@
-"""Task 13: `darkfactory doctor --product P`, level 2 «роли» (spec 2.4, 8).
+"""Task 13: `darkfactory doctor --product P`, level 2 "roles" (spec 2.4, 8).
 
 The world is `test_doctor`'s installed world (level 1 reached) with the
 roles, P in `products.toml` and every model role's choice. Every external call of level 2 is a seam answering as the role's or the

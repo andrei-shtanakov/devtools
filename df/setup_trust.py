@@ -1,6 +1,6 @@
 """`darkfactory setup-trust` (installer spec 6.2 rev 11; stage 3a, Task 12).
 
-Two phases, two contexts (spec 6.1 «Операции и их сверка»):
+Two phases, two contexts (spec 6.1 "The operations and their reconciliation"):
 
 - `check` -- the human, never root, with a temporary read-only PAT of their
   own (fine-grained, the two trust repositories; read from the terminal or
@@ -139,7 +139,7 @@ NO_HISTORY_PROFILE = (
     "and retry with --history-token-file <file>"
 )
 NOT_FINISHED = "installation not finished"
-#: Spec 6.1 «Размер вердикта»: the exit of `unsupported_size: epochs`, named
+#: Spec 6.1 "Verdict size": the exit of `unsupported_size: epochs`, named
 #: verbatim by every refusal text that carries it (and by `doctor`).
 EPOCHS_REASON = "unsupported_size: epochs"
 EPOCHS_EXIT = (
@@ -249,7 +249,7 @@ def explained_event(event: BlockingRow) -> str:
 
 @dataclass(frozen=True)
 class Stop:
-    """A condition that stops the installation (spec 6.2 item 2, С-2)."""
+    """A condition that stops the installation (spec 6.2 item 2, C-2)."""
 
     kind: str
     role: str
@@ -562,7 +562,7 @@ def _policy_branch(
     r: _Reader, policy: _Repo, source: Mapping[str, object] | None
 ) -> str:
     """The pinned policy branch: `source.env`'s, which must be the default
-    branch of the repository it names (С-2) and that repository the bound
+    branch of the repository it names (C-2) and that repository the bound
     one (names compared case-folded; the id decides)."""
     if source is None:
         return policy.default_branch
@@ -1329,8 +1329,8 @@ def write_evidence(
     *,
     now: datetime,
 ) -> Path:
-    """`/var/lib/df/evidence/perimeter-<time>.json` (spec 6.2 «Evidence
-    периметра»): the report (facts, time, checker, unverified premises), the
+    """`/var/lib/df/evidence/perimeter-<time>.json` (spec 6.2 "The evidence
+    of the perimeter"): the report (facts, time, checker, unverified premises), the
     bound identity, the head read, `activation_commit` and the trust status
     (SHA, epoch). A record of the check, not a source of authority."""
     source = report.source or {}

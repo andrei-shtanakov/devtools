@@ -1,4 +1,4 @@
-"""Task 7 leaves of the acceptance routes (spec 3.3, "Протоколы примитивов").
+"""Task 7 leaves of the acceptance routes (spec 3.3, "Primitive protocols").
 
 Each function is one protocol of `PROTOCOLS`: its effects are the protocol's
 steps, in order, through `df.fsutil` (`fault_point`, `sync_dir`) and the

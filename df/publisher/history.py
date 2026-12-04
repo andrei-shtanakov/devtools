@@ -164,7 +164,7 @@ def read_repository(
     transport: Transport, repo_id: int
 ) -> Mapping[str, object] | Unavailable:
     """The repository object of `GET /repositories/{repo_id}` (the id is the
-    binding's anchor, spec 6.1 «Закрепление P»)."""
+    binding's anchor, spec 6.1 "The pinning of P")."""
     body = _get(transport, f"repositories/{repo_id}")
     if isinstance(body, Unavailable):
         return body

@@ -8,7 +8,7 @@ ruleset обоих репо доверия → `allow_rebase_merge`; затем 
 `Unavailable` без события; событие — только для установленного нарушения.
 `act_source.load_source()` (файл devtools) здесь не вызывается (§6.5).
 Транспорт источников доверия строит сам `load_trust` (`history_transport`:
-анонимный либо с read-only токеном истории, С-1, спека rev 18 §6.2); один
+анонимный либо с read-only токеном истории, C-1, спека rev 18 §6.2); один
 объект на решение читает снимок, журнал периметра, якоря и диапазоны.
 
 Модуль в цепочке обвязки мержа (`act_premerge`): только `governance/act_*`,
@@ -115,7 +115,7 @@ class TrustError(ValueError):
 
 @dataclass(frozen=True)
 class Binding:
-    """Защищённая привязка `/etc/df/trust.toml` (спека B §3.7; Р-6; С-1 — `HISTORY_KEY`)."""
+    """Защищённая привязка `/etc/df/trust.toml` (спека B §3.7; Р-6; C-1 — `HISTORY_KEY`)."""
 
     host: str
     df_trust_repository_id: int
@@ -535,7 +535,7 @@ def read_trust_snapshot(anon: Any, binding: Binding) -> TrustSnapshot | Unavaila
     return TrustSnapshot(root, repo, source, epochs, transport=anon)
 
 
-# --- транспорт источников доверия (С-1, спека rev 18 §6.2) ---------------------------
+# --- транспорт источников доверия (C-1, спека rev 18 §6.2) ---------------------------
 
 
 def history_transport(
@@ -544,7 +544,7 @@ def history_transport(
     open_url: Callable[..., Any] | None = None,
     token_source: Callable[[Path], str | Unavailable] | None = None,
 ) -> AnonTransport | Unavailable:
-    """Единственное место построения транспорта источников доверия (С-1, C6):
+    """Единственное место построения транспорта источников доверия (C-1, C6):
     ключа нет — анонимный; ключ `D` — токен `(token_source or history_token)(D)`
     ровно один раз; сбой — `Unavailable(f"history token: {причина}")` без
     анонимного отката (R5)."""

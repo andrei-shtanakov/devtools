@@ -1,6 +1,6 @@
 """Platform layer: the `df-build` account, trusted paths, runs as a role.
 
-Spec 3.2 (identity of `df-build`), 3.3 ("Создание учётки", "Очистка",
+Spec 3.2 (identity of `df-build`), 3.3 ("Account creation", "Cleanup",
 producer lifecycle) and 3.10 (trusted paths and ACL). Every command that
 changes system accounts goes through `run_command`; every process of a role
 goes through `run_as` / `spawn_as`. Every refusal is a named `StepFailed`
@@ -1178,7 +1178,7 @@ def verify_service_user(layout: Layout, name: str) -> list[str]:
 
 
 def create_build_user(layout: Layout) -> Account:
-    """Create `df-build` by intent (spec 3.3 "Создание учётки")."""
+    """Create `df-build` by intent (spec 3.3 "Account creation")."""
     return create_service_user(layout, BUILD_USER)
 
 
@@ -1571,7 +1571,7 @@ def rename_noreplace(dir_fd: int, src: str, dst: str) -> None:
 
 
 def CLEANER_ARGV(root: Path) -> list[list[str]]:  # noqa: N802 - spec name
-    """The three cleaner commands run as `df-build` (spec 3.3 "Очистка")."""
+    """The three cleaner commands run as `df-build` (spec 3.3 "Cleanup")."""
     return [
         [_CHMOD, "u+rwx", str(root)],
         [

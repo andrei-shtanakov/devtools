@@ -1518,8 +1518,8 @@ def sample(uid: int, sudo_pid: int) -> dict[str, object]:
 
 def end_stopped(target: Proc | None) -> None:
     """The precheck and its sudo (both possibly stopped) are gone: the
-    sudo is root's, which no precheck reaps (spec 5.x, «Предел второго
-    рубежа»)."""
+    sudo is root's, which no precheck reaps (spec 5.x, "The limit of the second
+    line")."""
     for pid in () if target is None else (target.pid, target.ppid):
         try:
             os.kill(pid, signal.SIGKILL)
@@ -1540,9 +1540,9 @@ def test_precheck_stopped_reaped_by_next_call(
 ) -> None:
     """The precheck itself hangs (root's `SIGSTOP` after its snapshot
     exists). sudo stops itself with it, so `command_timeout` does not end
-    it (spec, «Предел второго рубежа»): the client answers `precheck_failed: timeout`
-    at `PRECHECK_WAIT` from its sudo's start (rung 3), and the stopped
-    processes are still there. A call while they are younger than
+    it (spec, "The limit of the second line"): the client answers
+    `precheck_failed: timeout` at `PRECHECK_WAIT` from its sudo's start (rung 3),
+    and the stopped processes are still there. A call while they are younger than
     `REAP_AFTER` spares them and their snapshot (a live run's lock); the
     first call past it reaps them: no process of the first call is left,
     its snapshot is gone, and that call's verdict is the normal `allow`."""

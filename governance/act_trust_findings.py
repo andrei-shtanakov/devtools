@@ -1,4 +1,4 @@
-"""Trust descriptors and the bounded verdict (installer spec §6.1, «Размер вердикта»).
+"""Trust descriptors and the bounded verdict (installer spec §6.1, "Verdict size").
 
 The verdict is bounded by construction: the ranges descriptor carries at most 64
 epochs, the ``source.env`` descriptor carries the count and digest of

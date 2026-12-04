@@ -415,7 +415,7 @@ def test_v2_invalid_value_named_exit_2(
 def test_policy_mandatory_on_every_op_exit_2(
     tmp_path: Path, capsys: Any, profile: Path, op: str
 ) -> None:
-    """Review D2: without the pinned coordinates С-2 cannot be checked."""
+    """Review D2: without the pinned coordinates C-2 cannot be checked."""
     build = trust_req if op == "trust" else merge_req
     err = _exit_2(tmp_path, build(profile, policy=None), capsys)
     assert "invalid values: ['policy']" in err
@@ -430,7 +430,7 @@ def test_c2_policy_branch_mismatch_refused(
     candidate: Candidate,
     op: str,
 ) -> None:
-    """С-2: the `source.env` branch on H/X (`main`) is not the default branch
+    """C-2: the `source.env` branch on H/X (`main`) is not the default branch
     the publisher resolved (`trunk`): `policy_branch_mismatch@approval-policy`."""
     policy = {"full_name": AP, "branch": "trunk", "p_sha": P}
     build = trust_req if op == "trust" else merge_req

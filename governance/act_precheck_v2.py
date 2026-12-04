@@ -1,4 +1,4 @@
-"""Precheck program, protocol v2 (installer spec §5.4 «Протокол v2», §6.1; 3a Task 7).
+"""Precheck program, protocol v2 (installer spec §5.4 "Protocol v2", §6.1; 3a Task 7).
 
 `act_precheck.serve` hands a `df/precheck-request/v2` here only after the admin
 tree passed its completeness check (spec §3.9 rev 11: the v2 program imports its
@@ -118,7 +118,7 @@ MERGER_TYPES = ("User", "Bot")
 #: refuses `blocked`/`unavailable` before calling (spec §5.4 п. 1).
 PRELIMINARY = "clear"
 #: Version of the trust rules; with `admin_digest` it is the validation version of
-#: an accepted head (`AcceptedBase.validation`, spec §6.1 «Принятая голова»): the
+#: an accepted head (`AcceptedBase.validation`, spec §6.1 "The accepted head"): the
 #: publisher writes `validation_of(admin_digest)` when it accepts a head.
 RULES_VERSION = "df-trust-rules/1"
 #: DAG variants of a product record served in v1 (spec §5.4 rev 11).
@@ -328,7 +328,7 @@ def parse(request: RequestV2) -> Request:
     """Strict `df/precheck-request/v2`: exactly the keys of its `op`, every value
     checked, the cross-field rules; any deviation — `InvalidRequest` naming keys,
     never values. `policy` is mandatory on every op (review D2: the publisher
-    always resolves the policy source by id, С-2 needs its default branch).
+    always resolves the policy source by id, C-2 needs its default branch).
 
     A binding or policy name over its limit (≤ 140 bytes, branch ≤ 255 bytes), a
     non-branch form or an int outside `0 < v < 2**63` is a bad request too (exit
@@ -646,7 +646,7 @@ def trust_part(
     """The pair (A, H) by SHA and the settings at the moment of the call (spec
     §6.1). Both finding lists are merged: `not_public` comes only from the pair.
     `policy` — the coordinates the publisher resolved by id: its branch is the
-    default branch С-2 compares with the `source.env` branch on H
+    default branch C-2 compares with the `source.env` branch on H
     (`policy_branch_mismatch`). A pin naming another policy repository than
     `source.env` on H (owner/name compared case-insensitively, as GitHub
     does; `source.env` carries no repository id) is `Irreproducible(
@@ -772,8 +772,8 @@ def _findings_reason(findings: tuple[Finding, ...]) -> str:
 
 
 class Adapter:
-    """The perimeter journal of `load_trust` over the request (spec §5.4 «Протокол
-    v2»): `status` — the publisher's preliminary state (its own observation not
+    """The perimeter journal of `load_trust` over the request (spec §5.4 "Protocol
+    v2"): `status` — the publisher's preliminary state (its own observation not
     counted) only for the snapshot X, else `Unavailable(stale_snapshot)`;
     `record_finding` keeps one finding per (kind, role) for the verdict — the
     publisher registers them. A violation without its kind is not kept: it fails

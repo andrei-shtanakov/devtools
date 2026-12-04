@@ -1039,7 +1039,7 @@ def test_build_user_cannot_modify(
     target: str,
     op: str,
 ) -> None:
-    """Spec 3.8 «Границы»: on a control object the test makes (root's, the
+    """Spec 3.8 "Boundaries": on a control object the test makes (root's, the
     mode of its real neighbour) in the release, beside the journal, in
     `/etc/df` and in the admin code, `df-build` cannot create, write,
     rename, delete or change modes; the same operation on its own file in

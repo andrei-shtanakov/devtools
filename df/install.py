@@ -944,7 +944,7 @@ def _next_command(damage: Damage) -> str:
 def recover_pending(
     layout: Layout, snap: Snapshot, requested: InstallConfig, pending: Pending | None
 ) -> Decision:
-    """§3.3 «Незавершённая установка», first thing under the writer lock.
+    """§3.3 "Unfinished installation", first thing under the writer lock.
 
     `snap` was read after `settle_on_acquire`; `pending` is `read_pending`'s.
     - no `pending.toml` -> `none`;

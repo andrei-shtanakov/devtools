@@ -1749,7 +1749,7 @@ def test_s8_provider_reads_base_not_worktree(
 
 
 def test_noop_refusal_empty_nodes_opens_no_snapshot(monkeypatch) -> None:
-    """Пустой набор узлов — `None` без снимка базы и без истории (квота С-1)."""
+    """Пустой набор узлов — `None` без снимка базы и без истории (квота C-1)."""
     review_live(monkeypatch)
 
     class _NoSnapshot:

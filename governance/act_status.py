@@ -970,7 +970,7 @@ def noop_refusal(
     (доверенный контекст, §9.1). Режим не установлен, снимок не получен, узел
     не `approved` или статус недоступен — причина (fail closed); продукт не в
     `review` — `None`, прежние правила. Все чтения — внутри
-    `with fresh_base(...)`, через `Ops` снимка. Цена — квота С-1."""
+    `with fresh_base(...)`, через `Ops` снимка. Цена — квота C-1."""
     live = mode_probe(state, deps)
     if isinstance(live, Unavailable):
         return f"product act mode: {live.reason}"
@@ -978,7 +978,7 @@ def noop_refusal(
         return None
     wanted = None if nodes is None else set(nodes)
     if wanted is not None and not wanted:
-        return None  # судить нечего: без снимка и истории (квота С-1, ревью PR #667)
+        return None  # судить нечего: без снимка и истории (квота C-1, ревью PR #667)
     with fresh_base(state, ops) as snapshot:  # d2–d5: изолированный свежий снимок
         if isinstance(snapshot, Unavailable):
             return f"fresh base: {snapshot.reason}"
