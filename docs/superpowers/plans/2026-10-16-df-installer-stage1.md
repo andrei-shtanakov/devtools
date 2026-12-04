@@ -4092,24 +4092,27 @@ def test_linux_loader_residuals(root_world): ...
     the evidence.
 - [ ] **Step 4: Run** — push the branch; both cells of the matrix are green. Record the link to the run in
   the evidence. The evidence separates:
-  - "fixture acceptance of the mechanism: pass (macOS arm64, Ubuntu x86_64)";
-  - "OS observer: observed / unobserved — not confirmed, a separate machine is needed" — per
-    cell (a failure of the controls does not get here: it is a failure of the run);
-  - "checked by crash injection: …" and "designed, not tested: a power loss"
-    (§3.3);
+  - "fixture acceptance of the mechanism (`фикстурная приёмка механизма`): pass (macOS arm64,
+    Ubuntu x86_64)";
+  - "OS observer (`наблюдатель ОС`): observed / unobserved — not confirmed, a separate machine is
+    needed" — per cell (a failure of the controls does not get here: it is a failure of the run);
+  - "checked by crash injection (`проверено внедрением сбоев`): …" and "designed, not tested
+    (`спроектировано, не испытано`): a power loss" (§3.3);
   - "FULLFSYNC: directories without `F_FULLFSYNC` — the `sync-note` lines of the journal of `drive`" per
     macOS cell (decision (а), Task 7, R33.F10); no lines — "all directories accepted
-    F_FULLFSYNC";
+    F_FULLFSYNC" (`все каталоги приняли`);
   - next to it — the line `distributions-note` of the step `verify` per cell (Task 7a): the check of the composition
     is named as it is — "distribution metadata agree with the lock (declared); this does not
-    prove the absence of extra code or the origin of the release files";
+    prove the absence of extra code or the origin of the release files"
+    (`метаданные распределений согласованы с lock (заявлено)`);
   - the version of `uv` of the run = the version in the name `UV_PROJECT_KEYS_<version>`; another one — "the list of uv
-    settings is not re-checked for <version>", not a pass;
+    settings (`список настроек`) is not re-checked for <version>", not a pass;
   - the residual risk (§3.2, R33.F28): `df-build` processes that survived a crash of the installer during
     `run_build` can write into a future `releases/<id>`;
-  - "harness isolation: <versions> verified / not verified" (Task 11 Step 3);
+  - "harness isolation (`изоляция харнессов`): <versions> verified / not verified" (Task 11 Step 3);
   - "`core` live: blocked / not run (waits for `df-manifest-profiles`)";
-  - "the Python of the release without Tcl/Tk (the owner's decision of 25.10, spec §3.4): the list
+  - "the Python of the release without Tcl/Tk (`Python релиза без Tcl/Tk`; the owner's decision of
+    25.10, spec §3.4): the list
     `TCLTK_REMOVED_<Python version>` is removed by the build before `seal`; `import tkinter` does not work"
     per cell.
 
