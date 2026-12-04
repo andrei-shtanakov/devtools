@@ -1,17 +1,17 @@
 # Reissue of the tasks spec (supersede) — the contract
 
-**Status:** draft (the spec of the contract; the code comes in a separate pass after approval)
+**Status:** draft (the spec of the contract; the code comes in a separate entry after approval)
 **Subject:** `governance/task_bridge.py` — the sanctioned repeated delivery of
 the tasks spec after a correction of the upstream bundle.
-**Basis:** the owner's decision of 2026-09-09 — "a separate pass on supersede
-is needed: this is a repeatable regular operation after a correction, not a
+**Basis:** the owner's decision of 2026-09-09 — "a separate entry on supersede
+is needed: this is a repeatable normal operation after a correction, not a
 one-off workaround. But first a short spec of the contract, then the code".
 
 ## 1. Why
 
 After a correction of the bundle (an edit of `30-decomposition.md` of the upstream
 stage) the tasks spec delivered earlier goes stale: it is derived from bytes that no
-longer exist. There is no regular way to reissue it — the bridge sees the completed op
+longer exist. There is no normal way to reissue it — the bridge sees the completed op
 `tasks-deliver`, finds the former PR and accepts the delivery as having taken place.
 A manual cleanup of the ledger is inadmissible (the owner's decision): the ledger is a
 journal of facts, not a working surface of the operator.
@@ -63,7 +63,7 @@ Amendment of the same day (the owner's decision on the live case spec-runner#408
 `CLOSED-unmerged` trap. A revision that had delivered a defective PR had not a single
 way out: to close the PR is the eternal fail-closed of §I3, to abandon is forbidden on
 a terminal status, to leave it — §I3 returns the defective PR on every
-run. The way out is built by the same device that untied `abandoned`: by a forward
+launch. The way out is built by the same device that untied `abandoned`: by a forward
 link, without mutating the completed record (§7).
 
 Amendment of the same day (the defect was found by the owner on the live artifact
@@ -173,7 +173,7 @@ justification died together with the stamp: the values come from base as
 `--approve-node` recorded them, and it raises `version` on every re-approval. The
 consequence is reproduced: a re-approval without an edit of the bodies shifted the
 `content_anchor`, and §I5 stopped giving a traceless no-op where a re-approval is
-regular — a recovery after `invalidated`, another merger, another `mergedAt`.
+normal — a recovery after `invalidated`, another merger, another `mergedAt`.
 (The migration debt does NOT belong here: paying it off adds
 `approved_content_hash` to the node, which the canonicalization does not cut, — the
 records of that epoch are correct for another reason, through `unavailable`.) `status`
@@ -463,9 +463,9 @@ decision of 2026-09-11). The rule in full:
   asserting "these bytes are approved" would appear where no approval of these
   bytes took place. The only road to `approved` is `--approve-node` and
   the human merge of the candidate PR (§I12), and for legacy it is exactly the same;
-- after the full approval of the DAG a repeated run performs a **one-time
+- after the full approval of the DAG a repeated launch performs a **one-time
   delivery** with `comparison: unavailable` and records the v2 baseline. The following
-  runs without edits of the upstream again get a **provable** traceless no-op;
+  launches without edits of the upstream again get a **provable** traceless no-op;
 - **the diagnostics must call the unestablished unestablished.** In no
   branch is the text of a refusal or of an explanation entitled to say "the upstream
   has changed" — nobody established that. The correct fact: **"the comparison with the
@@ -553,7 +553,7 @@ merge of the node's candidate PR by an authorized account (§I12). There is noth
 self-confirm; the lesson is kept in §7 as a rule for future contracts, not as a live
 check.
 
-**Both** values are written to the ledger: `content_anchor` — so that the next run
+**Both** values are written to the ledger: `content_anchor` — so that the next launch
 can answer the question of §I5; the artifact `anchor` — so that the reconciliation can
 answer the question of §I3. One does not replace the other.
 
@@ -571,9 +571,9 @@ The actual anchor blob is read later, already inside the delivery — between th
 and the push — and must match the one recorded in the intent. The former reason for a
 divergence ("the actual stamp diverged from the prospective one") is **impossible**
 after the revocation of the stamp: a delivery does not touch the bundle, and both values
-are read from one and the same tree. The check has not become a tautology because of
-this — it catches **a shift of the input between the check and the commit**, and this is
-not one and the same event:
+are read from one and the same tree. The reconciliation has not become a tautology
+because of this — it catches **a shift of the input between the check and the commit**,
+and this is not one and the same event:
 
 - `base_ref` is pulled anew or the tree is switched between steps 1 and 7;
 - the working tree is dirtied — by an edit of the operator or by a neighbouring process;
@@ -598,7 +598,7 @@ of the terminal node survive until the commit".
 ### I3. Reconciliation of a revision: explicit transitions, identity matters more than the branch name
 
 A match of the branch name is not enough — the branch could have remained from another
-pass. A revision is reconciled by the pair "op state × PR state", and in every
+entry. A revision is reconciled by the pair "op state × PR state", and in every
 case the **identity** is checked (what exactly is checked — below).
 
 | Revision state | PR by its branch | base | Action |
@@ -624,7 +624,7 @@ checked:
 
 - `expected_generated_at` — the generation stamp fixed at the start of the
   revision (the render must use it, not the current time: otherwise
-  a repeated pass will give different bytes for the same input);
+  a repeated entry will give different bytes for the same input);
 - `tasks_blob` — the expected blob hash of the file `spec/<ws-id>-tasks.md` as the
   deterministic render gives it by the fixed fields — **including the carry-over of
   the execution state** (§I11): its input, the delivered spec, is fixed by the
@@ -660,7 +660,7 @@ fail-closed: under the same branch name there may lie foreign work.
 derived from another base) or to silently start the next revision (two open PRs would
 remain, and the closing of the old one would later fall under the eternal
 `CLOSED-unmerged` → fail-closed).
-The rule: **fail-closed with an operator's permission** — the reissue refuses and
+The rule: **fail-closed with the operator's resolution** — the reissue refuses and
 names the open PR; the operator closes/abandons it explicitly
 (`--abandon-revision <N>`, which moves the revision into the terminal
 `abandoned` and fixes the reason), after which the next revision is started.
@@ -719,7 +719,7 @@ reissue.
 The form of the revision key is `tasks-deliver-v<N>`, the same `N` as in the branch
 name (I1). From here `N` for the next reissue is also derived: the maximal existing
 plus one. A failed reissue leaves its revision in `started` and does not
-touch the previous ones — a repeated pass resumes it (write-ahead, as everywhere in
+touch the previous ones — a repeated entry resumes it (write-ahead, as everywhere in
 the ledger).
 
 **`op_start` fixes the intent in full.** Without this, after a crash or a shift of
@@ -879,7 +879,7 @@ The ban is not stylistic, and it is taken from the code: we obliged two computer
 predicate to be reduced into `read_dag_state` exactly because they will diverge silently.
 A retelling is the same second computer, only in text, and it drifts the same way.
 The price has already been paid four times: one and the same decision was cleaned out in
-four passes, and every time there remained places that retold the former wording —
+four entries, and every time there remained places that retold the former wording —
 including places edited by the same patch. The name of a class in addition **breaks
 noticeably**: a non-existent "class 3" is seen at once, whereas "the only class"
 looks meaningful under any number of classes.
@@ -962,7 +962,7 @@ before §I12" itself remains in force, it is the argument under it that became w
 
 What changed: the argument was correct **while the order of the checks was the sole
 obstacle**. Then §I5 did fire on a legacy workstream — the recorded
-`content_anchor` converged with the current one, and an idle run honestly answered
+`content_anchor` converged with the current one, and an idle launch honestly answered
 "there is nothing to reissue". With the versioning of the canonicalization (v1/v2,
 below) the value of a legacy record became **incomparable** with the current one, and
 incomparability is not equality: on such a workstream §I5 does not fire **at all**, and
@@ -975,7 +975,7 @@ after the cutover" below.
 The no-op has a duty all the same: if
 there are debt nodes in the DAG, the message must **name** them — the operator learns
 about the debt at the same time as asking about the reissue, not at the next
-run. Printing does not violate tracelessness: it does not touch `run.json`.
+launch. Printing does not violate tracelessness: it does not touch `run.json`.
 
 **A wave of repeated approval is by itself NOT a reason for a reissue**
 (the owner's decision of 2026-09-11; the former wording asserted the opposite).
@@ -1201,7 +1201,7 @@ therefore the DAG must be **derived from the previous delivery and checked**:
   is not a reissue but another delivery");
 - if the previous revision does not carry `dag` (legacy v1), it is derived from
   **the delivered spec in base** and the composition of the bundle directory: the
-  result must **match exactly one of** `_dag_for(None)`, `_dag_for(3)`, `_dag_for(4)`,
+  result must **exactly match one of** `_dag_for(None)`, `_dag_for(3)`, `_dag_for(4)`,
   `_dag_for(5)`. Exactly an exact match, not "a prefix of the current DAG":
   `--legacy-bundle=5` is a separate variant with its own terminal node
   (decomposition pins only design), not a slice of the full DAG. Exactly one variant
@@ -1235,13 +1235,13 @@ the signature stays the same under any merger.
 acceptance of E1 — 12 human merges per bundle).* The former wording took
 the finalizing PR out from under the agent merge "the same as the candidate" and
 required a merge by an account from `authorized_approver_accounts` — this statement is
-**lifted**. The candidate PR is still always a human (the act). The finalizing PR **is
+**withdrawn**. The candidate PR is still always a human (the act). The finalizing PR **is
 merged by the agent by default** (ai-prosto, `merge-pr.sh`, in the same call of
 `--approve-node`, without a review verdict — the envelope of three fields is checked by
 the acceptance itself); a human merge of the finalize is a **setting**, not a form of
-the branch: `Мерж: человек` (merge: human) in the CLAUDE.md of the target repo or the
-ecosystem `merge_policy`, in which case the mechanics put the label
-`human-merge-required` and wait. The run's declaration
+the branch: `Мерж: человек` (that is, "merge: human") in the CLAUDE.md
+of the target repo or the ecosystem `merge_policy`, in which case the mechanics
+put the label `human-merge-required` and wait. The run's declaration
 `merge_authority: human` does not extend to the envelope (it is about the merges of
 the result of the run). A refusal of the harness in an agent merge is not an error: the
 PR stays for a human (`make human-merge` — the same act by a command, ADR-ECO-011 D6),
@@ -1276,7 +1276,7 @@ accepted. And there is nothing to replace it with either:
   right: a completed delivery is a fact, and to erase it would mean lying in
   the journal;
 - **to leave it as is** — the row of §I3 "`completed` | OPEN → return
-  the existing PR" will return the same defective PR on every run.
+  the existing PR" will return the same defective PR on every launch.
 
 Hence an explicit transition: `--replace-revision <N> --reason <text>`. A replacement
 is not a repair of the record and not a bypass of §I3, but **an operation in its own
@@ -1447,7 +1447,7 @@ are in base. The contract must answer this explicitly, because a naive fail-clos
 the workstream forever: step 3 runs into the unconditional ban above and fails;
 `--abandon-revision` does not remove the `replaces_*` fields (records are not mutated,
 §I4), so the obligation is carried over to the next revision by the rule of §I3, and
-that one fails the same way; every run spends a revision number and fails; the traceless
+that one fails the same way; every launch spends a revision number and fails; the traceless
 no-op of §I5 is unavailable, it is switched off under an unclosed obligation. There
 becomes nothing to reissue the workstream with.
 
@@ -1467,7 +1467,7 @@ Therefore:
 The state of the withdrawn PR is read from the forge, not from the ledger: the ledger
 remembers the intent, and it was someone else who merged the PR. The price is limited to
 the runs where there is a withdrawal in the ledger: there are no records with
-`replaces_pr` — there is no request at all, and neither an ordinary reissue nor the
+`replaces_pr` — no query is made at all, and neither an ordinary reissue nor the
 traceless no-op of §I5 pays for the discharge. All the less does the discharge violate
 the tracelessness of §I5: it is a read, it does not touch `run.json`.
 
@@ -1496,7 +1496,7 @@ set by the configuration of the run, not hard-wired into the rule. The reason fo
 fork: in this ecosystem the PR review is published by the account `ai-prosto` — formally
 it is a review, in fact an agent of the review circuit (ADR-ECO-011). Both readings have
 a price. To consider it human — the replacement will not pass on any PR that went
-through the regular review, and it is exactly such PRs that are replaced: the mechanics
+through the normal review, and it is exactly such PRs that are replaced: the mechanics
 will turn out dead. To consider it an agent one — the mechanics will close a PR on
 which a verdict is already given, and the verdict will drop out of sight. Until the
 owner has chosen, the contract requires a minimum that does not falsely close either
@@ -1543,7 +1543,7 @@ strict read, where an error of reading is a refusal, and a found file is the ref
 "the ledger and base diverge". An empty ledger is the former refusal "there have been no
 deliveries yet". A delivery in NSD: the gate of §I12 as always; the S8 evidence of the
 run is mandatory (a revision from NSD will be the first to reach base; the mark
-`nsd: true` in the intent passes S8 and the paths of resumption); §I5 and §I8 are not
+`nsd: true` in the intent conveys this to S8 and to the resumption path); §I5 and §I8 are not
 performed (`comparison: unavailable`,
 `dag_source: "none"`, the wording "the §I8 comparison was not performed (comparison:
 unavailable): there is no previous successful delivery"); §I6 — `version: 1`; §I11 —
@@ -1577,7 +1577,7 @@ anew, or stop at `state_spec_mismatch` ("success in state-DB but not done in
 tasks.md"). Such an artifact will not continue correctly to the next task, that
 is, a reissued workstream in which something is already executed is not fit for
 use at all. And this is not an edge case: exactly those workstreams are reissued
-that are already in work — like `draft`/`stale` in §I12, a regular trace of its own
+that are already in work — like `draft`/`stale` in §I12, a normal trace of its own
 operation, not a rare configuration.
 
 **The rule: the state is carried over where the content did not change.** The source of
@@ -1661,7 +1661,7 @@ is, in the very same case. Instead of one rule there would be two, giving differ
 answers to one question — exactly the defect that §7 analyses under the name
 "one value for two questions", only mirrored. The price is limited and directed
 to the safe side: a lost mark makes one recheck what was done,
-a false one makes one do nothing.
+a false one does not make one do anything.
 
 **Determinism.** The bytes of the reissued spec determine `tasks_blob` (§I3) and
 must be reproducible at the resumption of the revision. The carry-over does not violate
@@ -1720,7 +1720,7 @@ by the second decision of the same day the owner extended them to **any** delive
   the current upstream pins**;
 - the signatures of the nodes are taken from **the result of the act of approval**, and
   are not synthesized retroactively from the correction PR. The first wording named
-  `spec approve` here — this statement is **lifted**: `spec approve tasks` normalizes
+  `spec approve` here — this statement is **withdrawn**: `spec approve tasks` normalizes
   and stamps the frontmatter of the tasks spec, and does not touch the bundle nodes and
   their `approved_content_hash` at all. The act of approval of a node is **the merge of
   the candidate PR**, and the signature is taken from there as well (the two-phase
@@ -1790,14 +1790,14 @@ in "An edit of the node body").
 
 **The definition of `approved_content_hash` is a part of the contract.** What is hashed
 is **the canonical own part** of the node: the text of the file from whose frontmatter
-the fields of the approval contour are removed — `status`, `version`, `approved_by`,
+the fields of the approval circuit are removed — `status`, `version`, `approved_by`,
 `approved_at`, `upstream_hashes` and **`approved_content_hash` itself**. The rest of the
 frontmatter and the body enter the hash in full.
 
 A literal hash of the whole file will not do here for a mechanical reason: the field
 lies in the same frontmatter and would hash **itself** — to record the value means
 to change the bytes over which it is computed. The other exclusions are not technique
-but subject: `status`, `version`, the signature and the pins are the approval contour
+but subject: `status`, `version`, the signature and the pins are the approval circuit
 itself, and question (4) is about **what was approved**, not about how the approval is
 recorded. Hence a useful property on which the cascade stands: moving a node into
 `stale` changes only `status`, so `approved_content_hash` stays correct — and
@@ -1809,7 +1809,7 @@ projections are different because the questions are different:
 | | §I2, the signature-free representation | §I12, the own part of the node |
 |---|---|---|
 | the question | did **the content of the upstream** change (the whole DAG) | are these the **own bytes** that the human approved |
-| cuts | `approved_by`, `approved_at`, `version` | the whole approval contour: `status`, `version`, the signature, `upstream_hashes`, itself |
+| cuts | `approved_by`, `approved_at`, `version` | the whole approval circuit: `status`, `version`, the signature, `upstream_hashes`, itself |
 | `status` | **keeps** (see §I2): it affects the admission of the delivery | **cuts** |
 | `version` | **cuts** (the amendment of 2026-09-11): the generation of the act is not content | **cuts** |
 | `upstream_hashes` | replaces by the canonical blobs of the upstreams | cuts |
@@ -1819,7 +1819,7 @@ projections are different because the questions are different:
 They must not be merged into one procedure exactly by the argument of §7: for §I2
 `status`/`version` must be **inside** the hash (otherwise it is blind to a rollback of a
 node into `draft` and to a wave of re-approval), for §I12 they must be **outside**
-(otherwise an approval of the own bytes cannot be told from a rewrite of the contour).
+(otherwise an approval of the own bytes cannot be told from a rewrite of the circuit).
 One procedure for two questions will give a wrong answer to at least one.
 
 §I2 does not cut out the field `approved_content_hash` and must not cut it out: it is
@@ -1928,7 +1928,7 @@ the call does is bring the node into a presentable form and take it out to this 
    While the request is alive, a repeated call does not start a new candidate: it
    reconciles the existing one and advances it exactly by the step that is not yet
    performed. Over a **terminal** request a new candidate is allowed and is
-   a regular recovery, not a bypass of the ban.
+   a normal recovery, not a bypass of the ban.
 
    **The liveness of a request and the liveness of a wave are different questions to
    different entities, and one predicate must not be borrowed for both.** The
@@ -1943,8 +1943,9 @@ the call does is bring the node into a presentable form and take it out to this 
      question not about a request at all, but about whether the **whole** DAG has become
      honestly approved ("A wave is one unfinished PASS" below).
 
-   The answers do not always coincide, and they diverge **regularly, at every level**:
-   between the merged level `K` and the started `K+1` there is not a single live
+   The answers do not always coincide, and they diverge
+   **in the normal course, at every level**: between the merged level `K` and the
+   started `K+1` there is not a single live
    request — dependent levels in one candidate PR are forbidden — and the wave is alive,
    because the pass is not finished. This state is normal, not a transitional
    misunderstanding: every level of the DAG must pass through it.
@@ -1960,7 +1961,7 @@ the call does is bring the node into a presentable form and take it out to this 
    PR. The only thing it is entitled to record is **the terminal status of the request
    with a reason** (item 7 and "The recovery of a request" below): this is a journal
    fact in the sense of §I4, of the same nature as `abandoned` for a revision. Checks
-   1–2, 6 and the checks of the finalization are performed **before** the first record.
+   1–2, 6 and the reconciliations of the finalization are performed **before** the first record.
 
 **The new status `approval_pending` is the third debt state.** For the predicate of
 honest approval it is not `approved`, so a node in it is **not** honestly approved:
@@ -2070,7 +2071,7 @@ follow from the artifact and cannot follow.
 
 The former wording asserted the opposite — that `merged_by` is "the only
 observable agent/human discriminator" and that the after-the-fact check "guarantees
-the human act". **Both statements are lifted as incorrect** (the analysis — §7: the
+the human act". **Both statements are withdrawn as incorrect** (the analysis — §7: the
 quotation was not checked in full).
 
 **The two-phase scheme does not lose its meaning because of this.** It ties the
@@ -2249,8 +2250,8 @@ answers the question "what did we record", the recomputation — "what really li
 there", and a check makes sense only between different answers.
 
 The fifth check is about the identity, and it is arranged differently from the four
-previous ones: **the verification is performed exactly once, and phase 3 checks its
-result.** The four checks above recompute the values at every pass, because their
+previous ones: **the check is performed exactly once, and phase 3 reconciles its
+result.** The four checks above recompute the values at every entry, because their
 subject is the bytes in `base`, and they could have changed. The subject of the fifth is
 **an act that has taken place**, and it cannot change.
 
@@ -2268,7 +2269,7 @@ The order is as follows:
   authorization policy** by which it was taken. Both outcomes are recorded: both "the
   account is authorized" and "outside the list" — the second with the reason that leads
   the request into `invalidated`;
-- **at a resumption the allowlist is not applied again**. A pass after a crash
+- **at a resumption the allowlist is not applied again**. An entry after a crash
   reads the recorded decision and stops at that;
 - **a subsequent change of the allowlist affects only the merges not yet
   classified** — that is, those for which there is no decision yet.
@@ -2297,7 +2298,7 @@ rule: **`authorized_approver_accounts` is the configuration of the run, and it m
 be read as a fact about the past in either direction.** The consequences differ only in
 the direction of the damage:
 
-| we read the configuration as a fact about… | what an edit of the list would replay | what is therefore durable |
+| we read the configuration as a fact about… | what an edit of the list would overturn | what is therefore durable |
 |---|---|---|
 | …the deadness of a request | would **revive** a buried one (the merger "suddenly became" allowed) | the terminal status with a reason |
 | …the authorization of a merge | would **bury** one that passed (the merger "suddenly stopped" being allowed) | the decision on the authorization with the fingerprint of the policy |
@@ -2351,7 +2352,7 @@ a changed self-hash, T3 a moved upstream). The owner's rule:
   upstream** (below) — durably moves the request into the terminal **`invalidated`**
   with a recorded reason. After that a new candidate is allowed by item 7;
 - **a temporary impossibility to establish the facts** — the network, an unavailable
-  forge, an interrupted run — **does not kill** the request: it stays alive and
+  forge, an interrupted launch — **does not kill** the request: it stays alive and
   resumable, the call refuses and offers to repeat.
 
 `invalidated` stands next to `abandoned`, but says something else, and the distinction
@@ -2546,11 +2547,11 @@ end up there, and devtools writes into the neighbour repos only by a PR:
 - **several calls of one step accumulate in this branch**: each reads
   its head, adds its node and its cascade trace, and does not create a second PR.
   Reading the head is mandatory — otherwise the second call of the step would wipe out
-  the work of the first; whereas **the readiness of the upstream is still checked by
+  the work of the first; whereas **the readiness of the upstream is still reconciled by
   `base`** (item 2), and in this lies the difference from the former wording, where both
   were checked by the head of the
   branch;
-- **all the files changed by a call go by its commit** — the node taken out
+- **all the files changed by a call go by its commit** — the node taken out for approval
   and the whole recursive `stale` trace. A partial commit would leave in the branch an
   `approved` node with a false pin, that is, the very thing the cascade must not
   allow;
@@ -2565,8 +2566,8 @@ end up there, and devtools writes into the neighbour repos only by a PR:
 
 **The wave number is derived from the ledger, not from the existing branches** — the
 same device by which §I1 chooses the number of the delivery revision, and for the same
-reason: a branch could have been deleted after the merge, or could have remained from a
-pass that died. `W` is taken as the maximal recorded plus one; **the old waves do not
+reason: a branch could have been deleted after the merge, or could have remained from an
+entry that died. `W` is taken as the maximal recorded plus one; **the old waves do not
 take part in the choice of the number** and are not subject to reuse.
 
 **`W` is fixed per WAVE, not per call** — otherwise the accumulation of calls in one
@@ -2601,7 +2602,7 @@ get a new name without any `A`. Then the section below too — "`A` distinguishe
 attempts within a step, and without it the recovery looped" — would become wrong,
 and `A` itself a dead letter: the contract would carry a component of the name that
 distinguishes nothing, and the explanation of why it is needed would be false. The gap
-between the levels is **the regular middle of the pass**, not its end.
+between the levels is **the normal middle of the pass**, not its end.
 
 **A wave carries an intent — the recorded composition of the active DAG.** The pass is
 not opened on an empty spot: at the moment `W` is created the wave records **over which
@@ -2685,7 +2686,7 @@ guise of an operation, and §I4 forbids it.
 Every state has ways out, and they are different:
 
 - **a wave between the levels** (there are no live requests, the DAG is not approved) —
-  the way out is regular: the next `--approve-node` starts level `K+1` **in the same**
+  the way out is normal: the next `--approve-node` starts level `K+1` **in the same**
   `W`, having read it from the record. There is nothing to reconcile: the record of the
   wave survives the gap by
   construction;
@@ -2705,7 +2706,7 @@ Every state has ways out, and they are different:
   already passed, and if nothing changed after it, `--approve-node` over an honestly
   approved node is a real no-op, and a wave is not started at all;
 - **a wave `obsolete`, closed by `--approve-node`** — the way out is by the same call:
-  it is entitled to start a new `W` **at once**, not requiring a separate pass. The old
+  it is entitled to start a new `W` **at once**, not requiring a separate entry. The old
   wave is closed, the new intent is written by the new composition; the former pass is
   not resurrected and is not subject to playing out. By one call — because both actions
   follow from one and the same read composition: separating them would mean reading
@@ -2844,8 +2845,8 @@ approve back to the delivery:
   the right does not grow from their number: one and the same act is described, simply
   in full, not by half. To record a half would be worse — then a positively established
   fact ("the composition diverged") would be thrown away exactly in the case when it is
-  negative, and this is the very disease of which `invalidated` and
-  the decision on the authorization were the cure.
+  negative, and this is the very disease that `invalidated` and
+  the decision on the authorization were treated for.
 
 The former wording — "the closing of the wave is not a condition of the delivery" —
 stays correct, but it has to be read to the end: the closing is not a **proof
@@ -2870,7 +2871,7 @@ for the same reason — a journal fact must survive the crash that will happen n
 Hence the outcome at a failure: **the record was not persisted — the delivery refuses
 without external effects**, the branches and the PR do not appear, a repeat starts from
 the beginning. Idempotence makes the repeat harmless, and it is made so by the third
-outcome of step 3: the fate is already recorded — the second pass writes nothing,
+outcome of step 3: the fate is already recorded — the second entry writes nothing,
 because the record of the wave, like the terminal status of a request, is untouchable
 after the record (§I4).
 
@@ -2888,7 +2889,7 @@ second.
 looped.** This is the third blocker about branch names in the run, and the cause is the
 same for all three: the identity was derived from the name, not from a recorded fact.
 The mechanics of the loop: a request over X dies in `invalidated` (say, the candidate
-is merged by an account outside `authorized_approver_accounts`); the regular recovery
+is merged by an account outside `authorized_approver_accounts`); the normal recovery
 is a new request, and necessarily **in the same wave** (the pass is not finished — the
 whole active DAG has not become honestly approved, so the wave is alive and a new one
 cannot be opened) and **at the same level** (`K` is the number of the level). So
@@ -2948,12 +2949,12 @@ mandatory.** The `mergedBy` check catches a bypass **after the fact** — at the
 the fact of the merge is established, a single time (the fifth check above): the
 signature is not put, but the round is already spent in vain, and the request is buried
 in `invalidated`.
-So a layer is also needed that prevents the regular error — the agent merge by
+So a layer is also needed that prevents the normal-course error — the agent merge by
 DarkFactory (ADR-ECO-011), which in this fleet is **the default behaviour**, not an
 accident.
 
 - **The policy of the owner repo (outside devtools).** A candidate PR of the approval
-  contour is merged **only by a human from the explicit allowlist** (finalize — by the
+  circuit is merged **only by a human from the explicit allowlist** (finalize — by the
   amendment of §I9: the agent by default, the human policy is a setting of the target
   repo). The contract cannot ensure this: the merge policy lives in the target repo
   (spec-runner), and devtools is read-only towards the neighbours. It is formulated as
@@ -2964,7 +2965,7 @@ accident.
   the finalizing one — only under the human policy, the amendment of §I9), not by a
   separate step after: a candidate PR without the label would mean that
   the creation was not completed, and a repeat will finish repairing it. Without this
-  duty the check of the guard is meaningless — it would be checking against a label that
+  duty the check of the guard is meaningless — it would be reconciled against a label that
   nobody puts.
 - **The automatic merging circuit must refuse fail-closed** a PR of the
   candidate form; the finalizing form is not a refusal by name (the amendment of §I9) —
@@ -2990,12 +2991,12 @@ is caught by the after-the-fact check of `mergedBy`. A name as a ground to refus
 safe exactly to the extent to which a name as a ground to accept is unsafe.
 
 The two-layer scheme is formulated as a separation of duties, not as duplication:
-**prevention** removes the regular error (the agent merges by default),
+**prevention** removes the normal-course error (the agent merges by default),
 **the after-the-fact check** catches a bypass. Neither of the layers is a guarantor
 of the humanness of the act and is not called so in the contract: the first is the
-prevention of a regular violation and defense-in-depth, the second is a check that the
+prevention of a normal-course violation and defense-in-depth, the second is a check that the
 merge is attributed to an authorized account. To remove the first layer is to spend
-rounds on every regular error; to remove the second is to take the configuration of the
+rounds on every normal-course error; to remove the second is to take the configuration of the
 merging circuit at its
 word.
 
@@ -3227,7 +3228,7 @@ of the waves (§2).
 |---|---|---|
 | `--supersede`, `content_anchor` changed, the former delivery is merged | a new branch `-v<N>`, a new PR, the revision `tasks-deliver-v<N>` with both anchors, the version of the spec +1 | 0 |
 | `--supersede`, `content_anchor` equals the one recorded at the last delivery | "the upstream did not change — a reissue is not required"; there is no branch, commit or PR; the no-op adds no records **of its own** to the ledger — neither `started` nor a new revision. `run.json` is byte for byte the former one, **if the reconciliation of §I3 had nothing to do**; its own transitions (for example, a revision → `abandoned`) are a lawful trace of step 2, it would have happened on the path with a delivery too (devtools#171). There **are** network calls on this path | **0** |
-| `--supersede` twice in a row without edits of the upstream | the second run is the same no-op, and it is already traceless byte for byte: the reconciliation did its work at the first run; `v3`, `v4`, … are not started (the live defect of PR #165: the artifact anchor never matched because of the signature) | **0** |
+| `--supersede` twice in a row without edits of the upstream | the second launch is the same no-op, and it is already traceless byte for byte: the reconciliation did its work at the first launch; `v3`, `v4`, … are not started (the live defect of PR #165: the artifact anchor never matched because of the signature) | **0** |
 | `--supersede`, the revision is `completed`, its PR is OPEN | the existing PR is returned; `v<N+1>` is not created | 0 |
 | `--supersede`, the revision is `started`, the PR is OPEN, the identity converged | the delivery continues in the same branch | 0 |
 | `--supersede`, the revision is `started`, the PR is MERGED, the identity converged | the op is completed with this PR | 0 |
@@ -3235,7 +3236,7 @@ of the waves (§2).
 | `--supersede`, the identity did not converge (the `head`/artifact are foreign) | fail-closed with an indication of the divergence | ≠0 |
 | `--supersede`, a `started` revision, base moved, it has NO PR | the old revision → `abandoned`, the next `N` is started | 0 |
 | `--supersede`, a `started` revision, base moved, the PR is OPEN | fail-closed with the name of the PR; `--abandon-revision <N>` is required | ≠0 |
-| `--abandon-revision <N>` | the revision → `abandoned` with a reason; the next run starts a new `N` | 0 |
+| `--abandon-revision <N>` | the revision → `abandoned` with a reason; the next launch starts a new `N` | 0 |
 | `--supersede`, the `head`/`tasks_blob` of the PR did not match the intent | fail-closed: foreign work under the same branch name | ≠0 |
 | `--supersede`, the composition of the DAG differs from the previous delivery | fail-closed: "this is not a reissue but another delivery" | ≠0 |
 | `--supersede`, every node of the active DAG is honestly approved (§I12) | the delivery is performed; the commit carries **only** the tasks spec, there are no bundle files in the diff; the signatures and the statuses of the nodes are verbatim the former ones | 0 |
@@ -3247,7 +3248,7 @@ of the waves (§2).
 | `--supersede`, an `approved` node with an empty `approved_by`/`approved_at`, **the upstream did not change** | a traceless no-op of §I5, RC 0 — and this is NOT a hole: §I5 answers solely about the content of the upstream, which is indeed unchanged. This is **class 1 (the cut-out)** of the blind zones of §I5, the composition and the justification are there. The message of the no-op must **name** such a node: had it kept silent, the operator would not learn of the debt from anywhere until the day when the reissue is needed urgently | **0** |
 | `--supersede`, the nodes of the DAG carry the **migration** debt (`approved`, but without `approved_content_hash`), the upstream did not change | ~~a traceless no-op of §I5, RC 0~~ — **the row is lifted** (the owner's decision of 2026-09-11): it was unreachable and contradicted the row about the incomparability of the epochs below. The recorded `content_anchor` of such a workstream is v1, the comparison with the current v2 cannot be established, §I5 does not fire, and the call reaches the gate of §I12. The gate does not let a debt node without `approved_content_hash` through: **RC ≠ 0** without a branch, a revision or a PR; the diagnostics name the debt nodes and the approval procedure. Auto-adding `approved_content_hash` is forbidden — it would be a retrospective legalization of bytes without an approval event | **≠0** |
 | `--supersede`, a node rolled back into `draft`/`stale`/`approval_pending` | a no-op does NOT happen: the canonicalization does not cut out `status`, so `content_anchor` diverged, §I5 does not fire — the call reaches the gate of §I12 and gets a refusal with a list of the debt nodes and the procedure. This is the work that `status` carries in the canon: had we hidden it, the traceless no-op would swallow a gate that was not passed | ≠0 |
-| `--supersede`, the nodes are re-approved without an edit of the bodies (`version` grew, the content and the canonical upstreams are the same) | a traceless no-op of §I5: the canonicalization cuts out `version` (the amendment of 2026-09-11), the generation of the act is not content. The former wording promised a new revision here — the statement is lifted | **0** |
+| `--supersede`, the nodes are re-approved without an edit of the bodies (`version` grew, the content and the canonical upstreams are the same) | a traceless no-op of §I5: the canonicalization cuts out `version` (the amendment of 2026-09-11), the generation of the act is not content. The former wording promised a new revision here — the statement is withdrawn | **0** |
 | `--supersede`, the recorded `content_anchor` is **v1** (the epoch before the amendment of the canonicalization), the current one is v2, **the active DAG is approved as a whole** | `comparison: unavailable`, as for a record without the value at all: the epochs are incomparable, and declaring them equal or substantively different is equally forbidden. §I5 does not fire, the gate of §I12 passes, the reissue goes the ordinary way and records the v2 baseline; the outcome is one-time **per record**, the next check is ordinary and provable | 0 |
 | `--supersede`, the recorded `content_anchor` is **v1**, there is a debt in the active DAG (including the migration debt — `approved` without `approved_content_hash`) | fail-closed of §I12 **without** a preceding no-op: there is nothing to compare v1 with v2 by, so §I5 kept silent and the gate is the first check able to answer. There is no branch, revision or PR; the diagnostics name the debt nodes and the procedure. RC 0 for legacy is **no longer promised** here (the owner's decision of 2026-09-11) | ≠0 |
 | `--supersede`, the upstream changed, the DAG is approved as a whole after the correction | the delivery is performed; the `approved_by` of every node is the `mergedBy` of its candidate PR, `approved_at` is the `mergedAt` of the same merge (§I12, phases 2–3); there are no facts of the correction PR or of the bundle PR in the signature | 0 |
@@ -3270,17 +3271,17 @@ of the waves (§2).
 | the gate converged, but the record of the fate of the wave could not be persisted | the delivery **refuses without external effects**: there is no branch, commit or PR. A repeat passes the gate anew and repeats the record idempotently | ≠0 |
 | a crash right **after** the record of the fate of the wave, the delivery is not completed | not a desynchronization: the fate of the former pass is recorded correctly, a repeat continues the delivery. The status of the wave asserts nothing about the delivery, so there is nothing to diverge either | 0 |
 | the gate converged, there is an open wave, but its intent **positively diverged** from the current composition | the reconciliation after the gate writes **`obsolete`** to the wave (both compositions and the reason), not `completed`: the pass went over another composition. The delivery continues in the ordinary order — `obsolete` describes **the former pass**, and the RC — the outcome of **the current call**. This does not change the admission: the current DAG and the predicate decide | 0 |
-| the gate converged, there is no live wave at all (a workstream without wave records) **or** its fate is already recorded (`completed`/`obsolete`) | the reconciliation **writes nothing additional**; the delivery goes as usual. The absence of a wave does not hinder the admission — the status of the wave does not take part in the admission decision. A second pass into a recorded fate does not write: it is untouchable after the record (§I4), and the idempotence of the step rests on this | 0 |
+| the gate converged, there is no live wave at all (a workstream without wave records) **or** its fate is already recorded (`completed`/`obsolete`) | the reconciliation **writes nothing additional**; the delivery goes as usual. The absence of a wave does not hinder the admission — the status of the wave does not take part in the admission decision. A second entry into a recorded fate does not write: it is untouchable after the record (§I4), and the idempotence of the step rests on this | 0 |
 | the gate **did not converge** | a refusal **without any record** — neither the fate of the wave, nor a revision, nor a branch. The reconciliation of the wave is performed only on the path of success, so "a refusal creates no effects" (item 8) remains in force in full | ≠0 |
 | `--approve-node <id>`, the current composition of the active DAG is **positively established** and differs from the one recorded in `wave.intent.dag` | the former wave is durably closed into **`obsolete`** (**both** compositions/fingerprints and the reason are preserved), and **by the same call** a new `W` is started by the new composition — the call brings its work to the end, so it is **a success, not a refusal**: `obsolete` describes the fate of the former pass, not the outcome of this call. The comparison is its own, §I12 (`current DAG` ↔ `wave.intent.dag`), and is not delegated to §I8: on a new workstream §I8 does not answer at all, and this comparison works | **0** |
-| `--approve-node <id>`, the former wave is **already** `obsolete` in the ledger (closed by an earlier call) | a new `W` is started regularly by the current composition; the closed wave does not take part in the choice of the number. The same outcome as in the row above — the two paths lead into one and the same next pass | 0 |
+| `--approve-node <id>`, the former wave is **already** `obsolete` in the ledger (closed by an earlier call) | a new `W` is started normally by the current composition; the closed wave does not take part in the choice of the number. The same outcome as in the row above — the two paths lead into one and the same next pass | 0 |
 | the composition of the active DAG **could not be established** (there is no spec, the frontmatter cannot be parsed, the network) | the wave **stays alive** with `UNAVAILABLE`: `obsolete` is not written, nothing is closed. The diagnostics — "the composition is not established, the wave is kept", WITHOUT attributing a cause. The way out is the next call, which will establish the composition | ≠0 |
 | the implementation treats an unestablished composition as a difference and writes `obsolete` | **a violation of the contract**: the same ban on heuristics as for `invalidated` — only a positively established fact leads to a terminal outcome | — |
 | an explicit operation "fold the wave" | **is not introduced**: the fate of the wave is written by the reconciliation after a converged gate or by the `--approve-node` that established the difference of the compositions, a live wave with `UNAVAILABLE` does not hinder anything. A command closing a record on request would be a manual edit of the journal (§I4) | — |
 | the status of the wave is used as a ground to admit or not to admit a delivery | **a violation of the contract**: the gate reads the current DAG and the predicate, the status of the wave does not take part in the admission decision. Reading the wave for the admission is exactly giving back to the delivery the right to approve, revoked by §I7 | — |
 | `--approve-node <id>`, a recovery after `invalidated` in the same wave and at the same level | the request `A + 1` and a **new** branch `…-<W>-<K>-<A+1>` are started; the PR of the buried request is not adopted — the name is different. Without `A` a repeat would read the facts of the same merge and be buried on them forever | 0 |
 | `--approve-node <id>`, a crash between the commit and the creation of the PR | a PR on the branch of the request is adopted **only** when its head matches the recorded `head_sha`; the head diverged — fail-closed "someone else's work is under our name"; there is no PR — it is created | 0 |
-| the candidate PR is created without the label `human-merge-required` (a finalize without the label under the agent policy is regular, the amendment of §I9) | the creation is considered unfinished, a repeat finishes repairing it; the guard of the merging circuit already holds by the branch name meanwhile — the two signs are independent intentionally | 0 |
+| the candidate PR is created without the label `human-merge-required` (a finalize without the label under the agent policy is normal, the amendment of §I9) | the creation is considered unfinished, a repeat finishes repairing it; the guard of the merging circuit already holds by the branch name meanwhile — the two signs are independent intentionally | 0 |
 | `--replace-revision <N>`, the base moved between step 1 and step 4 (a node moved into `stale`/`approval_pending`) | fail-closed by the repeated gate of §I12 at step 4: the spec over an unapproved DAG is not delivered. The first run of the gate answered "is it worth starting", the second — "are the same bytes approved now" | ≠0 |
 | `--approve-node <id>`, the second call of the same step on an **independent** node of the level | the commit is added to the same candidate PR; the call reads the head of the candidate branch, but checks the readiness of the upstream by `base`; a second PR is not created | 0 |
 | `--approve-node <id>` on a node whose upstream is approved only in an open candidate branch (dependent levels in one PR) | fail-closed: item 2 reads `base`, and the final blob of the upstream is not there yet — the pin would be computed over a state that will not get into base | ≠0 |
@@ -3297,17 +3298,17 @@ of the waves (§2).
 | `authorized_approver_accounts` is not configured (the empty default) | nobody can sign: fail-closed on any merge. It is opened by an explicit configuration of the run. At phase 1 — a refusal BEFORE the creation of the candidate (devtools#278). At phase 2 (the establishment of the fact of the merge) emptiness is a LOSS of the value between processes, not a decision about the merger: a candidate under an empty policy is not created, so it was there; the fact is not established, the request is **alive**, the account was not checked, a repeat with the policy judges the same merge (`@id:approver-allowlist-process-boundary`, S7 2026-09-21: this is how a live request over candidate #315 was buried) | ≠0 |
 | `--approve-node <id>`, the upstream is re-approved between phase 1 and the finalization | fail-closed of phase 3 with both values: the request → `invalidated`, the recovery by a new candidate, which will recompute the pins by the current base. If the upstream itself is still in flight (`approval_pending`), the new request will refuse by item 2 and name it — an order, not a dead end | ≠0 |
 | `--approve-node <id>`, the candidate PR is closed without a merge | there was no approval: the request → `abandoned`; the increment of `version` did not get into base, there is nothing to roll back; the next call is entitled to prepare a new request | 0 |
-| `--approve-node <id>`, the former request is terminal (`abandoned`/`invalidated`), its PR is closed, the branch is neutralized | a new candidate is started regularly — item 7 forbids only **two live** requests | 0 |
+| `--approve-node <id>`, the former request is terminal (`abandoned`/`invalidated`), its PR is closed, the branch is neutralized | a new candidate is started normally — item 7 forbids only **two live** requests | 0 |
 | `--approve-node <id>` over the upstream U, there are live requests below | before the publication of the candidate of U they are invalidated durably: the PRs are closed, the branches are taken out of circulation, the reason links them with the request of U. Only after this is the candidate of U created | 0 |
 | `--approve-node <id>` over U, the state of a foreign PR cannot be established or the closing is not confirmed | the operation of U is **resumable**, a mergeable candidate is not published; the request below is not killed, the request of U is alive; a repeat plays on from the same step | ≠0 |
-| `--approve-node <id>` over X, whose request is invalidated by the request over U | a new candidate is started regularly: the terminalization is already performed by the operation of U, item 7 forbids only two live ones | 0 |
+| `--approve-node <id>` over X, whose request is invalidated by the request over U | a new candidate is started normally: the terminalization is already performed by the operation of U, item 7 forbids only two live ones | 0 |
 | the request over U perished after it invalidated the request over X | the request of X stays terminally invalidated and does not resurrect by itself; a new candidate over X is allowed | 0 |
 | a candidate PR (or any PR with the label) comes into the automatic merging circuit | a fail-closed refusal **without a call of the merge API**, by the candidate name of the branch OR by the label `human-merge-required`; a finalizing one without the label is merged by the agent only from `--approve-node` (the pin + the form gate), in `accept-pr`/S7 it is an ordinary PR (the amendment of §I9); auto-merge is not enabled; the `mergedBy` check at the establishment of the fact of the merge stays the second layer | ≠0 |
 | an ordinary (not approval) PR comes into the same circuit | is accepted as before — the guard is narrow and does not affect the rest of the flow | 0 |
 | `--approve-node <id>`, the former request is terminal in the ledger, but its PR **was reopened from outside** | fail-closed: the reconciliation names both records, both PRs and the transition — close the reopened PR; it does not admit two live requests and does not choose between them itself | ≠0 |
 | `--approve-node <id>`, a new candidate on top of a non-terminalized request | fail-closed: two steps of the terminalization block — the record of the status with a reason and the closing of the open PRs (an open candidate of a buried request stays mergeable); the order durable-before-effect is the same as in §I10 | ≠0 |
 | `--approve-node <id>`, the branch of the buried request could not be taken out of circulation (`delete_remote_branch` is indistinguishable, #177) | a new candidate is started: with a unique name per request the old branch does not hinder anything, and this step of the terminalization is **non-blocking**. Otherwise the workstream would never start a request | 0 |
-| `--approve-node <id>`, the fact is not established: `None`/`False`/a general `rc != 0`/a network exception/an interrupted run | the request **stays alive**: `invalidated` is not written, the PR is not closed, the branch is not deleted, a new request is not created; a repeat resumes the same operation. The diagnostics — "fact not established, the request is kept" with an indication of the check, WITHOUT attributing a cause | ≠0 |
+| `--approve-node <id>`, the fact is not established: `None`/`False`/a general `rc != 0`/a network exception/an interrupted launch | the request **stays alive**: `invalidated` is not written, the PR is not closed, the branch is not deleted, a new request is not created; a repeat resumes the same operation. The diagnostics — "fact not established, the request is kept" with an indication of the check, WITHOUT attributing a cause | ≠0 |
 | `--approve-node <id>`, a check of the terminalization relies on a primitive that does not distinguish the outcomes (issue #177) | the `invalidated` branch by this check is **unreachable**, and this is a lawful outcome: the request lives, it has a way out by definition (item 7). Heuristically considering `None`/`False` an established fact is forbidden | ≠0 |
 | the implementation turns an indistinguishable `None`/`False` into `invalidated` | **a violation of the contract**: from outside it looks like a working terminalization, in fact it buries live requests at a network failure. Only a typed result (`FOUND`/`ABSENT`/`UNAVAILABLE`/`FORBIDDEN`) or an acknowledged unreachability of the branch is admissible | — |
 | `--approve-node <id>`, T1: a recovery candidate over an unchanged node | a single line `version + 1` goes by the diff — otherwise the PR would be empty and unmergeable; the subject of the approval is presented by the body of the PR (the node, its self-hash, its pins), not by the diff | 0 |
@@ -3439,7 +3440,7 @@ meanwhile rejected the real correction PR (that one did not change the anchor) �
 workstream turned out to be unrepairable by either of the two paths.
 
 The rule for the future: a check "the PR touched X", where X is an artifact that our own
-tool regularly touches, is self-confirming and gives no protection. The own
+tool normally touches, is self-confirming and gives no protection. The own
 deliveries have to be excluded **explicitly and by the facts recorded by ourselves**
 (the PR number in the ledger of the run; where there is no number yet — the own branch
 of the intent, resolved into a number), and not derived from who changed which files,
@@ -3511,7 +3512,7 @@ the previous one had already been repaired.
    is built by the forward link of §I10.
 2. **The obligation of a replacement was not discharged on a merged PR** (§I10): a human
    merged the withdrawn PR, and the ban "what is merged is not replaced" failed at every
-   next run, spending a revision number.
+   next launch, spending a revision number.
 3. **A node with changed bytes could be neither approved nor marked** (§I12,
    condition (4)): the predicate considered it honestly approved, so an approve gave
    a no-op and the cascade was silent, and its downstreams were fail-closed without
@@ -3542,7 +3543,6 @@ one has to reason about **the liveness of a process** over it. The state is one,
 are two processes over it — a live one and a dead one — and a rule that does not
 distinguish them forbids the way out together with the violation.
 
-
 **The same sign fired once more, one level higher — and this is already about the
 wave.** Having repaired item 7, the contract defined the liveness of a **request** and
 at once borrowed this definition for the **wave**: "the wave lives while there is an
@@ -3565,14 +3565,14 @@ questions — "when does this begin" and "when does this end". The wave answered
 second with a foreign answer.
 
 **The configuration is not a fact about the past.** In the same round the fifth check of
-phase 3 was repaired, which applied `authorized_approver_accounts` at every pass. The
+phase 3 was repaired, which applied `authorized_approver_accounts` at every entry. The
 error has the same root as the previous one and as "Why the status is durable, not
 derived": a value that **changes** was used as the answer to a question about what
 **has taken place**. An edit of the list does not concern a merge that has already
-happened, but it would replay its outcome — in one direction reviving what was buried,
+happened, but it would overturn its outcome — in one direction reviving what was buried,
 in the other burying what passed. The sign in someone else's text is just as cheap: if
 a check reads the configuration and passes a judgement on a fact with a date in the
-past, ask what will happen if the configuration is changed between two passes. The right
+past, ask what will happen if the configuration is changed between two entries. The right
 answer is "nothing"; any other means that the decision has to be recorded, and recorded
 **together with the fingerprint of what it is taken by**.
 
@@ -3606,9 +3606,9 @@ that contradicts it.** The repair of the previous lesson was made by the same
 mistake as the lesson itself, and this cost one more round. We took from CLAUDE.md
 the wording "`merged_by` is the observable agent/human discriminator", built on
 it a signature from the merge — and **did not read the sentence to the end**, where it
-is said right away that a bare `gh pr merge` nullifies this discriminator, going from
-the main account. A half of the quotation confirmed the inference, the second revoked
-it, and we stopped exactly where it became convenient.
+is said right away that a bare `gh pr merge` nullifies this discriminator, because
+it goes out under the main account. A half of the quotation confirmed the inference,
+the second revoked it, and we stopped exactly where it became convenient.
 
 The same root gave three blockers in a row already about the branch names: the delivery
 (§I1), the wave and, finally, the request number. Every time the identity was derived
@@ -3663,7 +3663,7 @@ The sign by which these are told apart is simple: two identities answer one ques
 diverge, whereas the pins and the self-hash answer different halves of one question and
 cannot diverge. The rule for the future: before recording a gap among the accepted
 remainders, check whether there is a **way out** of it — a remainder out of which the
-system does not get by a regular operation is not a remainder but a dead end.
+system does not get by a normal operation is not a remainder but a dead end.
 
 The price of the error is written in the contract as a separate line: the migration
 debt. Every approval put by the mechanics before 2026-09-10 did not preserve which bytes
@@ -3698,8 +3698,8 @@ A separate lesson inside the same: **`draft`/`stale` were not an edge case but
 the main path.** A correction of the bundle brings the downstream exactly into these
 statuses — that is, the reissue meets them every time, and not in a rare configuration.
 The rule was written by the state that was at hand (base is already stamped by
-the previous delivery, everything is `approved`), and the regular trace of its own
+the previous delivery, everything is `approved`), and the normal trace of its own
 operation stayed out of the frame. Hence the general requirement on the wordings of
 invariants: a rule addressed to a node/record/file must enumerate **all**
 the states in which this entity can be, and name an action for each — and
-the states that our own regular scenario produces are to be checked first.
+the states that our own normal scenario produces are to be checked first.
