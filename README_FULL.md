@@ -940,7 +940,7 @@ sudo darkfactory setup-trust write --policy-repo-id <id approval-policy> --trust
 `policy/*`) — the exact bytes, `<...>` is filled in by the human; the full `check` shows it too, then
 reads the perimeter of both repos (the response codes are in the report, 403/404 is "not checked") and prints
 the digest of the report and the write command. A stop: a plan without rulesets, `allow_rebase_merge = true`, the branch of
-`source.env` is not the default branch of `approval-policy` (С-2), no mandatory branch rules, a private
+`source.env` is not the default branch of `approval-policy` (C-2), no mandatory branch rules, a private
 repo. `perimeter_principal` is a stop as well: every collaborator with write/maintain/admin, a team with
 push or higher, a deploy key with write access and a bypass of the type `Integration`/`DeployKey` must be in
 `POLICY_ADMINS` (spec A §6.2 (a)); what could not be verified (a closed answer, a truncated list, a bypass without
