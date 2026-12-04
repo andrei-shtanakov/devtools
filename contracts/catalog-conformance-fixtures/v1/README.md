@@ -1,159 +1,160 @@
 # catalog-conformance-fixtures v1
 
-SSOT-набор conformance-фикстур каталога агентов (ADR-ECO-003 / ADR-ECO-003b)
-для трёх загрузчиков: **Maestro** (`maestro/catalog.py`), **ATP**
-(`atp.model_catalog`), **arbiter** (`arbiter-core/src/catalog/`). Владелец
-набора — `devtools` (единый owner-путь, PP-103 acceptance (b); принято из
-inbox-issue devtools#43, слаг `catalog-conformance-single-owner`).
+The SSOT set of conformance fixtures of the agent catalog (ADR-ECO-003 / ADR-ECO-003b)
+for three loaders: **Maestro** (`maestro/catalog.py`), **ATP**
+(`atp.model_catalog`), **arbiter** (`arbiter-core/src/catalog/`). The owner of
+the set is `devtools` (a single owner path, PP-103 acceptance (b); accepted from
+the inbox issue devtools#43, slug `catalog-conformance-single-owner`).
 
-Назначение: ADR-ECO-003b, риск №1 — «три реализации загрузчика расходятся в
-поведении → mitigation: общий conformance-тест на фикстурах каталога». Набор
-делает дивергенцию **наблюдаемой**: на каждый негативный кейс у потребителя
-должен быть тест, который красный, если его загрузчик кейс принимает.
+Purpose: ADR-ECO-003b, risk No. 1 — "three implementations of the loader diverge in
+behaviour → mitigation: a common conformance test on catalog fixtures". The set
+makes the divergence **observable**: for every negative case the consumer
+must have a test that is red if its loader accepts the case.
 
-## Состав
+## Contents
 
 ```
-expectations.toml            машинные ожидания (см. классы ниже)
-vocabulary.toml              машиночитаемый словарь enum'ов ADR-ECO-003
-fixtures/valid/              загружаются без ошибок и предупреждений
-fixtures/invalid/            должны отвергаться (parse-error, V1..V5)
-fixtures/warn/               должны как минимум помечаться (V6, V7)
-manifest.json                sha256 каждого файла + tree_sha256 (пин-поверхность)
+expectations.toml            machine expectations (see the classes below)
+vocabulary.toml              machine-readable vocabulary of the ADR-ECO-003 enums
+fixtures/valid/              load without errors and warnings
+fixtures/invalid/            must be rejected (parse-error, V1..V5)
+fixtures/warn/               must at least be flagged (V6, V7)
+manifest.json                sha256 of every file + tree_sha256 (the pin surface)
 ```
 
-Словарь правил V1..V7 — из дизайна arbiter-загрузчика
-(`arbiter/docs/2026-07-05-catalog-loader-design.md` §4); V2+V3 вместе зеркалят
-Check 5 `devtools/check-agent-id-conformance.py`.
+The vocabulary of the rules V1..V7 comes from the design of the arbiter loader
+(`arbiter/docs/2026-07-05-catalog-loader-design.md` §4); V2+V3 together mirror
+Check 5 of `devtools/check-agent-id-conformance.py`.
 
-| Код | Правило | Класс |
+| Code | Rule | Class |
 |---|---|---|
-| V1 | `[[agents]].harness` не объявлен в `[harnesses.*]` | error |
-| V2 | `[[agents]].model` не объявлен в `[models.*]` | error |
-| V3 | `[[agents]]` ссылается на модель `status="retired"` | error |
-| V4 | дубль `agent_id` (`<harness>@<model>`) среди `[[agents]]` | error |
-| V5 | `agents.routable=true` при `harnesses.<h>.routable=false` | error |
-| V6 | `[[agents]]` ссылается на модель `status="deprecated"` | flag |
-| V7 | незнакомое значение `status`/`kind` | flag |
+| V1 | `[[agents]].harness` is not declared in `[harnesses.*]` | error |
+| V2 | `[[agents]].model` is not declared in `[models.*]` | error |
+| V3 | `[[agents]]` refers to a model with `status="retired"` | error |
+| V4 | a duplicate `agent_id` (`<harness>@<model>`) among `[[agents]]` | error |
+| V5 | `agents.routable=true` with `harnesses.<h>.routable=false` | error |
+| V6 | `[[agents]]` refers to a model with `status="deprecated"` | flag |
+| V7 | an unknown value of `status`/`kind` | flag |
 
-## Семантика классов ожиданий
+## Semantics of the expectation classes
 
-- **valid** — загрузчик принимает каталог; ни ошибок, ни предупреждений.
-- **parse-error** — файл обязан не парситься как TOML.
-- **error** — загрузчик обязан отвергнуть каталог (ошибка валидации, исключение,
-  ненулевой exit — форма своя у каждого языка).
-- **flag** — загрузчик обязан как минимум ПОМЕТИТЬ проблему (warning);
-  жёсткое отклонение тоже конформно (pydantic-загрузчики валят V7 схемой —
-  это допустимо). Неконформно ровно одно: молча принять как здоровый каталог.
+- **valid** — the loader accepts the catalog; neither errors nor warnings.
+- **parse-error** — the file must fail to parse as TOML.
+- **error** — the loader must reject the catalog (a validation error, an exception,
+  a non-zero exit — each language has its own form).
+- **flag** — the loader must at least FLAG the problem (a warning);
+  a hard rejection is conformant too (pydantic loaders fail V7 by the schema —
+  this is allowed). Exactly one thing is non-conformant: silently accepting it as
+  a healthy catalog.
 
-Пограничные решения (канонизированы по devtools#47, 2026-08-18):
+Borderline decisions (canonised by devtools#47, 2026-08-18):
 
-- **Плоскость `[harnesses]` присутствует, но пуста** при непустых `[[agents]]`
-  → **V1, fail-closed**: пустая плоскость объявляет ноль harness'ов, каждая
-  строка enrollment ссылается на необъявленный. Чтение «голый (bare) хедер =
-  schema scaffolding, проверки не вооружены» отвергнуто: `harnesses`
-  опционален во всех трёх загрузчиках (каркасный пустой хедер не нужен,
-  в отличие от обязательного `[models]`), а формулировка V1 «каждый
-  `agents.harness` объявлен в `[harnesses.*]`» не оставляет пустой таблице
-  ничего объявленного. Фикстура — `invalid/v1-empty-harnesses.toml`.
-  Пустая плоскость БЕЗ агентов остаётся валидной — отвергается только
-  сочетание «нечем резолвить + есть что резолвить».
-- **V7 проверяется двумя фикстурами**: `warn/v7-unknown-enum.toml` варьирует
-  `status` и `kind` разом (pydantic-загрузчик, валящий файл схемой по
-  `status`, конформен, не проверив `kind`), поэтому `warn/v7-unknown-kind.toml`
-  варьирует ТОЛЬКО `kind` — загрузчик, не валидирующий `kind`, на ней
-  наблюдаемо красный.
+- **The `[harnesses]` plane is present but empty** with non-empty `[[agents]]`
+  → **V1, fail-closed**: an empty plane declares zero harnesses, every
+  enrollment row refers to an undeclared one. The reading "a bare header =
+  schema scaffolding, the checks are not armed" is rejected: `harnesses`
+  is optional in all three loaders (a scaffolding empty header is not needed,
+  unlike the mandatory `[models]`), and the wording of V1 "every
+  `agents.harness` is declared in `[harnesses.*]`" leaves an empty table
+  nothing declared. The fixture is `invalid/v1-empty-harnesses.toml`.
+  An empty plane WITHOUT agents stays valid — only the combination
+  "nothing to resolve with + something to resolve" is rejected.
+- **V7 is checked by two fixtures**: `warn/v7-unknown-enum.toml` varies
+  `status` and `kind` at once (a pydantic loader that fails the file by the schema on
+  `status` is conformant without having checked `kind`), therefore `warn/v7-unknown-kind.toml`
+  varies ONLY `kind` — a loader that does not validate `kind` is
+  observably red on it.
 
-## Словарь enum'ов — vocabulary.toml (devtools#51)
+## The enum vocabulary — vocabulary.toml (devtools#51)
 
-`vocabulary.toml` — машиночитаемый словарь `models.*.status` и
-`harnesses.*.kind`, ПРОИЗВОДНЫЙ от ADR-ECO-003 (в самом ADR словарь живёт
-инлайн-комментариями в примерах — прозой). Потребители **вендорят** его
-вместе с набором и читают вместо рукописных констант: до него каждый
-загрузчик копировал прозу руками, и потеря значения (например,
-`api-baseline`) была ненаблюдаема — это риск №1 ADR-ECO-003b этажом выше,
-на уровне вокабуляра. Референс-валидатор `check-catalog-fixtures.py`
-рантайм-копии не держит — читает этот же файл; единственный контент-пин
-значений в devtools живёт в тесте (`test_vocabulary_is_the_adr_set`) как
-детектор случайной правки словаря, не как второй источник.
+`vocabulary.toml` is the machine-readable vocabulary of `models.*.status` and
+`harnesses.*.kind`, DERIVED from ADR-ECO-003 (in the ADR itself the vocabulary lives
+as inline comments in the examples — as prose). Consumers **vendor** it
+together with the set and read it instead of handwritten constants: before it every
+loader copied the prose by hand, and the loss of a value (for example,
+`api-baseline`) was unobservable — this is risk No. 1 of ADR-ECO-003b one floor up,
+at the level of the vocabulary. The reference validator `check-catalog-fixtures.py`
+keeps no runtime copy — it reads this same file; the only content pin
+of the values in devtools lives in a test (`test_vocabulary_is_the_adr_set`) as
+a detector of an accidental edit of the vocabulary, not as a second source.
 
-Точность множества наблюдаема с двух сторон: `valid/vocabulary-roundtrip.toml`
-использует КАЖДОЕ значение словаря и обязан загрузиться без предупреждений
-(выпавшее значение → red на valid-кейсе), а `warn/v7-*` ловят лишние
-значения. Добавление значения в словарь — аддитивное изменение v1;
-удаление/переименование — v2.
+The exactness of the set is observable from two sides: `valid/vocabulary-roundtrip.toml`
+uses EVERY value of the vocabulary and must load without warnings
+(a dropped value → red on the valid case), and `warn/v7-*` catch extra
+values. Adding a value to the vocabulary is an additive change of v1;
+a removal/rename is v2.
 
-Path-resolution сценарии (`[[pathres]]`) покрывают ТОЛЬКО слой `$ATP_CATALOG`
-(ADR-ECO-003b D2): задан+файл есть → loaded; не задан и каталог обязателен →
-fail-loud not-configured (никакого скрытого дефолта); задан, файла нет →
-missing-file-error (молчаливое «как будто не задан» неконформно).
+The path-resolution scenarios (`[[pathres]]`) cover ONLY the `$ATP_CATALOG` layer
+(ADR-ECO-003b D2): set + the file exists → loaded; not set and the catalog is mandatory →
+fail-loud not-configured (no hidden default); set, the file is absent →
+missing-file-error (a silent "as if not set" is non-conformant).
 
-## Вне набора v1 (намеренно)
+## Outside the v1 set (deliberately)
 
-- **XDG-слои** резолюции — до закрытия maestro `@id:xdg-catalog-path`
-  (`<eco>`-namespace ратифицирован, путь ещё не общий).
-- **Один vendor на model id** — валидные фикстуры соблюдают это ограничение,
-  но негативного кейса нет: дефект-детекция — отдельный пункт Maestro
+- **The XDG layers** of the resolution — until maestro `@id:xdg-catalog-path` is closed
+  (the `<eco>` namespace is ratified, the path is not common yet).
+- **One vendor per model id** — the valid fixtures respect this restriction,
+  but there is no negative case: defect detection is a separate Maestro item
   `@id:models-duplicate-vendor-detection`.
-- **Alias-резолюция и precedence оверрайдов** — территория Maestro
-  `@id:catalog-loader-shared-lib` (shared-lib остаётся отдельной опцией и
-  этим набором не блокируется).
+- **Alias resolution and the precedence of overrides** — the territory of Maestro
+  `@id:catalog-loader-shared-lib` (the shared lib stays a separate option and
+  is not blocked by this set).
 
-## Известные дивергенции (наблюдательный снапшот, не контракт)
+## Known divergences (an observational snapshot, not a contract)
 
-Раздел по устройству кэширует ЧУЖОЙ статус — класс утверждений, который
-протухает молча (урок devtools#50). Поэтому каждое утверждение несёт дату
-наблюдения и коммит потребителя, на котором оно наблюдалось: возраст
-утверждения виден, а его устаревание — дефект документации (welcome
-inbox-issue), не изменение контракта. Контракт — только `expectations.toml`.
-Дивергенции здесь — НЕ дефекты набора: это то, что consumer-сьюты обязаны
-показать (или потребитель осознанно чинит загрузчик).
+By its construction the section caches SOMEONE ELSE'S status — a class of statements that
+goes stale silently (the lesson of devtools#50). Therefore every statement carries the date
+of the observation and the consumer commit on which it was observed: the age
+of the statement is visible, and its staleness is a documentation defect (an
+inbox issue is welcome), not a change of the contract. The contract is only `expectations.toml`.
+The divergences here are NOT defects of the set: they are what the consumer suites must
+show (or the consumer deliberately fixes the loader).
 
-- **Maestro** (набл. 2026-08-18, `maestro@0285bcd` — merge PR #193, пин
-  `2533ff7`): V1–V6 реализованы; обе развилки devtools#47 приняты — пустая
-  плоскость даёт V1 (вооружение по «ключ объявлен», `model_fields_set`, а
-  не «map непуста»), `kind` валидируется против интерим-копии
-  `HARNESS_KINDS`, помеченной на удаление в пользу vocabulary.toml
-  (devtools#51). Единственная оставшаяся дивергенция: `$ATP_CATALOG` →
-  отсутствующий файл — молчаливый `None` + info-лог (осознанный дизайн
-  2026-07-02), неконформно pathres `missing-file-error`.
-- **ATP** (набл. 2026-08-18, `atp-platform@6509727` — merge PR #295 по
-  atp-platform#294, пин `2533ff7`): V1–V5 — schema-ошибки, V6 —
-  `CatalogWarning` (валидаторы `_v1_.._v6_`, wiring atp-platform#293); V7 —
-  обе половины: незнакомый `status` — жёсткий schema-fail, незнакомый
-  `kind` — `CatalogWarning` против `KNOWN_HARNESS_KINDS` — рукописной
-  копии словаря у ATP: наблюдение сделано на пине `2533ff7`, где
-  vocabulary.toml ещё не существовал; замена копии чтением вендоренного
-  файла — их сторона, после следующего pin-bump. Известных дивергенций нет.
-- **arbiter** (набл. 2026-08-18, `arbiter@84114ef` — merge PR #77 по
-  arbiter#76, пин `2533ff7`):
-  конформен на всех 12 кейсах и 3 pathres без правок загрузчика; оба новых
-  кейса проверены мутацией. Историческое: wiring arbiter#74/PR #75 нашёл
-  одно расхождение вне словаря правил — обязательный `harnesses.*.shim` в
-  Rust-схеме валил 7/10 кейсов parse-ошибкой; стал `Option<String>`.
+- **Maestro** (obs. 2026-08-18, `maestro@0285bcd` — merge of PR #193, pin
+  `2533ff7`): V1–V6 are implemented; both forks of devtools#47 are accepted — an empty
+  plane gives V1 (arming by "the key is declared", `model_fields_set`, and
+  not by "the map is non-empty"), `kind` is validated against an interim copy of
+  `HARNESS_KINDS`, marked for removal in favour of vocabulary.toml
+  (devtools#51). The only remaining divergence: `$ATP_CATALOG` →
+  an absent file — a silent `None` + an info log (a deliberate design of
+  2026-07-02), non-conformant to the pathres `missing-file-error`.
+- **ATP** (obs. 2026-08-18, `atp-platform@6509727` — merge of PR #295 for
+  atp-platform#294, pin `2533ff7`): V1–V5 are schema errors, V6 is
+  a `CatalogWarning` (the validators `_v1_.._v6_`, wiring atp-platform#293); V7 —
+  both halves: an unknown `status` is a hard schema fail, an unknown
+  `kind` is a `CatalogWarning` against `KNOWN_HARNESS_KINDS` — a handwritten
+  copy of the vocabulary at ATP: the observation was made on the pin `2533ff7`, where
+  vocabulary.toml did not exist yet; replacing the copy with a read of the vendored
+  file is their side, after the next pin bump. No known divergences.
+- **arbiter** (obs. 2026-08-18, `arbiter@84114ef` — merge of PR #77 for
+  arbiter#76, pin `2533ff7`):
+  conformant on all 12 cases and 3 pathres without edits of the loader; both new
+  cases are checked by mutation. Historical: the wiring arbiter#74/PR #75 found
+  one divergence outside the rule vocabulary — the mandatory `harnesses.*.shim` in
+  the Rust schema failed 7/10 cases with a parse error; it became `Option<String>`.
 
-## Как потреблять (вендоринг, не живая ссылка)
+## How to consume (vendoring, not a live reference)
 
-По правилу полирепо кросс-репные контракты вендорятся **пиненой копией внутрь**
-репо-потребителя (`prograph-vault/authored/rules/repo-boundaries.md`):
+By the polyrepo rule cross-repo contracts are vendored **as a pinned copy inside**
+the consumer repo (`prograph-vault/authored/rules/repo-boundaries.md`):
 
-1. Скопировать каталог `v1/` целиком в свой репо (например,
+1. Copy the directory `v1/` as a whole into your repo (for example,
    `tests/fixtures/catalog-conformance/v1/`).
-2. Записать рядом `PIN`-файл: `source: devtools@<commit> contracts/
-   catalog-conformance-fixtures/v1`, дата вендоринга (образцы —
+2. Write a `PIN` file next to it: `source: devtools@<commit> contracts/
+   catalog-conformance-fixtures/v1`, the vendoring date (samples —
    `steward/contracts/*/PIN`, `dispatcher/contracts/*/PINNED.txt`).
-3. Целостность копии проверять против `manifest.json` (sha256 пофайлово;
-   `tree_sha256` — sha256 отсортированных пар `<path> <sha256>`, файлы
-   `manifest.json` и `PIN` исключены из поверхности).
-4. В своём сьюте: на каждый `[[case]]` — тест, сверяющий поведение СВОЕГО
-   загрузчика с `expect`; на каждый `[[pathres]]` — тест с временным окружением.
+3. Check the integrity of the copy against `manifest.json` (sha256 per file;
+   `tree_sha256` is the sha256 of the sorted pairs `<path> <sha256>`, the files
+   `manifest.json` and `PIN` are excluded from the surface).
+4. In your suite: for every `[[case]]` — a test that checks the behaviour of YOUR
+   loader against `expect`; for every `[[pathres]]` — a test with a temporary environment.
 
-Проверка набора на стороне владельца: `python3 check-catalog-fixtures.py
---check` (референс-валидатор V1–V7 + целостность манифеста); регенерация
-манифеста после правки фикстур: `--write-manifest`.
+The check of the set on the owner's side: `python3 check-catalog-fixtures.py
+--check` (the reference validator V1–V7 + the integrity of the manifest); regenerating
+the manifest after an edit of the fixtures: `--write-manifest`.
 
-## Версионирование
+## Versioning
 
-`v1/` меняется только аддитивно (новые фикстуры + новые `[[case]]`), каждый
-такой PR перегенерирует `manifest.json`; изменение СЕМАНТИКИ существующего
-кейса — это `v2/`. Потребители обновляют пин осознанным PR-ом.
+`v1/` changes only additively (new fixtures + new `[[case]]`), every
+such PR regenerates `manifest.json`; a change of the SEMANTICS of an existing
+case is `v2/`. Consumers update the pin by a deliberate PR.
