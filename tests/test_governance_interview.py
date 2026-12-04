@@ -157,9 +157,9 @@ NEW_H1 = "# Discovery Brief — {target} ({frame} frame)"
 
 
 def test_h1_line_writes_the_form_discovery_renders_today() -> None:
-    # писатель синтетических брифов держит старую форму до смены рендера
-    # discovery (discovery#94); читатель — `h1_forms`
-    assert interview.h1_line("owner/alpha", "customer") == OLD_H1.format(
+    # писатель синтетических брифов — форма рендера discovery после
+    # discovery#94 (PR #96); читатель — `h1_forms`
+    assert interview.h1_line("owner/alpha", "customer") == NEW_H1.format(
         target="owner/alpha", frame="customer"
     )
 

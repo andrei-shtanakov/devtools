@@ -161,24 +161,24 @@ class InterviewSpec:
 
 
 def h1_line(target: str, frame: str) -> str:
-    """Форма H1, которую discovery рендерит СЕЙЧАС (`render.py:465`).
+    """Форма H1, которую discovery рендерит сейчас (discovery#94, PR #96).
 
     Только для записи (синтетические брифы тестов). Читатель сверяет с
-    `h1_forms`: discovery#94 меняет рендер на вторую форму.
+    `h1_forms`: прежняя форма остаётся в подписанных брифах.
     """
-    return f"# Discovery Brief — {target} ({frame}-фрейм)"
+    return f"# Discovery Brief — {target} ({frame} frame)"
 
 
 def h1_forms(target: str, frame: str) -> tuple[str, str]:
     """Обе точные формы H1, которые принимает сверка координат (discovery#94).
 
-    Старая остаётся навсегда: подписанные брифы хранятся байтами
+    Прежняя остаётся навсегда: подписанные брифы хранятся байтами
     (`approved_content_hash`), перерендерить их нельзя. Новая — рендер
-    discovery после смены. Смешанные (`-frame`, ` фрейм`) не принимаются.
+    discovery. Смешанные (`-frame`, ` фрейм`) не принимаются.
     """
     return (
         h1_line(target, frame),
-        f"# Discovery Brief — {target} ({frame} frame)",
+        f"# Discovery Brief — {target} ({frame}-фрейм)",
     )
 
 

@@ -148,5 +148,5 @@ def test_two_logins_refused_in_both(discovery_root, test_config):
     with pytest.raises(df_config.ConfigError, match="accounts.human"):
         df_config.load()
     refused = _run(discovery_root, "allowlist", "-", "-", BRIEF_PATH)
-    assert refused.get("refused", "").startswith("конфиг DarkFactory: "), refused
+    assert refused.get("refused", "").startswith("DarkFactory config: "), refused
     assert "accounts.human" in refused["refused"]
