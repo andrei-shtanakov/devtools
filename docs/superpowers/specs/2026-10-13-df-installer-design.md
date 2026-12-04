@@ -33,11 +33,11 @@ depends_on: devtools/docs/superpowers/specs/2026-10-12-approval-act-review-desig
 >
 > **rev 4** (per `review-r3.md`: 4 findings — the third round in a row in the class "violation marker"; by
 > the class rule **the mechanism is replaced**): a mutable marker file per repo → a **perimeter
-> event log** (append only, durable write, the namespace is the identity of the trust root,
+> event journal** (append only, durable write, the namespace is the identity of the trust root,
 > the epoch is assigned at registration, unfinished registrations block) (§6.1, §5.3, §2.2,
 > §7.5); spec A §6.3 is brought to the same semantics.
 >
-> **rev 5** (per `review-r4.md`: 8 findings inside the event log — the home-made durable write
+> **rev 5** (per `review-r4.md`: 8 findings inside the event journal — the home-made durable write
 > kept growing): the event contract is kept, **the store is a transactional SQLite** instead of JSONL
 > (concurrency, integrity, recovery after a crash, idempotency — by the properties of
 > transactions); the state machine of an event; the operation that completes `pending` (in rev 6 —
@@ -57,7 +57,7 @@ depends_on: devtools/docs/superpowers/specs/2026-10-12-approval-act-review-desig
 > admissible surface of a candidate PR includes the edge-check evidence and the downstream closure
 > (§5.4); the platform prerequisites of durability go into the stage plan (§6.1).
 >
-> **rev 7 — SIGNED by the owner on 13.10** (the pair with A rev 16 converged in `review-r7.md`: 44/44,
+> **rev 7 — SIGNED by the owner on 13.10** (the pair with spec A rev 16 converged in `review-r7.md`: 44/44,
 > 0 major). The risk of false messages from the agent is accepted with an exact rationale and a recovery order
 > (§7.5). The signature concerns the architecture; for the implementation the gates remain: stage plans,
 > independent review, live acceptance. Two minor findings of r7 (the full composition of a PR, a new `request_id` after
@@ -198,7 +198,7 @@ depends_on: devtools/docs/superpowers/specs/2026-10-12-approval-act-review-desig
 >   routes, the spec is their rendering, the plan's test reconciles the real sequence
 >   of calls with them. Twins remove every condition and every sync (§3.3 "Routes");
 > - **`prepare_dir` hands the directory over by descriptor**: the descriptor is taken while the directory is root's and
->   empty; `fchown` through it is the moment of the handover; after it root only does `fsync` and `close` of this
+>   empty; `fchown` through it is the moment of the transfer; after it root only does `fsync` and `close` of this
 >   descriptor, the path is not opened (§3.3 "Primitive protocols", §3.8).
 >
 > **rev 8, after round stage1-r9** (`stage1-r9-codex.md`: 0 blocker, 1 major). The fourth form
@@ -349,7 +349,7 @@ depends_on: devtools/docs/superpowers/specs/2026-10-12-approval-act-review-desig
 >   the binding, the epoch source, the live perimeter) and the candidate/finalize pre-check; 3b —
 >   product onboarding; the spike of the fork profile — before the 3b plan (§6.3);
 > - **spec A rev 18** instead of rev 16 (§12): the history token (C-1) and the default branch of the policy
->   source (C-2) — what this changes for B is said in §12;
+>   source (C-2) — what this changes for spec B is said in §12;
 > - **access to trust is one scheme** (§6.1): the epoch log and the history are understood only by
 >   `governance/act_trust` in `df-precheck` (the new operation of protocol v2 `op: trust`) or in
 >   the human's process; the publisher and root — only stdlib JSON/TOML, and they reconcile the response themselves; there is no second
@@ -406,7 +406,7 @@ is never issued for parts of this whole.
   the content of the code (§3.2). The content of the installed packages is not reconciled against wheel hashes in v1
   (§3.5); root does not execute the release code (§3.9).
 - Resilience of the installation to power loss: the write order is designed but not tested
-  (§3.3). The same for the SQLite perimeter log (rev 9, owner decision 26.10): the pragmas
+  (§3.3). The same for the SQLite perimeter journal (rev 9, owner decision 26.10): the pragmas
   are chosen by the SQLite documentation, the effectiveness of the pragmas and the recovery after a process
   crash are checked, power loss is not tested (§6.1).
 - GitHub organizations, a container profile of the roles — are not supported until a separate acceptance (§11).
@@ -443,8 +443,8 @@ is never issued for parts of this whole.
 | **`df-build`** | network, its own temporary directory; the build of the release | credentials of GitHub, keys, models; access to the role directories; `sudo` |
 | **`df-exec`** | working checkouts of the products; the machine user token; access to the execution models; the `merge` request to the publisher; the launch of a review through `df-review-run` | the App key, the human's credentials, the `df-review` directory; write access to `/opt/df`, `/etc/df` |
 | **`df-review`** | an isolated copy of the reviewed content; access to the review models; the requests `publish-review`, `read-token` | the App key, the machine user token, the human's credentials; write access to `/opt/df`, `/etc/df` |
-| **`df-publisher`** | the App key of the product; publication of a review, merge, issue of narrowed tokens, recording of violation markers; the perimeter log; the call of `df-precheck` by a fixed command (rev 10); the history token (the group `df-history`, rev 11) | models; the launch of product code; arbitrary commands and arbitrary requests to the GitHub API; the code of `governance/` and `site/` (§3.9) |
-| **`df-precheck`** (rev 10) | the administrative tree with `governance/` and `site/`: the checks of the merge kinds and the check of the trust snapshot (§5.4, §6.1); a narrowed read token of the product for one call — from the publisher; the history token (the group `df-history`, rev 11) | the App key, the machine user token, the perimeter log and the publisher's files; sudoers rules of its own; write tokens |
+| **`df-publisher`** | the App key of the product; publication of a review, merge, issue of narrowed tokens, recording of violation markers; the perimeter journal; the call of `df-precheck` by a fixed command (rev 10); the history token (the group `df-history`, rev 11) | models; the launch of product code; arbitrary commands and arbitrary requests to the GitHub API; the code of `governance/` and `site/` (§3.9) |
+| **`df-precheck`** (rev 10) | the administrative tree with `governance/` and `site/`: the checks of the merge kinds and the check of the trust snapshot (§5.4, §6.1); a narrowed read token of the product for one call — from the publisher; the history token (the group `df-history`, rev 11) | the App key, the machine user token, the perimeter journal and the publisher's files; sudoers rules of its own; write tokens |
 
 The business roles of spec A do not change: the PR author is the machine user, the reviewer and merger is the App of the product.
 Technically the role "reviewer/merger" is split into the untrusted processing of content (`df-review`,
@@ -464,7 +464,7 @@ so the model and the App key cannot belong to one user.
 | `/opt/df/bin/darkfactory` | root, `0755` | the administrative command (§3.9); `/usr/local/bin/darkfactory` is a link to it |
 | `/etc/df/` | root | the configuration of the installation: `install.toml`, `trust.toml`, `products.toml`, `publisher.toml`, `models.toml` (§3.7) |
 | `/etc/df/secrets/` | `df-publisher`, `0400` per file, the directory `0700` | the App key of the product |
-| `/var/lib/df/perimeter/events.sqlite` | `df-publisher`, `0700` directory | the perimeter event log (spec A §6.3, §6.1 of this spec): a transactional SQLite; **opened only by the publisher** (`record-violation`, `perimeter-status`, the human `inspect`/`resolve` through `sudo -u df-publisher`); consumers do not read the database |
+| `/var/lib/df/perimeter/events.sqlite` | `df-publisher`, `0700` directory | the perimeter event journal (spec A §6.3, §6.1 of this spec): a transactional SQLite; **opened only by the publisher** (`record-violation`, `perimeter-status`, the human `inspect`/`resolve` through `sudo -u df-publisher`); consumers do not read the database |
 | `/var/lib/df/runs/` | root (writes), readable by the publisher | the run registry: `run_id` → release, sender, time (§5.8) |
 | `/var/lib/df/install/` | root | the journal, the writers' lock, the generation counter `generation`, the unfinished installation `pending.toml`, the service accounts `accounts.toml`, the intake marks (§3.2, §3.3) |
 | `/var/lib/df/publisher/` | `df-publisher`, `0700` | the publisher's request journal, intents, reconciliation results (§5.6) |
@@ -532,7 +532,7 @@ does not keep the green status: "data unavailable", not "ready".
 | Stage | Content | Level | External dependencies |
 |---|---|---|---|
 | 1. Configuration and installation | `init`, the manifest profile, the pins, the build of the release, the environments, the models (`models list/set`, probes), the diagnostics of the installation | 1 | — |
-| 2a. Roles and isolation | the users, the machine user, the App, credentials, the launchers, `df-run-start`, `df-publisher` without merge execution (`merge` — routing of the kind and `refused: precheck_unavailable`), the perimeter log without a binding, boundary checks | 2 (except merge) | — |
+| 2a. Roles and isolation | the users, the machine user, the App, credentials, the launchers, `df-run-start`, `df-publisher` without merge execution (`merge` — routing of the kind and `refused: precheck_unavailable`), the perimeter journal without a binding, boundary checks | 2 (except merge) | — |
 | 2b. Publisher merge | the role `df-precheck` (rev 10), the execution of `merge` of the kind stop: the pre-check, the attestation, the phases and the reconciliation of the merge; the live merge rows of §4.5 on the route stop; candidate and finalize — a refusal until stage 3 | 2 | **part B** of devtools (Task 15) → the release of **M0** of steward (steward#211) |
 | 3a. Trust and pre-check (rev 11) | `darkfactory setup-trust` (the bootstrap of the trust repos, the display of what is published, the perimeter check by a human, the binding, `--rebind`, the profile of the history token); the check of the trust snapshot in `df-precheck` and the publisher's epoch source, the live `perimeter-status`, `trust-status`; the App installations on the trust sources; the launch contract of `gh`/`git`; the pre-check of `merge` of the kinds candidate (`act_premerge`, the surface D16 by the full composition of the PR) and finalize (the delivery decision) — protocol v2; the list of the tree and the update path of 2b (§3.9) | the rows of §10 (level 3 is not reached in v1, §2.4) | **M0** of steward is released (v0.2.0, `68f46a9`, steward#211 closed 31.10); **part B** is complete (devtools#675, `1cab98e`); spec A rev 18 |
 | 3b. Product onboarding (rev 11) | `setup-repo plan/apply`, the record of `products.toml`, the ruleset and CODEOWNERS, `ACT_MODE`, the **minimal preview of a policy change** (§7.2: the snapshot, the set of products, the classes, the completeness) with its acceptance, the protection profile, then the rights of the agents; the live check of the finalize/stop attestations under D7 | the rows of §10 | 3a; the **spike of the fork profile** (§6.3, before the 3b plan) |
@@ -737,7 +737,7 @@ descriptor) is only able to spoil the content of the stream, and this too is cov
    The prototype showed the gap of the former rule: a `kill` of the one immediate child leaves
    alive the producer spawned by the wrapper.
 4. **Link check** — on the final tree, closed to the builder, before any read through
-   links and before the move check. A target is resolved relative to the **logical root**
+   links and before the move check (`transfer_check`). A target is resolved relative to the **logical root**
    `/opt/df/releases/<id>`, component by component, without string prefixes:
    - an absolute target must lie under the logical root;
    - `..` and `.` are resolved lexically;
@@ -790,7 +790,7 @@ A builder's tree is a directory owned by `df-build` inside a root directory. The
 
    **Limitation of v1** (Task 9, 9-D2 F2, controller decision R55). The owner of the root of a builder's
    tree is durable only through the own sync of `prepare_dir` (`fchown` →
-   `fsync`). A crash of the process between the handover and this sync, a rollback, then a crash of the OS can
+   `fsync`). A crash of the process between the transfer and this sync, a rollback, then a crash of the OS can
    bring the root back **root-owned**. In `releases/` such a tree is removed by the `remove_own_tree`
    of the rollback. In the quarantine it can stay forever: the cleaner as `df-build` does not remove it,
    and every installation writes its name to the journal as a warning (`quarantine`, `warn`). This is
@@ -897,9 +897,9 @@ of the copy and of `admin/<id>`, the last sync of
 `remove_empty_dir` (`staging/<id>`). The rest are additionally covered by `settle` after the action
 and remain by the rule "a primitive settles its own change".
 
-**The handover of the directory to the builder — by descriptor** (rev 8, r8). `prepare_dir` creates
-`releases/<id>` as root and opens it (`O_DIRECTORY|O_NOFOLLOW`) **before the handover**: the directory
-is empty and belongs to root, there is no source yet. The handover is `fchown(fd, df-build)`. After it root
+**The transfer of the directory to the builder — by descriptor** (rev 8, r8). `prepare_dir` creates
+`releases/<id>` as root and opens it (`O_DIRECTORY|O_NOFOLLOW`) **before the transfer**: the directory
+is empty and belongs to root, there is no source yet. The transfer is `fchown(fd, df-build)`. After it root
 does only `fsync` and `close` with this descriptor and does not open the path `releases/<id>`
 again. An `fsync` of an already open descriptor does not open or enumerate an object of the source
 and does not violate §3.8. A crash between `mkdir` and `fchown` leaves an empty root directory — the row
@@ -1918,9 +1918,9 @@ is enumerated by root per §3.3 item 4 as the pinned parent), the temporary dire
 (`build_home` itself is the parent of the source). The coverage — the launch, the classification,
 the intake, the cleanup, the quarantine retry. Permitted to root only on the pinned parent:
 `fstatat`, `renameat`, `unlinkat` by the name of the tree — these events are not a violation. For
-`releases/<id>` before `seal` the source begins with the `fchown` of the handover (rev 8, r8). The descriptor
+`releases/<id>` before `seal` the source begins with the `fchown` of the transfer (rev 8, r8). The descriptor
 opened before it is used by root only for `fchown`, `fsync` and `close`. A repeated opening
-of the path after the handover is a violation, and the twin `prepare-dir-reopen` must give it. A violation is any
+of the path after the transfer is a violation, and the twin `prepare-dir-reopen` must give it. A violation is any
 opening, enumeration or execution of an object under the source with `euid = 0`.
 
 The negative twins are mandatory on both OSes: a root child through a native program
@@ -2450,7 +2450,7 @@ with the code `governance/act_*` of the administrative tree — the same as the 
    verdict — `refused: precheck_failed: <reason>`; the perimeter violations from the verdict
    it registers itself (§6.1) and refuses;
 4. on a positive verdict and the **final admission** (rev 11, R4: its own observation
-   is completed, the findings are registered, I is applied anew to the current state in one
+   is completed, the findings are registered, invariant I is applied anew to the current state in one
    transaction — §6.1 "Routes and observations") it merges **exactly this** PR with `sha = head_sha`;
    the verdict by itself is not an admission and does not open any other request to GitHub.
 
@@ -2700,7 +2700,7 @@ the identifier of the observation (below). The verifier, **stateless**, reads th
 `read_trust_snapshot`, `governance/act_trust.py:368`, reads the current branch `:375–383` — reading
 of the pair by SHA is an item of the 3a plan) and **explicitly** calls `_history_self_report` (`:571`), `_rulesets`
 (`:601`), `_rebase` (`:616`), which at present are called only by `load_trust` (`:710–721`). It does not open the perimeter
-log, does not call `perimeter-status` and `load_trust` — **there is no callback,
+journal, does not call `perimeter-status` and `load_trust` — **there is no callback,
 no cycle**; it writes nothing. The verdict: the binding to the request, the identity of the root, `snapshot_sha` = H,
 `accepted_sha` = A, `relation`, the **identity of the context** of the observation (below), a compact
 descriptor of `source.env` at H (the digest, the full name and the branch of the policy source,
@@ -2713,7 +2713,7 @@ the identity of the context = its own observation, `admin_digest` = its own; it 
 **The trust state: one owner, one invariant** (rev 11; re-check R3 — the class "a known
 finding drops out of the mandatory perimeter state" is eliminated by a simplification, not by a new
 particular rule). The durable trust state is held **only by the publisher**, in the perimeter
-log `events.sqlite`: the events, the accepted heads (`trust_heads`) and the observations
+journal `events.sqlite`: the events, the accepted heads (`trust_heads`) and the observations
 (`trust_observations`). The verifier **holds no state**: neither a cache, nor a queue of findings, nor
 confirmations — every call of it computes the verdict anew from the request and the reads of GitHub.
 
@@ -2721,7 +2721,7 @@ confirmations — every call of it computes the verdict anew from the request an
 one **blocking event** (the blocking rule is below), the root is not `clear` **on any
 route**: `perimeter-status` (both paths), `trust-status`, the pre-check `op: merge`, `--rebind`
 (a return to a known root), the admission of a restored database. **Every route capable of
-detecting a violation first durably creates an observation** — before the call of the verifier. Below I
+detecting a violation first durably creates an observation** — before the call of the verifier. Below invariant I
 is only applied; every rule below refers to it.
 
 **The meta-invariant of conservative completion (K)** (R4). An observation that cannot be completed
@@ -2800,7 +2800,7 @@ proved is a conservative event. The rules below only indicate where K is applied
   the next epoch by the human; (b) the **exhaustion of the supported volume** with intact,
   reproducible inputs (`unsupported_size`, "Verdict size") — the next epoch does not
   fix it, the way out is a new root (ibid.). A temporary failure of the pre-check does not become a stop of the root until
-  the next epoch: while the observation is unfinished, the root by I is not `clear`
+  the next epoch: while the observation is unfinished, the root by invariant I is not `clear`
   (`unavailable`), and a re-evaluation completes it with an ordinary outcome.
 
 **The identity of the root and `--rebind`.** `root_id` is the stable triple (`host`,
@@ -2813,7 +2813,7 @@ of restoration — from a copy or with a new database — and never removed; thi
 prove that it is new: every root first seen after a restoration, including
 at a late `--rebind`, is admitted by K — a conservative event and a cold check;
 (b) a return to a known root (R1 → R2 → R1) — its former accepted head, events and
-observations are in force (I); the head must be a descendant of the former A, otherwise a finding; (c) a repeated
+observations are in force (invariant I); the head must be a descendant of the former A, otherwise a finding; (c) a repeated
 binding of the same triple with other parameters — the check is invalidated (the cold path), the history
 is kept. The enumeration of the known roots (the admission of a restored database, `doctor`) is
 the union of the roots of `events`, `trust_heads`, `trust_observations` and of the current binding; at present
@@ -2845,7 +2845,7 @@ of the check invalidates the check of A (the next check is cold), but does not e
    `ctx_id`, A, `row_version`, H or X, P, the route). **One unfinished observation per
    (`root_id`, `ctx_id`)** — a unique index over the unfinished ones; deduplication — only with
    an equal `ctx_id`, that is, a provably equivalent scope of the check. The observations of one root with
-   different `ctx_id` are independent, I requires the completion of all; they are processed in the order of creation.
+   different `ctx_id` are independent, invariant I requires the completion of all; they are processed in the order of creation.
 2. **Evaluation** — `op: trust` on the pinned inputs of `ctx_id` (the pair by SHA, for `merge` — also P). The response is lost or not reconciled (a timeout, broken,
    unbound) — for a reproducible route with the same check context the observation
    stays unfinished and is evaluated anew at the next call of any route of the root (the same
@@ -2873,11 +2873,11 @@ of the check invalidates the check of A (the next check is cold), but does not e
    a larger number (the blocking rule), and the human opens it with a PR on top of H — a descendant
    of the accepted H.
 5. **The log of H is not verified** (temporarily unavailable), there are no findings, the check context did not change —
-   the observation is **unfinished** (`unresolved`): H is not accepted, by I the root is not `clear`
+   the observation is **unfinished** (`unresolved`): H is not accepted, by invariant I the root is not `clear`
    (`unavailable`), the evaluation is repeated. The context changed — K.
 The terminal outcomes: "H accepted", "finding registered", "superseded", "conservative" (K). The perimeter state
 is computed in the same transaction that reads the head and the rows (both paths of `perimeter-status` and
-`trust-status`), — by the accepted record and I.
+`trust-status`), — by the accepted record and invariant I.
 
 **Routes and observations.**
 - `perimeter-status`, H = A, the check of A is valid, the digest of `source.env` at H = the recorded one,
@@ -2888,11 +2888,11 @@ is computed in the same transaction that reads the head and the rows (both paths
 - the pre-check `op: merge` (candidate/finalize) — before the call an observation (A, X, P) of the route `merge`
   (P is the head of `approval-policy` pinned by the publisher, K).
   **The verdict by itself is not an admission.** The verifier is passed a **preliminary context**:
-  the state of the root by I **without taking into account the own observation** of this call (otherwise `load_trust`,
+  the state of the root by invariant I **without taking into account the own observation** of this call (otherwise `load_trust`,
   which needs `clear` to continue, `act_trust.py:655–664`, would refuse because of its own
   barrier). **The final admission** is one write transaction of the publisher (`BEGIN IMMEDIATE`):
   (1) complete its own observation with the outcome of the reconciled verdict; (2) register its
-  findings (item 3); (3) apply I anew to the current state — the head of the branch read in
+  findings (item 3); (3) apply invariant I anew to the current state — the head of the branch read in
   the transaction = X = the accepted record, there are no other unfinished observations and blocking events;
   (4) only after `COMMIT` — the phase `armed` (§5.4) and `PUT`. (3) is not fulfilled — a verified refusal
   `perimeter_blocked`, there is no merge. An unreconciled outcome — there is no merge; the observation is re-evaluated
@@ -2967,7 +2967,7 @@ hide a finding — like a wrong merge verdict (§5.4 "Boundary"). This is limite
 of the tree (§3.9), the reconciliation of the binding and of the identity by the publisher and the check of the delivery facts per spec A.
 **The settings findings — as of the moment of the observation.** A temporary removal of a ruleset, a permission of rebase,
 a change of visibility or a grant of the write right to the history token, undone before the publisher
-registered the response of the verifier, may not get into the log. This is admissible because all
+registered the response of the verifier, may not get into the journal. This is admissible because all
 these settings are changed **only by the administrator** of the trust repo — the agents have neither the write right nor
 bypass (§2.3, the self-report), — and a hidden administrative change of the protection by a human is
 a trusted prerequisite that the spec does not promise to detect (§0; spec A §6.1, the table
@@ -3011,7 +3011,7 @@ request of `load_trust`/`act_premerge` → the credential (or anonymously) → t
 compensated by raising rights: they are checked by the human at installation (§6.2), the runtime applies
 the rules of spec A §6.2 b.
 
-**The perimeter event log** (spec A rev 16 §6.3). The store is a **transactional SQLite**
+**The perimeter event journal** (spec A rev 16 §6.3). The store is a **transactional SQLite**
 `/var/lib/df/perimeter/events.sqlite`, which is **opened only by the publisher** (the directory `0700`,
 owned by `df-publisher`). Consumers do not read the state of the database: before every decision the adapter
 calls the publisher's operation `perimeter-status` and gets `blocked` / `clear` / `unavailable`.
@@ -3043,7 +3043,7 @@ a crash is performed by SQLite in the publisher's process at the first opening.
 | `events` | `event_id`, `root_id`, `request_key` (**unique**: the sender + the operation + the digest of the request; for trust findings — (`root_id`, `ctx_id`, the kind of the finding, the role of the repo), for a conservative event — (`root_id`, `ctx_id`, `conservative`), rev 11), `request_id`, the violated repo (the role and `repository_id`), the source of detection, `observed_at`, `registered_at`, `state`, `epoch` (NULL while `pending`), the provenance of the observation (the SHAs of the snapshots or `unavailable: <reason>`), `detail` |
 | `transitions` | `event_id`, the transition, the time, `epoch`, the provenance of the completion, who (the publisher / the human), the evidence |
 | `trust_heads` (rev 11) | `root_id` (unique), the accepted SHA, the number of the last epoch, the digest of `source.env`, `admin_digest` and the version of the rules of the check, `row_version`, the time, the `event_id` of the finding or NULL; advanced only by a write transaction with a check of immutability (`row_version`) |
-| `trust_observations` (rev 11) | `observation_id`, `root_id`, `ctx_id` (the identity of the full context: the source route, the parameters of the binding, `admin_digest`, the version of the rules, all pinned SHAs), A, the `row_version` of A, H or X, for `merge` — the full name, the branch and P of the policy source and the digest of the range descriptor (after the first reconciled verdict), the source route, the creation time, the outcome (`open`/`unresolved`/`accepted`/`finding_registered`/`superseded`/`conservative`), the `event_id` of the findings or of the conservative event; a unique index (`root_id`, `ctx_id`) among the unfinished ones (`open`, `unresolved`); an unfinished observation is a part of I, a completion without an exact reproduction is K |
+| `trust_observations` (rev 11) | `observation_id`, `root_id`, `ctx_id` (the identity of the full context: the source route, the parameters of the binding, `admin_digest`, the version of the rules, all pinned SHAs), A, the `row_version` of A, H or X, for `merge` — the full name, the branch and P of the policy source and the digest of the range descriptor (after the first reconciled verdict), the source route, the creation time, the outcome (`open`/`unresolved`/`accepted`/`finding_registered`/`superseded`/`conservative`), the `event_id` of the findings or of the conservative event; a unique index (`root_id`, `ctx_id`) among the unfinished ones (`open`, `unresolved`); an unfinished observation is a part of invariant I, a completion without an exact reproduction is K |
 
 `root_id` is the stable identity of the root: `host`, `df_trust_repository_id` and the branch — as separate
 columns (no encoding of a branch name with `/` is needed); epoch numbers are compared only inside
@@ -3428,8 +3428,8 @@ of the database": a conservative event for every root). An agent cannot remove o
 
 ## 9. Modes (A, B, C) and the development mode
 
-- **B** — the regular one (this spec).
-- **A** (the PR from the human's account, review and merge — an agent account, as in the present fleet) and **C**
+- **Mode B** — the regular one (this spec).
+- **Mode A** (the PR from the human's account, review and merge — an agent account, as in the present fleet) and **mode C**
   (a manual approve without an agent merge) — explicit installation modes; they do not give the level "ready" by profile B,
   `doctor` names the mode.
 - **The development mode** — tools from working checkouts, one OS account, a trust binding not by
@@ -3442,7 +3442,7 @@ of the database": a conservative event for every root). An agent cannot remove o
 | 1 | §3.8, CI on both platforms (macOS — a real macOS) |
 | 2a | §4.5 on both platforms through the real launcher, except the three merge rows (the change of the head, the idempotent repeat of the merge, the reconciliation after a timeout); the GitHub rows — on the stand (`workflow_dispatch`, an environment with the owner's approval) |
 | 2b | the three merge rows of §4.5 live on the stand on the route stop (rev 10); the `df-precheck` rows of §4.5 and a positive stop through the whole chain — root CI on both platforms; candidate and finalize are **not implemented** in 2b (a refusal until stage 3, their acceptance is in row 3); a brief — a refusal until part C |
-| 3a | **trust:** the bootstrap order on the empty trust repos of the stand; the display of what is published; a GitHub plan without rulesets → a stop; `allow_rebase_merge = true` → a stop; C-2; the table of requests of §6.1 on the stand; the live `perimeter-status`/`trust-status` with a binding; a rewritten history of `df-trust` → a finding and the cold path; a **return H1 → H2 → H1** with both SHAs accepted earlier — a finding, also after a restart of the publisher and of the verifier; a transition to another, already verified line of history — a finding; **interruptions** after the creation of the observation, after the sending of the verdict, before and after the `COMMIT` of the registration, before and after the `COMMIT` of the head advance — every retry is either `unavailable` or the same finding/event, a loss of a finding and `clear` are inadmissible, a repeated delivery does not assign a new epoch; fresh checks with an unchanged SHA (a change of visibility or of the settings is noticed by the corresponding operation); the **acceptance race**: two publishers on (A, H1) and (A, H2), the first is stopped immediately before the write transaction, the second accepts H2 — the observation of the first is "superseded", H1 is not written on top of H2, a subsequent return of the branch to H1 is a finding; **observations and I**: a loss of the response of the verifier after the detection of a rewrite, then the branch is returned to A — a retry evaluates the same pair (A, H) by SHA and registers the same finding, `clear` is not issued before this; a return H → A before the registration; two identical observations (one row), two different ones with a common A (both are completed, the CAS of one supersedes the other without a loss of findings); `trust-status` at H = A with a temporarily removed ruleset — the finding is registered if the ruleset is still removed at the registration; a lost response of `op: merge` — the observation is unfinished, there is no merge, there is no `clear`; the log of H is unavailable — `unresolved`, H is not accepted, `unavailable`; the commits of H cannot be read — `history_unverifiable`; a restoration of the database with unfinished observations — a conservative completion by K, the root is enumerated; **K**: a lost response of `op: merge` after a finding in the history of `approval-policy`, then the policy is rolled back — a re-evaluation by the pinned P finds the same finding, there is no `clear`; a **temporary timeout of the pre-check** — a retry on the same inputs gives the same outcome, there is no stop of the root until the next epoch; a re-evaluation of a `merge` observation never gives a `PUT`; removed objects of the pinned P — a conservative event; a `--rebind` of the same triple or a change of the version of the verifier with an open observation — a conservative event, not an eternal `unresolved`; a copy without the root R1 is restored, then `--rebind R1` — a conservative admission of R1; the **merge admission**: a blocking event is registered by another call during the pre-check — a positive verdict, but a refusal `perimeter_blocked` in the admission transaction, there is no `PUT`; the **registration epoch**: a finding of an old observation at the current epoch E2 — `registered(E2)`, a block until E3; the **verdict size**: all admissible combinations "kind × role" with details of the maximum length in multi-byte UTF-8 and 64 epochs — the verdict ≤ 32 KiB, the codes are in place; `POLICY_ADMINS` of 4000 names — a compact descriptor, the verdict is within the budget; 65 epochs — `unsupported_size: epochs`, a conservative event, the text of the refusal and `doctor` name the way out; **65 epochs → a new root (a log of one epoch) → `--rebind` → a new run** — the new root is not blocked by the events of the former one, a run of the former root does not get operations on PRs; the **identity of the context**: parallel `merge` (A, X, P) and `trust-status` (A, A) — two observations, the completion of `trust-status` does not complete `merge`, a lost response of `merge` stays a barrier; two findings of one kind with different P — two events; a re-evaluation of `merge` through `op: trust` returns `policy_history_break` and registers it, there is no `PUT`; the **chain of P**: the branch of `source.env` at X ≠ the default branch — `policy_branch_mismatch`; a verdict with the right P but another set of ranges — not reconciled; **`source.env`**: the log is unchanged, `bootstrap_activation` is changed — the incremental and the cold paths give the same refusal; the **stateless verifier**: a removal of `~df-precheck/` between calls does not change the outcome; **`--rebind`**: R1 → R2 → R1, R1 was rewritten during the absence — a finding by the former A1; a repeated binding of the same triple with other parameters — a cold check, the history is kept; a restoration of the database with a root only in `trust_heads` — the root is counted; the **measurement row of the cold path**: a branch of `df-trust` of the stand with N = 50 first-parent commits (5 of them change the log), empty facts after an update of the administrative tree (a new `admin_digest`), both OSes, the network of the runner — the time of `op: trust` and the number of requests; the result sets the deadlines of v2 and the supported length of the history in the README; the row "passes" if the pass is completed and the deadlines of v2 are set by it; the key of the history token (O14): without the key — diagnostics by name (`setup-trust` does not complete, `doctor` `trust.history` "broken", candidate/finalize — a refusal `history_token_required`), stop and a 2b installation without a binding are not affected; an App on a trust repo → a violation; a member outside `df-history` does not read the profile; the launch contract of `gh`/`git` (the row of draft devtools#693 becomes permanent here); **the pre-check** of candidate and finalize (rev 10): a positive candidate with the act on the final head, a D16 refusal for an extraneous file in an early commit with a clean last one (the narrowing of evidence to `*.json` — a paired test of the pipeline and of the pre-check, O6), an approve before the evidence commit is not counted, finalize by the delivered approval request (`review_id` from the delivery decision) is accepted, a wrong set or content of the envelopes — a refusal, a substitution of the merger, another `admin_digest` and another SHA of the snapshot — a refusal; positive candidate and finalize through the whole chain — root CI both OSes; a live merge of both kinds on the stand; stop with a binding (`trust_root` — the identity); **update:** a direct 2b → 3a (stop works, v2 — a refusal by name before import), a recovery by a repeated installation |
+| 3a | **trust:** the bootstrap order on the empty trust repos of the stand; the display of what is published; a GitHub plan without rulesets → a stop; `allow_rebase_merge = true` → a stop; C-2; the table of requests of §6.1 on the stand; the live `perimeter-status`/`trust-status` with a binding; a rewritten history of `df-trust` → a finding and the cold path; a **return H1 → H2 → H1** with both SHAs accepted earlier — a finding, also after a restart of the publisher and of the verifier; a transition to another, already verified line of history — a finding; **interruptions** after the creation of the observation, after the sending of the verdict, before and after the `COMMIT` of the registration, before and after the `COMMIT` of the head advance — every retry is either `unavailable` or the same finding/event, a loss of a finding and `clear` are inadmissible, a repeated delivery does not assign a new epoch; fresh checks with an unchanged SHA (a change of visibility or of the settings is noticed by the corresponding operation); the **acceptance race**: two publishers on (A, H1) and (A, H2), the first is stopped immediately before the write transaction, the second accepts H2 — the observation of the first is "superseded", H1 is not written on top of H2, a subsequent return of the branch to H1 is a finding; **observations and invariant I**: a loss of the response of the verifier after the detection of a rewrite, then the branch is returned to A — a retry evaluates the same pair (A, H) by SHA and registers the same finding, `clear` is not issued before this; a return H → A before the registration; two identical observations (one row), two different ones with a common A (both are completed, the CAS of one supersedes the other without a loss of findings); `trust-status` at H = A with a temporarily removed ruleset — the finding is registered if the ruleset is still removed at the registration; a lost response of `op: merge` — the observation is unfinished, there is no merge, there is no `clear`; the log of H is unavailable — `unresolved`, H is not accepted, `unavailable`; the commits of H cannot be read — `history_unverifiable`; a restoration of the database with unfinished observations — a conservative completion by K, the root is enumerated; **K**: a lost response of `op: merge` after a finding in the history of `approval-policy`, then the policy is rolled back — a re-evaluation by the pinned P finds the same finding, there is no `clear`; a **temporary timeout of the pre-check** — a retry on the same inputs gives the same outcome, there is no stop of the root until the next epoch; a re-evaluation of a `merge` observation never gives a `PUT`; removed objects of the pinned P — a conservative event; a `--rebind` of the same triple or a change of the version of the verifier with an open observation — a conservative event, not an eternal `unresolved`; a copy without the root R1 is restored, then `--rebind R1` — a conservative admission of R1; the **merge admission**: a blocking event is registered by another call during the pre-check — a positive verdict, but a refusal `perimeter_blocked` in the admission transaction, there is no `PUT`; the **registration epoch**: a finding of an old observation at the current epoch E2 — `registered(E2)`, a block until E3; the **verdict size**: all admissible combinations "kind × role" with details of the maximum length in multi-byte UTF-8 and 64 epochs — the verdict ≤ 32 KiB, the codes are in place; `POLICY_ADMINS` of 4000 names — a compact descriptor, the verdict is within the budget; 65 epochs — `unsupported_size: epochs`, a conservative event, the text of the refusal and `doctor` name the way out; **65 epochs → a new root (a log of one epoch) → `--rebind` → a new run** — the new root is not blocked by the events of the former one, a run of the former root does not get operations on PRs; the **identity of the context**: parallel `merge` (A, X, P) and `trust-status` (A, A) — two observations, the completion of `trust-status` does not complete `merge`, a lost response of `merge` stays a barrier; two findings of one kind with different P — two events; a re-evaluation of `merge` through `op: trust` returns `policy_history_break` and registers it, there is no `PUT`; the **chain of P**: the branch of `source.env` at X ≠ the default branch — `policy_branch_mismatch`; a verdict with the right P but another set of ranges — not reconciled; **`source.env`**: the log is unchanged, `bootstrap_activation` is changed — the incremental and the cold paths give the same refusal; the **stateless verifier**: a removal of `~df-precheck/` between calls does not change the outcome; **`--rebind`**: R1 → R2 → R1, R1 was rewritten during the absence — a finding by the former A1; a repeated binding of the same triple with other parameters — a cold check, the history is kept; a restoration of the database with a root only in `trust_heads` — the root is counted; the **measurement row of the cold path**: a branch of `df-trust` of the stand with N = 50 first-parent commits (5 of them change the log), empty facts after an update of the administrative tree (a new `admin_digest`), both OSes, the network of the runner — the time of `op: trust` and the number of requests; the result sets the deadlines of v2 and the supported length of the history in the README; the row "passes" if the pass is completed and the deadlines of v2 are set by it; the key of the history token (O14): without the key — diagnostics by name (`setup-trust` does not complete, `doctor` `trust.history` "broken", candidate/finalize — a refusal `history_token_required`), stop and a 2b installation without a binding are not affected; an App on a trust repo → a violation; a member outside `df-history` does not read the profile; the launch contract of `gh`/`git` (the row of draft devtools#693 becomes permanent here); **the pre-check** of candidate and finalize (rev 10): a positive candidate with the act on the final head, a D16 refusal for an extraneous file in an early commit with a clean last one (the narrowing of evidence to `*.json` — a paired test of the pipeline and of the pre-check, O6), an approve before the evidence commit is not counted, finalize by the delivered approval request (`review_id` from the delivery decision) is accepted, a wrong set or content of the envelopes — a refusal, a substitution of the merger, another `admin_digest` and another SHA of the snapshot — a refusal; positive candidate and finalize through the whole chain — root CI both OSes; a live merge of both kinds on the stand; stop with a binding (`trust_root` — the identity); **update:** a direct 2b → 3a (stop works, v2 — a refusal by name before import), a recovery by a repeated installation |
 | 3b | the spike of §6.3 (before the plan; including the self-report by token types); the bootstrap order of an empty product; the order of an existing product (D7 after the barrier); the minimal preview with incompleteness; `plan → apply` with changed preconditions → a new plan; drift; a GitHub plan without rulesets → a stop; the rights of the agents after the confirmed protection; the finalize and stop attestations are counted by the ruleset with D7 and CODEOWNERS |
 | 4 | §7.1 on the stand and on a real product; the preview with incompleteness (an unavailable product, an unreadable manifest); `update` with a live run and a revoked release; `close-epoch` on the stand |
 
@@ -3487,12 +3487,12 @@ Spec B does not introduce its own interpretation of trust. It relies on spec A *
 formerly rev 16): the trust root `df-trust` with a protected binding and reading by snapshot; in v1 —
 only public trust sources; the self-report of the perimeter by every process for the credentials
 that it holds; violation markers in the protected store of the installation. Rev 17 is editorial
-(the name of the command `darkfactory`). **What rev 18 changes for B:**
+(the name of the command `darkfactory`). **What rev 18 changes for spec B:**
 - **C-1, the history token:** the reading of the sources can go with a read-only token that is named by
   the binding (`history_gh_config_dir`); it is a held credential with a self-report; a configured
-  but faulty one — `unavailable` without an anonymous fallback. In B: the profile `/etc/df/history-gh`,
+  but faulty one — `unavailable` without an anonymous fallback. In spec B: the profile `/etc/df/history-gh`,
   the group `df-history`, the launch contract of `gh` (§3.10, §4.1, §6.1, §6.2). Spec A requires that
-  the token not be passed to child processes (the only child call is `gh auth token`): in B
+  the token not be passed to child processes (the only child call is `gh auth token`): in spec B
   every holder gets it itself, it is not sent between the publisher and the verifier.
 - **C-2:** the branch of `approval-policy` pinned in `source.env` must be the default branch
   of the repo, otherwise `unavailable`; `setup-trust` checks this before the write of the binding (§6.2).
