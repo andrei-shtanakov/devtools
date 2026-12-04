@@ -1214,7 +1214,7 @@ def _resume_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState | N
                 state,
                 ops,
                 "stopped_review",
-                f"wave {state.wave}: the facts of candidate-PR #{pr} of request "
+                f"wave {state.wave}: the facts of candidate PR #{pr} of request "
                 f"{request} were not read ({exc}) — fact not established, run "
                 "resume again",
             )
@@ -1227,7 +1227,7 @@ def _resume_wave(state: RunState, ops: Ops, *, lock: rl.RunLock) -> RunState | N
                 return state
         elif facts.get("state") == "OPEN":
             print(
-                f"resume: wave {state.wave} — candidate-PR #{pr} is open, "
+                f"resume: wave {state.wave} — candidate PR #{pr} is open, "
                 "waiting for the human merge"
             )
             if state.status != "waiting_human_merge":
@@ -1261,7 +1261,7 @@ def _deliver_review_candidate(
             ops,
             request,
             exc,
-            f"delivery of candidate-PR #{pr} of request {request}",
+            f"delivery of candidate PR #{pr} of request {request}",
         )
         return state
     waiting = next(
@@ -1281,7 +1281,7 @@ def _deliver_review_candidate(
             state,
             ops,
             "stopped_review",
-            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            f"wave {state.wave}: candidate PR #{pr} of request {request} is not "
             f"delivered — {outcome.message}",
         )
         return state
@@ -1351,7 +1351,7 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             state,
             ops,
             "stopped_review",
-            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            f"wave {state.wave}: candidate PR #{pr} of request {request} is not "
             "merged — no recorded edge verdict PASS on head "
             f"{str(head)[:8]} (test mode)",
         )
@@ -1371,12 +1371,12 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             ops,
             pr,
             str(head),
-            kind="candidate-PR",
+            kind="candidate PR",
             on_no_checks=record_skip,
         )
     except RuntimeError as exc:
         refusal_text = (
-            f"the facts of candidate-PR #{pr} are not established: {exc} — "
+            f"the facts of candidate PR #{pr} are not established: {exc} — "
             "run resume again"
         )
     else:
@@ -1386,7 +1386,7 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             state,
             ops,
             "stopped_merge_refused",
-            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            f"wave {state.wave}: candidate PR #{pr} of request {request} is not "
             f"merged — {refusal_text}",
         )
         return False
@@ -1396,7 +1396,7 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
             state,
             ops,
             "stopped_merge_refused",
-            f"wave {state.wave}: candidate-PR #{pr} of request {request} is not "
+            f"wave {state.wave}: candidate PR #{pr} of request {request} is not "
             f"merged — human-merge.sh returned {rc} (--expect-head "
             f"{str(head)[:8]}). resume repeats the merge only of the same "
             f"pinned head ({state.run_id}); if the candidate head has moved "
@@ -1405,7 +1405,7 @@ def _auto_merge_candidate(state: RunState, ops: Ops, request: str, pr: int) -> b
         )
         return False
     print(
-        f"wave {state.wave}: candidate-PR #{pr} merged by the runner — {ACT_SKIP_TEST}"
+        f"wave {state.wave}: candidate PR #{pr} merged by the runner — {ACT_SKIP_TEST}"
     )
     return True
 
@@ -4611,7 +4611,7 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
             "the human has an active CHANGES_REQUESTED",
             edge_publish.CODE_UNRESOLVED: "fact not established (review/network) "
             "— run resume again",
-            edge_publish.CODE_HEAD_MOVED: "the head of the candidate-PR is not "
+            edge_publish.CODE_HEAD_MOVED: "the head of the candidate PR is not "
             "the one recorded by the request (someone else's push) — resolve "
             "the PR manually",
         }.get(code, f"code {code}")
@@ -4639,7 +4639,7 @@ def _step_candidate(state: RunState, ops: Ops) -> bool:
     )
     head = (
         f"Wave {state.wave}/{bundle_dag.wave_count(_wave_dag())} of run "
-        f"`{state.run_id}`: candidate-PR #{pr} over nodes "
+        f"`{state.run_id}`: candidate PR #{pr} over nodes "
         f"{', '.join(state.ops[request]['nodes'])} "
     )
     if state.ops[request].get("act") == ACT_REVIEW_V1:
@@ -5068,7 +5068,7 @@ def _main(argv: list[str] | None = None) -> int:
         choices=["waves"],
         help="waves is the only mode (S13, 2026-09-23): bundle nodes "
         "are approved in waves by DAG levels, each wave with its own "
-        "candidate-PR. The flag is still accepted — it is in scripts and "
+        "candidate PR. The flag is still accepted — it is in scripts and "
         "docs; `legacy` is rejected by argparse with the list of allowed "
         "values, not silently",
     )

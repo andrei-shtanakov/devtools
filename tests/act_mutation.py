@@ -256,11 +256,11 @@ BYPASS: dict[str, tuple[str, str]] = {
         "context = (None, None)",
     ),
     "act_node._undecided_delivery:accepted": (
-        '    raise RuntimeError(\n        f"request {key}: the delivery of candidate-PR #{pr} counts (the act is there) "\n        "— continue with `--approve-node`, not a reproposal"\n    )',
+        '    raise RuntimeError(\n        f"request {key}: the delivery of candidate PR #{pr} counts (the act is there) "\n        "— continue with `--approve-node`, not a reproposal"\n    )',
         '    return "mutant"',
     ),
     "act_node._undecided_delivery:legacy_accepted": (
-        '    raise RuntimeError(\n        f"request {key}: the delivery of candidate-PR #{pr} counts (the act is there) "\n        "— continue with `--approve-node`, not a reproposal"\n    )',
+        '    raise RuntimeError(\n        f"request {key}: the delivery of candidate PR #{pr} counts (the act is there) "\n        "— continue with `--approve-node`, not a reproposal"\n    )',
         '    return "mutant"',
     ),
     "act_node._manifest:parseable": (
@@ -686,7 +686,7 @@ BYPASS: dict[str, tuple[str, str]] = {
             "            ops,\n"
             "            request,\n"
             "            exc,\n"
-            '            f"delivery of candidate-PR #{pr} of request {request}",\n'
+            '            f"delivery of candidate PR #{pr} of request {request}",\n'
             "        )\n"
             "        return state"
         ),

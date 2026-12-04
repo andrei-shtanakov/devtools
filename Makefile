@@ -1,16 +1,17 @@
 # ============================================================
-#  Makefile — дружелюбные алиасы поверх repos.sh / drift-checker.
-#  Живёт в devtools/; цели работают над workspace-родителем.
-#  Запуск:  make            (= make help)
+#  Makefile — friendly aliases over repos.sh / drift-checker.
+#  Lives in devtools/; the targets work on the parent workspace.
+#  Usage:   make            (= make help)
 #           make status / fetch / pull / dirty / branches
 #           make bootstrap  (uv sync + cargo build)
-#           make drift      (проверка вендоренных контрактов)
-#           make morning    (fetch + status + inbox — утренний ритуал)
+#           make drift      (check of the vendored contracts)
+#           make morning    (fetch + status + inbox — the morning routine)
 # ============================================================
 SHELL := /usr/bin/env bash
 
-# Корень workspace и манифест командного воркспейса (SSOT набора — дом в
-# зонтике, не в devtools). Переопределяются для ephemeral-workspace:
+# The workspace root and the manifest of the team workspace (the SSOT of the
+# set lives in the umbrella, not in devtools). Overridden for an ephemeral
+# workspace:
 #   make plan-check WORKSPACE=/path/to/ws [MANIFEST=/path/to/manifest.toml]
 WORKSPACE ?= ..
 MANIFEST ?= $(WORKSPACE)/ai-orchestrators-workspace/workspace-manifest.toml
@@ -19,35 +20,35 @@ MANIFEST ?= $(WORKSPACE)/ai-orchestrators-workspace/workspace-manifest.toml
 .PHONY: help status fetch pull dirty branches bootstrap drift conformance catalog-fixtures graph-drift plan-check plan-check-selftest todo-context todo-work plan-check-fixture inbox issues morning evening snapshot fleet-report today salvage config-policy install arch-freshness arch-freshness-read behaviour-run spec-loop behaviour-console behaviour-tasks brief-propose brief-approve accept-pr preflight edge-check selfcheck selfcheck-dogfood criteria-close conductor sandbox-admit act-barrier
 
 help:
-	@echo "Цели:"
-	@echo "  make status      — ветка / ahead-behind / грязь по каждому репо"
-	@echo "  make fetch       — git fetch --all --prune везде"
-	@echo "  make pull        — git pull --ff-only по текущей ветке (грязные пропускает)"
-	@echo "  make dirty       — показать только репо с незакоммиченным"
-	@echo "  make branches    — сводка веток"
+	@echo "Targets:"
+	@echo "  make status      — branch / ahead-behind / dirt for each repo"
+	@echo "  make fetch       — git fetch --all --prune everywhere"
+	@echo "  make pull        — git pull --ff-only on the current branch (skips dirty repos)"
+	@echo "  make dirty       — show only the repos with uncommitted changes"
+	@echo "  make branches    — summary of branches"
 	@echo "  make bootstrap   — uv sync (python) + cargo build (arbiter)"
-	@echo "  make drift       — diff вендоренных obs.py и report_benchmark schema"
-	@echo "  make conformance — agent-id caталог ↔ ATP/arbiter/Maestro (ADR-ECO-003)"
-	@echo "  make catalog-fixtures — SSOT conformance-фикстуры каталога: expectations + manifest (devtools#43)"
-	@echo "  make graph-drift — граф prograph ↔ карта интеграций registry"
-	@echo "  make plan-check  — cross-repo TODO/@blocked_by граф (uv + Python 3.12; WORKSPACE=/path для другого workspace)"
-	@echo "  make plan-check-selftest — самопроверка политики чекера, без workspace"
-	@echo "  make plan-check-fixture  — вердикт чекера на синтетическом workspace (clean=0, stale=1)"
-	@echo "  make inbox       — входящие кросс-репные запросы (issues с лейблом inbox; uv + Python 3.12)"
-	@echo "  make todo-context ARGS='--repo <r> --id <id>' — context-pack по одному пункту TODO (тело, эпик, граф, доки; --json, --issues)"
-	@echo "  make todo-work ARGS='--repo <r> --id <id> [--mode execute]' — прогон одного пункта; execute только при execute_allowed"
-	@echo "  make issues      — TUI всех открытых issues: группировка, выбор, отдельные tmux workers (uv + Python 3.12)"
-	@echo "  make morning     — fetch + status + inbox (утренний ритуал; uv + Python 3.12)"
-	@echo "  make evening     — вечерний чек: незакоммиченное / фича-ветки / незапушенное"
-	@echo "  make snapshot    — полный JSON состояния флота (github-checker snapshot)"
-	@echo "  make fleet-report— markdown-отчёт о флоте в stdout (fleet_report.py)"
-	@echo "  make today       — что изменилось с полуночи: коммиты + незакоммиченное"
-	@echo "  make salvage     — salvage-скан: orphan worktrees / ветки без PR / unpushed default / stale locks (пусто = чисто)"
-	@echo "  make config-policy — сверка конфигов spec-runner флота с политикой contracts/fleet-config-policy (пусто = соблюдено и защита доказана; 1 — отклонения; 3 — соблюдено, защита не подтверждена)"
-	@echo "  make install     — доклонировать недостающие репо набора по манифесту зонтика"
-	@echo "  make release-drift — набор из манифеста зонтика ↔ факт на диске"
-	@echo "  make arch-freshness       — локальная диагностика drift/freshness арх-evidence (вахта — CI steward)"
-	@echo "  make arch-freshness-read  — читатель локального статуса: просрочка ⇒ unknown (exit 2)"
+	@echo "  make drift       — diff of the vendored obs.py and the report_benchmark schema"
+	@echo "  make conformance — agent-id catalog ↔ ATP/arbiter/Maestro (ADR-ECO-003)"
+	@echo "  make catalog-fixtures — the SSOT conformance fixtures of the catalog: expectations + manifest (devtools#43)"
+	@echo "  make graph-drift — the prograph graph ↔ the integration map of the registry"
+	@echo "  make plan-check  — the cross-repo TODO/@blocked_by graph (uv + Python 3.12; WORKSPACE=/path for another workspace)"
+	@echo "  make plan-check-selftest — self-test of the checker policy, without a workspace"
+	@echo "  make plan-check-fixture  — the checker verdict on a synthetic workspace (clean=0, stale=1)"
+	@echo "  make inbox       — incoming cross-repo requests (issues with the inbox label; uv + Python 3.12)"
+	@echo "  make todo-context ARGS='--repo <r> --id <id>' — context pack for one TODO item (body, epic, graph, docs; --json, --issues)"
+	@echo "  make todo-work ARGS='--repo <r> --id <id> [--mode execute]' — a run of one item; execute only when execute_allowed"
+	@echo "  make issues      — TUI of all open issues: grouping, selection, separate tmux workers (uv + Python 3.12)"
+	@echo "  make morning     — fetch + status + inbox (the morning routine; uv + Python 3.12)"
+	@echo "  make evening     — the evening check: uncommitted / feature branches / unpushed"
+	@echo "  make snapshot    — the full JSON of the fleet state (github-checker snapshot)"
+	@echo "  make fleet-report— a markdown report on the fleet to stdout (fleet_report.py)"
+	@echo "  make today       — what changed since midnight: commits + uncommitted"
+	@echo "  make salvage     — salvage scan: orphan worktrees / branches without a PR / unpushed default / stale locks (empty = clean)"
+	@echo "  make config-policy — check of the fleet's spec-runner configs against the policy contracts/fleet-config-policy (empty = met and the protection is proven; 1 — deviations; 3 — met, the protection is not confirmed)"
+	@echo "  make install     — clone the missing repos of the set by the umbrella manifest"
+	@echo "  make release-drift — the set from the umbrella manifest ↔ the fact on disk"
+	@echo "  make arch-freshness       — local diagnostics of drift/freshness of the arch evidence (the watch is steward's CI)"
+	@echo "  make arch-freshness-read  — reader of the local status: overdue ⇒ unknown (exit 2)"
 	@echo "  make behaviour-run ARGS=… — governance runner CLI: start|resume|verify|status (uv + the governance group)"
 	@echo "  make sandbox-admit [ARGS='--harness-path <p> --model <m>'] — admission of a harness under the authoring sandbox (operator, macOS): the probe + a real claude under the §12 profile, the protocol goes to docs/evidence/, the PROPOSED admitted.toml record to stdout (contracts/ is not written; the operator enters it, step H2)"
 	@echo "  make criteria-close ARGS='--run <id> [--product-sha <sha>]' — closure of a workstream by the bundle oracle (slice 2a: proposal → merge (by a human when there are manual criteria) → the accepted stamp; exits 0/2/4/5/6; there is no bypass flag)"
@@ -59,13 +60,13 @@ help:
 	@echo "  make spec-loop ARGS='--need --frame engineer --stakeholder <role> --traces-to <signed customer-brief.md> --approval-pr <brief-PR> --new-run --ws-id <id>' — the engineer stage of Need: the upstream is the brief signed by the human merge of the brief-PR (make brief-approve prints the command); provenance and policy are checked by forge facts (need-stage spec §11)"
 	@echo "  make behaviour-console ARGS=… — governance console TUI (uv + the governance group)"
 	@echo "  make behaviour-tasks ARGS='--run-id …' — the draft tasks.md spec from the bundle, by PR (the approve is a human's)"
-	@echo "  make behaviour-tasks ARGS='--run-id … --approve-node <node-id>' — approval of a bundle node: candidate-PR → merge BY A HUMAN (this is the act; make human-merge ARGS='<repo> <pr>' is the same act as a command WHERE the PR has an approving review: the command does not bypass branch protection and has no --admin — devtools#277) → the same command again adds the signature by a finalize-PR and by default merges it by the agent (ADR-ECO-011 D5; a human merge of finalize is the setting 'Мерж: человек' in the target's CLAUDE.md). The only road of a node to approved (§I12); the order is topological, the delivery only checks the approval"
+	@echo "  make behaviour-tasks ARGS='--run-id … --approve-node <node-id>' — approval of a bundle node: candidate PR → merge BY A HUMAN (this is the act; make human-merge ARGS='<repo> <pr>' is the same act as a command WHERE the PR has an approving review: the command does not bypass branch protection and has no --admin — devtools#277) → the same command again adds the signature by a finalize-PR and by default merges it by the agent (ADR-ECO-011 D5; a human merge of finalize is the setting 'Мерж: человек' in the target's CLAUDE.md). The only road of a node to approved (§I12); the order is topological, the delivery only checks the approval"
 	@echo "  make behaviour-tasks ARGS='--run-id … --legacy-bundle=3' — the exact set charter+requirements+behaviour-spec, without design/acceptance/decomposition (WS-SMOKE-001, non-conformant against team-exp); =4 — + design, without acceptance/decomposition; =5 — + decomposition, without acceptance (a bundle from before the rollout of the acceptance node, decomposition pins only design); without the flag — the full DAG (+ acceptance, decomposition pins design and acceptance); the directory contents must match EXACTLY"
 	@echo "  make act-barrier ARGS='--product owner/repo [--attest-drained <installation>]… [--confirm-resolved <pr>]… [--invalidate <pr>] [--json]' — the migration barrier of the review/v1 act (§10): live requests without a marker by the forge and the ledgers; exits 0 — empty and complete, 1 — there are live ones, 2 — the invalidation is rejected, 3 — incomplete (human context)"
 	@echo "  make accept-pr ARGS='--repo <r> --pr <n>' — acceptance of a spec-runner integration-PR: review → checks → DarkFactory merge"
-	@echo "  make preflight ARGS='--repo <r>' — преflight перед прогоном spec-runner: конфиг-эталон / insteadOf / state-DB / live-smoke"
-	@echo "  make selfcheck ARGS='[--repo r | --all] [--sched-dir ~/Library/LaunchAgents] [--judge [--judge-max N] [--judge-model M]]' — самодиагностика: баги, мёртвое, дубли, LLM-вызовы (отчёт в out/selfcheck/)"
-	@echo "  make selfcheck-dogfood — тесты selfcheck с обязательными инструментами + прогон на собственном пакете"
+	@echo "  make preflight ARGS='--repo <r>' — preflight before a spec-runner run: reference config / insteadOf / state-DB / live-smoke"
+	@echo "  make selfcheck ARGS='[--repo r | --all] [--sched-dir ~/Library/LaunchAgents] [--judge [--judge-max N] [--judge-model M]]' — self-diagnostics: bugs, dead code, duplicates, LLM calls (the report is in out/selfcheck/)"
+	@echo "  make selfcheck-dogfood — the selfcheck tests with the mandatory tools + a run on its own package"
 
 status:      ; @./repos.sh status
 fetch:       ; @./repos.sh fetch
@@ -99,9 +100,9 @@ release-drift: ; @python3 ./check-release-drift.py --workspace .. --manifest $(M
 
 install: ; @./repos.sh install --manifest $(MANIFEST)
 
-# Локальная ДИАГНОСТИКА. Авторитетная вахта — scheduled-workflow
-# arch-evidence-freshness в steward (переход launchd→CI завершён 2026-08-08;
-# независимый читатель свежести runs — robin-runtime#42).
+# Local DIAGNOSTICS. The authoritative watch is the scheduled workflow
+# arch-evidence-freshness in steward (the launchd→CI move was finished on
+# 2026-08-08; the independent reader of run freshness is robin-runtime#42).
 arch-freshness:      ; @python3 ./check-arch-evidence-freshness.py --workspace ..
 arch-freshness-read: ; @python3 ./check-arch-evidence-freshness.py --read
 

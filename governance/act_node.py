@@ -253,7 +253,7 @@ def _check_marked(
         return None
     body = ops.pr_body_fact(state.repo_slug, pr)
     if body.outcome is not Outcome.FOUND or body.value is None:
-        raise an._unresolved(f"body of candidate-PR #{pr} — {body.detail}")
+        raise an._unresolved(f"body of candidate PR #{pr} — {body.detail}")
     refusal = mirror_mismatch(req, key, op, body.value)
     if refusal is None:
         refusal = _binding_refusal(state, ops, dag, op, req, head, key)
@@ -277,7 +277,7 @@ def route(
     facts = an._pr_facts(state, ops, pr)
     head = facts.get("headRefOid")
     if not isinstance(head, str) or len(head) != 40:
-        raise an._unresolved(f"the head of candidate-PR #{pr} is not named")
+        raise an._unresolved(f"the head of candidate PR #{pr} is not named")
     where = an._disposition(facts, pr)
     req = _check_marked(state, ops, dag, op, key, pr, head)
     if where is Disposition.OPEN:
@@ -320,7 +320,7 @@ def _open(
     base_tip = _run_base_tip(state, ops, pr, facts)
     review = act_facts.open_review(deps.gh, state.repo_slug, pr)
     if isinstance(review, Unavailable):
-        raise an._unresolved(f"reviews of candidate-PR #{pr}: {review.reason}")
+        raise an._unresolved(f"reviews of candidate PR #{pr}: {review.reason}")
     if review.head_sha != head:
         raise an._unresolved(f"the head of PR #{pr} moved between reads")
     effective = act_facts.effective(review, Clock(deps.now()))
@@ -329,7 +329,7 @@ def _open(
     act = find_act(head, effective, live.policy)
     if act is None:
         return an.ApprovalOutcome(
-            f"{WAITING_HUMAN_APPROVAL}: candidate-PR #{pr} is waiting for an approve "
+            f"{WAITING_HUMAN_APPROVAL}: candidate PR #{pr} is waiting for an approve "
             f"by a human from human_approvers on head {head[:12]}. "
             f"Request {key} is live",
             request=key,
@@ -337,7 +337,7 @@ def _open(
     # обязательные проверки — тем же ожиданием, что finalize и stop-PR: approve,
     # поставленный пока они идут, иначе упирался бы в 405 форджи (код 4) раз на
     # волну (ревью PR #675; devtools#277)
-    waited = an._await_required_checks(state, ops, pr, head, kind="candidate-PR")
+    waited = an._await_required_checks(state, ops, pr, head, kind="candidate PR")
     if waited is not None:
         lead = f"{WAITING_DELIVERY}: " if waited.retry else ""
         return an.ApprovalOutcome(
@@ -355,7 +355,7 @@ def _open(
             merge_code=code,
         )
     return an.ApprovalOutcome(
-        f"{WAITING_DELIVERY}: candidate-PR #{pr} was delivered by the agent after "
+        f"{WAITING_DELIVERY}: candidate PR #{pr} was delivered by the agent after "
         f"the approve by {act.login}; repeat the call — the delivery decision and "
         "the envelope",
         request=key,
@@ -395,7 +395,7 @@ def _run_base_tip(state: RunState, ops: Ops, pr: int, facts: dict) -> str:
     target = facts.get("baseRefName")
     if target != base:
         raise an._unresolved(
-            f"candidate-PR #{pr} targets {target!r}, not the run base {base}"
+            f"candidate PR #{pr} targets {target!r}, not the run base {base}"
         )
     tip = ops.remote_branch_head_fact(state.repo_slug, base)
     if tip.outcome is not Outcome.FOUND or not tip.value:
@@ -502,7 +502,7 @@ def _merged(
         )
         raise an._unresolved(f"{outcome.reason}{tail}")
     if not isinstance(outcome, Accepted) or req is None or delivery is None:
-        raise an._unresolved(f"the delivery of candidate-PR #{pr} is not established")
+        raise an._unresolved(f"the delivery of candidate PR #{pr} is not established")
     _record_act(state, key, req, outcome, delivery, trust)
     current = DeliveredRequest(outcome.merge_commit, head, req)
     expected = {
@@ -814,7 +814,7 @@ def _undecided_delivery(
     if isinstance(verdict, (Unavailable, Ambiguous)):
         return verdict.reason
     raise RuntimeError(
-        f"request {key}: the delivery of candidate-PR #{pr} counts (the act is there) "
+        f"request {key}: the delivery of candidate PR #{pr} counts (the act is there) "
         "— continue with `--approve-node`, not a reproposal"
     )
 
@@ -847,7 +847,7 @@ def _marked_verdict(
     )
     if event is None:
         raise an._unresolved(
-            f"candidate-PR #{pr} of request {key} is merged, but the history of "
+            f"candidate PR #{pr} of request {key} is merged, but the history of "
             f"{base} has no delivery"
         )
     decide = act_status.Decider(
@@ -879,7 +879,7 @@ def _unmarked_verdict(
         return verdict
     head = facts.get("headRefOid")
     if not isinstance(head, str) or len(head) != 40:
-        raise an._unresolved(f"the head of candidate-PR #{pr} is not named")
+        raise an._unresolved(f"the head of candidate PR #{pr} is not named")
     outcome, _delivery, _trust = _delivery_outcome(
         state, ops, dag, dict(op), key, pr, head, None, facts, deps
     )

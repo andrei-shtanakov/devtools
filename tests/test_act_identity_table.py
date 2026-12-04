@@ -2877,7 +2877,7 @@ JUDGMENT = {
             "act_node._unmarked_verdict",
             "not isinstance(head, str) or len(head) != 40",
             f"{RP}::test_unmarked_merged_unnamed_head_refused",
-            'f"the head of candidate-PR #{pr} is not named"',
+            'f"the head of candidate PR #{pr} is not named"',
         ),
     ),
     # --- act_premerge (Task 15)
@@ -4266,7 +4266,7 @@ JUDGMENT = {
             "runner._auto_merge_candidate",
             "except RuntimeError as exc:",
             f"{RN}::test_test_mode_candidate_unreadable_facts_stop_without_merge",
-            '"the facts of candidate-PR #777 are not established"',
+            '"the facts of candidate PR #777 are not established"',
         ),
     ),
     "runner._auto_merge_candidate#checks_refusal": (

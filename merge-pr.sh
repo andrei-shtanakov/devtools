@@ -540,7 +540,7 @@ case "$head_ref" in
     $finalize_glob) : ;;
     $candidate_glob)
         has_label "$HUMAN_APPROVAL_LABEL" || die 3 "PR ${slug}#${pr}: branch \
-'$head_ref' is a candidate-PR for the approval step (§I12). Its merge by a human \
+'$head_ref' is a candidate PR for the approval step (§I12). Its merge by a human \
 from the allowlist IS the act of approving nodes; agent merge would burn the request. \
 Human merges."
         if has_label "$HUMAN_MERGE_LABEL"; then

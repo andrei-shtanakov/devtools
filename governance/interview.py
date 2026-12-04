@@ -161,7 +161,7 @@ class InterviewSpec:
 
 
 def h1_line(target: str, frame: str) -> str:
-    """Форма H1, которую discovery рендерит сейчас (discovery#94, PR #96).
+    """Форма H1, которую discovery рендерит сейчас (discovery#94, discovery#96).
 
     Только для записи (синтетические брифы тестов). Читатель сверяет с
     `h1_forms`: прежняя форма остаётся в подписанных брифах.

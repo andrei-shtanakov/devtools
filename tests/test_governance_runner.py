@@ -7632,7 +7632,7 @@ def test_waves_candidate_step_pauses_on_the_wave_pr(
     assert cand["candidate_pr"] == 777 and cand["source_sha"] == "fakehead"
     assert state.ops["push-1"]["status"] == "completed"
     assert state.pr is None, "бандл-PR в волнах нет"
-    assert "candidate-PR #777" in ops.comments[-1] and "Wave 1/5" in ops.comments[-1]
+    assert "candidate PR #777" in ops.comments[-1] and "Wave 1/5" in ops.comments[-1]
     assert ("comment", 777, ops.comments[-1]) in ops.calls
     assert rs.load("r-w-cand").status == "waiting_human_merge"
 
@@ -8232,7 +8232,7 @@ def test_reopen_reauthors_the_node_on_a_new_branch_name(
     assert ops.authored[-1] == "requirements", "узел авторится заново"
     assert reopened.status == "waiting_human_merge"
     assert reopened.ops["candidate-2"]["source_sha"] == "fakehead"
-    assert "candidate-PR #777" in ops.comments[-1]
+    assert "candidate PR #777" in ops.comments[-1]
 
 
 def test_reopen_manual_stops_for_the_operator_then_resumes(
@@ -11892,7 +11892,7 @@ def test_test_mode_candidate_unreadable_facts_stop_without_merge(
     assert state.status == "stopped_merge_refused"
     assert not any(c[0] == "human_merge" for c in ops.calls)
     reason = (rs.run_dir("r-3c3-nofacts") / "stop-reason.txt").read_text()
-    assert "the facts of candidate-PR #777 are not established" in reason
+    assert "the facts of candidate PR #777 are not established" in reason
 
 
 def test_test_mode_candidate_merges_after_green_checks(

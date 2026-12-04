@@ -575,7 +575,7 @@ class LegacyProbe:
         except OPS_FAILURES as exc:
             return f"unavailable:candidate {candidate_branch}: {exc}"
         if candidate is None:
-            return _no(NO_CANDIDATE, f"no candidate-PR {candidate_branch}")
+            return _no(NO_CANDIDATE, f"no candidate PR {candidate_branch}")
         if facts.get("state") != "MERGED":
             return _no(CANDIDATE_NOT_MERGED, f"candidate #{candidate} is not merged")
         if (facts.get("mergedBy") or {}).get("login") != by:

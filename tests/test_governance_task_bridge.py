@@ -6076,8 +6076,8 @@ _BLIND_ZONES_BLOCK = "**Which debts §I5 is able to hide at all — THE ONLY PLA
 _COUNT = (
     r"(?:\bединствен\w*|\bодн\w*|\bдв\w*|\bтр[ёеи]\w*|\bчетыр\w*"
     r"|\bоб[ое]\w*"
-    r"|\bonly\b|\bsole\b|\bsingle\b|\bone\b|\btwo\b|\bthree\b|\bfour\b"
-    r"|\bboth\b)"
+    r"|\bonly\b|\bsole\b|\bsolely\b|\bsingle\b|\bone\b|\btwo\b|\bthree\b"
+    r"|\bfour\b|\bboth\b|\buniquely\b|\bexclusively\b)"
 )
 
 #: Слова, которые основа СЧЁТА ловит, а счётом они не являются. Список
@@ -6223,7 +6223,20 @@ def test_blind_zones_guard_catches_every_grammatical_form(form: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "form", ["only", "sole", "single", "one", "two", "three", "four", "both"]
+    "form",
+    [
+        "only",
+        "sole",
+        "solely",
+        "single",
+        "one",
+        "two",
+        "three",
+        "four",
+        "both",
+        "uniquely",
+        "exclusively",
+    ],
 )
 def test_blind_zones_guard_catches_every_english_numeral(form: str) -> None:
     """The contract is English now: the guard must fire on English text.

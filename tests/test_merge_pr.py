@@ -363,14 +363,14 @@ def test_candidate_branch_blocks_merge(fleet: Fleet) -> None:
     branch = approval_branches.candidate_branch("ws-42", 3, 2, 1)
     res = fleet.run(GH_STUB_HEADREF=branch)
     assert res.returncode == 3, res.stderr
-    assert "candidate-PR" in res.stderr
+    assert "candidate PR" in res.stderr
     assert fleet.merge_calls() == []
 
 
 #: Отказ candidate без лейбла review/v1 — побайтово прежний текст (Task 15).
 CANDIDATE_REFUSAL = (
     "PR andrei-shtanakov/demo#7: branch 'spec/ws-42-approve-3-2-1' is a "
-    "candidate-PR for the approval step (§I12). Its merge by a human from the "
+    "candidate PR for the approval step (§I12). Its merge by a human from the "
     "allowlist IS the act of approving nodes; agent merge would burn the "
     "request. Human merges.\n"
 )
@@ -452,7 +452,7 @@ def test_similar_approval_label_is_not_review_candidate(fleet: Fleet) -> None:
     """Совпадение точное: похожий лейбл — прежний отказ candidate, без предпроверки."""
     labels = "human-approval-required-not\nhuman-approval"
     res = fleet.run(**_candidate(GH_STUB_LABELS=labels))
-    assert res.returncode == 3 and "candidate-PR" in res.stderr
+    assert res.returncode == 3 and "candidate PR" in res.stderr
     assert fleet.premerge_calls() == [] and fleet.merge_calls() == []
 
 
@@ -491,7 +491,7 @@ def test_human_merge_label_refusal_text_unchanged(fleet: Fleet) -> None:
 
 def test_unlabelled_candidate_still_refused(fleet: Fleet) -> None:
     res = fleet.run(**_candidate())
-    assert res.returncode == 3 and "candidate-PR" in res.stderr
+    assert res.returncode == 3 and "candidate PR" in res.stderr
     assert not any("act_premerge" in c for c in fleet.calls())
 
 

@@ -826,7 +826,7 @@ def test_unmarked_merged_unnamed_head_refused(world, stand, monkeypatch):
 
     monkeypatch.setattr(world.ops, "pr_facts", headless)
     with pytest.raises(
-        RuntimeError, match=f"the head of candidate-PR #{pr} is not named"
+        RuntimeError, match=f"the head of candidate PR #{pr} is not named"
     ):
         _repropose(world, key)
     assert world.state.ops[key]["status"] == al.STATUS_STARTED
