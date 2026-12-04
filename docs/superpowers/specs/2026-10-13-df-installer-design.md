@@ -1,869 +1,869 @@
 ---
-title: Установщик DarkFactory `df` — установка третьим лицом (спека B) — дизайн
-status: approved (rev 11 подписана владельцем 04.11 — «подписываю»; договор состояния доверия сошёлся в круге r6, пара спека+план — в pair r4; решения O1–O14 приняты 04.11)
+title: The DarkFactory installer `df` — installation by a third party (spec B) — design
+status: approved (rev 11 signed by the owner on 04.11 — "подписываю" ("I sign"); the trust-state contract converged in round r6, the spec+plan pair — in pair r4; decisions O1–O14 accepted 04.11)
 rev: 11
 date: 2026-11-04
 owner: andrei-shtanakov
 canonical_path: devtools/docs/superpowers/specs/2026-10-13-df-installer-design.md
-working_dir: _cowork_output/2026-10-13-df-installer/ (dev-only; круги ревью r1–r7)
+working_dir: _cowork_output/2026-10-13-df-installer/ (dev-only; review rounds r1–r7)
 depends_on: devtools/docs/superpowers/specs/2026-10-12-approval-act-review-design.md (rev 18)
 ---
 
-# Установщик DarkFactory `df` (команда `darkfactory`)
+# The DarkFactory installer `df` (the command `darkfactory`)
 
-> **rev 1** — сборка решений владельца 12.10 и брейншторма 13.10 (вопросы 1–7, разделы 1–5 с
-> поправками). Ревизия спеки A rev 16 (корень доверия `df-trust`) идёт парой с этой спекой;
-> спека B на неё ссылается и собственного толкования доверия не вводит.
+> **rev 1** — the assembly of the owner decisions of 12.10 and of the brainstorm of 13.10 (questions 1–7, sections 1–5 with
+> amendments). The revision of spec A rev 16 (the trust root `df-trust`) goes as a pair with this spec;
+> spec B refers to it and does not introduce its own interpretation of trust.
 >
-> **rev 2** (по `review-r1.md`, 12 находок; решения владельца 13.10): в v1 **только публичные**
-> `approval-policy` и `df-trust`, App-читатель доверия **отменён** (§2.3, §6.1); репо доверия —
-> обязательный PR без обязательного второго approve (§6.2); публичный продукт в профиле write — по
-> явному выбору (§6.3). Издатель: маршрутизация видов PR — candidate/бриф, finalize, stop (§5.4),
-> регистрация прогона (§5.8), резервирование `request_id` (§5.6), операция `record-violation` и
-> защищённые маркеры (§5.2, §2.2); распределение самоотчёта по контекстам (§6.1); порядок для
-> существующего продукта с D7 после барьера (§6.4); минимальный предпросмотр в этапе 3 (§2.5,
-> §6.4); передача `read-token` без argv и проверка журнала ввода-вывода sudo (§4.4).
+> **rev 2** (per `review-r1.md`, 12 findings; owner decisions 13.10): in v1 **only public**
+> `approval-policy` and `df-trust`, the trust-reader App is **cancelled** (§2.3, §6.1); the trust repo —
+> a mandatory PR without a mandatory second approve (§6.2); a public product in the write profile — by
+> explicit choice (§6.3). The publisher: routing of PR kinds — candidate/brief, finalize, stop (§5.4),
+> run registration (§5.8), reservation of `request_id` (§5.6), the operation `record-violation` and
+> protected markers (§5.2, §2.2); distribution of the self-report over contexts (§6.1); the order for
+> an existing product with D7 after the barrier (§6.4); a minimal preview in stage 3 (§2.5,
+> §6.4); passing `read-token` without argv and the check of the sudo I/O log (§4.4).
 >
-> **rev 3** (по `review-r2.md`, 8 находок): нормативная таблица маршрутов `merge` со взаимно
-> исключающими признаками и двумя развёртываниями (флот до спеки B / установка `df`) (§5.4);
-> единое хранилище маркеров с ключом источника и областью блокировки корня доверия, номер эпохи
-> устанавливает издатель (§5.2, §6.1, §7.5); `TrustRoot` в каждом evidence (§5.5, §7.1);
-> предпросмотр по плану изменения до PR (§7.2); формулировка отзыва релиза для уровня 2 (§2.4);
-> crash-протокол резервирования id (§5.6); сброс привилегий в `df-run-start` (§5.8).
+> **rev 3** (per `review-r2.md`, 8 findings): a normative table of `merge` routes with mutually
+> exclusive attributes and two deployments (the fleet before spec B / a `df` installation) (§5.4);
+> a single marker store with a source key and a locking scope of the trust root, the epoch number
+> is set by the publisher (§5.2, §6.1, §7.5); `TrustRoot` in every evidence (§5.5, §7.1);
+> a preview by the change plan before the PR (§7.2); the wording of release revocation for level 2 (§2.4);
+> the crash protocol of id reservation (§5.6); privilege drop in `df-run-start` (§5.8).
 >
-> **rev 4** (по `review-r3.md`: 4 находки — третий круг подряд в классе «маркер нарушения»; по
-> правилу класса **механизм заменён**): изменяемый файл маркера на репо → **журнал событий
-> периметра** (только добавление, долговечная запись, пространство — идентичность корня доверия,
-> эпоха назначается при регистрации, незавершённые регистрации блокируют) (§6.1, §5.3, §2.2,
-> §7.5); спека A §6.3 приведена к той же семантике.
+> **rev 4** (per `review-r3.md`: 4 findings — the third round in a row in the class "violation marker"; by
+> the class rule **the mechanism is replaced**): a mutable marker file per repo → a **perimeter
+> event log** (append only, durable write, the namespace is the identity of the trust root,
+> the epoch is assigned at registration, unfinished registrations block) (§6.1, §5.3, §2.2,
+> §7.5); spec A §6.3 is brought to the same semantics.
 >
-> **rev 5** (по `review-r4.md`: 8 находок внутри журнала событий — самописная долговечная запись
-> разрасталась): контракт событий сохранён, **хранилище — транзакционная SQLite** вместо JSONL
-> (конкурентность, целостность, восстановление после сбоя, идемпотентность — свойствами
-> транзакций); машина состояний события; операция завершения `pending` (в rev 6 —
+> **rev 5** (per `review-r4.md`: 8 findings inside the event log — the home-made durable write
+> kept growing): the event contract is kept, **the store is a transactional SQLite** instead of JSONL
+> (concurrency, integrity, recovery after a crash, idempotency — by the properties of
+> transactions); the state machine of an event; the operation that completes `pending` (in rev 6 —
 > `perimeter-status`);
-> корень доверия закреплён в прогоне и запросе; evidence `pending`; эксплуатационные пределы;
-> область распространения в спеке A.
+> the trust root is fixed in the run and in the request; evidence `pending`; operational limits;
+> the scope of propagation in spec A.
 >
-> **rev 6** (по `review-r5.md`: 8 находок о деталях хранилища): механизм **сужен** — базу событий
-> открывает только издатель, потребители спрашивают состояние операцией `perimeter-status`
-> (она же завершает `pending`); `synchronous=EXTRA`; полная `integrity_check` при ограниченном
-> поддерживаемом объёме; `resolve` — аудиторская отметка без влияния на блокировку; восстановление
-> базы записывает консервативное событие на каждый корень; приёмочные строки №34/36/37 спеки A
-> разделены по области.
+> **rev 6** (per `review-r5.md`: 8 findings about the details of the store): the mechanism is **narrowed** — the event database
+> is opened only by the publisher, consumers ask for the state with the operation `perimeter-status`
+> (it also completes `pending`); `synchronous=EXTRA`; a full `integrity_check` with a bounded
+> supported volume; `resolve` is an audit note without effect on blocking; a recovery of
+> the database records a conservative event for every root; acceptance rows no. 34/36/37 of spec A
+> are split by scope.
 >
-> **rev 7** (по `review-r6.md`: 3 major + 1 minor): `perimeter-status` согласован со снимком эпох
-> потребителя (ожидаемый SHA `df-trust`, ответ несёт снимок) и всегда вычисляется заново; полная
-> допустимая поверхность candidate-PR включает evidence edge-check и downstream-замыкание
-> (§5.4); платформенные предпосылки долговечности — в план этапа (§6.1).
+> **rev 7** (per `review-r6.md`: 3 major + 1 minor): `perimeter-status` is reconciled with the consumer's
+> epoch snapshot (the expected SHA of `df-trust`, the response carries the snapshot) and is always recomputed; the full
+> admissible surface of a candidate PR includes the edge-check evidence and the downstream closure
+> (§5.4); the platform prerequisites of durability go into the stage plan (§6.1).
 >
-> **rev 7 — ПОДПИСАНА владельцем 13.10** (пара с A rev 16 converged в `review-r7.md`: 44/44,
-> 0 major). Принят риск ложных сообщений агента с точным обоснованием и порядком восстановления
-> (§7.5). Подпись относится к архитектуре; для реализации сохраняются ворота: планы этапов,
-> независимое ревью, живая приёмка. Две minor r7 (полный состав PR, новый `request_id` после
-> смены снимка) внесены в текст и получают отдельные проверки в планах этапов.
+> **rev 7 — SIGNED by the owner on 13.10** (the pair with A rev 16 converged in `review-r7.md`: 44/44,
+> 0 major). The risk of false messages from the agent is accepted with an exact rationale and a recovery order
+> (§7.5). The signature concerns the architecture; for the implementation the gates remain: stage plans,
+> independent review, live acceptance. Two minor findings of r7 (the full composition of a PR, a new `request_id` after
+> a snapshot change) are put into the text and get separate checks in the stage plans.
 >
-> **rev 8** (16.10, при составлении плана этапа 1; техническое заключение Codex
-> `stage1-decisions-codex-2026-10-16.md`). Замер `uv` 0.11.23 показал, что окружение хранит
-> абсолютные пути: `bin/python` — абсолютная ссылка, `pyvenv.cfg home` — абсолютный путь.
-> `--relocatable` касается только скриптов, и после переноса каталога окружение не запускается.
-> Поэтому:
-> - сборка идёт **по окончательному абсолютному пути** релиза, staging-зона — `/opt/df/staging`
+> **rev 8** (16.10, while drawing up the stage 1 plan; the technical opinion of Codex
+> `stage1-decisions-codex-2026-10-16.md`). A measurement of `uv` 0.11.23 showed that the environment stores
+> absolute paths: `bin/python` is an absolute link, `pyvenv.cfg home` is an absolute path.
+> `--relocatable` concerns only scripts, and after the directory is moved the environment does not start.
+> Therefore:
+> - the build runs **at the final absolute path** of the release, the staging zone is `/opt/df/staging`
 >   (§2.2, §3.2, §3.3);
-> - определены приём, проверка цепочки ссылок относительно логического итогового дерева и
->   восстановление после сбоя внутри приёма (§3.3);
-> - проба различает успех вызова и наблюдаемость авторизации; запись с неустановленной
->   актуальностью авторизации для уровня 2 недостаточна (§3.6, §2.4);
-> - значимые параметры харнесса — только те, что передаёт доверенный адаптер, иначе отказ
->   схемы (§3.6).
+> - the intake, the check of the link chain relative to the logical final tree and
+>   the recovery after a crash inside the intake are defined (§3.3);
+> - the probe distinguishes the success of the call from the observability of the authorization; a record with an unestablished
+>   freshness of the authorization is not enough for level 2 (§3.6, §2.4);
+> - the significant parameters of the harness are only those passed by the trusted adapter, otherwise a schema
+>   refusal (§3.6).
 >
-> **rev 8, после круга stage1-r1** (16.10; `stage1-r1-codex.md`, решения владельца
-> `stage1-r1-triage-decisions.md`: Р1 условно да, Р2 `darkfactory`, Р3 да, Р4 да с явным
-> сужением). Механизмы заменены, а не доуточнены:
-> - безопасность приёма держится на итоговой копии root. Остановка сборщика — уборка; копия
->   рассчитана на живого писателя: обход по дескрипторам, назначение закрыто с момента
->   создания, digest staging убраны (§3.3);
-> - определены модель сбоя «процесс + ОС», порядок долговечной записи и транзакция «`current` +
->   `install.toml`» через `pending.toml`; полная таблица фаз; уровень 1 — только по фактам
+> **rev 8, after round stage1-r1** (16.10; `stage1-r1-codex.md`, owner decisions
+> `stage1-r1-triage-decisions.md`: Р1 conditionally yes, Р2 `darkfactory`, Р3 yes, Р4 yes with an explicit
+> narrowing). The mechanisms are replaced, not refined further:
+> - the safety of the intake rests on root's final copy. Stopping the builder is housekeeping; the copy
+>   is designed for a live writer: traversal by descriptors, the destination is closed from the moment of
+>   creation, the staging digests are removed (§3.3);
+> - the crash model "process + OS", the order of the durable write and the transaction "`current` +
+>   `install.toml`" through `pending.toml` are defined; the full table of phases; level 1 — only by facts
 >   (§3.3, §3.8);
-> - публичная команда — `darkfactory`. Root не исполняет ничего, к чему имел доступ сборщик:
->   административный Python и код имеют свою цепочку поставки (§3.9);
-> - доверенные пути: владелец root по всей цепочке, нет записи для группы и всех, нет ACL;
->   фактический доступ проверяет приёмка (§3.10). Идентичность `df-build` проверяется по
->   фактам (§3.2);
-> - сверка пакетов названа честно — «метаданные согласованы с ожидаемым составом lock». Задан
->   алгоритм ожидаемого состава; хеши wheel не сверяются, и это сужение гарантии только для
->   непривилегированного runtime (§3.5);
-> - инвентарь entrypoints (§3.4); изоляция пробы закреплена за версией харнесса, а без
->   подтверждения харнесс не запускается (§3.6).
+> - the public command is `darkfactory`. Root executes nothing the builder had access to:
+>   the administrative Python and the code have their own supply chain (§3.9);
+> - trusted paths: owned by root along the whole chain, no write access for group and others, no ACL;
+>   the actual access is checked by acceptance (§3.10). The identity of `df-build` is checked by
+>   facts (§3.2);
+> - the package reconciliation is named honestly — "the metadata agree with the expected composition of the lock". The algorithm
+>   of the expected composition is given; wheel hashes are not reconciled, and this is a narrowing of the guarantee only for
+>   the unprivileged runtime (§3.5);
+> - the inventory of entrypoints (§3.4); the probe isolation is bound to the harness version, and without
+>   confirmation the harness is not started (§3.6).
 >
-> **rev 8, после круга stage1-r2** (`stage1-r2-codex.md`: 0 blocker, 7 major, 2 minor):
-> - **источник читает `df-build`, root получает поток** и ни одного объекта источника не
->   открывает. Очистка деревьев сборщика идёт от `df-build` с бюджетом и карантином (§3.3);
-> - **один нормативный автомат**: монотонная отметка, взаимоисключающие фазы, `check()` по
->   положению в таблице, синхронизация у каждого производимого факта. Учётка создаётся по
->   намерению. `pending.toml` удаляется последним, после команды и конфигурации.
->   Согласованное чтение — разделяемая блокировка и снимок (§3.3);
-> - `df-run-start` до сброса привилегий исполняется из административной среды (§5.8, §4.1);
-> - сверка состава сохраняет идентичность источника (§3.5);
-> - допуск пробы — по хешу исполняемого файла и наблюдаемому managed-контексту, до
->   какого-либо запуска (§3.6);
-> - публичные команды переименованы полностью.
+> **rev 8, after round stage1-r2** (`stage1-r2-codex.md`: 0 blocker, 7 major, 2 minor):
+> - **the source is read by `df-build`, root receives a stream** and opens not a single object of the
+>   source. The cleanup of the builder's trees runs as `df-build` with a budget and a quarantine (§3.3);
+> - **one normative automaton**: a monotonic mark, mutually exclusive phases, `check()` by
+>   the position in the table, a sync at every produced fact. The account is created by
+>   intent. `pending.toml` is removed last, after the command and the configuration.
+>   Consistent reading — a shared lock and a snapshot (§3.3);
+> - `df-run-start` before the privilege drop is executed from the administrative environment (§5.8, §4.1);
+> - the composition reconciliation preserves the identity of the source (§3.5);
+> - the admission of the probe — by the hash of the executable file and the observed managed context, before
+>   any launch (§3.6);
+> - the public commands are renamed completely.
 >
-> **rev 8, после круга stage1-r3** (`stage1-r3-codex.md`: 0 blocker, 8 major, 2 minor). Классы
-> приёма и автомата находились третий круг подряд, поэтому механизмы заменены и проверены
-> локально до следующего круга (`r3-local-check/`):
-> - **поток читает собственный ограниченный читатель** вместо `tarfile`: срок на каждом
->   чтении, предел сырых байт, заголовок pax до 64 КиБ, запись корня `./`, закрытый список
->   ключей pax; производитель убивается и дожидается при любом исходе. Формат сверен с
->   настоящим bsdtar (§3.3 п. 3);
-> - **очиститель `df-build` сам обходит один корень** в пределах бюджета; root выполняет
->   только три операции над закреплённым родителем; карантин `0711` повторяется (§3.3);
-> - **цикл автомата** вместо `check()` по рангу: фаза → действие → обязательная фаза
->   «после»; действие допускается только в своей фазе; наблюдаемые факты закрепляются
->   синхронизацией до использования. Последнее правило нашла модель, а не ревью (§3.3);
-> - учётка: «соответствие намерению» отдельно от «готовности»;
-> - читатели — счётчик поколений без блокировки; вход передаёт полный снимок и явный режим
+> **rev 8, after round stage1-r3** (`stage1-r3-codex.md`: 0 blocker, 8 major, 2 minor). The classes
+> of the intake and of the automaton were found for the third round in a row, so the mechanisms are replaced and checked
+> locally before the next round (`r3-local-check/`):
+> - **the stream is read by our own bounded reader** instead of `tarfile`: a deadline on every
+>   read, a limit of raw bytes, a pax header up to 64 KiB, the root entry `./`, a closed list
+>   of pax keys; the producer is killed and waited for on any outcome. The format is checked against
+>   the real bsdtar (§3.3 item 3);
+> - **the `df-build` cleaner itself walks one root** within the budget; root performs
+>   only three operations on the pinned parent; the quarantine `0711` is repeated (§3.3);
+> - **the automaton loop** instead of `check()` by rank: phase → action → the mandatory phase
+>   "after"; an action is admitted only in its own phase; observed facts are settled
+>   by a sync before use. The last rule was found by the model, not by the review (§3.3);
+> - the account: "conformance to the intent" is separate from "readiness";
+> - readers — a generation counter without a lock; the entry passes the full snapshot and an explicit mode
 >   (§3.3, §3.9);
-> - канонический вид источника по видам `git`/корень/`registry` (§3.5);
-> - исключение ненаблюдаемого managed-источника — только элементы закреплённого argv/env,
->   проверяемые в фактическом запуске (§3.6).
+> - the canonical form of the source by the kinds `git`/root/`registry` (§3.5);
+> - the exception of an unobservable managed source — only elements of the pinned argv/env,
+>   checked in the actual launch (§3.6).
 >
-> **rev 8, после круга stage1-r4** (`stage1-r4-codex.md`: 0 blocker, 6 major, 1 minor). Модель
-> r3 проверяла переписанную таблицу, а не нормативную. Механизм проверки заменён и прогнан
-> локально до следующего круга (`r4-local-check/`):
-> - **таблица автомата — данные** (`df/install_table.py`): спека показывает их отображение,
->   модель и проверка непересекаемости читают те же данные; исправность зарегистрированного
->   релиза (`intact`) — условие строк `registered`/`active`/`launched`; строки до
->   регистрации требуют «не `cur`» (§3.3);
-> - **примитивы держат свои предусловия**: `remove_own_tree` не требует `0700`, повторная
->   проверка не понижает отметку; `settle` закрепляет также `admin/` и `accept/` — это
->   нашла модель (§3.3);
-> - **поток дочитывается до EOF**, производитель завершается всей группой сессии (§3.3 п. 3);
-> - **очиститель сам открывает корень**: отдельный `chmod` корня и немедленная форма
->   `-exec … \;` — сверено с BSD find (§3.3 «Очистка»);
-> - **результат чтения типизирован**: стабильный снимок или переходное состояние; его
->   получает команда, и `doctor` выводит переходное состояние (§3.3, §3.9);
-> - **отдельного запуска `--version` нет**: версия берётся из профиля по SHA-256 (§3.6).
+> **rev 8, after round stage1-r4** (`stage1-r4-codex.md`: 0 blocker, 6 major, 1 minor). The model
+> of r3 checked a rewritten table, not the normative one. The checking mechanism is replaced and run
+> locally before the next round (`r4-local-check/`):
+> - **the automaton table is data** (`df/install_table.py`): the spec shows their rendering,
+>   the model and the disjointness check read the same data; the soundness of the registered
+>   release (`intact`) is a condition of the rows `registered`/`active`/`launched`; the rows before
+>   registration require "not `cur`" (§3.3);
+> - **primitives hold their own preconditions**: `remove_own_tree` does not require `0700`, a repeated
+>   check does not lower the mark; `settle` also settles `admin/` and `accept/` — this
+>   was found by the model (§3.3);
+> - **the stream is read to EOF**, the producer is ended as the whole session group (§3.3 item 3);
+> - **the cleaner opens the root itself**: a separate `chmod` of the root and the immediate form
+>   `-exec … \;` — checked against BSD find (§3.3 "Cleanup");
+> - **the result of a read is typed**: a stable snapshot or a transitional state; it is
+>   received by the command, and `doctor` prints the transitional state (§3.3, §3.9);
+> - **there is no separate `--version` launch**: the version is taken from the profile by SHA-256 (§3.6).
 >
-> **rev 8, после круга stage1-r5** (`stage1-r5-codex.md`: 0 blocker, 4 major, 2 minor). Третья
-> форма класса «закрепление фактов» — механизм выведен из данных, а не дополнен списком
+> **rev 8, after round stage1-r5** (`stage1-r5-codex.md`: 0 blocker, 4 major, 2 minor). The third
+> form of the class "settling of facts" — the mechanism is derived from data, not extended with a list
 > (`r5-local-check/`):
-> - **`settle` — объединение источников долговечности всех фактов таблицы** (данные
->   `FACT_SOURCES` в `df/install_table.py`, отображение в §3.3); `write_atomic` в модели
->   разложен на «видимо после `rename`» и «долговечно после синхронизации родителя». Модель
->   r4 этих окон не видела; новая находит оба случая r5 (реестр, команда), форму отката и
->   форму обновления, где ссылка `/usr/local/bin/darkfactory` уже есть (§3.3 п. 1);
-> - **домашний каталог `df-build` создаётся целиком под зарезервированным временным
->   именем** и переименовывается без замены; повтор узнаёт своё временное имя, чужой
->   каталог не присваивает (§3.3 «Создание учётки»);
-> - **части снимка передаются значениями**: проверка административного кода получает запись
->   реестра, модели — разбор текста снимка (§3.3 «Согласованное чтение»);
-> - **граница «root не открывает источник» наблюдается на уровне ОС** для всей цепочки
->   процессов по эффективному UID; без наблюдателя гарантия приёмкой не подтверждается
->   (§3.8). Пустоту дерева сборщика для классификации определяет `df-build` (§3.3, факт `R`);
-> - **запись PAX** — положительная длина в границах тела, обязательное продвижение (§3.3
->   п. 3); обязательные CLI `install.toml` — `git`, `uv`, `tar` (§3.7).
+> - **`settle` is the union of the durability sources of all facts of the table** (the data
+>   `FACT_SOURCES` in `df/install_table.py`, the rendering in §3.3); `write_atomic` in the model
+>   is split into "visible after `rename`" and "durable after the sync of the parent". The model
+>   of r4 did not see these windows; the new one finds both cases of r5 (the registry, the command), the rollback form and
+>   the update form where the link `/usr/local/bin/darkfactory` already exists (§3.3 item 1);
+> - **the home directory of `df-build` is created whole under a reserved temporary
+>   name** and renamed without replacement; a retry recognizes its own temporary name and does not
+>   appropriate a foreign directory (§3.3 "Account creation");
+> - **the parts of the snapshot are passed by value**: the check of the administrative code gets the registry
+>   record, models — the parse of the snapshot text (§3.3 "Consistent reading");
+> - **the boundary "root does not open the source" is observed at the OS level** for the whole chain
+>   of processes by effective UID; without an observer the guarantee is not confirmed by acceptance
+>   (§3.8). The emptiness of the builder's tree for classification is determined by `df-build` (§3.3, fact `R`);
+> - **a PAX record** — a positive length within the bounds of the body, mandatory advance (§3.3
+>   item 3); the mandatory CLIs of `install.toml` — `git`, `uv`, `tar` (§3.7).
 >
-> **rev 8, после круга stage1-r6** (`stage1-r6-codex.md`: 0 blocker, 2 major, 1 minor). Модель
-> была сильнее плана: она закрепляла факты там, где последовательности плана этого не
-> требовали (`r6-local-check/`):
-> - **закрепление при захвате блокировки** — `settle_on_acquire`: писатель сразу после
->   `flock`, до снимка, `recover_pending` и создания учётки, закрепляет источники всех фактов
->   таблицы и учётки. Решения «уже сделано / оставить / откатить» вне `drive` используют
->   только закреплённые факты (§3.3 «Синхронизация», п. 1). Модель закрепляет только там,
->   где закрепляет план, и проверка сверяет каждое её место закрепления с текстом плана;
-> - **запись пользователя и группы — набор атрибутов**, которые пишутся отдельными
->   командами ОС. Повтор при `creating` дописывает недостающие атрибуты записи,
->   отсутствовавшей при записи намерения; атрибут с другим значением — отказ (§3.3
->   «Создание учётки»). Граница атомарности команд ОС названа;
-> - **синтаксическое состояние PAX** — отдельно от применяемых значений: повтор
->   игнорируемого ключа и второй `x` подряд отвергаются (§3.3 п. 3).
+> **rev 8, after round stage1-r6** (`stage1-r6-codex.md`: 0 blocker, 2 major, 1 minor). The model
+> was stronger than the plan: it settled facts where the sequences of the plan did not
+> require it (`r6-local-check/`):
+> - **settling at lock acquisition** — `settle_on_acquire`: the writer, right after
+>   `flock`, before the snapshot, `recover_pending` and account creation, settles the sources of all facts
+>   of the table and of the account. The decisions "already done / keep / roll back" outside `drive` use
+>   only settled facts (§3.3 "Synchronization", item 1). The model settles only where
+>   the plan settles, and the check reconciles each of its settling places with the text of the plan;
+> - **the user and group record is a set of attributes** that are written by separate
+>   OS commands. A retry at `creating` writes the missing attributes of a record
+>   that was absent when the intent was written; an attribute with a different value is a refusal (§3.3
+>   "Account creation"). The atomicity boundary of the OS commands is named;
+> - **the syntactic state of PAX** — separate from the applied values: a repeat of
+>   an ignored key and a second `x` in a row are rejected (§3.3 item 3).
 >
-> **rev 8, после круга stage1-r7** (`stage1-r7-codex.md`: 0 blocker, 1 major, 2 minor). Вторая
-> форма класса «модель сильнее плана»: синхронизации внутри примитивов модели не были
-> частью контрактов плана (`remove_own_tree`), и сверка r6 их не видела (`r7-local-check/`):
-> - **протоколы долговечности примитивов — данные** (`PROTOCOLS`): модель исполняет только
->   их, спека показывает их отображение, тест плана сверяет с ними события `fsutil`. Каждая
->   синхронизация каждого протокола проверяется двойником (§3.3 «Протоколы примитивов»);
-> - **`init` при `pending.toml`** допустим только без `install.toml` — продолжение или откат
->   прерванной первой установки (§3.3 «Незавершённая установка»).
+> **rev 8, after round stage1-r7** (`stage1-r7-codex.md`: 0 blocker, 1 major, 2 minor). The second
+> form of the class "the model is stronger than the plan": the syncs inside the primitives of the model were not
+> part of the plan's contracts (`remove_own_tree`), and the reconciliation of r6 did not see them (`r7-local-check/`):
+> - **the durability protocols of the primitives are data** (`PROTOCOLS`): the model executes only
+>   them, the spec shows their rendering, the plan's test reconciles the `fsutil` events with them. Every
+>   sync of every protocol is checked by a twin (§3.3 "Primitive protocols");
+> - **`init` with `pending.toml`** is admissible only without `install.toml` — the continuation or rollback
+>   of an interrupted first installation (§3.3 "Unfinished installation").
 >
-> **rev 8, после круга stage1-r8** (`stage1-r8-codex.md`: 0 blocker, 2 major). Третья форма
-> «модель сильнее плана» — в композиции: откат удалял staging иначе, чем `verify`, а модель
-> исполняла собственную цепочку с закреплением и пропуском отсутствующего (`r8-local-check/`):
-> - **маршруты действий и отката — данные** (`ROUTES`): шаги по порядку с условием перед
->   каждым; условие — факт, прочитанный `lstat` через дескриптор родителя root, ложное —
->   шаг пропускается, а сам примитив отсутствующий объект отвергает. Модель исполняет только
->   маршруты, спека — их отображение, тест плана сверяет с ними настоящую последовательность
->   вызовов. Двойники снимают каждое условие и каждую синхронизацию (§3.3 «Маршруты»);
-> - **`prepare_dir` передаёт каталог дескриптором**: дескриптор берётся, пока каталог root и
->   пуст; `fchown` через него — момент передачи; после неё root только `fsync` и `close` этого
->   дескриптора, путь не открывается (§3.3 «Протоколы примитивов», §3.8).
+> **rev 8, after round stage1-r8** (`stage1-r8-codex.md`: 0 blocker, 2 major). The third form of
+> "the model is stronger than the plan" — in composition: the rollback removed staging differently from `verify`, and the model
+> executed its own chain with settling and with skipping of what is absent (`r8-local-check/`):
+> - **the routes of actions and of rollback are data** (`ROUTES`): steps in order with a condition before
+>   each; the condition is a fact read by `lstat` through the descriptor of root's parent, false —
+>   the step is skipped, while the primitive itself rejects an absent object. The model executes only
+>   routes, the spec is their rendering, the plan's test reconciles the real sequence
+>   of calls with them. Twins remove every condition and every sync (§3.3 "Routes");
+> - **`prepare_dir` hands the directory over by descriptor**: the descriptor is taken while the directory is root's and
+>   empty; `fchown` through it is the moment of the transfer; after it root only does `fsync` and `close` of this
+>   descriptor, the path is not opened (§3.3 "Primitive protocols", §3.8).
 >
-> **rev 8, после круга stage1-r9** (`stage1-r9-codex.md`: 0 blocker, 1 major). Четвёртая форма
-> того же класса — внутри листа маршрута: `transfer_check` сам удалял `build_home/tmp` и
-> `cache` (повтор `verify` после прерванной очистки отказывал на отсутствующем каталоге), а
-> `install_admin` сам ставил Python, удалял `admin/<id>` и писал отметку. Механизм
+> **rev 8, after round stage1-r9** (`stage1-r9-codex.md`: 0 blocker, 1 major). The fourth form
+> of the same class — inside a route leaf: `transfer_check` itself removed `build_home/tmp` and
+> `cache` (a retry of `verify` after an interrupted cleanup refused on the absent directory), and
+> `install_admin` itself installed Python, removed `admin/<id>` and wrote the mark. The mechanism
 > (`r9-local-check/`):
-> - **у каждого листа — вид и полный набор эффектов** (`CALLS`): протокол, проверка (не
->   меняет ничего), процесс (только процессы `df-build`) или запуск от `df-build` (меняет
->   только названные объекты `df-build`). Лист не содержит других листьев; всё, что меняет
->   состояние, — шаг протокола или шаг маршрута (§3.3 «Листья маршрутов»);
-> - **отсутствующий объект** — успех только у примитивов из `ABSENT_OK`
->   (`cleanup_tree`, `cleanup_build_home`); отсутствие внутри `build_home` определяет
->   `df-build`, а не root;
-> - **административный Python** — отдельный лист маршрута `admin` со своим протоколом
->   (`.staging`, `sync_tree`, `rename`); его каталог — источник фактов `A` и `intact`
+> - **every leaf has a kind and a full set of effects** (`CALLS`): a protocol, a check (changes
+>   nothing), a process (only the processes of `df-build`) or a run as `df-build` (changes
+>   only the named objects of `df-build`). A leaf contains no other leaves; everything that changes
+>   state is a protocol step or a route step (§3.3 "Route leaves");
+> - **an absent object** is a success only for the primitives from `ABSENT_OK`
+>   (`cleanup_tree`, `cleanup_build_home`); absence inside `build_home` is determined by
+>   `df-build`, not by root;
+> - **the administrative Python** is a separate leaf of the route `admin` with its own protocol
+>   (`.staging`, `sync_tree`, `rename`); its directory is a source of the facts `A` and `intact`
 >   (§3.9);
-> - каждое условие маршрута читает только закрепляемые каталоги (`GUARD_SOURCES`).
+> - every route condition reads only settled directories (`GUARD_SOURCES`).
 >
-> **rev 8, после круга stage1-r10** (`stage1-r10-codex.md`: 0 blocker, 2 major, 1 minor).
-> Сверка r9 сравнивала множества имён и теряла порядок, цели и кратность вызовов: копию
-> синхронизировали и приёмник, и `accept_copy`; завершение производителя скрыто вызывало
-> уборку процессов; в таблице действий плана пропало второе удаление `cleanup`. Механизм
+> **rev 8, after round stage1-r10** (`stage1-r10-codex.md`: 0 blocker, 2 major, 1 minor).
+> The reconciliation of r9 compared sets of names and lost the order, the targets and the multiplicity of calls: the copy
+> was synced both by the receiver and by `accept_copy`; the ending of the producer covertly invoked
+> process reaping; the second removal of `cleanup` disappeared from the plan's action table. The mechanism
 > (`r10-local-check/`):
-> - **эффекты листа — последовательность** (§3.3 «Листья маршрутов»): у каждого листа,
->   обёртки и вспомогательной функции плана — строка «Эффекты:»; её развёртка равна шагам
->   протокола или вида — порядок, кратность, объекты; у каждой синхронизации один
->   владелец. Завершение производителя — объявленный шаг протокола `accept_copy`;
-> - таблица действий плана — отображение полной развёртки маршрутов с условиями и
->   объектами, повторы не схлопываются;
-> - **готовность административной среды — один предикат** для `A` и `intact`: код с
->   нужным digest и Python профиля; различается только авторитет digest (§3.3 «Факты»,
->   §3.9). Долговечность содержимого Python — не факт: её обеспечивает протокол;
-> - `.staging` после установки Python удаляет следующий шаг маршрута `admin`.
+> - **the effects of a leaf are a sequence** (§3.3 "Route leaves"): every leaf,
+>   wrapper and helper function of the plan has a line "Effects:"; its expansion equals the steps
+>   of the protocol or of the kind — order, multiplicity, objects; every sync has one
+>   owner. The ending of the producer is a declared step of the protocol `accept_copy`;
+> - the plan's action table is a rendering of the full expansion of the routes with conditions and
+>   objects, repeats are not collapsed;
+> - **the readiness of the administrative environment is one predicate** for `A` and `intact`: the code with
+>   the required digest and the Python of the profile; only the authority of the digest differs (§3.3 "Facts",
+>   §3.9). The durability of the Python content is not a fact: it is ensured by the protocol;
+> - `.staging` after the Python installation is removed by the next step of the route `admin`.
 >
-> **rev 8, после круга stage1-r11** (`stage1-r11-codex.md`: 0 blocker, 1 major, 3 minor).
-> Одна последовательность эффектов не описывала исходы очистки дерева сборщика: удаление
-> ссылки возвращалось без закрепления, карантин закреплял два каталога, и сверка это
-> исключала. Механизм (`r11-local-check/`):
-> - **варианты протокола**: у примитива с разными исходами (`cleanup_tree`: дерево,
->   ссылка, карантин, нет объекта, отказ) у каждого варианта свои точные шаги; модель
->   исполняла один, а равенство остальных выводилось из формы шагов (r12 заменил это
->   исполнением каждого варианта); синхронизацию нельзя исключить из сверки;
-> - операции шагов протокола — один перечень, синхронизации выбираются только по нему;
-> - **версия административного Python хранится рядом с `admin_digest`** — в отметке
->   `admin` и в записи `releases.toml` — и передаётся в предикат готовности из того же
->   источника (§3.3 «Факты», §3.7, §3.9);
-> - итоговая проверка модели не зависит от переключателей фактов;
-> - частичная копия после отказа приёма остаётся до следующего маршрута — во всех
->   местах спеки и плана (проверка по понятию, а не по фразе).
+> **rev 8, after round stage1-r11** (`stage1-r11-codex.md`: 0 blocker, 1 major, 3 minor).
+> One sequence of effects did not describe the outcomes of the cleanup of the builder's tree: the removal
+> of a link returned without settling, the quarantine settled two directories, and the reconciliation
+> excluded this. The mechanism (`r11-local-check/`):
+> - **protocol variants**: for a primitive with different outcomes (`cleanup_tree`: tree,
+>   link, quarantine, no object, refusal) every variant has its own exact steps; the model
+>   executed one, and the equality of the rest was derived from the form of the steps (r12 replaced this with
+>   the execution of every variant); a sync cannot be excluded from the reconciliation;
+> - the operations of protocol steps are one list, syncs are selected only by it;
+> - **the version of the administrative Python is stored next to `admin_digest`** — in the mark
+>   `admin` and in the `releases.toml` record — and is passed into the readiness predicate from the same
+>   source (§3.3 "Facts", §3.7, §3.9);
+> - the final check of the model does not depend on fact switches;
+> - a partial copy after an intake refusal stays until the next route — in all
+>   places of the spec and the plan (a check by concept, not by phrase).
 >
-> **rev 8, после круга stage1-r12** (`stage1-r12-codex.md`: 0 blocker, 1 major, 2 minor).
-> У `seal` повтор пропускал создание контейнера без отдельного варианта; вариант `failed`
-> очистки обещал «изменений нет», хотя очиститель уже мог изменить дерево; равенство
-> вариантов выводилось из формы шагов, которая теряет порядок изменения относительно
-> закреплений. Механизм (`r12-local-check/`):
-> - **вариант выбирает условие** (`VARIANT_WHEN`), и **модель исполняет каждый вариант**
->   (исход очистителя — ветвление), кроме названных с причиной (`NOT_MODELED`); прогон
->   проверяет, что исполнил все остальные. Шаг по условию не пропускается — у `seal`
->   варианты `new` и `reuse` (§3.3 «Протоколы примитивов»);
-> - **граница наблюдения очистителя**: изменения и закрепления root и запуски от
->   `df-build`; запуск очистителя — шаг каждого варианта, который его выполняет;
-> - модель проверяет постусловие каждого вызова протокола — своё изменение закреплено до
->   возврата — и потерю дерева из родителя и карантина одновременно;
-> - **карантин закрепляется первым в `settle`**: найдено моделью — процесс, прерванный
->   между переносом в карантин и его закреплением, оставлял оба каталога незакреплёнными, и
->   `settle` закреплял родителя раньше карантина (§3.3 п. 1, «Очистка»);
-> - глубина двойника «Python в `A`/`intact`» названа и сверяется с текстом.
+> **rev 8, after round stage1-r12** (`stage1-r12-codex.md`: 0 blocker, 1 major, 2 minor).
+> In `seal` a retry skipped the creation of the container without a separate variant; the variant `failed`
+> of the cleanup promised "no changes", although the cleaner could already have changed the tree; the equality
+> of variants was derived from the form of the steps, which loses the order of a change relative to
+> the settlings. The mechanism (`r12-local-check/`):
+> - **a condition selects the variant** (`VARIANT_WHEN`), and **the model executes every variant**
+>   (the outcome of the cleaner is a branching), except those named with a reason (`NOT_MODELED`); the run
+>   checks that it executed all the rest. A step is not skipped by a condition — `seal` has
+>   the variants `new` and `reuse` (§3.3 "Primitive protocols");
+> - **the observation boundary of the cleaner**: root's changes and settlings and the runs as
+>   `df-build`; the run of the cleaner is a step of every variant that performs it;
+> - the model checks the postcondition of every protocol call — its own change is settled before
+>   the return — and the loss of the tree from the parent and from the quarantine at the same time;
+> - **the quarantine is settled first in `settle`**: found by the model — a process interrupted
+>   between the move into the quarantine and its settling left both directories unsettled, and
+>   `settle` settled the parent before the quarantine (§3.3 item 1, "Cleanup");
+> - the depth of the twin "Python in `A`/`intact`" is named and reconciled with the text.
 >
-> **rev 8, после круга stage1-r13** (`stage1-r13-codex.md`: 0 blocker, 0 major, 3 minor).
-> Механизм (`r13-local-check/`):
-> - исход «очистка не удалась» определён один раз — команда очистителя не уложилась в срок
->   или вернула ненулевой код, либо `rmdir` вернул `ENOTEMPTY` — и входит в условия
->   карантина и `failed` (§3.3 «Протоколы примитивов»); выбор варианта — функция данных;
-> - модель решает о потере дерева по его идентичности, а не по полю: второе дерево по тому
->   же пути не скрывает потерю первого;
-> - случаи двойников синхронизаций (с родителем) и нужные из них — данные, общие для
->   модели и плана.
+> **rev 8, after round stage1-r13** (`stage1-r13-codex.md`: 0 blocker, 0 major, 3 minor).
+> The mechanism (`r13-local-check/`):
+> - the outcome "the cleanup failed" is defined once — a cleaner command did not finish in time
+>   or returned a nonzero code, or `rmdir` returned `ENOTEMPTY` — and enters the conditions of
+>   the quarantine and of `failed` (§3.3 "Primitive protocols"); the choice of the variant is a function of data;
+> - the model decides about the loss of a tree by its identity, not by a field: a second tree at the
+>   same path does not hide the loss of the first;
+> - the cases of the sync twins (with the parent) and the needed ones among them are data shared by
+>   the model and the plan.
 >
-> **rev 8, после круга stage1-r14** (`stage1-r14-codex.md`: 0 blocker, 0 major, 2 minor —
-> оба в проверочных механизмах). Механизм (`r14-local-check/`):
-> - номер дерева в модели — одна жизнь: новое дерево получает номер, которого нет ни в
->   одном возможном прошлом или настоящем состоянии, а история номеров, которые не могут
->   вернуться, отбрасывается; новое незакреплённое дерево не наследует «было закреплено»;
-> - тест выбора варианта очистки вычисляет ожидание из функции выбора в самом коде теста,
->   и проверка разбирает этот код, а не пояснение.
+> **rev 8, after round stage1-r14** (`stage1-r14-codex.md`: 0 blocker, 0 major, 2 minor —
+> both in the checking mechanisms). The mechanism (`r14-local-check/`):
+> - the tree number in the model is one life: a new tree gets a number that is present in
+>   no possible past or present state, and the history of numbers that cannot
+>   come back is dropped; a new unsettled tree does not inherit "was settled";
+> - the test of the cleanup variant selection computes the expectation from the selection function in the test code itself,
+>   and the check parses this code, not the explanation.
 >
-> **rev 8, после круга stage1-r15** (`stage1-r15-codex.md`: 0 blocker, 0 major, 1 minor —
-> в проверочном механизме). Механизм (`r15-local-check/`): тест выбора варианта очистки
-> сверяется целиком с единственной допустимой синтаксической структурой (декоратор,
-> параметры, каждая инструкция до конца тела), а не по наличию отдельных фрагментов;
-> подмена ожидания после верного вычисления и константа в сравнении исхода отвергаются.
+> **rev 8, after round stage1-r15** (`stage1-r15-codex.md`: 0 blocker, 0 major, 1 minor —
+> in the checking mechanism). The mechanism (`r15-local-check/`): the test of the cleanup variant selection
+> is reconciled as a whole with the only admissible syntactic structure (the decorator,
+> the parameters, every statement to the end of the body), not by the presence of separate fragments;
+> a substitution of the expectation after a correct computation and a constant in the comparison of the outcome are rejected.
 >
-> **rev 8, после круга stage1-r16** (`stage1-r16-codex.md`: 0 blocker, 0 major, 1 minor —
-> в проверочном механизме). Механизм (`r16-local-check/`): тест выбора находит
-> Python-парсер, а не признаки строк: Python-блок плана, где он назван, разбирается
-> целиком, определение теста должно быть ровно одно, и только затем оно сверяется с
-> допустимой структурой.
+> **rev 8, after round stage1-r16** (`stage1-r16-codex.md`: 0 blocker, 0 major, 1 minor —
+> in the checking mechanism). The mechanism (`r16-local-check/`): the selection test is found by
+> the Python parser, not by features of lines: the Python block of the plan where it is named is parsed
+> as a whole, there must be exactly one definition of the test, and only then is it reconciled with
+> the admissible structure.
 >
-> **rev 8, после круга stage1-r17** (`stage1-r17-codex.md`: 0 blocker, 0 major, 1 minor —
-> в проверочном механизме). Механизм (`r17-local-check/`): тест выбора — всё содержимое
-> своего помеченного блока плана (`python selection-test`), сверяемое с эталоном как модуль
-> целиком; каждый Python-блок плана разбирается; ни один другой блок не называет тест, не
-> связывает имён, которые тест читает, и не использует рефлексивного переназначения.
+> **rev 8, after round stage1-r17** (`stage1-r17-codex.md`: 0 blocker, 0 major, 1 minor —
+> in the checking mechanism). The mechanism (`r17-local-check/`): the selection test is the whole content
+> of its own labelled block of the plan (`python selection-test`), reconciled with the reference as a module
+> as a whole; every Python block of the plan is parsed; no other block names the test,
+> binds names that the test reads, or uses reflective reassignment.
 >
-> **rev 8, после круга stage1-r18** (`stage1-r18-codex.md`: 0 blocker, 0 major, 2 minor —
-> в проверочном механизме). Механизм (`r18-local-check/`): связывания имён читаются из
-> таблицы символов компилятора, а не из списка видов узлов; вне блока теста его имена
-> используются только по разрешённому договору (данные — никак, функция — только вызовом,
-> `pytest` — только вызовом по цепочке атрибутов).
+> **rev 8, after round stage1-r18** (`stage1-r18-codex.md`: 0 blocker, 0 major, 2 minor —
+> in the checking mechanism). The mechanism (`r18-local-check/`): name bindings are read from
+> the compiler's symbol table, not from a list of node kinds; outside the test block its names
+> are used only under the permitted contract (data — in no way, the function — only by a call,
+> `pytest` — only by a call along a chain of attributes).
 >
-> **rev 9** (26.10, план этапа 2a `2026-10-26-df-installer-stage2a.md`; решения владельца
-> 26.10). Этап 2 разделён на **2a** и **2b** (§2.5, §10): `merge` требует `act_premerge`
-> части B, а часть B ждёт M0 steward. 2a — роли, sudoers, запускатели, `df-run-start`,
-> издатель целиком без исполнения мержа (`merge` маршрутизирует вид и отвечает
-> `refused: precheck_unavailable`); 2b — живые строки мержа §4.5, поверхность candidate D16,
-> вид stop. Издатель и `df-run-start` исполняются из административной среды (§4.1, §5.7):
-> ключ App держит процесс, которому `df-build` кода не поставлял; подпись JWT —
-> утверждённым `openssl` (§3.7). Периметр в 2a без привязки `df-trust`: нет
-> `trust.toml` — `unavailable: no_binding` (§6.1). Стенд живых строк 2a — приватный репо
-> владельца, App спайка, PAT machine user на стенд, секреты в environment с одобрением
-> владельца (план, «Решения» п. 2).
+> **rev 9** (26.10, the stage 2a plan `2026-10-26-df-installer-stage2a.md`; owner decisions
+> 26.10). Stage 2 is split into **2a** and **2b** (§2.5, §10): `merge` requires `act_premerge`
+> of part B, and part B waits for M0 of steward. 2a — the roles, sudoers, the launchers, `df-run-start`,
+> the whole publisher without merge execution (`merge` routes the kind and answers
+> `refused: precheck_unavailable`); 2b — the live merge rows of §4.5, the candidate surface D16,
+> the kind stop. The publisher and `df-run-start` are executed from the administrative environment (§4.1, §5.7):
+> the App key is held by a process to which `df-build` supplied no code; the JWT signature — by
+> the approved `openssl` (§3.7). The perimeter in 2a is without a `df-trust` binding: no
+> `trust.toml` — `unavailable: no_binding` (§6.1). The stand of the live rows of 2a is a private repo
+> of the owner, the App of the spike, the PAT of the machine user for the stand, the secrets in an environment with the owner's
+> approval (the plan, "Decisions" item 2).
 >
-> **rev 9, круги stage2a-r1…r5** (локальный цикл Codex 26.10; r1 — 12 major, r2 — 8, r3 — 4,
-> r4 — 3, r5 — converged, 1 minor исправлен без повтора). В спеку из кругов: схема ответа
-> издателя `df/publisher-response/v1` и `unavailable` как состояние периметра (§5.5);
-> подготовка до кода релиза и человеческие входы `darkfactory launch|run` (§4.2, §5.8);
-> `SUDO_UID` в таблице §4.5; потеря питания SQLite вне v1 — **решение владельца 26.10**
-> (§0, §6.1). Остальное — в плане этапа 2a.
+> **rev 9, rounds stage2a-r1…r5** (the local Codex loop 26.10; r1 — 12 major, r2 — 8, r3 — 4,
+> r4 — 3, r5 — converged, 1 minor fixed without a repeat). Into the spec from the rounds: the schema of the publisher's
+> response `df/publisher-response/v1` and `unavailable` as a perimeter state (§5.5);
+> the preparation before the release code and the human entry points `darkfactory launch|run` (§4.2, §5.8);
+> `SUDO_UID` in the table of §4.5; SQLite power loss is outside v1 — **owner decision 26.10**
+> (§0, §6.1). The rest is in the stage 2a plan.
 >
-> **rev 10** (03.11, план этапа 2b `2026-11-03-df-installer-stage2b.md`; решения владельца
-> 03.11). Предпроверку `merge` исполняет отдельная роль ОС **`df-precheck`** без ключа App:
-> административное дерево (§3.9) дополняется модулями `governance/` предпроверки и
-> каталогом `site/` с чистым Python (steward, pyyaml; без нативных расширений), держатель
-> ключа остаётся на stdlib (§4.1). Вердикт связан с запросом; издатель сам держит свои
-> ограничения; граница — изоляция защищает секреты издателя, но не правильность вердикта
-> скомпрометированной предпроверки (§5.4). Вид stop — шаблон `APPROVAL_STOP_TEMPLATE`
-> контракта `approval-branches`; способ мержа издателя — `squash`; бриф до части C —
-> отказ (§5.4). **В 2b исполняется только вид stop**: предпроверки candidate и finalize
-> требуют привязки `df-trust`, источника эпох и контекста credentials — они переходят в
-> этап 3 вместе с ними (круг stage2b-r1; принято владельцем 03.11, как и вариант Б и предпосылка сверки). Фазы операции `merge` и
-> восстановление по ним (§5.6). Живая приёмка 2b — маршрут stop; candidate/finalize в 2b
-> не реализованы (§10).
+> **rev 10** (03.11, the stage 2b plan `2026-11-03-df-installer-stage2b.md`; owner decisions
+> 03.11). The pre-check of `merge` is executed by a separate OS role **`df-precheck`** without the App key:
+> the administrative tree (§3.9) is extended with the `governance/` modules of the pre-check and
+> the directory `site/` with pure Python (steward, pyyaml; without native extensions), the holder
+> of the key stays on stdlib (§4.1). The verdict is bound to the request; the publisher itself holds its own
+> restrictions; the boundary — the isolation protects the publisher's secrets, but not the correctness of the verdict
+> of a compromised pre-check (§5.4). The kind stop — the template `APPROVAL_STOP_TEMPLATE`
+> of the contract `approval-branches`; the publisher's merge method — `squash`; a brief before part C —
+> a refusal (§5.4). **In 2b only the kind stop is executed**: the pre-checks of candidate and finalize
+> require the `df-trust` binding, the epoch source and the credentials context — they move to
+> stage 3 together with them (round stage2b-r1; accepted by the owner 03.11, as were option B and the reconciliation prerequisite). The phases of the operation `merge` and
+> the recovery by them (§5.6). The live acceptance of 2b — the route stop; candidate/finalize are not
+> implemented in 2b (§10).
 >
-> **rev 11** (04.11, подготовка этапа 3: сверка с построенным в 2a/2b, круги Codex по доступу к
-> доверию; **подписана владельцем 04.11**). Сверка R1–R23 и схема доступа к доверию:
-> - **этап 3 разделён на 3a и 3b** (§2.5, §10): 3a — плоскость доверия (`setup-trust`,
->   привязка, источник эпох, живой периметр) и предпроверка candidate/finalize; 3b —
->   подключение продукта; спайк форк-профиля — до плана 3b (§6.3);
-> - **спека A rev 18** вместо rev 16 (§12): токен истории (С-1) и default branch источника
->   политики (С-2) — что это меняет для B, сказано в §12;
-> - **доступ к доверию — одна схема** (§6.1): журнал эпох и историю понимает только
->   `governance/act_trust` в `df-precheck` (новая операция протокола v2 `op: trust`) или в
->   процессе человека; издатель и root — только stdlib JSON/TOML и сверяют ответ сами; второго
->   разборщика `epochs.yaml` нет; новая административная операция издателя `trust-status`
->   (§5.2); долговечная принятая голова корня, каждая наблюдённая голова — переход от неё,
->   находка регистрируется до принятия (write-ahead) (§6.1;
->   ревью S3-B11 N1/N2); перепроверки R2/R3: состояние доверия держит только издатель
->   (`trust_heads`, `trust_observations`, события), проверяющий без состояния, один инвариант И
->   («незавершённое наблюдение или блокирующее событие — не `clear` ни на одном маршруте»),
->   регистрация находок независима от CAS продвижения головы, история — по SHA, настройки — на
->   момент наблюдения («Граница»), `source.env` → холодный путь, идентичность корня при
->   `--rebind`; перепроверка R4: метаинвариант К (не воспроизводимое точно — консервативное
->   событие; воспроизводим ⇔ все неизменяемые входы маршрута закреплены, для `merge` — и голова
->   `approval-policy`, закреплённая издателем до вызова; R5: одна идентичность полного
->   контекста `ctx_id` при создании, дедупликации, повторе, сверке и регистрации, допустимые
->   находки по маршруту-источнику, цепочка координат P от идентификатора, дескриптор
->   диапазонов, обязательный конверт вердикта в бюджете), признак `restored`, окончательный допуск мержа одной транзакцией издателя,
->   правило эпохи регистрации, бюджет вердикта, общее правило границы о происхождении;
-> - **токен истории** — общий профиль `gh` `/etc/df/history-gh` (`root:df-history`, `0750`),
->   группа `df-history` = издатель, проверяющий, оператор; каждый получает токен сам через
->   локальный `gh auth token` (§4.1, §6.1); **договор запуска `gh` и `git`** — утверждённые
->   пути, разрешительный список окружения, отдельный `HOME` вызова (§3.10; замер — draft
+> **rev 11** (04.11, the preparation of stage 3: the reconciliation with what was built in 2a/2b, the Codex rounds on access to
+> trust; **signed by the owner 04.11**). The reconciliation R1–R23 and the scheme of access to trust:
+> - **stage 3 is split into 3a and 3b** (§2.5, §10): 3a — the trust plane (`setup-trust`,
+>   the binding, the epoch source, the live perimeter) and the candidate/finalize pre-check; 3b —
+>   product onboarding; the spike of the fork profile — before the 3b plan (§6.3);
+> - **spec A rev 18** instead of rev 16 (§12): the history token (C-1) and the default branch of the policy
+>   source (C-2) — what this changes for B is said in §12;
+> - **access to trust is one scheme** (§6.1): the epoch log and the history are understood only by
+>   `governance/act_trust` in `df-precheck` (the new operation of protocol v2 `op: trust`) or in
+>   the human's process; the publisher and root — only stdlib JSON/TOML, and they reconcile the response themselves; there is no second
+>   parser of `epochs.yaml`; the new administrative operation of the publisher `trust-status`
+>   (§5.2); a durable accepted head of the root, every observed head is a transition from it,
+>   a finding is registered before the acceptance (write-ahead) (§6.1;
+>   review S3-B11 N1/N2); re-checks R2/R3: the trust state is held only by the publisher
+>   (`trust_heads`, `trust_observations`, events), the verifier is stateless, one invariant I
+>   ("an unfinished observation or a blocking event is not `clear` on any route"),
+>   the registration of findings is independent of the CAS of the head advance, the history — by SHA, the settings — as of
+>   the moment of the observation ("Boundary"), `source.env` → the cold path, the identity of the root at
+>   `--rebind`; re-check R4: meta-invariant K (what is not exactly reproducible is a conservative
+>   event; reproducible ⇔ all immutable inputs of the route are pinned, for `merge` — also the head of
+>   `approval-policy`, pinned by the publisher before the call; R5: one identity of the full
+>   context `ctx_id` at creation, deduplication, retry, reconciliation and registration, the admissible
+>   findings by the source route, the chain of coordinates P from the identifier, the range
+>   descriptor, the mandatory verdict envelope within the budget), the attribute `restored`, the final merge admission by one transaction of the publisher,
+>   the rule of the registration epoch, the verdict budget, the general boundary rule about provenance;
+> - **the history token** — the shared `gh` profile `/etc/df/history-gh` (`root:df-history`, `0750`),
+>   the group `df-history` = the publisher, the verifier, the operator; each gets the token itself through
+>   a local `gh auth token` (§4.1, §6.1); **the launch contract of `gh` and `git`** — approved
+>   paths, an allowlist of the environment, a separate `HOME` of the call (§3.10; the measurement — draft
 >   devtools#693);
-> - перечень дерева предпроверки — данные внутри `df/`, проверка полноты до импорта, путь
->   обновления установки 2b (§3.9);
-> - процессы человека без root могут импортировать `site/` (§3.9); строка оператора — два
->   раздельных результата (§4.5); `not_verified` с поимённым исключением владельца (§10);
->   уровень 3 в v1 не достигается приёмкой этапа (§2.5);
-> - §2.1 и §2.2 знают `df-precheck`; §5.4 — источник поверхности D16, мержер, `admin_digest`
->   вердикта, остаточное окно вершины базы; §8 — побочные эффекты проб.
-> Решения O1–O14 — **приняты владельцем 04.11** («Решения владельца» в конце §10; O8/O9 — в
-> названной там области). Вставленный текст ревью не есть одобрение владельца. Ревизия подписана
-> владельцем 04.11 после схождения договора состояния доверия (r6) и пары спека+план (pair r4).
+> - the list of the pre-check tree is data inside `df/`, a completeness check before import, the update
+>   path of a 2b installation (§3.9);
+> - processes of the human without root can import `site/` (§3.9); the operator row — two
+>   separate results (§4.5); `not_verified` with an exception named by the owner (§10);
+>   level 3 is not reached in v1 by the stage acceptance (§2.5);
+> - §2.1 and §2.2 know `df-precheck`; §5.4 — the source of the surface D16, the merger, the `admin_digest`
+>   of the verdict, the residual window of the base tip; §8 — the side effects of the probes.
+> Decisions O1–O14 — **accepted by the owner 04.11** ("Owner decisions" at the end of §10; O8/O9 — in
+> the scope named there). Pasted review text is not the owner's approval. The revision is signed
+> by the owner 04.11 after the convergence of the trust-state contract (r6) and of the spec+plan pair (pair r4).
 
-## 0. Суть
+## 0. Essence
 
-Стороннее лицо со своими учётками и своим `approval-policy` ставит себе только репо DarkFactory
-и подключает свои продукты так, что контур утверждения спеки A у него работает честно: человек
-утверждает approve-ревью, агенты не могут изменить политику и корень доверия, ревью и мерж
-выполняются от GitHub App через доверенного издателя, а модель с инструментами не держит ни
-человеческих credentials, ни ключа App.
+A third party with their own accounts and their own `approval-policy` installs only the DarkFactory
+repos and onboards their products so that the approval loop of spec A works honestly for them: a human
+approves with an approve review, agents cannot change the policy and the trust root, review and merge
+are performed as a GitHub App through a trusted publisher, and a model with tools holds neither
+human credentials nor the App key.
 
-**Единый контракт результата.** Установщик отвечает за согласованность четырёх вещей:
-установленное окружение, роли и их изоляция, источник политики и корень доверия, защита каждого
-подключённого продукта. Состояние выражается уровнями готовности **по продукту** (§2.4); «готов»
-никогда не выдаётся по частям этой совокупности.
+**A single result contract.** The installer is responsible for the consistency of four things:
+the installed environment, the roles and their isolation, the policy source and the trust root, the protection of every
+onboarded product. The state is expressed by readiness levels **per product** (§2.4); "ready"
+is never issued for parts of this whole.
 
-**Что спека не обещает.**
-- Предотвращение произвольного обращения агента к провайдеру моделей или к GitHub API в обход
-  штатного маршрута: гарантии сформулированы для штатного запускателя (§4, §5.7).
-- Обнаружение скрытого административного изменения защиты человеком-администратором (предпосылка
-  человеческого периметра спеки A §6.1).
-- Добросовестность устанавливаемых зависимостей: изоляция сборки защищает credentials, а не
-  содержимое кода (§3.2). Содержимое установленных пакетов против хешей wheel в v1 не
-  сверяется (§3.5); root код релиза не исполняет (§3.9).
-- Устойчивость установки к отключению питания: порядок записи спроектирован, но не испытан
-  (§3.3). То же для журнала периметра SQLite (rev 9, решение владельца 26.10): прагмы
-  выбраны по документации SQLite, эффективность прагм и восстановление после падения
-  процесса проверяются, потеря питания — не испытывается (§6.1).
-- Организации GitHub, контейнерный профиль ролей — не поддерживаются до отдельной приёмки (§11).
+**What the spec does not promise.**
+- Prevention of an arbitrary call by an agent to the model provider or to the GitHub API bypassing
+  the regular route: the guarantees are formulated for the regular launcher (§4, §5.7).
+- Detection of a hidden administrative change of the protection by a human administrator (the prerequisite
+  of the human perimeter of spec A §6.1).
+- Good faith of the installed dependencies: the build isolation protects credentials, not
+  the content of the code (§3.2). The content of the installed packages is not reconciled against wheel hashes in v1
+  (§3.5); root does not execute the release code (§3.9).
+- Resilience of the installation to power loss: the write order is designed but not tested
+  (§3.3). The same for the SQLite perimeter log (rev 9, owner decision 26.10): the pragmas
+  are chosen by the SQLite documentation, the effectiveness of the pragmas and the recovery after a process
+  crash are checked, power loss is not tested (§6.1).
+- GitHub organizations, a container profile of the roles — are not supported until a separate acceptance (§11).
 
-## 1. Основание и решения владельца
+## 1. Basis and owner decisions
 
-- **12.10:** утилита `df` живёт в devtools (`init`, `install`, `doctor`, `models`, `setup-repo`,
-  `setup-agent` и далее по этапам; публичная команда — `darkfactory`, rev 8, §3.9); набор репо и пины — только манифест зонтика, профили
-  установки; базовый набор — devtools, discovery, discovery-toolkit, disputatio, steward,
-  spec-runner; impresario — профиль; платформы — macOS arm64 и Ubuntu LTS x86_64. Роли —
-  **вариант Б**: machine user = автор PR, GitHub App = ревьюер и мержер, человек — отдельный
-  контур; варианты А и В — явные режимы. Независимость полномочий — отдельный OS-контекст
-  (требование, доказывается приёмкой, не предполагается). Проверка App — JWT/installation, не
-  `gh api user`. `setup-repo plan → apply` человеком. Модели фиксируются на старте прогона;
-  смена при `resume` — событие. Приёмка: CI против живой; без credentials — `not_verified`.
-  **27.10 (владелец):** v1 требует классический sudo 1.9 (sudo.ws); sudo-rs (замер: раннер
-  CI Ubuntu 26.04) отклоняется с инструкцией переключить альтернативу sudo на sudo.ws.
-- **Spike 12.10** (`df-roles-probe`): approve App засчитывается ruleset-ом, App мержит,
-  `merged_by` Bot → `classify_actor = agent`; отказ на человеческом пути — CODEOWNERS по путям +
-  `require_code_owner_review`; токен установки App живёт час.
-- **13.10 (этот брейншторм):** одна спека с четырьмя этапами (§2.5); роли — три технических
-  пользователя плюс сборщик (§4); издатель — фиксированная команда sudoers (§5); форк-профиль для
-  публичных личных продуктов после спайка, приватные — write с обнаружением (§6.3); корень
-  доверия — отдельный репо `df-trust` (спека A rev 16); раскладка `/opt/df` + `/etc/df` +
-  `/var/lib/df` (§3); модели — выбор за человеком, авторизация по роли (§3.6).
+- **12.10:** the utility `df` lives in devtools (`init`, `install`, `doctor`, `models`, `setup-repo`,
+  `setup-agent` and further by stages; the public command is `darkfactory`, rev 8, §3.9); the set of repos and the pins — only the umbrella manifest, installation
+  profiles; the base set — devtools, discovery, discovery-toolkit, disputatio, steward,
+  spec-runner; impresario — a profile; the platforms — macOS arm64 and Ubuntu LTS x86_64. The roles —
+  **option B**: machine user = the PR author, GitHub App = the reviewer and merger, the human — a separate
+  loop; options A and C are explicit modes. Independence of authority — a separate OS context
+  (a requirement, proved by acceptance, not assumed). The App check — JWT/installation, not
+  `gh api user`. `setup-repo plan → apply` by a human. Models are fixed at the start of a run;
+  a change at `resume` is an event. Acceptance: CI versus live; without credentials — `not_verified`.
+  **27.10 (owner):** v1 requires the classic sudo 1.9 (sudo.ws); sudo-rs (measured: the CI
+  runner Ubuntu 26.04) is rejected with an instruction to switch the sudo alternative to sudo.ws.
+- **Spike 12.10** (`df-roles-probe`): an App approve is counted by the ruleset, the App merges,
+  `merged_by` Bot → `classify_actor = agent`; the refusal on the human path — CODEOWNERS by paths +
+  `require_code_owner_review`; the App installation token lives for an hour.
+- **13.10 (this brainstorm):** one spec with four stages (§2.5); the roles — three technical
+  users plus the builder (§4); the publisher — a fixed sudoers command (§5); the fork profile for
+  public personal products after the spike, private ones — write with detection (§6.3); the trust
+  root — a separate repo `df-trust` (spec A rev 16); the layout `/opt/df` + `/etc/df` +
+  `/var/lib/df` (§3); models — the choice is the human's, authorization per role (§3.6).
 
-## 2. Архитектура
+## 2. Architecture
 
-### 2.1. Контексты исполнения
+### 2.1. Execution contexts
 
-| Контекст | Что может | Чего не имеет |
+| Context | What it can do | What it does not have |
 |---|---|---|
-| **Человек** (обычный пользователь ОС) | личный GitHub; `sudo` для административных шагов `df`; approve-ревью (акт); `apply` планов; правки `approval-policy` и `df-trust` | — |
-| **`df-build`** | сеть, свой временный каталог; сборка релиза | credentials GitHub, ключей, моделей; доступа к каталогам ролей; `sudo` |
-| **`df-exec`** | рабочие чекауты продуктов; токен machine user; доступ к моделям исполнения; запрос `merge` у издателя; запуск ревью через `df-review-run` | ключа App, credentials человека, каталога `df-review`; записи в `/opt/df`, `/etc/df` |
-| **`df-review`** | изолированная копия проверяемого содержимого; доступ к моделям ревью; запросы `publish-review`, `read-token` | ключа App, токена machine user, credentials человека; записи в `/opt/df`, `/etc/df` |
-| **`df-publisher`** | ключ App продукта; публикация ревью, мерж, выпуск суженных токенов, запись маркеров нарушения; журнал периметра; вызов `df-precheck` фиксированной командой (rev 10); токен истории (группа `df-history`, rev 11) | моделей; запуска кода продукта; произвольных команд и произвольных запросов к GitHub API; кода `governance/` и `site/` (§3.9) |
-| **`df-precheck`** (rev 10) | административное дерево с `governance/` и `site/`: проверки видов мержа и проверка снимка доверия (§5.4, §6.1); суженный токен чтения продукта на один вызов — от издателя; токен истории (группа `df-history`, rev 11) | ключа App, токена machine user, журнала периметра и файлов издателя; своих правил sudoers; токенов записи |
+| **Human** (an ordinary OS user) | personal GitHub; `sudo` for the administrative steps of `df`; the approve review (the act); `apply` of plans; edits of `approval-policy` and `df-trust` | — |
+| **`df-build`** | network, its own temporary directory; the build of the release | credentials of GitHub, keys, models; access to the role directories; `sudo` |
+| **`df-exec`** | working checkouts of the products; the machine user token; access to the execution models; the `merge` request to the publisher; the launch of a review through `df-review-run` | the App key, the human's credentials, the `df-review` directory; write access to `/opt/df`, `/etc/df` |
+| **`df-review`** | an isolated copy of the reviewed content; access to the review models; the requests `publish-review`, `read-token` | the App key, the machine user token, the human's credentials; write access to `/opt/df`, `/etc/df` |
+| **`df-publisher`** | the App key of the product; publication of a review, merge, issue of narrowed tokens, recording of violation markers; the perimeter log; the call of `df-precheck` by a fixed command (rev 10); the history token (the group `df-history`, rev 11) | models; the launch of product code; arbitrary commands and arbitrary requests to the GitHub API; the code of `governance/` and `site/` (§3.9) |
+| **`df-precheck`** (rev 10) | the administrative tree with `governance/` and `site/`: the checks of the merge kinds and the check of the trust snapshot (§5.4, §6.1); a narrowed read token of the product for one call — from the publisher; the history token (the group `df-history`, rev 11) | the App key, the machine user token, the perimeter log and the publisher's files; sudoers rules of its own; write tokens |
 
-Бизнес-роли спеки A не меняются: автор PR — machine user, ревьюер и мержер — App продукта.
-Технически роль «ревьюер/мержер» разделена на недоверенную обработку содержимого (`df-review`,
-модель с инструментами) и выполнение разрешённых GitHub-операций (`df-publisher`): файл с правами
-`0600` защищает от **других пользователей**, а не от недоверенного процесса того же пользователя,
-поэтому модель и ключ App не могут принадлежать одному пользователю.
+The business roles of spec A do not change: the PR author is the machine user, the reviewer and merger is the App of the product.
+Technically the role "reviewer/merger" is split into the untrusted processing of content (`df-review`,
+a model with tools) and the execution of permitted GitHub operations (`df-publisher`): a file with the mode
+`0600` protects from **other users**, not from an untrusted process of the same user,
+so the model and the App key cannot belong to one user.
 
-### 2.2. Хранилища
+### 2.2. Stores
 
-| Путь | Владелец, режим | Содержимое |
+| Path | Owner, mode | Content |
 |---|---|---|
-| `/opt/df/releases/<id>/` | root, только чтение | неизменяемый релиз: пиненые чекауты инструментов, управляемый Python, окружения, `libexec/` (§3) |
-| `/opt/df/current` | root | ссылка на активный релиз; разрешается **один раз на операцию** (§3.5) |
-| `/opt/df/staging/` | root, `0711` | зона приёма (§3.3): `staging/<id>/` root `0711`, внутри `tree` сборщика; `.quarantine/` (root, `0711`) — остатки неудавшейся очистки, повторяются каждой установкой; та же ФС, что `releases/` |
-| `/opt/df/admin/<id>/` | root, только чтение | административный код `df` релиза `<id>` — из доверенного чекаута root, не из дерева сборщика (§3.9) |
-| `/opt/df/admin-python/` | root, только чтение | административный Python (§3.9); `df-build` к нему доступа на запись не имеет никогда |
-| `/opt/df/bin/darkfactory` | root, `0755` | административная команда (§3.9); `/usr/local/bin/darkfactory` — ссылка на неё |
-| `/etc/df/` | root | конфигурация установки: `install.toml`, `trust.toml`, `products.toml`, `publisher.toml`, `models.toml` (§3.7) |
-| `/etc/df/secrets/` | `df-publisher`, `0400` на файл, каталог `0700` | ключ App продукта |
-| `/var/lib/df/perimeter/events.sqlite` | `df-publisher`, `0700` каталог | журнал событий периметра (спека A §6.3, §6.1 этой спеки): транзакционная SQLite; **открывает только издатель** (`record-violation`, `perimeter-status`, человеческие `inspect`/`resolve` через `sudo -u df-publisher`); потребители базу не читают |
-| `/var/lib/df/runs/` | root (пишет), читаемо издателем | реестр прогонов: `run_id` → релиз, отправитель, время (§5.8) |
-| `/var/lib/df/install/` | root | журнал, блокировка писателей, счётчик поколений `generation`, незавершённая установка `pending.toml`, служебные учётки `accounts.toml`, отметки приёма (§3.2, §3.3) |
-| `/var/lib/df/publisher/` | `df-publisher`, `0700` | журнал запросов издателя, намерения, результаты сверки (§5.6) |
-| `/var/lib/df/doctor/` | root | результаты проб моделей и проверок от имени ролей (§3.6, §8) |
-| `/var/lib/df/evidence/` | root | evidence периметра (§6.2), сквозной приёмки (§7.1), планов `apply` (§6.4) |
-| `~df-exec/`, `~df-review/` | своя роль, `0700` | рабочие данные, авторизация моделей, токен machine user (только `df-exec`) |
-| `~df-precheck/` | `df-precheck`, `0700` | временные снимки истории, `precheck.lock`; долговечного состояния доверия **нет** (rev 11, §6.1) |
-| `/etc/df/history-gh/` | root, группа `df-history`, `0750`; файлы `0640` | профиль `gh` токена истории (спека A rev 18); пишет только root (`setup-trust`, §6.2); путь называет `trust.toml` (`history_gh_config_dir`) (rev 11) |
-| (состояние доверия) | в `events.sqlite` (таблицы `trust_heads`, `trust_observations`, §6.1) | принятые головы и наблюдения корней — единственное долговечное состояние доверия, владелец — издатель (rev 11) |
+| `/opt/df/releases/<id>/` | root, read only | the immutable release: pinned checkouts of the tools, the managed Python, the environments, `libexec/` (§3) |
+| `/opt/df/current` | root | the link to the active release; resolved **once per operation** (§3.5) |
+| `/opt/df/staging/` | root, `0711` | the intake zone (§3.3): `staging/<id>/` root `0711`, inside it the builder's `tree`; `.quarantine/` (root, `0711`) — the remains of a failed cleanup, retried by every installation; the same FS as `releases/` |
+| `/opt/df/admin/<id>/` | root, read only | the administrative code of `df` of the release `<id>` — from root's trusted checkout, not from the builder's tree (§3.9) |
+| `/opt/df/admin-python/` | root, read only | the administrative Python (§3.9); `df-build` never has write access to it |
+| `/opt/df/bin/darkfactory` | root, `0755` | the administrative command (§3.9); `/usr/local/bin/darkfactory` is a link to it |
+| `/etc/df/` | root | the configuration of the installation: `install.toml`, `trust.toml`, `products.toml`, `publisher.toml`, `models.toml` (§3.7) |
+| `/etc/df/secrets/` | `df-publisher`, `0400` per file, the directory `0700` | the App key of the product |
+| `/var/lib/df/perimeter/events.sqlite` | `df-publisher`, `0700` directory | the perimeter event log (spec A §6.3, §6.1 of this spec): a transactional SQLite; **opened only by the publisher** (`record-violation`, `perimeter-status`, the human `inspect`/`resolve` through `sudo -u df-publisher`); consumers do not read the database |
+| `/var/lib/df/runs/` | root (writes), readable by the publisher | the run registry: `run_id` → release, sender, time (§5.8) |
+| `/var/lib/df/install/` | root | the journal, the writers' lock, the generation counter `generation`, the unfinished installation `pending.toml`, the service accounts `accounts.toml`, the intake marks (§3.2, §3.3) |
+| `/var/lib/df/publisher/` | `df-publisher`, `0700` | the publisher's request journal, intents, reconciliation results (§5.6) |
+| `/var/lib/df/doctor/` | root | the results of the model probes and of the checks on behalf of the roles (§3.6, §8) |
+| `/var/lib/df/evidence/` | root | the evidence of the perimeter (§6.2), of the end-to-end acceptance (§7.1), of the `apply` plans (§6.4) |
+| `~df-exec/`, `~df-review/` | its own role, `0700` | working data, model authorization, the machine user token (only `df-exec`) |
+| `~df-precheck/` | `df-precheck`, `0700` | temporary snapshots of the history, `precheck.lock`; there is **no** durable trust state (rev 11, §6.1) |
+| `/etc/df/history-gh/` | root, the group `df-history`, `0750`; files `0640` | the `gh` profile of the history token (spec A rev 18); written only by root (`setup-trust`, §6.2); the path is named by `trust.toml` (`history_gh_config_dir`) (rev 11) |
+| (the trust state) | in `events.sqlite` (the tables `trust_heads`, `trust_observations`, §6.1) | the accepted heads and the observations of the roots — the only durable trust state, the owner is the publisher (rev 11) |
 
-### 2.3. Внешние репозитории пользователя
+### 2.3. The user's external repositories
 
-| Репо | Содержимое | Кто пишет |
+| Repo | Content | Who writes |
 |---|---|---|
-| `approval-policy` (**публичный** в v1) | `policy/approvers.env`, `policy/actors.yaml`, `policy/modes.yaml` — один набор под одним `activation_commit` (спека A §6) | только PR человека |
-| `df-trust` (**публичный** в v1) | `source.env` (адрес и ветка источника, `bootstrap_activation`, `POLICY_ADMINS`), `epochs.yaml` (журнал эпох) — спека A rev 16 §6.1, §6.3 | только PR человека |
-| продукт `<owner>/<repo>` | код продукта, брифы, бандлы | machine user (по профилю §6.3), App продукта (ревью, мерж), человек |
-| форк продукта у machine user | ветки кандидатов и брифов | machine user (только форк-профиль) |
+| `approval-policy` (**public** in v1) | `policy/approvers.env`, `policy/actors.yaml`, `policy/modes.yaml` — one set under one `activation_commit` (spec A §6) | only a human's PR |
+| `df-trust` (**public** in v1) | `source.env` (the address and the branch of the source, `bootstrap_activation`, `POLICY_ADMINS`), `epochs.yaml` (the epoch log) — spec A rev 16 §6.1, §6.3 | only a human's PR |
+| the product `<owner>/<repo>` | the product code, briefs, bundles | the machine user (by the profile §6.3), the App of the product (review, merge), the human |
+| the fork of the product at the machine user | the branches of candidates and briefs | the machine user (only the fork profile) |
 
-Ни machine user, ни App продукта не имеют записи или bypass в `approval-policy` и `df-trust`.
-Периметры двух репо доверия независимы: компрометация источника политики не даёт права
-переписать журнал восстановления.
+Neither the machine user nor the App of the product has write access or bypass in `approval-policy` and `df-trust`.
+The perimeters of the two trust repos are independent: a compromise of the policy source does not give the right
+to rewrite the recovery log.
 
-**Публичность источников доверия (v1).** Оба репо доверия публичны: потребители читают их без
-credentials, а самоотчёт machine user на публичном репо может вернуть поле `permissions`
-(подтверждается спайком §6.3 для каждого поддерживаемого типа токена). Приватные источники
-доверия — **неподдерживаемый профиль** до отдельного проекта; прежняя поддержка через App-читатель
-отменена (спека A rev 16 §6.2). Публичность раскрывает не только логины: `modes.yaml` может
-раскрыть названия приватных продуктов, журнал — историю инцидентов. Установщик **показывает
-публикуемое содержимое заранее** и существующие приватные источники сам не открывает.
+**Publicity of the trust sources (v1).** Both trust repos are public: consumers read them without
+credentials, and the self-report of the machine user on a public repo can return the field `permissions`
+(confirmed by the spike §6.3 for every supported token type). Private trust
+sources are an **unsupported profile** until a separate project; the former support through the reader App
+is cancelled (spec A rev 16 §6.2). Publicity discloses not only logins: `modes.yaml` can
+disclose the names of private products, the log — the history of incidents. The installer **shows
+the content to be published in advance** and does not itself open existing private sources.
 
-### 2.4. Уровни готовности
+### 2.4. Readiness levels
 
-Готовность определяется **для продукта**; общий для установки только уровень 1.
+Readiness is defined **for a product**; only level 1 is common to the installation.
 
-| Уровень | Условие (каждый требует предыдущих) |
+| Level | Condition (each requires the previous ones) |
 |---|---|
-| 1. **Окружение** | релиз собран, проверен и активен; цепочка исполнения неизменяема (§3.4); `/etc/df` разобран по схемам |
-| 2. **Роли** (для продукта P) | пользователи существуют; фактические GitHub-личности и их полномочия соответствуют профилю P; издатель отвечает и отвергает чужие операции; **штатный** запуск и `resume` прогона на
-отозванном релизе останавливаются, а запрос с зарегистрированным отозванным пином отвергается
-(подстановка чужого разрешённого `run_id` процессом той же UID — предел гарантии §5.8,
-проверяется отдельно); граница изоляции подтверждена проверками **от имени ролей** (§4.5); для модельных ролей P есть актуальная проба (§3.6) — без неё «доступ к моделям не подтверждён»; успешная проба с неустановленной актуальностью авторизации актуальной не считается |
-| 3. **Продукт подключён** | привязка `df-trust` читается, журнал валиден; evidence полной проверки периметра (§6.2) есть, все обязательные текущие проверки спеки A завершились успешно, разрешённые непроверенные предпосылки перечислены; совокупная действующая защита продукта совпадает с планом; запись `ACT_MODE[P]` есть, переход существующего продукта прошёл барьер миграции; профиль защиты известен; агентские права соответствуют профилю и выданы после защиты |
-| 4. **Готов** | сквозная приёмка (§7.1) на P пройдена при текущих релизе, версиях издателя и предпроверки и значимой конфигурации P; все обязательные сценарии — `pass` |
+| 1. **Environment** | the release is built, verified and active; the execution chain is immutable (§3.4); `/etc/df` is parsed by the schemas |
+| 2. **Roles** (for product P) | the users exist; the actual GitHub identities and their authority correspond to the profile of P; the publisher responds and rejects foreign operations; a **regular** launch and `resume` of a run on
+a revoked release are stopped, and a request with a registered revoked pin is rejected
+(the substitution of a foreign permitted `run_id` by a process of the same UID is the limit of the guarantee of §5.8,
+checked separately); the isolation boundary is confirmed by checks **on behalf of the roles** (§4.5); for the model roles of P there is a current probe (§3.6) — without it "model access not confirmed"; a successful probe with an unestablished freshness of the authorization is not considered current |
+| 3. **Product onboarded** | the `df-trust` binding is read, the log is valid; the evidence of the full perimeter check (§6.2) exists, all mandatory current checks of spec A completed successfully, the permitted unverified prerequisites are listed; the aggregate effective protection of the product matches the plan; the record `ACT_MODE[P]` exists, the transition of an existing product passed the migration barrier; the protection profile is known; the agent rights correspond to the profile and were granted after the protection |
+| 4. **Ready** | the end-to-end acceptance (§7.1) on P is passed with the current release, the versions of the publisher and of the pre-check and the significant configuration of P; all mandatory scenarios — `pass` |
 
-**Профиль защиты показывается отдельно от готовности:**
-`готов; профиль: write; прямой мерж исполнителя только обнаруживается` — допустимо для
-приватного продукта. Слово «готов» не означает предотвращения обхода во всех профилях.
+**The protection profile is shown separately from readiness:**
+`ready; profile: write; a direct merge by the executor is only detected` — admissible for
+a private product. The word "ready" does not mean prevention of a bypass in all profiles.
 
-**Режимы разработки** (одна учётка ОС для ролей, инструменты из рабочих чекаутов, привязка
-доверия не от root) называются явно; уровня «готов» в них нет.
+**Development modes** (one OS account for the roles, tools from working checkouts, a trust
+binding not by root) are named explicitly; there is no level "ready" in them.
 
-**Уровни 3 и 4 в v1** (rev 11). Уровень 2 в v1 не достигается: харнессы модельных ролей не
-поддерживаются (§3.6 «Состояние v1», решение владельца 24.10), поэтому не достигаются и уровни
-3 и 4. Приёмка этапов 3a/3b — таблица строк §10, а не достижение уровня (как приёмка 2a —
-§4.5, а не уровень 2); `doctor --product` показывает проверки уровня 3 отдельно, со статусом
-каждой.
+**Levels 3 and 4 in v1** (rev 11). Level 2 is not reached in v1: the harnesses of the model roles are not
+supported (§3.6 "State of v1", owner decision 24.10), so levels
+3 and 4 are not reached either. The acceptance of stages 3a/3b is the table of rows of §10, not the reaching of a level (as the acceptance of 2a is
+§4.5, not level 2); `doctor --product` shows the checks of level 3 separately, with the status
+of each.
 
-**Готовность не бессрочна.** Человеческая проверка при установке дополняется текущими
-проверками спеки A перед каждым решением; `doctor` их не заменяет. Недоступный обязательный факт
-не сохраняет зелёный статус: «данные недоступны», не «готов».
+**Readiness is not indefinite.** The human check at installation is supplemented by the current
+checks of spec A before every decision; `doctor` does not replace them. An unavailable mandatory fact
+does not keep the green status: "data unavailable", not "ready".
 
-### 2.5. Этапы
+### 2.5. Stages
 
-| Этап | Содержание | Уровень | Внешние зависимости |
+| Stage | Content | Level | External dependencies |
 |---|---|---|---|
-| 1. Конфигурация и установка | `init`, профиль манифеста, пины, сборка релиза, окружения, модели (`models list/set`, пробы), диагностика установки | 1 | — |
-| 2a. Роли и изоляция | пользователи, machine user, App, credentials, запускатели, `df-run-start`, `df-publisher` без исполнения мержа (`merge` — маршрутизация вида и `refused: precheck_unavailable`), журнал периметра без привязки, проверки границ | 2 (кроме мержа) | — |
-| 2b. Мерж издателя | роль `df-precheck` (rev 10), исполнение `merge` вида stop: предпроверка, аттестация, фазы и сверка мержа; живые строки мержа §4.5 на маршруте stop; candidate и finalize — отказ до этапа 3 | 2 | **часть B** devtools (Task 15) → выпуск **M0** steward (steward#211) |
-| 3a. Доверие и предпроверка (rev 11) | `darkfactory setup-trust` (bootstrap репо доверия, показ публикуемого, проверка периметра человеком, привязка, `--rebind`, профиль токена истории); проверка снимка доверия в `df-precheck` и источник эпох издателя, живой `perimeter-status`, `trust-status`; установки App на источниках доверия; договор запуска `gh`/`git`; предпроверка `merge` видов candidate (`act_premerge`, поверхность D16 по полному составу PR) и finalize (решение доставки) — протокол v2; перечень дерева и путь обновления 2b (§3.9) | строки §10 (уровень 3 в v1 не достигается, §2.4) | **M0** steward выпущен (v0.2.0, `68f46a9`, steward#211 закрыт 31.10); **часть B** завершена (devtools#675, `1cab98e`); спека A rev 18 |
-| 3b. Подключение продукта (rev 11) | `setup-repo plan/apply`, запись `products.toml`, ruleset и CODEOWNERS, `ACT_MODE`, **минимальный предпросмотр изменения политики** (§7.2: снимок, набор продуктов, классы, полнота) с его приёмкой, профиль защиты, затем права агентов; живая проверка аттестаций finalize/stop под D7 | строки §10 | 3a; **спайк форк-профиля** (§6.3, до плана 3b) |
-| 4. Готовность и сопровождение | таблица конвейеров `df-launch run`/`df-review-run` (rev 11: до этапа 4 `run` отказывает «конвейер — этап 4»), сквозная приёмка, развитие предпросмотра (сопровождение), `update`, `close-epoch`, маркеры, диагностика рассогласований | 4 | выпуск **M2** discovery (discovery#66) и **часть C** devtools |
+| 1. Configuration and installation | `init`, the manifest profile, the pins, the build of the release, the environments, the models (`models list/set`, probes), the diagnostics of the installation | 1 | — |
+| 2a. Roles and isolation | the users, the machine user, the App, credentials, the launchers, `df-run-start`, `df-publisher` without merge execution (`merge` — routing of the kind and `refused: precheck_unavailable`), the perimeter log without a binding, boundary checks | 2 (except merge) | — |
+| 2b. Publisher merge | the role `df-precheck` (rev 10), the execution of `merge` of the kind stop: the pre-check, the attestation, the phases and the reconciliation of the merge; the live merge rows of §4.5 on the route stop; candidate and finalize — a refusal until stage 3 | 2 | **part B** of devtools (Task 15) → the release of **M0** of steward (steward#211) |
+| 3a. Trust and pre-check (rev 11) | `darkfactory setup-trust` (the bootstrap of the trust repos, the display of what is published, the perimeter check by a human, the binding, `--rebind`, the profile of the history token); the check of the trust snapshot in `df-precheck` and the publisher's epoch source, the live `perimeter-status`, `trust-status`; the App installations on the trust sources; the launch contract of `gh`/`git`; the pre-check of `merge` of the kinds candidate (`act_premerge`, the surface D16 by the full composition of the PR) and finalize (the delivery decision) — protocol v2; the list of the tree and the update path of 2b (§3.9) | the rows of §10 (level 3 is not reached in v1, §2.4) | **M0** of steward is released (v0.2.0, `68f46a9`, steward#211 closed 31.10); **part B** is complete (devtools#675, `1cab98e`); spec A rev 18 |
+| 3b. Product onboarding (rev 11) | `setup-repo plan/apply`, the record of `products.toml`, the ruleset and CODEOWNERS, `ACT_MODE`, the **minimal preview of a policy change** (§7.2: the snapshot, the set of products, the classes, the completeness) with its acceptance, the protection profile, then the rights of the agents; the live check of the finalize/stop attestations under D7 | the rows of §10 | 3a; the **spike of the fork profile** (§6.3, before the 3b plan) |
+| 4. Readiness and maintenance | the table of the pipelines `df-launch run`/`df-review-run` (rev 11: before stage 4 `run` refuses with "pipeline — stage 4"), the end-to-end acceptance, the development of the preview (maintenance), `update`, `close-epoch`, markers, the diagnostics of mismatches | 4 | the release of **M2** of discovery (discovery#66) and **part C** of devtools |
 
-Этап N+1 зависит от этапа N. У каждого этапа свой план реализации и своя приёмка.
-**Этап 3 не даёт работающего конвейера под `df`** (rev 11): candidate-PR стенда засеваются
-техническим PR, `df-launch run` отказывает до этапа 4. Ранние
-этапы реализуются до выпуска M0/M2, но проектируются под интерфейсы поздних: схемы `/etc/df`,
-протокол издателя и формат evidence задаются в этой спеке целиком.
+Stage N+1 depends on stage N. Every stage has its own implementation plan and its own acceptance.
+**Stage 3 does not give a working pipeline under `df`** (rev 11): the candidate PRs of the stand are seeded
+by a technical PR, `df-launch run` refuses until stage 4. The early
+stages are implemented before the release of M0/M2 but are designed for the interfaces of the late ones: the schemas of `/etc/df`,
+the publisher's protocol and the evidence format are given in this spec in full.
 
-## 3. Этап 1 — конфигурация и установка
+## 3. Stage 1 — configuration and installation
 
-### 3.1. Профиль и пины
+### 3.1. Profile and pins
 
-- Источник набора — **коммит манифеста зонтика** (`ai-orchestrators-workspace/workspace-manifest.toml`),
-  выбранный человеком в `darkfactory init` и записанный в `/etc/df/install.toml` (`manifest_repo`,
+- The source of the set is a **commit of the umbrella manifest** (`ai-orchestrators-workspace/workspace-manifest.toml`),
+  chosen by the human in `darkfactory init` and written to `/etc/df/install.toml` (`manifest_repo`,
   `manifest_sha`, `profile`).
-- Профили: `core` — devtools, discovery, discovery-toolkit, disputatio, steward, spec-runner;
-  `impresario` — `core` + impresario. Профиль — секция манифеста (расширение схемы манифеста —
-  отдельный PR в зонтик).
-- Чекауты — **строго по SHA** из манифеста. Тег и ветка пином не принимаются; запись манифеста без
-  SHA — отказ установки.
+- The profiles: `core` — devtools, discovery, discovery-toolkit, disputatio, steward, spec-runner;
+  `impresario` — `core` + impresario. A profile is a section of the manifest (an extension of the manifest schema is
+  a separate PR into the umbrella).
+- Checkouts are **strictly by SHA** from the manifest. A tag and a branch are not accepted as a pin; a manifest record without
+  a SHA is a refusal of the installation.
 
-### 3.2. Сборка от `df-build`
+### 3.2. Build as `df-build`
 
-**Пользователь `df-build`** создаётся первым административным шагом `darkfactory init`: без
-`sudo`, без
-credentials, без доступа к `~df-exec`, `~df-review`, `/etc/df/secrets`. Сборка исполняет чужой код
-(sdist, build-хуки), поэтому идёт только от него; сборка от `df-exec` дала бы зависимости доступ
-к токену machine user.
+**The user `df-build`** is created by the first administrative step of `darkfactory init`: without
+`sudo`, without
+credentials, without access to `~df-exec`, `~df-review`, `/etc/df/secrets`. The build executes foreign code
+(sdist, build hooks), so it runs only as this user; a build as `df-exec` would give the dependencies access
+to the machine user token.
 
-**Идентичность `df-build` проверяется по фактам, не по имени** (rev 8). Установщик создаёт
-пользователя сам и записывает его в `/var/lib/df/install/accounts.toml` (имя, UID, GID).
-Перед каждой сборкой — до первого процесса от `df-build` — проверяется:
-- UID совпадает с записанным, не 0 и не принадлежит другому имени;
-- основная группа — собственная группа `df-build` с записанным GID;
-- нет членства в административных группах (GID 0, `admin`, `wheel`, `sudo`, `adm`);
-- `sudo -l -U df-build` не даёт ни одного правила. Ошибка этой проверки — отказ, а не «прав
-  нет»;
-- домашний каталог принадлежит `df-build` и имеет `0700`, оболочка запрещает вход.
+**The identity of `df-build` is checked by facts, not by name** (rev 8). The installer creates
+the user itself and records it in `/var/lib/df/install/accounts.toml` (name, UID, GID).
+Before every build — before the first process as `df-build` — the following is checked:
+- the UID matches the recorded one, is not 0 and does not belong to another name;
+- the primary group is `df-build`'s own group with the recorded GID;
+- there is no membership in administrative groups (GID 0, `admin`, `wheel`, `sudo`, `adm`);
+- `sudo -l -U df-build` gives not a single rule. An error of this check is a refusal, not "no
+  rights";
+- the home directory belongs to `df-build` and has `0700`, the shell forbids login.
 
-Пользователя с именем `df-build`, которого нет в `accounts.toml`, установщик **не присваивает**:
-отказ с инструкцией (удалить или переименовать). Любое несоответствие — отказ.
+A user named `df-build` that is not in `accounts.toml` is **not appropriated** by the installer:
+a refusal with an instruction (remove or rename). Any mismatch is a refusal.
 
-**Место сборки — окончательный абсолютный путь релиза** `/opt/df/releases/<id>` (rev 8).
-Окружения `uv` хранят абсолютные пути: ссылку `bin/python` и `home` в `pyvenv.cfg`. Поэтому
-дерево, собранное в другом каталоге, после переноса не исполняется. Каталог `<id>` создаёт root
-и на время сборки отдаёт во владение `df-build`. Родители `releases/` и `staging/` принадлежат
-root, и сборщик пишет только в свой каталог. Идентичность `df-build` при создании записывается
-по намерению (§3.3). Незарегистрированное дерево (§3.5, `releases.toml`)
-не активируется, и доверенные команды из него ничего не загружают. Временные рабочие файлы
-(клоны, архивы, копия исходников для сборки, кеш `uv`) живут в домашнем каталоге `df-build`, вне
-релиза.
+**The build location is the final absolute path of the release** `/opt/df/releases/<id>` (rev 8).
+`uv` environments store absolute paths: the link `bin/python` and `home` in `pyvenv.cfg`. Therefore
+a tree built in another directory does not execute after a move. The directory `<id>` is created by root
+and for the time of the build is given into the ownership of `df-build`. The parents `releases/` and `staging/` belong to
+root, and the builder writes only into its own directory. The identity of `df-build` at creation is recorded
+by intent (§3.3). An unregistered tree (§3.5, `releases.toml`)
+is not activated, and trusted commands load nothing from it. Temporary working files
+(clones, archives, the copy of the sources for the build, the `uv` cache) live in the home directory of `df-build`, outside
+the release.
 
-Шаги сборки (от `df-build`):
-1. Клонирование по SHA во временный каталог; проверка, что `HEAD` = SHA манифеста; поставляемая
-   копия исходников извлекается в релиз, сборка идёт из отдельной копии (артефакты build-backend
-   не попадают в поставляемое дерево).
-2. Управляемый Python: `uv python install` с каталогом установки **внутри** релиза (переменная
-   места установки `uv` задаётся явно); затем, до окружений, — удаление Tcl/Tk по измеренному
-   списку (§3.4, «Python без Tcl/Tk»).
-3. Окружения: `uv sync --locked --no-editable` с явно перечисленными группами зависимостей по
-   каждому инструменту. `--locked` отказывает при рассогласовании lock-файла и проекта
-   (`--frozen` этого не проверяет).
+The build steps (as `df-build`):
+1. Cloning by SHA into a temporary directory; the check that `HEAD` = the SHA of the manifest; the shipped
+   copy of the sources is extracted into the release, the build runs from a separate copy (the artifacts of the build backend
+   do not get into the shipped tree).
+2. The managed Python: `uv python install` with the installation directory **inside** the release (the variable
+   of the `uv` installation location is set explicitly); then, before the environments, — the removal of Tcl/Tk by the measured
+   list (§3.4, "Python without Tcl/Tk").
+3. The environments: `uv sync --locked --no-editable` with explicitly listed dependency groups for
+   every tool. `--locked` refuses on a mismatch between the lock file and the project
+   (`--frozen` does not check this).
 
-   *Настройки `uv` проекта* (решение владельца 22.10, этап 1 Task 7a). В v1 сборка идёт с
-   `UV_NO_CONFIG=1`, но значимую настройку молча не теряет. Для закреплённой версии `uv`
-   задан **разрешающий** список ключей `[tool.uv]`, которые описывают проект и переживают
-   `UV_NO_CONFIG=1`; для `uv` 0.11.23 это `package`, `default-groups`, `sources`, `index`,
+   *The `uv` settings of the project* (owner decision 22.10, stage 1 Task 7a). In v1 the build runs with
+   `UV_NO_CONFIG=1`, but it does not silently lose a significant setting. For the pinned version of `uv`
+   an **allowing** list of `[tool.uv]` keys is given that describe the project and survive
+   `UV_NO_CONFIG=1`; for `uv` 0.11.23 these are `package`, `default-groups`, `sources`, `index`,
    `dev-dependencies`, `constraint-dependencies`, `override-dependencies`,
    `exclude-dependencies`, `build-constraint-dependencies`, `environments`,
-   `required-environments` — все одиннадцать подтверждены замером `uv` 0.11.23 (22.10:
-   `UV_NO_CONFIG=1 uv lock --check` проходит с ключом и отказывает без него; `index` —
-   на именованном не-умолчательном индексе; таблица в `tests/df/fixtures/locks/SOURCES.md`).
-   Если ключ из списка при смене `uv` перестанет переживать `UV_NO_CONFIG=1`, сборку
-   громко остановит `--locked`, а не тихая подмена. До сборки, по доверенному чекауту каждого репо (§3.5), отказом с
-   именем файла и ключа — по всем репо профиля сразу, а не до первого — завершаются:
-   - ключ `[tool.uv]` вне списка (настройка: `exclude-newer`, `compile-bytecode`,
-     `no-binary` и т. п.);
-   - любой `uv.toml` в корне репо — он содержит только настройки;
-   - ключ `[options]` lock-файла и ключ lock вне поддерживаемых (§3.5).
+   `required-environments` — all eleven are confirmed by a measurement of `uv` 0.11.23 (22.10:
+   `UV_NO_CONFIG=1 uv lock --check` passes with the key and refuses without it; `index` —
+   on a named non-default index; the table is in `tests/df/fixtures/locks/SOURCES.md`).
+   If a key from the list stops surviving `UV_NO_CONFIG=1` at a change of `uv`, the build
+   will be stopped loudly by `--locked`, not by a silent substitution. Before the build, by the trusted checkout of every repo (§3.5), the following end with a refusal naming
+   the file and the key — for all repos of the profile at once, not up to the first one:
+   - a `[tool.uv]` key outside the list (a setting: `exclude-newer`, `compile-bytecode`,
+     `no-binary` and the like);
+   - any `uv.toml` in the root of a repo — it contains only settings;
+   - the key `[options]` of the lock file and a lock key outside the supported ones (§3.5).
 
-   Список разрешающий, а не запрещающий: настройки установки (`compile-bytecode` и др.) следа
-   в lock не оставляют и меняют дерево молча. `--locked` сохраняется: ни `--frozen`, ни
-   автоматической перегенерации lock. Список привязан к закреплённой версии `uv` и при её
-   смене перепроверяется замером. `.python-version` не значим: сборка передаёт `--python`
-   явно.
-4. Составление `release.json` (§3.5) — установщиком после сверки; заявления сборщика
-   (например, версия `uv`) помечаются как заявленные.
+   The list is allowing, not forbidding: installation settings (`compile-bytecode` and others) leave no trace
+   in the lock and change the tree silently. `--locked` is kept: neither `--frozen` nor
+   automatic regeneration of the lock. The list is bound to the pinned version of `uv` and at its
+   change is re-checked by a measurement. `.python-version` is not significant: the build passes `--python`
+   explicitly.
+4. The composition of `release.json` (§3.5) — by the installer after the reconciliation; the builder's claims
+   (for example, the `uv` version) are marked as claimed.
 
-**Доверие к зависимостям** — отдельная предпосылка: хеш релиза доказывает неизменность
-результата, а не добросовестность build-хука. Изоляция сборки защищает credentials на время
-сборки.
+**Trust in the dependencies** is a separate prerequisite: the hash of the release proves the immutability
+of the result, not the good faith of a build hook. The build isolation protects credentials for the time
+of the build.
 
-### 3.3. Приём артефакта и журнал установки
+### 3.3. Artifact intake and the installation journal
 
-**Административный шаг принимает недоверенный артефакт.** Безопасность приёма держится на
-**итоговой копии, принадлежащей root** (rev 8, r1). Все проверки (п. 3–4, §3.4, §3.5) идут по ней,
-и после копии сборщик не может изменить в итоге ни одного байта.
+**The administrative step takes in an untrusted artifact.** The safety of the intake rests on
+the **final copy owned by root** (rev 8, r1). All checks (items 3–4, §3.4, §3.5) run on it,
+and after the copy the builder cannot change a single byte in the result.
 
-**Root не открывает ни одного объекта источника** (rev 8, r2). Дерево сборщика читает сам
-`df-build` и передаёт root поток. Поэтому граница чтения — ровно права `df-build`: в поток
-попадает только то, что сборщик мог прочитать сам, в том числе через жёсткую ссылку на свой файл
-вне дерева. Такое содержимое равносильно копированию этого файла сборщиком в дерево и покрыто
-предпосылкой доверия к зависимостям (§3.2). Root-only файл через жёсткую ссылку сборщик
-прочитать не может, и поток обрывается с ошибкой. Остановка процессов сборщика — уборка, а не
-доказательство. Живой писатель (`KeepAlive` launchd, перезапуск службы systemd, сохранённый
-дескриптор) способен лишь испортить содержимое потока, и это тоже покрыто §3.2.
+**Root opens not a single object of the source** (rev 8, r2). The builder's tree is read by
+`df-build` itself, which passes a stream to root. Therefore the read boundary is exactly the rights of `df-build`: the stream
+gets only what the builder could read itself, including through a hard link to its own file
+outside the tree. Such content is equivalent to the builder copying this file into the tree and is covered
+by the prerequisite of trust in the dependencies (§3.2). A root-only file through a hard link cannot be read by the builder,
+and the stream breaks off with an error. Stopping the builder's processes is housekeeping, not
+a proof. A live writer (launchd `KeepAlive`, a restart of a systemd service, a kept
+descriptor) is only able to spoil the content of the stream, and this too is covered by §3.2.
 
-1. **Уборка процессов сборщика.** Все процессы с UID `df-build` получают `SIGKILL`; цикл
-   повторяется до пустого опроса или 5 с. Оставшиеся процессы записываются в журнал
-   предупреждением, приём продолжается.
-2. **Перенос в staging.** Root создаёт `/opt/df/staging/<id>/` (root, `0711`) и атомарно
-   переименовывает каталог релиза в `/opt/df/staging/<id>/tree` (та же ФС). Затем
-   синхронизируются `releases/`, `staging/` и `staging/<id>/`. Это освобождает итоговый путь для
-   копии. Путь к дереву для `df-build` остаётся проходимым: читать его будет он сам.
-3. **Копия потоком.** От `df-build`, без сети, запускается утверждённый `tar` (абсолютный путь
-   из `install.toml`) с `stdin` из `/dev/null`. Он пишет дерево в stdout. Флаги по ОС
-   исключают метаданные платформы, xattr и ACL:
+1. **Reaping the builder's processes.** All processes with the UID of `df-build` get `SIGKILL`; the loop
+   repeats until an empty poll or 5 s. The remaining processes are written to the journal
+   as a warning, the intake continues.
+2. **Move into staging.** Root creates `/opt/df/staging/<id>/` (root, `0711`) and atomically
+   renames the release directory to `/opt/df/staging/<id>/tree` (the same FS). Then
+   `releases/`, `staging/` and `staging/<id>/` are synced. This frees the final path for
+   the copy. The path to the tree stays traversable for `df-build`: it is the one who will read it.
+3. **Copy by stream.** As `df-build`, without network, the approved `tar` is started (the absolute path
+   from `install.toml`) with `stdin` from `/dev/null`. It writes the tree to stdout. The per-OS flags
+   exclude platform metadata, xattr and ACL:
    - macOS: `--format pax --no-mac-metadata --no-xattrs --no-acls --no-fflags
      --no-read-sparse`;
    - Linux (GNU): `--format=pax --no-xattrs --no-acls --no-selinux`.
 
-   *Разреженные файлы* (решение владельца 21.10, этап 1 Task 5). bsdtar по умолчанию
-   описывает дыры ключами `GNU.sparse.*`, а читатель их отвергает. С `--no-read-sparse`
-   дыры идут в поток нулями: файл принимается целиком, а пределы §3.3 (размер, число
-   записей, срок) применяются к развёрнутому потоку. GNU tar без `--sparse` дыры не
-   описывает. Ключи `GNU.sparse.*` по-прежнему отказ.
+   *Sparse files* (owner decision 21.10, stage 1 Task 5). bsdtar by default
+   describes holes with the keys `GNU.sparse.*`, and the reader rejects them. With `--no-read-sparse`
+   the holes go into the stream as zeros: the file is taken in whole, and the limits of §3.3 (the size, the number
+   of entries, the deadline) apply to the expanded stream. GNU tar without `--sparse` does not
+   describe holes. The keys `GNU.sparse.*` are still a refusal.
 
-   Root разбирает поток **собственным ограниченным читателем** (rev 8, r3) и пишет итог по
-   исходному абсолютному пути `/opt/df/releases/<id>`. Модуль `tarfile` не используется: он
-   выполняет чтение и разбор расширенных заголовков до того, как вызывающий может применить
-   пределы.
+   Root parses the stream with its **own bounded reader** (rev 8, r3) and writes the result at
+   the original absolute path `/opt/df/releases/<id>`. The module `tarfile` is not used: it
+   performs the reading and the parsing of extended headers before the caller can apply
+   limits.
 
-   *Назначение закрыто с момента создания.* Родители `/opt/df` и `releases/` проходят политику
-   доверенных путей (§3.10), в том числе отсутствие ACL. Корень `releases/<id>` root создаёт с
-   `0700` до первого байта потока. Каждый объект создаётся новым inode
-   (`O_CREAT|O_EXCL|O_NOFOLLOW`, `0600`) относительно дескриптора своего каталога. Каталоги назначения проходятся по
-   дескрипторам с `O_NOFOLLOW|O_DIRECTORY`, поэтому ссылка из потока не может стать
-   промежуточным каталогом записи. Права выставляются по дескриптору; корень остаётся `0700`
-   до шага `verify`.
+   *The destination is closed from the moment of creation.* The parents `/opt/df` and `releases/` pass the trusted-path
+   policy (§3.10), including the absence of ACL. The root directory `releases/<id>` is created by root with
+   `0700` before the first byte of the stream. Every object is created as a new inode
+   (`O_CREAT|O_EXCL|O_NOFOLLOW`, `0600`) relative to the descriptor of its directory. The destination directories are traversed by
+   descriptors with `O_NOFOLLOW|O_DIRECTORY`, so a link from the stream cannot become
+   an intermediate directory of the write. The modes are set by descriptor; the root directory stays `0700`
+   until the step `verify`.
 
-   *Чтение — только через один ограниченный читатель.* Дескриптор stdout производителя
-   переводится в неблокирующий режим. Каждое чтение ждёт данных через `select` не дольше
-   остатка общего срока. Исчерпание срока, конец потока посреди записи и превышение
-   **предела сырых байт потока** — отказ. Никакое другое место кода в поток не читает. Поэтому
-   зависший производитель с открытым stdout и бесконечный поток останавливаются сроком, а
-   огромный заголовок — пределом до чтения его тела.
+   *Reading — only through one bounded reader.* The descriptor of the producer's stdout
+   is switched to non-blocking mode. Every read waits for data through `select` no longer than
+   the remainder of the total deadline. Exhaustion of the deadline, the end of the stream in the middle of an entry and exceeding
+   the **limit of raw bytes of the stream** are a refusal. No other place of the code reads from the stream. Therefore
+   a hung producer with an open stdout and an endless stream are stopped by the deadline, and
+   a huge header — by the limit before its body is read.
 
-   *Формат* — подмножество ustar/pax, которое выдают оба утверждённых `tar` (сверено с bsdtar
-   3.5.3 на macOS 16.10; GNU tar сверяет CI, Task 13):
-   - заголовок — 512 байт; контрольная сумма сверяется; числовое поле — только восьмеричные
-     цифры. Иное — отказ;
-   - тип `x` (расширенный заголовок pax) — не больше 64 КиБ и не больше одного перед
-     обычной записью: признак «заголовок уже был» — отдельное состояние, а не непустота
-     разобранных значений, поэтому два `x` подряд только с пропускаемыми ключами — отказ. Запись — `<длина> <ключ>=<значение>\n`: длина — десятичная без
-     ведущего нуля и считает всю запись, запись целиком лежит в теле и кончается `\n`, ключ
-     непуст и не повторяется — **в том числе пропускаемый** (rev 8, r6: множество
-     встреченных ключей хранится отдельно от применяемых значений); каждая запись
-     продвигает позицию разбора минимум на свой
-     префикс (rev 8, r5: нулевая длина зацикливала разбор без нового чтения, то есть вне
-     срока). `size` — только десятичные цифры. Из заголовка берутся `path`, `linkpath`, `size`. Ключи `mtime`, `atime`,
-     `ctime`, `uid`, `gid`, `uname`, `gname`, `LIBARCHIVE.creationtime` пропускаются. Любой
-     иной ключ (`SCHILY.xattr.*`, `LIBARCHIVE.xattr.*`, `GNU.sparse.*`, `hdrcharset` и т. д.) —
-     отказ с именем ключа. Тип `g` — отказ;
-   - имя записи: снимается одно начальное `./`, у каталога — одно завершающее `/`. Пустое
-     имя после этого — **запись корня**: она допустима только как каталог и только первой,
-     обозначает уже созданный корень назначения, а её права и владелец не применяются.
-     Остальные имена — относительные пути из компонентов, прошедших общий валидатор имён
-     (§3.5), без пустых, `.` и `..`. Через тот же нормализатор проходят цели жёстких ссылок;
-   - типы — обычный файл, каталог, символическая и жёсткая ссылка. Жёсткая ссылка указывает на
-     уже принятый обычный файл потока, и его содержимое копируется из назначения в новый
-     inode; тело записи жёсткой ссылки, если оно есть, читается в пределах и отбрасывается.
-     Иной тип — отказ;
-   - текст символической ссылки переносится как данные;
-   - права нормализуются одним правилом исполняемости, тем же, что у digest (§3.5).
-     `setuid`/`setgid`/`sticky`, владельцы, ACL и xattr из потока не берутся;
-   - родитель объекта обязан быть каталогом, созданным ранее из этого же потока;
-   - поток заканчивается двумя нулевыми блоками. **После них поток дочитывается до EOF**
-     тем же читателем (rev 8, r4): срок и предел сырых байт действуют, допустимы только
-     нулевые байты — выравнивание записи `tar` (bsdtar 3.5.3 дописывает 9728 байт, GNU tar —
-     до размера record). Ненулевой байт — отказ. Только после EOF проверяется код
-     производителя: без дочитывания производитель ждал бы читателя, а читатель —
-     производителя.
+   *The format* is the subset of ustar/pax that both approved `tar`s emit (checked against bsdtar
+   3.5.3 on macOS 16.10; GNU tar is checked by CI, Task 13):
+   - a header is 512 bytes; the checksum is verified; a numeric field is only octal
+     digits. Anything else is a refusal;
+   - the type `x` (the pax extended header) — no more than 64 KiB and no more than one before
+     an ordinary entry: the attribute "a header has already been seen" is a separate state, not the non-emptiness
+     of the parsed values, so two `x` in a row with only skipped keys are a refusal. A record is `<length> <key>=<value>\n`: the length is decimal without
+     a leading zero and counts the whole record, the record lies entirely in the body and ends with `\n`, the key
+     is non-empty and is not repeated — **including a skipped one** (rev 8, r6: the set
+     of the keys met is stored separately from the applied values); every record
+     advances the parse position at least by its own
+     prefix (rev 8, r5: a zero length looped the parse without a new read, that is, outside
+     the deadline). `size` — only decimal digits. From the header `path`, `linkpath`, `size` are taken. The keys `mtime`, `atime`,
+     `ctime`, `uid`, `gid`, `uname`, `gname`, `LIBARCHIVE.creationtime` are skipped. Any
+     other key (`SCHILY.xattr.*`, `LIBARCHIVE.xattr.*`, `GNU.sparse.*`, `hdrcharset` and so on) is
+     a refusal naming the key. The type `g` is a refusal;
+   - the entry name: one leading `./` is stripped, for a directory — one trailing `/`. An empty
+     name after that is the **root entry**: it is admissible only as a directory and only first,
+     denotes the already created root of the destination, and its mode and owner are not applied.
+     The other names are relative paths of components that passed the common name validator
+     (§3.5), without empty ones, `.` and `..`. The targets of hard links pass through the same normalizer;
+   - the types — a regular file, a directory, a symbolic and a hard link. A hard link points to
+     an already accepted regular file of the stream, and its content is copied from the destination into a new
+     inode; the body of a hard link entry, if there is one, is read within the limits and discarded.
+     Another type is a refusal;
+   - the text of a symbolic link is carried over as data;
+   - the modes are normalized by one executability rule, the same as for the digest (§3.5).
+     `setuid`/`setgid`/`sticky`, owners, ACL and xattr are not taken from the stream;
+   - the parent of an object must be a directory created earlier from this same stream;
+   - the stream ends with two zero blocks. **After them the stream is read to EOF**
+     by the same reader (rev 8, r4): the deadline and the limit of raw bytes are in force, only
+     zero bytes are admissible — the alignment of the `tar` record (bsdtar 3.5.3 appends 9728 bytes, GNU tar —
+     up to the record size). A nonzero byte is a refusal. Only after EOF is the producer's
+     code checked: without reading to the end the producer would wait for the reader, and the reader —
+     for the producer.
 
-   *Пределы:* содержимое — 8 ГиБ, сырой поток — 9 ГиБ, 500 000 объектов, глубина 64, путь —
-   4096 байт, общий срок — 30 мин.
+   *Limits:* the content — 8 GiB, the raw stream — 9 GiB, 500 000 objects, depth 64, a path —
+   4096 bytes, the total deadline — 30 min.
 
-   **Жизненный цикл производителя** (rev 8, r4). Производитель — вся цепочка запуска:
-   `sudo`, `sandbox-exec` или `setpriv`, сам `tar` и его потомки. Цепочка запускается в
-   собственной сессии (`setsid`), stdin — `/dev/null`, управляющего терминала нет, поэтому
-   `sudo` не создаёт псевдотерминал. При любом исходе приёма, включая исключение внутри
-   разбора:
-   - `SIGKILL` группе сессии;
-   - уборка процессов `df-build` (п. 1) — для потомков, покинувших группу;
-   - ожидание непосредственного потомка не дольше 10 с;
-   - остался процесс с UID `df-build` — отказ приёма.
+   **The life cycle of the producer** (rev 8, r4). The producer is the whole launch chain:
+   `sudo`, `sandbox-exec` or `setpriv`, `tar` itself and its descendants. The chain is started in
+   its own session (`setsid`), stdin is `/dev/null`, there is no controlling terminal, so
+   `sudo` does not create a pseudo-terminal. On any outcome of the intake, including an exception inside
+   the parse:
+   - `SIGKILL` to the session group;
+   - reaping of the `df-build` processes (item 1) — for the descendants that left the group;
+   - waiting for the immediate child no longer than 10 s;
+   - a process with the UID of `df-build` remains — a refusal of the intake.
 
-   Частичная копия остаётся до следующего запуска: её удаляет (`remove_own_tree`) маршрут
-   `copy-partial` или `cleanup` (rev 8, r11). Ненулевой код производителя — тоже отказ.
-   Прототип показал разрыв прежнего правила: `kill` одного непосредственного потомка оставляет
-   живым производителя, порождённого обёрткой.
-4. **Проверка ссылок** — по итоговому дереву, закрытому для сборщика, до любого чтения через
-   ссылки и до проверки переноса. Цель разбирается относительно **логического корня**
-   `/opt/df/releases/<id>`, покомпонентно, без строковых префиксов:
-   - абсолютная цель обязана лежать под логическим корнем;
-   - `..` и `.` разрешаются лексически;
-   - промежуточные ссылки разрешаются по тому же правилу;
-   - выход за корень на любом шаге, цикл, больше 40 переходов или висячая цель — отказ.
+   A partial copy stays until the next launch: it is removed (`remove_own_tree`) by the route
+   `copy-partial` or `cleanup` (rev 8, r11). A nonzero code of the producer is also a refusal.
+   The prototype showed the gap of the former rule: a `kill` of the one immediate child leaves
+   alive the producer spawned by the wrapper.
+4. **Link check** — on the final tree, closed to the builder, before any read through
+   links and before the transfer check. A target is resolved relative to the **logical root**
+   `/opt/df/releases/<id>`, component by component, without string prefixes:
+   - an absolute target must lie under the logical root;
+   - `..` and `.` are resolved lexically;
+   - intermediate links are resolved by the same rule;
+   - leaving the root at any step, a loop, more than 40 hops or a dangling target is a refusal.
 
-   Затем идут сверка с входами (§3.5), граница исполнения (§3.4) и проверка переноса: после
-   удаления staging и кеша сборки весь инвентарь entrypoints (§3.4) запускается **от
-   непривилегированной роли** без сети и без восстановления окружения. Удаление
-   `build_home/tmp` и `build_home/cache` — отдельные шаги маршрута `verify`
-   (`cleanup_build_home`, rev 8, r9); сама проверка переноса ничего не удаляет и при их
-   наличии отказывает. Код артефакта от root не
-   исполняется ни на одном шаге.
+   Then come the reconciliation with the inputs (§3.5), the execution boundary (§3.4) and the transfer check: after
+   the removal of staging and of the build cache the whole inventory of entrypoints (§3.4) is run **as
+   an unprivileged role** without network and without restoring the environment. The removal of
+   `build_home/tmp` and `build_home/cache` are separate steps of the route `verify`
+   (`cleanup_build_home`, rev 8, r9); the transfer check itself removes nothing and refuses when they
+   are present. The code of the artifact is not
+   executed as root at any step.
 
-**Очистка деревьев сборщика** (rev 8, r3) — прерванная сборка, staging после копии, карантин.
-Дерево сборщика — каталог, принадлежащий `df-build`, внутри каталога root. Протокол:
-1. **Очиститель — `df-build`, один корень, весь обход внутри бюджета.** Root запускает от
-   `df-build` без сети три команды с общим бюджетом 300 с (rev 8, r4):
-   - `chmod u+rwx <корень>`;
-   - `find <корень> -mindepth 1 -type d ! -perm -u+rwx -exec chmod u+rwx {} \;`;
-   - `find <корень> -mindepth 1 -delete`.
+**Cleanup of the builder's trees** (rev 8, r3) — an interrupted build, staging after the copy, the quarantine.
+A builder's tree is a directory owned by `df-build` inside a root directory. The protocol:
+1. **The cleaner is `df-build`, one root, the whole traversal inside the budget.** Root runs as
+   `df-build` without network three commands with a common budget of 300 s (rev 8, r4):
+   - `chmod u+rwx <root>`;
+   - `find <root> -mindepth 1 -type d ! -perm -u+rwx -exec chmod u+rwx {} \;`;
+   - `find <root> -mindepth 1 -delete`.
 
-   `find` не следует ссылкам. Перечисление идёт внутри очистителя и ограничено его бюджетом.
-   Корень `find` открывает раньше, чем вычисляет над ним выражение. Вложенный каталог —
-   после вычисления, но пакетная форма `-exec … +` откладывает `chmod` до конца пакета, то
-   есть до спуска не успевает. Поэтому корень открывает отдельная команда, а вложенные
-   каталоги — немедленная форма `\;`.
-   Сверено с BSD find на macOS: прежние две команды не удаляют дерево ни с корнем `000`, ни с
-   вложенными каталогами `000`, новые — удаляют (`r4-local-check/cleaner.sh`). `chmod` от
-   `df-build` меняет только объекты, которыми `df-build` и так владеет, поэтому подмена пути
-   ссылкой ничего не расширяет.
-2. **Root действует только над закреплённым родителем.** Родитель открыт root по
-   дескриптору. Root выполняет только три операции относительно этого дескриптора, по имени
-   дерева: `fstatat(AT_SYMLINK_NOFOLLOW)`, `unlinkat(AT_REMOVEDIR)` (удаляет только пустой
-   каталог) и `renameat` в карантин. Содержимое дерева root не открывает и не перечисляет.
-   Если на месте дерева оказалась ссылка, root удаляет саму ссылку `unlinkat` и закрепляет
-   родителя до возврата, как после `rmdir` (rev 8, r11).
-3. **Карантин.** Очиститель не уложился в бюджет, завершился ошибкой или `rmdir` вернул
-   «не пуст» → root одним `renameat` переносит дерево в
-   `/opt/df/staging/.quarantine/<id>.<n>` и закрепляет сначала карантин, затем родителя:
-   имя долговечно в карантине раньше, чем уходит из родителя (rev 8, r11). Если процесс
-   прерван между переносом и закреплением, тот же порядок держит `settle` повтора: карантин
-   первым (п. 1, rev 8 r12). Каталог карантина — root, `0711`: `df-build` не
-   может в нём ничего создать, но может пройти по точному пути к своему дереву. Владелец
-   дерева при переносе не меняется. Установка продолжается, `doctor` предупреждает.
-4. **Повтор карантина.** Каждая следующая установка перечисляет **свой** каталог
-   `.quarantine` (имена в нём создавал только root) и для каждого дерева повторяет п. 1–2 по
-   его пути. Неудача оставляет имя в карантине до следующего раза; содержимое очиститель
-   уже мог частично изменить — это дерево `df-build`, root ему не доверяет (rev 8, r12).
+   `find` does not follow links. The enumeration runs inside the cleaner and is bounded by its budget.
+   `find` opens the root before it evaluates the expression over it. A nested directory —
+   after the evaluation, but the batch form `-exec … +` postpones `chmod` to the end of the batch, that
+   is, it does not manage before the descent. Therefore the root is opened by a separate command, and the nested
+   directories — by the immediate form `\;`.
+   Checked against BSD find on macOS: the former two commands do not remove the tree either with a root `000` or with
+   nested directories `000`, the new ones do (`r4-local-check/cleaner.sh`). `chmod` as
+   `df-build` changes only objects that `df-build` owns anyway, so a substitution of the path
+   by a link widens nothing.
+2. **Root acts only on the pinned parent.** The parent is opened by root by
+   descriptor. Root performs only three operations relative to this descriptor, by the name
+   of the tree: `fstatat(AT_SYMLINK_NOFOLLOW)`, `unlinkat(AT_REMOVEDIR)` (removes only an empty
+   directory) and `renameat` into the quarantine. Root does not open or enumerate the content of the tree.
+   If a link turned up in place of the tree, root removes the link itself with `unlinkat` and settles
+   the parent before the return, as after `rmdir` (rev 8, r11).
+3. **Quarantine.** The cleaner did not fit into the budget, ended with an error, or `rmdir` returned
+   "not empty" → root with one `renameat` moves the tree to
+   `/opt/df/staging/.quarantine/<id>.<n>` and settles first the quarantine, then the parent:
+   the name is durable in the quarantine before it leaves the parent (rev 8, r11). If the process
+   is interrupted between the move and the settling, the same order is held by the `settle` of the retry: the quarantine
+   first (item 1, rev 8 r12). The quarantine directory is root's, `0711`: `df-build` cannot
+   create anything in it, but can traverse the exact path to its own tree. The owner
+   of the tree does not change at the move. The installation continues, `doctor` warns.
+4. **Quarantine retry.** Every next installation enumerates **its own** directory
+   `.quarantine` (the names in it were created only by root) and for every tree repeats items 1–2 by
+   its path. A failure leaves the name in the quarantine until the next time; the cleaner
+   could already have partially changed the content — this is a tree of `df-build`, root does not trust it (rev 8, r12).
 
-   **Ограничение v1** (Task 9, 9-D2 F2, решение контроллера R55). Владелец корня дерева
-   сборщика долговечен только через собственную синхронизацию `prepare_dir` (`fchown` →
-   `fsync`). Сбой процесса между передачей и этой синхронизацией, откат, затем сбой ОС могут
-   вернуть корень **root-владельцем**. В `releases/` такое дерево удаляет `remove_own_tree`
-   отката. В карантине оно может остаться навсегда: очиститель от `df-build` его не удаляет,
-   и каждая установка пишет его имя в журнал предупреждением (`quarantine`, `warn`). Это
-   безвредно — карантин не источник фактов, — но не исчезает само. Снятие — вручную, под
-   root, только этого имени: `sudo rm -rf /opt/df/staging/.quarantine/<id>.<n>` (имя — из
-   предупреждения; без `/` на конце и без шаблонов).
+   **Limitation of v1** (Task 9, 9-D2 F2, controller decision R55). The owner of the root of a builder's
+   tree is durable only through the own sync of `prepare_dir` (`fchown` →
+   `fsync`). A crash of the process between the transfer and this sync, a rollback, then a crash of the OS can
+   bring the root back **root-owned**. In `releases/` such a tree is removed by the `remove_own_tree`
+   of the rollback. In the quarantine it can stay forever: the cleaner as `df-build` does not remove it,
+   and every installation writes its name to the journal as a warning (`quarantine`, `warn`). This is
+   harmless — the quarantine is not a source of facts — but it does not disappear by itself. The removal — manually, as
+   root, of this name only: `sudo rm -rf /opt/df/staging/.quarantine/<id>.<n>` (the name is from
+   the warning; without a trailing `/` and without patterns).
 
-Частичную копию root удаляет сам (`remove_own_tree`) на следующем маршруте —
-`copy-partial` или `cleanup`: это его закрытое дерево, ограниченное
-пределами п. 3. Предусловие — владелец корня root и id не записан в `releases.toml`; режим
-корня не важен, поэтому откат удаляет и дерево, которому `verify` уже выставил `0755`
-(rev 8, r4). Деревья сборщика вне `/opt/df` (временный каталог в его домашнем каталоге)
-чистятся тем же очистителем; в карантин они не переносятся, и неудача — отказ установки.
+A partial copy is removed by root itself (`remove_own_tree`) on the next route —
+`copy-partial` or `cleanup`: this is its own closed tree, bounded by
+the limits of item 3. The precondition — the owner of the root is root and the id is not recorded in `releases.toml`; the mode
+of the root does not matter, so the rollback also removes a tree for which `verify` already set `0755`
+(rev 8, r4). The builder's trees outside `/opt/df` (the temporary directory in its home directory)
+are cleaned by the same cleaner; they are not moved into the quarantine, and a failure is a refusal of the installation.
 
-**Модель сбоя** (rev 8, r1): завершение процесса и сбой ОС. Устойчивость к отключению питания
-спроектирована тем же порядком записи, но в v1 **не испытывается**. Evidence разделяет три
-уровня: что спроектировано, что проверено внедрением сбоев, что не испытано.
+**The crash model** (rev 8, r1): termination of the process and a crash of the OS. Resilience to power loss
+is designed by the same write order, but in v1 it is **not tested**. The evidence separates three
+levels: what is designed, what is checked by fault injection, what is not tested.
 
-**Синхронизация.** Файл — `F_FULLFSYNC` на macOS и `fsync` на Linux. Каталог — `fsync` его
-дескриптора; на macOS дополнительно пробуется `F_FULLFSYNC`, и его отказ для каталога
-записывается в evidence как «не поддерживается», а не как успех. «Атомарно» — временный файл,
-синхронизация, `rename`, синхронизация каталога. Ошибка любой синхронизации — отказ операции.
-Между `rename` и синхронизацией каталога новый файл **виден, но не долговечен** (rev 8, r5):
-процесс, упавший в этом окне, оставляет факт, который сбой ОС ещё может отменить. То же для
-удаления, `mkdir` и смены прав корня. Поэтому факт, увиденный повтором, используется только
-после закрепления его каталога (п. 1 ниже).
+**Synchronization.** A file — `F_FULLFSYNC` on macOS and `fsync` on Linux. A directory — `fsync` of its
+descriptor; on macOS `F_FULLFSYNC` is additionally tried, and its refusal for a directory
+is recorded in the evidence as "not supported", not as a success. "Atomically" — a temporary file,
+a sync, `rename`, a sync of the directory. An error of any sync is a refusal of the operation.
+Between `rename` and the sync of the directory the new file is **visible but not durable** (rev 8, r5):
+a process that crashed in this window leaves a fact that a crash of the OS can still undo. The same for
+a removal, `mkdir` and a change of the mode of the root. Therefore a fact seen by a retry is used only
+after its directory is settled (item 1 below).
 
-**Создаваемые объекты — сразу в итоговом виде** (Task 9, 9-C). Синхронизация родителя
-закрепляет имя, но не режим и не владельца самого объекта: их закрепляет только
-синхронизация самого объекта. Поэтому каждый каталог и файл, который `df` создаёт сам
-(цепочка блокировки, каталоги шага 2, `admin-home`, файлы блокировки и журнала, файл
-блокировки входа команды), **рождается с итоговым режимом** и закрепляется дважды:
-- создание — под `umask 0` (`fsutil.exact_mode`), поэтому имя ни в одном состоянии не
-  существует с другим режимом. Временное имя с переименованием не используется: у каталога
-  оно оставило бы остатки в перечисляемых каталогах, у файла блокировки — второе имя
-  (`nlink = 2`, вход отказывает) или подмену занятой блокировки;
-- `fsutil.make_dir`: `mkdir(mode)` → `sync_dir` самого каталога → `sync_dir` родителя;
-  если родитель передал бит `S_ISGID` (Linux), режим приводится `fchmod` до собственной
-  синхронизации. `fsutil.create_file`: `O_CREAT|O_EXCL` → синхронизация файла →
-  синхронизация родителя;
-- **найденный** объект (повтор после сбоя) сначала закрепляется так же: сам, затем
-  родитель. Свой каталог root, чей режим **уже** нужного (биты — подмножество
-  `mode | S_ISGID`, не равен ему, `fsutil.repairable`), расширяется до нужного; более
-  широкий режим и чужой владелец не исправляются — их судит вызывающий. Системные каталоги
-  выше `/var/lib/df` закрепляются, но не исправляются;
-- цепочка блокировки (`writer_lock`) закрепляет каждый каталог один раз за захват, после
-  того как в нём есть имя потомка (`make_dir(…, settle=False)` — синхронизации делает
-  вызывающий), корень включительно, `install/` — последним, всё до взятия блокировки.
+**Created objects — at once in the final form** (Task 9, 9-C). The sync of the parent
+settles the name, but not the mode and not the owner of the object itself: they are settled only by
+the sync of the object itself. Therefore every directory and file that `df` creates itself
+(the lock chain, the directories of step 2, `admin-home`, the lock and journal files, the lock
+file of the command entry) **is born with the final mode** and is settled twice:
+- the creation — under `umask 0` (`fsutil.exact_mode`), so the name does not exist in any state
+  with another mode. A temporary name with a rename is not used: for a directory
+  it would leave remains in the enumerated directories, for a lock file — a second name
+  (`nlink = 2`, the entry refuses) or a substitution of a held lock;
+- `fsutil.make_dir`: `mkdir(mode)` → `sync_dir` of the directory itself → `sync_dir` of the parent;
+  if the parent passed on the bit `S_ISGID` (Linux), the mode is brought in line by `fchmod` before its own
+  sync. `fsutil.create_file`: `O_CREAT|O_EXCL` → the sync of the file →
+  the sync of the parent;
+- a **found** object (a retry after a crash) is first settled in the same way: itself, then
+  the parent. Root's own directory whose mode is **narrower** than needed (the bits are a subset of
+  `mode | S_ISGID`, not equal to it, `fsutil.repairable`) is widened to the needed one; a wider
+  mode and a foreign owner are not repaired — they are judged by the caller. The system directories
+  above `/var/lib/df` are settled but not repaired;
+- the lock chain (`writer_lock`) settles every directory once per acquisition, after
+  the name of the child exists in it (`make_dir(…, settle=False)` — the syncs are done by
+  the caller), the root included, `install/` — last, all before the lock is taken.
 
-**Закрепление при захвате блокировки** (rev 8, r6). Правило относится к **каждому** решению
-повтора, а не только к итерациям автомата: откат `recover_pending` и создание учётки решают
-«уже сделано / оставить / откатить» раньше первой итерации. Поэтому писатель сразу после
-`flock` и до любого чтения общего состояния выполняет `settle_on_acquire`: закрепляет
-источники всех фактов таблицы и учётки (таблица п. 1, столбец «Когда»). Id-зависимые
-каталоги берутся из `pending.toml`, прочитанного после закрепления `/var/lib/df/install/`.
-Снимок писателя читается уже после этого. Внутри одного процесса свои записи закрепляет
-сама операция (`write_atomic`, `remove_durably`, синхронизация родителя после `rename`), а
-`drive` дополнительно закрепляет факты в каждой итерации. Формы, найденные без этого
-правила (r6): откат видит незакреплённую регистрацию или незакреплённое удаление дерева,
-удаляет `pending.toml`, а сбой ОС возвращает прежний факт; учётка — повтор принимает
-незакреплённый домашний каталог, пишет `ready`, а сбой ОС теряет имя каталога.
+**Settling at lock acquisition** (rev 8, r6). The rule concerns **every** decision
+of a retry, not only the iterations of the automaton: the rollback `recover_pending` and the account creation decide
+"already done / keep / roll back" before the first iteration. Therefore the writer, right after
+`flock` and before any read of the shared state, performs `settle_on_acquire`: it settles
+the sources of all facts of the table and of the account (the table of item 1, the column "When"). The id-dependent
+directories are taken from `pending.toml`, read after `/var/lib/df/install/` is settled.
+The writer's snapshot is read only after this. Inside one process its own writes are settled by
+the operation itself (`write_atomic`, `remove_durably`, the sync of the parent after `rename`), and
+`drive` additionally settles the facts in every iteration. The forms found without this
+rule (r6): the rollback sees an unsettled registration or an unsettled removal of the tree,
+removes `pending.toml`, and a crash of the OS brings back the former fact; the account — a retry accepts
+an unsettled home directory, writes `ready`, and a crash of the OS loses the name of the directory.
 
-**Протоколы примитивов** (rev 8, r7). Закрепление при захвате закрепляет факты, увиденные
-повтором, но не изменения, которые повтор делает после него. Поэтому **каждый примитив,
-меняющий общее состояние, закрепляет своё изменение до возврата**, и порядок его шагов —
-данные (`PROTOCOLS` в `df/install_table.py`), а не текст отдельных контрактов. У примитива
-с разными исходами — варианты, каждый со своим условием выбора (`VARIANT_WHEN`); шаг по
-условию не пропускается, повтор с уже созданным объектом — свой вариант (rev 8, r11, r12).
-Модель исполняет только эти шаги, причём каждый вариант, кроме названных с причиной
-(`NOT_MODELED`: ссылка вместо дерева, отсутствие при вызове под условием, `failed` без
-метки карантина), и проверяет, что исполнила все остальные; тест плана подменяет `fsutil` и сверяет последовательность
-событий настоящего примитива (изменение, `fault_point`, `sync_dir`, `sync_tree`) с теми же
-данными. Отображение данных:
+**Primitive protocols** (rev 8, r7). The settling at acquisition settles the facts seen
+by a retry, but not the changes that the retry makes after it. Therefore **every primitive
+that changes the shared state settles its own change before the return**, and the order of its steps is
+data (`PROTOCOLS` in `df/install_table.py`), not the text of separate contracts. A primitive
+with different outcomes has variants, each with its own selection condition (`VARIANT_WHEN`); a step is not
+skipped by a condition, a retry with an already created object is a variant of its own (rev 8, r11, r12).
+The model executes only these steps, and every variant at that, except those named with a reason
+(`NOT_MODELED`: a link instead of the tree, absence at a call under a condition, `failed` without
+a quarantine label), and checks that it executed all the rest; the plan's test substitutes `fsutil` and reconciles the sequence
+of events of the real primitive (the change, `fault_point`, `sync_dir`, `sync_tree`) with the same
+data. The rendering of the data:
 
 <!-- install-protocols:begin -->
 | Primitive | Steps in order (a fault point after every change) |
@@ -884,46 +884,46 @@ root, и сборщик пишет только в свой каталог. Ид
 | `cleanup_build_home` | variant `tree` (`find` as `df-build` found the name): `find` and the cleaner as `df-build`: the tree is removed together with its root directory; variant `absent` (`find` as `df-build` did not find the name): `find` as `df-build`: no such name |
 <!-- install-protocols:end -->
 
-Форма, найденная без этого правила (r7): откат удаляет незарегистрированное дерево и
-`admin/<id>` без синхронизации родителя, затем долговечно удаляет `pending.toml`; сбой ОС
-возвращает деревья без `pending.toml`. Двойник модели снимает по одной каждую синхронизацию
-каждого варианта каждого протокола. Нужные для безопасности — те, за которыми следует другой
-долговечный шаг без закрепления между ними: родитель в `write_atomic`, `remove_own_tree`
-(`releases/` и `admin/`), `cleanup_tree` (в варианте `tree` — родитель `releases/`, в
-варианте `quarantine` — карантин при обоих родителях и родитель `releases/`; перечень
-случаев с родителем и нужные из них — данные `SYNC_NEEDED`, общие для модели и плана),
+The form found without this rule (r7): the rollback removes the unregistered tree and
+`admin/<id>` without a sync of the parent, then durably removes `pending.toml`; a crash of the OS
+brings back the trees without `pending.toml`. The twin of the model removes, one at a time, every sync
+of every variant of every protocol. The ones needed for safety are those followed by another
+durable step without a settling between them: the parent in `write_atomic`, `remove_own_tree`
+(`releases/` and `admin/`), `cleanup_tree` (in the variant `tree` — the parent `releases/`, in
+the variant `quarantine` — the quarantine with both parents and the parent `releases/`; the list
+of the cases with the parent and the needed ones among them are the data `SYNC_NEEDED`, shared by the model and the plan),
 `sync_tree`
-копии и `admin/<id>`, последняя синхронизация
-`remove_empty_dir` (`staging/<id>`). Остальные дополнительно покрыты `settle` после действия
-и остаются по правилу «примитив закрепляет своё изменение».
+of the copy and of `admin/<id>`, the last sync of
+`remove_empty_dir` (`staging/<id>`). The rest are additionally covered by `settle` after the action
+and remain by the rule "a primitive settles its own change".
 
-**Передача каталога сборщику — дескриптором** (rev 8, r8). `prepare_dir` создаёт
-`releases/<id>` от root и открывает его (`O_DIRECTORY|O_NOFOLLOW`) **до передачи**: каталог
-пуст и принадлежит root, источника ещё нет. Передача — `fchown(fd, df-build)`. После неё root
-делает с этим дескриптором только `fsync` и `close`, путь `releases/<id>` повторно не
-открывает. `fsync` уже открытого дескриптора не открывает и не перечисляет объект источника
-и не нарушает §3.8. Сбой между `mkdir` и `fchown` оставляет пустой каталог root — строка
-`unknown`, очистка `remove_own_tree`.
+**The transfer of the directory to the builder — by descriptor** (rev 8, r8). `prepare_dir` creates
+`releases/<id>` as root and opens it (`O_DIRECTORY|O_NOFOLLOW`) **before the transfer**: the directory
+is empty and belongs to root, there is no source yet. The transfer is `fchown(fd, df-build)`. After it root
+does only `fsync` and `close` with this descriptor and does not open the path `releases/<id>`
+again. An `fsync` of an already open descriptor does not open or enumerate an object of the source
+and does not violate §3.8. A crash between `mkdir` and `fchown` leaves an empty root directory — the row
+`unknown`, the cleanup `remove_own_tree`.
 
-**Маршруты** (rev 8, r8). Протоколы задают шаги одного примитива, но не то, какие примитивы,
-при каких условиях и в каком порядке вызывает действие или откат. Без этого модель
-исполняла свою композицию, сильнее плана. Например, в модели откат удалял `staging/<id>` с
-закреплением и пропускал уже удалённый, а в плане откат удалял его без закрепления, и
-повтор `verify` открывал отсутствующий каталог. Поэтому **композиция — тоже данные**
-(`ROUTES` в `df/install_table.py`):
-- шаг — условие, вызов (протокол, другой маршрут или лист своего вида — см. «Листья
-  маршрутов») и объект;
-- условие проверяется перед своим шагом: `lstat` имени через дескриптор родителя,
-  принадлежащего root, — сам объект не открывается (§3.8). Ложное условие — шаг
-  пропускается: это **единственный** способ идемпотентности. Сам примитив отсутствующий
-  объект отвергает, кроме названного в таблице предусловий;
-- откат — маршрут `rollback`; у удаления `staging/<id>` один маршрут `cleanup_staging`, его
-  вызывают и `verify`, и `cleanup`.
+**Routes** (rev 8, r8). The protocols give the steps of one primitive, but not which primitives,
+under which conditions and in which order an action or the rollback calls. Without this the model
+executed its own composition, stronger than the plan. For example, in the model the rollback removed `staging/<id>` with
+settling and skipped an already removed one, while in the plan the rollback removed it without settling, and
+a retry of `verify` opened the absent directory. Therefore **the composition is data too**
+(`ROUTES` in `df/install_table.py`):
+- a step is a condition, a call (a protocol, another route or a leaf of its own kind — see "Route
+  leaves") and an object;
+- the condition is checked before its step: `lstat` of the name through the descriptor of a parent
+  owned by root — the object itself is not opened (§3.8). A false condition — the step
+  is skipped: this is the **only** way of idempotency. The primitive itself rejects an absent
+  object, except one named in the table of preconditions;
+- the rollback is the route `rollback`; the removal of `staging/<id>` has one route `cleanup_staging`, it
+  is called by both `verify` and `cleanup`.
 
-Модель исполняет только маршруты: вызывать протоколы может только интерпретатор маршрутов,
-проверка это требует. Тест плана записывает события файловой системы и запуски от
-`df-build` настоящего действия для каждого сочетания условий и сверяет их с развёрткой
-маршрута до шагов протоколов (подмена функции целиком не годится). Отображение данных:
+The model executes only routes: only the route interpreter can call protocols,
+the check requires this. The plan's test records the file system events and the runs as
+`df-build` of the real action for every combination of conditions and reconciles them with the expansion
+of the route down to protocol steps (substituting the function as a whole is no good). The rendering of the data:
 
 <!-- install-routes:begin -->
 | Route | Steps in order (the condition is checked before the step; false — the step is skipped) |
@@ -967,55 +967,55 @@ root, и сборщик пишет только в свой каталог. Ид
 | `tree_digest` | check | changes nothing: not one change of files, not one run as `df-build` |
 <!-- install-routes:end -->
 
-**Листья маршрутов** (rev 8, r9). Маршрут, в котором лист сам вызывает другие листья, — снова
-композиция вне данных. Например, `transfer_check` удалял `build_home/tmp` и
-`build_home/cache` и при повторе после прерванной очистки отказывал на отсутствующем
-каталоге, а `install_admin` ставил Python, удалял `admin/<id>` и писал отметку, которую
-маршрут писал ещё раз. Поэтому:
-- у каждого листа маршрута есть вид (`CALLS`) или протокол (`PROTOCOLS`), и только один из
-  них. Вид задаёт полный набор эффектов: **проверка** не меняет ничего и ничего не
-  запускает от `df-build`; **процесс** меняет только процессы `df-build`; **запуск от
-  `df-build`** меняет только названные объекты `df-build`, и root их не открывает;
-- лист не содержит других листьев. Функция плана, которая ровно один раз вызывает протокол с
-  вычисленным аргументом (`write_mark`, `drop_mark`, `register`, `write_release_json`), —
-  обёртка этого протокола (`WRAPS`);
-- отсутствующий объект — успех только у примитивов, названных в столбце «Объекта нет»
-  (`ABSENT_OK`); остальные отказывают, а пропуск задаёт условие. Внутри `build_home`
-  отсутствие определяет очиститель от `df-build` (`find build_home -mindepth 1 -maxdepth 1
-  -name <имя>`), и оно отличается от ошибки доступа и от незапуска;
-- условие читает только каталоги, которые закрепляются (`GUARD_SOURCES` ⊆ источники
+**Route leaves** (rev 8, r9). A route in which a leaf itself calls other leaves is again
+a composition outside the data. For example, `transfer_check` removed `build_home/tmp` and
+`build_home/cache` and at a retry after an interrupted cleanup refused on the absent
+directory, and `install_admin` installed Python, removed `admin/<id>` and wrote the mark, which
+the route wrote once more. Therefore:
+- every route leaf has a kind (`CALLS`) or a protocol (`PROTOCOLS`), and only one of
+  them. The kind gives the full set of effects: a **check** changes nothing and runs
+  nothing as `df-build`; a **process** changes only the processes of `df-build`; a **run as
+  `df-build`** changes only the named objects of `df-build`, and root does not open them;
+- a leaf contains no other leaves. A function of the plan that calls a protocol exactly once with
+  a computed argument (`write_mark`, `drop_mark`, `register`, `write_release_json`) is
+  a wrapper of this protocol (`WRAPS`);
+- an absent object is a success only for the primitives named in the column "Object absent"
+  (`ABSENT_OK`); the rest refuse, and the skip is given by a condition. Inside `build_home`
+  absence is determined by the cleaner as `df-build` (`find build_home -mindepth 1 -maxdepth 1
+  -name <name>`), and it differs from an access error and from not being run;
+- a condition reads only directories that are settled (`GUARD_SOURCES` ⊆ the sources of
   `settle`).
 
-**Эффекты — последовательность** (rev 8, r10). Множество имён теряет порядок, цели и
-кратность: два владельца одной синхронизации или пропущенное второе удаление его не
-меняют. Поэтому у договора каждого листа, обёртки и вызываемой ими вспомогательной функции
-плана есть строка «Эффекты:» — упорядоченные события: изменение (его вид),
-`sync_dir(<каталог>)`, `sync_tree(<объект>)`, `process(df-build)` (процессы `df-build`
-завершены), `run_as(df-build)+` (вид «запуск от `df-build`») или вызов другой функции с
-такой строкой. Развёртка строки листа равна шагам его протокола или его виду — порядок,
-кратность и объекты; функция не называет вне своей строки другую функцию с эффектами и
-не упоминает больше синхронизаций, чем в строке (у каждой синхронизации один владелец).
-Завершение производителя — шаг `process` протокола `accept_copy`, обе его синхронизации —
-у приёмника. Таблица вызовов действий в плане — отображение полной развёртки маршрутов
-(вложенные подставлены, у шага — все условия и объект), повторы не схлопываются. Тест
-реализации сравнивает те же последовательности с настоящими событиями, подменяя только
-нижние операции (запуски, `fchown`), а не листья.
+**Effects are a sequence** (rev 8, r10). A set of names loses the order, the targets and
+the multiplicity: two owners of one sync or a skipped second removal do not
+change it. Therefore the contract of every leaf, wrapper and helper function of the plan called by them
+has a line "Effects:" — ordered events: a change (its kind),
+`sync_dir(<directory>)`, `sync_tree(<object>)`, `process(df-build)` (the processes of `df-build`
+are ended), `run_as(df-build)+` (the kind "run as `df-build`") or a call of another function with
+such a line. The expansion of a leaf's line equals the steps of its protocol or its kind — the order,
+the multiplicity and the objects; a function does not name outside its line another function with effects and
+does not mention more syncs than there are in the line (every sync has one owner).
+The ending of the producer is the step `process` of the protocol `accept_copy`, both of its syncs
+belong to the receiver. The table of action calls in the plan is a rendering of the full expansion of the routes
+(nested ones are substituted, a step has all the conditions and the object), repeats are not collapsed. The test
+of the implementation compares the same sequences with the real events, substituting only
+the lower operations (the runs, `fchown`), not the leaves.
 
-Двойники снимают по одному каждое условие (условие считается истинным): отказ примитива
-на отсутствующем объекте — контрпример. Исключение — условие «корень у `df-build`» в
-`cleanup`: после предыдущего шага объекта уже нет, а `cleanup_tree` отсутствующего —
-`removed`. Условие остаётся, чтобы очиститель никогда не получил дерево root.
+The twins remove, one at a time, every condition (the condition is considered true): a refusal of the primitive
+on an absent object is a counterexample. The exception is the condition "the root directory is `df-build`'s" in
+`cleanup`: after the previous step the object is already gone, and `cleanup_tree` of an absent one is
+`removed`. The condition stays so that the cleaner never gets a root's tree.
 
-**Нормативный автомат установки** (rev 8, r3). Установку ведёт **цикл автомата**, а не список
-шагов с проверками. Каждая итерация:
-1. **закрепляет наблюдаемые факты** (rev 8, r5). Набор каталогов не перечисляется вручную: он
-   **выводится из данных** — у каждого факта таблицы свои источники долговечности (каталоги,
-   записи которых факт читает), и `settle` синхронизирует их объединение до каждой
-   классификации, включая итоговую `committed`. Те же источники и источники учётки
-   закрепляет `settle_on_acquire` при захвате блокировки (rev 8, r6, см. выше). Отсутствующий каталог пропускается: его
-   отсутствие закреплено синхронизацией родителя. Тест требует источники у каждого факта
-   таблицы, модель — чтобы каждое поле, которое читает факт, лежало в одном из его
-   источников. Отображение данных:
+**The normative installation automaton** (rev 8, r3). The installation is driven by an **automaton loop**, not by a list
+of steps with checks. Every iteration:
+1. **settles the observed facts** (rev 8, r5). The set of directories is not enumerated by hand: it
+   is **derived from data** — every fact of the table has its own durability sources (the directories
+   whose entries the fact reads), and `settle` syncs their union before every
+   classification, including the final `committed`. The same sources and the sources of the account
+   are settled by `settle_on_acquire` at lock acquisition (rev 8, r6, see above). An absent directory is skipped: its
+   absence is settled by the sync of the parent. The test requires sources for every fact
+   of the table, the model — that every field that a fact reads lies in one of its
+   sources. The rendering of the data:
 
 <!-- install-settle:begin -->
 | Fact | Directories synced before use | When |
@@ -1035,78 +1035,78 @@ root, и сборщик пишет только в свой каталог. Ид
 | not a fact: the destination of `cleanup_tree` | `/opt/df/staging/.quarantine/` — **first**, before the fact directories | at acquisition and in every iteration of `drive` |
 <!-- install-settle:end -->
 
-   Факт, который предыдущий процесс сделал видимым, но не закрепил, после этого не может
-   исчезнуть при сбое ОС. Формы, найденные без этого правила:
-   - процесс упал между `rename current` и синхронизацией `/opt/df`, повтор пропускает
-     активацию, сбой ОС возвращает старую ссылку при новой конфигурации;
-   - удаление `admin/<id>` без синхронизации `admin/`: откат завершается, сбой ОС возвращает
-     каталог (модель r4);
-   - новый `releases.toml` виден, `/etc/df` не синхронизирован: повтор активирует, сбой ОС
-     возвращает старый реестр — `current` без записи, `damaged` (r5); то же при откате:
-     откат оставляет «зарегистрированное» дерево, а сбой ОС снимает регистрацию;
-   - последний файл команды виден, `bin/` не синхронизирован: повтор удаляет `pending.toml`,
-     сбой ОС теряет команду (r5). При обновлении ссылка `/usr/local/bin/darkfactory` уже
-     есть, и `L` держится только на файлах `/opt/df/bin/` (модель r5);
-   - процесс упал между переносом дерева в карантин и закреплением карантина; повтор
-     закрепил родителя, карантин — нет; сбой ОС теряет дерево в обоих (модель r12).
-     Поэтому `settle` закрепляет карантин **первым** — он не источник факта, а приёмник
-     переноса (`SETTLE_FIRST`).
+   A fact that the previous process made visible but did not settle cannot, after this,
+   disappear at a crash of the OS. The forms found without this rule:
+   - the process crashed between `rename current` and the sync of `/opt/df`, a retry skips
+     the activation, a crash of the OS brings back the old link with the new configuration;
+   - a removal of `admin/<id>` without a sync of `admin/`: the rollback completes, a crash of the OS brings back
+     the directory (the model of r4);
+   - the new `releases.toml` is visible, `/etc/df` is not synced: a retry activates, a crash of the OS
+     brings back the old registry — `current` without a record, `damaged` (r5); the same at a rollback:
+     the rollback leaves a "registered" tree, and a crash of the OS removes the registration;
+   - the last file of the command is visible, `bin/` is not synced: a retry removes `pending.toml`,
+     a crash of the OS loses the command (r5). At an update the link `/usr/local/bin/darkfactory` already
+     exists, and `L` rests only on the files of `/opt/df/bin/` (the model of r5);
+   - the process crashed between the move of the tree into the quarantine and the settling of the quarantine; a retry
+     settled the parent, the quarantine — not; a crash of the OS loses the tree in both (the model of r12).
+     Therefore `settle` settles the quarantine **first** — it is not a source of a fact but the destination
+     of the move (`SETTLE_FIRST`).
 
-   Содержимое деревьев так не закрепляется: ему верят только через отметку, а `copy` и
-   `admin` синхронизируют дерево до записи отметки;
-2. **определяет фазу** по фактам: предикаты строк таблицы попарно не пересекаются, и ровно
-   одна строка либо ни одной (`unknown`);
-3. **выполняет действие строки**;
-4. **сверяет результат:** новая фаза обязана входить в множество «после» этой строки. Иное —
-   отказ `StepFailed` с обеими фазами. Цикл ограничен 40 итерациями.
+   The content of the trees is not settled this way: it is trusted only through the mark, and `copy` and
+   `admin` sync the tree before the mark is written;
+2. **determines the phase** by the facts: the predicates of the table rows are pairwise disjoint, and exactly
+   one row or none (`unknown`);
+3. **performs the action of the row**;
+4. **checks the result:** the new phase must be in the set "after" of this row. Anything else is
+   a refusal `StepFailed` with both phases. The loop is bounded by 40 iterations.
 
-Ход приёма отмечает **одна отметка** `stage ∈ {built, copied, verified, admin}` в
-`/var/lib/df/install/accept/<id>.toml`. Она привязана к `install_digest` из `pending.toml`, несёт
-digest итога и digest административного кода. Отметка другой конфигурации считается
-отсутствующей. Внутри одной попытки отметка только растёт; действие `cleanup` удаляет её
-целиком. Отметка `built` действительна только в той загрузке ОС, в которой записана
-(`boot_id`: Linux — `/proc/sys/kernel/random/boot_id`, macOS — `kern.bootsessionuuid`), потому
-что дерево сборщика root не синхронизирует. Отметки `copied` и далее описывают
-синхронизированные деревья root и от загрузки не зависят. Ниже `m` — действительная отметка
-(иначе `none`).
+The progress of the intake is marked by **one mark** `stage ∈ {built, copied, verified, admin}` in
+`/var/lib/df/install/accept/<id>.toml`. It is bound to the `install_digest` from `pending.toml`, carries
+the digest of the result and the digest of the administrative code. A mark of another configuration is considered
+absent. Inside one attempt the mark only grows; the action `cleanup` removes it
+entirely. The mark `built` is valid only in the OS boot in which it was written
+(`boot_id`: Linux — `/proc/sys/kernel/random/boot_id`, macOS — `kern.bootsessionuuid`), because
+root does not sync the builder's tree. The marks `copied` and further describe
+root's synced trees and do not depend on the boot. Below `m` is the valid mark
+(otherwise `none`).
 
-Факты:
-- `P` — есть `pending.toml`;
-- `reg` — запись `<id>` в `releases.toml`; `cur` — `current` указывает на `<id>`;
-- `intact` — только при `reg`: корень `R` у root с режимом `0755`, digest дерева равен
-  `digest` записи, административная среда готова с `admin_digest` и `admin_python` записи. **Для
-  зарегистрированного релиза авторитетна запись реестра** (rev 8, r4); отметка не читается;
-- `L` — файлы команды равны тем, что порождает административный код `<id>`, и оба проходят
-  политику доверенных путей (§3.10; Task 8a, M-3);
-- `m` — действительная отметка, иначе `none`;
-- `R` — `releases/<id>`: `absent`; `b-empty` / `b-full` — у `df-build`, пуст / не пуст.
-  Пустоту определяет **`df-build`**, а не root (rev 8, r5): `find <корень> -mindepth 1
-  -maxdepth 1 -print -quit` от `df-build` без сети, срок 10 с. Непустой вывод, ненулевой код
-  или срок — `b-full` (строка `building`, очистка и сборка заново). Root видит только
-  `fstatat` корня — владельца и режим;
-  `root-700`, `root-755`, `root-x` — у root с режимом корня `0700`, `0755`, иным;
-- `full` — `R` у root, и digest на диске равен `m.tree_digest` (считается при `m ≥ copied`);
-- `A` — административная среда готова с `m.admin_digest` и `m.admin_python` (только при
-  `m = admin`). **Готовность административной среды** — один предикат для `A` и `intact`
-  (rev 8, r10): digest `admin/<id>` равен переданному значению; `admin/<id>` проходит
-  политику доверенных путей, и каждый объект в нём — каталог или обычный файл root без
-  записи для группы и всех, без setuid/setgid и ACL, без ссылок и байт-кода (Task 8a, I-1,
-  n-5); и административный Python переданной точной версии есть и проходит политику
-  доверенных путей, а всё его дерево — то же правило, что при установке: владелец root, без
-  записи для группы и всех, setuid/setgid и ACL, ссылки только относительные и внутри дерева
-  (Task 8a, M-4); на пути от `/` к `admin/<id>` и к дереву Python нет ни одной ссылки (M-5,
-  §3.10) (§3.9, §3.10). Оба
-  значения берутся из одного источника: отметка до регистрации, запись реестра после
-  (rev 8, r11). Профиль и манифест для этого не читаются. Долговечность содержимого Python предикат не читает:
-  её обеспечивает протокол `install_admin_python` (`sync_tree` до `rename`);
-- `S` — есть `staging/<id>/tree`. Пустой контейнер `staging/<id>` — не факт: `seal` его
-  допускает, `verify` и `cleanup` удаляют.
+The facts:
+- `P` — `pending.toml` exists;
+- `reg` — the record `<id>` in `releases.toml`; `cur` — `current` points to `<id>`;
+- `intact` — only with `reg`: the root directory `R` is root's with the mode `0755`, the digest of the tree equals
+  the `digest` of the record, the administrative environment is ready with the `admin_digest` and `admin_python` of the record. **For
+  a registered release the registry record is authoritative** (rev 8, r4); the mark is not read;
+- `L` — the files of the command equal those produced by the administrative code of `<id>`, and both pass
+  the trusted-path policy (§3.10; Task 8a, M-3);
+- `m` — the valid mark, otherwise `none`;
+- `R` — `releases/<id>`: `absent`; `b-empty` / `b-full` — `df-build`'s, empty / not empty.
+  Emptiness is determined by **`df-build`**, not by root (rev 8, r5): `find <root> -mindepth 1
+  -maxdepth 1 -print -quit` as `df-build` without network, a deadline of 10 s. A non-empty output, a nonzero code
+  or the deadline — `b-full` (the row `building`, cleanup and a rebuild). Root sees only
+  the `fstatat` of the root directory — the owner and the mode;
+  `root-700`, `root-755`, `root-x` — root's with the mode of the root directory `0700`, `0755`, another;
+- `full` — `R` is root's, and the digest on disk equals `m.tree_digest` (computed at `m ≥ copied`);
+- `A` — the administrative environment is ready with `m.admin_digest` and `m.admin_python` (only at
+  `m = admin`). **The readiness of the administrative environment** is one predicate for `A` and `intact`
+  (rev 8, r10): the digest of `admin/<id>` equals the passed value; `admin/<id>` passes
+  the trusted-path policy, and every object in it is a directory or a regular file of root without
+  write access for group and others, without setuid/setgid and ACL, without links and bytecode (Task 8a, I-1,
+  n-5); and the administrative Python of the passed exact version exists and passes the trusted-path
+  policy, and its whole tree — the same rule as at installation: owned by root, without
+  write access for group and others, setuid/setgid and ACL, links only relative and inside the tree
+  (Task 8a, M-4); on the path from `/` to `admin/<id>` and to the Python tree there is not a single link (M-5,
+  §3.10) (§3.9, §3.10). Both
+  values are taken from one source: the mark before registration, the registry record after
+  (rev 8, r11). The profile and the manifest are not read for this. The predicate does not read the durability of the Python content:
+  it is ensured by the protocol `install_admin_python` (`sync_tree` before `rename`);
+- `S` — `staging/<id>/tree` exists. An empty container `staging/<id>` is not a fact: `seal`
+  admits it, `verify` and `cleanup` remove it.
 
-**Таблица — отображение данных** (rev 8, r4). Источник правил один — данные
-`df/install_table.py` (Task 7): каждая строка — объединение кубов, куб — допустимые значения
-фактов (отсутствующий факт — любое значение). Таблица ниже сгенерирована из этих данных, тест
-сверяет её с данными, а модель и проверка непересекаемости читают те же данные. «До
-регистрации» — `P`, не `reg`, не `cur`. Все строки, кроме `committed`, требуют `P`.
+**The table is a rendering of data** (rev 8, r4). There is one source of the rules — the data of
+`df/install_table.py` (Task 7): every row is a union of cubes, a cube is the admissible values
+of the facts (a missing fact is any value). The table below is generated from these data, the test
+reconciles it with the data, and the model and the disjointness check read the same data. "Pre-registration"
+is `P`, not `reg`, not `cur`. All rows except `committed` require `P`.
 
 <!-- install-table:begin -->
 | Phase | Condition | Action | After |
@@ -1128,2374 +1128,2374 @@ digest итога и digest административного кода. Отм�
 | `unknown` | no row | `cleanup` | `none` |
 <!-- install-table:end -->
 
-Действия:
-- `commit-config` — `install.toml` из `pending.toml`, затем удаление `pending.toml` с
-  синхронизацией каталога;
-- `launcher` (§3.9) — каждый файл атомарно;
-- `activate` — временная ссылка, `rename`, синхронизация `/opt/df`;
-- `register` — `release.json`, затем `releases.toml`, атомарно каждый;
-- `admin` (§3.9) — удалить оставшееся незарегистрированное `admin/<id>`, записать
-  административное дерево, `sync_tree`, синхронизация `admin/` → отметка `admin`;
-- `verify` — очистка `staging/<id>`; п. 4; `chmod 0755` корня и его синхронизация; остальные
-  проверки; digest равен отметке → отметка `max(m, verified)`. Отметка не понижается: при
-  `m = admin` она остаётся `admin` со своим `admin_digest`;
-- `copy-partial` — удалить `R` (`remove_own_tree`), затем `copy`;
-- `copy` — поток (п. 3); синхронизация дерева и `releases/` → отметка `copied`;
-- `seal` — п. 1–2;
-- `build` → отметка `built` с `boot_id`;
-- `build-dir` — root создаёт `R` `0700`, отдаёт `df-build`, синхронизирует `releases/`;
-- `cleanup` — при `reg` отказ; `R` по владельцу (очиститель или `remove_own_tree`),
-  `staging/<id>`, `admin/<id>` (`remove_own_tree`), отметка.
+The actions:
+- `commit-config` — `install.toml` from `pending.toml`, then the removal of `pending.toml` with
+  a sync of the directory;
+- `launcher` (§3.9) — every file atomically;
+- `activate` — a temporary link, `rename`, a sync of `/opt/df`;
+- `register` — `release.json`, then `releases.toml`, each atomically;
+- `admin` (§3.9) — remove a remaining unregistered `admin/<id>`, write
+  the administrative tree, `sync_tree`, a sync of `admin/` → the mark `admin`;
+- `verify` — the cleanup of `staging/<id>`; item 4; `chmod 0755` of the root directory and its sync; the other
+  checks; the digest equals the mark → the mark `max(m, verified)`. The mark is not lowered: at
+  `m = admin` it stays `admin` with its `admin_digest`;
+- `copy-partial` — remove `R` (`remove_own_tree`), then `copy`;
+- `copy` — the stream (item 3); a sync of the tree and of `releases/` → the mark `copied`;
+- `seal` — items 1–2;
+- `build` → the mark `built` with `boot_id`;
+- `build-dir` — root creates `R` `0700`, gives it to `df-build`, syncs `releases/`;
+- `cleanup` — a refusal at `reg`; `R` by owner (the cleaner or `remove_own_tree`),
+  `staging/<id>`, `admin/<id>` (`remove_own_tree`), the mark.
 
-Правила таблицы:
-- **Действие допускается только в своей фазе.** Действие проверяет условие своей строки по
-  свежим фактам и при несовпадении отказывает. Например, `seal` без действительной отметки
-  `built` невозможен, даже если дерево сборщика не пусто. Сравнения «фаза дальше шага» нет.
-- **Права вне digest.** Режим корня — факт строки: `m ≥ verified` при корне не `0755` даёт
-  `copied`, и `verify` повторяется без понижения отметки.
-- **Повреждение** — `reg` без `intact` либо `cur` без `reg` (§3.8). Установка с таким
-  релизом останавливается. Если `pending.toml` нет и `install.toml` согласован с `current`
-  (§3.8), восстановление — новая установка с новым id. **Исключение (ограничение v1, решение
-  владельца 23.10):** если незавершённая установка уже переключила `current` на релиз,
-  признанный повреждённым, автоматическое продолжение и новая установка запрещены до
-  ручного восстановления согласованного состояния (§3.8 «Повреждение под незавершённой
-  установкой»). Так же отказывает продолжение, когда `pending.toml` называет
-  зарегистрированный повреждённый релиз, а `current` на прежнем.
-- **Без удаления.** `unknown` возможен только до регистрации (проверено перебором), а
-  `cleanup` при `reg` отказывает: зарегистрированный релиз повтор никогда не удаляет.
-  Частичное дерево по журналу не принимается.
-- **Примитивы держат свои предусловия** (rev 8, r4): `remove_own_tree` — владелец корня
-  root и id не записан в `releases.toml`, режим не важен; очиститель — только деревья
-  `df-build`; `write_mark` не понижает стадию. Действия собраны из этих примитивов, и модель
-  использует те же предусловия.
-- **Локальная проверка** (rev 8, r4; `r4-local-check/` — артефакт разработки к плану, а не
-  доказательство реализации):
-  - непересекаемость — точно, пересечением кубов данных, и перебором всех 7680 точек;
-    `unknown` содержит только точки до регистрации;
-  - модель (r18, `r18-local-check/`) классифицирует теми же данными и строит действия из
-    примитивов с предусловиями плана. Каждое поле лежит в своём каталоге; запись становится
-    видимой сразу, а долговечной — только синхронизацией этого каталога, поэтому
-    `write_atomic`, отметки, удаление `pending.toml` и смена режима имеют окно «видимо, не
-    закреплено». Изменения и синхронизации модель делает только шагами `PROTOCOLS` (rev 8,
-    r7), а действия и откат — только маршрутами `ROUTES` (rev 8, r8); проверка отвергает
-    любые другие вызовы. Листья вида «запуск от `df-build`» имеют в модели свои эффекты:
-    `build_home/tmp` и `cache` (не закрепляются, сбой ОС может их вернуть) и
-    административный Python (rev 8, r9). Факты модели читают только то, что читают факты
-    плана: `A` и `intact` — наличие Python, а не долговечность его содержимого; сбой ОС
-    над незакреплённым деревом Python рвёт его, и это ловит итоговая проверка (rev 8,
-    r10). Итоговая проверка требует Python сама и не зависит от переключателя фактов
-    двойника (rev 8, r11). Варианты протоколов модель выбирает по их условиям и исполняет
-    все, кроме `NOT_MODELED`; исход очистителя ветвит перебор; каждый вызов протокола
-    обязан вернуться со своим изменением закреплённым, а дерево не должно пропасть из
-    родителя и карантина одновременно — по идентичности дерева (rev 8, r12, r13). `settle` модели — карантин первым, затем
-    то же объединение `FACT_SOURCES`, и модель закрепляет **только там, где план**: при захвате блокировки и в итерации `drive` (rev 8, r6;
-    проверка сверяет каждое место закрепления модели с текстом плана). Каждый прогон
-    процесса — захват, `recover_pending`, затем `drive`. Начала — первая
-    установка и обновление (ссылка команды уже есть; с административным Python нужной версии и без
-    него). Перебираются сбой процесса, сбой ОС
-    (теряются незакреплённые записи, дерево сборщика рвётся, `boot_id` меняется), смена
-    запрошенной конфигурации (откат) и ручной `chmod 0700` незарегистрированного дерева —
-    до пяти событий подряд. Все пути доходят до `committed` с согласованными `current`,
-    командой и конфигурацией либо до чистого отката; `damaged` и отказы примитивов не
-    достигаются;
-  - отрицательные двойники ловятся, а пропущенный двойник — ошибка скрипта: без закрепления
-    фактов; без закрепления при захвате (порядок плана r5: откат раньше первой итерации
-    `drive`); без каждой синхронизации каждого протокола (ожидаемый исход задан для каждой,
-    см. «Протоколы примитивов»); без каждого условия маршрута (см. «Маршруты»); без успеха
-    на отсутствующем объекте у каждого примитива `ABSENT_OK` (для `cleanup_build_home` —
-    отказ повтора `verify`, форма r9); без каждого каталога закрепления, кроме двух, ненужных модели для безопасности
-    (`/var/lib/df/install/` — повторное удаление `pending.toml` идемпотентно;
-    `accept/` — потерянная незакреплённая отметка ведёт к `unknown` и пересборке, а не к
-    повреждению; оба остаются в `settle` по правилу «источники каждого факта»); без
-    `boot_id`; с предусловием `0700` у `remove_own_tree` (r3); с понижением отметки при
-    повторной проверке; без `intact` в строках зарегистрированного релиза; без «не `cur`» в
-    строках до регистрации. Модель r4 (запись долговечна сразу после `rename`) двойники
-    `/etc/df` и `bin/` пропускает — это и было её неназванное допущение;
-  - создание учётки — отдельная модель (`account.py`, см. «Создание учётки»);
-  - ограничения: деревья — абстрактные значения; листья вида «проверка» считаются успешными
-    (эффектов у них нет по виду, это проверяет тест плана); Python в `A` и `intact` модели
-    для безопасности не нужен — маршрут `admin` закрепляет Python до отметки, сбой его не
-    теряет (двойник без него контрпримера не даёт при неизменной итоговой проверке; вывод
-    ограничен моделью и глубиной перебора двойника — 5 событий, как у основного перебора;
-    проверка сверяет это число с двойником); в определениях он стоит ради
-    состояний, которых модель не порождает (Python удалён или заменён извне), их проверяет
-    тест плана на подготовленных состояниях (rev 8, r10); `/usr/local/bin` в модели всегда
-    доверен — ложную ветку условия `launcher` проверяет тест плана;
-    `release.json` — часть дерева; счётчик поколений не моделируется. Граница примитивов
-    ОС для учётки — в «Создание учётки». Строки `damaged` и второй куб `verified`
-    (`m = admin`, не `A`) в модели недостижимы и проверяются тестами на подготовленных
-    фактах. Модель — свидетельство о протоколе, а не о реализации.
-- **Тесты** исполняют настоящий цикл по каждой строке и проверяют вызванное действие, включая
-  обычный проход без сбоев. Сбои внедряются внутри действий, а не только на границах. Модель
-  сбоя ОС в тестах сохраняет только синхронизированные эффекты. Как построено (Task 9, 9-D2,
-  решения контроллера R49/R55):
-  - **точка сбоя — каждый `fault_point` и каждая синхронизация** настоящего прохода. Два
-    нужных двойника синхронизации (`remove_own_tree` родителя `admin-python/` и
-    `remove_empty_dir` `staging/<id>`) ловятся только сбоем ОС в точке синхронизации;
-  - **глубина 2** — «сбой процесса в точке, затем сбой ОС на первой синхронизации повтора
-    после его `settle_on_acquire`», ветвлением со снимка состояния;
-  - **в CI** — каждый `fault_point` × оба вида сбоя × оба начала, глубина 2 в этой форме и
-    закреплённые расписания синхронизаций; каждый двойник, ждущий контрпример, — своим
-    закреплённым расписанием в обе стороны (правило на месте — контрпримера нет, снято —
-    есть). Глубина 1 во всех точках синхронизации, проходящие двойники и полный перебор —
-    только в медленном прогоне (`pytest -m slow`). Глубина 2 в точках синхронизации повтора
-    не перебирается нигде. Число прогонов каждого теста закреплено;
-  - **избыточные на настоящем коде** (находка 9-D2; правило в коде остаётся по принципу
-    «примитив и `settle` закрепляют то, что видят»): `settle` без корня `releases/<id>`
-    (его единственный факт — режим корня; его закрепляют ещё `verify_chmod` и родительская
-    синхронизация `release.json` при `register` — контрпример даёт только снятие всех трёх),
-    `settle` без `admin/` (покрыт собственными синхронизациями `install_admin` и
-    `remove_own_tree`; вместе с синхронизацией `install_admin` — контрпример сразу) и
-    `settle_on_acquire` без id-зависимых каталогов `pending.toml` (до `drive` их читают
-    только условия маршрута отката, а примитив каждого шага закрепляет свой итог до удаления
-    `pending.toml`). `settle` в итерации `drive` в одиночку маскирован (повтор закрепляет те
-    же факты при захвате), а вместе с синхронизацией, которую он покрывает (`activate`,
-    `install_admin`, `link_command`, `accept_copy`), — нужен; свидетели — двойники в CI.
-    Условие маршрута
-    `("cleanup", 1)` на настоящем коде нужно, хотя модель его ненужным считает: откат
-    сначала требует готовую учётку `df-build` и для отсутствующего дерева.
+The rules of the table:
+- **An action is admitted only in its own phase.** An action checks the condition of its row by
+  fresh facts and refuses on a mismatch. For example, `seal` without a valid mark
+  `built` is impossible, even if the builder's tree is not empty. There is no comparison "the phase is further than the step".
+- **The modes are outside the digest.** The mode of the root directory is a fact of the row: `m ≥ verified` with the root directory not `0755` gives
+  `copied`, and `verify` is repeated without lowering the mark.
+- **Damage** — `reg` without `intact` or `cur` without `reg` (§3.8). An installation with such
+  a release stops. If there is no `pending.toml` and `install.toml` agrees with `current`
+  (§3.8), the recovery is a new installation with a new id. **Exception (a limitation of v1, owner
+  decision 23.10):** if an unfinished installation already switched `current` to a release
+  found damaged, the automatic continuation and a new installation are forbidden until
+  a manual restoration of a consistent state (§3.8 "Damage under an unfinished
+  installation"). The continuation refuses in the same way when `pending.toml` names
+  a registered damaged release while `current` is on the former one.
+- **No removal.** `unknown` is possible only before registration (checked by enumeration), and
+  `cleanup` refuses at `reg`: a retry never removes a registered release.
+  A partial tree is not accepted by the journal.
+- **Primitives hold their own preconditions** (rev 8, r4): `remove_own_tree` — the owner of the root directory
+  is root and the id is not recorded in `releases.toml`, the mode does not matter; the cleaner — only the trees of
+  `df-build`; `write_mark` does not lower the stage. The actions are assembled from these primitives, and the model
+  uses the same preconditions.
+- **Local check** (rev 8, r4; `r4-local-check/` is a development artifact for the plan, not
+  a proof of the implementation):
+  - disjointness — exactly, by the intersection of the cubes of the data, and by the enumeration of all 7680 points;
+    `unknown` contains only pre-registration points;
+  - the model (r18, `r18-local-check/`) classifies with the same data and builds the actions from
+    primitives with the preconditions of the plan. Every field lies in its own directory; a write becomes
+    visible at once, and durable only by the sync of this directory, so
+    `write_atomic`, the marks, the removal of `pending.toml` and a change of the mode have a window "visible, not
+    settled". The model makes changes and syncs only by the steps of `PROTOCOLS` (rev 8,
+    r7), and actions and the rollback — only by the routes of `ROUTES` (rev 8, r8); the check rejects
+    any other calls. The leaves of the kind "run as `df-build`" have their own effects in the model:
+    `build_home/tmp` and `cache` (not settled, a crash of the OS can bring them back) and
+    the administrative Python (rev 8, r9). The facts of the model read only what the facts
+    of the plan read: `A` and `intact` — the presence of Python, not the durability of its content; a crash of the OS
+    over an unsettled Python tree tears it, and this is caught by the final check (rev 8,
+    r10). The final check requires Python itself and does not depend on the fact switch
+    of the twin (rev 8, r11). The model selects the protocol variants by their conditions and executes
+    all of them except `NOT_MODELED`; the outcome of the cleaner branches the enumeration; every protocol call
+    must return with its own change settled, and a tree must not disappear from
+    the parent and the quarantine at the same time — by the identity of the tree (rev 8, r12, r13). The `settle` of the model — the quarantine first, then
+    the same union of `FACT_SOURCES`, and the model settles **only where the plan does**: at lock acquisition and in an iteration of `drive` (rev 8, r6;
+    the check reconciles every settling place of the model with the text of the plan). Every run
+    of the process — the acquisition, `recover_pending`, then `drive`. The starts — the first
+    installation and an update (the link of the command already exists; with the administrative Python of the needed version and without
+    it). Enumerated are a crash of the process, a crash of the OS
+    (unsettled writes are lost, the builder's tree is torn, `boot_id` changes), a change of
+    the requested configuration (a rollback) and a manual `chmod 0700` of an unregistered tree —
+    up to five events in a row. All paths reach `committed` with consistent `current`,
+    command and configuration, or a clean rollback; `damaged` and refusals of primitives are not
+    reached;
+  - the negative twins are caught, and a missed twin is an error of the script: without the settling
+    of facts; without the settling at acquisition (the order of the plan of r5: the rollback before the first iteration
+    of `drive`); without every sync of every protocol (the expected outcome is given for each,
+    see "Primitive protocols"); without every route condition (see "Routes"); without the success
+    on an absent object for every primitive of `ABSENT_OK` (for `cleanup_build_home` —
+    a refusal of the retry of `verify`, the form of r9); without every settling directory except two that the model does not need for safety
+    (`/var/lib/df/install/` — a repeated removal of `pending.toml` is idempotent;
+    `accept/` — a lost unsettled mark leads to `unknown` and a rebuild, not to
+    damage; both stay in `settle` by the rule "the sources of every fact"); without
+    `boot_id`; with the precondition `0700` at `remove_own_tree` (r3); with a lowering of the mark at
+    a repeated check; without `intact` in the rows of a registered release; without "not `cur`" in
+    the pre-registration rows. The model of r4 (a write is durable right after `rename`) misses the twins
+    of `/etc/df` and `bin/` — this was exactly its unnamed assumption;
+  - the account creation is a separate model (`account.py`, see "Account creation");
+  - the limitations: the trees are abstract values; the leaves of the kind "check" are considered successful
+    (they have no effects by their kind, this is checked by the plan's test); Python in `A` and `intact` is not needed by the model
+    for safety — the route `admin` settles Python before the mark, a crash does not
+    lose it (the twin without it gives no counterexample with the final check unchanged; the conclusion
+    is bounded by the model and by the enumeration depth of the twin — 5 events, as in the main enumeration;
+    the check reconciles this number with the twin); in the definitions it stands for the sake of
+    states that the model does not produce (Python removed or replaced from outside), they are checked by
+    the plan's test on prepared states (rev 8, r10); `/usr/local/bin` in the model is always
+    trusted — the false branch of the condition of `launcher` is checked by the plan's test;
+    `release.json` is a part of the tree; the generation counter is not modeled. The boundary of the OS
+    primitives for the account is in "Account creation". The rows `damaged` and the second cube of `verified`
+    (`m = admin`, not `A`) are unreachable in the model and are checked by tests on prepared
+    facts. The model is evidence about the protocol, not about the implementation.
+- **The tests** execute the real loop for every row and check the action called, including
+  the ordinary pass without crashes. Crashes are injected inside the actions, not only at the boundaries. The OS
+  crash model in the tests keeps only synced effects. How it is built (Task 9, 9-D2,
+  controller decisions R49/R55):
+  - **a fault point is every `fault_point` and every sync** of the real pass. Two
+    needed sync twins (`remove_own_tree` of the parent `admin-python/` and
+    `remove_empty_dir` of `staging/<id>`) are caught only by a crash of the OS at a sync point;
+  - **depth 2** — "a crash of the process at a point, then a crash of the OS at the first sync of the retry
+    after its `settle_on_acquire`", by branching from a snapshot of the state;
+  - **in CI** — every `fault_point` × both kinds of crash × both starts, depth 2 in this form and
+    pinned sync schedules; every twin that expects a counterexample — by its own
+    pinned schedule in both directions (the rule in place — no counterexample, removed —
+    there is one). Depth 1 at all sync points, the passing twins and the full enumeration —
+    only in the slow run (`pytest -m slow`). Depth 2 at the sync points of the retry
+    is not enumerated anywhere. The number of runs of every test is pinned;
+  - **redundant on the real code** (finding 9-D2; the rule stays in the code by the principle
+    "a primitive and `settle` settle what they see"): `settle` without the root directory `releases/<id>`
+    (its only fact is the mode of the root directory; it is also settled by `verify_chmod` and by the parent
+    sync of `release.json` at `register` — a counterexample comes only from removing all three),
+    `settle` without `admin/` (covered by the own syncs of `install_admin` and
+    `remove_own_tree`; together with the sync of `install_admin` — a counterexample at once) and
+    `settle_on_acquire` without the id-dependent directories of `pending.toml` (before `drive` they are read
+    only by the conditions of the rollback route, and the primitive of every step settles its result before the removal
+    of `pending.toml`). `settle` in an iteration of `drive` alone is masked (a retry settles the
+    same facts at acquisition), and together with the sync that it covers (`activate`,
+    `install_admin`, `link_command`, `accept_copy`) it is needed; the witnesses are the twins in CI.
+    The route condition
+    `("cleanup", 1)` is needed on the real code, although the model considers it unneeded: the rollback
+    first requires a ready account `df-build` also for an absent tree.
 
-**Создание учётки `df-build` — тоже по намерению** (rev 8, r3). Перед первой командой ОС в
-`accounts.toml` атомарно пишется запись `state = "creating"` с выбранными UID и GID. Готовность
-проверяется двумя разными проверками:
-- **соответствие намерению** — фактические свойства ОС (§3.2: UID, группы, home, оболочка,
-  `sudo`) против записи, **независимо от её состояния**. Пустой результат при `creating`
-  разрешает долговечно записать `ready`;
-- **готовность** — запись `ready` и соответствие намерению. Только она допускает первый
-  процесс от `df-build`.
+**The creation of the account `df-build` is also by intent** (rev 8, r3). Before the first OS command
+a record `state = "creating"` with the chosen UID and GID is written atomically to `accounts.toml`. Readiness
+is checked by two different checks:
+- **conformance to the intent** — the actual properties of the OS (§3.2: UID, groups, home, shell,
+  `sudo`) against the record, **regardless of its state**. An empty result at `creating`
+  permits writing `ready` durably;
+- **readiness** — the record `ready` and conformance to the intent. Only it admits the first
+  process as `df-build`.
 
-**Запись пользователя и группы — набор атрибутов** (rev 8, r6). На macOS запись создаётся
-отдельными командами `dscl`: сначала сама запись, затем по одной команде на атрибут
-(`Password`, `UserShell`, `IsHidden`, `PrimaryGroupID`, `NFSHomeDirectory`, `UniqueID`; у
-группы — запись и `PrimaryGroupID`). Прерывание между ними оставляет **частичную запись**.
-На Linux `groupadd` и `useradd` пишут каждую запись одной строкой одного файла; строка
-`shadow` в намерение не входит (пароля у `df-build` нет). Атрибуты и их значения задаёт
-намерение (`ACCOUNT_ATTRS` плана), порядок — данные плана.
+**The user and group record is a set of attributes** (rev 8, r6). On macOS the record is created
+by separate `dscl` commands: first the record itself, then one command per attribute
+(`Password`, `UserShell`, `IsHidden`, `PrimaryGroupID`, `NFSHomeDirectory`, `UniqueID`; for
+the group — the record and `PrimaryGroupID`). An interruption between them leaves a **partial record**.
+On Linux `groupadd` and `useradd` write every record as one line of one file; the `shadow`
+line is not part of the intent (`df-build` has no password). The attributes and their values are given by
+the intent (`ACCOUNT_ATTRS` of the plan), the order is data of the plan.
 
-Повтор при `creating`:
-- записи нет → создать с записанными UID/GID;
-- запись есть, каждый **присутствующий** атрибут равен намерению → дописать недостающие по
-  одному. Своей частичную запись делает намерение: имени не было при записи намерения, а
-  создавать записи может только root;
-- присутствующий атрибут с другим значением, другое имя с тем же UID или GID — отказ, как
-  для чужой учётки.
+A retry at `creating`:
+- there is no record → create with the recorded UID/GID;
+- the record exists, every **present** attribute equals the intent → write the missing ones one
+  at a time. The intent makes the partial record its own: the name did not exist when the intent was written, and
+  only root can create records;
+- a present attribute with a different value, another name with the same UID or GID — a refusal, as
+  for a foreign account.
 
-**Граница примитивов ОС** (названа, не доказана): каждая команда `dscl`, `dseditgroup`,
-`groupadd`, `useradd` атомарна и долговечна по завершении; прерывание приходится между
-командами. Приёмка проверяет частичные состояния остановкой между командами (Task 13
-плана), а не внутри команды.
+**The boundary of the OS primitives** (named, not proved): every command `dscl`, `dseditgroup`,
+`groupadd`, `useradd` is atomic and durable on completion; an interruption falls between
+commands. Acceptance checks the partial states by a stop between commands (Task 13
+of the plan), not inside a command.
 
-**Домашний каталог создаётся целиком под временным именем** (rev 8, r5). Иначе сбой между
-`mkdir` и `chown` оставляет каталог root на месте домашнего, и повтор отказывает, как для
-чужого. Протокол:
-- перед записью намерения и домашний путь, и зарезервированное имя
-  `<родитель>/.df-build-home.creating` обязаны отсутствовать, иначе отказ (чужой каталог);
-- root создаёт временный каталог `0700` (`O_EXCL`), отдаёт его `df-build` (`fchown`),
-  синхронизирует его и переименовывает на домашний путь **без замены** (macOS
-  `renamex_np(RENAME_EXCL)`, Linux `renameat2(RENAME_NOREPLACE)`; недоступно — отказ), затем
-  синхронизирует родителя;
-- повтор при `creating` удаляет **пустой** каталог по зарезервированному имени и создаёт его
-  заново. Своим его делает намерение: имя отсутствовало при записи намерения, а родитель
-  (`/Users`, `/home`) доступен на запись только root. Непустой — отказ;
-- существующий домашний путь принимается, только если совпадает с намерением (владелец
-  `df-build`, `0700`, не ссылка). Иначе отказ — чужой каталог не присваивается.
+**The home directory is created whole under a temporary name** (rev 8, r5). Otherwise a crash between
+`mkdir` and `chown` leaves a root directory in place of the home one, and a retry refuses, as for
+a foreign one. The protocol:
+- before the intent is written both the home path and the reserved name
+  `<parent>/.df-build-home.creating` must be absent, otherwise a refusal (a foreign directory);
+- root creates a temporary directory `0700` (`O_EXCL`), gives it to `df-build` (`fchown`),
+  syncs it and renames it to the home path **without replacement** (macOS
+  `renamex_np(RENAME_EXCL)`, Linux `renameat2(RENAME_NOREPLACE)`; unavailable — a refusal), then
+  syncs the parent;
+- a retry at `creating` removes an **empty** directory at the reserved name and creates it
+  anew. The intent makes it its own: the name was absent when the intent was written, and the parent
+  (`/Users`, `/home`) is writable only by root. A non-empty one is a refusal;
+- an existing home path is accepted only if it matches the intent (the owner is
+  `df-build`, `0700`, not a link). Otherwise a refusal — a foreign directory is not appropriated.
 
-Принятый домашний каталог — созданный сейчас или найденный повтором — закреплён до записи
-`ready`: в первом случае синхронизацией родителя после `rename`, во втором —
+The accepted home directory — created now or found by a retry — is settled before
+`ready` is written: in the first case by the sync of the parent after `rename`, in the second — by
 `settle_on_acquire` (rev 8, r6).
 
-Модель `r18-local-check/account.py` (обе ОС): все прерывания процесса и сбои ОС до четырёх
-подряд доходят до `ready` с закреплённым домашним каталогом, в том числе после прерывания
-между любыми двумя командами записи пользователя. Отвергаются: чужой домашний каталог (в том
-числе принадлежащий root); чужой объект по зарезервированному имени; запись пользователя до
-намерения; атрибут, конфликтующий с намерением. Двойники воспроизводят: протокол r4 (`mkdir`
-домашнего пути, затем `chown`) — отказ из r5; без закрепления при захвате — `ready` без
-домашнего каталога после сбоя ОС (r6); частичная запись как чужая — отказ своей учётке
+The model `r18-local-check/account.py` (both OSes): all interruptions of the process and crashes of the OS up to four
+in a row reach `ready` with a settled home directory, including after an interruption
+between any two commands of the user record. Rejected are: a foreign home directory (including
+one owned by root); a foreign object at the reserved name; a user record before
+the intent; an attribute conflicting with the intent. The twins reproduce: the protocol of r4 (`mkdir`
+of the home path, then `chown`) — the refusal from r5; without the settling at acquisition — `ready` without
+a home directory after a crash of the OS (r6); a partial record treated as foreign — a refusal to our own account
 (r6, macOS).
 
-**Незавершённая установка** (`/var/lib/df/install/pending.toml`, root, `0644` — как
-`install.toml`, чей текст он несёт; Task 9). Файл создаётся под блокировкой до первого
-изменения и содержит:
+**Unfinished installation** (`/var/lib/df/install/pending.toml`, root, `0644` — like
+`install.toml`, whose text it carries; Task 9). The file is created under the lock before the first
+change and contains:
 - `run_id`;
-- id нового релиза;
-- полный текст будущего `install.toml` и его хеш;
-- id релиза, на который `current` указывал до начала.
+- the id of the new release;
+- the full text of the future `install.toml` and its hash;
+- the id of the release to which `current` pointed before the start.
 
-Текст и хеш — одно значение: хеш разобранного текста и текст, отрисованный заново, обязаны
-совпасть с записанными, иначе отказ `pending` (Task 9). Удаляется он **последним** действием
-установки — после `launcher` и записи `install.toml`. Повтор под блокировкой:
-- `current` = id из `pending.toml` → продолжить цикл тем же id, независимо от запрошенной
-  конфигурации (другая запрошенная записывается в журнал предупреждением); если этот релиз
-  повреждён — отказ (§3.8 «Повреждение под незавершённой установкой»);
-- `current` на прежнем релизе, запрошенная конфигурация совпадает → продолжить тем же id;
-  если релиз `pending.toml` зарегистрирован и повреждён — отказ до шагов подготовки и сети
-  (там же);
-- `current` на прежнем релизе, конфигурация другая → **откат**: незарегистрированное дерево
-  очищается, зарегистрированное остаётся неактивным, `pending.toml` удаляется, затем начинается
-  новая установка. До любого удаления откат требует, чтобы `/opt/df`, `releases/`, `staging/`
-  и `admin/` проходили политику доверенных путей (§3.10; отсутствующий каталог — по
-  ближайшему существующему предку), иначе отказ `trusted-paths`. Откат не зависит от сети и
-  от учётки: очиститель от `df-build` запускается, только если учётка готова, иначе отказ до
-  запуска очистителя; шаги маршрута до него (удаление корня root `remove_own_tree`) к этому
-  моменту могли выполниться, и повтор их идемпотентно повторяет (Task 9);
-- `current` ни на id из `pending.toml`, ни на прежнем → отказ `pending`, решает человек;
-  отказ называет оба id.
+The text and the hash are one value: the hash of the parsed text and the text rendered anew must
+match the recorded ones, otherwise a refusal `pending` (Task 9). It is removed by the **last** action
+of the installation — after `launcher` and the write of `install.toml`. A retry under the lock:
+- `current` = the id from `pending.toml` → continue the loop with the same id, regardless of the requested
+  configuration (a different requested one is written to the journal as a warning); if this release
+  is damaged — a refusal (§3.8 "Damage under an unfinished installation");
+- `current` is on the former release, the requested configuration matches → continue with the same id;
+  if the release of `pending.toml` is registered and damaged — a refusal before the preparation steps and the network
+  (ibid.);
+- `current` is on the former release, the configuration is different → a **rollback**: an unregistered tree
+  is cleaned up, a registered one stays inactive, `pending.toml` is removed, then
+  a new installation begins. Before any removal the rollback requires that `/opt/df`, `releases/`, `staging/`
+  and `admin/` pass the trusted-path policy (§3.10; an absent directory — by
+  the nearest existing ancestor), otherwise a refusal `trusted-paths`. The rollback does not depend on the network or
+  on the account: the cleaner as `df-build` is run only if the account is ready, otherwise a refusal before
+  the cleaner is run; the steps of the route before it (the removal of root's root directory by `remove_own_tree`) could
+  have been performed by this moment, and a retry repeats them idempotently (Task 9);
+- `current` is neither on the id from `pending.toml` nor on the former one → a refusal `pending`, the human decides;
+  the refusal names both ids.
 
-**Согласованное чтение** (rev 8, r3).
-- **Писатели** (`init`, `install`, `models set`, `cli set`, `roles setup`) берут `flock` на `/var/lib/df/install/lock`
-  (root, `0600`) исключительно на всё время команды. Занято — отказ «идёт другая
-  административная операция», без ожидания.
-- **Счётчик поколений** `/var/lib/df/install/generation` (root, `0644`, целое число). Писатель
-  до первого изменения общего состояния (`current`, `/etc/df/*.toml`, `pending.toml`,
-  `releases.toml`) делает его нечётным, а после последнего — чётным. Обе записи атомарны. Сбой
-  оставляет число нечётным до завершения или отката установки.
-- **Читатели** — все остальные команды, с root и без — блокировку не берут и установку не
-  задерживают. Снимок читается так: поколение `g1` (нечётное — «идёт или прервана
-  административная операция»); затем все части снимка — `current`, его запись, `install.toml`,
-  `models.toml`, наличие `pending.toml`; затем поколение `g2`. Снимок действителен только при
-  `g1 = g2`; иначе повтор, после трёх попыток — «состояние меняется». Счётчик только растёт,
-  поэтому чтение «A, затем B, затем снова A» не принимается за согласованное.
-- **Результат чтения типизирован** (rev 8, r4): **стабильный снимок** либо **переходное
-  состояние** — нечётное поколение или `pending.toml`, увиденный читателем. Вход команды
-  передаёт результат как есть, а решает команда: `doctor` выводит переходное состояние
-  (уровень 1 не достигнут; в `--json` — структурно) и не опирается на части снимка,
-  остальные читатели отказывают с инструкцией. Код команды вход находит одинаково в обоих
-  случаях: `current` → запись → digest административного кода (§3.9). Записи реестра не
-  удаляются, а `current` меняется атомарно, поэтому эта цепочка согласованного снимка не
-  требует.
-- Писатель читает тот же снимок под своей блокировкой.
-- **Снимок полный и неизменяемый.** Вход команды (§3.9) читает его целиком и передаёт
-  дальше вместе с явным режимом вызова: писатель, читатель, bootstrap. Ни одна часть
-  команды не перечитывает части снимка. Правило касается снимка общего состояния на входе.
-  Писатель под исключительной блокировкой сам меняет состояние, и автомат читает факты
-  заново после каждого действия (`read_facts`): это чтение собственных изменений, а не
-  перечитывание снимка. Как построено (Task 9): текст `pending.toml` в снимок не входит
-  (только его наличие); писатель читает его сам ровно один раз сразу после снимка
-  (`read_pending`), и расхождение с наличием в снимке — отказ `snapshot`. Части снимка
-  внутри команды читают только чтения автомата под блокировкой — `read_facts`, `settle`,
-  `settle_on_acquire`, условия маршрутов и отказ «зарегистрирован» (`_refuse_registered`),
-  `register`, `activate`, выбор нового id (`next_release_id`), Python команды для
-  `launcher` (`_registered_python`), отказы I9 (`_refuse_damaged_pending`, `_backstop` —
-  §3.8) — и собственные записи (`write_atomic`, `remove_durably` проверяют свою цель).
-  Перечень сверяет тест `test_main_rereads_nothing`; читатель не читает ни одной части.
-- **Потребители получают части снимка значениями** (rev 8, r5): проверка административного
-  кода — запись реестра (`admin_digest`), а не путь к `releases.toml`; модели — разбор
-  `models_text` снимка, а не путь к `models.toml`. Файловые загрузчики остаются только на
-  границе получения снимка и в путях писателя.
+**Consistent reading** (rev 8, r3).
+- **Writers** (`init`, `install`, `models set`, `cli set`, `roles setup`) take `flock` on `/var/lib/df/install/lock`
+  (root, `0600`) exclusively for the whole time of the command. Busy — a refusal "another
+  administrative operation is running", without waiting.
+- **The generation counter** `/var/lib/df/install/generation` (root, `0644`, an integer). A writer
+  makes it odd before the first change of the shared state (`current`, `/etc/df/*.toml`, `pending.toml`,
+  `releases.toml`), and even after the last one. Both writes are atomic. A crash
+  leaves the number odd until the completion or the rollback of the installation.
+- **Readers** — all other commands, with root and without — do not take the lock and do not
+  delay the installation. The snapshot is read like this: the generation `g1` (odd — "an
+  administrative operation is running or was interrupted"); then all parts of the snapshot — `current`, its record, `install.toml`,
+  `models.toml`, the presence of `pending.toml`; then the generation `g2`. The snapshot is valid only at
+  `g1 = g2`; otherwise a retry, after three attempts — "state is changing". The counter only grows,
+  so a read "A, then B, then A again" is not taken for a consistent one.
+- **The result of a read is typed** (rev 8, r4): a **stable snapshot** or a **transitional
+  state** — an odd generation or `pending.toml` seen by the reader. The command entry
+  passes the result as is, and the command decides: `doctor` prints the transitional state
+  (level 1 is not reached; in `--json` — structurally) and does not rely on the parts of the snapshot,
+  the other readers refuse with an instruction. The entry finds the code of the command in the same way in both
+  cases: `current` → the record → the digest of the administrative code (§3.9). Registry records are not
+  removed, and `current` changes atomically, so this chain does not require a consistent
+  snapshot.
+- A writer reads the same snapshot under its lock.
+- **The snapshot is complete and immutable.** The command entry (§3.9) reads it whole and passes it
+  on together with an explicit call mode: writer, reader, bootstrap. No part
+  of the command re-reads parts of the snapshot. The rule concerns the snapshot of the shared state at the entry.
+  A writer under the exclusive lock changes the state itself, and the automaton reads the facts
+  anew after every action (`read_facts`): this is a read of its own changes, not
+  a re-read of the snapshot. How it is built (Task 9): the text of `pending.toml` is not part of the snapshot
+  (only its presence); the writer reads it itself exactly once right after the snapshot
+  (`read_pending`), and a discrepancy with the presence in the snapshot is a refusal `snapshot`. Parts of the snapshot
+  inside the command are read only by the reads of the automaton under the lock — `read_facts`, `settle`,
+  `settle_on_acquire`, the route conditions and the refusal "registered" (`_refuse_registered`),
+  `register`, `activate`, the choice of a new id (`next_release_id`), the Python of the command for
+  `launcher` (`_registered_python`), the refusals of I9 (`_refuse_damaged_pending`, `_backstop` —
+  §3.8) — and its own writes (`write_atomic`, `remove_durably` check their target).
+  The list is reconciled by the test `test_main_rereads_nothing`; a reader reads not a single part.
+- **Consumers get parts of the snapshot by value** (rev 8, r5): the check of the administrative
+  code — the registry record (`admin_digest`), not the path to `releases.toml`; models — the parse of
+  the snapshot's `models_text`, not the path to `models.toml`. File loaders remain only at
+  the boundary where the snapshot is obtained and in the paths of the writer.
 
-Пока есть `pending.toml`, все команды, кроме `install`, `doctor` и `init` при отсутствии
-`install.toml`, отказывают с инструкцией «завершите `darkfactory install`». `init` при
-`pending.toml` — это повтор прерванной первой установки (rev 8, r7): та же конфигурация её
-продолжает, другая — откатывает (`recover_pending`). При существующем `install.toml` `init`
-отказывает всегда. `doctor` показывает переходное состояние, и уровень 1 не
-достигнут.
+While `pending.toml` exists, all commands except `install`, `doctor` and `init` in the absence of
+`install.toml` refuse with the instruction to finish `darkfactory install` ("incomplete installation: finish with darkfactory install"). `init` with
+`pending.toml` is a retry of the interrupted first installation (rev 8, r7): the same configuration
+continues it, a different one rolls it back (`recover_pending`). With an existing `install.toml` `init`
+always refuses. `doctor` shows the transitional state, and level 1 is not
+reached.
 
-**Журнал установки** `/var/lib/df/install/journal.jsonl` — только аудит. Он принадлежит root, и
-`df-build` не может пометить шаг выполненным. Ни одно решение — делать ли шаг, достигнут ли
-уровень 1 — журнал не принимает.
+**The installation journal** `/var/lib/df/install/journal.jsonl` is audit only. It belongs to root, and
+`df-build` cannot mark a step as done. Not a single decision — whether to do a step, whether
+level 1 is reached — is taken by the journal.
 
-Шаг, требующий внешнего действия (создать аккаунт, авторизоваться у провайдера модели,
-установить App), останавливает `init` с инструкцией и продолжается при следующем запуске.
-`df` не создаёт GitHub-аккаунтов и не вводит пароли.
+A step that requires an external action (create an account, authorize with the model provider,
+install the App) stops `init` with an instruction and continues at the next launch.
+`df` does not create GitHub accounts and does not enter passwords.
 
-### 3.4. Граница цепочки исполнения
+### 3.4. Boundary of the execution chain
 
-Запрещены зависимости исполнения от путей, изменяемых агентами или сборщиком. Системные
-библиотеки и **утверждённые** системные CLI (список в `install.toml`: `git`, `gh` не
-используются ролями с credentials человека и т. п.) допускаются вне релиза. Утверждённый CLI,
-цель его ссылки и его нативные зависимости проходят политику доверенных путей (§3.10).
+Execution dependencies on paths changeable by agents or by the builder are forbidden. System
+libraries and **approved** system CLIs (the list is in `install.toml`: `git`, `gh` are not
+used by roles with the human's credentials, and so on) are admitted outside the release. An approved CLI,
+the target of its link and its native dependencies pass the trusted-path policy (§3.10).
 
-Проверяются: интерпретаторы и `shebang` всех entrypoints; загрузка нативных библиотек
-(статически: `otool -L` / `readelf -d`, без запуска проверяемого файла; `ldd` не применяется;
-переменные загрузчика `DYLD_*`/`LD_*` очищаются запускателем); отключение
-user-site и отсутствие посторонних `.pth`; `PATH` запускателя. Проверка `sys.path` выполняется
-запуском интерпретатора релиза **от непривилегированной роли** (такая проверка сама исполняет код
-релиза и не должна идти от root): без `-I` (но с `-P`) и с `-I`. `-P` не ставит рабочий
-каталог (дом сборщика, запись `df-build`) в `sys.path` — иначе модуль оттуда подделал бы ответ
-проверки; запуск без `-I` по-прежнему измеряет поведение `pyvenv.cfg` и `site`. Пустой
-элемент `sys.path` — отказ (Task 8, ревью безопасности).
+Checked are: the interpreters and the `shebang` of all entrypoints; the loading of native libraries
+(statically: `otool -L` / `readelf -d`, without running the checked file; `ldd` is not applied;
+the loader variables `DYLD_*`/`LD_*` are cleared by the launcher); the disabling of
+user-site and the absence of extraneous `.pth`; the `PATH` of the launcher. The check of `sys.path` is performed
+by running the release interpreter **as an unprivileged role** (such a check itself executes release
+code and must not run as root): without `-I` (but with `-P`) and with `-I`. `-P` does not put the working
+directory (the builder's home, writable by `df-build`) into `sys.path` — otherwise a module from there would forge the answer
+of the check; the run without `-I` still measures the behaviour of `pyvenv.cfg` and `site`. An empty
+element of `sys.path` is a refusal (Task 8, security review).
 
-*Раскладка окружения* (решение владельца 22.10, этап 1 Task 8). В поддерживаемой раскладке
-окружения запрещены:
-- автоматически импортируемый `sitecustomize` (модуль, байткод, расширение или пакет) в
-  любом каталоге `sys.path` интерпретатора релиза: `site-packages` окружений и дерево
-  управляемого Python релиза (stdlib, `lib-dynload`);
-- файлы `._pth`, влияющие на инициализацию Python, — там, где их читает CPython при старте:
-  рядом с исполняемым файлом окружения (`venv/*/bin`), с базовым исполняемым файлом и с
-  libpython управляемого Python релиза;
-- `python3XY.zip` в `lib` управляемого Python: CPython ставит его в `sys.path`, хотя uv его
-  не создаёт. Проверка `sys.path` принимает этот элемент только отсутствующим (Task 8,
+*The layout of the environment* (owner decision 22.10, stage 1 Task 8). In the supported layout
+of the environment the following are forbidden:
+- an automatically imported `sitecustomize` (a module, bytecode, an extension or a package) in
+  any directory of the `sys.path` of the release interpreter: the `site-packages` of the environments and the tree
+  of the managed Python of the release (stdlib, `lib-dynload`);
+- `._pth` files, which affect the initialization of Python, — where CPython reads them at start:
+  next to the executable file of the environment (`venv/*/bin`), to the base executable file and to
+  the libpython of the managed Python of the release;
+- `python3XY.zip` in the `lib` of the managed Python: CPython puts it into `sys.path`, although uv does
+  not create it. The check of `sys.path` accepts this element only as absent (Task 8,
   R40/F5);
-- прочие файлы, которые getpath читает при старте и которыми подменяет вычисление
-  `sys.path` (ревью Task 8, круг 1; пробы на управляемом CPython 3.12.13): у `home`
-  (`python/<ключ>/bin`) — `pybuilddir.txt`, `Modules/Setup.local` (признаки дерева сборки) и
-  `lib/` (поиск prefix начинается с `home`); `pyvenv.cfg` рядом с базовым Python
-  (`python/<ключ>`). `python/<ключ>/bin` — белый список имён, которые ставит управляемый
-  CPython `uv`; иное имя — отказ. Обязательны ориентиры getpath `lib/python3.X/os.py`
-  (обычный файл) и `lib-dynload` (настоящий каталог): при ином типе поиск идёт дальше.
-  Полный перечень с читателем каждого файла — `STARTUP_FILES` в `df/boundary.py`;
-- **структурное правило** (ревью Task 8, круги 2–3): getpath ищет ориентиры
-  (`search_up`) по `dirname` вверх до `/` из двух стартов (пробы): prefix
-  (`lib/python3XY.zip`, `lib/python3.X/os.py`) — от реального каталога базового
-  исполняемого файла, exec_prefix (`lib/python3.X/lib-dynload`) — от **лексического**
-  каталога цели ссылки `venv/<r>/bin/python`; при копии интерпретатора вместо ссылки оба
-  обхода идут от `home`. Старты закреплены точным текстом, как пишет `uv`:
-  `venv/<r>/bin/python` — ссылка с текстом `<релиз>/python/<алиас>/bin/python3.X`,
-  `python3` и `python3.X` — ссылки с текстом `python` (копия под любым из трёх имён —
-  отказ; иное имя `python*` по `casefold` в `venv/<r>/bin` — отказ), `home` — ровно
-  `<релиз>/python/<алиас>/bin`, ссылка-алиас `python/cpython-3.X-<тройка>` — с текстом
-  `<релиз>/python/<ключ>`; иной текст — отказ, даже если он разрешается туда же. Тогда
-  каждый каталог обоих обходов внутри релиза — `python/<ключ>/bin`, `python/<ключ>`,
-  `python/` и корень релиза; каждый содержит только имена белого списка с закреплённым
-  типом (замер uv 0.11.23 на macOS и Linux); иное имя или тип — отказ. Корень релиза допускает `src`, `venv`, `python`,
-  `release.json`; этап, добавляющий в релиз новое имя, расширяет список. Пробы: `lib/` с
-  `python312.zip` и stdlib в `python/` или в корне релиза переносили `sys.base_prefix` туда и
-  исполняли `sitecustomize` под `-I`. **Граница:** выше корня релиза цепочка проходит
-  `/opt/df/releases`, `/opt/df`, `/opt`, `/` — каталоги root, недоступные сборщику на запись
-  (§3.10); их содержимое — предпосылка, а не предмет проверки. На сборке с известной
-  libpython (Linux) поиск начинается и от `python/<ключ>/lib`: там запрещено имя `lib`
-  (замер Task 13: интерпретатор `cpython-3.12.13` PBS на Linux с libpython не связан, так что
-  для него запрет строже необходимого; он остаётся).
+- other files that getpath reads at start and with which it replaces the computation of
+  `sys.path` (review of Task 8, round 1; probes on the managed CPython 3.12.13): at `home`
+  (`python/<key>/bin`) — `pybuilddir.txt`, `Modules/Setup.local` (the signs of a build tree) and
+  `lib/` (the search for the prefix starts from `home`); `pyvenv.cfg` next to the base Python
+  (`python/<key>`). `python/<key>/bin` is an allowlist of the names that the managed
+  CPython of `uv` installs; another name is a refusal. The getpath landmarks `lib/python3.X/os.py`
+  (a regular file) and `lib-dynload` (a real directory) are mandatory: with another type the search goes further.
+  The full list with the reader of every file is `STARTUP_FILES` in `df/boundary.py`;
+- the **structural rule** (review of Task 8, rounds 2–3): getpath searches for the landmarks
+  (`search_up`) by `dirname` upwards to `/` from two starts (probes): the prefix
+  (`lib/python3XY.zip`, `lib/python3.X/os.py`) — from the real directory of the base
+  executable file, the exec_prefix (`lib/python3.X/lib-dynload`) — from the **lexical**
+  directory of the target of the link `venv/<r>/bin/python`; with a copy of the interpreter instead of a link both
+  traversals go from `home`. The starts are pinned by the exact text as `uv` writes it:
+  `venv/<r>/bin/python` is a link with the text `<release>/python/<alias>/bin/python3.X`,
+  `python3` and `python3.X` are links with the text `python` (a copy under any of the three names is
+  a refusal; another name `python*` by `casefold` in `venv/<r>/bin` is a refusal), `home` is exactly
+  `<release>/python/<alias>/bin`, the alias link `python/cpython-3.X-<triple>` — with the text
+  `<release>/python/<key>`; another text is a refusal, even if it resolves to the same place. Then
+  every directory of both traversals inside the release is `python/<key>/bin`, `python/<key>`,
+  `python/` and the root of the release; each contains only names of the allowlist with a pinned
+  type (a measurement of uv 0.11.23 on macOS and Linux); another name or type is a refusal. The root of the release admits `src`, `venv`, `python`,
+  `release.json`; a stage that adds a new name to the release extends the list. The probes: `lib/` with
+  `python312.zip` and stdlib in `python/` or in the root of the release moved `sys.base_prefix` there and
+  executed `sitecustomize` under `-I`. **Boundary:** above the root of the release the chain passes
+  `/opt/df/releases`, `/opt/df`, `/opt`, `/` — root directories not writable by the builder
+  (§3.10); their content is a prerequisite, not a subject of the check. On a build with a known
+  libpython (Linux) the search also starts from `python/<key>/lib`: the name `lib` is forbidden there
+  (a measurement of Task 13: the interpreter `cpython-3.12.13` of PBS on Linux is not linked with libpython, so
+  for it the ban is stricter than necessary; it stays).
 
-Это перечень **известных** механизмов старта. Сами файлы интерпретатора (`site.py`,
-stdlib) не сверяются (§3.5, происхождение интерпретатора): код старта в них проверка
-`sys.path` не обнаружит — её ответ даёт сам этот код.
+This is a list of the **known** start mechanisms. The files of the interpreter themselves (`site.py`,
+stdlib) are not reconciled (§3.5, the provenance of the interpreter): start code in them will not be detected by the check
+of `sys.path` — its answer is given by this very code.
 
-Проверка `pyvenv.cfg` (`home` внутри релиза, `include-system-site-packages = false`)
-обязательна и покрывает оба места, где его ищет CPython: `venv/<r>/pyvenv.cfg` (ровно один
-`home` и один `include-system-site-packages`; getpath делит строки по `\n`, `site.py` — по
-`\r`, `\n` и `\r\n`, поэтому `\r` вне пары `\r\n`, иные разрывы строк и управляющие
-символы, кроме табуляции, — отказ: обе программы видят одни и те же строки) и каталог исполняемого файла `venv/<r>/bin`,
-который `site.py` читает первым, — там файла быть не должно (R40/F4). Пути (`home`, ссылки
-`bin/python*`, элементы `sys.path`) сравниваются после разрешения внутри дерева релиза:
-`uv` называет управляемый Python через свою ссылку на минорную версию.
+The check of `pyvenv.cfg` (`home` inside the release, `include-system-site-packages = false`)
+is mandatory and covers both places where CPython looks for it: `venv/<r>/pyvenv.cfg` (exactly one
+`home` and one `include-system-site-packages`; getpath splits lines by `\n`, `site.py` — by
+`\r`, `\n` and `\r\n`, so `\r` outside a pair `\r\n`, other line breaks and control
+characters, except the tab, are a refusal: both programs see the same lines) and the directory of the executable file `venv/<r>/bin`,
+which `site.py` reads first, — there must be no file there (R40/F4). Paths (`home`, the links
+`bin/python*`, the elements of `sys.path`) are compared after resolution inside the release tree:
+`uv` names the managed Python through its link to the minor version.
 
-*Нативные файлы* (Task 8, R40/F9). У каждого Mach-O/ELF релиза запрещены
-`LC_DYLD_ENVIRONMENT` и загрузчик вне системных каталогов. Каждый путь поиска после
-подстановки своего каталога (`@loader_path`, `$ORIGIN`) лежит внутри релиза или в системных
-каталогах. `@executable_path` допускается только у базового интерпретатора
-(`python/<ключ>/bin`): dyld связывает его с главной программой, а не с файлом. Зависимость
-разрешается внутри релиза через свои пути поиска либо в системные каталоги.
+*Native files* (Task 8, R40/F9). For every Mach-O/ELF of the release
+`LC_DYLD_ENVIRONMENT` and a loader outside the system directories are forbidden. Every search path after
+the substitution of its own directory (`@loader_path`, `$ORIGIN`) lies inside the release or in the system
+directories. `@executable_path` is admitted only for the base interpreter
+(`python/<key>/bin`): dyld binds it to the main program, not to the file. A dependency
+is resolved inside the release through its own search paths or into the system directories.
 
-*Python без Tcl/Tk* (решение владельца 25.10, находка Task 13: на Linux правило выше отказало
-python-build-standalone `cpython-3.12.13-linux-x86_64-gnu` — у `libtcl9.0.so` и
-`libtcl9tk9.0.so` путь поиска `/tools/deps/lib` вне релиза, `_tkinter` зависит от них). Релиз
-поставляет управляемый Python без Tcl/Tk; правило нативных файлов не меняется. Условия:
-(1) удаляемое — явный список с версией в имени (`TCLTK_REMOVED_3_12_13`, замер 25.10 на `uv`
-0.11.23 для обоих ключей), одинаковый по составу на обеих ОС, без удаления по шаблону «*tk*»:
-`tkinter`, `_tkinter`, `turtle`, `turtledemo`, `idlelib` и его запускатели `bin/idle3*`,
-библиотеки `libtcl9.0`/`libtcl9tk9.0`, каталоги скриптов `tcl9`, `tcl9.0`, `tk9.0` и пакеты
-Tcl `itcl4.3.5`, `thread3.0.4`; запись списка, которой нет в установленном Python, — дрейф
-списка и отказ сборки (`rm` без `-f`) с требованием перемерить перечень, Python профиля без
-измеренного списка — отказ при чтении профиля, до любого изменения хоста; (2) удаляет `df-build` шагом сборки сразу после `uv python install`, до
-окружений и до `seal`; root проверяет артефакт как обычно; глобальный кеш `uv` и
-административный Python (§3.9) не трогаются; (3) правилу выше подлежит всё оставшееся дерево —
-Tcl/Tk из проверки не исключается; файл, зависящий от удалённого, отказывается ею же, а новый
-отказ на Linux после удаления — новая находка, не повод расширять список; (4) приёмка — чистая
-установка на обеих ОС и проверка базовых возможностей (`ssl`, `sqlite3`, `ctypes`, `venv`,
-entrypoint пина); `import tkinter`/`turtle` в Python релиза не работает — ограничение поставки
-v1.
+*Python without Tcl/Tk* (owner decision 25.10, a finding of Task 13: on Linux the rule above refused
+python-build-standalone `cpython-3.12.13-linux-x86_64-gnu` — `libtcl9.0.so` and
+`libtcl9tk9.0.so` have the search path `/tools/deps/lib` outside the release, `_tkinter` depends on them). The release
+ships the managed Python without Tcl/Tk; the rule of native files does not change. The conditions:
+(1) what is removed is an explicit list with the version in its name (`TCLTK_REMOVED_3_12_13`, a measurement of 25.10 on `uv`
+0.11.23 for both keys), the same in composition on both OSes, without removal by the pattern "*tk*":
+`tkinter`, `_tkinter`, `turtle`, `turtledemo`, `idlelib` and its launchers `bin/idle3*`,
+the libraries `libtcl9.0`/`libtcl9tk9.0`, the script directories `tcl9`, `tcl9.0`, `tk9.0` and the Tcl
+packages `itcl4.3.5`, `thread3.0.4`; an entry of the list that is absent in the installed Python is a drift
+of the list and a refusal of the build (`rm` without `-f`) with a demand to re-measure the list, a Python of the profile without
+a measured list is a refusal when the profile is read, before any change of the host; (2) `df-build` removes it by a build step right after `uv python install`, before
+the environments and before `seal`; root checks the artifact as usual; the global cache of `uv` and
+the administrative Python (§3.9) are not touched; (3) the whole remaining tree is subject to the rule above —
+Tcl/Tk is not excluded from the check; a file that depends on what was removed is refused by the same check, and a new
+refusal on Linux after the removal is a new finding, not a reason to extend the list; (4) acceptance — a clean
+installation on both OSes and a check of the base capabilities (`ssl`, `sqlite3`, `ctypes`, `venv`,
+the entrypoint of the pin); `import tkinter`/`turtle` does not work in the Python of the release — a limitation of the delivery
+of v1.
 
-**Инвентарь entrypoints** (rev 8, r1).
-- Ожидаемый набор — `[project.scripts]` каждого члена с пакетом. Root читает его как данные из
-  своего доверенного чекаута по SHA (§3.5). У членов с `package = false` (сейчас `devtools`,
-  `discovery-toolkit`) ожидаемых скриптов нет.
-- Отсутствие ожидаемого entrypoint в окружении члена — отказ.
-- Каждый исполняемый файл в `bin/` окружений относится ровно к одному классу:
-  - нативный (магия Mach-O/ELF) — проверка линковки;
-  - скрипт с `#!` — интерпретатор — ровно `bin/python` своего окружения, в одной из двух
-    форм, которые пишет `uv` (R40/F1, F2): прямая `#!<release>/venv/<r>/bin/python` или, при
-    пути длиннее порога `uv` (константа `uv`, не предел ядра: замер Task 13 на `uv` 0.11.23,
-    обе ОС — путь `bin/python` до 124 байт прямой, от 125 — трамплин), sh-трамплин
-    `#!/bin/sh` + `'''exec' '<release>/venv/<r>/bin/python' "$0" "$@"`. Сверка побайтная;
-    иной путь, `/usr/bin/env` и иные формы — отказ. Ссылки `bin/python*` ведут в базовый
-    интерпретатор релиза;
-  - иное — отказ.
-- Проверка переноса запускает **весь** ожидаемый инвентарь с `--help`, независимо от вида
-  `shebang`.
+**The inventory of entrypoints** (rev 8, r1).
+- The expected set is `[project.scripts]` of every member with a package. Root reads it as data from
+  its trusted checkout by SHA (§3.5). Members with `package = false` (now `devtools`,
+  `discovery-toolkit`) have no expected scripts.
+- The absence of an expected entrypoint in the environment of a member is a refusal.
+- Every executable file in the `bin/` of the environments belongs to exactly one class:
+  - native (the Mach-O/ELF magic) — the linkage check;
+  - a script with `#!` — the interpreter is exactly the `bin/python` of its environment, in one of the two
+    forms that `uv` writes (R40/F1, F2): the direct `#!<release>/venv/<r>/bin/python` or, with
+    a path longer than the threshold of `uv` (a constant of `uv`, not a kernel limit: a measurement of Task 13 on `uv` 0.11.23,
+    both OSes — a path of `bin/python` up to 124 bytes is direct, from 125 — a trampoline), the sh trampoline
+    `#!/bin/sh` + `'''exec' '<release>/venv/<r>/bin/python' "$0" "$@"`. The reconciliation is byte by byte;
+    another path, `/usr/bin/env` and other forms are a refusal. The links `bin/python*` lead to the base
+    interpreter of the release;
+  - anything else is a refusal.
+- The transfer check runs the **whole** expected inventory with `--help`, regardless of the kind
+  of `shebang`.
 
-### 3.5. Релиз: идентификатор и digest
+### 3.5. Release: identifier and digest
 
-- **Идентификатор каталога** `<id>` — `<manifest_sha[:12]>-<platform>-<n>`; это имя, а не
-  доказательство.
-- **Digest релиза** — канонический алгоритм: обход дерева в лексикографическом порядке путей;
-  для каждого элемента — относительный путь, тип (файл/каталог/ссылка), значимые права (исполняемость),
-  SHA-256 содержимого или цель ссылки. `release.json` в digest не входит (нет самоссылки).
-- **`release.json`**: `manifest_sha`, профиль, SHA каждого репо, платформа и архитектура,
-  SHA-256 каждого lock-файла, digest. Заявления сборщика хранятся с пометкой «заявлено»:
-  - `python_declared` — ответ интерпретатора релиза на проверке переноса;
+- **The directory identifier** `<id>` is `<manifest_sha[:12]>-<platform>-<n>`; it is a name, not
+  a proof.
+- **The release digest** is a canonical algorithm: a traversal of the tree in the lexicographic order of paths;
+  for every element — the relative path, the type (file/directory/link), the significant modes (executability),
+  the SHA-256 of the content or the target of the link. `release.json` is not part of the digest (no self-reference).
+- **`release.json`**: `manifest_sha`, the profile, the SHA of every repo, the platform and the architecture,
+  the SHA-256 of every lock file, the digest. The builder's claims are stored with the note "declared":
+  - `python_declared` — the answer of the release interpreter at the transfer check;
   - `uv_version_declared`;
-  - `distributions_declared` — имя, версия и **идентичность источника** по метаданным
-    окружения.
+  - `distributions_declared` — the name, the version and the **identity of the source** by the metadata
+    of the environment.
 
-  Заявления переживают новый процесс (Task 9, I4): `python_declared` root получить заново не
-  может, не исполняя код релиза, поэтому оно хранится в отметке приёма начиная с
-  `verified` (канонический JSON, переносится в `admin` без изменений, как
-  `uv_version_declared`). `distributions_declared` на `register` читается заново из копии
-  root — только данные и только после того, как digest копии равен отметке, — и совпадает
-  со списками, которые приняла проверка состава. Сила обоих не меняется: заявлено.
-  `release.json`, присланный сборщиком, до `register` лежит в копии и digest не входит;
-  `register` его заменяет. Режим `release.json` — `0644`; `lock_sha256` — из доверенного
-  чекаута, то же значение, что сверила проверка исходников.
-- **Что установщик сверяет и с какой силой** (rev 8, r1):
-  - *независимо*: исходники каждого репо равны дереву, которое root сам получил по SHA
-    манифеста (доверенный чекаут); lock-файлы берутся из этого же чекаута;
-  - *как согласованность заявлений*: «метаданные установленных пакетов согласованы с
-    ожидаемым составом lock». Множество распределений каждого окружения **равно** ожидаемому
-    составу **по тройке «имя, версия, идентичность источника»** (rev 8, r2). Идентичность
-    источника приводится к **каноническому виду отдельным правилом для каждого вида**
-    (rev 8, r3). Обе стороны сравнения проходят одно и то же правило:
-    - **`git`.** Каноническая тройка — URL репозитория, `subdirectory`, commit.
-      - *lock* (`source = { git = "<url>?subdirectory=…&rev=…#<commit>" }`): фрагмент — commit
-        (40 hex). Из запроса извлекаются `subdirectory` (percent-декодируется) и `rev`, `tag`,
-        `branch` (отбрасываются как селекторы uv). Иной ключ запроса — отказ. URL репозитория
-        — схема, хост и путь без запроса и фрагмента;
-      - *окружение* (`direct_url.json`): `url`, отдельное поле `subdirectory` (нет — `None`),
+  The claims survive a new process (Task 9, I4): root cannot obtain `python_declared` anew
+  without executing release code, so it is stored in the intake mark starting from
+  `verified` (canonical JSON, carried over into `admin` unchanged, like
+  `uv_version_declared`). `distributions_declared` at `register` is read anew from root's
+  copy — only data and only after the digest of the copy equals the mark — and matches
+  the lists that the composition check accepted. The strength of both does not change: declared.
+  A `release.json` sent by the builder lies in the copy until `register` and is not part of the digest;
+  `register` replaces it. The mode of `release.json` is `0644`; `lock_sha256` is from the trusted
+  checkout, the same value that the source check reconciled.
+- **What the installer reconciles and with what strength** (rev 8, r1):
+  - *independently*: the sources of every repo equal the tree that root itself obtained by the SHA
+    of the manifest (the trusted checkout); the lock files are taken from this same checkout;
+  - *as consistency of claims*: "the metadata of the installed packages agree with
+    the expected composition of the lock". The set of distributions of every environment **equals** the expected
+    composition **by the triple "name, version, identity of the source"** (rev 8, r2). The identity
+    of the source is brought to a **canonical form by a separate rule for every kind**
+    (rev 8, r3). Both sides of the comparison pass one and the same rule:
+    - **`git`.** The canonical triple is the URL of the repository, `subdirectory`, the commit.
+      - *the lock* (`source = { git = "<url>?subdirectory=…&rev=…#<commit>" }`): the fragment is the commit
+        (40 hex). From the query `subdirectory` (percent-decoded) and `rev`, `tag`,
+        `branch` (dropped as uv selectors) are extracted. Another query key is a refusal. The URL of the repository
+        is the scheme, the host and the path without the query and the fragment;
+      - *the environment* (`direct_url.json`): `url`, a separate field `subdirectory` (absent — `None`),
         `vcs_info.vcs = "git"`, `vcs_info.commit_id`;
-      - для обеих сторон: хост в нижнем регистре, без завершающего `/` и `.git`, только
-        `https`. Пример из `devtools/uv.lock` (`plan-fields`) и его установленного
-        `direct_url.json` даёт одну и ту же тройку;
-    - **корень проекта** (`source = { editable = "." }` или `{ directory = "." }`). Каноническая
-      пара — абсолютный путь и `editable`.
-      - *lock*: путь — копия для сборки (`~df-build/tmp/<id>/src/<repo>`), `editable = false`,
-        потому что сборка идёт с `--no-editable`;
-      - *окружение*: `url` — `file:` URI без хоста или с `localhost`; путь
-        percent-декодируется и не содержит `.`, `..` и двойных `/`. `dir_info.editable` отсутствует — значит `false`
-        (по спецификации Direct URL);
-      - иной `directory`/`editable`, кроме корня (в `core` таких нет, сверено 16.10), — отказ
-        «неподдерживаемый lock»;
-    - **`registry`** — URL индекса из lock. Установленные метаданные индекс не заявляют, поэтому
-      для registry сверяется только отсутствие `direct_url.json`. Утверждение здесь уже, и
-      `release.json` записывает его как `index: not declared`;
-    - иной вид источника или нехватка обязательного поля — отказ.
+      - for both sides: the host in lower case, without a trailing `/` and `.git`, only
+        `https`. The example from `devtools/uv.lock` (`plan-fields`) and its installed
+        `direct_url.json` gives one and the same triple;
+    - **the project root** (`source = { editable = "." }` or `{ directory = "." }`). The canonical
+      pair is the absolute path and `editable`.
+      - *the lock*: the path is the copy for the build (`~df-build/tmp/<id>/src/<repo>`), `editable = false`,
+        because the build runs with `--no-editable`;
+      - *the environment*: `url` is a `file:` URI without a host or with `localhost`; the path
+        is percent-decoded and does not contain `.`, `..` and double `/`. `dir_info.editable` is absent — that means `false`
+        (by the Direct URL specification);
+      - another `directory`/`editable`, except the root (there are none in `core`, checked 16.10), is a refusal
+        "unsupported lock";
+    - **`registry`** — the URL of the index from the lock. The installed metadata do not declare the index, so
+      for registry only the absence of `direct_url.json` is reconciled. The statement here is narrower, and
+      `release.json` records it as `index: not declared`;
+    - another kind of source or a lack of a mandatory field is a refusal.
 
-    Это не доказывает происхождения установленных байтов: метаданные, `direct_url.json` и
-    ответ интерпретатора пишет сборщик. **Названное ограничение** (решение владельца 22.10):
-    проверка состава подтверждает, что метаданные распределений согласованы с lock
-    (заявлено); она **не** доказывает отсутствия лишнего кода и происхождения каждого файла
-    релиза;
-  - *не сверяется в v1*: содержимое пакетов против хешей wheel из lock и происхождение
-    интерпретатора. Это **сужение гарантии** только для непривилегированного runtime. Root код
-    и интерпретатор релиза не исполняет никогда (§3.9).
-- **Ожидаемый состав** вычисляется из lock-файла детерминированно. Корень — единственный пакет
-  с источником `virtual`/`editable`/`directory` `"."`; обход идёт так:
-  - от зависимостей корня и выбранных групп `[package.dev-dependencies]`; отсутствующая группа
-    — отказ;
-  - запись зависимости с непустым `marker` включается, если маркер истинен для платформы
-    установки и точной версии Python профиля;
-  - `extra = [...]` добавляет `[package.optional-dependencies]` цели;
-  - транзитивно, до неподвижной точки.
+    This does not prove the provenance of the installed bytes: the metadata, `direct_url.json` and
+    the answer of the interpreter are written by the builder. **A named limitation** (owner decision 22.10):
+    the composition check confirms that the metadata of the distributions agree with the lock
+    (declared); it does **not** prove the absence of extra code or the provenance of every file
+    of the release;
+  - *not reconciled in v1*: the content of the packages against the wheel hashes from the lock and the provenance
+    of the interpreter. This is a **narrowing of the guarantee** only for the unprivileged runtime. Root never executes the code
+    and the interpreter of the release (§3.9).
+- **The expected composition** is computed from the lock file deterministically. The root is the only package
+  with the source `virtual`/`editable`/`directory` `"."`; the traversal goes like this:
+  - from the dependencies of the root and the chosen groups of `[package.dev-dependencies]`; an absent group
+    is a refusal;
+  - a dependency record with a non-empty `marker` is included if the marker is true for the platform
+    of the installation and the exact Python version of the profile;
+  - `extra = [...]` adds the `[package.optional-dependencies]` of the target;
+  - transitively, to a fixed point.
 
-  Если у имени несколько пакетов, цель выбирается по `version`/`source` записи зависимости;
-  неоднозначность — отказ. Виртуальный корень (`package = false`) в состав не входит.
+  If a name has several packages, the target is chosen by the `version`/`source` of the dependency record;
+  an ambiguity is a refusal. A virtual root (`package = false`) is not part of the composition.
 
-  Поддерживаются lock `version = 1` с `revision = 3` и маркеры над `sys_platform`,
+  Supported are a lock `version = 1` with `revision = 3` and markers over `sys_platform`,
   `platform_system`, `platform_machine`, `os_name`, `implementation_name`,
-  `platform_python_implementation`, `python_version`, `python_full_version`. Операторы — `==`,
-  `!=`, `<`, `<=`, `>`, `>=`, а также `and`, `or` и скобки; порядковые сравнения допустимы только
-  для версий Python. Иная конструкция — **отказ «неподдерживаемый lock»**, не пропуск. Сюда
-  относятся:
-  - `extra`/`group` в маркере зависимости, `conflicts`, иная ревизия lock;
-  - ключи `[options]` (настройки разрешения, записанные при `uv lock`);
-  - ключи `[manifest]` вне `constraints`, `overrides`, `excludes`, `build-constraints`;
-  - верхнеуровневые ключи вне известных.
+  `platform_python_implementation`, `python_version`, `python_full_version`. The operators are `==`,
+  `!=`, `<`, `<=`, `>`, `>=`, as well as `and`, `or` and parentheses; ordering comparisons are admissible only
+  for Python versions. Another construct is a **refusal "unsupported lock"**, not a skip. This
+  includes:
+  - `extra`/`group` in a dependency marker, `conflicts`, another revision of the lock;
+  - the keys of `[options]` (resolution settings recorded at `uv lock`);
+  - the keys of `[manifest]` outside `constraints`, `overrides`, `excludes`, `build-constraints`;
+  - top-level keys outside the known ones.
 
-  Множество допустимых ключей lock **одно** для этой проверки и для проверки настроек до
-  сборки (§3.2): две проверки не расходятся в том, что считать настройкой.
-- **`current` разрешается один раз на операцию**: запускатель читает ссылку, получает конкретный
-  путь релиза и передаёт его дочерним процессам; переключение ссылки посередине операции версии не
-  смешивает. Evidence операции содержит id и digest релиза конвейера, а также версию издателя и
-  предпроверки, фактически принявших решение (§5.5).
-- В рантайме — только запуск подготовленного окружения: без `uv sync`, установки пакетов и
-  самообновления.
+  The set of admissible lock keys is **one** for this check and for the check of the settings before
+  the build (§3.2): the two checks do not diverge in what to consider a setting.
+- **`current` is resolved once per operation**: the launcher reads the link, gets the concrete
+  path of the release and passes it to the child processes; a switch of the link in the middle of an operation does not
+  mix versions. The evidence of an operation contains the id and the digest of the release of the pipeline, as well as the version of the publisher and
+  of the pre-check that actually made the decision (§5.5).
+- At runtime — only the launch of the prepared environment: without `uv sync`, package installation and
+  self-update.
 
-### 3.6. Модели
+### 3.6. Models
 
-**Выбор** — `/etc/df/models.toml` (root). Общие значения и переопределения человека для
-зарегистрированных продуктов по каждой модельной роли: `interview`, `author`, `reviewer`,
-`executor-review`, `edge-check`, `judge` и далее используемые. Поля: `harness`, `model`, `effort`
-и значимые параметры харнесса. **Значимый параметр допустим, только если доверенный адаптер
-харнесса умеет его передать** — и проба, и запуск получают ровно эту конфигурацию. Иначе
-это отказ схемы (rev 8): параметр, который не передаётся, сделал бы пробу проверкой другой
-конфигурации. Роль привязана к контексту ОС единой таблицей, общей для проб и запускателей:
+**The choice** is `/etc/df/models.toml` (root). The common values and the human's overrides for
+registered products for every model role: `interview`, `author`, `reviewer`,
+`executor-review`, `edge-check`, `judge` and those used further. The fields: `harness`, `model`, `effort`
+and the significant parameters of the harness. **A significant parameter is admissible only if the trusted adapter
+of the harness is able to pass it** — both the probe and the launch get exactly this configuration. Otherwise
+it is a schema refusal (rev 8): a parameter that is not passed would make the probe a check of another
+configuration. A role is bound to an OS context by a single table common to the probes and the launchers:
 `interview`, `author` → `df-exec`; `reviewer`, `executor-review`, `edge-check`, `judge` →
-`df-review` (§2.1). Пока пользователя роли нет, проба этой роли — «не проверено»: root и
-пользователь человека вместо неё не подставляются. Это **явная замена** прежнего приоритета CLI > env > продукт >
-машина: файл из изменяемого агентом продукта больше не меняет выбор; переопределение через env
-или флаги в штатном запускателе невозможно.
+`df-review` (§2.1). While the user of the role does not exist, the probe of this role is "not checked": root and
+the human's user are not substituted for it. This is an **explicit replacement** of the former priority CLI > env > product >
+machine: a file from a product changeable by an agent no longer changes the choice; an override through env
+or flags is impossible in the regular launcher.
 
-- `darkfactory models set` — человек, через `sudo`.
-- `darkfactory models list` — колонки: роль, harness, model, effort, источник настройки
-  (общий / продукт P), состояние проверки доступа. Каталог поддерживаемых моделей, список моделей от провайдера и
-  успешный вызов конкретной ролью — **разные факты**; отсутствие API перечисления моделей не
-  запрещает явный model ID.
+- `darkfactory models set` — the human, through `sudo`.
+- `darkfactory models list` — the columns: role, harness, model, effort, the source of the setting
+  (common / product P), the state of the access check. The catalog of supported models, the list of models from the provider and
+  a successful call by a concrete role are **different facts**; the absence of an API for listing models does not
+  forbid an explicit model ID.
 
-**Авторизация** — своя у каждой модельной роли, в её домашнем каталоге, способом провайдера
-(API-ключ, токен, вход). Отдельная платная подписка на каждого пользователя ОС **не требуется
-установщиком**: общий биллинг, отдельные ключи или повторная авторизация определяются провайдером
-и проверяются для выбранного профиля. `df-publisher` доступа к моделям не имеет.
+**Authorization** is each model role's own, in its home directory, by the provider's method
+(an API key, a token, a login). A separate paid subscription for every OS user is **not required
+by the installer**: shared billing, separate keys or repeated authorization are determined by the provider
+and are checked for the chosen profile. `df-publisher` has no access to models.
 
-**Проба** — только явная: `darkfactory doctor --probe-models [--product P]`. Фиксированный
-доверенный адаптер из административной среды (§3.9) запускает харнесс от имени роли с
-очищенным окружением и делает минимальный запрос без
-данных продукта (лимиты времени и объёма ответа). Вывод роли не принимается как готовая справка
-«проверено»: адаптер сам разбирает ответ провайдера. Результат пишет `doctor` в
-`/var/lib/df/doctor/probes/<role>.json`: время, запрошенный и фактический (если провайдер
-сообщил; иначе явное «не сообщён») model ID, версия адаптера и харнесса, хеш значимой конфигурации
-роли, отпечаток авторизации (время изменения и хеш файла авторизации роли, без содержимого).
-Смена любого из этих пунктов делает пробу неактуальной. Сетевая ошибка — «доступ не подтверждён»,
-не «модель запрещена». Обычный `doctor` пробы не запускает, показывает последний результат.
+**The probe** is only explicit: `darkfactory doctor --probe-models [--product P]`. A fixed
+trusted adapter from the administrative environment (§3.9) runs the harness on behalf of the role with
+a cleared environment and makes a minimal request without
+product data (limits of time and of the size of the response). The output of the role is not accepted as a ready statement
+"checked": the adapter itself parses the provider's response. The result is written by `doctor` to
+`/var/lib/df/doctor/probes/<role>.json`: the time, the requested and the actual (if the provider
+reported it; otherwise an explicit "not reported") model ID, the version of the adapter and of the harness, the hash of the significant configuration
+of the role, the authorization fingerprint (the modification time and the hash of the authorization file of the role, without the content).
+A change of any of these items makes the probe not current. A network error is "access not confirmed",
+not "the model is forbidden". The ordinary `doctor` does not run probes, it shows the last result.
 
-**Результат вызова и наблюдаемость авторизации — разные поля** (rev 8). `outcome = confirmed`
-значит только одно: вызов в указанное время прошёл успешно. Отдельное поле `auth_tracking`
-принимает значения:
-- `tracked` — отпечаток снят;
-- `unavailable: no_file` — ни одного известного адаптеру файла авторизации нет. Это само по себе
-  не доказывает, что используется связка ключей;
-- `unavailable: unreadable` — файл есть, но не читается;
-- `unavailable: backend_unknown` — адаптер для этой версии харнесса и платформы не может
-  установить, какой источник авторизации харнесс фактически использует. Пример — связка
-  ключей macOS: читаемый файл рядом с ней ничего не говорит о реальном входе.
+**The result of the call and the observability of the authorization are different fields** (rev 8). `outcome = confirmed`
+means only one thing: the call at the indicated time succeeded. A separate field `auth_tracking`
+takes the values:
+- `tracked` — the fingerprint is taken;
+- `unavailable: no_file` — there is not a single authorization file known to the adapter. This by itself
+  does not prove that a keychain is used;
+- `unavailable: unreadable` — the file exists but cannot be read;
+- `unavailable: backend_unknown` — the adapter for this version of the harness and platform cannot
+  establish which authorization source the harness actually uses. An example is the macOS
+  keychain: a readable file next to it says nothing about the real login.
 
-Отпечаток снимается только с источника, который адаптер **закрепил** для версии харнесса. Для
-codex это хранилище `file`, заданное явно (`-c cli_auth_credentials_store="file"`). Посторонний
-читаемый файл не даёт `tracked`.
+The fingerprint is taken only from the source that the adapter **pinned** for the version of the harness. For
+codex this is the store `file`, given explicitly (`-c cli_auth_credentials_store="file"`). An extraneous
+readable file does not give `tracked`.
 
-Успешная проба с `auth_tracking ≠ tracked` сохраняется как исторический факт и показывается
-так: «успешная проба <time>; актуальность авторизации не установлена». **Актуальной она не
-считается** и для уровня 2 (§2.4) недостаточна. Чтобы роль прошла уровень 2, у неё должен быть
-наблюдаемый адаптером источник авторизации. Изменение наблюдаемости в любую сторону
-(файл был — исчез, не было — появился) делает пробу устаревшей: устаревшая проба не
-превращается в действительную от того, что отпечаток стало не с чем сравнивать.
+A successful probe with `auth_tracking ≠ tracked` is kept as a historical fact and is shown
+like this: "successful probe <time>; authorization freshness not established". **It is not considered
+current** and is not enough for level 2 (§2.4). For a role to pass level 2, it must have
+an authorization source observable by the adapter. A change of observability in either direction
+(the file was there — disappeared, was not there — appeared) makes the probe stale: a stale probe does not
+turn into a valid one because there is nothing left to compare the fingerprint with.
 
-**Изоляция пробы** (rev 8, r1). Адаптер запускает харнесс только в **подтверждённо
-изолированном** режиме:
-- нейтральный `cwd` — пустой каталог root `/var/lib/df/doctor/probe-cwd`. Ни у него, ни у
-  его родителей нет проектных файлов харнессов (`.claude/`, `CLAUDE.md`, `AGENTS.md`,
+**Probe isolation** (rev 8, r1). The adapter runs the harness only in a **confirmed
+isolated** mode:
+- a neutral `cwd` — the empty root directory `/var/lib/df/doctor/probe-cwd`. Neither it nor
+  its parents have project files of the harnesses (`.claude/`, `CLAUDE.md`, `AGENTS.md`,
   `.codex/`, `.git`);
-- пользовательская и проектная конфигурация харнесса отключена; MCP-серверы, hooks и
-  инструменты не загружаются;
-- отсутствующий `effort` означает умолчание харнесса **этой версии** при отключённой
-  пользовательской конфигурации и записывается как `default`;
-- managed-конфигурация администратора машины не отключается; её допуск описан ниже.
+- the user and project configuration of the harness is disabled; MCP servers, hooks and
+  tools are not loaded;
+- an absent `effort` means the default of the harness **of this version** with the user
+  configuration disabled and is recorded as `default`;
+- the managed configuration of the machine administrator is not disabled; its admission is described below.
 
-**Допуск — до любого запуска харнесса** (rev 8, r2). Харнесс исполняется только одним
-вызовом — запуском пробы с теми argv и окружением, которые прошли допуск. **Отдельного запуска
-`--version` нет** (rev 8, r4): версия берётся из профиля, закреплённого за SHA-256
-исполняемого файла. Условия допуска:
-- **исполняемый файл опознан по SHA-256** итоговой цели утверждённого пути. Профиль адаптера
-  закреплён за тройкой «харнесс, платформа, SHA-256» и хранит номер версии, точный argv,
-  закреплённый источник авторизации и признак «изоляция подтверждена». Поддерживаются только
-  **одиночные нативные исполняемые файлы** (нативная сборка claude, автономный бинарник codex).
-  Установки-скрипты (например, через npm) не поддерживаются: их поведение определяет не один
-  файл;
-- **managed-контекст наблюдаем и допустим.** Профиль перечисляет замкнутый список
-  managed-источников этой версии на этой платформе: файлы, профили MDM, серверная доставка.
-  Каждый источник помечен «наблюдаем до запуска» или «не наблюдаем»:
-  - наблюдаемый источник отсутствует либо его хеш входит в подтверждённый набор профиля;
-  - присутствующий неподтверждённый источник или ошибка чтения — отказ до запуска;
-  - ненаблюдаемый источник (например, серверная доставка политики) допустим, только если
-    проверка поведения установила, что его исключает **закреплённый вызов**: конкретные
-    элементы argv и переменные окружения, которые адаптер передаёт всегда (rev 8, r3).
-    Условие хранится в профиле как эти элементы, а не как описание. Допуск проверяет их
-    присутствие в **фактически сформированных** argv и окружении этого запуска до него, и
-    запуск идёт ровно с ними. Условие, зависящее от чего-то ещё (способ авторизации, учётная запись,
-    настройки организации), записать нельзя: такой профиль не поддерживается;
-- признак «изоляция подтверждена» ставится только после проверки поведения на этом файле:
-  sentinel-hooks, пользовательская и проектная конфигурация и MCP-сервер не срабатывают, а
-  запрос приходит на контролируемый локальный endpoint. Наличие флагов в `--help`
-  подтверждением не считается.
+**Admission — before any launch of the harness** (rev 8, r2). The harness is executed only by one
+call — the launch of the probe with the argv and the environment that passed admission. **There is no separate
+`--version` launch** (rev 8, r4): the version is taken from the profile pinned to the SHA-256
+of the executable file. The conditions of admission:
+- **the executable file is identified by the SHA-256** of the final target of the approved path. The adapter profile
+  is pinned to the triple "harness, platform, SHA-256" and stores the version number, the exact argv,
+  the pinned authorization source and the attribute "isolation confirmed". Only
+  **single native executable files** are supported (the native build of claude, the standalone binary of codex).
+  Script installations (for example, through npm) are not supported: their behaviour is determined by more than one
+  file;
+- **the managed context is observable and admissible.** The profile lists a closed list of
+  the managed sources of this version on this platform: files, MDM profiles, server delivery.
+  Every source is marked "observable before launch" or "not observable":
+  - an observable source is absent or its hash is in the confirmed set of the profile;
+  - a present unconfirmed source or a read error is a refusal before launch;
+  - an unobservable source (for example, server delivery of policy) is admissible only if
+    the behaviour check established that it is excluded by the **pinned call**: concrete
+    elements of argv and environment variables that the adapter always passes (rev 8, r3).
+    The condition is stored in the profile as these elements, not as a description. Admission checks their
+    presence in the **actually formed** argv and environment of this launch before it, and
+    the launch goes exactly with them. A condition that depends on anything else (the authorization method, the account,
+    the settings of the organization) cannot be recorded: such a profile is not supported;
+- the attribute "isolation confirmed" is set only after a behaviour check on this file:
+  sentinel hooks, the user and project configuration and an MCP server do not fire, and
+  the request arrives at a controlled local endpoint. The presence of flags in `--help`
+  is not considered a confirmation.
 
-Непрошедший допуск — «не поддерживается: <причина>», харнесс не исполняется. Хеш наблюдаемого
-managed-контекста входит в запись пробы, и его смена делает пробу устаревшей. `auth_tracking = unavailable`
-относится только к актуальности уже безопасно выполненного вызова и разрешением на
-неизолированный запуск не является.
+A failed admission is "not supported: <reason>", the harness is not executed. The hash of the observed
+managed context is part of the probe record, and its change makes the probe stale. `auth_tracking = unavailable`
+concerns only the freshness of a call already performed safely and is not a permission for
+a non-isolated launch.
 
-**Состояние v1 (решение владельца 24.10, дословно):** «Task 11 принимается как реализация механизма допуска, выполнения и учёта проб. Claude 2.1.309 и Codex 0.163.0 остаются неподдерживаемыми; харнессы не запускаются. Живая приёмка модельных ролей не пройдена. Изменение гарантии для серверной политики рассматривается отдельно, для каждого харнесса». Проверка поведения
-(`docs/evidence/2026-10-24-df-probe-isolation.md`) не подтвердила изоляцию ни одного харнесса:
-у claude 2.1.309 серверная доставка managed-настроек не исключается закреплённым вызовом; у
-codex 0.163.0 user-инструкции роли (`~/.codex/AGENTS.md`) доходят до запроса, встроенные
-инструменты предлагаются модели, а при входе через ChatGPT конфигурация берётся с сервера.
-Их профили закреплены с признаком «изоляция не подтверждена», и проба отвечает «не
-поддерживается: изоляция не подтверждена».
+**State of v1 (owner decision 24.10, verbatim, in translation):** "Task 11 is accepted as an implementation of the mechanism of admission, execution and accounting of probes. Claude 2.1.309 and Codex 0.163.0 remain unsupported; the harnesses are not launched. The live acceptance of the model roles is not passed. A change of the guarantee for server policy is considered separately, for every harness". The behaviour check
+(`docs/evidence/2026-10-24-df-probe-isolation.md`) did not confirm the isolation of any harness:
+for claude 2.1.309 the server delivery of managed settings is not excluded by the pinned call; for
+codex 0.163.0 the user instructions of the role (`~/.codex/AGENTS.md`) reach the request, the built-in
+tools are offered to the model, and with a login through ChatGPT the configuration is taken from the server.
+Their profiles are pinned with the attribute "isolation not confirmed", and the probe answers "not
+supported: isolation not confirmed".
 
-**Пин прогона** — весь выбор: харнесс и его версия, запрошенный model ID, фактический model ID
-(или «не сообщён»), effort, значимые параметры. Изменение при `resume` разрешает человек;
-событие указывает шаг, с которого действует новая конфигурация.
+**The run pin** is the whole choice: the harness and its version, the requested model ID, the actual model ID
+(or "not reported"), effort, the significant parameters. A change at `resume` is permitted by the human;
+the event indicates the step from which the new configuration is in force.
 
-**Совпадение моделей автора и ревьюера** — предупреждение `doctor` о качестве проверки; статус
-изоляции и готовность не понижает. Независимость ревью (отдельный запуск, контекст и полномочия)
-обязательна при любой модели.
+**A coincidence of the models of the author and the reviewer** is a `doctor` warning about the quality of the check; it does not lower
+the isolation status and readiness. The independence of the review (a separate launch, context and authority)
+is mandatory with any model.
 
-**Предел гарантии.** Защищённый конфиг исключает переопределение в штатном запускателе. Агент с
-исполнением кода и своими credentials провайдера технически может обратиться к провайдеру сам;
-жёсткий запрет потребовал бы ограничений со стороны провайдера или посредника — вне v1.
+**The limit of the guarantee.** The protected config excludes an override in the regular launcher. An agent with
+code execution and its own provider credentials can technically call the provider itself;
+a hard ban would require restrictions on the side of the provider or of an intermediary — outside v1.
 
-### 3.7. Схемы `/etc/df`
+### 3.7. Schemas of `/etc/df`
 
-Каждый файл имеет `schema = "df/<name>/v1"`; неизвестная схема или ключ — отказ.
+Every file has `schema = "df/<name>/v1"`; an unknown schema or key is a refusal.
 
-| Файл | Ключевые поля |
+| File | Key fields |
 |---|---|
-| `install.toml` | `manifest_repo`, `manifest_sha`, `profile`, утверждённые системные CLI: обязательны `git`, `uv`, `tar` (rev 8, r5), без любого — отказ разбора до установки; необязательный `openssl` — обязателен для `roles setup` (подпись JWT издателем, rev 9); на существующей установке ключ `openssl` задаёт `darkfactory cli set openssl PATH` (владелец 27.10); необязательный `gh` (rev 11, §3.10) — путь в `approved_cli` и sha256 бинаря в таблице `approved_cli_sha256`, ключи задаёт `darkfactory cli set gh PATH` (решение владельца 04.11), sha256 сверяется при каждом запуске |
-| `trust.toml` | привязка корня доверия (спека A rev 16 §6.1 п. 1): `host`, `df_trust_repository_id`, `df_trust_full_name` (информационно), `df_trust_branch`; `approval_policy_repository_id`; транспорт — только `public` (v1); необязательный `history_gh_config_dir` — профиль токена истории (спека A rev 18 С-1; rev 11: `/etc/df/history-gh`) |
-| `releases.toml` | разрешённые и отозванные релизы (id, digest, digest административного кода `admin_digest` и точная версия административного Python `admin_python` §3.9, причина отзыва) — источник для издателя и запускателя (§5.8) |
-| `products.toml` | на продукт: `repository_id`, `full_name`, профиль защиты (`fork` / `write`), `product_app_id`, `product_installation_id`, machine user, путь чекаута у `df-exec` |
-| `publisher.toml` | таблица ролей: UID → разрешённые операции (§5.2) |
+| `install.toml` | `manifest_repo`, `manifest_sha`, `profile`, the approved system CLIs: `git`, `uv`, `tar` are mandatory (rev 8, r5), without any of them — a parse refusal before installation; the optional `openssl` — mandatory for `roles setup` (the JWT signature by the publisher, rev 9); on an existing installation the key `openssl` is set by `darkfactory cli set openssl PATH` (owner 27.10); the optional `gh` (rev 11, §3.10) — the path in `approved_cli` and the sha256 of the binary in the table `approved_cli_sha256`, the keys are set by `darkfactory cli set gh PATH` (owner decision 04.11), the sha256 is reconciled at every launch |
+| `trust.toml` | the binding of the trust root (spec A rev 16 §6.1 item 1): `host`, `df_trust_repository_id`, `df_trust_full_name` (informational), `df_trust_branch`; `approval_policy_repository_id`; the transport — only `public` (v1); the optional `history_gh_config_dir` — the profile of the history token (spec A rev 18 C-1; rev 11: `/etc/df/history-gh`) |
+| `releases.toml` | the permitted and the revoked releases (id, digest, the digest of the administrative code `admin_digest` and the exact version of the administrative Python `admin_python` §3.9, the reason of the revocation) — the source for the publisher and the launcher (§5.8) |
+| `products.toml` | per product: `repository_id`, `full_name`, the protection profile (`fork` / `write`), `product_app_id`, `product_installation_id`, the machine user, the path of the checkout at `df-exec` |
+| `publisher.toml` | the table of roles: UID → the permitted operations (§5.2) |
 | `models.toml` | §3.6 |
 
-### 3.8. Уровень «окружение» и приёмка этапа 1
+### 3.8. The level "environment" and the acceptance of stage 1
 
-Уровень 1 выводится **только из фактов**, журнал в нём не участвует:
-- `pending.toml` нет;
-- `current` указывает на запись `allowed` в `releases.toml`;
-- digest дерева на диске равен записи и `release.json`;
-- digest административного кода (§3.9) равен `admin_digest`;
-- `manifest_sha` и профиль релиза равны `install.toml`;
-- граница §3.4 соблюдена;
-- доверенные пути (§3.10) и учётка `df-build` (§3.2) проходят проверки;
-- `/etc/df` разобран по схемам.
+Level 1 is derived **only from facts**, the journal does not take part in it:
+- there is no `pending.toml`;
+- `current` points to a record `allowed` in `releases.toml`;
+- the digest of the tree on disk equals the record and `release.json`;
+- the digest of the administrative code (§3.9) equals `admin_digest`;
+- `manifest_sha` and the profile of the release equal `install.toml`;
+- the boundary of §3.4 is observed;
+- the trusted paths (§3.10) and the account `df-build` (§3.2) pass the checks;
+- `/etc/df` is parsed by the schemas.
 
-Релиз из `releases.toml`, чей digest на диске разошёлся с записью, — **повреждён**:
-- `doctor` сообщает «нарушено»;
-- административная команда отказывает до исполнения его кода (§3.9);
-- активировать его нельзя, и автоматически он не удаляется;
-- восстановление — новая установка с новым id. Номер повреждённого или отозванного релиза
-  повторно не используется; исключение — ниже.
+A release from `releases.toml` whose digest on disk diverged from the record is **damaged**:
+- `doctor` reports "broken";
+- the administrative command refuses before executing its code (§3.9);
+- it cannot be activated, and it is not removed automatically;
+- the recovery is a new installation with a new id. The number of a damaged or revoked release
+  is not reused; the exception is below.
 
-**Повреждение под незавершённой установкой** (ограничение v1, решение владельца 23.10).
-Если незавершённая установка уже переключила `current` на релиз, признанный повреждённым,
-автоматическое продолжение и новая установка запрещены до ручного восстановления
-согласованного состояния. **Согласованное состояние:** `pending.toml` нет, и `current` либо
-отсутствует, либо указывает на целый релиз, либо на зарегистрированный релиз, id которого
-начинается с `<manifest_sha[:12]>-<platform>-` из `install.toml` (§3.5). Чётность поколения в
-него не входит: нечётное поколение без `pending.toml` команда закрывает сама, но только в
-согласованном состоянии (предупреждение в журнале называет `current`).
+**Damage under an unfinished installation** (a limitation of v1, owner decision 23.10).
+If an unfinished installation already switched `current` to a release found damaged,
+the automatic continuation and a new installation are forbidden until a manual restoration of
+a consistent state. **A consistent state:** there is no `pending.toml`, and `current` either
+is absent, or points to an intact release, or to a registered release whose id
+begins with `<manifest_sha[:12]>-<platform>-` from `install.toml` (§3.5). The parity of the generation is not
+part of it: an odd generation without `pending.toml` is closed by the command itself, but only in
+a consistent state (the warning in the journal names `current`).
 
-Писатели (`init`, `install`, `models set`, `cli set`, `roles setup`) и bootstrap проверяют это до первого изменения и
-отказывают с шагом `damaged`:
-- `pending.toml` есть, `current` = его id, релиз повреждён;
-- `pending.toml` нет, `current` повреждён и не согласован с `install.toml` (`install.toml`
-  нет, он не согласован с id, или релиза нет в `releases.toml`);
-- `pending.toml` называет зарегистрированный повреждённый релиз, а `current` на прежнем
-  (та же конфигурация; другая — откат §3.3) — отказ до шагов подготовки и сети.
+The writers (`init`, `install`, `models set`, `cli set`, `roles setup`) and bootstrap check this before the first change and
+refuse with the step `damaged`:
+- `pending.toml` exists, `current` = its id, the release is damaged;
+- there is no `pending.toml`, `current` is damaged and does not agree with `install.toml` (there is no `install.toml`,
+  it does not agree with the id, or the release is not in `releases.toml`);
+- `pending.toml` names a registered damaged release, and `current` is on the former one
+  (the same configuration; a different one is the rollback of §3.3) — a refusal before the preparation steps and the network.
 
-Повреждение может появиться и во время прогона — его находит автомат шагом `damaged` или
-проверка после действия (например, порча во время `launcher` или собственная активация
-прогона). Тогда отказ тот же, а `current` и запись реестра читаются заново как собственные
-изменения писателя: `current` на релизе прогона — первый текст, иначе — третий; к тексту
-добавляется `(остановлено: <шаг>: <подробность>)` — шаг, на котором прогон остановился (Task
+Damage can also appear during a run — it is found by the automaton with the step `damaged` or by
+the check after an action (for example, corruption during `launcher` or the run's own
+activation). Then the refusal is the same, and `current` and the registry record are read anew as the writer's own
+changes: `current` on the release of the run — the first text, otherwise — the third; to the text
+`(stopped: <step>: <detail>)` is appended — the step at which the run stopped (Task
 9, 9-D1).
 
-Отказ называет id, состояние и только оставшиеся шаги. Инструкция на `doctor` не опирается:
-до Task 12 его нет, при повреждённом административном коде или незарегистрированном
-`current` его не запустит вход, а при открытой транзакции он показывает только переходное
-состояние. Проверка — сам отказ bootstrap и чтение `current`, `pending.toml`,
-`install.toml` и журнала; повторный запуск bootstrap ничего не меняет, пока отказывает.
+The refusal names the id, the state and only the remaining steps. The instruction does not rely on `doctor`:
+before Task 12 it does not exist, with damaged administrative code or an unregistered
+`current` the entry will not start it, and with an open transaction it shows only the transitional
+state. The check is the refusal of bootstrap itself and a read of `current`, `pending.toml`,
+`install.toml` and the journal; a repeated launch of bootstrap changes nothing while it refuses.
 
-Ручное восстановление, под root:
-1. сохранить копии `pending.toml` (если есть) и журнала вне `/opt/df`, `/etc/df`,
+The manual restoration, as root:
+1. save copies of `pending.toml` (if it exists) and of the journal outside `/opt/df`, `/etc/df`,
    `/var/lib/df`;
-2. удалить `pending.toml`;
-3. только если отказ это называет (нет `install.toml`, он не согласован с `current` или
-   релиза нет в `releases.toml`) —
-   удалить ссылку `current` (`unlink`, сама ссылка, без `/` на конце);
-4. запустить bootstrap `install`; если `install.toml` нет — bootstrap `init` (конфигурация
-   прежней попытки — `install_text` в сохранённой копии `pending.toml`); если `current`
-   остаётся на прежнем релизе — `darkfactory install`, а bootstrap `install` — только если
-   команда отказывает (исправную команду bootstrap не обходит, §3.9).
+2. remove `pending.toml`;
+3. only if the refusal names it (there is no `install.toml`, it does not agree with `current` or
+   the release is not in `releases.toml`) —
+   remove the link `current` (`unlink`, the link itself, without a trailing `/`);
+4. run bootstrap `install`; if there is no `install.toml` — bootstrap `init` (the configuration
+   of the former attempt is `install_text` in the saved copy of `pending.toml`); if `current`
+   stays on the former release — `darkfactory install`, and bootstrap `install` — only if
+   the command refuses (bootstrap does not bypass a sound command, §3.9).
 
-Порядок «сначала `pending.toml`, потом `current`» не даёт попасть в состояние «`current` ни
-новый, ни прежний». Каждый промежуточный шаг снова даёт отказ `damaged` с остатком, поэтому
-процедура повторяема, в том числе после сбоя ОС, вернувшего удалённый файл или ссылку.
-`current` вручную на прежний релиз не возвращают: атомарной команды для этого на macOS нет,
-а целость прежнего релиза в v1 проверить нечем. Поколение, `releases/`, `admin/` и
-`releases.toml` не правят. Повреждённый релиз остаётся в реестре неактивным, его номер
-повторно не используется.
+The order "first `pending.toml`, then `current`" does not let one get into the state "`current` is neither
+the new nor the former one". Every intermediate step again gives a refusal `damaged` with the remainder, so
+the procedure is repeatable, including after a crash of the OS that brought back a removed file or link.
+`current` is not put back to the former release by hand: there is no atomic command for this on macOS,
+and there is nothing in v1 to check the integrity of the former release with. The generation, `releases/`, `admin/` and
+`releases.toml` are not edited. The damaged release stays in the registry inactive, its number
+is not reused.
 
-В v1 допускается ручное снятие блокировки незавершённой переустановки удалением pending.toml
-после сохранения диагностических данных. Полученное состояние не подтверждает завершённость
-прежней установки. Восстановление выполняется новой установкой с новым id; повреждённый релиз
-не принимается повторно. Отличение этой ситуации от повреждения после завершённой установки не
-гарантируется.
+In v1 a manual release of the lock of an unfinished reinstallation by removing pending.toml
+after saving the diagnostic data is admitted. The resulting state does not confirm the completeness
+of the former installation. The recovery is performed by a new installation with a new id; the damaged release
+is not accepted again. Distinguishing this situation from damage after a completed installation is not
+guaranteed.
 
-Второе ручное снятие (названо, ограничение v1): первая установка, `current` удалён раньше
-`pending.toml`, затем bootstrap `init` с **другой** конфигурацией — это откат §3.3
-(«`current` на прежнем релизе, конфигурация другая»): зарегистрированный повреждённый релиз
-остаётся в реестре неактивным, незарегистрированный откат удаляет; `pending.toml` удаляет
-откат — журнал сохраняет `run_id` и id отката, но не текст `pending.toml`; затем идёт новая
-установка с новым id. Состояние на диске то же, что у повреждения до активации, поэтому отличить их
-нельзя, а сохранить копии (шаг 1) этот порядок ничем не вынуждает — это внеочередное ручное
-действие, которое закрывает состояние с уликами.
+The second manual release (named, a limitation of v1): the first installation, `current` removed before
+`pending.toml`, then bootstrap `init` with a **different** configuration — this is the rollback of §3.3
+("`current` is on the former release, the configuration is different"): a registered damaged release
+stays in the registry inactive, an unregistered one is removed by the rollback; `pending.toml` is removed by
+the rollback — the journal keeps the `run_id` and the id of the rollback, but not the text of `pending.toml`; then comes a new
+installation with a new id. The state on disk is the same as with damage before activation, so they cannot be
+told apart, and nothing in this order forces one to save the copies (step 1) — this is an out-of-turn manual
+action that closes the state together with the evidence.
 
-**Приёмка этапа 1** — на macOS arm64 (настоящая macOS) и Ubuntu LTS x86_64.
+**The acceptance of stage 1** — on macOS arm64 (a real macOS) and Ubuntu LTS x86_64.
 
-*Установка и восстановление:*
-- чистая установка;
-- повтор `init` после прерывания на каждом шаге и внутри каждой фазы приёма. Повтор завершает
-  установку, зарегистрированный релиз не удаляется, частичное дерево не принимается;
-- обычный проход без сбоев проходит каждую строку автомата §3.3 по порядку;
-- сбой между переключением `current` и `launcher` или `commit-config` → повтор доводит
-  транзакцию тем же id, и команда установлена;
-- релиз, на который незавершённая установка переключила `current`, повреждён → `install`,
-  bootstrap `install` и `init` отказывают до изменений, поколение не закрывается; после шагов
-  ручного восстановления bootstrap ставит новый id и повреждённый релиз не активирует и не
-  принимает повторно; каждый промежуточный шаг даёт отказ с остатком;
-- сбой между созданием учётки и отметкой `ready` → повтор её достраивает, а не отказывает;
-  в том числе сбой между созданием временного домашнего каталога и `chown`; затем процесс
-  от `df-build` стартует с ожидаемыми UID/GID. Предсуществующий чужой каталог на домашнем
-  пути не присваивается. Остановка после создания записи пользователя и после каждой
-  команды атрибута → повтор доходит до `ready` (rev 8, r6); предсуществующая чужая запись и
-  запись с конфликтующим атрибутом не присваиваются. Прерывание после `rename` домашнего
-  каталога, повтор до `ready`, затем сбой ОС → домашний каталог на месте.
-  Обычный путь `нет → creating → ready` проходит без подмены проверок;
-- сбой процесса после `rename` нового `releases.toml` (и отдельно — последнего файла
-  команды) до синхронизации родителя, повтор, затем сбой ОС → `current` указывает на
-  зарегистрированный `intact`-релиз, команда есть, `pending.toml` удалён только после неё.
-  То же при откате через настоящий путь `main → recover_pending` (повтор с другой
-  конфигурацией): после сбоя ОС не остаётся незарегистрированного дерева без
-  `pending.toml` (rev 8, r6), в том числе при сбое ОС сразу после долговечного удаления
-  `pending.toml` откатом (rev 8, r7);
-- сбой процесса между `rename current` и синхронизацией `/opt/df`, затем сбой ОС после
-  записи конфигурации → `current` и `install.toml` согласованы;
-- читатель и полный переход установки, чередуемые управляемо (в том числе пауза между
-  чтением `current` и конфигурации) → читатель видит согласованный снимок или явный отказ;
-  читатель без root не открывает блокировку и не задерживает установку;
-- сбой после фактической активации до записи журнала → уровень 1 достигнут по фактам.
-  Поддельная запись журнала без `current` уровня не даёт;
-- два одновременных `init` с разными входами → проигравший не меняет ни одного файла; два
-  одновременных `models set` разных ролей → сохранены обе записи.
+*Installation and recovery:*
+- a clean installation;
+- a retry of `init` after an interruption at every step and inside every phase of the intake. The retry completes
+  the installation, a registered release is not removed, a partial tree is not accepted;
+- the ordinary pass without crashes goes through every row of the automaton of §3.3 in order;
+- a crash between the switch of `current` and `launcher` or `commit-config` → a retry completes
+  the transaction with the same id, and the command is installed;
+- the release to which an unfinished installation switched `current` is damaged → `install`,
+  bootstrap `install` and `init` refuse before changes, the generation is not closed; after the steps
+  of the manual restoration bootstrap installs a new id and does not activate or
+  accept again the damaged release; every intermediate step gives a refusal with the remainder;
+- a crash between the creation of the account and the mark `ready` → a retry completes it instead of refusing;
+  including a crash between the creation of the temporary home directory and `chown`; then a process
+  as `df-build` starts with the expected UID/GID. A pre-existing foreign directory at the home
+  path is not appropriated. A stop after the creation of the user record and after every
+  attribute command → a retry reaches `ready` (rev 8, r6); a pre-existing foreign record and
+  a record with a conflicting attribute are not appropriated. An interruption after the `rename` of the home
+  directory, a retry up to `ready`, then a crash of the OS → the home directory is in place.
+  The ordinary path `absent → creating → ready` passes without substitution of the checks;
+- a crash of the process after the `rename` of the new `releases.toml` (and separately — of the last file
+  of the command) before the sync of the parent, a retry, then a crash of the OS → `current` points to
+  a registered `intact` release, the command exists, `pending.toml` is removed only after it.
+  The same at a rollback through the real path `main → recover_pending` (a retry with a different
+  configuration): after a crash of the OS no unregistered tree remains without
+  `pending.toml` (rev 8, r6), including at a crash of the OS right after the durable removal
+  of `pending.toml` by the rollback (rev 8, r7);
+- a crash of the process between `rename current` and the sync of `/opt/df`, then a crash of the OS after
+  the write of the configuration → `current` and `install.toml` agree;
+- a reader and a full transition of the installation, interleaved in a controlled way (including a pause between
+  the read of `current` and of the configuration) → the reader sees a consistent snapshot or an explicit refusal;
+  a reader without root does not open the lock and does not delay the installation;
+- a crash after the actual activation before the journal write → level 1 is reached by facts.
+  A forged journal record without `current` does not give the level;
+- two simultaneous `init` with different inputs → the loser changes not a single file; two
+  simultaneous `models set` of different roles → both records are saved.
 
-*Приём:*
-- подмена файла в релизе после установки → `doctor` «нарушено»;
-- живой писатель в staging во время копии:
-  - замена промежуточного каталога ссылкой;
-  - смена цели ссылки;
-  - FIFO вместо файла;
-  - жёсткая ссылка на root-only файл;
-  - сохранённый дескриптор источника;
-  - бесконечно растущий файл и дерево.
+*Intake:*
+- a substitution of a file in the release after installation → `doctor` "broken";
+- a live writer in staging during the copy:
+  - a replacement of an intermediate directory by a link;
+  - a change of the target of a link;
+  - a FIFO instead of a file;
+  - a hard link to a root-only file;
+  - a kept descriptor of the source;
+  - an endlessly growing file and tree.
 
-  Ожидание: root не открывает ни одного объекта источника (поток идёт от `df-build`; как это
-  наблюдается — ниже); root-only содержимое в итог не попадает; пределы соблюдены; у `df-build` нет дескриптора на
-  запись в назначение. Итог либо проходит все проверки как обычное дерево сборщика, либо приём
-  отказывает;
-- настоящий производитель (`tar` с флагами ОС) → настоящий приём: пустое и непустое дерево,
-  запись корня, длинные и не-ASCII имена, жёсткие и символические ссылки → принято, digest
-  равен digest источника;
-- поток с членом `../x`, абсолютным именем, ссылкой как промежуточным каталогом, устройством,
-  жёсткой ссылкой на ещё не принятый файл, записью корня не-каталогом или не первой,
-  неизвестным ключом pax → отказ;
-- производитель замолчал с открытым stdout; расширенный заголовок больше предела до первого
-  файла; испорченная контрольная сумма → отказ в пределах срока, производитель завершён,
-  блокировка свободна после выхода команды; частичная копия root `0700` остаётся до
-  следующего запуска (приёмник ничего не удаляет, rev 8 r9–r10), и следующая установка
-  убирает её маршрутом `copy-partial` (та же конфигурация) или `cleanup` (откат);
-- очистка дерева, которое растёт быстрее удаления, → карантин в пределах бюджета, установка
-  продолжается; писатель остановлен → следующая установка удаляет остаток карантина. Root на
-  всём пути очистки не открывает и не перечисляет ни одного объекта внутри дерева сборщика
-  (наблюдение ниже);
-- ссылки: выход через `..` в абсолютной цели, через цепочку ссылок, цикл → отказ; внутренняя
-  абсолютная ссылка после переноса и копии принята;
-- отсутствующий ожидаемый entrypoint, скрипт с прямым `shebang` и сломанным `--help` → отказ;
-  нативный интерпретатор без `shebang` принят;
-- запуск после удаления сборочного каталога и кеша.
+  The expectation: root opens not a single object of the source (the stream comes from `df-build`; how this
+  is observed is below); root-only content does not get into the result; the limits are observed; `df-build` has no descriptor for
+  writing into the destination. The result either passes all checks as an ordinary builder's tree, or the intake
+  refuses;
+- the real producer (`tar` with the OS flags) → the real intake: an empty and a non-empty tree,
+  the root entry, long and non-ASCII names, hard and symbolic links → accepted, the digest
+  equals the digest of the source;
+- a stream with a member `../x`, an absolute name, a link as an intermediate directory, a device,
+  a hard link to a file not yet accepted, a root entry that is not a directory or not first,
+  an unknown pax key → a refusal;
+- the producer went silent with an open stdout; an extended header larger than the limit before the first
+  file; a corrupted checksum → a refusal within the deadline, the producer is ended,
+  the lock is free after the exit of the command; root's partial copy `0700` stays until
+  the next launch (the receiver removes nothing, rev 8 r9–r10), and the next installation
+  removes it by the route `copy-partial` (the same configuration) or `cleanup` (a rollback);
+- the cleanup of a tree that grows faster than the removal → the quarantine within the budget, the installation
+  continues; the writer is stopped → the next installation removes the remainder of the quarantine. Root on
+  the whole path of the cleanup does not open or enumerate a single object inside the builder's tree
+  (the observation is below);
+- links: an exit through `..` in an absolute target, through a chain of links, a loop → a refusal; an internal
+  absolute link after the move and the copy is accepted;
+- an absent expected entrypoint, a script with a direct `shebang` and a broken `--help` → a refusal;
+  a native interpreter without `shebang` is accepted;
+- a launch after the removal of the build directory and the cache.
 
-**Наблюдение «root не открывает источник»** (rev 8, r5). Аудит-хук Python видит только
-события своего интерпретатора: чтение нативной программой-потомком от root или нативным
-вызовом в root-процессе он пропускает, а проверка «sentinel не попал в итог» не видит чтения с
-отбрасыванием. Поэтому наблюдение — **на уровне ОС, для всей цепочки процессов, по
-эффективному UID**: Linux — `auditd` (правила `-F dir=<источник> -F euid=0` на
-`open`/`openat`/`openat2`/`getdents64`/`execve`), macOS — Endpoint Security через `eslogger`
-(события `open`, `readdir`, `exec` с путём под источником и `euid = 0` в
-`audit_token`). Объект события сопоставляется с источником по идентичности (`st_dev`,
-`st_ino` объектов, перечисленных `lstat` до наблюдения и при добавлении источника по ходу
-прогона: `releases/<id>` появляется на `fchown`) и по пути в написании на диске; цепочка
-родителей источника, его написание и идентичность проверяются на входе и на выходе (Task 13,
-R93/R98). Источник — каждое дерево сборщика на пути: `releases/<id>` до `seal`,
-`staging/<id>/tree`, дерево в карантине (`.quarantine/<id>.<n>`; сам каталог `.quarantine`
-root перечисляет по §3.3 п. 4 как закреплённый родитель), временный каталог в `build_home`
-(сам `build_home` — родитель источника). Охват — запуск, классификация,
-приём, очистка, повтор карантина. Разрешено root только над закреплённым родителем:
-`fstatat`, `renameat`, `unlinkat` по имени дерева — эти события не нарушение. Для
-`releases/<id>` до `seal` источник начинается с `fchown` передачи (rev 8, r8). Дескриптор,
-открытый до неё, root использует только для `fchown`, `fsync` и `close`. Повторное открытие
-пути после передачи — нарушение, и двойник `prepare-dir-reopen` обязан его дать. Нарушение — любое
-открытие, перечисление или исполнение объекта под источником с `euid = 0`.
+**The observation "root does not open the source"** (rev 8, r5). The Python audit hook sees only
+the events of its own interpreter: it misses a read by a native child program as root or by a native
+call in a root process, and the check "the sentinel did not get into the result" does not see a read with
+discarding. Therefore the observation is **at the OS level, for the whole chain of processes, by
+effective UID**: Linux — `auditd` (the rules `-F dir=<source> -F euid=0` on
+`open`/`openat`/`openat2`/`getdents64`/`execve`), macOS — Endpoint Security through `eslogger`
+(the events `open`, `readdir`, `exec` with a path under the source and `euid = 0` in
+`audit_token`). The object of an event is matched with the source by identity (the `st_dev`,
+`st_ino` of the objects enumerated by `lstat` before the observation and when a source is added in the course
+of the run: `releases/<id>` appears at `fchown`) and by the path as spelled on disk; the chain
+of the parents of the source, its spelling and identity are checked at the entry and at the exit (Task 13,
+R93/R98). A source is every builder's tree on the path: `releases/<id>` before `seal`,
+`staging/<id>/tree`, a tree in the quarantine (`.quarantine/<id>.<n>`; the directory `.quarantine` itself
+is enumerated by root per §3.3 item 4 as the pinned parent), the temporary directory in `build_home`
+(`build_home` itself is the parent of the source). The coverage — the launch, the classification,
+the intake, the cleanup, the quarantine retry. Permitted to root only on the pinned parent:
+`fstatat`, `renameat`, `unlinkat` by the name of the tree — these events are not a violation. For
+`releases/<id>` before `seal` the source begins with the `fchown` of the transfer (rev 8, r8). The descriptor
+opened before it is used by root only for `fchown`, `fsync` and `close`. A repeated opening
+of the path after the transfer is a violation, and the twin `prepare-dir-reopen` must give it. A violation is any
+opening, enumeration or execution of an object under the source with `euid = 0`.
 
-Отрицательные двойники обязательны на обеих ОС: root-потомок через нативную программу
-(`/bin/cat`) читает файл источника и отбрасывает данные; root-процесс читает файл нативным
-вызовом (`ctypes`, `libc.open`). Оба обязаны дать нарушение. Наблюдатель недоступен (нет
-`auditd`, нет разрешения Endpoint Security) — тест возвращает «не наблюдалось», и гарантия
-приёмкой **не подтверждается**; PASS по одному аудит-хуку Python не засчитывается. Хук Python
-остаётся дополнительным локальным контролем.
+The negative twins are mandatory on both OSes: a root child through a native program
+(`/bin/cat`) reads a file of the source and discards the data; a root process reads a file by a native
+call (`ctypes`, `libc.open`). Both must give a violation. The observer is unavailable (no
+`auditd`, no Endpoint Security permission) — the test returns "not observed", and the guarantee
+is **not confirmed** by acceptance; a PASS by the Python audit hook alone is not counted. The Python hook
+remains an additional local control.
 
-Наблюдатель не полон, и это сказано (Task 13, R101): формы, которых он не видит на данной ОС
-(чтение через дескриптор, открытый до наблюдения; `getdents` по удерживаемому дескриптору на
-Linux; объект, который `df-build` вынес из наблюдаемых каталогов; изменение, отменённое между
-проверками входа и выхода; процесс, отсоединившийся от дерева потомков, и другие),
-перечислены в `Observation.limits` и переносятся в evidence дословно. Гарантия «root не
-открывает источник» доказана приёмкой только в пределах `Observation.limits`: это явное
-ограничение доказательства (решение владельца 26.10), а не редакционное уточнение. Утрата
-событий, правило аудита `never`/`exclude` на хосте, невидимая метка, сбой `ps` или
-root-процесс, переживший наблюдение, — «не наблюдалось». На macOS `sudo` запуска от роли
-открывает свой рабочий каталог с `euid = 0`, поэтому рабочий каталог запуска от роли —
-никогда не дерево сборщика. Это обязанность запускателя, а не оператора (решение владельца
-26.10): на этапе 1 рабочий каталог выбирает сам установщик (у запусков от `df-build` —
-`build_home`, родитель источника; замер Task 13-D), на этапе 2 — `df-launch` (§4.2), с тестом
-этапа 2.
+The observer is not complete, and this is said (Task 13, R101): the forms that it does not see on the given OS
+(a read through a descriptor opened before the observation; `getdents` by a held descriptor on
+Linux; an object that `df-build` took out of the observed directories; a change undone between
+the checks of the entry and of the exit; a process that detached from the tree of descendants, and others)
+are listed in `Observation.limits` and are carried over into the evidence verbatim. The guarantee "root does not
+open the source" is proved by acceptance only within `Observation.limits`: this is an explicit
+limitation of the proof (owner decision 26.10), not an editorial refinement. A loss
+of events, an audit rule `never`/`exclude` on the host, an invisible label, a failure of `ps` or
+a root process that outlived the observation is "not observed". On macOS the `sudo` of a launch as a role
+opens its working directory with `euid = 0`, so the working directory of a launch as a role is
+never a builder's tree. This is the duty of the launcher, not of the operator (owner decision
+26.10): at stage 1 the working directory is chosen by the installer itself (for the launches as `df-build` —
+`build_home`, the parent of the source; a measurement of Task 13-D), at stage 2 — by `df-launch` (§4.2), with a test
+of stage 2.
 
-*Границы:*
-- предсуществующий `df-build` (UID 0, административная группа, чужой домашний каталог,
-  отсутствие в `accounts.toml`) → отказ до первого процесса сборки;
-- утверждённый CLI в каталоге с записью `df-build`, подмена через промежуточную ссылку,
-  ACL с записью для `df-build` → отказ до исполнения;
-- от `df-build` нельзя создать, записать, переименовать или удалить объект и сменить права на
-  контрольных объектах в релизе, журнале и `/etc/df`.
+*Boundaries:*
+- a pre-existing `df-build` (UID 0, an administrative group, a foreign home directory,
+  absence in `accounts.toml`) → a refusal before the first process of the build;
+- an approved CLI in a directory writable by `df-build`, a substitution through an intermediate link,
+  an ACL with write access for `df-build` → a refusal before execution;
+- as `df-build` it is impossible to create, write, rename or remove an object or to change the modes on
+  the control objects in the release, the journal and `/etc/df`.
 
-**Положительные контроли обязательны.** У каждого отрицательного теста есть парный:
-- процесс от роли действительно стартовал и сообщил ожидаемые UID/GID;
-- та же операция в разрешённом месте прошла;
-- контрольный сетевой адрес доступен без ограничения и недоступен с ним.
+**Positive controls are mandatory.** Every negative test has a paired one:
+- a process as the role really started and reported the expected UID/GID;
+- the same operation in a permitted place passed;
+- the control network address is reachable without the restriction and unreachable with it.
 
-Сбой инфраструктуры или запуска — провал приёмки, а не PASS. Испорченный `run_as`, всегда
-возвращающий ненулевой код, обязан ронять приёмку.
+A failure of the infrastructure or of the launch is a failure of acceptance, not a PASS. A broken `run_as` that always
+returns a nonzero code must bring acceptance down.
 
-Без созданных рабочих ролей этап 1 подтверждает статические свойства установки; проверки от
-имени ролей — ворота этапа 2.
+Without created working roles stage 1 confirms the static properties of the installation; the checks on
+behalf of the roles are the gate of stage 2.
 
-### 3.9. Административная среда и команда `darkfactory`
+### 3.9. The administrative environment and the command `darkfactory`
 
-**Имя.** Публичная команда — `darkfactory` (rev 8, r1). Имя `df` совпадает со стандартной
-командой ОС (свободное место на диске), поэтому в `PATH` не ставится, и псевдонима `df` нет.
-`df` остаётся внутренним именем пакета, путей (`/opt/df`, `/etc/df`) и идентификаторов схем.
+**The name.** The public command is `darkfactory` (rev 8, r1). The name `df` coincides with a standard
+OS command (free disk space), so it is not put into `PATH`, and there is no alias `df`.
+`df` remains the internal name of the package, of the paths (`/opt/df`, `/etc/df`) and of the schema identifiers.
 
-**Root не исполняет ничего, к чему сборщик имел доступ на запись.** Интерпретатор релиза
-собран сборщиком. Подменённый `python` может выдать ожидаемую версию и пройти
-непривилегированные проверки, а от UID 0 сделать другое. Флаги интерпретатора от этого не
-защищают. Поэтому у административного кода своя, независимая цепочка поставки:
-- **административный Python** — `/opt/df/admin-python/cpython-<python профиля>-<платформа>/`.
-  Его ставит root утверждённым `uv` (`uv python install --no-bin <ключ Python профиля>`,
-  `UV_NO_CONFIG=1`, `umask 022`) в `/opt/df/admin-python/.staging`, проверяет и закрепляет
-  дерево и переносит `rename` на место — лист маршрута `admin` со своим протоколом (rev 8,
-  r9). Ключ — тот же, что у сборки релиза (`cpython-<X.Y.Z>-<платформа>`): без `--no-bin`
-  `uv` пишет ссылку на интерпретатор в `HOME`, без точного ключа на Linux может выбрать
-  другой вариант сборки (Task 8a, F1). Что `uv` оставил в `.staging` помимо интерпретатора,
-  удаляет следующий шаг маршрута (rev 8, r10). Перед переносом проверяется всё дерево
-  `cpython-…`, а не только цепочка до интерпретатора: владелец root, нет записи для
-  группы и всех, каждая ссылка относительная и не выходит из дерева (Task 8a, F7).
-  Предпосылка переноса: установленный Python не ссылается на `.staging` — `sys.prefix`
-  после `rename` равен новому пути, и ни одна символическая ссылка дерева не указывает в
-  `.staging`. Текстовые упоминания `.staging`, которые `uv` оставляет в `_sysconfigdata` и
-  в `LC_ID_DYLIB` `libpython`, при исполнении не читаются (интерпретатор не связан с
-  `libpython`) и проверкой не считаются (Task 8a, F8). Предпосылка: `uv` сверяет
-  контрольную сумму загрузки. Обе предпосылки подтверждаются замером для версии `uv`
-  (Task 8a Step 1: uv 0.11.23, macOS arm64; Linux — живая приёмка Task 13); для версии
-  `uv` вне подтверждённых установка отказывает. Каталог проходит
-  политику доверенных путей (§3.10), и `df-build` никогда не имел к нему доступа на запись;
-- **административный код** — `/opt/df/admin/<id>/df/`. Root извлекает пакет `df/` из своего
-  доверенного чекаута `devtools` по SHA манифеста — того же, по которому сверяются исходники
-  (§3.5), а не из дерева сборщика. Его digest записывается в `releases.toml` как
-  `admin_digest`. С rev 10 рядом с `df/` в том же дереве лежат: модули `governance/`
-  замыкания импорта предпроверки (перечень — с rev 11 данные `df/precheck_tree.toml`, ниже;
-  константа кода `df/admin_tree.py:54–71` остаётся только как перечень легаси-пинов 2b;
-  перечень сверяется тестом с AST-замыканием), читаемые ими файлы `contracts/` и `site/` — **только чистый Python**:
-  пакет `yaml/` из артефакта pyyaml, закреплённого с sha256 в `uv.lock`, и пакет `steward/`
-  из `src/steward` коммита, закреплённого в `uv.lock`. Сборки колёс и бэкенда сборки нет;
-  `*.so`, `*.dylib`, `*.pyd`, `*.pth` в дереве — отказ; `admin_digest` покрывает всё дерево.
-  Этот код исполняет только `df-precheck` (§4.1); **root** (вход команды в режиме писателя
-  и любая команда с `euid = 0`) и издатель его не импортируют. Исключение rev 11: читатель
-  **без root** (`euid ≠ 0`) для подкоманд контекста человека, которым нужен разбор политики
-  (`policy preview`, проверки `setup-repo`, §6.4, §7.2), добавляет `site/` **в конец**
-  `sys.path` после тех же проверок дерева и `admin_digest`, что у `precheck serve`;
-  credentials человека в роли не попадают, код `df-build` не исполняется.
-  **Перечень дерева предпроверки** (rev 11) — данные **внутри `df/`** пина
-  (`df/precheck_tree.toml`: модули замыкания и файлы контрактов). Установщик N копирует из
-  пина N+1 весь `df/`, а вне `df/` — только свой перечень (`df/admin.py:405–500`), поэтому
-  перечень вне `df/` старым установщиком в дерево не попал бы. Установщик читает перечень
-  пина как данные (`tomllib`, без исполнения кода пина) и сверяет с ним AST-замыкание
-  пиненого `act_precheck.py` (stdlib `ast`); нет файла (легаси-пин) — перечень 2b.
-  **Проверка полноты до импорта:** `precheck serve` (код `df/` дерева) до добавления `site/`
-  и загрузки программы сверяет дерево со своим `df/precheck_tree.toml`; проверка использует
-  только модули `df/`, которые любой установщик копирует целиком. Недостача — отказ по имени
-  («дерево собрано установщиком старше перечня — переустановите»), а не ошибка импорта.
-  Отказ сужен протоколом: запросы v1 (stop) требуют только модулей 2b и обслуживаются;
-  запросы v2 при недостаче отказывают. Программа v2 импортирует своё замыкание после
-  проверки. **Путь обновления установки 2b:** установщик 2b ставит пин 3a (модули 2b и
-  `patterns.env` в пине 3a обязаны остаться — инвариант, тест; иначе 2b отказал бы
-  `TreeError`), дерево неполно для v2 → stop работает, candidate/finalize отказывают по
-  имени, `doctor` (`publisher.precheck`) называет причину; повторная установка кодом 3a
-  даёт новый `<id>` (`release.next_release_id`, `df/release.py:58`) с полным деревом.
-  Промежуточный релиз-ступенька нужен, только если инвариант придётся нарушить.
-  **Релиз без предпроверки** (2b Task 5): если в пиненом чекауте `devtools` нет
-  `governance/act_precheck.py` (релизы до 2b, например пин профиля `core` зонтика),
-  административное дерево — только `df/`: без `governance/`, `contracts/` и `site/`, пины
-  `uv.lock` не читаются, кэш `site-src` не трогается; `admin_digest` и его ожидаемое
-  значение строятся по тому же правилу, а `precheck serve` на таком дереве отказывает.
-  Признак — только `governance/act_precheck.py`: модули замыкания, которые старый релиз
-  несёт по другим причинам, релиз предпроверки не делают. Если `act_precheck.py` есть,
-  обязателен полный набор `GOVERNANCE_MODULES` и `CONTRACT_FILES`; иначе — отказ
-  (`TreeError`) с перечнем недостающих файлов, без молчаливого отката к дереву из `df/`;
-- **команда** — `/opt/df/bin/darkfactory`. Это фиксированный скрипт root, `0755`, который
-  запускает `<административный Python> -I -B -S /opt/df/bin/darkfactory-entry.py`. Входной
-  файл — фиксированный текст stdlib, его пишет установщик. Он делает:
-  1. определяет режим: **писатель** (`init`, `install`, `models set`, `cli set`, `roles setup`; только root — берёт
-     исключительную блокировку на всё время команды и сразу закрепляет, §3.3) или
-     **читатель** (остальные, с root и без; блокировку не открывает) (§3.3). Каталогов
-     вход не создаёт: их нет — отказ с указанием на bootstrap;
-  2. читает **полный снимок** — `current` один раз → id, его запись, `install.toml`,
-     `models.toml`, наличие `pending.toml`. Читатель — между двумя чтениями счётчика
-     поколений; результат — стабильный снимок или переходное состояние (§3.3);
-  3. проверяет, что запись `allowed`; что каждый каталог цепочки `/ … /opt/df/admin/<id>` —
-     настоящий каталог (не ссылка) root без записи для группы и всех, и каждый объект
-     `admin/<id>` — каталог или обычный файл root без записи для группы и всех, без ссылок
-     и байт-кода (`__pycache__`, `*.pyc`: под `-B` `.pyc` всё равно читается) (тогда между
-     проверкой и импортом дерево может изменить только root); и что digest
-     `/opt/df/admin/<id>` равен `admin_digest`. ACL вход не читает: менять режим и ACL
-     объекта root может только root или субъект, которому `writesecurity`/`chown` дала уже
-     существующая запись ACL, — а любая такая запись сама есть ACL, и ACL делает `A`
-     ложным, так что такое дерево активным не становится (Task 8a, I-1, n-6). Свой
-     интерпретатор вход проверяет так: он лежит в `/opt/df/admin-python/`, каталоги пути к
-     нему — настоящие каталоги root без записи для группы и всех, сам файл — обычный файл
-     root без записи для группы и всех. Файлы stdlib вход на каждой команде не обходит:
-     изменить объект root после установки может только root, а всё дерево проверяет `A`
-     при установке и в `doctor` (Task 8a, M-4). Иначе — отказ с инструкцией до импорта
-     кода; ошибка импорта проверенного кода (в том числе `SystemExit`) — тот же отказ
-     (M-2, n-7). Отказы из-за `pending.toml` и переходного
-     состояния делает команда, а не вход, поэтому `doctor` их показывает;
-  4. добавляет `/opt/df/admin/<id>` в начало `sys.path`, сохраняя пути stdlib
-     административного Python, и вызывает `df.cli` с режимом, результатом чтения и раскладкой
-     своего корня (Task 14, D2: один корень на процесс). Отсутствие
-     блокировки режим не определяет: bootstrap — отдельный явный режим.
+**Root executes nothing the builder had write access to.** The release interpreter
+is built by the builder. A substituted `python` can report the expected version and pass
+the unprivileged checks, and as UID 0 do something else. Interpreter flags do not protect
+from this. Therefore the administrative code has its own, independent supply chain:
+- **the administrative Python** — `/opt/df/admin-python/cpython-<Python of the profile>-<platform>/`.
+  It is installed by root with the approved `uv` (`uv python install --no-bin <Python key of the profile>`,
+  `UV_NO_CONFIG=1`, `umask 022`) into `/opt/df/admin-python/.staging`; root checks and settles
+  the tree and moves it into place with `rename` — a leaf of the route `admin` with its own protocol (rev 8,
+  r9). The key is the same as for the build of the release (`cpython-<X.Y.Z>-<platform>`): without `--no-bin`
+  `uv` writes a link to the interpreter into `HOME`, without the exact key it can choose
+  another build variant on Linux (Task 8a, F1). What `uv` left in `.staging` besides the interpreter
+  is removed by the next step of the route (rev 8, r10). Before the move the whole tree
+  `cpython-…` is checked, not only the chain to the interpreter: owned by root, no write access for
+  group and others, every link is relative and does not leave the tree (Task 8a, F7).
+  The prerequisite of the move: the installed Python does not refer to `.staging` — `sys.prefix`
+  after `rename` equals the new path, and not a single symbolic link of the tree points into
+  `.staging`. The textual mentions of `.staging` that `uv` leaves in `_sysconfigdata` and
+  in the `LC_ID_DYLIB` of `libpython` are not read at execution (the interpreter is not linked with
+  `libpython`) and are not counted by the check (Task 8a, F8). A prerequisite: `uv` verifies
+  the checksum of the download. Both prerequisites are confirmed by a measurement for the version of `uv`
+  (Task 8a Step 1: uv 0.11.23, macOS arm64; Linux — the live acceptance of Task 13); for a version
+  of `uv` outside the confirmed ones the installation refuses. The directory passes
+  the trusted-path policy (§3.10), and `df-build` never had write access to it;
+- **the administrative code** — `/opt/df/admin/<id>/df/`. Root extracts the package `df/` from its
+  trusted checkout of `devtools` by the SHA of the manifest — the same one by which the sources are reconciled
+  (§3.5), not from the builder's tree. Its digest is recorded in `releases.toml` as
+  `admin_digest`. Since rev 10, next to `df/` in the same tree lie: the `governance/` modules
+  of the import closure of the pre-check (the list — since rev 11 the data `df/precheck_tree.toml`, below;
+  the code constant `df/admin_tree.py:54–71` remains only as the list of the legacy pins of 2b;
+  the list is reconciled by a test with the AST closure), the files of `contracts/` that they read, and `site/` — **only pure Python**:
+  the package `yaml/` from the pyyaml artifact pinned with sha256 in `uv.lock`, and the package `steward/`
+  from `src/steward` of the commit pinned in `uv.lock`. There is no build of wheels or of a build backend;
+  `*.so`, `*.dylib`, `*.pyd`, `*.pth` in the tree are a refusal; `admin_digest` covers the whole tree.
+  This code is executed only by `df-precheck` (§4.1); **root** (the command entry in writer mode
+  and any command with `euid = 0`) and the publisher do not import it. The exception of rev 11: a reader
+  **without root** (`euid ≠ 0`) for the subcommands of the human's context that need the parsing of the policy
+  (`policy preview`, the checks of `setup-repo`, §6.4, §7.2) adds `site/` **to the end** of
+  `sys.path` after the same checks of the tree and of `admin_digest` as `precheck serve`;
+  the human's credentials do not get to the roles, the code of `df-build` is not executed.
+  **The list of the pre-check tree** (rev 11) is data **inside the `df/`** of the pin
+  (`df/precheck_tree.toml`: the modules of the closure and the contract files). Installer N copies from
+  pin N+1 the whole `df/`, and outside `df/` — only its own list (`df/admin.py:405–500`), so
+  a list outside `df/` would not get into the tree with an old installer. The installer reads the list
+  of the pin as data (`tomllib`, without executing the code of the pin) and reconciles with it the AST closure
+  of the pinned `act_precheck.py` (stdlib `ast`); no file (a legacy pin) — the list of 2b.
+  **The completeness check before import:** `precheck serve` (the code of the `df/` of the tree), before adding `site/`
+  and loading the program, reconciles the tree with its own `df/precheck_tree.toml`; the check uses
+  only modules of `df/`, which any installer copies whole. A shortage is a refusal by name
+  ("the precheck tree was built by an installer older than the list … — reinstall the release"), not an import error.
+  The refusal is narrowed by protocol: v1 requests (stop) require only the modules of 2b and are served;
+  v2 requests refuse at a shortage. The v2 program imports its closure after
+  the check. **The update path of a 2b installation:** the 2b installer installs the pin 3a (the modules of 2b and
+  `patterns.env` in the pin 3a must remain — an invariant, a test; otherwise 2b would refuse with
+  `TreeError`), the tree is incomplete for v2 → stop works, candidate/finalize refuse by
+  name, `doctor` (`publisher.precheck`) names the reason; a repeated installation by the code of 3a
+  gives a new `<id>` (`release.next_release_id`, `df/release.py:58`) with the full tree.
+  An intermediate stepping-stone release is needed only if the invariant has to be broken.
+  **A release without the pre-check** (2b Task 5): if the pinned checkout of `devtools` has no
+  `governance/act_precheck.py` (releases before 2b, for example the pin of the umbrella profile `core`),
+  the administrative tree is only `df/`: without `governance/`, `contracts/` and `site/`, the pins of
+  `uv.lock` are not read, the cache `site-src` is not touched; `admin_digest` and its expected
+  value are built by the same rule, and `precheck serve` refuses on such a tree.
+  The sign is only `governance/act_precheck.py`: closure modules that an old release
+  carries for other reasons do not make it a pre-check release. If `act_precheck.py` exists,
+  the full set of `GOVERNANCE_MODULES` and `CONTRACT_FILES` is mandatory; otherwise — a refusal
+  (`TreeError`) with the list of the missing files, without a silent fallback to a tree of `df/` only;
+- **the command** — `/opt/df/bin/darkfactory`. This is a fixed root script, `0755`, which
+  runs `<administrative Python> -I -B -S /opt/df/bin/darkfactory-entry.py`. The entry
+  file is a fixed stdlib text, it is written by the installer. It does the following:
+  1. determines the mode: **writer** (`init`, `install`, `models set`, `cli set`, `roles setup`; only root — takes
+     the exclusive lock for the whole time of the command and settles at once, §3.3) or
+     **reader** (the rest, with root and without; does not open the lock) (§3.3). The entry
+     does not create directories: they are absent — a refusal pointing to bootstrap;
+  2. reads the **full snapshot** — `current` once → the id, its record, `install.toml`,
+     `models.toml`, the presence of `pending.toml`. A reader — between two reads of the generation
+     counter; the result is a stable snapshot or a transitional state (§3.3);
+  3. checks that the record is `allowed`; that every directory of the chain `/ … /opt/df/admin/<id>` is
+     a real directory (not a link) of root without write access for group and others, and every object
+     of `admin/<id>` is a directory or a regular file of root without write access for group and others, without links
+     and bytecode (`__pycache__`, `*.pyc`: under `-B` a `.pyc` is read all the same) (then between
+     the check and the import the tree can be changed only by root); and that the digest of
+     `/opt/df/admin/<id>` equals `admin_digest`. The entry does not read ACL: the mode and the ACL
+     of a root object can be changed only by root or by a subject to which `writesecurity`/`chown` was given by an already
+     existing ACL entry — and any such entry is itself an ACL, and an ACL makes `A`
+     false, so such a tree does not become active (Task 8a, I-1, n-6). The entry checks its own
+     interpreter like this: it lies in `/opt/df/admin-python/`, the directories of the path to
+     it are real directories of root without write access for group and others, the file itself is a regular file
+     of root without write access for group and others. The entry does not walk the stdlib files at every command:
+     only root can change a root object after installation, and the whole tree is checked by `A`
+     at installation and in `doctor` (Task 8a, M-4). Otherwise — a refusal with an instruction before the import
+     of the code; an import error of the checked code (including `SystemExit`) is the same refusal
+     (M-2, n-7). The refusals because of `pending.toml` and of the transitional
+     state are made by the command, not by the entry, so `doctor` shows them;
+  4. adds `/opt/df/admin/<id>` to the beginning of `sys.path`, keeping the stdlib paths
+     of the administrative Python, and calls `df.cli` with the mode, the result of the read and the layout
+     of its root (Task 14, D2: one root per process). The absence
+     of the lock does not determine the mode: bootstrap is a separate explicit mode.
 
-  `-B` исключает запись bytecode, `-S` — обработку `site` и `.pth`, `-I` — `PYTHONPATH` и
-  каталог скрипта.
+  `-B` excludes the writing of bytecode, `-S` — the processing of `site` and `.pth`, `-I` — `PYTHONPATH` and
+  the directory of the script.
 
-  Источник текста входа (Task 8a, M-1; исправлено в Task 9): маршрут `launcher` пишет вход
-  из `admin/<id>/df/launcher_entry.py` активируемого `<id>`, а не из исполняемого `df`
-  (чекаута bootstrap или кода прежнего релиза), и `L` сравнивает с тем же источником.
-  Источник открывается без следования ссылкам, только обычный файл, не больше 1 МиБ, UTF-8,
-  ровно одна строка корня раскладки; иначе `L` ложен, а запись — отказ `launcher`. `L`
-  вычисляется только для зарегистрированного `intact`-релиза, и команда называет Python его
-  записи реестра.
+  The source of the entry text (Task 8a, M-1; fixed in Task 9): the route `launcher` writes the entry
+  from `admin/<id>/df/launcher_entry.py` of the `<id>` being activated, not from the executing `df`
+  (the bootstrap checkout or the code of the former release), and `L` compares with the same source.
+  The source is opened without following links, only a regular file, no more than 1 MiB, UTF-8,
+  exactly one line of the layout root; otherwise `L` is false, and the write is a refusal `launcher`. `L`
+  is computed only for a registered `intact` release, and the command names the Python of its
+  registry record.
 
-  Строка корня, набор ключевых аргументов вызова `df.cli.main` из входа (`mode`, `read`,
-  `lock_fd`, `layout`) и построение раскладки `df.paths.Layout(Path(<корень>))` (модуль
-  `df.paths`, класс `Layout`, один позиционный `Path`) — замороженный межверсионный договор
-  (M13; `layout` и `Layout` — Task 14, D2): код релиза N пишет вход релиза N+1, а после сбоя
-  между `activate` и `launcher` вход N загружает административный код N+1 — иное имя или
-  форма `Layout` дают отказ входа, а `df.cli` в режиме входа без `layout` отказывает.
-  Входа без `layout` быть не может: ни один релиз до D2 не поставлялся;
-- **ссылка** `/usr/local/bin/darkfactory` → `/opt/df/bin/darkfactory` создаётся, только если
-  `/usr/local/bin` проходит политику доверенных путей. Иначе установщик сообщает полный путь.
-  `/usr/local/bin` входит и в `/etc/paths` macOS, и в `secure_path` sudo Ubuntu.
+  The root line, the set of keyword arguments of the call of `df.cli.main` from the entry (`mode`, `read`,
+  `lock_fd`, `layout`) and the construction of the layout `df.paths.Layout(Path(<root>))` (the module
+  `df.paths`, the class `Layout`, one positional `Path`) are a frozen cross-version contract
+  (M13; `layout` and `Layout` — Task 14, D2): the code of release N writes the entry of release N+1, and after a crash
+  between `activate` and `launcher` the entry of N loads the administrative code of N+1 — another name or
+  form of `Layout` gives a refusal of the entry, and `df.cli` in entry mode without `layout` refuses.
+  There can be no entry without `layout`: not a single release before D2 was shipped;
+- **the link** `/usr/local/bin/darkfactory` → `/opt/df/bin/darkfactory` is created only if
+  `/usr/local/bin` passes the trusted-path policy. Otherwise the installer reports the full path.
+  `/usr/local/bin` is in both the `/etc/paths` of macOS and the `secure_path` of the Ubuntu sudo.
 
-Код и интерпретатор релиза исполняются только непривилегированно (проверка переноса, этап 2).
+The code and the interpreter of the release are executed only unprivileged (the transfer check, stage 2).
 
-**Bootstrap** — до первой активации и для восстановления, когда команда отказывает. Человек
-запускает
-`sudo <python ≥ 3.12> -I -B -S <чекаут devtools>/df/bootstrap.py init|install …`. Корень чекаута
-определяется по пути самого файла, а не по `cwd` или `PATH`. Доверие к этому чекауту и
-интерпретатору — ответственность человека: он и так держит `sudo`. Bootstrap исполняет только
-логику установки. Устанавливаемый административный код берётся из пина манифеста (выше), а не
-из чекаута bootstrap. Bootstrap отказывает, если команда исправна: нет `pending.toml`, есть
-`current`, его запись `allowed`, `intact` и `L` истинен — «используйте `darkfactory`».
+**Bootstrap** — before the first activation and for recovery, when the command refuses. The human
+runs
+`sudo <python ≥ 3.12> -I -B -S <devtools checkout>/df/bootstrap.py init|install …`. The root of the checkout
+is determined by the path of the file itself, not by `cwd` or `PATH`. Trust in this checkout and
+interpreter is the responsibility of the human: they hold `sudo` anyway. Bootstrap executes only
+the installation logic. The administrative code being installed is taken from the pin of the manifest (above), not
+from the bootstrap checkout. Bootstrap refuses if the command is sound: there is no `pending.toml`, there is
+`current`, its record is `allowed`, `intact` and `L` is true — use `darkfactory` ("command is working (release <id>): use darkfactory").
 
-**Разбор команды** (Task 9). Режим, который определил вход (`mode_of` по `argv`), и режим,
-который команда выводит из разобранных аргументов, обязаны совпасть; `--` в `argv` и
-сокращения опций не принимаются — иначе отказ до любого действия (код 2). Подкоманда-писатель
-требует `euid = 0` раньше блокировки. Коды выхода: 0 — успех; 2 — отказ, ошибка
-конфигурации или использования: `darkfactory: <шаг>: <подробность>` для отказа шага;
-`darkfactory: <сообщение>` для отказа команды и ошибки использования;
-`darkfactory: <Тип>: <сообщение>` для ошибки без шага (ошибка дерева, конфигурации,
-манифеста, неподдерживаемый lock, ошибка ОС); 3 — нужен человек (инструкция в stderr); 1 —
-ошибка программы (трассировка). После установки команда печатает id релиза и путь команды: ссылку
-`/usr/local/bin/darkfactory`, только если она указывает на нашу команду, иначе полный путь.
+**Command parsing** (Task 9). The mode that the entry determined (`mode_of` by `argv`) and the mode
+that the command derives from the parsed arguments must match; `--` in `argv` and
+abbreviations of options are not accepted — otherwise a refusal before any action (code 2). A writer subcommand
+requires `euid = 0` before the lock. The exit codes: 0 — success; 2 — a refusal, an error
+of configuration or of usage: `darkfactory: <step>: <detail>` for a refusal of a step;
+`darkfactory: <message>` for a refusal of the command and a usage error;
+`darkfactory: <Type>: <message>` for an error without a step (an error of the tree, of the configuration,
+of the manifest, an unsupported lock, an OS error); 3 — a human is needed (the instruction in stderr); 1 —
+a program error (a traceback). After installation the command prints the id of the release and the path of the command: the link
+`/usr/local/bin/darkfactory`, only if it points to our command, otherwise the full path.
 
-### 3.10. Доверенные пути и ACL
+### 3.10. Trusted paths and ACL
 
-**Доверенные пути:**
-- `/opt/df`, кроме содержимого каталога строящегося релиза и staging;
+**Trusted paths:**
+- `/opt/df`, except the content of the directory of the release being built and staging;
 - `/etc/df`, `/var/lib/df`;
-- административный Python и команда;
-- каждый утверждённый CLI, цель его ссылки и его нативные зависимости вне системных каталогов.
-  С rev 11 к утверждённым CLI добавляется `gh` — копия официального релиза закреплённой
-  версии (предложение — 2.102.1, sha256 архивов из `gh_2.102.1_checksums.txt` релиза),
-  которую root ставит по абсолютному пути, как `uv` (§3.9, README «Утверждённые CLI»).
-  Этап 1 (решение при реализации, Task 5): нативные зависимости допускаются только из системных каталогов; путей поиска (rpath/runpath, `@rpath`, `@loader_path`, `$ORIGIN`) у CLI быть не должно — установщик не моделирует загрузчик.
+- the administrative Python and the command;
+- every approved CLI, the target of its link and its native dependencies outside the system directories.
+  Since rev 11 `gh` is added to the approved CLIs — a copy of the official release of the pinned
+  version (the proposal — 2.102.1, the sha256 of the archives from `gh_2.102.1_checksums.txt` of the release),
+  which root installs at an absolute path, like `uv` (§3.9, README "Approved CLIs").
+  Stage 1 (a decision at implementation, Task 5): native dependencies are admitted only from the system directories; a CLI must have no search paths (rpath/runpath, `@rpath`, `@loader_path`, `$ORIGIN`) — the installer does not model the loader.
 
-**Политика** — для каждого компонента пути от `/` до объекта:
-- владелец root;
-- нет записи для группы и всех;
-- **нет ACL**: на macOS — ни одной записи расширенного ACL (`acl_get_link_np`), на Linux — ни
-  `system.posix_acl_access`, ни `system.posix_acl_default`.
+**The policy** — for every component of the path from `/` to the object:
+- owned by root;
+- no write access for group and others;
+- **no ACL**: on macOS — not a single entry of an extended ACL (`acl_get_link_np`), on Linux — neither
+  `system.posix_acl_access` nor `system.posix_acl_default`.
 
-Невозможность установить факт — отказ, а не «ACL нет». Нарушение — отказ с путём.
+The impossibility of establishing the fact is a refusal, not "no ACL". A violation is a refusal with the path.
 
-**Отсутствующий каталог** судится по политике своего ближайшего существующего предка — он
-не пропускается; не каталог (по `lstat`, ссылка тоже) — проблема «не каталог». Одно правило
-для шага `trusted-paths` установки и для проверки родителей перед откатом (Task 9).
+**An absent directory** is judged by the policy of its nearest existing ancestor — it is
+not skipped; not a directory (by `lstat`, a link too) — the problem "not a directory". One rule
+for the step `trusted-paths` of the installation and for the check of the parents before a rollback (Task 9).
 
-**Шаг `trusted-paths`** (Task 9) создаёт ровно такой набор каталогов root, в этом порядке:
+**The step `trusted-paths`** (Task 9) creates exactly this set of root directories, in this order:
 `/opt/df` `0755`, `releases/` `0755`, `staging/` `0711`, `staging/.quarantine/` `0711`,
 `admin/` `0755`, `admin-python/` `0755`, `bin/` `0755`, `/etc/df` `0755`, `/var/lib/df`
 `0755`, `/var/lib/df/install/accept/` `0700`, `/var/lib/df/verify/` `0700`,
-`/var/lib/df/install/admin-home/` `0700` (каталог `install/` создаёт блокировка писателя).
-Недостающие предки (например, `/opt`) — `0755`. Создание и найденные каталоги — по правилу
-§3.3 «Создаваемые объекты». У `staging/`, `.quarantine/`, `accept/`, `verify/` и
-`admin-home/` режим сверяется точно. Существующий каталог шаг не исправляет, кроме одного
-случая: свой каталог root с режимом **уже** нужного (в том числе с унаследованным
-`S_ISGID`) расширяется до нужного — для любого каталога набора, например `0750` `/opt/df`
-становится `0755`; запись для группы и всех не добавляется никогда. Отказ `trusted-paths`
-с путями и причинами — чужой владелец, запись для группы и всех, ACL, любое расхождение
-режима у пяти точно сверяемых каталогов; режим шире без записи группы и всех у остальных
-каталогов набора (например, `01755`) не исправляется и не отказывает.
+`/var/lib/df/install/admin-home/` `0700` (the directory `install/` is created by the writer's lock).
+Missing ancestors (for example, `/opt`) — `0755`. The creation and the found directories — by the rule
+of §3.3 "Created objects". For `staging/`, `.quarantine/`, `accept/`, `verify/` and
+`admin-home/` the mode is reconciled exactly. The step does not repair an existing directory, except in one
+case: root's own directory with a mode **narrower** than needed (including one with an inherited
+`S_ISGID`) is widened to the needed one — for any directory of the set, for example `0750` of `/opt/df`
+becomes `0755`; write access for group and others is never added. A refusal `trusted-paths`
+with the paths and the reasons — a foreign owner, write access for group and others, an ACL, any divergence
+of the mode at the five exactly reconciled directories; a wider mode without write access for group and others at the other
+directories of the set (for example, `01755`) is not repaired and does not refuse.
 
-Ограничение v1 (Task 8a, M-5): на пути от `/` к `/opt/df/admin/<id>` и к административному
-Python не должно быть ни одной символической ссылки, даже принадлежащей root. Вход команды
-проходит только настоящие каталоги, и `A` отказывает так же, чтобы установка не завершалась
-командой, которая не запускается. Хост, где `/opt` — ссылка (например, Fedora Silverblue:
-`/opt → var/opt`), в v1 не поддерживается.
+A limitation of v1 (Task 8a, M-5): on the path from `/` to `/opt/df/admin/<id>` and to the administrative
+Python there must not be a single symbolic link, even one owned by root. The command entry
+passes only real directories, and `A` refuses in the same way, so that the installation does not end with
+a command that does not start. A host where `/opt` is a link (for example, Fedora Silverblue:
+`/opt → var/opt`) is not supported in v1.
 
-Установка CLI, которым владеет человек (например, Homebrew в `/opt/homebrew`), политику не
-проходит. `darkfactory` не меняет владельцев чужих каталогов. Отказ сообщает поддерживаемый
-способ:
-- системный CLI (`/usr/bin/git` на обеих ОС);
-- копия статически собранного бинарника в каталог root:
+An installation of a CLI owned by the human (for example, Homebrew in `/opt/homebrew`) does not pass
+the policy. `darkfactory` does not change the owners of foreign directories. The refusal reports the supported
+way:
+- a system CLI (`/usr/bin/git` on both OSes);
+- a copy of a statically built binary into a root directory:
   `sudo install -o root -m 0755 <src> /usr/local/libexec/darkfactory/bin/<name>`.
 
-Затем путь закрепляется в `install.toml`.
+Then the path is pinned in `install.toml`.
 
-**Договор запуска `gh` и `git`** (rev 11; часть базового договора запуска, не отложенная
-правка). Любой процесс `df` (издатель, проверяющий, процессы человека и root) запускает `gh`
-и `git` только по утверждённым абсолютным путям из `install.toml`. Нет бинаря или он не
-прошёл проверку (политика доверенных путей, для `gh` — закреплённая версия) — отказ с
-причиной, **без отката к `PATH`**. Окружение `gh auth token` — **разрешительный список**:
-`PATH=/usr/bin:/bin`, `HOME`, `LANG=C`, `GH_CONFIG_DIR`, `GH_NO_UPDATE_NOTIFIER=1`; ничего
-больше — в частности `GH_TOKEN` и `GITHUB_TOKEN` до `gh` не доходят (замер draft devtools#693:
-оба перекрывают профиль на обеих ОС). `HOME` вызова — **отдельный каталог**, не домашний
-каталог входа пользователя (замер там же: на macOS при пустом токене профиля `gh` берёт
-токен из связки ключей пользователя с его настоящим `HOME`, с отдельным `HOME` — отказ);
-`gh` пишет в `HOME` только `.local/state/gh/device-id`, запись не обязательна. Окружение
-`git` — как у `git` сборки (§3.2) с тем же правилом путей. Сейчас код договору не следует:
-`act_trust.history_token` берёт окружение процесса минус список запретов и `"gh"` из `PATH`
-(`governance/act_trust.py:444,449`); `act_history_snapshot._git` — `"git"` из `PATH` —
-пункты плана 3a.
+**The launch contract of `gh` and `git`** (rev 11; a part of the base launch contract, not a deferred
+edit). Any process of `df` (the publisher, the verifier, the processes of the human and of root) runs `gh`
+and `git` only at the approved absolute paths from `install.toml`. There is no binary or it did not
+pass the check (the trusted-path policy, for `gh` — the pinned version) — a refusal with
+the reason, **without a fallback to `PATH`**. The environment of `gh auth token` is an **allowlist**:
+`PATH=/usr/bin:/bin`, `HOME`, `LANG=C`, `GH_CONFIG_DIR`, `GH_NO_UPDATE_NOTIFIER=1`; nothing
+more — in particular `GH_TOKEN` and `GITHUB_TOKEN` do not reach `gh` (a measurement of draft devtools#693:
+both override the profile on both OSes). The `HOME` of the call is a **separate directory**, not the home
+directory of the user's login (a measurement ibid.: on macOS with an empty token of the profile `gh` takes
+the token from the user's keychain with their real `HOME`, with a separate `HOME` — a refusal);
+`gh` writes into `HOME` only `.local/state/gh/device-id`, the write is not mandatory. The environment
+of `git` — as for the `git` of the build (§3.2) with the same rule of paths. At present the code does not follow the contract:
+`act_trust.history_token` takes the environment of the process minus a denylist and `"gh"` from `PATH`
+(`governance/act_trust.py:444,449`); `act_history_snapshot._git` — `"git"` from `PATH` —
+items of the 3a plan.
 
-Проверки охватывают все недоверенные роли по мере их появления: на этапе 1 — `df-build`, на
-этапе 2 — `df-exec`, `df-review`.
+The checks cover all untrusted roles as they appear: at stage 1 — `df-build`, at
+stage 2 — `df-exec`, `df-review`.
 
-**Фактический доступ** проверяет приёмка, а не рантайм. На контрольных объектах, которые тест
-сам создаёт в доверенной зоне, от каждой недоверенной роли выполняются создание, запись,
-переименование, удаление и смена прав — все должны отказать. Парные положительные контроли
-показывают, что процесс стартовал с ожидаемым UID и та же операция в его домашнем каталоге
-проходит. Реальные CLI и конфигурация для таких проб не портятся. Проверка доступности
-(`access(2)`, `test -w`) фактическую запись не заменяет.
+**The actual access** is checked by acceptance, not by the runtime. On control objects that the test
+itself creates in the trusted zone, creation, writing,
+renaming, removal and a change of modes are performed as every untrusted role — all must refuse. The paired positive controls
+show that the process started with the expected UID and the same operation in its home directory
+passes. Real CLIs and configuration are not spoiled for such probes. An accessibility check
+(`access(2)`, `test -w`) does not replace an actual write.
 
-## 4. Этап 2 — роли и изоляция
+## 4. Stage 2 — roles and isolation
 
-### 4.1. Пользователи и sudoers
+### 4.1. Users and sudoers
 
-`df-exec`, `df-review`, `df-publisher`, `df-precheck` (rev 10) создаются административным шагом (`sysadminctl` на macOS,
-`useradd` на Linux), без административных прав. `/etc/sudoers.d/df` генерирует установщик,
-проверяет `visudo -c` и устанавливает атомарно:
+`df-exec`, `df-review`, `df-publisher`, `df-precheck` (rev 10) are created by an administrative step (`sysadminctl` on macOS,
+`useradd` on Linux), without administrative rights. `/etc/sudoers.d/df` is generated by the installer,
+checked by `visudo -c` and installed atomically:
 
-| Кто | Как кто | Что (точная команда, точные аргументы) |
+| Who | As whom | What (the exact command, the exact arguments) |
 |---|---|---|
-| человек | `df-exec`, `df-review` | `/opt/df/libexec/df-launch <role> <operation>` |
+| the human | `df-exec`, `df-review` | `/opt/df/libexec/df-launch <role> <operation>` |
 | `df-exec` | `df-review` | `/opt/df/libexec/df-review-run` |
 | `df-exec` | `df-publisher` | `/opt/df/libexec/df-publish merge` |
 | `df-review` | `df-publisher` | `/opt/df/libexec/df-publish publish-review`, `/opt/df/libexec/df-publish read-token` |
-| `df-publisher` | `df-precheck` | `/opt/df/libexec/df-precheck` без аргументов (rev 10); `Defaults!` этой команды: `command_timeout=180`, журналирование входа и выхода (`log_input`, `log_stdin`, `log_ttyin`, `log_output`, `log_stdout`, `log_stderr`, `log_ttyout`) выключено — `doctor` проверяет эффективные значения |
+| `df-publisher` | `df-precheck` | `/opt/df/libexec/df-precheck` without arguments (rev 10); the `Defaults!` of this command: `command_timeout=180`, the logging of input and output (`log_input`, `log_stdin`, `log_ttyin`, `log_output`, `log_stdout`, `log_stderr`, `log_ttyout`) is off — `doctor` checks the effective values |
 | `df-exec`, `df-review` | `df-publisher` | `/opt/df/libexec/df-publish record-violation`, `/opt/df/libexec/df-publish perimeter-status` |
-| человек | root | `/opt/df/bin/df-run-start` (регистрация прогона, §5.8; административная среда §3.9, не релиз) — через обычный `sudo` человека |
+| the human | root | `/opt/df/bin/df-run-start` (run registration, §5.8; the administrative environment §3.9, not the release) — through the human's ordinary `sudo` |
 
-Пути в sudoers указывают на стабильную обёртку `/opt/df/libexec/` (root), которая разрешает
-`current` один раз и исполняет релизный бинарь по конкретному пути. Параметры: `NOPASSWD`,
-`NOSETENV`, `env_reset`, ограниченный `RunAs`, без wildcard в аргументах, **`!log_output`** для
-команд издателя (I/O-журнал sudo иначе может записать выданный токен; `doctor` проверяет
-эффективную настройку на обеих платформах). Запрос передаётся только через stdin (§5.3).
+The paths in sudoers point to the stable wrapper `/opt/df/libexec/` (root), which resolves
+`current` once and executes the release binary at a concrete path. The parameters: `NOPASSWD`,
+`NOSETENV`, `env_reset`, a restricted `RunAs`, no wildcard in the arguments, **`!log_output`** for
+the publisher's commands (otherwise the sudo I/O log can record an issued token; `doctor` checks
+the effective setting on both platforms). The request is passed only through stdin (§5.3).
 
-**Чей код исполняет обёртка** (rev 9). `df-publish` и `df-run-start` исполняют
-**административную среду** (§3.9): административный Python и `/opt/df/admin/<id>`, сверенный
-по `admin_digest` записи `current`, — так же, как команда `darkfactory`. Ключ App держит
-процесс, которому `df-build` не поставлял ни интерпретатора, ни кода. Поэтому издатель
-пользуется только stdlib, а подпись JWT делает утверждённый `openssl` (§3.7).
-`df-launch` и `df-review-run` исполняют код релиза от роли: это код модельных ролей.
+**Whose code the wrapper executes** (rev 9). `df-publish` and `df-run-start` execute
+the **administrative environment** (§3.9): the administrative Python and `/opt/df/admin/<id>`, reconciled
+by the `admin_digest` of the record of `current`, — in the same way as the command `darkfactory`. The App key is held by
+a process to which `df-build` supplied neither an interpreter nor code. Therefore the publisher
+uses only stdlib, and the JWT signature is made by the approved `openssl` (§3.7).
+`df-launch` and `df-review-run` execute release code as the role: this is the code of the model roles.
 
-**Предпроверка — отдельная роль** (rev 10). `df-precheck` исполняет административную
-среду вместе с `governance/` и `site/` (§3.9) — код, которому `df-build` не поставлял ни
-байта, но со сторонними пакетами. Ключа App, токена machine user, файлов издателя
-(`/etc/df/secrets`, `/var/lib/df/publisher`, `/var/lib/df/perimeter`) роль не читает;
-своих правил sudoers у неё нет; дескрипторов, кроме stdio, она не наследует; токенов
-записи не получает. Через stdin издатель передаёт ей только суженный токен чтения одного
-продукта (`contents: read`, `pull_requests: read`) и отзывает его после вызова; токен
-истории (rev 11) роль получает **сама** из профиля `/etc/df/history-gh` (группа
-`df-history`) через локальный `gh auth token` — между издателем и проверяющим токен истории
-не пересылается. Издатель не может завершить процесс другой UID: срок держат три рубежа
-(§5.4), гарантия издателя — третий, его ожидание; `command_timeout` sudo настроен, но
-остановленную команду не завершает (§5.4, «Предел второго рубежа»).
+**The pre-check is a separate role** (rev 10). `df-precheck` executes the administrative
+environment together with `governance/` and `site/` (§3.9) — code to which `df-build` supplied not
+a byte, but with third-party packages. The role does not read the App key, the machine user token, the publisher's files
+(`/etc/df/secrets`, `/var/lib/df/publisher`, `/var/lib/df/perimeter`);
+it has no sudoers rules of its own; it inherits no descriptors except stdio; it gets no write
+tokens. Through stdin the publisher passes it only a narrowed read token of one
+product (`contents: read`, `pull_requests: read`) and revokes it after the call; the history
+token (rev 11) the role gets **itself** from the profile `/etc/df/history-gh` (the group
+`df-history`) through a local `gh auth token` — the history token is not sent between the publisher and
+the verifier. The publisher cannot end a process of another UID: the deadline is held by three lines of defence
+(§5.4), the publisher's guarantee is the third, its waiting; the `command_timeout` of sudo is configured, but
+does not end a stopped command (§5.4, "The limit of the second line").
 
-**Группа `df-history`** (rev 11) = `df-publisher`, `df-precheck` и оператор (человек с
-`sudo`); `df-exec`, `df-review`, `df-build` в неё не входят. Создаёт и наполняет группу шаг
-`roles setup`; `doctor` сверяет состав точно — лишний или недостающий член «нарушено».
-Профиль токена истории читают только члены группы (`0750`/`0640`, владелец root); посторонний
-получает отказ ОС (замер draft devtools#693, обе ОС).
+**The group `df-history`** (rev 11) = `df-publisher`, `df-precheck` and the operator (a human with
+`sudo`); `df-exec`, `df-review`, `df-build` are not in it. The group is created and filled by the step
+`roles setup`; `doctor` reconciles the membership exactly — an extra or a missing member is "broken".
+The profile of the history token is read only by members of the group (`0750`/`0640`, owned by root); an outsider
+gets an OS refusal (a measurement of draft devtools#693, both OSes).
 
-### 4.2. Запускатель `df-launch`
+### 4.2. The launcher `df-launch`
 
-- Окружение — **разрешительный список** (`HOME`, `PATH`, `LANG`, `TZ` роли и переменные,
-  нужные харнессу по таблице релиза); всё прочее, включая `SSH_AUTH_SOCK`, `GH_*`, `GITHUB_*`,
-  `DYLD_*`, `LD_*`, `PYTHON*`, конфигурацию инструментов, не наследуется.
-- HOME, конфигурация и рабочий каталог — роли; отдельные рабочие каталоги исполнителя и
-  ревьюера.
-- Унаследованные файловые дескрипторы закрываются (кроме stdio).
-- **До первого исполнения кода релиза** (rev 9): закрытие дескрипторов, сверка UID роли,
-  смена `cwd` и окружения выполняет административный код (вход `darkfactory-entry.py`,
-  подкоманда `launch exec`) от роли, затем `execve` интерпретатора релиза.
-- **Рабочий каталог вызывающего** (rev 9): на macOS `sudo` открывает его с `euid = 0` до
-  любого кода запускателя. Поэтому штатный вход человека — непривилегированная команда
-  `darkfactory launch` / `darkfactory run`, которая делает `chdir("/")` и закрывает
-  дескрипторы до `execve` в `sudo`; прямой `sudo …/libexec/…` из произвольного каталога не
-  поддерживается.
-- `current` разрешается один раз; дочерние процессы получают конкретный путь релиза.
-- Инструменты и код запускателя — из релиза (root), агентам недоступны для изменения.
+- The environment is an **allowlist** (the `HOME`, `PATH`, `LANG`, `TZ` of the role and the variables
+  needed by the harness per the table of the release); everything else, including `SSH_AUTH_SOCK`, `GH_*`, `GITHUB_*`,
+  `DYLD_*`, `LD_*`, `PYTHON*`, the configuration of tools, is not inherited.
+- HOME, the configuration and the working directory are the role's; separate working directories of the executor and
+  the reviewer.
+- Inherited file descriptors are closed (except stdio).
+- **Before the first execution of release code** (rev 9): the closing of the descriptors, the reconciliation of the UID of the role,
+  the change of `cwd` and of the environment are performed by the administrative code (the entry `darkfactory-entry.py`,
+  the subcommand `launch exec`) as the role, then `execve` of the release interpreter.
+- **The working directory of the caller** (rev 9): on macOS `sudo` opens it with `euid = 0` before
+  any code of the launcher. Therefore the regular entry of the human is the unprivileged command
+  `darkfactory launch` / `darkfactory run`, which does `chdir("/")` and closes
+  the descriptors before `execve` into `sudo`; a direct `sudo …/libexec/…` from an arbitrary directory is not
+  supported.
+- `current` is resolved once; the child processes get the concrete path of the release.
+- The tools and the code of the launcher are from the release (root), not available to agents for change.
 
-### 4.3. GitHub-личности
+### 4.3. GitHub identities
 
-Аккаунты и App создаёт человек; `df` проверяет.
+The accounts and the App are created by the human; `df` checks.
 
-- **Machine user** — токен у `df-exec` (`~df-exec/.config/df/github-token`, `0600`). Минимальные
-  права по профилю: форк — свой форк и создание PR в upstream; write — коллаборатор продукта.
-  Тип токена (fine-grained / classic) и достаточность прав для PR из форка — пункт спайка §6.3.
-  Проверка: `GET /user` даёт ожидаемый логин; права на продукт, `approval-policy`, `df-trust`
-  соответствуют профилю (на источниках доверия — `push`/`maintain`/`admin` = `false`).
-- **App продукта** — создаётся по manifest flow; установлен только на репо продуктов; права —
-  ревью и мерж. Проверка — JWT → `GET /app/installations` и права установки; установка на
-  `approval-policy` или `df-trust` — нарушение.
-- **Источники доверия** — публичные (§2.3); App-читателя нет. Кто проверяет какой credential —
+- **The machine user** — the token is at `df-exec` (`~df-exec/.config/df/github-token`, `0600`). Minimal
+  rights by the profile: fork — its own fork and the creation of PRs into upstream; write — a collaborator of the product.
+  The token type (fine-grained / classic) and the sufficiency of the rights for a PR from a fork are an item of the spike §6.3.
+  The check: `GET /user` gives the expected login; the rights on the product, `approval-policy`, `df-trust`
+  correspond to the profile (on the trust sources — `push`/`maintain`/`admin` = `false`).
+- **The App of the product** — created by the manifest flow; installed only on the product repos; the rights —
+  review and merge. The check — JWT → `GET /app/installations` and the rights of the installation; an installation on
+  `approval-policy` or `df-trust` is a violation.
+- **The trust sources** — public (§2.3); there is no reader App. Who checks which credential —
   §6.1.
 
-### 4.4. Чтение PR ревьюером: операция `read-token`
+### 4.4. Reading of a PR by the reviewer: the operation `read-token`
 
-`df-review` получает доступ на чтение продукта без постоянных credentials: издатель выпускает
-короткоживущий токен установки App продукта, **сам** задавая `repository_ids` одного
-зарегистрированного продукта и права `contents: read`, `pull_requests: read`; запрос не может
-расширить набор. Проверяются возвращённые права, репозитории и `expires_at` (стандартный срок —
-час). Полномочия токена — на репозиторий, а не на PR или SHA.
+`df-review` gets read access to the product without permanent credentials: the publisher issues
+a short-lived installation token of the App of the product, **itself** setting the `repository_ids` of one
+registered product and the rights `contents: read`, `pull_requests: read`; the request cannot
+widen the set. The returned rights, repositories and `expires_at` are checked (the standard lifetime is
+an hour). The authority of the token is per repository, not per PR or SHA.
 
-Токен передаётся ревьюеру через stdout защищённого вызова и не попадает в журнал издателя,
-evidence, аргументы процессов, сохранённые git remote и I/O-журнал sudo (`!log_output`, §4.1).
-Git получает заголовок авторизации через окружение (`git --config-env=http.extraHeader=<ИМЯ
-ПЕРЕМЕННОЙ>`), а не значением в `-c`: так секрет не попадает в argv. Харнесс получает токен через
-переменную окружения только на время чтения. Приёмка проверяет отсутствие секрета в argv
-(`ps`), в журналах издателя и sudo на обеих платформах.
-Повтор — новая выдача с новым сроком; секрет ради повторов не сохраняется.
+The token is passed to the reviewer through the stdout of the protected call and does not get into the publisher's journal,
+the evidence, the arguments of processes, saved git remotes and the sudo I/O log (`!log_output`, §4.1).
+Git gets the authorization header through the environment (`git --config-env=http.extraHeader=<VARIABLE
+NAME>`), not as a value in `-c`: this way the secret does not get into argv. The harness gets the token through
+an environment variable only for the time of the reading. Acceptance checks the absence of the secret in argv
+(`ps`), in the journals of the publisher and of sudo on both platforms.
+A retry is a new issue with a new lifetime; the secret is not kept for the sake of retries.
 
-Выбор App, а не read-only PAT, — архитектурный: человеческие credentials агентам не передаются,
-а полномочия App ограничены установкой.
+The choice of the App rather than a read-only PAT is architectural: human credentials are not passed to agents,
+and the authority of the App is restricted by the installation.
 
-### 4.5. Приёмка этапа 2
+### 4.5. The acceptance of stage 2
 
-На обеих платформах, **через настоящий запускатель и `sudo`**:
+On both platforms, **through the real launcher and `sudo`**:
 
-| Попытка | Ожидание |
+| Attempt | Expectation |
 |---|---|
-| `df-exec` читает ключ App, `~/.config/gh` человека, `~df-review` | отказ ОС |
-| `df-review` читает ключ App, токен machine user | отказ ОС |
-| `df-review` подменяет `libexec`, файлы релиза, `/etc/df` | отказ ОС |
-| `df-review` вызывает `df-publish merge`; `df-exec` вызывает `publish-review` | отказ sudoers **и** издателя (проверка обоих рубежей по отдельности) |
-| лишние аргументы, `sudo -E` / сохранение окружения | отказ |
-| подмена `SUDO_UID` (`SUDO_UID=0 sudo …`) | sudo ставит `SUDO_UID` вызывающего: разрешённая операция проходит от имени настоящего отправителя, административная (`self-check`) — отказ (rev 9) |
-| вызов отозванного релиза издателя | отказ с причиной |
-| `read-token`: чтение приватного продукта | успех; запись, публикация ревью, мерж этим токеном — отказ GitHub |
-| смена head между запросом и действием | мерж — отказ (серверный `sha`); ревью — привязано к старому SHA и не утверждает новую голову |
-| идентичный повтор запроса | прежний результат без второго действия (кроме `perimeter-status` и `read-token` — вычисляются заново, §5.6) |
-| тот же `request_id` с другим содержимым | отказ |
-| неопределённый исход (таймаут) | сверка с GitHub → подтверждённый результат либо `unknown` |
-| `df-precheck` читает ключ App, файлы издателя, токен machine user; вызывается не издателем или с аргументами (rev 10) | отказ ОС; отказ sudoers. Строка разделена на два результата (rev 11): **(i)** наш файл даёт ровно задуманное — разбор `/etc/sudoers.d/df` и эффективных правил df по `sudo -l -U` каждого субъекта (у оператора правила на `df-precheck` нет) — PASS/FAIL; **(ii)** эффективные права обычных ролей дают изоляцию — попытка от `df-exec`, `df-review`, `df-publisher` с аргументом, у ролей нет правил вне df и членства в `admin`/`sudo`/`wheel`. (i) не заменяет (ii). Оператор — администратор хоста — **вне обещания изоляции**: его (ii) — «не проверено, принято исключение» и PASS не становится |
-| посторонний пользователь читает профиль токена истории (rev 11) | отказ ОС; члены `df-history` читают |
-| вердикт предпроверки не связан с запросом (другой head, nonce, digest), таймаут, битый вывод (rev 10) | отказ, мержа нет |
+| `df-exec` reads the App key, the human's `~/.config/gh`, `~df-review` | an OS refusal |
+| `df-review` reads the App key, the machine user token | an OS refusal |
+| `df-review` substitutes `libexec`, the files of the release, `/etc/df` | an OS refusal |
+| `df-review` calls `df-publish merge`; `df-exec` calls `publish-review` | a refusal of sudoers **and** of the publisher (a check of both lines of defence separately) |
+| extra arguments, `sudo -E` / preserving the environment | a refusal |
+| a substitution of `SUDO_UID` (`SUDO_UID=0 sudo …`) | sudo sets the `SUDO_UID` of the caller: a permitted operation passes on behalf of the real sender, an administrative one (`self-check`) — a refusal (rev 9) |
+| a call of a revoked release of the publisher | a refusal with the reason |
+| `read-token`: reading of a private product | success; a write, the publication of a review, a merge with this token — a GitHub refusal |
+| a change of the head between the request and the action | the merge — a refusal (the server-side `sha`); the review — bound to the old SHA and does not approve the new head |
+| an identical repeat of the request | the former result without a second action (except `perimeter-status` and `read-token` — recomputed, §5.6) |
+| the same `request_id` with different content | a refusal |
+| an indeterminate outcome (a timeout) | the reconciliation with GitHub → a confirmed result or `unknown` |
+| `df-precheck` reads the App key, the publisher's files, the machine user token; is called not by the publisher or with arguments (rev 10) | an OS refusal; a sudoers refusal. The row is split into two results (rev 11): **(i)** our file gives exactly what was intended — the parse of `/etc/sudoers.d/df` and of the effective df rules by `sudo -l -U` of every subject (the operator has no rule for `df-precheck`) — PASS/FAIL; **(ii)** the effective rights of the ordinary roles give isolation — an attempt as `df-exec`, `df-review`, `df-publisher` with an argument, the roles have no rules outside df and no membership in `admin`/`sudo`/`wheel`. (i) does not replace (ii). The operator — the administrator of the host — is **outside the promise of isolation**: their (ii) is "not checked, an exception is accepted" and does not become a PASS |
+| an outsider user reads the profile of the history token (rev 11) | an OS refusal; members of `df-history` read |
+| the verdict of the pre-check is not bound to the request (another head, nonce, digest), a timeout, broken output (rev 10) | a refusal, there is no merge |
 
-## 5. Контракт `df-publisher` (v1)
+## 5. The contract of `df-publisher` (v1)
 
-### 5.1. Назначение
+### 5.1. Purpose
 
-Единственный **поддерживаемый** путь публикации ревью и мержа от App продукта. Это не
-техническое предотвращение: machine user с правом write технически может смержить сам; профиль
-write это только обнаруживает (D3 спеки A), форк-профиль исключает правами (§6.3).
-`publish-review` публикует **агентское техническое ревью**, а не человеческий акт утверждения.
+The only **supported** path of the publication of a review and of a merge as the App of the product. This is not
+a technical prevention: a machine user with the write right can technically merge itself; the write
+profile only detects this (D3 of spec A), the fork profile excludes it by rights (§6.3).
+`publish-review` publishes an **agent technical review**, not the human act of approval.
 
-### 5.2. Операции и отправители
+### 5.2. Operations and senders
 
-| Операция | Отправитель | Что делает |
+| Operation | Sender | What it does |
 |---|---|---|
-| `publish-review` | `df-review` | публикует ревью App продукта на PR с `commit_id = head_sha` |
-| `read-token` | `df-review` | выдаёт суженный токен чтения продукта (§4.4) |
-| `merge` | `df-exec` | маршрутизация вида PR по фактам и проверка вида (§5.4), мерж с серверным `sha` |
-| `record-violation` | `df-exec`, `df-review` | регистрирует событие периметра (§6.1) |
-| `perimeter-status` | `df-exec`, `df-review` | возвращает состояние блокировки корня (`blocked` / `clear` / `unavailable` + события); перед ответом завершает `pending`, если журнал эпох доступен; повторной проверки нарушения не требует; идемпотентна |
-| `trust-status` (rev 11) | root (`SUDO_UID = 0`, только эта и `self-check` — административные операции) | то же вычисление, что `perimeter-status`, без `run_id` и **всегда** с `op: trust` (§6.1, свежие проверки): идентичность корня, проверенный SHA снимка, номер последней эпохи, состояние, непроверенные предпосылки, находки. Вызывают `doctor` уровня 3 и `setup-trust` после записи привязки (§6.2). Ответ — `df/publisher-response/v1` без новых верхних ключей; root сверяет его схему и что `result.root` равен привязке, которую root сам прочитал из `trust.toml`; значения идут только в вывод и evidence — путей и команд root из ответа не строит |
+| `publish-review` | `df-review` | publishes a review of the App of the product on the PR with `commit_id = head_sha` |
+| `read-token` | `df-review` | issues a narrowed read token of the product (§4.4) |
+| `merge` | `df-exec` | routing of the PR kind by facts and the check of the kind (§5.4), a merge with the server-side `sha` |
+| `record-violation` | `df-exec`, `df-review` | registers a perimeter event (§6.1) |
+| `perimeter-status` | `df-exec`, `df-review` | returns the blocking state of the root (`blocked` / `clear` / `unavailable` + events); before the response it completes `pending` if the epoch log is available; does not require a re-check of the violation; idempotent |
+| `trust-status` (rev 11) | root (`SUDO_UID = 0`, only this one and `self-check` are administrative operations) | the same computation as `perimeter-status`, without `run_id` and **always** with `op: trust` (§6.1, fresh checks): the identity of the root, the verified SHA of the snapshot, the number of the last epoch, the state, the unverified prerequisites, the findings. Called by `doctor` of level 3 and by `setup-trust` after the binding is written (§6.2). The response is `df/publisher-response/v1` without new top-level keys; root reconciles its schema and that `result.root` equals the binding that root itself read from `trust.toml`; the values go only into the output and the evidence — root does not build paths and commands from the response |
 
-Ограничение двойное: sudoers (точные команды) и сам издатель. Издатель проверяет фактический UID
-процесса (= `df-publisher`), затем `SUDO_UID` по таблице `publisher.toml`. Доверие к `SUDO_UID`
-допустимо только при контролируемом запуске (§4.1): фиксированный executable, ограниченный
-`RunAs`, `NOSETENV`, очищенное окружение и отсутствие иных способов выполнить произвольный код как
+The restriction is double: sudoers (exact commands) and the publisher itself. The publisher checks the actual UID
+of the process (= `df-publisher`), then `SUDO_UID` by the table of `publisher.toml`. Trust in `SUDO_UID`
+is admissible only with a controlled launch (§4.1): a fixed executable, a restricted
+`RunAs`, `NOSETENV`, a cleared environment and the absence of other ways to execute arbitrary code as
 `df-publisher`.
 
-### 5.3. Запрос
+### 5.3. Request
 
-Версионированный JSON со stdin; до 64 КиБ; таймаут чтения; строгая схема **по операции**;
-неизвестные поля — отказ. Общие поля операций над PR: `schema`, `request_id`, `run_id` (§5.8),
-`repository_id` (сверяется с `products.toml`), `pr`, `head_sha`. `publish-review` добавляет
-`decision` (`approve | request_changes | comment`) и `body` (недоверенный текст модели);
-`merge` — ничего сверх общих (вид PR издатель устанавливает сам, клиент его не заявляет).
-`record-violation`: `request_id`, `run_id`, `root_id` (ожидаемый корень — проверяется, не
-выбирает: должен совпасть с корнем, закреплённым в записи прогона §5.8, и с текущей привязкой;
-иначе отказ — сообщение старого корня после `--rebind` в новый не переадресуется), `source`
-(`approval-policy` или `df-trust` — роль, не адрес), `observed_at`, `detail` (недоверенный
-текст). `perimeter-status`: `request_id`, `run_id`, `root_id` (те же проверки),
-`expected_snapshot_sha` — SHA снимка `df-trust`, на котором потребитель построил `Trust` (§6.1:
-согласование снимков). **Номера эпохи
-в запросе нет:** номер назначает издатель при регистрации события (§6.1); недоступный журнал
-эпох **не отменяет регистрацию** — событие записывается как незавершённое (`pending`) и блокирует
-до завершения. Издатель регистрирует событие только после собственной
-повторной проверки нарушения, если может её выполнить (форма истории, установки App); нарушение
-по credential отправителя, которого издатель не держит (самоотчёт machine user), записывается с
-пометкой источника обнаружения. Ложный маркер от агента приводит только к остановке (fail-closed),
-не к разрешению; маркер никогда не понижается.
-Путей, команд, URL, политик, credentials, конфигов и реализаций предпроверки в запросе нет.
+Versioned JSON from stdin; up to 64 KiB; a read timeout; a strict schema **per operation**;
+unknown fields are a refusal. The common fields of the operations on a PR: `schema`, `request_id`, `run_id` (§5.8),
+`repository_id` (reconciled with `products.toml`), `pr`, `head_sha`. `publish-review` adds
+`decision` (`approve | request_changes | comment`) and `body` (untrusted text of the model);
+`merge` — nothing beyond the common ones (the PR kind is established by the publisher itself, the client does not declare it).
+`record-violation`: `request_id`, `run_id`, `root_id` (the expected root — it is checked, it does not
+choose: it must match the root fixed in the run record §5.8 and the current binding;
+otherwise a refusal — a message of the old root after `--rebind` is not redirected to the new one), `source`
+(`approval-policy` or `df-trust` — a role, not an address), `observed_at`, `detail` (untrusted
+text). `perimeter-status`: `request_id`, `run_id`, `root_id` (the same checks),
+`expected_snapshot_sha` — the SHA of the snapshot of `df-trust` on which the consumer built `Trust` (§6.1:
+the agreement of snapshots). **There is no epoch number
+in the request:** the number is assigned by the publisher at the registration of the event (§6.1); an unavailable epoch
+log **does not cancel the registration** — the event is recorded as unfinished (`pending`) and blocks
+until completion. The publisher registers an event only after its own
+re-check of the violation, if it can perform it (the form of the history, the App installations); a violation
+by a credential of the sender that the publisher does not hold (the self-report of the machine user) is recorded with
+a note of the source of detection. A false marker from an agent leads only to a stop (fail-closed),
+not to a permission; a marker is never lowered.
+There are no paths, commands, URLs, policies, credentials, configs or implementations of the pre-check in the request.
 
-### 5.4. Поведение операций
+### 5.4. Behaviour of the operations
 
 **`publish-review`.**
-1. Издатель сам читает PR: открыт, `base.repo` = продукт, head = `head_sha`.
-2. Тело: любые последовательности, похожие на служебные маркеры (`<!--` с ключевыми словами
-   протоколов), экранируются; служебный маркер с `head_sha` формирует издатель.
-3. Публикация с `commit_id = head_sha`. Проверяется ответ GitHub: ревью привязано к `head_sha`.
-   Если голова сменилась между чтением и публикацией, ревью остаётся привязанным к старому SHA и
-   новую голову не утверждает — это свойство, а не ошибка.
+1. The publisher itself reads the PR: open, `base.repo` = the product, head = `head_sha`.
+2. The body: any sequences resembling service markers (`<!--` with keywords
+   of the protocols) are escaped; the service marker with `head_sha` is formed by the publisher.
+3. Publication with `commit_id = head_sha`. The GitHub response is checked: the review is bound to `head_sha`.
+   If the head changed between the read and the publication, the review stays bound to the old SHA and
+   does not approve the new head — this is a property, not an error.
 
-**`merge` — маршрутизация вида PR (нормативно).** Вид устанавливает **издатель по фактам**, а не
-заявление клиента. Признаки взаимно исключающие; **наличие манифеста в дереве признаком вида не
-является** (finalize и stop наследуют доставленные манифесты). Шаблоны веток — из
-`contracts/approval-branches` релиза издателя (кандидат — `APPROVAL_CANDIDATE_TEMPLATE`, finalize
-— тот же шаблон с `APPROVAL_FINALIZE_SUFFIX`, остановка — `APPROVAL_STOP_TEMPLATE` (rev 10:
-`stop/{ws_id}-{node}-g{generation}`; им же пользуется производитель stop-PR), бриф —
+**`merge` — routing of the PR kind (normative).** The kind is established by **the publisher by facts**, not by
+a claim of the client. The attributes are mutually exclusive; **the presence of a manifest in the tree is not an attribute of the kind**
+(finalize and stop inherit the delivered manifests). The branch templates are from
+the `contracts/approval-branches` of the publisher's release (candidate — `APPROVAL_CANDIDATE_TEMPLATE`, finalize
+— the same template with `APPROVAL_FINALIZE_SUFFIX`, stop — `APPROVAL_STOP_TEMPLATE` (rev 10:
+`stop/{ws_id}-{node}-g{generation}`; the producer of the stop PR uses it too), brief —
 `brief/*`).
 
-| Вид | Ветка head | Изменённые пути PR (дифф к базе) | Идентификация заявки | Проверка перед мержем |
+| Kind | Head branch | Changed paths of the PR (the diff to the base) | Identification of the request | Check before the merge |
 |---|---|---|---|---|
-| candidate узла | шаблон кандидата (без суффикса finalize) | **поверхность заявки D16** (та же, что проверяет конвейер до PR, `edge_check/publish.py:surface_violations`): манифест `review/v1`; файлы узлов заявки; файлы их downstream-замыкания (каскад `stale` того же коммита); `00-discovery/*` только для W1; `workstreams/<ws>/evidence/edge-check/*.json` того же `ws`, что в манифесте. Любой иной путь — отказ | манифест, **изменённый этим PR**; `ws` и узлы сверяются с манифестом | `act_premerge`: акт человека на **окончательном** head (после evidence-коммитов edge-check), режим и пины из манифеста, политика, периметр |
-| brief-PR | `brief/*` | бриф + заявка брифа v2 | заявка, изменённая этим PR | `act_premerge` для брифа (часть C) |
-| finalize | шаблон кандидата + суффикс finalize | **только** конверты `review/v1` | доставленная заявка, найденная по ветке кандидата (смёржен, факты доставки) | ожидаемый набор конвертов строится из **доставленной** заявки; форма конверт-коммита (`envelope_commit_defect`): ровно эти пути, содержимое = ожидаемому |
-| stop | шаблон остановки | ровно один файл остановки | узел и поколение из пути файла и его содержимого (сверяются) | запись остановки действующего поколения узла (спека A §9.1) |
+| candidate of a node | the candidate template (without the finalize suffix) | **the surface of the request D16** (the same one that the pipeline checks before the PR, `edge_check/publish.py:surface_violations`): the manifest `review/v1`; the files of the nodes of the request; the files of their downstream closure (the cascade `stale` of the same commit); `00-discovery/*` only for W1; `workstreams/<ws>/evidence/edge-check/*.json` of the same `ws` as in the manifest. Any other path is a refusal | the manifest **changed by this PR**; `ws` and the nodes are reconciled with the manifest | `act_premerge`: the human's act on the **final** head (after the evidence commits of edge-check), the mode and the pins from the manifest, the policy, the perimeter |
+| brief PR | `brief/*` | the brief + the brief request v2 | the request changed by this PR | `act_premerge` for the brief (part C) |
+| finalize | the candidate template + the finalize suffix | **only** the envelopes `review/v1` | the delivered request found by the candidate branch (merged, the delivery facts) | the expected set of envelopes is built from the **delivered** request; the form of the envelope commit (`envelope_commit_defect`): exactly these paths, the content = the expected one |
+| stop | the stop template | exactly one stop file | the node and the generation from the path of the file and its content (reconciled) | the stop record of the effective generation of the node (spec A §9.1) |
 
-Ни один набор признаков не совпал или совпало больше одного — **отказ** (`refused:
-ambiguous_kind`). Поверхность candidate издатель вычисляет **тем же кодом своего релиза**, что
-конвейер (общая функция поверхности D16), а не отдельным списком: расхождение конвейера и
-издателя исключено по построению. Существующая `surface_violations` проверяет пути **одного
-коммита** (манифест своей заявки она включает с части B, I-1; evidence допускает по
-префиксу, а не только `*.json`, `governance/edge_check/publish.py:85–93`; rev 11: допуск
-сужается до `workstreams/<ws>/evidence/edge-check/*.json` **и в конвейере, и в издателе** —
-это изменение поведения конвейера, названное здесь) — план этапа выделяет общую проверку
-разрешённых путей и
-отдельное получение **полного состава PR** (дифф к базе); тест: посторонний файл в раннем коммите
-при корректном последнем evidence-коммите → отказ; положительный тест включает манифест. Тесты: настоящий candidate после edge-check, W1 и
-переодобрения (`stale` downstream) — принят; посторонний файл в том же PR — отказ; approve на
-head до evidence-коммита — не засчитан (D1: head заявки = head при мерже).
-**Источник каталога бандла и варианта DAG** (rev 11) — запись продукта в `products.toml`
-(root): шаблон каталога (по умолчанию `workstreams/<ws>/spec`) и идентификатор варианта из
-административного `governance/bundle_dag`; legacy-варианты DAG в v1 — отказ. Манифест PR
-источником собственной допустимой поверхности не служит (находка stage2b-r1 N5). Общая
-проверка поверхности и окончательное решение доставки выносятся в модули `act_*` с узким
-замыканием (сейчас `governance/edge_check/publish.py` и `governance/act_node.py` тянут `df.*`
-и `governance.ops`; `act_premerge` — `act_app_token` → `jwt`, `act_premerge.py:280`) — ими
-пользуются и конвейер, и проверяющий. Для candidate и brief человеческий акт обязателен (`act_premerge`). Для
-finalize и stop человеческий акт не требуется (спека A §9.1); ruleset продукта требует
-одобряющее ревью, поэтому после детерминированной проверки вида издатель публикует ревью App с
-маркером вида (`finalize-attestation` / `stop-attestation`) на проверенный head и затем мержит.
-Это детерминированная аттестация формы, не модельное ревью и не человеческий акт. Совместимость с
-D7: `require_last_push_approval` отделяет одобряющего от последнего пушившего (machine user), а не
-от мержера; агентские пути конвертов и остановок вне человеческих путей CODEOWNERS (§6.4 п. 4) —
-живую проверку обоих маршрутов под ruleset и CODEOWNERS сохраняет приёмка этапа 3b (rev 11:
-стенд 2b был без ruleset, R15-1; засчитывание аттестации ruleset-ом там не доказано).
+No set of attributes matched or more than one matched — a **refusal** (`refused:
+ambiguous_kind`). The publisher computes the candidate surface **with the same code of its release** as
+the pipeline (the common function of the surface D16), not with a separate list: a divergence of the pipeline and
+the publisher is excluded by construction. The existing `surface_violations` checks the paths of **one
+commit** (it includes the manifest of its own request since part B, I-1; it admits evidence by
+prefix, not only `*.json`, `governance/edge_check/publish.py:85–93`; rev 11: the admission
+is narrowed to `workstreams/<ws>/evidence/edge-check/*.json` **both in the pipeline and in the publisher** —
+this is a change of the behaviour of the pipeline, named here) — the stage plan separates out a common check
+of the permitted paths and
+a separate obtaining of the **full composition of the PR** (the diff to the base); a test: an extraneous file in an early commit
+with a correct last evidence commit → a refusal; the positive test includes the manifest. The tests: a real candidate after edge-check, W1 and
+a re-approval (`stale` downstream) — accepted; an extraneous file in the same PR — a refusal; an approve on
+the head before the evidence commit — not counted (D1: the head of the request = the head at the merge).
+**The source of the bundle directory and of the DAG variant** (rev 11) is the product's record in `products.toml`
+(root): the directory template (by default `workstreams/<ws>/spec`) and the identifier of the variant from
+the administrative `governance/bundle_dag`; legacy DAG variants are a refusal in v1. The manifest of the PR
+does not serve as the source of its own admissible surface (finding stage2b-r1 N5). The common
+check of the surface and the final delivery decision are moved out into `act_*` modules with a narrow
+closure (at present `governance/edge_check/publish.py` and `governance/act_node.py` pull in `df.*`
+and `governance.ops`; `act_premerge` — `act_app_token` → `jwt`, `act_premerge.py:280`) — they are
+used by both the pipeline and the verifier. For candidate and brief the human act is mandatory (`act_premerge`). For
+finalize and stop the human act is not required (spec A §9.1); the ruleset of the product requires
+an approving review, so after the deterministic check of the kind the publisher publishes a review of the App with
+a marker of the kind (`finalize-attestation` / `stop-attestation`) on the checked head and then merges.
+This is a deterministic attestation of the form, not a model review and not a human act. Compatibility with
+D7: `require_last_push_approval` separates the approver from the last pusher (the machine user), not
+from the merger; the agent paths of envelopes and stops are outside the human paths of CODEOWNERS (§6.4 item 4) —
+the live check of both routes under the ruleset and CODEOWNERS is kept by the acceptance of stage 3b (rev 11:
+the stand of 2b was without a ruleset, R15-1; the counting of the attestation by the ruleset is not proved there).
 
-**Два развёртывания.** (а) **Установка `df`** (эта спека): все четыре вида мержит только издатель;
-форк-профиль иных путей мержа исполнителю не оставляет. (б) **Флот владельца до спеки B** (план
-части B, Task 15a): App-режим `merge-pr.sh` — только candidate/brief `review/v1`, finalize и stop —
-прежним путём ADR-ECO-011 D5. Правила (а) и (б) не смешиваются в одной установке; таблица выше
-нормативна для (а).
+**Two deployments.** (a) **A `df` installation** (this spec): all four kinds are merged only by the publisher;
+the fork profile leaves the executor no other merge paths. (b) **The owner's fleet before spec B** (the plan
+of part B, Task 15a): the App mode of `merge-pr.sh` — only candidate/brief `review/v1`, finalize and stop —
+by the former path of ADR-ECO-011 D5. The rules of (a) and (b) are not mixed in one installation; the table above
+is normative for (a).
 
-Общее для всех видов: факты читает сам издатель (App продукта для продукта; источники доверия —
-публично, §6.1); мерж с серверным параметром `sha = head_sha`; предпроверка не атомарна с
-доставкой — окончательную действительность акта устанавливает проверка фактов доставки по спеке A.
+Common to all kinds: the facts are read by the publisher itself (the App of the product for the product; the trust sources —
+publicly, §6.1); the merge with the server-side parameter `sha = head_sha`; the pre-check is not atomic with
+the delivery — the final validity of the act is established by the check of the delivery facts per spec A.
 
-**Исполнение предпроверки** (rev 10). Проверки вида (поверхность D16 по полному составу PR,
-`act_premerge`, ожидаемые конверты finalize, поколение stop) исполняет `df-precheck` (§4.1)
-кодом `governance/act_*` административного дерева — тем же, что конвейер. Издатель:
-1. сам устанавливает продукт по `products.toml`, отправителя, операцию, `run_id`,
-   `head_sha`, ветку, полный состав PR (дифф к базе) и вид; для candidate — состояние корня
-   по своему журналу (`blocked`/`unavailable` — отказ до вызова) **относительно проверенного
-   снимка `df-trust` с SHA X** (§6.1); для candidate и finalize (rev 11) — идентичность
-   мержера: `merger_login` = `<slug App>[bot]`, `merger_type = Bot` по своему JWT
-   (`app_slug`, `df/publisher/github.py:488`); каталог бандла и вариант DAG — из `products.toml`;
-2. вызывает `/opt/df/libexec/df-precheck` фиксированной командой: ни отправитель, ни запрос не
-   выбирают программу, путь или проверку; запрос (≤ 64 КиБ) — в stdin, с `nonce`, суженным
-   токеном чтения и состоянием корня;
-3. принимает вердикт (≤ 64 КиБ) только связанным с запросом (`nonce`, `request_digest`,
-   `repository_id`, `pr`, `head_sha`, `kind`; rev 11 — ещё `admin_digest` вердикта =
-   `admin_digest` записи `current` издателя, иначе `precheck_failed: binding_mismatch`, и для
-   v2 — `snapshot_sha` вердикта = X); таймаут, ненулевой код, битый или несвязанный
-   вердикт — `refused: precheck_failed: <причина>`; нарушения периметра из вердикта
-   регистрирует сам (§6.1) и отказывает;
-4. по положительному вердикту и **окончательному допуску** (rev 11, R4: собственное наблюдение
-   завершено, находки зарегистрированы, И заново применён к текущему состоянию в одной
-   транзакции — §6.1 «Маршруты и наблюдения») мержит **ровно этот** PR с `sha = head_sha`;
-   вердикт сам по себе допуском не является и не открывает никакого другого запроса к GitHub.
+**Execution of the pre-check** (rev 10). The checks of the kind (the surface D16 by the full composition of the PR,
+`act_premerge`, the expected envelopes of finalize, the generation of stop) are executed by `df-precheck` (§4.1)
+with the code `governance/act_*` of the administrative tree — the same as the pipeline. The publisher:
+1. itself establishes the product by `products.toml`, the sender, the operation, `run_id`,
+   `head_sha`, the branch, the full composition of the PR (the diff to the base) and the kind; for candidate — the state of the root
+   by its own log (`blocked`/`unavailable` — a refusal before the call) **relative to the verified
+   snapshot of `df-trust` with SHA X** (§6.1); for candidate and finalize (rev 11) — the identity
+   of the merger: `merger_login` = `<slug App>[bot]`, `merger_type = Bot` by its own JWT
+   (`app_slug`, `df/publisher/github.py:488`); the bundle directory and the DAG variant — from `products.toml`;
+2. calls `/opt/df/libexec/df-precheck` by a fixed command: neither the sender nor the request
+   chooses the program, the path or the check; the request (≤ 64 KiB) — into stdin, with a `nonce`, the narrowed
+   read token and the state of the root;
+3. accepts the verdict (≤ 64 KiB) only as bound to the request (`nonce`, `request_digest`,
+   `repository_id`, `pr`, `head_sha`, `kind`; rev 11 — also the `admin_digest` of the verdict =
+   the `admin_digest` of the record of `current` of the publisher, otherwise `precheck_failed: binding_mismatch`, and for
+   v2 — the `snapshot_sha` of the verdict = X); a timeout, a nonzero code, a broken or unbound
+   verdict — `refused: precheck_failed: <reason>`; the perimeter violations from the verdict
+   it registers itself (§6.1) and refuses;
+4. on a positive verdict and the **final admission** (rev 11, R4: its own observation
+   is completed, the findings are registered, I is applied anew to the current state in one
+   transaction — §6.1 "Routes and observations") it merges **exactly this** PR with `sha = head_sha`;
+   the verdict by itself is not an admission and does not open any other request to GitHub.
 
-**Граница.** Изоляция защищает секреты издателя (ключ App, журнал, хранилище), но **не
-гарантирует правильность вердикта** скомпрометированной предпроверки: подменённый steward
-или pyyaml административного дерева может ответить «разрешено». Это ограничивают пины и
-хеши дерева (§3.9), серверный `sha` и проверка фактов доставки по спеке A. Аттестация
-проверенной головы переживает последующий проверенный отказ (например, `base_changed`,
-`head_changed`, `pr_busy`, отказ повторной предпроверки) и аттестует только форму PR на этой
-голове, не его мерж. **Остаточное окно вершины базы** (rev 11; evidence 2b §9): `PUT`
-закрепляет только `sha` головы; сдвиг вершины базы между финальным чтением (`armed`) и `PUT`
-неустраним — мерж может лечь на вершину, которую предпроверка не видела. Сдвиг до финального
-чтения ловится повторной предпроверкой; смена базовой ветки — сверкой после мержа (`unknown`).
-Для candidate поверхность «дифф к базе» в этом окне считается к прежней вершине — закрывает
-это проверка фактов доставки по спеке A (решение доставки при finalize).
+**Boundary.** The isolation protects the publisher's secrets (the App key, the journal, the store), but **does not
+guarantee the correctness of the verdict** of a compromised pre-check: a substituted steward
+or pyyaml of the administrative tree can answer "permitted". This is limited by the pins and
+the hashes of the tree (§3.9), the server-side `sha` and the check of the delivery facts per spec A. The attestation
+of a checked head survives a subsequent verified refusal (for example, `base_changed`,
+`head_changed`, `pr_busy`, a refusal of the repeated pre-check) and attests only the form of the PR on this
+head, not its merge. **The residual window of the base tip** (rev 11; evidence 2b §9): `PUT`
+pins only the `sha` of the head; a shift of the base tip between the final read (`armed`) and `PUT`
+cannot be eliminated — the merge can land on a tip that the pre-check did not see. A shift before the final
+read is caught by the repeated pre-check; a change of the base branch — by the reconciliation after the merge (`unknown`).
+For candidate the surface "the diff to the base" in this window is computed to the former tip — this is closed
+by the check of the delivery facts per spec A (the delivery decision at finalize).
 
-**Способ мержа** — `squash` (rev 10; rebase-мерж запрещён спекой A, линейная история
-ruleset отвергает merge-коммит). **Бриф** до части C devtools — `refused:
-brief_precheck_unavailable`. **Candidate и finalize** до этапа 3 — `refused:
-kind_unavailable_until_stage3: <kind>`: их предпроверка требует привязки `df-trust`,
-источника эпох и решения по доставке (rev 10). Протокол проверяющего для них — новая
-версия схем (`v2`): контекст корня, адаптация credentials и журнала, нарушения периметра.
+**The merge method** is `squash` (rev 10; a rebase merge is forbidden by spec A, the linear history
+of the ruleset rejects a merge commit). **A brief** before part C of devtools — `refused:
+brief_precheck_unavailable`. **Candidate and finalize** before stage 3 — `refused:
+kind_unavailable_until_stage3: <kind>`: their pre-check requires the `df-trust` binding,
+the epoch source and the delivery decision (rev 10). The protocol of the verifier for them is a new
+version of the schemas (`v2`): the context of the root, the adaptation of credentials and of the log, the perimeter violations.
 
-**Протокол v2** (rev 11). Схемы v1 строгие с обеих сторон — точный набор ключей
-(`governance/act_precheck.py:233`) и `kind ∈ ("stop",)` (`act_precheck.py:62`,
-`df/publisher/precheck.py:47`), — поэтому v1 не расширяется: v2 — новые идентификаторы
-`df/precheck-request/v2` и `df/precheck-verdict/v2`, программа выбирает разбор по полю
-`schema`, фиксированная команда и правило sudoers не меняются, stop остаётся на v1. Операции
-v2: `op: merge` (`kind: candidate | finalize`) и `op: trust` (проверка снимка доверия, §6.1).
-Запрос `merge` v2 несёт сверх v1: `expected_snapshot_sha` X (принятая издателем голова, §6.1), закреплённую издателем голову `approval-policy` P (§6.1, К), состояние корня для X, мержера,
-каталог бандла и вариант DAG. Проверяющий вызывает `load_trust` с журналом-адаптером на
-данных запроса: `status(снимок)` возвращает переданное **предварительное** состояние (без
-собственного наблюдения, §6.1) **только** если SHA снимка = X, иначе
-`Unavailable(stale_snapshot)`; `record` складывает находки в вердикт (издатель их
-регистрирует). Производный токен продукта — credential проверяющего, покрытый самоотчётом
-установок App издателем в той же операции (явный режим, не фиктивный credential; находка
-stage2b-r1 N3); токен истории проверяющий получает сам (§4.1). `review_id` finalize берётся
-из окончательного решения доставки (как `act_node._merged`), а не поиском текущего approve
-(N7). Вердикт v2 несёт `snapshot_sha`, находки и необязательную диагностику (уборка
-остатков, усечённые причины) — в evidence, на исход не влияет. Сроки рубежей для v2
-(`DEADLINE`, `command_timeout`, `PRECHECK_WAIT`, `REAP_AFTER`) замерены на stop; v2 работает
-дольше — сроки фиксируются замером на стенде 3a, изменение `command_timeout` — правка §4.1.
-Правило (решение владельца 04.11): M — максимум холодного замера на обеих ОС; `DEADLINE` v2 =
-10 × ⌈2 × M / 10⌉ с; `command_timeout`, `PRECHECK_WAIT`, `REAP_AFTER` — `DEADLINE` + 30, + 50,
-+ 80 с (интервалы 2b).
+**Protocol v2** (rev 11). The v1 schemas are strict on both sides — the exact set of keys
+(`governance/act_precheck.py:233`) and `kind ∈ ("stop",)` (`act_precheck.py:62`,
+`df/publisher/precheck.py:47`), — so v1 is not extended: v2 is the new identifiers
+`df/precheck-request/v2` and `df/precheck-verdict/v2`, the program chooses the parse by the field
+`schema`, the fixed command and the sudoers rule do not change, stop stays on v1. The operations
+of v2: `op: merge` (`kind: candidate | finalize`) and `op: trust` (the check of the trust snapshot, §6.1).
+A `merge` v2 request carries beyond v1: `expected_snapshot_sha` X (the head accepted by the publisher, §6.1), the head of `approval-policy` P pinned by the publisher (§6.1, K), the state of the root for X, the merger,
+the bundle directory and the DAG variant. The verifier calls `load_trust` with a log adapter on
+the data of the request: `status(snapshot)` returns the passed **preliminary** state (without
+its own observation, §6.1) **only** if the SHA of the snapshot = X, otherwise
+`Unavailable(stale_snapshot)`; `record` puts the findings into the verdict (the publisher
+registers them). The derived token of the product is a credential of the verifier, covered by the self-report
+of the App installations by the publisher in the same operation (an explicit mode, not a fictitious credential; finding
+stage2b-r1 N3); the history token the verifier gets itself (§4.1). The `review_id` of finalize is taken
+from the final delivery decision (like `act_node._merged`), not by a search for the current approve
+(N7). The verdict v2 carries `snapshot_sha`, the findings and optional diagnostics (the reaping
+of leftovers, truncated reasons) — into the evidence, it does not affect the outcome. The deadlines of the lines of defence for v2
+(`DEADLINE`, `command_timeout`, `PRECHECK_WAIT`, `REAP_AFTER`) were measured on stop; v2 works
+longer — the deadlines are fixed by a measurement on the 3a stand, a change of `command_timeout` is an edit of §4.1.
+The rule (owner decision 04.11): M is the maximum of the cold measurement on both OSes; the `DEADLINE` of v2 =
+10 × ⌈2 × M / 10⌉ s; `command_timeout`, `PRECHECK_WAIT`, `REAP_AFTER` — `DEADLINE` + 30, + 50,
++ 80 s (the intervals of 2b).
 
-**Состояние `merge`** (rev 10, к §5.6). Единая модель:
-1. **Намерение** (обычное, до первой фазы) с проверенными фактами PR: head, его
-   репозиторий, head/base ref, вершина базы, digest состава. С него действует правило
-   «отказ при существующем состоянии → `unknown`».
-2. **Фазы**, каждая пишется один раз до соответствующего действия: `attest` (до `POST`
-   аттестации, с метаданными предпроверки) → `attested` (подтверждённый id ревью) →
-   `rechecked.<n>` (только при сдвиге вершины базы: повторная предпроверка) → `armed`
-   (чтение PR после записи владения показало его открытым с `head_sha` и проверенными
-   фактами; только после него `PUT`) → `put_answer` (только для определённого HTTP-ответа).
-3. **Владение PR** — долговечный файл с ключом запроса, создаваемый до финального чтения;
-   запрос с другим ключом получает `refused: pr_busy` (и тогда, когда проиграл владение уже
-после своей аттестации: `PUT` он не отправлял, отказ проверенный). Снимается вместе с окончательным
-   результатом своего запроса; повтор, вернувший сохранённый окончательный результат,
-   снимает его идемпотентно; устаревшее владение запроса с окончательным результатом
-   снимается при следующем приобретении. Владение без окончательного результата не
-   снимается никем.
+**The state of `merge`** (rev 10, to §5.6). A single model:
+1. **The intent** (ordinary, before the first phase) with the verified facts of the PR: the head, its
+   repository, the head/base ref, the base tip, the digest of the composition. From it the rule
+   "a refusal with an existing state → `unknown`" is in force.
+2. **The phases**, each written once before the corresponding action: `attest` (before the `POST`
+   of the attestation, with the metadata of the pre-check) → `attested` (the confirmed id of the review) →
+   `rechecked.<n>` (only at a shift of the base tip: the repeated pre-check) → `armed`
+   (the read of the PR after the ownership is written showed it open with `head_sha` and the verified
+   facts; only after it `PUT`) → `put_answer` (only for a definite HTTP response).
+3. **The ownership of the PR** is a durable file with the key of the request, created before the final read;
+   a request with another key gets `refused: pr_busy` (also when it lost the ownership already
+after its own attestation: it did not send `PUT`, the refusal is verified). It is released together with the final
+   result of its request; a retry that returned the saved final result
+   releases it idempotently; a stale ownership of a request with a final result
+   is released at the next acquisition. An ownership without a final result is not
+   released by anyone.
 
-Восстановление при повторе: аттестация не найдена после `attest` → `unknown` без
-повторного `POST`; после `armed` PR смёржен ботом App с `head_sha` → `done`, смёржен иначе
-→ `unknown`; PR открыт (любая голова) или чтение не удалось → `unknown`, владение
-остаётся. `PUT` в операции отправляется не больше одного раза: отрицательное наблюдение
-после потерянного `PUT` не доказывает, что он не исполнится (голова может вернуться к
-`head_sha`). Определённый отрицательный ответ единственного `PUT` — проверенный отказ.
-Окончательного отказа по таймеру нет; продолжение для PR с неустановленным мержем —
-новым PR после закрытия прежнего производителем. Смена базовой
-ветки перед `PUT` — отказ; сдвиг вершины базы — повторная предпроверка, решающей считается
-последняя. **Предпосылка гарантии:** для обслуживаемых репозиториев App выполняет мерж **только через один издатель** с его долговечным журналом; другие скрипты, CI и независимые экземпляры издателя App для мержа не используют (решение владельца 03.11). Мерж тем же App в обход этого
-издателя вне гарантии и может быть засчитан запросу; мерж другим актором — `unknown`. Изменение пути stop — только добавление
-(`added`) ровно одного файла. Таймаут предпроверки — три рубежа: внутренний срок
-проверяющего, `command_timeout` sudo, ожидание клиента; издатель сигналов процессам другой
-UID не посылает.
+The recovery at a retry: the attestation is not found after `attest` → `unknown` without
+a repeated `POST`; after `armed` the PR is merged by the App bot with `head_sha` → `done`, merged otherwise
+→ `unknown`; the PR is open (any head) or the read failed → `unknown`, the ownership
+remains. `PUT` in an operation is sent no more than once: a negative observation
+after a lost `PUT` does not prove that it will not be executed (the head can return to
+`head_sha`). A definite negative response of the single `PUT` is a verified refusal.
+There is no final refusal by a timer; the continuation for a PR with an unestablished merge is
+by a new PR after the former one is closed by the producer. A change of the base
+branch before `PUT` is a refusal; a shift of the base tip is a repeated pre-check, the last one
+is considered decisive. **The prerequisite of the guarantee:** for the served repositories the App performs the merge **only through one publisher** with its durable journal; other scripts, CI and independent instances of the publisher do not use the App for a merge (owner decision 03.11). A merge by the same App bypassing this
+publisher is outside the guarantee and can be counted to the request; a merge by another actor is `unknown`. A change of the stop path is only an addition
+(`added`) of exactly one file. The timeout of the pre-check is three lines of defence: the internal deadline
+of the verifier, the `command_timeout` of sudo, the waiting of the client; the publisher does not send signals to processes of another
+UID.
 
-**Предел второго рубежа** (решение владельца 03.11, вариант (в); 2b Task 10). `command_timeout=180`
-в правиле sudoers **настроен** (это доказывает захват `sudo -l`), но ни одна строка приёмки не
-показывает, что он срабатывает: работающий проверяющий раньше ограничен своим сроком (150 с).
-Остановленную команду он **не** завершает: при остановке своей команды sudo приостанавливает и
-себя, и его таймер не срабатывает (наблюдено на обеих ОС, CI run 41673160363); git-потомков
-проверяющего, которые идут в собственной сессии, sudo тоже не завершает. Гарантия издателя —
-третий рубеж: он возвращает `precheck_failed: timeout` через `PRECHECK_WAIT`, никому не посылая
-сигналов. Оставшиеся процессы роли `df-precheck` (все процессы с её реальным UID, возраст больше
-`REAP_AFTER` = `PRECHECK_WAIT` + 30 с; на macOS это могут быть и агенты launchd этой учётки — их
-launchd перезапустит) убирает следующая предпроверка: `precheck serve` до загрузки программы
-посылает им `SIGKILL` (кроме себя и своих предков; pid 1 кандидатом не бывает никогда; учётка с UID 0 —
-не роль: уборка отказывает по имени и ничего не убивает); сбой чтения процессов или `kill` — названная
-причина в stderr, не отказ. Убитый процесс отпускает разделяемый `precheck.lock`, и снимок
-убирает собственная очистка программы (исключительная блокировка без ожидания; снимок живого
-запуска, который держит блокировку разделяемой, не трогается; неудаляемый снимок — сообщение в
-stderr, не отказ). `doctor` показывает такие процессы (`roles.precheck`: заметка при `ok`,
-«нарушено», если процессы не читаются). Остановленный `sudo` (root) и зомби убитой команды под
-ним остаются до ручного `kill` этого `sudo` или перезапуска хоста: роль их не убирает, а
-ресурсов (lock, снимок) они не держат. Саму цепочку издатель → sudo → обёртка `df-precheck` →
-вход → `precheck serve` `doctor` проверяет строкой `publisher.precheck` (финальное ревью 2b):
-root от имени `df-publisher` запускает команду издателя с заведомо невалидным запросом без
-токена; исправна она, только если программа сама отказала (код 2, `df-precheck: invalid
-request` в stderr). Иное — «нарушено» с причиной: отказ sudo (нет правила — повторить
-`roles setup`), программная ошибка, отказ входа или `precheck serve` по имени. В рантайме
-stderr проверяющего издатель не читает: причина `precheck_failed: exit` видна в `doctor`. Проба
-`sudo darkfactory doctor --product` запускает настоящий `precheck serve`, который сначала
-посылает `SIGKILL` процессам `df-precheck` старше `REAP_AFTER` (230 с); `roles.precheck`
-перечисляет их до пробы.
+**The limit of the second line** (owner decision 03.11, option (c); 2b Task 10). `command_timeout=180`
+in the sudoers rule is **configured** (this is proved by the capture of `sudo -l`), but not a single acceptance row
+shows that it fires: a running verifier is bounded earlier by its own deadline (150 s).
+It does **not** end a stopped command: when its command is stopped, sudo suspends
+itself too, and its timer does not fire (observed on both OSes, CI run 41673160363); the git descendants
+of the verifier, which run in their own session, are not ended by sudo either. The publisher's guarantee is
+the third line: it returns `precheck_failed: timeout` after `PRECHECK_WAIT`, sending signals
+to no one. The remaining processes of the role `df-precheck` (all processes with its real UID, older than
+`REAP_AFTER` = `PRECHECK_WAIT` + 30 s; on macOS these can also be launchd agents of this account —
+launchd will restart them) are reaped by the next pre-check: `precheck serve`, before loading the program,
+sends them `SIGKILL` (except itself and its ancestors; pid 1 is never a candidate; an account with UID 0 is
+not a role: the reaping refuses by name and kills nothing); a failure of reading the processes or of `kill` is a named
+reason in stderr, not a refusal. A killed process lets go of the shared `precheck.lock`, and the snapshot
+is removed by the program's own cleanup (an exclusive lock without waiting; the snapshot of a live
+launch, which holds the lock as shared, is not touched; an unremovable snapshot is a message in
+stderr, not a refusal). `doctor` shows such processes (`roles.precheck`: a note at `ok`,
+"broken" if the processes cannot be read). A stopped `sudo` (root) and the zombie of the killed command under
+it remain until a manual `kill` of this `sudo` or a restart of the host: the role does not reap them, and
+they hold no resources (the lock, the snapshot). The chain itself publisher → sudo → the wrapper `df-precheck` →
+the entry → `precheck serve` is checked by `doctor` with the row `publisher.precheck` (the final review of 2b):
+root on behalf of `df-publisher` runs the publisher's command with a knowingly invalid request without
+a token; it is sound only if the program itself refused (code 2, `df-precheck: invalid
+request` in stderr). Anything else is "broken" with the reason: a sudo refusal (no rule — repeat
+`roles setup`), a program error, a refusal of the entry or of `precheck serve` by name. At runtime
+the publisher does not read the stderr of the verifier: the reason `precheck_failed: exit` is visible in `doctor`. The probe
+`sudo darkfactory doctor --product` runs the real `precheck serve`, which first
+sends `SIGKILL` to the processes of `df-precheck` older than `REAP_AFTER` (230 s); `roles.precheck`
+lists them before the probe.
 
-**Порядок оператора при `unknown` мержа** (решение владельца 03.11). Владение PR при
-`unknown` сохраняется. Оператор:
-1. смотрит состояние запроса: `darkfactory doctor` перечисляет владения PR без
-   окончательного результата (продукт, PR, `request_id`, последняя фаза, время), а
-   evidence ответа называет причину;
-2. повторяет **тот же** запрос (тот же `request_id` и содержимое): издатель сверяет факты
-   GitHub; мерж ботом App с проверенной головой даёт `done`, и владение снимается;
-3. если `unknown` сохраняется и PR открыт — не мержит его вручную тем же App и не повторяет
-   `PUT` другим инструментом: это нарушило бы предпосылку. PR закрывает производитель или
-   оператор; продолжение — **новым PR** (новый номер не занят владением);
-4. если причина `attestation_not_confirmed` — повторяет операцию с новым `request_id`
-   (вторая аттестация на ту же голову безвредна);
-5. файлы владения и фаз вручную не удаляет: владение без окончательного результата не
-   снимается никем, и это свойство, а не сбой.
+**The operator's procedure at an `unknown` merge** (owner decision 03.11). The ownership of the PR at
+`unknown` is kept. The operator:
+1. looks at the state of the request: `darkfactory doctor` lists the ownerships of PRs without
+   a final result (the product, the PR, `request_id`, the last phase, the time), and
+   the evidence of the response names the reason;
+2. repeats **the same** request (the same `request_id` and content): the publisher reconciles the facts
+   of GitHub; a merge by the App bot with the verified head gives `done`, and the ownership is released;
+3. if `unknown` persists and the PR is open — does not merge it manually with the same App and does not repeat
+   `PUT` with another tool: this would violate the prerequisite. The PR is closed by the producer or
+   the operator; the continuation is by a **new PR** (the new number is not held by an ownership);
+4. if the reason is `attestation_not_confirmed` — repeats the operation with a new `request_id`
+   (a second attestation on the same head is harmless);
+5. does not remove the ownership and phase files manually: an ownership without a final result is not
+   released by anyone, and this is a property, not a failure.
 
-### 5.5. Ответ и evidence
+### 5.5. Response and evidence
 
-Типизированный исход (`done`, `refused`, `unknown`; у `perimeter-status` ещё
-`stale_snapshot`) + evidence. Схема ответа — `df/publisher-response/v1`: `outcome`,
-`reason`, `result`, `evidence` (rev 9). `unavailable` — не исход, а состояние периметра в
-`result.state` ответа `done` с причиной (`no_binding`, `busy`, `integrity`,
-`epochs_unavailable`). Evidence: `request_id`, `run_id`,
-отправитель, операция, вид PR (для `merge`), релиз издателя (id, digest), версия предпроверки
-(для `merge`: версия протокола проверяющего и `admin_digest`, rev 10), id
-ревью или merge-коммит (для finalize и stop — ещё id аттестации); для `merge` и `record-violation` — **`TrustRoot`**: идентичность
-привязки (host, `repository_id`, ветка) всегда, а SHA снимка и `activation_commit` — если
-прочитаны; для события `pending` их отсутствие представлено явно с причиной (`unavailable:
-<причина>`), без выдуманного или устаревшего значения. Завершение добавляет фактически
-использованный снимок, не переписывая исходное наблюдение; для событий — `event_id`.
-Без привязки (этап 2b) идентичности нет: `TrustRoot` мержа — `{"unavailable": "no_binding"}`
-(rev 10). При привязке (rev 11) — идентичность всегда, для **всех** видов, включая stop (код
-2b пишет константу `no_binding` безусловно, `df/publisher/merge.py:78,424`, — пункт плана 3a);
-для candidate/finalize — ещё SHA снимка X. Evidence называет решающую предпроверку (и первоначальную, если была повторная);
-метаданные берутся из фаз, а не вычисляются при восстановлении заново.
+A typed outcome (`done`, `refused`, `unknown`; for `perimeter-status` also
+`stale_snapshot`) + evidence. The response schema is `df/publisher-response/v1`: `outcome`,
+`reason`, `result`, `evidence` (rev 9). `unavailable` is not an outcome but a perimeter state in
+the `result.state` of a `done` response with a reason (`no_binding`, `busy`, `integrity`,
+`epochs_unavailable`). The evidence: `request_id`, `run_id`,
+the sender, the operation, the PR kind (for `merge`), the publisher's release (id, digest), the version of the pre-check
+(for `merge`: the version of the verifier's protocol and `admin_digest`, rev 10), the id
+of the review or the merge commit (for finalize and stop — also the id of the attestation); for `merge` and `record-violation` — **`TrustRoot`**: the identity
+of the binding (host, `repository_id`, the branch) always, and the SHA of the snapshot and `activation_commit` — if
+read; for a `pending` event their absence is represented explicitly with a reason (`unavailable:
+<reason>`), without an invented or outdated value. The completion adds the snapshot actually
+used, without rewriting the original observation; for events — `event_id`.
+Without a binding (stage 2b) there is no identity: the `TrustRoot` of a merge is `{"unavailable": "no_binding"}`
+(rev 10). With a binding (rev 11) — the identity always, for **all** kinds, including stop (the code
+of 2b writes the constant `no_binding` unconditionally, `df/publisher/merge.py:78,424`, — an item of the 3a plan);
+for candidate/finalize — also the SHA of the snapshot X. The evidence names the decisive pre-check (and the initial one, if there was a repeated one);
+the metadata are taken from the phases, not recomputed at recovery.
 
-### 5.6. Повторы и восстановление
+### 5.6. Retries and recovery
 
-- Ключ идемпотентности — `(отправитель, операция, sha256(каноническое содержимое запроса))`.
-- **Резервирование `request_id`.** Область уникальности id — вся установка. Порядок: глобальная
-  короткая блокировка реестра id → атомарное создание записи `ids/<request_id>` (`O_EXCL`) с
-  отправителем, операцией и digest → `fsync` → снятие глобальной блокировки → блокировка по ключу
-  идемпотентности. Существующая запись с другим digest — отказ; с тем же — переход к сверке.
-  Конкурентные запросы с одним id и разным содержимым получают отказ ровно для одного из них
-  (тест на конкурентный случай обязателен).
-- **Crash-протокол резервирования.** Запись id создаётся во временном файле, `fsync`, затем
-  атомарный `link`/`rename` в `ids/<request_id>` и `fsync` каталога — частично записанной записи
-  под окончательным именем не бывает. Незавершённые временные файлы при старте удаляются. При
-  сверке сравнивается **вся привязка** `(отправитель, операция, digest)`; несовпадение любой части —
-  отказ.
-- **Намерение записывается долговечно до внешнего действия** (`fsync` файла и каталога); после
-  действия — результат.
-- После сбоя или таймаута издатель **сначала сверяет факт на GitHub**:
-  - ревью: автор = App продукта, PR, `commit_id`, решение и маркер издателя с ключом запроса —
-    совпадение текста недостаточно;
-  - мерж: PR смёржен **с этой головой** и этим издателем (`merged_by` = App продукта) после
-    записи намерения; уже смёрженный PR не объявляется автоматически результатом своего запроса.
-  Подтверждено — `done`; не установлено — `unknown`; слепого повтора нет.
-- Исторический ответ журнала не означает, что ревью до сих пор действительно (оно могло быть
-  отозвано); потребитель читает факты, а не журнал издателя.
-- **Операции чтения состояния** (`perimeter-status`) и `read-token` из правила «прежний результат
-  при повторе» исключены: вычисляются (выдаются) заново при каждом вызове.
-- `read-token` журналируется без секрета; повтор — новая выдача.
+- The idempotency key is `(sender, operation, sha256(canonical content of the request))`.
+- **Reservation of `request_id`.** The uniqueness scope of an id is the whole installation. The order: a global
+  short lock of the id registry → the atomic creation of the record `ids/<request_id>` (`O_EXCL`) with
+  the sender, the operation and the digest → `fsync` → the release of the global lock → a lock by the idempotency
+  key. An existing record with another digest is a refusal; with the same one — a transition to the reconciliation.
+  Concurrent requests with one id and different content get a refusal for exactly one of them
+  (a test for the concurrent case is mandatory).
+- **The crash protocol of the reservation.** The id record is created in a temporary file, `fsync`, then
+  an atomic `link`/`rename` into `ids/<request_id>` and `fsync` of the directory — there is never a partially written record
+  under the final name. Unfinished temporary files are removed at start. At
+  the reconciliation **the whole binding** `(sender, operation, digest)` is compared; a mismatch of any part is
+  a refusal.
+- **The intent is written durably before the external action** (`fsync` of the file and of the directory); after
+  the action — the result.
+- After a crash or a timeout the publisher **first reconciles the fact on GitHub**:
+  - a review: the author = the App of the product, the PR, `commit_id`, the decision and the publisher's marker with the key of the request —
+    a match of the text is not enough;
+  - a merge: the PR is merged **with this head** and by this publisher (`merged_by` = the App of the product) after
+    the intent was written; an already merged PR is not automatically declared the result of its request.
+  Confirmed — `done`; not established — `unknown`; there is no blind retry.
+- A historical response of the journal does not mean that the review is still valid (it could have been
+  withdrawn); the consumer reads the facts, not the publisher's journal.
+- **The operations of reading the state** (`perimeter-status`) and `read-token` are excluded from the rule "the former result
+  at a repeat": they are computed (issued) anew at every call.
+- `read-token` is journaled without the secret; a retry is a new issue.
 
-### 5.7. Чем издатель не является
+### 5.7. What the publisher is not
 
-Не исполняет кода релиза, собранного `df-build` (rev 9, §4.1). Не исполняет произвольных команд, не принимает произвольных API-запросов и путей к исполняемым
-файлам, не запускает моделей и кода продукта. Утверждённые CLI издатель запускает только
-фиксированными командами по абсолютным путям из `install.toml`: `openssl` — подпись JWT (§3.7),
-с rev 11 `gh` — только `gh auth token` для токена истории по договору запуска (§3.10); ни
-отправитель, ни запрос не выбирают ни программу, ни аргументы. Код издателя, его зависимости и конфигурация
-недоступны агентам для изменения.
+It does not execute release code built by `df-build` (rev 9, §4.1). It does not execute arbitrary commands, does not accept arbitrary API requests and paths to executable
+files, does not launch models and product code. The publisher runs approved CLIs only
+by fixed commands at absolute paths from `install.toml`: `openssl` — the JWT signature (§3.7),
+since rev 11 `gh` — only `gh auth token` for the history token under the launch contract (§3.10); neither
+the sender nor the request chooses either the program or the arguments. The publisher's code, its dependencies and configuration
+are not available to agents for change.
 
-### 5.8. Прогоны и релизы
+### 5.8. Runs and releases
 
-- **Регистрация прогона.** Человек запускает прогон командой `darkfactory run start`,
-  которая делает `chdir("/")` и вызывает `sudo /opt/df/bin/df-run-start` (rev 9, §4.2).
-  До сброса привилегий исполняется **только административная среда** (§3.9, rev 8 r2):
-  административный Python и код, проверенный по `admin_digest`. Релиз до сброса читается
-  только как данные, а его интерпретатор и код запускаются уже от `df-exec`: запись в `/var/lib/df/runs/<run_id>.json` — релиз (id, digest), продукт, модели, время;
-  и **корень доверия** (`root_id` текущей привязки); затем **сброс привилегий** до `df-exec` и
-  запуск конвейера через запускатель с этим релизом. После `--rebind` прогоны прежнего корня не
-  получают от издателя операций над PR и не регистрируют события в новом корне.
-  До сброса `df-run-start` не загружает харнесс, конфигурацию продукта и код продукта и не читает
-  ничего из домашних каталогов ролей — только `/etc/df` и релиз (проверяется тестом и приёмкой
-  этапа 2). `run_id` выдаёт `df-run-start`; запросы к издателю несут `run_id`.
-- **Проверка релиза издателем.** Издатель находит прогон в реестре; прогон на релизе, отозванном
-  в `releases.toml`, получает отказ с причиной; неизвестный `run_id` — отказ. Клиентский
-  `release_id` доказательством не принимается.
-- **Предел (одна UID).** Процессы одного пользователя ОС неразличимы: агент прогона на
-  отозванном релизе, исполняющий произвольный код как `df-exec`, может сослаться на `run_id`
-  другого разрешённого прогона. Защита от этого — не регистрация, а то, что издатель
-  применяет **свою текущую** предпроверку к каждому запросу; отзыв релиза останавливает
-  штатный путь конвейера, а не произвольный код той же UID. Это сказано явно и проверяется
-  приёмкой (штатный прогон на отозванном релизе останавливается; ссылка на чужой `run_id`
-  издателю ничего сверх его собственных проверок не даёт).
+- **Run registration.** The human starts a run with the command `darkfactory run start`,
+  which does `chdir("/")` and calls `sudo /opt/df/bin/df-run-start` (rev 9, §4.2).
+  Before the privilege drop **only the administrative environment** is executed (§3.9, rev 8 r2):
+  the administrative Python and the code checked by `admin_digest`. Before the drop the release is read
+  only as data, and its interpreter and code are started already as `df-exec`: the record in `/var/lib/df/runs/<run_id>.json` — the release (id, digest), the product, the models, the time;
+  and the **trust root** (the `root_id` of the current binding); then the **privilege drop** to `df-exec` and
+  the launch of the pipeline through the launcher with this release. After `--rebind` the runs of the former root do not
+  get operations on PRs from the publisher and do not register events in the new root.
+  Before the drop `df-run-start` does not load the harness, the configuration of the product and the product code and does not read
+  anything from the home directories of the roles — only `/etc/df` and the release (checked by a test and by the acceptance
+  of stage 2). `run_id` is issued by `df-run-start`; the requests to the publisher carry `run_id`.
+- **The check of the release by the publisher.** The publisher finds the run in the registry; a run on a release revoked
+  in `releases.toml` gets a refusal with the reason; an unknown `run_id` is a refusal. A client
+  `release_id` is not accepted as a proof.
+- **The limit (one UID).** The processes of one OS user are indistinguishable: an agent of a run on
+  a revoked release that executes arbitrary code as `df-exec` can refer to the `run_id`
+  of another permitted run. The protection against this is not the registration, but the fact that the publisher
+  applies **its own current** pre-check to every request; the revocation of a release stops
+  the regular path of the pipeline, not arbitrary code of the same UID. This is said explicitly and is checked
+  by acceptance (a regular run on a revoked release is stopped; a reference to a foreign `run_id`
+  gives the publisher nothing beyond its own checks).
 
-## 6. Этап 3 — подключение продукта
+## 6. Stage 3 — product onboarding
 
-### 6.1. Чтение источников доверия и самоотчёт по контекстам
+### 6.1. Reading of the trust sources and the self-report by contexts
 
-**Чтение содержимого** `approval-policy` и `df-trust` (публичные репо, v1) — транспортом
-привязки (спека A rev 18 §6.2): без credentials, либо **токеном истории**, если `trust.toml`
-называет его профиль (`history_gh_config_dir`, rev 11 — `/etc/df/history-gh`). Транспорт задан
-`trust.toml`, не запросом; ключ есть, но токен не получен или самоотчёт не чист — `Unavailable`
-без возврата к анонимному чтению. Отсутствие данных — `Unavailable`.
+**The reading of the content** of `approval-policy` and `df-trust` (public repos, v1) — by the transport
+of the binding (spec A rev 18 §6.2): without credentials, or with the **history token**, if `trust.toml`
+names its profile (`history_gh_config_dir`, rev 11 — `/etc/df/history-gh`). The transport is given by
+`trust.toml`, not by the request; the key exists but the token is not obtained or the self-report is not clean — `Unavailable`
+without a fallback to anonymous reading. An absence of data is `Unavailable`.
 
-**Кто понимает журнал эпох** (rev 11). Историю источников и журнал эпох понимает только
-`governance/act_trust` (с `act_epochs`, steward, pyyaml) административного дерева — в
-`df-precheck` или в процессе человека без root (§3.9). Издатель и root — только stdlib
-JSON/TOML: структурированный результат проверяющего они сверяют сами (схема, связка с
-запросом, идентичность корня, SHA) и YAML не толкуют. Второго независимого разборщика
-`epochs.yaml` в `df/` нет.
+**Who understands the epoch log** (rev 11). The history of the sources and the epoch log are understood only by
+`governance/act_trust` (with `act_epochs`, steward, pyyaml) of the administrative tree — in
+`df-precheck` or in the human's process without root (§3.9). The publisher and root — only stdlib
+JSON/TOML: they reconcile the structured result of the verifier themselves (the schema, the binding to
+the request, the identity of the root, the SHA) and do not interpret YAML. There is no second independent parser
+of `epochs.yaml` in `df/`.
 
-**Самоотчёт — отдельная операция:** выполняется **проверяемым credential**, а не анонимно.
-Принцип: **каждый процесс проверяет те credentials, которые держит**, и только их результат
-обязателен для его решения.
+**The self-report is a separate operation:** it is performed **with the credential being checked**, not anonymously.
+The principle: **every process checks the credentials that it holds**, and only their result
+is mandatory for its decision.
 
-| Credential | Кто держит | Кто проверяет и как | Где результат обязателен |
+| Credential | Who holds it | Who checks and how | Where the result is mandatory |
 |---|---|---|---|
-| токен machine user | `df-exec` | `df-exec`: `GET /repos/{approval-policy}` и `GET /repos/{df-trust}` этим токеном → `permissions.push/maintain/admin` = `false` (спека A §6.2 б, `act_perimeter.permissions_refusal`) | каждое решение в `df-exec` (`load_trust`) |
-| ключ App продукта | `df-publisher` | издатель: JWT → установки App и их репо; установка на `approval-policy` или `df-trust` — нарушение | каждая операция издателя (`merge`, `publish-review`, `read-token`) |
-| токен `read-token` | `df-review` (на час) | производный от App продукта: покрыт проверкой установок App издателем при выдаче; самоотчёт этим токеном на источниках доверия не выполняется | — (не даёт записи по построению выдачи) |
-| credentials модели | модельные роли | не относятся к GitHub; вне периметра источников | — |
-| credentials человека | человек | человек при установке (§6.2) и `darkfactory doctor` от имени человека | evidence периметра (§6.2) |
-| токен истории (rev 11) | члены `df-history`: издатель, `df-precheck`, оператор — каждый получает его **сам** через локальный `gh auth token` (§3.10, договор запуска) | держатель тем же значением токена: `GET /repos/{approval-policy}`, `GET /repos/{df-trust}` → `push/maintain/admin = false` (в `df-precheck` — `act_trust._history_self_report`; в издателе — stdlib JSON) | каждое чтение источников этим токеном |
-| производный токен продукта у `df-precheck` (rev 11) | `df-precheck` (на один вызов, от издателя) | покрыт проверкой установок App издателем **в той же операции**; самоотчётом на источниках доверия не проверяется; `load_trust` получает явный режим «производный credential, покрыт держателем ключа» (не фиктивный credential) | предпроверка candidate/finalize |
-| временный PAT человека для проверки периметра (rev 11, §6.2) | человек | — (read-only, только для проверки периметра человеком); **никогда не** токен истории | evidence периметра |
+| the machine user token | `df-exec` | `df-exec`: `GET /repos/{approval-policy}` and `GET /repos/{df-trust}` with this token → `permissions.push/maintain/admin` = `false` (spec A §6.2 b, `act_perimeter.permissions_refusal`) | every decision in `df-exec` (`load_trust`) |
+| the App key of the product | `df-publisher` | the publisher: JWT → the App installations and their repos; an installation on `approval-policy` or `df-trust` is a violation | every operation of the publisher (`merge`, `publish-review`, `read-token`) |
+| the `read-token` token | `df-review` (for an hour) | derived from the App of the product: covered by the check of the App installations by the publisher at the issue; a self-report with this token on the trust sources is not performed | — (does not give write access by the construction of the issue) |
+| the model credentials | the model roles | do not concern GitHub; outside the perimeter of the sources | — |
+| the human's credentials | the human | the human at installation (§6.2) and `darkfactory doctor` on behalf of the human | the evidence of the perimeter (§6.2) |
+| the history token (rev 11) | the members of `df-history`: the publisher, `df-precheck`, the operator — each gets it **itself** through a local `gh auth token` (§3.10, the launch contract) | the holder with the same token value: `GET /repos/{approval-policy}`, `GET /repos/{df-trust}` → `push/maintain/admin = false` (in `df-precheck` — `act_trust._history_self_report`; in the publisher — stdlib JSON) | every read of the sources with this token |
+| the derived token of the product at `df-precheck` (rev 11) | `df-precheck` (for one call, from the publisher) | covered by the check of the App installations by the publisher **in the same operation**; it is not checked by a self-report on the trust sources; `load_trust` gets an explicit mode "a derived credential, covered by the holder of the key" (not a fictitious credential) | the candidate/finalize pre-check |
+| the human's temporary PAT for the perimeter check (rev 11, §6.2) | the human | — (read-only, only for the perimeter check by the human); **never** the history token | the evidence of the perimeter |
 
-Отсутствующее поле `permissions`, 404, ошибка — `Unavailable`, без преобразования в `false`.
-Наличие достаточных полей `permissions` для каждого поддерживаемого типа токена machine user
-(fine-grained, classic) на **публичном** репо без доступа подтверждается спайком §6.3; без
-подтверждения тип токена не поддерживается.
+An absent field `permissions`, a 404, an error — `Unavailable`, without conversion into `false`.
+The presence of sufficient `permissions` fields for every supported token type of the machine user
+(fine-grained, classic) on a **public** repo without access is confirmed by the spike §6.3; without
+confirmation the token type is not supported.
 
-**Проверка снимка доверия — `op: trust`** (rev 11). Операция протокола v2 (§5.4): издатель
-вызывает `df-precheck` фиксированной командой с идентичностью привязки, `ctx_id` наблюдения, парой (A, H) — принятой
-головой A (с её номером эпохи, digest `source.env` и версией проверки) и наблюдённой головой H —
-для повторной оценки наблюдения `merge` ещё закреплённой головой `approval-policy` P — и
-идентификатором наблюдения (ниже). Проверяющий **без состояния** читает историю по SHA
-(`act_trust`: цепочка first-parent, версии журнала, `_checked_epochs`; сейчас
-`read_trust_snapshot`, `governance/act_trust.py:368`, читает текущую ветку `:375–383` — чтение
-пары по SHA — пункт плана 3a) и **явно** вызывает `_history_self_report` (`:571`), `_rulesets`
-(`:601`), `_rebase` (`:616`), которые сейчас вызывает только `load_trust` (`:710–721`). Журнал
-периметра не открывает, `perimeter-status` и `load_trust` не вызывает — **обратного вызова нет,
-цикла нет**; ничего не пишет. Вердикт: связка запроса, идентичность корня, `snapshot_sha` = H,
-`accepted_sha` = A, `relation`, **идентичность контекста** наблюдения (ниже), компактный
-дескриптор `source.env` на H (digest, полное имя и ветка источника политики,
-`bootstrap_activation`, число и digest `POLICY_ADMINS` — не сам список), номер последней эпохи H
-(если журнал проверен), для маршрута `merge` — дескриптор диапазонов политики (ниже), находки
-истории и настроек, `admin_digest`. Издатель сверяет схему, связку, корень = своей привязке,
-идентичность контекста = своему наблюдению, `admin_digest` = своему; находки регистрирует сам
-(жизненный цикл ниже).
+**The check of the trust snapshot — `op: trust`** (rev 11). An operation of protocol v2 (§5.4): the publisher
+calls `df-precheck` by a fixed command with the identity of the binding, the `ctx_id` of the observation, the pair (A, H) — the accepted
+head A (with its epoch number, the digest of `source.env` and the version of the check) and the observed head H —
+for a re-evaluation of a `merge` observation also the pinned head of `approval-policy` P — and
+the identifier of the observation (below). The verifier, **stateless**, reads the history by SHA
+(`act_trust`: the first-parent chain, the versions of the log, `_checked_epochs`; at present
+`read_trust_snapshot`, `governance/act_trust.py:368`, reads the current branch `:375–383` — reading
+of the pair by SHA is an item of the 3a plan) and **explicitly** calls `_history_self_report` (`:571`), `_rulesets`
+(`:601`), `_rebase` (`:616`), which at present are called only by `load_trust` (`:710–721`). It does not open the perimeter
+log, does not call `perimeter-status` and `load_trust` — **there is no callback,
+no cycle**; it writes nothing. The verdict: the binding to the request, the identity of the root, `snapshot_sha` = H,
+`accepted_sha` = A, `relation`, the **identity of the context** of the observation (below), a compact
+descriptor of `source.env` at H (the digest, the full name and the branch of the policy source,
+`bootstrap_activation`, the count and the digest of `POLICY_ADMINS` — not the list itself), the number of the last epoch of H
+(if the log is verified), for the route `merge` — the descriptor of the policy ranges (below), the findings
+of the history and of the settings, `admin_digest`. The publisher reconciles the schema, the binding, the root = its own binding,
+the identity of the context = its own observation, `admin_digest` = its own; it registers the findings itself
+(the life cycle is below).
 
-**Состояние доверия: один владелец, один инвариант** (rev 11; перепроверка R3 — класс «известная
-находка выпадает из обязательного состояния периметра» устранён упрощением, а не новым
-частным правилом). Долговечное состояние доверия держит **только издатель**, в журнале
-периметра `events.sqlite`: события, принятые головы (`trust_heads`) и наблюдения
-(`trust_observations`). Проверяющий **состояния не держит**: ни кэша, ни очереди находок, ни
-подтверждений — каждый его вызов вычисляет вердикт заново из запроса и чтений GitHub.
+**The trust state: one owner, one invariant** (rev 11; re-check R3 — the class "a known
+finding drops out of the mandatory perimeter state" is eliminated by a simplification, not by a new
+particular rule). The durable trust state is held **only by the publisher**, in the perimeter
+log `events.sqlite`: the events, the accepted heads (`trust_heads`) and the observations
+(`trust_observations`). The verifier **holds no state**: neither a cache, nor a queue of findings, nor
+confirmations — every call of it computes the verdict anew from the request and the reads of GitHub.
 
-**Инвариант периметра (И).** Пока у корня есть хоть одно **незавершённое наблюдение** или хоть
-одно **блокирующее событие** (правило блокировки ниже), корень не `clear` **ни на одном
-маршруте**: `perimeter-status` (оба пути), `trust-status`, предпроверка `op: merge`, `--rebind`
-(возврат к известному корню), допуск восстановленной базы. **Каждый маршрут, способный
-обнаружить нарушение, сначала долговечно создаёт наблюдение** — до вызова проверяющего. Ниже И
-только применяется; каждое правило ниже на него ссылается.
+**The perimeter invariant (I).** While the root has at least one **unfinished observation** or at least
+one **blocking event** (the blocking rule is below), the root is not `clear` **on any
+route**: `perimeter-status` (both paths), `trust-status`, the pre-check `op: merge`, `--rebind`
+(a return to a known root), the admission of a restored database. **Every route capable of
+detecting a violation first durably creates an observation** — before the call of the verifier. Below I
+is only applied; every rule below refers to it.
 
-**Метаинвариант консервативного завершения (К)** (R4). Наблюдение, которое нельзя завершить
-**точным воспроизведением всех видов находок своего маршрута в том же контексте проверки, в
-котором оно создано**, завершается терминально **консервативным событием**, блокирующим до
-следующей эпохи, — и никогда `clear`. Отсутствующее или неполное состояние доверия —
-сменившийся контекст проверки (привязка, версия проверяющего); недоступные навсегда объекты
-закреплённых входов; восстановленная база; корень, впервые увиденный после восстановления —
-есть такая утрата. Потерянный или несверенный ответ сам по себе утратой не является, если все
-входы маршрута закреплены (ниже). Второе основание К — **исчерпание поддерживаемого объёма**
-при сохранных и воспроизводимых входах (`unsupported_size`): точное завершение невозможно не из-за
-утраты, а потому что объём вне поддерживаемого; его выход — новый корень, а не следующая эпоха
-(«Размер вердикта»). К не перечисляет случаи: любой путь, где точное воспроизведение не
-доказано, — консервативное событие. Правила ниже только указывают, где К применяется.
-- **Контекст проверки наблюдения = все неизменяемые входы, которые читает маршрут** (решение
-  ведущего 04.11, отменяет прежнее исключение диапазона политики): параметры привязки (`host`,
-  `df_trust_repository_id`, `df_trust_full_name`, ветка, ожидаемый
-  `approval_policy_repository_id`, профиль истории), `admin_digest`, версия правил и **SHA каждой
-  головы истории, которую маршрут читает**: для `perimeter-status`/`trust-status` — пара
-  `df-trust` (A, H); для `op: merge` — пара `df-trust` (A, X) **и** голова `approval-policy` P,
-  до которой читается история источника политики (якоря эпох выводятся из журнала на
-  закреплённой X и потому тоже неизменны). Хранится в наблюдении при создании.
-- **Идентичность контекста** `ctx_id` (R5) = digest (маршрут-источник наблюдения, параметры
-  привязки, `admin_digest`, версия правил, все закреплённые SHA — A, H или X, и P для `merge`).
-  **Одна и та же** `ctx_id` используется при создании наблюдения, дедупликации, повторной
-  оценке, сверке эха вердикта и регистрации находок. Маршрут входит в `ctx_id`, поэтому более
-  узкая проверка (`trust-status` (A, A)) никогда не совпадает с более широкой (`merge` (A, X,
-  P)) и не завершает её: каждое наблюдение завершается только своим вердиктом или К.
-- **Допустимые находки — по маршруту-источнику** (R5), включая его повторную оценку:
-  `perimeter-status`/`trust-status` — история `df-trust` и настройки; `merge` — то же и
-  `policy_history_break`. `op: trust`, повторно оценивающий наблюдение `merge`, получает в
-  запросе маршрут-источник и **вправе** вернуть `policy_history_break`; права на `PUT` у него
-  нет. Находка вне перечня маршрута-источника — вердикт не сверен.
-- **Свойство К: маршрут воспроизводим ⇔ каждый его неизменяемый вход закреплён в
-  наблюдении.** История до закреплённого SHA неизменна, поэтому находки истории (`df-trust` и
-  источника политики) воспроизводятся по SHA независимо от текущих голов веток; находки
-  настроек — на момент наблюдения («Граница»), повторное наблюдение и есть их воспроизведение.
-  Все три маршрута (`perimeter-status`, `trust-status`, `op: merge`) воспроизводимы.
-- **Закрепление P — издателем до вызова** (выбор из двух вариантов: эхо проверяющего со сверкой
-  отвергнуто — тогда вход выбирал бы проверяющий, а наблюдение до вызова не знало бы своего
-  входа). **Доверенная цепочка** (R5): `approval_policy_repository_id` из `trust.toml` (пишет
-  root) → издатель разрешает координаты **по идентификатору** — `GET
-  /repositories/{id}` (stdlib JSON) даёт полное имя и default branch → голова этой ветки — P.
-  Выбор «по идентификатору», а не из `source.env` на X: издатель не разбирает файлы источника
-  (YAML и env остаются у проверяющего), а идентификатор — якорь, записанный root; default branch
-  законна, потому что С-2 требует, чтобы закреплённая в `source.env` ветка была default branch
-  (спека A rev 18), — проверяющий сверяет ветку `source.env` на X с переданной веткой, расхождение
-  — находка настроек `policy_branch_mismatch` (С-2). Издатель закрепляет (полное имя, ветку, P)
-  в наблюдении (`COMMIT`) и передаёт в запросе; проверяющий читает историю политики **до P по
-  SHA**, а не до текущей головы (сейчас `act_facts.history`, `act_facts.py:166`, читает
-  открытую эпоху до текущей головы — пункт плана 3a).
-- **Ожидаемый набор диапазонов** (как `load_ranges`, `act_trust.py:791`): для каждой эпохи журнала
-  на X — закрытой `anchor…last_confirmed`, открытой `anchor…P`. Вердикт несёт **дескриптор
-  диапазонов**: список (номер эпохи, якорь, конец) и его digest. Издатель сверяет без разбора
-  YAML: номера эпох — подряд 1…E, где E — номер последней эпохи X из принятой записи или
-  сверенного вердикта для X; конец последнего (открытого) диапазона = P; при повторной оценке
-  digest дескриптора = записанному в наблюдении при первом сверенном вердикте (входы неизменны).
-  Иначе вердикт не связан.
-- **Повторная оценка наблюдения `op: merge`** — тем же `op: trust` по закреплённым входам
-  (пара `df-trust` и история политики до P): она только **завершает или блокирует наблюдение**
-  (находки — по п. 3, исход — терминальный), но **никогда не ведёт к `PUT`**: решение о мерже
-  принимает только новый вызов `merge` со своим наблюдением, вердиктом и транзакцией
-  окончательного допуска.
-- **Консервативное событие** — источник `conservative_completion`, `request_key` = (`root_id`,
-  `ctx_id`, `conservative`), идемпотентно; эпоха — по правилу эпохи регистрации ниже. Исход наблюдения —
-  `conservative` (терминальный).
-- **`unresolved`** — только временно недоступный журнал или чтение при **неизменном** контексте
-  проверки; сменился контекст — К, не вечное `unresolved`.
-- **`unresolved` и К для потерянного ответа.** Несверенный исход любого маршрута (таймаут,
-  ненулевой код, битый или несвязанный вердикт) — наблюдение незавершено и оценивается заново
-  на тех же входах: `unresolved`, пока они временно не читаются; К — только когда их нельзя
-  воспроизвести вовсе (сменились привязка или версия, объекты отсутствуют, восстановление).
-- **Цена К** (названа явно): консервативные остановки корня остаются только в двух случаях:
-  (а) **настоящая утрата состояния** — смена контекста при незавершённом наблюдении, отсутствие
-  объектов закреплённых входов, восстановление базы; восстановление — обычный переход к
-  следующей эпохе человеком; (б) **исчерпание поддерживаемого объёма** при сохранных,
-  воспроизводимых входах (`unsupported_size`, «Размер вердикта») — следующая эпоха его не
-  исправляет, выход — новый корень (там же). Временный сбой предпроверки остановкой корня до
-  следующей эпохи не становится: пока наблюдение незавершено, корень по И не `clear`
-  (`unavailable`), а повторная оценка завершает его обычным исходом.
+**The meta-invariant of conservative completion (K)** (R4). An observation that cannot be completed
+by an **exact reproduction of all kinds of findings of its route in the same check context in
+which it was created** is completed terminally by a **conservative event**, blocking until
+the next epoch, — and never by `clear`. An absent or incomplete trust state —
+a changed check context (the binding, the version of the verifier); objects of the pinned inputs
+unavailable forever; a restored database; a root first seen after a restoration —
+is such a loss. A lost or unreconciled response by itself is not a loss if all
+inputs of the route are pinned (below). The second ground of K is the **exhaustion of the supported volume**
+with intact and reproducible inputs (`unsupported_size`): an exact completion is impossible not because of
+a loss, but because the volume is outside the supported one; its way out is a new root, not the next epoch
+("Verdict size"). K does not enumerate cases: any path where an exact reproduction is not
+proved is a conservative event. The rules below only indicate where K is applied.
+- **The check context of an observation = all immutable inputs that the route reads** (decision
+  of the lead 04.11, cancels the former exception of the policy range): the parameters of the binding (`host`,
+  `df_trust_repository_id`, `df_trust_full_name`, the branch, the expected
+  `approval_policy_repository_id`, the history profile), `admin_digest`, the version of the rules and the **SHA of every
+  head of the history that the route reads**: for `perimeter-status`/`trust-status` — the pair
+  of `df-trust` (A, H); for `op: merge` — the pair of `df-trust` (A, X) **and** the head of `approval-policy` P,
+  up to which the history of the policy source is read (the epoch anchors are derived from the log at
+  the pinned X and are therefore also immutable). It is stored in the observation at creation.
+- **The identity of the context** `ctx_id` (R5) = the digest (the source route of the observation, the parameters
+  of the binding, `admin_digest`, the version of the rules, all pinned SHAs — A, H or X, and P for `merge`).
+  **One and the same** `ctx_id` is used at the creation of the observation, deduplication, re-evaluation,
+  the reconciliation of the verdict echo and the registration of findings. The route is part of `ctx_id`, so a narrower
+  check (`trust-status` (A, A)) never coincides with a wider one (`merge` (A, X,
+  P)) and does not complete it: every observation is completed only by its own verdict or by K.
+- **The admissible findings — by the source route** (R5), including its re-evaluation:
+  `perimeter-status`/`trust-status` — the history of `df-trust` and the settings; `merge` — the same and
+  `policy_history_break`. An `op: trust` that re-evaluates a `merge` observation gets the source route in
+  the request and **has the right** to return `policy_history_break`; it has no right to `PUT`.
+  A finding outside the list of the source route — the verdict is not reconciled.
+- **The property of K: a route is reproducible ⇔ every immutable input of it is pinned in
+  the observation.** The history up to a pinned SHA is immutable, so the findings of the history (of `df-trust` and
+  of the policy source) are reproduced by SHA regardless of the current heads of the branches; the findings
+  of the settings — as of the moment of the observation ("Boundary"), a repeated observation is exactly their reproduction.
+  All three routes (`perimeter-status`, `trust-status`, `op: merge`) are reproducible.
+- **The pinning of P — by the publisher before the call** (a choice between two options: an echo of the verifier with a reconciliation
+  is rejected — then the input would be chosen by the verifier, and the observation before the call would not know its own
+  input). **The trusted chain** (R5): `approval_policy_repository_id` from `trust.toml` (written by
+  root) → the publisher resolves the coordinates **by the identifier** — `GET
+  /repositories/{id}` (stdlib JSON) gives the full name and the default branch → the head of this branch is P.
+  The choice "by the identifier", not from `source.env` at X: the publisher does not parse the files of the source
+  (YAML and env stay with the verifier), and the identifier is an anchor written by root; the default branch
+  is legitimate because C-2 requires that the branch pinned in `source.env` be the default branch
+  (spec A rev 18), — the verifier reconciles the branch of `source.env` at X with the passed branch, a divergence
+  is a settings finding `policy_branch_mismatch` (C-2). The publisher pins (the full name, the branch, P)
+  in the observation (`COMMIT`) and passes them in the request; the verifier reads the history of the policy **up to P by
+  SHA**, not up to the current head (at present `act_facts.history`, `act_facts.py:166`, reads
+  the open epoch up to the current head — an item of the 3a plan).
+- **The expected set of ranges** (like `load_ranges`, `act_trust.py:791`): for every epoch of the log
+  at X — a closed one `anchor…last_confirmed`, the open one `anchor…P`. The verdict carries the **range
+  descriptor**: a list (epoch number, anchor, end) and its digest. The publisher reconciles without parsing
+  YAML: the epoch numbers — consecutive 1…E, where E is the number of the last epoch of X from the accepted record or
+  a reconciled verdict for X; the end of the last (open) range = P; at a re-evaluation
+  the digest of the descriptor = the one recorded in the observation at the first reconciled verdict (the inputs are immutable).
+  Otherwise the verdict is not bound.
+- **The re-evaluation of an `op: merge` observation** — by the same `op: trust` on the pinned inputs
+  (the pair of `df-trust` and the history of the policy up to P): it only **completes or blocks the observation**
+  (the findings — by item 3, the outcome — terminal), but **never leads to `PUT`**: the decision about a merge
+  is taken only by a new call of `merge` with its own observation, verdict and transaction
+  of the final admission.
+- **A conservative event** — the source `conservative_completion`, `request_key` = (`root_id`,
+  `ctx_id`, `conservative`), idempotent; the epoch — by the rule of the registration epoch below. The outcome of the observation is
+  `conservative` (terminal).
+- **`unresolved`** — only a temporarily unavailable log or read with an **unchanged** check
+  context; the context changed — K, not an eternal `unresolved`.
+- **`unresolved` and K for a lost response.** An unreconciled outcome of any route (a timeout,
+  a nonzero code, a broken or unbound verdict) — the observation is unfinished and is evaluated anew
+  on the same inputs: `unresolved` while they temporarily cannot be read; K — only when they cannot be
+  reproduced at all (the binding or the version changed, objects are absent, a restoration).
+- **The price of K** (named explicitly): conservative stops of the root remain only in two cases:
+  (a) a **real loss of state** — a change of the context with an unfinished observation, the absence
+  of objects of the pinned inputs, a restoration of the database; the recovery is an ordinary transition to
+  the next epoch by the human; (b) the **exhaustion of the supported volume** with intact,
+  reproducible inputs (`unsupported_size`, "Verdict size") — the next epoch does not
+  fix it, the way out is a new root (ibid.). A temporary failure of the pre-check does not become a stop of the root until
+  the next epoch: while the observation is unfinished, the root by I is not `clear`
+  (`unavailable`), and a re-evaluation completes it with an ordinary outcome.
 
-**Идентичность корня и `--rebind`.** `root_id` — стабильная тройка (`host`,
-`df_trust_repository_id`, ветка); прочие параметры привязки (`df_trust_full_name`, ожидаемый
-`approval_policy_repository_id`, профиль истории) — параметры проверки. (а) Неизвестный корень
-(нет строк ни в одной таблице) — первая голова проверяется холодно и принимается без отношения;
-**но после восстановления базы** (признак `restored` в `meta`, ставит человеческая операция
-восстановления — из копии или новой базой — и никогда не снимает; это **не** временный
-`admission = restored_pending`, который `df/publisher/perimeter.py:945` переводит в `ready`) отсутствие корня не
-доказывает, что он новый: каждый корень, впервые увиденный после восстановления, в том числе
-при позднем `--rebind`, допускается по К — консервативное событие и холодная проверка;
-(б) возврат к известному корню (R1 → R2 → R1) — его прежняя принятая голова, события и
-наблюдения действуют (И); голова обязана быть потомком прежней A, иначе находка; (в) повторная
-привязка той же тройки с другими параметрами — проверка инвалидируется (холодный путь), история
-сохраняется. Перечисление известных корней (допуск восстановленной базы, `doctor`) —
-объединение корней `events`, `trust_heads`, `trust_observations` и текущей привязки; сейчас
-`df/publisher/perimeter.py:917–920` берёт только `events` и привязку (пункт плана 3a).
+**The identity of the root and `--rebind`.** `root_id` is the stable triple (`host`,
+`df_trust_repository_id`, the branch); the other parameters of the binding (`df_trust_full_name`, the expected
+`approval_policy_repository_id`, the history profile) are parameters of the check. (a) An unknown root
+(no rows in any table) — the first head is checked cold and accepted without a relation;
+**but after a restoration of the database** (the attribute `restored` in `meta`, set by the human operation
+of restoration — from a copy or with a new database — and never removed; this is **not** the temporary
+`admission = restored_pending`, which `df/publisher/perimeter.py:945` moves to `ready`) the absence of a root does not
+prove that it is new: every root first seen after a restoration, including
+at a late `--rebind`, is admitted by K — a conservative event and a cold check;
+(b) a return to a known root (R1 → R2 → R1) — its former accepted head, events and
+observations are in force (I); the head must be a descendant of the former A, otherwise a finding; (c) a repeated
+binding of the same triple with other parameters — the check is invalidated (the cold path), the history
+is kept. The enumeration of the known roots (the admission of a restored database, `doctor`) is
+the union of the roots of `events`, `trust_heads`, `trust_observations` and of the current binding; at present
+`df/publisher/perimeter.py:917–920` takes only `events` and the binding (an item of the 3a plan).
 
-**Принятая голова** — строка `trust_heads` корня: SHA A, номер последней эпохи снимка A, digest
-`source.env` на A, версия проверки (`admin_digest` и версия правил), `row_version`. Смена версии
-проверки инвалидирует проверку A (следующая проверка холодная), но не стирает A.
+**The accepted head** is the row of `trust_heads` of the root: the SHA A, the number of the last epoch of the snapshot A, the digest
+of `source.env` at A, the version of the check (`admin_digest` and the version of the rules), `row_version`. A change of the version
+of the check invalidates the check of A (the next check is cold), but does not erase A.
 
-**Находки двух видов.**
-- **Находки истории** — чистые функции закреплённых входов `ctx_id` (пара SHA `df-trust`, для
-  маршрута `merge` — и P с дескриптором диапазонов) и параметров проверки:
-  H не потомок A по first-parent (возврат на прежний SHA, другая ветвь, force-push);
-  недопустимый переход журнала; первая версия журнала против `bootstrap_activation`
-  (`governance/act_trust.py:346–364`) при изменённом `source.env`. Повторная оценка той же пары
-  даёт ту же находку **независимо от текущей головы ветки**: проверяющий читает историю **по SHA**
-  (коммиты, деревья и `source.env`/`epochs.yaml` на A и на H), а не по текущей ветке. Нынешний
-  `read_trust_snapshot` читает текущую ветку (`act_trust.py:375–383`) — чтение исторической пары
-  по SHA — пункт плана 3a. Объекты H больше не читаются — находка `history_unverifiable`
-  (консервативная, блокирует по правилу эпох).
-- **Находки настроек** — изменяемое состояние: ruleset-ы, `allow_rebase_merge`, видимость,
-  самоотчёт токена истории (`_rulesets` `act_trust.py:601`, `_rebase` `:616`,
-  `_history_self_report` `:571`; сам `read_trust_snapshot` их не делает, `op: trust` вызывает их
-  явно). Они наблюдаются **на момент** вызова проверяющего и регистрируются, когда издатель
-  принимает его ответ (предел — «Граница»).
+**Findings of two kinds.**
+- **History findings** — pure functions of the pinned inputs of `ctx_id` (the pair of SHAs of `df-trust`, for
+  the route `merge` — also P with the range descriptor) and of the parameters of the check:
+  H is not a descendant of A by first-parent (a return to a former SHA, another branch, a force-push);
+  an inadmissible transition of the log; the first version of the log against `bootstrap_activation`
+  (`governance/act_trust.py:346–364`) with a changed `source.env`. A re-evaluation of the same pair
+  gives the same finding **regardless of the current head of the branch**: the verifier reads the history **by SHA**
+  (the commits, the trees and `source.env`/`epochs.yaml` at A and at H), not by the current branch. The present
+  `read_trust_snapshot` reads the current branch (`act_trust.py:375–383`) — reading of the historical pair
+  by SHA is an item of the 3a plan. The objects of H can no longer be read — the finding `history_unverifiable`
+  (conservative, blocks by the rule of epochs).
+- **Settings findings** — mutable state: rulesets, `allow_rebase_merge`, visibility,
+  the self-report of the history token (`_rulesets` `act_trust.py:601`, `_rebase` `:616`,
+  `_history_self_report` `:571`; `read_trust_snapshot` itself does not do them, `op: trust` calls them
+  explicitly). They are observed **as of the moment** of the call of the verifier and are registered when the publisher
+  accepts its response (the limit — "Boundary").
 
-**Жизненный цикл наблюдения** (владелец всех записей — издатель):
-1. **Создание** — до вызова проверяющего, своей транзакцией с `COMMIT`: строка (`root_id`,
-   `ctx_id`, A, `row_version`, H или X, P, маршрут). **Одно незавершённое наблюдение на
-   (`root_id`, `ctx_id`)** — уникальный индекс по незавершённым; дедупликация — только при
-   равной `ctx_id`, то есть доказанно эквивалентном объёме проверки. Наблюдения одного корня с
-   разными `ctx_id` независимы, И требует завершения всех; разбираются по порядку создания.
-2. **Оценка** — `op: trust` по закреплённым входам `ctx_id` (пара по SHA, для `merge` — и P). Ответ потерян или не сверен (таймаут, битый,
-   несвязанный) — для воспроизводимого маршрута при том же контексте проверки наблюдение
-   остаётся незавершённым и оценивается заново при следующем вызове любого маршрута корня (та же
-   пара даёт те же находки истории); иначе — К.
-3. **Регистрация находок** — своей транзакцией, **независимо от продвижения головы**: событие на
-   каждую находку с `request_key` = (`root_id`, `ctx_id`, вид находки, роль репо) — разные P
-   (и любые разные входы) не сливаются в один ключ (семантика `df/publisher/perimeter.py:1030`:
-   совпавший ключ — прежнее событие без новой эпохи) —
-   идемпотентно (тот же `event_id`, новой эпохи нет); номер эпохи — **правило эпохи
-   регистрации** (R4): E читается под блокировкой записи из **проверенного текущего** снимка —
-   строки `trust_heads`, если голова ветки, прочитанная в той же транзакции, равна её SHA, а её
-   контекст проверки — текущий (как `record_violation`, `df/publisher/perimeter.py:1021–1034`);
-   эпохи устаревших A или H источником не служат; такого снимка нет — `pending`.
-   Наблюдение с находками завершается исходом **«находка зарегистрирована»** в той же транзакции.
-4. **Продвижение головы** (журнал H проверен; для пары с находками — только после их
-   регистрации по п. 3, и принятая строка несёт `event_id` находки) — транзакция записи
-   `BEGIN IMMEDIATE`: заново читаются строка `trust_heads` и **голова ветки** (гарантия
-   `df/publisher/perimeter.py:1092–1100` сохраняется). Строка не изменилась (`row_version`, SHA,
-   версия проверки) и голова = H — `trust_heads` := H (`row_version + 1`), исход **«H принят»**.
-   Строка изменилась — исход **«вытеснено»** (для пары с находками исход остаётся «находка
-   зарегистрирована» — регистрация уже зафиксирована): голова не принимается; если H остаётся головой,
-   следующий вызов создаёт новое наблюдение (A′, H) от новой A′. Голова ≠ H — тоже «вытеснено».
-   **CAS охраняет только продвижение `trust_heads`**; регистрация находок (п. 3) от него не
-   зависит. Принятие H с находкой нужно для восстановления: блокировку снимает только эпоха с
-   большим номером (правило блокировки), а её человек открывает PR-ом поверх H — потомком
-   принятой H.
-5. **Журнал H не проверен** (временно недоступен), находок нет, контекст проверки не менялся —
-   наблюдение **незавершённое** (`unresolved`): H не принимается, по И корень не `clear`
-   (`unavailable`), оценка повторяется. Контекст сменился — К.
-Терминальные исходы: «H принят», «находка зарегистрирована», «вытеснено», «консервативно» (К). Состояние периметра
-вычисляется в той же транзакции, что читает голову и строки (оба пути `perimeter-status` и
-`trust-status`), — по принятой записи и И.
+**The life cycle of an observation** (the owner of all records is the publisher):
+1. **Creation** — before the call of the verifier, by its own transaction with `COMMIT`: the row (`root_id`,
+   `ctx_id`, A, `row_version`, H or X, P, the route). **One unfinished observation per
+   (`root_id`, `ctx_id`)** — a unique index over the unfinished ones; deduplication — only with
+   an equal `ctx_id`, that is, a provably equivalent scope of the check. The observations of one root with
+   different `ctx_id` are independent, I requires the completion of all; they are processed in the order of creation.
+2. **Evaluation** — `op: trust` on the pinned inputs of `ctx_id` (the pair by SHA, for `merge` — also P). The response is lost or not reconciled (a timeout, broken,
+   unbound) — for a reproducible route with the same check context the observation
+   stays unfinished and is evaluated anew at the next call of any route of the root (the same
+   pair gives the same history findings); otherwise — K.
+3. **Registration of findings** — by its own transaction, **independently of the head advance**: an event for
+   every finding with `request_key` = (`root_id`, `ctx_id`, the kind of the finding, the role of the repo) — different P
+   (and any different inputs) do not merge into one key (the semantics of `df/publisher/perimeter.py:1030`:
+   a matched key is the former event without a new epoch) —
+   idempotent (the same `event_id`, no new epoch); the epoch number — the **rule of the registration
+   epoch** (R4): E is read under the write lock from the **verified current** snapshot —
+   the row of `trust_heads`, if the head of the branch read in the same transaction equals its SHA and its
+   check context is the current one (like `record_violation`, `df/publisher/perimeter.py:1021–1034`);
+   the epochs of outdated A or H do not serve as a source; there is no such snapshot — `pending`.
+   An observation with findings is completed with the outcome **"finding registered"** in the same transaction.
+4. **The head advance** (the log of H is verified; for a pair with findings — only after their
+   registration by item 3, and the accepted row carries the `event_id` of the finding) — a write transaction
+   `BEGIN IMMEDIATE`: the row of `trust_heads` and the **head of the branch** are read anew (the guarantee
+   of `df/publisher/perimeter.py:1092–1100` is kept). The row did not change (`row_version`, the SHA,
+   the version of the check) and the head = H — `trust_heads` := H (`row_version + 1`), the outcome **"H accepted"**.
+   The row changed — the outcome **"superseded"** (for a pair with findings the outcome stays "finding
+   registered" — the registration is already committed): the head is not accepted; if H stays the head,
+   the next call creates a new observation (A′, H) from the new A′. The head ≠ H — also "superseded".
+   **The CAS guards only the advance of `trust_heads`**; the registration of findings (item 3) does not
+   depend on it. The acceptance of H with a finding is needed for recovery: the blocking is lifted only by an epoch with
+   a larger number (the blocking rule), and the human opens it with a PR on top of H — a descendant
+   of the accepted H.
+5. **The log of H is not verified** (temporarily unavailable), there are no findings, the check context did not change —
+   the observation is **unfinished** (`unresolved`): H is not accepted, by I the root is not `clear`
+   (`unavailable`), the evaluation is repeated. The context changed — K.
+The terminal outcomes: "H accepted", "finding registered", "superseded", "conservative" (K). The perimeter state
+is computed in the same transaction that reads the head and the rows (both paths of `perimeter-status` and
+`trust-status`), — by the accepted record and I.
 
-**Маршруты и наблюдения.**
-- `perimeter-status`, H = A, проверка A действительна, digest `source.env` на H = записанному,
-  незавершённых наблюдений нет — проверяющий не вызывается, наблюдения нет (обнаруживать нечего),
-  состояние — по событиям. Иначе — наблюдение (A, H) и `op: trust`.
-- `trust-status` — **всегда** наблюдение (A, H; при H = A — пара (A, A)) и `op: trust` со
-  свежими находками настроек.
-- предпроверка `op: merge` (candidate/finalize) — до вызова наблюдение (A, X, P) маршрута `merge`
-  (P — голова `approval-policy`, закреплённая издателем, К).
-  **Вердикт сам по себе не допуск.** Проверяющему передаётся **предварительный контекст**:
-  состояние корня по И **без учёта собственного наблюдения** этого вызова (иначе `load_trust`,
-  которому для продолжения нужен `clear`, `act_trust.py:655–664`, отказал бы из-за собственного
-  барьера). **Окончательный допуск** — одна транзакция записи издателя (`BEGIN IMMEDIATE`):
-  (1) завершить собственное наблюдение исходом сверенного вердикта; (2) зарегистрировать его
-  находки (п. 3); (3) заново применить И к текущему состоянию — голова ветки, прочитанная в
-  транзакции, = X = принятой записи, нет других незавершённых наблюдений и блокирующих событий;
-  (4) только после `COMMIT` — фаза `armed` (§5.4) и `PUT`. Не выполнено (3) — проверенный отказ
-  `perimeter_blocked`, мержа нет. Несверенный исход — мержа нет; наблюдение повторно
-  оценивается по закреплённым входам (выше) и `PUT` не порождает.
-  Сбой между `COMMIT` допуска и записью `armed` — `PUT` не было; повтор проходит предпроверку
-  заново (новое наблюдение).
+**Routes and observations.**
+- `perimeter-status`, H = A, the check of A is valid, the digest of `source.env` at H = the recorded one,
+  there are no unfinished observations — the verifier is not called, there is no observation (there is nothing to detect),
+  the state — by the events. Otherwise — an observation (A, H) and `op: trust`.
+- `trust-status` — **always** an observation (A, H; at H = A — the pair (A, A)) and `op: trust` with
+  fresh settings findings.
+- the pre-check `op: merge` (candidate/finalize) — before the call an observation (A, X, P) of the route `merge`
+  (P is the head of `approval-policy` pinned by the publisher, K).
+  **The verdict by itself is not an admission.** The verifier is passed a **preliminary context**:
+  the state of the root by I **without taking into account the own observation** of this call (otherwise `load_trust`,
+  which needs `clear` to continue, `act_trust.py:655–664`, would refuse because of its own
+  barrier). **The final admission** is one write transaction of the publisher (`BEGIN IMMEDIATE`):
+  (1) complete its own observation with the outcome of the reconciled verdict; (2) register its
+  findings (item 3); (3) apply I anew to the current state — the head of the branch read in
+  the transaction = X = the accepted record, there are no other unfinished observations and blocking events;
+  (4) only after `COMMIT` — the phase `armed` (§5.4) and `PUT`. (3) is not fulfilled — a verified refusal
+  `perimeter_blocked`, there is no merge. An unreconciled outcome — there is no merge; the observation is re-evaluated
+  on the pinned inputs (above) and does not produce a `PUT`.
+  A crash between the `COMMIT` of the admission and the write of `armed` — there was no `PUT`; a retry passes the pre-check
+  anew (a new observation).
 
-**Кэша нет — инкрементальность из принятой записи.** Проверяющий не хранит фактов: базой
-инкрементальной проверки служит принятая голова A из запроса (издатель сообщает A, номер эпохи,
-digest `source.env` и версию проверки A). При той же версии проверки и том же digest
-`source.env` проверяющий читает по SHA версию журнала на A и новые звенья A → … → H и проверяет
-переходы вперёд, начиная с A → c1; иначе — холодный путь (вся цепочка, включая проверку
-bootstrap). Той же базой пользуется `load_trust` предпроверки `op: merge` — единый общий код
+**There is no cache — incrementality comes from the accepted record.** The verifier stores no facts: the base
+of an incremental check is the accepted head A from the request (the publisher reports A, the epoch number,
+the digest of `source.env` and the version of the check of A). With the same version of the check and the same digest of
+`source.env` the verifier reads by SHA the version of the log at A and the new links A → … → H and checks
+the transitions forward, starting from A → c1; otherwise — the cold path (the whole chain, including the check
+of bootstrap). The same base is used by the `load_trust` of the pre-check `op: merge` — a single common code of
 `act_trust`.
 
-**Холодный путь** — версия проверки сменилась, digest `source.env` иной, H не потомок A, первая
-голова корня: полный проход, ≈ 6 + 3,5·N запросов для N коммитов ветки (оценка по коду
-`read_trust_snapshot`). Оценка производительности (не нормативный предел): 2–11 с при N = 2,
-11–90 с при N = 30. Доступность не обещается по инкрементальному пути: поддерживаемая длина
-истории (холодный проход ≤ половины `DEADLINE` v2 — решение владельца 04.11) и сроки v2 (§5.4)
-устанавливаются строкой-замером §10 (3a) — холодный проход после обновления
-административного дерева. Не уложится в срок предпроверки — план 3a выбирает явный
-поддерживаемый объём или возобновляемую проверку до подписи плана.
+**The cold path** — the version of the check changed, the digest of `source.env` is different, H is not a descendant of A, the first
+head of the root: a full pass, ≈ 6 + 3,5·N requests for N commits of the branch (an estimate by the code of
+`read_trust_snapshot`). An estimate of performance (not a normative limit): 2–11 s at N = 2,
+11–90 s at N = 30. Availability is not promised by the incremental path: the supported length
+of the history (a cold pass ≤ half of the `DEADLINE` of v2 — owner decision 04.11) and the deadlines of v2 (§5.4)
+are established by the measurement row of §10 (3a) — a cold pass after an update
+of the administrative tree. If it does not fit into the deadline of the pre-check — the 3a plan chooses an explicit
+supported volume or a resumable check before the plan is signed.
 
-**Размер вердикта** (R4, R5). Закрытый перечень видов находок, не больше **одной на (вид, роль
-репо)** (роль — `approval-policy` или `df-trust`):
-- история `df-trust`: `not_descendant`, `journal_transition`, `journal_parse`,
+**Verdict size** (R4, R5). A closed list of kinds of findings, no more than **one per (kind, role
+of the repo)** (the role is `approval-policy` or `df-trust`):
+- the history of `df-trust`: `not_descendant`, `journal_transition`, `journal_parse`,
   `bootstrap_mismatch`, `source_env_invalid`, `history_unverifiable`;
-- история источника политики (маршрут-источник `merge`, в том числе его повторная оценка
+- the history of the policy source (the source route `merge`, including its re-evaluation by
   `op: trust`): `policy_history_break`;
-- настройки (по роли): `ruleset_missing`, `rebase_allowed`, `not_public`, `token_write`,
-  `policy_branch_mismatch` (только `approval-policy`).
-Итого не больше 16 допустимых сочетаний «вид × роль» (12 кодов в перечне). Деталь находки — не больше 512 байт UTF-8 (усечение по байтам на
-границе символа). **Обязательный конверт** (R5) ограничен по построению: связка, идентичности,
-SHA, номера, коды; компактный дескриптор `source.env` — digest, полное имя (≤ 140 байт), ветка
-(≤ 255 байт), `bootstrap_activation` (40 hex), число и digest `POLICY_ADMINS` — список не
-передаётся (4000 имён — 88 КиБ — дают те же несколько десятков байт); дескриптор диапазонов —
-не больше **64 эпох** (≤ 8 КиБ). Весь сериализованный вердикт — не больше **32 КиБ**, вдвое ниже
-предела протокола 64 КиБ (§5.4); диагностика усекается по байтам под остаток, обязательные коды
-и поля не усекаются никогда. **Неподдерживаемый размер** (эпох больше 64, ветка или имя длиннее
-предела) — типизированный ответ фиксированного размера `unsupported_size: <поле>`: входы
-неизменны, поэтому это исход воспроизводимый и окончательный — наблюдение завершается по К
-(консервативное событие), `doctor` называет поле. **Выход для `unsupported_size: epochs`** —
-определённый человеческий переход, а не следующая эпоха (журнал нельзя сократить допустимым
-переходом, `governance/act_epochs.py:117`): (1) новый репо `df-trust` с начальным журналом из
-одной эпохи (bootstrap-порядок §6.2); (2) `darkfactory setup-trust --rebind` с полной проверкой
-периметра — неизвестный корень принимается холодно; (3) новые прогоны — прогоны прежнего корня
-операций над PR не получают (§5.8). Текст отказа и строка `doctor` называют этот переход
-дословно. События прежнего корня новый не блокируют (блокировка ограничена `root_id`).
-Очереди находок нет.
+- the settings (by role): `ruleset_missing`, `rebase_allowed`, `not_public`, `token_write`,
+  `policy_branch_mismatch` (only `approval-policy`).
+In total no more than 16 admissible combinations "kind × role" (12 codes in the list). The detail of a finding is no more than 512 bytes of UTF-8 (truncation by bytes at
+a character boundary). **The mandatory envelope** (R5) is bounded by construction: the binding, the identities,
+the SHAs, the numbers, the codes; the compact descriptor of `source.env` — the digest, the full name (≤ 140 bytes), the branch
+(≤ 255 bytes), `bootstrap_activation` (40 hex), the count and the digest of `POLICY_ADMINS` — the list is not
+passed (4000 names — 88 KiB — give the same few dozen bytes); the range descriptor —
+no more than **64 epochs** (≤ 8 KiB). The whole serialized verdict is no more than **32 KiB**, half
+the protocol limit of 64 KiB (§5.4); the diagnostics are truncated by bytes to the remainder, the mandatory codes
+and fields are never truncated. **An unsupported size** (more than 64 epochs, a branch or a name longer than
+the limit) is a typed response of a fixed size `unsupported_size: <field>`: the inputs
+are immutable, so this outcome is reproducible and final — the observation is completed by K
+(a conservative event), `doctor` names the field. **The way out for `unsupported_size: epochs`** is
+a definite human transition, not the next epoch (the log cannot be shortened by an admissible
+transition, `governance/act_epochs.py:117`): (1) a new repo `df-trust` with an initial log of
+one epoch (the bootstrap order of §6.2); (2) `darkfactory setup-trust --rebind` with the full perimeter
+check — the unknown root is accepted cold; (3) new runs — the runs of the former root
+do not get operations on PRs (§5.8). The text of the refusal and the `doctor` row name this transition
+verbatim. The events of the former root do not block the new one (the blocking is bounded by `root_id`).
+There is no queue of findings.
 
-**Свежие проверки — кто и когда.**
+**Fresh checks — who and when.**
 
-| Маршрут | Свежо | Исполнитель |
+| Route | Fresh | Executor |
 |---|---|---|
-| `perimeter-status`, быстрый путь (условия выше) | голова; самоотчёт токена истории издателя; события, наблюдения | издатель. Идентичность и видимость репо, ruleset-ы, `allow_rebase_merge`, самоотчёты прочих credentials — `load_trust` потребителя в том же решении (спека A §6.2 б) |
-| `perimeter-status` иначе; **всегда** `trust-status` | всё выше + `op: trust`: `_named` обоих репо, `source.env` и журнал по SHA, отношение к A, явные `_history_self_report`, `_rulesets`, `_rebase` (сейчас `_rebase`, `act_trust.py:616–631`, проверяет только `approval-policy`; проверка `allow_rebase_merge` у `df-trust` — пункт реализации 3a) | издатель + `df-precheck` |
-| предпроверка `op: merge` | полный `load_trust` в `df-precheck` от базы A + находки настроек | `df-precheck`; издатель — наблюдение и регистрация |
-Поле, которое этому credential не видно (спека A: скрытые административные поля), остаётся явно
-ненаблюдаемым — «непроверенная предпосылка», не «ок».
+| `perimeter-status`, the fast path (the conditions above) | the head; the self-report of the publisher's history token; the events, the observations | the publisher. The identity and the visibility of the repos, the rulesets, `allow_rebase_merge`, the self-reports of the other credentials — the `load_trust` of the consumer in the same decision (spec A §6.2 b) |
+| `perimeter-status` otherwise; **always** `trust-status` | everything above + `op: trust`: `_named` of both repos, `source.env` and the log by SHA, the relation to A, the explicit `_history_self_report`, `_rulesets`, `_rebase` (at present `_rebase`, `act_trust.py:616–631`, checks only `approval-policy`; the check of `allow_rebase_merge` at `df-trust` is an implementation item of 3a) | the publisher + `df-precheck` |
+| the pre-check `op: merge` | the full `load_trust` in `df-precheck` from the base A + the settings findings | `df-precheck`; the publisher — the observation and the registration |
+A field that is not visible to this credential (spec A: hidden administrative fields) stays explicitly
+unobservable — "an unverified prerequisite", not "ok".
 
-**Утрата состояния** — только вместе с базой событий (одна база, один владелец): действует
-«Восстановление базы» ниже и К: восстановление ставит признак `restored`; консервативное событие
-пишется на каждый корень перечисления (включая корни только `trust_heads` и
-`trust_observations`); незавершённые наблюдения копии завершаются по К (контекст их создания
-воспроизвести нельзя — база неполна); корень, впервые увиденный после восстановления, — по К
-(выше, «Идентичность корня»).
+**A loss of state** — only together with the event database (one database, one owner): the
+"Restoration of the database" below and K apply: a restoration sets the attribute `restored`; a conservative event
+is written for every root of the enumeration (including the roots of `trust_heads` and
+`trust_observations` only); the unfinished observations of the copy are completed by K (the context of their creation
+cannot be reproduced — the database is incomplete); a root first seen after a restoration — by K
+(above, "The identity of the root").
 
-**Граница** (rev 11). Проверку снимка и отношения голов выполняет `df-precheck`;
-скомпрометированный проверяющий может сообщить неверный номер эпохи, ложный `descendant` или
-скрыть находку — как и неверный вердикт мержа (§5.4 «Граница»). Это ограничивают пины и хеши
-дерева (§3.9), сверка связки и идентичности издателем и проверка фактов доставки по спеке A.
-**Находки настроек — на момент наблюдения.** Временное снятие ruleset-а, разрешение rebase,
-смена видимости или выдача права записи токену истории, отменённые до того, как издатель
-зарегистрировал ответ проверяющего, могут не попасть в журнал. Это допустимо, потому что все
-эти настройки меняет **только администратор** репо доверия — у агентов нет ни права записи, ни
-bypass (§2.3, самоотчёт), — а скрытое административное изменение защиты человеком —
-доверенная предпосылка, которую спека не обещает обнаружить (§0; спека A §6.1, таблица
-предпосылок). **Общее правило границы** (R4): сохранённый снимок доказывает проверенные
-свойства содержимого и графа; **происхождение изменения и непрерывность защиты доказываются
-только там, где предусмотрены отдельные проверки.** Примеры того, что снимок `df-trust` не
-доказывает (перечень не исчерпывающий): правильно оформленный прямой push при снятой защите;
-корректный многокоммитный rebase, если версии журнала допустимы; корректные коммиты, доставленные
-через bypass; временный уход ветки и возврат до создания долговечного наблюдения; откат
-`approval-policy` при неизменном `df-trust` (принятая голова хранится только для `df-trust`;
-предел признан спекой A §6.1). Причина — читатель `df-trust` не сверяет звенья цепочки с PR
-(`_chain`, `act_trust.py:298–320`, читает только родителей), в отличие от проверки формы
-истории источника политики (спека A §6.1 п. 4); проверка происхождения звеньев `df-trust` —
-**вне 3a**, названная предпосылка и пункт спеки A. Изменение
-`source.env` или `bootstrap_activation` **вне** закреплённой ветки на решения не влияет — читается
-только закреплённая ветка; изменение **в** ней — коммит истории (выше). Смена default branch
-`approval-policy` (С-2) — настройка, на момент наблюдения. **Оператор в `df-history`** имеет
-полное право прочитать и вынести токен истории — это не доступ к статусу, а владение копией
-credential; исключение оператора из группы уже прочитанные копии не отзывает — отзыв доступа
-означает перевыпуск токена (§6.2). Токен только для чтения публичных репо, поэтому вынесенная
-копия даёт квоту запросов, а не запись. **Срок службы корня конечен:** не больше 64 эпох
-(«Размер вердикта»); `--rebind` той же тройки его не обнуляет (журнал тот же); продолжение —
-новый корень (новый репо или ветка) и `--rebind`.
+**Boundary** (rev 11). The check of the snapshot and of the relation of the heads is performed by `df-precheck`;
+a compromised verifier can report a wrong epoch number, a false `descendant` or
+hide a finding — like a wrong merge verdict (§5.4 "Boundary"). This is limited by the pins and the hashes
+of the tree (§3.9), the reconciliation of the binding and of the identity by the publisher and the check of the delivery facts per spec A.
+**The settings findings — as of the moment of the observation.** A temporary removal of a ruleset, a permission of rebase,
+a change of visibility or a grant of the write right to the history token, undone before the publisher
+registered the response of the verifier, may not get into the log. This is admissible because all
+these settings are changed **only by the administrator** of the trust repo — the agents have neither the write right nor
+bypass (§2.3, the self-report), — and a hidden administrative change of the protection by a human is
+a trusted prerequisite that the spec does not promise to detect (§0; spec A §6.1, the table
+of prerequisites). **The general boundary rule** (R4): a saved snapshot proves the verified
+properties of the content and of the graph; **the provenance of a change and the continuity of the protection are proved
+only where separate checks are provided.** Examples of what a snapshot of `df-trust` does not
+prove (the list is not exhaustive): a properly formed direct push with the protection removed;
+a correct multi-commit rebase, if the versions of the log are admissible; correct commits delivered
+through bypass; a temporary departure of the branch and a return before the creation of a durable observation; a rollback of
+`approval-policy` with `df-trust` unchanged (the accepted head is stored only for `df-trust`;
+the limit is acknowledged by spec A §6.1). The reason — the reader of `df-trust` does not reconcile the links of the chain with PRs
+(`_chain`, `act_trust.py:298–320`, reads only the parents), unlike the check of the form
+of the history of the policy source (spec A §6.1 item 4); the check of the provenance of the links of `df-trust` is
+**outside 3a**, a named prerequisite and an item of spec A. A change of
+`source.env` or `bootstrap_activation` **outside** the pinned branch does not affect decisions — only
+the pinned branch is read; a change **in** it is a commit of the history (above). A change of the default branch of
+`approval-policy` (C-2) is a setting, as of the moment of the observation. **The operator in `df-history`** has
+the full right to read and take out the history token — this is not access to the status but possession of a copy
+of the credential; the exclusion of the operator from the group does not revoke the copies already read — a revocation of access
+means a reissue of the token (§6.2). The token is only for reading public repos, so a copy taken out
+gives a request quota, not write access. **The service life of a root is finite:** no more than 64 epochs
+("Verdict size"); a `--rebind` of the same triple does not reset it (the log is the same); the continuation is
+a new root (a new repo or branch) and `--rebind`.
 
-**Операции и их сверка** (rev 11):
+**The operations and their reconciliation** (rev 11):
 
-| Операция | Пользователь ОС | Credentials | Код | Кто и как сверяет |
+| Operation | OS user | Credentials | Code | Who reconciles and how |
 |---|---|---|---|---|
-| `op: trust` | `df-precheck` (без состояния) | токен истории сам; токена продукта нет | `act_trust` + `site/`, чтение пары по SHA | издатель — схема, связка, корень, пара = наблюдению, `admin_digest` |
-| `perimeter-status`, `trust-status` | `df-publisher` | токен истории сам — голова и самоотчёт | `df/publisher`, stdlib; принятые головы и наблюдения в `events.sqlite`; вне быстрого пути и всегда для `trust-status` — наблюдение и `op: trust` (инвариант И) | потребитель (`act_journal_wire`) — SHA и номер против своего `Trust`; root — схема и корень (§5.2) |
-| предпроверка candidate/finalize (`op: merge` v2) | `df-precheck` | производный токен продукта (stdin); токен истории сам | `act_premerge`-ядро / решение доставки + `site/` | издатель — связка 2b, `admin_digest`, `snapshot_sha` = X, мержер |
-| предпроверка stop (v1) | `df-precheck` | производный токен продукта | `act_precheck` v1 без изменений | издатель — как в 2b |
-| `setup-trust`: проверка периметра | человек без root | временный PAT человека (§6.2) | `df/`, stdlib REST JSON; шаблоны — фиксированный текст | человек; невидимое PAT — разрешённая непроверенная предпосылка |
-| `setup-trust`: запись привязки и профиля истории | root | — | `df/`, stdlib; значения — из аргументов человека | строгий разбор записанного; из ответов читателей путей не берёт |
-| `doctor` уровня 3 | root | — | `self-check` + `trust-status` | root — схема и корень |
-| `policy preview`, проверки `setup-repo` | человек без root | credentials человека — продукты и настройки GitHub; источники доверия — транспортом привязки (оператор в `df-history`, отдельный `HOME` вызова) | дерево с `site/` (§3.9) | человек; состояние периметра — `sudo darkfactory trust status`, привязано к своему SHA снимка; расхождение = «неполно» (§7.2) |
+| `op: trust` | `df-precheck` (stateless) | the history token itself; there is no product token | `act_trust` + `site/`, the reading of the pair by SHA | the publisher — the schema, the binding, the root, the pair = the observation, `admin_digest` |
+| `perimeter-status`, `trust-status` | `df-publisher` | the history token itself — the head and the self-report | `df/publisher`, stdlib; the accepted heads and the observations in `events.sqlite`; outside the fast path and always for `trust-status` — an observation and `op: trust` (invariant I) | the consumer (`act_journal_wire`) — the SHA and the number against its own `Trust`; root — the schema and the root (§5.2) |
+| the candidate/finalize pre-check (`op: merge` v2) | `df-precheck` | the derived token of the product (stdin); the history token itself | the `act_premerge` core / the delivery decision + `site/` | the publisher — the binding of 2b, `admin_digest`, `snapshot_sha` = X, the merger |
+| the stop pre-check (v1) | `df-precheck` | the derived token of the product | `act_precheck` v1 without changes | the publisher — as in 2b |
+| `setup-trust`: the perimeter check | the human without root | the human's temporary PAT (§6.2) | `df/`, stdlib REST JSON; the templates — fixed text | the human; what is invisible to the PAT is a permitted unverified prerequisite |
+| `setup-trust`: the write of the binding and of the history profile | root | — | `df/`, stdlib; the values — from the human's arguments | a strict parse of what was written; it takes no paths from the responses of the readers |
+| `doctor` of level 3 | root | — | `self-check` + `trust-status` | root — the schema and the root |
+| `policy preview`, the checks of `setup-repo` | the human without root | the human's credentials — the products and the settings of GitHub; the trust sources — by the transport of the binding (the operator in `df-history`, a separate `HOME` of the call) | the tree with `site/` (§3.9) | the human; the perimeter state — `sudo darkfactory trust status`, bound to its own SHA of the snapshot; a divergence = "incomplete" (§7.2) |
 
-**Таблица запросов** (обязательна в плане этапа 3a, проверяется на стенде): каждый обязательный
-запрос `load_trust`/`act_premerge` → credential (или анонимно) → поведение при отказе
-(`Unavailable`). Скрытые административные поля (`bypass_actors`, настройки мержа) не
-компенсируются повышением прав: их проверяет человек при установке (§6.2), рантайм применяет
-правила спеки A §6.2 б.
+**The table of requests** (mandatory in the stage 3a plan, checked on the stand): every mandatory
+request of `load_trust`/`act_premerge` → the credential (or anonymously) → the behaviour at a refusal
+(`Unavailable`). Hidden administrative fields (`bypass_actors`, the merge settings) are not
+compensated by raising rights: they are checked by the human at installation (§6.2), the runtime applies
+the rules of spec A §6.2 b.
 
-**Журнал событий периметра** (спека A rev 16 §6.3). Хранилище — **транзакционная SQLite**
-`/var/lib/df/perimeter/events.sqlite`, которую **открывает только издатель** (каталог `0700`,
-владелец `df-publisher`). Потребители состояние базы не читают: перед каждым решением адаптер
-вызывает операцию издателя `perimeter-status` и получает `blocked` / `clear` / `unavailable`.
-Так нет ни чтения без прав записи, ни восстановления hot journal читателем: восстановление после
-сбоя выполняет SQLite в процессе издателя при первом открытии.
+**The perimeter event log** (spec A rev 16 §6.3). The store is a **transactional SQLite**
+`/var/lib/df/perimeter/events.sqlite`, which is **opened only by the publisher** (the directory `0700`,
+owned by `df-publisher`). Consumers do not read the state of the database: before every decision the adapter
+calls the publisher's operation `perimeter-status` and gets `blocked` / `clear` / `unavailable`.
+This way there is neither a read without write rights nor a recovery of a hot journal by a reader: the recovery after
+a crash is performed by SQLite in the publisher's process at the first opening.
 
-- Режим журнала `DELETE`, **`synchronous = EXTRA`** (для `DELETE` синхронизирует и каталог после
-  удаления журнала: подтверждённая транзакция переживает потерю питания); эффективные настройки
-  проверяются при каждом открытии; `done` — только после успешного `COMMIT`.
-- Каждое изменение — одна транзакция; конкурентные писатели сериализуются блокировкой базы с
-  ограниченным ожиданием (`busy_timeout`); исчерпание — `unavailable` операции.
-- **Целостность:** при каждом открытии — `PRAGMA integrity_check` (полная: включает индексы и
-  ограничения `UNIQUE`) и прикладные инварианты (известные состояния, каждое `transitions` ссылается
-  на существующее событие, `registered` имеет номер эпохи). Провал — `unavailable` и обращение к
-  человеку. Поддерживаемый объём — до 10 000 событий на установку (нарушения редки); на этом
-  объёме проверка входит в бюджет операции (проверяется приёмкой); при приближении к пределу —
-  предупреждение `doctor`, превышение — `unavailable` до решения человека.
-- **Платформенные предпосылки** (в план этапа 2): на macOS — `PRAGMA fullfsync = ON` (иначе
-  `fsync` Darwin не гарантирует запись на носитель); фиксация эффективных параметров соединения и
-  файловой системы; приёмка проверяет восстановление после падения процесса. Сохранность
-  подтверждённого `COMMIT` при потере питания утверждается по документации SQLite для
-  выбранных прагм и в v1 не испытывается (rev 9, решение владельца 26.10; прежде —
-  имитация в VM со сбросом).
+- The journal mode `DELETE`, **`synchronous = EXTRA`** (for `DELETE` it also syncs the directory after
+  the removal of the journal: a committed transaction survives power loss); the effective settings
+  are checked at every opening; `done` — only after a successful `COMMIT`.
+- Every change is one transaction; concurrent writers are serialized by the lock of the database with
+  a bounded waiting (`busy_timeout`); exhaustion — `unavailable` of the operation.
+- **Integrity:** at every opening — `PRAGMA integrity_check` (full: includes the indexes and
+  the `UNIQUE` constraints) and the application invariants (known states, every `transitions` refers
+  to an existing event, `registered` has an epoch number). A failure — `unavailable` and an appeal to
+  the human. The supported volume — up to 10 000 events per installation (violations are rare); at this
+  volume the check fits into the budget of the operation (checked by acceptance); when approaching the limit —
+  a `doctor` warning, exceeding it — `unavailable` until the human's decision.
+- **Platform prerequisites** (into the stage 2 plan): on macOS — `PRAGMA fullfsync = ON` (otherwise
+  the `fsync` of Darwin does not guarantee the write to the medium); the recording of the effective parameters of the connection and
+  of the file system; acceptance checks the recovery after a crash of the process. The preservation
+  of a committed `COMMIT` at power loss is asserted by the SQLite documentation for
+  the chosen pragmas and is not tested in v1 (rev 9, owner decision 26.10; formerly —
+  an imitation in a VM with a reset).
 
-**Модель.**
+**The model.**
 
-| Таблица | Поля |
+| Table | Fields |
 |---|---|
-| `events` | `event_id`, `root_id`, `request_key` (**уникален**: отправитель + операция + digest запроса; для находок доверия — (`root_id`, `ctx_id`, вид находки, роль репо), для консервативного события — (`root_id`, `ctx_id`, `conservative`), rev 11), `request_id`, нарушенный репо (роль и `repository_id`), источник обнаружения, `observed_at`, `registered_at`, `state`, `epoch` (NULL пока `pending`), provenance наблюдения (SHA снимков или `unavailable: <причина>`), `detail` |
-| `transitions` | `event_id`, переход, время, `epoch`, provenance завершения, кто (издатель / человек), evidence |
-| `trust_heads` (rev 11) | `root_id` (уникален), принятый SHA, номер последней эпохи, digest `source.env`, `admin_digest` и версия правил проверки, `row_version`, время, `event_id` находки или NULL; продвигается только транзакцией записи с проверкой неизменности (`row_version`) |
-| `trust_observations` (rev 11) | `observation_id`, `root_id`, `ctx_id` (идентичность полного контекста: маршрут-источник, параметры привязки, `admin_digest`, версия правил, все закреплённые SHA), A, `row_version` A, H или X, для `merge` — полное имя, ветка и P источника политики и digest дескриптора диапазонов (после первого сверенного вердикта), маршрут-источник, время создания, исход (`open`/`unresolved`/`accepted`/`finding_registered`/`superseded`/`conservative`), `event_id` находок или консервативного события; уникальный индекс (`root_id`, `ctx_id`) среди незавершённых (`open`, `unresolved`); незавершённое наблюдение — часть И, завершение без точного воспроизведения — К |
+| `events` | `event_id`, `root_id`, `request_key` (**unique**: the sender + the operation + the digest of the request; for trust findings — (`root_id`, `ctx_id`, the kind of the finding, the role of the repo), for a conservative event — (`root_id`, `ctx_id`, `conservative`), rev 11), `request_id`, the violated repo (the role and `repository_id`), the source of detection, `observed_at`, `registered_at`, `state`, `epoch` (NULL while `pending`), the provenance of the observation (the SHAs of the snapshots or `unavailable: <reason>`), `detail` |
+| `transitions` | `event_id`, the transition, the time, `epoch`, the provenance of the completion, who (the publisher / the human), the evidence |
+| `trust_heads` (rev 11) | `root_id` (unique), the accepted SHA, the number of the last epoch, the digest of `source.env`, `admin_digest` and the version of the rules of the check, `row_version`, the time, the `event_id` of the finding or NULL; advanced only by a write transaction with a check of immutability (`row_version`) |
+| `trust_observations` (rev 11) | `observation_id`, `root_id`, `ctx_id` (the identity of the full context: the source route, the parameters of the binding, `admin_digest`, the version of the rules, all pinned SHAs), A, the `row_version` of A, H or X, for `merge` — the full name, the branch and P of the policy source and the digest of the range descriptor (after the first reconciled verdict), the source route, the creation time, the outcome (`open`/`unresolved`/`accepted`/`finding_registered`/`superseded`/`conservative`), the `event_id` of the findings or of the conservative event; a unique index (`root_id`, `ctx_id`) among the unfinished ones (`open`, `unresolved`); an unfinished observation is a part of I, a completion without an exact reproduction is K |
 
-`root_id` — стабильная идентичность корня: `host`, `df_trust_repository_id` и ветка — отдельными
-колонками (кодирование имени ветки с `/` не нужно); номера эпох сравниваются только внутри
-одного `root_id`.
+`root_id` is the stable identity of the root: `host`, `df_trust_repository_id` and the branch — as separate
+columns (no encoding of a branch name with `/` is needed); epoch numbers are compared only inside
+one `root_id`.
 
-**Состояния события.**
+**The states of an event.**
 
-| Состояние | Как возникает | Блокирует решения корня |
+| State | How it arises | Blocks the decisions of the root |
 |---|---|---|
-| `pending` | `record-violation` при недоступном журнале эпох | **да**, всегда |
-| `registered(E)` | `record-violation` при доступном журнале — `E` = номер последней эпохи корня в момент регистрации; или завершение `pending` | пока номер последней эпохи корня `≤ E` |
-| — (отметка) | человек: `darkfactory trust marker resolve <event_id>` — аудиторская отметка с evidence | **не меняет** правила блокировки: блокировку снимает только эпоха с большим номером |
+| `pending` | `record-violation` with an unavailable epoch log | **yes**, always |
+| `registered(E)` | `record-violation` with an available log — `E` = the number of the last epoch of the root at the moment of the registration; or the completion of `pending` | while the number of the last epoch of the root is `≤ E` |
+| — (a note) | the human: `darkfactory trust marker resolve <event_id>` — an audit note with evidence | **does not change** the blocking rule: the blocking is lifted only by an epoch with a larger number |
 
-**Операции.**
-- `record-violation` (§5.3): идемпотентна по `request_key` — повтор после сбоя находит строку и
-  возвращает прежний `event_id` и состояние, **новой эпохи не назначает**; тот же `request_id` с
-  другим содержимым — отказ (§5.6).
-- `perimeter-status`: издатель сам читает голову закреплённой ветки `df-trust`. Если её SHA ≠
-  `expected_snapshot_sha` — ответ `stale_snapshot` с актуальным SHA: потребитель перезагружает
-  доверенный контекст и повторяет (ограниченное число раз, затем `Unavailable`); **старый снимок
-  клиент выбрать не может** — издатель принимает только совпадающий с текущей головой. При
-  совпадении: если есть `pending` корня — в одной транзакции переводит каждое в `registered(E)` с
-  номером последней эпохи **этого снимка**, затем вычисляет состояние относительно эпох этого же
-  снимка. Ответ несёт SHA снимка и номер последней эпохи; потребитель сверяет их с `Trust.root` и
-  `Trust.epochs` (расхождение — `Unavailable`). Номер последней эпохи снимка издатель берёт из
-принятой записи или из сверенного вердикта `op: trust` — по жизненному циклу наблюдения и
-инварианту И (rev 11, выше).
-**Не кешируется** (состояние вычисляется заново; принятая запись — не кэш): каждый вызов, включая повтор с
-  тем же `request_id`, вычисляется заново; повтор не дублирует переходы `pending` (они
-  идемпотентны в транзакции), но не воспроизводит прежнее разрешение (исключение из §5.6, как у
-  `read-token`). Запрос после `stale_snapshot` с новым `expected_snapshot_sha` — **новый**
-  `request_id`; повтор неизменённого запроса сохраняет id. `stale_snapshot` — типизированный исход
-  схемы ответа. Адаптер потребителя вызывает её **перед каждым решением**; потребитель не
-  может писать сам. Постоянная недоступность журнала эпох — `unavailable` (корректный
-  fail-closed); восстановление доступности даёт прогресс без участия исходного агента.
-- Человек: `inspect` (просмотр), `resolve` (аудиторская отметка); строки не удаляются.
-- **Без привязки** (`trust.toml` нет, rev 9, этап 2a): `perimeter-status` — `unavailable:
-  no_binding`, `record-violation` — `refused: no_binding`; события не регистрируются.
+**The operations.**
+- `record-violation` (§5.3): idempotent by `request_key` — a retry after a crash finds the row and
+  returns the former `event_id` and state, **does not assign a new epoch**; the same `request_id` with
+  different content is a refusal (§5.6).
+- `perimeter-status`: the publisher itself reads the head of the pinned branch of `df-trust`. If its SHA ≠
+  `expected_snapshot_sha` — the response `stale_snapshot` with the current SHA: the consumer reloads
+  the trusted context and repeats (a bounded number of times, then `Unavailable`); **the client cannot
+  choose an old snapshot** — the publisher accepts only the one matching the current head. At
+  a match: if there are `pending` of the root — in one transaction it moves each to `registered(E)` with
+  the number of the last epoch of **this snapshot**, then computes the state relative to the epochs of this same
+  snapshot. The response carries the SHA of the snapshot and the number of the last epoch; the consumer reconciles them with `Trust.root` and
+  `Trust.epochs` (a divergence — `Unavailable`). The number of the last epoch of the snapshot the publisher takes from
+the accepted record or from the reconciled verdict of `op: trust` — by the life cycle of the observation and
+invariant I (rev 11, above).
+**It is not cached** (the state is computed anew; the accepted record is not a cache): every call, including a repeat with
+  the same `request_id`, is computed anew; a repeat does not duplicate the `pending` transitions (they
+  are idempotent in the transaction), but does not reproduce the former permission (an exception from §5.6, as for
+  `read-token`). A request after `stale_snapshot` with a new `expected_snapshot_sha` is a **new**
+  `request_id`; a repeat of an unchanged request keeps the id. `stale_snapshot` is a typed outcome
+  of the response schema. The adapter of the consumer calls it **before every decision**; the consumer
+  cannot write itself. A permanent unavailability of the epoch log is `unavailable` (a correct
+  fail-closed); a restoration of availability gives progress without the participation of the original agent.
+- The human: `inspect` (viewing), `resolve` (an audit note); rows are not removed.
+- **Without a binding** (no `trust.toml`, rev 9, stage 2a): `perimeter-status` — `unavailable:
+  no_binding`, `record-violation` — `refused: no_binding`; events are not registered.
 
-**Правило блокировки.** Решение корня запрещено, если есть событие этого `root_id` в состоянии
-`pending` или `registered(E)` с `E ≥` номера последней эпохи корня. Состояние вычисляет издатель
-по `events` и `transitions`. Нечитаемая или непрошедшая проверку база — `unavailable`.
+**The blocking rule.** A decision of the root is forbidden if there is an event of this `root_id` in the state
+`pending` or `registered(E)` with `E ≥` the number of the last epoch of the root. The state is computed by the publisher
+from `events` and `transitions`. An unreadable database or one that failed the check is `unavailable`.
 
-**Восстановление базы** (повреждение, потеря): только человек. Восстановленная из копии или
-новая база **не считается полной**: при вводе в работу издатель для каждого известного корня
-установки записывает консервативное событие `registered(E)` с номером последней эпохи на момент
-восстановления (источник — «восстановление базы»). Блокировка снимается только следующей эпохой,
-которую человек открывает после проверки периметра; так забытое событие устаревшей копии не
-становится разрешением.
+**Restoration of the database** (damage, loss): only the human. A database restored from a copy or
+a new one is **not considered complete**: when it is put into operation the publisher, for every known root
+of the installation, records a conservative event `registered(E)` with the number of the last epoch at the moment
+of the restoration (the source — "database restoration"). The blocking is lifted only by the next epoch,
+which the human opens after a check of the perimeter; this way a forgotten event of an outdated copy does not
+become a permission.
 
-**Семантика момента** — консервативная: эпоха назначается при регистрации или завершении, а не
-по времени обнаружения; `observed_at` хранится отдельно. Обнаружение в E1 с регистрацией после
-открытия E2 блокирует до E3.
+**The semantics of the moment** is conservative: the epoch is assigned at registration or completion, not
+by the time of detection; `observed_at` is stored separately. A detection in E1 with a registration after
+the opening of E2 blocks until E3.
 
-**Область распространения.** Внутри установки зарегистрированное событие **обязательно**
-учитывается всеми её потребителями (общая база). Между установками (другие машины) сохраняется
-ограничение спеки A §6.3: до записи человека в журнал эпох `df-trust` они не обязаны
-останавливаться.
+**The scope of propagation.** Inside an installation a registered event is **mandatorily**
+taken into account by all its consumers (a common database). Between installations (other machines) the limitation
+of spec A §6.3 remains: until the human's record in the epoch log of `df-trust` they are not obliged
+to stop.
 
-**Эксплуатационные пределы.** Индексы по `root_id` и `state`; `doctor` показывает число событий,
-размер базы и свободное место; при невозможности записи (диск) — явный отказ операции,
-подтверждённые транзакции не теряются. Архивирование вне v1 (предел — выше).
+**Operational limits.** Indexes by `root_id` and `state`; `doctor` shows the number of events,
+the size of the database and the free space; when a write is impossible (the disk) — an explicit refusal of the operation,
+committed transactions are not lost. Archiving is outside v1 (the limit is above).
 
-**Тесты:** обнаружение → журнал эпох недоступен → отзыв прав → перезапуск без смены эпохи →
-блокировка (`pending`) → журнал доступен → `perimeter-status` → `registered(E)` → новая эпоха →
-разблокировка; переход эпохи между обнаружением и регистрацией; повтор `record-violation` после
-сбоя между фиксацией транзакции и ответом (тот же `event_id`, без новой эпохи); два конкурентных
-разных события; два конкурентных `perimeter-status` с `pending`; `--rebind` с тем же
-`approval-policy` и смена ветки корня (события и сообщения старого корня не действуют в новом);
-аварийное завершение писателя → следующий `perimeter-status` (восстановление в процессе
-издателя) → подтверждённое событие на месте; рассогласование индекса и таблицы, нарушение
-`UNIQUE`, неизвестное состояние → `unavailable`; восстановление из устаревшей копии →
-консервативное событие на каждый корень; `resolve` не снимает блокировку; клиентский номер эпохи
-игнорируется; нарушение только `df-trust`; исчерпание места; 10 000 событий — в бюджете
-операции; вызов `perimeter-status` через настоящий `sudo` обеими ролями.
+**Tests:** a detection → the epoch log is unavailable → a revocation of rights → a restart without a change of epoch →
+blocking (`pending`) → the log is available → `perimeter-status` → `registered(E)` → a new epoch →
+unblocking; a transition of the epoch between the detection and the registration; a retry of `record-violation` after
+a crash between the commit of the transaction and the response (the same `event_id`, without a new epoch); two concurrent
+different events; two concurrent `perimeter-status` with `pending`; `--rebind` with the same
+`approval-policy` and a change of the branch of the root (the events and messages of the old root are not in force in the new one);
+an abnormal termination of the writer → the next `perimeter-status` (the recovery in the publisher's
+process) → the committed event is in place; a mismatch of an index and a table, a violation of
+`UNIQUE`, an unknown state → `unavailable`; a restoration from an outdated copy →
+a conservative event for every root; `resolve` does not lift the blocking; a client epoch number
+is ignored; a violation of `df-trust` only; exhaustion of space; 10 000 events — within the budget
+of the operation; a call of `perimeter-status` through the real `sudo` by both roles.
 
-### 6.2. Источник доверия и полная проверка периметра (`darkfactory setup-trust`)
+### 6.2. The trust source and the full perimeter check (`darkfactory setup-trust`)
 
-Выполняется один раз на установку, в контексте человека, его credentials. **Credential проверки
-периметра** (rev 11) — отдельный короткоживущий fine-grained PAT человека, только чтение, «Only
-select repositories» = два репо доверия; используется только шагом проверки периметра человеком
-(не издателем, не модельными ролями, не предпроверкой мержа; никогда не токен истории);
-отзывается после приёмки. Fine-grained токен всегда читает публичные репо независимо от выбора
-— выбор ограничивает только права администрирования. Права по вызываемым API (подтверждаются
-на стенде вызовом каждого API, код ответа — в evidence; 403/404 — «не проверено», не «ок»):
-`GET /repos/{r}` и настройки мержа, ruleset-ы с `bypass_actors`, защита ветки, deploy keys,
-`actions/permissions` — Administration: read; коллабораторы — Metadata: read; hooks — Webhooks:
-read; environments — Environments: read; тариф — Plan: read (аккаунт). Установки сторонних App
-на репо PAT не видит — разрешённая непроверенная предпосылка с подтверждением человеком в
-интерфейсе; своё App проверяет издатель JWT-ом (§6.1).
+It is performed once per installation, in the human's context, with their credentials. **The credential of the perimeter
+check** (rev 11) is a separate short-lived fine-grained PAT of the human, read only, "Only
+select repositories" = the two trust repos; it is used only by the step of the perimeter check by the human
+(not by the publisher, not by the model roles, not by the merge pre-check; never the history token);
+it is revoked after acceptance. A fine-grained token always reads public repos regardless of the choice
+— the choice limits only the administration rights. The rights by the APIs called (confirmed
+on the stand by a call of every API, the response code — into the evidence; 403/404 — "not checked", not "ok"):
+`GET /repos/{r}` and the merge settings, the rulesets with `bypass_actors`, branch protection, deploy keys,
+`actions/permissions` — Administration: read; collaborators — Metadata: read; hooks — Webhooks:
+read; environments — Environments: read; the plan — Plan: read (the account). The installations of third-party Apps
+on a repo are not visible to the PAT — a permitted unverified prerequisite with a confirmation by the human in
+the interface; one's own App is checked by the publisher with a JWT (§6.1).
 
-**Bootstrap-порядок** (для пустых репо; для уже используемых защиту временно снимать нельзя):
-1. **Начальная база.** Человек создаёт `approval-policy` и `df-trust`; в каждом появляется
-   базовая ветка с начальным коммитом. Начальная база фиксируется отдельно от первой активации и
-   не объявляется PR-мержем.
-2. **Окончательная защита репо доверия:** ruleset доверенной ветки — только PR, запрет force-push
-   и удаления, `bypass_actors` пуст или только из `POLICY_ADMINS`; `allow_rebase_merge = false`.
-   Проверка **доступности rulesets на тарифе**: для приватных личных репо нужен GitHub Pro;
-   недоступность обязательной защиты — стоп установки, без автоматической смены видимости и
-   тарифа.
-3. **Ruleset репо доверия** — обязательный PR **без обязательного второго approve** по
-   умолчанию (решение владельца 13.10): доверенный человек управляет политикой, PR сохраняет
-   проверяемый способ изменения и историю. Дополнительный обязательный approve — явно выбранное
-   усиление; число записей в `POLICY_ADMINS` его не включает; существующее более строгое правило
-   установщик не ослабляет. Это относится только к репо доверия — человеческий approve брифов и
-   узлов продукта обязателен всегда.
-4. **Установочные изменения человеком через PR:** в `approval-policy` — `policy/approvers.env`,
-   `policy/actors.yaml`, `policy/modes.yaml` (первая активация = `bootstrap_activation`); в
-   `df-trust` — `source.env` (`POLICY_ADMINS`, адрес и ветка источника, `bootstrap_activation`) и
-   `epochs.yaml` с одной открытой эпохой (якорь = `bootstrap_activation`). `df` даёт шаблоны.
-   Перед первым PR установщик показывает публикуемое содержимое (§2.3).
-5. **Привязка** `/etc/df/trust.toml` (§3.7) — человек, через `sudo`; значения (`repository_id`,
-   ветки) — из аргументов человека, root строго разбирает записанное. Ветка `approval-policy`,
-   закреплённая в `source.env`, обязана быть default branch репо (спека A rev 18, С-2) —
-   проверяется до записи. **Профиль токена истории** (rev 11): человек создаёт отдельный
-   минимальный read-only токен (classic без scopes или fine-grained «public repositories,
-   read-only»); root записывает профиль в `/etc/df/history-gh` (`root:df-history`, `0750`/`0640`,
-   токен в `hosts.yml`) и ключ `history_gh_config_dir`; токен — не PAT проверки периметра. Затем
-   root проверяет чтение корня операцией `trust-status` (§5.2); `unavailable` — установка не
-   завершена. Смена корня — отдельная человеческая операция `darkfactory setup-trust --rebind` с
-   новой полной проверкой; прогоны прежнего корня операций над PR не получают (§5.8; в 2a
-   корень сверяется только у операций периметра, `df/publisher/perimeter.py:_check_root`
-   `:1159–1167` — пункт плана 3a).
+**The bootstrap order** (for empty repos; for those already in use the protection cannot be temporarily removed):
+1. **The initial base.** The human creates `approval-policy` and `df-trust`; in each there appears
+   a base branch with an initial commit. The initial base is recorded separately from the first activation and
+   is not declared a PR merge.
+2. **The final protection of the trust repos:** the ruleset of the trusted branch — only PR, a ban on force-push
+   and deletion, `bypass_actors` is empty or only from `POLICY_ADMINS`; `allow_rebase_merge = false`.
+   The check of the **availability of rulesets on the plan**: for private personal repos GitHub Pro is needed;
+   the unavailability of the mandatory protection is a stop of the installation, without an automatic change of visibility or
+   of the plan.
+3. **The ruleset of a trust repo** — a mandatory PR **without a mandatory second approve** by
+   default (owner decision 13.10): a trusted human manages the policy, a PR keeps
+   a verifiable way of change and the history. An additional mandatory approve is an explicitly chosen
+   strengthening; the number of records in `POLICY_ADMINS` does not turn it on; the installer does not weaken an existing stricter
+   rule. This concerns only the trust repos — the human approve of the briefs and
+   nodes of a product is always mandatory.
+4. **The installation changes by the human through a PR:** in `approval-policy` — `policy/approvers.env`,
+   `policy/actors.yaml`, `policy/modes.yaml` (the first activation = `bootstrap_activation`); in
+   `df-trust` — `source.env` (`POLICY_ADMINS`, the address and the branch of the source, `bootstrap_activation`) and
+   `epochs.yaml` with one open epoch (the anchor = `bootstrap_activation`). `df` gives templates.
+   Before the first PR the installer shows the content to be published (§2.3).
+5. **The binding** `/etc/df/trust.toml` (§3.7) — the human, through `sudo`; the values (`repository_id`,
+   the branches) — from the human's arguments, root strictly parses what was written. The branch of `approval-policy`
+   pinned in `source.env` must be the default branch of the repo (spec A rev 18, C-2) —
+   checked before the write. **The profile of the history token** (rev 11): the human creates a separate
+   minimal read-only token (classic without scopes or fine-grained "public repositories,
+   read-only"); root writes the profile to `/etc/df/history-gh` (`root:df-history`, `0750`/`0640`,
+   the token in `hosts.yml`) and the key `history_gh_config_dir`; the token is not the PAT of the perimeter check. Then
+   root checks the reading of the root with the operation `trust-status` (§5.2); `unavailable` — the installation is not
+   finished. A change of the root is a separate human operation `darkfactory setup-trust --rebind` with
+   a new full check; the runs of the former root do not get operations on PRs (§5.8; in 2a
+   the root is reconciled only for the perimeter operations, `df/publisher/perimeter.py:_check_root`
+   `:1159–1167` — an item of the 3a plan).
 
-**Ключ токена истории в 3a** (rev 11, O14 — принято владельцем 04.11). Готовность 3a
-требует ключа: без него бюджет запросов непредсказуем (анонимная квота 60/ч на хост; это не
-означает, что каждый анонимный вызов непременно отказывает). Точное поведение:
-- `setup-trust` без профиля токена истории **не завершается**: привязка не пишется, причина
-  названа («нет профиля токена истории»);
-- привязка без ключа (записанная вручную): `doctor` — строка `trust.history` «нарушено»;
-  предпроверка candidate/finalize — `refused: history_token_required` до вызова проверяющего;
-  `perimeter-status`/`trust-status` работают анонимно (несколько запросов) и в ответе несут
-  ту же причину как предупреждение;
-- ключ есть, профиль не читается или самоотчёт не чист — `unavailable` без анонимного отката
-  (спека A rev 18);
-- **установка 2b без привязки** (`trust.toml` нет) не меняется: `perimeter-status` —
-  `unavailable: no_binding`, stop мержится как в 2b, candidate/finalize — отказ по причине
-  `no_binding`; после установки релиза 3a без `setup-trust` — то же.
-6. **Полная проверка периметра** (спека A §6.2 а) обоих репо доверия от имени человека:
-   коллабораторы и права, команды, deploy keys, установки App с правами, ruleset-ы с
-   `bypass_actors`, настройки мержа, тариф.
+**The key of the history token in 3a** (rev 11, O14 — accepted by the owner 04.11). The readiness of 3a
+requires the key: without it the request budget is unpredictable (the anonymous quota is 60/h per host; this does not
+mean that every anonymous call necessarily refuses). The exact behaviour:
+- `setup-trust` without a profile of the history token **does not complete**: the binding is not written, the reason
+  is named ("no history token profile");
+- a binding without the key (written by hand): `doctor` — the row `trust.history` "broken";
+  the candidate/finalize pre-check — `refused: history_token_required` before the call of the verifier;
+  `perimeter-status`/`trust-status` work anonymously (a few requests) and carry in the response
+  the same reason as a warning;
+- the key exists, the profile cannot be read or the self-report is not clean — `unavailable` without an anonymous fallback
+  (spec A rev 18);
+- **a 2b installation without a binding** (no `trust.toml`) does not change: `perimeter-status` —
+  `unavailable: no_binding`, stop is merged as in 2b, candidate/finalize — a refusal by the reason
+  `no_binding`; after the installation of a 3a release without `setup-trust` — the same.
+6. **The full perimeter check** (spec A §6.2 a) of both trust repos on behalf of the human:
+   collaborators and rights, teams, deploy keys, App installations with rights, rulesets with
+   `bypass_actors`, the merge settings, the plan.
 
-**Evidence периметра** (`/var/lib/df/evidence/perimeter-<время>.json`): снимок фактов, время,
-закреплённая идентичность `df-trust`, прочитанный SHA, эпоха, `activation_commit`, логин
-проверяющего, перечень разрешённых непроверенных предпосылок. Это запись проверки, а не источник
-полномочий.
+**The evidence of the perimeter** (`/var/lib/df/evidence/perimeter-<time>.json`): a snapshot of the facts, the time,
+the pinned identity of `df-trust`, the SHA read, the epoch, `activation_commit`, the login
+of the checker, the list of the permitted unverified prerequisites. This is a record of the check, not a source
+of authority.
 
-### 6.3. Профиль защиты продукта
+### 6.3. The protection profile of a product
 
-| Продукт | Профиль v1 |
+| Product | Profile v1 |
 |---|---|
-| Публичный личный репо | **форк** — рекомендуемый после приёмки спайка; machine user без записи в upstream. **write** — допустим по явному выбору человека, с той же гарантией, что у приватного (обход обнаруживается после доставки) |
-| Приватный личный репо | **write** с обнаружением обхода; усиленный профиль пока не поддерживается (приватный форк коллаборатора существует только при его write-доступе и удаляется вместе с доступом) |
-| Организация | не поддерживается |
+| A public personal repo | **fork** — the recommended one after the acceptance of the spike; the machine user without write access to upstream. **write** — admissible by an explicit choice of the human, with the same guarantee as for a private one (a bypass is detected after the delivery) |
+| A private personal repo | **write** with detection of a bypass; a strengthened profile is not supported yet (a private fork of a collaborator exists only with their write access and is removed together with the access) |
+| An organization | not supported |
 
-Установщик не меняет видимость продукта и **не переключается на write автоматически**, если форк
-не подходит или спайк не пройден; профиль выбирает человек, `doctor` всегда показывает его рядом
-с готовностью. Обязательные защиты продукта и сквозная приёмка — в обоих профилях.
+The installer does not change the visibility of a product and **does not switch to write automatically** if the fork
+does not fit or the spike is not passed; the profile is chosen by the human, `doctor` always shows it next
+to readiness. The mandatory protections of the product and the end-to-end acceptance — in both profiles.
 
-**Гарантия форк-профиля** (сужена): credentials исполнителя не позволяют ему напрямую мержить в
-upstream. Это не утверждение, что мержить может исключительно App: человек-владелец сохраняет свои
-полномочия.
+**The guarantee of the fork profile** (narrowed): the credentials of the executor do not allow it to merge directly into
+upstream. This is not a statement that exclusively the App can merge: the human owner keeps their
+authority.
 
-**Спайк форк-профиля — до плана этапа 3b** (rev 11; на стенде `df-roles-probe`; на 04.11 не
-выполнялся):
-1. Прямой мерж запрещён **правами**: после всех ревью и проверок machine user пытается смержить PR
-   и получает отказ; App мержит ту же голову (иначе блокировку из-за отсутствующего approve можно
-   принять за проверку полномочий).
-2. Оба пути: brief-PR и candidate узла, затем finalize и stop-PR; возобновление после прерывания.
-3. Все операции, требующие записи в upstream (в частности метки PR); недостающие операции не
-   компенсируются произвольным API-доступом через издателя.
-4. Различение `base.repo`, `head.repo`, head SHA, получение содержимого; удаление исходной ветки —
-   отдельным действием исполнителя своими credentials, App к форку доступа не получает.
-5. Самоотчёт machine user на публичных источниках доверия: поле `permissions` для каждого
-   поддерживаемого типа токена (§6.1).
-6. CI и CODEOWNERS, включая первый PR из форка: запуск workflow может требовать отдельного
-   разрешения человека — это отдельное действие от утверждения брифа. Проверяются шаблоны CI
-   установщика и требования продукта пользователя. Успех на голом GitHub не означает
-   совместимости `approve_node` и адаптеров — она проверяется отдельно.
+**The spike of the fork profile — before the stage 3b plan** (rev 11; on the stand `df-roles-probe`; as of 04.11 it was not
+performed):
+1. A direct merge is forbidden **by rights**: after all reviews and checks the machine user tries to merge the PR
+   and gets a refusal; the App merges the same head (otherwise a block because of a missing approve could be
+   taken for a check of authority).
+2. Both paths: a brief PR and a candidate of a node, then finalize and a stop PR; resumption after an interruption.
+3. All operations that require write access to upstream (in particular PR labels); the missing operations are not
+   compensated by arbitrary API access through the publisher.
+4. Distinguishing `base.repo`, `head.repo`, the head SHA, obtaining the content; the deletion of the source branch —
+   by a separate action of the executor with its own credentials, the App gets no access to the fork.
+5. The self-report of the machine user on the public trust sources: the field `permissions` for every
+   supported token type (§6.1).
+6. CI and CODEOWNERS, including the first PR from a fork: the launch of a workflow may require a separate
+   permission of the human — this is an action separate from the approval of the brief. The CI templates
+   of the installer and the requirements of the user's product are checked. Success on bare GitHub does not mean
+   compatibility of `approve_node` and the adapters — it is checked separately.
 
-### 6.4. Подключение продукта (`darkfactory setup-repo <owner/repo>`)
+### 6.4. Product onboarding (`darkfactory setup-repo <owner/repo>`)
 
-Каждый шаг — `plan → apply`; `apply` — человек, его credentials.
+Every step is `plan → apply`; `apply` — the human, their credentials.
 
-**`plan` фиксирует предусловия:** `repository_id`, базовые SHA, значимые настройки (ruleset-ы,
-CODEOWNERS, коллабораторы, установки App, видимость, тариф). Если на `apply` они изменились — новый
-план, не молчаливое применение. План и результат `apply` — evidence.
+**`plan` fixes the preconditions:** `repository_id`, the base SHAs, the significant settings (the rulesets,
+CODEOWNERS, the collaborators, the App installations, the visibility, the plan). If they changed at `apply` — a new
+plan, not a silent application. The plan and the result of `apply` are evidence.
 
-**Порядок:**
-1. **Профиль** (§6.3) — выбор человека; запись в `products.toml` с `repository_id`.
-2. **Bootstrap-порядок для пустого продукта:** начальная база → установочные изменения человеком
-   (CODEOWNERS, CI-шаблоны) → окончательная защита. Обязательное ревью, включённое до
-   установочного PR единственного человека, заблокировало бы настройку; для используемого репо
-   защиту не снимают — установочные изменения проходят обычным путём.
-3. **Защита** (для **нового** продукта — здесь; для **существующего** — только после барьера
-   миграции, п. 5): ruleset — обязательный approve, `dismiss_stale_reviews_on_push`,
-   `require_last_push_approval`, `require_code_owner_review` (D7 спеки A), обязательные проверки
-   CI продукта; проверка доступности на тарифе (приватный личный — GitHub Pro; недоступно — стоп).
-   До барьера для существующего продукта допустим только предпросмотр будущей защиты.
-4. **CODEOWNERS** — только логины `human_approvers`; владеет `/.github/`, самим CODEOWNERS и
-   **точными** человеческими путями брифов и узлов бандлов по спеке A. Конверты утверждения и
-   иные агентские артефакты спеки A (§9.1) остаются вне человеческих путей — иначе возвращается
-   второй человеческий approve на finalize. Проверяется фактическое сопоставление путей
-   (какой владелец у каждого защищаемого и каждого агентского пути), валидность владельцев.
-   Существующие правила продукта сохраняются; конфликты показываются, а не перезаписываются.
-5. **`ACT_MODE[P]`** — PR человека в `approval-policy`:
-   - **новый продукт** — `review`;
-   - **существующий продукт** — строго по спеке A §10: первая запись `merge` → draining (`act.toml`)
-     → доведение или инвалидация всех стадий живых legacy-заявок → проверка барьера → активация
-     `review` и **только затем** включение D7 (п. 3). Наличие записи `ACT_MODE` не означает
-     готовности нового профиля.
-   **Предпросмотр** (§7.2, поставляется этапом 3b) — дважды: до предложения изменения и повторная
-   проверка снимка перед активацией (мержем PR политики): новая активация инвалидирует живые заявки
-   `review/v1` всех продуктов источника (Q9). **Исключение** (rev 11): первая активация без
-   предпросмотра допустима только на новом изолированном стенде — источник без прежних активаций
-   (первая = `bootstrap_activation`), к нему не подключён ни один продукт ни одной установки,
-   кроме продукта-стенда прогона, живых заявок `review/v1` нет; человек видит точный диф
-   публикуемого (§2.3); условия и диф — в evidence.
-6. **Модели продукта** в `models.toml` — по желанию.
-7. **Агентские права — последними**, только после фактического мержа установочных PR,
-   завершения обязательных проверок и **подтверждения действующей защиты** (намерение в журнале
-   этого не доказывает): App продукта устанавливается на продукт; machine user — коллаборатор
-   (write) или делает форк (форк-профиль).
-8. **Повторная проверка периметра** источников доверия: новые права их не задели.
+**The order:**
+1. **The profile** (§6.3) — the human's choice; a record in `products.toml` with `repository_id`.
+2. **The bootstrap order for an empty product:** the initial base → the installation changes by the human
+   (CODEOWNERS, CI templates) → the final protection. A mandatory review turned on before
+   the installation PR of the only human would block the setup; for a repo in use
+   the protection is not removed — the installation changes go the ordinary way.
+3. **The protection** (for a **new** product — here; for an **existing** one — only after the migration
+   barrier, item 5): the ruleset — a mandatory approve, `dismiss_stale_reviews_on_push`,
+   `require_last_push_approval`, `require_code_owner_review` (D7 of spec A), the mandatory CI checks
+   of the product; the check of availability on the plan (a private personal one — GitHub Pro; unavailable — a stop).
+   Before the barrier, for an existing product only a preview of the future protection is admissible.
+4. **CODEOWNERS** — only the logins of `human_approvers`; it owns `/.github/`, CODEOWNERS itself and
+   the **exact** human paths of the briefs and of the nodes of the bundles per spec A. The approval envelopes and
+   other agent artifacts of spec A (§9.1) stay outside the human paths — otherwise
+   the second human approve on finalize comes back. The actual matching of paths is checked
+   (which owner every protected and every agent path has), and the validity of the owners.
+   The existing rules of the product are kept; conflicts are shown, not overwritten.
+5. **`ACT_MODE[P]`** — a PR of the human into `approval-policy`:
+   - **a new product** — `review`;
+   - **an existing product** — strictly per spec A §10: the first record `merge` → draining (`act.toml`)
+     → bringing to completion or invalidating all stages of the live legacy requests → the check of the barrier → the activation
+     of `review` and **only then** the turning on of D7 (item 3). The presence of a record `ACT_MODE` does not mean
+     the readiness of the new profile.
+   **The preview** (§7.2, delivered by stage 3b) — twice: before the change is proposed and a repeated
+   check of the snapshot before the activation (the merge of the policy PR): a new activation invalidates the live requests
+   `review/v1` of all products of the source (Q9). **Exception** (rev 11): a first activation without
+   a preview is admissible only on a new isolated stand — a source without former activations
+   (the first = `bootstrap_activation`), not a single product of any installation is onboarded to it
+   except the stand product of the run, there are no live requests `review/v1`; the human sees the exact diff
+   of what is published (§2.3); the conditions and the diff — into the evidence.
+6. **The models of the product** in `models.toml` — optionally.
+7. **The agent rights — last**, only after the actual merge of the installation PRs,
+   the completion of the mandatory checks and a **confirmation of the effective protection** (an intent in the journal
+   does not prove this): the App of the product is installed on the product; the machine user is a collaborator
+   (write) or makes a fork (the fork profile).
+8. **A repeated perimeter check** of the trust sources: the new rights did not touch them.
 
-### 6.5. Дрейф
+### 6.5. Drift
 
-`plan` всегда сравнивает желаемое с фактическим; повторный `apply` идемпотентен. Позднее
-расхождение `doctor` показывает как нарушение уровня 3 с причиной; `df` его не чинит —
-исправление снова `plan → apply` человеком. Проверяется **совокупная** действующая защита (все
-ruleset-ы и правила ветки), а не только созданный `df` ruleset. Новый коллаборатор — нарушение,
-если его полномочия не разрешены профилем. Неизвестное состояние не становится нарушением, но и
-не сохраняет готовность.
+`plan` always compares the desired with the actual; a repeated `apply` is idempotent. A later
+divergence is shown by `doctor` as a violation of level 3 with the reason; `df` does not repair it —
+the fix is again `plan → apply` by the human. The **aggregate** effective protection is checked (all
+rulesets and branch rules), not only the ruleset created by `df`. A new collaborator is a violation
+if their authority is not permitted by the profile. An unknown state does not become a violation, but it does not
+keep readiness either.
 
-## 7. Этап 4 — готовность и сопровождение
+## 7. Stage 4 — readiness and maintenance
 
-### 7.1. Сквозная приёмка продукта (`darkfactory verify --product P`)
+### 7.1. End-to-end acceptance of a product (`darkfactory verify --product P`)
 
-**Изменяющая продукт операция:** перед стартом `darkfactory verify` показывает создаваемые PR, будущие
-мержи и влияние на CI продукта; человек подтверждает.
+**An operation that changes the product:** before the start `darkfactory verify` shows the PRs to be created, the future
+merges and the effect on the CI of the product; the human confirms.
 
-**Пробные артефакты проходят настоящий путь утверждения.** Каталог
-`.darkfactory/acceptance/<run>/` продукта допустим, только если штатные discovery и конвейер узлов
-поддерживают его **без специальных послаблений**: для него действуют эквивалентные CODEOWNERS,
-правила заявок, доставки и конвертов. Иначе приёмка идёт отдельным тестовым маршрутом,
-описанным в плане этапа 4. «Вне логики продукта» означает отсутствие влияния на приложение, а не
-исключение из governance и обязательных проверок.
+**The trial artifacts go through the real approval path.** The directory
+`.darkfactory/acceptance/<run>/` of the product is admissible only if the regular discovery and the node pipeline
+support it **without special concessions**: equivalent CODEOWNERS,
+rules of requests, of delivery and of envelopes apply to it. Otherwise acceptance goes by a separate test route
+described in the stage 4 plan. "Outside the product logic" means the absence of an effect on the application, not
+an exclusion from governance and the mandatory checks.
 
-**Сценарии** — спека A §11.1 №1–4, **на обоих путях** (бриф и узел):
-- №1 — человек одобрил head, App смержил: решение засчитано, для узла — **конверт доставлен**,
-  конвейер продолжился;
-- №2 — push после approve → старый approve устарел;
-- №3 — отзыв до доставки → отказ;
-- №4 — approve от логина вне `human_approvers` → отказ.
+**The scenarios** — spec A §11.1 no. 1–4, **on both paths** (a brief and a node):
+- no. 1 — the human approved the head, the App merged: the decision is counted, for a node — the **envelope is delivered**,
+  the pipeline continued;
+- no. 2 — a push after the approve → the old approve became stale;
+- no. 3 — a withdrawal before the delivery → a refusal;
+- no. 4 — an approve from a login outside `human_approvers` → a refusal.
 
-`not_verified` обязательного сценария **блокирует «готов»**. В частности, №4 требует второго
-человека, классифицированного как `human` и не имеющего полномочий утверждать; агент вне
-`human_approvers` проверяет полезный, но другой случай и №4 не заменяет. Использование отдельного
-стенда для №4 — только по явной поправке к матрице приёмки спеки A (сейчас её нет).
+A `not_verified` of a mandatory scenario **blocks "ready"**. In particular, no. 4 requires a second
+human classified as `human` and not having the authority to approve; an agent outside
+`human_approvers` checks a useful but different case and does not replace no. 4. The use of a separate
+stand for no. 4 — only by an explicit amendment to the acceptance matrix of spec A (there is none now).
 
-Плюс безопасные проверки периметра на продукте (самоотчёт прав, ruleset, `allow_rebase_merge`,
-форма истории, валидатор журнала без мутации). Разрушительные сценарии — только на стенде
-(спека A §11.1). `darkfactory verify` ведёт человека по шагам (несколько актов approve) и возобновляется
-после прерывания.
+Plus safe perimeter checks on the product (the self-report of rights, the ruleset, `allow_rebase_merge`,
+the form of the history, the validator of the log without mutation). Destructive scenarios — only on the stand
+(spec A §11.1). `darkfactory verify` leads the human through the steps (several acts of approve) and resumes
+after an interruption.
 
-**Evidence приёмки** (`/var/lib/df/evidence/verify-<P>-<время>.json`): продукт и его id;
-профиль защиты; релиз конвейера (id, digest); версии издателя и предпроверки; закреплённая
-идентичность `df-trust`, прочитанный SHA, эпоха; источник политики и использованные
-`activation_commit`; по каждому сценарию и пути — PR, review ID, head, доставка, merge-коммит,
-`merged_by`, итог и **`TrustRoot` решения этого сценария** (снимок мог смениться между
-сценариями). Хеш **значимой конфигурации P**, определённой схемой: секции `/etc/df`,
-относящиеся к P и к общим ролям (без секретов), выбор моделей ролей P, ruleset-ы и CODEOWNERS P.
-Изменение несвязанного продукта готовность P не сбрасывает.
+**The evidence of acceptance** (`/var/lib/df/evidence/verify-<P>-<time>.json`): the product and its id;
+the protection profile; the release of the pipeline (id, digest); the versions of the publisher and of the pre-check; the pinned
+identity of `df-trust`, the SHA read, the epoch; the policy source and the
+`activation_commit` used; for every scenario and path — the PR, the review ID, the head, the delivery, the merge commit,
+`merged_by`, the result and the **`TrustRoot` of the decision of this scenario** (the snapshot could change between
+scenarios). The hash of the **significant configuration of P**, defined by a schema: the sections of `/etc/df`
+that concern P and the common roles (without secrets), the choice of the models of the roles of P, the rulesets and CODEOWNERS of P.
+A change of an unrelated product does not reset the readiness of P.
 
-### 7.2. Предпросмотр изменения политики (`darkfactory policy preview`)
+### 7.2. Preview of a policy change (`darkfactory policy preview`)
 
-Требование спеки A §12 (Q9). Выполняется в контексте человека его credentials: процесс без root
-с деревом и `site/` (§3.9); источники доверия — транспортом привязки (§6.1); состояние периметра
-— `sudo darkfactory trust status`, привязанное к SHA снимка предпросмотра, расхождение — «неполно»
-(rev 11). **Минимальная рабочая версия** (снимок, набор продуктов, классы заявок, полнота)
-поставляется и принимается **этапом 3b** — она нужна до правки `modes.yaml` (§6.4 п. 5); этап 4
-развивает сопровождение.
+A requirement of spec A §12 (Q9). It is performed in the human's context with their credentials: a process without root
+with the tree and `site/` (§3.9); the trust sources — by the transport of the binding (§6.1); the perimeter state
+— `sudo darkfactory trust status`, bound to the SHA of the snapshot of the preview, a divergence — "incomplete"
+(rev 11). **The minimal working version** (the snapshot, the set of products, the classes of requests, the completeness)
+is delivered and accepted by **stage 3b** — it is needed before the edit of `modes.yaml` (§6.4 item 5); stage 4
+develops the maintenance.
 
-- **Два входа.** (1) **До предложения изменения** — `darkfactory policy preview --plan <каталог>`:
-  планируемые байты файлов `policy/*` (digest набора) против текущей активации; так первый
-  просмотр выполняется до создания PR и правки `modes.yaml`. (2) **Перед активацией** — `darkfactory policy
-  preview --pr <N> --expect <digest>`: сверяет байты файлов политики в head PR с просмотренным
-  digest (несовпадение — новый просмотр) и заново собирает последствия на текущем снимке.
-- **Снимок:** проверяемые байты политики (digest), текущая активация источника, для каждого
-  прочитанного продукта — SHA прочитанных голов. Предпросмотр отвечает относительно этого
-  снимка.
-- **Набор продуктов** — все записи `modes.yaml` текущей активации и предлагаемой версии, а не
-  только реестр установки; отсутствие продукта в локальном реестре не мешает попытке чтения
+- **Two entry points.** (1) **Before the change is proposed** — `darkfactory policy preview --plan <directory>`:
+  the planned bytes of the files `policy/*` (the digest of the set) against the current activation; this way the first
+  viewing is performed before the creation of the PR and the edit of `modes.yaml`. (2) **Before the activation** — `darkfactory policy
+  preview --pr <N> --expect <digest>`: reconciles the bytes of the policy files in the head of the PR with the viewed
+  digest (a mismatch — a new viewing) and collects the consequences anew on the current snapshot.
+- **The snapshot:** the checked bytes of the policy (the digest), the current activation of the source, for every
+  product read — the SHAs of the heads read. The preview answers relative to this
+  snapshot.
+- **The set of products** — all records of `modes.yaml` of the current activation and of the proposed version, not
+  only the registry of the installation; the absence of a product in the local registry does not prevent the attempt to read
   GitHub.
-- **Заявки** читаются из манифестов `review/v1` на соответствующих SHA (не из имён веток и тел
-  PR).
-- **Классы:** (а) уже устаревшие заявки (`policy_changed` и без этой активации); (б) заявки,
-  которые инвалидирует **именно** предлагаемая активация; завершённые законные акты в список
-  отменяемых не входят.
-- **Полнота:** список «полный» только если установлен весь необходимый набор фактов. Неполон, если
-  какой-то продукт не прочитан, пагинация не завершена, манифест не разобран. Неполный список
-  никогда не выводится как «последствий нет».
-- Перед применением предусловия перепроверяются; предпросмотр не гарантирует, что после него
-  никто не создал новую заявку.
+- **The requests** are read from the manifests `review/v1` at the corresponding SHAs (not from branch names and bodies
+  of PRs).
+- **The classes:** (a) already stale requests (`policy_changed` even without this activation); (b) requests
+  that are invalidated **exactly** by the proposed activation; completed legitimate acts are not part of the list
+  of the cancelled ones.
+- **Completeness:** the list is "complete" only if the whole necessary set of facts is established. It is incomplete if
+  some product is not read, the pagination is not finished, a manifest is not parsed. An incomplete list
+  is never output as "no consequences".
+- Before the application the preconditions are re-checked; the preview does not guarantee that after it
+  nobody created a new request.
 
-### 7.3. Переоценка готовности
+### 7.3. Re-evaluation of readiness
 
-| Изменение | Действие |
+| Change | Action |
 |---|---|
-| релиз конвейера, версия издателя или предпроверки, значимая конфигурация P, профиль P, ruleset или CODEOWNERS P | уровень 4 снимается: «требуется сквозная приёмка, изменилось X» |
-| новая активация политики | прежний результат приёмки не отменяется; **заново проверяется совместимость** политики, ролей и защиты (например, смена `human_approvers` против CODEOWNERS, смена разрешённого мержера против App продукта); существенное расхождение снимает готовность |
-| недоступный обязательный факт | «данные недоступны», не «готов» |
+| the release of the pipeline, the version of the publisher or of the pre-check, the significant configuration of P, the profile of P, the ruleset or CODEOWNERS of P | level 4 is removed: "end-to-end acceptance is required, X changed" |
+| a new activation of the policy | the former result of acceptance is not cancelled; **compatibility is checked anew** for the policy, the roles and the protection (for example, a change of `human_approvers` against CODEOWNERS, a change of the permitted merger against the App of the product); a substantial divergence removes readiness |
+| an unavailable mandatory fact | "data unavailable", not "ready" |
 
-### 7.4. Обновление (`darkfactory update`)
+### 7.4. Update (`darkfactory update`)
 
-1. Новый релиз собирается рядом (§3.2–3.5).
-2. До переключения — проверки: установка, роли (от их имени), совместимость схем `/etc/df`,
-   протокола издателя, состояния живых прогонов, подключение продуктов, возможность отката.
-3. Переключение `current` атомарно.
-4. После переключения продукты получают статус «требуется сквозная приёмка» до её завершения;
-   старый статус «готов» новому релизу не переходит. Режим приёмки выполняется штатными путями
-   без обхода проверок полномочий.
+1. The new release is built alongside (§3.2–3.5).
+2. Before the switch — the checks: the installation, the roles (on their behalf), the compatibility of the schemas of `/etc/df`,
+   of the publisher's protocol, of the states of the live runs, the onboarding of the products, the possibility of a rollback.
+3. The switch of `current` is atomic.
+4. After the switch the products get the status "end-to-end acceptance is required" until it is completed;
+   the old status "ready" does not pass to the new release. The acceptance mode is performed by the regular paths
+   without bypassing the checks of authority.
 
-Живой прогон доигрывает на закреплённом релизе, пока тот разрешён; запрос не выбирает старый
-издатель или старую предпроверку — фиксированная команда sudoers обращается к **действующему**
-издателю, который проверяет совместимость запроса и допустимость релиза прогона. Отозванный релиз
-останавливает прогон с причиной; автоматического перевода на новую версию нет. Релизы живых
-прогонов автоматически не удаляются. Откат кода не откатывает журнал эпох, отзывы полномочий,
-маркеры нарушений и факты GitHub; старый релиз нельзя активировать, если он не понимает
-действующих обязательных ограничений.
+A live run plays out on the pinned release while that one is permitted; the request does not choose an old
+publisher or an old pre-check — the fixed sudoers command addresses the **effective**
+publisher, which checks the compatibility of the request and the admissibility of the release of the run. A revoked release
+stops the run with the reason; there is no automatic transfer to the new version. The releases of live
+runs are not removed automatically. A rollback of the code does not roll back the epoch log, the revocations of authority,
+the violation markers and the facts of GitHub; an old release cannot be activated if it does not understand
+the effective mandatory restrictions.
 
-### 7.5. Восстановление доверия (`darkfactory trust close-epoch`)
+### 7.5. Trust recovery (`darkfactory trust close-epoch`)
 
-Помощник, не автоматическое восстановление. Человек подтверждает `last_confirmed`, `valid_until`,
-`closed_reason`, восстановленный периметр и новый якорь. Помощник проверяет допустимость
-атомарного перехода (спека A §6.3), показывает последствия для исторических актов по e1–e7 (§6.4),
-включая `Unavailable` и неоднозначность, и готовит PR в `df-trust`; мержит человек. Помощник не
-назначает безопасную границу временем запуска команды и не стирает маркер нарушения.
+A helper, not an automatic recovery. The human confirms `last_confirmed`, `valid_until`,
+`closed_reason`, the restored perimeter and the new anchor. The helper checks the admissibility
+of the atomic transition (spec A §6.3), shows the consequences for the historical acts by e1–e7 (§6.4),
+including `Unavailable` and ambiguity, and prepares a PR into `df-trust`; the human merges. The helper does not
+assign a safe boundary by the time of the launch of the command and does not erase a violation marker.
 
-**Принятый риск: ложные сообщения агента** (решение владельца 13.10). `record-violation` о
-credential, который издатель не держит (самоотчёт machine user), издатель проверить не может.
-Агент в `df-exec` может зарегистрировать ложное событие и тем **сознательно допущенным образом
-вызвать отказ в обслуживании всей группы продуктов установки с общим корнем доверия** — это
-сильнее, чем остановка собственного прогона, и принято осознанно: сужение области блокировки до
-продукта-отправителя позволило бы другим продуктам продолжать работу после **настоящего**
-нарушения общего периметра. Сообщение не даёт агенту полномочий утверждать, менять политику или
-снимать блокировку.
+**An accepted risk: false messages of an agent** (owner decision 13.10). A `record-violation` about
+a credential that the publisher does not hold (the self-report of the machine user) cannot be checked by the publisher.
+An agent in `df-exec` can register a false event and thereby, **in a knowingly permitted way,
+cause a denial of service of the whole group of products of the installation with a common trust root** — this is
+stronger than a stop of its own run, and is accepted deliberately: narrowing the blocking scope to
+the sender product would allow the other products to continue working after a **real**
+violation of the common perimeter. The message does not give the agent the authority to approve, to change the policy or
+to lift the blocking.
 
-**Порядок восстановления после ложного (или неподтверждённого) сообщения** — человек:
-1. **Остановить источник** новых сообщений (прогон, роль, credential) — без этого агент
-   заблокирует и следующую эпоху.
-2. Завершить регистрацию `pending` (`perimeter-status` при доступном журнале эпох), проверить
-   периметр (§6.2) и последствия закрытия эпохи (`darkfactory trust close-epoch` показывает e1–e7).
-3. Закрыть эпоху человеческим действием (PR в `df-trust`).
-4. Убедиться, что все потребители установки видят новое состояние (`doctor --product` по каждому
-   продукту корня).
+**The recovery procedure after a false (or unconfirmed) message** — the human:
+1. **Stop the source** of new messages (the run, the role, the credential) — without this the agent
+   will block the next epoch too.
+2. Complete the registration of `pending` (`perimeter-status` with the epoch log available), check
+   the perimeter (§6.2) and the consequences of closing the epoch (`darkfactory trust close-epoch` shows e1–e7).
+3. Close the epoch by a human action (a PR into `df-trust`).
+4. Make sure that all consumers of the installation see the new state (`doctor --product` for every
+   product of the root).
 
-Повтор уже зарегистрированного запроса сохраняет прежнее событие и его эпоху (идемпотентность по
+A repeat of an already registered request keeps the former event and its epoch (idempotency by
 `request_key`, §6.1).
 
-**События периметра** (`darkfactory trust marker inspect|resolve`, человек, `sudo`). Событие
-`registered(E)` перестаёт блокировать появлением эпохи с номером больше `E` (спека A §6.3); ложное
-сообщение агента восстанавливается тем же путём — закрытием эпохи человеком (номер ставит
-издатель, «событие из будущего» невозможно). `resolve` — аудиторская отметка с evidence; блокировку не снимает (её снимает только эпоха с
-большим номером). Испорченная база восстанавливается только человеком (§6.1, «Восстановление
-базы»: консервативное событие на каждый корень). Агент события удалить или изменить не может
-(§2.2); приёмка этапа 4 это проверяет.
+**Perimeter events** (`darkfactory trust marker inspect|resolve`, the human, `sudo`). An event
+`registered(E)` stops blocking with the appearance of an epoch with a number greater than `E` (spec A §6.3); a false
+message of an agent is recovered the same way — by the closing of the epoch by the human (the number is set by
+the publisher, "an event from the future" is impossible). `resolve` is an audit note with evidence; it does not lift the blocking (it is lifted only by an epoch with
+a larger number). A corrupted database is restored only by the human (§6.1, "Restoration
+of the database": a conservative event for every root). An agent cannot remove or change events
+(§2.2); the acceptance of stage 4 checks this.
 
 ## 8. `doctor`
 
-- `darkfactory doctor` — уровень 1 и сводка по продуктам **без объединения в один зелёный статус**;
-  `darkfactory doctor --product P` — уровни 1–4 для P и профиль защиты.
-- Для каждой проверки — статус `ok` / `нарушено` / `не проверено` / `данные недоступны`, причина,
-  время. Краткий вывод — достигнутый уровень и первая блокирующая причина; подробный и машинный
-  (`--json`) — все обнаруженные проблемы.
-- Проверки от имени ролей выполняются через запускатель; проверка от root изоляцию не доказывает.
-- `doctor` не заменяет проверки перед каждой публикацией и мержем (спека A).
-- **Пробы с побочными эффектами** (rev 11): `publisher.precheck` и `trust-status` всегда
-  запускают настоящий `precheck serve`, который убирает остатки роли старше `REAP_AFTER`
-  (§5.4); издатель создаёт наблюдение, может зарегистрировать находку и принять новую голову
-  корня (§6.1, жизненный цикл наблюдения). Иных изменений `doctor` не делает.
+- `darkfactory doctor` — level 1 and a summary by products **without merging into one green status**;
+  `darkfactory doctor --product P` — levels 1–4 for P and the protection profile.
+- For every check — the status `ok` / `broken` / `not checked` / `data unavailable`, the reason,
+  the time. The short output — the level reached and the first blocking reason; the detailed and the machine one
+  (`--json`) — all detected problems.
+- The checks on behalf of the roles are performed through the launcher; a check as root does not prove isolation.
+- `doctor` does not replace the checks before every publication and merge (spec A).
+- **Probes with side effects** (rev 11): `publisher.precheck` and `trust-status` always
+  run the real `precheck serve`, which reaps the leftovers of the role older than `REAP_AFTER`
+  (§5.4); the publisher creates an observation, can register a finding and accept a new head
+  of the root (§6.1, the life cycle of an observation). `doctor` makes no other changes.
 
-## 9. Режимы (А, Б, В) и режим разработки
+## 9. Modes (A, B, C) and the development mode
 
-- **Б** — штатный (эта спека).
-- **А** (PR от учётки человека, ревью и мерж — агентская учётка, как в нынешнем флоте) и **В**
-  (ручной approve без агентского мержа) — явные режимы установки; уровня «готов» по профилю Б не
-  дают, `doctor` называет режим.
-- **Режим разработки** — инструменты из рабочих чекаутов, одна учётка ОС, привязка доверия не от
-  root: допустим для разработки инструментов; уровня «готов» нет.
+- **B** — the regular one (this spec).
+- **A** (the PR from the human's account, review and merge — an agent account, as in the present fleet) and **C**
+  (a manual approve without an agent merge) — explicit installation modes; they do not give the level "ready" by profile B,
+  `doctor` names the mode.
+- **The development mode** — tools from working checkouts, one OS account, a trust binding not by
+  root: admissible for the development of the tools; there is no level "ready".
 
-## 10. Приёмка спеки B (по этапам)
+## 10. The acceptance of spec B (by stages)
 
-| Этап | Приёмка |
+| Stage | Acceptance |
 |---|---|
-| 1 | §3.8, CI на обеих платформах (macOS — настоящая macOS) |
-| 2a | §4.5 на обеих платформах через настоящий запускатель, кроме трёх строк мержа (смена head, идемпотентный повтор мержа, сверка после таймаута); строки GitHub — на стенде (`workflow_dispatch`, environment с одобрением владельца) |
-| 2b | три строки мержа §4.5 живьём на стенде на маршруте stop (rev 10); строки `df-precheck` §4.5 и положительный stop через всю цепочку — root CI на обеих платформах; candidate и finalize в 2b **не реализованы** (отказ до этапа 3, их приёмка — в строке 3); бриф — отказ до части C |
-| 3a | **доверие:** bootstrap-порядок на пустых репо доверия стенда; показ публикуемого; тариф без rulesets → стоп; `allow_rebase_merge = true` → стоп; С-2; таблица запросов §6.1 на стенде; живой `perimeter-status`/`trust-status` с привязкой; переписанная история `df-trust` → находка и холодный путь; **возврат H1 → H2 → H1** при обоих SHA ранее принятых — находка, и после перезапуска издателя и проверяющего; переход на другую уже проверенную ветвь — находка; **прерывания** после создания наблюдения, после отправки вердикта, до и после `COMMIT` регистрации, до и после `COMMIT` продвижения головы — каждый повтор либо `unavailable`, либо та же находка/событие, потеря находки и `clear` недопустимы, повторная доставка новой эпохи не назначает; свежие проверки при неизменном SHA (смена видимости или настроек замечается соответствующей операцией); **гонка принятия**: два издателя на (A, H1) и (A, H2), первый остановлен непосредственно перед транзакцией записи, второй принимает H2 — наблюдение первого «вытеснено», H1 поверх H2 не записывается, последующий возврат ветки на H1 — находка; **наблюдения и И**: потеря ответа проверяющего после обнаружения переписывания, затем ветку возвращают на A — повтор оценивает ту же пару (A, H) по SHA и регистрирует ту же находку, `clear` до этого не выдаётся; возврат H → A до регистрации; два одинаковых наблюдения (одна строка), два разных с общей A (оба завершаются, CAS одного вытесняет другое без потери находок); `trust-status` при H = A с временно снятым ruleset-ом — находка регистрируется, если ruleset ещё снят при регистрации; потерянный ответ `op: merge` — наблюдение незавершено, мержа нет, `clear` нет; журнал H недоступен — `unresolved`, H не принят, `unavailable`; коммиты H не читаются — `history_unverifiable`; восстановление базы с незавершёнными наблюдениями — консервативное завершение по К, корень перечислен; **К**: потерянный ответ `op: merge` после находки в истории `approval-policy`, затем политику откатывают — повторная оценка по закреплённому P находит ту же находку, `clear` нет; **временный таймаут предпроверки** — повтор на тех же входах даёт тот же исход, остановки корня до следующей эпохи нет; повторная оценка наблюдения `merge` никогда не даёт `PUT`; удалённые объекты закреплённого P — консервативное событие; `--rebind` той же тройки или смена версии проверяющего при открытом наблюдении — консервативное событие, не вечное `unresolved`; восстановлена копия без корня R1, затем `--rebind R1` — консервативный допуск R1; **допуск мержа**: блокирующее событие зарегистрировано другим вызовом во время предпроверки — положительный вердикт, но отказ `perimeter_blocked` в транзакции допуска, `PUT` нет; **эпоха регистрации**: находка старого наблюдения при текущей эпохе E2 — `registered(E2)`, блок до E3; **размер вердикта**: все допустимые сочетания «вид × роль» с деталями предельной длины в многобайтовом UTF-8 и 64 эпохи — вердикт ≤ 32 КиБ, коды на месте; `POLICY_ADMINS` из 4000 имён — компактный дескриптор, вердикт в бюджете; 65 эпох — `unsupported_size: epochs`, консервативное событие, текст отказа и `doctor` называют выход; **65 эпох → новый корень (журнал из одной эпохи) → `--rebind` → новый прогон** — новый корень не заблокирован событиями прежнего, прогон прежнего корня операций над PR не получает; **идентичность контекста**: параллельные `merge` (A, X, P) и `trust-status` (A, A) — два наблюдения, завершение `trust-status` не завершает `merge`, потерянный ответ `merge` остаётся барьером; две находки одного вида с разными P — два события; повторная оценка `merge` через `op: trust` возвращает `policy_history_break` и регистрирует его, `PUT` нет; **цепочка P**: ветка `source.env` на X ≠ default branch — `policy_branch_mismatch`; вердикт с верным P, но другим набором диапазонов — не сверен; **`source.env`**: журнал неизменен, `bootstrap_activation` изменён — инкрементальный и холодный пути дают одинаковый отказ; **проверяющий без состояния**: удаление `~df-precheck/` между вызовами исход не меняет; **`--rebind`**: R1 → R2 → R1, R1 переписан за время отсутствия — находка по прежней A1; повторная привязка той же тройки с другими параметрами — холодная проверка, история сохранена; восстановление базы с корнем только в `trust_heads` — корень учтён; **строка-замер холодного пути**: ветка `df-trust` стенда с N = 50 коммитов first-parent (5 из них меняют журнал), пустые факты после обновления административного дерева (новый `admin_digest`), обе ОС, сеть раннера — время `op: trust` и число запросов; результат задаёт сроки v2 и поддерживаемую длину истории в README; строка «проходит», если проход завершён и сроки v2 выставлены по нему; ключ токена истории (O14): без ключа — диагностика по имени (`setup-trust` не завершается, `doctor` `trust.history` «нарушено», candidate/finalize — отказ `history_token_required`), stop и установка 2b без привязки не затронуты; App на репо доверия → нарушение; член вне `df-history` не читает профиль; договор запуска `gh`/`git` (строка draft devtools#693 — постоянной становится здесь); **предпроверка** candidate и finalize (rev 10): положительный candidate с актом на окончательном head, отказ D16 по постороннему файлу в раннем коммите при чистом последнем (сужение evidence до `*.json` — парный тест конвейера и предпроверки, O6), approve до evidence-коммита не засчитан, finalize по доставленной заявке (`review_id` из решения доставки) принят, неверный набор или содержимое конвертов — отказ, подмена мержера, другой `admin_digest` и другой SHA снимка — отказ; положительные candidate и finalize через всю цепочку — root CI обе ОС; живой мерж обоих видов на стенде; stop с привязкой (`trust_root` — идентичность); **обновление:** прямой 2b → 3a (stop работает, v2 — отказ по имени до импорта), восстановление повторной установкой |
-| 3b | спайк §6.3 (до плана; включая самоотчёт по типам токена); bootstrap-порядок пустого продукта; порядок существующего продукта (D7 после барьера); минимальный предпросмотр с неполнотой; `plan → apply` с изменившимися предусловиями → новый план; дрейф; тариф без rulesets → стоп; права агентов после подтверждённой защиты; аттестации finalize и stop засчитаны ruleset-ом при D7 и CODEOWNERS |
-| 4 | §7.1 на стенде и на реальном продукте; предпросмотр с неполнотой (недоступный продукт, нечитаемый манифест); `update` с живым прогоном и отозванным релизом; `close-epoch` на стенде |
+| 1 | §3.8, CI on both platforms (macOS — a real macOS) |
+| 2a | §4.5 on both platforms through the real launcher, except the three merge rows (the change of the head, the idempotent repeat of the merge, the reconciliation after a timeout); the GitHub rows — on the stand (`workflow_dispatch`, an environment with the owner's approval) |
+| 2b | the three merge rows of §4.5 live on the stand on the route stop (rev 10); the `df-precheck` rows of §4.5 and a positive stop through the whole chain — root CI on both platforms; candidate and finalize are **not implemented** in 2b (a refusal until stage 3, their acceptance is in row 3); a brief — a refusal until part C |
+| 3a | **trust:** the bootstrap order on the empty trust repos of the stand; the display of what is published; a plan without rulesets → a stop; `allow_rebase_merge = true` → a stop; C-2; the table of requests of §6.1 on the stand; the live `perimeter-status`/`trust-status` with a binding; a rewritten history of `df-trust` → a finding and the cold path; a **return H1 → H2 → H1** with both SHAs accepted earlier — a finding, also after a restart of the publisher and of the verifier; a transition to another already verified branch — a finding; **interruptions** after the creation of the observation, after the sending of the verdict, before and after the `COMMIT` of the registration, before and after the `COMMIT` of the head advance — every retry is either `unavailable` or the same finding/event, a loss of a finding and `clear` are inadmissible, a repeated delivery does not assign a new epoch; fresh checks with an unchanged SHA (a change of visibility or of the settings is noticed by the corresponding operation); the **acceptance race**: two publishers on (A, H1) and (A, H2), the first is stopped immediately before the write transaction, the second accepts H2 — the observation of the first is "superseded", H1 is not written on top of H2, a subsequent return of the branch to H1 is a finding; **observations and I**: a loss of the response of the verifier after the detection of a rewrite, then the branch is returned to A — a retry evaluates the same pair (A, H) by SHA and registers the same finding, `clear` is not issued before this; a return H → A before the registration; two identical observations (one row), two different ones with a common A (both are completed, the CAS of one supersedes the other without a loss of findings); `trust-status` at H = A with a temporarily removed ruleset — the finding is registered if the ruleset is still removed at the registration; a lost response of `op: merge` — the observation is unfinished, there is no merge, there is no `clear`; the log of H is unavailable — `unresolved`, H is not accepted, `unavailable`; the commits of H cannot be read — `history_unverifiable`; a restoration of the database with unfinished observations — a conservative completion by K, the root is enumerated; **K**: a lost response of `op: merge` after a finding in the history of `approval-policy`, then the policy is rolled back — a re-evaluation by the pinned P finds the same finding, there is no `clear`; a **temporary timeout of the pre-check** — a retry on the same inputs gives the same outcome, there is no stop of the root until the next epoch; a re-evaluation of a `merge` observation never gives a `PUT`; removed objects of the pinned P — a conservative event; a `--rebind` of the same triple or a change of the version of the verifier with an open observation — a conservative event, not an eternal `unresolved`; a copy without the root R1 is restored, then `--rebind R1` — a conservative admission of R1; the **merge admission**: a blocking event is registered by another call during the pre-check — a positive verdict, but a refusal `perimeter_blocked` in the admission transaction, there is no `PUT`; the **registration epoch**: a finding of an old observation at the current epoch E2 — `registered(E2)`, a block until E3; the **verdict size**: all admissible combinations "kind × role" with details of the maximum length in multi-byte UTF-8 and 64 epochs — the verdict ≤ 32 KiB, the codes are in place; `POLICY_ADMINS` of 4000 names — a compact descriptor, the verdict is within the budget; 65 epochs — `unsupported_size: epochs`, a conservative event, the text of the refusal and `doctor` name the way out; **65 epochs → a new root (a log of one epoch) → `--rebind` → a new run** — the new root is not blocked by the events of the former one, a run of the former root does not get operations on PRs; the **identity of the context**: parallel `merge` (A, X, P) and `trust-status` (A, A) — two observations, the completion of `trust-status` does not complete `merge`, a lost response of `merge` stays a barrier; two findings of one kind with different P — two events; a re-evaluation of `merge` through `op: trust` returns `policy_history_break` and registers it, there is no `PUT`; the **chain of P**: the branch of `source.env` at X ≠ the default branch — `policy_branch_mismatch`; a verdict with the right P but another set of ranges — not reconciled; **`source.env`**: the log is unchanged, `bootstrap_activation` is changed — the incremental and the cold paths give the same refusal; the **stateless verifier**: a removal of `~df-precheck/` between calls does not change the outcome; **`--rebind`**: R1 → R2 → R1, R1 was rewritten during the absence — a finding by the former A1; a repeated binding of the same triple with other parameters — a cold check, the history is kept; a restoration of the database with a root only in `trust_heads` — the root is counted; the **measurement row of the cold path**: a branch of `df-trust` of the stand with N = 50 first-parent commits (5 of them change the log), empty facts after an update of the administrative tree (a new `admin_digest`), both OSes, the network of the runner — the time of `op: trust` and the number of requests; the result sets the deadlines of v2 and the supported length of the history in the README; the row "passes" if the pass is completed and the deadlines of v2 are set by it; the key of the history token (O14): without the key — diagnostics by name (`setup-trust` does not complete, `doctor` `trust.history` "broken", candidate/finalize — a refusal `history_token_required`), stop and a 2b installation without a binding are not affected; an App on a trust repo → a violation; a member outside `df-history` does not read the profile; the launch contract of `gh`/`git` (the row of draft devtools#693 becomes permanent here); **the pre-check** of candidate and finalize (rev 10): a positive candidate with the act on the final head, a D16 refusal for an extraneous file in an early commit with a clean last one (the narrowing of evidence to `*.json` — a paired test of the pipeline and of the pre-check, O6), an approve before the evidence commit is not counted, finalize by the delivered request (`review_id` from the delivery decision) is accepted, a wrong set or content of the envelopes — a refusal, a substitution of the merger, another `admin_digest` and another SHA of the snapshot — a refusal; positive candidate and finalize through the whole chain — root CI both OSes; a live merge of both kinds on the stand; stop with a binding (`trust_root` — the identity); **update:** a direct 2b → 3a (stop works, v2 — a refusal by name before import), a recovery by a repeated installation |
+| 3b | the spike of §6.3 (before the plan; including the self-report by token types); the bootstrap order of an empty product; the order of an existing product (D7 after the barrier); the minimal preview with incompleteness; `plan → apply` with changed preconditions → a new plan; drift; a plan without rulesets → a stop; the rights of the agents after the confirmed protection; the finalize and stop attestations are counted by the ruleset with D7 and CODEOWNERS |
+| 4 | §7.1 on the stand and on a real product; the preview with incompleteness (an unavailable product, an unreadable manifest); `update` with a live run and a revoked release; `close-epoch` on the stand |
 
-Без credentials для живой проверки — `not_verified`; `not_verified` блокирует приёмку этапа,
-кроме **исключений, утверждённых владельцем поимённо в evidence этапа** (rev 11): такая строка
-остаётся видимой как «не проверено, принято исключение» и PASS не становится (пример — строка
-оператора §4.5 (ii): администратор хоста вне обещания изоляции).
+Without credentials for a live check — `not_verified`; `not_verified` blocks the acceptance of a stage,
+except for **exceptions approved by the owner by name in the evidence of the stage** (rev 11): such a row
+stays visible as "not checked, an exception is accepted" and does not become a PASS (an example — the operator
+row of §4.5 (ii): the administrator of the host is outside the promise of isolation).
 
-**Решения владельца (rev 11).** Слова владельца 04.11: «O8/O9 разрешаю на df-roles-probe-policy
-и df-roles-probe-trust»; «O1–O7 и O10–O14 принимаю по рекомендациям»; о продукте-стенде — «давай df-roles-probe» — в
-формулировках ниже,
-включая поправки внешнего ревью S3-B11. Текст ревью (в том числе вставленный) одобрением владельца
-не является; одобрение — только эти слова владельца. Ревизия 11 подписана владельцем 04.11 («подписываю»)
-после схождения договора состояния доверия (r6) и пары спека+план (pair r4).
+**Owner decisions (rev 11).** The owner's words of 04.11: «O8/O9 разрешаю на df-roles-probe-policy
+и df-roles-probe-trust» ("I permit O8/O9 on df-roles-probe-policy and df-roles-probe-trust"); «O1–O7 и O10–O14 принимаю по рекомендациям» ("I accept O1–O7 and O10–O14 as recommended"); about the stand product — «давай df-roles-probe» ("let it be df-roles-probe") — in
+the wordings below,
+including the amendments of the external review S3-B11. The text of a review (including a pasted one) is not the owner's
+approval; the approval is only these words of the owner. Revision 11 is signed by the owner on 04.11 («подписываю», "I sign")
+after the convergence of the trust-state contract (r6) and of the spec+plan pair (pair r4).
 
-| # | Решение | Где | Статус |
+| # | Decision | Where | Status |
 |---|---|---|---|
-| O1 | разбиение этапа 3 на 3a/3b, спайк — до плана 3b | §2.5, §10 | принято владельцем 04.11 |
-| O2 | исполнители кода с YAML: `df-precheck` (`op: trust`, предпроверка), процесс человека без root с `site/`; root и издатель — stdlib | §3.9, §6.1 | принято владельцем 04.11 |
-| O3 | токен истории — общий профиль `/etc/df/history-gh`, группа `df-history` (издатель, проверяющий, оператор). Оператор получает **полное право прочитать и вынести токен**; исключение из группы копии не отзывает — отзыв = перевыпуск токена | §4.1, §6.1 «Граница»; замер draft devtools#693 | принято владельцем 04.11 |
-| O4 | эпохи для издателя — `op: trust` в `df-precheck`, долговечная принятая голова в `events.sqlite`, каждый переход проверяется, находка регистрируется до принятия (write-ahead); без второго разборщика. Механизм упрощён перепроверками R2/R3: единственный владелец состояния — издатель (принятые головы, наблюдения, события в `events.sqlite`), проверяющий без состояния, инвариант И, регистрация находок не зависит от продвижения головы, `source.env` → холодный путь; R4 — метаинвариант К (воспроизводим ⇔ все неизменяемые входы маршрута закреплены; для `merge` — ещё голова `approval-policy`) и окончательный допуск мержа — смысл решения не менялся; консервативные остановки — только при настоящей утрате состояния или исчерпании поддерживаемого объёма (§6.1 «Цена К») | §6.1 | принято владельцем 04.11 |
-| O5 | источник каталога бандла и варианта DAG — `products.toml` | §5.4 | принято владельцем 04.11 |
-| O6 | допуск evidence edge-check сужается до `*.json` и в конвейере; парный тест конвейера и предпроверки | §5.4, §10 | принято владельцем 04.11 |
-| O7 | строка оператора — два результата, исключение не становится PASS | §4.5, §10 | принято владельцем 04.11 |
-| O8 | стенд 3a — новые пустые публичные `df-roles-probe-policy`, `df-roles-probe-trust` (репо доверия); продукт-стенд — существующий публичный `df-roles-probe` (ruleset 24926051), профиль write до спайка; **учётка владельца — только на `df-roles-probe`, `df-roles-probe-policy`, `df-roles-probe-trust`** (`df-roles-probe` разрешён 12.10, два новых — 04.11; нового репо продукта нет); действующие `approval-policy`/`df-trust` владельца не трогать | план 3a | принято владельцем 04.11 |
-| O9 | (а) первая активация без предпросмотра только на изолированном стенде (§6.4); (б) временный fine-grained PAT человека **только для чтения** на `df-roles-probe-policy` и `df-roles-probe-trust`, используется только шагом проверки периметра человеком, отзывается после приёмки | §6.2, §6.4 | принято владельцем 04.11 |
-| O10 | таблица конвейеров — этап 4 | §2.5 | принято владельцем 04.11 |
-| O11 | переписанная история `df-trust` (в том числе возврат на ранее проверенный SHA) — находка периметра и холодный путь | §6.1 | принято владельцем 04.11 |
-| O12 | закрепление `gh` 2.102.1 как утверждённого CLI (стартовое предложение); принимается по воспроизводимому результату на обеих ОС — строка задачи 3a «договор запуска» (draft devtools#693 независимо не перепроверен) | §3.10 | принято владельцем 04.11 |
-| O13 | состав `df-history` включает оператора — это право прочитать и вынести токен, не только видеть статус | §4.1, §6.1 «Граница» | принято владельцем 04.11 |
-| O14 | ключ токена истории (`history_gh_config_dir`) обязателен для готовности 3a — ради предсказуемого бюджета запросов (анонимная квота 60/ч на хост против ≈ 20–40 запросов на решение); отсутствие ключа не ломает установку 2b и её мерж stop; область — §6.2 «Ключ токена истории в 3a» | §6.1, §6.2 | принято владельцем 04.11 |
+| O1 | the split of stage 3 into 3a/3b, the spike — before the 3b plan | §2.5, §10 | accepted by the owner 04.11 |
+| O2 | the executors of code with YAML: `df-precheck` (`op: trust`, the pre-check), the human's process without root with `site/`; root and the publisher — stdlib | §3.9, §6.1 | accepted by the owner 04.11 |
+| O3 | the history token — the shared profile `/etc/df/history-gh`, the group `df-history` (the publisher, the verifier, the operator). The operator gets the **full right to read and take out the token**; an exclusion from the group does not revoke the copies — a revocation = a reissue of the token | §4.1, §6.1 "Boundary"; the measurement of draft devtools#693 | accepted by the owner 04.11 |
+| O4 | the epochs for the publisher — `op: trust` in `df-precheck`, a durable accepted head in `events.sqlite`, every transition is checked, a finding is registered before the acceptance (write-ahead); without a second parser. The mechanism is simplified by the re-checks R2/R3: the only owner of the state is the publisher (the accepted heads, the observations, the events in `events.sqlite`), the verifier is stateless, invariant I, the registration of findings does not depend on the head advance, `source.env` → the cold path; R4 — meta-invariant K (reproducible ⇔ all immutable inputs of the route are pinned; for `merge` — also the head of `approval-policy`) and the final merge admission — the meaning of the decision did not change; conservative stops — only at a real loss of state or the exhaustion of the supported volume (§6.1 "The price of K") | §6.1 | accepted by the owner 04.11 |
+| O5 | the source of the bundle directory and of the DAG variant — `products.toml` | §5.4 | accepted by the owner 04.11 |
+| O6 | the admission of the edge-check evidence is narrowed to `*.json` in the pipeline too; a paired test of the pipeline and of the pre-check | §5.4, §10 | accepted by the owner 04.11 |
+| O7 | the operator row — two results, the exception does not become a PASS | §4.5, §10 | accepted by the owner 04.11 |
+| O8 | the 3a stand — new empty public `df-roles-probe-policy`, `df-roles-probe-trust` (the trust repos); the stand product — the existing public `df-roles-probe` (ruleset 24926051), the write profile until the spike; **the owner's account — only on `df-roles-probe`, `df-roles-probe-policy`, `df-roles-probe-trust`** (`df-roles-probe` was permitted 12.10, the two new ones — 04.11; there is no new product repo); do not touch the owner's effective `approval-policy`/`df-trust` | the 3a plan | accepted by the owner 04.11 |
+| O9 | (a) a first activation without a preview only on an isolated stand (§6.4); (b) a temporary fine-grained PAT of the human, **read only**, on `df-roles-probe-policy` and `df-roles-probe-trust`, used only by the step of the perimeter check by the human, revoked after acceptance | §6.2, §6.4 | accepted by the owner 04.11 |
+| O10 | the table of pipelines — stage 4 | §2.5 | accepted by the owner 04.11 |
+| O11 | a rewritten history of `df-trust` (including a return to an earlier verified SHA) — a perimeter finding and the cold path | §6.1 | accepted by the owner 04.11 |
+| O12 | the pinning of `gh` 2.102.1 as an approved CLI (the starting proposal); it is accepted by a reproducible result on both OSes — the row of the 3a task "launch contract" (draft devtools#693 is not independently re-checked) | §3.10 | accepted by the owner 04.11 |
+| O13 | the membership of `df-history` includes the operator — this is the right to read and take out the token, not only to see the status | §4.1, §6.1 "Boundary" | accepted by the owner 04.11 |
+| O14 | the key of the history token (`history_gh_config_dir`) is mandatory for the readiness of 3a — for the sake of a predictable request budget (the anonymous quota 60/h per host against ≈ 20–40 requests per decision); the absence of the key does not break a 2b installation and its stop merge; the scope — §6.2 "The key of the history token in 3a" | §6.1, §6.2 | accepted by the owner 04.11 |
 
-## 11. Вне объёма
+## 11. Out of scope
 
-Организации GitHub; приватные источники доверия (App-читатель отменён в rev 2); контейнерный
-профиль ролей; усиленный профиль приватных продуктов;
-посредник моделей; Windows; автоматическое создание аккаунтов.
+GitHub organizations; private trust sources (the reader App is cancelled in rev 2); a container
+profile of the roles; a strengthened profile of private products;
+a model intermediary; Windows; automatic creation of accounts.
 
-## 12. Связь со спекой A
+## 12. Relation to spec A
 
-Спека B не вводит собственного толкования доверия. Она опирается на спеку A **rev 18** (rev 11;
-прежде rev 16): корень доверия `df-trust` с защищённой привязкой и чтением по снимку; в v1 —
-только публичные источники доверия; самоотчёт периметра каждым процессом по credentials,
-которые он держит; маркеры нарушения в защищённом хранилище установки. Rev 17 — редакционная
-(имя команды `darkfactory`). **Что меняет rev 18 для B:**
-- **С-1, токен истории:** чтение источников может идти read-only токеном, который называет
-  привязка (`history_gh_config_dir`); он — удерживаемый credential с самоотчётом; настроенный,
-  но неисправный — `unavailable` без анонимного отката. В B: профиль `/etc/df/history-gh`,
-  группа `df-history`, договор запуска `gh` (§3.10, §4.1, §6.1, §6.2). Спека A требует, чтобы
-  токен не передавался дочерним процессам (единственный дочерний вызов — `gh auth token`): в B
-  каждый держатель получает его сам, между издателем и проверяющим он не пересылается.
-- **С-2:** ветка `approval-policy`, закреплённая в `source.env`, обязана быть default branch
-  репо, иначе `unavailable`; `setup-trust` проверяет это до записи привязки (§6.2).
-- Разбор ключа привязки уже есть (`governance/act_trust.py:80,203–231`,
-  `df.stage2_config.parse_trust`); запись ключа, проверка в `doctor` и шаг человека — этап 3a
+Spec B does not introduce its own interpretation of trust. It relies on spec A **rev 18** (rev 11;
+formerly rev 16): the trust root `df-trust` with a protected binding and reading by snapshot; in v1 —
+only public trust sources; the self-report of the perimeter by every process for the credentials
+that it holds; violation markers in the protected store of the installation. Rev 17 is editorial
+(the name of the command `darkfactory`). **What rev 18 changes for B:**
+- **C-1, the history token:** the reading of the sources can go with a read-only token that is named by
+  the binding (`history_gh_config_dir`); it is a held credential with a self-report; a configured
+  but faulty one — `unavailable` without an anonymous fallback. In B: the profile `/etc/df/history-gh`,
+  the group `df-history`, the launch contract of `gh` (§3.10, §4.1, §6.1, §6.2). Spec A requires that
+  the token not be passed to child processes (the only child call is `gh auth token`): in B
+  every holder gets it itself, it is not sent between the publisher and the verifier.
+- **C-2:** the branch of `approval-policy` pinned in `source.env` must be the default branch
+  of the repo, otherwise `unavailable`; `setup-trust` checks this before the write of the binding (§6.2).
+- The parsing of the key of the binding already exists (`governance/act_trust.py:80,203–231`,
+  `df.stage2_config.parse_trust`); the write of the key, the check in `doctor` and the human's step — stage 3a
   (TODO `df-trust-history-token`).
