@@ -138,7 +138,7 @@
       (1) the base is given ONLY by the strict parse of the marker, which was already
       in master and marked "the consumer is #260" — no second, weaker parse was
       introduced; (2) an empty range refuses BEFORE the kit is called, otherwise the kit
-      would exit with zero and the harness would publish an approve on top of a delivered
+      would exit with zero and the wrapper code would publish an approve on top of a delivered
       request-changes; (3) the no-op of the fingerprint fix is cured structurally — the
       base became ONE variable `review_base`, computed before the fp block, instead of
       the literal `--base origin/<base>` in two places that had to match by
@@ -162,10 +162,11 @@
       content (`git diff --quiet`).
       The second is deeper: the review scope was classified by the FULL
       range, while the kit received the narrow one. A fix that touched only prose gave
-      `scope=code` at the harness, "everything filtered out" (code 5) at the kit, and
+      `scope=code` at the wrapper code, «всё отфильтровано» ("everything filtered",
+      code 5) at the kit, and
       that degenerates in the fp branch into `die 3` «ревьюер не отработал» ("the
       reviewer did not run") — a false cause. Narrowing the base broke exactly that
-      consistency of the harness and the kit for the sake of which devtools#270 passes
+      consistency of the wrapper code and the kit for the sake of which devtools#270 passes
       `REVIEW_SCOPE_RULES` to the kit: the rule stayed common, but the range diverged.
       The classification call moved below the computation of the base and counts by
       `review_base`.
@@ -189,7 +190,7 @@
       case in the session of "the statement is wider than what is enforced".
       **Owner's decision 2026-09-20:** do not ship, fix the design at the
       source — request steward#181 (split `--base` into the diff range and
-      `--trusted-base`). The option "repeat the kit's rules in the harness" is rejected:
+      `--trusted-base`). The option "repeat the kit's rules in the wrapper code" is rejected:
       a second definition of the same rules. In the fixed design the budget barrier
       must be enforced BEFORE any successful exit, including `scope=prose`, and
       the prose attestation must name the checked range and make no
@@ -230,7 +231,8 @@
       not run" to the PR (a false cause), and `accept_pr` advised "work through the
       findings and repeat" — advice that cannot help, since the journal
       is keyed by `slug#pr` and a new head does not open a round. Five
-      is skipped deliberately: it is the kit's code "everything filtered out as prose",
+      is skipped deliberately: it is the kit's code «всё отфильтровано как проза»
+      ("everything filtered as prose"),
       and a second meaning for the same digit would reproduce exactly the confusion for
       the sake of which the code is being separated.
       **Owner's decision 2026-09-20: the automatic loop does not bypass the budget
@@ -536,7 +538,7 @@
       warn=3` — exactly as before the edit — plus `info=4`. The pins of the five
       tools are now checked: the schema, `install=git-sha` without `sha` → error,
       tag/lock consistency.
-      WAS LEFT UNDONE (withdrawn by ws#31, 2026-09-05): the copy in the umbrella
+      WAS LEFT UNDONE (resolved by ws#31, 2026-09-05): the copy in the umbrella
       (`ai-orchestrators-workspace/ci/check-release-drift.py`) runs in the
       required gate `drift`, and the umbrella is a separate repo
       (`git@github.com:andrei-shtanakov/ai-orchestrators-workspace.git`), we may
@@ -608,7 +610,7 @@
 
 ## SSOT conformance fixtures of the catalog (PP-103 acceptance (b))
 
-- [x] SSOT set of catalog conformance fixtures for three loaders (Maestro / ATP / arbiter) under a single owner path @owner:github:andrei-shtanakov @id:catalog-conformance-single-owner — PR #44 (the set, merge 2a5c154) + PR #45 (the wait) + PR #46 (the closure); acceptance in the context below
+- [x] SSOT set of catalog conformance fixtures for three loaders (Maestro / ATP / arbiter) under a single owner path @owner:github:andrei-shtanakov @id:catalog-conformance-single-owner — PR #44 (the set, merge 2a5c154) + PR #45 (waiting) + PR #46 (closure); acceptance in the context below
       Accepted from inbox issue devtools#43 (initiator — impresario, PP-103
       acceptance (b), the slug matches). Formalises an owner already recorded:
       arbiter marked its item `@owner:repo:devtools`
@@ -837,7 +839,7 @@
       immediately gave real findings: orphan worktree research-bench (32d),
       6 candidate branches in 4 repos, both waived faces of the vault marked.
 
-## Dedup of the terminal review (steward#126, harness)
+## Dedup of the terminal review (steward#126, wrapper code)
 
 - [x] review-pr.sh: inheriting the verdict by the input fingerprint (fp mode of the kit) @owner:github:andrei-shtanakov @id:review-pr-fp-inherit — PR #73 (merge 6d3604f); devtools#72 closed
       Baptism of fire at acceptance: the tool reviewed ITS OWN PR with three
@@ -969,7 +971,7 @@
       a human (ADR-ECO-011).
 - [x] Migrate S4 of the runner from the internal content-check API to the public prospective mode of gate-check @owner:github:andrei-shtanakov @id:behaviour-s4-candidate-mode-migration — PR #101 (merge 549638a): CLI --candidate + steward pin 2c71ed7; local guards GC-UNPINNED/GC-STALE/GC-DSL-EMPTY on top (5 rounds of acceptance)
       Opened 2026-08-31 together with inbox-issue steward#140 (slug:
-      gate-check-candidate-mode). THE WAIT IS DELIVERED the same day (steward
+      gate-check-candidate-mode). THE WAIT WAS DELIVERED the same day (steward
       PR #142, merge 2c71ed7): the candidate mode appeared (blob_hash_of —
       SHA-1 format; arch-policy.yaml is mandatory in the candidate mode) — the
       tag @blocked_by is removed, the item is actionable. The workaround —
@@ -1105,11 +1107,11 @@
       repos stay uncovered — they are on codex (deliberately: not under the
       limit).
 
-## Retrospective 2026-09-02 — the scripted lane (c)
+## Retrospective 2026-09-02 — the scripted lane (в)
 
 Analysis of the errors/findings of three full cycles of the pipeline (kapelle#47,
 disputatio#57, dispatcher#229): lessons 1–8 — devtools#110; the KB journal —
-entries of 2026-09-02. All items below are code of lane (c) in this repo; upstream —
+entries of 2026-09-02. All items below are code of lane (в) in this repo; upstream —
 spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hook).
 
 - [x] accept-pr: materialization of the PR head in the target's checkout before the review + a clean-tree guard @owner:github:andrei-shtanakov @id:accept-pr-materialize-head — PR of this branch
@@ -1430,7 +1432,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       with a rationale"). The item is described in detail on purpose, and without
       this line the next session will take the detail for urgency.
       Clarification 2026-09-14 (after the devtools#228 wave and step 2 of
-      devtools#222): the `scripts/harness/claude-review` adapter is WITHDRAWN; below
+      devtools#222): the `scripts/harness/claude-review` adapter is REMOVED; below
       it is mentioned as a historical prototype. The base for the `claude-exec`
       adapter is now `scripts/review/harness-claude` of the steward kit (≥ a2d7e71;
       the same contract: fail-closed envelope parsing, atomic write of the verdict,
@@ -1598,7 +1600,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       `2026-09-05-decomposition-node-conveyor-design.md` §3; disp is engaged
       only for `behaviour-spec` (`governance/runner.py:1568`). The first claim
       was a conclusion from a failed search, the second — from the fact that
-      disp takes part in the conveyor at all. A cross-repo request is NOT
+      disp takes part in the pipeline at all. A cross-repo request is NOT
       needed: its necessity is not established, and it goes to the neighbour
       only on a concrete change of its contract or consumer.
       The DSL itself specifies the "Subject" as prose verbatim (`then a prose
@@ -1609,7 +1611,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       **The contract was approved by the owner on 2026-09-21 and fixed in the
       canonical spec** — `2026-09-05-decomposition-node-conveyor-design.md` §3b.
       The trigger condition is met, the tag is removed: the item is actionable.
-      Decisions on the three open questions: (1) a result is a separate
+      Decisions on the three open questions: (1) a deliverable is a separate
       `statement` describing the observable result, not the author's action and
       not the presence of a file; `kind` classifies, `id` links, `statement`
       obliges — a kind and an identifier are not enough, they let you refer to
@@ -1617,7 +1619,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       is `acceptance#AC-07`/`design#<id>`, resolved inside the bundle; line
       numbers and heading text do not count as identifiers, an item without
       a stable ID must be given one; `traces_to` remains the link between
-      documents, `sources` refines it for a result; (3) what is versioned is
+      documents, `sources` refines it for a deliverable; (3) what is versioned is
       the DT DIALECT (`dt_contract_version: 2`), and the absence of the field
       does NOT prove legacy — the mode is determined by the declared version,
       otherwise "an old bundle" would become a universal excuse.
@@ -1627,7 +1629,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       The implementation must carry two regressions: DT-04 passes (no duplicate
       is created, and its absence is proven by an explicit link to the existing
       item), and **a mandatory failing example** — the loss of a declared
-      result during the carry-over. Without the second, the carry-over check
+      deliverable during the carry-over. Without the second, the carry-over check
       would remain a statement about itself.
       **The delivery order is fixed** (owner's decision 2026-09-21):
       guard and barrier → carry-over and reference resolution → new authoring.
@@ -1651,7 +1653,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       `s6-op-resume-devtools-276-20260921-2c43e7` on our own repo, the subject
       being the real devtools#276. Three observations, each by the judges'
       verdict, not by the model's self-report: live authoring emitted the
-      version and 22 results (14 with `covered_by`); the gate accepted the
+      version and 22 deliverables (14 with `covered_by`); the gate accepted the
       output with 0 errors and 0 warnings (`gate-findings.txt` was not created
       at all); the delivery projected all 22 into the live `tasks.md` — 3
       meta lines, 8 own items, 14 covered ones in 9 scenario items. Path:
@@ -1659,7 +1661,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       Evidence: `docs/evidence/2026-09-21-dt-deliverables-live-acceptance.md`.
       Two acceptance findings — devtools#277 confirmed live (the forge
       rejected the agent merge of finalize on all six nodes) and an
-      impractically long annotation of a covered result (owner's decision).
+      impractically long annotation of a covered deliverable (owner's decision).
       **§3b.6 delivered** (last): the carrier is `restates: DEL-NN`,
       a declared link, not a conclusion from similar wordings. The guard judges
       the structure (the target exists, belongs to another DT, that one lies in
@@ -1699,7 +1701,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       `covered_by` is checked against the `scenarios` of THE SAME DT, while the
       bridge's group is built from the scenarios FOUND in the behaviour-spec —
       a scenario declared in the DT and absent from the behaviour spec passed
-      the guard and lost the result silently.
+      the guard and lost the deliverable silently.
       Lesson of slice 2: do not falsify the post-check after the carry-over
       through `deliver()` — the live carry-over does not delete lines, and its
       refusal would not be observed on any input. The wiring is checked by a
@@ -1730,7 +1732,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
 ## Triage of open governance debt — 2026-09-13
 
 > Owner's decision: internal issues are accepted not as a line-by-line mirror
-> of GitHub but as closed workstream items. Each child issue stays
+> of GitHub but as self-contained workstream items. Each child issue stays
 > open until merged evidence for exactly its own requirement. Launch order:
 > first review fidelity and the active fail-honest supersede, then file-target
 > #201; document-runner — before the next behaviour authoring; the residual
@@ -1781,7 +1783,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
   delivery). #171 and #173 are the subjects of the live acceptances of waves
   (the bundles `workstreams/i5-traceless-noop-after-abandon-20260923/` and
   `workstreams/stray-md-disables-i8-for-legacy-v1-20260922/` are approved) and
-  are executed by the conveyor per their own specs, not by a manual edit
+  are executed by the pipeline per their own specs, not by a manual edit
   (owner's decision 2026-09-27; the manual attempt is the closed PR #438).
 
 - [x] Execute the approved tasks spec stray-md-disables-i8-for-legacy-v1-20260922 (devtools#173) with spec-runner on devtools itself: a tracked `spec-runner.config.yaml` (integration_pr, spec_governance strict, harness_guard strict, tests with `--group governance`), then `run --strict`, an integration PR through the review loop and `make accept-pr` (owner's decision 2026-09-27) @owner:github:andrei-shtanakov @id:stray-md-tasks-run @epic:eco.dark-factory
@@ -1790,7 +1792,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
   Done in place (without a bundle, owner's decision 2026-09-28): `run_check` got a `lookup` hook before the model call, the coordinator reuses the key's valid attempt with a PASS; the `run_level` probe — 1 model call instead of 2.
 - [x] ~~`**Touches:**` in the tasks of a tasks spec (inbox devtools#474, slug: tasks-touches-field; from: spec-runner#601)~~ @owner:github:andrei-shtanakov @id:tasks-touches-field @epic:eco.dark-factory — NOT BEING DONE: #474 closed not planned 2026-10-04 per spec-runner's answers
   Accepted 2026-09-29; the bridge does NOT emit the line while there is no authoritative complete source. Measurement: the DT `delivers` is not file-level (kind module/capability/document, `sources` are bundle nodes), what is file-level in a DT is only partial (`verifies`, `checked_by` — tests), the production code to be edited is not declared anywhere. An incomplete Touches is worse than an absent one (preflight is fail-open on absence, a block on what is declared). Waiting for spec-runner's answer in #474: (1) is the absence of the line = skipped? (2) is Touches checked against the task's actual diff? On "yes" to (2) — an optional `touches:` field in the DT dialect, the bridge carries it over verbatim; on "no" — we do not emit it.
-  spec-runner's answer 2026-10-04 (code master b22d967): (1) yes, fail-open — but this is only preflight pre-diagnostics; (2) **no** — `Touches` is not checked against the actual diff anywhere; (3) harness paths are in fact caught by tripwire #64 regardless of `Touches`, but only with `harness_guard: strict` and only around the GREEN call (RED/verify-first and edits of `post_done_hook` are not covered — spec-runner opens these holes on its own side). By the rule above — we do not emit the line: there is no complete source, what is declared is confirmed by nothing, protection of the TASK-022 class is given by `strict`, not by `Touches`.
+  spec-runner's answer 2026-10-04 (code master b22d967): (1) yes, fail-open — but this is only preflight pre-diagnostics; (2) **no** — `Touches` is not checked against the actual diff anywhere; (3) harness paths are in fact caught by tripwire #64 regardless of `Touches`, but only with `harness_guard: strict` and only around the GREEN call (RED/verify-first and edits of `post_done_hook` are not covered — spec-runner files these holes as issues on its own side). By the rule above — we do not emit the line: there is no complete source, what is declared is confirmed by nothing, protection of the TASK-022 class is given by `strict`, not by `Touches`.
 
 - [x] Reuse of an edge-check PASS — binding to the coordinator's record (devtools#469 point 1) @owner:github:andrei-shtanakov @id:edge-reuse-hash-binding @epic:eco.dark-factory — withdrawn as already done (owner's decision 2026-09-29)
   Measurement before code: `_reusable` already requires TWO consistent artifacts — the edge file and a `ledger.jsonl` line with the same D9 key and attempt, `PASS` (D10); a blind plant of a file is not reused either in its own run or in someone else's. A hash of the file in the same ledger would add nothing — whoever forges the line will write in the hash too. Tests of the table: `test_blind_edge_file_without_ledger_line_is_rechecked` (a file without a line), `test_reuse_falls_back_to_a_check_when_the_edge_file_moved_on` (a different attempt), `test_reuse_only_under_the_same_key_and_a_last_pass` (FAIL; a consistent PASS pair is reused). **Local ceiling:** beyond two artifacts local protection does not grow — everything the runner writes, the agent can write too. Binding to the evidence published on GitHub is rejected: observability is already there (evidence commit + ai-prosto review), the price is a network read and a new failure mode on resume. The next step is the sandbox (below).
@@ -2396,7 +2398,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       from the flip ("old path removed in a separate item") and it is not
       mixed in here.
       Observations about the mechanics raised by the run (details in the evidence):
-      devtools#277 reproduced 5/5 — the harness does not wait for green checks before
+      devtools#277 reproduced 5/5 — the wrapper code does not wait for green checks before
       the merge of finalize; the pause text after such a refusal names the already merged
       candidate instead of the finalize-PR; `edge-findings.txt` outlives the state
       it described (the class is closed for `gate-findings.txt`, for edge — not);
@@ -2405,7 +2407,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       Account precondition (S7): the author of candidate/finalize ≠ `ai-prosto`,
       otherwise the forge will not accept an approving edge-check review on its own PR.
 
-- [x] The §I12 harness waits for the required checks before the finalize merge; `human-merge.sh` without `--admin` under branch protection @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:i12-finalize-merge-vs-branch-protection
+- [x] The §I12 wrapper code waits for the required checks before the finalize merge; `human-merge.sh` without `--admin` under branch protection @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:i12-finalize-merge-vs-branch-protection
       Accepted 2026-09-23 from inbox devtools#277 (`from: spec-runner#480`) under
       the same slug. Triage against the live wave run
       `stray-md-disables-i8-for-legacy-v1-20260922-51772c` — the original request
@@ -2419,12 +2421,12 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       call, and **all five** finalize PRs (#349/#351/#353/#355/#357) were merged
       by the agent (`merged_by=ai-prosto`). The attestation step was delivered
       AFTER #277 was filed.
-      **Half 1 is narrowed to the real remainder.** The harness calls the merge
+      **Half 1 is narrowed to the real remainder.** The wrapper code calls the merge
       right after creating the finalize PR, when `test` is still `in progress`,
       and gets `405 Required status check "test" is in progress`. The refusal is
       correct and fail-closed (code 4, nothing is credited in advance), but it
       happens **exactly once per wave** — 5 out of 5 in the run, all with one
-      cause. Each costs an extra `resume`. Closing criterion: the harness waits
+      cause. Each costs an extra `resume`. Closing criterion: the wrapper code waits
       for the required checks (or retries with backoff) before attempting the
       merge, and a live run passes without refusals of this class; regression —
       finalize on a non-green head yields neither a merge nor a 405 in the
@@ -2439,7 +2441,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       under the wave mode there is no hole — the candidate carries an approving
       edge-check review, and over two live acceptances the flag was not needed
       even once; waves became the default (#375), so the hole remained in the
-      outgoing path, and granting the harness the right to bypass the protection
+      outgoing path, and granting the wrapper code the right to bypass the protection
       for its sake is a bad trade. Instead of the flag, the boundary is named in
       the three places where the promise was made: the header and usage of the
       script, the Makefile help, the row of the CLAUDE.md table (the script had
@@ -2536,7 +2538,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       a bundle PR. The mechanical steward gate checks the structure of the links
       (`GC-TRACE`, `GC-STALE`, `GC-BEH-COVERAGE`, `GC-CHECK-PLANNED`), nobody
       checks semantic conformance. Eight rounds on bundle #522 are a historical
-      example of coherence that happened BEFORE the router, not a baseline for
+      example of coupling that happened BEFORE the router, not a baseline for
       comparison.
       Joins with `@id:sequential-node-approval`: the check is performed
       before each of the three gates and gives the human a checklist and
@@ -2631,7 +2633,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       Both sides of the decision are checked by the behaviour of the real
       `merge-pr.sh`, not by membership in a list; mutations: removing
       `review-pr.sh` from the SSOT and planting a new harness input without
-      authority — the second one also proves that the cross-check catches the next
+      authority — it is the second one that proves that the cross-check catches the next
       case.
       Along the way `test_shell_reads_authority_ssot_and_hardcodes_nothing` was
       refined: it does not count comments. `merge-pr.sh` legitimately mentions
@@ -2639,7 +2641,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       taking it out of the check entirely, while the subject of the check is a
       second DEFINITION of the list, not a mention.
 - [x] The review scope rule is protected at BOTH stages: harness path (acceptance) plus authority-root (merge) @owner:github:andrei-shtanakov @id:review-scope-contract-is-harness-path @epic:eco.tooling — devtools#271, the PR of this branch
-      The harness reads the rule from the tree for early classification and, since
+      The wrapper code reads the rule from the tree for early classification and, since
       devtools#270, hands the same rule to the kit through `REVIEW_SCOPE_RULES`. A
       PR that extended `PROSE` to its own paths would make its own diff prose: the
       early branch publishes a scope attestation and does not call the model — an
@@ -2718,10 +2720,10 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       `case "$fp_code"` and degenerated into `die 3` (the run fails, `accept_pr`
       stops the acceptance), while in a full run the same 5 went into the
       kit-filtered attestation, that is, an approve without the model looking.
-      The radius is the whole fleet: the harness reads one copy of the SSOT for all
+      The radius is the whole fleet: the wrapper code reads one copy of the SSOT for all
       targets, the kit in each target reads its own.
       Therefore `run_kit` passes the kit `REVIEW_SCOPE_RULES` = the same file by
-      which the harness classified (23 of the 24 kits of the fleet understand the
+      which the wrapper code classified (23 of the 24 kits of the fleet understand the
       variable; the twenty-fourth has no scope filter at all and will not return
       code 5). At the same time the path is made absolute at the place of reading:
       the kit works from the head worktree, and a relative operator
@@ -2734,7 +2736,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       `scripts/review/prose-paths.env` carries the same eight globs; the keys
       `PROSE` and `CODE_OVERRIDE` match our SSOT byte for byte, the provenance of
       the copy is `VENDORED: devtools @ 8cd6456`, our own commit from #270. Before
-      this the rule acted only at the harness's early classification, while
+      this the rule acted only at the wrapper code's early classification, while
       pre-push and the direct `local.sh` filtered by the old list.
       The neighbour's request (devtools#265) remains open: its DoD includes
       delivery into atp-platform, and that is a re-vendor wave across the fleet —
@@ -2747,14 +2749,14 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       darkfactory on colleagues' machines with `allowed-tools`. **Done by PR #825:**
       the globs in the SSOT, the tests `test_agent_instruction_files_are_code`
       (+3 paths) and `docs/skills-overview.md` in the base half. The `review-pr.sh`
-      channel is covered at once: the harness hands the kit the SSOT through
+      channel is covered at once: the wrapper code hands the kit the SSOT through
       `REVIEW_SCOPE_RULES`.
       **The remainder is the same class as the item above had before #283:** the
       kit copy `scripts/review/prose-paths.env` (pin `scripts/review/PIN`, edited
       only by a re-vendor) does not carry the new globs. Pre-push and the direct
-      `local.sh` on a range consisting only of a skill give `exit 5` ("everything
-      filtered as prose"). Closed by a re-vendor of the kit from steward after
-      steward takes the SSOT. The ask — an inbox issue in steward after the merge
+      `local.sh` on a range consisting only of a skill give `exit 5` («всё отфильтровано как
+      проза» — "everything filtered as prose"). Closed by a re-vendor of the kit from
+      steward after steward takes the SSOT. The ask — an inbox issue in steward after the merge
       of #825. In the fleet, libretto and prose also have a top-level `skills/`.
 
 ## Inbox 2026-09-23/24 (inbox, accepted 2026-09-25)
@@ -2908,7 +2910,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
 - [x] selfcheck: the anchor kinds completeness test sees the subkind `f"kind:sub:{…}"`, the concatenation `"kind:" + …` and single quotes; the scanner is verified by planting (devtools#428) @owner:github:andrei-shtanakov @id:selfcheck-anchor-kinds-test @epic:eco.tooling
 - [x] selfcheck S3: all repos of the manifest — static probes by markers (cargo-machete, `llm-sites` for TS), cross-repo ast duplicates (pair #421, implementation #426, #431; live acceptance §10.9 2026-09-27 — all 7 points, `_cowork_output/devtools-selfcheck-s3-acceptance-2026-09-27.md`) @owner:github:andrei-shtanakov @id:selfcheck-s3 @epic:eco.tooling
 - [ ] selfcheck S4: probes that execute the target's code (clippy, credo, `mix xref`, knip) — **deferred** by the owner's decision 2026-09-28: the fleet measurement gave 0 actionable findings (clippy@arbiter and credo@kapelle duplicate the owners' CI, `mix xref` — only Phoenix/Ecto runtime cycles, knip without `knip.json` at spec-runner-vscode — 12/12 false unused files), the price is network and time (`mix deps.get` of kapelle 670 s) plus a sandbox; note `_cowork_output/devtools-selfcheck-s4-measure-2026-09-28.md`. The clippy@prograph gap went to the owner (prograph#59). The return condition is checked by a sensor, not by memory: the `lint-coverage` probe (spec §12.4) found a rust/elixir/ts repo without a CI linter, not closed by an issue to the owner. knip — only if the owner of spec-runner-vscode wants to use it (with `knip.json`). Open at the moment of return: which sandbox there is on the VPS (Linux; on the Mac `sandbox-exec` and podman `--network none` work) @owner:github:andrei-shtanakov @id:selfcheck-s4-spec @epic:eco.tooling @trigger:"строка шапки report.md прогона `make selfcheck ARGS=--all`: «S4: условие возврата выполнено» (спека §12.4)"
-- [x] selfcheck: static check of linter coverage — walk the fleet's workflows and match the repo languages (S3 markers) against linter launches (clippy / credo / ruff / eslint|knip); without executing the target's code, without network, seconds; a finding = a repo with a language without a linter in CI. Replaces S4 in its only real role and serves as the condition of returning to it (owner's decision 2026-09-28) (the `lint-coverage` probe, spec §12; the measurement at introduction — 8 gaps, all with issues to the owners; six Python gaps of neighbours were closed the same day (deployer#109, prograph#61, github-checker#47, impresario#56, disputatio#156, discovery-toolkit#25), settled remain prograph#59 (rust) and devtools#461) @owner:github:andrei-shtanakov @id:selfcheck-lint-coverage @epic:eco.tooling
+- [x] selfcheck: static check of linter coverage — walk the fleet's workflows and match the repo languages (S3 markers) against linter launches (clippy / credo / ruff / eslint|knip); without executing the target's code, without network, seconds; a finding = a repo with a language without a linter in CI. Replaces S4 in its only real role and serves as the condition of returning to it (owner's decision 2026-09-28) (the `lint-coverage` probe, spec §12; the measurement at introduction — 8 gaps, all with issues to the owners; six Python gaps of neighbours were closed the same day (deployer#109, prograph#61, github-checker#47, impresario#56, disputatio#156, discovery-toolkit#25), prograph#59 (rust) and devtools#461 remain silenced) @owner:github:andrei-shtanakov @id:selfcheck-lint-coverage @epic:eco.tooling
 - [x] selfcheck S5: `--judge` — a judge without tools over the llm-replaceable and duplicate candidates (pair #440, implementation #442; live acceptance §11.7 2026-09-28 — all 4 points, `_cowork_output/devtools-selfcheck-s5-acceptance-2026-09-28.md`; debt #444) @owner:github:andrei-shtanakov @id:selfcheck-s5 @epic:eco.tooling
 
 ## conductor — the fleet's orchestrator agent (spec 2026-09-29)
@@ -3055,7 +3057,7 @@ slice has its own slice-spec/plan pair.
 - [ ] Part C — the `review/v1` brief path (Task 17) @owner:github:andrei-shtanakov @id:approval-act-brief @epic:eco.dark-factory @blocked_by:todo://discovery/approve-review-v1 @blocked_by:todo://devtools/approval-act-node
 - [ ] Part D — live acceptance M3 (Task 18): the stand, then a real product; destructive scenarios — only on the stand under the conditions of Task 18 @owner:github:andrei-shtanakov @id:approval-act-acceptance-m3 @epic:eco.dark-factory @blocked_by:todo://devtools/approval-act-brief
       Integration review of part B (02.11, deferred): the forge clock is ahead by more than
-      8 s — code 2 "clocks diverge", in `_open` — `waiting_human_approval` until the second
+      8 s — code 2 "the clocks disagree", in `_open` — `waiting_human_approval` until the second
       arrives (a runbook step, point 7 of the table); a live run of the App JWT and
       confirmation of the installation permissions (point 9e); a symlink inside `apps/` —
       the operator's key directory (point 9c, or in 2b); before the acceptance —
@@ -3103,7 +3105,7 @@ slice has its own slice-spec/plan pair.
       (R15-1), PAT of `betta-tester` (R15-2); after the run the stand is clean (0 open PRs,
       only `master`).
       Evidence — `docs/evidence/2026-10-30-df-stage2a-acceptance.md`. The three merge rows of
-      §4.5 are point 2b below.
+      §4.5 are item 2b below.
 - [x] Revoke the PAT of the machine account `betta-tester` and delete the secrets of the environment `df-stage2-live` (`DF_STAND_APP_KEY`, `DF_STAND_MACHINE_TOKEN`) after stage 2a is closed — an owner's action; for the live rows of 2b the stand is set up anew @owner:github:andrei-shtanakov @id:df-stage2a-stand-secrets-revoke @epic:eco.dark-factory
       PAT classic, `repo`, lifetime 30 days (R15-2); the stand's App key is also an
       environment secret. Run 41044119428 revoked its installation tokens itself
@@ -3130,7 +3132,7 @@ slice has its own slice-spec/plan pair.
       profile without reconciling the login — forge facts do not depend on the account, an
       access failure is a refusal; we do not change the code.
       9c is closed (Task 9, this PR): the key path after `apps/` has no links — neither the
-      file itself nor the directories past `apps/`; checked by the harness (`-L`) and by
+      file itself nor the directories past `apps/`; checked by the wrapper code (`-L`) and by
       the key reader itself (`O_NOFOLLOW` by `dir_fd`), there is no substitution window. 9d
       is closed (Task 9, this PR): the installation token is revoked by an EXIT trap right
       after it is issued (`act_app_token.py
@@ -3170,9 +3172,9 @@ slice has its own slice-spec/plan pair.
 - [ ] A network ban in tests wider than `act_anon`: the real openers of `df/publisher/github.py`, `df/launch_release.py`, `df/manifest.py` are outside the autouse watchdog of `tests/conftest.py`; the comparison of history profiles — `os.path.samefile` on a case-insensitive FS @owner:github:andrei-shtanakov @id:act-test-network-guard-wider @epic:eco.dark-factory @trigger:"тест df/ или act_ без шва сети, либо ложное совпадение профилей на macOS"
       Review of Task 11c (repeated, 01.11): the watchdog catches only
       `act_anon._default_open`; `resolve()` does not normalise case on APFS.
-- [ ] The act identity registry: doubles for refusal checks that have no row in `tests/test_act_identity_table.py` @owner:github:andrei-shtanakov @id:act-identity-registry-uncovered-checks @epic:eco.dark-factory @trigger:"правка любой из перечисленных проверок или следующий мутационный проход части B"
+- [ ] The act identity registry: twins for refusal checks that have no row in `tests/test_act_identity_table.py` @owner:github:andrei-shtanakov @id:act-identity-registry-uncovered-checks @epic:eco.dark-factory @trigger:"правка любой из перечисленных проверок или следующий мутационный проход части B"
       Review of Task 16 (M8): the place of judgment is in the registry, but individual
-      refusals inside it have no double and no row — the mutation pass does not see them.
+      refusals inside it have no twin and no row — the mutation pass does not see them.
       The list: `act_anon.contents_bytes` (the form of slug/path/ref before the request);
       `act_status._request_event` (the manifest in the history is not parsed —
       `except RequestError`); `act_node.stop_pr_defect` (the fact of the compare files is
@@ -3181,9 +3183,9 @@ slice has its own slice-spec/plan pair.
       unreadable facts in `act_node` (`reopen`: the merge commit of the stop-PR, the history
       after the stop-PR; `_unusable_stop_pr`: the merge commit, reachability;
       `_merge_stop_pr`: the head and the tip of the base); `RealOps.find_pr` — the "newest
-      first" order without a double (point 5 of the table of the integration review of part
+      first" order without a twin (point 5 of the table of the integration review of part
       B, 02.11: a wrong choice gives a refusal or "no", not an approval). For each — a
-      negative double with a reason, a `JUDGMENT` row, then
+      negative twin with a reason, a `JUDGMENT` row, then
       `tests/act_mutation.py --only <row>`. `LegacyProbe._merged_candidate` (a failure of
       the candidate search → `unavailable:`) is closed by the `ops_failure` row (I-3, 02.11).
 - [ ] Act status reads over the product's locally held base → a fresh snapshot: the S4/S8 provider, `read_dag_state`, the no-op `_propose` and `_require_upstream_ready` read the clone's `state.base_ref`, not `fresh_base`; `_pr_head` fetches the missing objects into the product clone; `_binding_refusal` (`fetch_branch(op["branch"])`) has no fallback to `refs/pull/{pr}/head` @owner:github:andrei-shtanakov @id:act-status-local-base-reads @epic:eco.dark-factory @trigger:"живой случай: остановка, увиденная с опозданием, либо `_unresolved` на смёрженном candidate, чья ветка удалена"
