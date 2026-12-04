@@ -114,7 +114,7 @@
 
 ## Enforcing the review stop rule
 
-- [ ] Вызывающий контур исполняет stop rule ревью механически, а не прозой: targeted recheck только после блокирующей находки, non-gate находки круга не открывают, адресный режим `--base <последняя отревьюированная head>` @owner:github:andrei-shtanakov @id:review-loop-limit-enforcement @epic:eco.tooling
+- [ ] The calling loop enforces the review stop rule mechanically, not in prose: a targeted recheck only after a blocking finding, non-gate findings do not open a round, the targeted mode `--base <last reviewed head>` @owner:github:andrei-shtanakov @id:review-loop-limit-enforcement @epic:eco.tooling
       Accepted from devtools#256 (`from: steward#170`). The canon is prograph-vault
       `authored/rules/git-workflow.md`, stop rule (vault#135, closed):
       steward is the source of the contract, devtools is the place of enforcement.
@@ -254,7 +254,7 @@
 
 ## Scheduled fleet plan-check
 
-- [ ] Scheduled fleet plan-check: DAILY-прогон настоящего кросс-репного чекера над свежим клоном флота @owner:github:andrei-shtanakov @trigger:"после появления общего scheduled-run status/freshness-контракта в переходе launchd→CI" @id:scheduled-fleet-plan-check @epic:eco.tooling
+- [ ] Scheduled fleet plan-check: a DAILY run of the real cross-repo checker over a fresh clone of the fleet @owner:github:andrei-shtanakov @trigger:"после появления общего scheduled-run status/freshness-контракта в переходе launchd→CI" @id:scheduled-fleet-plan-check @epic:eco.tooling
       Owner's decision 2026-08-06. The role ≠ Robin (invariant No. 2 is observed,
       the difference is named): Robin daily EXPLAINS potential stagnation
       in prose; plan-check checks the full PF contract BY MACHINE and gives
@@ -1009,7 +1009,7 @@
       (`#### BEH-NN`, `traces:`, `checked_by`) the neighbour repo keeps out of
       scope (SPEC-002 §11, will arrive in its own PR): after the switch authoring
       goes by the baseline checklist without a check of our markup.
-- [ ] Эксперимент: одна LLM-петля конвейера как `.libretto`-программа — ритуал обработки ревью-стопа (разбор находки → правка бандла → перепиновка → resume) @owner:github:andrei-shtanakov @id:libretto-review-stop-loop @epic:eco.libretto-runtime
+- [ ] Experiment: one LLM loop of the pipeline as a `.libretto` program — the ritual of handling a review stop (analysis of the finding → edit of the bundle → re-pinning → resume) @owner:github:andrei-shtanakov @id:libretto-review-stop-loop @epic:eco.libretto-runtime
       Opened 2026-09-02 by the owner's decision («да, заведи пункт» — "yes, open
       the item"). NOT a replacement of the scripts: the deterministic core (gates,
       pins, waiting for checks, the DarkFactory merge) stays code — we try
@@ -1286,7 +1286,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       Now `legacy_waits` + a caveat in detail; the slug itself is NOT resolved
       here — the slug↔item pair is the package's rule (`check_legacy_fleet`), a
       private one would be a repetition of the mistake of round 5.
-- [ ] Слаг приёмки как токен — в пакете `plan-fields`, а не приватно в devtools @owner:github:andrei-shtanakov @id:inbox-slug-token-match @epic:eco.plan-fields
+- [ ] Acceptance slug as a token — in the `plan-fields` package, not privately in devtools @owner:github:andrei-shtanakov @id:inbox-slug-token-match @epic:eco.plan-fields
       The wait has been delivered: `todo://dispatcher/slug-token-match` is closed
       (dispatcher PR #270) — the tag is withdrawn, the item is actionable
       (PF-BLOCKER-STALE); what remains here is to adopt the package's token matching
@@ -1326,7 +1326,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       ADR-ECO-005 D9 from the item body, and tried to open the issue itself — it
       could not, `api.github.com` was unreachable from its sandbox.
 
-- [ ] `todo_context` показывает диагностику, которую канонический чекер для issue-формы подавляет @owner:github:andrei-shtanakov @id:todo-context-issue-ref-diagnostic @epic:eco.plan-fields
+- [ ] `todo_context` shows a diagnostic that the canonical checker suppresses for the issue form @owner:github:andrei-shtanakov @id:todo-context-issue-ref-diagnostic @epic:eco.plan-fields
       `check-plan-fields.py` filters out refs of the form `<repo>#<digits>` before
       calling the package — the code says outright that the package's legacy graph
       matches only slugs and "must not see these refs", because such waits
@@ -1418,7 +1418,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       A third echo of the same untruth — in the docstring of the guard's test — was
       removed by PR #130: I wrote the wording in two places and fixed one first. A
       grep confirmed there are no more copies.
-- [ ] Харнесс-слой воркеров: один резолвер с обеими песочницами и structured output @owner:github:andrei-shtanakov @id:worker-harness-layer @trigger:"лимит подписки на стороне воркера или классификатора" @epic:eco.tooling
+- [ ] Worker harness layer: one resolver with both sandboxes and structured output @owner:github:andrei-shtanakov @id:worker-harness-layer @trigger:"лимит подписки на стороне воркера или классификатора" @epic:eco.tooling
       PRIORITY LOW (owner's decision 2026-09-04). Harness switching is
       already closed where it was needed in practice: review and authoring
       moved to claude exactly when they hit the openai subscription limit.
@@ -1551,7 +1551,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       the path and the selector are read separately, `negative_control_error` is
       empty.
 
-- [ ] Длина аннотации покрытого результата в чек-листе: решение владельца @owner:github:andrei-shtanakov @id:covered-deliverable-annotation-length @epic:eco.dark-factory
+- [ ] Length of the covered-deliverable annotation in the checklist: owner's decision @owner:github:andrei-shtanakov @id:covered-deliverable-annotation-length @epic:eco.dark-factory
       A remainder of the live acceptance of devtools#282 (2026-09-21). Together with
       §3b.6 the form of the annotation changed NOT only for repeats: slice 2 carried
       one id (`(DEL-02)`) in the scenario item, now the full text of ALL
@@ -1771,7 +1771,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
   use the distinguishable result of #177). DONE — only with a separate
   regression/evidence for each of the four classes.
 
-- [ ] Legacy-v1 хвосты переиздания: fail-closed для completed без PR, честный след reconcile→abandoned перед no-op и обязательная §I8-сверка при постороннем `.md` @owner:github:andrei-shtanakov @trigger:"перед следующим переизданием legacy-v1 воркстрима" @id:tasks-supersede-legacy-debt @epic:eco.dark-factory
+- [ ] Legacy-v1 follow-ups of the reissue: fail-closed for completed without a PR, an honest reconcile→abandoned trace before a no-op and a mandatory §I8 reconciliation when there is a stray `.md` @owner:github:andrei-shtanakov @trigger:"перед следующим переизданием legacy-v1 воркстрима" @id:tasks-supersede-legacy-debt @epic:eco.dark-factory
   Sources: devtools#170, #171 and #173. These are rare emergency entries, not
   the current v2 path with `content_anchor`; until the trigger the item stays
   waiting but does not get lost in the scatter of GitHub. devtools#169 is
@@ -1798,13 +1798,13 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
   spec-runner's executors are the neighbour's zone: spec-runner#600.
   **v1 closed 2026-10-13** (the claude path on macOS; tasks spec `spec/author-agent-sandbox-tasks.md`, design `docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md` rev 3.1, #594): the protected chain H1 (#596), code TASK-001–006 (#597–#602), admission of claude 2.1.296 (H2 #603), live acceptance TASK-007 (#604, #605, protocol #607, #608), documentation TASK-008. **A sandbox with limited guarantees, not full isolation** (§17): reads, network, the GitHub API via found tokens are not restricted; the protection is against the author agent during the call and its descendants, not against a deliberate PR into unprotected runner code (Q2, §19 point 3). The VPS is not a container: there is no authoring there, a refusal before the call (§13). Outside v1, as separate slices (not opened): disp, codex and other harnesses (currently a refusal at the boundary).
 
-- [ ] Песочница авторинга — срез disp: граница вокруг агентских подпроцессов disputatio, координатор остаётся доверенным @owner:github:andrei-shtanakov @id:author-sandbox-disp @trigger:"понадобился авторинг через disp (`--author-backend disp`)" @epic:eco.dark-factory
+- [ ] Authoring sandbox — the disp slice: a boundary around the agent subprocesses of disputatio, the coordinator stays trusted @owner:github:andrei-shtanakov @id:author-sandbox-disp @trigger:"понадобился авторинг через disp (`--author-backend disp`)" @epic:eco.dark-factory
   Currently `author_backend=disp` is a refusal "disp is outside v1" at the launch boundary (`docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md` §11, §13): the whole disp process would end up under the wrapper, and its coordinator writes into the target's `.git`. A separate design, its own live acceptance.
-- [ ] Песочница авторинга — срез codex: проверка изоляции и состояния харнесса (`~/.codex`, `CODEX_HOME`), свой допуск @owner:github:andrei-shtanakov @id:author-sandbox-codex @trigger:"авторинг понадобился не на claude (лимит подписки claude или решение владельца)" @epic:eco.dark-factory
+- [ ] Authoring sandbox — the codex slice: a check of isolation and of the harness state (`~/.codex`, `CODEX_HOME`), its own admission @owner:github:andrei-shtanakov @id:author-sandbox-codex @trigger:"авторинг понадобился не на claude (лимит подписки claude или решение владельца)" @epic:eco.dark-factory
   Currently authoring with any harness other than claude is a refusal at the launch boundary (Q1, `docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md` §13; measurements §8/S2). Review by codex and interactive work are not affected. There is no automatic replacement of codex with claude and none is being introduced.
-- [ ] Песочница авторинга — чтение бандла раннером через безопасный примитив: source-слой, соседние узлы, subject edge-check, штамп @owner:github:andrei-shtanakov @id:author-sandbox-bundle-safe-reads @trigger:"первый случай ссылки или FIFO в бандле, либо решение расширить гарантии песочницы за v1" @epic:eco.dark-factory
+- [ ] Authoring sandbox — the runner reads the bundle through a safe primitive: the source layer, neighbouring nodes, the edge-check subject, the stamp @owner:github:andrei-shtanakov @id:author-sandbox-bundle-safe-reads @trigger:"первый случай ссылки или FIFO в бандле, либо решение расширить гарантии песочницы за v1" @epic:eco.dark-factory
   Limit §17 point 10 (`docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md`): the runner reads these files the ordinary way (including `governance/edge_check/coordinator.py` following links before checking the copy); they are not writable by the agent, but a link or a FIFO that arrived by a merged PR is not filtered out. A hardening, not v1.
-- [ ] Песочница авторинга — Apple Events: доказать закрытие доставки событий из-под профиля или закрыть явным запретом @owner:github:andrei-shtanakov @id:author-sandbox-apple-events @trigger:"появился способ доказательной проверки доставки, либо решение расширить гарантии песочницы за v1" @epic:eco.dark-factory
+- [ ] Authoring sandbox — Apple Events: prove that event delivery from under the profile is closed, or close it by an explicit prohibition @owner:github:andrei-shtanakov @id:author-sandbox-apple-events @trigger:"появился способ доказательной проверки доставки, либо решение расширить гарантии песочницы за v1" @epic:eco.dark-factory
   Limit §17 point 7 (`docs/superpowers/specs/2026-09-29-author-agent-sandbox-design.md`): under the prefix mach prohibition Apple Events get no reply (the admission probe of 2.1.296 — "no answer"), but a hang ≠ the absence of delivery; the other XPC services are not enumerated (`allow default`).
 
 - [x] A tasks spec draft does not carry a new `upstream_hashes` pin (inbox devtools#467, slug: tasks-draft-pin-vs-dec-008; from: spec-runner#426) @owner:github:andrei-shtanakov @id:tasks-draft-pin-vs-dec-008 @epic:eco.dark-factory — PR of this branch
@@ -1880,7 +1880,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       verdicts from the ledger fail-closed before the write-ahead delivery, and `deliver` moves
       the exact bytes into one `commit_paths` together with tasks; a direct legacy call
       without a run context keeps the previous contract.
-- [ ] E2 Стадия Need вызывается прогоном, customer-маршрут: `spec-loop --need --frame customer --stakeholder <role>` — `start` через порт `Ops.discovery_*`, персистентный `waiting_interview` без ветки/worktree/авторинга, пауза печатает точную команду `discovery answer` (ответы — человек, вне spec-loop), `status` 0 → `brief` в tmp → `inspect_brief` → `os.replace` → `state.brief` → S1 по E1; `stopped_interview` продолжаемый; recovery `--session` только при сироте; `--new-run` только для прогонов до S1; транспортный контракт с синтетическим кодом 1; живая приёмка с реальным стейкхолдером @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:spec-loop-need-stage
+- [ ] E2 The Need stage is invoked by the run, customer route: `spec-loop --need --frame customer --stakeholder <role>` — `start` through the `Ops.discovery_*` port, a persistent `waiting_interview` without a branch/worktree/authoring, the pause prints the exact `discovery answer` command (the answers are a human's, outside spec-loop), `status` 0 → `brief` into tmp → `inspect_brief` → `os.replace` → `state.brief` → S1 per E1; `stopped_interview` is resumable; recovery `--session` only for an orphan; `--new-run` only for runs before S1; a transport contract with synthetic code 1; live acceptance with a real stakeholder @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:spec-loop-need-stage
       Design — `docs/superpowers/specs/2026-09-15-need-stage-design.md`
       (agreed section by section 2026-09-15, owner's decisions D1–D6). Tests by
       layers runner/spec_loop/RealOps + an opt-in smoke with the real discovery;
@@ -1941,7 +1941,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       a test: while there is no session, "answer the findings" is advice into the void.
       The need-stage spec is brought into line: the removal of the file is no longer
       tied to transition 20 either in the §5.1 table or in §5.3.
-- [ ] E2 Engineer-маршрут стадии Need: `--frame engineer --traces-to <approved customer-brief>` — preflight с явной проверкой `status: approved`, durable-копия upstream в `brief-input/00-discovery/` с `upstream_blob`, `discovery_start(..., upstream_path)` на копию; маршрут отказывает до run-id, пока не реализован @owner:github:andrei-shtanakov @epic:eco.dark-factory @blocked_by:todo://devtools/spec-loop-need-brief-human-merge-live @id:spec-loop-need-engineer-route
+- [ ] E2 Engineer route of the Need stage: `--frame engineer --traces-to <approved customer-brief>` — a preflight with an explicit `status: approved` check, a durable copy of the upstream in `brief-input/00-discovery/` with `upstream_blob`, `discovery_start(..., upstream_path)` on the copy; the route refuses before the run-id until it is implemented @owner:github:andrei-shtanakov @epic:eco.dark-factory @blocked_by:todo://devtools/spec-loop-need-brief-human-merge-live @id:spec-loop-need-engineer-route
       **Revision 7 of the spec (2026-10-08):** the route follows §11 of the need-stage
       spec (variant A: engineer as a separate run, `--approval-pr`, evidence
       from the forge only, write-ahead id, run lock); the plan —
@@ -1993,7 +1993,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       request: the refusal is correct, the reason in it is not. It is fixed together
       with the implementation of the route, in the same PR.
 
-- [ ] Остаток живой приёмки E2 (§11.8): на ближайшем настоящем brief-PR — ревью brief-PR → `make human-merge ARGS='<repo> <PR>'` с проверкой заявки (`brief_merge_check`) и мержем с пином проверенной head SHA → результат дописать в evidence; после этого — закрыть E2 engineer-маршрута отдельным изменением @owner:github:andrei-shtanakov @epic:eco.dark-factory @trigger:"ближайший настоящий brief-PR" @id:spec-loop-need-brief-human-merge-live
+- [ ] The rest of the E2 live acceptance (§11.8): on the nearest real brief PR — review of the brief PR → `make human-merge ARGS='<repo> <PR>'` with the check of the request (`brief_merge_check`) and a merge with a pin of the checked head SHA → append the result to the evidence; after that — close E2 of the engineer route with a separate change @owner:github:andrei-shtanakov @epic:eco.dark-factory @trigger:"ближайший настоящий brief-PR" @id:spec-loop-need-brief-human-merge-live
       The partial acceptance of 2026-10-10 (`docs/evidence/2026-10-10-engineer-route-live-run.md`)
       did not pass this path: brief PR #1 of the sandbox was merged through the web interface.
       The signature is confirmed by forge facts in `brief-approve`, but the live path of
@@ -2042,10 +2042,10 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       `review → make human-merge` — the item
       `@id:spec-loop-need-brief-human-merge-live` above.
 
-- [ ] Write-ahead id сессии и для customer-маршрута (сейчас — только engineer, §11.4.5; customer остаётся на `--session`, §5.3) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-customer-write-ahead-id
-- [ ] `--repropose` brief-PR: новое предложение, когда прежний закрыт без мержа или его пин политики устарел (§11.10 Q4, вне E2) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:brief-repropose
-- [ ] Известная дыра: E1 `--brief` с готовым engineer-брифом проверяет у upstream только `status: approved`, не происхождение подписи (гарантия §11 — только engineer `--need`, §11.10 Q5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:e1-brief-engineer-provenance
-- [ ] Присоединение существующей engineer-сессии по отпечатку принятого upstream вместо стопа `session_unverifiable` (§11.4.5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-engineer-session-attach @blocked_by:discovery#63
+- [ ] Write-ahead session id for the customer route too (now — engineer only, §11.4.5; customer stays on `--session`, §5.3) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-customer-write-ahead-id
+- [ ] `--repropose` of a brief PR: a new proposal when the previous one is closed without a merge or its policy pin is outdated (§11.10 Q4, outside E2) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:brief-repropose
+- [ ] Known hole: E1 `--brief` with a ready engineer brief checks only `status: approved` on the upstream, not the provenance of the signature (the §11 guarantee — only engineer `--need`, §11.10 Q5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:e1-brief-engineer-provenance
+- [ ] Attaching an existing engineer session by the fingerprint of the accepted upstream instead of the `session_unverifiable` stop (§11.4.5) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:need-engineer-session-attach @blocked_by:discovery#63
       Live measurement 2026-10-08 (smoke T52): two simultaneous `start` with one id
       gave `[20, 20]` in two runs out of three — the race of completing the reservation
       at the neighbour is real (discovery#63 point 3); our run lock closes it
@@ -2106,7 +2106,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       (`test_changes_requested_over_earlier_approval_is_not_effective`). The second
       half of devtools#277 — `human-merge.sh` under rulesets — was not covered by this
       item and stays in the issue.
-- [ ] `atp-platform-testing` догоняет review-kit до текущего апстрима — двухфазным ре-вендором полного состава, ПЕРЕД возобновлением разработки в нём @owner:github:andrei-shtanakov @epic:eco.tooling @id:atp-platform-testing-kit-catchup
+- [ ] `atp-platform-testing` catches up with review-kit to the current upstream — by a two-phase re-vendor of the full set, BEFORE development resumes in it @owner:github:andrei-shtanakov @epic:eco.tooling @id:atp-platform-testing-kit-catchup
       Excluded from wave devtools#292 by the owner's decision of 2026-09-21: the
       repo is dormant (zero open issues, last commit on 14.09), and updating it
       is out of proportion to the urgent coverage fix for the other 21.
@@ -2241,7 +2241,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       file anew in full. `s8-findings.txt` does not suffer from this class: it
       is derived from the `gate-authoritative` journal and is rebuilt. Regression:
       `test_green_gate_removes_findings_of_the_previous_round`.
-- [ ] Желаемое поведение ревью tasks-PR определено: машинная evidence не уводит PR в платный круг молча @owner:github:andrei-shtanakov @epic:eco.tooling @id:tasks-pr-evidence-review-scope
+- [ ] The desired behaviour of tasks-PR review is defined: machine evidence does not silently take the PR into a paid round @owner:github:andrei-shtanakov @epic:eco.tooling @id:tasks-pr-evidence-review-scope
       Observation (run S7, 2026-09-21): tasks-PR #328 carries
       `spec/<ws>-tasks.md` (prose) and
       `workstreams/<ws>/evidence/s8-gate-verdicts.jsonl`, which does not
@@ -2298,7 +2298,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       preserved, the value has changed. `conform_approved` of the tasks spec
       (the bridge's) is another surface, it was not touched. Regression:
       `test_approval_stamp_leaves_authored_frontmatter_bytes_alone`.
-- [ ] Copilot не приходит на PR без явной просьбы: правило «OFF по умолчанию» исполняется, а не только записано @owner:github:andrei-shtanakov @epic:eco.tooling @id:copilot-autotrigger-off
+- [ ] Copilot does not come to a PR without an explicit request: the rule "OFF by default" is enforced, not just written down @owner:github:andrei-shtanakov @epic:eco.tooling @id:copilot-autotrigger-off
       Observed defect (run S7, 2026-09-21): on finalize-PR #317
       `copilot-pull-request-reviewer[bot]` came with
       `Approval recommended`, although the repo rule (CLAUDE.md, owner's
@@ -2514,15 +2514,15 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
 - [x] Bundle oracle, slice 1 — code: schema 2 charter (`--code/--plan-item`), `charter_guard`, the graph and orphans, tokens, `**Scenarios:**` in the bridge, `criteria_check`, `make criteria-close`, `closure_gate`; acceptance — a live run on spec-runner ≥ X (spec §8.4 points 1–4 + a red `[x]` gate on `blocked`), not the merge of the code. Acceptance of variant B is confirmed on polygon#1/#2, pin `eefab39`: §8.4, points 1–3 and the red gate; point 4 — `blocked` with the reason «сирота» (orphan), the expectation of the specification is consistent with the result of the run. Task execution was not checked; the `completed` journal was created manually within the boundary of variant B agreed in advance @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:bundle-oracle-slice1
 - [x] Bundle oracle, slice 1 — devtools CI steps (`charter_guard` with full history, `closure_gate`, integrity and drift of `criteria-closure/v1`): a separate PR after the code, merged by a human (`.github/`) — merged #484 (2026-09-29), the first run of the oracle-gates job on master is green @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:bundle-oracle-slice1-ci
 - [x] criteria-closure/v1: token ownership parity with spec-runner — a precondition of their slice B2, without waiting for release X. 1) vendor `tests/fixtures/criteria-closure/v1/ownership/` of spec-runner @ `57447fdd1278480e08bb5dc4a7551177c258ca83` (spec-runner#617) into `contracts/criteria-closure/v1/fixtures/ownership/` under `PIN` + `manifest.json`, `-text` in `.gitattributes`; 2) fix in `governance/criteria_tokens.py` discrepancies 1–7 from devtools#491 (form feed, redefinition, compound statements, the chain of enclosing classes, BOM; "testness" is not decided by the parser — `owned` for all indexable `def` with the key `(qualname, line)`); 3) all 21 `owned` match `expected.json` (a test over the vendored copy); 4) confirm or dispute in devtools#491 two refinements of spec-runner: the grammar `CODE:(BEH|AC)-<digits>[a-z]?` (case 20) and `if`/`try` lines inside a class — the class scope per §1.4 (case 21); refine §1.4 of the spec. Closure — an answer in devtools#491 "parity confirmed" with a SHA; spec-runner `@id:criteria-closure-b2` waits for it — point 2 is merged #498, points 1, 3 — this PR (21/21 `owned` matched, before #498 there were 10 red), point 4 — cases 20 and 21 pass as is, confirmation in #491 with the merge SHA @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-closure-v1-parity
-- [ ] criteria-closure/v1: усиления `criteria_contract` для вложенных вендоренных копий — 1) PIN с пустой/нераспознанной SOURCE-ревизией — отказ (сейчас `split("@")` даёт `sha=""`, и `git show :<путь>` читает индекс апстрима, а не пин); 2) файл копии, не названный в `manifest.json`, — находка целостности (сейчас строка, убранная из манифеста, выводит файл из-под обеих гарантий), с рекурсией в подкаталоги и по отслеживаемым git'ом файлам, а не по ФС (`.DS_Store`); 3) недоступная ревизия PIN — одно сообщение, а не по одному на файл; 4) тест определений в `except`/`finally`/`match case` (слепая зона общих фикстур: мутации обхода этих веток на 21 кейсе выживали). Готовый код и тесты 1–4 — ветка `feat/criteria-closure-v1-parity` (закрытый #497, переносить поверх #500, не мержить как есть); минорные находки его recheck — п. 2. @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-closure-v1-contract-hardening
+- [ ] criteria-closure/v1: hardening of `criteria_contract` for nested vendored copies — 1) a PIN with an empty/unrecognised SOURCE revision — refusal (now `split("@")` gives `sha=""`, and `git show :<path>` reads the upstream's index, not the pin); 2) a file of the copy not named in `manifest.json` — an integrity finding (now a line removed from the manifest takes the file out from under both guarantees), with recursion into subdirectories and over git-tracked files, not over the FS (`.DS_Store`); 3) an unavailable PIN revision — one message, not one per file; 4) a test of definitions in `except`/`finally`/`match case` (a blind zone of the shared fixtures: mutations of the traversal of these branches survived on 21 cases). Ready code and tests 1–4 — branch `feat/criteria-closure-v1-parity` (closed #497, carry over on top of #500, do not merge as is); minor findings of its recheck — point 2. @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-closure-v1-contract-hardening
 - [x] criteria-closure/v1: reconciliation of the response against the v1 schemas — the `request` echo, `product_roots {declared, files}` with an independent recomputation, the per-run form and the recomputation of statuses per §3.7, completeness by `node_id` from `test_items`, `content_sha256` per §6.1 (+ `lock`, the pytest config `config.inipath`), the retry key only by the response (C.4), the boundary of non-`.py` data in spec §3.1 (C.3), a closed `error.kind` and exit 2 as a repeatable refusal. Ownership — the parser of item `criteria-closure-v1-parity`; its input from `test_files` is only `.py` (the pytest config lies there too). The negative cases of the reconciliation are ours: pytest collected a definition from another `if/else` branch → a `line` mismatch; the `node_id` of a parametrised test is lost → a completeness refusal. Start — release X of spec-runner; design rev 3 `ffa60f5` §4, §6.1–6.2; the answer devtools#491 + the rev 4 additions (spec-runner plans #620; our conditions — spec-runner#623): read the product environment ourselves from the config at `product_sha` with the same reader as `product_roots.declared`, reconcile it with the response and take our own reading, not the response, into the recomputation of `content_sha256`; our own table `kind → (retryable, exit)` for all kinds (21), an exit code contradicting the kind — refusal; `teardown: skipped` in the recomputation of §3.7; `collection_excluded` (rev 4 `1d69fc3`, confirmed in spec-runner#623) — do not give `traced` to a BEH whose token owner is in an excluded (`skipped`/`ignored`) file or path, or whose test is removed from selection (`deselected`), and also if the owner is in a file that is neither in `test_items` nor in `collection_excluded` (the boundary "outside `testpaths`" is closed on our side); always send `owner_repo` = `owner/name`; norms §3.1, §4.3, G1, §5.1 (`bundle_pin` = 40-hex SHA) — the consumer against the v1 schemas @ 3a1b9aa (B2a); the oracle is `pending` until the release with `verify --criteria` @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-closure-v1-signoff
 - [x] criteria-closure/v1: set `MIN_SPEC_RUNNER_VERSION` and re-vendor the producer's `min-spec-runner.env` with release B2b — spec-runner v4.5.0 (`1de715c`, 01.10): `MIN_SPEC_RUNNER_VERSION=4.5.0` is vendored with the producer's bytes, the `PIN` of both copies → v4.5.0 (schemas/references unchanged), the oracle is available with spec-runner ≥ 4.5.0; the recomputation parity with the v4.5.0 code is reconciled (function bodies, `_under`/tracked_py, the triple of phases) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-closure-v1-min-version
 - [x] criteria-close: the G6 key does not cover uncollectable `.py` outside the product (test helpers outside `test_files`) — owner's decision 2026-10-01: an explicit refusal with an explanation of the boundary, we do not extend the G6 key (a deliberate limitation of v1, spec §3.1). Files outside the key changed, and the response returned the measured key — the previous closure, the new result is not published, code 6 with the diagnostics "Files outside the measurement key changed: …; the key stayed the same. The new result is not published" (without asserting causality and without bypasses; the ban on `--new-attempt` on the same key is kept); tests — a fixed helper on the same machine and on a machine without local state @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-close-key-outside-helpers
-- [ ] criteria-closure: полнота входов измерения — что ещё, кроме `content_sha256` §6.1, решает исход (хелперы тестов вне `test_files`, не-`.py` данные тестов) и входит ли в ключ G6; решать согласованно со spec-runner (контракт производителя), не односторонним расширением ключа в devtools @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-measurement-input-completeness
+- [ ] criteria-closure: completeness of the measurement inputs — what else, besides `content_sha256` §6.1, decides the outcome (test helpers outside `test_files`, non-`.py` test data) and whether it enters the G6 key; to be decided in agreement with spec-runner (the producer's contract), not by a unilateral extension of the key in devtools @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-measurement-input-completeness
 - [x] criteria_close: the G6 key of an error response (`_tree_key`) — over all tracked files at `product_sha`, bytes from the git object, not only `*.py` from the working tree: after editing a single YAML/`pyproject.toml`/`uv.lock` (`product-roots-*`, `lock-not-current`, `environment-selection-invalid`) a repeated measurement now runs into "the key is measured" — devtools#515; regression — editing a single non-`.py` file changes the key — done #523 (`f1cb6bd`): `*.py` + measurement configs (`uv.lock`, `pyproject.toml`, pytest configs, the criteria config) over the `product_sha` tree; "all files" rejected for the sake of G6 (a README does not buy a re-measurement) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:criteria-close-error-key-all-files
 - [x] Bundle oracle, slice 2a — handling of the human signature and issuing the stamp (spec §7.2a; the act of signing is the human's): a proposal with a snapshot of the policy, a PR with `human`/`waived` under `human-merge-required`, the §3.5 predicate over the forge's facts, a stamp PR `status: accepted`, the `[x]` gate by `status`; plan `docs/superpowers/plans/2026-10-02-bundle-oracle-slice2a.md`. The precondition is met: a live positive run `traced` 2/2 — polygon#3/#4/#5 (2026-10-02). Live acceptance of 2a passed 2026-10-03 on DarkFactory-polygon/polygon (code #545/#546, bundle pin 26cb908 = polygon#6): test-only `oracle-stamp` — proposal #7 → stamp #9 → `accepted`; the human `oracle-human` — proposal #8 under `human-merge-required`, merged by the owner from the policy snapshot → stamp #10 → `accepted`; the `[x]` gate with the provenance check on the live forge is green (polygon#11, 61c134b), control — editing the stamp after the signature → red; a repeat of `criteria-close` → G6, without publication. The automatic agent merge on polygon was not checked (no review-kit): the merges of proposals and stamps — by the owner; point 5 of §8.4 (a merge not from the snapshot) — by tests; point 6 — in 2b. Follow-up: on a transient `gh` failure the gate is correctly red but does not print the cause (`_gh` swallows stderr) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:bundle-oracle-slice2
-- [ ] Оракул бандла, срез 2b — остаток автомата §3.1–3.5 (спека §7.2b): сужение политики при открытом PR → новая ревизия и `wait: policy` состоянием, ref эксклюзивности воркстрима, `--repropose`/`--new-attempt`/void-PR, таблица кодов `merge-pr.sh` (`BEHIND`), дожим приёмки с другой машины. Условие возврата — первый наблюдённый случай любого из них в живой приёмке @owner:github:andrei-shtanakov @epic:eco.dark-factory @trigger:"первый наблюдённый в живой приёмке случай любого пункта 2b" @id:bundle-oracle-slice2b
-- [ ] Гейт `[x]` оракула — структурная граница безопасности (спека §7.2b): доверенный проверяющий код и окружение вне репо, куда мержит агент (отдельный репо / required workflow с пином по SHA, целевой репо — только данные); форджа требует человеческого одобрения без обхода для учётки агента (сейчас: одобрение закрывает `ai-prosto`, admin-обход `always` и у трёх приложений, среда агента имеет доступ к профилю владельца; акт владельца 2026-10-02 сделал `oracle-gates` обязательной проверкой ruleset — перечисленные пути это не закрывает). Найденные ревью 2a способы намеренной подмены среды CI — вход этой задачи @owner:github:andrei-shtanakov @epic:eco.dark-factory @trigger:"требование защищаться от намеренного обхода гейта (не первый инцидент)" @id:bundle-oracle-trusted-gate
+- [ ] Bundle oracle, slice 2b — the remainder of the §3.1–3.5 automaton (spec §7.2b): narrowing of the policy with an open PR → a new revision and `wait: policy` as a state, the workstream exclusivity ref, `--repropose`/`--new-attempt`/void-PR, the table of `merge-pr.sh` codes (`BEHIND`), finishing off the acceptance from another machine. Return condition — the first observed case of any of them in a live acceptance @owner:github:andrei-shtanakov @epic:eco.dark-factory @trigger:"первый наблюдённый в живой приёмке случай любого пункта 2b" @id:bundle-oracle-slice2b
+- [ ] The oracle's `[x]` gate — a structural security boundary (spec §7.2b): trusted checking code and environment outside the repo the agent merges into (a separate repo / a required workflow with a pin by SHA, the target repo — data only); the forge requires human approval without a bypass for the agent's account (now: the approval is closed by `ai-prosto`, the admin bypass is `always` for three apps as well, the agent's environment has access to the owner's profile; the owner's act of 2026-10-02 made `oracle-gates` a required check of the ruleset — this does not close the listed paths). The ways of deliberately substituting the CI environment found by the 2a review are the input of this task @owner:github:andrei-shtanakov @epic:eco.dark-factory @trigger:"требование защищаться от намеренного обхода гейта (не первый инцидент)" @id:bundle-oracle-trusted-gate
 - [x] Runner and delivery on real git: `git add` of ignored paths (D1 — the stage profile in the `task_bridge` delivery, will fire on the nearest delivery into spec-runner; D2 — the source layer in `approve_node`) — fix the class, plus an end-to-end test of waves on real git (devtools#479) — D1/D2 closed #487 (the class in RealOps.commit_paths); the end-to-end test of waves merged #495 (2026-09-29) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:realgit-add-ignored-paths
 
 - [x] Semantic review of bundle nodes (`edge-check`): the check "a node against its declared grounds under the declared rules" before the human gate, with a closed input (the content is in the request, zero tools), a result with computed hashes of all inputs read and the identity of the rules, a bundle coordinator (a key by content, invalidation as a consequence of the key, readiness of the chain separately from currency) and a publishing adapter (reconciliation of the inputs with the blobs of the chosen SHA, one review with its own marker, codes from the runner's vocabulary) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:bundle-edge-check — slice 1 PR #291, slices 2–3 (the coordinator + the publishing adapter) PR #346
@@ -2604,7 +2604,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       again), `merge-pr.sh` without the refusal by the finalize form,
       `human-merge.sh` — authority-root, `human-merge.sh` / `make human-merge` — the
       human's act from their account with an allowlist check and a pin of the head.
-- [ ] Срез B: перенести правило области ревью в review-kit — `prose-paths.env` вендорится в `scripts/review/`, фильтр живёт в `local.sh` и накрывает три канала @owner:github:andrei-shtanakov @id:review-scope-kit-wave @epic:eco.codex-review-rollout
+- [ ] Slice B: move the review scope rule into review-kit — `prose-paths.env` is vendored into `scripts/review/`, the filter lives in `local.sh` and covers three channels @owner:github:andrei-shtanakov @id:review-scope-kit-wave @epic:eco.codex-review-rollout
       The channels are `local.sh`, the pre-push hook, `review-pr.sh`. There it also
       becomes possible to filter the code subset inside a mixed diff (the kit builds
       the diff without a pathspec, `local.sh:528`). The price is a re-vendor wave
@@ -2690,7 +2690,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       is rejected as ambiguous, not resolved silently. The contract refinement —
       §3b.2 of the decomposition-node spec; the charter grammar
       (`#### <ID>: <title>`) — in the authoring DSL.
-- [ ] Покрыть тестом `die 2` при реально недостижимой базе @owner:github:andrei-shtanakov @id:review-scope-unreachable-base-coverage @epic:eco.codex-review-rollout
+- [ ] Cover with a test `die 2` on a really unreachable base @owner:github:andrei-shtanakov @id:review-scope-unreachable-base-coverage @epic:eco.codex-review-rollout
       The fetch hoist widened the class of affected runs — earlier only repos with
       the fp-kit got the refusal, now also repos with the old kit, which formerly
       left the fetch of the base to the kit itself.
@@ -2739,9 +2739,9 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       The neighbour's request (devtools#265) remains open: its DoD includes
       delivery into atp-platform, and that is a re-vendor wave across the fleet —
       `review-kit-next-wave` on steward's side, not our item.
-- [ ] Скилы не уходят из-под ревью как проза: `skills/*` и `*/skills/*` в `CODE_OVERRIDE` SSOT области ревью @owner:github:andrei-shtanakov @id:review-scope-code-override-skills @epic:eco.tooling — SSOT: PR #825; кит-копия: ждёт ре-вендора
-- [ ] Фикстуры `discovery show` сняты с прежнего пина `91543b1`: снять реальный вывод на текущем пине discovery (`a8550b5`, контракт v1.3), прежнюю переименовать в `old_pin_91543b1.json`, поправить атрибуцию в `tests/test_lite_interview_state.py` @owner:github:andrei-shtanakov @id:discovery-show-fixture-repin @epic:eco.dark-factory — minor ревью PR #831; совместимость `_parse` с `a8550b5` проверена вручную 23.11
-- [ ] `tools/check_discovery_pin.py` сверяет только строку версии контракта брифа (`vX.Y` из заголовка), не байты: правка контракта discovery без подъёма версии пройдёт гейт. Сверять sha256 тела с вендоренной копией (или отказ при расхождении байт при той же версии) @owner:github:andrei-shtanakov @id:discovery-pin-contract-bytes @epic:eco.dark-factory — minor рекейка ревью PR #831
+- [ ] Skills do not escape review as prose: `skills/*` and `*/skills/*` in `CODE_OVERRIDE` of the review scope SSOT @owner:github:andrei-shtanakov @id:review-scope-code-override-skills @epic:eco.tooling — SSOT: PR #825; kit copy: awaits a re-vendor
+- [ ] The `discovery show` fixtures were captured on the former pin `91543b1`: capture the real output on the current discovery pin (`a8550b5`, contract v1.3), rename the former one to `old_pin_91543b1.json`, fix the attribution in `tests/test_lite_interview_state.py` @owner:github:andrei-shtanakov @id:discovery-show-fixture-repin @epic:eco.dark-factory — minor of the review of PR #831; the compatibility of `_parse` with `a8550b5` was checked by hand on 23.11
+- [ ] `tools/check_discovery_pin.py` checks only the version string of the brief contract (`vX.Y` from the heading), not the bytes: an edit of the discovery contract without a version bump will pass the gate. Check the sha256 of the body against the vendored copy (or refuse on a byte divergence at the same version) @owner:github:andrei-shtanakov @id:discovery-pin-contract-bytes @epic:eco.dark-factory — minor of the recheck of the review of PR #831
       Accepted by devtools#824, a finding of review #823. The `skills/` directory
       holds agent instructions (spec-bridge, darkfactory). `install.sh` puts
       darkfactory on colleagues' machines with `allowed-tools`. **Done by PR #825:**
@@ -2789,7 +2789,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       back, filter removed, verdict not passed, self→repo-owned) — each one turns a
       test red.
 
-- [ ] Job summary `fleet-plan-check` держит ownership-сводку видимой при десятках warnings @owner:github:andrei-shtanakov @id:fleet-plan-check-summary-keeps-notes @epic:eco.tooling
+- [ ] The `fleet-plan-check` job summary keeps the ownership summary visible with dozens of warnings @owner:github:andrei-shtanakov @id:fleet-plan-check-summary-keeps-notes @epic:eco.tooling
       A finding of the review of PR #395 (minor, medium): the summary takes
       `tail -40` of the log, while the checker prints notes BEFORE warnings — 30
       `PF-OWNER-REPO-SELF` push the `ownership:` line beyond the tail (the full log
@@ -2821,7 +2821,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
       edited + approve without the profile → refusal; the same node + approve with
       the profile → passes.
 
-- [ ] Нестандартный `--bundle-dir` отказывает на входе прогона, а не на доставке tasks-спеки @owner:github:andrei-shtanakov @id:bundle-dir-layout-refused-at-start @epic:eco.dark-factory
+- [ ] A non-standard `--bundle-dir` refuses at the entry of the run, not at the delivery of the tasks spec @owner:github:andrei-shtanakov @id:bundle-dir-layout-refused-at-start @epic:eco.dark-factory
       A finding of the review of PR #396 (minor, high): the stage profile expresses
       the node path only as `workstreams/{ws}/spec`, so `deliver` refuses another
       layout — but only after S0–S8. Now the refusal is honest and names the way
@@ -2907,7 +2907,7 @@ spec-runner#334/#335/#336/#337; for neighbour repos — dispatcher#251 (lint hoo
 - [x] selfcheck: zone-narrow debt — the C1 forms test checks "never confirmed" with the base half, the `operator-missing` fate in the delta (skipped is not a re-check), the hint tells a deleted path from an excluded one (devtools#415) @owner:github:andrei-shtanakov @id:selfcheck-zone-narrow-debt @epic:eco.tooling
 - [x] selfcheck: the anchor kinds completeness test sees the subkind `f"kind:sub:{…}"`, the concatenation `"kind:" + …` and single quotes; the scanner is verified by planting (devtools#428) @owner:github:andrei-shtanakov @id:selfcheck-anchor-kinds-test @epic:eco.tooling
 - [x] selfcheck S3: all repos of the manifest — static probes by markers (cargo-machete, `llm-sites` for TS), cross-repo ast duplicates (pair #421, implementation #426, #431; live acceptance §10.9 2026-09-27 — all 7 points, `_cowork_output/devtools-selfcheck-s3-acceptance-2026-09-27.md`) @owner:github:andrei-shtanakov @id:selfcheck-s3 @epic:eco.tooling
-- [ ] selfcheck S4: пробы, исполняющие код цели (clippy, credo, `mix xref`, knip) — **отложен** решением владельца 2026-09-28: замер флота дал 0 действенных находок (clippy@arbiter и credo@kapelle дублируют CI владельцев, `mix xref` — только runtime-циклы Phoenix/Ecto, knip без `knip.json` у spec-runner-vscode — 12/12 ложных unused files), цена — сеть и время (`mix deps.get` kapelle 670 с) плюс песочница; записка `_cowork_output/devtools-selfcheck-s4-measure-2026-09-28.md`. Дыра clippy@prograph ушла владельцу (prograph#59). Условие возврата проверяет сенсор, а не память: проба `lint-coverage` (спека §12.4) нашла rust/elixir/ts-репо без CI-линтера, не закрытое issue владельцу. knip — только если владелец spec-runner-vscode захочет им пользоваться (с `knip.json`). Открыто на момент возврата: какая песочница есть на VPS (Linux; на Mac работают `sandbox-exec` и podman `--network none`) @owner:github:andrei-shtanakov @id:selfcheck-s4-spec @epic:eco.tooling @trigger:"строка шапки report.md прогона `make selfcheck ARGS=--all`: «S4: условие возврата выполнено» (спека §12.4)"
+- [ ] selfcheck S4: probes that execute the target's code (clippy, credo, `mix xref`, knip) — **deferred** by the owner's decision 2026-09-28: the fleet measurement gave 0 actionable findings (clippy@arbiter and credo@kapelle duplicate the owners' CI, `mix xref` — only Phoenix/Ecto runtime cycles, knip without `knip.json` at spec-runner-vscode — 12/12 false unused files), the price is network and time (`mix deps.get` of kapelle 670 s) plus a sandbox; note `_cowork_output/devtools-selfcheck-s4-measure-2026-09-28.md`. The clippy@prograph gap went to the owner (prograph#59). The return condition is checked by a sensor, not by memory: the `lint-coverage` probe (spec §12.4) found a rust/elixir/ts repo without a CI linter, not closed by an issue to the owner. knip — only if the owner of spec-runner-vscode wants to use it (with `knip.json`). Open at the moment of return: which sandbox there is on the VPS (Linux; on the Mac `sandbox-exec` and podman `--network none` work) @owner:github:andrei-shtanakov @id:selfcheck-s4-spec @epic:eco.tooling @trigger:"строка шапки report.md прогона `make selfcheck ARGS=--all`: «S4: условие возврата выполнено» (спека §12.4)"
 - [x] selfcheck: static check of linter coverage — walk the fleet's workflows and match the repo languages (S3 markers) against linter launches (clippy / credo / ruff / eslint|knip); without executing the target's code, without network, seconds; a finding = a repo with a language without a linter in CI. Replaces S4 in its only real role and serves as the condition of returning to it (owner's decision 2026-09-28) (the `lint-coverage` probe, spec §12; the measurement at introduction — 8 gaps, all with issues to the owners; six Python gaps of neighbours were closed the same day (deployer#109, prograph#61, github-checker#47, impresario#56, disputatio#156, discovery-toolkit#25), settled remain prograph#59 (rust) and devtools#461) @owner:github:andrei-shtanakov @id:selfcheck-lint-coverage @epic:eco.tooling
 - [x] selfcheck S5: `--judge` — a judge without tools over the llm-replaceable and duplicate candidates (pair #440, implementation #442; live acceptance §11.7 2026-09-28 — all 4 points, `_cowork_output/devtools-selfcheck-s5-acceptance-2026-09-28.md`; debt #444) @owner:github:andrei-shtanakov @id:selfcheck-s5 @epic:eco.tooling
 
@@ -2917,9 +2917,9 @@ Design: `docs/superpowers/specs/2026-09-29-conductor-design.md` (agreed with
 the owner section by section 2026-09-29). Slices 0–3 and D — §11 of the spec; each
 slice has its own slice-spec/plan pair.
 
-- [ ] conductor: единый граф ожиданий флота, активная проверка ожиданий, порядок работ по `roadmap.toml`, действия по уровням автономии 0–3, узел межрепных запросов @owner:github:andrei-shtanakov @id:conductor @epic:eco.tooling
+- [ ] conductor: a single graph of the fleet's waits, active checking of waits, the order of work by `roadmap.toml`, actions by autonomy levels 0–3, the node of cross-repo requests @owner:github:andrei-shtanakov @id:conductor @epic:eco.tooling
 - [x] conductor slice 0 — advisor: graph, waits, order, `status/why/plan/run`, snapshot, level 0 timer; acceptance — a replay on saved inputs, the top of the queue matches the owner's priorities — accepted by the owner 2026-09-30: code #509 (+ #513), roadmap umbrella#47, acceptance on the Mac and on the VPS vmi3423913 (graph complete), the top of the queue matched the priorities (it led to spec-runner#620, merged); minor debt — #511, umbrella#48 @owner:github:andrei-shtanakov @id:conductor-slice-0 @epic:eco.tooling
-- [ ] conductor срез 1 — приёмка записи (спека `docs/superpowers/specs/2026-09-30-conductor-slice-1-design.md` §9; код влит #536/#538/#542): владелец создаёт GitHub App и ключ (`docs/conductor/acceptance/github-app.md`), репо песочницы `conductor-sandbox`/`-outside` и устанавливает App только на песочницу; песочница наполняется по `docs/conductor/acceptance/sandbox.md`, выдержка суток, прогон A1–A13 на VPS, квитанция по `TEMPLATE-slice1.md`; затем — установка на флот, неделя тени и ступени `enabled_actions` (`deploy/conductor/README.md`, «Срез 1 — запись»). 2026-10-04: прогон A1–A13 пройден (A5 — частично); довыгон двойников A5 (фикстуры #13–#15) проведён 2026-10-08 — PASS, квитанция `docs/conductor/acceptance/2026-10-04-slice1.md` (дефекты D1–D3 → #563/#564/#566) — квитанция принята: devtools#569 смержен владельцем 2026-10-09 (5ea4263). 2026-10-11: App установлен на флот, `init-state` на VPS выполнен, тень на флоте идёт (профиль `fleet`, `shadow = true`, автономия зонтика 0); первый прогон тени выявил дефект чтения очереди владельца — devtools#591, вместе с #565 (devtools#590) выложен на VPS; роадмап песочницы возвращён в `autonomy = 0`, `enabled_actions = []`. Пункт открыт до решения по ступеням: неделя тени (~до 2026-10-18) → `stage-report` → решение владельца о первой ступени `enabled_actions` @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:conductor-slice-1
+- [ ] conductor slice 1 — acceptance of writing (spec `docs/superpowers/specs/2026-09-30-conductor-slice-1-design.md` §9; code merged #536/#538/#542): the owner creates the GitHub App and the key (`docs/conductor/acceptance/github-app.md`), the sandbox repos `conductor-sandbox`/`-outside` and installs the App only on the sandbox; the sandbox is populated per `docs/conductor/acceptance/sandbox.md`, a day of soaking, the A1–A13 run on the VPS, a receipt per `TEMPLATE-slice1.md`; then — installation on the fleet, a week of shadow and the `enabled_actions` stages (`deploy/conductor/README.md`, "Slice 1 — writing"). 2026-10-04: the A1–A13 run passed (A5 — partially); the follow-up run of the A5 twins (fixtures #13–#15) was done 2026-10-08 — PASS, receipt `docs/conductor/acceptance/2026-10-04-slice1.md` (defects D1–D3 → #563/#564/#566) — the receipt is accepted: devtools#569 merged by the owner 2026-10-09 (5ea4263). 2026-10-11: the App is installed on the fleet, `init-state` on the VPS is done, the shadow on the fleet is running (profile `fleet`, `shadow = true`, umbrella autonomy 0); the first shadow run revealed a defect in reading the owner's queue — devtools#591, deployed to the VPS together with #565 (devtools#590); the sandbox roadmap is returned to `autonomy = 0`, `enabled_actions = []`. The item is open until the decision on stages: a week of shadow (~until 2026-10-18) → `stage-report` → the owner's decision on the first `enabled_actions` stage @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:conductor-slice-1
 
 ## Inbox 2026-10-01/02 (inbox, accepted 2026-10-03)
 
@@ -3014,9 +3014,9 @@ slice has its own slice-spec/plan pair.
 
 - [x] The contract `contracts/fleet-config-policy/v1/policy.toml` and the sensor `fleet_config_policy.py` (`make config-policy`), the first key — `harness_guard: strict` @owner:github:andrei-shtanakov @id:fleet-config-policy-sensor @epic:eco.tooling — the PR of this branch
 - [x] Sensor: the Maestro mode (`project.yaml` → `extra_executor_config.executor`) and protection by the pinned spec-runner version (`uv.lock` ≥ `protected_since`; empty — the fixes are not released, nobody is protected), exit 3 — "the values are observed, the protection is not confirmed" (owner's decision 2026-10-04) @owner:github:andrei-shtanakov @id:fleet-config-policy-maestro-version @epic:eco.tooling — the PR of this branch
-- [ ] Поставить `protected_since` в контракте, когда выйдет релиз spec-runner с исправлениями гарда (RED/verify-first и post-GREEN — сейчас в CHANGELOG [Unreleased]) @owner:github:andrei-shtanakov @id:fleet-config-policy-protected-since @epic:eco.tooling
-- [ ] Пин spec-runner ≥ 2.14.0 у arbiter, atp-platform, research-bench: `uv.lock` держит 2.9.0, ключ `harness_guard` молча игнорируется; решение о версии — владельцам репо (решение владельца 2026-10-04) @owner:github:andrei-shtanakov @id:fleet-config-policy-pin-bump @epic:eco.tooling @blocked_by:arbiter#119 @blocked_by:atp-platform#345 @blocked_by:research-bench#43
-- [ ] maestro: найти источник конфига spec-runner собственного репо и поддерживаемый способ задать политику — открытый пробел, не исключение (maestro#251 закрыт: dual-mode запрещает трекать конфиг, Maestro перезаписывает его без ключа) @owner:github:andrei-shtanakov @id:fleet-config-policy-maestro-self @epic:eco.tooling @blocked_by:maestro#252
+- [ ] Set `protected_since` in the contract when a spec-runner release with the guard fixes comes out (RED/verify-first and post-GREEN — currently in CHANGELOG [Unreleased]) @owner:github:andrei-shtanakov @id:fleet-config-policy-protected-since @epic:eco.tooling
+- [ ] Pin spec-runner ≥ 2.14.0 at arbiter, atp-platform, research-bench: `uv.lock` holds 2.9.0, the `harness_guard` key is silently ignored; the decision on the version is the repo owners' (owner's decision 2026-10-04) @owner:github:andrei-shtanakov @id:fleet-config-policy-pin-bump @epic:eco.tooling @blocked_by:arbiter#119 @blocked_by:atp-platform#345 @blocked_by:research-bench#43
+- [ ] maestro: find the source of the spec-runner config of its own repo and a supported way to set the policy — an open gap, not an exception (maestro#251 is closed: dual-mode forbids tracking the config, Maestro overwrites it without the key) @owner:github:andrei-shtanakov @id:fleet-config-policy-maestro-self @epic:eco.tooling @blocked_by:maestro#252
       Found 2026-10-04: the source is Maestro's project configs, and they do not
       have to live in the target repo. For maestro as a Mode-2 target —
       `v010-prep.yaml`, `examples/dogfood-maestro.yaml` (without `spec_runner` →
@@ -3050,17 +3050,17 @@ slice has its own slice-spec/plan pair.
 > and before Task 19.
 
 - [x] Part A — the pure core `governance/act_*` (Tasks 1–10, 5a), PR → merge by a human (authority-root) — devtools#613 (06bed62); the result and the obligations of part B — `docs/superpowers/plans/2026-10-12-approval-act-review-part-a-notes.md` @owner:github:andrei-shtanakov @id:approval-act-core @epic:eco.dark-factory
-- [ ] Часть H — шаги человека: H1 (`approval-policy`: `modes.yaml`, `actors.yaml`, `AUTHORIZED_MERGER_ACCOUNTS`, rebase-merge выключен, ruleset; стенд `df-roles-probe-policy`, `df-roles-probe-devtools`), H2 (bootstrap `contracts/approval-policy-source/v2/`) @owner:github:andrei-shtanakov @id:approval-act-human-setup @epic:eco.dark-factory @blocked_by:todo://devtools/approval-act-core
+- [ ] Part H — the human's steps: H1 (`approval-policy`: `modes.yaml`, `actors.yaml`, `AUTHORIZED_MERGER_ACCOUNTS`, rebase-merge switched off, ruleset; the stand `df-roles-probe-policy`, `df-roles-probe-devtools`), H2 (bootstrap `contracts/approval-policy-source/v2/`) @owner:github:andrei-shtanakov @id:approval-act-human-setup @epic:eco.dark-factory @blocked_by:todo://devtools/approval-act-core
 - [x] Part B — node integration (Tasks 11–16, 12a, 13a, 15a); gates: the M0 release → detailing the tasks by the actual API → review of the updated plan → implementation @owner:github:andrei-shtanakov @id:approval-act-node @epic:eco.dark-factory @blocked_by:todo://steward/approval-facts-v3 @blocked_by:todo://devtools/approval-act-human-setup
-- [ ] Часть C — путь брифа `review/v1` (Task 17) @owner:github:andrei-shtanakov @id:approval-act-brief @epic:eco.dark-factory @blocked_by:todo://discovery/approve-review-v1 @blocked_by:todo://devtools/approval-act-node
-- [ ] Часть D — живая приёмка M3 (Task 18): стенд, затем реальный продукт; разрушительные сценарии — только на стенде по условиям Task 18 @owner:github:andrei-shtanakov @id:approval-act-acceptance-m3 @epic:eco.dark-factory @blocked_by:todo://devtools/approval-act-brief
+- [ ] Part C — the `review/v1` brief path (Task 17) @owner:github:andrei-shtanakov @id:approval-act-brief @epic:eco.dark-factory @blocked_by:todo://discovery/approve-review-v1 @blocked_by:todo://devtools/approval-act-node
+- [ ] Part D — live acceptance M3 (Task 18): the stand, then a real product; destructive scenarios — only on the stand under the conditions of Task 18 @owner:github:andrei-shtanakov @id:approval-act-acceptance-m3 @epic:eco.dark-factory @blocked_by:todo://devtools/approval-act-brief
       Integration review of part B (02.11, deferred): the forge clock is ahead by more than
       8 s — code 2 "clocks diverge", in `_open` — `waiting_human_approval` until the second
       arrives (a runbook step, point 7 of the table); a live run of the App JWT and
       confirmation of the installation permissions (point 9e); a symlink inside `apps/` —
       the operator's key directory (point 9c, or in 2b); before the acceptance —
       `@id:act-merge-app-env-scope` (point 9b, m-1).
-- [ ] Часть E — `review_v1` по умолчанию (Task 19), только после пройденной M3 @owner:github:andrei-shtanakov @id:approval-act-default-m4 @epic:eco.dark-factory @blocked_by:todo://devtools/approval-act-acceptance-m3
+- [ ] Part E — `review_v1` by default (Task 19), only after M3 is passed @owner:github:andrei-shtanakov @id:approval-act-default-m4 @epic:eco.dark-factory @blocked_by:todo://devtools/approval-act-acceptance-m3
 
 ## The df installer (the darkfactory command), spec B
 
@@ -3136,7 +3136,7 @@ slice has its own slice-spec/plan pair.
       after it is issued (`act_app_token.py
       --revoke`, the token from stdin) on any exit, a revocation failure is a note, the
       exit code is the original one.
-- [ ] Этап 3 спеки B — предпроверка candidate и finalize издателем: привязка, EpochSource, контекст credentials производного токена, `bundle_dir`/DAG D16, идентичность мержера, `review_id` из решения доставки @owner:github:andrei-shtanakov @id:df-installer-stage3-precheck @epic:eco.dark-factory
+- [ ] Stage 3 of spec B — the precheck of candidate and finalize by the publisher: the binding, EpochSource, the credentials context of the derived token, `bundle_dir`/DAG D16, the merger identity, `review_id` from the delivery decision @owner:github:andrei-shtanakov @id:df-installer-stage3-precheck @epic:eco.dark-factory
       Decision 2 of the 2b plan (owner, 03.11): until stage 3 the publisher answers `refused:
       kind_unavailable_until_stage3: <kind>`. The protocol is a new version of the schemas
       `df/precheck-request/v2`, `df/precheck-verdict/v2` (the root context, adaptation of
@@ -3159,7 +3159,7 @@ slice has its own slice-spec/plan pair.
       Closed 04.11: the owner revoked the PAT and the App keys (including the one that had
       been in the variable) and deleted the secrets; the environment `df-stage2-live` has 0
       secrets (reconciled through the API).
-- [ ] Токен истории на стороне установщика (R8, С-1): `darkfactory setup-trust` пишет `history_gh_config_dir` в `trust.toml`, `darkfactory doctor` проверяет профиль и самоотчёт, шаг человека — read-only PAT (R4) и профиль `history` @owner:github:andrei-shtanakov @id:df-trust-history-token @epic:eco.dark-factory @blocked_by:todo://devtools/df-installer-stage3-precheck
+- [ ] The history token on the installer side (R8, C-1): `darkfactory setup-trust` writes `history_gh_config_dir` to `trust.toml`, `darkfactory doctor` checks the profile and the self-report, the human step is a read-only PAT (R4) and the `history` profile @owner:github:andrei-shtanakov @id:df-trust-history-token @epic:eco.dark-factory @blocked_by:todo://devtools/df-installer-stage3-precheck
       Parsing of the key (`df.stage2_config.parse_trust`, `act_trust.parse_binding`) is Task
       11c of part B of approval-act. The human step:
       `GH_CONFIG_DIR=<directory> gh auth login --hostname github.com --with-token`.
@@ -3167,10 +3167,10 @@ slice has its own slice-spec/plan pair.
       `parse_trust` rejects an unknown key
       (`darkfactory doctor`, the publisher and `run_start` will fail on parsing the
       binding). Without the key the act works anonymously (R5).
-- [ ] Запрет сети в тестах шире `act_anon`: настоящие opener-ы `df/publisher/github.py`, `df/launch_release.py`, `df/manifest.py` вне autouse-сторожа `tests/conftest.py`; сравнение профилей истории — `os.path.samefile` на регистронезависимой ФС @owner:github:andrei-shtanakov @id:act-test-network-guard-wider @epic:eco.dark-factory @trigger:"тест df/ или act_ без шва сети, либо ложное совпадение профилей на macOS"
+- [ ] A network ban in tests wider than `act_anon`: the real openers of `df/publisher/github.py`, `df/launch_release.py`, `df/manifest.py` are outside the autouse watchdog of `tests/conftest.py`; the comparison of history profiles — `os.path.samefile` on a case-insensitive FS @owner:github:andrei-shtanakov @id:act-test-network-guard-wider @epic:eco.dark-factory @trigger:"тест df/ или act_ без шва сети, либо ложное совпадение профилей на macOS"
       Review of Task 11c (repeated, 01.11): the watchdog catches only
       `act_anon._default_open`; `resolve()` does not normalise case on APFS.
-- [ ] Реестр идентичности акта: двойники для проверок-отказов без строки в `tests/test_act_identity_table.py` @owner:github:andrei-shtanakov @id:act-identity-registry-uncovered-checks @epic:eco.dark-factory @trigger:"правка любой из перечисленных проверок или следующий мутационный проход части B"
+- [ ] The act identity registry: doubles for refusal checks that have no row in `tests/test_act_identity_table.py` @owner:github:andrei-shtanakov @id:act-identity-registry-uncovered-checks @epic:eco.dark-factory @trigger:"правка любой из перечисленных проверок или следующий мутационный проход части B"
       Review of Task 16 (M8): the place of judgment is in the registry, but individual
       refusals inside it have no double and no row — the mutation pass does not see them.
       The list: `act_anon.contents_bytes` (the form of slug/path/ref before the request);
@@ -3186,7 +3186,7 @@ slice has its own slice-spec/plan pair.
       negative double with a reason, a `JUDGMENT` row, then
       `tests/act_mutation.py --only <row>`. `LegacyProbe._merged_candidate` (a failure of
       the candidate search → `unavailable:`) is closed by the `ops_failure` row (I-3, 02.11).
-- [ ] Чтения статуса акта по локальной базе продукта → свежий снимок: провайдер S4/S8, `read_dag_state`, no-op `_propose` и `_require_upstream_ready` читают `state.base_ref` клона, а не `fresh_base`; `_pr_head` догружает объекты в клон продукта; `_binding_refusal` (`fetch_branch(op["branch"])`) без отката на `refs/pull/{pr}/head` @owner:github:andrei-shtanakov @id:act-status-local-base-reads @epic:eco.dark-factory @trigger:"живой случай: остановка, увиденная с опозданием, либо `_unresolved` на смёрженном candidate, чья ветка удалена"
+- [ ] Act status reads over the product's locally held base → a fresh snapshot: the S4/S8 provider, `read_dag_state`, the no-op `_propose` and `_require_upstream_ready` read the clone's `state.base_ref`, not `fresh_base`; `_pr_head` fetches the missing objects into the product clone; `_binding_refusal` (`fetch_branch(op["branch"])`) has no fallback to `refs/pull/{pr}/head` @owner:github:andrei-shtanakov @id:act-status-local-base-reads @epic:eco.dark-factory @trigger:"живой случай: остановка, увиденная с опозданием, либо `_unresolved` на смёрженном candidate, чья ветка удалена"
       Integration review of part B (02.11; M-1, M-7, m-9; acceptable debt): every event is
       reconciled with the forge (`pr_for_merge`, the steward delivery, `merge_commit`), so
       the local base can only lag behind a stop, but cannot create an approval; S8 does
@@ -3195,31 +3195,31 @@ slice has its own slice-spec/plan pair.
       the forge SHA. m-9: after the auto-delete of the branch, if the head is only on the
       remote (a human pushed more and merged it themselves), `direct_blobs`/`_head_hashes`
       give `_unresolved` on every call — the same fallback as in `_pr_head` is needed.
-- [ ] `MERGE_APP_*` только для доставки candidate: `RealOps.merge` снимает переменные App-режима, если вызывающий явно его не включил (только `act_node._open`) @owner:github:andrei-shtanakov @id:act-merge-app-env-scope @epic:eco.dark-factory @trigger:"до живой приёмки M3 (approval-act-acceptance-m3) либо первый App-режим на хосте"
+- [ ] `MERGE_APP_*` only for the candidate delivery: `RealOps.merge` drops the App-mode variables unless the caller has explicitly enabled it (only `act_node._open`) @owner:github:andrei-shtanakov @id:act-merge-app-env-scope @epic:eco.dark-factory @trigger:"до живой приёмки M3 (approval-act-acceptance-m3) либо первый App-режим на хосте"
       Integration review of part B (02.11; m-1, point 9b): the variables set for the
       candidate delivery are inherited by all the other `ops.merge` of the same process
       (finalize, stop-PR, `accept-pr`, S7) — `merge-pr.sh` answers `die 2` "App mode is only
       for candidate", `_try_agent_merge` repeats the transient code three times.
       Fail-closed, the way out is a call without the variables.
-- [ ] Finalize и stop-PR `review/v1` — проза для роутера ревью: `workstreams/*/approvals/*` в `PROSE` (`contracts/review-scope/v1/prose-paths.env`, authority-root) либо принять расход и поправить текст `_missing_approving_review` @owner:github:andrei-shtanakov @id:act-review-scope-approvals-prose @epic:eco.dark-factory @trigger:"решение владельца; первый finalize/stop-PR review/v1 под платным ревью"
+- [ ] Finalize and stop-PR `review/v1` are prose for the review router: `workstreams/*/approvals/*` into `PROSE` (`contracts/review-scope/v1/prose-paths.env`, authority-root) or accept the spend and fix the text of `_missing_approving_review` @owner:github:andrei-shtanakov @id:act-review-scope-approvals-prose @epic:eco.dark-factory @trigger:"решение владельца; первый finalize/stop-PR review/v1 под платным ревью"
       Integration review of part B (02.11, m-4): `workstreams/*/approvals/*.yaml` is not
       prose now, `review-pr.sh` calls the model instead of the scope attestation, while the
       refusal text promises a prose-only attestation. An edit of `PROSE` is authority-root,
       a human merges it.
-- [ ] Зеркало тела candidate-PR не хоронит заявку терминально: расхождение строк `act:`/`policy-activation:` — `_unresolved` с перерендером тела, либо явно описать в runbook @owner:github:andrei-shtanakov @id:act-pr-body-mirror-terminal @epic:eco.dark-factory @trigger:"первая правка тела candidate review/v1 человеком (цитата, редактура) после approve"
+- [ ] The mirror of the candidate PR body does not bury the request terminally: a mismatch of the `act:`/`policy-activation:` lines is `_unresolved` with a re-render of the body, or describe it explicitly in the runbook @owner:github:andrei-shtanakov @id:act-pr-body-mirror-terminal @epic:eco.dark-factory @trigger:"первая правка тела candidate review/v1 человеком (цитата, редактура) после approve"
       Integration review of part B (02.11, m-5): `act_node` (`mirror_mismatch` →
       `_invalidate`) invalidates the request even after the approve; the spec requires a
       refusal, but not necessarily a terminal one.
-- [ ] Событие истории `review/v1` привязано к форме ветки candidate: PR доставки обязан иметь `candidate_identity(head_ref) == (ws_id, request_id)` @owner:github:andrei-shtanakov @id:act-history-event-candidate-form @epic:eco.dark-factory @trigger:"правка `act_status._request_event` или смёрженный не-candidate PR с манифестом в истории продукта"
+- [ ] The `review/v1` history event is bound to the form of the candidate branch: the delivery PR must have `candidate_identity(head_ref) == (ws_id, request_id)` @owner:github:andrei-shtanakov @id:act-history-event-candidate-form @epic:eco.dark-factory @trigger:"правка `act_status._request_event` или смёрженный не-candidate PR с манифестом в истории продукта"
       Integration review of part B (02.11, m-6, defense-in-depth): any merged PR whose merge
       commit added the manifest is counted; a human's approve on an unrelated PR with the
       manifest, hashes and pins would approve the nodes. The act is there in that case
       (D1), but §9.1 point 0a speaks of a "candidate commit".
-- [ ] Многоузловой преемник в окне сбоя: текст отказа `_continue_successor` называет выход — довести преемника, затем `--approve-node <пропущенный узел>` заведёт новую заявку @owner:github:andrei-shtanakov @id:act-repropose-multinode-gap @epic:eco.dark-factory @trigger:"правка `act_node._continue_successor` либо живой тупик преемника"
+- [ ] A multi-node successor in the failure window: the refusal text of `_continue_successor` names the way out — finish the successor, then `--approve-node <skipped node>` will open a new request @owner:github:andrei-shtanakov @id:act-repropose-multinode-gap @epic:eco.dark-factory @trigger:"правка `act_node._continue_successor` либо живой тупик преемника"
       Integration review of part B (02.11; m-8, point 6 of the table; acceptable debt): the
       refusal is named ("resolve manually"), a working way out exists, but the text does
       not name it.
-- [ ] Смена закреплённого `uv`, Python профиля или пина члена `core`: перемерить то, что закреплено за прежним значением @owner:github:andrei-shtanakov @id:df-installer-pin-drift @epic:eco.dark-factory @trigger:"смена UV_PINNED_VERSION, Python профиля или пина члена core в манифесте"
+- [ ] A change of the pinned `uv`, of the profile's Python or of the pin of a `core` member: re-measure what is pinned to the previous value @owner:github:andrei-shtanakov @id:df-installer-pin-drift @epic:eco.dark-factory @trigger:"смена UV_PINNED_VERSION, Python профиля или пина члена core в манифесте"
       `uv`: the measurement `UV_PROJECT_KEYS_<version>` (addendum A1/A2 of the preflight
       check of Task 7a) and the table of how the root path is recorded in
       `tests/df/fixtures/locks/SOURCES.md`, rename the constant for the new version,
@@ -3249,7 +3249,7 @@ slice has its own slice-spec/plan pair.
       `publisher.precheck` "broken"). Re-pinning the manifest is a PR in the umbrella repo
       (not this file); here — raising `CORE_MANIFEST` and running `df-stage1` in the order
       of `df-installer-pin-drift`.
-- [ ] Издатель сверяет `admin_digest` вердикта предпроверки со своим ожидаемым (`snapshot.entry.admin_digest`): расхождение — `precheck_failed: binding_mismatch` @owner:github:andrei-shtanakov @id:df-precheck-admin-digest-crosscheck @epic:eco.dark-factory @trigger:"этап 3 спеки B либо протокол предпроверки v2"
+- [ ] The publisher reconciles the `admin_digest` of the precheck verdict with its own expected one (`snapshot.entry.admin_digest`): a mismatch is `precheck_failed: binding_mismatch` @owner:github:andrei-shtanakov @id:df-precheck-admin-digest-crosscheck @epic:eco.dark-factory @trigger:"этап 3 спеки B либо протокол предпроверки v2"
       The final review of 2b (04.11, minor 4): `df/publisher/precheck.py` checks the
       `admin_digest` of the verdict only by form. If another release is activated between
       the start of the publisher and the launch of `df-precheck`, the verdict will give a
@@ -3257,7 +3257,7 @@ slice has its own slice-spec/plan pair.
       (`publisher_release.digest` versus `precheck.admin_digest`).
       Requirement 3 of stage 2b does not require this; the reconciliation is cheap and
       fail-closed.
-- [ ] `git` предпроверки — по утверждённому абсолютному пути, а не из `PATH`: `governance/act_history_snapshot.py` запускает `"git"` при `PATH=/usr/bin:/bin` @owner:github:andrei-shtanakov @id:df-precheck-git-approved-path @epic:eco.dark-factory @trigger:"расширение политики утверждённых CLI сверх `/usr/bin/git` либо правка `act_history_snapshot._git`"
+- [ ] The precheck's `git` — by the approved absolute path, not from `PATH`: `governance/act_history_snapshot.py` runs `"git"` with `PATH=/usr/bin:/bin` @owner:github:andrei-shtanakov @id:df-precheck-git-approved-path @epic:eco.dark-factory @trigger:"расширение политики утверждённых CLI сверх `/usr/bin/git` либо правка `act_history_snapshot._git`"
       The final review of 2b (04.11, minor 8): now it coincides with the approved
       `install.toml` (only `/usr/bin/git` is supported, README "Approved CLIs"), but the
       link is implicit and has no test. In `df/` there is no constant of the approved `git`
@@ -3268,7 +3268,7 @@ slice has its own slice-spec/plan pair.
 ## dfl — the interview as a conversation (devtools#748)
 
 - [x] `lite/interview_probe.py` → a public command for viewing a discovery session instead of importing the internal API (`effective_entries`, `entry_holders`, `readiness`, the private `_answered_coverage_keys`, `FRAMES`) — done in #763 (`discovery show`, discovery PR #72; the probe is removed) @owner:github:andrei-shtanakov @epic:eco.dark-factory @id:dfl-interview-probe-public-api
-- [ ] короткий набор вопросов customer-фрейма для фичи (devtools#816) @blocked_by:todo://discovery/customer-frame-short-set @owner:github:andrei-shtanakov @id:customer-frame-short-set-wait
+- [ ] a short question set of the customer frame for a feature (devtools#816) @blocked_by:todo://discovery/customer-frame-short-set @owner:github:andrei-shtanakov @id:customer-frame-short-set-wait
 
 ## Re-vendor of the discovery contract v1.3 (inbox devtools#773)
 
@@ -3287,12 +3287,12 @@ slice has its own slice-spec/plan pair.
 ## dfl run: continuing a run (devtools#767)
 
 - [x] A repeat of `dfl run` with an open partial integration PR — the project banner («сделано N из M задач», "N of M tasks done") and a stop instead of a new run branch; a closed PR = start over (both tracks, `governance/run_resume.py`) @owner:github:andrei-shtanakov @id:dfl-run-resume-stop
-- [ ] Передавать ветку прогона в spec-runner (режим продолжения), когда выйдет spec-runner#678; до этого dfl останавливается (дизайн `docs/superpowers/specs/2026-11-16-dfl-run-resume-design.md` §3.4) @owner:github:andrei-shtanakov @id:dfl-run-resume-pass-branch @blocked_by:todo://spec-runner/integration-pr-resume-branch
+- [ ] Pass the run branch to spec-runner (continuation mode) when spec-runner#678 is released; until then dfl stops (design `docs/superpowers/specs/2026-11-16-dfl-run-resume-design.md` §3.4) @owner:github:andrei-shtanakov @id:dfl-run-resume-pass-branch @blocked_by:todo://spec-runner/integration-pr-resume-branch
 
 ## dfl run: manual checks at the end of a run (devtools#771)
 
 - [x] Before «конвейер закончен» ("the pipeline is finished"), a question on every `kind: manual` check (выполнено / не выполнено / с оговоркой — done / not done / with a caveat), one comment in the PR with the code, an issue in the project repo for «не выполнено», a summary in the final line and in `dfl status -v` (both tracks, new runs only; `governance/manual_checks.py`, `lite/manual_ask.py`) @owner:github:andrei-shtanakov @id:dfl-manual-checks
-- [ ] Журнал требований проекта после прогона: отложенное, баги эксплуатации, issues (devtools#792) @owner:github:andrei-shtanakov @id:dfl-requirements-ledger
+- [ ] The project's requirements ledger after a run: deferred items, operational bugs, issues (devtools#792) @owner:github:andrei-shtanakov @id:dfl-requirements-ledger
 
 ## dfl run: visible implementation progress (devtools#765)
 
