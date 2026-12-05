@@ -1193,7 +1193,8 @@ def test_precheck_cannot_read_publisher_memory(rw: RolesWorld) -> None:
     if root_bytes != sentinel:
         if LINUX:
             infra(
-                f"root did not read the sentinel through /proc/<pid>/mem: {root.shown()}"
+                "root did not read the sentinel through /proc/<pid>/mem: "
+                f"{root.shown()}"
             )
         pytest.xfail(
             f"{NOT_VERIFIED}: root lldb did not read the sentinel: {root.shown()}"

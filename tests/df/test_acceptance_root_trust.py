@@ -213,7 +213,8 @@ def setup_trust(
     out = done.stdout.decode("utf-8", "replace")
     if not sources.rest.reads(start, PUBLISHER_AGENT):
         infra(
-            f"setup-trust check did not reach the runner's api.github.com: {shown(done)}"
+            "setup-trust check did not reach the runner's api.github.com: "
+            f"{shown(done)}"
         )
     check_ok(done, "setup-trust check")
     digest = next(
@@ -234,7 +235,8 @@ def setup_trust(
         token.unlink(missing_ok=True)
     if len(sources.rest.calls) == start:
         infra(
-            f"trust-status of the write did not reach the runner's api.github.com: {shown(written)}"
+            "trust-status of the write did not reach the runner's api.github.com: "
+            f"{shown(written)}"
         )
     missing = [
         a for a in (PUBLISHER_AGENT, CHECKER_AGENT) if not sources.rest.reads(start, a)
