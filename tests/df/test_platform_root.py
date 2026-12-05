@@ -559,7 +559,7 @@ def test_linux_loader_residuals(root_world: RootWorld, controls: Controls) -> No
         needed = _needed_closure(Path(os.path.realpath(path)))
         missing = needed - {Path(p).name for p in loaded[name]}
         if missing:  # fail-closed instrument (13-C review M3)
-            infra(f"{name}: LD_DEBUG did not show{sorted(missing)}: {loaded[name]}")
+            infra(f"{name}: LD_DEBUG did not show {sorted(missing)}: {loaded[name]}")
     outside = {
         name: [p for p in paths if not _system_object(p)]
         for name, paths in loaded.items()

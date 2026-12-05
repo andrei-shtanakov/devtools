@@ -1643,12 +1643,12 @@ def seed(st: Stand, name: str, ws: str, evidence: str) -> dict[str, object]:
     except GitHubRefused as exc:
         if squash_refused(exc):
             infra(
-                f"H7: the squash merge of seeding {number} was rejected: {exc.reason}"
+                f"H7: the squash merge of seeding PR {number} was rejected: {exc.reason}"
             )
         raise
     commit = merged.get("sha") if isinstance(merged, dict) else None
     if not isinstance(commit, str):
-        raise GitHubUnavailable(f"seeding merge {number}: no sha")
+        raise GitHubUnavailable(f"merge of seeding PR {number}: no sha")
     st.merges[name] = commit
     token = app_token(st, f"read token {ws}", [st.args.repo_id], ops.READ_PERMISSIONS)
     deadline = time.monotonic() + DELIVERY_WAIT

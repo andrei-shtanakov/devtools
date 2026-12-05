@@ -83,6 +83,26 @@ def test_open_gate_keeps_root_items(monkeypatch: pytest.MonkeyPatch) -> None:
     assert root.added == []
 
 
+@pytest.mark.parametrize("version_output", [None, "uv 0.0.0"])
+def test_pinned_uv_skip_reasons_match_the_gate(
+    monkeypatch: pytest.MonkeyPatch, version_output: str | None
+) -> None:
+    """R78 both ends: the reasons `test_admin.pinned_uv` really skips with are
+    the ones the gate recognizes (a reworded skip would vanish silently)."""
+    from tests.df import test_admin
+
+    found = None if version_output is None else "/nonexistent/uv"
+    monkeypatch.setattr(test_admin.shutil, "which", lambda _name: found)
+    monkeypatch.setattr(
+        test_admin.subprocess,
+        "run",
+        lambda *_a, **_k: SimpleNamespace(stdout=version_output),
+    )
+    with pytest.raises(pytest.skip.Exception) as skipped:
+        test_admin.pinned_uv()
+    assert df_conftest._PINNED_UV_SKIP.search(str(skipped.value))
+
+
 def _skip_report(reason: str) -> pytest.TestReport:
     return pytest.TestReport(
         nodeid="tests/df/test_admin.py::t",

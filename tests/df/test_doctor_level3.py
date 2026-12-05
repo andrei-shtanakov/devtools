@@ -474,7 +474,7 @@ def test_schema_v1_names_migration(l3: L3) -> None:
 
 def test_operator_two_results_never_pass_ii(l3: L3) -> None:
     """(i) `ok` on a green set, «broken» with a planted rule on
-    `df-precheck`; (ii) «not checked, exception accepted» in both."""
+    `df-precheck`; (ii) «not checked, an exception is accepted» in both."""
     rights = by_id(list(level2_of(l3.l2).rights))
     assert list(rights) == ["operator.rights", "operator.isolation"]
     assert rights["operator.rights"].status == "ok"
