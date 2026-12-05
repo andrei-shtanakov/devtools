@@ -340,8 +340,8 @@ def _publisher_problems(layout: Layout) -> list[str]:
 
 def _write_publisher(layout: Layout) -> None:
     """The only write under `/etc/df`: inside a generation bracket, so that a
-    doctor that sees the temp of `write_atomic` says «идёт запись», not
-    «осталась после сбоя». A crash leaves the bracket odd; the next writer
+    doctor that sees the temp of `write_atomic` says «write in progress», not
+    «left after failure». A crash leaves the bracket odd; the next writer
     (`generation_begin` keeps an odd value) closes it."""
     path = layout.etc / "publisher.toml"
     journal.generation_begin(layout)

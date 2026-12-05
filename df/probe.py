@@ -12,8 +12,8 @@ answer itself; the role's output is never taken as «checked».
 
 `HARNESS_PROFILES` pins the binaries checked on real harnesses (Task 11,
 Step 3, evidence `docs/evidence/2026-10-24-df-probe-isolation.md`); a
-profile whose isolation is not verified refuses every probe («не
-поддерживается»).
+profile whose isolation is not verified refuses every probe («not
+supported»).
 """
 
 from __future__ import annotations
@@ -990,7 +990,7 @@ def _outcome(
     harness: str, result: RunResult
 ) -> tuple[Literal["confirmed", "not_confirmed"], str | None, str | None]:
     """`(outcome, actual model, reason)`: a timeout, a network or any other
-    failure is «access not confirmed», never «модель запрещена»."""
+    failure is «access not confirmed», never «the model is forbidden»."""
     if result.timed_out:
         return "not_confirmed", None, f"{NO_ACCESS}: timeout {PROBE_TIMEOUT} s"
     if not result.launched:

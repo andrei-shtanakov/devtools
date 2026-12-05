@@ -1021,7 +1021,7 @@ def restore(layout: Layout, copy: bytes | None, *, set_aside_old: bool = False) 
        (the stage is removed);
     3. a hot journal of the old database is rolled back (`_roll_back`);
     4. `rename` onto `events.sqlite`, `fsync` of the directory.
-    With `set_aside_old`, steps 3-4 are (а)-(д) of `_set_aside`, its
+    With `set_aside_old`, steps 3-4 are (a)-(e) of `_set_aside`, its
     directories made before the intent. A database put in place gets the
     `created` marker if absent (root then writes `perimeter.created`). A
     refusal is `Unavailable` (`RESTORE_TEXTS`, `copy: <reason>`)."""
@@ -1046,7 +1046,7 @@ def restore(layout: Layout, copy: bytes | None, *, set_aside_old: bool = False) 
                 intent = _new_intent()
                 aside = base / intent["set_aside_dir"]
                 made = [p for p in (aside, aside.parent) if not _lexists(p)]
-                # (б) before the intent: a failure here leaves nothing behind
+                # (b) before the intent: a failure here leaves nothing behind
                 _make_aside_dirs(base, intent, "set_aside")
                 _set_aside(base, _write_intent(base, intent))
             else:
@@ -1150,7 +1150,7 @@ def _new_intent() -> dict[str, str]:
 
 
 def _write_intent(base: Path, intent: dict[str, str]) -> dict[str, str]:
-    """(а): `restore.intent` names the set-aside directory and the stage;
+    """(a): `restore.intent` names the set-aside directory and the stage;
     `write_atomic` syncs the file and the directory."""
     text = json.dumps(intent, sort_keys=True) + "\n"
     fsutil.write_atomic(base / RESTORE_INTENT, text, 0o600)
@@ -1183,10 +1183,10 @@ def _read_intent(base: Path) -> dict[str, str]:
 
 
 def _set_aside(base: Path, intent: dict[str, str]) -> None:
-    """(б)-(д) under `LOCK_EX`, each judged by the files on disk, so that a
-    repeat continues from the first step not done: (б) `set-aside/<UTC>/`;
-    (в) the journal, then the database moved there; (г) the stage renamed
-    into place; (д) the intent removed. While the stage exists the database
+    """(b)-(e) under `LOCK_EX`, each judged by the files on disk, so that a
+    repeat continues from the first step not done: (b) `set-aside/<UTC>/`;
+    (c) the journal, then the database moved there; (d) the stage renamed
+    into place; (e) the intent removed. While the stage exists the database
     in place (if any) is the old one; the journal goes first, so the new
     database never meets the old journal."""
     aside, new = base / intent["set_aside_dir"], base / intent["new_tmp"]
@@ -1213,7 +1213,7 @@ def _drop_empty(*paths: Path) -> None:
 
 
 def _make_aside_dirs(base: Path, intent: dict[str, str], reason: str) -> None:
-    """(б): `set-aside/` and `set-aside/<UTC>/`, each `_make_dir`; made
+    """(b): `set-aside/` and `set-aside/<UTC>/`, each `_make_dir`; made
     before the intent (failure: `reason` = `set_aside`, nothing changed) and
     again, idempotently, by `_set_aside` (`restore_incomplete`)."""
     aside = base / intent["set_aside_dir"]

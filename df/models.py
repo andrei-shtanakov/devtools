@@ -154,7 +154,7 @@ def with_choice(
 def resolve(
     cfg: ModelsConfig, role: str, product: int | None
 ) -> tuple[ModelChoice, str]:
-    """`(choice, source)`: the product's override wins (`продукт <id>`),
+    """`(choice, source)`: the product's override wins (`product <id>`),
     else the common choice (`common`); a role without one is `ConfigError`."""
     _role(role)
     override = cfg.products.get(product, {}) if product is not None else {}

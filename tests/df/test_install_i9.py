@@ -614,7 +614,7 @@ def test_i9_committed_odd_generation_damaged(w: World) -> None:
 
 
 def test_i9_bare_deletion_reinstall_proceeds(w: World) -> None:
-    """R53 (option (а)): a reinstall's `pending.toml` deleted alone (H1, probe
+    """R53 (option (a)): a reinstall's `pending.toml` deleted alone (H1, probe
     P2) is the manual unlock: bootstrap installs a NEW id; the damaged one
     is never activated or accepted again and stays registered, inactive."""
     rid = switched(w, "reinstall-A4")

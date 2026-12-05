@@ -1259,7 +1259,7 @@ def test_unsupported_size_reason_closed(
     reason: str,
 ) -> None:
     """Paid review #708: an `unsupported_size` verdict whose reason is empty
-    or names no field of the checker is unbound -- `unresolved`, no К event
+    or names no field of the checker is unbound -- `unresolved`, no K event
     without a named cause."""
     no_pair = {"relation": None, "last_epoch": None, "source": None}
     tw.checker.answer = lambda req: wire(

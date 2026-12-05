@@ -1,4 +1,4 @@
-"""Native files and rule (в) problems by the distribution that installed
+"""Native files and rule (c) problems by the distribution that installed
 them (Task 14-B inventory): data only, never a verdict.
 
 The owner of a file is the `*.dist-info` whose `RECORD` lists it; a file no
@@ -21,7 +21,7 @@ from typing import Any
 NO_RECORD = "<no RECORD>"
 #: The file of a problem line that starts with no native path.
 NO_FILE = "<no file>"
-#: Variable parts of a rule (в) reason, in order: dependency, search path,
+#: Variable parts of a rule (c) reason, in order: dependency, search path,
 #: then anything path-like left.
 _CLASS_SUBS = (
     (re.compile(r"^dependency [^:]+: "), "dependency *: "),
@@ -64,7 +64,7 @@ def dist_wheels(site: Path) -> dict[str, dict[str, Any]]:
 
 def vacuity_problems(members: Mapping[str, Mapping[str, Any]]) -> list[str]:
     """Why an inventory measured nothing: no member synced, a member synced
-    without a `site-packages` or with rule (в) failing to run, or no native
+    without a `site-packages` or with rule (c) failing to run, or no native
     file at all among the synced members (whether or not the others synced)."""
     synced = {n: m for n, m in members.items() if m["sync"]["code"] == 0}
     if members and not synced:
@@ -75,7 +75,7 @@ def vacuity_problems(members: Mapping[str, Mapping[str, Any]]) -> list[str]:
         if not m["site_exists"]
     ]
     problems += [
-        f"{n}: правило (в) не исполнено: {m['rule_v']['error']}"
+        f"{n}: правило (c) не исполнено: {m['rule_v']['error']}"
         for n, m in synced.items()
         if "error" in m.get("rule_v", {})
     ]

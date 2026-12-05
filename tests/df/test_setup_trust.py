@@ -661,7 +661,7 @@ def test_rebind_full_check(w: W) -> None:
 def test_epochs_exhausted_text_names_exit() -> None:
     """`unsupported_size: epochs` names the exit of spec 6.1 verbatim, only
     for a reason the publisher typed (re-review N-5): the answer's own
-    reason, a К event's cause -- never a finding's detail or a role's
+    reason, a K event's cause -- never a finding's detail or a role's
     record-violation."""
     text = setup_trust.explain("unavailable: …", "unsupported_size: epochs")
     for part in (
@@ -689,7 +689,7 @@ def test_epochs_exhausted_text_names_exit() -> None:
 @pytest.mark.parametrize("kind", ["record_violation", "finding", "unknown"])
 def test_role_text_never_names_the_epochs_exit(kind: str) -> None:
     """Re-review N-5: a reason another party wrote, exactly `unsupported_size:
-    epochs`, never prints the exit; the publisher's К with that cause does."""
+    epochs`, never prints the exit; the publisher's K with that cause does."""
     epochs = "unsupported_size: epochs"
     forged = request.BlockingRow(ROOT_ID, 1, kind, "registered", 1, epochs)
     status = request.TrustStatus(
@@ -901,7 +901,7 @@ def test_profile_and_evidence_paths_of_the_layout() -> None:
     assert lay.evidence_dir == Path("/var/lib/df/evidence")
 
 
-# --- fix round 1: the allowlist of spec A 6.2 (а), pagination ----------------------
+# --- fix round 1: the allowlist of spec A 6.2 (a), pagination ----------------------
 
 
 def _with(fake: FakeGitHub, name: str, what: str, body: object) -> FakeGitHub:

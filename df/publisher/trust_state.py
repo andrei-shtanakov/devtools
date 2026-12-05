@@ -343,7 +343,7 @@ def open_observation(
         version = 0 if row is None else row.row_version
         pinned = None if row is None else _pin(row)
         if restored(conn) and not _known(conn, root):
-            # its own key part (re-review N-2): the К of this ctx, if any,
+            # its own key part (re-review N-2): the K of this ctx, if any,
             # keeps its own event and its named cause
             _event(conn, root, _key(root, ctx, "conservative", "restore"), None,
                    _provenance(accepted, head, ctx), CONSERVATIVE_SOURCE,
@@ -918,7 +918,7 @@ _K_DETAIL = "conservative completion of an observation (K)"
 class BlockingEvent:
     """One blocking event of a known root, as `trust-status` lists it: the
     root, the event, its kind, `pending` or `registered`, its epoch, and the
-    reason where there is one (a К event's named cause, a finding's kind and
+    reason where there is one (a K event's named cause, a finding's kind and
     detail, a record-violation's detail)."""
 
     root: Root

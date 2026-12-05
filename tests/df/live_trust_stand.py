@@ -308,7 +308,7 @@ REQUEST_TABLE: tuple[TableRow, ...] = (
         "repos/{policy}/commits/{policy_head}",
         "history",
         "act_premerge: история политики до P по SHA",
-        "объекты P недоступны — консервативное событие (К); иначе Unavailable",
+        "объекты P недоступны — консервативное событие (K); иначе Unavailable",
     ),
     TableRow(
         "trust.self_report.machine",
