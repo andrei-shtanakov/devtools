@@ -68,19 +68,19 @@ def vacuity_problems(members: Mapping[str, Mapping[str, Any]]) -> list[str]:
     file at all among the synced members (whether or not the others synced)."""
     synced = {n: m for n, m in members.items() if m["sync"]["code"] == 0}
     if members and not synced:
-        return ["инвентаризация core: ни один член не синхронизирован"]
+        return ["core inventory: no member synced"]
     problems = [
-        f"{n}: site-packages нет после успешного uv sync"
+        f"{n}: no site-packages after a successful uv sync"
         for n, m in synced.items()
         if not m["site_exists"]
     ]
     problems += [
-        f"{n}: правило (c) не исполнено: {m['rule_v']['error']}"
+        f"{n}: rule (c) did not run: {m['rule_v']['error']}"
         for n, m in synced.items()
         if "error" in m.get("rule_v", {})
     ]
     if synced and sum(m["native_count"] for m in synced.values()) == 0:
-        problems.append("инвентаризация core: ни одного нативного файла")
+        problems.append("core inventory: no native file")
     return problems
 
 

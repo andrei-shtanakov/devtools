@@ -176,7 +176,8 @@ def test_clean_install_level1_reached(
 
 
 def test_tampered_file_breaks_digest(fake_installed: World) -> None:
-    """§3.8 «подмена файла в релизе после установки → doctor «broken»»."""
+    """§3.8 «a substitution of a file in the release after installation →
+    `doctor` "broken"»."""
     rel = release(fake_installed)
     (rel / "src" / "devtools").mkdir(parents=True)
     (rel / "src" / "devtools" / "README.md").write_text("x")
@@ -368,7 +369,7 @@ def test_level1_uses_passed_snapshot_only(
     report = json.loads(capsys.readouterr().out)
     assert report["level1"] == "reached"
     roles = {m["role"]: m["status"] for m in report["models"]}
-    assert roles["author"] == "not checked"  # A's choice, not B's «не задана»
+    assert roles["author"] == "not checked"  # A's choice, not B's «not set»
     assert roles["judge"] == "model not set"
     snapshot_files = {
         str(lay.etc / n) for n in ("install.toml", "releases.toml", "models.toml")
@@ -613,8 +614,8 @@ def test_non_root_root_only_checks(fake_installed: World) -> None:
 def test_non_root_models_section(
     fake_installed: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """R71: without root a role with a record is «data unavailable: нужен
-    sudo» (Task 11's `current_status`)."""
+    """R71: without root a role with a record is «data unavailable: sudo
+    required» (Task 11's `current_status`)."""
     w = fake_installed
     assert w.writer(SET_AUTHOR) == 0
     w.mp.setattr(probe, "read_record", lambda *_a: object())
@@ -743,7 +744,7 @@ def test_bad_models_text_broken(fake_installed: World) -> None:
 
 
 def test_not_checked_blocks_unless_later_stage() -> None:
-    """Only «not checked (этап N)» of a later-stage file is not blocking."""
+    """Only «not checked (stage N)» of a later-stage file is not blocking."""
     t = "2026-10-24T00:00:00+00:00"
     ok = Check("etc.schemas", "ok", "", t)
     assert level1_reached([ok, Check("etc.trust.toml", "not checked", "stage 3", t)])
@@ -751,7 +752,7 @@ def test_not_checked_blocks_unless_later_stage() -> None:
         [ok, Check("release.boundary", "not checked", "stage 3", t)]
     )
     assert not level1_reached(
-        [ok, Check("release.boundary", "not checked", "release.digest нарушен", t)]
+        [ok, Check("release.boundary", "not checked", "release.digest broken", t)]
     )
     assert not level1_reached([ok, Check("x", "data unavailable", SUDO, t)])
     assert not level1_reached([])
@@ -1094,7 +1095,7 @@ def test_json_carries_every_problem(
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
 ) -> None:
-    """`reason` keeps 5 problems and «и ещё N»; `--json` carries all."""
+    """`reason` keeps 5 problems and «and N more»; `--json` carries all."""
     many = [f"git: problem {i}" for i in range(12)]
     monkeypatch.setattr(plat, "approved_cli_problems", lambda _c, _p: many)
     assert run_doctor(fake_installed, ["--json"]) == 2
@@ -1160,7 +1161,7 @@ def test_level1_reached_after_setup_trust_write(
     """Paid review #707 (by class): everything `roles setup` and the real
     `setup-trust write` leave -- `/etc/df/history-gh/`, `trust.toml`,
     `groups.toml` under the install state, `evidence/` under `/var/lib/df`
-    -- keeps level 1 reached (`trust.toml` is «not checked (этап 3)»)."""
+    -- keeps level 1 reached (`trust.toml` is «not checked (stage 3)»)."""
     from datetime import timedelta
 
     from df import setup_trust
@@ -1214,7 +1215,7 @@ def test_publisher_write_is_a_live_write_for_doctor(
 ) -> None:
     """PR #641: `roles setup` writes `publisher.toml` inside a generation
     bracket, so a doctor that sees the temp of `write_atomic` at that moment
-    says «идёт запись», not «осталась после сбоя»."""
+    says «write in progress», not «left after failure»."""
     from df import fsutil
     from df.stage2_config import PublisherConfig, dump_publisher
 

@@ -28,7 +28,7 @@ Runs only as root in the disposable CI runners (the root gate of
 - Positive controls (`check_controls`, spec 3.8): `whoami_as` equals the
   `accounts.toml` record, `df-build` writes in its home, and the control
   address (an HTTP server on the runner's external interface) answers
-  `df-build` with `network=True`. A failure is `pytest.fail("инфраструктура:
+  `df-build` with `network=True`. A failure is `pytest.fail("infrastructure:
   …")`, never a skip.
 """
 
@@ -96,7 +96,7 @@ CORE_MANIFEST = (
 )
 CORE_PROFILE = "core"
 FIXED_DATE = "2026-10-01T00:00:00+00:00"
-INFRA = "инфраструктура"
+INFRA = "infrastructure"
 ROLE_ENV: Mapping[str, str] = {"PATH": "/usr/bin:/bin", "LANG": "C"}
 _SYSTEM_ENV = {"PATH": "/usr/bin:/bin:/usr/sbin:/sbin", "LANG": "C"}
 _worlds = itertools.count(1)
@@ -129,7 +129,7 @@ def run(argv: list[str], *, env: Mapping[str, str] | None = None) -> str:
         check=False,
     )
     if done.returncode != 0:
-        infra(f"{' '.join(argv)}: код {done.returncode}: {done.stderr.strip()}")
+        infra(f"{' '.join(argv)}: code {done.returncode}: {done.stderr.strip()}")
     return done.stdout
 
 
@@ -142,7 +142,7 @@ def acceptance_dir() -> Iterator[Path]:
     base, created = make_base(BASES[plat.detect_platform()])
     problems = plat.trusted_path_problems(base)
     if problems:
-        infra(f"база {base}: {problems}")
+        infra(f"base {base}: {problems}")
     top = base / f"df-acc-{os.getpid()}"
     os.mkdir(top, 0o755)
     os.chmod(top, 0o755)
@@ -252,13 +252,13 @@ def _wait_for_port(host: str, port: int, proc: subprocess.Popen[bytes]) -> None:
     deadline = time.monotonic() + 15
     while time.monotonic() < deadline:
         if proc.poll() is not None:
-            infra(f"git daemon завершился с кодом {proc.returncode}")
+            infra(f"git daemon exited with code {proc.returncode}")
         try:
             socket.create_connection((host, port), timeout=1).close()
             return
         except OSError:
             time.sleep(0.1)
-    infra(f"git daemon не слушает {host}:{port}")
+    infra(f"git daemon does not listen on {host}:{port}")
 
 
 # ---------- the control address (session) ----------
@@ -282,7 +282,7 @@ def external_ip() -> str:
         sock.connect(("192.0.2.1", 9))
         address = str(sock.getsockname()[0])
     if address.startswith("127."):
-        infra(f"внешний адрес не найден: {address}")
+        infra(f"external address not found: {address}")
     return address
 
 
@@ -406,7 +406,7 @@ class RootWorld:
             timeout=30,
         )
         if not result.launched or result.returncode != 0:
-            infra(f"{path} от {plat.BUILD_USER}: {result}")
+            infra(f"{path} as {plat.BUILD_USER}: {result}")
         return path
 
     def workdir(self) -> Path:
@@ -442,7 +442,7 @@ def install_once(world: RootWorld, argv: list[str] | None = None) -> InstalledWo
         os.chmod(path, 0o755)
     code = world.bootstrap(world.init_argv() if argv is None else argv)
     if code != cli.EXIT_OK:
-        pytest.fail(f"установка installed_world: код {code}")
+        pytest.fail(f"install of installed_world: code {code}")
     assert_committed(world.layout)
     rid = current_id(world.layout)
     assert rid is not None
@@ -457,9 +457,9 @@ def core_profile() -> Profile:
     try:
         profile = parse_profile(fetch_manifest(repo, sha), CORE_PROFILE)
     except (ManifestError, OSError) as exc:
-        pytest.fail(f"манифест {repo}@{sha}: {type(exc).__name__}: {exc}")
+        pytest.fail(f"manifest {repo}@{sha}: {type(exc).__name__}: {exc}")
     if profile.python != PYTHON or not profile.repos:
-        pytest.fail(f"манифест {repo}@{sha}: {profile}, нужен Python {PYTHON}")
+        pytest.fail(f"manifest {repo}@{sha}: {profile}, needs Python {PYTHON}")
     return profile
 
 
@@ -474,7 +474,7 @@ def precheck_tree_problems(tree: Path) -> list[str]:
     holding exactly `PRECHECK_SITE`. A pure read; nothing runs."""
     try:
         if not release_has_precheck(tree):
-            return [f"{tree}: нет {PRECHECK_FILE} — релиз без предпроверки"]
+            return [f"{tree}: no {PRECHECK_FILE} — a release without precheck"]
     except TreeError as exc:
         return [str(exc)]
     site = tree / cli.SITE_DIR
@@ -483,7 +483,7 @@ def precheck_tree_problems(tree: Path) -> list[str]:
     except OSError as exc:
         return [f"{site}: {type(exc).__name__}: {exc}"]
     if names != PRECHECK_SITE:
-        return [f"{site}: {names}, нужно {PRECHECK_SITE}"]
+        return [f"{site}: {names}, needs {PRECHECK_SITE}"]
     return []
 
 
@@ -507,7 +507,7 @@ def write_evidence(out: Path | None, relative: str, text: str) -> None:
 def build_account(layout: Layout) -> Account:
     account = load_accounts(layout.accounts).get(plat.BUILD_USER)
     if account is None or account.state != "ready":
-        infra(f"нет готовой записи {plat.BUILD_USER}: {account}")
+        infra(f"no ready record of {plat.BUILD_USER}: {account}")
     assert account is not None
     return account
 
@@ -516,7 +516,7 @@ def make_world(top: Path, repo: FixtureRepo, control_url: str) -> RootWorld:
     """A fresh `<R>` (R83) with the root uv copy (R88); `df-build` absent."""
     leftover = build_user_records()
     if leftover:
-        infra(f"{plat.BUILD_USER} остался от прошлого теста: {leftover}")
+        infra(f"{plat.BUILD_USER} is left over from a previous test: {leftover}")
     root = top / f"r{next(_worlds)}"
     os.mkdir(root, 0o755)
     os.chmod(root, 0o755)
@@ -547,7 +547,7 @@ def prime_on_install(mp: pytest.MonkeyPatch) -> None:
 def _uv_copy(layout: Layout) -> Path:
     found = shutil.which("uv")
     if found is None:
-        infra("uv не найден на PATH")
+        infra("uv not found on PATH")
     assert found is not None
     cli_dir = layout.root / "cli"
     copy = cli_dir / "uv"
@@ -555,7 +555,7 @@ def _uv_copy(layout: Layout) -> Path:
     run(["/usr/bin/install", "-o", "root", "-m", "0755", found, str(copy)])
     version = run([str(copy), "--version"]).split()
     if version[1:2] != [lockset.UV_PINNED_VERSION]:
-        infra(f"uv {version}: нужен {lockset.UV_PINNED_VERSION}")
+        infra(f"uv {version}: needs {lockset.UV_PINNED_VERSION}")
     return copy
 
 
@@ -566,7 +566,7 @@ def build_user_records() -> dict[str, dict[str, str]]:
         try:
             record = plat.read_record(kind, plat.BUILD_USER)
         except StepFailed as exc:
-            infra(f"запись {kind} {plat.BUILD_USER} не читается: {exc}")
+            infra(f"the {kind} record of {plat.BUILD_USER} is not readable: {exc}")
             continue
         if record is not None:
             found[kind] = record
@@ -585,15 +585,15 @@ def teardown_world(world: RootWorld, keep: Path | None) -> None:
         # a UID-0 df-build left by a test is removed unreaped and fails it.
         remove_build_user(force=True)
         shutil.rmtree(world.layout.root, ignore_errors=True)
-        infra(f"{plat.BUILD_USER} с UID 0 остался после теста")
+        infra(f"{plat.BUILD_USER} with UID 0 is left after the test")
     plat.reap_user_processes(plat.BUILD_USER)
     remove_build_user()
     shutil.rmtree(world.layout.root, ignore_errors=True)
     if world.layout.root.exists():
-        infra(f"{world.layout.root} не удалён")
+        infra(f"{world.layout.root} not removed")
     leftover = build_user_records()
     if leftover:
-        infra(f"{plat.BUILD_USER} не удалён: {leftover}")
+        infra(f"{plat.BUILD_USER} not removed: {leftover}")
 
 
 def remove_build_user(*, force: bool = False) -> None:
@@ -643,7 +643,7 @@ def remove_group(name: str) -> None:
     deadline = time.monotonic() + 30
     while plat.group_gid(name) is not None:
         if time.monotonic() > deadline:
-            infra(f"{name}: удалённая группа всё ещё видна")
+            infra(f"{name}: the removed group is still visible")
         if plat.detect_platform() == "macos-arm64":
             _flush_ds_cache()
         time.sleep(0.5)
@@ -655,7 +655,9 @@ def _wait_forgotten(name: str) -> None:
     deadline = time.monotonic() + 30
     while _known(name):
         if time.monotonic() > deadline:
-            infra(f"{name}: удалённая учётка всё ещё видна: {_lookup_facts(name)}")
+            infra(
+                f"{name}: the removed account is still visible: {_lookup_facts(name)}"
+            )
         if plat.detect_platform() == "macos-arm64":
             _flush_ds_cache()
         time.sleep(0.5)
@@ -672,11 +674,11 @@ def _lookup_facts(name: str) -> dict[str, str]:
     """Who still sees `name`: this process, a new process, dscl, the cache."""
     facts: dict[str, str] = {}
     try:
-        facts["pwd (в процессе)"] = repr(pwd.getpwnam(name))
+        facts["pwd (in this process)"] = repr(pwd.getpwnam(name))
     except KeyError:
-        facts["pwd (в процессе)"] = "нет"
+        facts["pwd (in this process)"] = "none"
     probes = {
-        "id (новый процесс)": ["/usr/bin/id", name],
+        "id (new process)": ["/usr/bin/id", name],
         "dscl -read": ["/usr/bin/dscl", ".", "-read", f"/Users/{name}", "UniqueID"],
         "dscacheutil -q": ["/usr/bin/dscacheutil", "-q", "user", "-a", "name", name],
     }
@@ -737,7 +739,7 @@ def check_controls(world: RootWorld) -> Controls:
         infra(f"whoami_as({plat.BUILD_USER}): {exc}")
         raise
     if ids != (account.uid, account.gid):
-        infra(f"whoami_as {ids}, в accounts.toml {(account.uid, account.gid)}")
+        infra(f"whoami_as {ids}, in accounts.toml {(account.uid, account.gid)}")
     _control_write(world.layout, account)
     _control_network(world.control_url)
     return Controls(account, world.control_url)
@@ -754,17 +756,17 @@ def _control_write(layout: Layout, account: Account) -> None:
     probe = home / ".df-control-write"
     result = _as_build(["/usr/bin/touch", str(probe)], home, network=False)
     if not result.launched or result.returncode != 0:
-        infra(f"запись в {home} от {plat.BUILD_USER}: {result}")
+        infra(f"write into {home} as {plat.BUILD_USER}: {result}")
     try:
         owner = os.lstat(probe).st_uid
     except OSError as exc:
-        infra(f"запись в {home} от {plat.BUILD_USER} не видна: {exc}")
+        infra(f"write into {home} as {plat.BUILD_USER} is not visible: {exc}")
         raise
     if owner != account.uid:
-        infra(f"{probe}: владелец {owner}, нужен {account.uid}")
+        infra(f"{probe}: owner {owner}, needs {account.uid}")
     removed = _as_build(["/bin/rm", "-f", str(probe)], home, network=False)
     if not removed.launched or removed.returncode != 0:
-        infra(f"{probe}: не удалён от {plat.BUILD_USER}: {removed}")
+        infra(f"{probe}: not removed as {plat.BUILD_USER}: {removed}")
 
 
 def _control_network(url: str) -> None:
@@ -773,4 +775,4 @@ def _control_network(url: str) -> None:
     result = _as_build(argv, Path("/"), network=True)
     code = result.stdout.decode("ascii", "replace").strip()
     if not result.launched or result.returncode != 0 or code != "200":
-        infra(f"контрольный адрес {url} от {plat.BUILD_USER}: {code!r}, {result}")
+        infra(f"control address {url} as {plat.BUILD_USER}: {code!r}, {result}")

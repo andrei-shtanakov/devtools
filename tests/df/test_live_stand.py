@@ -224,8 +224,8 @@ def lose_state(pw: ProvWorld) -> None:
 @pytest.mark.parametrize(
     ("tamper", "why"),
     [
-        (change_fixture_df, "расходятся"),
-        (drop_patterns, "нет contracts/approval-branches/v1/patterns.env"),
+        (change_fixture_df, "differ"),
+        (drop_patterns, "no contracts/approval-branches/v1/patterns.env"),
         (substitute_fixture_sha, "release.json: devtools"),
         (change_checkout_df, "admin_digest"),
         (other_registry_digest, "admin_digest"),
@@ -324,7 +324,7 @@ def test_token_type_names_the_kind_only() -> None:
     kinds = {
         "ghp_abc": "classic PAT (ghp_)",
         "github_pat_abc": "fine-grained PAT (github_pat_)",
-        "xyz": "неизвестный",
+        "xyz": "unknown",
     }
     for value, kind in kinds.items():
         secrets = StandSecrets(Path("/k"), Path("/t"), value)
@@ -336,7 +336,7 @@ def test_token_type_names_the_kind_only() -> None:
 
 
 def test_run_row_classifies() -> None:
-    """`pass`, `fail` for the mechanism, `инфраструктура` for a failed
+    """`pass`, `fail` for the mechanism, `infrastructure` for a failed
     control or any other error (a script bug is never a pass)."""
     st = object()
 
@@ -364,8 +364,8 @@ def test_run_row_classifies() -> None:
         "passes": "pass",
         "fails": "fail",
         "asserts": "fail",
-        "control": "инфраструктура",
-        "crashes": "инфраструктура",
+        "control": "infrastructure",
+        "crashes": "infrastructure",
     }
 
 
@@ -376,7 +376,7 @@ def test_verdict_needs_every_row_and_the_cleanup() -> None:
     assert live_stand.verdict(dict(list(ok.items())[:-1])) == live_stand.EXIT_FAILED
     failed = {**ok, names[3]: {"status": "fail"}}
     assert live_stand.verdict(failed) == live_stand.EXIT_FAILED
-    broken = {**failed, names[0]: {"status": "инфраструктура"}}
+    broken = {**failed, names[0]: {"status": "infrastructure"}}
     assert live_stand.verdict(broken) == live_stand.EXIT_INFRA
     skipped = {**ok, names[2]: {"status": live_stand.SKIPPED}}
     assert live_stand.verdict(skipped) == live_stand.EXIT_FAILED
@@ -419,16 +419,16 @@ def test_rows_skip_only_on_a_failed_prerequisite() -> None:
         "e e": "pass",
         "z z": "pass",
     }
-    assert "зависит от b" in str(results["c c"]["reason"])
-    assert "зависит от c" in str(results["d d"]["reason"])
+    assert "depends on b" in str(results["c c"]["reason"])
+    assert "depends on c" in str(results["d d"]["reason"])
     assert live_stand.verdict(results, expected=6) == live_stand.EXIT_FAILED
 
 
 def test_failed_control_row_skips_its_dependents() -> None:
-    """R1-1: a row whose control is another row's result (5б and 7 need
+    """R1-1: a row whose control is another row's result (5b and 7 need
     row 2) is skipped when that row fails, never recorded as a pass."""
     names = {r.id: r for r in live_stand.ROWS}
-    assert "2" in names["5б"].needs and "2" in names["4а"].needs
+    assert "2" in names["5b"].needs and "2" in names["4a"].needs
     assert {"2", "8"} <= set(names["7"].needs)
 
     def fn(row_id: str) -> Callable[[object], dict[str, object]]:
@@ -447,7 +447,7 @@ def test_failed_control_row_skips_its_dependents() -> None:
     results = live_stand.run_rows(object(), rows, cleanup)  # type: ignore[arg-type]
     by_id = {name.split(" ", 1)[0]: v["status"] for name, v in results.items()}
     assert by_id["2"] == "fail"
-    for dependent in ("3", "4а", "4б", "5б", "7"):
+    for dependent in ("3", "4a", "4b", "5b", "7"):
         assert by_id[dependent] == live_stand.SKIPPED, dependent
     assert by_id["8"] == "pass" and by_id["6"] == "pass"
     assert live_stand.verdict(results) == live_stand.EXIT_FAILED
@@ -493,7 +493,7 @@ def test_window_needs_a_snapshot_inside_the_read() -> None:
     edge = [(0.9, 1.05, "straddles start"), (1.95, 2.1, "straddles end")]
     assert live_stand.window_problem(None, edge, 1.0, 2.0) is not None
     assert live_stand.window_problem(None, snaps[:1], 1.0, 2.0) is not None
-    assert live_stand.window_problem("код 1: x", snaps, 1.0, 2.0) is not None
+    assert live_stand.window_problem("code 1: x", snaps, 1.0, 2.0) is not None
 
 
 def test_sampler_error_is_kept() -> None:
@@ -501,7 +501,7 @@ def test_sampler_error_is_kept() -> None:
     control is infrastructure); a working one records timed snapshots."""
     with live_stand.PsSampler(["/bin/sh", "-c", "exit 3"], period=0.01) as ps:
         assert not ps.saw("x", 2.0)
-    assert ps.error is not None and ps.error.startswith("код 3")
+    assert ps.error is not None and ps.error.startswith("code 3")
     assert ps.snapshots == []
     with live_stand.PsSampler(["/bin/echo", "mark"], period=0.01) as ok:
         assert ok.saw("mark", 5.0)
@@ -643,7 +643,7 @@ def test_delivered_seed_judges_the_history() -> None:
     merge, head = "m" * 40, "h" * 40
     seed = DeliveredRequest(merge, head, _request("w", 1))
     assert live_stand.seed_problem((seed,), merge, head) is None
-    assert "нет" in str(live_stand.seed_problem((), merge, head))
+    assert "no delivered request" in str(live_stand.seed_problem((), merge, head))
     other = DeliveredRequest("x" * 40, head, _request("w", 1))
     assert live_stand.seed_problem((other,), merge, head) is not None
     g2 = DeliveredRequest(merge, head, _request("w", 2))
@@ -713,7 +713,7 @@ def test_head_changed_verdict() -> None:
             HC_AGAIN,
             {"state": "closed", "merged": True},
             HC_PUTS,
-            "PR после отказа",
+            "PR after the refusal",
             id="merged",
         ),
         pytest.param(
@@ -729,18 +729,18 @@ def test_head_changed_verdict() -> None:
             _answer("refused", "head_changed"),
             HC_PR,
             HC_PUTS,
-            "повтор не replay",
+            "repeat is not a replay",
             id="repeat-not-replayed",
         ),
         pytest.param(
-            HC_FIRST, HC_AGAIN, HC_PR, HC_PUTS * 2, "PUT выше: 2", id="two-puts"
+            HC_FIRST, HC_AGAIN, HC_PR, HC_PUTS * 2, "PUT upstream: 2", id="two-puts"
         ),
         pytest.param(
             HC_FIRST,
             HC_AGAIN,
             HC_PR,
             [_seen(status=200)],
-            "PUT выше: Seen",
+            "PUT upstream: Seen",
             id="put-merged",
         ),
         pytest.param(
@@ -748,10 +748,10 @@ def test_head_changed_verdict() -> None:
             HC_AGAIN,
             HC_PR,
             [_seen(held=True, up=False)],
-            "PUT выше: Seen",
+            "PUT upstream: Seen",
             id="409-not-from-upstream",
         ),
-        pytest.param(HC_FIRST, HC_AGAIN, HC_PR, [], "PUT выше: 0", id="no-put"),
+        pytest.param(HC_FIRST, HC_AGAIN, HC_PR, [], "PUT upstream: 0", id="no-put"),
     ],
 )
 def test_head_changed_verdict_refuses(
@@ -810,63 +810,63 @@ def test_reconciled_verdict(answers: list[tuple[int, Response]]) -> None:
             [RC_LAG] * 4,
             RC_PR,
             RC_PUTS,
-            "сверка не сошлась за 4 повторов",
+            "reconciliation did not converge in 4 repeats",
             id="lag-beyond-bound",
         ),
         pytest.param(
             [_answer("unknown", "github_unavailable"), RC_DONE, RC_REPLAY],
             RC_PR,
             RC_PUTS,
-            "после сверки ответов 3",
+            "after the reconciliation 3 responses",
             id="other-unknown-before-done",
         ),
         pytest.param(
             [RC_LAG, RC_REPLAY, RC_REPLAY],
             RC_PR,
             RC_PUTS,
-            "не сверка",
+            "not a reconciliation",
             id="replay-as-first-done",
         ),
         pytest.param(
             [RC_DONE, RC_REPLAY],
             {**RC_PR, "merged_by": {"login": "someone", "type": "User"}},
             RC_PUTS,
-            "PR на GitHub",
+            "PR on GitHub",
             id="by-human",
         ),
         pytest.param(
             [RC_DONE, RC_REPLAY],
             {**RC_PR, "merge_commit_sha": "d" * 40},
             RC_PUTS,
-            "PR на GitHub",
+            "PR on GitHub",
             id="other-commit",
         ),
         pytest.param(
             [RC_DONE, RC_DONE],
             RC_PR,
             RC_PUTS,
-            "повтор не replay",
+            "repeat is not a replay",
             id="repeat-not-replayed",
         ),
         pytest.param(
             [RC_LAG, RC_DONE, RC_REPLAY],
             RC_PR,
             RC_PUTS + [_seen(status=200)],
-            "PUT выше: 2",
+            "PUT upstream: 2",
             id="second-put-among-repeats",
         ),
         pytest.param(
             [RC_DONE, RC_REPLAY],
             RC_PR,
             [_seen(status=200)],
-            "PUT выше: Seen",
+            "PUT upstream: Seen",
             id="answer-not-cut",
         ),
         pytest.param(
             [(0, Response("done", None, RC_RESULT, {"kind": "stop"})), RC_REPLAY],
             RC_PR,
             RC_PUTS,
-            "не сверка",
+            "not a reconciliation",
             id="no-premise",
         ),
     ],
@@ -905,7 +905,7 @@ def test_settle_merge_repeats_only_while_lagging() -> None:
     calls, ask = asker([RC_LAG] * 9)
     got = live_stand.settle_merge(ask, wait=waits.append)
     assert got == [RC_LAG] * live_stand.RECONCILE_TRIES
-    with pytest.raises(RowFailed, match="не сошлась"):
+    with pytest.raises(RowFailed, match="did not converge"):
         check_rc(got)
     refused = _answer("refused", "pr_state")
     calls, ask = asker([refused, refused])

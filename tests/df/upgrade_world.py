@@ -148,11 +148,11 @@ def install_2b(src: Path):  # noqa: ANN201 - the `roles_world` install hook
     def install(world: RootWorld) -> InstalledWorld:
         code = run_2b(src, world, world.init_argv(), world.repo.url, world.repo.sha)
         if code != 0:
-            infra(f"установка кодом 2b: код {code}")
+            infra(f"install by the 2b code: code {code}")
         assert_committed(world.layout)
         rid = current_id(world.layout)
         if rid is None:
-            infra("установка кодом 2b: нет current")
+            infra("install by the 2b code: no current")
         assert rid is not None
         return InstalledWorld(world, rid)
 

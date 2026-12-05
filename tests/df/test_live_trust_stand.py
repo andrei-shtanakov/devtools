@@ -131,7 +131,7 @@ def test_judge_needs_200_and_the_self_report() -> None:
     clean = {"permissions": {"admin": False, "maintain": False, "push": False}}
     assert live_trust_stand.judge(report, 200, clean) is None
     assert "HTTP 404" in str(live_trust_stand.judge(report, 404, clean))
-    assert "HTTP нет" in str(live_trust_stand.judge(report, None, None))
+    assert "HTTP none" in str(live_trust_stand.judge(report, None, None))
     dirty = {"permissions": {"admin": True, "maintain": False, "push": False}}
     assert "admin" in str(live_trust_stand.judge(report, 200, dirty))
     plain = next(r for r in REQUEST_TABLE if r.key == "trust.branch")
@@ -338,7 +338,7 @@ def test_bootstrap_order() -> None:
     bad = [("r" * 40, 1), ("s" * 40, 0)]
     problems = live_trust_stand.bootstrap_problems(bad)
     assert len(problems) == 2
-    assert live_trust_stand.bootstrap_problems([]) == ["пустая история"]
+    assert live_trust_stand.bootstrap_problems([]) == ["empty history"]
 
 
 def test_trust_source_problems_filter() -> None:
@@ -415,7 +415,7 @@ def test_rows_reuse_the_2b_stop_rows() -> None:
     assert by_id["10"].fn is live_stand.row10_seed
     assert by_id["11"].fn is live_stand.row11_head_change
     assert by_id["12"].fn is live_stand.row12_dropped_answer
-    assert by_id["10"].needs == ("Т3",) and by_id["12"].needs == ("Т3",)
+    assert by_id["10"].needs == ("T3",) and by_id["12"].needs == ("T3",)
 
 
 def test_row_dependencies_name_existing_earlier_rows() -> None:
@@ -435,7 +435,7 @@ def test_not_verified_of_any_row_is_never_a_pass(row_id: str) -> None:
         live_stand.Row(
             r.id,
             r.title,
-            (lambda st: live_trust_stand.not_verified("нет"))
+            (lambda st: live_trust_stand.not_verified("none"))
             if r.id == row_id
             else (lambda st: {}),
             r.needs,
@@ -458,7 +458,7 @@ def test_not_verified_is_never_a_pass() -> None:
     """A row without its credential says so, is not `pass`, and its
     dependents are skipped; the run is not green (spec 10)."""
     rows = (
-        live_stand.Row("A", "a", lambda st: live_trust_stand.not_verified("нет")),
+        live_stand.Row("A", "a", lambda st: live_trust_stand.not_verified("none")),
         live_stand.Row("B", "b", lambda st: {}, ("A",)),
     )
     cleanup = live_stand.Row("9", "c", lambda st: {})
@@ -470,9 +470,9 @@ def test_not_verified_is_never_a_pass() -> None:
 
 def test_status_reading_of_a_trust_status() -> None:
     """The measurement reads the parsed answer only (no token, no path)."""
-    assert live_trust_stand.status_record(Refused("нет ответа")) == {
+    assert live_trust_stand.status_record(Refused("no response")) == {
         "state": None,
-        "reason": "нет ответа",
+        "reason": "no response",
     }
 
 
@@ -590,7 +590,7 @@ def evidence(tmp_path: Path, name: str) -> Path:
 
 
 APPS = tuple(
-    f"{key}: установки сторонних App PAT не видит"
+    f"{key}: the PAT does not see third-party App installations"
     for key in live_trust_stand.ALWAYS_UNVERIFIED
 )
 
@@ -598,7 +598,7 @@ APPS = tuple(
 @pytest.mark.parametrize(
     ("calls", "unverified", "problem"),
     [
-        ((), (), "нет"),
+        ((), (), "no calls"),
         ((("repos/o/p", 200),), (), None),
         ((("repos/o/p", 200),), APPS, None),
         ((("repos/o/p/protection", 404),), APPS, None),
@@ -625,7 +625,7 @@ def test_human_check_problem(
 def table_row(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, report: object
 ) -> tuple[dict[str, object], dict[str, object]]:
-    """Т2 over Т1's `report` (adopted as the stand does), every live
+    """T2 over T1's `report` (adopted as the stand does), every live
     request answering; its result and its evidence."""
     st = fake_stand(tmp_path)
     live_trust_stand.adopt_report(
@@ -642,7 +642,7 @@ def test_request_table_passes_on_a_good_perimeter(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """A perimeter set up as spec 6.2 asks (`good_github`: rulesets only, so
-    `branches/<b>/protection` is 404) passes Т2."""
+    `branches/<b>/protection` is 404) passes T2."""
     report = test_setup_trust.check(test_setup_trust.good_github())
     assert report.ok and any(status == 404 for _, status in report.calls)
     result, recorded = table_row(tmp_path, monkeypatch, report)
@@ -654,7 +654,7 @@ def test_request_table_is_not_verified_by_a_real_gap(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The check's report names a premise it could not verify (hooks 403):
-    Т2 records its table, then is `not_verified`."""
+    T2 records its table, then is `not_verified`."""
     fake = test_setup_trust.good_github()
     fake.answers[f"repos/{test_setup_trust.TRUST}/hooks?per_page=100"] = (403, {})
     report = test_setup_trust.check(fake)
@@ -678,7 +678,7 @@ def test_request_table_live_failure_fails(
     st = fake_stand(tmp_path, calls=(("repos/o/p", 200),))
     monkeypatch.setattr(live_trust_stand, "table_facts", lambda st: FACTS)
     monkeypatch.setattr(live_trust_stand, "get", lambda t, path: (404, None))
-    with pytest.raises(live_stand.RowFailed, match="таблица запросов"):
+    with pytest.raises(live_stand.RowFailed, match="request table"):
         live_trust_stand.row_request_table(st)
 
 
@@ -748,7 +748,7 @@ RM = ("ruleset_missing", "df-trust")
 def test_rewritten_needs_a_new_not_descendant(
     before: set[tuple[str, str]], after: set[tuple[str, str]], ok: bool
 ) -> None:
-    """M5: the real check of Т6 (Т5's `ruleset_missing` makes «not clear»
+    """M5: the real check of T6 (T5's `ruleset_missing` makes «not clear»
     vacuous)."""
     got = live_trust_stand.rewritten_problem(frozenset(before), frozenset(after))
     assert (got is None) is ok
@@ -807,11 +807,11 @@ def test_drop_measure_without_a_branch_writes_nothing(
 @pytest.mark.parametrize(
     ("fail", "word"),
     [
-        (None, "удалена"),
-        (GitHubRefused("Reference does not exist", 422), "нет ветки"),
-        (GitHubRefused("Not Found", 404), "нет ветки"),
-        (GitHubRefused("Forbidden", 403), "не удалось: 403"),
-        (GitHubUnavailable("down"), "не удалось: GitHubUnavailable"),
+        (None, "deleted"),
+        (GitHubRefused("Reference does not exist", 422), "no branch"),
+        (GitHubRefused("Not Found", 404), "no branch"),
+        (GitHubRefused("Forbidden", 403), "failed: 403"),
+        (GitHubUnavailable("down"), "failed: GitHubUnavailable"),
     ],
 )
 def test_sweep_measure(
@@ -838,7 +838,7 @@ def test_empty_secret_is_named(tmp_path: Path) -> None:
     """M1: an unset required secret is a named infrastructure failure."""
     (tmp_path / live_trust_stand.HISTORY_FILE).write_text("\n")
     (tmp_path / live_trust_stand.PAT_FILE).write_text("github_pat_" + "p" * 40)
-    with pytest.raises(pytest.fail.Exception, match="history-token пуст"):
+    with pytest.raises(pytest.fail.Exception, match="history-token is empty"):
         live_trust_stand.read_trust_secrets(tmp_path)
 
 

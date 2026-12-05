@@ -212,14 +212,17 @@ def setup_trust(
     done = as_operator([*check, "--out", str(report)], stdin=(PAT + "\n").encode())
     out = done.stdout.decode("utf-8", "replace")
     if not sources.rest.reads(start, PUBLISHER_AGENT):
-        infra(f"setup-trust check не дошёл до api.github.com раннера: {shown(done)}")
+        infra(
+            "setup-trust check did not reach the runner's api.github.com: "
+            f"{shown(done)}"
+        )
     check_ok(done, "setup-trust check")
     digest = next(
         (line.rsplit(" ", 1)[1] for line in out.splitlines() if ", digest " in line),
         None,
     )
     if digest is None:
-        infra(f"setup-trust check: нет digest: {shown(done)}")
+        infra(f"setup-trust check: no digest: {shown(done)}")
     token = rw.work / f"history-token-{sources.trust.id}"
     token.write_text(HISTORY_TOKEN + "\n")
     os.chmod(token, 0o600)
@@ -232,13 +235,14 @@ def setup_trust(
         token.unlink(missing_ok=True)
     if len(sources.rest.calls) == start:
         infra(
-            f"trust-status записи не дошёл до api.github.com раннера: {shown(written)}"
+            "trust-status of the write did not reach the runner's api.github.com: "
+            f"{shown(written)}"
         )
     missing = [
         a for a in (PUBLISHER_AGENT, CHECKER_AGENT) if not sources.rest.reads(start, a)
     ]
     if missing:  # the runner answers: a reader that did not read is the product's
-        pytest.fail(f"trust-status записи: нет чтений {missing}: {shown(written)}")
+        pytest.fail(f"trust-status of the write: no reads {missing}: {shown(written)}")
     text = written.stdout.decode("utf-8", "replace")
     if written.returncode != 0 or DONE_TEXT not in text:
         pytest.fail(f"setup-trust write: {shown(written)}")
@@ -314,7 +318,7 @@ def insert_event_as_publisher(uw: RolesWorld, db: Path) -> None:
     )
     done = as_user(PUBLISHER, [python, "-I", "-S", "-c", script, str(db), EVENT_V1])
     if done.returncode != 0:
-        infra(f"событие от df-publisher: {shown(done)}")
+        infra(f"event as df-publisher: {shown(done)}")
 
 
 @dataclass(frozen=True)
@@ -378,7 +382,9 @@ def upgrade_to_3a_pin(uw: RolesWorld, up: UpgradePins, first: str) -> dict[str, 
     code = run_2b(up.src, uw.installed.world, ["install"], pin.url, pin.sha)
     upgraded = current_id(uw.layout)
     if code != 0 or upgraded in (None, first):
-        pytest.fail(f"установщик 2b не поставил пин этой ветки: {code} {upgraded}")
+        pytest.fail(
+            f"the 2b installer did not install this branch's pin: {code} {upgraded}"
+        )
     assert upgraded is not None
     uw.installed = InstalledWorld(uw.installed.world, upgraded)
     return {"code": code, "id": upgraded}
@@ -443,7 +449,7 @@ def test_root_trust_upgrade_2b_to_3a(
         assert schema_of(db) == "1"
         assert db_rows(db, "SELECT count(*) FROM events") == [(0,)]
         assert not (lay.etc / "trust.toml").exists()
-        assert history_group() is None, "df-history уже есть после установки 2b"
+        assert history_group() is None, "df-history already exists after the 2b install"
         found["2b_installs_3a"] = upgrade_to_3a_pin(uw, up, first_id)
         pw = stack.enter_context(precheck_world(uw))
         stop = pw.ask(pw.current)
@@ -451,7 +457,7 @@ def test_root_trust_upgrade_2b_to_3a(
         found["before_import"] = {"stop": stop, "candidate": before_import}
         assert stop.get("refused", "?") is None, stop
         assert str(before_import["reason"]).startswith("tree_incomplete"), before_import
-        assert history_group() is None, "df-history до roles setup кодом 3a"
+        assert history_group() is None, "df-history before roles setup by the 3a code"
         # `roles setup` by the 3a code migrates the admissible base
         keep = {
             "transitions": db_rows(db, "SELECT * FROM transitions ORDER BY 1"),
@@ -665,7 +671,7 @@ def read_as(rw: RolesWorld, user: str, path: Path) -> int:
     argv = [SUDO, "-n", "-u", user, python, "-I", "-S", "-c", READ_PROBE, str(path)]
     done = plat.run_command(argv, env=BASE_ENV)
     if done.returncode != 0:
-        infra(f"проба чтения от {user}: {done.returncode} {done.stderr!r}")
+        infra(f"read probe as {user}: {done.returncode} {done.stderr!r}")
     return int(done.stdout.decode().strip())
 
 
@@ -802,11 +808,11 @@ def test_root_trust_history_token_not_exposed(
         "reads_with_token": len(used),
     }
     evidence("trust-token-exposure.json", found)
-    assert used, "контроль: токен истории не ушёл к источникам"
+    assert used, "control: the history token did not go to the sources"
     assert any("df-publish" in c for c in watch.commands), (
-        "контроль: ps не видел издателя"
+        "control: ps did not see the publisher"
     )
-    assert found_in(publishes, rid, ("stdin",)), "контроль: запроса нет в I/O-журнале"
+    assert found_in(publishes, rid, ("stdin",)), "control: no request in the I/O log"
     assert needle not in raw
     assert watch.in_argv() == []
     assert watch.in_log() == []
@@ -822,14 +828,14 @@ def test_root_trust_operator_line(
 ) -> None:
     """`sudo darkfactory doctor --product 1 --json` with the root bound:
     the operator's line is two results -- (i) the file and `sudo -l -U
-    runner` give exactly the df rules: `ok`; (ii) «not checked, принято
-    исключение» (spec 4.5 (ii), O7), never `ok`. Level 3 is shown apart."""
+    runner` give exactly the df rules: `ok`; (ii) «not checked, an exception
+    is accepted» (spec 4.5 (ii), O7), never `ok`. Level 3 is shown apart."""
     done = rw.darkfactory(["doctor", "--product", str(PRODUCT_ID), "--json"])
     evidence("trust-doctor.json", done.stdout.decode("utf-8", "replace"))
     try:
         report = json.loads(done.stdout)
     except ValueError:
-        pytest.fail(f"doctor: не JSON; {shown(done)}")
+        pytest.fail(f"doctor: not JSON; {shown(done)}")
     rights = [(c["id"], c["status"], c["reason"]) for c in report["operator_rights"]]
     assert rights[0][:2] == (doctor.OPERATOR_RIGHTS_ID, doctor.OK), rights
     assert rights[1] == (

@@ -145,12 +145,12 @@ def run(platform: plat.PlatformName, work: Path, live: Path, facts: dict) -> Non
     layout = Layout(Path("/"))
     facts["leftovers"] = leftovers(layout)
     if facts["leftovers"]:
-        raise Failure(f"находка: состояние до установки {facts['leftovers']}")
+        raise Failure(f"finding: state before the installation {facts['leftovers']}")
     if platform == "macos-arm64":
         selected = _out(["/usr/bin/xcode-select", "-p"]).strip()
         facts["xcode_select"] = selected
         if selected != CLT:
-            raise Failure(f"xcode-select -p {selected!r}, нужен {CLT}")
+            raise Failure(f"xcode-select -p {selected!r}, required {CLT}")
     work.mkdir(parents=True, exist_ok=True)
     facts["uv"] = prepare_uv(platform, work)
     python = bootstrap_python(platform, work, facts)
@@ -161,7 +161,7 @@ def run(platform: plat.PlatformName, work: Path, live: Path, facts: dict) -> Non
         layout, live / f"{platform}-production-journal.jsonl"
     )
     if facts["init"]["code"] != 0:
-        raise Failure(f"init: код {facts['init']['code']}")
+        raise Failure(f"init: code {facts['init']['code']}")
     doctor_argv = command_argv(layout, ["doctor", "--json"])
     facts["doctor"] = doctor(doctor_argv, live / f"{platform}-production-doctor.json")
     pins = core_pins()
@@ -212,9 +212,11 @@ def bootstrap_python(platform: plat.PlatformName, work: Path, facts: dict) -> st
         "problems": problems,
     }
     if problems:
-        raise Failure(f"находка: Python bootstrap не доверенный: {facts['python']}")
+        raise Failure(
+            f"finding: the bootstrap Python is not trusted: {facts['python']}"
+        )
     if not _at_least_312(version):
-        raise Failure(f"Python bootstrap {version!r}: нужен >= 3.12")
+        raise Failure(f"bootstrap Python {version!r}: >= 3.12 required")
     return python
 
 
@@ -229,9 +231,9 @@ def _install_python(work: Path, facts: dict) -> str:
     done["found"] = [str(p) for p in found]
     done["root_in_user_dirs"] = root_owned_in_user_dirs()
     if done["root_in_user_dirs"]:
-        raise Failure(f"находка: root писал в дом: {done['root_in_user_dirs']}")
+        raise Failure(f"finding: root wrote into the home: {done['root_in_user_dirs']}")
     if len(found) != 1:
-        raise Failure(f"uv python install: интерпретатор не один: {found}")
+        raise Failure(f"uv python install: not exactly one interpreter: {found}")
     return str(found[0])
 
 
@@ -291,13 +293,13 @@ def prepare_uv(platform: plat.PlatformName, work: Path) -> dict[str, Any]:
         _check(["/usr/bin/curl", "-fsSLo", name, f"{UV_RELEASE}/{name}"], work)
     published = (work / f"{archive}.sha256").read_text().split()[0]
     if published != readme_sha:
-        raise Failure(f"uv: опубликовано {published}, в README {readme_sha}")
+        raise Failure(f"uv: published {published}, in the README {readme_sha}")
     checked = _check([*SHA_CHECK[platform], f"{archive}.sha256"], work)
     _check(["/usr/bin/tar", "-xzf", archive], work)
     binary = work / f"uv-{target}" / "uv"
     version = _check([str(binary), "--version"], work)
     if version.split()[1:2] != [UV_PINNED_VERSION]:
-        raise Failure(f"uv --version {version!r}, нужен {UV_PINNED_VERSION}")
+        raise Failure(f"uv --version {version!r}, required {UV_PINNED_VERSION}")
     dest = UV_DIR / "uv"
     _check(["sudo", "install", "-d", "-o", "root", "-m", "0755", str(UV_DIR)], work)
     _check(
@@ -315,7 +317,7 @@ def prepare_uv(platform: plat.PlatformName, work: Path) -> dict[str, Any]:
         "problems": plat.trusted_path_problems(dest),
     }
     if st.st_uid != 0 or st.st_mode & 0o7777 != 0o755 or facts["problems"]:
-        raise Failure(f"uv по пути {dest}: {facts}")
+        raise Failure(f"uv at {dest}: {facts}")
     return facts
 
 
@@ -331,7 +333,7 @@ def install_argv(python: str) -> list[str]:
         for t in documented_command()
     ]
     if [t for t in out if "<" in t] or out[0] != "sudo":
-        raise Failure(f"команда README не заполнена: {out}")
+        raise Failure(f"the README command is not filled in: {out}")
     return out
 
 
@@ -365,7 +367,7 @@ def doctor(argv: list[str], raw: Path) -> dict[str, Any]:
     facts["checks"] = {c["id"]: c["status"] for c in report["checks"]}
     bad = {k: v for k, v in facts["checks"].items() if v != "ok"}
     if report["level1"] != "reached" or bad or not facts["checks"]:
-        raise Failure(f"doctor: level1 {report['level1']}, не ok {bad}")
+        raise Failure(f"doctor: level1 {report['level1']}, not ok {bad}")
     return facts
 
 
@@ -390,7 +392,7 @@ def release_facts(release: Path, pins: Mapping[str, str]) -> dict[str, Any]:
         or facts["profile"] != CORE_PROFILE
         or facts["repos"] != dict(pins)
     ):
-        raise Failure(f"release.json не совпал с манифестом: {facts}")
+        raise Failure(f"release.json did not match the manifest: {facts}")
     return facts
 
 
@@ -399,7 +401,7 @@ def admin_precheck(layout: Layout, release_id: str) -> list[str]:
     read as this user; `doctor --product` is not run): empty, or `Failure`."""
     problems = precheck_tree_problems(layout.admin_dir(release_id))
     if problems:
-        raise Failure(f"административное дерево без предпроверки: {problems}")
+        raise Failure(f"the administrative tree has no precheck: {problems}")
     return problems
 
 
@@ -414,7 +416,7 @@ def smoke(release: Path, names: list[str], work: Path) -> dict[str, Any]:
     for name in names:
         declared = sorted(expected_entrypoints(release / "src" / name))
         if not declared:
-            out[name] = "нет консольных команд — smoke не применим"
+            out[name] = "no console commands — smoke is not applicable"
             continue
         out[name] = {}
         for ep in declared:
@@ -430,7 +432,7 @@ def smoke(release: Path, names: list[str], work: Path) -> dict[str, Any]:
             if done.returncode != 0:
                 failed.append(f"{name}/{ep}")
     if failed or not any(isinstance(v, dict) for v in out.values()):
-        raise Failure(f"smoke: {failed or 'нет ни одной точки входа'}")
+        raise Failure(f"smoke: {failed or 'no entry point at all'}")
     return out
 
 

@@ -3837,7 +3837,7 @@ test:
 - the control address (a local HTTP server on the external interface of the runner) is reachable as
   `df-build` with `network=True`.
 
-A failure of a control is `pytest.fail("инфраструктура: …")`, not a skip and not a PASS. Every
+A failure of a control is `pytest.fail("infrastructure: …")`, not a skip and not a PASS. Every
 negative test additionally requires `RunResult.launched`.
 
 **The observer of root accesses** (`tests/df/observe.py`, §3.8 "The observation", rev 8 r5;
@@ -3876,7 +3876,7 @@ R92/R93/R98/R101):
 
 Step 0 records the names of the events of `eslogger --list-events` and the support of `-F dir` for the list
 of system calls on the OS versions of CI. A twin of the observer with `status="unobserved"` —
-`pytest.xfail("наблюдатель недоступен: гарантия §3.3 не подтверждена")`; a test of the intake,
+`pytest.xfail("observer unavailable: the guarantee of §3.3 is not confirmed")`; a test of the intake,
 of the cleanup or of a route with `status="unobserved"` — `pytest.fail`; the evidence writes "not
 confirmed" for this guarantee; this is not a PASS. The Python audit hook remains an additional
 local control (Task 5).
@@ -3999,7 +3999,7 @@ def test_build_user_cannot_modify(root_world, controls, target, op): ...
 def test_entrypoint_has_no_network(root_world, controls): ...
     # the control address: with network=True reachable, with network=False — a connection error
 def test_broken_run_as_fails_suite(root_world, monkeypatch): ...
-    # run_as always returns 1 → controls fails with "инфраструктура", not a PASS
+    # run_as always returns 1 → controls fails with "infrastructure", not a PASS
 def test_darkfactory_command_works_and_is_immutable(root_world): ...
     # /opt/df/bin/darkfactory doctor and models list work; two launches do not change the digest of admin and of the release
 def test_no_df_in_path(root_world): ...   # neither /opt/df/bin/df nor /usr/local/bin/df is created
@@ -4040,7 +4040,7 @@ def test_linux_loader_residuals(root_world): ...
   skipped nothing, every collected root test is in the junit.
   The two outcomes are not mixed:
   - **the positive controls** (`controls`, above) go before any negative test; their
-    failure is `pytest.fail("инфраструктура: …")`, the run is failed as a whole, the guarantees are not
+    failure is `pytest.fail("infrastructure: …")`, the run is failed as a whole, the guarantees are not
     derived;
   - **the OS observer is unavailable** (`Observation.status == "unobserved"`: no
     `auditctl`/`eslogger` or rights, a loss of events, an invisible label): a twin of the observer —

@@ -262,7 +262,7 @@ def make_world(fake_layout: FakeLayout, monkeypatch: pytest.MonkeyPatch) -> Worl
         return write_ready_account(world)
 
     def verify(layout: object) -> list[str]:
-        return [] if os.path.lexists(lay.accounts) else ["нет записи df-build"]
+        return [] if os.path.lexists(lay.accounts) else ["no record of df-build"]
 
     monkeypatch.setattr(plat, "approved_cli_problems", approved)
     monkeypatch.setattr(plat, "trusted_path_problems", trusted)

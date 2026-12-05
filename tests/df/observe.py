@@ -120,30 +120,34 @@ PS_ARGV: Sequence[str] = ("/bin/ps", "-A", "-o", "pid=,ppid=,stat=")
 trusted_problems: Callable[[Path], list[str]] = plat.trusted_path_problems
 
 _COMMON_LIMITS: Mapping[str, str] = {
-    "before-watch": "доступы до входа в наблюдение и до watch() не наблюдаются",
+    "before-watch": (
+        "accesses before the observation is entered and before watch() are not observed"
+    ),
     "created-moved-out": (
-        "по идентичности (inode) сопоставляются только объекты источников, "
-        "перечисленные при входе, и сам каталог, добавленный через watch(); "
-        "остальные — созданные в источнике после входа или после watch(), а "
-        "также бывшие в каталоге watch() ещё до вызова watch() — "
-        "сопоставляются только по пути: перенесённые df-build в каталог вне "
-        "источников, они дальше не прослеживаются"
+        "only the source objects enumerated on entry and the directory added "
+        "through watch() itself are matched by identity (inode); the rest — "
+        "created in a source after entry or after watch(), and those already "
+        "in the watch() directory before the call of watch() — are matched "
+        "only by path: moved by df-build into a directory outside the "
+        "sources, they are not traced any further"
     ),
     "entry-exit-only": (
-        "цепочка родителей, написание и идентичность источника проверяются "
-        "на входе и на выходе; изменение, отменённое между двумя проверками, "
-        "не видно"
+        "the ancestor chain, the spelling and the identity of a source are "
+        "checked on entry and on exit; a change reverted between the two "
+        "checks is not seen"
     ),
     "detached-process": (
-        "проверка переживших процессов идёт по дереву потомков этого "
-        "процесса; процесс, отсоединившийся от него (двойной fork/setsid с "
-        "переходом к init/launchd), и его доступы после конечной метки не "
-        "видны"
+        "the surviving-process check walks the descendant tree of this "
+        "process; a process that detached from it (double fork/setsid, "
+        "reparented to init/launchd) and its accesses after the end mark are "
+        "not seen"
     ),
-    "held-fd-read": "read/mmap через дескриптор, открытый до наблюдения, — не событие",
+    "held-fd-read": (
+        "read/mmap through a descriptor opened before the observation is not an event"
+    ),
     "symlink-out": (
-        "open через ссылку источника на объект вне источников сообщается "
-        "объектом цели — не нарушение"
+        "an open through a source's link to an object outside the sources is "
+        "reported as the target object — not a violation"
     ),
 }
 #: What each platform's observer does not report (form table, Task 13-B).
@@ -151,31 +155,30 @@ LIMITS: Mapping[str, Mapping[str, str]] = {
     "darwin": {
         **_COMMON_LIMITS,
         "other-ops": (
-            "наблюдаются только open, readdir, exec; stat/rename/unlink, "
-            "clonefile/copyfile (копия содержимого без open) — нет"
+            "only open, readdir, exec are observed; stat/rename/unlink, "
+            "clonefile/copyfile (a copy of the content without open) are not"
         ),
         "es-default-mutes": (
-            "процессы из набора приглушения ES по умолчанию (если eslogger его "
-            "не снимает) не видны — не измерено"
+            "processes of the default ES mute set (if eslogger does not lift "
+            "it) are not seen — not measured"
         ),
     },
     "linux": {
         **_COMMON_LIMITS,
         "identity-scope": (
-            "правила audit следят только за наблюдаемыми каталогами "
-            "(источники, control, scope): видны доступы root к объектам под "
-            "ними, и только к ним; объект источника, который df-build связал "
-            "жёсткой ссылкой или перенёс за их пределы (например, в /var/tmp), "
-            "root читает там незамеченным; без scope сопоставления по "
-            "идентичности нет"
+            "the audit rules watch only the observed directories (sources, "
+            "control, scope): root's accesses to objects under them are seen, "
+            "and only those; a source object that df-build hard-linked or "
+            "moved outside them (for example, into /var/tmp) is read there by "
+            "root unnoticed; without scope there is no matching by identity"
         ),
         "other-ops": (
-            f"наблюдаются только {SYSCALLS}; stat/rename/unlink, sendfile/"
-            "copy_file_range по чужому дескриптору — нет"
+            f"only {SYSCALLS} are observed; stat/rename/unlink, sendfile/"
+            "copy_file_range over a foreign descriptor are not"
         ),
-        "held-fd-getdents": "getdents по удерживаемому дескриптору не наблюдается",
+        "held-fd-getdents": "getdents over a held descriptor is not observed",
         "b32-io-uring": (
-            "32-битные вызовы (arch=b32) и open через io_uring не наблюдаются"
+            "32-bit calls (arch=b32) and open through io_uring are not observed"
         ),
     },
 }
@@ -265,19 +268,19 @@ class _Backend(Protocol):
 def source_problem(path: Path) -> str | None:
     """Why `path` cannot be observed (I2, I3, N1, N2); `None` when it can."""
     if not path.is_absolute():
-        return f"источник не абсолютный: {path}"
+        return f"source is not absolute: {path}"
     spelling = _spelling_problem(path)
     if spelling is not None:
         return spelling
     try:
         st = os.lstat(path)
     except OSError as exc:
-        return f"источник недоступен: {exc}"
+        return f"source is not accessible: {exc}"
     if not stat.S_ISDIR(st.st_mode):
-        return f"источник не каталог: {path}"
+        return f"source is not a directory: {path}"
     problems = trusted_problems(path.parent)
     if problems:
-        return f"цепочка родителей источника не закреплена: {'; '.join(problems)}"
+        return f"ancestor chain of the source is not pinned: {'; '.join(problems)}"
     return None
 
 
@@ -289,12 +292,12 @@ def _spelling_problem(path: Path) -> str | None:
         try:
             names = os.listdir(current)
         except OSError as exc:
-            return f"источник недоступен: {current}: {exc}"
+            return f"source is not accessible: {current}: {exc}"
         if part not in names:
-            return f"источник не канонический: {path} ({part!r} нет в {current})"
+            return f"source is not canonical: {path} (no {part!r} in {current})"
         current = current / part
         if os.path.islink(current):
-            return f"источник не канонический: {current} — ссылка"
+            return f"source is not canonical: {current} is a link"
     return None
 
 
@@ -321,9 +324,9 @@ def exit_problem(watches: Sequence[Watch]) -> str | None:
     for entry in watches:
         problem = source_problem(entry.path)
         if problem is None and ident(os.lstat(entry.path)) != entry.root:
-            problem = f"{entry.path}: каталог подменён"
+            problem = f"{entry.path}: directory replaced"
         if problem is not None:
-            return f"источник перестал быть закреплён: {problem}"
+            return f"source is no longer pinned: {problem}"
     return None
 
 
@@ -354,7 +357,7 @@ def observe_root_access(
     control_watch = enumerate_source(control)
     backend = _backend(control_watch, workdir, scope)
     if backend is None:
-        obs.reason = "нет наблюдателя ОС (eslogger/auditctl)"
+        obs.reason = "no OS observer (eslogger/auditctl)"
         yield obs
         _record(obs, record)
         return
@@ -426,12 +429,12 @@ def descendants(pid: int) -> set[int] | str:
             list(PS_ARGV), capture_output=True, text=True, timeout=60, check=False
         )
     except (OSError, subprocess.SubprocessError) as exc:
-        return f"ps не выполнен: {exc}"
+        return f"ps not run: {exc}"
     if done.returncode != 0:
-        return f"ps: код {done.returncode}: {done.stderr.strip()[:300]}"
+        return f"ps: code {done.returncode}: {done.stderr.strip()[:300]}"
     children = process_tree(done.stdout)
     if children is None or not any(pid in kids for kids in children.values()):
-        return f"ps: дерево процессов не прочитано (нет строки pid {pid})"
+        return f"ps: process tree not read (no row of pid {pid})"
     found: set[int] = set()
     todo = [pid]
     while todo:
@@ -467,7 +470,9 @@ def _survivors(before: set[int] | str) -> str | None:
         return after
     left = {p for p in after - before if _alive(p)}
     if left:
-        return f"процессы, запущенные в наблюдении, живы после него: {sorted(left)}"
+        return (
+            f"processes started in the observation are alive after it: {sorted(left)}"
+        )
     return None
 
 
@@ -504,7 +509,7 @@ class _Eslogger:
         try:
             self.pid = _start_detached(argv, self.raw, self.err)
         except (OSError, subprocess.SubprocessError) as exc:
-            return f"eslogger не стартовал: {exc}"
+            return f"eslogger did not start: {exc}"
         try:
             seen = self._marker()
         except BaseException:
@@ -512,7 +517,7 @@ class _Eslogger:
             raise
         if not seen:
             _stop_detached(self.pid)
-            unseen = f"eslogger: метка не увидена за {CONTROL_TIMEOUT} с"
+            unseen = f"eslogger: mark not seen in {CONTROL_TIMEOUT} s"
             return unseen + self._stderr()
         self.watches = list(watches)
         return None
@@ -554,13 +559,13 @@ class _Eslogger:
         violations = [a for a in scan.accesses if a not in controls]
         failure = None
         if scan.unnumbered:
-            failure = f"eslogger: строк без global_seq_num {scan.unnumbered}"
+            failure = f"eslogger: lines without global_seq_num {scan.unnumbered}"
         elif scan.missing:
-            failure = f"eslogger: пропущено событий {scan.missing} (global_seq_num)"
+            failure = f"eslogger: events missed {scan.missing} (global_seq_num)"
         elif scan.truncated:
-            failure = f"eslogger: событий root с усечённым путём {scan.truncated}"
+            failure = f"eslogger: root events with a truncated path {scan.truncated}"
         elif not ended:
-            failure = "eslogger: конец наблюдения не подтверждён"
+            failure = "eslogger: end of the observation not confirmed"
         return Finish(violations, len(controls), failure, scan.stats())
 
 
@@ -795,10 +800,10 @@ class _Audit:
     def _start(self, watches: Sequence[Watch]) -> str | None:
         suppressing = suppressing_rules(_run([self.auditctl, "-l"]).stdout)
         if suppressing:
-            return f"auditctl: правила never/exclude на хосте: {suppressing}"
+            return f"auditctl: never/exclude rules on the host: {suppressing}"
         self.lost = self._lost()
         if self.lost is None:
-            return "auditctl -s: нет счётчика lost"
+            return "auditctl -s: no lost counter"
         failure = self._add(self.control.path, self.control_key)
         if failure is None and self.scope is not None:
             failure = self._add(self.scope, self.scope_key)
@@ -806,7 +811,7 @@ class _Audit:
             if failure is None:
                 failure = self._watch(entry, None)
         if failure is None and not self._marker():
-            failure = f"auditd: метка не увидена за {CONTROL_TIMEOUT} с"
+            failure = f"auditd: mark not seen in {CONTROL_TIMEOUT} s"
         return failure
 
     def _watch(self, entry: Watch, marker: str | None) -> str | None:
@@ -874,9 +879,7 @@ class _Audit:
             if marker is None:
                 return True
             if marker not in serials:
-                self.failure = (
-                    self.failure or f"auditd: метка watch не найдена {marker}"
-                )
+                self.failure = self.failure or f"auditd: watch mark not found {marker}"
                 return True
             if event.serial > serials[marker]:
                 return True
@@ -886,10 +889,10 @@ class _Audit:
         if self.failure is not None:
             return self.failure
         if lost is None or self.lost is None:
-            return "auditctl -s: нет счётчика lost"
+            return "auditctl -s: no lost counter"
         if lost > self.lost:
-            return f"auditd: потеряно записей {lost - self.lost} (lost)"
-        return None if ended else "auditd: конец наблюдения не подтверждён"
+            return f"auditd: records lost {lost - self.lost} (lost)"
+        return None if ended else "auditd: end of the observation not confirmed"
 
     def _remove(self) -> None:
         for rule in self.rules:
@@ -931,7 +934,7 @@ def ausearch_failure(returncode: int, stderr: str) -> str | None:
     """`None` for a search that worked (rc 0, or rc 1 with `<no matches>`)."""
     if returncode == 0 or (returncode == 1 and "<no matches>" in stderr):
         return None
-    return f"ausearch: код {returncode}: {stderr.strip()[:300]}"
+    return f"ausearch: code {returncode}: {stderr.strip()[:300]}"
 
 
 @dataclass(frozen=True)

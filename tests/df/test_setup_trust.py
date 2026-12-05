@@ -324,7 +324,7 @@ def test_policy_branch_not_default_stops() -> None:
 
 
 def test_pat_403_is_not_verified() -> None:
-    """A 403/404 (or no answer) of a read is «not checked», never «ок»:
+    """A 403/404 (or no answer) of a read is «not checked», never «ok»:
     named with its status, its value absent; the codes go to the report."""
     fake = good_github()
     fake.answers[f"repos/{TRUST}/hooks?per_page=100"] = (403, {"message": "x"})

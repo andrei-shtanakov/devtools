@@ -573,7 +573,7 @@ def test_effective_pins_refuses_a_broken_chain() -> None:
 
 
 def test_products_toml_2b_rows_still_parse() -> None:
-    # строки 2b не знают полей 3a: умолчания, и дамп их не дописывает
+    # 2b rows do not know the 3a fields: defaults, and the dump does not add them
     prods = parse_products('schema = "df/products/v1"\n' + ROW.format(rid=1))
     assert (prods[1].bundle_dir, prods[1].dag_variant) == (
         "workstreams/{ws}/spec",

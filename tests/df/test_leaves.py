@@ -614,7 +614,7 @@ def test_verify_chmod_refuses_what_is_not_a_root_dir(
 
 
 def _cleaner_fails(monkeypatch: pytest.MonkeyPatch) -> None:
-    """The environment's outcome «очистка не удалась»: the cleaner's command
+    """The environment's outcome «the cleanup failed»: the cleaner's command
     exits non-zero (the launch chain stays the fake's)."""
     monkeypatch.setattr(plat, "CLEANER_ARGV", lambda _root: [["/usr/bin/false"]])
 

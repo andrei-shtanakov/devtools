@@ -138,7 +138,7 @@ def test_write_atomic_leaves_nothing_unsynced(m: CrashModel) -> None:
 
 
 def test_rename_synced_at_destination_only_is_in_both(m: CrashModel) -> None:
-    """R5: «долговечно в карантине раньше, чем уходит из родителя»."""
+    """R5: «durable in the quarantine before it leaves the parent»."""
     src = m.root / "d" / "tree"
     src.mkdir()
     write(src / "f", b"x", sync=True)

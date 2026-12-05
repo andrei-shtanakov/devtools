@@ -68,12 +68,12 @@ def test_sudoers_real(acceptance_top: Path) -> None:
 def _require_clean_host() -> None:
     """A leftover file or role is someone else's: refuse, touch nothing."""
     if os.path.lexists(sudoers.SUDOERS_FILE):
-        infra(f"{sudoers.SUDOERS_FILE} уже есть")
+        infra(f"{sudoers.SUDOERS_FILE} already exists")
     leftover = [name for name in roles.ROLE_USERS if _known(name)]
     if leftover:
-        infra(f"роли остались от прошлого прогона: {leftover}")
+        infra(f"roles are left over from a previous run: {leftover}")
     if not _known(OPERATOR):
-        infra(f"нет учётки оператора {OPERATOR}")
+        infra(f"no operator account {OPERATOR}")
 
 
 def _world(top: Path) -> Layout:

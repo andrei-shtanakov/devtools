@@ -764,7 +764,7 @@ def test_prep_dirs_keep_their_modes_across_os_crash(fake_world: World) -> None:
     a sync of the directory, not of its parent (model R2; spec: protocol
     `verify_chmod`). An OS crash right after step 2 must not leave
     `staging`/`.quarantine` at `0700` -- the retry's step 2 would refuse
-    them forever («права 0700, нужны 0711») -- nor `/opt`, `/var/lib/df` at
+    them forever («mode 0700, expected 0711») -- nor `/opt`, `/var/lib/df` at
     `0700`, closing the command to every non-root user."""
     w = fake_world
     real = install._make_prep_dirs  # noqa: SLF001

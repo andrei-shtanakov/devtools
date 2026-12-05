@@ -316,7 +316,9 @@ def test_secrets_dir_preconditions(w: W, case: str) -> None:
         else:
             secrets.write_text("")
     else:
-        w.mp.setattr(plat, "trusted_path_problems", lambda p: [f"{p}: не root"])
+        w.mp.setattr(
+            plat, "trusted_path_problems", lambda p: [f"{p}: not owned by root"]
+        )
     with pytest.raises(
         StepFailed, match="roles setup|a link or not a directory"
     ) as exc:
@@ -526,9 +528,9 @@ def test_layout_root_judged_by_trusted_path(w: W) -> None:
     w.mp.setattr(
         plat,
         "trusted_path_problems",
-        lambda p: [f"{p}: не root"] if p == w.lay.root else [],
+        lambda p: [f"{p}: not owned by root"] if p == w.lay.root else [],
     )
-    with pytest.raises(StepFailed, match="не root"):
+    with pytest.raises(StepFailed, match="not owned by root"):
         setup_agent.install_machine_token(w.lay, w.source(TOKEN))
     assert os.listdir(w.home) == []
 
@@ -1125,7 +1127,7 @@ def test_refused_setup_leaves_an_odd_generation(w: W) -> None:
 def test_journal_names_an_unchecked_key(
     w: W, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A key no product uses is not "проверка пройдена" in the journal."""
+    """A key no product uses is not "check passed" in the journal."""
     w.self_check = [response([])]
     assert w.main(key_argv(w.source(KEY))) == 0
     text = w.journal_text()

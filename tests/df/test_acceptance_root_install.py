@@ -177,7 +177,7 @@ def _role_run(world: RootWorld, argv: list[str]) -> tuple[int, str, str]:
         plat.BUILD_USER, argv, env=ROLE_ENV, cwd=home, network=False, timeout=120
     )
     if not result.launched:
-        infra(f"{plat.BUILD_USER} не запущен: {argv}: {result}")
+        infra(f"{plat.BUILD_USER} not launched: {argv}: {result}")
     out, err = (b.decode("utf-8", "replace") for b in (result.stdout, result.stderr))
     return result.returncode, out, err
 
@@ -224,7 +224,7 @@ def _label(request: pytest.FixtureRequest) -> str:
 
 def _pending_id(layout: Layout) -> str:
     pending = install.read_pending(layout)
-    assert pending is not None, "pending.toml нет после прерывания"
+    assert pending is not None, "no pending.toml after the interruption"
     return pending.release_id
 
 
@@ -245,14 +245,14 @@ def _as_build(
         timeout=timeout,
     )
     if not result.launched:
-        infra(f"{plat.BUILD_USER} не запущен: {script[:80]}: {result}")
+        infra(f"{plat.BUILD_USER} not launched: {script[:80]}: {result}")
     return result
 
 
 def _retry(world: RootWorld) -> int:
     """What the operator runs after a crash: the installed command's
     `install` once `current` and the command exist, else bootstrap `init`
-    with the same configuration (spec 3.8: «повтор init»)."""
+    with the same configuration (spec 3.8: "a retry of `init`")."""
     lay = world.layout
     if os.path.lexists(lay.current) and os.path.lexists(lay.launcher):
         return world.entry(["install"])
@@ -429,7 +429,7 @@ class RouteObserver:
         for item in self.seen:
             obs = item.obs
             if obs.status != "observed":
-                pytest.fail(f"наблюдатель: unobserved ({item.phase}) — {obs.reason}")
+                pytest.fail(f"observer: unobserved ({item.phase}) — {obs.reason}")
             allowed = {str(path): ops for path, ops in item.holder.items()}
             allowed |= item.relative
             bad = [a for a in obs.violations if a.op not in allowed.get(a.path, ())]
@@ -523,7 +523,7 @@ def test_rerun_after_interrupt(
         hits = _interrupt_inside(mp, action)
         with pytest.raises(Killed):
             world.bootstrap(world.init_argv())
-    assert len(hits) == 1, f"{action}: внутри действия нет точки сбоя"
+    assert len(hits) == 1, f"{action}: no crash point inside the action"
     notes["killed_at"] = f"{hits[0][0]} {hits[0][1]}"
     rid = _pending_id(lay)
     rows = read_journal(lay.journal)
@@ -663,7 +663,7 @@ def _refused(world: RootWorld, change: Callable[[Path], None]) -> dict[str, Any]
         _after_build(mp, change)
         assert world.bootstrap(world.init_argv()) == cli.EXIT_REFUSED
     failed = [r for r in read_journal(lay.journal) if r["event"] == "failed"]
-    assert failed, "отказ не записан в журнал"
+    assert failed, "the refusal is not written to the journal"
     assert not os.path.lexists(lay.current)
     assert not os.path.lexists(lay.etc / "releases.toml")
     return failed[-1]
@@ -697,7 +697,7 @@ def test_dangerous_link_in_artifact_refused(
         ]
         done = _as_build(" && ".join(lines), root_world.layout.build_home)
         if done.returncode != 0:
-            infra(f"ссылка от {plat.BUILD_USER} не создана: {done}")
+            infra(f"link as {plat.BUILD_USER} not created: {done}")
 
     failed = _refused(root_world, plant)
     notes["refusal"] = f"{failed['step']}: {failed['detail']}"[-2000:]
@@ -730,7 +730,7 @@ def test_missing_entrypoint_and_broken_help_refused(
         script = ENTRYPOINT_CHANGES[case].format(f=_q(entry))
         done = _as_build(script, root_world.layout.build_home)
         if done.returncode != 0:
-            infra(f"entrypoint от {plat.BUILD_USER} не изменён: {done}")
+            infra(f"entrypoint as {plat.BUILD_USER} not changed: {done}")
 
     failed = _refused(root_world, change)
     notes["refusal"] = f"{failed['step']}: {failed['detail']}"[-2000:]
@@ -806,7 +806,7 @@ def test_boundary_on_real_release(
     platform shows are kept as JSON evidence (`boundary/<platform>.json`).
     A fact that contradicts rule (c) — a library loaded through a link from
     another directory whose `$ORIGIN` then resolves outside the release —
-    fails as a «находка»; the rest are measurements."""
+    fails as a "finding"; the rest are measurements."""
     lay = installed_world.layout
     release = installed_world.release
     expected = {PIN_NAME: expected_entrypoints(release / "src" / PIN_NAME)}
@@ -819,7 +819,7 @@ def test_boundary_on_real_release(
     text = json.dumps(facts, indent=2, ensure_ascii=False, sort_keys=True)
     write_evidence(stage1_out(), f"boundary/{PLATFORM}.json", text + "\n")
     escapes = [c for c in facts["origin_via_link"] if c["escapes"]]
-    assert escapes == [], f"находка (правило (c), $ORIGIN через ссылку): {escapes}"
+    assert escapes == [], f"finding (rule (c), $ORIGIN through a link): {escapes}"
     assert vacuity_problems(facts["core_inventory"]["members"]) == []
 
 
@@ -998,7 +998,7 @@ def _corrupt_download_refused(installed: InstalledWorld) -> str:
                     )
         assert exc.value.step == "admin"
         assert "Hash mismatch" in str(exc.value), exc.value
-        assert paths, "зеркало не опрошено"
+        assert paths, "the mirror was not queried"
         assert not os.path.lexists(scratch.admin_python / key)
         assert not os.path.lexists(scratch.admin_python / ".staging" / key)
         return str(exc.value)
@@ -1319,7 +1319,7 @@ class BoundaryFacts:
         is `length` bytes long."""
         venv = _padded(work / f"l{length:04d}", length - len("/bin/python"))
         if venv is None or len(f"{venv}/bin/python") != length:
-            return f"ошибка: длина {length} не построена"
+            return f"error: length {length} not built"
         uv, env = _q(self.installed.world.uv), _uv_env(work)
         script = (
             f"/bin/mkdir -p {_q(venv.parent)} && {env} {uv} venv -q --python"
@@ -1330,10 +1330,10 @@ class BoundaryFacts:
         done = _as_build(script, work)
         head = done.stdout.decode("utf-8", "replace").strip()
         if done.returncode != 0:
-            return f"ошибка: {done.stderr[-300:]!r}"
+            return f"error: {done.stderr[-300:]!r}"
         if head == f"#!{venv}/bin/python":
             return "direct"
-        return "trampoline" if head == "#!/bin/sh" else f"иное: {head[:80]}"
+        return "trampoline" if head == "#!/bin/sh" else f"other: {head[:80]}"
 
     def _native_wheel(self, env: Any, scratch: Path) -> dict[str, Any]:
         """A wheel with bundled native libraries installed (network, as
@@ -1399,7 +1399,7 @@ class BoundaryFacts:
         if "unreadable" in lock:
             out["sync"] = {
                 "code": None,
-                "skipped": f"не запускался: {lock['unreadable']}",
+                "skipped": f"not run: {lock['unreadable']}",
             }
             return out
         venv = work / "venv"
@@ -1413,7 +1413,7 @@ class BoundaryFacts:
         if done.returncode != 0:
             tail = done.stderr[-STDERR_TAIL:].decode("utf-8", "replace")
             if any(m in tail for m in NETWORK_MARKERS):
-                pytest.fail(f"{name}: сеть при uv sync: {tail!r}")
+                pytest.fail(f"{name}: network during uv sync: {tail!r}")
             out["sync"]["stderr_tail"] = tail
             return out
         if want is not None:
@@ -1451,7 +1451,7 @@ def _fetch_by_sha(work: Path, role: Mapping[str, str], pin: RepoPin) -> Path:
             pytest.fail(f"{name}: {label}: {done.stderr[-STDERR_TAIL:]!r}")
         head = done.stdout.decode("utf-8", "replace").strip()
         if label == "rev-parse" and head != sha:
-            pytest.fail(f"{name}: FETCH_HEAD {head!r}, пин {sha!r}")
+            pytest.fail(f"{name}: FETCH_HEAD {head!r}, pin {sha!r}")
     return src
 
 
@@ -1488,7 +1488,7 @@ def _lock_verdicts(
             lock, groups=groups, env=marker_env(PLATFORM, PYTHON), root_dir=src
         )
     except (UnsupportedLock, ValueError) as exc:
-        return {"uv_config_problems": problems, "walk": f"отказ: {exc}"}, None
+        return {"uv_config_problems": problems, "walk": f"refusal: {exc}"}, None
     return {"uv_config_problems": problems, "walk": len(want)}, want
 
 
@@ -1536,7 +1536,7 @@ def _core_run(
         plat.BUILD_USER, argv, env=env, cwd=cwd, network=True, timeout=timeout
     )
     if not result.launched:
-        infra(f"{plat.BUILD_USER} не запущен: {argv[:3]}: {result}")
+        infra(f"{plat.BUILD_USER} not launched: {argv[:3]}: {result}")
     return result
 
 
@@ -1635,7 +1635,7 @@ def _as_build_argv(argv: list[str], cwd: Path) -> plat.RunResult:
         plat.BUILD_USER, argv, env=ROLE_ENV, cwd=cwd, network=False, timeout=60
     )
     if not result.launched:
-        infra(f"{plat.BUILD_USER} не запущен: {argv}: {result}")
+        infra(f"{plat.BUILD_USER} not launched: {argv}: {result}")
     return result
 
 

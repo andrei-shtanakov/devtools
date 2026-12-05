@@ -117,7 +117,7 @@ def setup(
 
     def verify(layout, name):  # noqa: ANN001, ANN202
         known = load_accounts(layout.accounts)
-        return [] if name in known else [f"нет записи {name}"]
+        return [] if name in known else [f"no record of {name}"]
 
     monkeypatch.setattr(plat, "verify_service_user", verify)
 
@@ -130,8 +130,8 @@ def setup(
     ) -> list[str]:
         have = calls.groups.get(name)
         if have is None:
-            return [f"группы {name} нет"]
-        return [] if have == set(members) else [f"группа {name}: {sorted(have)}"]
+            return [f"group {name} is absent"]
+        return [] if have == set(members) else [f"group {name}: {sorted(have)}"]
 
     monkeypatch.setattr(plat, "ensure_group", ensure_group)
     monkeypatch.setattr(plat, "group_problems", group_problems)
@@ -506,7 +506,7 @@ def test_migration_precondition_is_not_a_retry(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     """The publisher refuses `migration_precondition`: `roles setup` passes
-    the text naming the exit and does not add «повторите roles setup» --
+    the text naming the exit and does not add «rerun roles setup» --
     a repeat never helps."""
     text = perimeter.MIGRATION_PRECONDITION_TEXT
 
@@ -547,10 +547,10 @@ def test_sudoers_failure_leaves_no_file_and_skips_verify(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     def refuse(_text: str) -> None:
-        raise StepFailed("sudoers", "visudo отказал")
+        raise StepFailed("sudoers", "visudo refused")
 
     monkeypatch.setattr(sudoers, "install", refuse)
-    with pytest.raises(StepFailed, match="visudo отказал"):
+    with pytest.raises(StepFailed, match="visudo refused"):
         setup.run()
     assert not setup.sudoers_file.exists()
     assert setup.calls.policy == [] and setup.calls.io_log == 0
@@ -559,8 +559,8 @@ def test_sudoers_failure_leaves_no_file_and_skips_verify(
 
 
 def test_verify_failure_is_a_refusal_naming_the_problem(setup: Setup) -> None:
-    setup.calls.policy_result["df-exec"] = ["sudo -l -U df-exec: лишнее правило"]
-    with pytest.raises(StepFailed, match="лишнее правило") as info:
+    setup.calls.policy_result["df-exec"] = ["sudo -l -U df-exec: extra rule"]
+    with pytest.raises(StepFailed, match="extra rule") as info:
         setup.run()
     assert info.value.step == "verify"
     assert str(info.value).endswith("fix and rerun darkfactory roles setup")
@@ -587,8 +587,8 @@ def test_requires_openssl(setup: Setup) -> None:
 def test_untrusted_openssl_is_refused(
     setup: Setup, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr(plat, "approved_cli_problems", lambda _c, _p: ["плохой"])
-    with pytest.raises(StepFailed, match="плохой"):
+    monkeypatch.setattr(plat, "approved_cli_problems", lambda _c, _p: ["bad openssl"])
+    with pytest.raises(StepFailed, match="bad openssl"):
         setup.run()
     assert setup.calls.ensure == 0
 

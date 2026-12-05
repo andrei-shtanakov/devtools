@@ -171,7 +171,7 @@ def _smoke(
                 timeout=120,
             )
             if not done.launched:
-                infra(f"{plat.BUILD_USER} не запущен: {argv}: {done}")
+                infra(f"{plat.BUILD_USER} not launched: {argv}: {done}")
             out[name][ep] = {
                 "code": done.returncode,
                 "stdout_head": _text(done.stdout)[:OUTPUT_TAIL],

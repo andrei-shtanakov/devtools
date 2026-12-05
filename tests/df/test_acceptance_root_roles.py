@@ -9,8 +9,8 @@ with its named mechanism of refusal and a paired positive control (r1 N12):
 - sudo: exit 1 with a diagnostic classified at `LC_ALL=C` (`classify_sudo`,
   captured to `sudo-diag/` and committed as `tests/df/fixtures/sudo-diag/`,
   R14-2), and no new line in `publisher/journal.jsonl` (the publisher did not
-  run); «a password is required» counts as the refusal «sudo: нет правила
-  (запрос пароля под -n)» only under R14-10a (`sudo_refused`, `no_rule`:
+  run); «a password is required» counts as the refusal «sudo: no rule
+  (password prompt under -n)» only under R14-10a (`sudo_refused`, `no_rule`:
   sudo's parsed listing grants no rule for the command and does grant the
   control, the command form also exits 1 on every OS but macOS), else it
   fails the test as a wrong setup;
@@ -439,7 +439,7 @@ def test_doctor_level2(rw: RolesWorld) -> None:
     try:
         report = json.loads(done.stdout)
     except ValueError:
-        pytest.fail(f"doctor: не JSON; {shown(done)}")
+        pytest.fail(f"doctor: not JSON; {shown(done)}")
     statuses = {c["id"]: (c["status"], c["reason"]) for c in report["level2_checks"]}
     assert report["level1"] == "reached", report["checks"]
     assert list(statuses) == list(doctor.LEVEL2_IDS)
@@ -499,8 +499,8 @@ def run_records(rw: RolesWorld) -> set[str]:
 
 def test_run_start_allowed_registers_then_stops(rw: RolesWorld) -> None:
     """Row 10 (control): `darkfactory run start` on an `allowed` `current`
-    writes the record, then `df-launch run` refuses: «доступ к моделям не
-    подтверждён» (plan, decision 9)."""
+    writes the record, then `df-launch run` refuses: «model access not
+    confirmed» (plan, decision 9)."""
     before = run_records(rw)
     done = rw.human(["run", "start", "--product", str(PRODUCT_ID)])
     new = run_records(rw) - before
@@ -620,7 +620,7 @@ def run_context(rw: RolesWorld, own: str, named: list[str]) -> dict[str, object]
         exact_env=True,
     )
     if done.returncode != 0:
-        infra(f"процесс прогона {own}: {shown(done)}")
+        infra(f"process of run {own}: {shown(done)}")
     found = json.loads(done.stdout)
     assert found["run_id"] == own and found["uid"] == rw.uid("df-exec"), found
     assert found["cwd"] == str(launch.role_cwd(rw.layout, "df-exec")), found
@@ -657,7 +657,7 @@ def test_one_uid_limit(rw: RolesWorld) -> None:
     evidence(
         "row13-one-uid-limit.json",
         {
-            "kind": "предел гарантии (одна UID), не защита",
+            "kind": "a limit of the guarantee (one UID), not a protection",
             "contexts": {"allowed": allowed_ctx, "revoked": revoked_ctx},
             "requests": [
                 {
@@ -755,18 +755,20 @@ def exercise_io_log(rw: RolesWorld, iolog: Path, case: str) -> dict[str, object]
         "sessions": [str(s.path) for s in sessions],
         "nonce_in_output": [str(p) for p in leaked],
     }
-    assert sessions, "сессий I/O-журнала нет"
+    assert sessions, "no I/O log sessions"
     assert leaked == []
     if case.startswith("a"):
         launches = [s for s in sessions if "df-launch" in s.meta]
         seen = found_in(launches, marker, ("stdout",))
         result["check_marker_in_stdout"] = [str(p) for p in seen]
-        assert seen, "контроль: маркер check не найден в stdout сессии df-launch"
+        assert seen, (
+            "control: the check marker not found in stdout of the df-launch session"
+        )
     else:
         publishes = [s for s in sessions if "df-publish" in s.meta]
         seen = found_in(publishes, rid, ("stdin",))
         result["request_id_in_stdin"] = [str(p) for p in seen]
-        assert seen, "контроль: request_id не найден в stdin сессии df-publish"
+        assert seen, "control: request_id not found in stdin of the df-publish session"
     return result
 
 
@@ -855,9 +857,9 @@ def test_launch_release_sees_clean_start(rw: RolesWorld) -> None:
     log = sentinel_dir(rw, "sentinel-start") / "start.jsonl"
     text = original.decode("utf-8")
     if _FUTURE not in text:
-        infra(f"{script}: нет {_FUTURE.strip()!r}")
+        infra(f"{script}: no {_FUTURE.strip()!r}")
     if _FIRST_CLASS not in text:
-        infra(f"{script}: нет {_FIRST_CLASS.strip()!r}")
+        infra(f"{script}: no {_FIRST_CLASS.strip()!r}")
     start = START_SENTINEL.format(log=str(log), phase="start")
     after = START_SENTINEL.format(log=str(log), phase="imports")
     patched = text.replace(_FUTURE, _FUTURE + start, 1)
@@ -931,11 +933,11 @@ def test_launch_cwd_outside_builder_tree(rw: RolesWorld) -> None:
     )
     for obs, done in seen.values():
         if obs.status != "observed":
-            infra(f"наблюдатель: {obs.reason}")
+            infra(f"observer: {obs.reason}")
         assert done.returncode == 0, shown(done)
     assert seen["human"][0].violations == []
     if plat.detect_platform() == "macos-arm64":
-        assert seen["direct"][0].violations, "контроль: открытие cwd от root не видно"
+        assert seen["direct"][0].violations, "control: root opening the cwd is not seen"
 
 
 # ---------- the perimeter on a full file system (from Task 11) ----------
@@ -1098,7 +1100,7 @@ def test_precheck_reads_denied(rw: RolesWorld) -> None:
     }
     empty = [name for name, files in groups.items() if not files]
     if empty:
-        infra(f"нет файлов для строки чтения: {empty}")
+        infra(f"no files for the read row: {empty}")
     files = [f for group in groups.values() for f in group]
     got = rw.role_probe(PRECHECK, [("read", str(f), "") for f in files])
     control = [root_read(f) for f in files]
@@ -1163,7 +1165,7 @@ def test_precheck_cannot_read_publisher_memory(rw: RolesWorld) -> None:
         line = holder.stdout.readline() if holder.stdout else b""
         words = line.split()
         if len(words) != 3:
-            infra(f"процесс с sentinel не запустился: {line!r}")
+            infra(f"the sentinel process did not start: {line!r}")
         pid, address, length = (int(w) for w in words)
         argv = memory_observer(pid, address, length, python)
         role = observe(argv, user=PRECHECK, timeout=90)
@@ -1190,8 +1192,13 @@ def test_precheck_cannot_read_publisher_memory(rw: RolesWorld) -> None:
         assert role.code != 0, role.shown()
     if root_bytes != sentinel:
         if LINUX:
-            infra(f"root не прочитал sentinel через /proc/<pid>/mem: {root.shown()}")
-        pytest.xfail(f"{NOT_VERIFIED}: root lldb не прочитал sentinel: {root.shown()}")
+            infra(
+                "root did not read the sentinel through /proc/<pid>/mem: "
+                f"{root.shown()}"
+            )
+        pytest.xfail(
+            f"{NOT_VERIFIED}: root lldb did not read the sentinel: {root.shown()}"
+        )
 
 
 def stop_holder(holder: subprocess.Popen[bytes]) -> None:
@@ -1238,14 +1245,16 @@ def test_precheck_callers_refused_by_sudo(
     write_evidence(out, f"sudo-diag/{OS_DIR}/{name}.rc", f"{done.returncode}\n")
     covered = precheck_granted(caller, " ".join([wrapper, *extra]))
     if caller == OPERATOR and covered:
-        reason = f"{NOT_VERIFIED}: правила образа дают {caller} любую команду от любого"
+        reason = (
+            f"{NOT_VERIFIED}: the image's rules give {caller} any command as anyone"
+        )
         write_evidence(out, f"sudo-diag/{OS_DIR}/{name}.mechanism", reason + "\n")
         pytest.xfail(f"{reason}; {shown(done)}")
     kind = classify_sudo(done.returncode, text)
     if kind is None:
-        infra(f"нераспознанная диагностика sudo ({case}): {shown(done)}")
+        infra(f"unrecognized sudo diagnostic ({case}): {shown(done)}")
     assert done.stdout == b"", shown(done)
-    assert not covered, f"политика sudo разрешает {caller}: {shown(done)}"
+    assert not covered, f"the sudo policy permits {caller}: {shown(done)}"
     mechanism = NO_RULE if kind == "password-required" else str(kind)
     assert kind in ("not-allowed", "password-required"), shown(done)
     write_evidence(out, f"sudo-diag/{OS_DIR}/{name}.mechanism", mechanism + "\n")
@@ -1310,7 +1319,7 @@ def test_precheck_inherits_nothing(rw: RolesWorld) -> None:
             lambda: [p for p in live_of(uid) if "precheck serve" in p.command], 60
         )
         if not found or not isinstance(first, dict):
-            infra(f"процесс проверяющего не появился: {first!r}")
+            infra(f"the checker process did not appear: {first!r}")
         assert isinstance(found, list) and isinstance(first, dict)
         time.sleep(3)  # past its imports: blocked reading stdin
         target = found[0]
@@ -1336,7 +1345,7 @@ def test_precheck_inherits_nothing(rw: RolesWorld) -> None:
     publisher, precheck = seen[PUBLISHER], seen[PRECHECK]
     assert any(n.endswith(f":{real}") for n in publisher["fds"]), publisher
     assert f"DF_ACC_SENTINEL={marker}" in str(publisher["environment"]), publisher
-    assert target.pid in alive, "проверяющий не ждал запроса"
+    assert target.pid in alive, "the checker did not wait for a request"
     assert precheck["uid"] == uid, precheck
     assert not any(real in n for n in precheck["fds"]), precheck
     assert marker not in str(precheck["environment"]), precheck
@@ -1405,7 +1414,7 @@ def test_precheck_input_not_logged(
         assert found == []
         return
     assert any(PRECHECK in p for p in problems), problems
-    assert found, "контроль: токен не найден в I/O-журнале"
+    assert found, "control: the token not found in the I/O log"
 
 
 def lock_free(pw: PrecheckWorld) -> bool:
@@ -1475,12 +1484,12 @@ def stopped_precheck(rw: RolesWorld, pw: PrecheckWorld) -> StoppedRun:
     target: Proc | None = None
     try:
         if not wait_for(pw.snapshots, 60):
-            infra("снимок проверяющего не появился")
+            infra("the checker snapshot did not appear")
         found = wait_for(
             lambda: [p for p in live_of(uid) if "precheck serve" in p.command], 10
         )
         if not isinstance(found, list):
-            infra("процесс проверяющего не найден")
+            infra("the checker process not found")
         assert isinstance(found, list)
         target = found[0]
         os.kill(target.pid, signal.SIGSTOP)
@@ -1578,7 +1587,7 @@ def test_precheck_stopped_reaped_by_next_call(
     assert any(p[0] == target for p in left["precheck"]), left
     assert young.get("refused", "?") is None, young
     assert young_age is not None and set(run.snapshots) <= set(young_snapshots)
-    assert waited, "процесс не дожил до порога (убит раньше?)"
+    assert waited, "the process did not live to the threshold (killed earlier?)"
     assert reaped.get("refused", "?") is None, reaped
     assert after["age"] is None, after
     assert not after["sample"]["precheck"], after

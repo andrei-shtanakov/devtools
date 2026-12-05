@@ -20,7 +20,7 @@ from collections.abc import Sequence
 from pathlib import Path
 
 CANARY = "test_root_gate_open"
-GATE_REASON = "root-приёмка:"
+GATE_REASON = "root acceptance:"
 
 
 def main(argv: Sequence[str] | None = None) -> int:
@@ -41,7 +41,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         text = path.read_text()
         collected = None if expect is None else expect.read_text()
     except OSError as exc:
-        problems = [f"не прочитан ({exc})"]
+        problems = [f"not read ({exc})"]
     else:
         problems = root_run_problems(text)
         if collected is not None:
@@ -56,11 +56,11 @@ def root_run_problems(junit_xml: str) -> list[str]:
     try:
         root = ET.fromstring(junit_xml)
     except ET.ParseError as exc:
-        return [f"junit не разобран: {exc}"]
+        return [f"junit not parsed: {exc}"]
     problems: list[str] = []
     canaries = [tc for tc in root.iter("testcase") if tc.get("name") == CANARY]
     if not canaries:
-        problems.append(f"{CANARY} не выполнялся")
+        problems.append(f"{CANARY} was not run")
     for case in canaries:
         bad = [ch.tag for ch in case if ch.tag in {"skipped", "failure", "error"}]
         if bad:
@@ -68,7 +68,7 @@ def root_run_problems(junit_xml: str) -> list[str]:
     for case in root.iter("testcase"):
         for skipped in case.iter("skipped"):
             if GATE_REASON in skipped.get("message", ""):
-                problems.append(f"{case.get('name')}: пропущен шлюзом root")
+                problems.append(f"{case.get('name')}: skipped by the root gate")
     return problems
 
 
@@ -96,12 +96,12 @@ def missing_problems(collected: str, junit_xml: str) -> list[str]:
     """Every collected root test that the junit does not list."""
     ids = collected_ids(collected)
     if not ids:
-        return ["collect-only не перечислил ни одного root-теста"]
+        return ["collect-only listed no root test"]
     try:
         present = junit_ids(junit_xml)
     except ET.ParseError as exc:
-        return [f"junit не разобран: {exc}"]
-    return [f"{node}: собран, но не выполнен" for node in ids if node not in present]
+        return [f"junit not parsed: {exc}"]
+    return [f"{node}: collected but not run" for node in ids if node not in present]
 
 
 if __name__ == "__main__":

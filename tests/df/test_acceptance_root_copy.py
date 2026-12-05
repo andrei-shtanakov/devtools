@@ -300,7 +300,7 @@ def require_clean(
     protocol's held parent; on macOS `sudo` of `run_as` also opens its cwd,
     `build_home`); every access under the holder is."""
     if obs.status != "observed":
-        pytest.fail(f"наблюдатель: unobserved — {obs.reason}")
+        pytest.fail(f"observer: unobserved — {obs.reason}")
     allowed = {str(path): ops for path, ops in (holder or {}).items()}
     bad = [a for a in obs.violations if a.op not in allowed.get(a.path, ())]
     assert bad == [], bad
@@ -315,7 +315,7 @@ def builder_pids(uid: int) -> list[int] | None:
 
 
 def assert_no_builder_processes(uid: int) -> None:
-    assert builder_pids(uid) == [], "процессы df-build остались"
+    assert builder_pids(uid) == [], "df-build processes are left"
 
 
 def assert_lock_free(layout: Layout) -> None:
@@ -394,7 +394,7 @@ def wait_beat(beat: Path, count: int = 2) -> None:
     last, seen = -1, 0
     while seen < count:
         if time.monotonic() > deadline:
-            infra(f"писатель df-build не пишет: {beat}")
+            infra(f"the df-build writer does not write: {beat}")
         try:
             size = os.lstat(beat).st_size
         except FileNotFoundError:
@@ -542,7 +542,7 @@ def test_live_writer_during_copy(
     finally:
         if writer is not None:
             writer.end()
-    assert hook.fired, "гонка не состоялась: ни одного члена потока"
+    assert hook.fired, "the race did not happen: not a single stream member"
     record_property("outcome", "accepted" if refusal is None else str(refusal))
     for done in acts:
         changed = done.stdout.split().count(b"ok")
@@ -556,13 +556,13 @@ def test_live_writer_during_copy(
         if race == "hardlink-root-only-file" and changed:
             # Spec 3.3: tar as df-build cannot read a root-only file through
             # a hard link, and the stream breaks off with an error.
-            assert refusal is not None, "поток с root-only файлом принят"
+            assert refusal is not None, "a stream with a root-only file was accepted"
         if refusal is None and changed:
             # I1: an accepted copy must show the race landed somewhere,
             # else the race tested nothing (CI run 40214182146).
             landed = landed_targets(race, lay.release_dir(RID), secret)
             record_property("race_landed", f"{landed}/{SPREAD}")
-            assert landed >= 1, "гонка не попала в копию"
+            assert landed >= 1, "the race did not land in the copy"
     release = lay.release_dir(RID)
     assert_no_builder_processes(cw.uid)
     if refusal is None:
@@ -950,7 +950,7 @@ def test_silent_producer_released(
 # ---------- GNU padding ----------
 
 
-@pytest.mark.skipif(not LINUX, reason="только Linux (GNU tar, F_SETPIPE_SZ)")
+@pytest.mark.skipif(not LINUX, reason="Linux only (GNU tar, F_SETPIPE_SZ)")
 def test_gnu_padding_with_small_pipe(
     cw: CopyWorld, record_property: Callable[[str, object], None]
 ) -> None:

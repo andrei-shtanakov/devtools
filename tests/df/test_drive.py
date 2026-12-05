@@ -256,7 +256,7 @@ def test_sync_note_failure_does_not_mask_original(
 
 @pytest.mark.parametrize(
     "error,step",
-    [(StepFailed("facts", "не каталог"), "facts"), (OSError("io"), "facts")],
+    [(StepFailed("facts", "not a directory"), "facts"), (OSError("io"), "facts")],
 )
 def test_facts_failure_at_iteration_head_journaled(
     fl: FakeLayout, error: Exception, step: str
@@ -324,7 +324,7 @@ def test_max_iter_zero_still_classifies(fl: FakeLayout) -> None:
 @pytest.mark.parametrize(
     "error,step",
     [
-        (StepFailed("facts", "не каталог"), "facts"),
+        (StepFailed("facts", "not a directory"), "facts"),
         (StepFailed("settle", "sync"), "settle"),
         (OSError("io"), "facts"),
     ],
@@ -358,7 +358,7 @@ def test_registered_refusal_journaled_by_its_name(fl: FakeLayout) -> None:
     world = World("partial-copy")
 
     def refuse(_f: Facts) -> None:
-        raise StepFailed("registered", "rel1 в releases.toml: не удаляется")
+        raise StepFailed("registered", "rel1 is in releases.toml: not removed")
 
     with pytest.raises(StepFailed) as exc:
         run(fl, world, actions={**world.actions(), "copy-partial": refuse})

@@ -132,9 +132,9 @@ def test_wrapper_problems_untrusted_chain(
     fake: FakeLayout, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     lay = written(fake)
-    monkeypatch.setattr(plat, "trusted_path_problems", lambda p: [f"{p}: плохо"])
+    monkeypatch.setattr(plat, "trusted_path_problems", lambda p: [f"{p}: is bad"])
     problems = libexec.wrapper_problems(lay, PYTHON)
-    assert len(problems) == 5 and all("плохо" in p for p in problems)
+    assert len(problems) == 5 and all(": is bad" in p for p in problems)
 
 
 def test_install_wrappers_replaces_a_stale_one(fake: FakeLayout) -> None:

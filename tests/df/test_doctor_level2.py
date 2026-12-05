@@ -328,7 +328,7 @@ def _seams(world: L2, mp: pytest.MonkeyPatch) -> None:
     ) -> tuple[probe.ProbeStatus, None]:
         if world.probe_current:
             return probe.ProbeStatus(FRESH, True), None
-        return probe.ProbeStatus("не подтверждён: нет пробы", False), None
+        return probe.ProbeStatus("not confirmed: no probe", False), None
 
     mp.setattr(doctor, "role_check", role_check)
     mp.setattr(doctor, "role_access", role_access)
@@ -521,7 +521,7 @@ def test_sudoers_validate_and_policy_problems_broken(
 
     def policy(name: str, *, layout: Layout, operator: str) -> list[str]:
         seen.append(name)
-        return [f"sudo -l -U {name}: лишнее правило"] if name == "df-review" else []
+        return [f"sudo -l -U {name}: extra rule"] if name == "df-review" else []
 
     monkeypatch.setattr(sudoers, "validate", lambda _t: ["parse error"])
     monkeypatch.setattr(sudoers, "policy_problems", policy)
@@ -646,11 +646,11 @@ def test_precheck_leftovers_note_or_broken(
     assert timeouts == [doctor.LEFTOVERS_TIMEOUT] == [30.0]
 
     def broken(**_kw: object) -> list[ProcInfo]:
-        raise ListingError("ps: код 1")
+        raise ListingError("ps: code 1")
 
     monkeypatch.setattr(precheck_reap, "list_processes", broken)
     status, reason = status_of(l2, "roles.precheck")
-    assert status == "broken" and "processes not read: ps: код 1" in reason
+    assert status == "broken" and "processes not read: ps: code 1" in reason
 
 
 @pytest.mark.parametrize(
@@ -865,11 +865,9 @@ def test_precheck_chain_refuses_the_probe_ok(l2: L2) -> None:
             id="exit-bug",
         ),
         pytest.param(
-            plat.RunResult(
-                2, b"", "precheck serve: релиз без предпроверки\n".encode(), True
-            ),
+            plat.RunResult(2, b"", b"precheck serve: release without precheck\n", True),
             "broken",
-            "refused: precheck serve: релиз без предпроверки",
+            "refused: precheck serve: release without precheck",
             id="refusal",
         ),
         pytest.param(
@@ -905,7 +903,7 @@ def test_incomplete_tree_doctor_names_reinstall(l2: L2) -> None:
     still refuses the probe itself (v1 is served), but `precheck serve`
     named the shortfall first -- `publisher.precheck` is «broken» with
     that line, which names the reinstall."""
-    line = f"precheck serve: {admin_tree.INCOMPLETE_TREE}: нет governance/x.py"
+    line = f"precheck serve: {admin_tree.INCOMPLETE_TREE}: no governance/x.py"
     stderr = f"{line}\n{doctor.PRECHECK_REFUSAL}: keys: unexpected []\n"
     l2.precheck = plat.RunResult(doctor.PRECHECK_EXIT, b"", stderr.encode(), True)
     got, reason = status_of(l2, "publisher.precheck")
@@ -981,7 +979,7 @@ def test_foreign_without_review_reaching_publisher_not_checked(l2: L2) -> None:
 
 
 def test_unregistered_product(l2: L2) -> None:
-    """R13-4: 8-10 are «not checked: продукт не зарегистрирован»."""
+    """R13-4: 8-10 are «not checked: product not registered»."""
     (l2.lay.etc / "products.toml").unlink()
     checks = l2.level2()
     assert checks["product.registered"].status == "broken"
@@ -1085,7 +1083,7 @@ def test_self_check_asked_once_per_run(l2: L2) -> None:
 
 def test_models_access_v1_not_confirmed(l2: L2) -> None:
     """Decision 9: in v1 no model role has a current probe -> level 2 not
-    reached, «доступ к моделям не подтверждён»."""
+    reached, «model access not confirmed»."""
     l2.probe_current = False
     status, reason = status_of(l2, "models.access")
     assert status == "not checked"
@@ -1100,7 +1098,7 @@ def test_models_access_unset_role(l2: L2) -> None:
     def resolve(cfg: object, role: str, product: int | None) -> object:
         assert product == PRODUCT
         if role == "judge":
-            raise ConfigError("judge: модель не задана")
+            raise ConfigError("judge: model not set")
         return original(cfg, role, product)  # type: ignore[arg-type]
 
     w.mp.setattr(doctor.models, "resolve", resolve)
@@ -1325,7 +1323,7 @@ def _directory(path: Path) -> None:
 )
 def test_unreadable_products_is_unavailable(l2: L2, spoil: object) -> None:
     """R13-12, with real objects: a `products.toml` that cannot be read is
-    «data unavailable» for 7 and 8-10, never «не зарегистрирован»."""
+    «data unavailable» for 7 and 8-10, never «not registered»."""
     path = l2.lay.etc / "products.toml"
     spoil(path)  # type: ignore[operator]
     try:
@@ -1479,7 +1477,7 @@ def test_installed_operator_needs_exactly_one_rule(l2: L2) -> None:
 def test_planted_rule_is_broken_not_another_operator(
     l2: L2, monkeypatch: pytest.MonkeyPatch, caller: str
 ) -> None:
-    """mallory's rule before alice's: «broken», never «укажите --operator
+    """mallory's rule before alice's: «broken», never «use --operator
     mallory», whoever runs doctor."""
     text = sudoers.render(l2.lay, OPERATOR)
     head, sep, rest = text.partition(f"{OPERATOR} ALL=(df-exec)")
@@ -1521,12 +1519,12 @@ def test_other_operator_keeps_policy_and_visudo_problems(
     monkeypatch.setattr(
         sudoers,
         "policy_problems",
-        lambda n, **_k: ["лишнее правило"] if n == "df-review" else [],
+        lambda n, **_k: ["extra rule"] if n == "df-review" else [],
     )
     c = l2.level2(operator="bob")["roles.sudoers"]
     assert c.status == "broken"
     assert any("syntax error" in p for p in c.problems)
-    assert "лишнее правило" in c.problems
+    assert "extra rule" in c.problems
     assert "use --operator" in c.problems[-1]
 
 

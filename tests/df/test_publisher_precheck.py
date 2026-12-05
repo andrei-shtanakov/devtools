@@ -695,7 +695,7 @@ def test_real_serve_output_passes_the_client_parser(
     """The byte-exact check is coupled to the producer's spelling: the bytes
     the real `act_precheck.serve` writes (its masking, truncation and
     `json.dumps`) are accepted as they are, every field round-trips."""
-    pytest.importorskip("steward", reason="steward — без группы governance")
+    pytest.importorskip("steward", reason="steward — without the governance group")
     import io
 
     monkeypatch.setattr(act_precheck, "_decide", lambda *_a: (outcome, decided))
