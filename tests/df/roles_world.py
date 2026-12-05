@@ -29,7 +29,7 @@ the roles, `/etc/sudoers.d/df` (and the I/O-log file of the tests), the
 operator's `gh` fixture if this world made it, `df-build`, `/opt/df`,
 `/etc/df`, `/var/lib/df`, `UV_DIR`, the homes and the command's link, then
 checks that nothing is left. A failure of the world, of a launch or of an
-observer is `pytest.fail("инфраструктура: …")`, never a PASS or a skip.
+observer is `pytest.fail("infrastructure: …")`, never a PASS or a skip.
 
 Processes "of a role" are started by direct drop (`as_user`: `setgid`,
 `setgroups`, `setuid` in the child, no `sudo` around them), so the `sudo`
@@ -153,7 +153,7 @@ OS_DIR = "macos" if plat.detect_platform() == "macos-arm64" else "linux"
 #: The world is the production layout (R14-8): the release's own code
 #: (`launch_release`) knows no other root.
 PRODUCTION = Layout(Path("/"))
-#: README «Утверждённые CLI»: where the approved uv lives.
+#: README "Approved CLIs": where the approved uv lives.
 UV_DIR = Path("/usr/local/libexec/darkfactory/bin")
 #: Accounts the world creates (absent before it, removed after it).
 ACCOUNTS = (plat.BUILD_USER, *roles.ROLE_USERS)
@@ -164,7 +164,7 @@ TIMEOUT = 300
 SudoDiag = Literal["not-allowed", "preserve-env", "password-required"]
 #: sudo's refusals by mechanism, at `LC_ALL=C` (r4 N4). Password first: a
 #: refusal that asks for a password is never read as a denial by itself; it
-#: counts as «нет правила» only under R14-10a's conditions (`sudo_refused` of
+#: counts as "no rule" only under R14-10a's conditions (`sudo_refused` of
 #: the acceptance), else it is a wrong setup.
 _DIAG: tuple[tuple[SudoDiag, re.Pattern[str]], ...] = (
     (
@@ -300,18 +300,18 @@ def shown(done: subprocess.CompletedProcess[bytes]) -> str:
     """Exit code, stdout and stderr of a run, for a message."""
     out = done.stdout.decode("utf-8", "replace").strip()[-800:]
     err = done.stderr.decode("utf-8", "replace").strip()[-800:]
-    return f"код {done.returncode}; stdout {out!r}; stderr {err!r}"
+    return f"code {done.returncode}; stdout {out!r}; stderr {err!r}"
 
 
 def response_of(done: subprocess.CompletedProcess[bytes]) -> Response:
     """The publisher's one response line; anything else fails the test."""
     lines = done.stdout.decode("utf-8", "replace").splitlines()
     if len(lines) != 1:
-        pytest.fail(f"ответа издателя нет: {shown(done)}")
+        pytest.fail(f"no response of the publisher: {shown(done)}")
     try:
         return request.parse_response(lines[0])
     except BadResponse as exc:
-        pytest.fail(f"ответ издателя не разобран: {exc}; {shown(done)}")
+        pytest.fail(f"response of the publisher not parsed: {exc}; {shown(done)}")
         raise
 
 
@@ -320,7 +320,7 @@ def response_of(done: subprocess.CompletedProcess[bytes]) -> Response:
 
 #: R14-10: the mechanism of «a password is required» that counts as a
 #: refusal (every condition of `sudo_refused` holds).
-NO_RULE = "sudo: нет правила (запрос пароля под -n)"
+NO_RULE = "sudo: no rule (password prompt under -n)"
 
 
 def sudo_refused(
@@ -352,14 +352,14 @@ def sudo_refused(
     write_evidence(out, f"sudo-diag/{OS_DIR}/{case}.rc", f"{done.returncode}\n")
     kind = classify_sudo(done.returncode, text)
     if kind is None:
-        infra(f"нераспознанная диагностика sudo ({case}): {shown(done)}")
+        infra(f"unrecognized sudo diagnostic ({case}): {shown(done)}")
     assert done.stdout == b"", shown(done)
-    assert len(rw.journal_lines()) == before, "издатель запускался"
+    assert len(rw.journal_lines()) == before, "the publisher was run"
     mechanism = str(kind)
     if kind == "password-required":
         if want != "not-allowed" or not no_rule(rw, role, [op, *extra]):
             pytest.fail(
-                f"неверная настройка: sudo требует пароль ({case}): {shown(done)}"
+                f"wrong setup: sudo requires a password ({case}): {shown(done)}"
             )
         mechanism = NO_RULE
     else:
@@ -370,8 +370,8 @@ def sudo_refused(
 
 #: R14-10a: why the command form is evidence only on macOS.
 MACOS_COMMAND_FORM = (
-    "не судится: sudo 1.9.13 (macOS) отвечает кодом 1 и на разрешённую "
-    "команду (CI run 40876804216)"
+    "not judged: sudo 1.9.13 (macOS) answers with code 1 for a permitted "
+    "command too (CI run 40876804216)"
 )
 
 
@@ -394,7 +394,7 @@ def no_rule(rw: RolesWorld, role: str, words: list[str]) -> bool:
         try:
             return grants_cover(grants, PUBLISHER, publish, command)
         except UnjudgedGrant as exc:
-            infra(f"не судится: sudo -l -U {role}: {exc}")
+            infra(f"not judged: sudo -l -U {role}: {exc}")
             raise
 
     control, asked = f"{publish} perimeter-status", " ".join([publish, *words])
@@ -413,9 +413,9 @@ def no_rule(rw: RolesWorld, role: str, words: list[str]) -> bool:
     seen["command form judged"] = judged or MACOS_COMMAND_FORM
     evidence(f"no-rule-{role}-{'-'.join(words)}.json", seen)
     if not covered(control):
-        infra(f"sudo -l -U {role}: нет правила {control}: {seen}")
+        infra(f"sudo -l -U {role}: no rule {control}: {seen}")
     if judged and codes["control"] != 0:
-        infra(f"sudo -l -U {role} … perimeter-status: код {codes['control']}")
+        infra(f"sudo -l -U {role} … perimeter-status: code {codes['control']}")
     form_ok = not judged or codes["asked"] == 1
     return form_ok and not covered(asked)
 
@@ -477,11 +477,11 @@ def io_sessions(root: Path) -> list[IoSession]:
         here = Path(dirpath)
         if not names & _IO_META:
             if names - {"seq"}:
-                infra(f"I/O-журнал: нераспознанные файлы {sorted(names)} в {here}")
+                infra(f"I/O log: unrecognized files {sorted(names)} in {here}")
             continue
         unknown = names - _IO_META - set(IO_STREAMS)
         if unknown:
-            infra(f"I/O-журнал: нераспознанные файлы {sorted(unknown)} в {here}")
+            infra(f"I/O log: unrecognized files {sorted(unknown)} in {here}")
         meta = "\n".join(
             _stream(here / n).decode("utf-8", "replace")
             for n in sorted(names & {"log", "log.json"})
@@ -497,7 +497,7 @@ def _stream(path: Path) -> bytes:
         try:
             return gzip.decompress(data)
         except (OSError, EOFError) as exc:
-            infra(f"I/O-журнал: {path}: gzip не распакован: {exc}")
+            infra(f"I/O log: {path}: gzip not decompressed: {exc}")
     return data
 
 
@@ -598,7 +598,7 @@ class RolesWorld:
         """The UID of a role from `accounts.toml`."""
         account = load_accounts(self.layout.accounts).get(name)
         if account is None:
-            infra(f"нет записи {name} в accounts.toml")
+            infra(f"no record of {name} in accounts.toml")
         assert account is not None
         return account.uid
 
@@ -621,10 +621,10 @@ class RolesWorld:
             text = (self.layout.etc / "publisher.toml").read_text()
             base = parse_publisher(text).api_base
         except (OSError, ConfigError) as exc:
-            infra(f"publisher.toml не читается до обращения к GitHub: {exc}")
+            infra(f"publisher.toml is not readable before the call to GitHub: {exc}")
             raise
         if base != self.fake.url or not base.startswith("http://127.0.0.1:"):
-            infra(f"api_base {base!r}, а не поддельный GitHub {self.fake.url!r}")
+            infra(f"api_base {base!r}, not the fake GitHub {self.fake.url!r}")
 
     def human(
         self, argv: Sequence[str], *, cwd: Path = Path("/")
@@ -696,7 +696,7 @@ class RolesWorld:
         entries = parse_releases(registry_text(self.layout)).releases
         found = next((e for e in entries if e.id == rid), None)
         if found is None:
-            infra(f"нет записи current {rid} в releases.toml")
+            infra(f"no current record {rid} in releases.toml")
         assert found is not None
         return found
 
@@ -707,13 +707,13 @@ class RolesWorld:
         python = str(admin_python(self.layout))
         done = as_user(role, [python, "-I", "-S", "-c", PROBE, json.dumps(steps)])
         if done.returncode != 0:
-            infra(f"проба от {role}: {shown(done)}")
+            infra(f"probe as {role}: {shown(done)}")
         try:
             found = json.loads(done.stdout)
         except ValueError:
             found = None
         if not isinstance(found, list) or len(found) != len(steps):
-            infra(f"проба от {role}: {shown(done)}")
+            infra(f"probe as {role}: {shown(done)}")
         assert isinstance(found, list)
         return [int(x) for x in found]
 
@@ -769,7 +769,7 @@ def admin_python(layout: Layout) -> Path:
     text = (layout.libexec / "df-publish").read_text()
     match = re.search(r"exec (\S+) -I", text)
     if match is None:
-        infra(f"df-publish: нет exec в тексте: {text!r}")
+        infra(f"df-publish: no exec in the text: {text!r}")
     assert match is not None
     return Path(match.group(1).strip("'"))
 
@@ -786,16 +786,16 @@ def require_clean_host() -> None:
     link = command_link(PRODUCTION)
     for path in (sudoers.SUDOERS_FILE, IOLOG_FILE, link, *owned_paths(PRODUCTION)):
         if os.path.lexists(path):
-            infra(f"{path} уже есть")
+            infra(f"{path} already exists")
     marker = api_marker()
     adapted = marker_left(marker) or HOSTS_MARK.encode() in HOSTS_FILE.read_bytes()
     if adapted:
-        infra(f"хост остался адаптирован под {API_HOST} ({marker}, {HOSTS_FILE})")
+        infra(f"the host is left adapted to {API_HOST} ({marker}, {HOSTS_FILE})")
     leftover = [name for name in ACCOUNTS if _known(name)]
     if leftover or df_groups():
-        infra(f"учётки или группы df-* от прошлого прогона: {leftover} {df_groups()}")
+        infra(f"df-* accounts or groups from a previous run: {leftover} {df_groups()}")
     if not _known(OPERATOR):
-        infra(f"нет учётки оператора {OPERATOR}")
+        infra(f"no operator account {OPERATOR}")
 
 
 def command_link(layout: Layout) -> Path:
@@ -862,14 +862,14 @@ def approved_uv() -> Path:
     README's place of the approved uv (R88's copy, in `/`)."""
     found = shutil.which("uv")
     if found is None:
-        infra("uv не найден на PATH")
+        infra("uv not found on PATH")
     assert found is not None
     copy = UV_DIR / "uv"
     run(["/usr/bin/install", "-d", "-o", "root", "-m", "0755", str(UV_DIR)])
     run(["/usr/bin/install", "-o", "root", "-m", "0755", found, str(copy)])
     version = run([str(copy), "--version"]).split()
     if version[1:2] != [UV_PINNED_VERSION]:
-        infra(f"uv {version}: нужен {UV_PINNED_VERSION}")
+        infra(f"uv {version}: needs {UV_PINNED_VERSION}")
     return copy
 
 
@@ -882,11 +882,11 @@ def install_production(world: RootWorld) -> InstalledWorld:
         mp.setattr(install, "_profile", lambda _cfg: world.profile())
         code = world.bootstrap(world.init_argv())
     if code != cli.EXIT_OK:
-        infra(f"установка в /: код {code}")
+        infra(f"install into /: code {code}")
     assert_committed(world.layout)
     rid = current_id(world.layout)
     if rid is None:
-        infra("установка в /: нет current")
+        infra("install into /: no current")
     assert rid is not None
     return InstalledWorld(world, rid)
 
@@ -916,13 +916,13 @@ def set_up(rw: RolesWorld, key: Path) -> None:
     rw.notes["world_layout"] = {
         "root": "/",
         "why": (
-            "R14-8: код релиза (launch_release) по построению берёт раскладку /; "
-            "мир в <R> не может исполнить операции ролей"
+            "R14-8: the release's code (launch_release) takes the / layout by "
+            "construction; a world in <R> cannot execute the role operations"
         ),
     }
     rw.notes["api_base"] = {
         "value": rw.fake.url,
-        "note": "нештатный API: локальный поддельный GitHub (root-ключ publisher.toml)",
+        "note": "non-standard API: a local fake GitHub (root key of publisher.toml)",
     }
     token = rw.work / "machine-token"
     token.write_text(MACHINE_TOKEN_TEXT + "\n")
@@ -959,14 +959,14 @@ def make_gh_fixture(rw: RolesWorld) -> None:
     config, gh = home / ".config", home / ".config" / "gh"
     hosts = gh / "hosts.yml"
     if hosts.exists():
-        rw.notes["gh_fixture"] = f"{hosts}: уже был, не тронут"
+        rw.notes["gh_fixture"] = f"{hosts}: already there, not touched"
         return
     rw.created += [p for p in (config, gh) if not p.exists()] + [hosts]
     script = (
         f"umask 077; mkdir -p {gh} && printf 'github.com:\\n  user: df\\n' > {hosts}"
     )
-    check(as_operator(["/bin/sh", "-c", script]), "фикстура ~/.config/gh")
-    rw.notes["gh_fixture"] = f"{hosts}: создан тестом"
+    check(as_operator(["/bin/sh", "-c", script]), "fixture ~/.config/gh")
+    rw.notes["gh_fixture"] = f"{hosts}: created by the test"
 
 
 def remove_created(rw: RolesWorld) -> None:
@@ -990,9 +990,13 @@ def teardown_roles(layout: Layout) -> None:
     remove_group(roles.HISTORY_GROUP)  # stage 3a: made by `roles setup`
     left = [name for name in roles.ROLE_USERS if _known(name)]
     if root_owned:
-        infra(f"учётки с UID 0 после теста (удалены без reap): {root_owned}")
+        infra(
+            f"accounts with UID 0 after the test (removed without reap): {root_owned}"
+        )
     if left or any(os.path.lexists(p) for p in (IOLOG_FILE, sudoers.SUDOERS_FILE)):
-        infra(f"после теста остались роли {left} или файлы sudoers ({layout.root})")
+        infra(
+            f"after the test the roles {left} or sudoers files are left ({layout.root})"
+        )
 
 
 def reap_safely(name: str) -> bool:
@@ -1034,9 +1038,9 @@ def teardown_install(layout: Layout, keep: Path | None) -> None:
         shutil.rmtree(path, ignore_errors=True)
     left = [str(p) for p in (link, *owned_paths(layout)) if os.path.lexists(p)]
     if not build_ok:
-        infra(f"{plat.BUILD_USER} с UID 0 после теста (удалён без reap)")
+        infra(f"{plat.BUILD_USER} with UID 0 after the test (removed without reap)")
     if left or _known(plat.BUILD_USER) or df_groups():
-        infra(f"после теста остались {left}, {plat.BUILD_USER} или {df_groups()}")
+        infra(f"left after the test: {left}, {plat.BUILD_USER} or {df_groups()}")
 
 
 def install_sudoers_file(path: Path, text: str) -> None:
@@ -1052,7 +1056,7 @@ def install_sudoers_file(path: Path, text: str) -> None:
     )
     if done.returncode != 0:
         os.unlink(tmp)
-        infra(f"visudo отверг {text!r}: {shown(done)}")
+        infra(f"visudo rejected {text!r}: {shown(done)}")
     os.rename(tmp, path)
 
 
@@ -1099,7 +1103,7 @@ def remove_marker(path: Path) -> None:
     a link (else infrastructure, the name kept)."""
     st = os.lstat(path)
     if not stat.S_ISREG(st.st_mode) or st.st_uid != os.geteuid():
-        infra(f"{path}: не наш маркер (режим {st.st_mode:o}, uid {st.st_uid})")
+        infra(f"{path}: not our marker (mode {st.st_mode:o}, uid {st.st_uid})")
     os.unlink(path)
 
 
@@ -1249,7 +1253,7 @@ def verify_paths(python: Path, user: str) -> dict[str, str | None]:
     except ValueError:
         found = None
     if not isinstance(found, dict):
-        infra(f"пути доверия {python} от {user}: {shown(done)}")
+        infra(f"trust paths of {python} as {user}: {shown(done)}")
     return found  # type: ignore[return-value]
 
 
@@ -1274,7 +1278,7 @@ def trusted_ca(
             restores.settle("store", lambda: _put_back(bundle, saved))
         return
     if not capath or not os.path.isdir(capath):
-        infra(f"нет хранилища доверия: {dict(paths)}")
+        infra(f"no trust store: {dict(paths)}")
     directory = Path(str(capath))
     before = sorted(os.listdir(directory))
     out = _run([str(OPENSSL), "x509", "-hash", "-noout", "-in", str(ca)],
@@ -1334,12 +1338,12 @@ class Restores:
         try:
             ok = put_back()
         except Exception as exc:  # noqa: BLE001 - recorded, the marker stays
-            self.problems.append(f"{name}: восстановление: {type(exc).__name__}: {exc}")
+            self.problems.append(f"{name}: restore: {type(exc).__name__}: {exc}")
             return
         if ok:
             self.verified.add(name)
         else:
-            self.problems.append(f"{name}: не восстановлен побайтно")
+            self.problems.append(f"{name}: not restored byte for byte")
 
     def done(self) -> bool:
         """Every change restored and confirmed, nothing failed."""
@@ -1395,12 +1399,12 @@ def impersonate_api(rest: object, work: Path, python: Path) -> Iterator[ApiCerts
         raise PermissionError("impersonate_api: root only (CI root world)")
     paths = {user: verify_paths(python, user) for user in API_READERS}
     if len({json.dumps(p, sort_keys=True) for p in paths.values()}) != 1:
-        infra(f"роли читают разные хранилища доверия: {paths}")
+        infra(f"the roles read different trust stores: {paths}")
     marker = api_marker()  # first: everything after it is covered below
     try:
         write_marker(marker, f"{HOSTS_MARK}\nkeys under {work}\n")
     except FileExistsError:
-        infra(f"{marker} уже есть: хост адаптирован прошлым прогоном")
+        infra(f"{marker} already exists: the host was adapted by a previous run")
     restores = Restores()
     keys: Path | None = None
     try:
@@ -1420,7 +1424,9 @@ def impersonate_api(rest: object, work: Path, python: Path) -> Iterator[ApiCerts
                 if got.get("status") != 200 or got.get("body") != {
                     "control": API_CONTROL
                 }:
-                    infra(f"api.github.com не отвечает подделкой ({user}): {got}")
+                    infra(
+                        f"api.github.com does not answer with the fake ({user}): {got}"
+                    )
             yield certs
     finally:
         # every path (review N2): the restores were checked by the contexts
@@ -1429,7 +1435,7 @@ def impersonate_api(rest: object, work: Path, python: Path) -> Iterator[ApiCerts
         if keys is not None:
             shutil.rmtree(keys, ignore_errors=True)
             if os.path.lexists(keys):
-                restores.problems.append(f"{keys}: ключи не удалены")
+                restores.problems.append(f"{keys}: keys not removed")
         evidence(
             "api-restore.json",
             {
@@ -1441,7 +1447,7 @@ def impersonate_api(rest: object, work: Path, python: Path) -> Iterator[ApiCerts
         if restores.done():
             remove_marker(marker)
         elif sys.exc_info()[0] is None:
-            infra("; ".join(restores.problems) or "восстановление не подтверждено")
+            infra("; ".join(restores.problems) or "restore not confirmed")
 
 
 def _probe(python: Path, user: str) -> dict[str, object]:

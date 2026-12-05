@@ -50,7 +50,7 @@ from tests.df.roles_world import (
 )
 
 OPENSSL = shutil.which("openssl")
-needs_openssl = pytest.mark.skipif(OPENSSL is None, reason="нет openssl")
+needs_openssl = pytest.mark.skipif(OPENSSL is None, reason="no openssl")
 
 # ---------- sudo diagnostics ----------
 
@@ -220,7 +220,7 @@ def test_io_sessions_reads_streams(tmp_path: Path, packed: bool) -> None:
 def test_io_sessions_unknown_file_is_infrastructure(tmp_path: Path) -> None:
     path = _session(tmp_path, {"stdout": b"x"}, packed=False)
     (path / "mystery").write_bytes(b"?")
-    with pytest.raises(pytest.fail.Exception, match="инфраструктура"):
+    with pytest.raises(pytest.fail.Exception, match="infrastructure"):
         io_sessions(tmp_path)
 
 

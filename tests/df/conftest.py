@@ -57,7 +57,7 @@ Event = tuple[object, ...]
 ROOT_ACCEPTANCE_ENV = "DF_ROOT_ACCEPTANCE"
 #: R78: df-stage1 sets it, so a pinned-uv test can never vanish as a skip.
 PINNED_UV_ENV = "DF_REQUIRE_PINNED_UV"
-_PINNED_UV_SKIP = re.compile(r"uv не найден|не закреплённая")
+_PINNED_UV_SKIP = re.compile(r"uv not found|not the pinned")
 _skipped_for_uv: list[str] = []
 
 
@@ -130,7 +130,7 @@ def root_gate_reason(euid: int, env: Mapping[str, str]) -> str | None:
     """Why a `root` test is skipped here; `None` when the gate is open."""
     if euid == 0 and env.get(ROOT_ACCEPTANCE_ENV) == "1":
         return None
-    return f"root-приёмка: нужны euid 0 и {ROOT_ACCEPTANCE_ENV}=1 (CI df-stage1)"
+    return f"root acceptance: needs euid 0 and {ROOT_ACCEPTANCE_ENV}=1 (CI df-stage1)"
 
 
 def pytest_configure(config: pytest.Config) -> None:
@@ -167,7 +167,7 @@ def pytest_sessionfinish(session: pytest.Session, exitstatus: int) -> None:
     """Fail the session that skipped a pinned-uv test under R78."""
     if _skipped_for_uv:
         names = ", ".join(_skipped_for_uv)
-        print(f"\n{PINNED_UV_ENV}=1, но закреплённого uv нет: {names}")
+        print(f"\n{PINNED_UV_ENV}=1, but there is no pinned uv: {names}")
         session.exitstatus = pytest.ExitCode.TESTS_FAILED
 
 

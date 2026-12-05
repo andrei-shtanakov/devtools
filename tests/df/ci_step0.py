@@ -127,9 +127,9 @@ def r96_main() -> int:
 def refusal_reason(part: str, euid: int, env: Mapping[str, str]) -> str | None:
     """Why this part must not run here; `None` when it may."""
     if part == "runner" and env.get("GITHUB_ACTIONS") != "true":
-        return "часть runner вызывает sudo — только в CI (GITHUB_ACTIONS=true)"
+        return "the runner part calls sudo — only in CI (GITHUB_ACTIONS=true)"
     if part == "root" and (euid != 0 or env.get("DF_ROOT_ACCEPTANCE") != "1"):
-        return "часть root — только euid 0 с DF_ROOT_ACCEPTANCE=1 (CI df-stage1)"
+        return "the root part — only euid 0 with DF_ROOT_ACCEPTANCE=1 (CI df-stage1)"
     return None
 
 
@@ -312,7 +312,7 @@ def _path_facts(path: Path) -> Facts:
     elif (getfacl := shutil.which("getfacl", path=SBIN_PATH)) is not None:
         facts["acl"] = cmd([getfacl, "-p", path])
     else:
-        facts["acl"] = "getfacl отсутствует"
+        facts["acl"] = "getfacl is absent"
     return facts
 
 
@@ -343,7 +343,7 @@ def approved_cli_facts(
         # R96: the workflow's selection step leaves the "before" value here.
         before = out_dir / XCODE_SELECT_RECORD
         facts["xcode_select_before"] = (
-            before.read_text() if before.exists() else "не записано"
+            before.read_text() if before.exists() else "not recorded"
         )
     return facts
 

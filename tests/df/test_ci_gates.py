@@ -97,11 +97,11 @@ def _skip_report(reason: str) -> pytest.TestReport:
 @pytest.mark.parametrize(
     ("required", "reason", "fails"),
     [
-        ("1", "uv не найден", True),
-        ("1", "uv ['0.9.0'] — не закреплённая 0.11.23", True),
-        ("1", "сеть недоступна", False),
-        (None, "uv не найден", False),
-        ("0", "uv не найден", False),
+        ("1", "uv not found", True),
+        ("1", "uv ['0.9.0'] is not the pinned 0.11.23", True),
+        ("1", "network unavailable", False),
+        (None, "uv not found", False),
+        ("0", "uv not found", False),
     ],
 )
 def test_pinned_uv_skip_fails_session_only_when_required(
@@ -151,7 +151,9 @@ def test_network_marker_out_of_default_selection() -> None:
     assert "test_admin_python_relocation_precondition" in chosen.stdout
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="проверка закрытого шлюза — не от root")
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="the closed-gate check does not run as root"
+)
 def test_root_tests_skip_cleanly_as_non_root() -> None:
     """R77: as a non-root user the root run selects the root tests and skips
     every one by the gate; nothing fails."""
@@ -179,14 +181,14 @@ def test_pinned_uv_gate_wiring(tmp_path: Path, required: str, rc: int) -> None:
     out = done.stdout + done.stderr
     assert done.returncode == rc, out
     assert "1 skipped" in out
-    assert ("закреплённого uv нет" in out) is (rc == 1)
+    assert ("there is no pinned uv" in out) is (rc == 1)
 
 
 def _case(name: str, child: str = "") -> str:
     return f'<testcase classname="t" name="{name}">{child}</testcase>'
 
 
-GATE_SKIP = '<skipped type="pytest.skip" message="root-приёмка: нужны euid 0"/>'
+GATE_SKIP = '<skipped type="pytest.skip" message="root acceptance: needs euid 0"/>'
 
 
 @pytest.mark.parametrize(
@@ -211,7 +213,9 @@ def test_root_run_problems(cases: list[str], ok: bool) -> None:
     assert (ci_junit.root_run_problems(xml) == []) is ok
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="проверка закрытого шлюза — не от root")
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="the closed-gate check does not run as root"
+)
 def test_closed_gate_run_fails_the_junit_guard(tmp_path: Path) -> None:
     """I1 mutant: the root run with the gate closed is green for pytest, red
     for the guard the workflow runs after it."""
@@ -224,7 +228,9 @@ def test_closed_gate_run_fails_the_junit_guard(tmp_path: Path) -> None:
     assert ci_junit.main([str(tmp_path / "absent.xml")]) == 1
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="проверка по сбору — не от root")
+@pytest.mark.skipif(
+    os.geteuid() == 0, reason="the collection check does not run as root"
+)
 def test_collected_but_not_run_fails_the_guard(tmp_path: Path) -> None:
     """13-B review (canary bug): a `-k` that runs the canary alone leaves
     collected root tests out of the junit; `--expect` names them."""
@@ -241,7 +247,7 @@ def test_collected_but_not_run_fails_the_guard(tmp_path: Path) -> None:
     )
     assert ci_junit.missing_problems(collected.read_text(), full.read_text()) == []
     missing = ci_junit.missing_problems(collected.read_text(), canary.read_text())
-    assert missing and all("собран, но не выполнен" in m for m in missing)
+    assert missing and all("collected but not run" in m for m in missing)
     assert ci_junit.missing_problems("no tests ran\n", full.read_text()) != []
 
 

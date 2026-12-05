@@ -83,7 +83,7 @@ class CommandSpy:
         self.commands.append(list(argv))
         done = result.launched and result.returncode == 0
         if done and self.kill_after == len(self.commands):
-            raise Killed(f"после команды {len(self.commands)}: {argv}")
+            raise Killed(f"after command {len(self.commands)}: {argv}")
         return result
 
 
@@ -114,7 +114,7 @@ def _arm_intent(mp: pytest.MonkeyPatch, layout: Layout) -> None:
     def write(path: Path, text: str, mode: int = 0o644) -> None:
         real(path, text, mode)
         if path == layout.accounts and 'state = "creating"' in text:
-            raise Killed("после записи намерения")
+            raise Killed("after the intent is written")
 
     mp.setattr(fsutil, "write_atomic", write)
 
@@ -214,8 +214,8 @@ def _assert_home_at_stop(account: Account, layout: Layout, stop: str) -> None:
 # ---------- foreign records and homes ----------
 
 
-#: `_write_intent`'s refusal of records it did not make (spec 3.2: «отказ с
-#: инструкцией (удалить или переименовать)»).
+#: `_write_intent`'s refusal of records it did not make (spec 3.2: "a refusal
+#: with an instruction (remove or rename)").
 FOREIGN = f"user {NAME} exists but was not created by darkfactory: remove or rename it"
 #: The attribute of the group's GID in `_refuse_conflict`'s text.
 GID_ATTR = "PrimaryGroupID" if MACOS else "gid"
@@ -425,7 +425,7 @@ def _free_ids(n: int) -> list[int]:
     used = {p.pw_uid for p in pwd.getpwall()} | {g.gr_gid for g in grp.getgrall()}
     free = [i for i in plat.ID_RANGE[PLATFORM] if i not in used][:n]
     if len(free) < n:
-        infra(f"нет {n} свободных id в {plat.ID_RANGE[PLATFORM]}")
+        infra(f"no {n} free ids in {plat.ID_RANGE[PLATFORM]}")
     return free
 
 
@@ -490,7 +490,7 @@ def _wait_visible(uid: int, *, admin: bool) -> None:
         if seen:
             return
         if time.monotonic() > deadline:
-            infra(f"приманка {NAME} (uid {uid}) не видна libc")
+            infra(f"the decoy {NAME} (uid {uid}) is not visible to libc")
         if MACOS:
             _flush_ds_cache()
         time.sleep(0.5)
@@ -499,7 +499,7 @@ def _wait_visible(uid: int, *, admin: bool) -> None:
 # ---------- the account through main (Linux, R87) ----------
 
 
-@pytest.mark.skipif(sys.platform != "linux", reason="Linux: useradd через main")
+@pytest.mark.skipif(sys.platform != "linux", reason="Linux: useradd through main")
 @pytest.mark.parametrize("crash", ["process", "os"])
 def test_account_created_through_main_linux(
     root_world: RootWorld, monkeypatch: pytest.MonkeyPatch, crash: str

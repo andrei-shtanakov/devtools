@@ -340,9 +340,9 @@ def test_audit_lost_growth_is_unobserved(tmp_path: Path) -> None:
     backend = observe._Audit(entry, "auditctl", "ausearch", None)
     backend.lost = 3
     assert backend._verdict(3, True) is None
-    assert "потеряно записей 2" in str(backend._verdict(5, True))
+    assert "records lost 2" in str(backend._verdict(5, True))
     assert "lost" in str(backend._verdict(None, True))
-    assert "конец" in str(backend._verdict(3, False))
+    assert "end of the observation" in str(backend._verdict(3, False))
 
 
 @pytest.mark.parametrize(
@@ -370,7 +370,7 @@ def canon(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
         while node != top.parent:
             st = os.lstat(node)
             if st.st_uid != os.getuid() or st.st_mode & 0o022:
-                problems.append(f"{node}: не закреплён")
+                problems.append(f"{node}: not pinned")
             node = node.parent
         return problems
 
@@ -390,16 +390,16 @@ def test_link_alias_refused(canon: Path) -> None:
     """I2 (F2): an alias through a link."""
     alias = canon / "alias"
     alias.symlink_to(canon / "src")
-    assert "не канонический" in str(observe.source_problem(alias))
-    assert "не канонический" in str(observe.source_problem(alias / "."))
+    assert "not canonical" in str(observe.source_problem(alias))
+    assert "not canonical" in str(observe.source_problem(alias / "."))
 
 
 def test_case_alias_refused(canon: Path) -> None:
     """N1: on a case-insensitive filesystem `src` reaches the on-disk `Src`."""
     (canon / "Upper").mkdir()
     if not (canon / "upper").exists():
-        pytest.skip("файловая система различает регистр: псевдонима нет")
-    assert "не канонический" in str(observe.source_problem(canon / "upper"))
+        pytest.skip("the file system is case-sensitive: no alias")
+    assert "not canonical" in str(observe.source_problem(canon / "upper"))
 
 
 def test_normalisation_alias_refused(canon: Path) -> None:
@@ -408,10 +408,10 @@ def test_normalisation_alias_refused(canon: Path) -> None:
     nfc = unicodedata.normalize("NFC", "café")
     (canon / nfd).mkdir()
     if not (canon / nfc).exists():
-        pytest.skip("файловая система различает нормализацию: псевдонима нет")
+        pytest.skip("the file system is normalization-sensitive: no alias")
     if nfc in os.listdir(canon):
-        pytest.skip("файловая система хранит имя в NFC")
-    assert "не канонический" in str(observe.source_problem(canon / nfc))
+        pytest.skip("the file system stores the name in NFC")
+    assert "not canonical" in str(observe.source_problem(canon / nfc))
 
 
 def test_ancestor_writable_by_others_refused(canon: Path) -> None:
@@ -422,7 +422,7 @@ def test_ancestor_writable_by_others_refused(canon: Path) -> None:
     assert observe.source_problem(deep) is None
     os.chmod(canon, 0o777)
     try:
-        assert "не закреплена" in str(observe.source_problem(deep))
+        assert "is not pinned" in str(observe.source_problem(deep))
     finally:
         os.chmod(canon, 0o755)
 
@@ -431,12 +431,12 @@ def test_real_policy_refuses_a_user_chain(tmp_path: Path) -> None:
     """With the production policy (root's chain) a user's tmp is refused."""
     src = Path(os.path.realpath(tmp_path)) / "src"
     src.mkdir()
-    assert "не закреплена" in str(observe.source_problem(src))
+    assert "is not pinned" in str(observe.source_problem(src))
 
 
 def test_source_must_be_a_directory(canon: Path) -> None:
-    assert "не каталог" in str(observe.source_problem(canon / "src" / "f"))
-    assert "не канонический" in str(observe.source_problem(canon / "absent"))
+    assert "not a directory" in str(observe.source_problem(canon / "src" / "f"))
+    assert "not canonical" in str(observe.source_problem(canon / "absent"))
 
 
 def test_enumeration_has_every_object(canon: Path) -> None:
@@ -456,14 +456,14 @@ def test_exit_refuses_a_replaced_source(canon: Path) -> None:
     assert observe.exit_problem([entry]) is None
     os.rename(canon / "src", canon / "moved")
     (canon / "src").mkdir()
-    assert "подменён" in str(observe.exit_problem([entry]))
+    assert "replaced" in str(observe.exit_problem([entry]))
 
 
 def test_exit_refuses_a_chain_that_lost_trust(canon: Path) -> None:
     entry = observe.enumerate_source(canon / "src")
     os.chmod(canon, 0o777)
     try:
-        assert "перестал быть закреплён" in str(observe.exit_problem([entry]))
+        assert "no longer pinned" in str(observe.exit_problem([entry]))
     finally:
         os.chmod(canon, 0o755)
 
@@ -485,7 +485,7 @@ class _FakeBackend:
 
     def finish(self) -> observe.Finish:
         hit = [Access(1, 0, "open", "/s/f", "/bin/cat")]
-        failure = None if self.ended else "конец не подтверждён"
+        failure = None if self.ended else "end not confirmed"
         return observe.Finish(hit, 2, failure, {"seq_count": 3})
 
 
@@ -530,7 +530,7 @@ def test_source_replaced_during_observation_is_unobserved(
         os.rename(canon / "src", canon / "moved")
         (canon / "src").mkdir()
     assert obs.status == "unobserved"
-    assert "подменён" in obs.reason
+    assert "replaced" in obs.reason
 
 
 def test_child_alive_after_observation_is_unobserved(
@@ -553,10 +553,10 @@ def test_child_alive_after_observation_is_unobserved(
 @pytest.mark.parametrize(
     ("argv", "why"),
     [
-        (["/bin/sh", "-c", "exit 3"], "ps: код 3"),
-        (["/nonexistent/ps"], "ps не выполнен"),
-        (["/bin/echo", "not a process table"], "не прочитано"),
-        (["/bin/sh", "-c", "echo 1 0 Ss"], "нет строки pid"),
+        (["/bin/sh", "-c", "exit 3"], "ps: code 3"),
+        (["/nonexistent/ps"], "ps not run"),
+        (["/bin/echo", "not a process table"], "not read"),
+        (["/bin/sh", "-c", "echo 1 0 Ss"], "no row of pid"),
     ],
 )
 def test_failing_ps_is_unobserved(
@@ -603,8 +603,8 @@ def test_limits_state_r101_forms() -> None:
     """R101: A2/A4 on both platforms, A1 on Linux (text names the form)."""
     for platform in ("darwin", "linux"):
         limits = observe.LIMITS[platform]
-        assert "до вызова watch()" in limits["created-moved-out"]
-        assert "отменённое" in limits["entry-exit-only"]
+        assert "before the call of watch()" in limits["created-moved-out"]
+        assert "reverted" in limits["entry-exit-only"]
         assert "setsid" in limits["detached-process"]
     assert "/var/tmp" in observe.LIMITS["linux"]["identity-scope"]
     assert "identity-scope" not in observe.LIMITS["darwin"]
@@ -619,20 +619,20 @@ def test_missing_observer_is_unobserved(
     ) as obs:
         obs.watch(canon / "src")
     assert obs.status == "unobserved"
-    assert "нет наблюдателя" in obs.reason
+    assert "no OS observer" in obs.reason
 
 
 def test_refusals_at_entry_and_watch(fake: list[_FakeBackend], canon: Path) -> None:
     fake.append(_FakeBackend(None, True))
     alias = canon / "alias"
     alias.symlink_to(canon / "src")
-    with pytest.raises(ValueError, match="не канонический"):
+    with pytest.raises(ValueError, match="not canonical"):
         with observe.observe_root_access([alias], control=canon / "ctl", workdir=canon):
             pass
     with observe.observe_root_access(
         [canon / "src"], control=canon / "ctl", workdir=canon
     ) as obs:
-        with pytest.raises(ValueError, match="не канонический"):
+        with pytest.raises(ValueError, match="not canonical"):
             obs.watch(alias)
 
 
@@ -661,4 +661,4 @@ def test_audit_identity_counts_after_its_watch_marker(tmp_path: Path) -> None:
     assert not backend._counts(_scope_event(60, (9, 9)), serials)
     assert backend.failure is None
     assert backend._counts(_scope_event(1, (1, 2)), {})
-    assert "метка watch" in str(backend.failure)
+    assert "watch mark" in str(backend.failure)
