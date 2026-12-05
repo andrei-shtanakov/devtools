@@ -18,23 +18,23 @@ any secret is read, then its `set_up` on the public product stand
 `df-roles-probe` (O8; the App's installation must be exactly that repo --
 the H2 check), the pinned `gh` approved by `cli set gh`, then the rows:
 
-- Т1 bootstrap order and the publishable content: `setup-trust check
+- T1 bootstrap order and the publishable content: `setup-trust check
   --templates` shows `setup_trust.TEMPLATES` byte for byte; both trust
   repos' histories are an initial base (no PR) followed by merged PRs only;
   `setup-trust check` (the operator, the owner's temporary read-only PAT,
   H6: Administration, Metadata, Webhooks, Environments read and Plan: read,
   spec 6.2) has no stop; `sudo setup-trust write` (the history token, H5) ends
   `clear`; a run record of the bound root is registered (rows 10-12);
-- Т2 the request table of spec 6.1 (`REQUEST_TABLE`): every live request
+- T2 the request table of spec 6.1 (`REQUEST_TABLE`): every live request
   with its credential against the stand, its status and judgement;
-- Т3 `trust-status` with the binding: `clear` on the trusted head;
-- Т4 the App on a trust repo is a violation: with a fixture `trust.toml`
+- T3 `trust-status` with the binding: `clear` on the trusted head;
+- T4 the App on a trust repo is a violation: with a fixture `trust.toml`
   naming the product as `df-trust` (another root), the publisher's
   `self-check` reports `app_installation_on_trust_source`; the real binding
   is restored and its `self-check` has none (control);
 - 10, 11, 12 the 2b merge rows on the stop route with the binding (the run
   record carries the bound root: `trust_root` is the identity);
-- Т5 the cold path measurement (owner decision 3): the branch
+- T5 the cold path measurement (owner decision 3): the branch
   `measure/<tag>` of `df-roles-probe-trust` with N = 50 first-parent links
   (5 change the journal by allowed transitions), direct commits without a
   ruleset, bound by a fixture `trust.toml` (a new root: no accepted head,
@@ -42,29 +42,29 @@ the H2 check), the pinned `gh` approved by `cli set gh`, then the rows:
   the time of `trust-status`, the `ps` span of `df-precheck` and the
   history token's request count go to `cold-measure.json`
   (`MEASURE_SCHEMA`, read by Task 16 for `DEADLINE_v2`);
-- Т6 the rewritten history: `measure/<tag>` moved back to a SHA the pass
+- T6 the rewritten history: `measure/<tag>` moved back to a SHA the pass
   read; `trust-status` reports `not_descendant` with a cold pass;
 - 9 the cleanup: the 2b row 9 and the deletion of `measure/<tag>`.
 
-Rows Т5 and Т6 write one ref, `refs/heads/measure/<tag>` (`ref_path`),
+Rows T5 and T6 write one ref, `refs/heads/measure/<tag>` (`ref_path`),
 with `DF_STAND_TRUST_WRITE_TOKEN`: the owner's fine-grained PAT, repository
 access only `df-roles-probe-trust`, Contents: read/write, the shortest
 expiry, revoked after every run (H8); the owner's step H6a, proposed, not
-among H4-H6. The forge cannot limit it to one ref, so before any write Т5
+among H4-H6. The forge cannot limit it to one ref, so before any write T5
 probes its scope (`scope_problems`, recorded): the token self-reports
 `push: false` on `df-roles-probe-policy` (the repository selection), and the
 trusted branch's rules hold `pull_request` and `non_fast_forward` (its
 ruleset still binds the branch; that no bypass actor pushes directly is
 H6a's confirmation, invisible to a token). Without the token, or with a
-probe that does not hold, Т5 is `not_verified` and Т6 is skipped: never a
-pass, and nothing is written. Т2 is `not_verified` when the human's
+probe that does not hold, T5 is `not_verified` and T6 is skipped: never a
+pass, and nothing is written. T2 is `not_verified` when the human's
 perimeter check left a premise unverified (its report's `unverified`,
-outside the closed `ALWAYS_UNVERIFIED`) or made no call (spec 6.2: «не
-проверено», не «ок»). The ceiling of a measured pass is the checker's own
+outside the closed `ALWAYS_UNVERIFIED`) or made no call (spec 6.2: "not
+checked", not "ok"). The ceiling of a measured pass is the checker's own
 `DEADLINE` (150 s, `governance.act_precheck`): a longer cold pass ends
-`unavailable`, Т5 fails with `m_seconds: null`, and Task 16 has no M until
+`unavailable`, T5 fails with `m_seconds: null`, and Task 16 has no M until
 the owner chooses the fallback (`MEASURE_NOTES`). A row's status is `pass`, `fail`,
-`инфраструктура`, `not_verified` or skipped; the run is green only when
+`infrastructure`, `not_verified` or skipped; the run is green only when
 every row passed. Exit codes as the 2b stand. No pytest test runs a phase or
 reads `DF_STAND_*`; `tests/df/test_live_trust_stand.py` tests the helpers.
 """
@@ -160,12 +160,12 @@ MEASURE_FILE = "cold-measure.json"
 MEASURE_SCHEMA = "df/stage3-cold-measure/v1"
 #: What the measured pass is and is not (named in every record).
 MEASURE_NOTES = (
-    "маршрут trust-status (op: trust без истории политики по эпохам: маршрут "
-    "merge её добавляет, его покрывает запас 2× DEADLINE_v2); холодный путь "
-    "нового корня, а не смены admin_digest (тот же полный проход §6.1); якоря "
-    "новых эпох — SHA df-trust, не коммиты активации approval-policy; потолок "
-    "прохода — DEADLINE проверяющего 150 с: дольше — unavailable, m_seconds "
-    "null, запасной вариант выбирает владелец"
+    "the trust-status route (op: trust without the policy history by epochs: the "
+    "merge route adds it, the 2× DEADLINE_v2 margin covers it); the cold path "
+    "of a new root, not of an admin_digest change (the same full pass of "
+    "§6.1); the anchors of new epochs are df-trust SHAs, not approval-policy "
+    "activation commits; the ceiling of a pass is the checker's DEADLINE of "
+    "150 s: longer is unavailable, m_seconds null, the owner chooses the fallback"
 )
 #: Seconds between the write calls that create content (GitHub's secondary
 #: rate limit on content creation).
@@ -208,7 +208,7 @@ class TableRow:
     why_not_live: str = ""
 
 
-UNAVAILABLE = "Unavailable, без анонимного отката"
+UNAVAILABLE = "Unavailable, without an anonymous fallback"
 REQUEST_TABLE: tuple[TableRow, ...] = (
     TableRow(
         "trust.repository",
@@ -221,51 +221,51 @@ REQUEST_TABLE: tuple[TableRow, ...] = (
         "policy.repository",
         "repositories/{policy_id}",
         "history",
-        "act_trust._named; издатель pin_policy (P по id)",
+        "act_trust._named; publisher pin_policy (P by id)",
         UNAVAILABLE,
     ),
     TableRow(
         "trust.branch",
         "repos/{trust}/branches/{trust_branch}",
         "history",
-        "издатель: голова H; act_trust.read_trust_snapshot",
+        "publisher: head H; act_trust.read_trust_snapshot",
         UNAVAILABLE,
     ),
     TableRow(
         "trust.commit",
         "repos/{trust}/commits/{trust_head}",
         "history",
-        "act_trust._chain (first-parent по SHA)",
-        "404/422 — history_unverifiable; иначе Unavailable",
+        "act_trust._chain (first-parent by SHA)",
+        "404/422 — history_unverifiable; otherwise Unavailable",
     ),
     TableRow(
         "trust.source_env",
         "repos/{trust}/contents/source.env?ref={trust_head}",
         "history",
         "act_trust._source_at",
-        "нет файла — source_env_invalid; иначе Unavailable",
+        "no file — source_env_invalid; otherwise Unavailable",
     ),
     TableRow(
         "trust.journal",
         "repos/{trust}/contents/epochs.yaml?ref={trust_head}",
         "history",
         "act_trust._journal_versions",
-        "разбор — journal_parse; иначе Unavailable",
+        "parse — journal_parse; otherwise Unavailable",
     ),
     TableRow(
         "trust.self_report.history",
         "repositories/{trust_id}",
         "history",
-        "_history_self_report (df-precheck); history.self_report (издатель)",
-        "нет permissions или не bool — Unavailable; true — token_write",
+        "_history_self_report (df-precheck); history.self_report (publisher)",
+        "no permissions or not a bool — Unavailable; true — token_write",
         self_report=True,
     ),
     TableRow(
         "policy.self_report.history",
         "repositories/{policy_id}",
         "history",
-        "_history_self_report (df-precheck); history.self_report (издатель)",
-        "нет permissions или не bool — Unavailable; true — token_write",
+        "_history_self_report (df-precheck); history.self_report (publisher)",
+        "no permissions or not a bool — Unavailable; true — token_write",
         self_report=True,
     ),
     TableRow(
@@ -273,49 +273,49 @@ REQUEST_TABLE: tuple[TableRow, ...] = (
         "repos/{trust}/rules/branches/{trust_branch}",
         "history",
         "act_trust._rulesets",
-        f"{UNAVAILABLE}; нет обязательных правил — ruleset_missing",
+        f"{UNAVAILABLE}; no mandatory rules — ruleset_missing",
     ),
     TableRow(
         "policy.rules",
         "repos/{policy}/rules/branches/{policy_branch}",
         "history",
         "act_trust._rulesets",
-        f"{UNAVAILABLE}; нет обязательных правил — ruleset_missing",
+        f"{UNAVAILABLE}; no mandatory rules — ruleset_missing",
     ),
     TableRow(
         "trust.settings",
         "repos/{trust}",
         "history",
         "act_trust._rebase (allow_rebase_merge)",
-        "поле скрыто — непроверенная предпосылка allow_rebase_merge@df-trust",
+        "the field is hidden — an unverified premise allow_rebase_merge@df-trust",
     ),
     TableRow(
         "policy.settings",
         "repos/{policy}",
         "history",
         "act_trust._rebase (allow_rebase_merge)",
-        "поле скрыто — непроверенная предпосылка allow_rebase_merge@approval-policy",
+        "the field is hidden — an unverified premise allow_rebase_merge@approval-policy",
     ),
     TableRow(
         "policy.branch",
         "repos/{policy}/branches/{policy_branch}",
         "history",
-        "издатель pin_policy: голова P",
+        "publisher pin_policy: head P",
         UNAVAILABLE,
     ),
     TableRow(
         "policy.commit",
         "repos/{policy}/commits/{policy_head}",
         "history",
-        "act_premerge: история политики до P по SHA",
-        "объекты P недоступны — консервативное событие (K); иначе Unavailable",
+        "act_premerge: the policy history up to P by SHA",
+        "the objects of P are unavailable — a conservative event (K); otherwise Unavailable",
     ),
     TableRow(
         "trust.self_report.machine",
         "repositories/{trust_id}",
         "machine",
         "df-exec load_trust (act_perimeter.permissions_refusal)",
-        "нет permissions или не bool — Unavailable; право записи — отказ",
+        "no permissions or not a bool — Unavailable; write access — a refusal",
         self_report=True,
     ),
     TableRow(
@@ -323,35 +323,35 @@ REQUEST_TABLE: tuple[TableRow, ...] = (
         "repositories/{policy_id}",
         "machine",
         "df-exec load_trust (act_perimeter.permissions_refusal)",
-        "нет permissions или не bool — Unavailable; право записи — отказ",
+        "no permissions or not a bool — Unavailable; write access — a refusal",
         self_report=True,
     ),
     TableRow(
         "app.installations",
         "app/installations",
         "app",
-        "издатель self-check (JWT, затем /installation/repositories)",
-        "установка на источнике доверия — нарушение; ошибка — отказ операции",
+        "publisher self-check (JWT, then /installation/repositories)",
+        "an installation on a trust source — a violation; an error — the operation refuses",
         live=False,
-        why_not_live="через операцию издателя self-check (Т4, set_up)",
+        why_not_live="through the publisher's self-check operation (T4, set_up)",
     ),
     TableRow(
         "derived.read_token",
         "—",
         "derived",
-        "df-review read-token; df-precheck предпроверка",
-        "покрыт проверкой установок App издателем в той же операции",
+        "df-review read-token; df-precheck precheck",
+        "covered by the publisher's check of the App installations in the same operation",
         live=False,
-        why_not_live="самоотчёт производным токеном не выполняется (спека 6.1)",
+        why_not_live="a self-report with the derived token is not performed (spec 6.1)",
     ),
     TableRow(
         "human.perimeter",
-        "все вызовы setup-trust check",
+        "all calls of setup-trust check",
         "human",
-        "setup-trust check (человек, временный PAT)",
-        "403/404 — not checked, не «ок»",
+        "setup-trust check (the human, a temporary PAT)",
+        '403/404 — not checked, not "ok"',
         live=False,
-        why_not_live="вызовы и их коды — в отчёте Т1 (`calls`)",
+        why_not_live="the calls and their codes are in the report of T1 (`calls`)",
     ),
 )
 
@@ -366,7 +366,7 @@ def self_report_problem(body: object) -> str | None:
     literal `false`; anything else is named (never read as `false`)."""
     perms = body.get("permissions") if isinstance(body, dict) else None
     if not isinstance(perms, dict):
-        return "нет permissions"
+        return "no permissions"
     for name in ("admin", "maintain", "push"):
         if perms.get(name) is not False:
             return f"permissions.{name} = {perms.get(name)!r}"
@@ -377,9 +377,9 @@ def judge(row: TableRow, status: int | None, body: object) -> str | None:
     """A live row passes on `200` with a JSON body (and a clean self-report
     where it is one); otherwise the problem."""
     if status != 200:
-        return f"HTTP {'нет' if status is None else status}"
+        return f"HTTP {'none' if status is None else status}"
     if body is None:
-        return "тело не JSON"
+        return "the body is not JSON"
     return self_report_problem(body) if row.self_report else None
 
 
@@ -402,14 +402,14 @@ def get(transport: Transport, path: str) -> tuple[int | None, object]:
 def measure_branch(tag: str) -> str:
     """The run's measurement branch of `df-roles-probe-trust`."""
     if _MEASURE_TAG.fullmatch(tag) is None:
-        raise ValueError(f"measure: тег {tag!r}")
+        raise ValueError(f"measure: tag {tag!r}")
     return f"{MEASURE_PREFIX}{tag}"
 
 
 def ref_path(full_name: str, branch: str, tag: str) -> str:
     """The one ref path the write token may touch: `measure/<tag>`."""
     if branch != measure_branch(tag):
-        raise ValueError(f"запись только в {measure_branch(tag)}, не в {branch}")
+        raise ValueError(f"writes only to {measure_branch(tag)}, not to {branch}")
     return f"/repos/{full_name}/git/refs/heads/{branch}"
 
 
@@ -417,7 +417,7 @@ def journal_steps(links: int, changes: int) -> frozenset[int]:
     """Which of `links` new commits change the journal: `changes` spread
     evenly, never the first (it follows the trusted head)."""
     if links <= changes:
-        raise ValueError(f"{links} звеньев на {changes} изменений журнала")
+        raise ValueError(f"{links} links for {changes} journal changes")
     return frozenset((i + 1) * links // (changes + 1) for i in range(changes))
 
 
@@ -448,7 +448,7 @@ def render_journal(epochs: Sequence[Epoch]) -> str:
 
 
 def rewind_target(base: str, commits: Sequence[str], steps: frozenset[int]) -> str:
-    """Where Т6 moves the branch back to: the parent of the last journal
+    """Where T6 moves the branch back to: the parent of the last journal
     change (a SHA the cold pass read)."""
     last = max(steps)
     return base if last == 0 else commits[last - 1]
@@ -607,9 +607,9 @@ def parse_measure(text: str) -> ColdMeasure:
     """`cold-measure.json` back, every field typed; `ValueError` else."""
     data = json.loads(text)
     if not isinstance(data, dict) or data.get("schema") != MEASURE_SCHEMA:
-        raise ValueError(f"не {MEASURE_SCHEMA}")
+        raise ValueError(f"not {MEASURE_SCHEMA}")
     if set(data) != {"schema", "m_seconds", *_MEASURE_TYPES}:
-        raise ValueError(f"поля {sorted(data)}")
+        raise ValueError(f"fields {sorted(data)}")
     for key, kinds in _MEASURE_TYPES.items():
         value = data[key]
         strict_bool = isinstance(value, bool) and bool not in kinds
@@ -623,11 +623,11 @@ def parse_measure(text: str) -> ColdMeasure:
         if isinstance(f, dict)
     )
     if len(findings) != len(data["findings"]):
-        raise ValueError("findings: не объекты")
+        raise ValueError("findings: not objects")
     values = {k: data[k] for k in _MEASURE_TYPES} | {"findings": findings}
     measure = ColdMeasure(**values)
     if data["m_seconds"] != measure.m_seconds:
-        raise ValueError("m_seconds не по правилу")
+        raise ValueError("m_seconds breaks the rule")
     return measure
 
 
@@ -638,9 +638,11 @@ def bootstrap_problems(links: Sequence[tuple[str, int]]) -> list[str]:
     """Spec 6.2 items 1 and 4 over `(sha, merged PRs)` from the root: the
     initial base is no PR merge, every later link arrived by a merged PR."""
     if not links:
-        return ["пустая история"]
-    problems = [f"{sha[:12]}: начальная база — мерж PR" for sha, n in links[:1] if n]
-    problems += [f"{sha[:12]}: не через PR" for sha, n in links[1:] if not n]
+        return ["empty history"]
+    problems = [
+        f"{sha[:12]}: the initial base is a PR merge" for sha, n in links[:1] if n
+    ]
+    problems += [f"{sha[:12]}: not through a PR" for sha, n in links[1:] if not n]
     return problems
 
 
@@ -650,7 +652,7 @@ def trust_source_problems(problems: Sequence[str]) -> list[str]:
 
 
 def app_fixture(real: TrustBinding, product: Product) -> TrustBinding:
-    """Т4's binding: the product stand (where the App is installed) named as
+    """T4's binding: the product stand (where the App is installed) named as
     `df-trust`; another root than `real`, so nothing of it moves."""
     return replace(
         real,
@@ -691,17 +693,17 @@ def _secret(path: Path) -> str:
     try:
         value = path.read_text().strip()
     except OSError as exc:
-        infra(f"секрет {path.name}: {type(exc).__name__}")
+        infra(f"secret {path.name}: {type(exc).__name__}")
         raise
     if not value:
-        infra(f"секрет {path.name} пуст")
+        infra(f"secret {path.name} is empty")
     GUARD.add(value)
     return value
 
 
 def read_trust_secrets(directory: Path) -> TrustSecrets:
     """The stage's secret files (after the gate); each value joins `GUARD`.
-    The write token is optional (Т5, Т6 are `not_verified` without it)."""
+    The write token is optional (T5, T6 are `not_verified` without it)."""
     write = directory / WRITE_FILE
     return TrustSecrets(
         directory / HISTORY_FILE,
@@ -742,8 +744,8 @@ class TrustArgs:
 @dataclass
 class TrustContext:
     """What the trust rows share: the arguments, the secrets, the bound
-    binding (Т1), the report of `setup-trust check`, the measurement
-    branch's commits (Т5)."""
+    binding (T1), the report of `setup-trust check`, the measurement
+    branch's commits (T5)."""
 
     args: TrustArgs
     secrets: TrustSecrets
@@ -764,7 +766,7 @@ class TrustContext:
 
     def bound(self) -> TrustBinding:
         if self.binding is None:
-            raise RowFailed("привязки нет (Т1)")
+            raise RowFailed("no binding (T1)")
         return self.binding
 
 
@@ -784,7 +786,7 @@ def trust_stand(base: Stand, ctx: TrustContext) -> TrustStand:
 
 def ctx_of(st: Stand) -> TrustContext:
     if not isinstance(st, TrustStand) or st.trust is None:
-        raise TypeError("строка доверия на стенде без контекста доверия")
+        raise TypeError("a trust row on a stand without the trust context")
     return st.trust
 
 
@@ -798,17 +800,17 @@ def read_status(st: Stand, root: tuple[str, int, str]) -> TrustStatus | Refused:
     try:
         return setup_trust.read_trust_status(st.layout, root, purpose="live-trust")
     except OSError as exc:
-        return Refused(f"нет ответа: {type(exc).__name__}")
+        return Refused(f"no response: {type(exc).__name__}")
     except request.BadResponse as exc:
-        return Refused(f"ответ не сверен: {exc}")
+        return Refused(f"the response was not verified: {exc}")
 
 
 def bind(st: Stand, binding: TrustBinding) -> None:
-    """A fixture `trust.toml` (as root writes it; Т4, Т5)."""
+    """A fixture `trust.toml` (as root writes it; T4, T5)."""
     write_etc(st.layout, "trust.toml", dump_trust(binding))
 
 
-# ---------- Т1 bootstrap order and the publishable content ----------
+# ---------- T1 bootstrap order and the publishable content ----------
 
 
 def links_of(transport: Transport, full_name: str, head: str) -> list[str]:
@@ -817,7 +819,7 @@ def links_of(transport: Transport, full_name: str, head: str) -> list[str]:
     sha: str | None = head
     while sha is not None:
         if len(chain) > N_COMMITS * 4:
-            raise RowFailed(f"{full_name}: история длиннее {N_COMMITS * 4}")
+            raise RowFailed(f"{full_name}: history longer than {N_COMMITS * 4}")
         status, body = get(transport, f"repos/{full_name}/commits/{sha}")
         parents = body.get("parents") if isinstance(body, dict) else None
         if status != 200 or not isinstance(parents, list):
@@ -852,7 +854,7 @@ def head_of_branch(transport: Transport, full_name: str, branch: str) -> str:
 
 
 def row_bootstrap(st: Stand) -> dict[str, object]:
-    """Т1 (module doc)."""
+    """T1 (module doc)."""
     ctx = ctx_of(st)
     a = ctx.args
     templates = as_operator(
@@ -863,7 +865,7 @@ def row_bootstrap(st: Stand) -> dict[str, object]:
     st.record("t1-publishable.txt", published)
     expect(
         setup_trust.show_publishable() in published,
-        "показ публикуемого не равен шаблонам setup_trust",
+        "the shown publishable content does not equal the setup_trust templates",
     )
     order: dict[str, object] = {}
     for role, repo_id, branch in (
@@ -884,7 +886,7 @@ def row_bootstrap(st: Stand) -> dict[str, object]:
         }
     st.record("t1-bootstrap-order.json", order)
     bad = {r: o["problems"] for r, o in order.items() if isinstance(o, dict)}
-    expect(not any(bad.values()), f"bootstrap-порядок: {bad}")
+    expect(not any(bad.values()), f"bootstrap order: {bad}")
     report = perimeter_check(st)
     write_trust(st, report)
     return {"bootstrap": "ok", "root": list(ctx.bound().root_id), "run": st.run_id}
@@ -909,12 +911,12 @@ def perimeter_check(st: Stand) -> Path:
     try:
         report = setup_trust.parse_report(text.encode()) if text else None
     except (ValueError, TypeError) as exc:
-        raise RowFailed(f"отчёт setup-trust check не разобран: {exc}") from None
+        raise RowFailed(f"the setup-trust check report was not parsed: {exc}") from None
     if report is not None:
         adopt_report(ctx, report)
     if done.returncode != 0 or report is None or not report.ok:
         stops = None if report is None else [asdict(s) for s in report.stops]
-        raise RowFailed(f"setup-trust check: код {done.returncode}; стоп {stops}")
+        raise RowFailed(f"setup-trust check: code {done.returncode}; stops {stops}")
     return out
 
 
@@ -939,10 +941,10 @@ def write_trust(st: Stand, report: Path) -> None:
     st.record("t1-setup-trust-write.txt", shown(done))
     expect(done.returncode == 0, f"setup-trust write: {shown(done)}")
     binding = load_trust(st.layout.etc / "trust.toml")
-    expect(binding is not None, "trust.toml не записан")
+    expect(binding is not None, "trust.toml was not written")
     assert binding is not None
     root = ("github.com", a.trust_repo_id, a.trust_branch)
-    expect(binding.root_id == root, f"корень {binding.root_id}, ожидался {root}")
+    expect(binding.root_id == root, f"root {binding.root_id}, expected {root}")
     ctx.binding = binding
     st.run_id = live_stand.register_run(st, binding.root_id)
 
@@ -951,7 +953,7 @@ def _sha256(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-# ---------- Т2 the request table ----------
+# ---------- T2 the request table ----------
 
 
 def table_facts(st: Stand) -> dict[str, str]:
@@ -974,8 +976,8 @@ def table_facts(st: Stand) -> dict[str, str]:
 
 
 def row_request_table(st: Stand) -> dict[str, object]:
-    """Т2: every live row of `REQUEST_TABLE` with its credential; the
-    human's calls from Т1's report; the App's through `self-check`."""
+    """T2: every live row of `REQUEST_TABLE` with its credential; the
+    human's calls from T1's report; the App's through `self-check`."""
     ctx = ctx_of(st)
     facts = table_facts(st)
     transports = {
@@ -1006,7 +1008,7 @@ def row_request_table(st: Stand) -> dict[str, object]:
     }
     st.record("t2-request-table.json", found)
     bad = {str(r["key"]): r["problem"] for r in rows if r.get("problem")}
-    expect(bad == {}, f"таблица запросов: {bad}")
+    expect(bad == {}, f"request table: {bad}")
     problem = human_check_problem(ctx.calls, ctx.unverified)
     if problem is not None:
         return not_verified(problem)
@@ -1016,15 +1018,15 @@ def row_request_table(st: Stand) -> dict[str, object]:
 #: The premises `setup_trust.check_perimeter` always leaves unverified by
 #: construction, by prefix (`<prefix>:`), each with its reason; a closed set.
 ALWAYS_UNVERIFIED: Mapping[str, str] = {
-    "apps@approval-policy": "спека 6.2: установки сторонних App PAT не видит — "
-    "разрешённая предпосылка, подтверждает человек в интерфейсе (H2)",
-    "apps@df-trust": "спека 6.2: установки сторонних App PAT не видит — "
-    "разрешённая предпосылка, подтверждает человек в интерфейсе (H2)",
+    "apps@approval-policy": "spec 6.2: the PAT does not see third-party App "
+    "installations — a permitted premise, a human confirms it in the interface (H2)",
+    "apps@df-trust": "spec 6.2: the PAT does not see third-party App "
+    "installations — a permitted premise, a human confirms it in the interface (H2)",
 }
 
 
 def adopt_report(ctx: TrustContext, report: setup_trust.PerimeterReport) -> None:
-    """Т1's report as Т2 judges it: its calls and its unverified premises."""
+    """T1's report as T2 judges it: its calls and its unverified premises."""
     ctx.calls = report.calls
     ctx.unverified = report.unverified
 
@@ -1041,21 +1043,21 @@ def human_gaps(unverified: Sequence[str]) -> list[str]:
 def human_check_problem(
     calls: Sequence[tuple[str, int | None]], unverified: Sequence[str]
 ) -> str | None:
-    """Spec 6.2: what the human's check left unverified is «not checked»,
-    never «ок». The check's own signal decides (`report.unverified`, filled
+    """Spec 6.2: what the human's check left unverified is "not checked",
+    never "ok". The check's own signal decides (`report.unverified`, filled
     by `setup_trust` -- which also knows that a 404 «Branch not protected»
     under a ruleset is normal); no call at all verified nothing."""
     if not calls:
-        return "вызовов проверки периметра человеком нет"
+        return "no calls of the human's perimeter check"
     gaps = human_gaps(unverified)
-    return f"проверка человека не проверила: {gaps}" if gaps else None
+    return f"the human's check did not verify: {gaps}" if gaps else None
 
 
-# ---------- Т3 trust-status, Т4 App on a trust repo ----------
+# ---------- T3 trust-status, T4 App on a trust repo ----------
 
 
 def row_trust_status(st: Stand) -> dict[str, object]:
-    """Т3: `trust-status` of the bound root: `clear` on the trusted head."""
+    """T3: `trust-status` of the bound root: `clear` on the trusted head."""
     ctx = ctx_of(st)
     b = ctx.bound()
     head = head_of_branch(ctx.history, b.df_trust_full_name, b.df_trust_branch)
@@ -1064,8 +1066,8 @@ def row_trust_status(st: Stand) -> dict[str, object]:
     st.record("t3-trust-status.json", found)
     expect(isinstance(status, TrustStatus), f"trust-status: {found}")
     assert isinstance(status, TrustStatus)
-    expect(status.state == "clear", f"не clear: {found}")
-    expect(status.snapshot_sha == head, f"снимок {status.snapshot_sha} ≠ {head}")
+    expect(status.state == "clear", f"not clear: {found}")
+    expect(status.snapshot_sha == head, f"snapshot {status.snapshot_sha} ≠ {head}")
     return {"state": status.state, "snapshot_sha": head}
 
 
@@ -1080,7 +1082,7 @@ def self_check_problems(st: Stand) -> list[str]:
 
 
 def row_app_on_trust(st: Stand) -> dict[str, object]:
-    """Т4 (module doc): the violation with the fixture binding, none with
+    """T4 (module doc): the violation with the fixture binding, none with
     the real one restored."""
     ctx = ctx_of(st)
     real = ctx.bound()
@@ -1093,17 +1095,17 @@ def row_app_on_trust(st: Stand) -> dict[str, object]:
     control = self_check_problems(st)
     want = ops.TRUST_SOURCE_PROBLEM.format(id=ctx.args.installation_id, role="df-trust")
     found = {
-        "fixture": "trust.toml: df-trust = репо продукта (другой корень)",
+        "fixture": "trust.toml: df-trust = the product repo (another root)",
         "fixture_problems": fixture,
         "control_problems": control,
     }
     st.record("t4-app-on-trust.json", found)
-    expect(want in fixture, f"нет {want}: {fixture}")
-    expect(trust_source_problems(control) == [], f"контроль: {control}")
+    expect(want in fixture, f"no {want}: {fixture}")
+    expect(trust_source_problems(control) == [], f"control: {control}")
     return {"violation": want}
 
 
-# ---------- Т5 the cold path measurement, Т6 the rewritten history ----------
+# ---------- T5 the cold path measurement, T6 the rewritten history ----------
 
 
 @dataclass(frozen=True)
@@ -1147,7 +1149,7 @@ class TrustWriter:
         made = self.call("POST", f"/repos/{self.full_name}/git/{kind}", body)
         sha = made.get("sha") if isinstance(made, dict) else None
         if not isinstance(sha, str):
-            raise GitHubUnavailable(f"git/{kind}: нет sha")
+            raise GitHubUnavailable(f"git/{kind}: no sha")
         time.sleep(WRITE_PERIOD)
         return sha
 
@@ -1197,7 +1199,9 @@ def build_measure(st: Stand, w: TrustWriter) -> tuple[str, int]:
     base = head_of_branch(ctx.history, b.df_trust_full_name, b.df_trust_branch)
     have = len(links_of(ctx.history, b.df_trust_full_name, base))
     if have >= N_COMMITS - JOURNAL_CHANGES:
-        infra(f"доверенная ветка уже {have} звеньев: N = {N_COMMITS} не построить")
+        infra(
+            f"the trusted branch already has {have} links: N = {N_COMMITS} cannot be built"
+        )
     steps = journal_steps(N_COMMITS - have, JOURNAL_CHANGES)
     epochs = journal_at(ctx.history, b.df_trust_full_name, base)
     parent, tree = base, tree_of(ctx.history, b.df_trust_full_name, base)
@@ -1226,7 +1230,7 @@ def wait_ref(st: Stand, full_name: str, branch: str, sha: str) -> None:
     deadline = time.monotonic() + REF_WAIT
     while history.read_branch_head(ctx.history, full_name, branch) != sha:
         if time.monotonic() >= deadline:
-            infra(f"{branch} не стала {sha[:12]} за {REF_WAIT} с")
+            infra(f"{branch} did not become {sha[:12]} in {REF_WAIT} s")
         time.sleep(POLL)
 
 
@@ -1243,7 +1247,7 @@ def scope_problems(
     perms = body.get("permissions") if isinstance(body, dict) else None
     push = perms.get("push") if isinstance(perms, dict) else None
     if status != 200 or push is not False:
-        problems.append(f"токен записи: approval-policy push={push!r} (HTTP {status})")
+        problems.append(f"write token: approval-policy push={push!r} (HTTP {status})")
     status, body = rules
     types = (
         {r.get("type") for r in body if isinstance(r, dict)}
@@ -1252,7 +1256,7 @@ def scope_problems(
     )
     missing = sorted(REQUIRED_TRUSTED_RULES - types)
     if status != 200 or missing:
-        problems.append(f"доверенная ветка: нет правил {missing} (HTTP {status})")
+        problems.append(f"trusted branch: no rules {missing} (HTTP {status})")
     return problems
 
 
@@ -1278,16 +1282,18 @@ def write_scope(st: Stand, w: TrustWriter) -> list[str]:
 
 
 def row_cold_measure(st: Stand) -> dict[str, object]:
-    """Т5 (module doc): the pass completes when `trust-status` answers with
+    """T5 (module doc): the pass completes when `trust-status` answers with
     the tip as its snapshot and the journal's last epoch; its findings
     are the unprotected branch's (`ruleset_missing`)."""
     ctx = ctx_of(st)
     w = writer_of(st)
     if w is None:
-        return not_verified(f"нет {WRITE_FILE}: ветку-замер записать нечем")
+        return not_verified(
+            f"no {WRITE_FILE}: nothing to write the measurement branch with"
+        )
     scope = write_scope(st, w)
     if scope:
-        return not_verified(f"область токена записи не доказана: {scope}")
+        return not_verified(f"the scope of the write token is not proven: {scope}")
     tip, last = build_measure(st, w)
     branch = measure_branch(ctx.args.tag)
     wait_ref(st, w.full_name, branch, tip)
@@ -1324,19 +1330,19 @@ def row_cold_measure(st: Stand) -> dict[str, object]:
     ctx.t5_findings = kinds_of(result.findings)
     ctx.t5_requests = t.requests
     st.record(MEASURE_FILE, result.to_json())
-    expect(completed, f"холодный проход не завершён: {status}")
+    expect(completed, f"the cold pass did not complete: {status}")
     return {"m_seconds": result.m_seconds, "requests": t.requests}
 
 
 def row_rewritten(st: Stand) -> dict[str, object]:
-    """Т6 (module doc): `not_descendant@df-trust` on the rewound snapshot, a
-    finding Т5 did not have (Т5's `ruleset_missing` already keeps the root
+    """T6 (module doc): `not_descendant@df-trust` on the rewound snapshot, a
+    finding T5 did not have (T5's `ruleset_missing` already keeps the root
     from `clear`). The request counts of both passes are evidence only: an
     upper bound proves no lower one."""
     ctx = ctx_of(st)
     w = writer_of(st)
     if w is None:
-        return not_verified(f"нет {WRITE_FILE}: историю переписать нечем")
+        return not_verified(f"no {WRITE_FILE}: nothing to rewrite the history with")
     target = rewind_target(ctx.base, ctx.commits, ctx.steps)
     branch = measure_branch(ctx.args.tag)
     w.ref("PATCH", target)
@@ -1358,7 +1364,7 @@ def row_rewritten(st: Stand) -> dict[str, object]:
     assert isinstance(t.status, TrustStatus)
     problem = rewritten_problem(ctx.t5_findings, kinds_of(t.status.findings))
     expect(problem is None, f"{problem}: {found}")
-    expect(t.status.snapshot_sha == target, f"снимок не {target}: {found}")
+    expect(t.status.snapshot_sha == target, f"the snapshot is not {target}: {found}")
     return {"finding": "not_descendant", "requests": t.requests}
 
 
@@ -1376,11 +1382,11 @@ def rewritten_problem(
     before: frozenset[tuple[str | None, str | None]],
     after: frozenset[tuple[str | None, str | None]],
 ) -> str | None:
-    """Т6's verdict: `not_descendant@df-trust` now, and not already at Т5."""
+    """T6's verdict: `not_descendant@df-trust` now, and not already at T5."""
     if NOT_DESCENDANT not in after:
-        return "нет not_descendant@df-trust"
+        return "no not_descendant@df-trust"
     if NOT_DESCENDANT in before:
-        return "not_descendant@df-trust был уже на Т5: не новая находка"
+        return "not_descendant@df-trust was already there at T5: not a new finding"
     return None
 
 
@@ -1404,25 +1410,25 @@ def row_cleanup(st: Stand) -> dict[str, object]:
     measure = drop_measure(st)
     st.record("t9-measure-cleanup.json", measure)
     found = live_stand.row9_cleanup(st)
-    expect(measure["left"] is False, f"ветка-замер осталась: {measure}")
+    expect(measure["left"] is False, f"the measurement branch is left: {measure}")
     return {**found, "measure_branch": measure}
 
 
 #: The rows (module doc) and what each needs. The stop rows of 2b need the
-#: bound root `clear` (Т3); Т5 rebinds to the measurement root, so it runs
+#: bound root `clear` (T3); T5 rebinds to the measurement root, so it runs
 #: after every row of the bound root.
 ROWS: tuple[Row, ...] = (
-    Row("Т1", "bootstrap-порядок и показ публикуемого", row_bootstrap),
-    Row("Т2", "таблица запросов §6.1", row_request_table, ("Т1",)),
-    Row("Т3", "trust-status с привязкой", row_trust_status, ("Т1",)),
-    Row("Т4", "App на репо доверия — нарушение", row_app_on_trust, ("Т1",)),
-    Row("10", "засев и stop-PR (с привязкой)", live_stand.row10_seed, ("Т3",)),
-    Row("11", "смена head при удержанном PUT", live_stand.row11_head_change, ("10",)),
-    Row("12", "оборванный ответ PUT", live_stand.row12_dropped_answer, ("Т3",)),
-    Row("Т5", "замер холодного пути", row_cold_measure, ("Т1",)),
-    Row("Т6", "переписанная история df-trust", row_rewritten, ("Т5",)),
+    Row("T1", "bootstrap order and the publishable content", row_bootstrap),
+    Row("T2", "request table of §6.1", row_request_table, ("T1",)),
+    Row("T3", "trust-status with the binding", row_trust_status, ("T1",)),
+    Row("T4", "the App on a trust repo is a violation", row_app_on_trust, ("T1",)),
+    Row("10", "seeding and stop-PR (with the binding)", live_stand.row10_seed, ("T3",)),
+    Row("11", "head change during a held PUT", live_stand.row11_head_change, ("10",)),
+    Row("12", "dropped PUT response", live_stand.row12_dropped_answer, ("T3",)),
+    Row("T5", "cold path measurement", row_cold_measure, ("T1",)),
+    Row("T6", "rewritten history of df-trust", row_rewritten, ("T5",)),
 )
-CLEANUP = Row("9", "уборка (PR, ветки, ветка-замер)", row_cleanup)
+CLEANUP = Row("9", "cleanup (PRs, branches, the measurement branch)", row_cleanup)
 
 
 # ---------- the phases ----------
@@ -1487,7 +1493,9 @@ def scrub(out: Path, code: int) -> int:
     for path in leaked:
         path.unlink()
     if leaked:
-        print(f"evidence с секретом удалено: {[str(p) for p in leaked]}", flush=True)
+        print(
+            f"evidence holding a secret removed: {[str(p) for p in leaked]}", flush=True
+        )
         return EXIT_INFRA
     return code
 
@@ -1505,7 +1513,10 @@ def wipe_phase(
     require_ci_root()
     write = secrets / WRITE_FILE
     if trust_repo_id is not None and tag and write.is_file():
-        print(f"ветка-замер: {sweep_measure(write, trust_repo_id, tag)}", flush=True)
+        print(
+            f"measurement branch: {sweep_measure(write, trust_repo_id, tag)}",
+            flush=True,
+        )
     shutil.rmtree(PRODUCTION.history_gh, ignore_errors=True)
     return live_stand.wipe_phase(out, secrets, repo_id, tag)
 
@@ -1518,10 +1529,10 @@ def sweep_measure(token_file: Path, trust_repo_id: int, tag: str) -> str:
         w = TrustWriter(token, full, tag)
         w.ref("DELETE")
     except GitHubRefused as exc:
-        return "нет ветки" if exc.status in (404, 422) else f"не удалось: {exc.status}"
+        return "no branch" if exc.status in (404, 422) else f"failed: {exc.status}"
     except (OSError, ValueError, KeyError, GitHubUnavailable) as exc:
-        return f"не удалось: {type(exc).__name__}"
-    return "удалена"
+        return f"failed: {type(exc).__name__}"
+    return "deleted"
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -1576,7 +1587,7 @@ def main(argv: Sequence[str]) -> int:
         )
         return stand_phase(args)
     except ProvenanceError as exc:
-        message = f"{INFRA}: происхождение: {exc}"
+        message = f"{INFRA}: provenance: {exc}"
         record(ns.out, f"{ns.phase}-provenance-refused.json", {"refused": message})
         print(message, flush=True)
         return EXIT_INFRA

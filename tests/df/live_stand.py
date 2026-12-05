@@ -303,7 +303,7 @@ def record(out: Path, name: str, data: object) -> None:
     """`<out>/live/<os>/<name>`, refused if it holds a secret of `GUARD`."""
     text = data if isinstance(data, str) else json.dumps(data, indent=2, default=str)
     if GUARD.found(text):
-        infra(f"evidence {name}: в тексте секрет; не записано")
+        infra(f"evidence {name}: the text holds a secret; not written")
     path = out / "live" / OS_DIR / name
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(text)
@@ -343,7 +343,7 @@ def git_out(repo: Path, *args: str) -> str:
     )
     if done.returncode != 0:
         why = done.stderr.strip()[:300]
-        raise ProvenanceError(f"git {' '.join(args)} в {repo}: {why}")
+        raise ProvenanceError(f"git {' '.join(args)} in {repo}: {why}")
     return done.stdout
 
 
@@ -355,7 +355,7 @@ def parse_ls_tree(text: str) -> dict[str, str]:
             continue
         found = _LS_TREE.fullmatch(item)
         if found is None:
-            raise ProvenanceError(f"ls-tree: нераспознанная строка {item[:120]!r}")
+            raise ProvenanceError(f"ls-tree: unrecognized line {item[:120]!r}")
         if found[2] == "blob":
             pairs[found[4]] = found[3]
     return pairs
@@ -367,7 +367,7 @@ def tree_blobs(repo: Path, sha: str, paths: Sequence[str]) -> dict[str, str]:
     pairs = parse_ls_tree(git_out(repo, "ls-tree", "-r", "-z", sha, "--", *paths))
     for wanted in paths:
         if not any(p == wanted or p.startswith(f"{wanted}/") for p in pairs):
-            raise ProvenanceError(f"{repo}@{sha}: нет {wanted}")
+            raise ProvenanceError(f"{repo}@{sha}: no {wanted}")
     return pairs
 
 
@@ -376,11 +376,13 @@ def release_member_sha(text: str, name: str) -> str:
     try:
         data = json.loads(text)
     except ValueError as exc:
-        raise ProvenanceError(f"release.json: не JSON: {exc}") from exc
+        raise ProvenanceError(f"release.json: not JSON: {exc}") from exc
     repos = data.get("repos") if isinstance(data, dict) else None
     named = [r for r in repos or [] if isinstance(r, dict) and r.get("name") == name]
     if len(named) != 1 or not isinstance(named[0].get("sha"), str):
-        raise ProvenanceError(f"release.json: член {name!r} не один или без sha")
+        raise ProvenanceError(
+            f"release.json: member {name!r} is not single or has no sha"
+        )
     return str(named[0]["sha"])
 
 
@@ -399,28 +401,32 @@ def check_provenance(
     checkout (its whole admin tree, `site/` from the install's cache). Any difference is a `ProvenanceError`."""
     head = git_out(checkout, "rev-parse", "HEAD").strip()
     if head != source_sha:
-        raise ProvenanceError(f"чекаут на {head}, а source_sha {source_sha}")
+        raise ProvenanceError(f"checkout is at {head}, but source_sha is {source_sha}")
     want = tree_blobs(checkout, source_sha, FIXTURE_FROM_CHECKOUT)
     have = tree_blobs(fixture_repo, fixture_sha, FIXTURE_FROM_CHECKOUT)
     if have != want:
         differ = sorted(p for p in {*want, *have} if want.get(p) != have.get(p))
-        raise ProvenanceError(f"blob-ы фикстуры и чекаута расходятся: {differ[:10]}")
+        raise ProvenanceError(
+            f"blobs of the fixture and the checkout differ: {differ[:10]}"
+        )
     rid = current_id(layout)
     if rid is None:
-        raise ProvenanceError("нет current")
+        raise ProvenanceError("no current")
     try:
         text = (layout.release_dir(rid) / RELEASE_JSON).read_text()
         registry = parse_releases((layout.etc / "releases.toml").read_text())
     except OSError as exc:
-        raise ProvenanceError(f"запись релиза {rid}: {exc}") from exc
+        raise ProvenanceError(f"release record {rid}: {exc}") from exc
     member = release_member_sha(text, PIN_NAME)
     if member != fixture_sha:
-        raise ProvenanceError(f"release.json: {PIN_NAME} {member}, а не {fixture_sha}")
+        raise ProvenanceError(
+            f"release.json: {PIN_NAME} is {member}, not {fixture_sha}"
+        )
     entry = next((e for e in registry.releases if e.id == rid), None)
     expected = expected_admin_digest(checkout, layout=layout, git=SYSTEM_GIT)
     if entry is None or entry.admin_digest != expected:
         found = None if entry is None else entry.admin_digest
-        raise ProvenanceError(f"admin_digest {found}, а из чекаута {expected}")
+        raise ProvenanceError(f"admin_digest {found}, but from the checkout {expected}")
     return Provenance(source_sha, fixture_sha, rid, expected, want)
 
 
@@ -442,7 +448,7 @@ class StandSecrets:
             return "classic PAT (ghp_)"
         if self.machine_token.startswith("github_pat_"):
             return "fine-grained PAT (github_pat_)"
-        return "неизвестный"
+        return "unknown"
 
 
 def read_secrets(directory: Path) -> StandSecrets:
@@ -452,7 +458,7 @@ def read_secrets(directory: Path) -> StandSecrets:
         pem = key.read_text()
         token = token_file.read_text().strip()
     except OSError as exc:
-        infra(f"секреты стенда в {directory}: {type(exc).__name__}")
+        infra(f"stand secrets in {directory}: {type(exc).__name__}")
         raise
     for line in key_needles(pem):
         GUARD.add(line)
@@ -467,7 +473,7 @@ def load_state(top: Path) -> dict[str, str]:
     except (OSError, ValueError) as exc:
         raise ProvenanceError(f"{top / STATE_FILE}: {exc}") from exc
     if not isinstance(data, dict):
-        raise ProvenanceError(f"{top / STATE_FILE}: не объект")
+        raise ProvenanceError(f"{top / STATE_FILE}: not an object")
     return {str(k): str(v) for k, v in data.items()}
 
 
@@ -512,7 +518,7 @@ class MachineGitHub:
     def pull(self, number: int) -> dict[str, object]:
         data = self.call("GET", self.repo(f"/pulls/{number}"))
         if not isinstance(data, dict):
-            raise GitHubUnavailable(f"pulls/{number}: не объект")
+            raise GitHubUnavailable(f"pulls/{number}: not an object")
         return data
 
     def reviews(self, number: int) -> list[dict[str, object]]:
@@ -530,7 +536,7 @@ class MachineGitHub:
         obj = data.get("object") if isinstance(data, dict) else None
         sha = obj.get("sha") if isinstance(obj, dict) else None
         if not isinstance(sha, str):
-            raise GitHubUnavailable(f"ref {branch}: нет sha")
+            raise GitHubUnavailable(f"ref {branch}: no sha")
         return sha
 
 
@@ -539,7 +545,7 @@ def head_of(pr: Mapping[str, object]) -> str:
     head = pr.get("head")
     sha = head.get("sha") if isinstance(head, dict) else None
     if not isinstance(sha, str):
-        raise GitHubUnavailable("pr: нет head.sha")
+        raise GitHubUnavailable("pr: no head.sha")
     return sha
 
 
@@ -619,14 +625,14 @@ class Stand:
         lines = done.stdout.decode("utf-8", "replace").splitlines()
         try:
             if len(lines) != 1:
-                raise BadResponse(f"{len(lines)} строк")
+                raise BadResponse(f"{len(lines)} lines")
             return done.returncode, request.parse_response(lines[0])
         except BadResponse as exc:
             err = done.stderr.decode("utf-8", "replace").strip()[-400:]
             if GUARD.found(err):
-                err = "<скрыто: секрет>"
+                err = "<hidden: secret>"
             raise RowFailed(
-                f"{op}: ответа нет ({exc}); код {done.returncode}; {err}"
+                f"{op}: no response ({exc}); code {done.returncode}; {err}"
             ) from None
 
     def make_branch(self, name: str, sha: str) -> None:
@@ -654,7 +660,7 @@ class Stand:
         commit = made.get("commit") if isinstance(made, dict) else None
         sha = commit.get("sha") if isinstance(commit, dict) else None
         if not isinstance(sha, str):
-            raise GitHubUnavailable(f"contents {path}: нет commit.sha")
+            raise GitHubUnavailable(f"contents {path}: no commit.sha")
         return sha
 
     def open_pr(self, name: str, head: str, base: str) -> int:
@@ -670,7 +676,7 @@ class Stand:
         )
         number = data.get("number") if isinstance(data, dict) else None
         if not isinstance(number, int):
-            raise GitHubUnavailable("pulls: нет number")
+            raise GitHubUnavailable("pulls: no number")
         self.prs[name] = number
         return number
 
@@ -742,7 +748,7 @@ def row1_open_prs(st: Stand) -> dict[str, object]:
     branch."""
     tip = st.gh.ref_sha(st.default_branch)
     if tip is None:
-        infra(f"нет ветки {st.default_branch}")
+        infra(f"no branch {st.default_branch}")
     assert tip is not None
     names = tag_branches(st.args.tag)
     branches = {"brief": names["brief"], "stand": names["stand"]}
@@ -766,11 +772,11 @@ def row1_open_prs(st: Stand) -> dict[str, object]:
         }
     st.record("row1-prs.json", {"default_branch": st.default_branch, "prs": seen})
     for name, item in seen.items():
-        expect(item["state"] == "open", f"{name}: PR не открыт")
-        expect(item["author"] == st.product.machine_user, f"{name}: автор {item}")
-        expect(item["head_repo_id"] == st.args.repo_id, f"{name}: не из стенда")
-        expect(item["base"] == st.default_branch, f"{name}: база {item['base']}")
-        expect(item["head_sha"] == st.heads[name], f"{name}: голова {item}")
+        expect(item["state"] == "open", f"{name}: PR is not open")
+        expect(item["author"] == st.product.machine_user, f"{name}: author {item}")
+        expect(item["head_repo_id"] == st.args.repo_id, f"{name}: not from the stand")
+        expect(item["base"] == st.default_branch, f"{name}: base {item['base']}")
+        expect(item["head_sha"] == st.heads[name], f"{name}: head {item}")
     return {"prs": dict(st.prs)}
 
 
@@ -797,13 +803,13 @@ def row2_review_once(st: Stand) -> dict[str, object]:
             "marked_after_repeat": after_again,
         },
     )
-    expect((rc1, first.outcome) == (0, "done"), f"первый запрос: {first}")
+    expect((rc1, first.outcome) == (0, "done"), f"first request: {first}")
     review_id = first.result.get("review_id")
     expect(first.result.get("commit_id") == head, f"commit_id {first.result}")
-    expect(after_first == [review_id], f"контроль: ревью бота {after_first}")
-    expect((rc2, again.outcome) == (0, "done"), f"повтор: {again}")
-    expect(again.result.get("review_id") == review_id, f"повтор: {again.result}")
-    expect(after_again == [review_id], f"второе ревью: {after_again}")
+    expect(after_first == [review_id], f"control: the bot's reviews {after_first}")
+    expect((rc2, again.outcome) == (0, "done"), f"repeat: {again}")
+    expect(again.result.get("review_id") == review_id, f"repeat: {again.result}")
+    expect(after_again == [review_id], f"second review: {after_again}")
     st.carried["row2"] = (data, key, review_id)
     return {"review_id": review_id}
 
@@ -819,7 +825,7 @@ def row3_reconcile(st: Stand) -> dict[str, object]:
     result = base / "results" / f"{key}.json"
     intent = base / "intents" / f"{key}.json"
     if not (result.is_file() and intent.is_file()):
-        infra(f"контроль: нет {result} или {intent}")
+        infra(f"control: no {result} or {intent}")
     os.unlink(result)
     rc, resp = st.ask("df-review", "publish-review", data)
     after = marked(st.bot_reviews(pr), key, head)
@@ -834,10 +840,10 @@ def row3_reconcile(st: Stand) -> dict[str, object]:
             "result_rewritten": rewritten,
         },
     )
-    expect((rc, resp.outcome) == (0, "done"), f"сверка: {resp}")
-    expect(resp.result.get("review_id") == review_id, f"сверка: {resp.result}")
-    expect(after == [review_id], f"второй POST: {after}")
-    expect(rewritten, f"сверка не записала результат: {result}")
+    expect((rc, resp.outcome) == (0, "done"), f"reconciliation: {resp}")
+    expect(resp.result.get("review_id") == review_id, f"reconciliation: {resp.result}")
+    expect(after == [review_id], f"second POST: {after}")
+    expect(rewritten, f"reconciliation did not write the result: {result}")
     return {"review_id": review_id}
 
 
@@ -850,7 +856,7 @@ def row4a_old_head(st: Stand) -> dict[str, object]:
     branch = tag_branches(st.args.tag)["brief"]
     new = st.put_file(branch, f"df-stand/{st.args.tag}/brief.md", "2\n")
     if not st.wait_head(pr, new, time.monotonic() + 60):
-        infra(f"голова PR {pr} не стала {new}")
+        infra(f"the head of PR {pr} did not become {new}")
     st.heads["brief"] = new
     rc, resp = st.ask(
         "df-review", "publish-review", review_payload(st, pr, old, "row4a")
@@ -876,7 +882,7 @@ def api_base(st: Stand, url: str) -> Iterator[None]:
         write_etc(lay, "publisher.toml", dump_publisher(cfg))
         back = parse_publisher((lay.etc / "publisher.toml").read_text()).api_base
         if back != DEFAULT_API_BASE:
-            infra(f"api_base не вернулся: {back}")
+            infra(f"api_base was not restored: {back}")
 
 
 def row4b_window(st: Stand) -> dict[str, object]:
@@ -909,8 +915,8 @@ def row4b_window(st: Stand) -> dict[str, object]:
         seen = proxy.requests()
     done = box.get("done")
     if done is None or not held:
-        why = "нет ответа" if done is None else shown(done)
-        infra(f"окно не открылось (POST не дошёл до прокси): {why}")
+        why = "no response" if done is None else shown(done)
+        infra(f"the window did not open (the POST did not reach the proxy): {why}")
     assert done is not None
     st.heads["brief"] = y
     lines = done.stdout.decode("utf-8", "replace").splitlines()
@@ -925,7 +931,8 @@ def row4b_window(st: Stand) -> dict[str, object]:
         {
             "api_base": {
                 "value": proxy.url,
-                "note": "нештатный API: прокси к api.github.com (root-ключ publisher.toml)",
+                "note": "non-standard API: a proxy to api.github.com "
+                "(root key of publisher.toml)",
             },
             "x": x,
             "y": y,
@@ -940,13 +947,13 @@ def row4b_window(st: Stand) -> dict[str, object]:
     )
     held_items = [s for s in seen if s.held]
     if not moved or not held_items or held_items[0].expired:
-        infra(f"окно не удержано: голова Y {moved}, удержание {held_items}")
-    expect(resp is not None, f"ответа издателя нет: {shown(done)}")
+        infra(f"the window was not held: head Y {moved}, hold {held_items}")
+    expect(resp is not None, f"no publisher response: {shown(done)}")
     assert resp is not None
     expect((done.returncode, resp.outcome) == (0, "done"), str(resp))
     expect(resp.result.get("commit_id") == x, f"commit_id {resp.result}")
-    expect(at_x == [resp.result.get("review_id")], f"ревью на X в GitHub: {at_x}")
-    expect(at_y == [], f"ревью бота на новой голове: {at_y}")
+    expect(at_x == [resp.result.get("review_id")], f"reviews at X on GitHub: {at_x}")
+    expect(at_y == [], f"the bot's reviews at the new head: {at_y}")
     return {"review_id": resp.result.get("review_id"), "x": x, "y": y}
 
 
@@ -989,7 +996,7 @@ class PsSampler:
                 return
             if done.returncode != 0:
                 err = done.stderr.decode("utf-8", "replace")[:200]
-                self.error = f"код {done.returncode}: {err}"
+                self.error = f"code {done.returncode}: {err}"
                 return
             text = done.stdout.decode("utf-8", "replace")
             self.snapshots.append((began, time.monotonic(), text))
@@ -1031,9 +1038,9 @@ def window_problem(
     """Why the sampler does not cover the read window (row 6's control):
     a failed `ps` run, or no snapshot strictly inside the window."""
     if error is not None:
-        return f"ps не отработал: {error}"
+        return f"ps failed: {error}"
     if not inside(snapshots, start, end):
-        return "ни одного снимка ps внутри окна чтения"
+        return "no ps snapshot inside the read window"
     return None
 
 
@@ -1176,7 +1183,9 @@ def row5a_read(st: Stand) -> dict[str, object]:
         seen = ps.saw(marker, 10.0)
         probe.join(30)
         if not seen:
-            infra(f"контроль ps: маркер процесса df-review не виден ({ps.error})")
+            infra(
+                f"ps control: the df-review process marker is not visible ({ps.error})"
+            )
         start = time.monotonic()
         rc, resp = st.ask("df-review", "read-token", data)
         token = str(resp.result.get("token") or "")
@@ -1203,12 +1212,12 @@ def row5a_read(st: Stand) -> dict[str, object]:
     }
     st.record("row5a-read.json", found)
     expect((rc, resp.outcome) == (0, "done") and bool(token), f"read-token: {granted}")
-    expect(granted.get("repository_ids") == [st.args.repo_id], f"репо {granted}")
+    expect(granted.get("repository_ids") == [st.args.repo_id], f"repo {granted}")
     perms = granted.get("permissions")
     expect(
         isinstance(perms, dict)
         and {k: v for k, v in perms.items() if k != "metadata"} == ops.READ_PERMISSIONS,
-        f"права {perms}",
+        f"permissions {perms}",
     )
     expect(clone_rc == 0 and (clone / ".git").is_dir(), f"clone: {clone_err}")
     st.carried["row5"] = (token, clone)
@@ -1251,7 +1260,7 @@ def rights_refusals(
     commit = ["-C", str(clone), "commit", "--allow-empty", "-q", "-m", "read-token"]
     rc, err = review_git(st, commit, read_header)
     if rc != 0:
-        infra(f"коммит в клоне: {err}")
+        infra(f"commit in the clone: {err}")
     push = ["-C", str(clone), "push", "-q", "origin", f"HEAD:refs/heads/{branch}"]
     rc, err = review_git(st, push, read_header)
     exists = st.gh.ref_sha(branch) is not None
@@ -1273,12 +1282,12 @@ def rights_refusals(
     }
     keep()
     if ctl_rc != 0 or not ctl_exists:
-        infra(f"контроль push токеном machine user: {ctl_rc} {ctl_err}")
+        infra(f"control push with the machine user token: {ctl_rc} {ctl_err}")
     number, mergeable = conflicting_pr(st)
     found["conflict pr"] = {"number": number, "mergeable": mergeable}
     keep()
     if mergeable is not False:
-        infra(f"контроль 405: PR {number} mergeable={mergeable!r}; PUT не выполнялся")
+        infra(f"control 405: PR {number} mergeable={mergeable!r}; the PUT was not run")
     gh_read = MachineGitHub(token, st.full_name)
     calls = {
         "refused POST reviews": (
@@ -1314,11 +1323,11 @@ def rights_refusals(
     found["control POST reviews"] = "row 2: publish-review done"
     keep()
     if not patched:
-        infra("контроль PATCH токеном machine user не прошёл")
+        infra("the control PATCH with the machine user token did not pass")
     if exc is None or exc.status != 405:
-        infra(f"контроль PUT полным токеном: {full_put}")
-    expect(rc != 0 and not exists, f"push токеном чтения: {rc} {err}")
-    expect(github_refused_push(err), f"push: не отказ GitHub по правам: {err}")
+        infra(f"control PUT with the full token: {full_put}")
+    expect(rc != 0 and not exists, f"push with the read token: {rc} {err}")
+    expect(github_refused_push(err), f"push: not a GitHub permission refusal: {err}")
     for name in calls:
         item = found[name]
         expect(
@@ -1364,10 +1373,10 @@ def revoke(token: str) -> str:
     try:
         github.call("DELETE", "/installation/token", token)
     except GitHubRefused as exc:
-        return f"отказ {exc.status}: {exc.reason}"
+        return f"refused {exc.status}: {exc.reason}"
     except GitHubUnavailable as exc:
-        return f"недоступно: {exc}"
-    return "отозван"
+        return f"unavailable: {exc}"
+    return "revoked"
 
 
 def row6_no_token(st: Stand) -> dict[str, object]:
@@ -1393,7 +1402,7 @@ def row6_no_token(st: Stand) -> dict[str, object]:
     journal = (st.layout.publisher_dir / store.JOURNAL).read_text()
     iolog = {
         str(d): (
-            [str(p) for p in scan_tree(d, needles)] if d.exists() else "каталога нет"
+            [str(p) for p in scan_tree(d, needles)] if d.exists() else "no directory"
         )
         for d in IOLOG_DIRS
     }
@@ -1420,18 +1429,18 @@ def row6_no_token(st: Stand) -> dict[str, object]:
         },
     )
     if sampler is None and not role_lines(lines):
-        sampler = "в окне чтения ни одной строки df-publish или git clone"
+        sampler = "no df-publish or git clone line in the read window"
     if sampler is not None:
-        infra(f"контроль строки 6: {sampler}")
+        infra(f"control of row 6: {sampler}")
     if str(carried["request_id"]) not in journal or st.full_name not in config:
         infra(
-            "контроль строки 6: request_id нет в журнале или remote нет в .git/config"
+            "control of row 6: no request_id in the journal or no remote in .git/config"
         )
-    expect(in_ps == [], f"токен в снимках ps: {in_ps}")
-    expect(state_files == [], f"токен в файлах издателя: {state_files}")
+    expect(in_ps == [], f"token in the ps snapshots: {in_ps}")
+    expect(state_files == [], f"token in the publisher's files: {state_files}")
     leaked = [v for v in iolog.values() if isinstance(v, list) and v]
-    expect(leaked == [], f"токен в I/O-журнале sudo: {leaked}")
-    expect(not any(n in config for n in needles), "токен в .git/config")
+    expect(leaked == [], f"token in the sudo I/O log: {leaked}")
+    expect(not any(n in config for n in needles), "token in .git/config")
     return {"ps_snapshots": len(snapshots), "in_window": len(window)}
 
 
@@ -1504,13 +1513,13 @@ def row9_cleanup(st: Stand) -> dict[str, object]:
             if st.gh.ref_sha(branch) is not None:
                 st.gh.call("DELETE", st.gh.repo(f"/git/refs/heads/{branch}"))
         except (GitHubRefused, GitHubUnavailable) as exc:
-            problems.append(f"ветка {branch}: {exc}")
+            problems.append(f"branch {branch}: {exc}")
     states = {}
     for name, number in st.prs.items():
         try:
             states[name] = st.gh.pull(number).get("state")
         except (GitHubRefused, GitHubUnavailable) as exc:
-            states[name] = f"не прочитан: {exc}"
+            states[name] = f"not read: {exc}"
     left = []
     for branch in st.branches:
         try:
@@ -1524,13 +1533,13 @@ def row9_cleanup(st: Stand) -> dict[str, object]:
         "left": left,
         "problems": problems,
         "kept_on_default_branch": dict(st.merges),
-        "note": "коммиты засева и мерж строки 12 остаются в истории ветки "
-        "по умолчанию стенда",
+        "note": "the seeding commits and the merge of row 12 stay in the history "
+        "of the stand's default branch",
     }
     st.record("row9-cleanup.json", found)
-    expect(problems == [], f"уборка: {problems}")
-    expect(set(states.values()) <= {"closed"}, f"PR не закрыты: {states}")
-    expect(left == [], f"ветки остались: {left}")
+    expect(problems == [], f"cleanup: {problems}")
+    expect(set(states.values()) <= {"closed"}, f"PRs not closed: {states}")
+    expect(left == [], f"branches left: {left}")
     return {"closed": len(states), "deleted": len(st.branches)}
 
 
@@ -1565,14 +1574,14 @@ def seed_problem(history: History | Unavailable, commit: str, head: str) -> str 
         return history.reason
     current = node_history(history, NODE).current
     if current is None:
-        return f"нет доставленной заявки узла {NODE}"
+        return f"no delivered request of node {NODE}"
     if isinstance(current, DeliveredStop):
-        return f"узел {NODE} остановлен: {current.merge_commit[:12]}"
+        return f"node {NODE} is stopped: {current.merge_commit[:12]}"
     gen = current.request.nodes[NODE].generation
     if (current.merge_commit, current.head_sha, gen) != (commit, head, 1):
         return (
-            f"действует заявка {current.merge_commit[:12]} "
-            f"с головой {current.head_sha[:12]} g{gen}"
+            f"the current request is {current.merge_commit[:12]} "
+            f"with head {current.head_sha[:12]} g{gen}"
         )
     return None
 
@@ -1602,7 +1611,7 @@ def checker_history(st: Stand, ws: str, token: str) -> History | Unavailable:
         )
         return load_history(history, Scope(ws, st.full_name, ""), ref)
     except (OSError, ValueError, DeadlineExceeded) as exc:
-        return Unavailable(f"снимок: {type(exc).__name__}: {exc}")
+        return Unavailable(f"snapshot: {type(exc).__name__}: {exc}")
     finally:
         shutil.rmtree(home, ignore_errors=True)
 
@@ -1617,7 +1626,7 @@ def seed(st: Stand, name: str, ws: str, evidence: str) -> dict[str, object]:
     squash_problem(st.gh.call("GET", st.gh.repo("")))
     tip = st.gh.ref_sha(st.default_branch)
     if tip is None:
-        infra(f"нет ветки {st.default_branch}")
+        infra(f"no branch {st.default_branch}")
     assert tip is not None
     branch = tag_branches(st.args.tag)[name]
     st.make_branch(branch, tip)
@@ -1626,18 +1635,20 @@ def seed(st: Stand, name: str, ws: str, evidence: str) -> dict[str, object]:
     st.heads[name] = head
     number = st.open_pr(name, branch, st.default_branch)
     if not st.wait_head(number, head, time.monotonic() + 60):
-        infra(f"голова PR засева {number} не стала {head}")
-    require_mergeable(st, number, "PR засева")
+        infra(f"the head of seeding PR {number} did not become {head}")
+    require_mergeable(st, number, "seeding PR")
     body = {"merge_method": "squash", "sha": head}
     try:
         merged = st.gh.call("PUT", st.gh.repo(f"/pulls/{number}/merge"), body)
     except GitHubRefused as exc:
         if squash_refused(exc):
-            infra(f"H7: squash-мерж засева {number} отклонён: {exc.reason}")
+            infra(
+                f"H7: the squash merge of seeding {number} was rejected: {exc.reason}"
+            )
         raise
     commit = merged.get("sha") if isinstance(merged, dict) else None
     if not isinstance(commit, str):
-        raise GitHubUnavailable(f"merge засева {number}: нет sha")
+        raise GitHubUnavailable(f"seeding merge {number}: no sha")
     st.merges[name] = commit
     token = app_token(st, f"read token {ws}", [st.args.repo_id], ops.READ_PERMISSIONS)
     deadline = time.monotonic() + DELIVERY_WAIT
@@ -1653,12 +1664,12 @@ def seed(st: Stand, name: str, ws: str, evidence: str) -> dict[str, object]:
         "merge_commit": commit,
         "manifest": path,
         "load_history": problem or f"DeliveredRequest {NODE} g1",
-        "note": "технический засев machine user (squash): не приёмка candidate "
-        "и не акт человека",
+        "note": "technical seeding by the machine user (squash): not an acceptance "
+        "of a candidate and not a human's act",
     }
     st.record(evidence, found)
     if problem is not None:
-        infra(f"засев {ws}: load_history проверяющего не видит заявку g1: {problem}")
+        infra(f"seeding {ws}: the checker's load_history sees no g1 request: {problem}")
     return found
 
 
@@ -1670,7 +1681,7 @@ def squash_problem(repo: object) -> None:
     `PUT` decides (`squash_refused`)."""
     allowed = repo.get("allow_squash_merge") if isinstance(repo, dict) else None
     if allowed is False:
-        infra("H7: squash-мерж на стенде не разрешён (allow_squash_merge=false)")
+        infra("H7: squash merge is not allowed on the stand (allow_squash_merge=false)")
 
 
 def squash_refused(exc: GitHubRefused) -> bool:
@@ -1687,7 +1698,7 @@ def require_mergeable(st: Stand, number: int, what: str) -> None:
     mechanism)."""
     mergeable = wait_mergeable(st, number)
     if mergeable is not True:
-        infra(f"{what} {number}: mergeable={mergeable!r}; мержа не было")
+        infra(f"{what} {number}: mergeable={mergeable!r}; no merge")
 
 
 def open_stop_pr(st: Stand, name: str, ws: str) -> dict[str, object]:
@@ -1757,13 +1768,13 @@ def check_head_changed(
     rc, resp = first
     expect((rc, resp.outcome, resp.reason) == want, f"merge: {rc} {resp}")
     state = (pr.get("state"), pr.get("merged"))
-    expect(state == ("open", False), f"PR после отказа: {state}")
+    expect(state == ("open", False), f"PR after the refusal: {state}")
     rc, resp = again
-    expect((rc, resp.outcome, resp.reason) == want, f"повтор: {rc} {resp}")
-    expect(resp.evidence.get("replayed") is True, f"повтор не replay: {resp}")
-    expect(len(puts) == 1, f"PUT выше: {len(puts)} ({puts})")
+    expect((rc, resp.outcome, resp.reason) == want, f"repeat: {rc} {resp}")
+    expect(resp.evidence.get("replayed") is True, f"repeat is not a replay: {resp}")
+    expect(len(puts) == 1, f"PUT upstream: {len(puts)} ({puts})")
     put = puts[0]
-    expect(put.upstream_answered and put.status == 409, f"PUT выше: {put}")
+    expect(put.upstream_answered and put.status == 409, f"PUT upstream: {put}")
 
 
 def lagging(answer: tuple[int, Response]) -> bool:
@@ -1809,15 +1820,23 @@ def check_reconciled(
     settled = list(answers[len(waited) :])
     expect(
         settled != [],
-        f"сверка не сошлась за {len(waited)} повторов: {LAGGING[1]}: {LAGGING[2]}",
+        f"reconciliation did not converge in {len(waited)} repeats: "
+        f"{LAGGING[1]}: {LAGGING[2]}",
     )
-    expect(len(settled) == 2, f"после сверки ответов {len(settled)}: {settled}")
+    expect(
+        len(settled) == 2,
+        f"after the reconciliation {len(settled)} responses: {settled}",
+    )
     rc, resp = settled[0]
     expect((rc, resp.outcome) == (0, "done"), f"merge: {rc} {resp}")
-    expect(resp.evidence.get("premise") == merge.PREMISE, f"не сверка: {resp}")
-    expect(resp.evidence.get("replayed") is not True, f"сверка — replay: {resp}")
+    expect(
+        resp.evidence.get("premise") == merge.PREMISE, f"not a reconciliation: {resp}"
+    )
+    expect(
+        resp.evidence.get("replayed") is not True, f"reconciliation is a replay: {resp}"
+    )
     commit = resp.result.get("merge_commit")
-    expect(resp.result.get("head_sha") == head, f"голова ответа: {resp.result}")
+    expect(resp.result.get("head_sha") == head, f"head of the response: {resp.result}")
     head_obj = pr.get("head")
     expect(
         pr.get("merged") is True
@@ -1825,16 +1844,18 @@ def check_reconciled(
         and isinstance(head_obj, dict)
         and head_obj.get("sha") == head
         and pr.get("merge_commit_sha") == commit,
-        f"PR на GitHub: merged {pr.get('merged')}, merged_by {pr.get('merged_by')}, "
-        f"merge_commit {pr.get('merge_commit_sha')}, ответ {commit}",
+        f"PR on GitHub: merged {pr.get('merged')}, merged_by {pr.get('merged_by')}, "
+        f"merge_commit {pr.get('merge_commit_sha')}, response {commit}",
     )
     rc, resp = settled[1]
-    expect((rc, resp.outcome) == (0, "done"), f"повтор: {rc} {resp}")
-    expect(resp.evidence.get("replayed") is True, f"повтор не replay: {resp}")
-    expect(resp.result.get("merge_commit") == commit, f"повтор: {resp.result}")
-    expect(len(puts) == 1, f"PUT выше: {len(puts)} ({puts})")
+    expect((rc, resp.outcome) == (0, "done"), f"repeat: {rc} {resp}")
+    expect(resp.evidence.get("replayed") is True, f"repeat is not a replay: {resp}")
+    expect(resp.result.get("merge_commit") == commit, f"repeat: {resp.result}")
+    expect(len(puts) == 1, f"PUT upstream: {len(puts)} ({puts})")
     put = puts[0]
-    expect(put.upstream_answered and not put.answered_downstream, f"PUT выше: {put}")
+    expect(
+        put.upstream_answered and not put.answered_downstream, f"PUT upstream: {put}"
+    )
 
 
 def _answers(answers: Sequence[tuple[int, Response]]) -> list[list[object]]:
@@ -1915,8 +1936,8 @@ def row11_head_change(st: Stand) -> dict[str, object]:
     pull = keep_merge(st, "stop", pr)
     done = box.get("done")
     if done is None or not held:
-        why = "нет ответа" if done is None else shown(done)
-        infra(f"PUT не дошёл до прокси: {why}")
+        why = "no response" if done is None else shown(done)
+        infra(f"the PUT did not reach the proxy: {why}")
     assert done is not None and again is not None
     first = st.answer("merge", done)
     puts = merge_puts(seen, st.full_name, pr)
@@ -1924,7 +1945,7 @@ def row11_head_change(st: Stand) -> dict[str, object]:
     st.record(
         "row11-head-change.json",
         {
-            "api_base": {"value": proxy.url, "note": "нештатный API: прокси"},
+            "api_base": {"value": proxy.url, "note": "non-standard API: a proxy"},
             "head": head,
             "pushed": new,
             "head_was_new_before_release": moved,
@@ -1936,9 +1957,9 @@ def row11_head_change(st: Stand) -> dict[str, object]:
     )
     held_puts = [s for s in puts if s.held]
     if not moved or not held_puts or held_puts[0].expired:
-        infra(f"окно PUT не удержано: голова {moved}, удержание {held_puts}")
+        infra(f"the PUT window was not held: head {moved}, hold {held_puts}")
     check_head_changed(first, again, pull, puts)
-    expect(len(attested) == 1, f"аттестации на голове {head}: {attested}")
+    expect(len(attested) == 1, f"attestations at head {head}: {attested}")
     return {"head": head, "pushed": new, "puts": len(puts)}
 
 
@@ -1970,7 +1991,7 @@ def row12_dropped_answer(st: Stand) -> dict[str, object]:
         "row12-dropped-answer.json",
         {
             "stop_pr": stop,
-            "api_base": {"value": proxy.url, "note": "нештатный API: прокси"},
+            "api_base": {"value": proxy.url, "note": "non-standard API: a proxy"},
             "proxy": [asdict(s) for s in seen],
             "answers": _answers(answers),
             "reconcile_tries": RECONCILE_TRIES,
@@ -1986,9 +2007,9 @@ def row12_dropped_answer(st: Stand) -> dict[str, object]:
     )
     cut = [s for s in puts if not s.answered_downstream]
     if not cut or not cut[0].upstream_answered or cut[0].status != 200:
-        infra(f"контроль: PUT не исполнен выше или ответ не оборван: {puts}")
+        infra(f"control: PUT not executed upstream or response not dropped: {puts}")
     check_reconciled(answers, pull, puts, bot=st.bot, head=head)
-    expect(len(attested) == 1, f"аттестации на голове {head}: {attested}")
+    expect(len(attested) == 1, f"attestations at head {head}: {attested}")
     return {"merge_commit": st.merges.get("stop-b"), "puts": len(puts)}
 
 
@@ -2008,54 +2029,54 @@ class Row:
 
 #: The rows and what each needs (R15 fix round 1, finding 3): a row whose
 #: prerequisite did not pass is skipped, never passed; the others run. A
-#: control held by another row is a prerequisite too (R1-1): 4а's and 5б's
+#: control held by another row is a prerequisite too (R1-1): 4a's and 5b's
 #: review control is row 2, row 7's controls are rows 2 and 8 (so 8 runs
 #: first). The merge rows of stage 2b: 11 merges row 10's stop-PR, 12 seeds
 #: its own workstream.
 ROWS: tuple[Row, ...] = (
-    Row("1", "PR от machine user", row1_open_prs),
-    Row("2", "publish-review и повтор", row2_review_once, ("1",)),
-    Row("3", "сверка после потерянного ответа", row3_reconcile, ("2",)),
-    Row("4а", "прежний head", row4a_old_head, ("1", "2")),
-    Row("4б", "окно чтение→публикация", row4b_window, ("4а",)),
-    Row("5а", "read-token и clone", row5a_read),
-    Row("5б", "отказы GitHub токену чтения", row5b_rights, ("1", "2", "5а")),
-    Row("6", "токен нигде", row6_no_token, ("5а",)),
-    Row("8", "маршрутизация merge", row8_merge_routes, ("1",)),
-    Row("7", "отказ sudo", row7_sudo_refusals, ("1", "2", "8")),
-    Row("10", "засев и stop-PR", row10_seed),
-    Row("11", "смена head при удержанном PUT", row11_head_change, ("10",)),
-    Row("12", "оборванный ответ PUT и повтор", row12_dropped_answer),
+    Row("1", "PRs from the machine user", row1_open_prs),
+    Row("2", "publish-review and repeat", row2_review_once, ("1",)),
+    Row("3", "reconciliation after a lost response", row3_reconcile, ("2",)),
+    Row("4a", "previous head", row4a_old_head, ("1", "2")),
+    Row("4b", "read→publication window", row4b_window, ("4a",)),
+    Row("5a", "read-token and clone", row5a_read),
+    Row("5b", "GitHub refusals to the read token", row5b_rights, ("1", "2", "5a")),
+    Row("6", "token nowhere", row6_no_token, ("5a",)),
+    Row("8", "merge routing", row8_merge_routes, ("1",)),
+    Row("7", "sudo refusal", row7_sudo_refusals, ("1", "2", "8")),
+    Row("10", "seeding and stop-PR", row10_seed),
+    Row("11", "head change during a held PUT", row11_head_change, ("10",)),
+    Row("12", "dropped PUT response and repeat", row12_dropped_answer),
 )
-CLEANUP = Row("9", "уборка", row9_cleanup)
-SKIPPED = "не выполнялась"
+CLEANUP = Row("9", "cleanup", row9_cleanup)
+SKIPPED = "not run"
 
 
 def run_row(st: Stand, fn: Callable[[Stand], dict[str, object]]) -> dict[str, object]:
-    """One row's outcome: `pass`, `fail` (its mechanism) or `инфраструктура`."""
+    """One row's outcome: `pass`, `fail` (its mechanism) or `infrastructure`."""
     try:
         return {"status": "pass", **fn(st)}
     except (RowFailed, AssertionError) as exc:
         return {"status": "fail", "reason": str(exc)[:1000]}
     except pytest.fail.Exception as exc:
         text = str(exc)
-        kind = "инфраструктура" if text.startswith(INFRA) else "fail"
+        kind = "infrastructure" if text.startswith(INFRA) else "fail"
         return {"status": kind, "reason": text[:1000]}
     except Exception as exc:  # noqa: BLE001 - any other error is not a verdict
-        return {"status": "инфраструктура", "reason": f"{type(exc).__name__}: {exc}"}
+        return {"status": "infrastructure", "reason": f"{type(exc).__name__}: {exc}"}
 
 
 def run_rows(
     st: Stand, rows: Sequence[Row] = ROWS, cleanup: Row = CLEANUP
 ) -> dict[str, dict[str, object]]:
     """Every row in order: one whose prerequisite did not pass is recorded
-    `не выполнялась (зависит от N)`, the others run; the cleanup always."""
+    `not run (depends on N)`, the others run; the cleanup always."""
     results: dict[str, dict[str, object]] = {}
     passed: set[str] = set()
     for row in rows:
         missing = [n for n in row.needs if n not in passed]
         if missing:
-            why = f"{SKIPPED} (зависит от {', '.join(missing)})"
+            why = f"{SKIPPED} (depends on {', '.join(missing)})"
             results[row.name] = {"status": SKIPPED, "reason": why}
         else:
             results[row.name] = run_row(st, row.fn)
@@ -2075,7 +2096,7 @@ def verdict(
     statuses = [str(r["status"]) for r in results.values()]
     if len(results) != expected:
         statuses.append("fail")
-    if "инфраструктура" in statuses:
+    if "infrastructure" in statuses:
         return EXIT_INFRA
     return EXIT_PASS if set(statuses) == {"pass"} else EXIT_FAILED
 
@@ -2093,7 +2114,7 @@ def live_top() -> Path:
 def require_ci_root() -> None:
     """Only as root in GitHub Actions: a workstation never runs a phase."""
     if os.geteuid() != 0 or os.environ.get("GITHUB_ACTIONS") != "true":
-        raise SystemExit("live_stand: только от root в GitHub Actions (R15-6)")
+        raise SystemExit("live_stand: only as root in GitHub Actions (R15-6)")
 
 
 def install_phase(source_sha: str, out: Path) -> int:
@@ -2152,13 +2173,13 @@ def stand_phase(args: StandArgs) -> int:
             st = set_up(rw, args, secrets)
             results = run_rows(st)
             revoked = {label: revoke(t) for label, t in st.revocable.items()}
-            print(f"отзыв токенов: {revoked}", flush=True)
+            print(f"token revocation: {revoked}", flush=True)
             summary = {
                 "tag": args.tag,
                 "provenance": prov.to_json(),
                 "token_type": secrets.token_type,
                 "run_record": {"run_id": st.run_id, "fixture": True},
-                "products_toml": "фикстура (переменные стенда)",
+                "products_toml": "fixture (stand variables)",
                 "rows": results,
                 "tokens_revoked": revoked,
             }
@@ -2174,7 +2195,8 @@ def stand_phase(args: StandArgs) -> int:
             path.unlink()
         if leaked:
             print(
-                f"evidence с секретом удалено: {[str(p) for p in leaked]}", flush=True
+                f"evidence holding a secret removed: {[str(p) for p in leaked]}",
+                flush=True,
             )
             code = EXIT_INFRA
     return code
@@ -2187,7 +2209,7 @@ def stand_imports_problem(names: Sequence[str]) -> str | None:
         try:
             importlib.import_module(name)
         except ImportError as exc:
-            return f"окружение стенда: модуль {name} не импортируется: {exc}"
+            return f"stand environment: module {name} cannot be imported: {exc}"
     return None
 
 
@@ -2207,12 +2229,12 @@ def set_up(
     user = gh.call("GET", "/user")
     repo = gh.call("GET", f"/repositories/{args.repo_id}")
     if not isinstance(user, dict) or not isinstance(repo, dict):
-        infra("GET /user или /repositories: не объект")
+        infra("GET /user or /repositories: not an object")
     assert isinstance(user, dict) and isinstance(repo, dict)
     if repo.get("private") is not private:
-        infra(f"стенд {repo.get('full_name')}: private={repo.get('private')!r}")
+        infra(f"stand {repo.get('full_name')}: private={repo.get('private')!r}")
     gh.full_name = str(repo["full_name"])
-    # the header git carries the PAT in (row 5б's control push)
+    # the header git carries the PAT in (row 5b's control push)
     guard_token(secrets.machine_token, str(user["login"]))
     product = Product(
         args.repo_id,
@@ -2264,7 +2286,7 @@ def set_up(
             "token_type": secrets.token_type,
             "bot": st.bot,
             "self_check": self_check,
-            "products_toml": "фикстура: из переменных стенда",
+            "products_toml": "fixture: from the stand variables",
             "run_record": {"run_id": st.run_id, "fixture": True},
         },
     )
@@ -2339,8 +2361,8 @@ def wipe_phase(out: Path, secrets: Path, repo_id: int | None, tag: str | None) -
         try:
             swept = sweep(MachineGitHub(token), repo_id, tag)
         except Exception as exc:  # noqa: BLE001 - the local removals still run
-            swept = {"стенд": f"уборка упала: {type(exc).__name__}"}
-        print(f"уборка стенда: {swept}", flush=True)
+            swept = {"stand": f"cleanup failed: {type(exc).__name__}"}
+        print(f"stand cleanup: {swept}", flush=True)
     shutil.rmtree(PRODUCTION.secrets_dir, ignore_errors=True)
     try:
         exec_home = PRODUCTION.role_home("df-exec")
@@ -2349,7 +2371,9 @@ def wipe_phase(out: Path, secrets: Path, repo_id: int | None, tag: str | None) -
         pass
     shutil.rmtree(secrets, ignore_errors=True)
     if leaked:
-        print(f"evidence с секретом удалено: {[str(p) for p in leaked]}", flush=True)
+        print(
+            f"evidence holding a secret removed: {[str(p) for p in leaked]}", flush=True
+        )
         return EXIT_INFRA
     return EXIT_PASS
 
@@ -2365,7 +2389,7 @@ def sweep(gh: MachineGitHub, repo_id: int, tag: str) -> dict[str, str]:
         gh.full_name = str(repo["full_name"]) if isinstance(repo, dict) else ""
         pulls = github.paged_array(gh.repo("/pulls"), gh.token)
     except (GitHubRefused, GitHubUnavailable, KeyError) as exc:
-        return {"стенд": f"не прочитан: {type(exc).__name__}"}
+        return {"stand": f"not read: {type(exc).__name__}"}
     for pr in pulls:
         if not isinstance(pr, dict):
             continue
@@ -2381,21 +2405,21 @@ def sweep(gh: MachineGitHub, repo_id: int, tag: str) -> dict[str, str]:
         try:
             present = gh.ref_sha(branch) is not None
         except (GitHubRefused, GitHubUnavailable) as exc:
-            done[branch] = f"не прочитана: {type(exc).__name__}"
+            done[branch] = f"not read: {type(exc).__name__}"
             continue
         if present:
             done[branch] = _best_effort(
                 lambda b=branch: gh.call("DELETE", gh.repo(f"/git/refs/heads/{b}"))
             )
-    return done or {"стенд": "чисто"}
+    return done or {"stand": "clean"}
 
 
 def _best_effort(call: Callable[[], object]) -> str:
     try:
         call()
     except (GitHubRefused, GitHubUnavailable) as exc:
-        return f"не удалось: {type(exc).__name__}"
-    return "сделано"
+        return f"failed: {type(exc).__name__}"
+    return "done"
 
 
 def parse_args(argv: Sequence[str]) -> argparse.Namespace:
@@ -2428,7 +2452,7 @@ def main(argv: Sequence[str]) -> int:
         if ns.phase == "wipe":
             return wipe_phase(ns.out, ns.secrets, ns.repo_id, ns.tag)
         if _TAG.fullmatch(ns.tag) is None:
-            raise SystemExit(f"--tag {ns.tag!r}: нужен [A-Za-z0-9-]")
+            raise SystemExit(f"--tag {ns.tag!r}: must be [A-Za-z0-9-]")
         args = StandArgs(
             ns.out,
             ns.secrets,
@@ -2440,7 +2464,7 @@ def main(argv: Sequence[str]) -> int:
         )
         return stand_phase(args)
     except ProvenanceError as exc:
-        message = f"{INFRA}: происхождение: {exc}"
+        message = f"{INFRA}: provenance: {exc}"
         record(ns.out, f"{ns.phase}-provenance-refused.json", {"refused": message})
         print(message, flush=True)
         return EXIT_INFRA
