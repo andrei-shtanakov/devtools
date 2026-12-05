@@ -98,7 +98,7 @@ def _skip_report(reason: str) -> pytest.TestReport:
     ("required", "reason", "fails"),
     [
         ("1", "uv not found", True),
-        ("1", "uv ['0.9.0'] is not the pinned 0.11.23", True),
+        ("1", "uv ['0.9.0'] — not the pinned 0.11.23", True),
         ("1", "network unavailable", False),
         (None, "uv not found", False),
         ("0", "uv not found", False),
