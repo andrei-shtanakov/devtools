@@ -99,7 +99,7 @@ def test_admin_precheck_accepts_a_precheck_tree(tmp_path: Path) -> None:
 
 @pytest.mark.parametrize(
     ("shape", "named"),
-    [("legacy", "релиз без предпроверки"), ("no-site", "site")],
+    [("legacy", "release without precheck"), ("no-site", "site")],
 )
 def test_admin_precheck_refuses(tmp_path: Path, shape: str, named: str) -> None:
     """A pin back to a legacy devtools (or a tree without `site/`) fails the
