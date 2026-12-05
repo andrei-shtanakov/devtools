@@ -1338,19 +1338,21 @@ def test_cleanup_tree_variant_events(monkeypatch, tmp_path, case):
     assert events == list(leaf_variants("cleanup_tree")[expected_variant])
     assert outcome == CLEANUP_OUTCOME[expected_variant]
     # S1-R11-N1, S1-R12-N1, S1-R13-N1, S1-R14-N2: case = (obj, cleaner, rmdir, label) —
-    # входы выбора; ожидание вычисляется из данных в самом тесте (строки выше);
-    # подготовка строит их (obj: нет имени / ссылка или файл / каталог; cleaner: подменённый
-    # run_as возвращает 0, код 1 или срок, причём первая команда действительно меняет режим
-    # корня; rmdir: ENOTEMPTY — после трёх успешных команд в дереве появляется файл; label:
-    # quarantine_label=id или None). run_cleanup_tree_case — фикстура: настоящий
-    # cleanup_tree, подменены только run_as и fsutil-наблюдатель; CLEANUP_OUTCOME =
-    # {"tree": "removed", "link": "removed", "absent": "removed", "quarantine":
-    # "quarantined", "failed": "failed"}. События — порядок, кратность, цели
-    # (sync_dir(quarantine) — по fd карантина, sync_dir(parent) — по pfd); при failed имя
-    # в parent на месте, root-событий нет, изменённый режим допустим. Двойники — провал:
-    # link без sync_dir(parent); quarantine без sync_dir(quarantine); quarantine с parent
-    # раньше quarantine; sync_dir(parent) до rename (S1-R12-N2); ENOTEMPTY после успешного
-    # очистителя как tree (S1-R13-N1)
+    # the selection inputs; the expectation is computed from the data in the test
+    # itself (the lines above); the setup builds them (obj: no name / a link or a file
+    # / a directory; cleaner: the substituted run_as returns 0, the code 1 or the
+    # deadline, and the first command really changes the mode of the root; rmdir:
+    # ENOTEMPTY — after three successful commands a file appears in the tree; label:
+    # quarantine_label=id or None). run_cleanup_tree_case is a fixture: the real
+    # cleanup_tree, only run_as and the fsutil observer are substituted;
+    # CLEANUP_OUTCOME = {"tree": "removed", "link": "removed", "absent": "removed",
+    # "quarantine": "quarantined", "failed": "failed"}. The events — the order, the
+    # multiplicity, the targets (sync_dir(quarantine) — by the fd of the quarantine,
+    # sync_dir(parent) — by pfd); on failed the name in parent is in place, there are
+    # no root events, a changed mode is admissible. The twins fail: link without
+    # sync_dir(parent); quarantine without sync_dir(quarantine); quarantine with
+    # parent before quarantine; sync_dir(parent) before rename (S1-R12-N2); ENOTEMPTY
+    # after a successful cleaner as tree (S1-R13-N1)
 
 
 @pytest.mark.parametrize("label", ["rel1", None])
@@ -1791,7 +1793,7 @@ def test_sparse_file_counts_expanded_bytes(tmp_path: Path) -> None:
 
 
 def test_no_root_tree_walk_in_module() -> None:
-    """Root never removes a builder tree itself (spec 3.3 "Cleanup", п. 2)."""
+    """Root never removes a builder tree itself (spec 3.3 "Cleanup", item 2)."""
     source = Path(plat.__file__).read_text()
     assert "rmtree" not in source and "os.walk" not in source
 

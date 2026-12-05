@@ -440,7 +440,9 @@ def test_not_reg_broken_registry_stops(fl: FakeLayout) -> None:
         route_guard(fl.layout, ID, "not reg", build_uid=BUILD_UID)
 
 
-@pytest.mark.parametrize("problems,value", [([], True), (["x: не root"], False)])
+@pytest.mark.parametrize(
+    "problems,value", [([], True), (["x: not owned by root"], False)]
+)
 def test_local_bin_guard_is_one_policy_call(
     monkeypatch: pytest.MonkeyPatch, fl: FakeLayout, problems: list[str], value: bool
 ) -> None:
@@ -886,9 +888,9 @@ def test_boundary_leaves_list_every_problem(
 ) -> None:
     """A missing or unreadable inventory and the check's own problems go into
     one `StepFailed("verify")`; nothing reaches the context."""
-    monkeypatch.setattr(routes, "static_problems", lambda *a: ["venv/r1: плохо"])
+    monkeypatch.setattr(routes, "static_problems", lambda *a: ["venv/r1: is bad"])
     monkeypatch.setattr(
-        routes, "transfer_check", lambda *a, **k: TransferResult(["запуск: плохо"], {})
+        routes, "transfer_check", lambda *a, **k: TransferResult(["launch: is bad"], {})
     )
     ctx = RouteContext()
     refs = {"r1": _ref(fl, "r1", PYPROJECT), "r2": _ref(fl, "r2", "[project\n")}
@@ -899,11 +901,11 @@ def test_boundary_leaves_list_every_problem(
     assert "r2: entrypoints inventory" in exc.value.detail
     assert "r3: no trusted checkout" in exc.value.detail
     if leaf == "static_problems":
-        assert "venv/r1: плохо" in exc.value.detail
+        assert "venv/r1: is bad" in exc.value.detail
     ctx_refs = {"r1": refs["r1"]}
     with pytest.raises(StepFailed) as exc:
         _dist_calls(fl, ("r1",), ctx_refs, ctx)[leaf]("releases/<id>")
-    assert ("venv/r1: плохо" if leaf == "static_problems" else "запуск: плохо") in (
+    assert ("venv/r1: is bad" if leaf == "static_problems" else "launch: is bad") in (
         exc.value.detail
     )
     assert ctx.python_declared is None

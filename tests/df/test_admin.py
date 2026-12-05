@@ -345,7 +345,7 @@ def test_untrusted_interpreter_chain_refused(
     monkeypatch.setattr(
         plat,
         "trusted_path_problems",
-        lambda p: ["/opt: запись для группы или всех"] if p == interpreter else [],
+        lambda p: ["/opt: writable by group or others"] if p == interpreter else [],
     )
     with pytest.raises(StepFailed) as exc:
         install_python(fl)
@@ -1154,12 +1154,12 @@ def pinned_uv() -> Path:
     """The pinned uv on PATH, else skip (the premise is per uv version)."""
     found = shutil.which("uv")
     if found is None:
-        pytest.skip("uv не найден")
+        pytest.skip("uv not found")
     out = subprocess.run(
         [found, "--version"], capture_output=True, text=True, check=False
     ).stdout.split()
     if out[1:2] != [UV_PINNED_VERSION]:
-        pytest.skip(f"uv {out[1:2]} — не закреплённая {UV_PINNED_VERSION}")
+        pytest.skip(f"uv {out[1:2]} is not the pinned {UV_PINNED_VERSION}")
     return Path(found)
 
 

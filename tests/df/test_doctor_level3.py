@@ -474,7 +474,7 @@ def test_schema_v1_names_migration(l3: L3) -> None:
 
 def test_operator_two_results_never_pass_ii(l3: L3) -> None:
     """(i) `ok` on a green set, «broken» with a planted rule on
-    `df-precheck`; (ii) «not checked, принято исключение» in both."""
+    `df-precheck`; (ii) «not checked, exception accepted» in both."""
     rights = by_id(list(level2_of(l3.l2).rights))
     assert list(rights) == ["operator.rights", "operator.isolation"]
     assert rights["operator.rights"].status == "ok"
@@ -607,8 +607,8 @@ def test_listing_untyped_k_is_not_checked(l3: L3, reason: str) -> None:
 
 def test_listing_unnamed_k_is_not_checked(l3: L3) -> None:
     """Paid review #708: a K without a reason (e.g. a verdict bound before the
-    publisher refused an empty reason) never proves the size -- «не
-    проверено», the epochs exit only as a possibility, never `ok`."""
+    publisher refused an empty reason) never proves the size -- «not
+    checked», the epochs exit only as a possibility, never `ok`."""
     l3.trust = listed(status_line("blocked"), [_row("conservative", None)])
     c = l3.checks()["trust.unsupported_size"]
     assert c.status == "not checked"

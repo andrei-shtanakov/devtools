@@ -342,7 +342,7 @@ def test_exit_codes(w: World, capsys: pytest.CaptureFixture[str]) -> None:
     its traceback; a bare `TreeError`/`OSError` is exit 2 named by its type
     (m3: it has no step of its own)."""
     cases: list[tuple[BaseException, int, str]] = [
-        (NeedsHuman("создайте аккаунт"), 3, "создайте аккаунт"),
+        (NeedsHuman("create an account"), 3, "create an account"),
         (AssertionError("bug"), 1, "Traceback"),
         (TreeError("tree"), 2, "darkfactory: TreeError: tree"),
         (OSError(5, "io"), 2, "darkfactory: OSError: [Errno 5] io"),
@@ -627,7 +627,9 @@ def test_step2_refusal_stops_before_any_execution(
     record(w, plat, "run_as")
     record(w, plat, "run_command")
     if bad == "cli":
-        w.mp.setattr(plat, "approved_cli_problems", lambda _c, _p: ["git: не root"])
+        w.mp.setattr(
+            plat, "approved_cli_problems", lambda _c, _p: ["git: not owned by root"]
+        )
     else:
         install._make_prep_dirs(w.lay)  # noqa: SLF001
         if bad == "opt":
@@ -638,7 +640,7 @@ def test_step2_refusal_stops_before_any_execution(
     err = capsys.readouterr().err
     assert "trusted-paths" in err
     want = {
-        "cli": "git: не root",
+        "cli": "git: not owned by root",
         "opt": f"{w.lay.opt}: untrusted",
         "staging-mode": f"{w.lay.staging}: mode 0755, expected 0711",
     }[bad]
@@ -699,8 +701,8 @@ def test_build_user_refusal_names_the_reason(
 ) -> None:
     """D3: a decoy `df-build` with a `ready` record — the install's refusal
     carries the problems `verify_build_user` knows (as `doctor` names
-    them), not only «постусловие не выполнено»."""
-    problems = ["uid 0: не учётка сборщика", "дом /var/root: не build_home"]
+    them), not only «postcondition not met»."""
+    problems = ["uid 0: not the builder account", "home /var/root: not build_home"]
     w.mp.setattr(build_mod, "verify_build_user", lambda _l: problems)
     w.mp.setattr(plat, "create_build_user", lambda _l: None)
     assert w.bootstrap(w.init_argv()) == cli.EXIT_REFUSED
@@ -871,7 +873,7 @@ def test_bootstrap_refuses_healthy_command(
     w: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """M16: no `pending.toml`, `current`, `allowed`, `intact`, `L` — exit 2
-    «используйте darkfactory», nothing changes. A broken command (`L`
+    «use darkfactory», nothing changes. A broken command (`L`
     false) or a `pending.toml` — bootstrap proceeds."""
     installed(w)
     before = files(w)
@@ -1146,7 +1148,7 @@ def test_step2_refuses_a_linked_dir(
     w: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
     """m1: an existing step-2 path that is a link (to a trusted root
-    directory of the right mode) is refused «не каталог»."""
+    directory of the right mode) is refused «not a directory»."""
     install._make_prep_dirs(w.lay)  # noqa: SLF001
     elsewhere = w.lay.root / "elsewhere"
     elsewhere.mkdir(mode=0o711)

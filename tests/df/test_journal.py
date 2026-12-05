@@ -103,13 +103,13 @@ def test_postcheck_false_names_the_reason(tmp_path: Path) -> None:
 
     def why() -> list[str]:
         seen.append("why")
-        return ["uid 0", "чужой дом"]
+        return ["uid 0", "someone else's home"]
 
     step = Step("a", lambda: False, lambda: None, why)
     with pytest.raises(StepFailed) as info:
         run_steps([step], journal, run_id="r")
     assert info.value.step == "a"
-    assert info.value.detail == "postcondition not met: uid 0; чужой дом"
+    assert info.value.detail == "postcondition not met: uid 0; someone else's home"
     assert seen == ["why"]  # asked only once the postcondition failed
     bare = tmp_path / "bare"
     with pytest.raises(StepFailed) as plain:

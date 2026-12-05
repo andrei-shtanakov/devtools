@@ -80,8 +80,8 @@ def test_by_distribution_keeps_clean_natives() -> None:
 
 
 def test_reason_class_masks_tokens() -> None:
-    assert reason_class("@rpath/libz.1.dylib: нет в @loader_path/../lib") == (
-        "*: нет в *"
+    assert reason_class("@rpath/libz.1.dylib: not in @loader_path/../lib") == (
+        "*: not in *"
     )
 
 
@@ -124,23 +124,21 @@ def test_vacuity_passes_a_measured_inventory() -> None:
 
 def test_vacuity_fails_a_missing_site_after_sync() -> None:
     members = {"a": _member(0, site=False), "b": _member(0, natives=1)}
-    assert vacuity_problems(members) == ["a: site-packages нет после успешного uv sync"]
+    assert vacuity_problems(members) == [
+        "a: no site-packages after a successful uv sync"
+    ]
 
 
 def test_vacuity_fails_zero_natives_when_every_member_synced() -> None:
     members = {"a": _member(0), "b": _member(0)}
-    assert vacuity_problems(members) == [
-        "инвентаризация core: ни одного нативного файла"
-    ]
+    assert vacuity_problems(members) == ["core inventory: no native file"]
 
 
 def test_vacuity_fails_when_no_member_synced() -> None:
     """Final review 14, m1: every sync failed (not a network failure) — rule
     (c) ran nowhere, which is not «0 problems»."""
     members = {"a": {"sync": {"code": 1}}, "b": {"sync": {"code": 2}}}
-    assert vacuity_problems(members) == [
-        "инвентаризация core: ни один член не синхронизирован"
-    ]
+    assert vacuity_problems(members) == ["core inventory: no member synced"]
 
 
 def test_vacuity_fails_rule_v_error_of_a_synced_member() -> None:
@@ -149,7 +147,7 @@ def test_vacuity_fails_rule_v_error_of_a_synced_member() -> None:
         "a": _member(0, natives=2, rule_v={"error": "OSError: boom"}),
         "b": _member(0, natives=1),
     }
-    assert vacuity_problems(members) == ["a: правило (c) не исполнено: OSError: boom"]
+    assert vacuity_problems(members) == ["a: rule (c) did not run: OSError: boom"]
 
 
 def test_vacuity_fails_zero_natives_among_synced_despite_a_failed_sync() -> None:
@@ -159,9 +157,7 @@ def test_vacuity_fails_zero_natives_among_synced_despite_a_failed_sync() -> None
         f"f{i}": {"sync": {"code": 1}} for i in range(5)
     }
     members["pure"] = _member(0, natives=0)
-    assert vacuity_problems(members) == [
-        "инвентаризация core: ни одного нативного файла"
-    ]
+    assert vacuity_problems(members) == ["core inventory: no native file"]
 
 
 def test_vacuity_failed_sync_with_measured_natives_is_a_fact() -> None:

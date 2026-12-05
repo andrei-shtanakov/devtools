@@ -31,7 +31,7 @@ from tests.df.launch_world import pin, put_record, record, trust_paths
 REPO = Path(__file__).resolve().parents[2]
 
 REL = "rel-a"
-OK = ProbeStatus("годен", True)
+OK = ProbeStatus("confirmed", True)
 STALE = ProbeStatus("not supported: x", False)
 
 
@@ -156,7 +156,7 @@ def test_inherited_fds_measured_before_other_imports() -> None:
         if isinstance(node, ast.ImportFrom):
             seen.append(str(node.module))
     else:
-        pytest.fail("INHERITED_FDS не присваивается на верхнем уровне")
+        pytest.fail("INHERITED_FDS is not assigned at the top level")
     assert sorted(seen) == ["__future__", "os", "resource", "sys"]
 
 
@@ -538,7 +538,7 @@ def test_check_github_http_exception_is_exit_2(
 def test_stale_pins_one_prefix_roles_joined(
     w: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """F1 (plan Task 14a): «доступ к моделям не подтверждён: <роль>: <причина>»,
+    """F1 (plan Task 14a): «model access not confirmed: <role>: <reason>»,
     the prefix once and every stale role after it, in `ROLES` order; the
     same words as doctor's `models.access`."""
     put_record(w.fake, record("run-1", REL))

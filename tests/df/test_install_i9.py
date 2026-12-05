@@ -205,7 +205,7 @@ def test_i9_switched_damaged_refused(
 def test_i9_switched_damaged_admin_entry_then_bootstrap(
     w: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """A4 x D-admin: the entry refuses before the release's code («через
+    """A4 x D-admin: the entry refuses before the release's code («through
     bootstrap»); bootstrap then reaches G1(a)."""
     rid = switched(w, "first-A4")
     damage(w, rid, "admin")
@@ -427,7 +427,7 @@ def fail_after(world: World, action: str, *, unreadable: bool = False) -> None:
 
         def facts() -> object:
             if failed[0]:
-                raise StepFailed("facts", "не читается")
+                raise StepFailed("facts", "not readable")
             return read()
 
         return facts if unreadable else read
@@ -454,7 +454,7 @@ def test_i9_backstop_keeps_other_failures(
 def test_i9_bare_deletion_first_install_other_config_refused(
     w: World, capsys: pytest.CaptureFixture[str]
 ) -> None:
-    """m-1, the prefix half of «согласован»: a first install's
+    """m-1, the prefix half of «agrees»: a first install's
     `pending.toml` deleted and `install.toml` written by hand for another
     sha -- registered, but not agreeing: G1(b)."""
     rid = switched(w, "first-A2")
@@ -786,7 +786,7 @@ def test_damaged_refusal_text(case: str) -> None:
 
 
 def test_damaged_refusal_never_advises_doctor() -> None:
-    """Every combination: no `doctor`, no «верните», generation only as a
+    """Every combination: no `doctor`, no «return», generation only as a
     prohibition."""
     for kind in ("switched", "unclosed", "pending"):
         for flags in range(16):

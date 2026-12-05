@@ -309,7 +309,7 @@ def test_setgid_parents_never_leave_a_setgid_dir(fake_world: World, crash: str) 
     are `2755`, so every directory made in them is born `S_ISGID`. `make_dir`
     must bring each to its exact mode before its own sync; a crash right
     after any `mkdir` leaves a name the retry repairs (clearing `S_ISGID` is
-    narrowing) -- never a permanent «права 2711, нужны 0711»."""
+    narrowing) -- never a permanent «mode 2711, expected 0711»."""
     w = fake_world
     w.m.linux_setgid = True
     theirs = (w.lay.root / "opt", w.lay.var.parent)

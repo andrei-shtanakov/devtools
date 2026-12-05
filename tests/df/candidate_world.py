@@ -68,7 +68,7 @@ class Candidate:
 
 def node_text(version: int) -> str:
     """The node's file at a version."""
-    return f"---\nspec_stage: requirements\n---\nтребования v{version}\n"
+    return f"---\nspec_stage: requirements\n---\nrequirements v{version}\n"
 
 
 def manifest_text(full_name: str, activation: str, files: dict[str, bytes]) -> str:

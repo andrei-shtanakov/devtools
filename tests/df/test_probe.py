@@ -797,9 +797,9 @@ def test_tracking_transition_makes_stale(before: str, after: str) -> None:
 
 
 def test_not_confirmed_status() -> None:
-    rec = record(outcome="not_confirmed", reason="access not confirmed: таймаут")
+    rec = record(outcome="not_confirmed", reason="access not confirmed: timeout")
     assert status(rec) == probe.ProbeStatus(
-        "not confirmed: access not confirmed: таймаут", False
+        "not confirmed: access not confirmed: timeout", False
     )
 
 
@@ -1436,7 +1436,7 @@ def test_missing_home_unreadable(tmp_path: Path) -> None:
 def test_pin_ready_unsupported_harness(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """Decision 9: every pin is «not supported: изоляция не подтверждена»
+    """Decision 9: every pin is «not supported: isolation not confirmed»
     and no harness is executed (an executable planted at the approved path
     leaves no mark, and no process creator is called)."""
     from df.stage2_config import ModelPin

@@ -279,7 +279,7 @@ class _accounts:
     def __enter__(self) -> dict[str, Path]:
         for name in (*MEMBERS, OUTSIDER, HISTORY, OWN):
             if _exists(name):
-                infra(f"{name} уже есть на хосте")
+                infra(f"{name} already exists on the host")
         try:
             return _create(self.top)
         except BaseException:
@@ -366,7 +366,7 @@ def _free_ids(count: int) -> list[int]:
     used = {p.pw_uid for p in pwd.getpwall()} | {g.gr_gid for g in grp.getgrall()}
     free = [n for n in range(470, 500) if n not in used]
     if len(free) < count:
-        infra("нет свободных UID/GID в 470–499")
+        infra("no free UID/GID in 470–499")
     return free[:count]
 
 
@@ -430,7 +430,7 @@ def _run(argv: list[str]) -> subprocess.CompletedProcess[str]:
 def _ok(argv: list[str]) -> None:
     done = _run(argv)
     if done.returncode != 0:
-        infra(f"{' '.join(argv)}: код {done.returncode}: {done.stderr.strip()}")
+        infra(f"{' '.join(argv)}: code {done.returncode}: {done.stderr.strip()}")
 
 
 def _brief(done: subprocess.CompletedProcess[str]) -> dict[str, object]:

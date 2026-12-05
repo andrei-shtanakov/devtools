@@ -45,9 +45,9 @@ def install_gh(top: Path) -> Path:
         with opener.open(GH_URL + asset, timeout=120) as resp:
             data = resp.read()
     except OSError as exc:
-        infra(f"загрузка {asset}: {exc}")
+        infra(f"download of {asset}: {exc}")
     if hashlib.sha256(data).hexdigest() != digest:
-        infra(f"{asset}: sha256 не совпал")
+        infra(f"{asset}: sha256 does not match")
     member = f"{asset.removesuffix('.zip').removesuffix('.tar.gz')}/bin/gh"
     if asset.endswith(".zip"):
         binary = zipfile.ZipFile(io.BytesIO(data)).read(member)

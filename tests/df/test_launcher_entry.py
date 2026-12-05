@@ -1695,8 +1695,8 @@ def test_entry_import_failure_is_refusal(tmp_path: Path) -> None:
 def test_reader_digest_failure_during_change_says_changing(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, rec: Recorder
 ) -> None:
-    """n-2: an activation between the snapshot and the digest is «состояние
-    меняется», not «повреждён»; with the generation unchanged it stays «повреждён»."""
+    """n-2: an activation between the snapshot and the digest is «state is
+    changing», not «damaged»; with the generation unchanged it stays «damaged»."""
     lay = world(tmp_path)
 
     def racing(_root: Path) -> str:

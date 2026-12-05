@@ -91,7 +91,7 @@ class Served:
         self.paths: list[str] = []
         cert, key = certs / "c.pem", certs / "k.pem"
         if OPENSSL is None:
-            pytest.skip("openssl не найден")
+            pytest.skip("openssl not found")
         assert OPENSSL is not None
         subprocess.run(
             [OPENSSL, "req", "-x509", "-newkey", "rsa:2048", "-nodes"]
@@ -968,7 +968,7 @@ def test_install_refusal_before_the_tree(fl: FakeLayout, tmp_path: Path) -> None
         _remove(cache(lay) / leftover)
 
     def offline(url: str) -> bytes:
-        raise TreeError(f"{url}: нет сети")
+        raise TreeError(f"{url}: no network")
 
     with pytest.raises(StepFailed) as exc:
         admin.install_admin(lay, ID, devtools_ref=ref, git=SYSTEM_GIT, fetch=offline)
@@ -1070,7 +1070,7 @@ def test_precheck_imports_under_dash_S(fl: FakeLayout, tmp_path: Path) -> None:
     the precheck program: `-I -B -S`, `sys.path` = stdlib + `admin/<id>` +
     `admin/<id>/site` (at the end), `governance.act_precheck` and the
     steward module it loads lazily import, `yaml` without libyaml."""
-    pytest.importorskip("steward", reason="steward — без группы governance")
+    pytest.importorskip("steward", reason="steward — without the governance group")
     world = real_site_world()
     lay = fl.layout
     ref = devtools_ref(fl)
@@ -1173,7 +1173,7 @@ def test_root_fixture_repo_installs_offline(
     shutil.rmtree(cache(lay), ignore_errors=True)  # nothing cached yet
 
     def offline(url: str) -> bytes:
-        raise TreeError(f"{url}: сеть запрещена")
+        raise TreeError(f"{url}: network is forbidden")
 
     prime_on_install(monkeypatch)
     admin.install_admin(lay, ID, devtools_ref=ref, git=SYSTEM_GIT, fetch=offline)

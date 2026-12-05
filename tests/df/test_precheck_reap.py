@@ -261,11 +261,11 @@ def test_cli_reap_reports_on_stderr(
     the run (the order against the environment reset and the program load
     is `test_cli.py::test_precheck_serve_reaps_after_reset_before_load`)."""
     monkeypatch.setattr(
-        precheck_reap, "reap", lambda uid: ([5], ["процессы не прочитаны: x"])
+        precheck_reap, "reap", lambda uid: ([5], ["processes not read: x"])
     )
     cli._reap(7)  # noqa: SLF001
     err = capsys.readouterr().err
-    assert "precheck serve: cleanup: процессы не прочитаны: x" in err
+    assert "precheck serve: cleanup: processes not read: x" in err
     assert "precheck serve: cleanup: killed [5]" in err
 
 

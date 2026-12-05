@@ -681,7 +681,7 @@ def test_precheck_program_from_another_tree_refused(tmp_path: Path) -> None:
     """The program must come from the checked admin tree: a
     `governance.act_precheck` found elsewhere (here: this checkout) is a
     refusal, never served."""
-    pytest.importorskip("steward", reason="steward — без группы governance")
+    pytest.importorskip("steward", reason="steward — without the governance group")
     with pytest.raises(cli.Refusal, match="act_precheck"):
         cli._load_serve(tmp_path)  # noqa: SLF001
 
@@ -944,7 +944,7 @@ def test_old_installer_tree_v1_served_v2_refused_by_name(
     named on stderr before the import; a v1 request is served (a v1
     verdict), a v2 one is refused `tree_incomplete` by name -- never a
     `ModuleNotFoundError`."""
-    pytest.importorskip("steward", reason="steward — без группы governance")
+    pytest.importorskip("steward", reason="steward — without the governance group")
     lay, read = _precheck_world(tmp_path, os.getuid())
     tree = _old_installer_tree(lay)
     sys.path.insert(0, str(tree))

@@ -312,10 +312,10 @@ def test_relative_path_refused(
 def test_untrusted_path_refused(w: World, capsys: pytest.CaptureFixture[str]) -> None:
     """The same policy as every approved CLI (spec 3.10), asked about
     exactly `{"openssl": PATH}`; a problem refuses before any change."""
-    seen = record_policy(w, {"openssl": ["владелец не root"]})
+    seen = record_policy(w, {"openssl": ["owner is not root"]})
     before = files(w)
     assert w.writer(SET) == 2
-    assert "openssl: владелец не root" in capsys.readouterr().err
+    assert "openssl: owner is not root" in capsys.readouterr().err
     assert files(w) == before
     assert seen == [{"openssl": OPENSSL}]
 
@@ -333,11 +333,11 @@ def test_same_value_no_longer_trusted_is_refused(
     passing §3.10 is refused with the reason, not reported unchanged."""
     assert w.writer(SET) == 0
     capsys.readouterr()
-    record_policy(w, {"openssl": ["владелец не root"]})
+    record_policy(w, {"openssl": ["owner is not root"]})
     before = files(w)
     assert w.writer(SET) == 2
     err = capsys.readouterr().err
-    assert "openssl: владелец не root" in err
+    assert "openssl: owner is not root" in err
     assert "unchanged" not in err
     assert files(w) == before
 
@@ -574,10 +574,10 @@ def test_cli_set_gh_refuses_untrusted_path(
     """The approved-CLI policy first: an untrusted `gh` is refused before
     it is ever run (no `--version`), nothing changes."""
     gh = fake_gh(tmp_path)
-    seen = record_policy(w, {"gh": ["владелец не root"]})
+    seen = record_policy(w, {"gh": ["owner is not root"]})
     before = files(w)
     assert w.writer(set_gh(gh)) == 2
-    assert "gh: владелец не root" in capsys.readouterr().err
+    assert "gh: owner is not root" in capsys.readouterr().err
     assert files(w) == before
     assert seen == [{"gh": gh}]
     assert not (tmp_path / "gh.log").exists()

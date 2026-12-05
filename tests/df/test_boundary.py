@@ -553,11 +553,11 @@ def test_inspection_failure_is_a_problem(
     rel = make_release(tmp_path)
 
     def broken(path: Path) -> LibDeps:
-        raise StepFailed("cli", "otool не установлен")
+        raise StepFailed("cli", "otool is not installed")
 
     monkeypatch.setattr(plat, "linked_libraries", broken)
     found = problems(rel)
-    assert len(found) == 2 and all("otool не установлен" in p for p in found)
+    assert len(found) == 2 and all("otool is not installed" in p for p in found)
 
 
 # ---------- (d) links, (e) entrypoints, (f) .pth ----------
@@ -1328,7 +1328,7 @@ def test_transfer_check_refuses_build_home_leftovers(
     fake_layout: FakeLayout,
 ) -> None:
     """S1-R9-N1 / R33.F3: real `find` through the fake `run_as`; the twin
-    «transfer_check со скрытой очисткой build_home» must fail the same rule."""
+    «transfer_check with a hidden cleanup of build_home» must fail the same rule."""
     fake_layout.make_dirs()
 
     def hidden_cleanup(*args: object, **kw: object) -> TransferResult:

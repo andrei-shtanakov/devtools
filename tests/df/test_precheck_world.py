@@ -329,5 +329,5 @@ def test_memory_row_skips_before_the_observer() -> None:
     )
     assert done.returncode == 0, done.stdout[-2000:]
     assert "passed" not in done.stdout and "failed" not in done.stdout
-    assert "root-приёмка: нужны euid 0" in done.stdout
+    assert "root acceptance: needs euid 0" in done.stdout
     assert " skipped" in done.stdout

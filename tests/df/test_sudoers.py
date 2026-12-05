@@ -179,7 +179,7 @@ def test_validate_not_launched(monkeypatch: pytest.MonkeyPatch) -> None:
     assert sudoers.validate("text\n") == ["/usr/sbin/visudo: did not start"]
 
 
-@pytest.mark.skipif(not VISUDO_USABLE, reason="нет /usr/sbin/visudo")
+@pytest.mark.skipif(not VISUDO_USABLE, reason="no /usr/sbin/visudo")
 def test_validate_real_visudo() -> None:
     """Classic sudo: the real visudo accepts the text and rejects a broken one.
     sudo-rs (Ubuntu 26.04 and later; its visudo rejects `log_output`): v1
@@ -193,7 +193,7 @@ def test_validate_real_visudo() -> None:
     assert sudoers.validate(broken) != []
 
 
-@pytest.mark.skipif(not VISUDO_USABLE, reason="нет /usr/sbin/visudo")
+@pytest.mark.skipif(not VISUDO_USABLE, reason="no /usr/sbin/visudo")
 def test_visudo_accepts_rendered_text() -> None:
     """As in 2a: the host's visudo accepts the whole rendered text, now with
     `command_timeout` and the input-log keys of the `df-precheck` binding;

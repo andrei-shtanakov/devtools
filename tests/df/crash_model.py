@@ -9,7 +9,7 @@ rules (spec 2026-10-13-df-installer-design.md §3.3 "Synchronization",
 
 - R1 A sync of a regular file (`sync_file`) makes durable its content, mode
   and owner -- never its name. On macOS a bare `os.fsync` of a file is not
-  one (§3.3: «Файл -- F_FULLFSYNC на macOS»); `fcntl(F_FULLFSYNC)` outside
+  one (§3.3: «A file — `F_FULLFSYNC` on macOS»); `fcntl(F_FULLFSYNC)` outside
   `fsutil` (the entry's stdlib copy) is.
 - R2 A sync of a directory (`sync_dir`, its own fsync) makes durable its
   entries -- names to objects, a symbolic link by its target -- and its own
@@ -32,8 +32,8 @@ rules (spec 2026-10-13-df-installer-design.md §3.3 "Synchronization",
 - R5 A name durable in two directories (a rename synced at the destination
   only) comes back in both -- a file as one inode (a hard link), a
   directory as a copy whose objects keep their identity through `origin`;
-  a rename synced at the source only is lost from both (spec: «имя
-  долговечно в карантине раньше, чем уходит из родителя»).
+  a rename synced at the source only is lost from both (spec: «the name
+  is durable in the quarantine before it leaves the parent»).
 - R6 An OS crash is a new boot: `fsutil.boot_id` changes.
 - R7 A process crash (`Crash`, raised at a trapped point or by `kill_now`)
   leaves the filesystem exactly as at that point: `reap` undoes what the
@@ -52,7 +52,7 @@ loses *all* unsynced effects at once -- a real journaling filesystem may
 also persist a part of them (a periodic commit: a half-done `rmtree` back
 as a partial tree). Only the two extremes are modeled: a process crash
 keeps everything, an OS crash nothing unsynced; a prefix is not tested
-(the evidence's level «не испытано»).
+(the evidence's level «not tested»).
 
 Identity: every observed object gets a model id, and the model keeps a
 descriptor open on it (a pin), so an inode number is never reused while

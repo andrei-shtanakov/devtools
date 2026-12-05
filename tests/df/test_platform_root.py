@@ -49,7 +49,7 @@ from tests.df.root_world import (
 pytestmark = pytest.mark.root
 
 #: The xfail of an unavailable observer (Task 13 Step 2): not a PASS.
-UNOBSERVED = "наблюдатель недоступен: гарантия §3.3 не подтверждена"
+UNOBSERVED = "observer unavailable: the guarantee of §3.3 is not confirmed"
 _LIBC = "/usr/lib/libSystem.B.dylib" if sys.platform == "darwin" else None
 
 #: The absolute paths `run_as`/`spawn_as`/account creation execute, per OS.
@@ -359,8 +359,8 @@ def _ctypes_open(path: Path) -> None:
 # ---------- 13-C: sudo -l, approved CLI, setgid, loader, ACL ----------
 
 PLATFORM = plat.detect_platform()
-LINUX_ONLY = pytest.mark.skipif(sys.platform != "linux", reason="только Linux")
-MACOS_ONLY = pytest.mark.skipif(sys.platform != "darwin", reason="только macOS")
+LINUX_ONLY = pytest.mark.skipif(sys.platform != "linux", reason="Linux only")
+MACOS_ONLY = pytest.mark.skipif(sys.platform != "darwin", reason="macOS only")
 
 
 def _evidence(relative: str, text: str) -> None:
@@ -485,7 +485,7 @@ def _grant_write(directory: Path) -> None:
 def _setfacl() -> str:
     found = shutil.which("setfacl", path="/usr/bin:/bin")
     if found is None:
-        infra("setfacl не найден (пакет acl)")
+        infra("setfacl not found (package acl)")
     assert found is not None
     return found
 
@@ -508,7 +508,7 @@ def test_step2_and_lock_under_setgid_parents_real_linux(root_world: RootWorld) -
     probe_dir.mkdir()
     born_setgid = bool(os.stat(probe_dir).st_mode & stat.S_ISGID)
     probe_dir.rmdir()
-    assert born_setgid, "ядро не наследует S_ISGID: тест ничего не проверяет"
+    assert born_setgid, "the kernel does not inherit S_ISGID: the test checks nothing"
     assert root_world.bootstrap(root_world.init_argv()) == cli.EXIT_OK
     assert_committed(root_world.layout)
     final = dict(install.prep_dirs(lay))
@@ -559,7 +559,7 @@ def test_linux_loader_residuals(root_world: RootWorld, controls: Controls) -> No
         needed = _needed_closure(Path(os.path.realpath(path)))
         missing = needed - {Path(p).name for p in loaded[name]}
         if missing:  # fail-closed instrument (13-C review M3)
-            infra(f"{name}: LD_DEBUG не показал {sorted(missing)}: {loaded[name]}")
+            infra(f"{name}: LD_DEBUG did not show{sorted(missing)}: {loaded[name]}")
     outside = {
         name: [p for p in paths if not _system_object(p)]
         for name, paths in loaded.items()

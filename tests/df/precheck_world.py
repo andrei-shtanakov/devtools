@@ -62,7 +62,7 @@ from tests.df.roles_world import (
 
 WS = "ws-acc"
 NODE = "requirements"
-H_REQ = self_hash_v("---\nspec_stage: requirements\n---\nтело\n", "review/v1")
+H_REQ = self_hash_v("---\nspec_stage: requirements\n---\nbody\n", "review/v1")
 PIN = PolicyPin(
     "df-fixture/approval-policy", "main", "p" * 40, {"policy/modes.yaml": "0" * 64}
 )
