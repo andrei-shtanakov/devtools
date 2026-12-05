@@ -441,7 +441,7 @@ the review converges.
     - `sync_dir(fd_or_path: int | Path) -> SyncNote`: `os.fsync` of the directory descriptor. On
       macOS `F_FULLFSYNC` is then tried; `EINVAL`/`ENOTSUP` give
       `SyncNote.FULLFSYNC_UNSUPPORTED` (goes into the evidence), another error is raised.
-      As built (Task 7, R33.F10, decision (а)): every such refusal is also accumulated in
+      As built (Task 7, R33.F10, decision (a)): every such refusal is also accumulated in
       a per-process set — `sync_notes() -> frozenset[int]` (the `st_dev` of the directories),
       `reset_sync_notes()`; the primitives do not pass `SyncNote` upwards, the set is written into the journal by
       `drive` (`sync-note`), Task 13 moves it into the evidence;
@@ -2077,7 +2077,7 @@ of the preflight check); Linux was not measured — the measurements are handed 
   - `BinClass`, `classify_bin(path)` — the first 4 bytes: any of the 8 Mach-O magics
     (`MACHO_MAGIC`) or `ELF_MAGIC` → `native`; `#!` → `script`; anything else → `other`. The reading
     is through `open_regular`: a link or not a regular file — `TreeError` (F10).
-  - `EnvPaths`, `env_paths(release_dir, repo)` — rule (б) and the allowed directories
+  - `EnvPaths`, `env_paths(release_dir, repo)` — rule (b) and the allowed directories
     of the environment (F3, F4, F19): `venv/<r>/pyvenv.cfg` is mandatory, it is parsed as CPython does:
     the lines — by `\n` (one trailing `\r` is stripped), `key.strip().lower()`,
     `value.strip()`. getpath splits by `\n`, `site.py` — by `\r`/`\n`/`\r\n` and takes
@@ -2097,15 +2097,15 @@ of the preflight check); Linux was not measured — the measurements are handed 
     `run_command`, not `run_as`). It never raises for a tree (F11): every refusal is
     a line `"<rel>: <reason>"`. The environments are exactly the keys of `expected`; anything extra in `venv/` is
     a problem. The checks:
-    - **(а)** every executable regular file in `venv/<r>/bin`: `native` (checked by (в)) or
+    - **(a)** every executable regular file in `venv/<r>/bin`: `native` (checked by (c)) or
       `script` with one of the two heads of `script_heads` byte for byte (F1, F2: the interpreter is
       exactly the `bin/python` of its own environment); anything else is a refusal. Links in `bin` — only `python`,
       `python3`, `python3.X`, each resolves inside the tree into `python/<key>/bin/python3.X`
       (a regular `native`); no `python` — a refusal; another link — a refusal (F2);
-    - **(б)** `env_paths` for every environment; any name `pyvenv.cfg` (by `casefold`) in
+    - **(b)** `env_paths` for every environment; any name `pyvenv.cfg` (by `casefold`) in
       `venv/<r>/bin` is a refusal: `site.py` reads it first (F4); all environments name one
       and the same `python/<key>`, the key has the platform triple (F19);
-    - **(в)** every regular Mach-O/ELF of the release (F9): `LC_DYLD_ENVIRONMENT` — a refusal;
+    - **(c)** every regular Mach-O/ELF of the release (F9): `LC_DYLD_ENVIRONMENT` — a refusal;
       a loader outside `SYSTEM_LIB_DIRS` — a refusal; every search path after the substitution of
       `@loader_path` / `$ORIGIN` / `${ORIGIN}` by its own directory is inside the tree (a directory) or
       under `SYSTEM_LIB_DIRS`; an empty one, another substitution, a relative one, anything else — a refusal;
@@ -2113,30 +2113,30 @@ of the preflight check); Linux was not measured — the measurements are handed 
       is looked up by its own search paths; `@loader_path/x`, `$ORIGIN/x`, an absolute one inside
       the release — an existing regular file inside the tree; an ELF soname — its own paths, then
       `dependency_problems` (`LOADER_DIRS`); anything else — `dependency_problems`;
-    - **(г)** `check_links(release_dir, release_dir)` is empty;
-    - **(д)** every name of `expected[r]` — `select_names(bin, exact=name)` strictly (a match
+    - **(d)** `check_links(release_dir, release_dir)` is empty;
+    - **(e)** every name of `expected[r]` — `select_names(bin, exact=name)` strictly (a match
       that holds only when case is ignored is a refusal, F12), a regular file with an execute bit, the class `script`;
-    - **(е)** the `pth_problems` of every environment is empty (a `TreeError` of the walk is a line);
-    - **(ё)** the owner's decision of 22.10: `sitecustomize` (the `casefold` name equals
+    - **(f)** the `pth_problems` of every environment is empty (a `TreeError` of the walk is a line);
+    - **(g)** the owner's decision of 22.10: `sitecustomize` (the `casefold` name equals
       `sitecustomize` or starts with `sitecustomize.`; only the top level of the directory) in
       the `site-packages` of the environment, `python/<key>/lib/python3.X` and its `lib-dynload`; any
       `*._pth` (`casefold`) in `venv/<r>/bin`, `python/<key>/bin`, `python/<key>/lib`;
       an existing `python/<key>/lib/python3XY.zip` (F5).
-    - **(ё), the class of startup files** (review round 1, F2): `STARTUP_FILES` is one table
+    - **(g), the class of startup files** (review round 1, F2): `STARTUP_FILES` is one table
       `StartupFile(where, name, reader, rule)` of all the paths that getpath and `site.py` of
-      CPython 3.12 read at startup: `pyvenv.cfg` ×3 (`venv/<r>` — mandatory, (б); `venv/<r>/bin`
+      CPython 3.12 read at startup: `pyvenv.cfg` ×3 (`venv/<r>` — mandatory, (b); `venv/<r>/bin`
       and `python/<key>` — forbidden), `*._pth` at three places, `python3XY.zip` (only
       an absent one), at `home` = `python/<key>/bin` — `pybuilddir.txt`, `Modules`
       (`Setup.local`) and `lib` (the prefix search) are forbidden (the probes of 22.10: both build markers
       substitute `lib-dynload`/the zip even under `-I`, a `sitecustomize` from the substituted directory
       was executed), the landmarks `lib/python3.X/os.py` and `lib-dynload` are mandatory; `.pth` and
-      `sitecustomize` — by a reference to the rules (е)/(ё). The check goes by the table.
+      `sitecustomize` — by a reference to the rules (f)/(g). The check goes by the table.
       `base_bin_names(minor)` is the allowlist of `python/<key>/bin` (the measurement of uv 0.11.23:
       `2to3`, `2to3-3.X`, `idle3`, `idle3.X`, `pip`, `pip3`, `pip3.X`, `pydoc3`, `pydoc3.X`,
       `python`, `python3`, `python3-config`, `python3.X`, `python3.X-config`); another name is
-      a refusal. Outside the table the files of the interpreter are not checked (§3.5): (ж) does not prove
+      a refusal. Outside the table the files of the interpreter are not checked (§3.5): (h) does not prove
       the absence of startup code in them.
-    - **(ё), the structural rule** (review round 2, N1–N3; the third finding of the class — the mechanism
+    - **(g), the structural rule** (review round 2, N1–N3; the third finding of the class — the mechanism
       changes, not the list): `chain_dirs(env)` is an allowlist with the type (`file`/`dir`/`link`/
       `entry`) of every directory of the `search_up` chain of getpath from `home` to the root of the release:
       `python/<key>/bin` (14 names, `entry`), `python/<key>` (`bin`, `BUILD`, `include`,
@@ -2145,9 +2145,9 @@ of the preflight check); Linux was not measured — the measurements are handed 
       (including a case twin) or type is a refusal. The rows of the table for the walk:
       `python/lib`, `<release>/lib`, `python/<key>/lib/lib` (the known libpython). The landmarks
       `required` are checked by type through `lstat` (`os.py` — a file, `lib-dynload` —
-      a directory, N2). `usercustomize` is a reference row to (б)/(ж) (N3). Above the root of the release —
+      a directory, N2). `usercustomize` is a reference row to (b)/(h) (N3). Above the root of the release —
       directories of root (the premise of §3.10).
-    - **(б)/(а), the pinned starts of the walks** (review round 3, N4/N5; the probes: the prefix — from
+    - **(b)/(a), the pinned starts of the walks** (review round 3, N4/N5; the probes: the prefix — from
       the real directory of the base executable file, the exec_prefix — from the lexical
       directory of the target of `venv/<r>/bin/python`; with a copy both walks go from `home`):
       `venv/<r>/bin/python` is a link with the text exactly `<release>/python/<alias>/bin/python3.X`;
@@ -2157,7 +2157,7 @@ of the preflight check); Linux was not measured — the measurements are handed 
       The check is by the text, not by the resolution (the measurement: `uv` writes the form with the alias).
 
     The named limitation (Task 7a, `DECLARED_LIMIT`): `installed_distributions` does not see code without
-    distribution metadata; (а)–(ё) do not close it, `RECORD` is not checked in v1.
+    distribution metadata; (a)–(g) do not close it, `RECORD` is not checked in v1.
   - `TransferResult(problems: list[str], python_declared: dict[str, str])`.
   - `transfer_check(release_dir, layout, *, user, expected) -> TransferResult` — §3.3 item 5;
     the kind `builder` (`CALLS`, F8): it removes nothing. Effects: `run_as(df-build)+`. All
@@ -2168,18 +2168,18 @@ of the preflight check); Linux was not measured — the measurements are handed 
     -mindepth 1 -maxdepth 1 ( -name tmp -o -name cache ) -print`: a non-empty output —
     "build_home leftovers" and not a single launch further; any failure of `find` is an infrastructure
     problem. Then for every repo of `expected`:
-    - **(ж)** `venv/<r>/bin/python` without `-I` (but with `-P`) and with `-I`, `-c` prints
+    - **(h)** `venv/<r>/bin/python` without `-I` (but with `-P`) and with `-I`, `-c` prints
       `[sys.path, site.ENABLE_USER_SITE, sys.version]`; the answer is exactly such a list, otherwise
       a problem. `-P` (CPython ≥ 3.11) does not put the cwd (`build_home`, writable by `df-build`) into
       `sys.path`: otherwise a module from there (`json.py`) would forge the answer of the probe; the launch without `-I`
       still measures the behaviour of `pyvenv.cfg`/`site` (the security review of Task 8).
       An empty element of `sys.path` is a problem. Every element is absolute and resolves inside the tree into
-      **its own** directories (ё) of this repo (the `site-packages` of its own environment, the stdlib,
+      **its own** directories (g) of this repo (the `site-packages` of its own environment, the stdlib,
       `lib-dynload`; F13); the only exception is an absent `python3XY.zip` in
       `python/<key>/lib` (F5). An element on which the resolution raises (NUL,
       ENAMETOOLONG) is a problem line (review round 1, F3). `ENABLE_USER_SITE` is exactly `False`. The `sys.version` of both
       launches coincides and is recorded into `python_declared[r]`;
-    - **(з)** every script of `expected[r]` is launched with `--help`, regardless of the kind of
+    - **(i)** every script of `expected[r]` is launched with `--help`, regardless of the kind of
       `shebang`: the code 0 within 60 s; stdout is not read.
   - `df/routes.py` (F6): the leaves `static_problems` and `transfer_check` are in `acceptance_calls`,
     the keys are removed from `LATER_LEAVES`. The expected inventory is `expected_entrypoints(refs[r])` for
@@ -2213,7 +2213,7 @@ def test_missing_python_link_refused(tmp_path, deps): ...
 def test_pyvenv_home_outside_refused(tmp_path, deps): ...
 def test_pyvenv_home_must_be_canonical_python_bin(tmp_path, deps, home): ...  # ., //, lib, ..
 @pytest.mark.parametrize("defect", ["missing", "no-home", "no-include-system-site-packages"])
-def test_pyvenv_cfg_is_mandatory(tmp_path, deps, defect): ...   # (б) the owner's decision of 22.10
+def test_pyvenv_cfg_is_mandatory(tmp_path, deps, defect): ...   # (b) the owner's decision of 22.10
 def test_pyvenv_system_site_value(tmp_path, deps, line, ok): ...  # False/false — yes; true/yes — no
 def test_pyvenv_cfg_line_break_differential_refused(tmp_path, deps, joint): ...
     # "home = <inside>\x0bhome = /elsewhere", \f, \x1c–\x1e, \x85, U+2028/2029, NUL
@@ -2233,18 +2233,18 @@ def test_native_rules_refuse(tmp_path, deps, libdeps, needle): ...  # LC_DYLD_EN
     # @rpath not found, an escape through @loader_path, a bare name on macOS
 def test_rpath_inside_release_by_absolute_path_accepted(tmp_path, deps): ...
 def test_inspection_failure_is_a_problem(monkeypatch, tmp_path): ...   # F11
-def test_escaping_link_refused(tmp_path, deps): ...          # (г)
+def test_escaping_link_refused(tmp_path, deps): ...          # (d)
 def test_missing_expected_entrypoint_refused(tmp_path, deps): ...
 def test_entrypoint_in_wrong_case_refused(tmp_path, deps): ...   # F12
 def test_entrypoint_must_be_an_executable_script(tmp_path, deps): ...
-def test_stray_pth_refused(tmp_path, deps): ...              # (е)
+def test_stray_pth_refused(tmp_path, deps): ...              # (f)
 def test_untrusted_pth_walk_is_a_problem(tmp_path, deps): ...   # TreeError → a line
 def test_unexpected_environment_refused(tmp_path, deps): ...
 def test_missing_environment_refused(tmp_path, deps): ...
 @pytest.mark.parametrize("name", ["sitecustomize.py", "sitecustomize.pyc",
                                   "sitecustomize.cpython-312-darwin.so", "sitecustomize/",
                                   "SiteCustomize.py"])
-def test_sitecustomize_refused(tmp_path, deps, name): ...    # (ё); the case — by casefold
+def test_sitecustomize_refused(tmp_path, deps, name): ...    # (g); the case — by casefold
 def test_sitecustomize_lookalikes_allowed(tmp_path, deps): ...
 @pytest.mark.parametrize("where", ["venv-site-packages", "python-stdlib",
                                    "python-lib-dynload"])
@@ -2285,7 +2285,7 @@ def test_help_outcomes_are_problems(runner, tmp_path, outcome, needle): ...  # t
 def test_launch_failure_is_problem_not_pass(runner, tmp_path): ...   # launched=False
 def test_runtime_sys_path_outside_refused(runner, tmp_path): ...     # /Users/x/site
 def test_runtime_sys_path_outside_checked_dirs_refused(runner, tmp_path, extra): ...
-    # (ж): the site-packages of the base Python, of a foreign environment (F13), bin, a walk through ..
+    # (h): the site-packages of the base Python, of a foreign environment (F13), bin, a walk through ..
 def test_runtime_sys_path_unresolvable_refused(runner, tmp_path, item): ...
 def test_present_zip_on_sys_path_refused(runner, tmp_path): ...      # F5
 def test_empty_sys_path_element_refused(runner, tmp_path, isolated): ...  # '' = cwd
@@ -2316,7 +2316,7 @@ def test_twin_transfer_check_with_hidden_build_home_cleanup(monkeypatch, fl): ..
   every disabled rule fails a test (`task-8-impl-report.md`).
 - [x] **Step 5: Commit** `feat(df): execution-chain boundary, entrypoint inventory, transfer
   check`; `docs(df): Task 8 as built; boundary rules in spec 3.4, Task 9/12/13/14 items`;
-  `fix(df): pyvenv.cfg split as CPython does; (ж) probe with -P` and a `docs(df): …` to it;
+  `fix(df): pyvenv.cfg split as CPython does; (h) probe with -P` and a `docs(df): …` to it;
   `fix(df): Task 8 review round 1 — startup-file table, lone CR, hostile sys.path` and
   a `docs(df): …` to it; `fix(df): Task 8 review round 2 — allowlist getpath's search_up
   chain` and a `docs(df): …` to it; `fix(df): Task 8 review round 3 — pin the start points of
@@ -2617,7 +2617,7 @@ a defect in the durability of the mode of created directories was found and fixe
 `fsutil.make_dir`/`create_file`/`exact_mode`, spec §3.3 "Created objects"), 9-D1 (I9 —
 the owner's decision of 23.10, R51–R53: the guards G1–G4 and the corrected instruction, spec §3.8
 "Damage under an unfinished installation"), 9-D2 (the crash matrix and the families of twins,
-the budget R49 → R55), 9-D3 (this text). Variant (б) of I9 (returning `current` to the former release)
+the budget R49 → R55), 9-D3 (this text). Variant (b) of I9 (returning `current` to the former release)
 is not implemented. The measurements — macOS arm64; the Linux branches (the inheritance of `S_ISGID`, the account through
 `main`, the matrix on a real Linux FS) — Task 13.
 
@@ -3974,7 +3974,7 @@ def test_boundary_on_real_release(root_world): ...
     # but not on Linux: the linking of the PBS interpreter with libpython3.X.so.1.0 (RUNPATH
     # $ORIGIN/../lib) and whether lib/libpython3.X.so.1.0._pth is read then; the RPATH/RUNPATH
     # of the wheels of core (manylinux .libs, a soname without RPATH); the threshold of uv's switch to the sh trampoline;
-    # the sys.path of both launches (ж); the composition of python/<key>/bin of PBS on Linux — measured
+    # the sys.path of both launches (h); the composition of python/<key>/bin of PBS on Linux — measured
     # by the controller on 22.10 (a one-off VM podman amd64, uid 1000, uv 0.11.23, `uv python
     # install 3.12.13`): the same 14 names as on macOS; in the same place python/ = {.gitignore, .lock,
     # .temp, the alias link, the directory of the key}, python/<key> = {BUILD, bin, include, lib,
@@ -3985,8 +3985,8 @@ def test_boundary_on_real_release(root_world): ...
     # <rel>/python/<key>/bin/python3.12`) — the same forms with the alias and the same home as on
     # macOS: the pins are measured on both OSes, CI confirms; the $ORIGIN of a library
     # loaded through a file link in another directory (glibc takes the directory of the load path,
-    # (в) — the real directory; review of Task 8, round 1, nit 5). A divergence from the rules
-    # (в)/(ж) is a finding, not an edit of the test
+    # (c) — the real directory; review of Task 8, round 1, nit 5). A divergence from the rules
+    # (c)/(h) is a finding, not an edit of the test
 @pytest.mark.parametrize("case", ["uid0", "admin-group", "foreign-home", "not-in-accounts"])
 def test_preexisting_build_user_refused_before_build(root_world, case): ...
     # a separate decoy account; not a single build process is launched
@@ -4103,7 +4103,7 @@ def test_linux_loader_residuals(root_world): ...
   - "checked by crash injection (`проверено внедрением сбоев`): …" and "designed, not tested
     (`спроектировано, не испытано`): a power loss" (§3.3);
   - "FULLFSYNC: directories without `F_FULLFSYNC` — the `sync-note` lines of the journal of `drive`" per
-    macOS cell (decision (а), Task 7, R33.F10); no lines — "all directories accepted
+    macOS cell (decision (a), Task 7, R33.F10); no lines — "all directories accepted
     F_FULLFSYNC" (`все каталоги приняли`);
   - next to it — the line `distributions-note` of the step `verify` per cell (Task 7a): the check of the composition
     is named as it is — "distribution metadata agree with the lock (declared); this does not
@@ -4125,7 +4125,7 @@ def test_linux_loader_residuals(root_world): ...
   `uv python install` and before `uv sync` removes as `df-build` the measured list
   `TCLTK_REMOVED_3_12_13` (`rm -r` without `-f`: an absent record is a drift and a refusal of the step
   `strip-tcltk` with the hint "re-measure the list"); a Python of the profile without a list is a refusal of the step
-  `manifest` before changes to the host (and again in `run_build` before the first command). Rule (в) does not
+  `manifest` before changes to the host (and again in `run_build` before the first command). Rule (c) does not
   change. The tests: the exactness of the list and one composition on both OSes, the order and the user of the step,
   the refusal on drift (`test_build.py`); the measurement of both `uv` keys (`network`); the root test
   `test_installed_python_has_no_tk_but_core_works` (no `tkinter`/`turtle`; `ssl`,
@@ -4179,7 +4179,7 @@ def test_linux_loader_residuals(root_world): ...
   also carries a repetition of the inventory of the native artifacts of `core` (Task 14-B, `CORE_PINS`,
   the owner's decision of 26.10): the inputs of the measurement are the master of the members as of 26.10, not the pins of the manifest;
   the first manifest with the pins of `core` or any change of a pin is a new run before the live installation,
-  rule (в) does not change.
+  rule (c) does not change.
 - [ ] **Step 2: The documentation** — the row `df/` in the table of CLAUDE.md and the README section:
   - what stage 1 does;
   - the first installation: `sudo /usr/bin/python3 -I -B -S <devtools checkout>/df/bootstrap.py init

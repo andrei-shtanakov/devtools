@@ -403,7 +403,7 @@ def test_unsupported_size_of_a_blocked_root_not_checked(
     l3: L3, findings: list[dict[str, str]]
 ) -> None:
     """I-2: `blocked` does not name its cause -- an earlier registered
-    finding, a record-violation, a pending or a `db_restore` event, or К.
+    finding, a record-violation, a pending or a `db_restore` event, or K.
     «not checked», neutral text; the epochs exit only as one possibility."""
     l3.trust = status_line("blocked", findings=[_finding(f["kind"]) for f in findings])
     c = l3.checks()["trust.unsupported_size"]
@@ -543,7 +543,7 @@ def listed(line: bytes, rows: list[dict[str, object]], omitted: int = 0) -> byte
 
 
 def test_listing_names_the_k_cause_epochs(l3: L3) -> None:
-    """A К event naming `unsupported_size: epochs`: «broken» with the field
+    """A K event naming `unsupported_size: epochs`: «broken» with the field
     and `EPOCHS_EXIT` -- only because the event says so."""
     l3.trust = listed(
         status_line("blocked"),
@@ -553,7 +553,7 @@ def test_listing_names_the_k_cause_epochs(l3: L3) -> None:
     c = checks["trust.unsupported_size"]
     assert c.status == "broken"
     want = (
-        "event 1 (conservative event (К), pending): unsupported_size: "
+        "event 1 (conservative event (K), pending): unsupported_size: "
         f"epochs — {setup_trust.EPOCHS_EXIT}"
     )
     assert c.problems == (want,)
@@ -563,7 +563,7 @@ def test_listing_names_the_k_cause_epochs(l3: L3) -> None:
 
 
 def test_listing_other_causes_never_offer_epochs(l3: L3) -> None:
-    """A registered finding, a record-violation and a К of another typed
+    """A registered finding, a record-violation and a K of another typed
     status (`irreproducible: ...`): named by kind in `trust.status`;
     `trust.unsupported_size` is `ok` (none is a size event) and never shows
     the epochs exit."""
@@ -576,14 +576,14 @@ def test_listing_other_causes_never_offer_epochs(l3: L3) -> None:
     checks = l3.checks()
     size = checks["trust.unsupported_size"]
     assert size.status == "ok"
-    assert size.reason.startswith("К for another reason: event 3 (")
+    assert size.reason.startswith("K for another reason: event 3 (")
     assert setup_trust.EPOCHS_EXIT not in size.reason
     problems = checks["trust.status"].problems
     assert problems[1:4] == (
         "event 1 (finding, registered E1): ruleset_missing: no ruleset",
         "event 2 (violation (record-violation), registered E1): pushed to main",
         (
-            "event 3 (conservative event (К), registered E1): "
+            "event 3 (conservative event (K), registered E1): "
             "irreproducible: policy_pin_mismatch"
         ),
     )
@@ -595,24 +595,24 @@ def test_listing_other_causes_never_offer_epochs(l3: L3) -> None:
     ["root first seen after a restore of the database", "irreproducible: x"],
 )
 def test_listing_untyped_k_is_not_checked(l3: L3, reason: str) -> None:
-    """Re-review N-2/N-7: a К whose reason is not a typed status of the
+    """Re-review N-2/N-7: a K whose reason is not a typed status of the
     closed set does not prove the size -- «not checked», the epochs exit
     only as a possibility."""
     l3.trust = listed(status_line("blocked"), [_row("conservative", reason)])
     c = l3.checks()["trust.unsupported_size"]
     assert c.status == "not checked"
-    assert c.reason.startswith("К for another reason: event 1 (")
+    assert c.reason.startswith("K for another reason: event 1 (")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
 
 def test_listing_unnamed_k_is_not_checked(l3: L3) -> None:
-    """Paid review #708: a К without a reason (e.g. a verdict bound before the
+    """Paid review #708: a K without a reason (e.g. a verdict bound before the
     publisher refused an empty reason) never proves the size -- «не
     проверено», the epochs exit only as a possibility, never `ok`."""
     l3.trust = listed(status_line("blocked"), [_row("conservative", None)])
     c = l3.checks()["trust.unsupported_size"]
     assert c.status == "not checked"
-    assert c.reason.startswith("К for another reason: event 1 (")
+    assert c.reason.startswith("K for another reason: event 1 (")
     assert c.reason.endswith(doctor.EPOCHS_MAYBE)
 
 

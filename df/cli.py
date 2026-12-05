@@ -747,7 +747,7 @@ def _probe_models(args: argparse.Namespace, lay: Layout, read: ReadResult) -> in
     no generation bracket). `--product` is refused until the registry lands
     (R64). Each role's outcome is printed; the exit code is 0 only when at
     least one probe ran and no role ended in an exception — a run where
-    every role was refused («not checked» / «не поддерживается») probed
+    every role was refused ("not checked" / "not supported") probed
     nothing and is a refusal, 2 (M7; PR #630 review)."""
     if os.geteuid() != ROOT_UID:
         raise Refusal("doctor --probe-models: sudo required")

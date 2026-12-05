@@ -100,7 +100,7 @@ IRREPRODUCIBLE_REASONS = frozenset(
 #: The checker's `unsupported_size: <field>` reasons (the fields of
 #: `governance.act_trust_findings.UnsupportedSize`; a test pins the set):
 #: a verdict of that status with any other reason -- an empty one included
-#: -- is unbound, so every К of `unsupported_size` names its field (paid
+#: -- is unbound, so every K of `unsupported_size` names its field (paid
 #: review #708).
 UNSUPPORTED_REASONS = frozenset(
     f"unsupported_size: {field}"

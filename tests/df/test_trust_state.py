@@ -1001,7 +1001,7 @@ def _plant(
 
 
 def test_blocking_listing_names_kind_root_and_k_cause(lay: Layout) -> None:
-    """Each blocking event with its root and kind: К carries its named cause
+    """Each blocking event with its root and kind: K carries its named cause
     (`unsupported_size: epochs`), a finding its kind, a restore event of an
     old root (R2, not bound) is listed under R2 -- the current root first."""
     accept(lay, H1, 1)
@@ -1029,7 +1029,7 @@ def test_blocking_listing_names_kind_root_and_k_cause(lay: Layout) -> None:
 
 def test_blocking_listing_follows_each_roots_rule(lay: Layout) -> None:
     """`registered(E)` below a root's accepted last epoch is not blocking;
-    a К event without a cause has none; the listing is capped."""
+    a K event without a cause has none; the listing is capped."""
     accept(lay, H1, 3)
     with perimeter.open_db(lay) as db, perimeter.write(db.conn):
         for i, epoch in enumerate((2, 3)):
@@ -1060,7 +1060,7 @@ def test_blocking_kinds_pinned() -> None:
 
 def test_restore_admission_keeps_the_size_cause(lay: Layout) -> None:
     """Re-review N-2: after a restore, the first observation of a root writes
-    the admission К under its own key; a later К of the same ctx with
+    the admission K under its own key; a later K of the same ctx with
     `unsupported_size: epochs` is its own event and keeps its cause."""
     with perimeter.open_db(lay) as db:
         with perimeter.write(db.conn):

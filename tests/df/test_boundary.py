@@ -145,7 +145,7 @@ def test_classify_bin(tmp_path: Path) -> None:
         assert classify_bin(tmp_path / "f") == "native"
 
 
-# ---------- (а) executables of venv/*/bin ----------
+# ---------- (a) executables of venv/*/bin ----------
 
 
 @pytest.mark.parametrize(
@@ -288,7 +288,7 @@ def test_missing_python_link_refused(tmp_path: Path, deps: dict[Path, LibDeps]) 
     only(problems(rel), "venv/r1/bin/python", "no environment interpreter")
 
 
-# ---------- (б) pyvenv.cfg ----------
+# ---------- (b) pyvenv.cfg ----------
 
 
 def _cfg(rel: Path, text: str) -> None:
@@ -432,7 +432,7 @@ def test_python_of_another_platform_refused(
     assert any("is not for platform" in p for p in found), found
 
 
-# ---------- (в) native files ----------
+# ---------- (c) native files ----------
 
 
 def test_native_dep_outside_refused(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
@@ -560,7 +560,7 @@ def test_inspection_failure_is_a_problem(
     assert len(found) == 2 and all("otool не установлен" in p for p in found)
 
 
-# ---------- (г) links, (д) entrypoints, (е) .pth ----------
+# ---------- (d) links, (e) entrypoints, (f) .pth ----------
 
 
 def test_escaping_link_refused(tmp_path: Path, deps: dict[Path, LibDeps]) -> None:
@@ -624,7 +624,7 @@ def test_missing_environment_refused(tmp_path: Path, deps: dict[Path, LibDeps]) 
     assert any(p.startswith("venv") for p in found), found
 
 
-# ---------- (ё) sitecustomize, ._pth, python3XY.zip ----------
+# ---------- (g) sitecustomize, ._pth, python3XY.zip ----------
 
 
 def _plant(path: Path, name: str) -> None:
@@ -971,7 +971,7 @@ PTH_PLACES: Mapping[str, str] = {
 def test_pth_underscore_file_refused(
     tmp_path: Path, deps: dict[Path, LibDeps], where: str
 ) -> None:
-    """(ё): `<exe>._pth` as measured (N5); the code refuses every `*._pth`."""
+    """(g): `<exe>._pth` as measured (N5); the code refuses every `*._pth`."""
     rel = make_release(tmp_path)
     _write(rel / PTH_PLACES[where], b"bogus\n", 0o644)
     only(problems(rel), PTH_PLACES[where], "._pth")
@@ -1210,7 +1210,7 @@ def test_runtime_sys_path_outside_refused(runner: FakeRunAs, tmp_path: Path) -> 
 def test_runtime_sys_path_outside_checked_dirs_refused(
     runner: FakeRunAs, tmp_path: Path, extra: str
 ) -> None:
-    """(ж): inside the release, but not a directory (ё) checked for it."""
+    """(h): inside the release, but not a directory (g) checked for it."""
     add_venv(runner.rel, "r2")
     (runner.rel / "python" / KEY / "lib/python3.12/site-packages").mkdir()
     runner.answer = lambda repo, iso: [
@@ -1235,7 +1235,7 @@ def test_runtime_sys_path_unresolvable_refused(
 
 
 def test_present_zip_on_sys_path_refused(runner: FakeRunAs, tmp_path: Path) -> None:
-    """F5: only the absent zip passes (ж); a present one resolves elsewhere."""
+    """F5: only the absent zip passes (h); a present one resolves elsewhere."""
     _write(runner.rel / "python" / KEY / "lib" / "python312.zip", b"PK", 0o644)
     found = run(runner, tmp_path).problems
     assert len(found) == 2 and all("python312.zip" in p for p in found), found

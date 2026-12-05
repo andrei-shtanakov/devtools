@@ -60,7 +60,7 @@ _FIND_TIMEOUT = 10.0
 
 @dataclass(frozen=True)
 class AcceptMark:
-    """The single mark of an acceptance (spec 3.3 "Отметка приёма").
+    """The single mark of an acceptance (spec 3.3).
 
     `install_digest` is the bare hex of `pending.toml`; `tree_digest` is set
     from `copied` on, `admin_digest` and `admin_python` (exact `X.Y.Z`)

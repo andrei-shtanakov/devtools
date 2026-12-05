@@ -69,7 +69,7 @@ _ELF_TOKENS = ("$ORIGIN", "${ORIGIN}")
 #: Line breaks of `str.splitlines` that are not control characters.
 _LINE_BREAKS = frozenset("\u2028\u2029")
 #: Rule of a startup file: must exist, must not exist (`absent`: CPython lists
-#: it, (ж) accepts it only absent), refused, or checked by a named rule.
+#: it, (h) accepts it only absent), refused, or checked by a named rule.
 StartupRule = Literal["required", "absent", "refused", "rule"]
 #: Type of an allowed or required entry, read by `lstat` (a link is never a
 #: file or a directory); `entry` is a regular file or a link.
@@ -105,13 +105,13 @@ class StartupFile:
 #: `python/<alias>/bin` → `python/<key>/bin`, so every directory either walk
 #: passes inside the release is one of `chain_dirs` (allowlisted); above the
 #: release the ancestors are root's. Beyond these, the interpreter's own files (`site.py`, the
-#: stdlib) are not verified (§3.5, origin of the interpreter): (ж) cannot
+#: stdlib) are not verified (§3.5, origin of the interpreter): (h) cannot
 #: prove there is no startup code there.
 STARTUP_FILES: tuple[StartupFile, ...] = (
     StartupFile(
         "{venv}",
         "pyvenv.cfg",
-        "getpath (the first `home`) and site.py (the last values); rule (б)",
+        "getpath (the first `home`) and site.py (the last values); rule (b)",
         "required",
         "file",
     ),
@@ -199,19 +199,19 @@ STARTUP_FILES: tuple[StartupFile, ...] = (
     StartupFile(
         "{venv}/lib/python3.{minor}/site-packages",
         "*.pth",
-        "site.py executes import lines; rule (е)",
+        "site.py executes import lines; rule (f)",
         "rule",
     ),
     StartupFile(
         "sys.path directories",
         "sitecustomize",
-        "site.py imports it at startup; rule (ё)",
+        "site.py imports it at startup; rule (g)",
         "rule",
     ),
     StartupFile(
         "sys.path directories",
         "usercustomize",
-        "site.py — only with ENABLE_USER_SITE; disabled by (б), checked by (ж)",
+        "site.py — only with ENABLE_USER_SITE; disabled by (b), checked by (h)",
         "rule",
     ),
 )
@@ -264,7 +264,7 @@ def chain_dirs(env: EnvPaths) -> dict[PurePosixPath, dict[str, EntryKind]]:
     }
 
 
-#: Flags of the two (ж) runs: `-P` keeps the cwd (`build_home`, writable by
+#: Flags of the two (h) runs: `-P` keeps the cwd (`build_home`, writable by
 #: `df-build`) off `sys.path`, so no module there can forge the probe's answer.
 _PROBE_FLAGS: tuple[tuple[str, ...], ...] = (("-P",), ("-I",))
 
@@ -382,7 +382,7 @@ class EnvPaths:
 
 
 def env_paths(release_dir: Path, repo: str) -> EnvPaths:
-    """Read `venv/<repo>/pyvenv.cfg` (rule (б)) and resolve the environment.
+    """Read `venv/<repo>/pyvenv.cfg` (rule (b)) and resolve the environment.
 
     Parsed as CPython does (`key.strip().lower()`, `value.strip()`); exactly
     one `home` and one `include-system-site-packages`, the latter `false`.
@@ -537,10 +537,10 @@ def static_problems(
     """Problems of the release as data (spec 3.4); empty means it passes.
 
     Never raises for the tree: every failure is a `"<rel>: <detail>"` line.
-    The environments are exactly `expected`'s keys. Checks: (а) executables
-    of `venv/*/bin` and their two exact script forms; (б) `pyvenv.cfg`, and
-    none in `bin`; (в) every Mach-O/ELF; (г) links; (д) expected entrypoints;
-    (е) `.pth`; (ё) `sitecustomize`, `._pth` and `python3XY.zip`. Not closed
+    The environments are exactly `expected`'s keys. Checks: (a) executables
+    of `venv/*/bin` and their two exact script forms; (b) `pyvenv.cfg`, and
+    none in `bin`; (c) every Mach-O/ELF; (d) links; (e) expected entrypoints;
+    (f) `.pth`; (g) `sitecustomize`, `._pth` and `python3XY.zip`. Not closed
     by them: code without distribution metadata (`DECLARED_LIMIT`).
     """
     problems = _guard("links", lambda: check_links(release_dir, str(release_dir)))
@@ -613,7 +613,7 @@ def _env_problems(release_dir: Path, env: EnvPaths, want: frozenset[str]) -> lis
 
 
 def _python_tree_problems(release_dir: Path, env: EnvPaths) -> list[str]:
-    """(ё) for the managed Python: `sitecustomize` in its `sys.path` dirs, the
+    """(g) for the managed Python: `sitecustomize` in its `sys.path` dirs, the
     shared `STARTUP_FILES` and the allowlist of its `bin`."""
     problems: list[str] = []
     for directory in (env.stdlib, env.dynload):
@@ -741,7 +741,7 @@ def _sitecustomize(release_dir: Path, directory: PurePosixPath) -> list[str]:
 
 
 def _bin_problems(release_dir: Path, env: EnvPaths) -> list[str]:
-    """(а) and F2/F4: every name of `venv/<r>/bin` that can run or configure."""
+    """(a) and F2/F4: every name of `venv/<r>/bin` that can run or configure."""
     problems: list[str] = []
     for name in sorted(os.listdir(release_dir / env.bin)):
         rel = env.bin / name
@@ -826,7 +826,7 @@ def script_heads(release_dir: Path, repo: str) -> tuple[bytes, bytes]:
 def _exec_problems(release_dir: Path, env: EnvPaths, rel: PurePosixPath) -> list[str]:
     kind = classify_bin(release_dir / rel)
     if kind == "native":
-        return []  # rule (в) checks it with every Mach-O/ELF of the release
+        return []  # rule (c) checks it with every Mach-O/ELF of the release
     if kind == "other":
         return [f"{rel}: the executable is neither native nor a #! script"]
     heads = script_heads(release_dir, env.repo)
@@ -840,7 +840,7 @@ def _exec_problems(release_dir: Path, env: EnvPaths, rel: PurePosixPath) -> list
 def _entrypoint_problems(
     release_dir: Path, env: EnvPaths, want: frozenset[str]
 ) -> list[str]:
-    """(д): each expected name, exact case, an executable `#!` script."""
+    """(e): each expected name, exact case, an executable `#!` script."""
     problems: list[str] = []
     for name in sorted(want):
         try:
@@ -859,12 +859,12 @@ def _entrypoint_problems(
     return problems
 
 
-# ---------- (в) native files ----------
+# ---------- (c) native files ----------
 
 
 @dataclass
 class _NativeCheck:
-    """Rule (в) over every regular Mach-O/ELF of the release (F9)."""
+    """Rule (c) over every regular Mach-O/ELF of the release (F9)."""
 
     tree: Path
     platform: PlatformName
@@ -1042,11 +1042,11 @@ def transfer_check(
     Effects: `run_as(df-build)+`; removes nothing. First `find` as `user`:
     any `build_home/tmp` or `build_home/cache` is a problem and nothing else
     runs. Then for each environment its `bin/python` without `-I` (but with
-    `-P`: the cwd stays off `sys.path`) and with `-I` (rule (ж): every
+    `-P`: the cwd stays off `sys.path`) and with `-I` (rule (h): every
     `sys.path` element, an empty one included, must resolve in-tree to its own
     `site-packages`, the stdlib or `lib-dynload`, or is the absent
     `python3XY.zip`; `ENABLE_USER_SITE` false), and every expected
-    entrypoint with `--help` (rule (з): code 0 within the deadline).
+    entrypoint with `--help` (rule (i): code 0 within the deadline).
     """
     runner = _Runner(release_dir, layout, user)
     problems = runner.leftovers()
@@ -1100,7 +1100,7 @@ class _Runner:
         return []
 
     def sys_path(self, env: EnvPaths, problems: list[str]) -> str | None:
-        """Rule (ж) for one environment; returns `sys.version` (both runs agree)."""
+        """Rule (h) for one environment; returns `sys.version` (both runs agree)."""
         python = str(self.release_dir / env.bin / "python")
         versions: set[str] = set()
         for flags in _PROBE_FLAGS:
@@ -1163,7 +1163,7 @@ class _Runner:
             return False
 
     def help(self, script: PurePosixPath, problems: list[str]) -> None:
-        """Rule (з): `--help` exits 0 within the deadline; stdout ignored."""
+        """Rule (i): `--help` exits 0 within the deadline; stdout ignored."""
         path = str(self.release_dir / script)
         failed = _outcome(f"{path} --help", self.run([path, "--help"]))
         if failed is not None:

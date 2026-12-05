@@ -515,7 +515,7 @@ def test_tcltk_list_matches_the_pinned_python(
 ) -> None:
     """Re-measure (uv installs either key on any host): every listed entry
     exists, and no other Tcl/Tk-named entry is anywhere in the tree (whole
-    walk). On the host platform the stripped tree passes rule (в)
+    walk). On the host platform the stripped tree passes rule (c)
     unchanged."""
     uv = pinned_uv()
     key = python_key("3.12.13", name)
@@ -540,7 +540,7 @@ def test_tcltk_list_matches_the_pinned_python(
     prefixes = tuple(f"python/{key}/{rel}" for rel in listed)
     assert all(line.startswith(prefixes) for line in before), before
     if name == "linux-x86_64":
-        assert before, "rule (в) must see the PBS Tcl/Tk rpath (13-B finding)"
+        assert before, "rule (c) must see the PBS Tcl/Tk rpath (13-B finding)"
     strip = tcltk_strip_argv(_plan_at(release), name)
     subprocess.run(strip, capture_output=True, check=True)
     assert check.problems() == []

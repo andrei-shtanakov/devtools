@@ -301,7 +301,7 @@ def read_current(paths: EntryPaths) -> str | None:
 
 def located_admin_dir(paths: EntryPaths, snap: Snap, mode: str) -> Path:
     """`verified_admin_dir`; a reader's refusal under a changed generation is
-    «состояние меняется», not «повреждён» (an activation landed meanwhile)."""
+    «state is changing», not «damaged» (an activation landed meanwhile)."""
     try:
         return verified_admin_dir(paths, snap)
     except Refused:

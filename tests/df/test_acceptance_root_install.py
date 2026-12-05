@@ -721,8 +721,8 @@ ENTRYPOINT_CHANGES: Mapping[str, str] = {
 def test_missing_entrypoint_and_broken_help_refused(
     root_world: RootWorld, case: str, notes: dict[str, object]
 ) -> None:
-    """Spec 3.8: the expected entrypoint `dfprobe` absent (rule (д)), or a
-    script with its direct `shebang` whose `--help` fails (rule (з)) ->
+    """Spec 3.8: the expected entrypoint `dfprobe` absent (rule (e)), or a
+    script with its direct `shebang` whose `--help` fails (rule (i)) ->
     refused at `verify`, naming it."""
 
     def change(release: Path) -> None:
@@ -804,7 +804,7 @@ def test_boundary_on_real_release(
     """R40/F9, R82: the real `static_problems` and `transfer_check` (as
     `df-build`) pass on the release `build.py` made; the §3.4 facts this
     platform shows are kept as JSON evidence (`boundary/<platform>.json`).
-    A fact that contradicts rule (в) — a library loaded through a link from
+    A fact that contradicts rule (c) — a library loaded through a link from
     another directory whose `$ORIGIN` then resolves outside the release —
     fails as a «находка»; the rest are measurements."""
     lay = installed_world.layout
@@ -819,7 +819,7 @@ def test_boundary_on_real_release(
     text = json.dumps(facts, indent=2, ensure_ascii=False, sort_keys=True)
     write_evidence(stage1_out(), f"boundary/{PLATFORM}.json", text + "\n")
     escapes = [c for c in facts["origin_via_link"] if c["escapes"]]
-    assert escapes == [], f"находка (правило (в), $ORIGIN через ссылку): {escapes}"
+    assert escapes == [], f"находка (правило (c), $ORIGIN через ссылку): {escapes}"
     assert vacuity_problems(facts["core_inventory"]["members"]) == []
 
 
@@ -1217,7 +1217,7 @@ class BoundaryFacts:
     def _origin_via_link(self) -> list[dict[str, Any]]:
         """Links to a native file in another directory whose search paths
         name the file's own directory: glibc substitutes the directory of
-        the path it loaded (the link's), rule (в) the real one (nit 5)."""
+        the path it loaded (the link's), rule (c) the real one (nit 5)."""
         out: list[dict[str, Any]] = []
         prefix = f"{self.release}/"
         for link in _links(self.release):
@@ -1338,7 +1338,7 @@ class BoundaryFacts:
     def _native_wheel(self, env: Any, scratch: Path) -> dict[str, Any]:
         """A wheel with bundled native libraries installed (network, as
         `df-build`) into a venv of the release's Python: each native file's
-        search paths, where its needs resolve, and what rule (в) itself
+        search paths, where its needs resolve, and what rule (c) itself
         (`boundary._NativeCheck` over `site-packages`) says of them — core
         is not buildable in stage 1 (R85, df-manifest-profiles), so this is
         the sample of a manylinux/delocate wheel."""
@@ -1367,7 +1367,7 @@ class BoundaryFacts:
         return {"wheel": NATIVE_WHEEL, "natives": natives, "rule_v_problems": rule_v}
 
     def _core_inventory(self, env: Any, scratch: Path) -> dict[str, Any]:
-        """Rule (в) over the exact locked artifacts of profile `core` (owner
+        """Rule (c) over the exact locked artifacts of profile `core` (owner
         decision D1) at the pins of `CORE_MANIFEST` (`core_profile`: df's own
         fetch and parser): each member fetched by SHA as `build.py` does, df's own
         lock verdicts on its bytes, the installer's `uv sync` form into a
@@ -1493,7 +1493,7 @@ def _lock_verdicts(
 
 
 def _rule_v_by_dist(site: Path) -> dict[str, Any]:
-    """Rule (в) over `site`, per native file its needs and where they
+    """Rule (c) over `site`, per native file its needs and where they
     resolve, grouped by the distribution whose `RECORD` lists the file."""
     natives: dict[str, Any] = {}
     for path in _native_files(site):

@@ -506,7 +506,7 @@ def test_set_aside_failure_midway_keeps_its_stage(
 def test_resume_waits_for_the_barrier(
     ready: Layout, copy: bytes, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    """(б)-(д) of a resume run under `LOCK_EX`: a publisher holding the
+    """(b)-(e) of a resume run under `LOCK_EX`: a publisher holding the
     barrier makes the resume `busy`, nothing moved."""
     hot_journal(ready)
     crash_at(ready, "journal-moved", copy, set_aside=True)

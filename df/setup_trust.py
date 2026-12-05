@@ -7,7 +7,7 @@ Two phases, two contexts (spec 6.1 "The operations and their reconciliation"):
   stdin, never stored or printed). The publishable templates are shown first
   (fixed text, spec 2.3); then the perimeter of both trust sources is read
   over stdlib REST JSON (`check_perimeter`): every answer's status goes to
-  the report, a 403/404 is «not checked», never «ок». The report -- the
+  the report, a 403/404 is «not checked», never «ok». The report -- the
   draft of the perimeter evidence -- goes to a file of the human's, and its
   digest is printed for the write phase.
 - `write` -- root, under the writer lock (`WRITER_COMMANDS`): the binding is
@@ -105,7 +105,7 @@ STOP_KINDS = frozenset(
 #: Answers read per list (one page; a full page is «not checked»).
 PER_PAGE = 100
 #: Collaborators with these roles (or permissions) and teams with these
-#: permissions can write the source (spec A 6.2 (а)).
+#: permissions can write the source (spec A 6.2 (a)).
 WRITE_ROLES = frozenset({"admin", "maintain", "write"})
 WRITE_PERMS = ("admin", "maintain", "push")
 TEAM_WRITE = frozenset({"push", "maintain", "admin"})
@@ -224,7 +224,7 @@ def show_publishable(templates: Mapping[str, str] = TEMPLATES) -> str:
 
 def explain(text: str, reason: str | None) -> str:
     """`text`, followed by the exit of spec 6.1 when `reason` -- a reason the
-    publisher itself typed (`trust-status`'s own reason, a К event's named
+    publisher itself typed (`trust-status`'s own reason, a K event's named
     cause), never a text a role or GitHub wrote -- starts with
     `unsupported_size: epochs` (re-review N-5: a substring of a composed
     line could be a role's record-violation detail)."""
@@ -233,14 +233,14 @@ def explain(text: str, reason: str | None) -> str:
 
 
 def typed_reason(event: BlockingRow) -> str | None:
-    """The reason the publisher typed itself: only a К event's named cause
+    """The reason the publisher typed itself: only a K event's named cause
     (`conservative`); a record-violation, finding, App or unknown event's
     reason is another party's text."""
     return event.reason if event.kind == "conservative" else None
 
 
 def explained_event(event: BlockingRow) -> str:
-    """`event_text`, with the epochs exit only for a К that names it."""
+    """`event_text`, with the epochs exit only for a K that names it."""
     return explain(event_text(event), typed_reason(event))
 
 
@@ -708,7 +708,7 @@ def _admin_list(source: Mapping[str, object] | None) -> list[str]:
 def _principals(
     r: _Reader, role: str, found: Mapping[str, object], admins: frozenset[str]
 ) -> list[dict[str, object]]:
-    """The allowlist of spec A 6.2 (а), checked only here: every principal
+    """The allowlist of spec A 6.2 (a), checked only here: every principal
     with write, admin or bypass on the source must be in `POLICY_ADMINS`.
     Principals: collaborators with admin/maintain/write (or such a
     permission), teams with push or higher, deploy keys that are not
@@ -1278,7 +1278,7 @@ KIND_TEXT: Mapping[str, str] = {
     "finding": "finding",
     "record_violation": "violation (record-violation)",
     "app_installation": "App installation on the trust source",
-    "conservative": "conservative event (К)",
+    "conservative": "conservative event (K)",
     "db_restore": "database restoration",
     "unknown": "event of unknown kind",
 }
@@ -1296,7 +1296,7 @@ def events_of(
 
 
 def event_text(event: BlockingRow) -> str:
-    """`event N (<kind>, <state>[ E]): <reason>`; a К without a cause
+    """`event N (<kind>, <state>[ E]): <reason>`; a K without a cause
     says so. Not inert: the caller makes its line inert."""
     when = event.state if event.epoch is None else f"{event.state} E{event.epoch}"
     reason = event.reason

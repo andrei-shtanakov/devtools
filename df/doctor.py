@@ -696,7 +696,7 @@ PERIMETER_EVENTS = "events"
 OPERATOR_RIGHTS_ID = "operator.rights"
 OPERATOR_ISOLATION_ID = "operator.isolation"
 #: The run id of `publisher.answers`: never registered, so the publisher
-#: answers `refused: run_unknown` (r2 N3: «отвечает» needs no run).
+#: answers `refused: run_unknown` (r2 N3: «answers» needs no run).
 PROBE_RUN_ID = "doctor-probe"
 #: What `publisher.precheck` sends `df-precheck`: no request at all (no
 #: key of `df/precheck-request/v1`, so no token), which `precheck serve`
@@ -779,8 +779,8 @@ def level2(
     """The checks of level 2 for `product` (spec 2.4), in report order, and
     the perimeter line. Root only (R13-3): otherwise every check is
     «data unavailable: sudo required». Only over a reached `level1` (R13-11,
-    as R72): otherwise every check is «not checked: уровень 1 не
-    достигнут». In both cases nothing is asked -- no role runs release code
+    as R72): otherwise every check is «not checked: level 1 not
+    reached». In both cases nothing is asked -- no role runs release code
     a broken level 1 may have changed."""
     if euid != ROOT_UID:
         return _unasked(product, UNAVAILABLE, NEED_SUDO)
@@ -1302,8 +1302,8 @@ def _read_products(path: Path) -> dict[int, stage2_config.Product] | _Outcome:
 
 def _registered(ctx: _Level2) -> stage2_config.Product:
     """R13-4: the checks that need P are «not checked» without it; an
-    unreadable `products.toml` says so (unavailable), never «не
-    зарегистрирован»."""
+    unreadable `products.toml` says so (unavailable), never «product not
+    registered»."""
     try:
         return _lookup(ctx)
     except _Outcome as exc:
@@ -1418,7 +1418,7 @@ def _app_problems(
 
 def _models_access(ctx: _Level2) -> str:
     """Each model role has a current probe for P's choice (spec 3.6); in v1
-    none has (decision 9): «доступ к моделям не подтверждён»."""
+    none has (decision 9): «model access not confirmed»."""
     _registered(ctx)
     cfg = _models_of(ctx.snap)
     if cfg is None:
@@ -1837,8 +1837,8 @@ def _unsupported_size(ctx: _Level3) -> str:
     if problem is not None:
         raise _broken([f"{_UNSUPPORTED}{problem}"])
     status = _status(ctx)
-    # Defensive: the publisher ends an `unsupported_size` verdict by К and
-    # names it in the К event's reason (`blocking`), not in this reason.
+    # Defensive: the publisher ends an `unsupported_size` verdict by K and
+    # names it in the K event's reason (`blocking`), not in this reason.
     if status.reason is not None and _UNSUPPORTED in status.reason:
         raise _broken([setup_trust.explain(status.reason, status.reason)])
     if status.state == "clear":
@@ -1851,7 +1851,7 @@ def _unsupported_size(ctx: _Level3) -> str:
 
 
 def _size_of_listing(status: TrustStatus, root: tuple[str, int, str]) -> str:
-    """A blocked root with the publisher's listing, by the current root's К
+    """A blocked root with the publisher's listing, by the current root's K
     events:
 
     - a reason starting `unsupported_size: ` -- «broken» with that field
@@ -1859,7 +1859,7 @@ def _size_of_listing(status: TrustStatus, root: tuple[str, int, str]) -> str:
     - a reason of `IRREPRODUCIBLE_REASONS` -- a note of `ok`;
     - no reason, or any other reason (a changed context, the restore
       admission; a database written before the restore event had its own
-      key may have merged a size К into it, re-review N-2; a verdict bound
+      key may have merged a size K into it, re-review N-2; a verdict bound
       before the publisher refused an empty reason, paid review #708) --
       «not checked», the exit of `epochs` as one possibility.
 
@@ -1883,8 +1883,8 @@ def _size_of_listing(status: TrustStatus, root: tuple[str, int, str]) -> str:
     return f"{_K_OTHER}: {'; '.join(others)}" if others else ""
 
 
-#: A К event of another cause than `unsupported_size`.
-_K_OTHER = "К for another reason"
+#: A K event of another cause than `unsupported_size`.
+_K_OTHER = "K for another reason"
 
 
 #: The exit of `unsupported_size: epochs`, offered only as one possible cause.
@@ -2058,7 +2058,7 @@ def _models_of(snap: Snapshot) -> models.ModelsConfig | None:
 
 
 def render_brief(checks: Sequence[Check]) -> str:
-    """«уровень 1: достигнут», else the first blocking check."""
+    """«level 1: reached», else the first blocking check."""
     first = next((c for c in checks if _blocks(c)), None)
     if first is None:
         return _REACHED if checks else f"{_NOT_REACHED} — no checks"
@@ -2104,7 +2104,7 @@ _NOT_REACHED2 = "level 2: not reached"
 _LEVEL4 = "level 4: not checked (stage 4)"
 #: Stage 3a checks only the trust part of level 3 (spec 2.4): the protection
 #: plan, `ACT_MODE[P]` and the agents' rights are stage 3b's, so level 3 is
-#: never «достигнут» here.
+#: never «reached» here.
 _LEVEL3_REST = "level 3: not checked (stage 3b); trust checks: ok"
 _LEVEL3_HEADER = "level 3 (trust, stage 3a; does not affect levels 1 and 2):"
 _SIDE_EFFECTS = "probe side effects (spec §8):"

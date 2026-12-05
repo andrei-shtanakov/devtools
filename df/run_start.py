@@ -303,7 +303,7 @@ _PIN_FIELDS = (
 
 
 def _describe(changes: Sequence[ModelChange]) -> str:
-    """`пин изменился: <role>: <field> <before> → <after>` per changed role."""
+    """`pin changed: <role>: <field> <before> → <after>` per changed role."""
     return "; ".join(
         f"pin changed: {c.role}: {_diff(c.before, c.after)}" for c in changes
     )

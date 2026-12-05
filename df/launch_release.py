@@ -74,7 +74,7 @@ _TOKEN = re.compile(r"[\x21-\x7e]+", re.ASCII)
 _OPEN_FLAGS = os.O_RDONLY | os.O_NOFOLLOW | os.O_CLOEXEC | os.O_NONBLOCK
 _STAGE3 = "pipeline — stage 3"
 #: The refusal of a pin that is not ready (plan, stage 2a, line 668), once,
-#: followed by `<роль>: <причина>` of every such role (as doctor's
+#: followed by `<role>: <reason>` of every such role (as doctor's
 #: `models.access`).
 NO_MODEL_ACCESS = "model access not confirmed"
 
